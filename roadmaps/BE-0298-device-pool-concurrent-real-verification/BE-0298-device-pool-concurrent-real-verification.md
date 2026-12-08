@@ -42,7 +42,7 @@ different devices can race on a shared resource that idb or adb touches outside 
 pool. Such a resource could be a shared boot lock, a port collision, or an artifact path computed
 before the `run_dir/<scenario_id>` subdirectory of a worker is fully established.
 
-The second is whether the [evidence](../../docs/glossary.md#evidence-capturepolicy-trace-triage)
+The second is whether the [evidence](../../docs/reference/glossary.md)
 capture of two real devices can cross-write under real timing pressure. A synthetic, sequential fake
 test cannot produce that pressure.
 

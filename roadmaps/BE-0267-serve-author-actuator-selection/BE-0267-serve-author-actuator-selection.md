@@ -19,7 +19,7 @@ The serve Author tab's Capture ([BE-0012](../BE-0012-action-capture-record/BE-00
 and Enrich ([BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation.md)) modes each boot a
 live driver from the selected target's `backend`. Both modes go through one helper,
 `_default_driver_factory` in `bajutsu/serve/operations/_common.py`. The helper resolves the
-[backend](../../docs/glossary.md#driver-backend-actuator-platform) with `backends.select_actuator`.
+[backend](../../docs/reference/glossary.md) with `backends.select_actuator`.
 
 That function walks the platform *alias* order (`PLATFORMS["ios"] = ("xcuitest", "idb")`, BE-0019).
 It returns XCUITest first for any `backend: [ios]` target.

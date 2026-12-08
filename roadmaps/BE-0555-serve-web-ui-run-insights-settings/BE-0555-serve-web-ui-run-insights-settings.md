@@ -140,4 +140,4 @@ Log:
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout every screen keeps.
 - [BE-0195](../BE-0195-ai-usage-cost-dashboard/BE-0195-ai-usage-cost-dashboard.md): the usage summary that becomes a section of Insights.
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md): the theme system whose editor moves into Settings.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current tabs of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current tabs of the web interface.

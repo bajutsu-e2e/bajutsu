@@ -107,17 +107,17 @@ SpringBoard の言語という層で直せば、`handleSystemAlert` に今すぐ
 - この項目とは無関係な挙動として、iOS は、通知許可のプロンプトに一度応答した直後、同じ bundle id への再度のプロンプトを抑制します。そのため、このシナリオを続けて実行すると、プロンプトが現れない場合もあります。単一のロケールで行った対照実験では、*1 番目*のシナリオで再現しました。原因は、ロケールの影響ではなく OS の挙動です。
 - 対応表の値は Apple 自身のものです。Simulator ランタイムが出荷する文字列から読み取りました。通知は、`UserNotificationsServer.framework` の `PERMISSION_ALERT_ALLOW` と `PERMISSION_ALERT_DENY` です。ATT は、`TCC.framework` の `REQUEST_ACCESS_{ALLOW,DENY}_kTCCServiceUserTracking` です。将来のランタイムの値も、信用するのではなく、同じ方法で確認できます。
 
-この項目には、残した制限が 2 つあります。どちらも [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md#テキストではなく意図で指定する) に記載してあります。どちらも、この項目を広げるのではなく、後続の項目で扱うのが妥当です。
+この項目には、残した制限が 2 つあります。どちらも [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) に記載してあります。どちらも、この項目を広げるのではなく、後続の項目で扱うのが妥当です。
 
 - **言語の固定は Simulator 専用です。** `simctl` は、実機の設定を書き換えられません。そのため、`xcuitest.deviceType: device` の target（BE-0238）には固定が効きません。`prompt` / `choice` の形は、画面に出ている保証のない label を解決してしまいます。きちんと塞ぐには、どの環境が言語を固定するかをランナーに伝える必要があります。そうすれば、ランナーは locale を渡さず、その理由でステップを失敗させられます。この変更は platform-lifecycle のプロトコルにまたがり、この項目の担当範囲より広くなります。
 - **`systemAlertHandling` の拒否ラベルの初期値は、英語の文字列です。** 英語以外の `locale` を固定すると、`DEFAULT_DISMISSIVE_LABELS` が一致しなくなります。リアクティブなガードのネイティブ経路は `unhandled` を返し、これまでネイティブにタップしていた場面で、視覚ガードへフォールバックします。この初期値を、この項目のロケール別対応表へ通すのが自然な修正です。修正は、この項目ではなく [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) の担当範囲に属します。
 
 ## 参考
 
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py)：`HandleSystemAlert` です。この項目が埋める欠落の影響を受ける、ラベルベースの `Selector` フィールドだけを `sel` に許可しています。
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py)：`locale_args` です。この項目が Simulator のシステム言語にまで広げる、アプリ側の起動引数の仕組みです。
-- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)：`Preconditions.locale` です。ユニット 1 が `bajutsu/config/schema.py` のターゲット単位の `locale` フィールドと突き合わせて解決しなければならない、シナリオ単位のオーバーライドです。`_launch_params` がすでに従っている `pre.locale or eff.locale` という優先順位と同じです。
-- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)：`XcuitestEnvironment.start` の既存の `pre.erase` コールドリスポーン条件です。ユニット 1 のロケール不一致ゲートが、これに倣います。あわせて、ユニット 1 が書き込みと再起動を加えて拡張する `_prepare_simulator` と、再利用する優先順位である `_launch_params` を含みます。
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions)：`HandleSystemAlert` です。この項目が埋める欠落の影響を受ける、ラベルベースの `Selector` フィールドだけを `sel` に許可しています。
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl)：`locale_args` です。この項目が Simulator のシステム言語にまで広げる、アプリ側の起動引数の仕組みです。
+- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)：`Preconditions.locale` です。ユニット 1 が `bajutsu/config/schema.py` のターゲット単位の `locale` フィールドと突き合わせて解決しなければならない、シナリオ単位のオーバーライドです。`_launch_params` がすでに従っている `pre.locale or eff.locale` という優先順位と同じです。
+- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)：`XcuitestEnvironment.start` の既存の `pre.erase` コールドリスポーン条件です。ユニット 1 のロケール不一致ゲートが、これに倣います。あわせて、ユニット 1 が書き込みと再起動を加えて拡張する `_prepare_simulator` と、再利用する優先順位である `_launch_params` を含みます。
 - [`demos/showcase/scenarios/permission_system_alert.yaml`](../../demos/showcase/scenarios/permission_system_alert.yaml)：この項目が埋める脆さを、すでに抱えている出荷済みのシナリオです。
 - [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md)：この項目がロケールに対して安全にする、`handleSystemAlert` ステップです。
 - [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)：`instruction` を決定論的な候補ラベルリストへ発展させる提案が実現した際に、この項目の修正を引き継ぐ、ネイティブのリアクティブガードです。

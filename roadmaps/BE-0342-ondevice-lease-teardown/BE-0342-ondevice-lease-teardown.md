@@ -24,7 +24,7 @@ finds the resident runner dead, so the next test starts from a freshly launched 
 built that discard as `LeaseHolder.invalidate()`.
 
 On the iOS backend, the discard never reaches the runner. It calls `close()` on the
-[driver](../../docs/glossary.md#driver-backend-actuator-platform), and the XCUITest driver has no
+[driver](../../docs/reference/glossary.md), and the XCUITest driver has no
 `close()`. The `xcodebuild` process that hosts the runner therefore keeps running, and XCTest goes
 on restarting the runner inside it. The next test launches a second runner on the same Simulator.
 Only one automation session can exist there, so the two runners take it from each other.

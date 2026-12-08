@@ -18,7 +18,7 @@
 
 ホスティングされた`bajutsu serve`は、各ジョブを2つの入力に対して実行します。
 
-- [ターゲット](../../docs/ja/glossary.md#target-app-device)の`appPath`。設定が名指す、ビルド済みアプリの
+- [ターゲット](../../docs/reference/glossary.md)の`appPath`。設定が名指す、ビルド済みアプリの
   binaryです。
 - 同じ設定が名指すディレクトリの、scenarios。
 

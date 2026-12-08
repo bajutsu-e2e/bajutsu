@@ -16,7 +16,7 @@
 
 ## はじめに
 
-run に含まれる各[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)は、`runs/<runId>/` の中の専用の `sid` ディレクトリに証拠を置きます。
+run に含まれる各[シナリオ](../../docs/reference/glossary.md)は、`runs/<runId>/` の中の専用の `sid` ディレクトリに証拠を置きます。
 現在の `sid` は `f"{i:02d}-{scenario_slug(s.name)}"` という形式です。実行順のインデックスと、
 シナリオ内部の `name:` フィールドをスラグ化した文字列を組み合わせています
 （[`bajutsu/common/runner/pipeline.py:269`](../../bajutsu/common/runner/pipeline.py)）。
@@ -123,8 +123,8 @@ run に含まれる各[シナリオ](../../docs/ja/glossary.md#シナリオの�
    そのため、通常のケースでは、`sid` が由来ファイルの名前と変わらず読めます。安全でない文字を含む
    stem だけが変化します。`{i:02d}-` プレフィックスは今日のままです。新たなカウンタを設けなくても、
    `sid` は同一 run 内で一意であり続けます。
-4. **ドキュメント。** [`docs/reporting.md`](../../docs/reporting.md) と
-   [`docs/ja/reporting.md`](../../docs/ja/reporting.md) の「出力レイアウト」節を、次の2点で変更します。
+4. **ドキュメント。** [`docs/reporting.md`](../../docs/reference/outputs.md) と
+   [`docs/ja/reporting.md`](../../docs/reference/outputs.md) の「出力レイアウト」節を、次の2点で変更します。
    - `sid` の由来を明記する行を追加します。由来ファイルの stem を使うこと、由来ファイルがわから
      ない場合はシナリオの `name:` フィールドを使うことを書きます。この行は、同じ節がすでに説明して
      いる `runId` のフォーマット（`docs/reporting.md:30-32`）の隣に置きます。
@@ -208,4 +208,4 @@ run に含まれる各[シナリオ](../../docs/ja/glossary.md#シナリオの�
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
 - [`bajutsu/common/orchestrator/types/_functions.py`](../../bajutsu/common/orchestrator/types/_functions.py)
 - [`bajutsu/templates/report.html.j2`](../../bajutsu/templates/report.html.j2)
-- [`docs/reporting.md`](../../docs/reporting.md)
+- [`docs/reporting.md`](../../docs/reference/outputs.md)

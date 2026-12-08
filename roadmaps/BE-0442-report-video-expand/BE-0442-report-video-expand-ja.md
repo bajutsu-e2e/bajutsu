@@ -304,10 +304,10 @@ runが到達しなかった`expect`は、同じ`class="skip"`で検証結果テ�
 
 ## 参考
 
-- [docs/specs/report-video-expand.md](../../docs/specs/report-video-expand.md) — この項目が要約
+- docs/specs/report-video-expand.md — この項目が要約
   する詳細な技術設計（日本語）
 - [BE-0428 — マルチターゲットシナリオ実行](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)
   — この項目のタブが扱う、1シナリオに複数の録画がある場合
 - [BE-0439 — ステップを名前付き区画にまとめ、report.htmlで折りたたむ](../BE-0439-step-groups-report-folding/BE-0439-step-groups-report-folding-ja.md)
   — この項目の複製したステップ一覧が回避し続ける折りたたみ操作との衝突と、その方法
-- [docs/reporting.md](../../docs/reporting.md#reporthtml) — この項目が更新するドキュメント
+- [docs/reporting.md](../../docs/reference/outputs.md) — この項目が更新するドキュメント

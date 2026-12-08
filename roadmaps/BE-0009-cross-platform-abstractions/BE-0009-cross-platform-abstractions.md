@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Bajutsu's documented scope today is the iOS Simulator ([DESIGN §1](../../DESIGN.md), [README](../../README.md)). Its core, on the other hand, was built behind a backend-agnostic `Driver` interface on purpose. This item is the cross-cutting abstraction work that lets the same deterministic core also drive Android (emulator) and Web (browser). The work has three parts:
+Bajutsu's documented scope today is the iOS Simulator ([DESIGN §1](../../docs/concepts.md), [README](../../README.md)). Its core, on the other hand, was built behind a backend-agnostic `Driver` interface on purpose. This item is the cross-cutting abstraction work that lets the same deterministic core also drive Android (emulator) and Web (browser). The work has three parts:
 
 - extracting the iOS-specific seams behind platform-neutral protocols;
 - generalizing the config schema with a `platform` discriminator;
@@ -46,7 +46,7 @@ Just **three seams** are iOS-specific today:
 
 1. **The actuator** (`drivers/idb.py`) — drives the UI via `idb` + frame-center coordinate taps.
 2. **The environment manager** (`env.py`) — `simctl` boot / erase / launch / openurl.
-3. **The stable-id convention** (`accessibilityIdentifier`, [DESIGN §7](../../DESIGN.md)). It is the app-side source that makes `Selector.id` resolution deterministic.
+3. **The stable-id convention** (`accessibilityIdentifier`, [DESIGN §7](../../docs/concepts.md)). It is the app-side source that makes `Selector.id` resolution deterministic.
 
 Adding multi-platform support means **adding a new triple** of actuator, environment, and id convention for each platform. The deterministic core stays byte-for-byte the same.
 
@@ -74,7 +74,7 @@ The first new platform is the most expensive to add. It forces any latent iOS-sp
 
 ### The crux: selector portability
 
-A scenario is portable across platforms **exactly as far as its selectors use `id`**. Each platform has a native counterpart of `accessibilityIdentifier`: a **non-localized, developer-assigned, data-derived** handle. The per-platform id convention ([DESIGN §7.3](../../DESIGN.md)) maps onto that handle:
+A scenario is portable across platforms **exactly as far as its selectors use `id`**. Each platform has a native counterpart of `accessibilityIdentifier`: a **non-localized, developer-assigned, data-derived** handle. The per-platform id convention ([DESIGN §7.3](../../docs/concepts.md)) maps onto that handle:
 
 | `Selector` field | iOS | Android | Web |
 |---|---|---|---|
@@ -87,7 +87,7 @@ The key property is that **the YAML selector `{ id: settings.reindex }` is alrea
 
 **Honest stance on shared scenarios.** Three apps for the same product seldom have identical screens. The realistic model is **per-platform scenarios that share one DSL, one runner, and one toolchain**, not one YAML run three times.
 
-Cross-platform *reuse* is an **opt-in** for the slices that genuinely match. The existing **reserved/shared id namespaces** (`auth.*`, `nav.*`, [DESIGN §7.3](../../DESIGN.md)) express the opt-in. A login `setup:` component can run on all three platforms if and only if the team keeps those ids in parity.
+Cross-platform *reuse* is an **opt-in** for the slices that genuinely match. The existing **reserved/shared id namespaces** (`auth.*`, `nav.*`, [DESIGN §7.3](../../docs/concepts.md)) express the opt-in. A login `setup:` component can run on all three platforms if and only if the team keeps those ids in parity.
 
 The tool provides *portable tooling*. It provides *portable scenarios* in one case alone: where the team maintains an id contract. A single YAML is not automatically a tri-platform test.
 
@@ -218,7 +218,7 @@ Phase 0 lands incrementally so each PR stays small and the gate stays green:
 
 ## References
 
-- [DESIGN §5](../../DESIGN.md) (backend-agnostic `Driver` interface), [DESIGN §7 / §7.3](../../DESIGN.md) (stable-id convention)
+- [DESIGN §5](../../docs/concepts.md) (backend-agnostic `Driver` interface), [DESIGN §7 / §7.3](../../docs/concepts.md) (stable-id convention)
 - `bajutsu/drivers/` (`base.py` `resolve_unique`, `idb.py`), `bajutsu/backends.py` (platform registry)
-- [architecture.md](../../docs/architecture.md)
+- [architecture.md](../../docs/internals/architecture.md)
 - Related items: [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) (Android backend), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) (web Playwright backend), [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md) (platform backend registry), [BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement.md) (scope-statement update), [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) (XCUITest backend)

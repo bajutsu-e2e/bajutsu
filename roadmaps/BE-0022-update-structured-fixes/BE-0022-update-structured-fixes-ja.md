@@ -51,4 +51,4 @@
 
 ## 参考
 
-[DESIGN §6.5](../../DESIGN.md)、`bajutsu triage --apply`
+[DESIGN §6.5](../../docs/concepts.md)、`bajutsu triage --apply`

@@ -173,9 +173,9 @@ surprising than the existing, narrowly scoped precedent.
 
 ## References
 
-- [`docs/architecture.md`](../../docs/architecture.md) — module list and implementation status
+- [`docs/architecture.md`](../../docs/internals/architecture.md) — module list and implementation status
 - [`README.md`](../../README.md#setup) — current Setup / Requirements sections
-- [`Brewfile`](../../Brewfile) · [`scripts/serve.sh`](../../scripts/serve.sh) · [`bajutsu/preflight.py`](../../bajutsu/preflight.py)
+- [`Brewfile`](../../Brewfile) · [`scripts/serve.sh`](../../scripts/serve.sh) · [`bajutsu/preflight.py`](../../bajutsu/common/capability/preflight.py)
 - [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) — doctor / onboarding
 - [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md) — govern and sandbox command execution from uploaded bundle configs
 - [BE-0111](../BE-0111-ai-sdk-optional-dependency/BE-0111-ai-sdk-optional-dependency.md) — AI SDK as an optional extra

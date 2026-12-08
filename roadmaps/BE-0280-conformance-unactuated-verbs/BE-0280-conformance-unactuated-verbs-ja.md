@@ -17,7 +17,7 @@
 ## はじめに
 
 [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) には、すべての
-[バックエンド](../../docs/ja/glossary.md#driver-backend-actuator-platform)を同じ 1 本のテスト
+[バックエンド](../../docs/reference/glossary.md)を同じ 1 本のテスト
 （`tests/driver_conformance.py`）にかけ、どれも同じように振る舞うことを確かめる仕組みがあります。
 バックエンドごとに別々のテストを書くのではなく、この 1 本を各バックエンドに対して流します。
 こうして「どのバックエンドも同じように振る舞う」という前提が、そう期待するだけの状態から、実際の

@@ -17,7 +17,7 @@
 ## Introduction
 
 A Bajutsu scenario can declare two or more
-[targets](../../docs/glossary.md#target-app-device) and interleave its steps across them
+[targets](../../docs/reference/glossary.md) and interleave its steps across them
 ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)).
 Such a scenario cannot reuse steps today. The loader refuses every `use:` step, which calls a
 reusable component, and every `group:` step, which names a folded section of the report. Both
@@ -91,7 +91,7 @@ We will know this item landed when three observable facts hold:
 - A two-target scenario that calls `use:` or `group:` with valid routing loads cleanly. The load no
   longer fails with `use: is not yet supported when the scenario declares 2 targets`. A missing or
   conflicting target still fails, but on its own terms rather than the construct itself.
-- Neither the *Limits* section nor the `group:` paragraph of [`docs/scenarios.md`](../../docs/scenarios.md)
+- Neither the *Limits* section nor the `group:` paragraph of [`docs/scenarios.md`](../../docs/reference/scenario/README.md)
   lists `use:` or `group:` among the constructs a multi-target scenario refuses.
 
 ## Detailed design
@@ -275,11 +275,11 @@ single-target and multi-target scenarios alike.
 
 ### Docs
 
-- [`docs/scenarios.md`](../../docs/scenarios.md) and its `docs/ja/` mirror:
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and its `docs/ja/` mirror:
   - The step table's `use` row allows `target`.
   - The *Limits* section and the `group:` paragraph drop their refusals.
   - The reuse section gains a two-target example of each row of the table above.
-- [`docs/architecture.md`](../../docs/architecture.md) and `DESIGN.md`, where either describes
+- [`docs/architecture.md`](../../docs/internals/architecture.md) and `DESIGN.md`, where either describes
   component expansion or the target rule.
 - The showcase scenario `cross_platform_app_web.yaml` calls its web sign-in through a component.
 

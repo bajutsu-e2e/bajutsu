@@ -297,4 +297,4 @@ Log:
 - [#2525](https://github.com/bajutsu-e2e/bajutsu/pull/2525) — the wait on an install's broadcasts.
 - [#2519](https://github.com/bajutsu-e2e/bajutsu/issues/2519) — the corrupt system-image download,
   kept separate above.
-- [`docs/drivers.md`](../../docs/drivers.md) — the read-lag contract a backend takes on.
+- [`docs/drivers.md`](../../docs/internals/drivers.md) — the read-lag contract a backend takes on.

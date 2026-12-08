@@ -224,4 +224,4 @@ Log:
 
 - [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action.md): the Action that posts evidence from CI.
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md): masking at the artifact boundary.
-- [`docs/reporting.md`](../../docs/reporting.md): the `manifest.json` schema that the script reads.
+- [`docs/reporting.md`](../../docs/reference/outputs.md): the `manifest.json` schema that the script reads.

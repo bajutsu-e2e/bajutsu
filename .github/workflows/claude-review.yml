@@ -1,9 +1,9 @@
 # Advisory PR code review by Claude Code (BE-0203).
 #
 # This makes Claude Code the automated PR reviewer (replacing GitHub Copilot after a parallel
-# migration; see docs/ai-development.md): Claude Code reviews against *this repository's* contract
+# migration; see docs/contributing/pull-requests.md): Claude Code reviews against *this repository's* contract
 # (.github/claude-review-prompt.md — the three prime directives, the docstring standard, the
-# bilingual-docs rule, the BE-ID lifecycle) and posts inline line-level comments only — no top-level
+# documentation rules, the BE-ID lifecycle) and posts inline line-level comments only — no top-level
 # summary, which would leave stale, contradictory overviews across a PR's several runs — via the
 # action's native inline-comment tool (see the claude_args allowlist below).
 #

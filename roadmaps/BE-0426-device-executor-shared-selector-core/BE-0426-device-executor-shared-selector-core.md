@@ -47,7 +47,7 @@ Adding a new selector rule, such as a new trait or a new fallback, becomes one R
 
 ## Detailed design
 
-**Implementation order.** This item extends the four-item sequence BE-0407 → BE-0408 → BE-0409 → BE-0410. BE-0408 is [Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) ([#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)). The step this item replaces already shipped, as prose rather than as code. It is a new *Porting contract for a device-side resolver* section in [`docs/selectors.md`](../../docs/selectors.md). The section states the field-level selector contract precisely enough for two independent Swift and Kotlin implementations to agree. The contract covers `within`, `idMatches`, the trait derivations, and the duplicate-collapse key. The fixture corpus that Motivation cites backs it.
+**Implementation order.** This item extends the four-item sequence BE-0407 → BE-0408 → BE-0409 → BE-0410. BE-0408 is [Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) ([#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)). The step this item replaces already shipped, as prose rather than as code. It is a new *Porting contract for a device-side resolver* section in [`docs/selectors.md`](../../docs/reference/scenario/selectors.md). The section states the field-level selector contract precisely enough for two independent Swift and Kotlin implementations to agree. The contract covers `within`, `idMatches`, the trait derivations, and the duplicate-collapse key. The fixture corpus that Motivation cites backs it.
 
 This item does not replace an unstarted step. It replaces an already-shipped prose contract, "a port must reproduce this by hand, correctly", with a compiled crate. Neither port then needs to reproduce the contract by hand at all. The item lands as a follow-up to BE-0408, before BE-0409 or BE-0410 write any platform-side matching code. Otherwise both would start hand-porting against a contract that this item intends to make moot.
 
@@ -75,7 +75,7 @@ That translation alone is not enough, for two reasons:
 - `fnmatch.translate` emits an end anchor of `\Z`. `regex` does not recognize it, and offers only `\z`.
 - `fnmatchcase` gets its start anchor from calling `re.match`, not from the pattern itself. `regex`'s own match call is unanchored.
 
-The crate's `idMatches` therefore rewrites the translated pattern's `\Z` to `\z` and wraps the whole pattern in `^(?:…)\z` before compiling. This reproduces the instruction in [`docs/selectors.md`](../../docs/selectors.md): a port must reproduce Python's anchoring for each field. It must not inherit the port language's own default. The anchoring is full for `idMatches` and absent for `labelMatches`.
+The crate's `idMatches` therefore rewrites the translated pattern's `\Z` to `\z` and wraps the whole pattern in `^(?:…)\z` before compiling. This reproduces the instruction in [`docs/selectors.md`](../../docs/reference/scenario/selectors.md): a port must reproduce Python's anchoring for each field. It must not inherit the port language's own default. The anchoring is full for `idMatches` and absent for `labelMatches`.
 
 `labelMatches` carries its own gap that `idMatches` does not. `regex` rejects several constructs that Python's `re` accepts:
 
@@ -262,7 +262,7 @@ Once BE-0409 and BE-0410 exist, the same corpus runs a third time, through each 
 - [ ] Add a Rust CI lane (`cargo test`, `cargo fmt --check`, `clippy`) for `rust/selector-core/`, and
   decide whether `make check` invokes it directly or a separate workflow does.
 - [ ] Update `docs/selectors.md`'s *Porting contract for a device-side resolver* section (and its
-  [Japanese mirror](../../docs/ja/selectors.md)) to state that `find_all`, `resolve_unique`, and
+  [Japanese mirror](../../docs/reference/scenario/selectors.md)) to state that `find_all`, `resolve_unique`, and
   `_collapse_identical_duplicates` come from this crate rather than a hand-written Swift or Kotlin
   port, leaving the *Two divergences a port must keep, not close* section unchanged — those two
   divergences describe `resolvableMatchingIndex`, which this item does not touch. Update BE-0409's
@@ -290,7 +290,7 @@ Once BE-0409 and BE-0410 exist, the same corpus runs a third time, through each 
 [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py),
 [`bajutsu/common/drivers/adb/_functions.py`](../../bajutsu/common/drivers/adb/_functions.py),
 [`BajutsuKit/Sources/BajutsuRunner/PositionPath.swift`](../../BajutsuKit/Sources/BajutsuRunner/PositionPath.swift),
-[`docs/selectors.md`](../../docs/selectors.md),
+[`docs/selectors.md`](../../docs/reference/scenario/selectors.md),
 [`tests/fixtures/be0408/`](../../tests/fixtures/be0408/),
 [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py),
 [UniFFI](https://mozilla.github.io/uniffi-rs/)

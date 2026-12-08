@@ -278,7 +278,7 @@ driver conformance suite
 
 1. **領域の枠と、切り取られていないかの判定**
 
-   [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py)
+   [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py)
    に、領域の枠（ビューポート、または `within` コンテナの frame）を返すヘルパと、スクロール軸上で
    切り取られていない要素を判定する述語を加えます。どちらもループがすでに保持している要素の一覧上の
    純粋関数として書き、高速なゲートが実機なしで検査できるようにします。
@@ -327,7 +327,7 @@ driver conformance suite
 
 8. **テスト**
 
-   [`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py) の `FakeDriver` 上で、次を網羅します。
+   [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake) の `FakeDriver` 上で、次を網羅します。
    ふつうの停止したリストが、切り取られた要素がないという条件で即座に失敗すること。切り取られた要素
    だけを持つ領域が `maxScrolls` までスクロールし、区別されたメッセージで失敗すること。同じ領域が、
    描画された画面の変化が止まれば即座に終わり、その画面が変化し続けるあいだは末尾と報告されないこと。
@@ -338,9 +338,9 @@ driver conformance suite
 
 9. **ドキュメント**
 
-   [`docs/scenarios.md`](../../docs/scenarios.md) とその日本語版に、領域の動きを観測できなかったときに
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) とその日本語版に、領域の動きを観測できなかったときに
    `scroll` が何を報告するのかを書き、失敗を読んだ作成者がリストが終わったという主張と読まないように
-   します。重なりの要求は、[`docs/architecture.md`](../../docs/architecture.md) とその日本語版の driver
+   します。重なりの要求は、[`docs/architecture.md`](../../docs/internals/architecture.md) とその日本語版の driver
    conformance の節に記録します。これが `Driver` の契約の一部になるからです。
 
 ### プライムディレクティブの遵守
@@ -465,11 +465,11 @@ driver conformance suite
 
 ## 参考
 
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py)：本項目が変えるループ、要素の比較、ステップの割合です。
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：`Driver` インタフェース、`ViewportProvider`、判定が使う frame のヘルパです。
-- [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)：切り取られた frame と読み取り遅延で 2 つの欠陥を露出させた Android バックエンドです。
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py)：本項目が変えるループ、要素の比較、ステップの割合です。
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：`Driver` インタフェース、`ViewportProvider`、判定が使う frame のヘルパです。
+- [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)：切り取られた frame と読み取り遅延で 2 つの欠陥を露出させた Android バックエンドです。
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py)：重なりの検査が加わる共有のスクロールケースです。
-- [`docs/scenarios.md`](../../docs/scenarios.md)：`scroll` アクションの作成者向けドキュメントです。
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md)：`scroll` アクションの作成者向けドキュメントです。
 - [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md)：本項目が修理する `scroll` アクションです。
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)：driver の契約を検査可能な性質に変える suite です。
 - [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse-ja.md)：新しい判定も保つ、取得済みツリーの再利用です。

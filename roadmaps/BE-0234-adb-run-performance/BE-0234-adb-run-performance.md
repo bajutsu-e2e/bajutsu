@@ -31,8 +31,8 @@ still fail fast. No LLM enters the `run` path.
 ## Motivation
 
 The slowness is not in *acting* on the device. It is in *reading* the device. Every screen read on
-the adb backend (`AdbDriver.query()`, [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py))
-shells out to `adb exec-out uiautomator dump /dev/tty` ([`dump_cmd`](../../bajutsu/adb.py)). That
+the adb backend (`AdbDriver.query()`, [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb))
+shells out to `adb exec-out uiautomator dump /dev/tty` (`dump_cmd`). That
 command carries a large **fixed per-invocation cost**.
 
 The measurements come from a local arm64 emulator (API 34) on the launcher screen, a small tree of
@@ -45,7 +45,7 @@ about 12 KB.
 | dump to a device file, then `cat` it | ≈ 2.4–2.5 s (no improvement) |
 | `adb shell input tap` (the tap itself) | ≈ 0.07 s |
 | bare adb round-trip (`getprop`) | ≈ 0.04 s |
-| iOS `idb describe-all` (reference, repo's own figure, [`waits.py`](../../bajutsu/orchestrator/waits.py)) | ≈ 0.1–0.3 s |
+| iOS `idb describe-all` (reference, repo's own figure, [`waits.py`](../../bajutsu/common/orchestrator/waits)) | ≈ 0.1–0.3 s |
 
 Two facts follow from these numbers.
 
@@ -57,7 +57,7 @@ Two facts follow from these numbers.
   read. An adb read takes ≈ 2.4 s against ≈ 0.1–0.3 s for an idb read, a 10–20× gap per read.
 
 The number of reads in a step amplifies that per-read cost. The runner
-([`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py)) reads as follows.
+([`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)) reads as follows.
 
 - `after = active_driver.query()` runs **unconditionally at the end of every step**, whether or not
   the result is used. The result feeds `screenChanged`, `extract`, and element-bearing captures, and
@@ -103,8 +103,8 @@ The description of unit 4 stays here for continuity. The follow-up item is where
 The work is phased. The cheap, self-contained wins land first and de-risk the measurement. The
 architectural change lands last, behind a fallback.
 
-The work touches the adb Driver ([`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)) and the
-shared runner ([`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py)). For unit 3 it
+The work touches the adb Driver ([`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)) and the
+shared runner ([`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)). For unit 3 it
 also adds a resident-server dependency. It changes no shared scenario and adds no LLM to any path.
 
 Each unit is proven against the driver conformance suite
@@ -122,20 +122,20 @@ and after per-step timings are recorded on device.
 
 2. **Stop reading the screen when the result is unused (runner, low risk).** Make the
    `after = active_driver.query()` at the end of each step
-   ([`loop.py`](../../bajutsu/orchestrator/loop.py)) **lazy/conditional**. Compute it only when
+   ([`loop.py`](../../bajutsu/common/orchestrator/loop)) **lazy/conditional**. Compute it only when
    something consumes it: the scenario `wants_screen_changed`, the step has an `extract`, or a fired
    capture needs `elements`. A plain `tap` or `assert` step with none of these skips the read
    entirely, which removes ~2.4 s per step. This is a pure removal of a redundant read. It changes no
    condition wait, so determinism is untouched.
 
    The `before` read gets a *stronger* treatment. A `screenChanged` capture rule is not step-scoped.
-   `_rule_fires` in [`evidence_rules.py`](../../bajutsu/orchestrator/evidence_rules.py) keys only off
+   `_rule_fires` in [`evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py) keys only off
    the `screen_changed` boolean, not the step's kind or id. Once a scenario `wants_screen_changed`,
    every step's `before` is genuinely needed, and no per-step condition can gate it.
 
    Nothing actuates the device between one step's end-of-step `after`
-   ([`loop.py`](../../bajutsu/orchestrator/loop.py):449) and the next step's `before`
-   ([`loop.py`](../../bajutsu/orchestrator/loop.py):417). Both observe *identical* device state. The
+   ([`loop.py`](../../bajutsu/common/orchestrator/loop):449) and the next step's `before`
+   ([`loop.py`](../../bajutsu/common/orchestrator/loop):417). Both observe *identical* device state. The
    change therefore does not gate `before`. It **reuses the previous step's `after` as this step's
    `before`**. The `before` read drops to (near) zero across the whole scenario, instead of being
    conditioned per step. Only the first step, which has no prior `after`, still reads once.
@@ -144,7 +144,7 @@ and after per-step timings are recorded on device.
    there, since an idb read is already cheap.
 
 3. **Tune `_settle` for a slow read (adb, low risk).** The settle constants in the adb driver
-   (`_SETTLE_POLL_S = 0.05`, `_SETTLE_MAX_POLLS = 3`, [`adb.py`](../../bajutsu/drivers/adb.py)) were
+   (`_SETTLE_POLL_S = 0.05`, `_SETTLE_MAX_POLLS = 3`, [`adb.py`](../../bajutsu/common/drivers/adb)) were
    inherited from idb. On idb a read is cheap, and the poll interval dominates. On adb the read
    itself takes ~2.4 s, so the poll interval is irrelevant. The real lever is the *number* of settle
    reads.
@@ -154,8 +154,8 @@ and after per-step timings are recorded on device.
    moving" semantics stay intact: it is still a condition wait, with no fixed sleep.
 
    Fold in the other stray reads too. These are the `screen_size_from_elements(driver.query())`
-   calls in [`gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py),
-   [`alerts.py`](../../bajutsu/alerts.py), and [`crawl.py`](../../bajutsu/crawl.py). Reuse the screen
+   calls in [`gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py),
+   [`alerts.py`](../../bajutsu/common/agents/alerts), and [`crawl.py`](../../bajutsu/crawl). Reuse the screen
    extent from an already-read tree wherever one is available.
 
 4. **Replace per-dump startup with a resident UI Automator server (adb, the real fix).** Units 2–3
@@ -242,7 +242,7 @@ and after per-step timings are recorded on device.
 [BE-0233 — adb clipboard on-device fidelity](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
 [BE-0208 — Android on-device e2e in CI](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md),
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py),
-[`bajutsu/adb.py`](../../bajutsu/adb.py),
-[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py),
-[`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb),
+`bajutsu/adb.py`,
+[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop),
+[`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)

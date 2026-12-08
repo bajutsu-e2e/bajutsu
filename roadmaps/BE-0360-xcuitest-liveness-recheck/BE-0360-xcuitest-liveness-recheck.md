@@ -16,7 +16,7 @@
 
 ## Introduction
 
-Bajutsu drives an iOS Simulator through a resident test runner. The runner is an XCUITest process that `xcodebuild test-without-building` starts on the device. It serves the [driver](../../docs/glossary.md#driver-backend-actuator-platform)'s requests over a loopback HTTP port.
+Bajutsu drives an iOS Simulator through a resident test runner. The runner is an XCUITest process that `xcodebuild test-without-building` starts on the device. It serves the [driver](../../docs/reference/glossary.md)'s requests over a loopback HTTP port.
 
 When the runner crashes in the middle of a scenario, the driver does not fail the run outright. It waits up to 60 seconds for the runner to answer on its port again. If the runner comes back, the driver re-issues the call.
 

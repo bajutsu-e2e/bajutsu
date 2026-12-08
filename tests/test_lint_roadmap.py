@@ -196,10 +196,10 @@ def test_docs_dangling_link_reported_not_fixed(tmp_path: Path) -> None:
 
 
 def test_top_level_readme_and_claude_md_covered(tmp_path: Path) -> None:
-    # The repo-root README.md / README.ja.md / AGENTS.md link to items too, with no leading ``../``.
+    # The repo-root README.md / AGENTS.md link to items too, with no leading ``../``.
     roadmap = tmp_path / "roadmaps"
     _write_item(roadmap, "BE-9002-target")
-    for name in ("README.md", "README.ja.md", "AGENTS.md"):
+    for name in ("README.md", "AGENTS.md"):
         _write_doc(
             tmp_path,
             name,
@@ -207,9 +207,9 @@ def test_top_level_readme_and_claude_md_covered(tmp_path: Path) -> None:
         )
 
     broken = lr.docs_broken_links(roadmap)
-    assert {b.source.name for b in broken} == {"README.md", "README.ja.md", "AGENTS.md"}
+    assert {b.source.name for b in broken} == {"README.md", "AGENTS.md"}
     assert all(b.suggestion == "roadmaps/BE-9002-target/BE-9002-target.md" for b in broken)
-    assert lr.fix_links(roadmap) == 3
+    assert lr.fix_links(roadmap) == 2
 
 
 def test_generated_dashboard_page_is_excluded_from_the_docs_scan(tmp_path: Path) -> None:
@@ -229,3 +229,29 @@ def test_generated_dashboard_page_is_excluded_from_the_docs_scan(tmp_path: Path)
         "roadmaps/BE-9002-target/BE-9002-target.md)\n",
     )
     assert lr.docs_broken_links(roadmap) == []
+
+
+def test_dead_repository_link_is_reported_with_its_line(tmp_path: Path) -> None:
+    roadmap = tmp_path / "roadmaps"
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "concepts.md").touch()
+    body = "See [concepts](../../docs/concepts.md#x) and [gone](../../docs/gone.md).\n"
+    _write_item(roadmap, "BE-0001-alpha", body=body)
+    problems = lr.dead_repo_links(roadmap)
+    assert len(problems) == 1
+    assert "BE-0001-alpha.md:10:" in problems[0]
+    assert "'../../docs/gone.md'" in problems[0]
+
+
+def test_link_shaped_text_inside_code_is_not_a_link(tmp_path: Path) -> None:
+    roadmap = tmp_path / "roadmaps"
+    body = "Write `[text](../{name}.md)` as a link.\n\n```\n[a](../missing.md)\n```\n"
+    _write_item(roadmap, "BE-0001-alpha", body=body)
+    assert lr.dead_repo_links(roadmap) == []
+
+
+def test_external_and_fragment_links_are_not_checked(tmp_path: Path) -> None:
+    roadmap = tmp_path / "roadmaps"
+    body = "[a](https://example.com/x.md) [b](#section) [c](mailto:a@example.com)\n"
+    _write_item(roadmap, "BE-0001-alpha", body=body)
+    assert lr.dead_repo_links(roadmap) == []

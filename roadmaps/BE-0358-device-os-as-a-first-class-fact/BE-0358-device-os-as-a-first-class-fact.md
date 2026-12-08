@@ -42,7 +42,7 @@ Consider two runs of one scenario file, unedited between them, on two Simulators
 | `20260812-013907` | iOS 18.6 | pass | `sha256:c6b97d3d1…` |
 | `20260812-014335` | iOS 26.5 | fail | `sha256:c6b97d3d1…` |
 
-Feeding both manifests to [`longitudinal`](../../bajutsu/analysis/audit.py) reports:
+Feeding both manifests to [`longitudinal`](../../bajutsu/analysis/audit) reports:
 
 ```
 flaky          runs=2 passed=1  native alert can be tapped
@@ -64,7 +64,7 @@ presented as a flake sends the team hunting a race that does not exist. The real
 scenario does not work on that OS, is the one thing the report does not say.
 
 The hosted surface has the same problem. `rank_flakiness` in
-[`flakiness.py`](../../bajutsu/serve/flakiness.py) groups on `scenario_hash` alone. A fleet that
+`flakiness.py` groups on `scenario_hash` alone. A fleet that
 runs one suite across a device matrix therefore scores every genuine OS difference as flakiness,
 and running a suite across a device matrix is the case a fleet exists for.
 
@@ -89,7 +89,7 @@ platform (`ios` / `android`), `major`, `minor`, and the raw label it came from. 
 label that `runtime_label` already produces (`"iOS 18.6"`, `"Android 14"`).
 
 The parser is pure and needs no device, so it is unit-testable on the fast gate. It lives beside
-[`device_id.py`](../../bajutsu/device_id.py), the existing home for small device-identity helpers.
+`device_id.py`, the existing home for small device-identity helpers.
 
 **An unrecognized or absent label parses to `None`, not to a guess.** The web backend and the
 WebDriver grid both return an empty device catalog today, so absence is a normal state, and every
@@ -302,12 +302,12 @@ Both fixes belong in their own items.
   the one shipped place an installed OS version influences anything — worker *routing*, by an
   `iosNN` token derived from the device catalog, deliberately walled off from the verdict. Its
   regex over the same label is the closest thing to a parser today.
-- [`bajutsu/analysis/audit.py`](../../bajutsu/analysis/audit.py): `longitudinal` and
+- [`bajutsu/analysis/audit.py`](../../bajutsu/analysis/audit): `longitudinal` and
   `classify_stability` — the grouping this item extends and the rule it does not touch.
-- [`bajutsu/serve/flakiness.py`](../../bajutsu/serve/flakiness.py): `rank_flakiness` — the hosted twin
+- `bajutsu/serve/flakiness.py`: `rank_flakiness` — the hosted twin
   of that grouping, per run where the file-backed one is per scenario.
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py): `runtime_label` and `device_catalog` — where the
-  label this item parses is produced; [`bajutsu/adb.py`](../../bajutsu/adb.py) holds the Android
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl): `runtime_label` and `device_catalog` — where the
+  label this item parses is produced; `bajutsu/adb.py` holds the Android
   counterpart.
-- [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py): where the label is stamped onto the
+- [`bajutsu/runner/pool.py`](../../bajutsu/common/runner/pool.py): where the label is stamped onto the
   `Lease`, and therefore where the driver attribute is set.

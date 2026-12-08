@@ -16,7 +16,7 @@
 
 ## Introduction
 
-A [scenario](../../docs/glossary.md#scenario-authoring) can put text on the clipboard but cannot
+A [scenario](../../docs/reference/glossary.md) can put text on the clipboard but cannot
 paste it. `setClipboard` seeds the clipboard, and `copy` copies a field's selection to it. The only
 way to observe either is the `clipboard` assertion, which reads the device clipboard from outside the
 app. No step inserts the clipboard into a field, so the flow that motivated `setClipboard` stays out
@@ -181,4 +181,4 @@ comes first in the file.
   — `setClipboard` and the `clipboard` assertion.
 - [BE-0369 — The paste-consent prompt](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md)
   — the iOS prompt the edit-menu paste can raise, answered through the `paste` system-alert entry.
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the step reference.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the step reference.

@@ -78,7 +78,7 @@ TipKit だけのものかどうかを確かめきれませんでした。そし�
 分かれます。
 
 1. **ドライバで領域と tip のコンテナを組み合わせる。**
-   [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) の
+   [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) の
    `dismiss_blocking_tip()` は現在、`PopoverDismissRegion` があれば tip が出ていると判断しています。
    これを改め、`PopoverDismissRegion` と `TipView` の両方があるときにだけ tip と判断し、領域しか
    ないときはタップもエラーもなしに `False` を返します。
@@ -122,13 +122,13 @@ TipKit だけのものかどうかを確かめきれませんでした。そし�
    [`tests/test_xcuitest.py`](../../tests/test_xcuitest.py) です。両方のノードを含むツリーでは
    これまでどおり閉じること、領域しかないツリーでは閉じずタップも発行しないこと、呼び出し元の
    ツリーによる早期判定が領域だけのツリーを問い合わせなしで除外することを確かめます。
-   [`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py) の fake ドライバは、iOS の識別子を
+   [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake) の fake ドライバは、iOS の識別子を
    自前で持たずテストがツリーに入れた識別子を受け取る作りなので、コンテナ用の識別子を受け取る口を
    1 つ増やします。[`tests/orchestrator/test_tipkit_guard.py`](../../tests/orchestrator/test_tipkit_guard.py)
    の orchestrator 側のテストは、その両方を渡すようにします。
 
 4. **ドキュメントを修正し、手がかりにすべき条件を明示する。**
-   [`docs/scenarios.md`](../../docs/scenarios.md) は TipKit の tip を、アプリがセレクタを与えられ
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) は TipKit の tip を、アプリがセレクタを与えられ
    ないフレームワーク所有の popover であり、`interrupts` のエントリでは名指しできないものと説明して
    います。この説明は、本提案にとって見過ごせない形で誤っています。tip のノードは安定した識別子を
    持っており、`interrupts` のエントリで名指しできます。そして領域だけを手がかりにしたエントリこそ、
@@ -136,7 +136,7 @@ TipKit だけのものかどうかを確かめきれませんでした。そし�
    あるのはシナリオごとに同じ回避策を手で書かずに済ませるためであり、あえて手で書く作者は
    `PopoverDismissRegion` ではなく `TipView` を手がかりにします。同じ修正を `docs/ja/scenarios.md`
    にも反映し、ガードを 1 行で説明する
-   [`docs/architecture.md`](../../docs/architecture.md) とその日本語版も、領域だけを手がかりとして
+   [`docs/architecture.md`](../../docs/internals/architecture.md) とその日本語版も、領域だけを手がかりとして
    挙げている記述を直します。
 
 ## 検討した代替案
@@ -213,7 +213,7 @@ settle を使い、ダイアログが出ている間ツリーを取得し続け�
   絞り込む対象のガードであり、本提案が実施する追加作業の出どころ。
 - [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) —
   tip の条件を手で書くときに使う `interrupts` のハンドラ。
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：TipKit の識別子が
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：TipKit の識別子が
   `bajutsu/` 配下で現れる唯一のファイル。
 - [`demos/showcase/scenarios/tipkit.yaml`](../../demos/showcase/scenarios/tipkit.yaml)：ガードの
   実機シナリオ。

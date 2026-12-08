@@ -15,13 +15,13 @@
 
 ## Introduction
 
-[`docs/getting-started.md`](../../docs/getting-started.md) calls itself "the tutorial" for Bajutsu.
+[`docs/getting-started.md`](../../docs/start/quickstart.md) calls itself "the tutorial" for Bajutsu.
 Its Steps 4 through 6 build the showcase app, run a scenario on a Simulator, and read the report.
 They require macOS, Xcode, and the idb backend. Anyone without a Mac completes only half the
 tutorial and never reaches a finished `run`.
 
 This proposal adds a tutorial track that completes the same install → scenario → run → report loop.
-The track uses the web (Playwright) [backend](../../docs/glossary.md#driver-backend-actuator-platform)
+The track uses the web (Playwright) [backend](../../docs/reference/glossary.md)
 alone, which already runs deterministically on Linux.
 
 ## Motivation
@@ -58,7 +58,7 @@ proposal's own drafting environment among them).
    a non-Mac reader at this track. The pointer ideally comes before the Xcode-first track, not
    after, so the platform-agnostic path is not presented as a fallback.
 4. **Bilingual pass.** The `docs/ja/` mirror, written as natural Japanese per the
-   [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) skill.
+   [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) skill.
 
 This tutorial track should draw its vocabulary from the "glossary and documentation structure
 review" proposal (a sibling item drafted alongside this one). It should not phrase `backend` /
@@ -94,13 +94,13 @@ introducing yet another ad hoc phrasing of the same terms.
 
 - [#860](https://github.com/bajutsu-e2e/bajutsu/pull/860) — Added the web track as a new self-contained page (`docs/getting-started-web.md` +
   `docs/ja/` mirror): the same install → scenario → run → report loop against the Playwright backend,
-  no Mac required. Cross-linked from `docs/overview.md`, `docs/index.md`, `README.md` (Setup / Demos),
+  no Mac required. Cross-linked from `docs/overview.md`, `docs/README.md`, `README.md` (Setup / Demos),
   the iOS `getting-started.md`, and `mkdocs.yml` nav — in both languages.
 
 ## References
 
-- [`docs/getting-started.md`](../../docs/getting-started.md) — the tutorial this proposal extends
+- [`docs/getting-started.md`](../../docs/start/quickstart.md) — the tutorial this proposal extends
 - [`demos/web/README.md`](../../demos/web/README.md) — the runnable content this tutorial packages as a walkthrough
-- [`docs/multi-platform.md`](../../docs/multi-platform.md) — the platform-agnostic architecture this tutorial demonstrates
+- [`docs/multi-platform.md`](../../docs/reference/platform-support.md) — the platform-agnostic architecture this tutorial demonstrates
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) — the Playwright backend this track drives
 - "glossary and documentation structure review" (sibling proposal drafted alongside this one) — the vocabulary this tutorial should reuse rather than re-phrase

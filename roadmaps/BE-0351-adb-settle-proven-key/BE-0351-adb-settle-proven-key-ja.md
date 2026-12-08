@@ -299,4 +299,4 @@ channel は本番の経路であり、今回診断したフレークが走って
 - [BE-0345](../BE-0345-actuation-record/BE-0345-actuation-record-ja.md) — この診断を、ログ
   レベルを上げなくても可能にした actuation record（`manifest.json`の frame・`via`・
   `accepted`）。
-- [`docs/ja/evidence.md`](../../docs/ja/evidence.md) — `rawTree`種別が加わる証跡サブシステム。
+- [`docs/ja/evidence.md`](../../docs/guides/evidence.md) — `rawTree`種別が加わる証跡サブシステム。

@@ -19,10 +19,8 @@ allocates the id when the PR merges).
 
 ## Prime directives (these bound every line you write)
 
-Re-read [`AGENTS.md`](../../../AGENTS.md) and the source of truth it names before you touch code.
-[`DESIGN.md`](../../../DESIGN.md) runs to 54K, so reach into it in stages
-(`make repo-map ARGS="--headings DESIGN.md"`, then the sections your item cites) rather than loading
-it whole — the three directives are restated below in full so the common case needs no such read.
+Re-read [`AGENTS.md`](../../../AGENTS.md) before you touch code, then the `docs/internals/` page
+its table names for your area. The three directives are restated below in full.
 The implementation must honor them,
 and you must stop and flag — not silently work around — anything that brushes a boundary:
 
@@ -172,8 +170,8 @@ Don't start typing from the title. Build the real picture first:
 - Open **every file the proposal links** (proposals here reference their touch-points
   heavily) and read the surrounding code, so your change matches what exists.
 - Check what already exists, so you neither rebuild something shipped nor assume something
-  absent. `make repo-map ARGS="--headings docs/architecture.md"` names the groups under
-  **Implemented**; read the one covering your area rather than the whole section.
+  absent. `make repo-map ARGS="--docs --grep <word>"` finds the page that documents the area, and
+  `make repo-map ARGS="--code --grep <word>"` finds the module.
 - **Check dependencies.** If the References / design lean on another BE item, verify that
   item's status with `make roadmap-find ARGS="--id BE-NNNN"`, which answers in one row instead
   of opening the item. A prerequisite still at `Status: Approved` is a blocker — surface it and
@@ -194,7 +192,8 @@ the main thread. Draft the implementation strategy with the `Plan` agent.
 
 ### 4. Set up a focused workspace
 
-Follow the parallel-work rules ([`docs/ai-development.md`](../../../docs/ai-development.md)):
+Follow the parallel-work rules
+([`docs/contributing/git-workflow.md`](../../../docs/contributing/git-workflow.md)):
 
 - **One topic per branch.** If you're on `main`, branch off the *latest* origin first:
   `git fetch origin && git switch -c claude/be-NNNN-<slug> origin/main`. If the session is
@@ -246,12 +245,12 @@ Build to the Detailed design, matching the codebase's grain:
   the code that renders it; deleting the last model call leaves a usage ledger dead. Name such
   fallout in the plan rather than silently widening the change or silently skipping it — "stay in
   your lane" bounds the *feature*, not the change's own consequences.
-- **Docs are bilingual.** If you change a *documented* behavior, update `docs/` **and** its
-  `docs/ja/` mirror. The documented surface is usually wider than the design's list, so grep
-  `docs/` for the behavior's own vocabulary (the flag, the field, the error text) to find every page
-  now asserting something false, rather than trusting the item to have enumerated them. Write the Japanese side under the
-  [`japanese-document-writing`](../japanese-document-writing/SKILL.md) skill — natural Japanese, not
-  a literal rendering of the English.
+- **Docs change with the behavior.** If you change a *documented* behavior, update the page that
+  states it in the same change, under [`docs/AGENTS.md`](../../../docs/AGENTS.md): rewrite the
+  existing sentence or table row, never append a note. The documented surface is usually wider than
+  the design's list, so grep `docs/` for the behavior's own vocabulary (the flag, the field, the
+  error text) to find every page now asserting something false. After changing a scenario or
+  config model, a CLI option, or a driver capability, run `make docs-reference`.
 
 **Check in with `be-progress-tracker` after finishing each unit of the step 5 plan — strictly, one
 unit at a time, not one checkpoint for the whole step.** This is the granularity the plan exists
@@ -303,7 +302,7 @@ several units across several PRs — BE-0365, BE-0339, and BE-0381 each did:
   **In progress**. The convention and two worked examples,
   [BE-0407](../../../roadmaps/BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)
   and [BE-0234](../../../roadmaps/BE-0234-adb-run-performance/BE-0234-adb-run-performance.md), are in
-  [`docs/ai-development.md`](../../../docs/ai-development.md#roadmap-items-be-ids-strict).
+  [`docs/contributing/roadmap-items.md`](../../../docs/contributing/roadmap-items.md).
 - **Units remain unticked** — leave `Status` at **In progress** (promote it from `Approved` to that
   if it was still a proposal). Announcing `Implemented` while units 4 and 5 are open misreports the
   item on the [roadmap dashboard](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html), which
@@ -433,9 +432,9 @@ rather than a repeat of your investigation.
 
 ## References
 
-- [`AGENTS.md`](../../../AGENTS.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime
+- [`AGENTS.md`](../../../AGENTS.md) · [`docs/concepts.md`](../../../docs/concepts.md) — the prime
   directives every change must honor.
-- [`docs/ai-development.md`](../../../docs/ai-development.md) — parallel-work rules, the
+- [`docs/contributing/README.md`](../../../docs/contributing/README.md) — parallel-work rules, the
   gate, and the strict BE-ID lifecycle (Status ⇒ dashboard bucket, flat one-directory layout, permanent IDs).
 - [`roadmaps/README.md`](../../../roadmaps/README.md) — how to add a roadmap item and the per-item format.
 - [`pr-followup`](../pr-followup/SKILL.md) — the skill steps 11–12 loop over: after this skill
