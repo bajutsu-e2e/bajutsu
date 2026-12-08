@@ -54,6 +54,12 @@ def test_run_flag_surface_is_fully_classified() -> None:
         # --log-level picks the iOS deviceLog's `log stream --level`. Serve's run request has no
         # field for it yet, so a hosted run captures at the default, info.
         "log_level",
+        # --maestro (BE-0567) is a command-line migration path: serve lists and edits Bajutsu
+        # scenarios, and `--maestro-dump` turns a flow into one.
+        "maestro",
+        "maestro_dump",
+        "maestro_timeout",
+        "maestro_while_max",
     }
     pass_through = {
         "backend",

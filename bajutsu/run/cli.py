@@ -169,6 +169,7 @@ from bajutsu.run.device_matrix import (
 )
 from bajutsu.run.device_matrix import plan as plan_device_matrix
 from bajutsu.run.extras import websocket_problem
+from bajutsu.run.maestro_source import MaestroRun, maestro_run_or_exit
 from bajutsu.run.pool_demand import pool_demand
 from bajutsu.run.step_gate import PromptStepGate
 
@@ -337,7 +338,7 @@ def _scenario_files(
 
 
 def _expand_file(
-    path: Path, root: Path, *, config_dir: ConfigDir = NO_CONFIG
+    path: Path, root: Path, *, config_dir: ConfigDir = NO_CONFIG, text: str | None = None
 ) -> tuple[list[Scenario], str | None, dict[str, ScenarioPlanSource]]:
     """Load one scenario file and expand its component and data refs.
 
@@ -354,7 +355,7 @@ def _expand_file(
     count, so the guard above would not catch it, and every row would otherwise share one
     unsubstituted template — showing none of them what actually ran.
     """
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8") if text is None else text
     scenario_file = load_scenario_file(text)
     scenarios = scenario_file.scenarios
     raw_sources = scenario_sources(text)
@@ -463,6 +464,32 @@ def _resolve_config_and_engines(
     return loaded, eff, config_source, engines
 
 
+def _maestro_or_dump(
+    flow_run: MaestroRun | None,
+    scenario: list[str] | None,
+    *,
+    dump: bool,
+    config: str,
+    target_name: str,
+    offline: bool,
+    require_pinned: bool,
+) -> tuple[MaestroRun | None, list[str] | None, str]:
+    """The `--maestro` run, the scenario list it loads, and the primary target.
+
+    A given flow stands in as the scenario list (BE-0567).
+
+    Raises:
+        typer.Exit: `--maestro-dump` printed the translation, so nothing runs.
+    """
+    if flow_run is None:
+        return None, scenario, _resolve_primary_target(target_name, scenario or [])
+    if dump:
+        loaded = _load_config_with_source(config, offline=offline, require_pinned=require_pinned)
+        typer.echo(flow_run.translate(_effective_for(loaded, target_name)), nl=False)
+        raise typer.Exit(0)
+    return flow_run, [str(flow_run.flow)], target_name
+
+
 def _resolve_secrets(effs: Iterable[Effective]) -> tuple[dict[str, str], list[str]]:
     """Resolve declared secrets from the environment into ${secrets.X} bindings and mask values.
 
@@ -491,7 +518,12 @@ def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) ->
 
 
 def _load_scenarios(
-    eff: Effective, scenario: list[str], target_name: str, *, config_dir: Path
+    eff: Effective,
+    scenario: list[str],
+    target_name: str,
+    *,
+    config_dir: Path,
+    maestro: MaestroRun | None = None,
 ) -> tuple[list[Scenario], str | None, str, list[Path], dict[str, ScenarioPlanSource]]:
     """Load and fully expand the run's scenarios: the `--scenario` files, or the target's dir.
 
@@ -511,7 +543,14 @@ def _load_scenarios(
     # rather than let one file's source silently attach to the other file's scenario.
     ambiguous: set[str] = set()
     for path in files:
-        expanded, file_desc, file_plan_sources = _expand_file(path, root, config_dir=config_dir)
+        # A Maestro flow stands in for its own file: refs, baselines, and the report keep its path,
+        # and only the text loaded from it is the translation (BE-0567).
+        expanded, file_desc, file_plan_sources = _expand_file(
+            path,
+            root,
+            config_dir=config_dir,
+            text=None if maestro is None else maestro.translate(eff),
+        )
         scenarios.extend(expanded)
         ambiguous.update(file_plan_sources.keys() & plan_sources.keys())
         plan_sources.update(file_plan_sources)
@@ -3304,6 +3343,16 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
     worker_file = params["worker_config"]
     worker = _load_device_worker_or_exit(Path(worker_file) if worker_file else None)
     files = list(params["scenario"] or [])
+    flow_run = maestro_run_or_exit(
+        Path(params["maestro"]) if params.get("maestro") else None,
+        dump=bool(params.get("maestro_dump")),
+        timeout=params.get("maestro_timeout"),
+        while_max=params.get("maestro_while_max"),
+        target_name=params["target_name"],
+        scenario=files,
+    )
+    if flow_run is not None:
+        files = [str(flow_run.flow)]
     explicit = bool(params["target_name"])
     primary = _resolve_primary_target(params["target_name"], files)
     erase = params["erase"]
@@ -3319,7 +3368,9 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
             browsers=params["browsers"],
             kind=params["kind"],
         )
-        scenarios, *_rest = _load_scenarios(eff, files, target, config_dir=loaded.path.parent)
+        scenarios, *_rest = _load_scenarios(
+            eff, files, target, config_dir=loaded.path.parent, maestro=flow_run
+        )
         selected = _filter_scenarios(scenarios, params["tag"], params["exclude"], erase)
         return loaded, eff, selected
 
@@ -3399,6 +3450,35 @@ def run_body(
                 "run only these *.yaml (repeat --scenario to run several in one process, sharing "
                 "one warm runner); overrides the target's configured scenarios dir"
             ),
+        ),
+    ] = None,
+    maestro: Annotated[
+        Path | None,
+        typer.Option(
+            "--maestro",
+            help="run a Maestro flow file, translated deterministically into a scenario "
+            "(BE-0567). Needs --target. A command with no faithful translation stops the run "
+            "before any device starts",
+        ),
+    ] = None,
+    maestro_dump: bool = typer.Option(
+        False,
+        "--maestro-dump",
+        help="print the scenario --maestro translates to, as YAML, and exit without running",
+    ),
+    maestro_timeout: Annotated[
+        float | None,
+        typer.Option(
+            "--maestro-timeout",
+            help="seconds each translated auto-wait lasts (default: 7, Maestro's documented wait)",
+        ),
+    ] = None,
+    maestro_while_max: Annotated[
+        int | None,
+        typer.Option(
+            "--maestro-while-max",
+            help="iteration bound for a translated `repeat` with `while`; such a loop is still "
+            "refused until the bounded `while` step (BE-0566) exists",
         ),
     ] = None,
     backend: str = typer.Option(
@@ -3641,9 +3721,24 @@ def run_body(
     # the primary target is resolved first, from the flag or from the `--scenario` files themselves;
     # everything below — the config load, the pool, the evidence dirs — is unchanged once it has one.
     explicit_target = bool(target_name)
+    flow_run, scenario, target_name = _maestro_or_dump(
+        maestro_run_or_exit(
+            maestro,
+            dump=maestro_dump,
+            timeout=maestro_timeout,
+            while_max=maestro_while_max,
+            target_name=target_name,
+            scenario=scenario or [],
+        ),
+        scenario,
+        dump=maestro_dump,
+        config=config,
+        target_name=target_name,
+        offline=config_offline,
+        require_pinned=require_pinned_config,
+    )
     worker = _load_device_worker_or_exit(worker_config)
     _reject_url_udid(udid)
-    target_name = _resolve_primary_target(target_name, scenario or [])
 
     def load_under(
         primary: str,
@@ -3671,7 +3766,7 @@ def run_body(
             kind=kind,
         )
         scenarios, description, source_name, files, plan_sources = _load_scenarios(
-            eff, scenario or [], primary, config_dir=loaded.path.parent
+            eff, scenario or [], primary, config_dir=loaded.path.parent, maestro=flow_run
         )
         scenarios = _filter_scenarios(
             scenarios,

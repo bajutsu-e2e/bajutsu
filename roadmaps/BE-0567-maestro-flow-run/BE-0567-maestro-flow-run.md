@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0567](BE-0567-maestro-flow-run.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0567") |
+| Implementing PR | [#2824](https://github.com/bajutsu-e2e/bajutsu/pull/2824) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -187,14 +188,34 @@ Mobile forms get translation checks plus the existing iOS and Android lanes.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Re-verify the command inventory against the official reference and fix the denominator.
-- [ ] Flow reader: the config header, the command list, and `runFlow` includes, into an intermediate model.
-- [ ] Translator: selectors and actions, waits and flow control, plus the report.
-- [ ] Entry points: `bajutsu run --maestro`, `--maestro-dump`, `--maestro-timeout`, and `--maestro-while-max`.
-- [ ] Idempotency tests: byte-identical double translation and dump round trip.
-- [ ] Compatibility corpus, `make maestro-compat`, the floors file, and the gate step.
-- [ ] Web corpus subset that runs end to end under Playwright in the gate.
-- [ ] Documentation in `docs/cli.md` and the `docs/ja/` mirror.
+- [x] Re-verify the command inventory against the official reference and fix the denominator.
+- [x] Flow reader: the config header, the command list, and `runFlow` includes, into an intermediate model.
+- [x] Translator: selectors and actions, waits and flow control, plus the report.
+- [x] Entry points: `bajutsu run --maestro`, `--maestro-dump`, `--maestro-timeout`, and `--maestro-while-max`.
+- [x] Idempotency tests: byte-identical double translation and dump round trip.
+- [x] Compatibility corpus, `make maestro-compat`, the floors file, and the gate step.
+- [x] Web corpus subset that runs end to end under Playwright in the gate.
+- [x] Documentation in `docs/cli.md` and the `docs/ja/` mirror.
+
+Log:
+
+- 2026-12-07 — [#2824](https://github.com/bajutsu-e2e/bajutsu/pull/2824): all eight units landed in one change. Notes on where the build differs from, or settles,
+  the design:
+  - **Score.** 66 of 119 command forms translate: 55.5 percent of all forms and 61.7 percent of the
+    eligible ones. Both are below the 70 and 90 percent targets in *Motivation*. Most of the rest need
+    a Bajutsu step or driver feature that does not exist: a screen-wide swipe, orientation, airplane
+    and dark mode, recording, keyboard dismissal, app termination, and positional or checked-state
+    selectors.
+  - **Inventory.** Checked against the official command reference, which documents a 7 second wait for
+    `assertVisible` and `assertNotVisible`. That value is the default timeout.
+  - **`waitForAnimationToEnd`** maps to `settled`, not `renderSettled`: Maestro proceeds on timeout,
+    and `renderSettled` would fail.
+  - **`env`** is substituted during translation, since a scenario has no file-level constants.
+  - **`repeat` with `while`** is refused, as BE-0566 has not landed.
+  - **Handover to the runner.** The runner loads the translated YAML under the flow file's own path,
+    so baselines and refs resolve beside the flow.
+  - **Web corpus.** The Playwright flows run in the required `E2E (web)` check. `make check` runs no
+    browser, so it only checks that they translate.
 
 ## References
 

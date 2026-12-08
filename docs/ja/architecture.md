@@ -130,6 +130,7 @@ flowchart TB
 | `crawl/` | 自律的な幅優先クロール → スクリーンマップです。構成は、`core` エンジンと `serialize`、`guide` / `tabs` / `report` / `repro` / `flows` です。CLI コマンドは `cli.py` です。 | [recording](recording.md) |
 | `repl/` | AI を使わない手動シェルです（BE-0423）。`render.py` が要素ツリーを表示します。`session.py` がコマンド集合（`tree` / `find` / `tap` / `type` / `scroll` / `back` / `screenshot` / `step`、さらに完全なセレクタを書けるエスケープハッチ `--sel`）です。`tui.py` は、対話的な端末でデフォルトになる ncurses 風シェルです。`loop.py` は、それ以外の場合に使われる素の `bajutsu>` プロンプトループです（BE-0429）。`cli.py` がその CLI コマンドです。`cli.py` の `--attach`（BE-0455）は、起動済みの Simulator で動いているアプリを再起動せずに操作します。 | [cli](cli.md#repl) |
 | `codegen/` | シナリオ → ネイティブテスト生成です。対象は XCUITest（Swift）、Playwright（TypeScript）、UI Automator（Kotlin）です。CLI コマンドは `cli.py` です。 | [codegen](codegen.md) |
+| `maestro/` | Maestro のフロー → シナリオです。`run --maestro` が使う、決定的で全か無かの変換器です（BE-0567）。 | [cli](cli.md) |
 | `triage/` | M4 自己修復です。ルールベース `HeuristicTriageAgent` と構造化 fix（`renameId`/`addIndex`/`raiseTimeout`）を持ち、`--apply`/`--write`/`--rerun` を備えます。パッケージの構成は、`heuristic.py` と、その CLI コマンドの `cli.py` です。 | [cli](cli.md) |
 | `common/github/` | GitHub ヘルパです。`actions` は、CI（継続的インテグレーション）のアノテーションとジョブサマリを扱います。`app` は、プライベートリポジトリの config source 向けの App インストールトークンです。`errors` は共有するアクセスエラーです。 | [ci](ci.md) |
 | `common/analytics/` | 役割で分けたトークン/コストの集計です（BE-0257）。`usage` はプロセスグローバルでインメモリのベストエフォートです。`ledger` は、帰属付きで永続化する AI 使用量/コスト台帳です（BE-0196）。`stats` は、serve の使用量ダッシュボード向けに台帳を集計します（BE-0195）。 | [web-ui](web-ui.md#usage-の-ai-トークン利用量とコストのダッシュボード) |

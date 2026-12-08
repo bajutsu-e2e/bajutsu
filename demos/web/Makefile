@@ -1,7 +1,7 @@
 # Build / run targets for the web demo (BE-0041): the Playwright backend driving a tiny static
 # web app. Unlike the iOS demos this needs no Mac and no Simulator — it runs on Linux inside the
 # same toolchain as `make check`. Invoke from anywhere with `make -C demos/web <target>`.
-.PHONY: web-deps app-serve e2e e2e-network e2e-stream e2e-id-attributes codegen-e2e record record-handoff record-offline record-handoff-offline
+.PHONY: web-deps app-serve e2e e2e-network e2e-stream e2e-id-attributes e2e-maestro codegen-e2e record record-handoff record-offline record-handoff-offline
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 APP := $(ROOT)/demos/web/app
@@ -36,6 +36,20 @@ e2e: web-deps
 	done; \
 	if [ "$$ready" -ne 1 ]; then echo "demo server did not answer on port $(PORT) within the readiness timeout" >&2; exit 1; fi; \
 	cd $(ROOT) && BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --target web --backend web --config $(CONFIG) --no-network --exclude network,stream --workers 2
+
+# Maestro flows run directly (BE-0567): the same background-serve + readiness poll as `e2e`, then
+# each top-level flow under maestro/ through `bajutsu run --maestro`. Pure Linux.
+e2e-maestro: web-deps
+	cd $(APP) && python3 -m http.server $(PORT) >/dev/null 2>&1 & srv=$$!; \
+	trap 'kill $$srv 2>/dev/null' EXIT; \
+	ready=0; for i in $$(seq 1 100); do \
+	  if curl -sf --max-time 2 -o /dev/null "http://localhost:$(PORT)/"; then ready=1; break; fi; \
+	  sleep 0.1; \
+	done; \
+	if [ "$$ready" -ne 1 ]; then echo "demo server did not answer on port $(PORT) within the readiness timeout" >&2; exit 1; fi; \
+	cd $(ROOT) && for flow in demos/web/maestro/*.yaml; do \
+	  BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --maestro $$flow --target web --backend web --config $(CONFIG) --no-network || exit 1; \
+	done
 
 # Web network smoke (BE-0282): the real network path — page.route interception, requestfinished
 # capture, the `mocked` flag, and redaction of really-captured evidence — which `e2e` above opts out

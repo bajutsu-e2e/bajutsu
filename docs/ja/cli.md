@@ -166,6 +166,50 @@ appium:
 drivers: [xcuitest, adb, playwright, fake]
 ```
 
+### Maestro のフローを実行する
+
+`bajutsu run --maestro <flow.yaml> --target <name>` は、Maestro のフローファイルを実行します。決定的な
+変換器がフローを通常のシナリオに変換し、同じランナーが合否を判定します。変換と実行のどちらも、言語モデルを
+呼び出しません。
+
+```bash
+bajutsu run --maestro flows/login.yaml --target demo
+```
+
+| フラグ | 効果 |
+|---|---|
+| `--maestro <flow.yaml>` | フローを変換して実行します。`--target` が必要で、`--scenario` とは併用できません |
+| `--maestro-dump` | 変換後のシナリオを YAML で出力して終了します。出力は `bajutsu run --scenario` でそのまま実行できます |
+| `--maestro-timeout <s>` | 変換で生じる待機の秒数です。デフォルトの 7 秒は、Maestro が `assertVisible` について文書化している待ち時間です |
+| `--maestro-while-max <n>` | `while` を持つ `repeat` のための予約です。上限付きの `while` ステップが Bajutsu にないため、変換器はそのループを拒否します |
+
+フローの `appId` は、target の `subject.id` と一致する必要があります。Web のフローでは、`url` が target の
+`subject.url` と同じオリジンでなければなりません。`runFlow` が指すファイルは、取り込む側のディレクトリを
+基準に解決し、[コンポーネント](scenarios.md)になります。`${NAME}` にはフロー自身の `env` の値が入ります。
+
+レポートは 1 件を 1 行にして標準エラー出力へ書き出し、各行にファイル、行番号、コマンド、理由を示します。
+
+- **unsupported**：忠実な変換先がありません。デバイスを起動する前に終了コード 2 で終了します。
+- **strictness divergence**：変換できますが、Bajutsu のほうが厳格です。曖昧なセレクタは先頭の要素を選ばず、失敗します。
+- **narrowed**：記載した制限を伴って変換します。
+
+次のものは変換しません。
+
+- スクリプト：`evalScript`、`runScript`、`assertTrue`、`${...}` 内の JavaScript
+- モデルによる判定：`assertWithAI` とその仲間
+- 暗黙の許容：`retry`、`optional`、`retryTapIfNoChange`
+
+画面全体の `scroll`、画面の向き、機内モード、録画などは、対応する Bajutsu のステップがまだありません。
+
+変換後の挙動には、レポートの行ごとには繰り返さない次の違いがあります。
+
+- `text` セレクタは、アクセシビリティのラベルだけを大文字と小文字を区別して照合します。
+- Web の `id` セレクタは、Bajutsu の id の解決方法に従います。target が
+  [`driver.idAttributes`](configuration.md) を指定しない限り、`data-testid` を使います。
+
+`make maestro-compat` は、文書化されたコマンド形のうち変換できる割合を、全体と対象内の 2 通りで出力します。
+変換できる形の数が `maestro-compat-floors.json` を下回ると、ゲートが失敗します。
+
 ### シナリオをステップ実行する
 
 `--step`、`--break`、`--break-on-fail` を指定すると、ステップループを `step>` プロンプトで止め、

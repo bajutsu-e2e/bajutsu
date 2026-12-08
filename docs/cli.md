@@ -188,6 +188,48 @@ appium:
 drivers: [xcuitest, adb, playwright, fake]
 ```
 
+### Running a Maestro flow
+
+`bajutsu run --maestro <flow.yaml> --target <name>` runs a Maestro flow file. A deterministic
+translator turns the flow into an ordinary scenario, and the same runner judges it. Neither the
+translator nor the run calls a language model.
+
+```bash
+bajutsu run --maestro flows/login.yaml --target demo
+```
+
+| Flag | Effect |
+|---|---|
+| `--maestro <flow.yaml>` | translate and run the flow; needs `--target`, and cannot be combined with `--scenario` |
+| `--maestro-dump` | print the translated scenario as YAML and exit; `bajutsu run --scenario` runs that output unchanged |
+| `--maestro-timeout <s>` | seconds each translated wait lasts (default 7, the wait Maestro documents for `assertVisible`) |
+| `--maestro-while-max <n>` | reserved for `repeat` with `while`, which the translator still refuses until Bajutsu has a bounded `while` step |
+
+The flow's `appId` must equal the target's `subject.id`. A web flow's `url` must share the origin of
+the target's `subject.url`. Files that `runFlow` names resolve from the including file's directory
+and become [components](scenarios.md). `${NAME}` is filled from the flow's own `env`.
+
+The report goes to stderr, one line per entry, with the file, line, command, and reason:
+
+- **unsupported**: the command has no faithful form. The run exits 2 before any device starts.
+- **strictness divergence**: the command translates, and Bajutsu is stricter. An ambiguous selector
+  fails instead of taking the first match.
+- **narrowed**: the command translates with the stated limit.
+
+A script (`evalScript`, `runScript`, `assertTrue`, JavaScript in `${...}`), a model judgment
+(`assertWithAI` and its relatives), and implicit tolerance (`retry`, `optional`,
+`retryTapIfNoChange`) never translate. Several other commands have no Bajutsu step yet, among them
+the screen-wide `scroll`, orientation, airplane mode, and recording.
+
+The translation differs from Maestro in these ways, which the report does not repeat per line:
+
+- A `text` selector matches the accessibility label only, case-sensitively.
+- On web, an `id` selector resolves as Bajutsu resolves ids, through `data-testid` unless the target
+  sets [`driver.idAttributes`](configuration.md).
+
+`make maestro-compat` prints how many documented command forms translate, as a share of all forms
+and of the eligible ones. The gate fails when that count falls below `maestro-compat-floors.json`.
+
 ### Stepping through a scenario
 
 These flags hold the step loop at a `step>` prompt, so an operator can look at the app between steps.
