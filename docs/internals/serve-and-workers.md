@@ -91,8 +91,10 @@ sequenceDiagram
 4. **Heartbeat and log.** The worker renews the lease and streams log lines. The server publishes them to the job's event stream ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py), [`worker_log`](../../bajutsu/serve/operations/worker.py)).
 5. **Artifact upload.** The worker uploads the run tree with presigned URLs while it holds the lease.
    See [`_upload_outputs`](../../bajutsu/serve/server/worker_job.py).
-6. **Result.** The worker posts the result. The server accepts it from the lease holder and sets `done`, `failed`, or `cancelled` ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
-7. **Evidence upload.** The worker uploads the evidence copy after the result. The server records the run in its history ([`_finish_job`](../../bajutsu/serve/cli/worker.py), [`_persist_worker_run`](../../bajutsu/serve/operations/worker.py)).
+6. **Result.** The worker posts the result. The server accepts it from the lease holder.
+   It sets the job `done`, `failed`, or `cancelled` ([`worker_result`](../../bajutsu/serve/operations/worker.py)).
+   It also records the run in its history ([`_persist_worker_run`](../../bajutsu/serve/operations/worker.py)).
+7. **Evidence upload.** The worker uploads the evidence copy after the result ([`_finish_job`](../../bajutsu/serve/cli/worker.py)).
 8. **Report.** The client reads the job's events and the stored run through the server ([API](serve.md#http-api-by-area)).
 
 The worker posts the result before the evidence upload. A slow evidence upload then cannot let the lease lapse ([`_finish_job`](../../bajutsu/serve/cli/worker.py)). The extra copy from `--evidence-store` is best-effort ([evidence upload](../guides/self-hosting/workers.md#evidence-upload)).
