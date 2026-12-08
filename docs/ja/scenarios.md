@@ -1511,7 +1511,7 @@ Androidでは、`bundleId`にパッケージ名（たとえば`com.android.setti
 wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760); 9 states seen, last new state 0.8s ago, 1 of 2 recurrences
 ```
 
-閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には `render-settle.json` が残ります。このファイルには、phase 1 の終わり方、待ちを閉じた条件（`quiet` か `cycle`）、観測した状態と再訪とあふれの回数を記録します。`settled` のステップは、繰り返す画面で終わった場合とタイムアウトした場合に、同じ回数を `settle.json` に書き出します。
+閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には `render-settle.json` が残ります。このファイルには、phase 1 の終わり方、待ちを閉じた条件（`quiet` か `cycle`）、観測した状態と再訪とあふれの回数を記録します。`cycleSettle` が有効なら、`settled` のステップも同じ回数を `settle.json` に書き出します。対象は、要素ツリーの比較が繰り返す画面かタイムアウトで終わった場合です。画面遷移の報告に切り替えた待ちは、このファイルを書き出しません。
 
 `renderSettled` には `renderGrid` ケイパビリティが必要です。iOS Simulator と Android のターゲットが対応します。それ以外のバックエンドは事前検査で失敗します。Android のグリッドは常駐サーバーが返します。事前検査はデバイスを読まないため、常駐サーバーのないリースは、事前検査ではなく待ちのステップで失敗します。この待ちは要素ツリーを読みません。そのため待機中は、システムアラートのガードと `interrupts` が働きません。コード生成は、この待ちを `TODO` として残します。
 

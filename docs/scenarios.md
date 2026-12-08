@@ -2012,8 +2012,9 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 The thresholds come from the target's [`renderSettle`](configuration.md#render-settle) block. A step
 cannot override them. The step's evidence includes `render-settle.json`, which records how phase 1
 ended, what closed the wait (`quiet` or `cycle`), and the states, recurrences, and overflows seen.
-A `settled` step writes `settle.json` with the same counts when a repeating screen ended it or it
-timed out.
+With `cycleSettle` enabled, a `settled` step also writes `settle.json` with the same counts, when
+comparing element trees ended in a repeating screen or in a timeout. A wait that switched to the
+screen-transition signal writes none.
 
 `renderSettled` needs the `renderGrid` capability. An iOS Simulator and an Android target have it.
 Any other backend fails in preflight. On Android the grid comes from the resident server. Preflight
