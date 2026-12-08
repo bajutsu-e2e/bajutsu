@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bajutsu Web Demo — Account</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 28rem; }
+      h1 { font-size: 1.4rem; }
+    </style>
+  </head>
+  <body>
+    <!--
+      Stands in for a page behind a login (scenarios/signed_in.yaml): it reads a session cookie and
+      a stored profile, and no control on it can create either one.
+    -->
+    <h1 data-testid="account.title">Account</h1>
+    <p data-testid="account.session"></p>
+    <p data-testid="account.name"></p>
+    <script>
+      const signedIn = document.cookie.split("; ").some((c) => c.startsWith("session="));
+      document.querySelector('[data-testid="account.session"]').textContent =
+        signedIn ? "Signed in" : "Signed out";
+      document.querySelector('[data-testid="account.name"]').textContent =
+        localStorage.getItem("profile.name") || "Guest";
+    </script>
+  </body>
+</html>

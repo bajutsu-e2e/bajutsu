@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0529](BE-0529-web-browser-context-auth-injection.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
-| Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring) |
+| Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring), [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) (evidence, demo, docs) |
 | Topic | Platform support |
 | Related | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks.md), [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
@@ -345,7 +345,7 @@ one line. The default thus favors the safe side.
   A token that names nothing fails at the driver.
 - [x] Context wiring: `storage_state` and `add_cookies`, applied again on `reset_context` and `relaunch`.
   A `storageState` path stays inside the suite root.
-- [ ] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
+- [x] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
   - In the spike, a fulfilled redirect skipped the handler. A streaming response broke.
     The header half moves to a follow-up item. That item is *Send scoped
@@ -353,8 +353,11 @@ one line. The default thus favors the safe side.
     That item supersedes the `headers` parts of *Detailed design* above. They include
     *Scoping the headers*, *Redirects*, and the `headers` rows of the block. The header sentences of
     *Merging the two levels* and *Evidence and masking* count too. This item no longer plans any of them.
-- [ ] Evidence: manifest names of the injected Cookies, and default masking
-- [ ] Tests, a real-backend scenario with no login step, and the docs in both languages
+- [x] Evidence: manifest names and default masking. The manifest, the HTML report, JUnit, and CTRF
+  name the injected Cookies and say whether a state file seeded the context. A hook that a `context`
+  value reads is masked as if it set `mask: true`. The `injectedHeaders` list belonged to the header
+  half and did not ship.
+- [x] Tests, a real-backend scenario with no login step, and the docs in both languages
 
 Log:
 
@@ -362,6 +365,10 @@ Log:
   It adds the schema and merge rules.
   It substitutes tokens before the lease on the single- and multi-target paths.
   The driver applies the block on every context it builds.
+- [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — adds the evidence unit, the `demos/web` scenario `signed_in.yaml`, and the docs. Two
+  parts of the design did not ship: a `storageState` path built from a `${hooks.*}` token (with its
+  scratch directories), and the load-time check of the block's `${hooks.*}` tokens.
+  [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) tracks both.
 
 ## References
 

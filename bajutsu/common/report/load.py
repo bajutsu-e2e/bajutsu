@@ -33,6 +33,7 @@ from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import (
     AlertEvent,
     IgnoredSetting,
+    InjectedContext,
     ParallelExchange,
     RunResult,
     SkippedCapture,
@@ -281,6 +282,9 @@ def _result(d: dict[str, Any]) -> RunResult:
             ],
             "ignored_settings": [
                 IgnoredSetting(**_kw(IgnoredSetting, c)) for c in d.get("ignored_settings") or []
+            ],
+            "injected_contexts": [
+                InjectedContext(**_kw(InjectedContext, c)) for c in d.get("injected_contexts") or []
             ],
             "target_devices": _target_devices(d.get("target_devices")),
         }

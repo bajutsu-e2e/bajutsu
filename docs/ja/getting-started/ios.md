@@ -21,7 +21,7 @@
 | 条件 | 内容 |
 |---|---|
 | [共通ウォークスルー](index.md)のステップ 1〜3 | インストール、ユニットテストの実行、シナリオの読み方を済ませます。この3つのステップは macOS を必要としません。 |
-| **Xcode** の入った macOS | Xcode が、iOS Simulator と `xcodebuild` を提供します。XCUITest backend は `xcodebuild` を通して Simulator を操作します。 |
+| **Xcode** 26 以降の入った macOS | Xcode が、iOS Simulator と `xcodebuild` を提供します。XCUITest backend は `xcodebuild` を通して Simulator を操作します。 |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) | showcase のビルドは、XcodeGen で Xcode プロジェクトを生成します。 |
 
 XCUITest backend には、`brew` の追加パッケージも pip の extra も要りません。Xcode だけで動きます。

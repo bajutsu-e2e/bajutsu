@@ -177,6 +177,11 @@ def _test_extra(r: RunResult) -> dict[str, object]:
         extra["ignoredSettings"] = [
             {"target": g.target, "key": g.key, "reason": g.reason} for g in r.ignored_settings
         ]
+    if r.injected_contexts:
+        extra["injectedContexts"] = [
+            {"target": c.target, "cookies": c.cookies, "storageState": c.storage_state}
+            for c in r.injected_contexts
+        ]
     return extra
 
 
