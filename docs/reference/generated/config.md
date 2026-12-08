@@ -664,71 +664,71 @@ One action plus optional modifiers (capture / name / extract).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tap` | [PointSelector](#pointselector) |  |  |  |
-| `tapPoint` | [TapPoint](#tappoint) |  |  |  |
-| `doubleTap` | [PointSelector](#pointselector) |  |  |  |
-| `longPress` | [LongPress](#longpress) |  |  |  |
-| `type` | [TypeText](#typetext) |  |  |  |
-| `select` | [SelectText](#selecttext) |  |  |  |
-| `clear` | [Clear](#clear) |  |  |  |
-| `delete` | [Delete](#delete) |  |  |  |
-| `copy` | [Copy](#copy) |  |  |  |
-| `paste` | [Paste](#paste) |  |  |  |
-| `press` | [Press](#press) |  |  |  |
-| `selectOption` | [SelectOption](#selectoption) |  |  |  |
-| `selectPhotos` | [SelectPhotos](#selectphotos) |  |  |  |
-| `setPickerValue` | [SetPickerValue](#setpickervalue) |  |  |  |
-| `chooseFiles` | [ChooseFiles](#choosefiles) |  |  |  |
-| `swipe` | [Swipe](#swipe) |  |  |  |
-| `drag` | [Drag](#drag) |  |  |  |
-| `scroll` | [Scroll](#scroll) |  |  |  |
-| `back` | [Back](#back) |  |  |  |
-| `navigate` | [Navigate](#navigate) |  |  |  |
-| `openUrl` | [OpenUrl](#openurl) |  |  |  |
-| `setViewport` | [SetViewport](#setviewport) |  |  |  |
-| `pinch` | [Pinch](#pinch) |  |  |  |
-| `rotate` | [Rotate](#rotate) |  |  |  |
-| `wait` | [Wait](#wait) |  |  |  |
-| `sleep` | [Sleep](#sleep) |  |  |  |
-| `assert` | list of [Assertion](#assertion) |  |  |  |
-| `relaunch` | [Relaunch](#relaunch) |  |  |  |
-| `setLocation` | [SetLocation](#setlocation) |  |  |  |
-| `push` | [Push](#push) |  |  |  |
-| `use` | [Use](#use) |  |  |  |
-| `http` | [HttpRequest](#httprequest) |  |  |  |
-| `websocket` | [Websocket](#websocket) |  |  |  |
-| `totp` | [Totp](#totp) |  |  |  |
-| `otp` | [Otp](#otp) |  |  |  |
-| `generate` | [Generate](#generate) |  |  |  |
-| `eval` | [Eval](#eval) |  |  |  |
-| `parseJson` | [ParseJson](#parsejson) |  |  |  |
-| `email` | [Email](#email) |  |  |  |
-| `clearKeychain` | [ClearKeychain](#clearkeychain) |  |  |  |
-| `clearClipboard` | [ClearClipboard](#clearclipboard) |  |  |  |
-| `setClipboard` | [SetClipboard](#setclipboard) |  |  |  |
-| `setMocks` | list of [Mock](#mock) |  |  |  |
-| `background` | [Background](#background) |  |  |  |
-| `foreground` | [Foreground](#foreground) |  |  |  |
-| `installApp` | [InstallApp](#installapp) |  |  |  |
-| `setPrimaryTarget` | [SetPrimaryTarget](#setprimarytarget) |  |  |  |
-| `overrideStatusBar` | [OverrideStatusBar](#overridestatusbar) |  |  |  |
-| `clearStatusBar` | [ClearStatusBar](#clearstatusbar) |  |  |  |
-| `handleSystemAlert` | [HandleSystemAlert](#handlesystemalert) |  |  |  |
-| `web` | [Web](#web) |  |  |  |
-| `app` | [App](#app) |  |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
-| `manual` | [Manual](#manual) |  |  |  |
-| `if` | [If](#if) |  |  |  |
-| `forEach` | [ForEach](#foreach) |  |  |  |
-| `while` | [While](#while) |  |  |  |
-| `group` | [Group](#group) |  |  |  |
-| `parallel` | [Parallel](#parallel) |  |  |  |
-| `capture` | list of string |  |  |  |
-| `extract` | map of string to [Extract](#extract) |  |  |  |
-| `name` | string |  |  |  |
-| `from` | string |  |  |  |
-| `target` | string |  |  |  |
-| `when` | [HookWhen](#hookwhen) |  |  |  |
+| `tap` | [PointSelector](#pointselector) |  |  | Tap the element the selector resolves to; the selector may carry a `timeout` for the wait. |
+| `tapPoint` | [TapPoint](#tappoint) |  |  | Tap a screen location given by normalized coordinates (0 to 1) rather than a selector. |
+| `doubleTap` | [PointSelector](#pointselector) |  |  | Double-tap the element the selector resolves to. |
+| `longPress` | [LongPress](#longpress) |  |  | Press and hold an element for a duration in seconds. |
+| `type` | [TypeText](#typetext) |  |  | Enter text, optionally into a selector. |
+| `select` | [SelectText](#selecttext) |  |  | Select a field's content before a consuming action such as copy or typing over it. |
+| `clear` | [Clear](#clear) |  |  | Clear the field's entire current content. |
+| `delete` | [Delete](#delete) |  |  | Remove a number of characters from the end of the field. |
+| `copy` | [Copy](#copy) |  |  | Copy the active selection to the clipboard. |
+| `paste` | [Paste](#paste) |  |  | Focus the field, then paste the clipboard into it. |
+| `press` | [Press](#press) |  |  | Send a key from a fixed vocabulary to the focused element a number of times. |
+| `selectOption` | [SelectOption](#selectoption) |  |  | Set a native `<select>` to the option with the given value (web). |
+| `selectPhotos` | [SelectPhotos](#selectphotos) |  |  | Pick one or more images from an open system photo picker grid. |
+| `setPickerValue` | [SetPickerValue](#setpickervalue) |  |  | Move a picker wheel to the row with the given value. |
+| `chooseFiles` | [ChooseFiles](#choosefiles) |  |  | Set the files of a web file input without opening the OS dialog. |
+| `swipe` | [Swipe](#swipe) |  |  | Swipe on an element in a direction, or between two points. |
+| `drag` | [Drag](#drag) |  |  | Drag an element with a real pointer in a direction. |
+| `scroll` | [Scroll](#scroll) |  |  | Scroll a region until the target is on screen, failing at the scroll bound. |
+| `back` | [Back](#back) |  |  | Navigate back one level with the platform's own primitive. |
+| `navigate` | [Navigate](#navigate) |  |  | Load a URL in the current page, resolved against the target's `baseUrl` (web). |
+| `openUrl` | [OpenUrl](#openurl) |  |  | Hand an absolute URL to the OS for the app the driver addresses. |
+| `setViewport` | [SetViewport](#setviewport) |  |  | Resize the page to a width and height in CSS pixels, then wait for the page to report the new size (web). |
+| `pinch` | [Pinch](#pinch) |  |  | Two-finger magnify: a scale above 1 zooms in, between 0 and 1 zooms out. |
+| `rotate` | [Rotate](#rotate) |  |  | Two-finger rotation: a positive angle in radians rotates clockwise. |
+| `wait` | [Wait](#wait) |  |  | Block until a selector appears or a condition holds, bounded by `timeout`; a timeout fails the step, except `until: settled`, which proceeds with the current screen. |
+| `sleep` | [Sleep](#sleep) |  |  | Pause for a capped number of seconds with a mandatory reason; the one fixed pause, listed by the determinism audit. |
+| `assert` | list of [Assertion](#assertion) |  |  | Assertions checked at this point in the run; the step fails when one does not hold. |
+| `relaunch` | [Relaunch](#relaunch) |  |  | Restart the app process, optionally overriding its launch environment and arguments. |
+| `setLocation` | [SetLocation](#setlocation) |  |  | Override the device's GPS location. |
+| `push` | [Push](#push) |  |  | Deliver a simulated push notification to the app under test. |
+| `use` | [Use](#use) |  |  | Expand a reusable component with its params filled in, before the run. |
+| `http` | [HttpRequest](#httprequest) |  |  | Issue an HTTP request, for test-data setup, webhook triggers, or API calls. |
+| `websocket` | [Websocket](#websocket) |  |  | Open a WebSocket, send frames in order, and receive until a frame satisfies a condition. |
+| `totp` | [Totp](#totp) |  |  | Generate an RFC 6238 time-based one-time password into `${vars.*}`, or register a named generator a later `otp` step reads. |
+| `otp` | [Otp](#otp) |  |  | Write the current code of a named TOTP generator into `${vars.*}`. |
+| `generate` | [Generate](#generate) |  |  | Compute a random or current-datetime value into `${vars.*}`. |
+| `eval` | [Eval](#eval) |  |  | Run a list of operations over a string and store the result in `${vars.*}`. |
+| `parseJson` | [ParseJson](#parsejson) |  |  | Read JSON text and copy the values at the given paths into `${vars.*}`. |
+| `email` | [Email](#email) |  |  | Poll a mailbox until a matching message arrives and extract a value into `${vars.*}`. |
+| `clearKeychain` | [ClearKeychain](#clearkeychain) |  |  | Reset the Simulator's keychain. |
+| `clearClipboard` | [ClearClipboard](#clearclipboard) |  |  | Clear the Simulator's pasteboard. |
+| `setClipboard` | [SetClipboard](#setclipboard) |  |  | Seed the device clipboard with text, for paste flows. |
+| `setMocks` | list of [Mock](#mock) |  |  | Replace the app's whole stub table mid-scenario; `[]` removes every stub. |
+| `background` | [Background](#background) |  |  | Send the app to the background, as the Home button does. |
+| `foreground` | [Foreground](#foreground) |  |  | Resume a backgrounded app without terminating it. |
+| `installApp` | [InstallApp](#installapp) |  |  | Install the build of another device-group member onto the device this step runs against. |
+| `setPrimaryTarget` | [SetPrimaryTarget](#setprimarytarget) |  |  | From this step on, a step, `interrupts` entry, or `expect` entry that omits `target` runs on the named target. |
+| `overrideStatusBar` | [OverrideStatusBar](#overridestatusbar) |  |  | Override the Simulator's status bar for deterministic screenshots. |
+| `clearStatusBar` | [ClearStatusBar](#clearstatusbar) |  |  | Remove any status bar overrides. |
+| `handleSystemAlert` | [HandleSystemAlert](#handlesystemalert) |  |  | Tap a button on an OS permission prompt, named either by a label selector or by a covered prompt plus a `grant`/`deny` choice. |
+| `web` | [Web](#web) |  |  | Enter a native WebView and run the inner steps against its DOM. |
+| `app` | [App](#app) |  |  | Activate another app and run the inner steps against its own UI. |
+| `steps` | list of [Step](#step) |  |  | Nested steps that share one `target`, expanded into per-step `target` entries at load time. |
+| `manual` | [Manual](#manual) |  |  | Marker for an operation a human performed during `record`; it fails at `run` time because it has no deterministic equivalent. |
+| `if` | [If](#if) |  |  | Run the `then` steps when a condition holds, otherwise the `else` steps. |
+| `forEach` | [ForEach](#foreach) |  |  | Run the nested steps once per element matching a selector. |
+| `while` | [While](#while) |  |  | Repeat the nested steps while a condition holds, up to a mandatory maximum number of iterations. |
+| `group` | [Group](#group) |  |  | A named run of steps, expanded in place before `run` and folded together in the report. |
+| `parallel` | [Parallel](#parallel) |  |  | `http` steps released together; the step waits until every one has finished. |
+| `capture` | list of string |  |  | Evidence tokens to capture around this step, such as `screenshot.after`. |
+| `extract` | map of string to [Extract](#extract) |  |  | Element properties to capture into runtime variables, keyed by variable name. |
+| `name` | string |  |  | Label shown for the step in the report. |
+| `from` | string |  |  | The natural-language phrase `record` normalized this step from; `run` never reads it. |
+| `target` | string |  |  | Which of the scenario's declared `targets` this step runs against. |
+| `when` | [HookWhen](#hookwhen) |  |  | Condition, decided before the first step from the facts a hook command reads, that makes a `setup` block run; allowed only at the top level of a `setup` list. |
 
 ## CleanupRule
 
@@ -738,9 +738,9 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
-| `when` | [HookWhen](#hookwhen) |  |  |  |
+| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  | The scenario outcome this entry answers: `always`, `success`, or `failure`. |
+| `steps` | list of [Step](#step) |  |  | Teardown steps, which share the scenario's `vars.*`. |
+| `when` | [HookWhen](#hookwhen) |  |  | Runs the rule only where the condition holds, decided before the first step. |
 
 ## Interrupt
 
@@ -750,9 +750,9 @@ A handler for an interstitial screen that can appear at an unpredictable point.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](#assertion) | ✅ |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
-| `target` | string |  |  |  |
+| `condition` | [Assertion](#assertion) | ✅ |  | Assertion, checked against trees the runner already fetched, that detects the screen. |
+| `steps` | list of [Step](#step) |  |  | Steps that clear the screen when the condition matches. |
+| `target` | string |  |  | Which declared target the entry watches; omitted means the primary target. |
 
 ## SystemAlertInterrupt
 
@@ -762,10 +762,10 @@ An operating-system prompt the reactive guard answers, by name.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  |  |
-| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  |  |
-| `pollInterval` | number |  |  |  |
-| `frozenScreenTimeout` | number |  |  |  |
+| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  | Name of the OS prompt this entry answers. |
+| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  | The answer: `grant`, `deny`, or `leave` to answer nothing and turn off the target's answer. |
+| `pollInterval` | number |  |  | Seconds between the guard's SpringBoard checks while a wait is pending. |
+| `frozenScreenTimeout` | number |  |  | Seconds a guarded wait tolerates a frozen screen for a prompt raised into the app's own tree; 0 turns the stop off. |
 
 ## TipKitInterrupt
 
@@ -775,7 +775,7 @@ Apple's TipKit popover: ``dismiss`` clears a blocking tip, ``leave`` keeps it.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  |  |
+| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  | `dismiss` clears a blocking TipKit popover, `leave` keeps it (iOS only). |
 
 ## HookCommand
 
@@ -1236,8 +1236,8 @@ Invoke a reusable component, substituting its declared params with `with`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | string | ✅ |  |  |
-| `with` | map of string to string |  |  |  |
+| `component` | string | ✅ |  | Component to invoke: a bare name declared in this file, or a path to a component file. |
+| `with` | map of string to string |  |  | Values for the component's declared params, keyed by param name. |
 
 ## HttpRequest
 
@@ -1460,8 +1460,8 @@ Enter the web context: resolve a native WebView host, then run inner steps again
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `within` | [Selector](#selector) | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `within` | [Selector](#selector) | ✅ |  | Selector that resolves natively to exactly one WebView host element. |
+| `steps` | list of [Step](#step) | ✅ |  | Steps run against the WebView's normalized DOM. |
 
 ## App
 
@@ -1471,8 +1471,8 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `bundleId` | string | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `bundleId` | string | ✅ |  | Bundle identifier of the app to activate, or its package name on Android. |
+| `steps` | list of [Step](#step) | ✅ |  | Steps run against that app's own UI; control returns to the previously active app afterwards. |
 
 ## Manual
 
@@ -1493,9 +1493,9 @@ Conditional execution.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](#assertion) | ✅ |  |  |
-| `then` | list of [Step](#step) |  |  |  |
-| `else` | list of [Step](#step) |  |  |  |
+| `condition` | [Assertion](#assertion) | ✅ |  | Assertion read once to choose a branch. |
+| `then` | list of [Step](#step) |  |  | Steps run when the condition passes. |
+| `else` | list of [Step](#step) |  |  | Steps run when the condition does not pass. |
 
 ## ForEach
 
@@ -1505,9 +1505,9 @@ Iterate over elements matching a selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `as` | string | ✅ |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector whose matching elements are iterated. |
+| `as` | string | ✅ |  | Variable name that holds each element's identifier, read as `vars.<as>`. |
+| `steps` | list of [Step](#step) |  |  | Steps run once per matching element. |
 
 ## While
 
@@ -1517,9 +1517,9 @@ Repeat ``steps`` while ``condition`` holds, at most ``maxIterations`` times.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](#assertion) | ✅ |  |  |
-| `maxIterations` | integer | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `condition` | [Assertion](#assertion) | ✅ |  | Assertion read fresh before every run of the body. |
+| `maxIterations` | integer | ✅ |  | Maximum number of runs of the body; a condition still true after the last one fails the step. |
+| `steps` | list of [Step](#step) | ✅ |  | Steps repeated while the condition holds. |
 
 ## Group
 
@@ -1529,8 +1529,8 @@ A named run of steps, expanded in place before `run`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `name` | string | ✅ |  | Name the report shows for the folded group. |
+| `steps` | list of [Step](#step) | ✅ |  | The steps in the group. |
 
 ## Parallel
 
@@ -1540,8 +1540,8 @@ A named run of steps, expanded in place before `run`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `steps` | list of [Step](#step) | ✅ |  |  |
-| `statusCounts` | map of string to integer |  |  |  |
+| `steps` | list of [Step](#step) | ✅ |  | The `http` steps released together. |
+| `statusCounts` | map of string to integer |  |  | Expected statuses as a multiset, such as `{201: 1, 409: 1}`; it does not say which request gets which status. |
 
 ## Extract
 
@@ -1551,8 +1551,8 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `prop` | `"value"` or `"label"` or `"identifier"` |  | `"value"` |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element to read. |
+| `prop` | `"value"` or `"label"` or `"identifier"` |  | `"value"` | Which property to read: `value`, `label`, or `identifier`. |
 
 ## HookWhen
 
