@@ -287,5 +287,5 @@ them one for one.
 - [BE-0315 — Native reactive alert handling](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) — the deterministic path that keeps working when AI is off.
 - [BE-0382 — Per-prompt rules for the system-alert guard](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) — the rules the native path answers a prompt with.
 - [BE-0196 — Record AI token usage and cost](../BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger.md) — the ledger the verifiable outcome reads.
-- [`docs/configuration.md`](../../docs/configuration.md) — the `ai:` block and its resolution order.
-- [`docs/ai-boundary.md`](../../docs/ai-boundary.md) — which paths may reach a model, and which may not.
+- [`docs/configuration.md`](../../docs/reference/config.md) — the `ai:` block and its resolution order.
+- [`docs/ai-boundary.md`](../../docs/concepts.md) — which paths may reach a model, and which may not.

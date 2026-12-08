@@ -367,7 +367,7 @@ fi
     echo "  shared value governing every other worktree, so clear the shared config as above. A"
     echo "  worktree that genuinely needs either setting — a bare main repository keeping"
     echo "  core.bare = true — then adds it back with 'git config --worktree', never to the shared"
-    echo "  file. See docs/ai-development.md#isolate-concurrent-sessions-with-worktrees."
+    echo "  file. See docs/contributing/git-workflow.md."
   fi
 } >&2
 

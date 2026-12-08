@@ -15,7 +15,7 @@
 
 ## はじめに
 
-マイルストーン 1（M1）では、決定的な [Tier 2](../../docs/ja/glossary.md#2-つの層) ランナーを提供します。環境（simctl）、ドライバ、シナリオ、アサーション、軽量な証跡、manifest、アプリ別 config を、`run` と `doctor` の背後に配線します。
+マイルストーン 1（M1）では、決定的な [Tier 2](../../docs/reference/glossary.md) ランナーを提供します。環境（simctl）、ドライバ、シナリオ、アサーション、軽量な証跡、manifest、アプリ別 config を、`run` と `doctor` の背後に配線します。
 
 ## 動機
 
@@ -35,7 +35,7 @@
 
 ## 検討した代替案
 
-AI を実行ループに入れる方式より決定性を優先した背景は、[`DESIGN.md`](../../DESIGN.md) に記載しています。
+AI を実行ループに入れる方式より決定性を優先した背景は、[`DESIGN.md`](../../docs/concepts.md) に記載しています。
 
 ## 進捗
 
@@ -43,4 +43,4 @@ AI を実行ループに入れる方式より決定性を優先した背景は�
 
 ## 参考
 
-[DESIGN §2 / §3](../../DESIGN.md)、[architecture.md](../../docs/ja/architecture.md)、`bajutsu/orchestrator.py`、`bajutsu/drivers/base.py`
+[DESIGN §2 / §3](../../docs/concepts.md)、[architecture.md](../../docs/internals/architecture.md)、`bajutsu/orchestrator.py`、`bajutsu/drivers/base.py`

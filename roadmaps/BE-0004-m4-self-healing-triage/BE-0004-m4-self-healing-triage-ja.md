@@ -15,7 +15,7 @@
 
 ## はじめに
 
-マイルストーン 4（M4）では、自己修復[トリアージ](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)を提供します。`bajutsu triage` が、失敗した run のコンテキストを組み立てて診断し、原因と修正案を返します。診断は**助言にとどまり、合否を判定する立場には決して立ちません**。
+マイルストーン 4（M4）では、自己修復[トリアージ](../../docs/reference/glossary.md)を提供します。`bajutsu triage` が、失敗した run のコンテキストを組み立てて診断し、原因と修正案を返します。診断は**助言にとどまり、合否を判定する立場には決して立ちません**。
 
 ## 動機
 
@@ -32,7 +32,7 @@
 
 ## 検討した代替案
 
-競合ツールは、実行中に自動補正します。Bajutsu は「テストを甘くする」ことを避けるため、実行中の暗黙の補正を意図的に拒否しています（[DESIGN §11](../../DESIGN.md)）。
+競合ツールは、実行中に自動補正します。Bajutsu は「テストを甘くする」ことを避けるため、実行中の暗黙の補正を意図的に拒否しています（[DESIGN §11](../../docs/concepts.md)）。
 
 ## 進捗
 
@@ -40,4 +40,4 @@
 
 ## 参考
 
-[DESIGN §3.1 / §12](../../DESIGN.md)、[reporting.md](../../docs/ja/reporting.md)、`bajutsu/triage.py`、[自己修復トリアージ](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html)（ロードマップダッシュボード）
+[DESIGN §3.1 / §12](../../docs/concepts.md)、[reporting.md](../../docs/reference/outputs.md)、`bajutsu/triage.py`、[自己修復トリアージ](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html)（ロードマップダッシュボード）

@@ -113,7 +113,7 @@ A directory entry carries a consequence that the file entries do not. `lint-docs
 
 `bajutsu/common/scenario` already covers `models/actions.py`. Each of its 40 new per-class modules therefore needs its own module docstring written, not merely carried over. Across all 41 covered files, that totals 275 new module docstrings to author. That is real prose, not a mechanical carry-over. The Introduction's framing does not fully capture the cost on its own. `bajutsu/common/scenario` and `bajutsu/common/drivers/` (batches 11 and 7) hold the largest share of it. `actions.py` and `base.py` are the two files with the most classes to begin with.
 
-**The module-list table.** [`docs/architecture.md`](../../docs/architecture.md)'s module-list table names 15 of the 85 files by their exact `.py` path too:
+**The module-list table.** [`docs/architecture.md`](../../docs/internals/architecture.md)'s module-list table names 15 of the 85 files by their exact `.py` path too:
 
 - every file under `bajutsu/common/drivers/`
 - `config_source.py`, `doctor.py`, `handoff.py`
@@ -318,4 +318,4 @@ Log:
 
 - [BE-0385 — Coverage floor continuous ratchet](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet.md) — defines `coverage-floors.json`, the per-file mechanism this item's final step regenerates.
 - [BE-0065 — Docstring standard / API reference](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md) — defines the `DOCSTRING_PATHS` migration this item's batches must keep pointing at real paths.
-- [`docs/ai-development.md`](../../docs/ai-development.md#roadmap-items-be-ids-strict) — the roadmap-item format this proposal follows.
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the roadmap-item format this proposal follows.

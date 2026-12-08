@@ -15,7 +15,7 @@
 
 ## Introduction
 
-A scenario that declares two or more [targets](../../docs/glossary.md#target-app-device)
+A scenario that declares two or more [targets](../../docs/reference/glossary.md)
 ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md))
 gets every declared target's evidence nested under a folder named after that target once this item
 ships. The folders sit inside the scenario's own evidence directory, as `runs/<runId>/<sid>/<target>/…`.
@@ -192,7 +192,7 @@ and must change together with the writers above:
    declared-target count being two or more.
 2. **Readers.** `bajutsu/serve/operations/reads.py`'s `_step_artifacts()`; the two coverage globs in
    `bajutsu/analysis/coverage/_functions.py` and `bajutsu/analysis/cli/coverage.py`.
-3. **Docs.** [`docs/reporting.md`](../../docs/reporting.md)'s Output layout section gains the
+3. **Docs.** [`docs/reporting.md`](../../docs/reference/outputs.md)'s Output layout section gains the
    `<target>/` level for a scenario declaring two or more targets, and its `docs/ja/` mirror.
 4. **Tests.** The tests cover five points:
    - A multi-target scenario's evidence lands under `<sid>/<target>/…` for every target (primary
@@ -258,7 +258,7 @@ Log:
 - [BE-0013 — Scenario GUI editor](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) — the Author → Edit step picker whose step-id reconstruction this item fixes.
 - [BE-0262 — Live step-picking and target-scoped runs in the Author editor](../BE-0262-serve-author-live-step-picker/BE-0262-serve-author-live-step-picker.md) — the run-less step list this item's serve fix leaves unaffected.
 - [BE-0417 — Name a scenario's evidence directory after its source file](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming.md) — the most recent prior change to this same directory convention, and the sanitization precedent this item does not extend to target names.
-- [`docs/reporting.md`](../../docs/reporting.md) — the Output layout section this item updates.
-- [`docs/glossary.md#target-app-device`](../../docs/glossary.md#target-app-device) — what a target is.
+- [`docs/reporting.md`](../../docs/reference/outputs.md) — the Output layout section this item updates.
+- [`docs/glossary.md#target-app-device`](../../docs/reference/glossary.md) — what a target is.
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) · [`bajutsu/common/orchestrator/loop/_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py) · [`bajutsu/common/orchestrator/loop/_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py) — the writers this item changes.
 - [`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py) · [`bajutsu/analysis/coverage/_functions.py`](../../bajutsu/analysis/coverage/_functions.py) · [`bajutsu/analysis/cli/coverage.py`](../../bajutsu/analysis/cli/coverage.py) — the readers this item changes.

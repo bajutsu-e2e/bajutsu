@@ -77,7 +77,7 @@ The change touches:
 - the nine in-progress item pairs (the `Status` value, both languages)
 - the `STATUS_PAIR` map in [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)
 - the `status_display` maps in [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py). The index already renders the middle status as "In progress" / "実装中", and the raw key changes.
-- the prose that lists the status set ([`CLAUDE.md`](../../AGENTS.md), [`docs/ai-development.md`](../../docs/ai-development.md), both README index pages)
+- the prose that lists the status set ([`CLAUDE.md`](../../AGENTS.md), [`docs/ai-development.md`](../../docs/contributing/README.md), both README index pages)
 
 ### Status is the single source of truth — retire `Track`
 
@@ -125,7 +125,7 @@ This repository has **no link checker** in the gate. A stale `proposals/…` pat
 
 ### Scripts and tests touched
 
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py) — `CATEGORIES` grows to four, and `expected_category(status)` returns the four-way mapping. The script's job is unchanged: it reconciles each item's folder with its `Status`. It now has four targets. Its gate counterpart `tests/test_promote_roadmap_items.py` follows.
+- `scripts/promote_roadmap_items.py` — `CATEGORIES` grows to four, and `expected_category(status)` returns the four-way mapping. The script's job is unchanged: it reconciles each item's folder with its `Status`. It now has four targets. Its gate counterpart `tests/test_promote_roadmap_items.py` follows.
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) — `CATEGORIES` grows to four, the `status_display` keys rename, `SECTIONS` is re-keyed by bucket, and `Track` parsing is removed (or repurposed under the alternative). Its gate counterpart `tests/test_roadmap_index.py` follows.
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — `CATEGORIES` grows to four, so the script counts existing IDs across all folders. `PLACEHOLDER_CATEGORY` stays `proposals`, because a brand-new item is always a live proposal first.
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) — `CATEGORIES` grows to four, `STATUS_PAIR` renames the middle pair, and `Track` leaves the required-field set and field order (recommended design).
@@ -155,10 +155,10 @@ The change is documentation, two generator/checker scripts, and their gate tests
 - [`CLAUDE.md`](../../AGENTS.md) — the roadmap status/folder rules this item revises.
 - [`roadmaps/README.md`](../README.md#adding-a-roadmap-item--be-ids) — the
   prose description of the two-folder model that becomes four.
-- [`docs/ai-development.md`](../../docs/ai-development.md) — the contributor guide's Status→Track
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the contributor guide's Status→Track
   table and the "moves its directory" lifecycle prose, both updated by this item.
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
-  [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py),
+  `scripts/promote_roadmap_items.py`,
   [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — the three scripts
   that hardcode the two-folder assumption, plus `tests/test_roadmap_format.py` /
   `tests/test_roadmap_index.py` / `tests/test_promote_roadmap_items.py` that gate it.

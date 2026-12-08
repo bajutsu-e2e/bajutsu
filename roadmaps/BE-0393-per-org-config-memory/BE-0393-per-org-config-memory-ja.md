@@ -38,7 +38,7 @@ config は、記録もされず、どこにも紐づいていない唯一の値�
 ## 動機
 
 今は org としてサインインしても、config が空の状態から始まります。`serve` はバインド済みの config を、
-プロセス全体で1組のフィールドに持っています（[`bajutsu/serve/state.py`](../../bajutsu/serve/state.py)）。
+プロセス全体で1組のフィールドに持っています（[`bajutsu/serve/state.py`](../../bajutsu/serve/state)）。
 内訳は次の6つです。
 
 - config ファイルのパス
@@ -51,7 +51,7 @@ config は、記録もされず、どこにも紐づいていない唯一の値�
 `--config` なしで起動したデプロイでは、どれも設定されていません。そのため各セッションが最初に
 メンバーへ求めるのは、前のセッションですでに済ませた作業です。upload、Git spec の指定、
 ファイルブラウザでの選択のいずれかです。
-[target](../../docs/ja/glossary.md#target-app-device) の一覧すら、その前には出ません。
+[target](../../docs/reference/glossary.md) の一覧すら、その前には出ません。
 
 必要な記録の置き場は、Bajutsu にすでにあります。ただし、書き込んでいません。**プロジェクト**とは
 config source への名前付きのバインドであり、org ごとに保持されます。保持する内容は locator と、その
@@ -319,4 +319,4 @@ config source」を org の行へ直接持たせる案です。それならユ�
   の組です。両者はそこで出会います。セッション単位の org 選択がなければ、acting org は login の唯一の
   org であり、組はセッションだけに縮みます。選択があるとき、組は、ある org として作ったバインドが別の
   org として答えることを防ぎます
-- [`docs/architecture.md`](../../docs/architecture.md)：今の `serve` が持っているもの
+- [`docs/architecture.md`](../../docs/internals/architecture.md)：今の `serve` が持っているもの

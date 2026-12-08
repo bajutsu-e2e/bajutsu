@@ -22,7 +22,7 @@
 **public** リポジトリに認証情報は要りません。**private** リポジトリには要ります。
 
 現状、その認証情報を解決するのは 1 つのヘルパー `github_token()`
-（[`bajutsu/config_source.py:100`](../../bajutsu/config_source.py)）です。`GITHUB_TOKEN` と `GH_TOKEN`
+（[`bajutsu/config_source.py:100`](../../bajutsu/common/config_source)）です。`GITHUB_TOKEN` と `GH_TOKEN`
 を読み、無ければ `gh auth token` にフォールバックし、それも無ければ匿名になります。結果はプロセス全体で
 共通の 1 つのトークンで、`Authorization: Bearer` として `api.github.com` へ送られます。
 
@@ -40,7 +40,7 @@
 - 認証情報が欠けているか不足しているときの報告の仕方
 
 変わるのは認証情報の取得だけです。スキーマ、runner、
-[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)、決定的なゲートは手つかずで、
+[ドライバ](../../docs/reference/glossary.md)、決定的なゲートは手つかずで、
 大規模言語モデル (LLM) の呼び出しも加えません。
 
 ## 動機
@@ -67,7 +67,7 @@
 
 4 つ目の小さな欠落が、以上の 3 つをいっそう運用しづらくします。呼び出し元から見えない private
 リポジトリは、403 ではなく **404** を返します。`_get` はその `HTTPError` をそのまま伝播させます
-（[`config_source.py:126`](../../bajutsu/config_source.py)）。そのため、「アクセス権限を付与していない」が
+（[`config_source.py:126`](../../bajutsu/common/config_source)）。そのため、「アクセス権限を付与していない」が
 「リポジトリが存在しない」に見えます。
 
 Web UI は、これらの欠落をすべて際立たせます。serve の「Open config」ダイアログは、すでに「**From a Git
@@ -143,8 +143,8 @@ API を通すかを決めます。認証情報はログに出さず、BE-0063 �
 この節は単独で出せます。
 
 - 各種類の**最小の付与を文書化**します。fine-grained PAT でも App のインストールでも、対象リポジトリへの
-  Contents: read です。[docs/configuration.md](../../docs/configuration.md) と
-  [docs/self-hosting.md](../../docs/self-hosting.md) に日英両方で書き、運用者を狭い付与へ誘導します。
+  Contents: read です。[docs/configuration.md](../../docs/reference/config.md) と
+  [docs/self-hosting.md](../../docs/guides/self-hosting/server.md) に日英両方で書き、運用者を狭い付与へ誘導します。
 - **認証の失敗を読み取れるようにします。** トランスポートの `HTTPError` を包み、ステータス*と*サブタイプで
   振り分けます。具体的なケースを先に調べ、常にアクセス不足のせいにせず、本当の原因をメッセージで名指し
   します。
@@ -244,7 +244,7 @@ github.com リポジトリ向けの認証情報の選び方、束ね方、診断
 ## 参考
 
 - [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)：本項目が拡張する Git を
-  取得元とする経路。[`bajutsu/config_source.py`](../../bajutsu/config_source.py)（`:100` の
+  取得元とする経路。[`bajutsu/config_source.py`](../../bajutsu/common/config_source)（`:100` の
   `github_token()`、`:124` の `_GitHubTransport` の bearer ヘッダ、`:133,137` の `api.github.com` への
   リクエスト、`:126` の `_get`）。
 - [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)（セルフホストとそのマルチ org
@@ -262,4 +262,4 @@ github.com リポジトリ向けの認証情報の選び方、束ね方、診断
   config の Git ソース来歴）。
 - GitHub ドキュメント：個人アクセストークン（fine-grained と classic）、GitHub App とインストールアクセス
   トークン、リポジトリの `Contents` 権限。
-- [docs/configuration.md](../../docs/configuration.md)、[docs/self-hosting.md](../../docs/self-hosting.md)。
+- [docs/configuration.md](../../docs/reference/config.md)、[docs/self-hosting.md](../../docs/guides/self-hosting/server.md)。

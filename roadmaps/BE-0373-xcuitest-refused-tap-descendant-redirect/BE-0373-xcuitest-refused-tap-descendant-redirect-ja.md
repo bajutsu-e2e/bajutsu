@@ -21,7 +21,7 @@ iOS は、**包んでいるコントロールより大きく膨らんだ**アク
 その形に気づくようにします。
 
 一意に解決した対象が拒まれたとします。
-[driver](../../docs/ja/glossary.md#driver-backend-actuator-platform) は、対象の**名前付きの子孫**を調べます。
+[driver](../../docs/reference/glossary.md) は、対象の**名前付きの子孫**を調べます。
 名前付きの子孫とは、文書順で対象より後にあり、対象の frame の内側にあり、identifier を持つ要素です。
 
 - 到達できるものが**ちょうど 1 つ**なら、ドライバはそこへタップし、理由を記録します。
@@ -73,9 +73,9 @@ stepper 自身の identifier から `-Increment` と `-Decrement` を合成し�
 
 ## 詳細設計
 
-修正は XCUITest ドライバ（[`xcuitest.py`](../../bajutsu/drivers/xcuitest.py)）の `tap` に置きます。
+修正は XCUITest ドライバ（[`xcuitest.py`](../../bajutsu/common/drivers/xcuitest)）の `tap` に置きます。
 `not-hittable` の応答に対して `_actuate` が上げる `ElementNotTappable` を、捕まえます。候補の計算は
-[`base.py`](../../bajutsu/drivers/base.py) の純粋関数として、共有のドライバヘルパの隣に置きます。
+[`base.py`](../../bajutsu/common/drivers/base) の純粋関数として、共有のドライバヘルパの隣に置きます。
 
 **どの要素を差し出してよいか。** `redirect_candidates(elements, target)` は `topmost_at_point` の鏡像です。
 同じ after-`target` の範囲を走査し、あちらが捨てるものをそのまま採ります。条件は 3 つあり、それぞれが
@@ -233,8 +233,8 @@ iOS の container（`other`）を落として increment だけを残します。
 - [BE-0285 — シナリオ記述機能を実バックエンドで検証する](../BE-0285-scenario-feature-real-backend-coverage/BE-0285-scenario-feature-real-backend-coverage-ja.md)：
   `extract.yaml` を所有する項目です。そのカウンタのタップが本項目のきっかけであり、本項目がそのセレクタを
   直します。
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：`redirect_candidates`、
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：`redirect_candidates`、
   `MAX_REDIRECT_CANDIDATES`、および本項目が after-target の走査を鏡写しにする `topmost_at_point` です。
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：`tap` と
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：`tap` と
   `_tap_sole_reachable_descendant` です。
-- [`bajutsu/drivers/actuation.py`](../../bajutsu/drivers/actuation.py)：`SUBSTITUTIONS` と記録の新しい項目です。
+- [`bajutsu/drivers/actuation.py`](../../bajutsu/common/drivers/actuation)：`SUBSTITUTIONS` と記録の新しい項目です。

@@ -174,6 +174,6 @@ run の `manifest.json` は、フックのエントリの記録をすでに持�
 
 ## 参考
 
-- [DESIGN §2 / §3.1](../../DESIGN.md)
+- [DESIGN §2 / §3.1](../../docs/concepts.md)
 - [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)：フックのフェーズ、終了の扱い、本項目が再利用するログの取得。
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)：ログをマスクする artifact の書き込み口。

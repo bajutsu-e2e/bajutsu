@@ -24,13 +24,13 @@
 
 ## 動機
 
-Bajutsu にはすでに、現在の画面で分岐する仕組みがあります。`if`（`_run_if`、[`bajutsu/orchestrator/loop.py:472`](../../bajutsu/orchestrator/loop.py)）は、`condition` を1回の `driver.query()` に対して評価し、`then` か `else` を実行します。
+Bajutsu にはすでに、現在の画面で分岐する仕組みがあります。`if`（`_run_if`、[`bajutsu/orchestrator/loop.py:472`](../../bajutsu/common/orchestrator/loop)）は、`condition` を1回の `driver.query()` に対して評価し、`then` か `else` を実行します。
 
 この一発判定は、対象の画面がどのステップの直後に現れるかを、著者があらかじめ知っている場合には十分です。しかし、画面の出現が特定のステップに紐付いていない場合には向きません。許諾ダイアログ、アプリ固有のオンボーディング画面、プロモーションのオーバーレイは、出現タイミングが揺れます。揺れの原因は、アカウントの状態、ネットワークの応答時間、A/B の割り当てです。想定より数ステップ早く出ることも、遅く出ることも、まったく出ないこともあります。
 
 特定のステップの後に `if` を1つ置くだけでは、割り込み画面がたまたまそこに現れたときしか捕捉できません。それ以外のタイミングは素通りします。以降のシナリオは、想定していない画面に対して失敗します。
 
-このギャップは仮説ではなく、既存のロードマップ項目がすでに具体的に記録しています。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、アプリの初回リクエストより前に OS の権限を許可または拒否しておく、決定論的な `permissions` フィールドを追加しました。同時に、その仕組みが届かない権限を明記しています。iOS の通知許諾には、`simctl privacy` に対応する TCC（Transparency, Consent, and Control。iOS のプライバシー許諾を管理する仕組み）サービスが存在しません。そのため BE-0276 は、`dismissAlerts`（視覚ベースの「アラートガード」、[`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py)）に頼るしかないと述べています。
+このギャップは仮説ではなく、既存のロードマップ項目がすでに具体的に記録しています。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、アプリの初回リクエストより前に OS の権限を許可または拒否しておく、決定論的な `permissions` フィールドを追加しました。同時に、その仕組みが届かない権限を明記しています。iOS の通知許諾には、`simctl privacy` に対応する TCC（Transparency, Consent, and Control。iOS のプライバシー許諾を管理する仕組み）サービスが存在しません。そのため BE-0276 は、`dismissAlerts`（視覚ベースの「アラートガード」、[`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)）に頼るしかないと述べています。
 
 アラートガードは、`run` に意図的に残された唯一の AI 呼び出しです（prime directive 1: AI は調査するが判定はしない）。ステップがすでに失敗したあと、または待機がすでにブロックされて見えるときにしか働きません。
 
@@ -38,7 +38,7 @@ Bajutsu にはすでに、現在の画面で分岐する仕組みがあります
 
 この修正の形は、2つの既存の仕組みが、別の層ですでに示しています。
 
-- `dismissAlerts` 自体が、config 側の既定値とシナリオ側の上書きの両方を持つフィールドです（`dismiss_alerts`、[`bajutsu/config/schema.py:368`](../../bajutsu/config/schema.py) と [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/scenario/models/scenario.py)）。「このアプリは常に画面 X を出す」というアプリ全体の想定に、シナリオ固有の追加を重ねられます。
+- `dismissAlerts` 自体が、config 側の既定値とシナリオ側の上書きの両方を持つフィールドです（`dismiss_alerts`、[`bajutsu/config/schema.py:368`](../../bajutsu/common/config/schema) と [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/common/scenario/models/scenario)）。「このアプリは常に画面 X を出す」というアプリ全体の想定に、シナリオ固有の追加を重ねられます。
 - [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention-ja.md) は、ポーリングのために取得済みのツリーに対する画面崩壊チェックを、追加のクエリなしに乗せられることを示しています。回数上限を設けた介入が、待機を打ち切らずに再開できることも示しています。
 
 この codebase の外でも、XCUITest 自身が同じパターンに独立して行き着いています。`addUIInterruptionMonitor` は、テストのどの行がきっかけであっても、画面操作がブロックされるたびにテストフレームワークが参照するハンドラを登録する仕組みです。
@@ -73,23 +73,23 @@ scenario:
 
 各エントリは、2つの部分からなります。
 
-- `condition`：`if` がすでに使っているアサーション DSL の条件です（[アサーション DSL](../../docs/ja/scenarios.md) の `exists` や `value` など）。
+- `condition`：`if` がすでに使っているアサーション DSL の条件です（[アサーション DSL](../../docs/reference/scenario/README.md) の `exists` や `value` など）。
 - `steps`：条件が一致したときに実行する手順です。
 
 config レベルの `interrupts` は、アプリ全体の既定です。シナリオ側の `interrupts` は、そこへ追加されます。評価は config 側のエントリが先です。この構造は、`dismissAlerts` が config 側の既定をシナリオ側の値の下に重ねているのと同じです。エントリの `steps` は、`if` の `then`/`else` と同様、シナリオ本体と同じ `vars.*` を共有します。
 
 ### 作業分解（MECE）
 
-1. **シナリオと config のスキーマ。** `Config`（[`bajutsu/config/schema.py`](../../bajutsu/config/schema.py)）と `Scenario`（[`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)）の両方に、`interrupts: list[Interrupt]` を追加します。各エントリは `{ condition: Assertion, steps: list[Step] }` として検証します。[`bajutsu/scenario/models/steps.py:71`](../../bajutsu/scenario/models/steps.py) の `If` がすでに使っている `Assertion` と `Step` のモデルを、そのまま再利用します。
+1. **シナリオと config のスキーマ。** `Config`（[`bajutsu/config/schema.py`](../../bajutsu/common/config/schema)）と `Scenario`（[`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)）の両方に、`interrupts: list[Interrupt]` を追加します。各エントリは `{ condition: Assertion, steps: list[Step] }` として検証します。[`bajutsu/scenario/models/steps.py:71`](../../bajutsu/common/scenario/models/steps) の `If` がすでに使っている `Assertion` と `Step` のモデルを、そのまま再利用します。
 
-   実行時に有効となるリストは、config 側のエントリのあとにシナリオ側のエントリを連結したものです。この順序は、`_alert_guard_factory` の `_enabled` が `dismiss_alerts` に対してすでに適用している、config が先でシナリオが後という順序と同じです（[`bajutsu/cli/commands/run.py:339`](../../bajutsu/cli/commands/run.py)）。
-2. **取得済みのツリーに乗せる、機会をとらえたチェック。** 有効化した `interrupts` リストを `_run_steps`（[`bajutsu/orchestrator/loop.py:513`](../../bajutsu/orchestrator/loop.py)）に渡します。ループは、各エントリの `condition` を、すでに保持しているツリーに対して評価します。対象になるツリーは2種類です。
+   実行時に有効となるリストは、config 側のエントリのあとにシナリオ側のエントリを連結したものです。この順序は、`_alert_guard_factory` の `_enabled` が `dismiss_alerts` に対してすでに適用している、config が先でシナリオが後という順序と同じです（`bajutsu/cli/commands/run.py:339`）。
+2. **取得済みのツリーに乗せる、機会をとらえたチェック。** 有効化した `interrupts` リストを `_run_steps`（[`bajutsu/orchestrator/loop.py:513`](../../bajutsu/common/orchestrator/loop)）に渡します。ループは、各エントリの `condition` を、すでに保持しているツリーに対して評価します。対象になるツリーは2種類です。
 
    - `screenChanged` ポリシーのためにすでに取得している `before`/`after` のクエリ。
-   - `_wait`（[`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)）の各ポーリング tick で、すでに取得済みのポーリング結果。
+   - `_wait`（[`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)）の各ポーリング tick で、すでに取得済みのポーリング結果。
 
    キャプチャポリシーがなくツリーを取得しない種類のステップ（素の `tap`/`type` など）だけは、act の直前に追加で1回 `query()` を行います。`if` も、自身の一発判定のために、今すでに同じコストを払っています。追加コストが発生するのは、`interrupts` を1件以上宣言したシナリオだけです。
-3. **一致したらエントリの `steps` を実行し、元のステップを再開する。** `if` と `forEach` がすでに閉じ込めている同じ `_ExecSteps` 呼び出し可能オブジェクト（[`bajutsu/orchestrator/loop.py:452`](../../bajutsu/orchestrator/loop.py)）を再利用し、一致したエントリの `steps` を実行します。実行後は、割り込まれたステップを、中断した地点からそのまま再開します。
+3. **一致したらエントリの `steps` を実行し、元のステップを再開する。** `if` と `forEach` がすでに閉じ込めている同じ `_ExecSteps` 呼び出し可能オブジェクト（[`bajutsu/orchestrator/loop.py:452`](../../bajutsu/common/orchestrator/loop)）を再利用し、一致したエントリの `steps` を実行します。実行後は、割り込まれたステップを、中断した地点からそのまま再開します。
 
    - `wait` は、元の `deadline` に向けてポーリングを続けます。BE-0269 が「アラートガード」向けに確立した、タイムアウトを立て直さずに再開するという契約と同じです。
    - act 系のステップは、自身の動作を1回だけ再試行します。
@@ -97,7 +97,7 @@ config レベルの `interrupts` は、アプリ全体の既定です。シナ�
    エントリの `steps` は、通常、割り込み画面を解消します。`condition` は真から偽に変わります。この通常のケースでは、再開後にそのまま普段どおり進行します。
 4. **再入回数の上限。** あるエントリの `steps` を実行しても、その `condition` が実際には解消されない場合があります。例は、セレクタの誤りと、同じ画面が再描画され続ける場合です。このとき、実行全体が無限ループに陥ってはなりません。同一エントリが1つのステップの解決の中で連続して発火できる回数に、小さな固定上限を設けます。上限に達したら、元のステップの通常の結果（成功、失敗、タイムアウト）にフォールバックします。この上限は、BE-0269 の `_GUARD_MAX_ATTEMPTS` / `_GUARD_COOLDOWN` と同じ形を踏襲します。設定を誤った条件は、実行を止まらせずに、そのステップを明確に失敗させます。
 5. **codegen。** 「このシナリオ全体を通じて、機会をとらえて条件をチェックし続ける」という挙動に対応する、ネイティブな XCUITest、Espresso、Playwright の構文はありません。フィールド名と各 `condition` を明記した、ラベル付きの `// TODO` を出力します。この出力は、[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と BE-0276 が、アプリレベルの対応物を持たないフィールドに対してすでに行っているのと同じ形です。
-6. **ドキュメントとフィクスチャ。** [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md) とその英語版に、`dismissAlerts` や `permissions` と並べて `interrupts` を記載します。どの仕組みを使うべきかを対比する表を添えます。
+6. **ドキュメントとフィクスチャ。** [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) とその英語版に、`dismissAlerts` や `permissions` と並べて `interrupts` を記載します。どの仕組みを使うべきかを対比する表を添えます。
 
    - `if`：出現地点が既知の場合。
    - `interrupts`：出現地点が読めず、ツリーから見える場合。
@@ -161,16 +161,16 @@ config レベルの `interrupts` は、アプリ全体の既定です。シナ�
 
 ## 参考
 
-- [`bajutsu/orchestrator/loop.py:472`](../../bajutsu/orchestrator/loop.py)：`_run_if`。本項目が
+- [`bajutsu/orchestrator/loop.py:472`](../../bajutsu/common/orchestrator/loop)：`_run_if`。本項目が
   置き換えるのではなく補完する、既存の一発判定の条件分岐です。
-- [`bajutsu/scenario/models/steps.py:71`](../../bajutsu/scenario/models/steps.py)：`If`。
+- [`bajutsu/scenario/models/steps.py:71`](../../bajutsu/common/scenario/models/steps)：`If`。
   `condition`/`then`/`else` のモデルで、本項目の `interrupts` エントリはその `condition` の形を
   再利用します。
-- [`bajutsu/config/schema.py:368`](../../bajutsu/config/schema.py) と
-  [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/scenario/models/scenario.py)：既存の
+- [`bajutsu/config/schema.py:368`](../../bajutsu/common/config/schema) と
+  [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/common/scenario/models/scenario)：既存の
   「config 側の既定にシナリオ側の上書きを重ねる」構造（`dismiss_alerts`）で、本項目の `interrupts`
   フィールドはこれを踏襲します。
-- [`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py)：`SystemAlertGuard`。プロセス外のシステムアラートに
+- [`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)：`SystemAlertGuard`。プロセス外のシステムアラートに
   対する視覚ベースの反応的なガードで、`interrupts` は意図的にこれを置き換えません。
 - [BE-0033 — シナリオ変数 + 軽い制御フロー](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow-ja.md)：`if`/`forEach` と、アサーション DSL を条件として使うパターンを導入した項目で、本項目はこれを基盤とします。
 - [BE-0269 — wait ステップ中のシステムアラートガードの介入を早める](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention-ja.md)：追加のクエリなしで、デバウンスと上限付きの介入を待機の途中に差し込む形で、本項目の Unit 2〜4 は

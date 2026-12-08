@@ -63,7 +63,7 @@ def build(
             typer.echo(
                 "no signing file found; write one at "
                 f"{signing_file.default_signing_path()} or pass --signing "
-                "(see docs/ios-device-cloud.md)"
+                "(see docs/guides/device-cloud.md)"
             )
             raise typer.Exit(1)
         source_root = runner_source_root()

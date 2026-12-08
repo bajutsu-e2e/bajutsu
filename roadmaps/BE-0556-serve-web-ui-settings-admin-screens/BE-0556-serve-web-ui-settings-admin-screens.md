@@ -161,4 +161,4 @@ Log:
 - [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md): the design system that holds the shared components.
 - [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md): the share address whose parser rules the new addresses follow.
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md): the theme system whose editor moves into Admin.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current description of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current description of the web interface.

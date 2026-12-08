@@ -29,7 +29,7 @@
 
 ## 動機
 
-[DESIGN §6.5](../../DESIGN.md) は、各ステップとルールの由来を**来歴**として保存することを求めています。
+[DESIGN §6.5](../../docs/concepts.md) は、各ステップとルールの由来を**来歴**として保存することを求めています。
 由来とは、正規化元の自然言語です。
 DESIGN は、「由来を `# from:` コメントか sidecar として残す」としています。
 
@@ -42,12 +42,12 @@ DESIGN は、「由来を `# from:` コメントか sidecar として残す」�
 あわせて、代替案ではなく構造化フィールドを選ぶ理由も示します。
 
 1. **AI 出力の人間レビュー。**
-   シナリオは、人間が所有し PR でレビューする永続成果物です（[DESIGN §6.5](../../DESIGN.md)）。
+   シナリオは、人間が所有し PR でレビューする永続成果物です（[DESIGN §6.5](../../docs/concepts.md)）。
    レビュアーは、「この `tap` はゴールの『設定を開く』に由来する」と見て取れます。
    これが、正規化が意図に忠実かを判断する拠り所になります。
    `record` が意図と食い違うシナリオを黙って生むのを防ぐ、核心のチェックです。
 2. **`update` には拠り所が要る。**
-   M4 の自己修復は、UI 変更時に**最小差分**を提案します（[DESIGN §6.5](../../DESIGN.md)、`triage.py`）。
+   M4 の自己修復は、UI 変更時に**最小差分**を提案します（[DESIGN §6.5](../../docs/concepts.md)、`triage.py`）。
    壊れたステップだけを再導出するには、そのステップがどの意図に対応していたかがわかると有利です。
    来歴は、シナリオ全体を再記録せずに「*この*意図を再オーサリングする」ための、自然なアンカーになります。
 3. **コメントは round-trip を生き残らない。**
@@ -59,7 +59,7 @@ DESIGN は、「由来を `# from:` コメントか sidecar として残す」�
 4. **決定性は無傷。**
    `from:` は純粋なメタデータです。
    `run` は決して読まないので、ゲートに LLM 呼び出しを**一切**増やさず、合否にも影響しません。
-   このフィールドは、完全にオーサリング側にとどまります（[DESIGN §2](../../DESIGN.md)、[CLAUDE.md](../../AGENTS.md) の第 1 原則）。
+   このフィールドは、完全にオーサリング側にとどまります（[DESIGN §2](../../docs/concepts.md)、[CLAUDE.md](../../AGENTS.md) の第 1 原則）。
 
 ## 詳細設計
 
@@ -161,8 +161,8 @@ DESIGN は、「由来を `# from:` コメントか sidecar として残す」�
 
 ## 参考
 
-- [DESIGN §6.5](../../DESIGN.md) — 正規化とラウンドトリップ。`# from:` / 来歴の要件
-- [DESIGN §2](../../DESIGN.md)、[CLAUDE.md](../../AGENTS.md) — AI は著者であって判定者ではない / 決定性優先
+- [DESIGN §6.5](../../docs/concepts.md) — 正規化とラウンドトリップ。`# from:` / 来歴の要件
+- [DESIGN §2](../../docs/concepts.md)、[CLAUDE.md](../../AGENTS.md) — AI は著者であって判定者ではない / 決定性優先
 - [BE-0002 — AI authoring loop & evidence (M2)](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence-ja.md) — 来歴が先送りされた箇所
-- [recording.md](../../docs/ja/recording.md) — `record` ループと `Agent` 抽象
-- [scenarios.md](../../docs/ja/scenarios.md)、`bajutsu/scenario.py` — シナリオスキーマと load/dump 経路
+- [recording.md](../../docs/guides/ai-authoring.md) — `record` ループと `Agent` 抽象
+- [scenarios.md](../../docs/reference/scenario/README.md)、`bajutsu/scenario.py` — シナリオスキーマと load/dump 経路

@@ -186,5 +186,5 @@ WebM では、表示するかダウンロードするかを Safari が尋ねま�
 - [BE-0123](../BE-0123-composite-action-input-indirection/BE-0123-composite-action-input-indirection-ja.md)：composite action の入力の `env:` 経由化。
 - [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)：`report.html` がオフラインで動く zip への実行の書き出し。
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)：artifact 境界での伏せ字処理。
-- [`docs/ja/reporting.md`](../../docs/ja/reporting.md)：Action が読む `manifest.json` のスキーマ。
+- [`docs/ja/reporting.md`](../../docs/reference/outputs.md)：Action が読む `manifest.json` のスキーマ。
 - [GitHub changelog：zip にしない artifact](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts/)：`archive: false` のアップロード。

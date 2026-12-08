@@ -6,8 +6,7 @@ selector resolver must agree with, ported from the Python reference implementati
 are also replayed against (`tests/test_selector_fixtures.py`) — so a drift between the fixtures and
 the reference fails the fast gate the moment either one changes, rather than surfacing only once a
 device-side port exists to disagree with it. See the porting-contract narrative in
-[`docs/selectors.md`](../../../docs/selectors.md#porting-contract-for-a-device-side-resolver) (and
-its [Japanese mirror](../../../docs/ja/selectors.md)) for the prose version of every rule these
+[`docs/internals/selector-resolution.md`](../../../docs/internals/selector-resolution.md) for the prose version of every rule these
 cases pin.
 
 ## `selector_resolution.json`
@@ -32,7 +31,7 @@ duplicate collapsing (exact frame, trait-set key), and the `other`-trait ambigui
 (including how it interacts with an explicit `traits: ["other"]` selector and with `index`).
 `nativeZ` is deliberately absent from this format's own `Element` shape — it never enters
 `_collapse_identical_duplicates`'s key on the host either, and its exclusion is stated as prose in
-`docs/selectors.md`'s porting-contract section rather than pinned by a fixture case here, since a
+`docs/internals/selector-resolution.md`'s porting-contract section rather than pinned by a fixture case here, since a
 format with no `nativeZ` field cannot itself express "this field is excluded from the key."
 
 ## `android_derived_label.json`

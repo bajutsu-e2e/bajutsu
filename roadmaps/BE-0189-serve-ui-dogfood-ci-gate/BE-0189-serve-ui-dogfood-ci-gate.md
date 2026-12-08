@@ -68,7 +68,7 @@ web path, so it never blocks an unrelated PR.
 
 ### 2. Gesture fix: a directional swipe begins *on* the element
 
-[`_scroll_gesture`](../../bajutsu/orchestrator/actions/handlers/gestures.py) computes the
+[`_scroll_gesture`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) computes the
 `(from, to)` for a `{ on, direction }` swipe by centering the travel segment on the element's
 centre, so the `down` point sits half the travel distance away from the element. The offset is invisible
 when the gesture merely passes through a large scrolled region, but it leaves the gesture unable to
@@ -101,7 +101,7 @@ test. No assertion consults a model.
 ## Alternatives considered
 
 - **Fix `panel-resize` with raw `{ from, to }` coordinates instead of the gesture.** Rejected: raw
-  coordinates are viewport-fragile, and [`audit`](../../bajutsu/audit.py) already steers authors
+  coordinates are viewport-fragile, and [`audit`](../../bajutsu/analysis/audit) already steers authors
   away from them toward `{ on, direction }` on a stable id. The right fix lets the
   stable-selector form grab a handle, which benefits every backend, not just this scenario.
 - **Shrink the swipe `amount` so `down` lands near the divider.** Rejected: `amount` is a fraction
@@ -143,4 +143,4 @@ Log:
 - [BE-0101 — AI-free zero-config](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) — the graceful degradation `record-form` guards
 - [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) — the backend under test
 - [`.github/workflows/web-e2e.yml`](../../.github/workflows/web-e2e.yml) — the workflow the job joins
-- [`demos/serve-ui`](../../demos/serve-ui) — the harness · [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) — the swipe gesture
+- [`demos/serve-ui`](../../demos/serve-ui) — the harness · [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) — the swipe gesture

@@ -4,7 +4,7 @@
 `bajutsu/common/runner/pool.py`'s `device_pool` claims that under `--workers N` each worker leases its own
 device and writes evidence under its own `run_dir/<sid>` subdirectory of the one shared run
 directory, sharing no mock port or index with any other worker's scenario — the no-shared-state
-invariant DESIGN.md §3.3 states. `tests/runner/test_pool.py` proves that claim only of the pool's own
+invariant docs/internals/architecture.md states. `tests/runner/test_pool.py` proves that claim only of the pool's own
 bookkeeping: it monkeypatches `make_driver` to hand `FakeDriver` instances fabricated udids, so it
 can show worker A's resources are separate from worker B's *in the data structures the pool manages*
 and nothing about OS-level device and process contention outside them. This helper turns the same

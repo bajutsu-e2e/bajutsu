@@ -37,7 +37,7 @@ as the end of the content. The narrow protocol that fix introduced is the seam t
 The symptom that opened this item is an `extract` step copying out a value from before its own tap.
 The showcase scenario [`extract.yaml`](../../demos/showcase/scenarios/extract.yaml) taps a counter
 three times. The scenario captures the counter's tree value on the third tap. The following
-[step](../../docs/glossary.md#scenario-authoring) asserts on the captured value. On the Android lane
+[step](../../docs/reference/glossary.md) asserts on the captured value. On the Android lane
 the `smoke (adb)` job fails the scenario about one run in three, with `step 4 (assert_): expected
 equals='2' but actual='3'`. The arithmetic names the defect precisely. The counter reads 1, 2, and 3
 across the three taps. `extract` captured `2`, the value from before the tap it ran on. The assertion
@@ -146,10 +146,10 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    must not be accepted. A backend reporting no lag must keep its current single-read behavior. The
    budget's expiry must return the latest read, not raise. The conformance suite (BE-0114) checks the
    marked-read contract against each real backend.
-6. **Document the read contract.** [`docs/architecture.md`](../../docs/architecture.md) and its
+6. **Document the read contract.** [`docs/architecture.md`](../../docs/internals/architecture.md) and its
    Japanese mirror describe the read path, so the barrier and the mark belong there
    ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)). A note in
-   [`docs/drivers.md`](../../docs/drivers.md) states what a backend takes on by declaring a read lag.
+   [`docs/drivers.md`](../../docs/internals/drivers.md) states what a backend takes on by declaring a read lag.
 
 ### Verification
 

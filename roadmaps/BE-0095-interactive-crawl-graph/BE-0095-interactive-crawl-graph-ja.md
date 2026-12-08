@@ -43,7 +43,7 @@ BFS の階層グリッドに固定されたままです。本提案は、ノー�
 ## 詳細設計
 
 変更はすべて、レポートのグラフ描画を担う
-[`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) に入ります。レイアウト処理は
+`bajutsu/templates/serve.js` に入ります。レイアウト処理は
 すでに `pos`（各ユニット id から算出した `{x, y}` への `Map`。id は折りたたんだグループなら
 `g:<key>`、ノードやメンバーなら `n:<fingerprint>`）を計算しています。エッジ、グループの枠、
 ユニットのボックスはいずれも `pos` を読んで配置されます。そのため、あるノードの `pos` の
@@ -141,7 +141,7 @@ BFS の階層グリッドに固定されたままです。本提案は、ノー�
 
 ## 参考
 
-- [`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) — クロールグラフの描画処理
+- `bajutsu/templates/serve.js` — クロールグラフの描画処理
   （`renderGraph`、`pos` マップ、ズーム・パンのハンドラ）。
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md) —
   レスポンシブな Web UI とこの同じグラフへのタッチによるパン・ピンチズーム。レイアウトのモデルを

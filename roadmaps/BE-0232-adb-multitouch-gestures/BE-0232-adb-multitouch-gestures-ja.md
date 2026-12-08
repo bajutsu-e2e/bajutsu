@@ -17,8 +17,8 @@
 ## はじめに
 
 マルチタッチの抽象は、ツール全体にすでに備わっています。`Driver.pinch` と `Driver.rotate` は、
-[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)のプロトコル
-（[`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)）の一部で、`multiTouch` capability で
+[ドライバ](../../docs/reference/glossary.md)のプロトコル
+（[`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)）の一部で、`multiTouch` capability で
 保護されています。事前 capability チェック
 （[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）は、
 単一タッチのバックエンドに対する pinch や rotate を、デバイス操作の前に却下します。
@@ -92,7 +92,7 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
 ### 作業分解（MECE）
 
 1. **コマンドビルダに 2 接触点の `sendevent` 列を追加する。** protocol B の pinch と rotate の列を、
-   [`bajutsu/adb.py`](../../bajutsu/adb.py) に、既存の `sendevent_double_tap_cmd` と並べて追加します。どちらも
+   `bajutsu/adb.py` に、既存の `sendevent_double_tap_cmd` と並べて追加します。どちらも
    2 つのトラッキングスロット（スロット 0 とスロット 1）を、交互に挟んだ一連の `SYN_REPORT` フレームにまたがって
    一緒に動かします。ジェスチャが瞬間移動ではなく動きを伴うようにするためです。プラットフォームの
    `GestureDetector` は、スケールや回転を分類するために、その動きを必要とします。
@@ -103,7 +103,7 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
    どちらも、ダブルタップ経路の生座標換算とタッチノード探索を再利用します。デバイスなしで単体テストできる、
    純粋なコマンドビルダの関数です。
 2. **adb ドライバに `pinch` と `rotate` を実装する。**
-   [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) の `UnsupportedAction` のスタブを置き換えます。
+   [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) の `UnsupportedAction` のスタブを置き換えます。
    新しい実装は、`sel` を要素の frame へ解決して中心を取り、既存の `_run` シームを通じて 2 接触点の列を
    発行します。root 化したデバイスが必要です。`_rooted()` を再利用し、false のときは root の前提を明示した
    `UnsupportedAction` を送出します。二本指ジェスチャには単一タッチのフォールバックがないので、劣化した近似は
@@ -128,7 +128,7 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
 5. **`gestures_multitouch` を e2e レーンに組み込む。**
    [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile) の `E2E_SCENARIOS` に追加します。
    `e2e` ターゲットはすでに `adb root` を実行するので、root の前提は満たされます。CI のドキュメント
-   （[`docs/ci.md`](../../docs/ci.md) と日本語版）も更新します。これで、BE-0208 が外していた最後のシナリオが
+   （[`docs/ci.md`](../../docs/contributing/gate-and-ci.md) と日本語版）も更新します。これで、BE-0208 が外していた最後のシナリオが
    片付きます。
 6. **テスト。** 既存のダブルタップのテストにならって、次の二つを単体テストします。
    - コマンドビルダ（ある中心、スケール、radians に対する 2 スロット protocol B のフレームの形）
@@ -187,8 +187,8 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
 [BE-0082：事前 capability チェック](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)、
 [BE-0223：adb で Android の全タブへ到達する](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md)、
 [BE-0114：ドライバ conformance スイート](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
-[`bajutsu/adb.py`](../../bajutsu/adb.py)、
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)、
-[`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)、
+`bajutsu/adb.py`、
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)、
+[`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)、
 [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml)、
 [`demos/showcase/ios/swiftui/Sources/GestureView.swift`](../../demos/showcase/ios/swiftui/Sources/GestureView.swift)

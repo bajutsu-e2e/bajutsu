@@ -434,5 +434,5 @@ default.
   — the second rename, and the `alertHandling` alias this proposal deletes.
 - [BE-0134 — Eliminate serve-to-CLI flag-mirror drift](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift.md)
   — the contract that makes the web interface follow each added and deleted flag.
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the `systemAlertHandling` reference this proposal
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `systemAlertHandling` reference this proposal
   rewrites.
