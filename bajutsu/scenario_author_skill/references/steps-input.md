@@ -74,7 +74,7 @@ A live Appium iOS endpoint declares these tokens and no others ([`xcuitest_live`
 | `paste: { into }` | [Paste](../generated/scenario-steps.md#paste) |
 
 - `type` taps `into` to focus it, then types `text`. Without `into` it types into the focused
-  element. There is no `submit` key, and the loader rejects it ([`type_text.py`](../../../bajutsu/common/scenario/models/actions/type_text.py)); send a [`press: Enter`](#keys) step instead.
+  element. There is no `submit` key, and a scenario that sets it fails to load ([`type_text.py`](../../../bajutsu/common/scenario/models/actions/type_text.py)); send a [`press: Enter`](#keys) step instead.
 - `select` selects the whole content of the field (`mode: all` is the sole mode, per [`select_text.py`](../../../bajutsu/common/scenario/models/actions/select_text.py)).
 - `copy` copies the active selection. It fails when no `select` step directly precedes it. Any
   action other than `select` or `copy` clears the selection ([`gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py)).
