@@ -22,7 +22,7 @@ capturePolicy:
   - on: { result: failure }
     capture: [rawTree]
   - on: { action: tap, idMatches: "checkout.*" }
-    capture: [actionLog]
+    capture: [deviceLog]
 ```
 
 `bajutsu trace --explain <scenario>` previews which rules would trigger. It runs nothing ([`trace.py`](../../bajutsu/analysis/trace.py)).

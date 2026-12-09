@@ -112,7 +112,7 @@ These write files whatever the `capture` lists say. The files every run writes a
 
 ## Example
 
-This scenario records the run on video. A step that does not pass adds the raw tree and the device log.
+This scenario records the run on video. A step that does not pass adds the raw tree, and a `checkout.*` tap adds the raw tree too. The `redact` key uses `fields`, because `redact.labels` stops `rawTree` from writing.
 
 ```yaml
 scenarios:
@@ -123,16 +123,16 @@ scenarios:
       - on: { action: tap, idMatches: "checkout.*" }
         capture: [rawTree]
       - on: { event: screenChanged }
-        capture: [actionLog]
+        capture: [appTrace]
     redact:
-      labels: ["Card Number"]
+      fields: [token]
     steps:
       - tap: { id: cart.open }
         capture: [video]
       - tap: { id: checkout.pay }
 ```
 
-The `video` token starts one recording for the scenario. The `deviceLog` token in a rule starts a scenario-wide log that a passing run keeps too.
+The `video` token starts one recording for the scenario. The `deviceLog` and `appTrace` tokens in rules also start scenario-wide recordings. A passing run keeps them.
 
 ## Troubleshooting
 
