@@ -308,7 +308,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `provider` | string |  |  | Registered AI provider name, `anthropic` when unset, where an unknown name fails when an AI path first resolves the provider. |
+| `provider` | string |  |  | Registered AI provider name; `BAJUTSU_AI_PROVIDER` or `api-key` when unset, where an unknown name fails when an AI path first resolves the provider. |
 | `model` | string |  |  | Model that overrides the AI path's default. |
 | `baseUrl` | string |  |  | Endpoint of a self-hosted gateway or proxy. |
 | `keyEnv` | string |  |  | Name of the environment variable that holds the API key, read at call time; never the key itself. |
