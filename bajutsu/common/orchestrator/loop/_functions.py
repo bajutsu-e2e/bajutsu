@@ -781,10 +781,7 @@ def _run_step_body(
                     cancelled=cancelled,
                     full_page=_wants_full_page(step.assert_),
                 )
-            # `SchemaContext` stays dropped here: BE-0250 Unit 2 dropped it to preserve pre-refactor
-            # behavior, not because a step-level assert lacks the network exchange `responseSchema`
-            # reads — lifting that drop is a separate change this one leaves alone.
-            step_ctx = replace(ctx or EvalContext(), visual=visual_ctx, schema=None, clipboard=clip)
+            step_ctx = replace(ctx or EvalContext(), visual=visual_ctx, clipboard=clip)
             # A condition wait, not a single snapshot: a value the prior action mirrors into the tree
             # a beat late is caught, the same race the trailing `expect` already closes (BE-0299
             # Unit 2). Zero-budget (no wait floor) reads exactly once, as before; `visual` is a
