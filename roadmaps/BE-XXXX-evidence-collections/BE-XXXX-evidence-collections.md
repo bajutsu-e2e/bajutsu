@@ -116,18 +116,29 @@ Adding a run offers to add its reruns too.
 A rerun started later joins every collection that holds the run named by its `rerunOf`.
 
 The page shows one row per scenario cell, not one row per run.
+The page groups rows by chain.
+A chain is a root run plus the reruns that name it in `rerunOf`.
+A rerun of a rerun belongs to the same chain.
+A run outside every chain forms a chain of its own.
+Runs of three platforms thus keep three separate groups.
 A cell is a scenario, a data row, or a matrix cell, as `--rerun-failed` defines it.
 A cell's row shows its **latest** recorded outcome.
-The outcome comes from the newest member run that contains the cell.
+The outcome comes from the newest run of the same chain that contains the cell.
 Earlier outcomes stay one click away as history.
-The page also counts the cells that pass in their latest run.
+The page also counts, per chain, the cells that pass in their latest run.
 That count is a deterministic fold of recorded verdicts.
 It adds no judgment, and it changes no exit code or CI gate.
 
 ### Consistency of the group
 
-Each run's manifest records the build it ran under `provenance.targets.<name>.app.hash` and `hashKind`.
-It also records `scenarioHash`, a fingerprint of the scenario that ran.
+Each run's manifest records the build it ran.
+The value sits under `provenance.targets.<name>.app.hash`, with a `hashKind`.
+The scenario check differs.
+It hashes each scenario from the run's `scenario.yaml` snapshot.
+`run --rerun-failed` does the same.
+The manifest's `provenance.scenarioHash` fingerprints the whole suite.
+A run and its rerun always differ there.
+The check does not use that field.
 A collection compares these values across its members and reports one of three states:
 
 | State | Meaning |
@@ -145,7 +156,7 @@ The mismatch is still reported:
 - The `consistency` field of `collection.json` and of the collection API holds the state and the hashes.
 - `bajutsu export --collection` prints a warning on a mismatch and still writes the archive.
 
-The same comparison covers `scenarioHash` for a cell that appears in more than one member.
+The scenario comparison covers a cell that appears in more than one member of a chain.
 A differing scenario hash gets the same report.
 The check reads recorded values and nothing else.
 It runs no device and no AI, and it computes no verdict.
