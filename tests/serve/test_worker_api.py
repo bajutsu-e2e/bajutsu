@@ -396,6 +396,28 @@ def test_worker_result_marks_a_result_without_exit_code_as_failed(
     assert info["status"] == "failed"
 
 
+def test_worker_result_marks_ok_false_with_exit_code_zero_as_failed(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    """`ok: false` beside exit code 0 would read as a pass in the group verdict while the run row
+    records the failure, so it is a crash, not a completed run."""
+    state, repo = _state_with_db(serve_engine, tmp_path)
+    repo.enqueue_job("j1", org_id="default", spec={"cmd": []})
+    repo.lease_job("w1")
+    _payload, code = ops.worker_result(
+        state,
+        {
+            "job_id": "j1",
+            "worker_id": "w1",
+            "result": {"ok": False, "exitCode": 0, "runId": "20261209-045620"},
+        },
+    )
+    assert code == 200
+    info = repo.get_job("j1")
+    assert info is not None
+    assert info["status"] == "failed"
+
+
 def test_worker_lease_then_result_round_trip(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:

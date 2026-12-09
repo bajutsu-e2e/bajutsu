@@ -475,10 +475,10 @@ def worker_result(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, An
     # A run that exited nonzero still ran: it completes with its result (runId, exitCode) kept, and
     # job_failed reads the verdict from exitCode. Only a result with no run behind it is a crash.
     exit_code = result.get("exitCode")
-    crashed = "error" in result or (
-        result.get("ok") is False
-        and (not isinstance(exit_code, int) or isinstance(exit_code, bool))
-    )
+    # `bool` is an `int`, so `exitCode: true` is no exit code; nor is 0 beside `ok: false`, which
+    # the group verdict would read as a pass while the run row records the failure.
+    ran = isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0
+    crashed = "error" in result or (result.get("ok") is False and not ran)
     failed = crashed or result.get("ok") is False
     stopped: list[str] = []
     if result.get("cancelled") is True:
