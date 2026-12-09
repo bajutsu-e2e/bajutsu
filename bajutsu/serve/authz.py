@@ -633,11 +633,23 @@ def role_allows(role: str, required: str) -> bool:
     return _ROLE_RANK.get(role, 0) >= _ROLE_RANK.get(required, 0)
 
 
+def effective_role(state: ServeState, login: str | None) -> str | None:
+    """The role the gate enforces on *login*, or None where no role gates the request at all.
+
+    The one place the rule lives, so the gate, the purge check, and the Account page that reports it
+    cannot drift apart: no identity or no database wired means full access, and a user with no row
+    defaults to viewer.
+    """
+    if login is None or state.repository is None:
+        return None
+    return state.repository.user_role(login) or "viewer"
+
+
 def forbidden_for_role(state: ServeState, login: str, method: str, path: str) -> bool:
     """Whether *login* lacks the role for this request — the transport gate calls it for an
     OAuth-authenticated session when a database is wired. A user with no row defaults to viewer."""
     required = required_role(method, path)
-    if required is None or state.repository is None:
+    role = effective_role(state, login)
+    if required is None or role is None:
         return False  # reads, open endpoints, or no database wired (DB-less = full access)
-    role = state.repository.user_role(login) or "viewer"  # an unknown user defaults to viewer
     return not role_allows(role, required)

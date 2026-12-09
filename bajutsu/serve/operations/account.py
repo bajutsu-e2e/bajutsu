@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from bajutsu.serve import oplog
+from bajutsu.serve.authz import effective_role
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger(__name__)
@@ -18,22 +19,19 @@ def account_info(
 
     `kind` says why a login name is missing: `github` for a session bound to a login, `shared-token`
     for a token session with none, `local` when no token is configured at all. `role` is what
-    `forbidden_for_role` reads (an unknown user defaults to viewer), and only a `github` session on a
+    `effective_role` reads (an unknown user defaults to viewer), and only a `github` session on a
     deployment with a database is gated by it, so every other caller reports `role: None` with
     `roleGated: False` — "no role limits this session", which the page must not read as "no
     permissions". Discloses nothing about other users or orgs.
     """
     kind = "github" if actor else ("local" if state.auth.token is None else "shared-token")
-    gated = actor is not None and state.repository is not None
-    role = None
-    if gated and actor is not None and state.repository is not None:
-        role = state.repository.user_role(actor) or "viewer"
+    role = effective_role(state, actor)
     return {
         "actor": actor,
         "kind": kind,
         "org": state.org_for(actor, machine_org),
         "role": role,
-        "roleGated": gated,
+        "roleGated": role is not None,
     }, 200
 
 

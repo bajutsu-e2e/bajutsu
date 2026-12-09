@@ -7,6 +7,7 @@ screen registry, and that the module says why a role or login is absent instead 
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from _shared import _get, _serve, project
@@ -33,7 +34,8 @@ def test_the_account_entry_and_screen_ship_in_the_index(tmp_path: Path) -> None:
     for testid in ("account.rows", "account.note", "account.signout"):
         assert f'data-testid="{testid}"' in index
     # Hidden until the module has read the caller: a local serve never shows a dead button.
-    assert 'id="account-signout" type="button" data-testid="account.signout" hidden' in index
+    tag = re.search(r'<button[^>]*\bid="account-signout"[^>]*>', index)
+    assert tag and "hidden" in tag.group(0)
 
 
 def test_the_screen_is_registered_and_loads_when_opened(tmp_path: Path) -> None:
@@ -63,4 +65,5 @@ def test_signing_out_does_not_bounce_back_through_the_sign_in_provider(tmp_path:
     assert "_bjShowSignedOut();return;" in core
     assert 'data-testid="signedout.signin"' in core
     # A refused or offline sign-out re-enables the button instead of leaving it dead.
-    assert "catch (e)" in module and "btn.disabled = false" in module
+    assert "r.ok || r.status === 401" in module  # the only branch that keeps it disabled
+    assert module.index("location.assign('/')") < module.index("btn.disabled = false")
