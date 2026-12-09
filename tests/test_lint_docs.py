@@ -10,6 +10,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 _MODULE_PATH = Path(__file__).resolve().parent.parent / "scripts" / "lint_docs.py"
 _spec = importlib.util.spec_from_file_location("lint_docs", _MODULE_PATH)
 assert _spec and _spec.loader
@@ -146,9 +148,13 @@ def test_a_dead_link_in_other_markdown_is_reported(tmp_path: Path) -> None:
     assert messages == ["link target does not exist: ../missing.py"]
 
 
-def test_markdown_in_a_local_build_tree_is_not_checked(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "tree",
+    ["demos/app/build/dd", ".build/checkouts", ".build-control-channel/checkouts", "DerivedData/x"],
+)
+def test_markdown_in_a_local_build_tree_is_not_checked(tmp_path: Path, tree: str) -> None:
     root = _repo(tmp_path, {"index.md": _PAGE})
-    vendored = root / "demos" / "app" / "build" / "dd" / "SourcePackages" / "pkg" / "README.md"
+    vendored = root / tree / "pkg" / "README.md"
     vendored.parent.mkdir(parents=True)
     vendored.write_text("[gone](missing.md)\n", encoding="utf-8")
     assert ld.lint(root) == []
