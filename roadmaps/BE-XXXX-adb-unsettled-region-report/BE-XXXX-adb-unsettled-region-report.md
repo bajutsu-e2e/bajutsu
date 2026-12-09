@@ -48,8 +48,8 @@ differ, so the reply says `X-Bajutsu-Settled: false`. The driver refuses the nar
 read marked that way.
 
 The refusal has a reason. A dump taken while Android republishes node bounds can mix old and new
-bounds. We call that dump torn. The single `false` flag cannot say which part. So the driver must distrust the
-whole tree, including a target that never moved.
+bounds. We call that dump torn. The single `false` flag cannot say which part is torn, so the driver
+distrusts the whole tree, including a target that never moved.
 
 A later reader can check the result on the same fixture. A tap step should log
 `target and its neighbors at rest`. Its median duration should fall below that of the BE-0550
@@ -89,16 +89,18 @@ accepts a read in either of two states:
 The other preconditions and the four checks of BE-0550 stay as they are. Those checks require a
 unique target, the same frame, the same node order, and a still neighborhood.
 
-The driver also takes the scoped exit when every frame agrees but a read carries the unsettled
-mark. Two cases produce that pair. A content description elsewhere keeps
-changing in place. Or a moving node sits at the same spot when both reads land. Today the scoped
-test skips both, because it requires the two reads' frames to differ. A pair of settled reads with equal frames still ends through the whole-screen test. That test
-records a proof of rest, and the scoped exit records none.
+The driver also takes the scoped exit when every frame agrees, a read carries the unsettled mark,
+and none of the rectangles that read names overlaps the target. Two cases produce that pair. A
+content description elsewhere keeps changing in place. Or a moving node sits at the same spot when
+both reads land. Today the scoped
+test skips both, because it requires the two reads' frames to differ. A pair of settled reads with
+equal frames still ends through the whole-screen test, because that test records a proof of rest and
+the scoped exit records none.
 
 A node outside every reported rectangle held still across the device's two dumps. The settled
-verdict rests on that same proof. Here it covers the part of the screen the gesture reads. A node
-that covers the target and changes overlaps it, so the wait goes on. An ancestor of the target is
-such a node.
+verdict rests on that same proof. Here it covers the part of the screen the gesture reads. When a
+node covering the target changes, its rectangle overlaps the target, so the wait goes on. An
+ancestor of the target is such a node.
 
 ### Compatibility
 
