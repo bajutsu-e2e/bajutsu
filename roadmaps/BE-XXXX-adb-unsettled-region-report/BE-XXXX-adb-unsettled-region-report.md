@@ -61,7 +61,8 @@ build.
 
 The server already compares two consecutive dumps when it decides the `X-Bajutsu-Settled` header.
 When that verdict is `false`, the server adds one header, `X-Bajutsu-Unsettled-Frames`. The header
-lists the bounds of each node that differed between those dumps. A moved node contributes
+lists the bounds of each node that differed in the identity-and-bounds projection the settled
+verdict itself rests on, not in every attribute. A moved node contributes
 both its old and its new rectangle. Two replies carry a settled verdict:
 `GET /source` and a confirmed `POST /act`. Both carry the new header.
 
