@@ -19,5 +19,8 @@ class Manual(_Model):
     BE-0035 / BE-0052); None means no such bridge exists (a real CAPTCHA).
     """
 
-    label: str = Field(min_length=1)
-    bypass: str | None = None
+    label: str = Field(min_length=1, description="Message the step fails with at `run` time.")
+    bypass: str | None = Field(
+        default=None,
+        description="The deterministic bridge that would make the step replayable; unset when none exists.",
+    )

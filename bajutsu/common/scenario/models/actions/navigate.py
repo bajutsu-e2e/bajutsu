@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import GetJsonSchemaHandler, model_serializer, model_validator
+from pydantic import Field, GetJsonSchemaHandler, model_serializer, model_validator
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -40,7 +40,7 @@ class Navigate(_Model):
     compatible with, while `Navigate(url=...)` still constructs.
     """
 
-    url: str
+    url: str = Field(description="URL to load, resolved against the target's `baseUrl`.")
 
     @model_validator(mode="before")
     @classmethod

@@ -23,8 +23,15 @@ class Sleep(_Model):
     # Strict, so a YAML `true` or `"2"` is refused rather than coerced past the cap's intent.
     # `maximum` is published for schema-driven clients; the validator below enforces it with an
     # error that points at `wait`, which a plain `le=` constraint would replace with a generic one.
-    seconds: float = Field(gt=0, strict=True, json_schema_extra={"maximum": MAX_SLEEP_SECONDS})
-    reason: str
+    seconds: float = Field(
+        gt=0,
+        strict=True,
+        json_schema_extra={"maximum": MAX_SLEEP_SECONDS},
+        description="Seconds to pause, capped.",
+    )
+    reason: str = Field(
+        description="Why a fixed pause is needed; required and shown in the report."
+    )
 
     @field_validator("seconds")
     @classmethod

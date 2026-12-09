@@ -13,8 +13,16 @@ class OverrideStatusBar(_Model):
     All fields are optional; only the provided fields are overridden.
     """
 
-    time: str | None = None
-    battery_level: int | None = Field(default=None, alias="batteryLevel")
-    battery_state: str | None = Field(default=None, alias="batteryState")
-    cellular_bars: int | None = Field(default=None, alias="cellularBars")
-    wifi_bars: int | None = Field(default=None, alias="wifiBars")
+    time: str | None = Field(default=None, description="Time text shown in the status bar.")
+    battery_level: int | None = Field(
+        default=None, alias="batteryLevel", description="Battery level percentage shown."
+    )
+    battery_state: str | None = Field(
+        default=None, alias="batteryState", description="Battery state shown."
+    )
+    cellular_bars: int | None = Field(
+        default=None, alias="cellularBars", description="Number of cellular signal bars shown."
+    )
+    wifi_bars: int | None = Field(
+        default=None, alias="wifiBars", description="Number of Wi-Fi signal bars shown."
+    )
