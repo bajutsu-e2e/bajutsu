@@ -37,7 +37,7 @@ The idea stays inside the prime directives. The page reads server state and chan
 - `actor`: the login name, or `null` for a shared-token or local session.
 - `kind`: `github`, `shared-token`, or `local`, so the page can say why no login name exists.
 - `org`: the org the request acts as, as `ServeState.org_for` resolves it.
-- `role`: the role the request gate enforces, as `forbidden_for_role` reads it (`repository.user_role`, defaulting to viewer). A shared-token or local session, or any session on a deployment without a database, reports `null` and `roleGated: false`, because no role gate applies to it and every gated action therefore succeeds. The page says so rather than leaving the row blank, so `null` never reads as "no permissions".
+- `role`: the role the request gate enforces, as `forbidden_for_role` reads it (`repository.user_role`, defaulting to viewer). A shared-token or local session, or any session on a deployment without a database, reports `null` and `roleGated: false`, because the gate reads a role only for an OAuth identity with a database wired. The page says that no role limits this session rather than leaving the row blank, so `null` never reads as "no permissions". A deployment without a database still refuses the org and worker admin routes, as `capabilities` already reports.
 
 A machine session or an API key cannot reach the route: their default-deny allowlists (`_MACHINE_PATHS`, `_API_KEY_PATHS` in `gate.py`) do not list it. The route needs no role gate: every caller may read their own identity. It returns nothing about other users or other orgs, so it discloses less than `GET /api/config` already does.
 
