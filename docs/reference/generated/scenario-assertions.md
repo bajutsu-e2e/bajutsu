@@ -26,7 +26,7 @@ One machine check.
 | `visual` | [VisualMatch](#visualmatch) |  |  | A screenshot must match a baseline image. |
 | `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  | Checks the text the app copied to the pasteboard. |
 | `var` | [VarMatch](#varmatch) |  |  | Checks a variable an earlier step wrote; needs no device or element tree. |
-| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `stream` block saved. |
+| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `saveEvents` list holds. |
 | `attribute` | [AttributeMatch](#attributematch) |  |  | Checks a DOM attribute of an element (web only). |
 | `golden` | [GoldenMatch](#goldenmatch) |  |  | The live element tree must match a recorded golden file. |
 | `from` | string |  |  | The natural-language phrase this check was normalized from; `run` never reads it. |
@@ -99,7 +99,7 @@ Network-traffic matcher, shared by the `request` assertion and `until: { request
 | `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
 | `status` | integer |  |  | HTTP status code of the matched exchange. |
 | `bodyMatches` | string |  |  | Regex or substring matched against the raw request body. |
-| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... |
+| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for the `request` form of an `until` wait, and ignored inside `requestSequence` and `responseSchema.request`. |
 
 ## EventMatch
 
@@ -211,7 +211,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  | Golden file path, resolved against the golden context's base directory. |
+| `path` | string | ✅ |  | Golden file path, resolved against the run's goldens directory. |
 
 ## Selector
 
