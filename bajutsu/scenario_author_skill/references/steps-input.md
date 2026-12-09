@@ -66,7 +66,7 @@ A live Appium iOS endpoint declares these tokens and no others ([`xcuitest_live`
 
 | Form | Keys |
 |---|---|
-| `type: { text, into?, submit? }` | [TypeText](../generated/scenario-steps.md#typetext) |
+| `type: { text, into? }` | [TypeText](../generated/scenario-steps.md#typetext) |
 | `select: { into }` | [SelectText](../generated/scenario-steps.md#selecttext) |
 | `clear: { into }` | [Clear](../generated/scenario-steps.md#clear) |
 | `delete: { into, count }` | [Delete](../generated/scenario-steps.md#delete) |
@@ -74,7 +74,8 @@ A live Appium iOS endpoint declares these tokens and no others ([`xcuitest_live`
 | `paste: { into }` | [Paste](../generated/scenario-steps.md#paste) |
 
 - `type` taps `into` to focus it, then types `text`. Without `into` it types into the focused
-  element. The runner does not read `submit` ([`type_text.py`](../../../bajutsu/common/scenario/models/actions/type_text.py)); send a [`press: Enter`](#keys) step instead.
+  element ([`type_text.py`](../../../bajutsu/common/scenario/models/actions/type_text.py)). To
+  confirm the input, send a [`press: Enter`](#keys) step.
 - `select` selects the whole content of the field (`mode: all` is the sole mode, per [`select_text.py`](../../../bajutsu/common/scenario/models/actions/select_text.py)).
 - `copy` copies the active selection. It fails when no `select` step directly precedes it. Any
   action other than `select` or `copy` clears the selection ([`gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py)).

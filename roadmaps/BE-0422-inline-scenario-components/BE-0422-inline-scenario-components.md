@@ -74,12 +74,12 @@ Without this item, an author facing the duplication has two options. The first i
 scenarios:
   - name: search returns dogs
     steps:
-      - type: { text: dog, into: { id: home.search }, submit: true }
+      - type: { text: dog, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "1 result" }
   - name: search returns cats
     steps:
-      - type: { text: cat, into: { id: home.search }, submit: true }
+      - type: { text: cat, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "2 results" }
 ```
@@ -92,7 +92,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: search returns dogs
