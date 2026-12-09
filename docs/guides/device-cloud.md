@@ -113,7 +113,7 @@ The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_fu
 
 The test spec installs Python and Bajutsu from the package. It probes that the reserved device is visible, then runs each scenario. An Android run uses the `APPIUM_PYTHON` test type ([`_spec_layout.py`](../../bajutsu/common/cloud/devicefarm/_spec_layout.py)).
 
-An iOS run uses `XCTEST_UI` ([`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py)). Device Farm re-signs that package, so the runner installs on whichever device the run reserves. The runner app sits at the package root. Bajutsu moves under a package directory. Build the runner with `bajutsu runner build --device --out <dir>` and package the Products directory. The spec sets `ios_test_host`, the macOS machine Device Farm runs it on. A Simulator kind pins `macos_tahoe`. A device sets `default`, so Device Farm picks one that supports the device's iOS version. Without the key, Device Farm falls back to a legacy machine that iOS 26 and later cannot use.
+An iOS run uses `XCTEST_UI` ([`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py)). Device Farm re-signs that package, so the runner installs on whichever device the run reserves. The runner app sits at the package root. Bajutsu moves under a package directory. Build the runner with `bajutsu runner build --device --out <dir>` and package the Products directory. The spec's `ios_test_host` names the macOS machine that runs the tests. A Simulator kind pins `macos_tahoe`. A `device` kind sets `default`. Device Farm then picks a machine that supports the reserved device's iOS version.
 
 The demo configs under `demos/showcase/devicefarm/` are working inputs for each platform and kind.
 
