@@ -1591,7 +1591,6 @@ def test_doctor_web_target_requires_base_url() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1616,7 +1615,6 @@ def test_doctor_non_web_target_on_playwright_exits_cleanly() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1640,7 +1638,6 @@ def test_doctor_xcuitest_uses_a_short_lived_runner_for_screen_query(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1706,7 +1703,6 @@ def test_xcuitest_runner_summary_reports_the_resolved_source(tmp_path: Path) -> 
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1793,7 +1789,6 @@ def test_xcuitest_runner_summary_warns_on_a_bundled_toolchain_mismatch(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1817,7 +1812,6 @@ def _bundled_tier_eff() -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

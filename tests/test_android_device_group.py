@@ -37,7 +37,6 @@ def _eff(package: str, app_path: str | None = None) -> Effective:
         launch_env={"FROM_CONFIG": "1"},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

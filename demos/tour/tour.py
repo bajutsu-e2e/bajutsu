@@ -67,7 +67,6 @@ def _eff() -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         mailbox=None,
         capture=["screenshot.after", "elements.after"],
         redact=Redact(),
