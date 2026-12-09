@@ -99,6 +99,7 @@ def test_a_machine_org_overrides_the_actors_own(tmp_path: Path) -> None:
 def test_no_api_key_may_call_the_account_route() -> None:
     # Default deny: `_API_KEY_PATHS` does not list it, so even an admin key is refused.
     assert gate.forbidden_for_api_key("GET", "/api/account", role="admin") is True
+    assert gate.forbidden_for_api_key("POST", "/api/logout", role="admin") is True
 
 
 def _stdlib_get(port: int, cookie: str | None) -> tuple[int, Any]:
@@ -220,34 +221,62 @@ def test_fastapi_logout_ends_the_session_and_clears_the_cookie(
     assert _fastapi_get(state, other)[0] == 200
 
 
-def test_a_shared_token_session_may_sign_out(tmp_path: Path) -> None:
+def _fastapi_post(state: ServeState, cookie: str | None) -> Any:
+    client = TestClient(make_app(state))
+    if cookie:
+        client.cookies.set("bajutsu_session", cookie)
+    return client.post("/api/logout")
+
+
+@pytest.mark.parametrize("transport", ["stdlib", "fastapi"])
+def test_a_shared_token_session_may_sign_out(transport: str, tmp_path: Path) -> None:
     state = ServeState(runs_dir=tmp_path, auth=SessionManager(token="t"))
     sid = state.auth.issue_session()
-    server, port = _serve(state)
-    try:
-        assert _stdlib_post(port, "/api/logout", sid)[0] == 200
-        assert _stdlib_get(port, sid)[0] == 401
-    finally:
-        server.shutdown()
+    if transport == "stdlib":
+        server, port = _serve(state)
+        try:
+            assert _stdlib_post(port, "/api/logout", sid)[0] == 200
+            assert _stdlib_get(port, sid)[0] == 401
+        finally:
+            server.shutdown()
+    else:
+        assert _fastapi_post(state, sid).status_code == 200
+        assert _fastapi_get(state, sid)[0] == 401
 
 
-def test_a_request_with_no_session_of_its_own_has_nothing_to_sign_out(tmp_path: Path) -> None:
+@pytest.mark.parametrize("transport", ["stdlib", "fastapi"])
+def test_a_request_with_no_session_of_its_own_has_nothing_to_sign_out(
+    transport: str, tmp_path: Path
+) -> None:
     # No token configured (a local serve): admitted, but there is no session cookie to end.
-    server, port = _serve(ServeState(runs_dir=tmp_path))
-    try:
-        status, headers, body = _stdlib_post(port, "/api/logout", None)
-        assert (status, body) == (400, {"error": "no session"})
+    state = ServeState(runs_dir=tmp_path)
+    if transport == "stdlib":
+        server, port = _serve(state)
+        try:
+            status, headers, body = _stdlib_post(port, "/api/logout", None)
+        finally:
+            server.shutdown()
         assert "Set-Cookie" not in headers
-    finally:
-        server.shutdown()
+    else:
+        resp = _fastapi_post(state, None)
+        status, body = resp.status_code, resp.json()
+        assert "set-cookie" not in resp.headers
+    assert (status, body) == (400, {"error": "no session"})
 
 
-def test_a_machine_session_cannot_sign_out_through_the_route(tmp_path: Path) -> None:
+@pytest.mark.parametrize("transport", ["stdlib", "fastapi"])
+def test_a_machine_session_cannot_sign_out_through_the_route(
+    transport: str, tmp_path: Path
+) -> None:
     # Default deny: the machine allowlist does not list it, so a pipeline ends only by expiry.
     state = ServeState(runs_dir=tmp_path, auth=SessionManager(token="t"))
     sid = state.auth.issue_session(identity="repo:acme/app", org="acme", kind=MACHINE)
-    server, port = _serve(state)
-    try:
-        assert _stdlib_post(port, "/api/logout", sid)[0] == 403
-    finally:
-        server.shutdown()
+    if transport == "stdlib":
+        server, port = _serve(state)
+        try:
+            assert _stdlib_post(port, "/api/logout", sid)[0] == 403
+        finally:
+            server.shutdown()
+    else:
+        assert _fastapi_post(state, sid).status_code == 403
+    assert state.auth.valid_session(sid)  # refused, not revoked

@@ -31,11 +31,29 @@ const _bjFetch=window.fetch.bind(window);
 let _bjLoginShown=false;
 window.fetch=async(...a)=>{
   const r=await _bjFetch(...a);
-  if(r.status===401 && !String(a[0]).includes('/api/login')) _bjLogin();
+  if(r.status===401 && !/\/api\/log(in|out)/.test(String(a[0]))) _bjLogin();
   return r;
 };
+// Set by the Account screen's Sign out (serve.account.mjs). The page that follows must not send the
+// browser straight back through GitHub, which would approve an already-authorized app and sign the
+// user in again, so it waits for an explicit Sign in.
+const _BJ_SIGNED_OUT='bj-signed-out';
+function _bjShowSignedOut(){
+  const el=document.createElement('div');
+  el.setAttribute('data-testid','signedout');
+  el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:Canvas;color:CanvasText';
+  el.innerHTML='<div>You are signed out.</div><button class="cfgbtn" type="button" data-testid="signedout.signin">Sign in</button>';
+  el.querySelector('button').addEventListener('click',()=>{
+    try{sessionStorage.removeItem(_BJ_SIGNED_OUT)}catch(e){}
+    el.remove();_bjLoginShown=false;_bjLogin();
+  });
+  document.body.appendChild(el);
+}
 async function _bjLogin(){
   if(_bjLoginShown)return; _bjLoginShown=true;
+  let signedOut=false;
+  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1'}catch(e){}
+  if(signedOut){_bjShowSignedOut();return;}
   // When OAuth is configured, /api/oauth/login 302s to GitHub; detect that (without following it)
   // and navigate there. A non-redirect (404) means OAuth is off — fall back to the token prompt.
   try{

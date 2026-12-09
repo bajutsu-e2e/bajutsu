@@ -70,7 +70,7 @@ def _session_cookie(sid: str | None) -> str | None:
     return None if sid is None else f"{_SESSION_COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/"
 
 
-# Expires the session cookie in the browser (BE-0571): empty value, zero lifetime, a past date.
+# Both Max-Age and Expires, for a browser that ignores one of them.
 _CLEARED_SESSION_COOKIE = (
     f"{_SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0; "
     "Expires=Thu, 01 Jan 1970 00:00:00 GMT"

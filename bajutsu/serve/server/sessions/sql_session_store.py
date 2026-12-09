@@ -104,9 +104,10 @@ class SqlSessionStore:
         # already past its expiry is not a live session, so it answers False like an unknown id.
         live = self._live(sid) is not None
         with Session(self._engine) as session:
-            session.execute(delete(SessionRecord).where(SessionRecord.id == sid))
+            result = session.execute(delete(SessionRecord).where(SessionRecord.id == sid))
             session.commit()
-        return live
+        # The delete's own row count settles two concurrent sign-outs of one id: only one removed it.
+        return live and bool(getattr(result, "rowcount", 0))
 
     def revoke_identities(self, identities: Iterable[str]) -> int:
         from sqlalchemy import delete

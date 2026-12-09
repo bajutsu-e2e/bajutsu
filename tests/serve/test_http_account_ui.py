@@ -54,3 +54,13 @@ def test_the_module_signs_out_then_reloads_and_explains_missing_values(tmp_path:
     assert "No role limits this session" in module
     assert "a.kind === 'local'" in module  # no session cookie to end, so no button
     assert "esc(value)" in module  # the login name is a GitHub login the server did not choose
+
+
+def test_signing_out_does_not_bounce_back_through_the_sign_in_provider(tmp_path: Path) -> None:
+    core, module = _fetch(tmp_path, "/serve.core.mjs", "/serve.account.mjs")
+    # Sign out leaves a flag that makes the next 401 show a Sign in screen instead of redirecting.
+    assert "sessionStorage.setItem('bj-signed-out', '1')" in module
+    assert "_bjShowSignedOut();return;" in core
+    assert 'data-testid="signedout.signin"' in core
+    # A refused or offline sign-out re-enables the button instead of leaving it dead.
+    assert "catch (e)" in module and "btn.disabled = false" in module

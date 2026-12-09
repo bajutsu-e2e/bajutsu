@@ -35,9 +35,14 @@ async function loadAccount() {
 async function signOut() {
   const btn = $('#account-signout');
   btn.disabled = true;
-  const r = await fetch('/api/logout', {method: 'POST'});
+  let r = null;
+  try { r = await fetch('/api/logout', {method: 'POST'}); } catch (e) { /* offline: reported below */ }
   // Reload either way: a 401 means the session is already gone, which is what was asked for.
-  if (r.ok || r.status === 401) { location.assign('/'); return; }
+  if (r && (r.ok || r.status === 401)) {
+    try { sessionStorage.setItem('bj-signed-out', '1'); } catch (e) { /* storage blocked: the reload may sign back in */ }
+    location.assign('/');
+    return;
+  }
   btn.disabled = false;
   alert('Couldn’t sign out. Try again.');
 }
