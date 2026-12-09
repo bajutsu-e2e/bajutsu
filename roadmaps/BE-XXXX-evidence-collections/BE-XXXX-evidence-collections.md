@@ -199,7 +199,7 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
   A fan-out creates it, so a user cannot gather runs into one afterward.
   It names no scenario or step.
   A collection reuses the library's drilldown instead of adding a second one.
-  A run set may join a collection as one unit.
+  Adding a run set adds its runs, each keeping its own chain.
 
 ## Progress
 
