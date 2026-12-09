@@ -36,9 +36,9 @@ A token is `<kind>` or `<kind>.<modifier>`. The loader refuses an unknown kind o
 
 | Modifier | Effect |
 |---|---|
-| `before` | `screenshot`: the screen before the action, as `before.png` |
+| `before` | `screenshot`: the screen before the action, as `before.png`. Every action step writes it already, so the token adds nothing |
 | `after` | `screenshot`: the screen after the action, as `after.png`. A bare `screenshot` means this |
-| `around`, `onError` | The loader accepts both. They name the screenshot file `around.png` and `onError.png`. No other kind reads them |
+| `around`, `onError` | `screenshot`: one shot after the action, named `around.png` or `onError.png`. Neither reads the step's outcome, so `onError` captures on a passing step too. No other kind reads them |
 
 - `elements` ignores its modifier. `elements.before` and `elements` make the same request.
 - Every action step already writes `before.png`, `after.png`, and `elements.json`. Write a token for what a step does not write by itself.
@@ -49,7 +49,7 @@ A token is `<kind>` or `<kind>.<modifier>`. The loader refuses an unknown kind o
 ```yaml
 steps:
   - tap: { id: auth.submit }
-    capture: [screenshot.before, deviceLog]
+    capture: [rawTree, deviceLog]
 ```
 
 `capture` takes a list of tokens on any action step. It fails at load on a control-flow step or a `web`, `app` or `group` step, or a `parallel` child ([`step.py`](../../../bajutsu/common/scenario/models/steps/step.py)). Put the token on a step inside the `if`, `forEach`, or `while` body.
@@ -116,7 +116,7 @@ scenarios:
       - on: { result: failure }
         capture: [rawTree, deviceLog]
       - on: { action: tap, idMatches: "checkout.*" }
-        capture: [screenshot.before]
+        capture: [rawTree]
       - on: { event: screenChanged }
         capture: [actionLog]
     redact:

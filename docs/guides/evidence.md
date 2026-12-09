@@ -17,12 +17,12 @@ A token is `<kind>` or `<kind>.<modifier>`. The [scenario reference](../referenc
 ```yaml
 steps:
   - tap: { id: auth.submit }
-    capture: [screenshot.before, deviceLog]
+    capture: [rawTree, deviceLog]
 capturePolicy:
   - on: { result: failure }
     capture: [rawTree]
   - on: { action: tap, idMatches: "checkout.*" }
-    capture: [screenshot.before]
+    capture: [actionLog]
 ```
 
 `bajutsu trace --explain <scenario>` previews which rules would trigger. It runs nothing ([`trace.py`](../../bajutsu/analysis/trace.py)).
