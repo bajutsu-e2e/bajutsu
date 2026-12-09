@@ -287,5 +287,5 @@ A reusable, parameterized sequence of steps.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `params` | list of string |  |  |  |
-| `steps` | list of [Step](scenario-steps.md#step) | ✅ |  |  |
+| `params` | list of string |  |  | Names a caller must supply through `use: { with: {...} }`, referenced in the steps as `${params.<name>}`. |
+| `steps` | list of [Step](scenario-steps.md#step) | ✅ |  | The steps the component expands to. |
