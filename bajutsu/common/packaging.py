@@ -58,7 +58,8 @@ _PACKAGE_EXCLUDES = frozenset(
 # Path component *strings* that must never enter the package even if they are not in _PACKAGE_EXCLUDES
 # (which is an exact-match set). Any component whose string starts with one of these prefixes is
 # excluded — e.g. `.env`, `.env.local`, and `.aws`. A `.env` at the checkout root holds live API
-# keys; `.aws` holds credentials. Neither belongs on a shared Device Farm host.
+# keys; `.aws` holds credentials. Neither belongs in any archive that leaves this machine: a shared
+# Device Farm host, an object store, or a worker's workspace.
 _PACKAGE_EXCLUDE_PREFIXES = (".env", ".aws")
 
 

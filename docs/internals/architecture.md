@@ -51,6 +51,7 @@ List the modules of any package with `make repo-map ARGS="--code"`. Add `--grep 
 | 2 | Deterministic core stays free of the `db/oauth` hosting extras | forbidden | `bajutsu.common.config`, `bajutsu.common.drivers`, `bajutsu.common.runner`, and `bajutsu.common.scenario` must not import `sqlalchemy`, `alembic`, `psycopg`, `authlib`, `joserfc`, or `cryptography`. |
 | 3 | Scenario schema and Driver Protocol stay a portable inner contract | forbidden | `bajutsu.common.scenario`, `bajutsu.common.drivers.base`, and `bajutsu.common.drivers.actuation` must not import the orchestrator, runner, assertions, evidence, report, config, `capability.preflight`, doctor, or lint modules. |
 | 4 | Only the artifact sink can derive a writable run directory | protected | Only `bajutsu.common.evidence.sink` may import `bajutsu.common.run_meta.root`. |
+| 5 | Bundle packaging stays provider-neutral | forbidden | `bajutsu.common.packaging`, `bajutsu.common.project_bundle`, and `bajutsu.cli.commands.bundle` must not import `bajutsu.common.cloud`. |
 
 Contract 1 sources:
 
