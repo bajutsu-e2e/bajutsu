@@ -10,7 +10,7 @@ from bajutsu.serve.authz import _record_audit
 from bajutsu.serve.commands import triage_command
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.operations._common import _resolve_org_or_forbid
-from bajutsu.serve.operations.dispatch import _missing_leg_refusal, _register_and_dispatch
+from bajutsu.serve.operations.dispatch import _missing_leg_refusal, _register_or_refuse
 from bajutsu.serve.state import Job, ServeState
 
 if TYPE_CHECKING:
@@ -93,11 +93,11 @@ def start_triage(
         config=str(cfg),
     )
     # Every path in the argv is absolute, so an uploaded bundle would be dead weight on the worker.
-    job, capped = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state, Job(cmd=cmd, actor=actor, org=org), binding=binding, ship_bundle=False
     )
-    if capped:
-        return capped
+    if full:
+        return full
     assert job is not None
     _record_audit(
         state, actor, org, "triage", f"{target}/{body['scenario']}", {"runId": run_id, "ai": ai}

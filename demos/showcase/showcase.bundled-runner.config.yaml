@@ -6,7 +6,6 @@
 # step. The runner is app-agnostic (BE-0019), so covering both SwiftUI and UIKit shows one bundled
 # runner drives either toolkit. Kept separate from showcase.config.yaml so its explicit-testRunner
 # targets — which the conformance lane and local `make run-*` still depend on — stay untouched.
-reservedNamespaces: []
 
 targets:
   showcase-swiftui:

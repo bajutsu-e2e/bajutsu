@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from _shared import FakeProc, fake_popen, project
+from _shared import FakeProc, _admitted, fake_popen, project
 
 from bajutsu import serve as srv
 from bajutsu.common.backend_cli import simctl as simctl_mod
@@ -705,43 +705,39 @@ def test_register_does_not_alias_caller_collections(tmp_path: Path) -> None:
 def test_try_new_job_caps_concurrency_per_user(tmp_path: Path) -> None:
     # A per-user cap stops one user from monopolizing the scarce device pool (BE-0015 7c-3).
     state = srv.ServeState(runs_dir=tmp_path / "runs", max_concurrent_per_user=1)
-    assert state.try_register(srv.Job(cmd=[], actor="alice")) is not None  # alice's first job
-    assert state.try_register(srv.Job(cmd=[], actor="alice")) is None  # alice is at her cap
-    assert (
-        state.try_register(srv.Job(cmd=[], actor="bob")) is not None
-    )  # a different user is unaffected
+    assert _admitted(state, srv.Job(cmd=[], actor="alice"))  # alice's first job
+    assert not _admitted(state, srv.Job(cmd=[], actor="alice"))  # alice is at her cap
+    assert _admitted(state, srv.Job(cmd=[], actor="bob"))  # a different user is unaffected
 
 
 def test_try_new_job_per_user_cap_ignores_anonymous_jobs(tmp_path: Path) -> None:
     # Token/anonymous jobs (no identity) aren't subject to the per-user cap — only the global one.
     state = srv.ServeState(runs_dir=tmp_path / "runs", max_concurrent_per_user=1)
-    assert state.try_register(srv.Job(cmd=[], actor=None)) is not None
-    assert state.try_register(srv.Job(cmd=[], actor=None)) is not None
+    assert _admitted(state, srv.Job(cmd=[], actor=None))
+    assert _admitted(state, srv.Job(cmd=[], actor=None))
 
 
 def test_try_new_job_per_user_unlimited_by_default(tmp_path: Path) -> None:
     # Default 0 = unlimited, so behavior is unchanged unless an operator opts in.
     state = srv.ServeState(runs_dir=tmp_path / "runs")
-    assert state.try_register(srv.Job(cmd=[], actor="alice")) is not None
-    assert state.try_register(srv.Job(cmd=[], actor="alice")) is not None
+    assert _admitted(state, srv.Job(cmd=[], actor="alice"))
+    assert _admitted(state, srv.Job(cmd=[], actor="alice"))
 
 
 def test_try_new_job_caps_concurrency_per_org(tmp_path: Path) -> None:
     # A per-org cap keeps one tenant from monopolizing the scarce Mac pool, even when its users each
     # stay under the per-user cap (BE-0016 Tier B pool fairness).
     state = srv.ServeState(runs_dir=tmp_path / "runs", max_concurrent_per_org=1)
-    assert state.try_register(srv.Job(cmd=[], org="acme")) is not None  # acme's first job
-    assert state.try_register(srv.Job(cmd=[], org="acme")) is None  # acme is at its org cap
-    assert (
-        state.try_register(srv.Job(cmd=[], org="globex")) is not None
-    )  # a different org is unaffected
+    assert _admitted(state, srv.Job(cmd=[], org="acme"))  # acme's first job
+    assert not _admitted(state, srv.Job(cmd=[], org="acme"))  # acme is at its org cap
+    assert _admitted(state, srv.Job(cmd=[], org="globex"))  # a different org is unaffected
 
 
 def test_try_new_job_per_org_unlimited_by_default(tmp_path: Path) -> None:
     # Default 0 = unlimited, so a single-tenant deploy (every job in the default org) is unchanged.
     state = srv.ServeState(runs_dir=tmp_path / "runs")
-    assert state.try_register(srv.Job(cmd=[], org="acme")) is not None
-    assert state.try_register(srv.Job(cmd=[], org="acme")) is not None
+    assert _admitted(state, srv.Job(cmd=[], org="acme"))
+    assert _admitted(state, srv.Job(cmd=[], org="acme"))
 
 
 def test_try_new_job_per_user_and_per_org_caps_compose(tmp_path: Path) -> None:
@@ -749,13 +745,13 @@ def test_try_new_job_per_user_and_per_org_caps_compose(tmp_path: Path) -> None:
     state = srv.ServeState(
         runs_dir=tmp_path / "runs", max_concurrent_per_user=1, max_concurrent_per_org=2
     )
-    assert state.try_register(srv.Job(cmd=[], actor="alice", org="acme")) is not None
+    assert _admitted(state, srv.Job(cmd=[], actor="alice", org="acme"))
     # bob is a second acme user (under the org cap of 2), his own first job (under the per-user cap).
-    assert state.try_register(srv.Job(cmd=[], actor="bob", org="acme")) is not None
+    assert _admitted(state, srv.Job(cmd=[], actor="bob", org="acme"))
     # carol would be acme's third in-flight job — blocked by the org cap even though it's her first.
-    assert state.try_register(srv.Job(cmd=[], actor="carol", org="acme")) is None
+    assert not _admitted(state, srv.Job(cmd=[], actor="carol", org="acme"))
     # alice's second job is blocked by her per-user cap, regardless of org headroom.
-    assert state.try_register(srv.Job(cmd=[], actor="alice", org="globex")) is None
+    assert not _admitted(state, srv.Job(cmd=[], actor="alice", org="globex"))
 
 
 # The concurrency logic lives in JobRegistry (BE-0198), so it is tested directly against the
@@ -802,24 +798,24 @@ def test_job_registry_rejects_an_already_registered_job() -> None:
 def test_job_registry_caps_concurrency_globally() -> None:
     # The global cap rejects once the running count reaches it (BE-0051).
     reg = srv_state.JobRegistry(logbus=InMemoryLogBus())
-    assert reg.try_register(srv.Job(cmd=[]), max_concurrent=1) is not None
-    assert reg.try_register(srv.Job(cmd=[]), max_concurrent=1) is None
+    assert _admitted(reg, srv.Job(cmd=[]), max_concurrent=1)
+    assert not _admitted(reg, srv.Job(cmd=[]), max_concurrent=1)
 
 
 def test_job_registry_caps_concurrency_per_user() -> None:
     # The per-user cap is scoped to an identified actor; a different actor is unaffected (BE-0015 7c-3).
     reg = srv_state.JobRegistry(logbus=InMemoryLogBus())
-    assert reg.try_register(srv.Job(cmd=[], actor="alice"), max_concurrent_per_user=1) is not None
-    assert reg.try_register(srv.Job(cmd=[], actor="alice"), max_concurrent_per_user=1) is None
-    assert reg.try_register(srv.Job(cmd=[], actor="bob"), max_concurrent_per_user=1) is not None
+    assert _admitted(reg, srv.Job(cmd=[], actor="alice"), max_concurrent_per_user=1)
+    assert not _admitted(reg, srv.Job(cmd=[], actor="alice"), max_concurrent_per_user=1)
+    assert _admitted(reg, srv.Job(cmd=[], actor="bob"), max_concurrent_per_user=1)
 
 
 def test_job_registry_caps_concurrency_per_org() -> None:
     # The per-org cap is scoped to a job's org; a different org is unaffected (BE-0016 Tier B).
     reg = srv_state.JobRegistry(logbus=InMemoryLogBus())
-    assert reg.try_register(srv.Job(cmd=[], org="acme"), max_concurrent_per_org=1) is not None
-    assert reg.try_register(srv.Job(cmd=[], org="acme"), max_concurrent_per_org=1) is None
-    assert reg.try_register(srv.Job(cmd=[], org="globex"), max_concurrent_per_org=1) is not None
+    assert _admitted(reg, srv.Job(cmd=[], org="acme"), max_concurrent_per_org=1)
+    assert not _admitted(reg, srv.Job(cmd=[], org="acme"), max_concurrent_per_org=1)
+    assert _admitted(reg, srv.Job(cmd=[], org="globex"), max_concurrent_per_org=1)
 
 
 def test_job_registry_puts_no_cap_of_its_own_on_batch_jobs() -> None:
@@ -836,8 +832,8 @@ def test_job_registry_puts_no_cap_of_its_own_on_batch_jobs() -> None:
         app_path="app.apk",
     )
     reg = srv_state.JobRegistry(logbus=InMemoryLogBus())
-    assert reg.try_register(srv.Job(batch=request)) is not None
-    assert reg.try_register(srv.Job(batch=request)) is not None
+    assert _admitted(reg, srv.Job(batch=request))
+    assert _admitted(reg, srv.Job(batch=request))
 
 
 def test_job_registry_counts_only_running_jobs() -> None:
@@ -865,17 +861,22 @@ def test_job_registry_admits_a_job_under_an_id_it_reserved() -> None:
 def test_job_registry_counts_a_group_job_once_it_is_leased() -> None:
     """A queued group job holds no slot; the jobs table says which are leased (BE-0484)."""
     leased: dict[tuple[str, str | None], int] = {("acme", "alice"): 2}
-    reg = srv_state.JobRegistry(logbus=InMemoryLogBus(), leased_groups=lambda: dict(leased))
-    for job_id in reg.reserve_ids(3):
-        reg.admit(srv.Job(cmd=[], id=job_id, org="acme", actor="alice", group_id="g1"))
-    reg.register(srv.Job(cmd=[], org="beta"))
 
+    def registry() -> srv_state.JobRegistry:
+        # A fresh one per probe: a job a cap holds would otherwise take the next probe's slot.
+        reg = srv_state.JobRegistry(logbus=InMemoryLogBus(), leased_groups=lambda: dict(leased))
+        for job_id in reg.reserve_ids(3):
+            reg.admit(srv.Job(cmd=[], id=job_id, org="acme", actor="alice", group_id="g1"))
+        reg.register(srv.Job(cmd=[], org="beta"))
+        return reg
+
+    reg = registry()
     assert reg.active_jobs() == 3
     assert reg.in_flight_by_org() == {"acme": 2, "beta": 1}
-    assert reg.try_register(srv.Job(cmd=[], org="acme"), max_concurrent_per_org=2) is None
-    assert reg.try_register(srv.Job(cmd=[], actor="alice"), max_concurrent_per_user=2) is None
-    assert reg.try_register(srv.Job(cmd=[]), max_concurrent=3) is None
-    assert reg.try_register(srv.Job(cmd=[]), max_concurrent=4) is not None
+    assert not _admitted(registry(), srv.Job(cmd=[], org="acme"), max_concurrent_per_org=2)
+    assert not _admitted(registry(), srv.Job(cmd=[], actor="alice"), max_concurrent_per_user=2)
+    assert not _admitted(registry(), srv.Job(cmd=[]), max_concurrent=3)
+    assert _admitted(registry(), srv.Job(cmd=[]), max_concurrent=4)
 
 
 def test_job_registry_fails_a_registration_whose_lease_read_fails() -> None:
@@ -885,7 +886,7 @@ def test_job_registry_fails_a_registration_whose_lease_read_fails() -> None:
     reg = srv_state.JobRegistry(logbus=InMemoryLogBus(), leased_groups=broken)
 
     with pytest.raises(RuntimeError, match="database is down"):
-        reg.try_register(srv.Job(cmd=[]), max_concurrent=1)
+        _admitted(reg, srv.Job(cmd=[]), max_concurrent=1)
 
 
 def _bundle(uploads_dir: Path, name: str) -> Upload:

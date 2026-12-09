@@ -128,7 +128,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 - In one block, two `request` entries with no `count` need two different exchanges.
 - A `request` or `event` matcher needs at least one criterion. An empty `query` or `body` map fails to load.
 - `responseSchema` resolves `schema` in the schemas directory. A path that leaves it fails. The directory is `--schemas`, else the target's `paths.schemas`, else `schemas/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
-- Use `responseSchema` in `expect`. In a step-level `assert` it always fails with `no schema context provided` ([`schema.py`](../../../bajutsu/common/assertions/schema.py)).
+- `responseSchema` works in `expect` and in a step-level `assert`. A step-level entry reads the exchanges observed up to that step. Placed before the request, it fails with "no matching exchange". The same entry in `expect` reads the whole timeline.
 - A `query` or `body` value must be a quoted string, an operator map, or a nested map/list (`body` alone).
 
 ## `clipboard`

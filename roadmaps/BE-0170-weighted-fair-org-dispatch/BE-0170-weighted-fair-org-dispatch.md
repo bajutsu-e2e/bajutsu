@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0170](BE-0170-weighted-fair-org-dispatch.md) |
 | Author | [@hirosassa](https://github.com/hirosassa) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0170") |
+| Implementing PR | [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) |
 | Topic | Hosting the web UI |
 | Related | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) |
 | Origin | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) |
@@ -99,16 +100,38 @@ merges, or coordinate to avoid a conflict.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Per-org pending queues — hold over-cap jobs instead of rejecting with 429.
-- [ ] Round-robin dispatcher across orgs with pending work, admitting only under-cap orgs.
-- [ ] Priority tiers as weights on the same round-robin.
-- [ ] Single-tenant / unlimited-cap paths verified to stay plain FIFO.
+- [x] Per-org pending queues — hold over-cap jobs instead of rejecting with 429.
+- [x] Round-robin dispatcher across orgs with pending work, admitting only under-cap orgs.
+- [x] Priority tiers as weights on the same round-robin.
+- [x] Single-tenant / unlimited-cap paths verified to stay plain FIFO.
+
+Log:
+
+- [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) — implemented all four units. The admission seam had moved since this proposal.
+  `try_register` now lives on the job registry (BE-0198), and `_register_and_dispatch` lives in the
+  dispatch operations module.
+  - Every job enters its org's queue as `queued` through the registry's submit method.
+  - A drain admits jobs while the caps leave room. It picks the org by smooth weighted round-robin.
+  - A tie goes to the org whose last turn is oldest.
+  - An org whose oldest job a cap blocks sits the round out.
+  - Since BE-0449 the server sees a freed slot in the jobs table and nowhere else. So the drain runs
+    on every submission and on every worker lease poll.
+  - A cancel takes a held job out of its queue.
+  - The tiers became a per-org `weight` in the `orgs:` block. The server reads the weights once at
+    launch. An uploaded bundle thus cannot raise its own org's share. Like `targets`,
+    the weight stays in configuration and gets no database column.
+  - Each org's queue has a bound (`BAJUTSU_MAX_PENDING_PER_ORG`, 100 by default). The next job of
+    a full org gets 429 again, so the backpressure survives past that bound.
+  - Held jobs live in memory, so a restart drops them.
+  - A held job logs `quota.held`, and `quota.rejected` now marks a refusal at the bound. The
+    metrics endpoint gained a gauge of held jobs per org.
 
 ## References
 
-`bajutsu/serve/operations.py` (`_register_and_dispatch`), `bajutsu/serve/jobs.py` (`try_register`),
-[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) (the self-hosting umbrella
-this is carved from; the per-org cap it builds on shipped in
-[#367](https://github.com/bajutsu-e2e/bajutsu/pull/367)),
-[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (the managed cloud
-counterpart).
+- `bajutsu/serve/operations/dispatch.py` holds `_register_and_dispatch`.
+- `bajutsu/serve/state/job_registry.py` holds the queues and the drain.
+- [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) is the self-hosting
+  umbrella this item came from. The per-org cap it builds on shipped in
+  [#367](https://github.com/bajutsu-e2e/bajutsu/pull/367).
+- [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) is the managed cloud
+  counterpart.
