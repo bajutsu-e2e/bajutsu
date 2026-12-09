@@ -28,14 +28,24 @@ def holds_hook_token(path: str) -> bool:
 class WebCookie(_Model):
     """One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `subject.url`."""
 
-    name: str = Field(min_length=1)
-    value: str
-    domain: str | None = None
-    path: str = "/"
-    secure: bool = False
-    http_only: bool = Field(default=False, alias="httpOnly")
-    same_site: Literal["Strict", "Lax", "None"] | None = Field(default=None, alias="sameSite")
-    expires: float | None = None
+    name: str = Field(min_length=1, description="Cookie name.")
+    value: str = Field(description="Cookie value.")
+    domain: str | None = Field(
+        default=None, description="Cookie domain; the host of `subject.url` when omitted."
+    )
+    path: str = Field(default="/", description="Cookie path.")
+    secure: bool = Field(default=False, description="Whether the cookie is sent over HTTPS only.")
+    http_only: bool = Field(
+        default=False,
+        alias="httpOnly",
+        description="Whether the cookie is hidden from page scripts.",
+    )
+    same_site: Literal["Strict", "Lax", "None"] | None = Field(
+        default=None, alias="sameSite", description="SameSite policy: `Strict`, `Lax`, or `None`."
+    )
+    expires: float | None = Field(
+        default=None, description="Expiry as a Unix timestamp in seconds."
+    )
 
     @field_validator("domain")
     @classmethod
@@ -107,9 +117,14 @@ def origin_of(url: str) -> str | None:
 class WebHeaders(_Model):
     """`subject.context.headers`: request headers added to the requests of the scoped origins."""
 
-    values: dict[str, str] = Field(default_factory=dict)
+    values: dict[str, str] = Field(
+        default_factory=dict, description="Header names and values added to requests."
+    )
     # `sameOrigin` is the origin of `subject.url`; a list adds each listed origin to it.
-    scope: Literal["sameOrigin", "all"] | list[str] = "sameOrigin"
+    scope: Literal["sameOrigin", "all"] | list[str] = Field(
+        default="sameOrigin",
+        description="Which origins get the headers: `sameOrigin` (the origin of `subject.url`), `all`, or a list of origins added to it.",
+    )
 
     @field_validator("values")
     @classmethod
@@ -170,10 +185,18 @@ class WebHeaders(_Model):
 class WebContext(_Model):
     """`subject.context`: cookies, a storage-state file, and request headers for the browser context."""
 
-    cookies: list[WebCookie] = Field(default_factory=list)
-    # A Playwright storage-state JSON file. The cookies listed above overlay the file's own.
-    storage_state: str | None = Field(default=None, alias="storageState")
-    headers: WebHeaders | None = None
+    cookies: list[WebCookie] = Field(
+        default_factory=list,
+        description="Cookies added to the browser context, overlaying those of the storage-state file.",
+    )
+    storage_state: str | None = Field(
+        default=None,
+        alias="storageState",
+        description="Path of a Playwright storage-state JSON file.",
+    )
+    headers: WebHeaders | None = Field(
+        default=None, description="Request headers added to the scoped origins."
+    )
     # The target's headers that survived a merge under a scenario's own. They keep the target's scope
     # (a scenario cannot widen where a header it never wrote travels), so they stay a group apart
     # from `headers`. A private attribute: only a merge sets it, and no file can spell it.

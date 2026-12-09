@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from bajutsu.common.scenario.models.selector import Selector
 
@@ -57,7 +57,10 @@ class ElementSelector(Selector):
     positions without a page-side resolver keep the plain `Selector`, which refuses `css`.
     """
 
-    css: str | None = None
+    css: str | None = Field(
+        default=None,
+        description="CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web).",
+    )
 
     @model_validator(mode="before")
     @classmethod

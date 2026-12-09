@@ -19,15 +19,34 @@ MAX_CYCLE_WINDOW_SECONDS = 10.0
 class CycleSettle(_Model):
     """When a screen that repeats the same states counts as settled."""
 
-    enabled: bool = Field(default=True, strict=True)
-    # Seconds without a new state that close the set.
-    window: float = Field(
-        default=2.0, gt=0, json_schema_extra={"maximum": MAX_CYCLE_WINDOW_SECONDS}
+    enabled: bool = Field(
+        default=True,
+        strict=True,
+        description="Whether a screen that repeats the same states counts as settled.",
     )
-    # Returns to another already-seen state needed after the last new one.
-    min_recurrences: int = Field(default=2, alias="minRecurrences", ge=1, le=1000, strict=True)
+    window: float = Field(
+        default=2.0,
+        gt=0,
+        json_schema_extra={"maximum": MAX_CYCLE_WINDOW_SECONDS},
+        description="Seconds without a new state that close the set of states.",
+    )
+    min_recurrences: int = Field(
+        default=2,
+        alias="minRecurrences",
+        ge=1,
+        le=1000,
+        strict=True,
+        description="Returns to an already-seen state needed after the last new one.",
+    )
     # The largest set of states kept; one state cannot cycle, so the floor is two.
-    max_states: int = Field(default=16, alias="maxStates", ge=2, le=1000, strict=True)
+    max_states: int = Field(
+        default=16,
+        alias="maxStates",
+        ge=2,
+        le=1000,
+        strict=True,
+        description="Largest set of states kept, at least two.",
+    )
 
     @field_validator("window")
     @classmethod

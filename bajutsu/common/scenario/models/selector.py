@@ -27,14 +27,31 @@ class Selector(_Model):
     resolve at runtime but skew coverage and generate the non-portable id.
     """
 
-    id: str | list[str] | None = None
-    id_matches: str | list[str] | None = Field(default=None, alias="idMatches")
-    label: str | None = None
-    label_matches: str | None = Field(default=None, alias="labelMatches")
-    traits: list[str] | None = None
-    value: str | None = None
-    within: Selector | None = None
-    index: int | None = None
+    id: str | list[str] | None = Field(
+        default=None,
+        description="Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first.",
+    )
+    id_matches: str | list[str] | None = Field(
+        default=None,
+        alias="idMatches",
+        description="Glob matched against the element identifier; a list matches any candidate.",
+    )
+    label: str | None = Field(default=None, description="Exact element label.")
+    label_matches: str | None = Field(
+        default=None, alias="labelMatches", description="Regex matched against the element label."
+    )
+    traits: list[str] | None = Field(
+        default=None, description="Traits the element must have, such as `button`."
+    )
+    value: str | None = Field(default=None, description="Exact element value.")
+    within: Selector | None = Field(
+        default=None,
+        description="Scopes matches to elements spatially contained in the container this selector resolves to.",
+    )
+    index: int | None = Field(
+        default=None,
+        description="Zero-based position among several matches, negative counting from the end; a last resort.",
+    )
 
     # Only `ElementSelector` may carry `css`, and only `PointSelector` `timeout` (BE-0525, BE-0542).
     # Pydantic accepts a subclass instance into a `Selector` field as-is by default, which would let

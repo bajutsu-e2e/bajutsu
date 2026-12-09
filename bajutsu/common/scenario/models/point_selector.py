@@ -19,7 +19,12 @@ class PointSelector(ElementSelector):
     beside `css`.
     """
 
-    timeout: float | None = Field(default=None, gt=0, le=CSS_TAP_TIMEOUT_MAX_S)
+    timeout: float | None = Field(
+        default=None,
+        gt=0,
+        le=CSS_TAP_TIMEOUT_MAX_S,
+        description="Seconds to wait for exactly one visible, uncovered match; legal only beside `css`.",
+    )
 
     @model_validator(mode="after")
     def _timeout_needs_css(self) -> Self:
