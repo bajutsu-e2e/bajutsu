@@ -40,7 +40,7 @@ _SOCKET_TIMEOUT_SECONDS = 15
 _ACTUATION_TIMEOUT_SECONDS = 30
 
 # Socket timeout for an app switch (`/app/enter`, `/app/leave`). The runner calls XCTest's
-# `activate()`, which does not return until the app has launched and gone idle, then polls up to 10 s
+# `activate()`, which does not return until the app has launched and gone idle, then waits up to 10 s
 # for the foreground. A cold launch on a loaded CI Simulator outlived the 30-second write window, and
 # the host read the slow switch as a mid-run crash. It then respawned the runner while `activate()`
 # was still launching the app, and that respawn's own device calls wedged CoreSimulator in the
@@ -194,6 +194,7 @@ def _decode(path: str, status_code: int, body: bytes) -> _Reply:
         app_state=str(app_state) if app_state is not None else None,
         reason=str(reason) if reason is not None else None,
         protocol=protocol if type(protocol) is int else None,
+        synthesis_id=str(sid) if (sid := data.get("synthesisId")) else None,
         raw=body,
     )
 
@@ -249,7 +250,14 @@ def _drain_fold(body: dict[str, Any]) -> base.DrainedInterruptions:
             else []
         ),
         gave_up=_gave_up_list(body.get("gaveUp")),
+        tapped_synthesis_ids=_id_groups(body.get("tappedSynthesisIds")),
+        banner_synthesis_ids=_id_groups(body.get("bannerSynthesisIds")),
     )
+
+
+def _id_groups(value: object) -> list[list[str]]:
+    """A reply's per-record synthesis id lists (BE-0462), empty from a runner predating them."""
+    return [_string_list(group) for group in value] if isinstance(value, list) else []
 
 
 def _surface(value: str) -> Literal["native", "inTree"]:

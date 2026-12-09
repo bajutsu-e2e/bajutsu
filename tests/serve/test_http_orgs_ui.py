@@ -180,7 +180,7 @@ def test_every_section_panel_declares_a_content_width(tmp_path: Path) -> None:
     """Nothing caps a Settings or Admin panel structurally now, so each one must declare its width."""
     index = _fetch(tmp_path, "/")
     panels = re.findall(r'<div([^>]*\sdata-section-panel="[^"]*"[^>]*)>', index)
-    assert len(panels) == 8
+    assert len(panels) == 9
     for attrs in panels:
         assert "bj-content-narrow" in attrs, attrs
 

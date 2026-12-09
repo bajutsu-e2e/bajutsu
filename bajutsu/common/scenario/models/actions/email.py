@@ -18,6 +18,6 @@ class Email(_Model):
     config (`targets.<name>.services.mailbox`), so the scenario stays app-agnostic and credential-free.
     """
 
-    match: EmailMatch
-    extract: EmailExtract
-    timeout: float = Field(gt=0)
+    match: EmailMatch = Field(description="Which message to wait for.")
+    extract: EmailExtract = Field(description="The value to pull from the matched message.")
+    timeout: float = Field(gt=0, description="Seconds to poll the mailbox before the step fails.")

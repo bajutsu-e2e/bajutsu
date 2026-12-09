@@ -133,4 +133,4 @@ Web UI は、Evidence 画面で開きます。この画面は、バインドし�
 - [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve-ja.md)：run の削除と Trash。
 - [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md)：この項目がライブラリに取り込むクロール履歴。
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md)：`report.html` の動画とステップパネルの同期。
-- [`docs/ja/reporting.md`](../../docs/ja/reporting.md)：`report.html` の各部分が含む内容。
+- [`docs/ja/reporting.md`](../../docs/reference/outputs.md)：`report.html` の各部分が含む内容。

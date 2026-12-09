@@ -8,7 +8,14 @@ from typing import Any
 
 from pydantic import Field, ValidationError, model_validator
 
-from bajutsu.common.scenario import Assertion, Interrupt, RenderSettle, find_css, tip_kit_entry
+from bajutsu.common.scenario import (
+    Assertion,
+    CycleSettle,
+    Interrupt,
+    RenderSettle,
+    find_css,
+    tip_kit_entry,
+)
 from bajutsu.common.scenario.step_walk import nested_steps
 
 from ._model import _Model
@@ -21,7 +28,7 @@ from .platform.ios import IosDriver, IosRunsOn
 from .platform.registry import schema_for, validate_group
 from .services import Services
 
-# The ten keys a target accepts, in the order the documentation lists them.
+# The eleven keys a target accepts, in the order the documentation lists them.
 TARGET_KEYS: tuple[str, ...] = (
     "platform",
     "subject",
@@ -33,6 +40,7 @@ TARGET_KEYS: tuple[str, ...] = (
     "paths",
     "ai",
     "renderSettle",
+    "cycleSettle",
 )
 
 # A key a target no longer accepts, and where its value goes now. The loader reads none of them, so
@@ -112,6 +120,8 @@ def _interrupt_assertions(entry: Interrupt) -> list[Assertion]:
         conditions.extend(step.assert_ or [])
         if step.if_ is not None:
             conditions.append(step.if_.condition)
+        if step.while_ is not None:
+            conditions.append(step.while_.condition)
     return conditions
 
 
@@ -123,19 +133,45 @@ class TargetConfig(_Model):
     fails as unknown, with the accepted fields listed.
     """
 
-    platform: str
+    platform: str = Field(
+        description="Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`."
+    )
     # Validated by the registered model for `platform`; the concrete type is that model.
-    subject: _Model
-    runs_on: _Model = Field(alias="runsOn")
-    driver: _Model
-    services: Services = Field(default_factory=Services)
-    hooks: Hooks = Field(default_factory=Hooks)
-    evidence: Evidence = Field(default_factory=Evidence)
-    paths: Paths = Field(default_factory=Paths)
+    subject: _Model = Field(description="The app under test, validated by the model of `platform`.")
+    runs_on: _Model = Field(
+        alias="runsOn",
+        description="The destination the target runs on, validated by the model of `platform`.",
+    )
+    driver: _Model = Field(description="Driver settings, validated by the model of `platform`.")
+    services: Services = Field(default_factory=Services, description="Services the run depends on.")
+    hooks: Hooks = Field(
+        default_factory=Hooks,
+        description="Steps and commands that wrap every scenario of the target.",
+    )
+    evidence: Evidence = Field(
+        default_factory=Evidence, description="Evidence the run captures and the values it masks."
+    )
+    paths: Paths = Field(
+        default_factory=Paths,
+        description="Directories the target reads, relative to the config file.",
+    )
     # Per-target AI provider/model/endpoint/key (BE-0047), overriding `defaults.ai` field by field.
-    ai: AiSettings | None = None
+    ai: AiSettings | None = Field(
+        default=None,
+        description="AI settings for this target, overriding `defaults.ai` field by field.",
+    )
     # Thresholds of the rendered-screen settle signal (BE-0547), for this app alone.
-    render_settle: RenderSettle = Field(default_factory=RenderSettle, alias="renderSettle")
+    render_settle: RenderSettle = Field(
+        default_factory=RenderSettle,
+        alias="renderSettle",
+        description="Thresholds of the rendered-screen settle signal for this target.",
+    )
+    # When a repeating screen counts as settled (BE-0562), for this app alone.
+    cycle_settle: CycleSettle = Field(
+        default_factory=CycleSettle,
+        alias="cycleSettle",
+        description="When a screen that repeats the same states counts as settled for this target.",
+    )
 
     @model_validator(mode="after")
     def _attribute_needs_web(self) -> TargetConfig:

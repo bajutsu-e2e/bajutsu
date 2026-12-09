@@ -10,7 +10,7 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0410") |
 | Topic | Platform support |
-| Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md), [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
+| Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md), [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -49,7 +49,7 @@ The resident server already has what an executor needs: a live `UiAutomation` se
 3. **Inject taps and pans with `UiAutomation.injectInputEvent`**, confirming publication by the event type the injection produces. A fixed wait or a follow-up read no longer confirms it.
 4. **Capture screenshots with `UiAutomation.takeScreenshot()`**, returned alongside the step's result. A separate `adb exec-out screencap` subprocess call no longer captures them.
 
-Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py)) to Kotlin. The port includes the Android-specific derived-label fallback ([`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb.py)), per BE-0408's shared selector-semantics contract. The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) verifies the port, the same way it verifies the iOS executor's port.
+Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)) to Kotlin. The port includes the Android-specific derived-label fallback ([`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb)), per BE-0408's shared selector-semantics contract. The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) verifies the port, the same way it verifies the iOS executor's port.
 
 ## Alternatives considered
 
@@ -72,6 +72,10 @@ Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/dr
   protocol item's fixture extension lands.
 - [ ] Replace the XML tree read with a direct `AccessibilityNodeInfo` traversal as the primary read
   path.
+  - [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md) built the
+    traversal behind the opt-in `read=traverse` and measured it. The walk showed no reduction
+    in read time beyond the noise, so the default stayed the platform dump. Making the walk primary
+    stays with this unit.
 - [ ] Evaluate `wait` and `settled` from the accessibility-event stream instead of a two-dump
   comparison.
 - [ ] Inject taps and pans with `UiAutomation.injectInputEvent`, confirmed by event type.
@@ -86,6 +90,6 @@ Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/dr
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
 [BE-0210 — Android on-device actuation fidelity](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md),
 [BE-0234 — Speed up adb scenario runs](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md),
-[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py),
-[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb.py),
+[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base),
+[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb),
 [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)

@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0531](BE-0531-rerun-failed-scenarios.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0531") |
+| Implementing PR | [#2834](https://github.com/bajutsu-e2e/bajutsu/pull/2834) |
 | Topic | Authoring experience |
 | Related | [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md), [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md), [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) |
 <!-- /BE-METADATA -->
@@ -253,11 +254,22 @@ selection logic. The command line needs to settle that logic first.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: read the earlier run and collect the cells that did not pass or did not apply
-- [ ] Unit 2: name and cell filter, not-found list, snapshot-hash warning
-- [ ] Unit 3: `--rerun-failed` and target check, `rerunOf` and `notFound` in reports, exit-code rule
-- [ ] Unit 4: run record column, and rerun runs skipped by default
-- [ ] Unit 5: docs in both languages
+- [x] Unit 1: read the earlier run and collect the cells that did not pass or did not apply
+- [x] Unit 2: name and cell filter, not-found list, snapshot-hash warning
+- [x] Unit 3: `--rerun-failed` and target check, `rerunOf` and `notFound` in reports, exit-code rule
+- [x] Unit 4: run record column, and rerun runs skipped by default
+- [x] Unit 5: docs in both languages
+
+Log:
+
+- 2026-12-08 — All five units landed together ([#2834](https://github.com/bajutsu-e2e/bajutsu/pull/2834)).
+  `bajutsu run --rerun-failed <run>` reads the earlier manifest without writing to it.
+  It reruns the scenarios, data rows, and matrix cells that did not pass.
+  The new manifest records `rerunOf` and `notFound` (schema 29).
+  A not-found or not-applicable cell makes the rerun `ok: false` and exit 1.
+  Every report, the CI summary, and the webhook carry that verdict.
+  `flakiness`, `audit --history`, `stats`, and the serve panels skip reruns by default.
+  `--include-reruns` counts them. The `serve` run view has no rerun button.
 
 ## References
 

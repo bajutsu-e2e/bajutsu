@@ -15,7 +15,7 @@ one NSPredicate query, a negative index counting from the live `count`. Only a `
 regex, a `within` (geometric) scope, or an unknown trait stays unsupported.
 A device-family or network construct with no on-device XCUITest form emits a labeled
 `// TODO` rather than failing, so the output is always reviewable; a runtime-only
-construct the shared walk cannot translate at all (`if` / `forEach` / `extract`) fails
+construct the shared walk cannot translate at all (`if` / `forEach` / `while` / `extract`) fails
 loudly with a `CodegenError` instead of a silent no-op stub (BE-0297).
 """
 

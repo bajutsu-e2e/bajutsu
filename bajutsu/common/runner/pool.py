@@ -412,7 +412,7 @@ def device_pool(  # noqa: C901, PLR0915
                 # The recorder writes into this staging dir itself, so the sink reserves it; the
                 # finished recording crosses redaction when the sink finalizes it (BE-0331).
                 record_video_dir = RunArtifactWriter(
-                    run_dir, Redactor(eff.redact, values=secret_values)
+                    run_dir, Redactor(eff.redact.extended_by(scenario.redact), values=secret_values)
                 ).reserve("_video_tmp")
                 record_video_dir.mkdir(parents=True, exist_ok=True)
             # A device backend points the app at its pre-started HTTP collector via launch env; a
@@ -491,7 +491,7 @@ def device_pool(  # noqa: C901, PLR0915
                 log_predicate=log_predicate,
                 log_subsystem=log_subsystem,
                 log_level=log_level,
-                redact=eff.redact,
+                redact=eff.redact.extended_by(scenario.redact),
                 secrets=secret_values,
                 pattern_counter=pattern_counter,
                 unavailable=frozenset(skipped),
@@ -511,7 +511,7 @@ def device_pool(  # noqa: C901, PLR0915
                 # evidence survives a rerun-to-green (BE-0231 Unit 1). The `scenarioHash` here
                 # fingerprints this one scenario, without the file-level `description` the run
                 # manifest's hash folds in when present, so it can diverge from the manifest's hash
-                # even for a single-scenario run (see docs/evidence.md).
+                # even for a single-scenario run (see docs/guides/evidence.md).
                 readiness=readiness,
                 provenance=run_provenance(
                     dump_scenario_file([redact_totp_secrets(scenario)]),
@@ -659,7 +659,7 @@ def device_pool(  # noqa: C901, PLR0915
                         log_predicate=log_predicate,
                         log_subsystem=log_subsystem,
                         log_level=log_level,
-                        redact=member_eff.redact,
+                        redact=member_eff.redact.extended_by(member.redact),
                         secrets=secret_values,
                         pattern_counter=pattern_counter,
                         # The member shares the primary's device and driver, so the same route gaps.

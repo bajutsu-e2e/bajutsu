@@ -228,6 +228,7 @@ def plan(
     read_facts: Callable[[TargetLanes], list[DeviceFacts]],
     read_browser: Callable[[str], DeviceFacts],
     skip: Collection[int] = (),
+    allow: Mapping[str, Collection[str]] | None = None,
 ) -> DeviceMatrix:
     """Form every scenario's runs and group the runnable ones into cells.
 
@@ -243,6 +244,9 @@ def plan(
             engine, and only for an engine a `browser.version` range compares.
         skip: Indexes of scenarios that form no run, such as those the worker capability check
             already failed; the other records keep their index into *scenarios*.
+        allow: Per scenario name, the coordinates labels its runs may take, for a rerun that
+            replays only the cells an earlier run left without a pass (BE-0531). A scenario with
+            no entry keeps every run; a run outside its entry forms no record at all.
     """
     pool_facts: dict[str, list[DeviceFacts]] = {}
     readers = _pool_readers(lanes)
@@ -278,7 +282,10 @@ def plan(
                 any_reason=any_kinds.reason(platform) if any_kinds is not None else "",
             )
             participants.append(Participant(group, lane.pool, tuple(runs)))
+        allowed = allow.get(s.name) if allow is not None else None
         for combo in combine(participants, pool_facts):
+            if allowed is not None and combo.label not in allowed:
+                continue
             record = PlannedRun(index, combo)
             records.append(record)
             if combo.outcome == "run":

@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import HASH_SOURCE_PATHS
+from bajutsu.common.platform_lifecycle.environments.xcuitest import _RUNNER_STARTUP_TIMEOUT_ENV
 from scripts import runner_release as release
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +61,14 @@ def test_the_workflows_path_filter_matches_the_scripts_lists() -> None:
         ]
         expected += [f"!{glob}" for glob in release.EXCLUDED[platform]]
     assert paths == expected
+
+
+def test_the_ios_check_waits_as_long_for_a_cold_runner_as_the_e2e_lane() -> None:
+    def load(name: str) -> Any:
+        return yaml.safe_load((_ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
+
+    key = _RUNNER_STARTUP_TIMEOUT_ENV
+    assert load("runner-release.yml")["jobs"]["ios"]["env"][key] == load("ios-e2e.yml")["env"][key]
 
 
 def test_the_source_hash_follows_content_and_ignores_excluded_files(tmp_path: Path) -> None:
@@ -265,11 +274,12 @@ def test_publish_creates_the_release_without_taking_latest(tmp_path: Path) -> No
     assert str(out / "assets" / release.MANIFEST_NAME) in created
 
 
-def test_publish_leaves_an_existing_tag_alone(tmp_path: Path) -> None:
+def test_publish_replaces_a_published_release_with_the_same_tag(tmp_path: Path) -> None:
+    _, out = _assemble(tmp_path, ios=True, android=True)
     gh = _Releases({"runner-x-1": {}})
-    release.publish(tmp_path, "runner-x-1", "sha", gh=gh)
-    assert gh.created == []
-    assert gh.deleted == []
+    release.publish(out, "runner-x-1", "sha", gh=gh)
+    assert gh.deleted == ["runner-x-1"]
+    assert len(gh.created) == 1
 
 
 def test_publish_replaces_a_draft_an_interrupted_run_left(tmp_path: Path) -> None:
@@ -298,8 +308,9 @@ def test_a_gh_failure_shows_the_reason_gh_gave(
 
 def test_the_archive_and_tag_names_carry_the_commit() -> None:
     assert release.archive_name("ios").startswith("bajutsu-runner-ios-simulator-20")
-    assert release.release_tag(7).startswith("runner-20")
-    assert release.release_tag(7).endswith("-7")
+    tag = release.release_tag()
+    assert tag.startswith("runner-20")
+    assert tag.count("-") == 2
 
 
 def test_record_writes_a_built_entry(tmp_path: Path) -> None:

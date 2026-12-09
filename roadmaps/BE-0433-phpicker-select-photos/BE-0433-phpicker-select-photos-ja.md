@@ -26,7 +26,7 @@ UIを、すでに操作できます。
   （[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)）
 
 一方で、写真選択ピッカーはまだ操作できません。画像を選ぶステップが存在しないため、
-[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)はこの操作の手前で止まるか、選択済みの状態を外部から注入するほかありません。
+[シナリオ](../../docs/reference/glossary.md)はこの操作の手前で止まるか、選択済みの状態を外部から注入するほかありません。
 
 この項目は、2つの機能を追加します。
 

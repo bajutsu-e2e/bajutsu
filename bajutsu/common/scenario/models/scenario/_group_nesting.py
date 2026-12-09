@@ -32,6 +32,8 @@ def _walk_no_nested_group(steps: list[Step], container: str | None) -> None:
                 _walk_no_nested_group(step.if_.else_, "if")
         elif step.for_each is not None:
             _walk_no_nested_group(step.for_each.steps, "forEach")
+        elif step.while_ is not None:
+            _walk_no_nested_group(step.while_.steps, "while")
         elif step.web is not None:
             _walk_no_nested_group(step.web.steps, "web")
         elif step.app is not None:

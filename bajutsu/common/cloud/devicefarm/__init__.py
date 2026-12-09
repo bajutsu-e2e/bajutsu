@@ -32,8 +32,6 @@ does not silently break it.
 from ._functions import _BAJUTSU as _BAJUTSU
 from ._functions import _DF_PLATFORM_ATTR as _DF_PLATFORM_ATTR
 from ._functions import _HARD_CAP_SECONDS as _HARD_CAP_SECONDS
-from ._functions import _PACKAGE_EXCLUDE_PREFIXES as _PACKAGE_EXCLUDE_PREFIXES
-from ._functions import _PACKAGE_EXCLUDES as _PACKAGE_EXCLUDES
 from ._functions import _PLATFORM_RUN as _PLATFORM_RUN
 from ._functions import _POLL_INITIAL_SECONDS as _POLL_INITIAL_SECONDS
 from ._functions import _POLL_INTERVAL_SECONDS as _POLL_INTERVAL_SECONDS
@@ -52,7 +50,6 @@ from ._functions import (
     collect_run,
     device_selection_for,
     host_backend,
-    is_package_excluded,
     render_test_spec,
     schedule_run,
     stop_run,
@@ -98,7 +95,6 @@ __all__ = [
     "collect_run",
     "device_selection_for",
     "host_backend",
-    "is_package_excluded",
     "pool_device_type",
     "render_test_spec",
     "schedule_run",

@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0538](BE-0538-step-latency-benchmark.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
-| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6), [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (units 7–8, partial unit 9) |
+| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6), [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (units 7–8, partial unit 9), [#2832](https://github.com/bajutsu-e2e/bajutsu/pull/2832) (unit 9) |
 | Topic | Contributor workflow |
 | Related | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md) |
 <!-- /BE-METADATA -->
@@ -277,27 +277,47 @@ and its iOS version.
 - [x] Unit 6 — fixture-based unit tests, plus the section in `docs/cli.md` and `docs/ja/cli.md`.
 - [x] Unit 7 — iOS `POST /scroll` time at 0.05, 0.125, 0.3, and 0.6 of the viewport.
 - [x] Unit 8 — the three parts of the iOS `GET /elements` time, timed apart.
-- [ ] Unit 9 (optional) — the overshoot onset by drag speed, on more than one device or iOS version.
+- [x] Unit 9 (optional) — the overshoot onset by drag speed, on more than one device or iOS version.
 - [x] Once the `roadmap-id` workflow allocates the id of this item on `main`, backfill a reciprocal
   `Related` link on BE-0407, BE-0410, and BE-0415.
 
 Log:
 
-- [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) — Units 1–6. Added `scripts/step_bench.py` and `make step-bench`: a repetition loop with
-  warm-ups and round-robin variants, an up-front variant check, collection from `manifest.json` and
-  `driver_trace.json`, medians with seeded bootstrap intervals, and `bench.json` / `bench.md` with the
-  measurement conditions. Fixture-based tests cover collection and statistics. `docs/cli.md` and its
-  mirror describe the command. Units 7–9 are iOS measurements and stay open.
-- [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) — Units 7 and 8, the backfill, and a partial unit 9. Unit 7: `POST /scroll` on an iPhone 17 Pro with
-  iOS 26.5 takes a median of 0.86, 1.16, 2.30, and 3.58 seconds at step sizes 0.05, 0.125, 0.3, and
-  0.6 (30 repetitions each, 120 passing). The overshoot recovery stayed idle at every size. Unit 8:
-  `app.snapshot()` takes a median of 51.7 ms of a 59.0 ms `GET /elements`; the
-  `safariViewService.state` read takes about 0 ms and the `/zorder` round trip 1.5 ms. Unit 9 stays
-  open: the overshoot onset on the one device measured is 300, 400, and 500 points per second at
-  step sizes 0.05, 0.125, and 0.3, but the 0.6 drag is clamped by the end of the Notices list, and
-  every attempt to boot a second simulator timed out while the host load average was 131–200. The
-  scenarios, scripts, reports, and result tables are in `misc/`. `BE-0407`, `BE-0410`, and `BE-0415`
-  now list this item under `Related`.
+- [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729): units 1–6.
+  - Added `scripts/step_bench.py` and `make step-bench`.
+  - The command repeats a scenario, with warm-ups and round-robin variants.
+  - It checks the variants up front and reads `manifest.json` and `driver_trace.json`.
+  - It reports medians with seeded bootstrap intervals in `bench.json` and `bench.md`.
+  - Fixture-based tests cover collection and statistics.
+  - `docs/cli.md` and its mirror describe the command.
+  - Units 7–9 are iOS measurements and stayed open.
+- [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771): units 7 and 8, the backfill, and a partial unit 9.
+  - Unit 7 timed `POST /scroll` on an iPhone 17 Pro with iOS 26.5.
+
+    | Step size | 0.05 | 0.125 | 0.3 | 0.6 |
+    |---|---|---|---|---|
+    | Median (seconds) | 0.86 | 1.16 | 2.30 | 3.58 |
+
+  - All 120 repetitions passed, 30 per size, and the overshoot recovery stayed idle.
+  - Unit 8 timed `app.snapshot()` at 51.7 ms of a 59.0 ms `GET /elements`.
+  - The `safariViewService.state` read takes about 0 ms, and the `/zorder` round trip 1.5 ms.
+  - Unit 9 stayed open with one device measured.
+  - On that device, the onset was 300 points per second at the 0.05 step.
+  - The 0.125 and 0.3 steps started to overshoot at 400 and 500.
+  - The end of the Notices list clamped the 0.6 drag.
+  - A second simulator never booted while the machine's load average was 131–200.
+  - `BE-0407`, `BE-0410`, and `BE-0415` now list this item under `Related`.
+- 2026-12-08: unit 9 completed on two Simulators.
+  - The devices were an iPhone 16 with iOS 18.6 and an iPhone 17 Pro with iOS 26.5.
+  - We measured on the driver conformance scroll screen.
+
+    | Step size | 0.05 | 0.125 | 0.3 | 0.6 |
+    |---|---|---|---|---|
+    | Onset, iPhone 16 (points per second) | 300 | 400 | 500 | 600 |
+    | Onset, iPhone 17 Pro (points per second) | 300 | 400 | 500 | 500 |
+
+  - The shipped 200 points per second stays below every onset.
+  - The tables and raw drags are in `misc/`.
 
 ## References
 

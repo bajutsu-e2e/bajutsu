@@ -219,8 +219,9 @@ def test_http_crawl_rejects_invalid_udid(tmp_path: Path) -> None:
         server.server_close()
 
 
-def test_http_crawl_rejected_at_concurrency_cap(tmp_path: Path) -> None:
-    # Crawl is a long, device-heavy job, so it honours the same cap as run/record (BE-0051 slice 5).
+def test_http_crawl_held_at_concurrency_cap(tmp_path: Path) -> None:
+    # Crawl is a long, device-heavy job, so it honours the same cap as run/record (BE-0051 slice 5):
+    # over it, the job waits for a slot rather than being refused (BE-0170).
     scn_dir, cfg, runs = project(tmp_path)
     state = srv.ServeState(
         executor=WorkerStandIn(),
@@ -235,7 +236,8 @@ def test_http_crawl_rejected_at_concurrency_cap(tmp_path: Path) -> None:
     server, port = _serve(state)
     try:
         status, resp = _post(port, "/api/crawl", {"target": "demo"})
-        assert status == 429 and "too many concurrent jobs" in resp["error"]
+        assert status == 200
+        assert state.jobs[resp["jobId"]].status == "queued"
     finally:
         server.shutdown()
         server.server_close()

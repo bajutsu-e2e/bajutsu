@@ -291,7 +291,7 @@ def test_failure_messages_name_the_windows_that_were_searched() -> None:
 def test_failure_dumps_hierarchy_screenshot_and_windows_as_artifacts() -> None:
     # On failure the generated test writes the state it read the assertion from into the directory
     # the Android Gradle Plugin names with `additionalTestOutputDir` and copies off the device after
-    # the run, which CI uploads (android-e2e.yml). Not the app's own external files directory: `adb`
+    # the run, which CI uploads (android-e2e-signals.yml). Not the app's own external files directory: `adb`
     # cannot read /sdcard/Android/data/<package> from Android 11 on, so a dump written there is
     # stranded on the device.
     code = _gen("- name: x\n  steps:\n    - tap: { id: a }\n")

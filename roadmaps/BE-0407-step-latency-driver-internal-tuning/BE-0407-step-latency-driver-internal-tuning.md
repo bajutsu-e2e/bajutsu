@@ -11,7 +11,7 @@
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0407") |
 | Implementing PR | [#1897](https://github.com/bajutsu-e2e/bajutsu/pull/1897) (Group 1, units 1, 3-5), [#1912](https://github.com/bajutsu-e2e/bajutsu/pull/1912) (Group 1 unit 6, Group 2 units 7, 9, 10, 11, 12, 13, and half of 14), [#1925](https://github.com/bajutsu-e2e/bajutsu/pull/1925) (Group 1 unit 2, completing Group 1), [#1938](https://github.com/bajutsu-e2e/bajutsu/pull/1938) (Group 3 units 16, 18, 19, 21, 22, 23), [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) (reverts unit 9), [#1944](https://github.com/bajutsu-e2e/bajutsu/pull/1944) (closes units 8, half of 14, 15, 17, 20, 24 by decision, completing the item) |
 | Topic | Platform support |
-| Related | [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md), [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md), [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture.md), [BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
+| Related | [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md), [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md), [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture.md), [BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -49,13 +49,13 @@ Three costs stack on top of that count.
 First, evidence capture is written synchronously and sometimes redundantly. `before.png` is taken
 even though nothing actuated the device since the previous step's `after.png` left it in an
 identical state
-([`bajutsu/common/orchestrator/loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop.py)).
+([`bajutsu/common/orchestrator/loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop)).
 `elements.json` is serialized, secret-scrubbed, and written twice per step, once before the action
 and once after
 ([`bajutsu/common/evidence/sink.py:161-210`](../../bajutsu/common/evidence/sink.py)).
 
 Second, a `wait until: settled` step pays a 100 millisecond floor, which is three reads at
-[`bajutsu/common/orchestrator/waits.py:31-32`](../../bajutsu/common/orchestrator/waits.py). The
+[`bajutsu/common/orchestrator/waits.py:31-32`](../../bajutsu/common/orchestrator/waits). The
 floor applies even when the screen was already settled before the wait began.
 
 Third, each backend carries its own internal overhead inside the single round trip that dominates
@@ -102,25 +102,25 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
 1. **Reuse the previous step's `after.png` as the next step's `before.png`.** No actuation happens
    between one step's end and the next step's start, so the two observe identical device state. The
    first step in a scenario still reads once. The reuse saves one screenshot per step (90 milliseconds on
-   iOS, 103 on Android). See [`loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop.py).
+   iOS, 103 on Android). See [`loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop).
 2. **Move `after.png` and the `elements.json` write off the critical path.** Capture and write both
    asynchronously once the step's own result is known, so the next step does not block on the
-   write completing. See [`loop.py:1601`](../../bajutsu/common/orchestrator/loop.py) and
-    [`evidence/core.py:174-186`](../../bajutsu/common/evidence/core.py).
+   write completing. See [`loop.py:1601`](../../bajutsu/common/orchestrator/loop) and
+    [`evidence/core.py:174-186`](../../bajutsu/common/evidence/core).
 3. **Write `elements.json` once, after the step, not before and after.** Drop the pre-action read
-   entirely, except where a capture policy requires it. See [`loop.py:1712-1727`](../../bajutsu/common/orchestrator/loop.py) and
+   entirely, except where a capture policy requires it. See [`loop.py:1712-1727`](../../bajutsu/common/orchestrator/loop) and
     [`evidence_rules.py:190-194`](../../bajutsu/common/orchestrator/evidence_rules.py).
 4. **Drop the hidden first-step read inside the evidence sink.** The sink issues its own query before
    the scenario's first step runs. Fold that query into the step's regular read, so the device is
-   not read twice. See [`evidence/core.py:170`](../../bajutsu/common/evidence/core.py).
+   not read twice. See [`evidence/core.py:170`](../../bajutsu/common/evidence/core).
 5. **Stop polling during the BE-0310 transition-signal settle window.** Once the screen-change signal
    ([BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md))
    fires, the 0.3-second post-transition quiet period only keeps reading when a guard or an interrupt
    handler is registered for the step. Otherwise the signal alone is the condition. See
-   [`waits.py:1042-1061`](../../bajutsu/common/orchestrator/waits.py).
+   [`waits.py:1042-1061`](../../bajutsu/common/orchestrator/waits).
 6. **Fold `drain_interruptions` into the `/tap` or `/elements` response instead of its own round
    trip.** iOS pays a fresh Transmission Control Protocol (TCP) connection for this every step
-   ([`xcuitest.py:591,1170`](../../bajutsu/common/drivers/xcuitest.py)). Android already keeps the
+   ([`xcuitest.py:591,1170`](../../bajutsu/common/drivers/xcuitest)). Android already keeps the
    drain in memory, so this unit is iOS-only.
 
 ### Group 2 — iOS driver internals
@@ -145,15 +145,15 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
    Expected saving: 5–50 milliseconds per query. [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) reverts this unit. On iOS 26 the
    boundary node reaches the service's snapshot alone, never the app's. The gate never opens there.
 10. **Make the `/zorder` second round trip lazy.** Fetch z-order only when a selector is actually
-    ambiguous and needs it resolved. See [`xcuitest.py:744-768`](../../bajutsu/common/drivers/xcuitest.py).
+    ambiguous and needs it resolved. See [`xcuitest.py:744-768`](../../bajutsu/common/drivers/xcuitest).
     Expected saving: 5–30 milliseconds per query it currently runs unconditionally for.
 11. **Enable HyperText Transfer Protocol (HTTP) keep-alive on both ends of the XCUITest channel.**
-    See [`xcuitest.py:591`](../../bajutsu/common/drivers/xcuitest.py) and
+    See [`xcuitest.py:591`](../../bajutsu/common/drivers/xcuitest) and
     [`HTTPServer.swift:326`](../../BajutsuKit/Sources/BajutsuRunner/HTTPServer.swift). Expected
     saving: 1–3 milliseconds per round trip, compounding across a scenario's many reads.
 12. **Re-query immediately on the first stale-element retry instead of sleeping first.** The runner
     currently sleeps a fixed 0.5 seconds before its first retry and 1.0 seconds before its second
-    ([`xcuitest.py:141-149,146,848-853`](../../bajutsu/common/drivers/xcuitest.py)). Every
+    ([`xcuitest.py:141-149,146,848-853`](../../bajutsu/common/drivers/xcuitest)). Every
     exception during actuation maps to `stale`, including a transient failure mid-animation, which
     is why the sleeps exist. The re-query is itself a wait, so removing the sleep does not weaken the
     retry's determinism.
@@ -164,10 +164,10 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
     Expected saving: 100–400 milliseconds per probe.
 14. **Raise `BAJUTSU_XCUITEST_MAX_WARM_REUSES` above its current 3, and skip reinstall when the app
     bundle's digest is unchanged.** Saves 4–10 seconds per scenario boundary. See
-    [`environments/xcuitest.py:259-306`](../../bajutsu/common/platform_lifecycle/environments/xcuitest.py).
+    [`environments/xcuitest.py:259-306`](../../bajutsu/common/platform_lifecycle/environments/xcuitest).
 15. **Type text via `simctl pbcopy` and a paste keystroke instead of per-character `typeText`.** The unit needs
     review. A paste bypasses input handlers some text fields rely on, so the unit needs a fallback
-    for fields that reject paste. See [`simctl.py:842-878`](../../bajutsu/common/backend_cli/simctl.py).
+    for fields that reject paste. See [`simctl.py:842-878`](../../bajutsu/common/backend_cli/simctl).
     Expected saving: roughly 40 milliseconds per character typed.
 
 ### Group 3 — Android driver internals
@@ -178,7 +178,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
     other item in this proposal. Before injecting a tap, `respondAct` waits for an accessibility
     event that postdates the `since` mark the host captured immediately before sending the request.
     See [`ResidentServerTest.kt:184-188,642`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt) and
-    [`drivers/adb.py:812-831,1299`](../../bajutsu/common/drivers/adb.py). When the screen is
+    [`drivers/adb.py:812-831,1299`](../../bajutsu/common/drivers/adb). When the screen is
     already still, as it is at every tap target in `controls.yaml`, no event later than that mark
     exists to satisfy the wait before the tap's own injection. The wait spends its whole budget
     every time, even when the budget is not needed.
@@ -186,7 +186,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
     **The mechanism must be confirmed against the resident server's own logs before a fix is
     implemented.** The investigation's account is built from code reading plus a measurement
     correlation, not a direct log trace. Once confirmed, a fix needs review against the read-lag
-    barrier (`_READ_LAG_S`, [`adb.py:536`](../../bajutsu/common/drivers/adb.py)) that this same
+    barrier (`_READ_LAG_S`, [`adb.py:536`](../../bajutsu/common/drivers/adb)) that this same
     postdate mark also protects. One example fix is answering immediately when only a `VIEW_CLICKED`
     event with no accompanying layout event is expected. The review ensures the fix does not reopen
     a race the barrier currently closes.
@@ -198,32 +198,32 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
     [`ResidentServerTest.kt:427-457`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt).
     Expected saving: 20–100 milliseconds per read.
 19. **Carry the already-settled tree in `/act`'s own response**, so the host's `_settle` can skip its
-    first read when the server already confirmed on-device that the tree matched twice. See [`adb.py:1015-1031,1341`](../../bajutsu/common/drivers/adb.py) and
+    first read when the server already confirmed on-device that the tree matched twice. See [`adb.py:1015-1031,1341`](../../bajutsu/common/drivers/adb) and
     [`ResidentServerTest.kt:516-524`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt).
     Expected saving: 400–600 milliseconds.
 20. **Take screenshots from the resident server with `UiAutomation.takeScreenshot()`**, removing the
     `adb exec-out screencap` subprocess spin-up (measured 103 milliseconds today). See
-    [`backend_cli/adb.py:975-990`](../../bajutsu/common/backend_cli/adb.py).
+    [`backend_cli/adb.py:975-990`](../../bajutsu/common/backend_cli/adb).
 21. **Keep the resident server's socket open across reads instead of answering `Connection: close`
-    on every one.** See [`adb_resident.py:125,183,269`](../../bajutsu/common/backend_cli/adb_resident.py) and
+    on every one.** See [`adb_resident.py:125,183,269`](../../bajutsu/common/backend_cli/adb_resident) and
     [`ResidentServerTest.kt:83,544`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt).
     Expected saving: 30–150 milliseconds per read.
 22. **Reuse the resident server's Android Application Package (APK) across a whole run**, skipping
-    reinstall when its signature and version already match the installed one. See [`adb_resident.py:395-399`](../../bajutsu/common/backend_cli/adb_resident.py) and
-    [`environments/android.py:367`](../../bajutsu/common/platform_lifecycle/environments/android.py).
+    reinstall when its signature and version already match the installed one. See [`adb_resident.py:395-399`](../../bajutsu/common/backend_cli/adb_resident) and
+    [`environments/android.py:367`](../../bajutsu/common/platform_lifecycle/environments/android).
     Expected saving: 6–12 seconds per scenario boundary. The investigation's measured 1.5 seconds is
     a reinstall onto an emulator that was already booted with the package already present once, not
     a cold-start figure.
-23. **Stop parsing the hierarchy Extensible Markup Language (XML) twice on the host.** See [`adb_resident.py:78-102`](../../bajutsu/common/backend_cli/adb_resident.py) and
-    [`drivers/adb.py:404-437`](../../bajutsu/common/drivers/adb.py). Expected saving: 10–40
+23. **Stop parsing the hierarchy Extensible Markup Language (XML) twice on the host.** See [`adb_resident.py:78-102`](../../bajutsu/common/backend_cli/adb_resident) and
+    [`drivers/adb.py:404-437`](../../bajutsu/common/drivers/adb). Expected saving: 10–40
     milliseconds per read.
 24. **Add a `swipe` variant to `/act` with the same publish confirmation a tap gets.** The
     investigation measured a `scroll` step at 7.1 seconds, heavier than a tap. The swipe itself and
     the confirming read each separately exhaust the same fixed budget that unit 16 targets. See
-    [`drivers/adb.py:1477-1552`](../../bajutsu/common/drivers/adb.py). This unit shares its root
+    [`drivers/adb.py:1477-1552`](../../bajutsu/common/drivers/adb). This unit shares its root
     cause with unit 16. It also reduces the cost of the off-screen tap-recovery path, which retries
     a `scroll` internally when a tap target starts outside the visible frame
-    ([`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop.py), tap
+    ([`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop), tap
     recovery). A `tap` step that needs recovery benefits from this unit too, as does a `scroll`
     step.
 
@@ -512,7 +512,7 @@ Log:
 [BE-0396 — iOS SFSafariViewController tree](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md),
 [`misc/step-performance/README.md`](misc/step-performance/README.md) — the full
 measurement writeup this item summarizes,
-[`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop.py),
-[`bajutsu/common/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest.py),
-[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb.py),
-[`bajutsu/common/backend_cli/adb_resident.py`](../../bajutsu/common/backend_cli/adb_resident.py)
+[`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop),
+[`bajutsu/common/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest),
+[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb),
+[`bajutsu/common/backend_cli/adb_resident.py`](../../bajutsu/common/backend_cli/adb_resident)

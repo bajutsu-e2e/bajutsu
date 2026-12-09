@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prove `bajutsu repl --attach` drives the app already running on a booted Simulator (BE-0455).
 #
-# Runs from ios-e2e.yml's `actuation` job, after a step that synced the venv. It launches the
+# Runs from ios-e2e-signals.yml's `actuation` job, after a step that synced the venv. It launches the
 # showcase app through simctl, attaches the shell to it, reads one element, and leaves — then fails
 # unless the app's process id is the same before and after. A different id would mean the shell
 # replaced the process it was asked to keep, which is the one thing attach exists to avoid. It then

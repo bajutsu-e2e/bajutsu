@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0362](BE-0362-runner-http-queue-qos.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0362") |
-| Implementing PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607) (unit 1) |
+| Implementing PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607) (unit 1), [#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810) |
 | Topic | Platform support |
 | Related | [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md), [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md), [BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md) |
 <!-- /BE-METADATA -->
@@ -25,7 +25,7 @@ Neither queue declares a quality of service (QoS). QoS is the priority class tha
 
 This item declares one. A queue built without a QoS does not run at a fixed low priority. Dispatch propagates the submitting thread's QoS through `async` onto such a queue, capped at `.userInitiated`. The omission costs a guarantee, not priority. The priority of the whole request path is inherited from whichever context happened to start the accept loop. It stays correct only as long as that submission chain does.
 
-Declaring `.userInitiated` on both queues pins the priority of the channel that the [driver](../../docs/glossary.md#driver-backend-actuator-platform)'s readiness and health probes travel. Without the declaration, anyone who later moves where the server is started would silently re-derive the priority, possibly to a different value.
+Declaring `.userInitiated` on both queues pins the priority of the channel that the [driver](../../docs/reference/glossary.md)'s readiness and health probes travel. Without the declaration, anyone who later moves where the server is started would silently re-derive the priority, possibly to a different value.
 
 ## Motivation
 
@@ -103,7 +103,7 @@ The work has two units. Unit 1 is a measurement that unit 2 does not depend on, 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — forward `PERFC_LOG_REPORTS_TO_STDERR` into the runner process, search the
+- [x] Unit 1 — forward `PERFC_LOG_REPORTS_TO_STDERR` into the runner process, search the
       fault-injection and visual jobs' runner captures for a Thread Performance Checker report, and
       record the finding here, including a negative one.
 - [x] Unit 2 — pass `qos: .userInitiated` to both of the runner HTTP server's queue constructors, with
@@ -117,7 +117,7 @@ Log:
   bare words *thread* and *checker* never appear either. That answers a weaker question than the
   item's, because the runner's captured output goes to `runs/runner-logs/`, and the console sees only
   a 20-line tail of it — set by
-  [`_RUNNER_LOG_TAIL_LINES`](../../bajutsu/platform_lifecycle/environments/xcuitest.py) — and only
+  [`_RUNNER_LOG_TAIL_LINES`](../../bajutsu/common/platform_lifecycle/environments/xcuitest) — and only
   when a run goes wrong. On a passing job the capture lives inside the uploaded artifact and nowhere
   else, so the measurement needs that artifact, and this unit stays open for whoever can download
   one.
@@ -149,7 +149,7 @@ Log:
   `PERFC_LOG_REPORTS_TO_STDERR=1` in the runner process's environment. The per-spawn `.xctestrun`
   patch already has a place for it: the patch merges a forwarded environment into
   `TestingEnvironmentVariables`, the runner process's own environment
-  ([`_patch_xctestrun_env`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)). Until such
+  ([`_patch_xctestrun_env`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)). Until such
   a run exists, whether the runner provokes an inversion report stays unmeasured, and this unit
   stays open.
 - 2026-11-28: Unit 1 ([#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)) adds the
@@ -159,6 +159,25 @@ Log:
   to set `PERFC_LOG_REPORTS_TO_STDERR=1`. A step that never fails the job then counts any Thread
   Performance Checker report in the captured runner logs into the job summary. The finding from the
   first run carrying the variable is recorded in the next entry.
+- 2026-12-07: Unit 1 ([#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810)) closes with a negative finding: no Thread Performance Checker report appears.
+  The first run carrying the variable is #2607's own pull request run (46028519761), whose
+  `fault-injection` and `visual` jobs both passed. The diagnostic logs of its four runner sessions
+  show `PERFC_LOG_REPORTS_TO_STDERR` set to 1 and `/usr/lib/libRPAC.dylib` inserted, with
+  `PERFC_DISABLE_PRIORITY_INVERSIONS` unset. `PERFC_SUPPRESS_SYSTEM_REPORTS` stays at 1. The
+  uploaded artifacts include the runner process's standard error, and neither
+  `Thread Performance Checker` nor `priority inversion` nor `Higher QoS thread blocked` appears
+  anywhere in them. A sample of seven later runs between 2026-12-03 and 2026-12-07 matches nothing
+  either, across 684 files, 17 runner logs, and 20 session logs showing the variable. Two of those seven
+  carried no `fault-injection` artifact, so only their `visual` capture was searched. The finding has three
+  limits. Every run searched already carried unit 2, so it says nothing about the priorities before
+  the declaration. No run provoked an inversion on purpose, so the silence is not checked against a
+  known positive. `PERFC_SUPPRESS_SYSTEM_REPORTS` stayed at 1, which by its name filters reports
+  attributed to system code, so the silence may not cover those. This item leaves that third
+  limit unmeasured on purpose: unit 1 asks only for the stderr switch, and the case for declaring
+  the QoS does not rest on finding an inversion. A later measurement can lift the filter by
+  forwarding `PERFC_SUPPRESS_SYSTEM_REPORTS` as 0 through the same passthrough. No report names a
+  waiting or holding thread, so this item takes no further action.
+  The search step stays in both jobs and keeps writing its count to each job summary.
 
 ## References
 

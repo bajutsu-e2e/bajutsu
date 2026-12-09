@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0563](BE-0563-runner-github-release.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling), [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816) (units 6, 7), [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817) (download run), [#2842](https://github.com/bajutsu-e2e/bajutsu/pull/2842) (tag format) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -199,11 +199,11 @@ A last job creates the release with the `gh` command. It runs when each platform
 
 | Property | Value |
 |---|---|
-| Tag | `runner-<commit date>-<short commit>-<run number>` |
+| Tag | `runner-<commit date>-<short commit>` |
 | Latest flag | off, so a later release of Bajutsu itself keeps that place |
 | Assets | both archives, their checksums, and `bajutsu-runner-manifest.json` |
 | Notes | config keys, protocol numbers, and whether each platform was built or copied |
-| Existing tag | the job succeeds without changing the published release |
+| Existing tag | the job replaces that release, since it builds only when a platform changed |
 
 The manifest has one entry per platform. It records the file name, source hash, and source commit.
 It also records the toolchain versions and the protocol number.
@@ -258,8 +258,8 @@ command that lifts the quarantine.
 - [x] Archive targets for both platforms
 - [x] `scripts/runner_release.py` and its fast-gate tests
 - [x] Workflow: trigger, two build-and-verify jobs, and the release job
-- [ ] Documentation in both languages, including the browser download check
-- [ ] First release confirmed on the Releases page
+- [x] Documentation in both languages, including the browser download check
+- [x] First release confirmed on the Releases page
 
 Log:
 
@@ -270,6 +270,22 @@ Log:
   No release exists yet.
 - [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801): unit 6, the download steps in both languages. The browser download check waits for the
   first release, so the unit stays open.
+- [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811): the first run published nothing, because the iOS check timed out waiting for a cold
+  runner. The iOS job now waits up to 300 seconds, as the on-device tests do.
+- [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816): units 6 and 7. The first release, `runner-20261207-2847d758b-2`, is on the Releases page
+  with both archives. We downloaded the iOS archive with a browser on a Mac that had not built it.
+  macOS quarantined the archive and the unpacked files. With Xcode 27.0 and an iOS 27.0 Simulator,
+  the runner still started and reported protocol number 1. We started it with `xcodebuild
+  test-without-building`, not `bajutsu run`: the leased Simulator was in a device set that Bajutsu
+  cannot address. No `bajutsu run` has therefore used a browser-downloaded runner. The documents keep
+  the command that lifts the quarantine, for a Mac where macOS blocks the runner.
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817): a `bajutsu run` has now used a browser-downloaded runner. The showcase smoke
+  scenario passed through the Safari-downloaded iOS archive with the quarantine attribute left in
+  place (Xcode 27.0, iOS 27.0 Simulator). Temporary `xcrun` and `xcodebuild` wrappers, outside the
+  repository, pointed Bajutsu at the leased Simulator's device set.
+- [#2842](https://github.com/bajutsu-e2e/bajutsu/pull/2842): dropped the run number from the tag, since the commit already makes it
+  unique and the newest release is chosen by `publishedAt`. A rebuild of an already-released commit
+  now replaces that release instead of publishing a second one.
 
 ## References
 

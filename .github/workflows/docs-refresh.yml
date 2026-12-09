@@ -1,10 +1,9 @@
 # Daily docs-freshness refresh (BE-0222).
 #
-# Reconciles the prose that drifts against behavior — `docs/architecture.md#implementation-status`,
-# and `DESIGN.md` / `docs/architecture.md` prose vs the code (the review-time norm BE-0113 names) —
-# and, only on drift, opens/updates one rolling Draft PR for a human to review and merge. Thin caller
-# of the shared `refresh.yml`; the machinery lives there. The allowlist is `docs/**` and `DESIGN.md`
-# only: it deliberately excludes the top-level `README*` / `AGENTS.md`, the project's contract surface
+# Reconciles the pages under `docs/` with the code, under the rules of `docs/AGENTS.md`, and, only on
+# drift, opens/updates one rolling Draft PR for a human to review and merge. Thin caller of the
+# shared `refresh.yml`; the machinery lives there. The allowlist is `docs/**` only: it deliberately
+# excludes the top-level `README*` / `AGENTS.md`, the project's contract surface
 # (AGENTS.md states the very prime directives the AI author is bound by), so the agent never drafts
 # edits to its own operating contract. The AI only authors; the gate and a human decide.
 name: docs-refresh
@@ -20,11 +19,13 @@ concurrency:
   cancel-in-progress: false
 
 # A reusable workflow's token is capped by the caller's, so the ceiling must be granted here for the
-# called `refresh.yml` to receive it. It needs only `id-token: write` (the Bedrock OIDC exchange) and
-# `contents: read`: every write goes through the App token, not this default GITHUB_TOKEN.
+# called `refresh.yml` to receive it. It needs only `id-token: write` (the Bedrock OIDC exchange),
+# `contents: read`, and `pull-requests: read` (the LLM's read-only `gh pr`): every write goes
+# through the App token, minted in a separate job that runs no LLM, not this default token.
 permissions:
   contents: read
   id-token: write
+  pull-requests: read
 
 jobs:
   refresh:
@@ -35,9 +36,8 @@ jobs:
       branch: chore/docs-refresh
       contract: .github/docs-refresh-prompt.md
       title: "docs: refresh prose to match shipped behavior"
-      # Prose docs and the design doc only — never README* / AGENTS.md (the contract surface).
+      # Documentation pages only — never README* / AGENTS.md (the contract surface).
       allow: |
         docs/**
-        DESIGN.md
       # Read the repo and history, edit docs. No push/PR tools.
       allowed_tools: "Read,Grep,Glob,Edit,Write,Bash(git log:*),Bash(gh pr view:*)"

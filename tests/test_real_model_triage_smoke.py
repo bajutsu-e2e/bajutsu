@@ -9,7 +9,7 @@ to choose from. This key-gated smoke test closes that gap.
 
 It is signal-first, not a gate (the BE-0282 precedent): skipped whenever no AI credential is
 configured, so the deterministic gate stays hermetic and needs no Simulator. Triage is advisory by
-design (DESIGN.md M4); no LLM ever touches the `run` / CI verdict (prime directive 1) — this
+design; no LLM ever touches the `run` / CI verdict (prime directive 1) — this
 exercises the AI *diagnosis* path alone and asserts only that its output parses.
 
 The failed-scenario context is built from a committed showcase golden element tree, so the smoke

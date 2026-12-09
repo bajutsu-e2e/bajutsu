@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -17,8 +17,8 @@ class ClipboardMatch(_Model):
     unavailable on the fake driver / in parallel runs.
     """
 
-    equals: str | None = None
-    matches: str | None = None  # regex over the clipboard text
+    equals: str | None = Field(default=None, description="The clipboard text must equal this text.")
+    matches: str | None = Field(default=None, description="Regex the clipboard text must match.")
 
     @model_validator(mode="after")
     def _one_op(self) -> Self:

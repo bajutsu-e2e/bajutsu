@@ -74,12 +74,12 @@ Without this item, an author facing the duplication has two options. The first i
 scenarios:
   - name: search returns dogs
     steps:
-      - type: { text: dog, into: { id: home.search }, submit: true }
+      - type: { text: dog, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "1 result" }
   - name: search returns cats
     steps:
-      - type: { text: cat, into: { id: home.search }, submit: true }
+      - type: { text: cat, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "2 results" }
 ```
@@ -92,7 +92,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: search returns dogs
@@ -185,6 +185,6 @@ the file-based component this item adds a scenario-local sibling to.
 the containment guarantee a file-scoped component needs no change to, since it never opens a second
 file.
 
-[docs/scenarios.md](../../docs/scenarios.md#components-use--reusable-steps),
-[docs/dsl-grammar.md](../../docs/dsl-grammar.md#62-components-use--reusable-steps) — the authoring
+[docs/scenarios.md](../../docs/reference/scenario/README.md),
+[docs/dsl-grammar.md](../../docs/reference/scenario/README.md) — the authoring
 and normative docs this item updates.

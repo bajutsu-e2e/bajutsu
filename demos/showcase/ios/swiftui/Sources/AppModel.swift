@@ -100,6 +100,10 @@ final class AppModel: ObservableObject {
     /// unpredictable) list layout.
     let notificationBannerMode: Bool
 
+    /// Swaps the whole UI for one repeating screen (`SHOWCASE_CYCLE=blink|pulse|progress|fade`,
+    /// BE-0562), the screens a settle wait is checked and measured on.
+    let cycleKind: String?
+
     private let env: [String: String]
 
     init(env: [String: String]) {
@@ -117,6 +121,7 @@ final class AppModel: ObservableObject {
         webViewMode = env["SHOWCASE_WEBVIEW"] != nil
         notificationBannerMode = env["SHOWCASE_NOTIFICATION_BANNER"] != nil
         tipKitMode = env["SHOWCASE_TIPKIT"] != nil
+        cycleKind = env["SHOWCASE_CYCLE"]
         conformanceIDs = Self.conformanceIDs(env["SHOWCASE_CONFORMANCE"])
         if conformanceIDs != nil {
             startConformancePolling()

@@ -10,7 +10,13 @@ from bajutsu.common.scenario.models._base import _Model
 class MockResponse(_Model):
     """The canned response a mock returns (defaults to an empty 200)."""
 
-    status: int = 200
-    headers: dict[str, str] = Field(default_factory=dict)
-    body: str | None = None
-    delay_ms: float | None = Field(default=None, alias="delayMs")  # artificial latency
+    status: int = Field(default=200, description="HTTP status code of the canned response.")
+    headers: dict[str, str] = Field(default_factory=dict, description="Response headers, by name.")
+    body: str | None = Field(
+        default=None, description="Response body text; an empty body when omitted."
+    )
+    delay_ms: float | None = Field(
+        default=None,
+        alias="delayMs",
+        description="Artificial latency in milliseconds before the response is returned.",
+    )

@@ -11,7 +11,7 @@
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0407") |
 | 実装 PR | [#1897](https://github.com/bajutsu-e2e/bajutsu/pull/1897)（グループ 1、作業単位 1、3〜5）、[#1912](https://github.com/bajutsu-e2e/bajutsu/pull/1912)（グループ 1 の作業単位 6、グループ 2 の作業単位 7、9、10、11、12、13、そして 14 の半分）、[#1925](https://github.com/bajutsu-e2e/bajutsu/pull/1925)（グループ 1 の作業単位 2。グループ 1 の完了）、[#1938](https://github.com/bajutsu-e2e/bajutsu/pull/1938)（グループ 3 の作業単位 16、18、19、21、22、23）、[#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117)（作業単位 9 の差し戻し）、[#1944](https://github.com/bajutsu-e2e/bajutsu/pull/1944)（作業単位 8、14 の半分、15、17、20、24 を判断によって閉じ、項目を完了） |
 | トピック | Platform support |
-| 関連 | [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)、[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)、[BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)、[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
+| 関連 | [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)、[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)、[BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)、[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -47,13 +47,13 @@ orchestrator が次のステップに進むまでに端末との往復が iOS �
 
 第 1 に、証拠の取得は同期的で、しばしば重複しています。`before.png` は、直前のステップの
 `after.png` が残した状態から何も変化していないにもかかわらず、毎回撮り直されます。
-対象コードは [`bajutsu/common/orchestrator/loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop.py) です。
+対象コードは [`bajutsu/common/orchestrator/loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop) です。
 `elements.json` も、アクションの前後で毎ステップ 2 回、シリアライズと秘匿処理を経て書き込まれます。
 対象コードは [`bajutsu/common/evidence/sink.py:161-210`](../../bajutsu/common/evidence/sink.py) です。
 
 第 2 に、`wait until: settled` は、待ちを始めた時点で画面がすでに静止していても、100 ミリ秒の下限を
 払います。この下限は、
-[`bajutsu/common/orchestrator/waits.py:31-32`](../../bajutsu/common/orchestrator/waits.py)
+[`bajutsu/common/orchestrator/waits.py:31-32`](../../bajutsu/common/orchestrator/waits)
 にある 3 回の読み取りの積です。
 
 第 3 に、各バックエンドは、ステップの大半を占める単一の往復の内側に、独自の内部コストを抱えています。
@@ -64,7 +64,7 @@ Android の常駐サーバーは、`POST /act` の大半を、`POSTDATE_BUDGET_M
 対象コードは
 [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt:184-188,642`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)
 と
-[`bajutsu/common/drivers/adb.py:812-831,1299`](../../bajutsu/common/drivers/adb.py)
+[`bajutsu/common/drivers/adb.py:812-831,1299`](../../bajutsu/common/drivers/adb)
 です。
 
 以上はいずれも、決定性の契約には触れません。以下の削減はどれも、冗長な読み取りの除去、
@@ -104,22 +104,22 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
    1 つのステップの終わりから次のステップの始まりまでの間には、アクチュエーションが
    発生しません。したがって両者は端末の同一状態を観測しています。シナリオ最初のステップ
    だけは、これまでどおり 1 回読み取ります。ステップごとにスクリーンショット 1 枚分を
-   節約できます（iOS で 90 ミリ秒、Android で 103 ミリ秒。参照：[`loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop.py)）。
+   節約できます（iOS で 90 ミリ秒、Android で 103 ミリ秒。参照：[`loop.py:1274-1329`](../../bajutsu/common/orchestrator/loop)）。
 2. **`after.png` と `elements.json` の書き込みを臨界パスから外す。** ステップ自体の結果が
    確定した時点で、両方とも非同期に取得して書き込み、次のステップが書き込み完了を
-   待たないようにします（参照：[`loop.py:1601`](../../bajutsu/common/orchestrator/loop.py)、 [`evidence/core.py:174-186`](../../bajutsu/common/evidence/core.py)）。
+   待たないようにします（参照：[`loop.py:1601`](../../bajutsu/common/orchestrator/loop)、 [`evidence/core.py:174-186`](../../bajutsu/common/evidence/core)）。
 3. **`elements.json` はステップ後に 1 回だけ書く。** アクション前の読み取りは、
-   キャプチャポリシーが実際に要求する場合を除いて取りやめます（参照：[`loop.py:1712-1727`](../../bajutsu/common/orchestrator/loop.py)、 [`evidence_rules.py:190-194`](../../bajutsu/common/orchestrator/evidence_rules.py)）。
+   キャプチャポリシーが実際に要求する場合を除いて取りやめます（参照：[`loop.py:1712-1727`](../../bajutsu/common/orchestrator/loop)、 [`evidence_rules.py:190-194`](../../bajutsu/common/orchestrator/evidence_rules.py)）。
 4. **証拠 sink 内部に隠れた初回ステップの読み取りを消す。** sink は、シナリオの最初の
    ステップが走る前に独自の query を発行しています。この読み取りは、そのステップ自身の
-   通常の読み取りと合流させ、二重の支払いを避けます（参照：[`evidence/core.py:170`](../../bajutsu/common/evidence/core.py)）。
+   通常の読み取りと合流させ、二重の支払いを避けます（参照：[`evidence/core.py:170`](../../bajutsu/common/evidence/core)）。
 5. **BE-0310 の遷移シグナルによる静止待ちの間、ポーリングを止める。** 画面遷移シグナル
    （[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)）
    が発火した後の 0.3 秒の静止確認期間は、そのステップに guard か interrupt ハンドラが
-   登録されている場合だけ読み取りを続ければよく、それ以外はシグナル自体を条件とします（参照：[`waits.py:1042-1061`](../../bajutsu/common/orchestrator/waits.py)）。
+   登録されている場合だけ読み取りを続ければよく、それ以外はシグナル自体を条件とします（参照：[`waits.py:1042-1061`](../../bajutsu/common/orchestrator/waits)）。
 6. **`drain_interruptions` を、専用の往復ではなく `/tap` か `/elements` の応答に
    同乗させる。** iOS は毎ステップ、これだけのために新規の Transmission Control Protocol（TCP）接続を張っています
-   （[`xcuitest.py:591,1170`](../../bajutsu/common/drivers/xcuitest.py)）。Android は
+   （[`xcuitest.py:591,1170`](../../bajutsu/common/drivers/xcuitest)）。Android は
    すでにメモリ内で保持しているため、この項目は iOS 限定です。
 
 ### グループ 2 — iOS ドライバ内部
@@ -146,14 +146,14 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
    [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) で差し戻しました。iOS 26 では、境界ノードがサービス側の
    スナップショットにだけ現れ、アプリ側には現れません。そのため、この条件は成り立ちません。
 10. **`/zorder` の第 2 往復を遅延評価にする。** セレクタが実際に曖昧で、その解決が
-    必要なときだけ z 順を取得します（参照：[`xcuitest.py:744-768`](../../bajutsu/common/drivers/xcuitest.py)）。期待される
+    必要なときだけ z 順を取得します（参照：[`xcuitest.py:744-768`](../../bajutsu/common/drivers/xcuitest)）。期待される
     削減量は、現状無条件に走っている query 1 回あたり 5〜30 ミリ秒です。
-11. **XCUITest チャネルの両端で HyperText Transfer Protocol（HTTP）keep-alive を有効にする。** （参照： [`xcuitest.py:591`](../../bajutsu/common/drivers/xcuitest.py)、 [`HTTPServer.swift:326`](../../BajutsuKit/Sources/BajutsuRunner/HTTPServer.swift)）。
+11. **XCUITest チャネルの両端で HyperText Transfer Protocol（HTTP）keep-alive を有効にする。** （参照： [`xcuitest.py:591`](../../bajutsu/common/drivers/xcuitest)、 [`HTTPServer.swift:326`](../../BajutsuKit/Sources/BajutsuRunner/HTTPServer.swift)）。
     期待される削減量は往復 1 回あたり 1〜3 ミリ秒ですが、シナリオ中の多数の読み取りに
     積み重なります。
 12. **stale 要素への初回リトライでは、sleep を挟まず即座に再問い合わせする。** runner は
     現状、初回リトライ前に固定 0.5 秒、2 回目の前に固定 1.0 秒スリープします
-    （[`xcuitest.py:141-149,146,848-853`](../../bajutsu/common/drivers/xcuitest.py)）。
+    （[`xcuitest.py:141-149,146,848-853`](../../bajutsu/common/drivers/xcuitest)）。
     これは、アクチュエーション中のあらゆる例外が `stale` に写像され、アニメーション中の
     一時的な失敗も含んでしまうためです。再問い合わせ自体がひとつの待ちなので、この
     sleep を取り除いてもリトライの決定性は弱まりません。
@@ -163,10 +163,10 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
     期待される削減量はプローブ 1 回あたり 100〜400 ミリ秒です。
 14. **`BAJUTSU_XCUITEST_MAX_WARM_REUSES` を現状の 3 から引き上げ、アプリバンドルの
     digest が変わっていなければ再インストールを省く。** シナリオの境界ごとに 4〜10
-    秒を節約します（参照：[`environments/xcuitest.py:259-306`](../../bajutsu/common/platform_lifecycle/environments/xcuitest.py)）。
+    秒を節約します（参照：[`environments/xcuitest.py:259-306`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)）。
 15. **文字入力を、1 文字ごとの `typeText` ではなく `simctl pbcopy` とペーストの
     キー入力に置き換える。** 着手前に検討が必要です。ペーストは一部の入力ハンドラを
-    経由しないため、ペーストを受け付けない入力欄向けのフォールバックが要ります（参照：[`simctl.py:842-878`](../../bajutsu/common/backend_cli/simctl.py)）。期待される
+    経由しないため、ペーストを受け付けない入力欄向けのフォールバックが要ります（参照：[`simctl.py:842-878`](../../bajutsu/common/backend_cli/simctl)）。期待される
     削減量は、入力 1 文字あたり約 40 ミリ秒です。
 
 ### グループ 3 — Android ドライバ内部
@@ -179,7 +179,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
     タップを注入する前に、ホストがリクエスト送信直前に取った `since` マークより後の
     アクセシビリティイベントを待ちます
     （[`ResidentServerTest.kt:184-188,642`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)、
-    [`drivers/adb.py:812-831,1299`](../../bajutsu/common/drivers/adb.py)）。
+    [`drivers/adb.py:812-831,1299`](../../bajutsu/common/drivers/adb)）。
     `controls.yaml` のすべてのタップ対象のように画面がすでに静止していれば、
     このマークより後に、タップ自身の注入より先に届くイベントは存在しません。
     そのため、この待ちは本当に必要なときだけでなく毎回、予算を使い切ります。
@@ -188,7 +188,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
     追跡ではありません。確認が取れたら、対策（たとえば、レイアウトイベントを伴わない
     `VIEW_CLICKED` だけが見込まれる場合は即座に応答する、など）は、同じ postdate マークが
     守っている read-lag barrier（`_READ_LAG_S`、
-    [`adb.py:536`](../../bajutsu/common/drivers/adb.py)）への影響も検討が必要です。
+    [`adb.py:536`](../../bajutsu/common/drivers/adb)）への影響も検討が必要です。
     このバリアが現状ふさいでいる競合を、対策が再び開けてしまわないようにするためです。
 17. **`settledDump` の 2 回目の読み取りを、1 回目との間にアクセシビリティイベントが
     来ていなければ省く。** `ReadMark` はすでにイベントの有無を把握しています（参照：[`ResidentServerTest.kt:482-490,558-587`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)）。
@@ -197,29 +197,29 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
     期待される削減量は読み取り 1 回あたり 20〜100 ミリ秒です。
 19. **`/act` の応答自体に、すでに静止した木を同乗させる。** サーバーが端末側で木の一致を
     2 回すでに確認しているときは、ホストの `_settle` が最初の読み取りを省けるように
-    します（参照：[`adb.py:1015-1031,1341`](../../bajutsu/common/drivers/adb.py)、 [`ResidentServerTest.kt:516-524`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)）。
+    します（参照：[`adb.py:1015-1031,1341`](../../bajutsu/common/drivers/adb)、 [`ResidentServerTest.kt:516-524`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)）。
     期待される削減量は 400〜600 ミリ秒です。
 20. **スクリーンショットを、常駐サーバーから `UiAutomation.takeScreenshot()` で
     取得する。** `adb exec-out screencap` の subprocess 起動（実測 103 ミリ秒）を
-    取り除きます（参照：[`backend_cli/adb.py:975-990`](../../bajutsu/common/backend_cli/adb.py)）。
+    取り除きます（参照：[`backend_cli/adb.py:975-990`](../../bajutsu/common/backend_cli/adb)）。
 21. **常駐サーバーのソケットを読み取りのたびに閉じず、開いたまま使い回す。** 現状は
-    読み取りごとに `Connection: close` で応答しています（参照：[`adb_resident.py:125,183,269`](../../bajutsu/common/backend_cli/adb_resident.py)、 [`ResidentServerTest.kt:83,544`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)）。
+    読み取りごとに `Connection: close` で応答しています（参照：[`adb_resident.py:125,183,269`](../../bajutsu/common/backend_cli/adb_resident)、 [`ResidentServerTest.kt:83,544`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)）。
     期待される削減量は読み取り 1 回あたり 30〜150 ミリ秒です。
 22. **常駐サーバーの Android Application Package（APK）を、run 全体で使い回す。**
     署名とバージョンがすでにインストール済みのものと一致していれば、再インストールを
-    省きます（参照：[`adb_resident.py:395-399`](../../bajutsu/common/backend_cli/adb_resident.py)、 [`environments/android.py:367`](../../bajutsu/common/platform_lifecycle/environments/android.py)）。
+    省きます（参照：[`adb_resident.py:395-399`](../../bajutsu/common/backend_cli/adb_resident)、 [`environments/android.py:367`](../../bajutsu/common/platform_lifecycle/environments/android)）。
     期待される削減量はシナリオの境界ごとに 6〜12 秒です。調査で実測した 1.5 秒は、
     すでに起動済みでパッケージも導入済みのエミュレータへの再インストール分であり、
     コールドスタートの数値ではありません。
-23. **ホスト側での階層 Extensible Markup Language（XML）の二重パースをやめる。** （参照： [`adb_resident.py:78-102`](../../bajutsu/common/backend_cli/adb_resident.py)、 [`drivers/adb.py:404-437`](../../bajutsu/common/drivers/adb.py)）。期待される
+23. **ホスト側での階層 Extensible Markup Language（XML）の二重パースをやめる。** （参照： [`adb_resident.py:78-102`](../../bajutsu/common/backend_cli/adb_resident)、 [`drivers/adb.py:404-437`](../../bajutsu/common/drivers/adb)）。期待される
     削減量は読み取り 1 回あたり 10〜40 ミリ秒です。
 24. **`/act` に、タップと同じ公開確認を持つ `swipe` 版を追加する。** 調査では `scroll`
     ステップを 7.1 秒と実測しており、タップより重くなっています。これは、swipe 自体と
-    確認用の読み取りがそれぞれ別に、作業単位 16 と同じ固定予算を使い切っているためです（参照：[`drivers/adb.py:1477-1552`](../../bajutsu/common/drivers/adb.py)）。この作業単位は
+    確認用の読み取りがそれぞれ別に、作業単位 16 と同じ固定予算を使い切っているためです（参照：[`drivers/adb.py:1477-1552`](../../bajutsu/common/drivers/adb)）。この作業単位は
     作業単位 16 と根本原因を共有しており、しかも画面外のタップ復旧経路のコストも
     合わせて下げます。タップ対象が画面外から始まったとき、その復旧は内部で `scroll` を
     再試行するためです
-    （[`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop.py)
+    （[`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)
     のタップ復旧処理）。復旧が必要な `tap` ステップも、`scroll` ステップ
     だけでなくこの作業単位の恩恵を受けます。
 
@@ -542,7 +542,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
 [BE-0396 — SFSafariViewController の要素ツリーをそれを描くプロセスから読む](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)、
 [`misc/step-performance/README.md`](misc/step-performance/README.md)
 （この項目が要約している測定の全文）、
-[`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop.py)、
-[`bajutsu/common/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest.py)、
-[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb.py)、
-[`bajutsu/common/backend_cli/adb_resident.py`](../../bajutsu/common/backend_cli/adb_resident.py)
+[`bajutsu/common/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)、
+[`bajutsu/common/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)、
+[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb)、
+[`bajutsu/common/backend_cli/adb_resident.py`](../../bajutsu/common/backend_cli/adb_resident)

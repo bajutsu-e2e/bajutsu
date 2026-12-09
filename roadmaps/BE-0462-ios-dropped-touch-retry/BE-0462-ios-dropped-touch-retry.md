@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument) |
+| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
@@ -115,7 +115,10 @@ Second, the runner's interruption monitor taps an alert button or swipes away a 
 in the middle of an outer actuation. Those touches get markers of their own, described below.
 
 Detection covers every endpoint above. Until Unit 1 clears the continuous gestures, the driver
-re-issues the discrete touches alone: `/tap` and `/systemAlert/tap`.
+re-issues the discrete touches alone: `/tap` and `/systemAlert/tap`. A `/tap` with a tap count above
+one (a double tap) is the exception. Its verdict covers the whole window, so one of its taps may
+already have reached the app, and a re-issue would act once more. A dropped double tap therefore
+fails at once, as a continuous gesture does. A single tap and a long press are re-issued.
 
 The picker-wheel adjustment may synthesize multiple drags in one call. Its drags are continuous, so
 the adjustment follows the continuous rule above. If Unit 1 clears them, re-issuing the adjustment
@@ -171,17 +174,19 @@ synthesis id and the time of each drop line.
 The parser attributes each drop line to the innermost window open at its timestamp. A dropped
 monitor touch therefore never marks the outer actuation as dropped.
 
-The parser classifies three `backboardd` messages as a drop:
+The parser classifies one `backboardd` message as a drop:
 
-- `unknown digitizer`
-- `digitizer event for display <main> from unsupported service`
 - `didn't see a previous touch down or range-in event … skipping event`
+
+Two neighboring messages, `unknown digitizer` and `from unsupported service`, accompany a drop but
+do not prove one. Unit 1 recorded a touch that logged `unknown digitizer` and still reached the app
+in full. Re-issuing that touch would perform its action twice.
 
 ### A verdict for each synthesis
 
 After an in-scope endpoint replies with a `synthesisId`, the driver asks the monitor for the
 verdict on that id. The monitor waits for the id's end marker. The wait is a condition wait with a
-bound, never a fixed sleep. The monitor then answers with one of three verdicts:
+bound of 30 seconds, never a fixed sleep. The monitor then answers with one of three verdicts:
 
 | Verdict | Meaning | Driver response |
 |---|---|---|
@@ -192,7 +197,8 @@ bound, never a fixed sleep. The monitor then answers with one of three verdicts:
 The runner emits a fence marker right after each end marker, so a later-stamped line always follows.
 
 An `unverified` verdict leaves the run behaving as it does today, so a stalled log stream can never
-fail a healthy scenario. Unit 1 sets the bound from measurement.
+fail a healthy scenario. The bound comes from Unit 1, where the fence marker's arrival lag reached
+22 seconds.
 
 A monitor that never worked is a separate case. The runner emits a startup marker when it begins
 serving. If the stream does not deliver that marker within the bound, the run fails naming the
@@ -212,14 +218,14 @@ therefore never claims an answer the app did not receive.
 ### Re-issue, then fail by name
 
 `XcuitestDriver` (`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`) re-issues a `dropped`
-discrete request (`/tap` and `/systemAlert/tap`) at most twice. Each re-issue goes through the same
+discrete request (`/tap` with one tap or a long press, and `/systemAlert/tap`) at most twice. Each re-issue goes through the same
 path as the original. That path includes the handle re-resolution that a `stale` reply already
 triggers (BE-0289).
 
 A third `dropped` verdict raises a new `TouchNotDelivered` error. Its reason names the Simulator
 race, not the selector, so the failure is not mistaken for a missing element. A continuous gesture
 whose verdict is `dropped` raises the same error at once, without a re-issue, unless Unit 1 has
-cleared it.
+cleared it. So does a dropped double tap, for the reason given under Scope.
 
 Each actuation record in the run's evidence gains the verdicts it went through. A re-issued tap
 shows up in the report with its drop, not as an ordinary tap.
@@ -293,9 +299,9 @@ shows up in the report with its drop, not as an ordinary tap.
 
 - [ ] Unit 1 — measure the marker path on the CI host
 - [x] Unit 2 — runner markers and `synthesisId`
-- [ ] Unit 3 — host log monitor
-- [ ] Unit 4 — driver re-issue and `TouchNotDelivered`
-- [ ] Unit 5 — documentation
+- [x] Unit 3 — host log monitor
+- [x] Unit 4 — driver re-issue and `TouchNotDelivered`
+- [x] Unit 5 — documentation
 - [ ] Unit 6 — verify on CI
 
 Log:
@@ -368,6 +374,33 @@ Log:
       back before Unit 3.
     - The end marker's arrival lag reached 2.3 s at p99. `backboardd` lines lagged 35 s at p95, on
       a host that was evidently starved.
+- [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) — Unit 1, measurement over 327 recordings from 30 iOS CI runs, 5,863 synthesis windows. The box
+  stays open, because no drop landed on a continuous gesture and none of the recordings answers
+  whether one can drop mid-drag.
+  - The end marker's arrival lag was 10 ms at p50, 1.2 s at p95, and 22 s at most.
+  - 81 `backboardd` lines arrived behind a later-stamped runner line. No drop line was among them:
+    all 57 arrived ahead of their window's fence. Of the other `TouchEvents` lines inside a window,
+    14 of 78,221 arrived after it.
+    The fence stays. A drop line that arrived late would leave the run behaving as it did before.
+  - Eight windows held a line of the design's three kinds. Seven were drops and held `skipping event`.
+    The eighth held `unknown digitizer` alone, and the app received the whole tap. The drop rule now
+    requires `skipping event`.
+- [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) — Units 3 to 5. `TouchMonitor` streams the log and `XcuitestDriver` re-issues or raises
+  `TouchNotDelivered`. The code differs from the design in four places:
+  - The stream lives as long as one runner rather than one device session, so a reboot between
+    runners cannot leave a dead stream behind.
+  - A stream that dies mid-run fails the run, as a stream that never showed the startup marker does.
+  - A `handleSystemAlert` step does not take an interruption monitor press whose every touch
+    dropped as its answer while the alert is still up. XCUITest's monitor may press the alert again
+    on a later query, after the step drained the dropped press, and the runner records no entry for
+    that re-press. The step therefore remembers the dropped press of its own button and passes once
+    a later read finds no alert up.
+  - A dropped double tap fails at once instead of being re-issued, because one of its two taps may
+    already have reached the app.
+- Two limits remain. The startup marker proves that the stream sees the runner, not that it sees
+  `backboardd`, so a renamed message or category would pass every touch as `delivered`. A re-press
+  made after its showing's record was drained is not added to that record, which then stays
+  `unconfirmed` in the report, even when the step passed on the alert going away.
 
 ## References
 

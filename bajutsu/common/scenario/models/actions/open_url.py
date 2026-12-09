@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import GetJsonSchemaHandler, model_serializer, model_validator
+from pydantic import Field, GetJsonSchemaHandler, model_serializer, model_validator
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -46,7 +46,7 @@ class OpenUrl(_Model):
     mapping, so `{url: ...}` never becomes a public shape, while `OpenUrl(url=...)` still constructs.
     """
 
-    url: str
+    url: str = Field(description="Absolute URL handed to the OS for the current app.")
 
     @model_validator(mode="before")
     @classmethod

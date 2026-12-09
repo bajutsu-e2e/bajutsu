@@ -8,7 +8,13 @@ from xml.etree import ElementTree as ET
 
 from _report import _failing, _json_obj, _json_str, _passing, _scenarios
 
-from bajutsu.common.orchestrator import AlertEvent, IgnoredSetting, RunResult, StepOutcome
+from bajutsu.common.orchestrator import (
+    AlertEvent,
+    IgnoredSetting,
+    InjectedContext,
+    RunResult,
+    StepOutcome,
+)
 from bajutsu.common.report import junit_xml, manifest_dict, write_report
 
 
@@ -261,6 +267,19 @@ def test_manifest_records_ignored_settings_per_scenario() -> None:
     ]
 
 
+def test_junit_carries_injected_contexts_as_a_property() -> None:
+    # BE-0529: names only, beside the case, and the verdict is unchanged.
+    r = _passing()
+    r.injected_contexts = [InjectedContext(target="site", cookies=["session"])]
+    case = ET.fromstring(junit_xml([r])).find("testcase")
+    assert case is not None and case.find("failure") is None
+    prop = case.find("properties/property")
+    assert prop is not None and prop.get("name") == "bajutsu.injectedContexts"
+    assert json.loads(prop.get("value") or "") == [
+        {"target": "site", "cookies": ["session"], "storage_state": False}
+    ]
+
+
 def test_write_report(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "run3"
     manifest_path = write_report(run_dir, "run3", [_passing(), _failing()])
@@ -333,5 +352,7 @@ def test_manifest_records_dismissed_alerts() -> None:
     )
     m = manifest_dict("run1", [r])
     scenario = _scenarios(m)[0]
-    assert scenario["steps"][0]["alerts"] == [{"label": "Not Now", "kind": "alert"}]
-    assert scenario["expect_alerts"] == [{"label": "Allow", "kind": "alert"}]
+    assert scenario["steps"][0]["alerts"] == [
+        {"label": "Not Now", "kind": "alert", "unconfirmed": False}
+    ]
+    assert scenario["expect_alerts"] == [{"label": "Allow", "kind": "alert", "unconfirmed": False}]

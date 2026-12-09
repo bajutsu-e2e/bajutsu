@@ -1,0 +1,400 @@
+# One entry per documented Maestro command form (BE-0567): a command with one parameter shape.
+# The flows are original examples written from the public command reference. `make maestro-compat`
+# translates each one; `ineligible` marks a form Bajutsu cannot accept without breaking a prime
+# directive (script / model / tolerance). `flow` is the command list under a default header.
+- form: launchApp
+  flow: |
+    - launchApp
+- form: launchApp appId
+  flow: |
+    - launchApp: com.example.app
+- form: launchApp clearState
+  flow: |
+    - launchApp: {clearState: true}
+- form: launchApp stopApp false
+  flow: |
+    - launchApp: {stopApp: false}
+- form: launchApp clearKeychain
+  flow: |
+    - launchApp: {clearKeychain: true}
+- form: launchApp permissions
+  flow: |
+    - launchApp: {permissions: {camera: allow}}
+- form: launchApp arguments
+  flow: |
+    - launchApp: {arguments: {seed: demo}}
+- form: stopApp before launchApp
+  flow: |
+    - tapOn: Start
+    - stopApp
+    - launchApp
+- form: stopApp alone
+  flow: |
+    - stopApp
+- form: killApp before launchApp
+  flow: |
+    - tapOn: Start
+    - killApp
+    - launchApp
+- form: killApp alone
+  flow: |
+    - killApp
+- form: clearState before launchApp
+  flow: |
+    - clearState
+    - launchApp
+- form: clearState mid-flow
+  flow: |
+    - tapOn: Start
+    - clearState
+- form: clearKeychain
+  flow: |
+    - clearKeychain
+- form: setPermissions
+  flow: |
+    - setPermissions: {permissions: {camera: allow, microphone: deny}}
+    - launchApp
+- form: tapOn text
+  flow: |
+    - tapOn: Sign in
+- form: tapOn text pattern
+  flow: |
+    - tapOn: 'Save.*'
+- form: tapOn id
+  flow: |
+    - tapOn: {id: login.submit}
+- form: tapOn index
+  flow: |
+    - tapOn: {text: Add, index: 1}
+- form: tapOn point
+  flow: |
+    - tapOn: {point: '50%,50%'}
+- form: tapOn point inside element
+  flow: |
+    - tapOn: {id: map.canvas, point: '10%,10%'}
+- form: tapOn state
+  flow: |
+    - tapOn: {text: Next, enabled: true}
+- form: tapOn childOf
+  flow: |
+    - tapOn: {text: Buy, childOf: {id: cart.row}}
+- form: tapOn relative position
+  flow: |
+    - tapOn: {text: Buy, below: Total}
+- form: tapOn size or trait
+  flow: |
+    - tapOn: {traits: square}
+- form: tapOn checked or focused
+  flow: |
+    - tapOn: {text: Agree, checked: true}
+- form: tapOn repeat
+  flow: |
+    - tapOn: {id: counter.increment, repeat: 3}
+- form: tapOn css
+  platform: web
+  flow: |
+    - tapOn: {css: 'button.primary'}
+- form: tapOn retryTapIfNoChange
+  ineligible: tolerance
+  flow: |
+    - tapOn: {id: go, retryTapIfNoChange: true}
+- form: optional command
+  ineligible: tolerance
+  flow: |
+    - tapOn: {text: Dismiss, optional: true}
+- form: doubleTapOn text
+  flow: |
+    - doubleTapOn: Photo
+- form: doubleTapOn id
+  flow: |
+    - doubleTapOn: {id: photo.thumb}
+- form: doubleTapOn delay
+  flow: |
+    - doubleTapOn: {id: photo.thumb, delay: 200}
+- form: longPressOn text
+  flow: |
+    - longPressOn: Message
+- form: longPressOn id
+  flow: |
+    - longPressOn: {id: message.row}
+- form: longPressOn point
+  flow: |
+    - longPressOn: {point: '50%,50%'}
+- form: inputText
+  flow: |
+    - inputText: hello@example.com
+- form: inputRandomText
+  flow: |
+    - inputRandomText
+- form: inputRandomNumber
+  flow: |
+    - inputRandomNumber: {length: 6}
+- form: inputRandomEmail
+  flow: |
+    - inputRandomEmail
+- form: inputRandomPersonName
+  flow: |
+    - inputRandomPersonName
+- form: inputRandomCityName
+  flow: |
+    - inputRandomCityName
+- form: inputRandomCountryName
+  flow: |
+    - inputRandomCountryName
+- form: inputRandomColorName
+  flow: |
+    - inputRandomColorName
+- form: eraseText
+  flow: |
+    - eraseText
+- form: eraseText count
+  flow: |
+    - eraseText: 80
+- form: copyTextFrom
+  flow: |
+    - copyTextFrom: {id: coupon.code}
+- form: pasteText
+  flow: |
+    - pasteText
+- form: setClipboard
+  flow: |
+    - setClipboard: {text: ABC123}
+- form: hideKeyboard
+  flow: |
+    - hideKeyboard
+- form: pressKey enter
+  flow: |
+    - pressKey: Enter
+- form: pressKey backspace
+  flow: |
+    - pressKey: backspace
+- form: pressKey tab
+  platform: android
+  flow: |
+    - pressKey: tab
+- form: pressKey home
+  flow: |
+    - pressKey: home
+- form: pressKey back
+  platform: android
+  flow: |
+    - pressKey: back
+- form: pressKey lock
+  flow: |
+    - pressKey: lock
+- form: pressKey volume
+  flow: |
+    - pressKey: volume up
+- form: pressKey power
+  platform: android
+  flow: |
+    - pressKey: power
+- form: pressKey TV remote
+  platform: android
+  flow: |
+    - pressKey: Remote Dpad Up
+- form: back
+  platform: android
+  flow: |
+    - back
+- form: scroll
+  flow: |
+    - scroll
+- form: swipe direction
+  flow: |
+    - swipe: {direction: LEFT}
+- form: swipe percent points
+  flow: |
+    - swipe: {start: '90%,50%', end: '10%,50%'}
+- form: swipe pixel points
+  flow: |
+    - swipe: {start: '300,500', end: '300,100'}
+- form: swipe from element
+  flow: |
+    - swipe: {from: {id: carousel}, direction: LEFT}
+- form: swipe duration
+  flow: |
+    - swipe: {from: {id: carousel}, direction: LEFT, duration: 800}
+- form: scrollUntilVisible element
+  flow: |
+    - scrollUntilVisible: {element: Terms}
+- form: scrollUntilVisible direction
+  flow: |
+    - scrollUntilVisible: {element: {id: top}, direction: UP}
+- form: scrollUntilVisible timeout
+  flow: |
+    - scrollUntilVisible: {element: Terms, timeout: 30000}
+- form: scrollUntilVisible speed or visibility
+  flow: |
+    - scrollUntilVisible: {element: Terms, speed: 60, visibilityPercentage: 50}
+- form: scrollUntilVisible centerElement
+  flow: |
+    - scrollUntilVisible: {element: Terms, centerElement: true}
+- form: assertVisible text
+  flow: |
+    - assertVisible: Welcome
+- form: assertVisible id
+  flow: |
+    - assertVisible: {id: home.title}
+- form: assertVisible enabled
+  flow: |
+    - assertVisible: {id: pay, enabled: true}
+- form: assertVisible disabled
+  flow: |
+    - assertVisible: {id: pay, enabled: false}
+- form: assertVisible selected
+  flow: |
+    - assertVisible: {id: tab.home, selected: true}
+- form: assertVisible checked or focused
+  flow: |
+    - assertVisible: {id: agree, checked: true}
+- form: assertNotVisible text
+  flow: |
+    - assertNotVisible: Error
+- form: assertNotVisible id
+  flow: |
+    - assertNotVisible: {id: spinner}
+- form: assertTrue
+  ineligible: script
+  flow: |
+    - assertTrue: ${1 == 1}
+- form: assertWithAI
+  ineligible: model
+  flow: |
+    - assertWithAI: {assertion: the layout looks right}
+- form: assertNoDefectsWithAI
+  ineligible: model
+  flow: |
+    - assertNoDefectsWithAI
+- form: extractTextWithAI
+  ineligible: model
+  flow: |
+    - extractTextWithAI: the order number
+- form: assertScreenshot
+  flow: |
+    - assertScreenshot: home
+- form: assertDarkMode
+  flow: |
+    - assertDarkMode
+- form: assertLightMode
+  flow: |
+    - assertLightMode
+- form: extendedWaitUntil visible
+  flow: |
+    - extendedWaitUntil: {visible: Done, timeout: 10000}
+- form: extendedWaitUntil notVisible
+  flow: |
+    - extendedWaitUntil: {notVisible: {id: spinner}, timeout: 10000}
+- form: waitForAnimationToEnd
+  flow: |
+    - waitForAnimationToEnd
+- form: waitForAnimationToEnd timeout
+  flow: |
+    - waitForAnimationToEnd: {timeout: 5000}
+- form: openLink
+  flow: |
+    - openLink: myapp://profile
+- form: openLink autoVerify or browser
+  platform: android
+  flow: |
+    - openLink: {link: 'https://example.com', browser: true}
+- form: setLocation
+  flow: |
+    - setLocation: {latitude: 35.68, longitude: 139.76}
+- form: travel
+  flow: |
+    - travel: {points: ['35.0,139.0', '35.1,139.1'], speed: 100}
+- form: setOrientation
+  flow: |
+    - setOrientation: LANDSCAPE_LEFT
+- form: setAirplaneMode
+  platform: android
+  flow: |
+    - setAirplaneMode: enabled
+- form: toggleAirplaneMode
+  platform: android
+  flow: |
+    - toggleAirplaneMode
+- form: setDarkMode
+  flow: |
+    - setDarkMode: enabled
+- form: toggleDarkMode
+  flow: |
+    - toggleDarkMode
+- form: takeScreenshot
+  flow: |
+    - takeScreenshot: home
+- form: takeScreenshot cropOn
+  flow: |
+    - takeScreenshot: {path: card, cropOn: {id: card}}
+- form: startRecording
+  flow: |
+    - startRecording: session
+- form: stopRecording
+  flow: |
+    - stopRecording
+- form: addMedia
+  flow: |
+    - addMedia: [photo.png]
+- form: runFlow file
+  flow: |
+    - runFlow: sub.yaml
+  files:
+    sub.yaml: |
+      appId: com.example.app
+      ---
+      - tapOn: Start
+- form: runFlow env
+  flow: |
+    - runFlow: {file: sub.yaml, env: {LABEL: Start}}
+  files:
+    sub.yaml: |
+      appId: com.example.app
+      ---
+      - tapOn: ${LABEL}
+- form: runFlow commands
+  platform: android
+  flow: |
+    - runFlow: {commands: [back]}
+- form: runFlow when visible
+  flow: |
+    - runFlow: {when: {visible: Skip}, commands: [{tapOn: Skip}]}
+- form: runFlow when notVisible
+  flow: |
+    - runFlow: {when: {notVisible: Home}, commands: [{tapOn: Back}]}
+- form: runFlow when platform
+  flow: |
+    - runFlow: {when: {platform: iOS}, commands: [{tapOn: Allow}]}
+- form: runFlow when true
+  ineligible: script
+  flow: |
+    - runFlow: {when: {true: '${x}'}, commands: [back]}
+- form: runScript
+  ineligible: script
+  flow: |
+    - runScript: seed.js
+- form: evalScript
+  ineligible: script
+  flow: |
+    - evalScript: ${output.n = 1}
+- form: JavaScript expression
+  ineligible: script
+  flow: |
+    - inputText: ${1 + 1}
+- form: repeat times
+  flow: |
+    - repeat: {times: 3, commands: [{tapOn: Add}]}
+- form: repeat while visible
+  flow: |
+    - repeat: {while: {visible: Next}, commands: [{tapOn: Next}]}
+- form: repeat while notVisible
+  flow: |
+    - repeat: {while: {notVisible: Done}, commands: [{tapOn: Next}]}
+- form: repeat while true
+  ineligible: script
+  flow: |
+    - repeat: {while: {true: '${x}'}, commands: [back]}
+- form: retry
+  ineligible: tolerance
+  flow: |
+    - retry: {maxRetries: 2, commands: [{tapOn: Send}]}

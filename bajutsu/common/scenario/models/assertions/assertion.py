@@ -26,37 +26,81 @@ from .visual_match import VisualMatch
 class Assertion(_Model):
     """One machine check. Exactly one kind may be set."""
 
-    exists: Exists | None = None
-    value: TextMatch | None = None
-    label: TextMatch | None = None
-    count: CountMatch | None = None
-    enabled: ElementSelector | None = None
-    disabled: ElementSelector | None = None
-    selected: ElementSelector | None = None
-    request: RequestMatch | None = None
-    event: EventMatch | None = None
-    request_sequence: list[RequestMatch] | None = Field(
-        default=None, alias="requestSequence", min_length=1
+    exists: Exists | None = Field(
+        default=None,
+        description="The element the selector names must exist, or not exist with `negate`.",
     )
-    response_schema: ResponseSchemaMatch | None = Field(default=None, alias="responseSchema")
-    visual: VisualMatch | None = None
-    clipboard: ClipboardMatch | None = None
+    value: TextMatch | None = Field(default=None, description="Checks an element's value text.")
+    label: TextMatch | None = Field(default=None, description="Checks an element's label text.")
+    count: CountMatch | None = Field(
+        default=None, description="Checks how many elements a selector matches."
+    )
+    enabled: ElementSelector | None = Field(
+        default=None, description="The matched element must be enabled."
+    )
+    disabled: ElementSelector | None = Field(
+        default=None, description="The matched element must be disabled."
+    )
+    selected: ElementSelector | None = Field(
+        default=None, description="The matched element must be selected."
+    )
+    request: RequestMatch | None = Field(
+        default=None, description="A matching network exchange must have been observed."
+    )
+    event: EventMatch | None = Field(
+        default=None, description="A matching analytics or telemetry event must have been sent."
+    )
+    request_sequence: list[RequestMatch] | None = Field(
+        default=None,
+        alias="requestSequence",
+        min_length=1,
+        description="Matching network exchanges must have been observed in this order.",
+    )
+    response_schema: ResponseSchemaMatch | None = Field(
+        default=None,
+        alias="responseSchema",
+        description="A captured response body must validate against a stored JSON Schema.",
+    )
+    visual: VisualMatch | None = Field(
+        default=None, description="A screenshot must match a baseline image."
+    )
+    clipboard: ClipboardMatch | None = Field(
+        default=None, description="Checks the text the app copied to the pasteboard."
+    )
     # Reads a variable an earlier step wrote (BE-0541), so it needs no device or tree.
-    var: VarMatch | None = None
+    var: VarMatch | None = Field(
+        default=None,
+        description="Checks a variable an earlier step wrote; needs no device or element tree.",
+    )
     # Reads the events an `http` step's `stream` block saved (BE-0540); no device or tree either.
-    stream_events: StreamEventsMatch | None = Field(default=None, alias="streamEvents")
+    stream_events: StreamEventsMatch | None = Field(
+        default=None,
+        alias="streamEvents",
+        description="Checks the events an `http` step's `saveEvents` list holds.",
+    )
     # Web only (BE-0466): read on demand through `Driver.read_attributes`, gated by `elementAttribute`.
-    attribute: AttributeMatch | None = None
-    golden: GoldenMatch | None = None
+    attribute: AttributeMatch | None = Field(
+        default=None, description="Checks a DOM attribute of an element (web only)."
+    )
+    golden: GoldenMatch | None = Field(
+        default=None, description="The live element tree must match a recorded golden file."
+    )
     # Provenance (BE-0044): the natural-language phrase this check was normalized from. Not one of
     # the assertion kinds (`_ASSERTION_KINDS`), so it doesn't disturb the one-kind rule; `run`
     # ignores it.
-    from_: str | None = Field(default=None, alias="from")
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description="The natural-language phrase this check was normalized from; `run` never reads it.",
+    )
     # Which target this assertion checks (BE-0428) — only legal on a top-level `expect` entry, never
     # on one reached through an inline `assert:` list or an `if`'s `condition`, where the enclosing
     # step's own `target` already fixes it (`_check_target_requirements` enforces both rules). Not a
     # kind either, for the same reason `from_` isn't.
-    target: str | None = None
+    target: str | None = Field(
+        default=None,
+        description="Which declared target this assertion checks; legal only on a top-level `expect` entry.",
+    )
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:

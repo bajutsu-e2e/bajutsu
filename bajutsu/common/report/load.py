@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, cast
@@ -33,6 +34,7 @@ from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import (
     AlertEvent,
     IgnoredSetting,
+    InjectedContext,
     ParallelExchange,
     RunResult,
     SkippedCapture,
@@ -42,6 +44,7 @@ from bajutsu.common.orchestrator import (
 )
 from bajutsu.common.report.html import html_report, scenario_render_inputs, write_html_and_junit
 from bajutsu.common.report.identity_view import identity_lines
+from bajutsu.common.report.manifest import RerunRecord
 from bajutsu.common.scenario import Scenario, load_stored_scenario_file, renamed_outcome
 
 _logger = logging.getLogger("bajutsu.common.report.load")
@@ -165,6 +168,7 @@ def _actuation(d: dict[str, Any]) -> Actuation | None:
         count=c if isinstance(c := known.get("count"), int) and not isinstance(c, bool) else None,
         substitution=_typed(known.get("substitution"), str),
         at=_scalar(known.get("at")),
+        delivery=_typed(known.get("delivery"), str),
     )
 
 
@@ -281,6 +285,9 @@ def _result(d: dict[str, Any]) -> RunResult:
             "ignored_settings": [
                 IgnoredSetting(**_kw(IgnoredSetting, c)) for c in d.get("ignored_settings") or []
             ],
+            "injected_contexts": [
+                InjectedContext(**_kw(InjectedContext, c)) for c in d.get("injected_contexts") or []
+            ],
             "target_devices": _target_devices(d.get("target_devices")),
         }
     )
@@ -332,6 +339,15 @@ class RenderModel:
     # The runs no available device fell in an open `runsOn` range for (BE-0452); empty on a run
     # stored before them, whose scenarios each ran once.
     not_applicable: list[dict[str, str]] = field(default_factory=list)
+    # The run this one reran and the cells it could not find (BE-0531); None on an ordinary run.
+    rerun: RerunRecord | None = None
+
+
+def _rerun_record(manifest: Mapping[str, Any]) -> RerunRecord | None:
+    of = manifest.get("rerunOf")
+    if not isinstance(of, str) or not of:
+        return None
+    return RerunRecord(of, tuple(_not_applicable(manifest.get("notFound"))))
 
 
 def _not_applicable(raw: object) -> list[dict[str, str]]:
@@ -398,6 +414,7 @@ def load_run(run_dir: Path) -> RenderModel:
             description=scenario_file.description,
             provenance=manifest.get("provenance"),
             not_applicable=_not_applicable(manifest.get("notApplicable")),
+            rerun=_rerun_record(manifest),
         )
     except (yaml.YAMLError, TypeError, KeyError, AttributeError) as e:
         # json.JSONDecodeError and pydantic's ValidationError are already ValueErrors; normalize the
@@ -418,6 +435,7 @@ def rerender_html(run_dir: Path) -> str:
         m.source_name,
         m.description,
         not_applicable=m.not_applicable,
+        rerun=m.rerun,
         notices=report_notices(m.provenance),
         hook_phases=report_hook_phases((m.provenance or {}).get(HOOKS_KEY)),
         identity=identity_lines(m.provenance),
@@ -441,4 +459,5 @@ def rebake(run_dir: Path) -> None:
         m.description,
         m.provenance,
         not_applicable=m.not_applicable,
+        rerun=m.rerun,
     )

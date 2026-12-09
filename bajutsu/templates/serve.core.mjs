@@ -31,11 +31,29 @@ const _bjFetch=window.fetch.bind(window);
 let _bjLoginShown=false;
 window.fetch=async(...a)=>{
   const r=await _bjFetch(...a);
-  if(r.status===401 && !String(a[0]).includes('/api/login')) _bjLogin();
+  if(r.status===401 && !/\/api\/log(in|out)/.test(String(a[0]))) _bjLogin();
   return r;
 };
+// Set by the Account screen's Sign out (serve.account.mjs). The page that follows must not send the
+// browser straight back through GitHub, which would approve an already-authorized app and sign the
+// user in again, so it waits for an explicit Sign in.
+const _BJ_SIGNED_OUT='bj-signed-out';
+function _bjShowSignedOut(){
+  const el=document.createElement('div');
+  el.setAttribute('data-testid','signedout');
+  el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:Canvas;color:CanvasText';
+  el.innerHTML='<div>You are signed out.</div><button class="cfgbtn" type="button" data-testid="signedout.signin">Sign in</button>';
+  el.querySelector('button').addEventListener('click',()=>{
+    try{sessionStorage.removeItem(_BJ_SIGNED_OUT);}catch(e){}
+    el.remove();_bjLoginShown=false;_bjLogin();
+  });
+  document.body.appendChild(el);
+}
 async function _bjLogin(){
   if(_bjLoginShown)return; _bjLoginShown=true;
+  let signedOut=false;
+  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1';}catch(e){}
+  if(signedOut){_bjShowSignedOut();return;}
   // When OAuth is configured, /api/oauth/login 302s to GitHub; detect that (without following it)
   // and navigate there. A non-redirect (404) means OAuth is off — fall back to the token prompt.
   try{
@@ -380,7 +398,7 @@ const VIEW_GROUP={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'
 const LEAF_VIEWS=['record','replay','evidence','crawl','authoring','stats','flaky','usage','coverage','metrics','trash'];
 // A group whose leaves share one container: Insights' five sections sit in one list-and-detail screen.
 const GROUP_SCREENS=['insights'];
-const SCREENS={settings:'Settings',admin:'Admin'};
+const SCREENS={settings:'Settings',account:'Account',admin:'Admin'};
 // The full screen on view (settings / admin), or null on a daily view.
 let activeScreen=null;
 // The leaf a group's tab opens on, remembered so leaving and returning lands where the user was.
@@ -396,6 +414,7 @@ function showView(name){
     name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('[data-view]:not([hidden])')?.dataset.view)||groupLeaf[name];
   }
   const group=VIEW_GROUP[name]||name;
+  const prevGroup=document.querySelector('.toptab.active')?.dataset.view;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
   closeSheet(true);
@@ -415,7 +434,8 @@ function showView(name){
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
   // A section switch inside Insights animates only the section, so the list beside it stays still.
-  const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
+  // Opening Insights from another tab appears at once; switching sections inside it still animates.
+  const shown=$('#view-'+name);if(shown&&!(group==='insights'&&prevGroup!=='insights'))playEnter(shown,'--motion-view-enter');
   hook('syncShareAddress')(name);
   if(!SCREENS[name])syncViewAddress(name);
   if(name==='evidence')hook('loadEvidence')();
@@ -511,6 +531,7 @@ function selectSection(screen,section){
 function enterScreen(screen){
   if(screen==='settings')hook('enterSettings')();
   if(screen==='admin')hook('loadServerInfo')();
+  if(screen==='account')hook('loadAccount')();
 }
 // Open `screen` on `section`. `push` adds a history entry (a click); without it the current entry is
 // rewritten (an address opened directly, or the browser's own Back/Forward landing here).
@@ -551,7 +572,7 @@ document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click'
   if(activeScreen===b.dataset.screen)return;
   openScreen(b.dataset.screen,screenSection[b.dataset.screen]||null);
 }));
-['settings','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
+['settings','account','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
   if(i.classList.contains('is-selected'))return;
   const md=$('#view-'+screen);
   // A click opens the detail pane below phone width; an arrow move rewrites the entry in place.

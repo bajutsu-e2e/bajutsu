@@ -25,13 +25,31 @@ class StreamEventsMatch(_Model):
     from each checked event's JSON `data` and requires it to rise strictly.
     """
 
-    from_: str = Field(alias="from", min_length=1)
-    include: _Names | None = Field(default=None, min_length=1)
-    exclude: _Names | None = Field(default=None, min_length=1)
-    order: _Names | None = Field(default=None, min_length=1)
-    name: str | None = None
-    count: CountOp | None = None
-    monotonic: str | None = Field(default=None, min_length=1)
+    from_: str = Field(
+        alias="from", min_length=1, description="Name of the `saveEvents` list the checks read."
+    )
+    include: _Names | None = Field(
+        default=None, min_length=1, description="Event names that must all appear."
+    )
+    exclude: _Names | None = Field(
+        default=None, min_length=1, description="Event names that must not appear."
+    )
+    order: _Names | None = Field(
+        default=None,
+        min_length=1,
+        description="Event names that must appear as a subsequence, in this order.",
+    )
+    name: str | None = Field(
+        default=None, description="Restricts `count` or `monotonic` to events of this name."
+    )
+    count: CountOp | None = Field(
+        default=None, description="Expected number of events, all of them or those of `name`."
+    )
+    monotonic: str | None = Field(
+        default=None,
+        min_length=1,
+        description="JSON path read from each checked event's data, whose number must rise strictly.",
+    )
 
     @model_validator(mode="after")
     def _checks_something(self) -> Self:

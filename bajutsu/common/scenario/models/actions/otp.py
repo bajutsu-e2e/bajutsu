@@ -20,8 +20,12 @@ class Otp(_Model):
     """
 
     # `from_` for the same reason `Step.from_` is: `from` is a Python keyword.
-    from_: str = Field(alias="from", min_length=1)
-    into: VarTarget
+    from_: str = Field(
+        alias="from",
+        min_length=1,
+        description="Name of a generator an earlier `totp` step registered.",
+    )
+    into: VarTarget = Field(description="Variable that receives the code.")
     min_remaining: int | None = min_remaining_field()
 
     @field_validator("min_remaining")

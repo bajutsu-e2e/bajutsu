@@ -29,7 +29,7 @@ def test_the_predicate_reaches_run_as_one_quoted_argument() -> None:
 
 
 def test_the_actuation_lane_keeps_the_app_and_the_system_processes_it_needs() -> None:
-    workflow = yaml.safe_load((_ROOT / ".github/workflows/ios-e2e.yml").read_text())
+    workflow = yaml.safe_load((_ROOT / ".github/workflows/ios-e2e-signals.yml").read_text())
     step = next(
         s
         for s in workflow["jobs"]["actuation"]["steps"]

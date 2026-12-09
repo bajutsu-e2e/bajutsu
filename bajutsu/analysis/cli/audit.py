@@ -66,6 +66,7 @@ from bajutsu.common.runner.scenario_hooks import (
 )
 from bajutsu.common.runner.types import LeaseFn
 from bajutsu.common.scenario import (
+    CycleSettle,
     RenderSettle,
     Scenario,
     _scenarios_declaring_targets,
@@ -103,7 +104,12 @@ def audit(
     target_name: str = typer.Option(
         "",
         "--target",
-        help="app/target to run against (for --repeat), or whose renderSettle the static audit reads",
+        help="app/target to run against (for --repeat), or whose settle thresholds the static audit reads",
+    ),
+    include_reruns: bool = typer.Option(
+        False,
+        "--include-reruns",
+        help="with --history, also count the runs `run --rerun-failed` started (skipped by default)",
     ),
     backend: str = typer.Option("", "--backend"),
     udid: str = typer.Option("booted", "--udid"),
@@ -131,7 +137,7 @@ def audit(
             # is a usage error rather than silently ignoring the scenario the user passed.
             typer.echo("--history mines past runs and takes no scenario argument; omit it")
             raise typer.Exit(2)
-        _history_audit(history, as_json)
+        _history_audit(history, as_json, include_reruns)
         return
 
     if not scenario:
@@ -160,42 +166,43 @@ def audit(
         _repeat_audit(scenarios, repeat, target_name, backend, udid, config, as_json, worker_config)
         return
 
-    # The target's own `renderSettle`, when one is named; otherwise the findings read the schema
-    # defaults and say so (BE-0547).
-    render_settle = _target_render_settle(config, target_name)
-    reports = [_audit.audit_scenario(s, render_settle) for s in scenarios]
+    # The target's own settle thresholds, when one is named; otherwise the findings read the schema
+    # defaults and say so (BE-0547, BE-0562).
+    render_settle, cycle_settle = _target_settle(config, target_name)
+    reports = [_audit.audit_scenario(s, render_settle, cycle_settle) for s in scenarios]
     if as_json:
         typer.echo(json.dumps([dataclasses.asdict(r) for r in reports], indent=2))
     else:
         typer.echo("\n\n".join(_audit.render(r) for r in reports))
 
 
-def _target_render_settle(config: str, target_name: str) -> RenderSettle | None:
-    """The named target's `renderSettle`, or None so the findings say they read the defaults.
+def _target_settle(config: str, target_name: str) -> tuple[RenderSettle | None, CycleSettle | None]:
+    """The named target's settle thresholds, or Nones so the findings say they read the defaults.
 
     The static audit is advisory and needs no config, so one that cannot resolve the target never
     fails it. The reason goes to stderr, leaving `--json` output parseable.
     """
     if not target_name:
-        return None
+        return None, None
     try:
         with contextlib.redirect_stdout(sys.stderr):
-            return _load_effective(config, target_name).render_settle
+            eff = _load_effective(config, target_name)
     except (typer.Exit, OSError, ValueError, KeyError, yaml.YAMLError) as e:
         typer.echo(
-            f"audit: cannot resolve --target {target_name!r}, using the renderSettle defaults: {e}",
+            f"audit: cannot resolve --target {target_name!r}, using the settle defaults: {e}",
             err=True,
         )
-        return None
+        return None, None
+    return eff.render_settle, eff.cycle_settle
 
 
-def _history_audit(history: str, as_json: bool) -> None:
+def _history_audit(history: str, as_json: bool, include_reruns: bool = False) -> None:
     """Mine a runs directory for flakiness — group runs by scenario fingerprint and classify each."""
     runs_dir = Path(history)
     if not runs_dir.is_dir():
         typer.echo(f"runs directory not found: {history}")
         raise typer.Exit(2)
-    report = _audit.longitudinal(read_manifests(runs_dir))
+    report = _audit.longitudinal(read_manifests(runs_dir, include_reruns=include_reruns))
     if as_json:
         typer.echo(json.dumps(dataclasses.asdict(report), indent=2))
     else:

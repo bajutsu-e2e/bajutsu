@@ -13,7 +13,7 @@ from ._shared import _DEFAULT_ORG as _DEFAULT_ORG
 from .capture_session import CaptureSession
 from .config_binding import ConfigBinding
 from .job import JOB_KINDS, Job, JobKind
-from .job_registry import JobRegistry
+from .job_registry import HoldQueueFull, JobRegistry
 from .org_provider_settings import OrgProviderSettings
 from .provider_settings import ProviderSettings
 from .provider_settings_manager import ProviderSettingsManager
@@ -26,6 +26,7 @@ __all__ = [
     "MAX_SESSION_BINDINGS",
     "CaptureSession",
     "ConfigBinding",
+    "HoldQueueFull",
     "Job",
     "JobKind",
     "JobRegistry",

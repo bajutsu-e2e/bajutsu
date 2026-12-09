@@ -16,9 +16,9 @@
 
 ## はじめに
 
-Bajutsu が操作するバックエンドは、いずれも 1 つのインタフェース（[driver](../../docs/ja/glossary.md#driver-backend-actuator-platform)）を実装します。driver は、それ以外がプラットフォーム非依存であるコアのなかで、唯一プラットフォームに固有な継ぎ目です。どの実装も同じ契約を守っていることは、適合性テスト（conformance suite）が検証します。iOS では、適合性テストは実機の Simulator を操作する pytest のハーネスとして動きます。このテストはマージのゲートを兼ねています。必須チェックである `E2E (iOS)` が `conformance (xcuitest)` の完了を待つからです。
+Bajutsu が操作するバックエンドは、いずれも 1 つのインタフェース（[driver](../../docs/reference/glossary.md)）を実装します。driver は、それ以外がプラットフォーム非依存であるコアのなかで、唯一プラットフォームに固有な継ぎ目です。どの実装も同じ契約を守っていることは、適合性テスト（conformance suite）が検証します。iOS では、適合性テストは実機の Simulator を操作する pytest のハーネスとして動きます。このテストはマージのゲートを兼ねています。必須チェックである `E2E (iOS)` が `conformance (xcuitest)` の完了を待つからです。
 
-BE-0334 は、`bajutsu run` がすでに備えていた復旧をこのハーネスにも与えました。テストの途中で常駐ランナーがクラッシュした場合、それは判定ではなくインフラの障害です。そこでハーネスは、死んだリースを破棄し、新しい[デバイス](../../docs/ja/glossary.md#target-app-device)をリースし直し、該当のテストを再実行します。この扱いを受ける対象を決めているのは、`isinstance(exc, base.BackendCrashError)` という 1 行の述語です。
+BE-0334 は、`bajutsu run` がすでに備えていた復旧をこのハーネスにも与えました。テストの途中で常駐ランナーがクラッシュした場合、それは判定ではなくインフラの障害です。そこでハーネスは、死んだリースを破棄し、新しい[デバイス](../../docs/reference/glossary.md)をリースし直し、該当のテストを再実行します。この扱いを受ける対象を決めているのは、`isinstance(exc, base.BackendCrashError)` という 1 行の述語です。
 
 CoreSimulator が固まったときに上がる例外の型は、これと違います。CoreSimulator は、Simulator デバイスを管理する macOS のサービスです。BE-0363 はすべての `simctl` 呼び出しに期限を設け、期限切れを `simctl.DeviceTimeout` と名付けました。`DeviceError` の派生型で、まさにこの障害を名指すために導入されたものです。復旧の述語は、ホストについての事実を、テスト対象のコードについての事実として読んでしまいます。適合性テストのハーネスのなかで CoreSimulator が固まると、必須チェックがそのまま赤くなります。
 
@@ -143,9 +143,9 @@ macOS の外で再現できないのは、CoreSimulator の固まりそのもの
 
 ## 参考
 
-- [`bajutsu/runner/recovery.py`](../../bajutsu/runner/recovery.py) — 本項目が 2 つに分ける 1 行の
+- [`bajutsu/runner/recovery.py`](../../bajutsu/common/runner/recovery) — 本項目が 2 つに分ける 1 行の
   分類器 `is_infrastructure_fault`。
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py) — `DeviceTimeout` と、それを上げる期限。
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl) — `DeviceTimeout` と、それを上げる期限。
 - [`tests/test_driver_conformance_ondevice.py`](../../tests/test_driver_conformance_ondevice.py) —
   関数スコープの `harness` フィクスチャを持つハーネス。`_spec_path` ヘルパー経由で、データコンテナ
   をテストごとに解決します。

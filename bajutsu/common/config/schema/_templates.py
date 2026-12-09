@@ -10,6 +10,7 @@ from typing import Any
 from bajutsu.common import _yaml
 from bajutsu.common.scenario.load_expanded import contained_ref, parse_yaml_named
 from bajutsu.common.scenario.models.scenario.component import is_component_file_ref
+from bajutsu.common.scenario.models.web_context import holds_hook_token
 from bajutsu.common.scenario.step_walk import STEP_CONTAINERS
 
 from .target_config import MOVED_TARGET_KEYS, TARGET_KEYS
@@ -162,7 +163,13 @@ def _rebased(block: dict[str, Any], here: Path, config_dir: Path) -> dict[str, A
     """A template file's *block* with its relative paths rewritten from *here* to *config_dir*."""
 
     def rebase(value: object) -> object:
-        if not isinstance(value, str) or not value or Path(value).is_absolute():
+        # A path a `${hooks.*}` token builds has no location until the command ran (BE-0529).
+        if (
+            not isinstance(value, str)
+            or not value
+            or Path(value).is_absolute()
+            or holds_hook_token(value)
+        ):
             return value
         return os.path.relpath(here / value, config_dir)
 

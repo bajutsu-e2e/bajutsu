@@ -205,9 +205,9 @@ A job that no worker can serve stays queued, as a job with an unmet token does t
 - `run`, `record`, `crawl`, and `repl` gain `--kind`. `--browser` and `--browsers` take the browser
   kinds and check them against the target's list.
 - `doctor` lists each run with its kind, the winning family, and the devices that fit.
-- [Configuration](../../docs/configuration.md#device-conditions-runson) and its `docs/ja/` mirror
-  gain the tables and the examples. [CLI](../../docs/cli.md) documents `--kind` and the new
-  `--browser` values. [Architecture](../../docs/architecture.md) updates the `common/devices/` rows
+- [Configuration](../../docs/reference/config.md) and its `docs/ja/` mirror
+  gain the tables and the examples. [CLI](../../docs/reference/cli.md) documents `--kind` and the new
+  `--browser` values. [Architecture](../../docs/internals/architecture.md) updates the `common/devices/` rows
   for `facts.py` and `runs.py`.
 
 ### Prime-directive compliance

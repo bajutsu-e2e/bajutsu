@@ -331,5 +331,5 @@ Log:
 - [BE-0123](../BE-0123-composite-action-input-indirection/BE-0123-composite-action-input-indirection.md): routes composite-action inputs through `env:`.
 - [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md): exports a run as a zip that `report.html` works from offline.
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md): masking at the artifact boundary.
-- [`docs/reporting.md`](../../docs/reporting.md): the `manifest.json` schema the action reads.
+- [`docs/reporting.md`](../../docs/reference/outputs.md): the `manifest.json` schema the action reads.
 - [GitHub changelog, non-zipped artifacts](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts/): the `archive: false` upload.

@@ -100,6 +100,7 @@ from .selector import Selector
 from .selector_error import SelectorError
 from .settled_cache_invalidator import SettledCacheInvalidator
 from .settled_read_provider import SettledReadProvider
+from .touch_not_delivered import TouchNotDelivered
 from .trait import Trait
 from .unsupported_action import UnsupportedAction
 from .upload_file import UploadFile
@@ -167,6 +168,7 @@ __all__ = [
     "SettledReadProvider",
     "SystemAlertResolution",
     "SystemAlertResolutionStatus",
+    "TouchNotDelivered",
     "Trait",
     "UnsupportedAction",
     "UploadFile",

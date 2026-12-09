@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
 
@@ -15,4 +17,4 @@ class SelectorRegion(_Model):
     an ambiguous one fails, like every other selector resolution (prime directive 2).
     """
 
-    selector: ElementSelector
+    selector: ElementSelector = Field(description="Selector of the element whose frame is masked.")

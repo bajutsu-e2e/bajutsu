@@ -20,6 +20,7 @@ from bajutsu.common.config import Config, load_config_file, resolve, unknown_tar
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
+from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
@@ -469,7 +470,7 @@ def _run_manifests(
             rows = [{"id": r.id} for r in state.repository.list_runs(org_id=org, limit=RUN_WINDOW)]
     else:
         rows = apply_label_filter(state, artifacts.list_runs(), label, session, org)[:RUN_WINDOW]
-    return run_set_manifests(artifacts, [r.get("id") for r in rows])
+    return [m for m in run_set_manifests(artifacts, [r.get("id") for r in rows]) if not is_rerun(m)]
 
 
 def run_set_manifests(store: ArtifactStore, run_ids: Iterable[Any]) -> list[dict[str, Any]]:
@@ -851,7 +852,7 @@ def _artifact_names(
     survives the step: the pre-step baseline records no tree at all (BE-0407), so only the post-step
     `elements` write is ever there for the picker to resolve against. The picker writes its resolved
     selector back into the same step, so a step that navigates offers the screen it reached rather
-    than the one it targets — `docs/web-ui.md` (Author → Edit) sends an author to a live session for
+    than the one it targets — `docs/guides/web-ui.md` (Author → Edit) sends an author to a live session for
     that case.
 
     A `StepView` reporting `paired=False` is why the caller withholds the image: the picker resolves
@@ -962,6 +963,7 @@ def job_view(
     if job is None or (machine_org is not None and job.org != machine_org):
         return {"error": "no such job"}, 404
     view = job.view(include_lines=include_lines)
+
     # A job that ended on this process's own `Job` (one failed at dispatch) has an authoritative
     # view. A job that ran on a worker leaves the control-plane Job "running"; fall back to the
     # bus's terminal status then (BE-0015 W2).
@@ -1090,6 +1092,12 @@ def cancel_job(
     if row is None:
         if job is None or not _may_act_on_job(state, job.org, actor=actor, machine_org=machine_org):
             return {"error": "no such job"}, 404
+        if state.withdraw(job):
+            # Held at the caps, it never reached the queue, so it ends here (BE-0170).
+            jobs.close_cancelled(state, [job_id])
+            with job.lock:
+                job.status = "done"
+            return {"cancelled": True}, 200
         in_process = jobs.cancel_job(job)
         # The job may be between registration and enqueue: its row can appear while this cancel
         # runs, after the dispatcher already checked `job.cancelled`. Re-reading closes that gap,

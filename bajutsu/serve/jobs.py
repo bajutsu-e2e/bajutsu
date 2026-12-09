@@ -748,6 +748,7 @@ def record_run_row(
         app_versions=stamped_app_versions(manifest) if manifest is not None else {},
         device_runtime=_run_device_runtime(manifest),
         run_coordinates=coordinates_from_manifest(manifest) if manifest is not None else None,
+        rerun_of=_run_str(manifest, "rerunOf"),
         label=label,
         target=target,
     )

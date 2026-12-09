@@ -18,7 +18,7 @@
 （[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)）は、Appium に
 対する device-cloud 経路を駆動します。この経路は W3C（World Wide Web Consortium）WebDriver プロトコルで
 話し、[BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md)
-の device provider の継ぎ目に対応します。この[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)
+の device provider の継ぎ目に対応します。この[ドライバ](../../docs/reference/glossary.md)
 モジュール自身の docstring は、両方のクラスが「ネットワーク境界で fake に置き換えられているため、ゲートに
 grid は不要」と述べています。そのためすべてのテストは、合成された transport を駆動するだけで、実際の
 Appium grid は一度も使いません。

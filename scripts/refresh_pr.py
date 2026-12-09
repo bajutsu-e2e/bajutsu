@@ -7,14 +7,20 @@ is anything to open at all, and never clobbering a human — is deterministic an
 than in inline YAML, so it is unit-testable and shared by both workflows unchanged. The split mirrors
 the prime directive: the LLM authors, this script (and the gate) decide and act.
 
-It runs in two phases, one subcommand each, so the workflow can run the heavy ``make check`` gate
-*only* when there is actually something to open, and can run it on exactly the tree the PR will carry:
+It runs in four phases, one subcommand each. The workflow is split across jobs so the job that runs
+the LLM never holds a write credential: ``enforce`` and ``bundle`` run in the authoring job, and
+``apply``, ``enforce`` again, and ``publish`` run in the publishing job. The heavy ``make check`` gate
+runs *only* when there is something to open, on exactly the tree the PR will carry:
 
 - ``enforce`` — restore any edit outside the workflow's hard **path allowlist** (the AI can stray,
   but the PR provably cannot carry a disallowed path; a stray is surfaced loudly, never swallowed),
   then report whether any allowed change remains and which strays were discarded. The caller runs
   the gate and ``publish`` only when something allowed changed, *after* this restore — so the gate
   validates the same tree the PR ships, and a quiet day opens or touches no PR.
+- ``bundle`` — write the allowed-only changes as a binary-safe patch (the cross-job handoff), so the
+  authoring job can pass its edits on without pushing them.
+- ``apply`` — apply that patch to a fresh checkout in the publishing job. The caller then runs
+  ``enforce`` again, because the patch is LLM-authored and the allowlist must hold on this side too.
 - ``publish`` — guard the rolling branch against clobbering a human's work: force-update only when
   the branch's remote tip was committed by the automation bot itself, and even then with
   ``--force-with-lease`` against the fetched tip so a human push landing in the read→push window
@@ -25,8 +31,8 @@ It runs in two phases, one subcommand each, so the workflow can run the heavy ``
   recording the in-job ``make check`` result and any discarded strays in the body. Only a human
   ever marks it ready and merges.
 
-The list of discarded strays travels ``enforce`` → ``publish`` through a plain newline-delimited
-file (``--strays-file``), never a shell-interpolated workflow value: the paths are AI-authored, so
+The list of discarded strays travels from the authoring job to ``publish`` through a plain
+newline-delimited file (``--strays-file``, handed over with the patch), never a shell-interpolated workflow value: the paths are AI-authored, so
 routing them through ``${{ }}`` into a ``run:`` block would be a script-injection sink.
 
 The git/``gh`` orchestration calls the network, so — like ``check_stale_roadmap_prs.py`` and
@@ -35,6 +41,8 @@ parts (porcelain parsing, allowlist partitioning, the clobber decision, the body
 
 Usage::
 
+    python scripts/refresh_pr.py bundle --allow 'roadmaps/**' --patch-file refresh.patch
+    python scripts/refresh_pr.py apply --patch-file refresh.patch
     python scripts/refresh_pr.py enforce --allow 'roadmaps/**'      # writes changed/strays to $GITHUB_OUTPUT
     python scripts/refresh_pr.py publish --branch chore/roadmap-refresh --base main \
         --label roadmap --title "chore(roadmap): refresh BE status/progress" \
@@ -110,7 +118,7 @@ def partition(changes: list[Change], allowlist: list[str]) -> tuple[list[Change]
     An empty allowlist disallows everything — a misconfigured workflow is fail-safe: it can restore
     every edit and open nothing, never open a PR carrying arbitrary paths. ``fnmatch`` treats ``*`` as
     crossing ``/``, which is exactly right for the configured whole-subtree allowlists (``roadmaps/**``,
-    ``docs/**``, ``DESIGN.md``); a narrower future pattern would need a stricter matcher.
+    ``docs/**``, ``AGENTS.md``); a narrower future pattern would need a stricter matcher.
 
     An ``AGENTS.md`` at any depth is always disallowed: those files are the agents' operating
     contract, and the scoped ones sit inside the ``docs/**`` and ``roadmaps/**`` subtrees.
@@ -255,6 +263,29 @@ def _enforce(allowlist: list[str], strays_file: str | None) -> int:
     return 0
 
 
+def _bundle(allowlist: list[str], patch_file: str) -> int:
+    """Write the allowed-only changes as a binary-safe patch for a separate job to apply.
+
+    The job that runs the LLM holds no write credential, so it hands its edits across as an artifact
+    instead of pushing them (the publishing job re-enforces the allowlist after applying).
+    """
+    allowed, _ = _git_status(allowlist)
+    patch = ""
+    if allowed:
+        # Stage (not commit) so new files show up in the diff; -A also records deletions.
+        _git(["add", "-A", "--", *(c.path for c in allowed)])
+        patch = _git(["diff", "--cached", "--binary"], capture=True)
+    Path(patch_file).write_text(patch, encoding="utf-8")
+    return 0
+
+
+def _apply(patch_file: str) -> int:
+    """Apply a patch made by ``bundle`` to the working tree; an empty patch is a no-op."""
+    if Path(patch_file).read_text(encoding="utf-8").strip():
+        _git(["apply", "--binary", patch_file])
+    return 0
+
+
 def _publish(args: argparse.Namespace) -> int:
     """Guard the rolling branch, push the allowed changes, and open/update the Draft PR."""
     allowed, _ = _git_status(args.allow)
@@ -320,6 +351,13 @@ def main(argv: list[str]) -> int:
     )
     enforce.add_argument("--strays-file", help="write discarded paths here (newline-delimited)")
 
+    bundle = sub.add_parser("bundle", help="write the allowed changes as a patch for another job")
+    bundle.add_argument("--allow", action="append", default=[], help="allowlist glob(s)")
+    bundle.add_argument("--patch-file", required=True, help="where to write the patch")
+
+    apply_cmd = sub.add_parser("apply", help="apply a patch written by `bundle`")
+    apply_cmd.add_argument("--patch-file", required=True, help="the patch to apply")
+
     publish = sub.add_parser("publish", help="push the rolling branch and open/update the Draft PR")
     publish.add_argument(
         "--branch", required=True, help="the rolling branch, e.g. chore/roadmap-refresh"
@@ -335,7 +373,11 @@ def main(argv: list[str]) -> int:
     )
 
     args = parser.parse_args(argv)
+    if args.command == "apply":
+        return _apply(args.patch_file)
     args.allow = _split_allow(args.allow)
+    if args.command == "bundle":
+        return _bundle(args.allow, args.patch_file)
     return _enforce(args.allow, args.strays_file) if args.command == "enforce" else _publish(args)
 
 

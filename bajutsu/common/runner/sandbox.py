@@ -35,6 +35,8 @@ WORKDIR = "/bundle"  # where the config's directory is bind-mounted read-only in
 # Where the run's raw hook area is mounted, writable: the `$BAJUTSU_OUTPUT` file each command writes
 # and the raw logs Bajutsu copies into the evidence tree with secrets masked.
 HOOK_DIR = "/bajutsu-hooks"
+# Where the run's scratch directories are mounted, writable (BE-0529).
+SCRATCH_MOUNT = "/bajutsu-scratch"
 # Resource caps for the disposable container. Conservative, documented defaults — a hostile command
 # cannot exhaust the host even before the deeper per-tenant isolation of BE-0015 / BE-0016.
 _NOBODY = "65534:65534"  # nobody:nogroup — the fallback when the worker itself runs as root
@@ -191,12 +193,13 @@ def build_run_argv(
     container_name: str,
     bundle_cwd: str,
     raw_dir: str,
+    scratch_dir: str | None = None,
 ) -> list[str]:
     """The hardened `docker run` argv for the per-run hook container.
 
     Drops all capabilities, forbids privilege escalation, runs read-only and non-root with CPU /
     memory / pid caps, bind-mounts the config's directory read-only and the run's raw hook area
-    writable, and publishes each declared port to the worker's loopback interface only — so the
+    and scratch directories writable, and publishes each declared port to the worker's loopback interface only — so the
     sandbox never widens the host's exposure. The image's own default command is replaced by an idle
     loop, since the container exists to be `exec`-ed into rather than to run the image's entrypoint.
     """
@@ -227,6 +230,7 @@ def build_run_argv(
         f"{bundle_cwd}:{WORKDIR}:ro",
         "-v",
         f"{raw_dir}:{HOOK_DIR}",
+        *(("-v", f"{scratch_dir}:{SCRATCH_MOUNT}") if scratch_dir is not None else ()),
         "-w",
         WORKDIR,
         image,
@@ -258,7 +262,8 @@ class SandboxRuntime:
 
     `wrap` turns one entry's host-side argv and environment into the `docker exec` that runs it
     inside the container, with the paths rewritten to what the container can see: `$BAJUTSU_OUTPUT`
-    points into the mounted raw area, and `BAJUTSU_RUN_DIR` is dropped, since the run directory is
+    points into the mounted raw area, `$BAJUTSU_SCRATCH_DIR` into the mounted
+    scratch directories, and `BAJUTSU_RUN_DIR` is dropped, since the run directory is
     not mounted at all.
     """
 
@@ -274,6 +279,8 @@ class SandboxRuntime:
     container: str = field(default_factory=_container_name)
     # Where docker's own output goes, so a container that cannot start says why. None drops it.
     docker_log: Path | None = None
+    # The parent of the run's scratch directories (BE-0529), or None to mount none.
+    scratch_dir: Path | None = None
     # The tag `resolve_image` built from a `dockerfile`, which `stop` removes; a named `dockerImage`
     # is the operator's own and is left alone.
     built_tag: str | None = field(default=None, repr=False)
@@ -301,6 +308,7 @@ class SandboxRuntime:
                 container_name=self.container,
                 bundle_cwd=str(self.bundle_cwd),
                 raw_dir=str(self.raw_dir),
+                scratch_dir=str(self.scratch_dir) if self.scratch_dir is not None else None,
             ),
             self.docker_log,
         )
@@ -362,6 +370,9 @@ class SandboxRuntime:
         inside.pop("BAJUTSU_RUN_DIR", None)  # the run directory has no mount inside the container
         if (out := inside.get("BAJUTSU_OUTPUT")) is not None:
             inside["BAJUTSU_OUTPUT"] = self.in_container(Path(out))
+        if (scratch := inside.pop("BAJUTSU_SCRATCH_DIR", None)) is not None and self.scratch_dir:
+            rel = Path(scratch).relative_to(self.scratch_dir).as_posix()
+            inside["BAJUTSU_SCRATCH_DIR"] = f"{SCRATCH_MOUNT}/{rel}"
         if (source := inside.get("BAJUTSU_SCENARIO_FILE")) is not None:
             # Dropped, like the run directory, when the container mounts no such file.
             if Path(source).resolve().is_relative_to(self.bundle_cwd.resolve()):

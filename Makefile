@@ -1,6 +1,7 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
-        lint-coverage-floors coverage-floors \
+        lint-docs lint-prose docs-reference \
+        lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
         check new-roadmap-item \
         roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
 
@@ -46,7 +47,7 @@ hooks:
 # let a config alias override an existing subcommand name — a personal `git()` shell function is
 # the only thing left that can see the flag before git acts on it. Scoped to repos carrying
 # .githooks/no-verify-guard-marker, so it never fires outside this one. See scripts/install-no-
-# verify-guard.sh and docs/ai-development.md#never-push-red for the full reasoning and limits.
+# verify-guard.sh and docs/contributing/gate-and-ci.md for the full reasoning and limits.
 git-guard-install:
 	@./scripts/install-no-verify-guard.sh
 
@@ -84,7 +85,7 @@ serve:
 	@./scripts/serve.sh $(ARGS)
 
 # Create an isolated worktree + branch for a focused session, off the latest origin/main, and
-# bootstrap it (the docs/ai-development.md "worktree" recipe as one command, BE-0069 C). The
+# bootstrap it (the docs/contributing/git-workflow.md worktree recipe as one command, BE-0069 C). The
 # `git fetch origin` is baked in so the "branched off a stale origin/main" foot-gun can't happen.
 # Branch prefix defaults to `claude`; override for a human, e.g. PREFIX=<user>. Usage:
 #   make worktree TOPIC=<topic> [PREFIX=<user>]
@@ -264,14 +265,41 @@ lint-js:
 lint-roadmap:
 	uv run python scripts/lint_roadmap.py $(ARGS)
 
-# Check docs/architecture.md's hand-written module table against the bajutsu/ package: no row may
-# name a module that does not exist, and no subpackage or top-level module may go unmentioned.
-# The role prose in each row is not generated — only the row *set* is compared — so the map cannot
-# quietly fall behind the tree the way it already had when this check landed (only 15 of the 43
-# top-level modules were named; the 27 non-dunder gaps are grandfathered, and a new module fails
-# until its row lands).
-lint-module-map:
-	uv run python scripts/lint_module_map.py
+# Enforce the mechanical documentation rules of docs/AGENTS.md: no roadmap ids or history wording,
+# the per-page line budget, a title and summary, existing paths and link targets, nav registration,
+# and generated reference files that match the code. Offline and deterministic.
+lint-docs:
+	uv run python scripts/build_reference_docs.py --check
+	uv run python scripts/lint_docs.py
+
+# Run textlint over every hand-written documentation page, README.md and CONTRIBUTING.md. The bar is
+# zero findings (docs/AGENTS.md). The generated reference pages are machine-written and skipped.
+# Installs the pinned textlint runtime on first use; skips only when node is absent.
+lint-prose:
+	@if ! command -v npm >/dev/null 2>&1; then \
+		echo "lint-prose: node not installed — skipping"; exit 0; \
+	fi; \
+	if [ ! -d tools/textlint/node_modules/.bin ]; then \
+		npm --prefix tools/textlint ci --ignore-scripts --no-audit --no-fund >/dev/null || exit 1; \
+	fi; \
+	files=$$(find docs -name '*.md' -not -path 'docs/reference/generated/*' -not -path 'docs/api/*' \
+		-not -name AGENTS.md | sort); \
+	npx --prefix tools/textlint textlint --config tools/textlint/.textlintrc.json \
+		$$files README.md CONTRIBUTING.md
+
+# Regenerate docs/reference/generated/ from the scenario and config models, the CLI commands, and
+# the drivers' declared capabilities. Run it after changing any of those; `lint-docs` fails on drift.
+docs-reference:
+	uv run python scripts/build_reference_docs.py
+
+# The Maestro compatibility ratchet (BE-0567): translate the command-form corpus and fail when fewer
+# forms translate than maestro-compat-floors.json records. `make maestro-compat` prints the scores;
+# `make maestro-compat ARGS=--write` records new floors after the count rises.
+maestro-compat:
+	uv run python scripts/maestro_compat.py $(ARGS)
+
+lint-maestro-compat:
+	uv run python scripts/maestro_compat.py
 
 # Scaffold a new roadmap (BE) item — both language files in the canonical format, with the literal
 # BE-XXXX placeholder (CI allocates the real id). The error-prone item-authoring recipe as one
@@ -350,13 +378,12 @@ roadmap-find:
 step-bench:
 	uv run python scripts/step_bench.py $(ARGS)
 
-# BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items and `docs/ja/` pages, by
+# BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items, by
 # file and line. A review aid, not a gate — it always exits 0 and stays out of `check`, because the
 # corpus still carries thousands of candidates. `uv run <script>` (no `python`) is what reads the
 # script's PEP 723 block and installs the morphological analyzer for this one invocation, keeping it
 # out of pyproject and uv.lock. No ARGS scans the whole ja corpus.
 #   make ja-register-check ARGS="roadmaps/BE-0089-merge-time-be-id-allocation/"
-#   make ja-register-check ARGS="--summary docs/ja"
 ja-register-check:
 	uv run scripts/ja_register_check.py $(ARGS)
 
@@ -367,7 +394,7 @@ ja-register-check:
 # so `python3 scripts/repo_map.py --docs` runs on any 3.11+ interpreter, with no virtualenv built.
 #   make repo-map ARGS="--docs"
 #   make repo-map ARGS="--code --grep driver"
-#   make repo-map ARGS="--headings docs/cli.md"
+#   make repo-map ARGS="--headings docs/reference/cli.md"
 repo-map:
 	uv run python scripts/repo_map.py $(ARGS)
 
@@ -394,7 +421,7 @@ coverage-floors: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-module-map lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

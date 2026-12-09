@@ -95,7 +95,7 @@ The pattern `^BE-(\d{4})-` is not a single check. It is hardcoded independently 
   separate copies (`NUMBERED_DIR_RE`, `ITEM_DIR_RE`, `TITLE_RE`), and they already disagree: today
   only `ITEM_DIR_RE` accepts `XXXX`.
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py).
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py).
+- `scripts/promote_roadmap_items.py`.
 
 Patching `test_roadmap_format.py` alone would leave the other three to keep drifting independently.
 `promote_roadmap_items.py`'s `misfiled_items()` is a live instance. It skips `BE-0149` placeholders

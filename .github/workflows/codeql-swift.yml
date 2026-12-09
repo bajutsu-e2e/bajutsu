@@ -1,0 +1,64 @@
+# The default-branch Swift (BajutsuKit) CodeQL baseline (BE-0561), split from codeql.yml so that a
+# merge touching no Swift cancels nothing: the `paths` filter keeps it from starting this workflow
+# at all. A later Swift-touching merge cancels an older run and analyses the newest commit; the
+# weekly run guarantees a completed baseline. Pull requests and merge groups are analysed by
+# codeql.yml, whose required `CodeQL` check this workflow plays no part in.
+name: CodeQL (Swift baseline)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "BajutsuKit/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - ".github/workflows/codeql-swift.yml"
+  schedule:
+    - cron: "41 4 * * 1" # weekly, Monday 04:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-swift-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-swift:
+    name: Analyze (swift)
+    runs-on: macos-latest
+    # 45, not the 30 the other languages' CodeQL jobs use: this one builds BajutsuKit from a cold
+    # SwiftPM checkout under CodeQL tracing, which is slower and far more variable than any of them.
+    # A passing run on `main` took 27m14s — 91% of a 30-minute cap — and PR #1744 was cancelled twice
+    # in a row at 30m33s and 30m25s while its Swift diff was one comment and one numeric literal.
+    # The cap still backs a genuine hang; it just stops sitting inside the build's own spread.
+    #
+    # Caching is the tempting fix and is deliberately not taken: `build-mode: manual` means CodeQL
+    # extracts what it *watches* compile, so restoring a warm `.build` would leave it seeing no
+    # source and failing the analysis instead of the timeout. Cutting the ~6.5-minute dependency
+    # resolution that opens the build would mean caching only SwiftPM's clones, which is its own
+    # change with its own correctness argument to make.
+    timeout-minutes: 45
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@c35d1b164463ee62a100735382aaaa525c5d3496 # codeql-bundle-v2.25.6
+        with:
+          languages: swift
+          build-mode: manual
+      - name: Build
+        run: swift build --package-path .
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@c35d1b164463ee62a100735382aaaa525c5d3496 # codeql-bundle-v2.25.6
+        with:
+          category: "/language:swift"

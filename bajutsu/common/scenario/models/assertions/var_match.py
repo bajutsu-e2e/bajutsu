@@ -19,11 +19,18 @@ class VarJson(_Model):
     YAML `null` is refused, because an absent `equals` and a `null` one would read alike.
     """
 
-    path: str = Field(min_length=1)
-    equals: str | int | float | bool | None = None
-    exists: Literal[True] | None = None
-    not_exists: Literal[True] | None = Field(default=None, alias="notExists")
-    matches: str | None = None
+    path: str = Field(min_length=1, description="JSON path into the variable's text.")
+    equals: str | int | float | bool | None = Field(
+        default=None,
+        description="The value at the path must equal this scalar, compared by its JSON text.",
+    )
+    exists: Literal[True] | None = Field(
+        default=None, description="When true, the path must exist."
+    )
+    not_exists: Literal[True] | None = Field(
+        default=None, alias="notExists", description="When true, the path must not exist."
+    )
+    matches: str | None = Field(default=None, description="Regex the value at the path must match.")
 
     @model_validator(mode="after")
     def _one_operator(self) -> Self:
@@ -59,12 +66,23 @@ class VarMatch(_Model):
     substituted value (see the evaluator).
     """
 
-    name: str = Field(min_length=1)
-    contains: list[str] | None = Field(default=None, min_length=1)
-    excludes: list[str] | None = Field(default=None, min_length=1)
-    matches: str | None = None
-    json_: VarJson | None = Field(default=None, alias="json")
-    normalize: Literal["none", "casefold", "nfkc"] | list[_NormalizeStep] | None = None
+    name: str = Field(min_length=1, description="Literal name of the variable to read.")
+    contains: list[str] | None = Field(
+        default=None, min_length=1, description="Texts the variable must contain."
+    )
+    excludes: list[str] | None = Field(
+        default=None, min_length=1, description="Texts the variable must not contain."
+    )
+    matches: str | None = Field(default=None, description="Regex the variable text must match.")
+    json_: VarJson | None = Field(
+        default=None,
+        alias="json",
+        description="A check on one JSON path inside the variable's text.",
+    )
+    normalize: Literal["none", "casefold", "nfkc"] | list[_NormalizeStep] | None = Field(
+        default=None,
+        description="Normalization applied before comparing: `none`, `casefold`, `nfkc`, or a list of the last two.",
+    )
 
     @field_validator("name")
     @classmethod

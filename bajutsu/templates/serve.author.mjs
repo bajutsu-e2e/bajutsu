@@ -20,6 +20,7 @@ import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initWorkersView} from './serve.workers.mjs';
+import {initAccountView} from './serve.account.mjs';
 import {initRunSet} from './serve.runset.mjs';
 import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind} from './serve.evidence.mjs';
 import {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
@@ -42,6 +43,7 @@ initCrawl();
 initMetrics();
 initOrgsView();
 initWorkersView();
+initAccountView();
 initRunSet();
 initEvidence();
 
@@ -936,9 +938,13 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(auSchemaKeyMap)return auSchemaKeyMap;
     if(!auSchema)return {};
     const out={};
+    // The map is keyed by bare property name, so a name several defs declare (`headers`, `name`)
+    // would show whichever def the walk reached first. A name two defs describe differently is
+    // blanked (`null`, sticky), so hover shows nothing rather than another model's meaning; a def
+    // that describes nothing never displaces another def's description.
     (function walk(node){
       if(!node||typeof node!=='object')return;
-      if(node.properties){for(const k in node.properties){const v=node.properties[k];if(!(k in out))out[k]=(v&&v.description)||'';}}
+      if(node.properties){for(const k in node.properties){const v=node.properties[k];const d=(v&&v.description)||'';if(!(k in out))out[k]=d;else if(d&&out[k]!==null&&out[k]!==d)out[k]=out[k]?null:d;}}
       for(const key in node){const v=node[key];if(v&&typeof v==='object')walk(v);}
     })(auSchema);
     auSchemaKeyMap=out;

@@ -50,6 +50,7 @@ def rank_flakiness(
     *,
     window_runs: int | None = None,
     since: datetime | None = None,
+    include_reruns: bool = False,
 ) -> FlakinessReport:
     """Rank scenarios by cross-run flakiness over the DB run history.
 
@@ -68,6 +69,10 @@ def rank_flakiness(
             had all moved to a newer one, masking the cross-version finding. Must be a positive
             integer when set — zero or negative is caller-invalid and raises ValueError.
         since: Drop runs created before this instant (and any run with no `created_at`) when set.
+        include_reruns: Count the runs `run --rerun-failed` started (BE-0531). They are skipped by
+            default, and not counted in `skipped`: a deliberate rerun after an environment repair
+            reads as a flip from fail to pass, which would raise the score of a scenario that did
+            not change. The run it reran stays counted either way.
 
     Returns:
         The ranked scenarios (flaky first, then descending flip rate, then run count) plus the count
@@ -78,6 +83,8 @@ def rank_flakiness(
     groups: dict[tuple[str, DeviceOS | None, str | None, str], list[RunRecord]] = {}
     skipped = 0
     for record in records:
+        if record.rerun_of and not include_reruns:
+            continue
         if since is not None and (
             record.created_at is None or _as_utc(record.created_at) < _as_utc(since)
         ):
@@ -210,6 +217,7 @@ def _record_from_manifest(manifest: Mapping[str, object]) -> RunRecord:
         device_runtime=run_os.label if run_os is not None else "",
         target=target if isinstance(target := manifest.get("target"), str) else None,
         run_coordinates=coordinates_from_manifest(manifest),
+        rerun_of=rerun if isinstance(rerun := manifest.get("rerunOf"), str) and rerun else None,
     )
 
 

@@ -20,7 +20,7 @@ from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 from bajutsu.common.platform_lifecycle.relaunchers import _web_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Scenario
-from bajutsu.common.scenario.models.web_context import WebContext
+from bajutsu.common.scenario.models.web_context import HEADER_BROWSERS, WebContext
 from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
 
 
@@ -60,6 +60,7 @@ class WebEnvironment:
                 "web backend requires baseUrl (set targets.<name>.subject.url)"
             )
         context = _resolved_context(pre.web_context, eff.base_dir)
+        _check_header_browser(context, web.browser)
         context_kwargs: dict[str, Any] = {"web_context": context} if context is not None else {}
         driver = backends.make_driver(
             self._actuator,
@@ -223,14 +224,27 @@ class WebEnvironment:
         return clear
 
 
+def _check_header_browser(context: WebContext | None, browser: str) -> None:
+    """Refuse request headers on WebKit, before the browser starts (BE-0565, BE-0568).
+
+    A request sent without its header would fail later on an assertion and hide the cause.
+    """
+    if context is None or not context.header_groups() or browser in HEADER_BROWSERS:
+        return
+    raise simctl.DeviceError(
+        f"subject.context.headers needs chromium, chrome, edge, or firefox: WebKit has no request "
+        f"interception that keeps the scope (BE-0568), but this run uses {browser!r}"
+    )
+
+
 def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebContext | None:
     """The context block with its `storageState` made an absolute path inside the suite (BE-0529).
 
-    A target's path arrives absolute: `Effective.rebased` resolved and confined it with every other
-    path field. A scenario's path arrives relative, since the scenario schema refuses an absolute one,
-    and resolves against the config's directory here; its real path must stay inside that directory.
-    The schema also refuses a `${...}` token in the path, so substitution can never change where
-    either kind points after the check.
+    A target's literal path arrives absolute: `Effective.rebased` resolved and confined it with every
+    other path field. A scenario's literal path arrives relative, since the scenario schema refuses an
+    absolute one, and resolves against the config's directory here; its real path must stay inside
+    that directory. A `${hooks.*}`-built path arrives absolute too, confined to the scratch
+    directories by the runner (`resolve_state_path`); the schema refuses every other token.
     A missing file fails before the browser starts, naming the field and not the file's contents.
     """
     if context is None or context.storage_state is None:

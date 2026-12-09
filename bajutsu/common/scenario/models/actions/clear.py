@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
 
@@ -25,4 +27,6 @@ class Clear(_Model):
     `value` assertion when it matters.
     """
 
-    into: ElementSelector
+    into: ElementSelector = Field(
+        description="Selector of the field whose whole content is cleared."
+    )

@@ -16,7 +16,7 @@
 
 ## Introduction
 
-Each [scenario](../../docs/glossary.md#scenario-authoring) in a run keeps its evidence under its own
+Each [scenario](../../docs/reference/glossary.md) in a run keeps its evidence under its own
 `sid` directory inside `runs/<runId>/`. Today `sid` is `f"{i:02d}-{scenario_slug(s.name)}"`: a
 run-order index plus a slug of the scenario's internal `name:` field
 ([`bajutsu/common/runner/pipeline.py:269`](../../bajutsu/common/runner/pipeline.py)).
@@ -115,8 +115,8 @@ file they already know to the directory that holds its evidence, without opening
    reads identically to the source file's name. Only a stem that carries an unsafe character
    changes. The `{i:02d}-` prefix stays exactly as it is today, so `sid` stays unique within one run
    without any new counter.
-4. **Docs.** The "Output layout" section of [`docs/reporting.md`](../../docs/reporting.md) and
-   [`docs/ja/reporting.md`](../../docs/ja/reporting.md) gains two changes.
+4. **Docs.** The "Output layout" section of [`docs/reporting.md`](../../docs/reference/outputs.md) and
+   [`docs/ja/reporting.md`](../../docs/reference/outputs.md) gains two changes.
    - A line that names how `sid` is derived: the source file's stem, or the scenario's `name:` field
      when no source file is known. It sits beside the `runId` format that the section names today
      (`docs/reporting.md:30-32`).
@@ -197,4 +197,4 @@ Log:
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
 - [`bajutsu/common/orchestrator/types/_functions.py`](../../bajutsu/common/orchestrator/types/_functions.py)
 - [`bajutsu/templates/report.html.j2`](../../bajutsu/templates/report.html.j2)
-- [`docs/reporting.md`](../../docs/reporting.md)
+- [`docs/reporting.md`](../../docs/reference/outputs.md)

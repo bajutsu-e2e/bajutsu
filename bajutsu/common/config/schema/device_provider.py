@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from ._model import _Model
 
 
@@ -17,9 +19,18 @@ class DeviceProvider(_Model):
     resolves the provider, not here: the deterministic config must not import a cloud SDK (BE-0112).
     """
 
-    kind: str = "local"
-    endpoint: str | None = None
+    kind: str = Field(
+        default="local",
+        description="Provider adapter that supplies devices; `local` is a locally attached simulator, emulator, or device.",
+    )
+    endpoint: str | None = Field(default=None, description="Address of the device grid.")
     # The lease broker's command and its two bounds, filled by a `leased` environment (BE-0511).
-    command: tuple[str, ...] | None = None
-    acquire_timeout: float | None = None
-    release_timeout: float | None = None
+    command: tuple[str, ...] | None = Field(
+        default=None, description="Command of the lease broker, filled by a `leased` environment."
+    )
+    acquire_timeout: float | None = Field(
+        default=None, description="Seconds the lease broker may take to acquire a device."
+    )
+    release_timeout: float | None = Field(
+        default=None, description="Seconds the lease broker may take to release a device."
+    )

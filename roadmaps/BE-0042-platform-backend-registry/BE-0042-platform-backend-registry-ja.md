@@ -16,7 +16,7 @@
 ## はじめに
 
 マルチプラットフォーム化（[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)）の最初のスライスは、すでに着手済みです。
-backend の選択は、単一のハードコードされた iOS の [actuator](../../docs/ja/glossary.md#driver-backend-actuator-platform) ではなく、**プラットフォームレジストリ**を起点にします。
+backend の選択は、単一のハードコードされた iOS の [actuator](../../docs/reference/glossary.md) ではなく、**プラットフォームレジストリ**を起点にします。
 
 `--backend` と config の `backend:` は、2 種類のトークンを受け付けます。
 
@@ -47,8 +47,8 @@ backend の選択は、単一のハードコードされた iOS の [actuator](.
 
 ## 詳細設計
 
-実装は [`bajutsu/backends.py`](../../bajutsu/backends.py) にあります。
-[drivers → backend 選択](../../docs/ja/drivers.md#バックエンド選択と-actuator)も参照してください。
+実装は [`bajutsu/backends.py`](../../bajutsu/common/backends.py) にあります。
+[drivers → backend 選択](../../docs/internals/drivers.md)も参照してください。
 
 プラットフォームレジストリは、各プラットフォームトークンをその actuator 列（安定度の高い順）へ対応づけます。
 
@@ -129,4 +129,4 @@ apps:
 
 ## 参考
 
-[`bajutsu/backends.py`](../../bajutsu/backends.py)、[drivers.md](../../docs/ja/drivers.md#バックエンド選択と-actuator)、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)、[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)
+[`bajutsu/backends.py`](../../bajutsu/common/backends.py)、[drivers.md](../../docs/internals/drivers.md)、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)、[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)

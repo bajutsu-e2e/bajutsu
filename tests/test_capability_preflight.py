@@ -145,6 +145,37 @@ def test_pinch_nested_in_for_each_is_detected() -> None:
     assert any("multiTouch" in r for r in capability_preflight.unsupported(sc, _LEAN_IOS))
 
 
+def test_pinch_nested_in_while_is_detected() -> None:
+    sc = _sc(
+        steps=[
+            {
+                "while": {
+                    "condition": {"exists": {"id": "map"}},
+                    "maxIterations": 3,
+                    "steps": [{"pinch": {"sel": {"id": "map"}, "scale": 2.0}}],
+                }
+            }
+        ]
+    )
+    assert any("multiTouch" in r for r in capability_preflight.unsupported(sc, _LEAN_IOS))
+
+
+def test_visual_in_a_while_condition_is_detected() -> None:
+    sc = _sc(
+        steps=[
+            {
+                "while": {
+                    "condition": {"visual": {"baseline": "banner"}},
+                    "maxIterations": 3,
+                    "steps": [{"tap": {"id": "ok"}}],
+                }
+            }
+        ]
+    )
+    no_shot = _LEAN_IOS - {base.Capability.SCREENSHOT}
+    assert any("while > condition" in r for r in capability_preflight.unsupported(sc, no_shot))
+
+
 def test_visual_nested_in_if_branch_is_detected() -> None:
     sc = _sc(
         steps=[

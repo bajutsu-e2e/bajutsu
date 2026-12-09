@@ -20,9 +20,12 @@ from bajutsu import __version__
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report.identity_view import identity_extra
 from bajutsu.common.report.manifest import (
+    NOT_FOUND_MESSAGE,
+    RerunRecord,
     _details,
     _matrix,
     not_applicable_name,
+    not_found_name,
     result_test_name,
     run_matrix,
 )
@@ -177,6 +180,11 @@ def _test_extra(r: RunResult) -> dict[str, object]:
         extra["ignoredSettings"] = [
             {"target": g.target, "key": g.key, "reason": g.reason} for g in r.ignored_settings
         ]
+    if r.injected_contexts:
+        extra["injectedContexts"] = [
+            {"target": c.target, "cookies": c.cookies, "storageState": c.storage_state}
+            for c in r.injected_contexts
+        ]
     return extra
 
 
@@ -227,16 +235,29 @@ def _environment(provenance: dict[str, object] | None) -> dict[str, object] | No
     return environment or None
 
 
-def _summary(started: datetime | None, results: list[RunResult], skipped: int) -> dict[str, object]:
+def _unconfirmed_test(record: Mapping[str, str], message: str) -> dict[str, object]:
+    """A rerun's cell that did not run, as a CTRF `failed` test: the run could not confirm it."""
+    return {
+        "name": not_found_name(record),
+        "status": "failed",
+        "duration": 0,
+        "message": message,
+        "extra": {"rerun": True, "target": record.get("target", "")},
+    }
+
+
+def _summary(
+    started: datetime | None, results: list[RunResult], skipped: int, unconfirmed: int = 0
+) -> dict[str, object]:
     passed = sum(1 for r in results if r.ok)
     # Convert the summed seconds to ms once (not per-scenario), so the total isn't undercounted by
     # the per-scenario truncation each `tests[].duration` incurs.
     duration = _ms(sum(r.duration_s for r in results))
     start = int(started.timestamp() * 1000) if started else 0
     return {
-        "tests": len(results) + skipped,
+        "tests": len(results) + skipped + unconfirmed,
         "passed": passed,
-        "failed": len(results) - passed,
+        "failed": len(results) - passed + unconfirmed,
         "skipped": skipped,
         "pending": 0,
         "other": 0,
@@ -252,6 +273,7 @@ def ctrf_json(
     *,
     provenance: dict[str, object] | None = None,
     not_applicable: Sequence[Mapping[str, str]] = (),
+    rerun: RerunRecord | None = None,
 ) -> dict[str, object]:
     """Project the run's result model into a CTRF document (BE-0161).
 
@@ -268,18 +290,27 @@ def ctrf_json(
             each becoming a CTRF test with the engine in its name and `browser`.
         provenance: The manifest provenance block, or None.
         not_applicable: The manifest's not-applicable records (BE-0452), each a `skipped` test.
+        rerun: Set for a `run --rerun-failed` run (BE-0531), where each not-found record and each
+            not-applicable one is a `failed` test, so the export agrees with the run's verdict.
 
     Returns:
         The CTRF document as a plain dict, ready to serialize beside `manifest.json`.
     """
     started = _run_started(run_id)
+    not_found = rerun.not_found if rerun is not None else ()
+    skipped = [] if rerun is not None else list(not_applicable)
+    unconfirmed = [_unconfirmed_test(record, NOT_FOUND_MESSAGE) for record in not_found] + [
+        _unconfirmed_test(record, f"not applicable: {record.get('reason', '')}")
+        for record in (not_applicable if rerun is not None else ())
+    ]
     tool: dict[str, object] = {"name": "bajutsu"}
     tool["version"] = (provenance or {}).get("toolVersion") or __version__
     inner: dict[str, object] = {
         "tool": tool,
-        "summary": _summary(started, results, len(not_applicable)),
+        "summary": _summary(started, results, len(skipped), len(unconfirmed)),
         "tests": [_test(r) for r in results]
-        + [_not_applicable_test(record) for record in not_applicable],
+        + [_not_applicable_test(record) for record in skipped]
+        + unconfirmed,
     }
     # Environment is optional; include it only when there is stored data to record.
     if (environment := _environment(provenance)) is not None:

@@ -1,11 +1,9 @@
-**English** · [日本語](SPEC.ja.md)
-
 # Bajutsu Showcase fixture specification
 
 > This document is the single source of truth for the showcase dogfood targets. The UIKit and SwiftUI
 > codebases both implement *this* spec, identifier for identifier, so one scenario set
 > drives every variant. Read it before changing any app source. Design rationale:
-> [`DESIGN.md`](../../DESIGN.md); roadmap item: the `dogfood-showcase-apps` BE item.
+> [`docs/concepts.md`](../../docs/concepts.md); roadmap item: the `dogfood-showcase-apps` BE item.
 
 ## 1. Purpose
 
@@ -24,10 +22,10 @@ that Bajutsu's whole design rests on:
 | Variant | Accessibility identifiers | Demonstrates |
 |---|---|---|
 | **`*-a11y`** (identifiers ON) | every actionable element carries a stable `accessibilityIdentifier` | `run`: id-based selectors resolve uniquely, scenarios replay deterministically, and `doctor --target` grades **Ready** |
-| **`*-noax`** (identifiers OFF) | no identifiers at all | `record`: the AI author must fall back down the stability ladder ([DESIGN §5](../../DESIGN.md)) to `label`/`traits`/coordinates, and `doctor --target` grades **Blocked**. This makes the cost of skipping accessibility concrete |
+| **`*-noax`** (identifiers OFF) | no identifiers at all | `record`: the AI author must fall back down the stability ladder ([the design](../../docs/concepts.md)) to `label`/`traits`/coordinates, and `doctor --target` grades **Blocked**. This makes the cost of skipping accessibility concrete |
 
 > **Why the pairing matters.** Selector stability is the determinism lever
-> ([DESIGN §2](../../DESIGN.md)). The `-a11y` ↔ `-noax` twins are the controlled experiment:
+> ([the design](../../docs/concepts.md)). The `-a11y` ↔ `-noax` twins are the controlled experiment:
 > same app, same flows, identifiers the only difference. Run the same goal through `record`
 > against both, and the diff *is* the value of accessibility work.
 
@@ -95,14 +93,14 @@ unchanged too because each of their selectors lists **both** id forms — `id: [
 stable_refresh]` matches whichever the tree renders, an OR resolved by the deterministic core, keeping
 the id convention explicit in the scenario rather than a driver-side `.` ↔ `_` rewrite (BE-0221). A
 scenario no Views lane runs carries the dotted id alone, since no lane would ever resolve its underscore
-form ([cross-platform ids](../../docs/scenarios.md#cross-platform-ids-a-candidate-list-be-0221)). Networking goes through **OkHttp** with
+form ([cross-platform ids](../../docs/reference/scenario/selectors.md)). Networking goes through **OkHttp** with
 `BajutsuAndroid`'s interceptor, so `network` evidence works on Android too (BE-0283, §6); `mocks`
 stay a follow-up. Everything else below holds for all four Android products, except the native alert
 carve-out above.
 
 ## 3. Launch environment hooks
 
-The scenario sets these variables via `launchEnv` ([DESIGN §6.1](../../DESIGN.md)). The app reads each once at launch from
+The scenario sets these variables via `launchEnv` ([the design](../../docs/concepts.md)). The app reads each once at launch from
 `ProcessInfo`. Each name carries the prefix `SHOWCASE_`.
 
 | Variable | Effect | Default |
@@ -112,6 +110,7 @@ The scenario sets these variables via `launchEnv` ([DESIGN §6.1](../../DESIGN.m
 | `SHOWCASE_HTTP_BASE` | base for the echo POST/DELETE endpoints | `https://httpbin.org` |
 | `SHOWCASE_BROWSER_URL` | page the in-app browser opens (§5.4) | `https://example.com` |
 | `SHOWCASE_MOTION` | swap the tab UI for a screen whose off-target node never stops moving (§5.4; Android Compose only) | unset |
+| `SHOWCASE_CYCLE` | swap the tab UI for one repeating screen: `blink`, `pulse`, `progress`, or `fade` (§5.4; SwiftUI and Compose only) | unset |
 | `SHOWCASE_SAVED_NOTE` | swap the tab UI for the persisted saved-note screen (§5.6; SwiftUI and Compose only) | unset |
 
 > The app has **no auth gate**: it launches straight into the tab UI, always on the Stable tab.
@@ -136,7 +135,7 @@ pushed screen.
 
 The app has a **five-tab main UI and no auth gate**: it launches straight into the tabs. This section lists every actionable
 element's identifier; the `-noax` variants omit all of them. Identifiers follow
-[DESIGN §7.3](../../DESIGN.md): `<namespace>.<element>`, lowercase, data-derived, unique per
+[the design](../../docs/concepts.md): `<namespace>.<element>`, lowercase, data-derived, unique per
 screen. State is mirrored to `accessibilityValue` (in `-a11y`) so assertions read it.
 
 ### Screen inventory
@@ -294,6 +293,15 @@ moves. Driven by `tap_with_motion_android.yaml`:
   (the visible text keeps the true count), so a `wait` for it is a latch. It follows the frame clock, not
   the device animation scale, so it proves the motion even with animations disabled
 
+**Cycle** (`SHOWCASE_CYCLE`, SwiftUI and Compose only) — one repeating screen per value, each with one
+moving region (BE-0562). The motion follows a timer or the frame clock, not an animation, so disabled
+animations cannot freeze it. `tests/test_cycle_settle_ondevice.py` and its Android twin drive these:
+- `cycle.title` — the screen's static title
+- `cycle.banner` — `blink`: switches on and off once a second without a fade, mirrored as `on` / `off`
+- `cycle.button` — `pulse`: steps through four fixed opacity levels; `fade`: fades without steps
+- `cycle.start` and `cycle.progress` — `progress`: a tall bar that fills for eight seconds once
+  started, mirrored as `0` to `1000`
+
 **System** — a pasteboard round-trip, mirroring state the backend's app-scoped query cannot
 otherwise observe. A value this app itself wrote reads back silently; a pasteboard seeded by another
 process trips iOS's paste-consent prompt, which `paste_system_alert.yaml` answers with
@@ -387,7 +395,7 @@ The app uses the standard in-app collector integration (iOS: BajutsuKit; Android
   unless one of BajutsuKit's launch-env keys is injected — `BAJUTSU_COLLECTOR` for network capture,
   `BAJUTSU_MOCKS` for stubbing, `BAJUTSU_TOUCH_MARKERS` for the touch visualization). All requests
   then flow through the interceptor, so `network` evidence and `mocks` work without app changes
-  ([DESIGN §3.2](../../DESIGN.md)).
+  ([the design](../../docs/concepts.md)).
 - **Android** — the app links **BajutsuAndroid**, calls `BajutsuNet.configure(launchEnv)` at launch,
   and adds `BajutsuNet.interceptor()` to its OkHttp client (BE-0283). `network` evidence then works
   the same way; `mocks` stay a follow-up, and capture is OkHttp-only (the `URLSession`-only bound's
@@ -397,7 +405,7 @@ The app uses the standard in-app collector integration (iOS: BajutsuKit; Android
   the relevant `*.status` `accessibilityValue` so a scenario can `wait` on the response before
   asserting.
 - A request deliberately carries a secret header (`Authorization: Bearer …`) and body field
-  (`password`) so redaction has something to mask ([DESIGN §9](../../DESIGN.md)).
+  (`password`) so redaction has something to mask ([the design](../../docs/concepts.md)).
 
 ## 7. OS-alert policy (deliberate, scoped)
 
@@ -491,7 +499,7 @@ skipped accessibility ships, and exactly what `record` must cope with and `docto
 
 ## 9. Identifier namespace summary (`idNamespaces`)
 
-For the `-a11y` apps' `targets.<name>.idNamespaces` ([DESIGN §7.3](../../DESIGN.md)). There are no
+For the `-a11y` apps' `targets.<name>.idNamespaces` ([the design](../../docs/concepts.md)). There are no
 reserved (shared cross-screen) namespaces; the back control is the OS-provided system back button
 (id `BackButton`), outside the app's namespaces.
 

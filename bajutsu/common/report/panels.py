@@ -260,6 +260,10 @@ def _environment_panel(r: RunResult) -> dict[str, Any]:
     ignored = [
         {"target": ig.target, "key": ig.key, "reason": ig.reason} for ig in r.ignored_settings
     ]
+    injected = [
+        {"target": c.target, "cookies": ", ".join(c.cookies), "storage_state": c.storage_state}
+        for c in r.injected_contexts
+    ]
     return {
         "kind": "env",
         "key": "env",
@@ -267,6 +271,7 @@ def _environment_panel(r: RunResult) -> dict[str, Any]:
         "sim": sim,
         "skips": skips,
         "ignored": ignored,
+        "injected": injected,
     }
 
 

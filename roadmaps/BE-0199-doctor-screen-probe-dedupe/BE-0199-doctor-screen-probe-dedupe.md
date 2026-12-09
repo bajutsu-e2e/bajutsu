@@ -78,5 +78,5 @@ check assembly where the surfaces agree, prevents the next divergence.
 
 ## References
 
-- [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py) · [`bajutsu/serve/operations/doctor.py`](../../bajutsu/serve/operations/doctor.py) · [`bajutsu/doctor.py`](../../bajutsu/doctor.py)
+- [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py) · [`bajutsu/serve/operations/doctor.py`](../../bajutsu/serve/operations/doctor.py) · [`bajutsu/doctor.py`](../../bajutsu/common/doctor)
 - [BE-0148](../BE-0148-serve-doctor/BE-0148-serve-doctor.md) — the serve doctor panel whose probe copy this consolidates

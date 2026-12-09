@@ -13,8 +13,8 @@ from bajutsu.common.scenario.models._base import _Model
 class ParseJsonField(_Model):
     """One `parseJson.extract` entry: the value at `path`, stored as `vars.<var>`."""
 
-    var: str
-    path: str
+    var: str = Field(description="Variable that receives the value.")
+    path: str = Field(description="JSON path of the value.")
 
 
 def first_duplicate_var(names: Iterable[str]) -> str | None:
@@ -40,8 +40,10 @@ class ParseJson(_Model):
     and deterministic — no model, no network.
     """
 
-    from_: str = Field(alias="from")
-    extract: list[ParseJsonField] = Field(min_length=1)
+    from_: str = Field(alias="from", description="JSON text to read.")
+    extract: list[ParseJsonField] = Field(
+        min_length=1, description="Values to copy out, each into a variable."
+    )
 
     @model_validator(mode="after")
     def _unique_vars(self) -> Self:

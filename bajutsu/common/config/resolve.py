@@ -319,7 +319,6 @@ def resolve(config: Config, target: str) -> Effective:
         deeplink=deeplink,
         seed_photos=seed_photos,
         id_namespaces=list(app.id_namespaces) if isinstance(app, AppCommon) else [],
-        reserved_namespaces=list(config.reserved_namespaces),
         hooks=HookPhases(
             before_run=list(a.hooks.before_run),
             after_run=list(a.hooks.after_run),
@@ -345,6 +344,7 @@ def resolve(config: Config, target: str) -> Effective:
         notify=list(config.notify),
         visual_compare=a.evidence.visual_compare or "exact",
         render_settle=a.render_settle,
+        cycle_settle=a.cycle_settle,
         run_defaults=RunDefaults(
             system_alerts=system_alert_entries(a.hooks.interrupts),
             network=a.evidence.collect_network,

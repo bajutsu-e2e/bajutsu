@@ -18,7 +18,7 @@
 
 Bajutsu drives the iOS Simulator through a small HTTP server that runs inside an XCUITest process.
 We call that server the *runner*. The Python side is the
-[driver](../../docs/glossary.md#driver-backend-actuator-platform), which implements the one
+[driver](../../docs/reference/glossary.md), which implements the one
 platform-specific interface of Bajutsu. It opens a loopback connection per operation. It gives each
 connection a bounded socket timeout: 15 seconds for a read and 30 seconds for an actuation.
 

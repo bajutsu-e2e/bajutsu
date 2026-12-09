@@ -159,7 +159,7 @@ The four open questions are resolved as follows. Each resolution is folded into 
 
 ## References
 
-- Docs: [drivers.md](../../docs/drivers.md) (the "not yet wired up" note), [evidence.md](../../docs/evidence.md), [DESIGN §9](../../DESIGN.md).
+- Docs: [drivers.md](../../docs/internals/drivers.md) (the "not yet wired up" note), [evidence.md](../../docs/guides/evidence.md), [DESIGN §9](../../docs/concepts.md).
 - `bajutsu/backends.py`: `select_actuator`, `resolve_actuators`, `capabilities_for`.
 - `bajutsu/drivers/base.py`: `Capability`, `Driver`, `resolve_unique`.
 - `bajutsu/capability_preflight.py`: the idb `network` note.

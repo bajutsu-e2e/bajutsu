@@ -45,23 +45,46 @@ class Hooks(_Model):
     `${secrets.*}` and `${vars.*}` still resolve when the step runs.
     """
 
-    setup: list[Step] = Field(default_factory=list)
-    cleanup: list[CleanupRule] = Field(default_factory=list)
+    setup: list[Step] = Field(
+        default_factory=list, description="Steps that run ahead of every scenario's own `setup`."
+    )
+    cleanup: list[CleanupRule] = Field(
+        default_factory=list, description="Rules that run after every scenario's own `cleanup`."
+    )
     # The three forms a scenario's own `interrupts` takes (BE-0473): a screen, an OS prompt for the
     # reactive guard, and Apple's TipKit popover.
-    interrupts: list[InterruptEntry] = Field(default_factory=list)
+    interrupts: list[InterruptEntry] = Field(
+        default_factory=list,
+        description="Screens, system prompts, and the TipKit popover the target handles on its own, layered under the scenario's.",
+    )
     # The four external-command lists (BE-0491). Unlike `setup` / `cleanup`, which hold scenario
     # steps, these hold commands the machine running the run executes: data a scenario needs seeded,
     # a file placed, or the app's own server brought up — the bring-up `services.server` once did.
-    before_run: list[HookCommand] = Field(default_factory=list, alias="beforeRun")
-    after_run: list[HookCommand] = Field(default_factory=list, alias="afterRun")
-    before_scenario: list[HookCommand] = Field(default_factory=list, alias="beforeScenario")
-    after_scenario: list[HookCommand] = Field(default_factory=list, alias="afterScenario")
+    before_run: list[HookCommand] = Field(
+        default_factory=list, alias="beforeRun", description="Commands run once before the run."
+    )
+    after_run: list[HookCommand] = Field(
+        default_factory=list, alias="afterRun", description="Commands run once after the run."
+    )
+    before_scenario: list[HookCommand] = Field(
+        default_factory=list,
+        alias="beforeScenario",
+        description="Commands run before each scenario.",
+    )
+    after_scenario: list[HookCommand] = Field(
+        default_factory=list, alias="afterScenario", description="Commands run after each scenario."
+    )
     # `hooks` components the target applies (BE-0512), expanded into the lists above and `setup` /
     # `cleanup` when the config loads, which then empties this list.
-    use: list[HookUse] = Field(default_factory=list)
+    use: list[HookUse] = Field(
+        default_factory=list,
+        description="`hooks` components the target applies, expanded into the lists above when the config loads.",
+    )
     # How the container those commands run in is built, for a worker whose policy sandboxes them.
-    sandbox: HookSandbox | None = None
+    sandbox: HookSandbox | None = Field(
+        default=None,
+        description="How the container the commands run in is built, for a worker whose policy sandboxes them.",
+    )
 
     @property
     def command_lists(self) -> dict[str, list[HookCommand]]:

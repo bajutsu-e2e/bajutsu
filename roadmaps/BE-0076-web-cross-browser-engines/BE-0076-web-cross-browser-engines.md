@@ -181,7 +181,7 @@ A path filter gates this job, as it gates today's web-e2e, and the job is not a 
 
 ## References
 
-* [CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../DESIGN.md) — the prime directives this
+* [CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../docs/concepts.md) — the prime directives this
   respects: AI never judges (the matrix aggregates deterministic verdicts), determinism first
   (per-engine condition-waited runs), app-agnostic (engine is an execution axis, not scenario content).
 * [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)
@@ -200,5 +200,5 @@ A path filter gates this job, as it gates today's web-e2e, and the job is not a 
   (`TargetConfig.headless` → `Effective.headless` → `resolve`, the template the `browser` field
   follows), `bajutsu/cli/commands/run.py` / `record.py` (the `--headed` override the `--browser` flag
   mirrors), `bajutsu/report/manifest.py` (`manifest_dict`, `junit_xml`), and
-  `.github/workflows/web-e2e.yml`; [drivers.md](../../docs/drivers.md),
-  [multi-platform.md](../../docs/multi-platform.md).
+  `.github/workflows/web-e2e.yml`; [drivers.md](../../docs/internals/drivers.md),
+  [multi-platform.md](../../docs/reference/platform-support.md).

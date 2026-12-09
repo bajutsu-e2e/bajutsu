@@ -26,7 +26,7 @@ effectively not generated at all.
 
 The more of the scenario grammar that maps structurally, the more of a passing scenario carries over intact into a team's own Xcode CI. That is the whole point of codegen. Today the residual gaps include two kinds:
 
-- **Unknown selector forms.** A [selector](../../docs/glossary.md#scenario-authoring) that reaches
+- **Unknown selector forms.** A [selector](../../docs/reference/glossary.md) that reaches
   `_element`'s fallback emits `el("UNSUPPORTED_SELECTOR")`.
 - **Step kinds that drop straight to `// TODO: unsupported step`.** These are `setLocation`, `push`,
   the non-`gone` `until` waits beyond the existing settle comment, and the `request` assertion.
@@ -82,4 +82,4 @@ intact while steadily reducing the hand-porting a team must do.
 
 ## References
 
-[codegen.md](../../docs/codegen.md)
+[codegen.md](../../docs/guides/codegen.md)

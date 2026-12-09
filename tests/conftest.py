@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -28,8 +28,9 @@ from bajutsu.common.orchestrator.types import ResolvedAlertRule
 from scripts.build_roadmap_index import tracking_issue_url
 
 if TYPE_CHECKING:
-    from sqlalchemy import Engine
+    from sqlalchemy import Connection, Engine
 
+    from bajutsu.common.drivers.xcuitest.touch_log import TouchVerdict
     from bajutsu.serve.artifacts import Artifact
 
 
@@ -50,6 +51,44 @@ def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object:
     from xdist.scheduler import WorkStealingScheduling  # type: ignore[import-untyped]
 
     return WorkStealingScheduling(config, log)
+
+
+class FakeTouchMonitor:
+    """Stands in for the Simulator log stream (BE-0462), which the gate has none of.
+
+    `verdicts` answers each synthesis id; an id it does not name is `delivered`.
+    """
+
+    def __init__(self, command: list[str] | None = None, **verdicts: str) -> None:
+        self.command = command
+        self.verdicts = dict(verdicts)
+        self.asked: list[str] = []
+        self.started = self.stopped = False
+
+    def start(self) -> None:
+        self.started = True
+
+    @property
+    def alive(self) -> bool:
+        return self.started and not self.stopped
+
+    def await_serving(self) -> None:
+        pass
+
+    def verdict(self, synthesis_id: str) -> TouchVerdict:
+        self.asked.append(synthesis_id)
+        return cast("TouchVerdict", self.verdicts.get(synthesis_id, "delivered"))
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+@pytest.fixture(autouse=True)
+def _no_real_touch_monitor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every environment test from spawning a real `log stream`."""
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment
+
+    monkeypatch.setattr(xcuitest_environment, "TouchMonitor", FakeTouchMonitor)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -83,6 +122,50 @@ def _reset_usage_ledger() -> Iterator[None]:
     usage_ledger.reset()
     yield
     usage_ledger.reset()
+
+
+# Every engine that opened a connection since the last test teardown. Held strongly on purpose: an
+# engine the code under test builds and drops mid-test (a CLI call, a local start) must survive to
+# teardown, or the collector closes its connection first and the warning returns. The tracking
+# assumes test engines are function-scoped: an engine that outlives one test is disposed at that
+# test's teardown.
+_connected_engines: set[Engine] = set()
+
+
+def _remember_engine(connection: Connection) -> None:
+    """Keep the engine alive until teardown disposes it (issue #2870)."""
+    _connected_engines.add(connection.engine)
+
+
+def dispose_test_engines() -> None:
+    """Dispose every engine that connected since the last call (issue #2870).
+
+    A test engine left for the garbage collector closes its pooled SQLite connection late and emits
+    a `ResourceWarning: unclosed database` that names whichever test was running then, not the one
+    that leaked it.
+    """
+    while _connected_engines:
+        _connected_engines.pop().dispose()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _track_connected_engines() -> Iterator[None]:
+    """Record each SQLAlchemy engine on its first connection, whoever created it."""
+    from sqlalchemy import Engine, event
+
+    event.listen(Engine, "engine_connect", _remember_engine)
+    yield
+    # An engine can connect after the last test's teardown (a wider fixture's teardown, a background
+    # thread), so dispose once more before the listener goes away.
+    dispose_test_engines()
+    event.remove(Engine, "engine_connect", _remember_engine)
+
+
+@pytest.fixture(autouse=True)
+def _dispose_connected_engines(_track_connected_engines: None) -> Iterator[None]:
+    """Close the test's pooled database connections at its own teardown, after its other fixtures."""
+    yield
+    dispose_test_engines()
 
 
 @pytest.fixture(autouse=True)
@@ -137,7 +220,7 @@ def _fresh_clone_resident_gate(monkeypatch: pytest.MonkeyPatch) -> None:
 def _fresh_checkout_bundled_runner_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pin the xcuitest bundled-runner freshness check to "no BajutsuKit source" for every test.
 
-    `ensure_bundled_runner_fresh` (docs/specs/xcuitest-bundled-runner-auto-refresh.md) checks real
+    `ensure_bundled_runner_fresh` checks real
     ambient state — whether this checkout ships `BajutsuKit/` — before falling back to the
     wheel-bundled runner. On a machine that has it (this repo's own checkout, unlike an installed
     wheel), an unrelated test exercising the bundled tier would have it shell out to a real `make

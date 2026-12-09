@@ -16,11 +16,19 @@ class Trigger(_Model):
     `action` trigger to a specific element ID.
     """
 
-    action: str | None = None
-    id_matches: str | None = Field(default=None, alias="idMatches")
-    event: Literal["screenChanged"] | None = None
+    action: str | None = Field(default=None, description="Fires after a step of this action kind.")
+    id_matches: str | None = Field(
+        default=None,
+        alias="idMatches",
+        description="Glob narrowing an `action` trigger to steps whose target element id matches; requires `action`.",
+    )
+    event: Literal["screenChanged"] | None = Field(
+        default=None, description="Fires when a step changes the screen."
+    )
     # `failure` since BE-0452, the word a `cleanup` rule's `on` uses for the scenario's own outcome.
-    result: Literal["failure"] | None = None
+    result: Literal["failure"] | None = Field(
+        default=None, description="Fires when the step fails."
+    )
 
     @field_validator("result", mode="before")
     @classmethod

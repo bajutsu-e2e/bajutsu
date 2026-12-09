@@ -2,9 +2,8 @@
 
 Every agent (Claude Code, Codex, Cursor, and others) starts here. This file holds only what every
 session needs. Task-specific rules live in the files listed under
-[Load more only when the task needs it](#load-more-only-when-the-task-needs-it). Rationale lives in
-[`docs/ai-development.md`](docs/ai-development.md). Human contributors start from
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+[Load more only when the task needs it](#load-more-only-when-the-task-needs-it). Human contributors
+start from [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 **Bajutsu** (馬術) is a natural-language-driven E2E testing tool. A scenario (YAML) drives one
 backend-agnostic driver interface, with iOS Simulator (XCUITest), web (Playwright), and Android
@@ -82,10 +81,13 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
 - **`git push --no-verify` is forbidden, with no exceptions.** When the hook fails on what looks
   like a false positive, fix the root cause or verify from a clean worktree.
 - **Behavior changes come with a test change.** The test suite is the regression net.
+- **Behavior changes come with a docs change.** Update the page that states the behavior in the
+  same commit, following [`docs/AGENTS.md`](docs/AGENTS.md). After changing a scenario or config
+  model, a CLI option, or a driver capability, run `make docs-reference`.
 - **Coverage only ratchets up.** A file below its floor in
   [`coverage-floors.json`](coverage-floors.json) fails the gate. After coverage rises, run
   `make coverage-floors` and commit the result. Details:
-  [the coverage ratchet](docs/ai-development.md#the-coverage-ratchet-be-0385).
+  [`docs/contributing/gate-and-ci.md`](docs/contributing/gate-and-ci.md).
 - `make format` rewrites files. `make preflight` runs fetch, rebase, and the gate in one step.
 
 ## Working alongside other sessions
@@ -93,8 +95,13 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
 - **One topic per branch, small changes.** Touch only the files your task needs. Prefer a new
   focused file over appending to a shared one, for example a new CLI command in
   `bajutsu/cli/commands/<name>.py` with tests in the matching `tests/<area>/`.
-- **Record out-of-scope findings instead of fixing them.** Use the
-  [`record-issue`](.apm/skills/record-issue/SKILL.md) skill to file a GitHub Issue.
+- **Fix every review comment, in scope or not.** A comment on your own PR is an exception to the
+  one-topic rule above, and so is a small fix in code a comment passed by, as
+  [`pr-followup`](.apm/skills/pr-followup/SKILL.md) directs. Nothing else widens the branch on
+  your own initiative. Never decline a finding because it is outside the PR's scope. Ask the human before a large change or a
+  design change, and leave that thread open. File a GitHub Issue with the
+  [`record-issue`](.apm/skills/record-issue/SKILL.md) skill only for a finding nobody raised in
+  review.
 - **Push coherent units.** Each push to a PR triggers a review, and a newer push cancels the
   running one.
 - **Never commit a secret.** gitleaks hooks and CI block it.
@@ -118,11 +125,10 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
   Japanese characters in strings are intentional.
 - Comments explain why, never what, and never the change that produced the code. When the
   reasoning lives in a roadmap item or a `docs/` page, cite it instead of repeating it. Full rule:
-  [inline code comments](docs/ai-development.md#inline-code-comments).
+  [`docs/contributing/writing.md`](docs/contributing/writing.md).
 - The public API uses Google-style docstrings in English: a one-line summary, then `Args:` /
   `Returns:` / `Raises:` only where they add meaning. Never restate types. Internal helpers get one
-  line of why. Full rule:
-  [docstrings](docs/ai-development.md#code-documentation-comments-docstrings--be-0065).
+  line of why. Full rule: [`docs/contributing/writing.md`](docs/contributing/writing.md).
 - Commit messages are imperative and scoped: `feat(run): …`, `fix(record): …`, `docs: …`.
 
 ## Load more only when the task needs it
@@ -133,8 +139,12 @@ tool loading a directory's `AGENTS.md` on its own.
 | When you are about to | Read first |
 |---|---|
 | Open, update, or reply on a pull request | [`.github/AGENTS.md`](.github/AGENTS.md) |
-| Write or revise any prose: `docs/`, README, CONTRIBUTING, this file | [`docs/AGENTS.md`](docs/AGENTS.md) |
+| Write or change any documentation: `docs/`, README, CONTRIBUTING, this file | [`docs/AGENTS.md`](docs/AGENTS.md) |
 | Create or change a roadmap (BE) item | [`roadmaps/AGENTS.md`](roadmaps/AGENTS.md) |
 | Create or change an agent skill | [`.apm/AGENTS.md`](.apm/AGENTS.md) |
 | Implement a BE item or fix an issue end to end | the [`implement-be`](.apm/skills/implement-be/SKILL.md) or [`fix-issue`](.apm/skills/fix-issue/SKILL.md) skill |
-| Understand why a rule exists | [`docs/ai-development.md`](docs/ai-development.md), one section at a time |
+| Change the code and need the layers, contracts, or where a change starts | [`docs/internals/architecture.md`](docs/internals/architecture.md) |
+| Change the runner, a step, an assertion, or a wait | [`docs/internals/run-pipeline.md`](docs/internals/run-pipeline.md) |
+| Change a driver or a backend | [`docs/internals/drivers.md`](docs/internals/drivers.md) |
+| Change the scenario DSL or need its exact semantics | [`docs/reference/scenario/README.md`](docs/reference/scenario/README.md) |
+| Change the config schema or the CLI | [`docs/reference/config.md`](docs/reference/config.md), [`docs/reference/cli.md`](docs/reference/cli.md) |

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from ._model import _Model
 from .mailbox import Mailbox
@@ -34,7 +34,10 @@ class Services(_Model):
     runs any readiness check its own server needs instead of the one URL probe `server` could make.
     """
 
-    mailbox: Mailbox | None = None
+    mailbox: Mailbox | None = Field(
+        default=None,
+        description="The inbox an `email` step reads; a run reads it and never starts it.",
+    )
 
     @model_validator(mode="before")
     @classmethod

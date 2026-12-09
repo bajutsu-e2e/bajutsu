@@ -20,14 +20,14 @@ prose document follows the norm in English and in Japanese.
 
 The skill distills a compact set of language-agnostic writing techniques from Jeffrey Scott
 Vitter's *Structure + Style = Communication*. It pairs them with the English-specific mechanics that
-the article settles. The existing [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/)
+the article settles. The existing [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing)
 skill becomes the Japanese layer beneath the new skill. A single norm then governs writing. Each
 language keeps the guidance that its own grammar needs.
 
 ## Motivation
 
 The project's writing rules are real but lopsided. Japanese prose has a deep, dedicated norm. The
-[`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) skill covers these areas:
+[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) skill covers these areas:
 
 - filler phrases
 - redundancy
@@ -36,7 +36,7 @@ The project's writing rules are real but lopsided. Japanese prose has a deep, de
 - restraint of rhetorical flourish
 
 English prose has a handful of bullets in the *Documentation style* section of
-[`docs/ai-development.md`](../../docs/ai-development.md). They say no coined terms, no forced
+[`docs/ai-development.md`](../../docs/contributing/README.md). They say no coined terms, no forced
 translation, no omissions, and spell out acronyms. Four questions go unanswered for English:
 
 - how to structure a sentence
@@ -121,7 +121,7 @@ The work breaks down into four independent units.
      dash and punctuation rules, already in that skill.
 3. **Reference wiring, no duplication.** Point the existing homes at the new skill instead of copying
    its contents:
-   - The *Documentation style* section of [`docs/ai-development.md`](../../docs/ai-development.md)
+   - The *Documentation style* section of [`docs/ai-development.md`](../../docs/contributing/README.md)
      names `tech-writing` as the authoritative prose norm for both languages. The name sits beside
      the current `japanese-tech-writing` pointer.
    - The *Conventions* section of [`CLAUDE.md`](../../AGENTS.md) gains a short-form pointer, beside
@@ -202,9 +202,9 @@ Log:
 
 - Jeffrey Scott Vitter, *Structure + Style = Communication* (The University of Kansas, 2011) — the
   source these techniques are distilled from.
-- [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/SKILL.md) — the Japanese layer
+- [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing/SKILL.md) — the Japanese layer
   this skill sits above; the precedent for a dedicated, invoked-before-writing prose norm.
-- [`docs/ai-development.md`](../../docs/ai-development.md) — the *Documentation style* section this
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the *Documentation style* section this
   skill becomes the authoritative reference for.
 - [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)
   — the docstring standard; the companion norm this one deliberately does not touch.

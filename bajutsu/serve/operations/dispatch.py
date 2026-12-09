@@ -26,12 +26,8 @@ from bajutsu.common.capability.command_policy import (
 )
 from bajutsu.common.capability.route_tokens import hook_command_needs, route_set_alternatives
 from bajutsu.common.capability.worker_capability import APPIUM
-from bajutsu.common.cloud.devicefarm import (
-    DeviceFarmError,
-    build_package,
-    is_package_excluded,
-)
 from bajutsu.common.config import load_config_file, resolve
+from bajutsu.common.packaging import build_package, is_package_excluded
 from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error, excluded_component
 from bajutsu.common.report.manifest import MAX_LABEL_LENGTH
 from bajutsu.common.run_meta.id import new_run_id
@@ -63,6 +59,7 @@ from bajutsu.serve.helpers import (
     valid_scenario_ref,
     valid_sha256,
 )
+from bajutsu.serve.jobs import fail_unrun_job
 from bajutsu.serve.operations._common import _device_args, _resolve_org_or_forbid
 from bajutsu.serve.operations.composition import scenarios_zip_strays
 from bajutsu.serve.operations.config import launch_label, resolve_provider_env
@@ -70,7 +67,7 @@ from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
 from bajutsu.serve.server.object_store import upload_store_key
-from bajutsu.serve.state import ConfigBinding, Job, ServeState
+from bajutsu.serve.state import ConfigBinding, HoldQueueFull, Job, ServeState
 from bajutsu.serve.state.job import RunIntent
 from bajutsu.serve.upload_artifacts import ArtifactKind, ArtifactOverrides, artifact_store_key
 
@@ -287,35 +284,104 @@ def _register_and_dispatch(
     *,
     binding: ConfigBinding | None = None,
     ship_bundle: bool = True,
-) -> tuple[Job | None, tuple[Any, int] | None]:
-    """Register *job* under the concurrency cap and dispatch it, the tail shared by every start_*
-    endpoint. Returns ``(job, None)`` once dispatched, or ``(None, (error, 429))`` when the cap is
-    hit. The atomic count+create in `try_register` is what keeps concurrent dispatches under the cap.
+) -> Job:
+    """Register *job* and dispatch whatever the concurrency caps now admit, the tail shared by every
+    start_* endpoint. Returns *job*, which is ``queued`` while the caps hold it (BE-0170).
+
+    A job over a cap waits in its org's queue instead of being refused with 429, and a later drain
+    (`dispatch_admitted`) dispatches it once a slot frees; the registry picks among the waiting orgs
+    by weighted round-robin, so one org's burst cannot take the whole pool.
 
     *binding* is the configuration the caller resolved for its own session, whose `cwd` the job is
     frozen against (BE-0393 unit 2). Passing it here rather than in each dispatcher keeps the freeze
     at the one tail they all funnel through, and passing it *at all* is what makes the job's working
     directory agree with the `--config` already on its command line: both then come from the session
     that asked. Omitted only by a caller with no session binding of its own, which falls through to
-    the deployment's in `try_register`.
+    the deployment's in `submit`.
 
     *ship_bundle* False keeps an uploaded bundle off a job whose command line names its files by
     absolute path on the server's disk (`triage`, BE-0449), so a worker does not download the whole
     bundle, application binary included, for a job that reads none of it."""
     _prepare_job(state, job, binding=binding, ship_bundle=ship_bundle)
-    registered = state.try_register(job)
-    if registered is None:
+    try:
+        admitted = state.submit(job)
+    except HoldQueueFull as full:
+        # The refused call's drain may have started other orgs' jobs; they still need dispatching.
+        _dispatch_each(state, full.admitted)
+        raise
+    if job.status == "queued":
         oplog.log_event(
             _logger,
-            "quota.rejected",
-            "concurrency cap hit; job rejected",
+            "quota.held",
+            "concurrency cap hit; job held until a slot frees",
+            job_id=job.id,
             org=job.org,
             actor=job.actor,
         )
-        return None, ({"error": "too many concurrent jobs; try again shortly"}, 429)
-    state.executor.dispatch(state, registered)
-    _log_dispatched(registered)
-    return registered, None
+    # The rest of the batch goes out first: they are other requests' jobs, and this request's own
+    # failure must not strand them. Raising afterwards keeps the answer a 500, so a caller can tell
+    # "the server could not queue this" from "the test failed".
+    if job in _dispatch_each(state, admitted):
+        raise RuntimeError(f"could not dispatch job {job.id}")
+    return job
+
+
+def _register_or_refuse(
+    state: ServeState,
+    job: Job,
+    *,
+    binding: ConfigBinding | None = None,
+    ship_bundle: bool = True,
+) -> tuple[Job | None, tuple[Any, int] | None]:
+    """`_register_and_dispatch`, answering 429 instead of raising when the org's held queue is full.
+
+    The one place that turns the bound into a response, so the four start_* endpoints share it
+    (BE-0170).
+    """
+    try:
+        return _register_and_dispatch(state, job, binding=binding, ship_bundle=ship_bundle), None
+    except HoldQueueFull as full:
+        oplog.log_event(
+            _logger,
+            "quota.rejected",
+            "held-job queue full; job rejected",
+            org=job.org,
+            actor=job.actor,
+        )
+        return None, (
+            {"error": f"too many jobs waiting for this org ({full.limit}); try again shortly"},
+            429,
+        )
+
+
+def dispatch_admitted(state: ServeState) -> None:
+    """Dispatch the held jobs the concurrency caps now leave room for (BE-0170).
+
+    The server learns that a slot freed only by asking the jobs table, so this runs where a worker
+    asks for work: a worker with a free slot is the event that frees one.
+    """
+    _dispatch_each(state, state.drain_pending())
+
+
+DISPATCH_FAILED_LINE = "error: the server could not queue this job for a worker; see the server log"
+
+
+def _dispatch_each(state: ServeState, admitted: list[Job]) -> list[Job]:
+    """Dispatch every admitted job. Returns the ones whose dispatch raised, already failed and with
+    their slots freed."""
+    failed: list[Job] = []
+    for job in admitted:
+        # The drain already marked every admitted job running, so one whose dispatch raised would
+        # hold a cap slot forever and strand the rest of the batch, which may be other orgs' jobs.
+        try:
+            state.executor.dispatch(state, job)
+        except Exception:
+            _logger.exception("could not dispatch job %s", job.id)
+            fail_unrun_job(state, job, DISPATCH_FAILED_LINE)
+            failed.append(job)
+            continue
+        _log_dispatched(job)
+    return failed
 
 
 def _log_dispatched(job: Job) -> None:
@@ -753,7 +819,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
     )
     if route_err:
         return route_err
-    job, capped = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state,
         Job(
             cmd=cmd,
@@ -786,8 +852,8 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
         ),
         binding=binding,
     )
-    if capped:
-        return capped
+    if full:
+        return full
     assert job is not None
     _record_audit(
         state,
@@ -976,7 +1042,7 @@ def _store_config_dir(
                 extra_texts={_BUNDLE_CONFIG: cfg.read_text(encoding="utf-8")},
                 exclude_arcnames={_BUNDLE_CONFIG},
             )
-        except (OSError, DeviceFarmError) as e:
+        except OSError as e:
             return None, ({"error": f"could not package the config's directory: {e}"}, 500)
         sha = _sha256(archive)
         key = upload_store_key(state.object_store_prefix, org, sha)
@@ -1542,7 +1608,7 @@ def _register_group(
 ) -> tuple[Any, int]:
     """Write *jobs* to the queue as one group, all or nothing, and admit them once written (BE-0484).
 
-    The jobs bypass `try_register`: the caps apply when a worker leases them, so none cuts a group
+    The jobs bypass `submit`: the caps apply when a worker leases them, so none cuts a group
     short, and a retry of the key never meets a half-written fan-out.
     """
     from bajutsu.serve.server.db import QueuedJob
@@ -1677,7 +1743,7 @@ def start_record(
         config_source=_source_flag(binding),
     )
     app_path, build = target_build_info(cfg, body["target"])
-    job, capped = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state,
         Job(
             cmd=cmd,
@@ -1699,8 +1765,8 @@ def start_record(
         ),
         binding=binding,
     )
-    if capped:
-        return capped
+    if full:
+        return full
     assert job is not None
     _record_audit(state, actor, org, "record", str(body["target"]), {"goal": str(body["goal"])})
     # Report the saved ref on the server (what the UI loads), else the on-disk path.
@@ -1777,7 +1843,7 @@ def start_crawl(
     )
     app_path, build = target_build_info(cfg, target)
     # Cap concurrency like run/record: crawl is long and device-heavy (BE-0051 slice 5).
-    job, capped = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state,
         Job(
             cmd=cmd,
@@ -1796,8 +1862,8 @@ def start_crawl(
         ),
         binding=binding,
     )
-    if capped:
-        return capped
+    if full:
+        return full
     assert job is not None
     _record_audit(state, actor, org, "crawl", target, {"runId": run_id})
     return {"jobId": job.id, "runId": run_id}, 200

@@ -46,7 +46,7 @@ the scale factor of the device.
 
 The deeper gap is that a coordinate record cannot answer the question a failing tap raises.
 [BE-0345](../BE-0345-actuation-record/BE-0345-actuation-record.md) records what the
-[driver](../../docs/glossary.md#driver-backend-actuator-platform) handed to the platform. That is the
+[driver](../../docs/reference/glossary.md) handed to the platform. That is the
 last thing Bajutsu itself can observe.
 
 Suppose a tap runs, reports success, and changes nothing on screen. Two explanations fit every
@@ -101,7 +101,7 @@ override calls `super`, and the exchanged implementation sits on the superclass.
 
 ### The marker is a `CALayer`, never a `UIView`
 
-Bajutsu resolves every [selector](../../docs/glossary.md#scenario-authoring) against the
+Bajutsu resolves every [selector](../../docs/reference/glossary.md) against the
 accessibility hierarchy that `app.snapshot()` returns
 (`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift:44`). Prime directive 2 requires an
 ambiguous selector to fail immediately rather than act on the first match.
@@ -292,7 +292,7 @@ file would still show nothing, and that file is the artifact a person attaches t
   — the driver-side coordinate record this item complements with an app-side one.
 - [BE-0346 — Anchor step and network timestamps to the recording's confirmed start](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md)
   — the timing correction that makes a video frame addressable from a step.
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence kinds a run captures, including the
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence kinds a run captures, including the
   video this item draws into.
 - [Visualizing Touches in iOS Apps](https://medium.com/@zzeynalov/visualizing-touches-in-ios-apps-90e048be54c2)
   — the source of the `UIWindow.sendEvent(_:)` interception point, whose installation method and

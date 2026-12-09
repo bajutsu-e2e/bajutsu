@@ -18,7 +18,7 @@ through the same BajutsuAndroid receiver `run` drives (BE-0233). Constructs a ge
 drive — the rest of the device-control family, multi-touch beyond pinch, and every network
 assertion — emit a labeled `// TODO` naming why, never a wrong guess, so the output is always
 reviewable. A runtime-only
-construct the shared walk cannot translate at all (`if` / `forEach` / `extract`) fails loudly with
+construct the shared walk cannot translate at all (`if` / `forEach` / `while` / `extract`) fails loudly with
 a `CodegenError` instead of a silent no-op stub (BE-0297).
 """
 
@@ -616,7 +616,7 @@ class _UiAutomatorGen:
             # Where the on-device failure evidence lands, inside the directory the Android Gradle
             # Plugin names with the `additionalTestOutputDir` instrumentation argument and copies off
             # the device after the run (build/outputs/connected_android_test_additional_output),
-            # whether the run passed or failed — so CI only has to upload it (android-e2e.yml).
+            # whether the run passed or failed — so CI only has to upload it (android-e2e-signals.yml).
             # Deliberately not the app's own external files directory: `adb` cannot read
             # /sdcard/Android/data/<package> from Android 11 on, so a dump written there is stranded.
             f"private const val DIAGNOSTICS_DIR = {_s(_DIAGNOSTICS_DIR)}",

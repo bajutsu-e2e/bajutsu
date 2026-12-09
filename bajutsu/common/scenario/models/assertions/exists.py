@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import GetJsonSchemaHandler, model_validator
+from pydantic import Field, GetJsonSchemaHandler, model_validator
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -15,8 +15,8 @@ from bajutsu.common.scenario.models.element_selector import ElementSelector
 class Exists(_Model):
     """`exists: { <selector>, negate? }` (selector inline, optional negate)."""
 
-    sel: ElementSelector
-    negate: bool = False
+    sel: ElementSelector = Field(description="Selector of the element that must exist.")
+    negate: bool = Field(default=False, description="When true, the element must not exist.")
 
     @model_validator(mode="before")
     @classmethod
@@ -39,7 +39,12 @@ class Exists(_Model):
             "type": "object",
             "properties": {
                 **selector.get("properties", {}),
-                "negate": {"default": False, "title": "Negate", "type": "boolean"},
+                "negate": {
+                    "default": False,
+                    "title": "Negate",
+                    "type": "boolean",
+                    "description": cls.model_fields["negate"].description,
+                },
             },
             "additionalProperties": False,
         }

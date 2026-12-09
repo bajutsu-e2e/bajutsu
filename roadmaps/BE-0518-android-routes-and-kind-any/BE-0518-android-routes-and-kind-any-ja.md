@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0518](BE-0518-android-routes-and-kind-any-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| 実装 PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611)（単位 1〜2）、[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)（単位 3）、[#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741)（単位 5）、[#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772)（単位 4） |
+| 実装 PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611)（単位 1〜2）、[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)（単位 3）、[#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741)（単位 5）、[#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772)（単位 4）、[#2806](https://github.com/bajutsu-e2e/bajutsu/pull/2806)（単位 6） |
 | トピック | Platform support |
 | 関連 | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md) |
 <!-- /BE-METADATA -->
@@ -17,8 +17,8 @@
 ## はじめに
 
 **環境ルート**は、実行が乗る環境の名前です。Bajutsu は
-[ターゲット](../../docs/ja/glossary.md#target-app-device)の config と
-[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)から、ルートを導出します。ルートごとに、使える設定と能力の表が決まります。
+[ターゲット](../../docs/reference/glossary.md)の config と
+[ドライバ](../../docs/reference/glossary.md)から、ルートを導出します。ルートごとに、使える設定と能力の表が決まります。
 iOS には、Simulator、実機、WebDriver の接続先という別々のルートがあります。Android のルートは
 `android` の 1 つで、エミュレータと実機を区別しません。
 
@@ -30,7 +30,7 @@ iOS には、Simulator、実機、WebDriver の接続先という別々のルー
 | `kind: any` の追加 | iOS と Android のターゲットは、仮想端末と実機のどちらでも実行できます。 |
 
 分割に合わせて、種類を指定する新しいキー `runsOn.android.kind` を加えます。サーバーは、その種類の端末を持つ worker にジョブを渡します。
-`any` のターゲットでは、Bajutsu が[シナリオ](../../docs/ja/glossary.md#scenario-authoring)全体を実行できる種類の中から選びます。
+`any` のターゲットでは、Bajutsu が[シナリオ](../../docs/reference/glossary.md)全体を実行できる種類の中から選びます。
 
 `any` は config の値であり、ルートではありません。どの実行も、具体的なルートの 1 つに乗ります。
 
@@ -232,7 +232,7 @@ iOS と Android の全ジョブがキューに残るためです。
 - [x] 単位 3：`any` の候補の選択
 - [x] 単位 4：振り分けのトークン
 - [x] 単位 5：Worker の宣言と検出
-- [ ] 単位 6：文書とデモ
+- [x] 単位 6：文書とデモ
 
 ログは次のとおりです。
 
@@ -253,9 +253,11 @@ iOS と Android の全ジョブがキューに残るためです。
 
 2026-12-06：単位 4 を実装しました（[#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772)）。iOS と Android のジョブはすべて `route:<ルート名>` を必要とします。capability と setting を使わないシナリオも同じです。`kind` がリストのジョブは、挙げたルートすべてのトークンを必要とします。`kind: any` のジョブは、シナリオとターゲットの組ごとに `routeset:` トークンを 1 つ必要とします。このトークンは候補のルートごとにトークンの集合を丸ごと並べ、ワーカーはそのうち 1 つの集合のトークンをすべて持てば満たします。そのため、一方のルートの capability と他方のルートの setting が組み合わさることはありません。iOS の集合には、その種類のファミリーのトークンが入ります。fan-out のジョブは `kind:` を加え、実機の集合は `runner:resolve` を加えます。`runner:resolve` を広告するのは、実機の iPhone を見つけたローカルのワーカーだけで、Device Farm のワーカーは広告しません。そのため、`any` のジョブはローカルのワーカーに届きます。Device Farm のワーカーは `route:android-device` と `route:ios-device` を広告します。サーバーは `route:` の要求を外さず、リース受け取り時の再確認もこのトークンを読みます。起動時には、`cap:android:` か `setting:android:` のトークンを待つキュー内のジョブを、アップグレードを名指しするメッセージで失敗させます。ターゲットがデフォルトの `emulator` のままの run-set ジョブは、Device Farm のワーカーに届かなくなりました。そのようなターゲットには `kind: device` を加えてください。既知の制限が 2 つあります。シナリオのテキストがないジョブは、プラットフォームとホストだけで振り分けられ、`kind: any` のジョブはファミリーのトークンも持ちません。1 つのデバイスグループのメンバーは、共通の種類ではなく、それぞれ自分のルートの集合を選びます。
 
+2026-12-07：単位 6 を実装しました（[#2806](https://github.com/bajutsu-e2e/bajutsu/pull/2806)）。日英両方のページに、次の内容を反映しました。2 つの Android ルート、`runsOn.android.kind`、`kind: any` の説明です。さらに、古い宣言を判定する規則、ルートのトークンも反映しました。ワーカーのデバイス読み取りと、アップグレードの順序も同様です。`record`、`crawl`、`repl` の `--kind` のヘルプには、`any` の挙動を加えました。デモの設定は変更していません。Device Farm の設定はすでに `kind: device` を宣言していて、ほかの Android のターゲットはエミュレーターで動くからです。上記の既知の制限は、残ったままです。
+
 ## 参考
 
 - `bajutsu/common/capability/settings_support.py`：ルートごとの設定の表。
 - `bajutsu/common/capability/route_tokens.py`：ルートごとのトークン。
 - `bajutsu/common/devices/facts.py`：種類のフィルタが読む端末情報。
-- [セルフホスト](../../docs/ja/self-hosting.md)：サーバーがジョブを振り分ける仕組み。
+- [セルフホスト](../../docs/guides/self-hosting/server.md)：サーバーがジョブを振り分ける仕組み。

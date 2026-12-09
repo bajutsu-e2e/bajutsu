@@ -62,6 +62,11 @@ class ActuationLog:
         if self._records:
             self._records[-1] = replace(self._records[-1], accepted=accepted)
 
+    def judge(self, delivery: str) -> None:
+        """Stamp the most recent record with whether its touch reached the app (BE-0462)."""
+        if self._records:
+            self._records[-1] = replace(self._records[-1], delivery=delivery)
+
     def drain(self) -> Drained:
         """Everything recorded since the last drain, oldest first, emptying the log."""
         out = Drained(records=list(self._records), dropped=self._dropped)

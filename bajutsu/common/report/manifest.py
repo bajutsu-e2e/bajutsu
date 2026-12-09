@@ -6,7 +6,7 @@ import hashlib
 import json
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
@@ -138,7 +138,19 @@ def _run_backend(results: list[RunResult]) -> str:
 # v25 (BE-0532): a web target that configures `subject.version` records `app.version` (and
 # `appSource.commit`) under `provenance.targets.<name>`, with the same null-and-`unavailable` gap
 # convention as v19.
-SCHEMA_VERSION = 25
+# v26 (BE-0529): a scenario carries "injected_contexts" — per web target, the names of the cookies
+#   its context block injected and whether a storage-state file seeded it, never a value. Absent on
+#   an older run, which a reader treats as nothing injected.
+# v27 (BE-0462): an actuation may carry "delivery" — whether its touch reached the app, from the iOS
+#   Simulator's log — and an alert record "unconfirmed", when every touch made for it was dropped.
+#   Absent on every older run, which a reader treats as unchecked.
+# v28 (BE-0566): a `while` step carries "while_runs" — how many times its body ran — and
+# "while_checks", the result of every condition check in order. Evidence only. Absent on older runs
+# and null / empty on every other step, which a reader treats as none.
+# v29 (BE-0531): a run started by `run --rerun-failed` records "rerunOf", the run it reran, and
+# "notFound", the cells of that run the current suite could not match. Both are absent on every
+# other run, and a rerun's `ok` is false while "notFound" or "notApplicable" is non-empty.
+SCHEMA_VERSION = 29
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -298,6 +310,55 @@ def run_provenance(
     return prov
 
 
+@dataclass(frozen=True)
+class RerunRecord:
+    """What a `run --rerun-failed` run records about the run it reran (BE-0531).
+
+    `not_found` holds one record per cell of the earlier run that no current scenario matched, each
+    a flat mapping of `scenario` and, where the cell had one, `engine` or `coordinates`.
+    """
+
+    of: str
+    not_found: tuple[Mapping[str, str], ...] = ()
+
+
+def run_ok(
+    results: Sequence[RunResult],
+    not_applicable: Sequence[Mapping[str, str]] = (),
+    rerun: RerunRecord | None = None,
+) -> bool:
+    """The run's verdict: every result passed, and the run left nothing it was asked to run unrun.
+
+    An ordinary run with passing results and a `notApplicable` record is `ok` (BE-0452), but a run
+    with nothing else executed nothing. A rerun is stricter: a cell it could not find, or one no
+    device took, is a cell it was asked to confirm and did not, so either fails the run. One
+    definition serves the manifest, the report, and the exit code, so they cannot disagree.
+    """
+    passed = all(r.ok for r in results)
+    if rerun is not None:
+        return passed and bool(results) and not rerun.not_found and not not_applicable
+    return passed and bool(results or not not_applicable)
+
+
+NOT_FOUND_MESSAGE = "not found in the current suite, so it did not run"
+
+
+def is_rerun(manifest: Mapping[str, object]) -> bool:
+    """Whether *manifest* is a `run --rerun-failed` run, which history views skip by default.
+
+    A deliberate rerun after an environment repair reads as a verdict flip, which would raise the
+    flakiness score of a scenario that did not change (BE-0531).
+    """
+    return bool(manifest.get("rerunOf"))
+
+
+def not_found_name(record: Mapping[str, str]) -> str:
+    """The test name a not-found record takes: the scenario, then its engine or coordinates."""
+    return _junit_name(
+        record.get("scenario", ""), record.get("engine") or record.get("coordinates", "")
+    )
+
+
 def manifest_dict(
     run_id: str,
     results: list[RunResult],
@@ -307,6 +368,8 @@ def manifest_dict(
     target: str | None = None,
     label: str | None = None,
     not_applicable: list[dict[str, str]] | None = None,
+    request_headers: list[dict[str, object]] | None = None,
+    rerun: RerunRecord | None = None,
 ) -> dict[str, object]:
     """Build the manifest — the run's canonical, versioned render model (BE-0068).
 
@@ -325,12 +388,15 @@ def manifest_dict(
     opaque operator free-text: never parsed, never matched against config, never authorized on.
     `not_applicable` lists the runs no available device fell in an open `runsOn` range for
     (BE-0452); they are neither passes nor failures, but a run with nothing else is not `ok`, so an
-    invocation that executed nothing never reports green.
+    invocation that executed nothing never reports green. `request_headers` names each header the
+    run injected into web requests and its scope, never a value (BE-0565). `rerun` is set for a
+    `run --rerun-failed` run (BE-0531): it adds `rerunOf` and `notFound`, and `run_ok` fails the run
+    while either `notFound` or `notApplicable` holds a record.
     """
     manifest: dict[str, object] = {
         "schemaVersion": SCHEMA_VERSION,
         "runId": run_id,
-        "ok": all(r.ok for r in results) and bool(results or not not_applicable),
+        "ok": run_ok(results, not_applicable or (), rerun),
         "backend": _run_backend(results),
         "sourceName": source_name,
         "scenarios": [_scenario_dict(r) for r in results],
@@ -341,6 +407,8 @@ def manifest_dict(
         manifest["label"] = label
     if provenance:
         manifest["provenance"] = provenance
+    if request_headers:
+        manifest["requestHeaders"] = request_headers
     # The engine x scenario matrix for a `--browsers` run (BE-0076), a pure aggregation of the
     # per-engine verdicts already in `scenarios`. Omitted for a single-engine / iOS run, which keeps
     # the v1 shape; `ok` above already aggregates every engine x scenario verdict (all-must-pass).
@@ -348,6 +416,10 @@ def manifest_dict(
         manifest["matrix"] = matrix
     if not_applicable:
         manifest["notApplicable"] = not_applicable
+    if rerun is not None:
+        manifest["rerunOf"] = rerun.of
+        if rerun.not_found:
+            manifest["notFound"] = [dict(record) for record in rerun.not_found]
     if (grid := run_matrix(results, not_applicable or ())) is not None:
         manifest["runMatrix"] = grid
     return manifest
@@ -388,6 +460,9 @@ def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
     skipped = manifest.get("notApplicable")
     if isinstance(skipped, list) and skipped:
         summary["notApplicable"] = len(skipped)
+    missing = manifest.get("notFound")
+    if isinstance(missing, list) and missing:
+        summary["notFound"] = len(missing)
     if versions := stamped_app_versions(manifest):
         summary["appVersions"] = versions
     return summary
@@ -495,7 +570,11 @@ def not_applicable_name(record: Mapping[str, str]) -> str:
     return _junit_name(record.get("scenario", ""), record.get("coordinates", ""))
 
 
-def junit_xml(results: list[RunResult], not_applicable: Sequence[Mapping[str, str]] = ()) -> str:
+def junit_xml(
+    results: list[RunResult],
+    not_applicable: Sequence[Mapping[str, str]] = (),
+    rerun: RerunRecord | None = None,
+) -> str:
     """One testcase per scenario; a failing scenario gets a <failure>.
 
     On a `--browsers` cross-engine run each result carries its `engine`, so the case is keyed by it
@@ -506,31 +585,40 @@ def junit_xml(results: list[RunResult], not_applicable: Sequence[Mapping[str, st
     Each not-applicable record (BE-0452) is a `<skipped>` case: JUnit's own word for a test that
     neither passed nor failed, so CI counts it apart. The suite's `skipped` count appears only
     when there is one, so a run no condition formed keeps its exact shape.
+
+    A rerun (BE-0531) has no such word for what it could not confirm: each cell it did not find, and
+    each one no device took, is a `<failure>` case, so the file agrees with the run's verdict.
     """
-    failures = sum(0 if r.ok else 1 for r in results)
+    not_found = rerun.not_found if rerun is not None else ()
+    skipped = () if rerun is not None else not_applicable
+    failures = sum(0 if r.ok else 1 for r in results) + len(not_found)
+    if rerun is not None:
+        failures += len(not_applicable)
     suite = ET.Element(
         "testsuite",
         name="bajutsu",
-        tests=str(len(results) + len(not_applicable)),
+        tests=str(len(results) + len(not_applicable) + len(not_found)),
         failures=str(failures),
     )
-    if not_applicable:
-        suite.set("skipped", str(len(not_applicable)))
+    if skipped:
+        suite.set("skipped", str(len(skipped)))
     for r in results:
         classname = f"bajutsu.{r.engine}" if r.engine else "bajutsu"
         case = ET.SubElement(
             suite, "testcase", name=_junit_name(r.scenario, r.coordinates), classname=classname
         )
-        if r.ignored_settings:
-            # JUnit has no field for a setting the run went without, so it rides a property CI
-            # tooling can read without the manifest (BE-0467); the verdict never reads it.
+        # JUnit has no field for a setting the run went without (BE-0467) or a sign-in it started
+        # with (BE-0529), so each rides a property CI tooling can read without the manifest; the
+        # verdict never reads them.
+        disclosed: list[tuple[str, list[object]]] = [
+            ("bajutsu.ignoredSettings", [asdict(g) for g in r.ignored_settings]),
+            ("bajutsu.injectedContexts", [asdict(c) for c in r.injected_contexts]),
+        ]
+        if any(entries for _, entries in disclosed):
             props = ET.SubElement(case, "properties")
-            ET.SubElement(
-                props,
-                "property",
-                name="bajutsu.ignoredSettings",
-                value=json.dumps([asdict(g) for g in r.ignored_settings]),
-            )
+            for name, entries in disclosed:
+                if entries:
+                    ET.SubElement(props, "property", name=name, value=json.dumps(entries))
         if not r.ok:
             failure = ET.SubElement(case, "failure", message=r.failure or "failed")
             failure.text = _details(r)
@@ -538,5 +626,9 @@ def junit_xml(results: list[RunResult], not_applicable: Sequence[Mapping[str, st
         case = ET.SubElement(
             suite, "testcase", name=not_applicable_name(record), classname="bajutsu"
         )
-        ET.SubElement(case, "skipped", message=f"not applicable: {record.get('reason', '')}")
+        message = f"not applicable: {record.get('reason', '')}"
+        ET.SubElement(case, "failure" if rerun is not None else "skipped", message=message)
+    for record in not_found:
+        case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
+        ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
     return ET.tostring(suite, encoding="unicode")

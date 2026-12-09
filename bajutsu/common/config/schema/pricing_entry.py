@@ -14,7 +14,15 @@ class PricingEntry(_Model):
     not price cache separately, so an entry may name only `input` / `output`.
     """
 
-    input: float
-    output: float
-    cache_write: float = Field(default=0.0, alias="cacheWrite")
-    cache_read: float = Field(default=0.0, alias="cacheRead")
+    input: float = Field(description="USD per million input tokens.")
+    output: float = Field(description="USD per million output tokens.")
+    cache_write: float = Field(
+        default=0.0,
+        alias="cacheWrite",
+        description="USD per million cache-write tokens; 0 when the provider prices no cache separately.",
+    )
+    cache_read: float = Field(
+        default=0.0,
+        alias="cacheRead",
+        description="USD per million cache-read tokens; 0 when the provider prices no cache separately.",
+    )

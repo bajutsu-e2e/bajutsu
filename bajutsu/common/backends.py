@@ -10,7 +10,7 @@ not `IMPLEMENTED`, e.g. a future Flutter bridge) can still be requested; it fail
 "not implemented yet" instead of a generic error. Unknown tokens are skipped (forward-compat: an
 older build can run a config that lists a future backend).
 
-See `docs/vision.md` for the per-platform actuator/environment/id design.
+See `docs/reference/platform-support.md` for the per-platform actuator/environment/id design.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
         RenderGridFn,
         TypeFn,
     )
-    from bajutsu.common.drivers.xcuitest import UrlSchemeSource
+    from bajutsu.common.drivers.xcuitest import TouchVerdictSource, UrlSchemeSource
     from bajutsu.common.drivers.zorder import ZOrderSource
     from bajutsu.common.scenario import Scenario
 
@@ -162,7 +162,7 @@ def select_actuator(
     if planned:
         raise RuntimeError(
             f"backend(s) {planned} are recognized but not implemented yet "
-            f"(see docs/vision.md); requested {backends}"
+            f"(see docs/reference/platform-support.md); requested {backends}"
         )
     raise RuntimeError(f"no available actuator among {actuators} (requested {backends})")
 
@@ -247,7 +247,7 @@ def capabilities_for(actuator: str) -> frozenset[str]:
         return AdbDriver.CAPABILITIES
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(
-            f"backend {actuator!r} is planned but not implemented yet (see docs/vision.md)"
+            f"backend {actuator!r} is planned but not implemented yet (see docs/reference/platform-support.md)"
         )
     raise ValueError(f"unknown backend: {actuator!r}")
 
@@ -612,6 +612,7 @@ def make_driver(
     launched_at: Callable[[], tuple[float, str] | None] | None = None,
     zorder: ZOrderSource | None = None,
     url_schemes: UrlSchemeSource | None = None,
+    touch_monitor: TouchVerdictSource | None = None,
 ) -> base.Driver:
     """Construct the driver for an actuator, wiring up its backend-specific arguments.
 
@@ -685,6 +686,7 @@ def make_driver(
             is_real_device=is_real_device,
             zorder=zorder,
             url_schemes=url_schemes,
+            touch_monitor=touch_monitor,
         )
     if actuator == "playwright":
         # Lazy: keep Playwright (a heavy optional dep) off the default import path.
@@ -705,7 +707,7 @@ def make_driver(
         )
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(
-            f"backend {actuator!r} is planned but not implemented yet (see docs/vision.md)"
+            f"backend {actuator!r} is planned but not implemented yet (see docs/reference/platform-support.md)"
         )
     raise ValueError(f"unknown backend: {actuator!r}")
 

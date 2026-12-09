@@ -33,11 +33,23 @@ class MultipartPart(_Model):
     a file part with no ``contentType`` is sent as `application/octet-stream`.
     """
 
-    name: str
-    value: str | None = None
-    file: str | None = None
-    filename: str | None = None
-    content_type: str | None = Field(default=None, alias="contentType")
+    name: str = Field(description="Form field name of the part.")
+    value: str | None = Field(
+        default=None, description="Text content of the part; exclusive with `file`."
+    )
+    file: str | None = Field(
+        default=None,
+        description="Fixture file sent as the part, resolved against the file that holds the step; exclusive with `value`.",
+    )
+    filename: str | None = Field(
+        default=None,
+        description="File name sent for a file part; the fixture's base name when omitted.",
+    )
+    content_type: str | None = Field(
+        default=None,
+        alias="contentType",
+        description="Content type of a file part; `application/octet-stream` when omitted.",
+    )
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
     _resolved: Path | None = PrivateAttr(default=None)
 
@@ -83,27 +95,73 @@ class HttpRequest(_Model):
     `events.json`, and ``saveEventData`` stores one event's `data` in a variable.
     """
 
-    method: str = "GET"
-    url: str
-    headers: dict[str, str] | None = None
-    body: str | None = None
-    body_file: str | None = Field(default=None, alias="bodyFile")
-    multipart: list[MultipartPart] | None = None
-    status: _Status | Annotated[list[_Status], Field(min_length=1)] | None = None
-    timeout: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    method: str = Field(default="GET", description="HTTP method; written exactly as sent.")
+    url: str = Field(description="URL to request.")
+    headers: dict[str, str] | None = Field(default=None, description="Request headers, by name.")
+    body: str | None = Field(default=None, description="Request body sent as UTF-8 text.")
+    body_file: str | None = Field(
+        default=None,
+        alias="bodyFile",
+        description="Fixture file whose bytes are sent unchanged as the body.",
+    )
+    multipart: list[MultipartPart] | None = Field(
+        default=None, description="Form of text and file parts sent as the body."
+    )
+    status: _Status | Annotated[list[_Status], Field(min_length=1)] | None = Field(
+        default=None,
+        description="Acceptable response status, one code or a list; a status outside it fails the step.",
+    )
+    timeout: float | None = Field(
+        default=None,
+        gt=0,
+        allow_inf_nan=False,
+        description="Seconds to repeat the request until the response satisfies `status` or `until`; GET or HEAD only.",
+    )
     # The body wait of BE-0534: `until` / `failOn` conditions, the pause between attempts, and the
     # time one request may take.
-    until: HttpCondition | None = None
-    fail_on: HttpCondition | None = Field(default=None, alias="failOn")
-    interval: float | None = Field(default=None, ge=0.5, le=60, allow_inf_nan=False)
-    request_timeout: float | None = Field(
-        default=None, ge=1, le=300, allow_inf_nan=False, alias="requestTimeout"
+    until: HttpCondition | None = Field(
+        default=None, description="Body condition that ends the repeat."
     )
-    save_body: str | None = Field(default=None, alias="saveBody")
-    save_status: str | None = Field(default=None, alias="saveStatus")
-    stream: HttpStream | None = None
-    save_events: str | None = Field(default=None, min_length=1, alias="saveEvents")
-    save_event_data: SaveEventData | None = Field(default=None, alias="saveEventData")
+    fail_on: HttpCondition | None = Field(
+        default=None, alias="failOn", description="Body condition that fails the step at once."
+    )
+    interval: float | None = Field(
+        default=None,
+        ge=0.5,
+        le=60,
+        allow_inf_nan=False,
+        description="Seconds between attempts, from 0.5 to 60.",
+    )
+    request_timeout: float | None = Field(
+        default=None,
+        ge=1,
+        le=300,
+        allow_inf_nan=False,
+        alias="requestTimeout",
+        description="Seconds one request may take, from 1 to 300.",
+    )
+    save_body: str | None = Field(
+        default=None, alias="saveBody", description="Variable that receives the response body text."
+    )
+    save_status: str | None = Field(
+        default=None,
+        alias="saveStatus",
+        description="Variable that receives the response status as decimal text.",
+    )
+    stream: HttpStream | None = Field(
+        default=None, description="Read the response as a stream of events instead of one body."
+    )
+    save_events: str | None = Field(
+        default=None,
+        min_length=1,
+        alias="saveEvents",
+        description="Name under which the parsed events are kept for the `streamEvents` assertion and the run's `events.json`.",
+    )
+    save_event_data: SaveEventData | None = Field(
+        default=None,
+        alias="saveEventData",
+        description="Stores the `data` of one matching event in a variable.",
+    )
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
     _resolved_body_file: Path | None = PrivateAttr(default=None)
 

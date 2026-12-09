@@ -13,7 +13,7 @@ from bajutsu.common.config import Effective, WebConfig, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
 from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
 from bajutsu.common.platform_lifecycle.environments.web import _resolved_context
-from bajutsu.common.runner.web_context_tokens import resolve_context_tokens
+from bajutsu.common.runner.web_context_tokens import context_hook_names, resolve_context_tokens
 from bajutsu.common.scenario import Scenario, load_scenarios
 from bajutsu.common.scenario.models.web_context import WebContext, WebCookie, merge_web_context
 
@@ -155,6 +155,17 @@ def test_tokens_resolve_into_copies_and_leave_the_originals() -> None:
 def test_no_bindings_returns_the_inputs_untouched() -> None:
     eff, sc = _eff(), _scenario()
     assert resolve_context_tokens(eff, sc, None) == (eff, sc)
+
+
+def test_context_hook_names_gathers_both_levels_and_drops_a_target_scope() -> None:
+    eff = _eff("{cookies: [{name: s, value: '${hooks.login.token}'}]}")
+    scoped = _scenario("context: {cookies: [{name: t, value: '${hooks.web:auth.sso.token}'}]}")
+    assert context_hook_names([eff], [scoped]) == {"login", "auth.sso"}
+
+
+def test_context_hook_names_is_empty_without_hook_tokens() -> None:
+    eff = _eff("{cookies: [{name: s, value: '${secrets.tok}'}]}")
+    assert context_hook_names([eff, _eff()], [_scenario()]) == frozenset()
 
 
 # --- storageState path ---
@@ -350,11 +361,13 @@ def test_rebasing_a_web_target_without_a_storage_state_changes_nothing(tmp_path:
     assert ctx is not None and ctx.storage_state is None
 
 
-def test_a_storage_state_path_cannot_hold_a_token() -> None:
-    # A token substituted after the path was confined could point outside the suite, so a literal only.
-    with pytest.raises(ValidationError, match="literal path"):
-        WebContext(storageState="${hooks.auth.state}")
-    with pytest.raises(ValidationError, match="literal path"):
+def test_a_storage_state_path_holds_no_token_but_a_hooks_one() -> None:
+    # A literal path is confined before substitution, so only a hooks token, confined after, passes.
+    for path in ("${secrets.p}", "${hooks.auth.dir}/${row.name}.json", "${hooks.auth.dir"):
+        with pytest.raises(ValidationError, match="other than"):
+            WebContext(storageState=path)
+    with pytest.raises(ValidationError, match="other than"):
         _scenario("context: {storageState: '${secrets.p}'}")
-    with pytest.raises(ValueError, match="literal path"):
+    with pytest.raises(ValueError, match="other than"):
         _eff("{storageState: '${secrets.p}'}")
+    assert WebContext(storageState="${hooks.auth.state}").storage_state == "${hooks.auth.state}"

@@ -1366,6 +1366,33 @@ def test_codegen_rejects_a_multi_target_scenario(tmp_path: Path) -> None:
     assert "cross-target" in r.output
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["steps:\n  - tap: { id: ok, bogus: 1 }\n", "steps:\n  - tap: { id: ok\n"],
+    ids=["schema", "yaml-syntax"],
+)
+def test_codegen_reports_an_invalid_scenario_without_a_traceback(tmp_path: Path, text: str) -> None:
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        (
+            "targets:\n"
+            "  demo:\n"
+            "    platform: ios\n"
+            "    subject:\n"
+            "      id: com.example.demo\n"
+            "      idNamespaces: [home]\n"
+        ),
+        encoding="utf-8",
+    )
+    scn = tmp_path / "bad.yaml"
+    scn.write_text(text, encoding="utf-8")
+    r = invoke(runner, app, ["codegen", str(scn), "--target", "demo", "--config", str(cfg)])
+    assert r.exit_code == 2
+    assert "failed to load scenario" in r.output
+    assert "Traceback" not in r.output
+    assert r.exception is None or isinstance(r.exception, SystemExit)
+
+
 def _web_eff(browser: str) -> Effective:
     cfg = load_config(
         "targets:\n"
@@ -1591,7 +1618,6 @@ def test_doctor_web_target_requires_base_url() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1616,7 +1642,6 @@ def test_doctor_non_web_target_on_playwright_exits_cleanly() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1640,7 +1665,6 @@ def test_doctor_xcuitest_uses_a_short_lived_runner_for_screen_query(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1706,7 +1730,6 @@ def test_xcuitest_runner_summary_reports_the_resolved_source(tmp_path: Path) -> 
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1793,7 +1816,6 @@ def test_xcuitest_runner_summary_warns_on_a_bundled_toolchain_mismatch(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1817,7 +1839,6 @@ def _bundled_tier_eff() -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1826,7 +1847,7 @@ def _bundled_tier_eff() -> Effective:
 def test_xcuitest_runner_summary_warns_when_the_bundle_is_stale(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # docs/specs/xcuitest-bundled-runner-auto-refresh.md step 7: a dev checkout whose staged bundle
+    # A dev checkout whose staged bundle
     # no longer matches BajutsuKit's own source gets a note that it will rebuild on the next run —
     # without doctor rebuilding it itself.
     from bajutsu.cli.commands import doctor

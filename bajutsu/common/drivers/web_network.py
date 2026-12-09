@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 
 from bajutsu.common.assertions import match_request
 from bajutsu.common.evidence.network import NetworkExchange, ScreenTransition
+from bajutsu.common.evidence.redaction import PLACEHOLDER
 
 if TYPE_CHECKING:
     from bajutsu.common.scenario.models.assertions import RequestMatch
@@ -45,11 +46,14 @@ class WebNetworkCollector:
         mocks: list[Mock] | None = None,
         now: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        injected: Callable[[str, str], list[str]] | None = None,
     ) -> None:
         self._items: list[tuple[NetworkExchange, float]] = []
         self._now = now
         self._sleep = sleep
         self._mocks = mocks or []
+        # The header names the driver added to a request, by method and address (BE-0565).
+        self._injected = injected
         # Requests fulfilled from a mock, by identity, so `requestfinished` records them as mocked.
         self._mocked: set[int] = set()
         page.on("requestfinished", self._on_finished)
@@ -98,12 +102,22 @@ class WebNetworkCollector:
                 "request.response() unavailable (target closing?): %s", exc, exc_info=True
             )
             return
+        mocked = id(request) in self._mocked
+        fields = _request_fields(request)
+        # A mocked request never left the browser, so it carries nothing Bajutsu added.
+        names = self._injected(request.method, request.url) if self._injected and not mocked else []
+        if names:
+            fields["requestHeaders"] = {
+                **fields["requestHeaders"],
+                **dict.fromkeys(names, PLACEHOLDER),
+            }
+            fields["injectedHeaders"] = names
         exchange = NetworkExchange(
-            **_request_fields(request),
+            **fields,
             status=response.status if response is not None else None,
             responseHeaders=dict(response.headers or {}) if response is not None else {},
             responseBody=_body(response),
-            mocked=id(request) in self._mocked,
+            mocked=mocked,
         )
         self._items.append((exchange, self._now()))
 
@@ -131,21 +145,10 @@ def _mock_matches(probe: NetworkExchange, match: RequestMatch) -> bool:
 
     `status` / `count` don't apply to mock matching (the iOS BajutsuKit matcher ignores them), so
     they are stripped first — otherwise a mock with `status` set would never match here (the probe
-    has no status yet) and behave differently than on iOS. A matcher left with no request-side
-    criterion would match every request, so it is treated as no-match instead.
+    has no status yet) and behave differently than on iOS. The loader refuses a mock `match` with
+    no request-side criterion (`Mock`), so one that would match every request never reaches here.
     """
     request_side = match.model_copy(update={"status": None, "count": None})
-    if not any(
-        (
-            request_side.method,
-            request_side.url,
-            request_side.url_matches,
-            request_side.path,
-            request_side.path_matches,
-            request_side.body_matches,
-        )
-    ):
-        return False
     return match_request(probe, request_side)
 
 

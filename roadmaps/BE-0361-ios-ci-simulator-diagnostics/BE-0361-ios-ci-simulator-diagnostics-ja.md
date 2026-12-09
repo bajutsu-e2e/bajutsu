@@ -174,8 +174,8 @@ Simulator を起動する残り1つの macOS ジョブである `codegen` は、
 - [BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery-ja.md)：収集された証拠がその必要性を説明するはずの、試行間のデバイス修復（再起動と置換）
 - [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)：本提案の2つのストールトリガーの片方である `recordVideo` バイト無し警告を持つ、動画アンカー補正
 - [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md)：Simulator レーンの flakiness の履歴
-- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)：Unit 1 が拡張する継ぎ目である `_spawn_runner`
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：Unit 2 の第1トリガーであるクラッシュ宣言を持つチャネル
-- [`bajutsu/evidence/intervals.py`](../../bajutsu/evidence/intervals.py)：Unit 2 の第2トリガーであるバイト無し警告を持つ録画監視
+- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)：Unit 1 が拡張する継ぎ目である `_spawn_runner`
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：Unit 2 の第1トリガーであるクラッシュ宣言を持つチャネル
+- [`bajutsu/evidence/intervals.py`](../../bajutsu/common/evidence/intervals)：Unit 2 の第2トリガーであるバイト無し警告を持つ録画監視
 - [`.github/actions/bajutsu-e2e/action.yml`](../../.github/actions/bajutsu-e2e/action.yml)：Unit 3 が置き換えるクラッシュ診断ステップ
 - [`.github/workflows/ios-e2e.yml`](../../.github/workflows/ios-e2e.yml)：全層にオプトインするジョブ群を持つレーン

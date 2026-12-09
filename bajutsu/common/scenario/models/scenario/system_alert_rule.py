@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.system_alerts import SystemAlertChoice, SystemAlertPrompt
 
@@ -26,5 +28,5 @@ class SystemAlertRule(_Model):
     reaches, and `run` reads it when it resolves these rules.
     """
 
-    prompt: SystemAlertPrompt
-    choice: SystemAlertChoice
+    prompt: SystemAlertPrompt = Field(description="The system prompt this rule answers.")
+    choice: SystemAlertChoice = Field(description="The answer the guard gives to that prompt.")

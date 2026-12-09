@@ -17,7 +17,7 @@
 ## Introduction
 
 This item closes two related gaps in how Bajutsu's coordinate-based device backends observe the screen
-right after a [step](../../docs/glossary.md#scenario-authoring) changes it. The backends are the iOS
+right after a [step](../../docs/reference/glossary.md) changes it. The backends are the iOS
 Simulator over idb and Android over adb.
 
 The first gap concerns reads. The `assert` and `extract` of a step each read the accessibility tree
@@ -25,7 +25,7 @@ once and never retry. An action may mirror its result into the tree a beat late,
 counter reflected into a label or the edited text of a field. The single read can then miss that
 result outright.
 
-The second gap concerns the idb [driver](../../docs/glossary.md#driver-backend-actuator-platform). Its
+The second gap concerns the idb [driver](../../docs/reference/glossary.md). Its
 pre-action settle wait is bounded by a fixed number of polls, not by elapsed time. On a slow or loaded
 machine, it grants far less margin than the matching Android wait.
 
@@ -254,7 +254,7 @@ condition wait in the runner already respects, and it never uses a fixed sleep.
 
 [BE-0245 — Resident UI Automator server for adb reads](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
-[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py),
-[`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/drivers/coordinate_tree.py),
-[`bajutsu/drivers/idb.py`](../../bajutsu/drivers/idb.py),
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)
+[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop),
+[`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py),
+`bajutsu/drivers/idb.py`,
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)

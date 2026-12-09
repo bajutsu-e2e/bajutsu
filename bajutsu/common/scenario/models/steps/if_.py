@@ -17,6 +17,10 @@ class If(_Model):
     otherwise.
     """
 
-    condition: Assertion
-    then: list[Step] = Field(default_factory=list)
-    else_: list[Step] | None = Field(default=None, alias="else")
+    condition: Assertion = Field(description="Assertion read once to choose a branch.")
+    then: list[Step] = Field(
+        default_factory=list, description="Steps run when the condition passes."
+    )
+    else_: list[Step] | None = Field(
+        default=None, alias="else", description="Steps run when the condition does not pass."
+    )

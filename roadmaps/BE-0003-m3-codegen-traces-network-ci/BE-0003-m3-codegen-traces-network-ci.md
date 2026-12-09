@@ -48,4 +48,4 @@ Declarative in-protocol `mocks` superseded the external `mockServer` command. Th
 
 ## References
 
-[codegen.md](../../docs/codegen.md), [ci.md](../../docs/ci.md), `bajutsu/codegen.py`
+[codegen.md](../../docs/guides/codegen.md), [ci.md](../../docs/contributing/gate-and-ci.md), `bajutsu/codegen.py`

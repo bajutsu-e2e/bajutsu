@@ -4,8 +4,8 @@ import XCTest
 
 /// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path
 /// (BE-0381). `APIHandler.operations` is what carries BE-0323 now — no two XCUITest operations may
-/// run, or *re-enter*, at once — and this suite is what keeps guarding it after Unit 5 deletes
-/// `Router` and `RouterConcurrencyTests` together.
+/// run, or *re-enter*, at once — and this suite is what would keep guarding it if
+/// `Router` and `RouterConcurrencyTests` were deleted together.
 ///
 /// The regression it has to catch is an operation that stops routing through the queue, not someone
 /// typing `attributes: .concurrent`. So each case holds one operation on the main thread and then
@@ -24,9 +24,8 @@ import XCTest
 /// `RouterConcurrencyTests`' counterpart assertion passes with `Router.actuationLock` removed
 /// outright.
 ///
-/// Unit 5 swaps the listener onto Hummingbird, which is the one change these assertions are blind to:
-/// they must be re-pointed at whatever serializes there rather than deleted with the `Router`
-/// comparisons.
+/// A listener swap is the one change these assertions are blind to: they would have to be re-pointed
+/// at whatever serializes there.
 final class APIHandlerConcurrencyTests: XCTestCase {
     /// A provider that parks the operation on the main thread until the test releases it, standing in
     /// for the run-loop spin a real `app.snapshot()` or interaction performs while it waits on the app.

@@ -85,9 +85,9 @@ change to keep it loading:
   - The packaged Device Farm config gets its injected environment at `targets.<name>.app.launch.env`.
 - Internal class names such as `IosApp` and `AppCommon` may follow in the same change or later.
   The names are not part of the config surface.
-- [Configuration](../../docs/configuration.md) and its `docs/ja/` mirror, the
-  [CLI](../../docs/cli.md) page, and the [architecture](../../docs/architecture.md) page use
-  `subject` throughout. The [glossary](../../docs/glossary.md) gains an entry for it.
+- [Configuration](../../docs/reference/config.md) and its `docs/ja/` mirror, the
+  [CLI](../../docs/reference/cli.md) page, and the [architecture](../../docs/internals/architecture.md) page use
+  `subject` throughout. The [glossary](../../docs/reference/glossary.md) gains an entry for it.
 
 ### Relation to the other `runsOn` proposals
 
