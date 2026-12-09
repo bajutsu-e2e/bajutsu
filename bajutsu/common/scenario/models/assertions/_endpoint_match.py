@@ -21,17 +21,25 @@ class _EndpointMatch(_Model):
     least one criterion overall.
     """
 
-    method: str | None = None
-    url: str | None = None  # exact full URL (the endpoint)
+    method: str | None = Field(default=None, description="HTTP method the request must use.")
+    url: str | None = Field(default=None, description="Exact full URL the request must have.")
     url_matches: str | None = Field(
-        default=None, alias="urlMatches"
-    )  # regex/substring over the URL
-    path: str | None = None  # exact path (query ignored)
-    path_matches: str | None = Field(default=None, alias="pathMatches")  # regex over path
+        default=None, alias="urlMatches", description="Regex or substring matched against the URL."
+    )
+    path: str | None = Field(default=None, description="Exact URL path, ignoring the query string.")
+    path_matches: str | None = Field(
+        default=None, alias="pathMatches", description="Regex matched against the URL path."
+    )
     # `Any`, not a typed union: a typed `str | bool` value would coerce an unquoted `1` to `True`
     # and hide the mistake the grammar check exists to report.
-    query: dict[str, Any] | None = None
-    body: dict[str, Any] | None = None
+    query: dict[str, Any] | None = Field(
+        default=None,
+        description="Key/value dictionary matched against the URL-decoded query parameters.",
+    )
+    body: dict[str, Any] | None = Field(
+        default=None,
+        description="Key/value dictionary matched against fields of the parsed JSON request body.",
+    )
 
     @model_validator(mode="after")
     def _check_dictionaries(self) -> Self:

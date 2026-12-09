@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
@@ -13,8 +13,8 @@ from bajutsu.common.scenario.models.element_selector import ElementSelector
 class Pinch(_Model):
     """Two-finger magnify. scale > 1 zooms in, 0 < scale < 1 zooms out."""
 
-    sel: ElementSelector
-    scale: float
+    sel: ElementSelector = Field(description="Selector of the element to pinch.")
+    scale: float = Field(description="Scale factor: above 1 zooms in, between 0 and 1 zooms out.")
 
     @model_validator(mode="after")
     def _positive(self) -> Self:

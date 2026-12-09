@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _exactly_one, _Model
 
@@ -22,9 +22,14 @@ class Generate(_Model):
     runs; a step the validator accepted always executes and always succeeds.
     """
 
-    random: RandomValue | None = None
-    datetime: DatetimeValue | None = None
-    into: VarTarget
+    random: RandomValue | None = Field(
+        default=None, description="Generate a random value; exactly one of `random` and `datetime`."
+    )
+    datetime: DatetimeValue | None = Field(
+        default=None,
+        description="Generate the current time as text; exactly one of `random` and `datetime`.",
+    )
+    into: VarTarget = Field(description="Variable that receives the value.")
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:

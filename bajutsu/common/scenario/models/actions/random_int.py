@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -12,8 +12,8 @@ from bajutsu.common.scenario.models._base import _Model
 class RandomInt(_Model):
     """`random: { int: … }` — an integer in the inclusive range `[min, max]`."""
 
-    min: int
-    max: int
+    min: int = Field(description="Lower bound of the inclusive range.")
+    max: int = Field(description="Upper bound of the inclusive range.")
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:

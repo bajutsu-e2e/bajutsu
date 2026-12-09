@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from ._endpoint_match import _EndpointMatch
 from .count_op import CountOp
@@ -20,7 +20,9 @@ class EventMatch(_EndpointMatch):
     or `body` is required, so an event always pins *something*.
     """
 
-    count: CountOp | None = None
+    count: CountOp | None = Field(
+        default=None, description="Expected number of matching events; at least one when omitted."
+    )
 
     @model_validator(mode="after")
     def _has_criterion(self) -> Self:

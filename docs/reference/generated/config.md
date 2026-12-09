@@ -663,71 +663,71 @@ One action plus optional modifiers (capture / name / extract).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tap` | [PointSelector](#pointselector) |  |  |  |
-| `tapPoint` | [TapPoint](#tappoint) |  |  |  |
-| `doubleTap` | [PointSelector](#pointselector) |  |  |  |
-| `longPress` | [LongPress](#longpress) |  |  |  |
-| `type` | [TypeText](#typetext) |  |  |  |
-| `select` | [SelectText](#selecttext) |  |  |  |
-| `clear` | [Clear](#clear) |  |  |  |
-| `delete` | [Delete](#delete) |  |  |  |
-| `copy` | [Copy](#copy) |  |  |  |
-| `paste` | [Paste](#paste) |  |  |  |
-| `press` | [Press](#press) |  |  |  |
-| `selectOption` | [SelectOption](#selectoption) |  |  |  |
-| `selectPhotos` | [SelectPhotos](#selectphotos) |  |  |  |
-| `setPickerValue` | [SetPickerValue](#setpickervalue) |  |  |  |
-| `chooseFiles` | [ChooseFiles](#choosefiles) |  |  |  |
-| `swipe` | [Swipe](#swipe) |  |  |  |
-| `drag` | [Drag](#drag) |  |  |  |
-| `scroll` | [Scroll](#scroll) |  |  |  |
-| `back` | [Back](#back) |  |  |  |
-| `navigate` | [Navigate](#navigate) |  |  |  |
-| `openUrl` | [OpenUrl](#openurl) |  |  |  |
-| `setViewport` | [SetViewport](#setviewport) |  |  |  |
-| `pinch` | [Pinch](#pinch) |  |  |  |
-| `rotate` | [Rotate](#rotate) |  |  |  |
-| `wait` | [Wait](#wait) |  |  |  |
-| `sleep` | [Sleep](#sleep) |  |  |  |
-| `assert` | list of [Assertion](#assertion) |  |  |  |
-| `relaunch` | [Relaunch](#relaunch) |  |  |  |
-| `setLocation` | [SetLocation](#setlocation) |  |  |  |
-| `push` | [Push](#push) |  |  |  |
-| `use` | [Use](#use) |  |  |  |
-| `http` | [HttpRequest](#httprequest) |  |  |  |
-| `websocket` | [Websocket](#websocket) |  |  |  |
-| `totp` | [Totp](#totp) |  |  |  |
-| `otp` | [Otp](#otp) |  |  |  |
-| `generate` | [Generate](#generate) |  |  |  |
-| `eval` | [Eval](#eval) |  |  |  |
-| `parseJson` | [ParseJson](#parsejson) |  |  |  |
-| `email` | [Email](#email) |  |  |  |
-| `clearKeychain` | [ClearKeychain](#clearkeychain) |  |  |  |
-| `clearClipboard` | [ClearClipboard](#clearclipboard) |  |  |  |
-| `setClipboard` | [SetClipboard](#setclipboard) |  |  |  |
-| `setMocks` | list of [Mock](#mock) |  |  |  |
-| `background` | [Background](#background) |  |  |  |
-| `foreground` | [Foreground](#foreground) |  |  |  |
-| `installApp` | [InstallApp](#installapp) |  |  |  |
-| `setPrimaryTarget` | [SetPrimaryTarget](#setprimarytarget) |  |  |  |
-| `overrideStatusBar` | [OverrideStatusBar](#overridestatusbar) |  |  |  |
-| `clearStatusBar` | [ClearStatusBar](#clearstatusbar) |  |  |  |
-| `handleSystemAlert` | [HandleSystemAlert](#handlesystemalert) |  |  |  |
-| `web` | [Web](#web) |  |  |  |
-| `app` | [App](#app) |  |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
-| `manual` | [Manual](#manual) |  |  |  |
-| `if` | [If](#if) |  |  |  |
-| `forEach` | [ForEach](#foreach) |  |  |  |
-| `while` | [While](#while) |  |  |  |
-| `group` | [Group](#group) |  |  |  |
-| `parallel` | [Parallel](#parallel) |  |  |  |
-| `capture` | list of string |  |  |  |
-| `extract` | map of string to [Extract](#extract) |  |  |  |
-| `name` | string |  |  |  |
-| `from` | string |  |  |  |
-| `target` | string |  |  |  |
-| `when` | [HookWhen](#hookwhen) |  |  |  |
+| `tap` | [PointSelector](#pointselector) |  |  | Tap the element the selector resolves to; the selector may carry a `timeout` for the wait. |
+| `tapPoint` | [TapPoint](#tappoint) |  |  | Tap a screen location given by normalized coordinates (0 to 1) rather than a selector. |
+| `doubleTap` | [PointSelector](#pointselector) |  |  | Double-tap the element the selector resolves to. |
+| `longPress` | [LongPress](#longpress) |  |  | Press and hold an element for a duration in seconds. |
+| `type` | [TypeText](#typetext) |  |  | Enter text, optionally into a selector. |
+| `select` | [SelectText](#selecttext) |  |  | Select a field's content before a consuming action such as copy or typing over it. |
+| `clear` | [Clear](#clear) |  |  | Clear the field's entire current content. |
+| `delete` | [Delete](#delete) |  |  | Remove a number of characters from the end of the field. |
+| `copy` | [Copy](#copy) |  |  | Copy the active selection to the clipboard. |
+| `paste` | [Paste](#paste) |  |  | Focus the field, then paste the clipboard into it. |
+| `press` | [Press](#press) |  |  | Send a key from a fixed vocabulary to the focused element a number of times. |
+| `selectOption` | [SelectOption](#selectoption) |  |  | Set a native `<select>` to the option with the given value (web). |
+| `selectPhotos` | [SelectPhotos](#selectphotos) |  |  | Pick one or more images from an open system photo picker grid. |
+| `setPickerValue` | [SetPickerValue](#setpickervalue) |  |  | Move a picker wheel to the row with the given value. |
+| `chooseFiles` | [ChooseFiles](#choosefiles) |  |  | Set the files of a web file input without opening the OS dialog. |
+| `swipe` | [Swipe](#swipe) |  |  | Swipe on an element in a direction, or between two points. |
+| `drag` | [Drag](#drag) |  |  | Drag an element with a real pointer in a direction. |
+| `scroll` | [Scroll](#scroll) |  |  | Scroll a region until the target is on screen, failing at the scroll bound. |
+| `back` | [Back](#back) |  |  | Navigate back one level with the platform's own primitive. |
+| `navigate` | [Navigate](#navigate) |  |  | Load a URL in the current page, resolved against the target's `baseUrl` (web). |
+| `openUrl` | [OpenUrl](#openurl) |  |  | Hand an absolute URL to the OS for the app the driver addresses. |
+| `setViewport` | [SetViewport](#setviewport) |  |  | Resize the page to a width and height in CSS pixels, then wait for the page to report the new size (web). |
+| `pinch` | [Pinch](#pinch) |  |  | Two-finger magnify: a scale above 1 zooms in, between 0 and 1 zooms out. |
+| `rotate` | [Rotate](#rotate) |  |  | Two-finger rotation: a positive angle in radians rotates clockwise. |
+| `wait` | [Wait](#wait) |  |  | Block until a selector appears or a condition holds, bounded by `timeout`; a timeout fails the step, except `until: settled`, which proceeds with the current screen. |
+| `sleep` | [Sleep](#sleep) |  |  | Pause for a capped number of seconds with a mandatory reason; the one fixed pause, listed by the determinism audit. |
+| `assert` | list of [Assertion](#assertion) |  |  | Assertions checked at this point in the run; the step fails when one does not hold. |
+| `relaunch` | [Relaunch](#relaunch) |  |  | Restart the app process, optionally overriding its launch environment and arguments. |
+| `setLocation` | [SetLocation](#setlocation) |  |  | Override the device's GPS location. |
+| `push` | [Push](#push) |  |  | Deliver a simulated push notification to the app under test. |
+| `use` | [Use](#use) |  |  | Expand a reusable component with its params filled in, before the run. |
+| `http` | [HttpRequest](#httprequest) |  |  | Issue an HTTP request, for test-data setup, webhook triggers, or API calls. |
+| `websocket` | [Websocket](#websocket) |  |  | Open a WebSocket, send frames in order, and receive until a frame satisfies a condition. |
+| `totp` | [Totp](#totp) |  |  | Generate an RFC 6238 time-based one-time password into `${vars.*}`, or register a named generator a later `otp` step reads. |
+| `otp` | [Otp](#otp) |  |  | Write the current code of a named TOTP generator into `${vars.*}`. |
+| `generate` | [Generate](#generate) |  |  | Compute a random or current-datetime value into `${vars.*}`. |
+| `eval` | [Eval](#eval) |  |  | Run a list of operations over a string and store the result in `${vars.*}`. |
+| `parseJson` | [ParseJson](#parsejson) |  |  | Read JSON text and copy the values at the given paths into `${vars.*}`. |
+| `email` | [Email](#email) |  |  | Poll a mailbox until a matching message arrives and extract a value into `${vars.*}`. |
+| `clearKeychain` | [ClearKeychain](#clearkeychain) |  |  | Reset the Simulator's keychain. |
+| `clearClipboard` | [ClearClipboard](#clearclipboard) |  |  | Clear the Simulator's pasteboard. |
+| `setClipboard` | [SetClipboard](#setclipboard) |  |  | Seed the device clipboard with text, for paste flows. |
+| `setMocks` | list of [Mock](#mock) |  |  | Replace the app's whole stub table mid-scenario; `[]` removes every stub. |
+| `background` | [Background](#background) |  |  | Send the app to the background, as the Home button does. |
+| `foreground` | [Foreground](#foreground) |  |  | Resume a backgrounded app without terminating it. |
+| `installApp` | [InstallApp](#installapp) |  |  | Install the build of another device-group member onto the device this step runs against. |
+| `setPrimaryTarget` | [SetPrimaryTarget](#setprimarytarget) |  |  | From this step on, a step, `interrupts` entry, or `expect` entry that omits `target` runs on the named target. |
+| `overrideStatusBar` | [OverrideStatusBar](#overridestatusbar) |  |  | Override the Simulator's status bar for deterministic screenshots. |
+| `clearStatusBar` | [ClearStatusBar](#clearstatusbar) |  |  | Remove any status bar overrides. |
+| `handleSystemAlert` | [HandleSystemAlert](#handlesystemalert) |  |  | Tap a button on an OS permission prompt, named either by a label selector or by a covered prompt plus a `grant`/`deny` choice. |
+| `web` | [Web](#web) |  |  | Enter a native WebView and run the inner steps against its DOM. |
+| `app` | [App](#app) |  |  | Activate another app and run the inner steps against its own UI. |
+| `steps` | list of [Step](#step) |  |  | Nested steps that share one `target`, expanded into per-step `target` entries at load time. |
+| `manual` | [Manual](#manual) |  |  | Marker for an operation a human performed during `record`; it fails at `run` time because it has no deterministic equivalent. |
+| `if` | [If](#if) |  |  | Run the `then` steps when a condition holds, otherwise the `else` steps. |
+| `forEach` | [ForEach](#foreach) |  |  | Run the nested steps once per element matching a selector. |
+| `while` | [While](#while) |  |  | Repeat the nested steps while a condition holds, up to a mandatory maximum number of iterations. |
+| `group` | [Group](#group) |  |  | A named run of steps, expanded in place before `run` and folded together in the report. |
+| `parallel` | [Parallel](#parallel) |  |  | `http` steps released together; the step waits until every one has finished. |
+| `capture` | list of string |  |  | Evidence tokens to capture around this step, such as `screenshot.after`. |
+| `extract` | map of string to [Extract](#extract) |  |  | Element properties to capture into runtime variables, keyed by variable name. |
+| `name` | string |  |  | Label shown for the step in the report. |
+| `from` | string |  |  | The natural-language phrase `record` normalized this step from; `run` never reads it. |
+| `target` | string |  |  | Which of the scenario's declared `targets` this step runs against. |
+| `when` | [HookWhen](#hookwhen) |  |  | Condition, decided before the first step from the facts a hook command reads, that makes a `setup` block run; allowed only at the top level of a `setup` list. |
 
 ## CleanupRule
 
@@ -737,9 +737,9 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
-| `when` | [HookWhen](#hookwhen) |  |  |  |
+| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  | The scenario outcome this entry answers: `always`, `success`, or `failure`. |
+| `steps` | list of [Step](#step) |  |  | Teardown steps, which share the scenario's `vars.*`. |
+| `when` | [HookWhen](#hookwhen) |  |  | Runs the rule only where the condition holds, decided before the first step. |
 
 ## Interrupt
 
@@ -749,9 +749,9 @@ A handler for an interstitial screen that can appear at an unpredictable point.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](#assertion) | ✅ |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
-| `target` | string |  |  |  |
+| `condition` | [Assertion](#assertion) | ✅ |  | Assertion, checked against trees the runner already fetched, that detects the screen. |
+| `steps` | list of [Step](#step) |  |  | Steps that clear the screen when the condition matches. |
+| `target` | string |  |  | Which declared target the entry watches; omitted means the primary target. |
 
 ## SystemAlertInterrupt
 
@@ -761,10 +761,10 @@ An operating-system prompt the reactive guard answers, by name.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  |  |
-| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  |  |
-| `pollInterval` | number |  |  |  |
-| `frozenScreenTimeout` | number |  |  |  |
+| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  | Name of the OS prompt this entry answers. |
+| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  | The answer: `grant`, `deny`, or `leave` to answer nothing and turn off the target's answer. |
+| `pollInterval` | number |  |  | Seconds between the guard's SpringBoard checks while a wait is pending. |
+| `frozenScreenTimeout` | number |  |  | Seconds a guarded wait tolerates a frozen screen for a prompt raised into the app's own tree; 0 turns the stop off. |
 
 ## TipKitInterrupt
 
@@ -774,7 +774,7 @@ Apple's TipKit popover: ``dismiss`` clears a blocking tip, ``leave`` keeps it.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  |  |
+| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  | `dismiss` clears a blocking TipKit popover, `leave` keeps it (iOS only). |
 
 ## HookCommand
 
@@ -922,8 +922,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `x` | number | ✅ |  |  |
-| `y` | number | ✅ |  |  |
+| `x` | number | ✅ |  | Horizontal position from 0 to 1. |
+| `y` | number | ✅ |  | Vertical position from 0 to 1. |
 
 ## LongPress
 
@@ -933,8 +933,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [PointSelector](#pointselector) | ✅ |  |  |
-| `duration` | number | ✅ |  |  |
+| `sel` | [PointSelector](#pointselector) | ✅ |  | Selector of the element to press. |
+| `duration` | number | ✅ |  | Seconds to hold the press. |
 
 ## TypeText
 
@@ -944,8 +944,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `text` | string | ✅ |  |  |
-| `into` | [ElementSelector](#elementselector) |  |  |  |
+| `text` | string | ✅ |  | Text to enter. |
+| `into` | [ElementSelector](#elementselector) |  |  | Selector of the field to type into; the focused element when omitted. |
 
 ## SelectText
 
@@ -955,8 +955,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `mode` | `"all"` |  | `"all"` |  |
+| `into` | [ElementSelector](#elementselector) | ✅ |  | Selector of the field to select in. |
+| `mode` | `"all"` |  | `"all"` | What to select; only `all` is supported. |
 
 ## Clear
 
@@ -966,7 +966,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `into` | [ElementSelector](#elementselector) | ✅ |  | Selector of the field whose whole content is cleared. |
 
 ## Delete
 
@@ -976,8 +976,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `count` | integer | ✅ |  |  |
+| `into` | [ElementSelector](#elementselector) | ✅ |  | Selector of the field to delete from. |
+| `count` | integer | ✅ |  | Number of characters removed from the end of the field. |
 
 ## Copy
 
@@ -993,7 +993,7 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `into` | [ElementSelector](#elementselector) | ✅ |  | Selector of the field to focus and paste into. |
 
 ## Press
 
@@ -1003,9 +1003,9 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `key` | `"Enter"` or `"Escape"` or `"Tab"` or `"Space"` or `"Backspace"` or `"Delete"` or `"ArrowUp"` or `"ArrowDown"` or `"ArrowLeft"` or `"ArrowRight"` or `"Home"` or `"End"` or `"PageUp"` or `"PageDown"` | ✅ |  |  |
-| `count` | integer |  | `1` |  |
-| `into` | [ElementSelector](#elementselector) |  |  |  |
+| `key` | `"Enter"` or `"Escape"` or `"Tab"` or `"Space"` or `"Backspace"` or `"Delete"` or `"ArrowUp"` or `"ArrowDown"` or `"ArrowLeft"` or `"ArrowRight"` or `"Home"` or `"End"` or `"PageUp"` or `"PageDown"` | ✅ |  | Key to send, from a fixed vocabulary. |
+| `count` | integer |  | `1` | Number of times the key is sent. |
+| `into` | [ElementSelector](#elementselector) |  |  | Selector tapped first to focus it. |
 
 ## SelectOption
 
@@ -1015,8 +1015,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `option` | string | ✅ |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the `<select>` element. |
+| `option` | string | ✅ |  | Value of the option to choose. |
 
 ## SelectPhotos
 
@@ -1026,8 +1026,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `indices` | list of integer | ✅ |  |  |
-| `timeout` | number | ✅ |  |  |
+| `indices` | list of integer | ✅ |  | Zero-based positions in the picker grid of the images to pick. |
+| `timeout` | number | ✅ |  | Seconds to wait for the picker. |
 
 ## SetPickerValue
 
@@ -1037,8 +1037,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [Selector](#selector) | ✅ |  |  |
-| `value` | string | ✅ |  |  |
+| `sel` | [Selector](#selector) | ✅ |  | Selector of the picker. |
+| `value` | string | ✅ |  | Value of the row to move the wheel to. |
 
 ## ChooseFiles
 
@@ -1048,8 +1048,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `files` | list of string | ✅ |  |  |
+| `into` | [ElementSelector](#elementselector) | ✅ |  | Selector of the file input to fill. |
+| `files` | list of string | ✅ |  | Fixture files to hand to the input, resolved against the file that holds the step. |
 
 ## Swipe
 
@@ -1059,11 +1059,11 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | [ElementSelector](#elementselector) |  |  |  |
-| `direction` | `"up"` or `"down"` or `"left"` or `"right"` |  |  |  |
-| `amount` | number |  |  |  |
-| `from` | [number, number] |  |  |  |
-| `to` | [number, number] |  |  |  |
+| `on` | [ElementSelector](#elementselector) |  |  | Selector of the element to swipe on, with `direction`. |
+| `direction` | `"up"` or `"down"` or `"left"` or `"right"` |  |  | Direction of the finger: `up`, `down`, `left`, or `right`. |
+| `amount` | number |  |  | Distance as a fraction of the screen, above 0 and at most 1; only with `on` and `direction`. |
+| `from` | [number, number] |  |  | Start point of a point-to-point swipe, used with `to`. |
+| `to` | [number, number] |  |  | End point of a point-to-point swipe, used with `from`. |
 
 ## Drag
 
@@ -1073,9 +1073,9 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `direction` | `"up"` or `"down"` or `"left"` or `"right"` | ✅ |  |  |
-| `amount` | number |  |  |  |
+| `on` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element to drag. |
+| `direction` | `"up"` or `"down"` or `"left"` or `"right"` | ✅ |  | Direction of the drag: `up`, `down`, `left`, or `right`. |
+| `amount` | number |  |  | Distance as a fraction of the screen, above 0 and at most 1; a default distance when omitted. |
 
 ## Scroll
 
@@ -1085,11 +1085,11 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `to` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `direction` | `"up"` or `"down"` or `"left"` or `"right"` |  | `"down"` |  |
-| `within` | [ElementSelector](#elementselector) |  |  |  |
-| `amount` | number |  |  |  |
-| `maxScrolls` | integer |  | `15` |  |
+| `to` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element to scroll into view. |
+| `direction` | `"up"` or `"down"` or `"left"` or `"right"` |  | `"down"` | Direction the content scrolls; `down` reveals items below the fold. |
+| `within` | [ElementSelector](#elementselector) |  |  | Scrollable container the gesture is scoped to; the whole screen when omitted. |
+| `amount` | number |  |  | Starting step size as a fraction of the viewport, above 0 and at most 1. |
+| `maxScrolls` | integer |  | `15` | Most scroll steps before the step fails. |
 
 ## Back
 
@@ -1117,9 +1117,9 @@ Type: string
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `width` | integer | ✅ |  |  |
-| `height` | integer | ✅ |  |  |
-| `timeout` | number | ✅ |  |  |
+| `width` | integer | ✅ |  | Page width in CSS pixels. |
+| `height` | integer | ✅ |  | Page height in CSS pixels. |
+| `timeout` | number | ✅ |  | Seconds to wait for the page to report the new size. |
 
 ## Pinch
 
@@ -1129,8 +1129,8 @@ Two-finger magnify.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `scale` | number | ✅ |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element to pinch. |
+| `scale` | number | ✅ |  | Scale factor: above 1 zooms in, between 0 and 1 zooms out. |
 
 ## Rotate
 
@@ -1140,8 +1140,8 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `radians` | number | ✅ |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element to rotate. |
+| `radians` | number | ✅ |  | Rotation angle; a positive angle rotates clockwise. |
 
 ## Wait
 
@@ -1151,9 +1151,9 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `for` | [ElementSelector](#elementselector) |  |  |  |
-| `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  |  |
-| `timeout` | number | ✅ |  |  |
+| `for` | [ElementSelector](#elementselector) |  |  | Selector to wait for until it appears. |
+| `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  | Condition to wait for: `screenChanged`, `settled`, `renderSettled`, a `gone` selector, or a `request` matcher. |
+| `timeout` | number | ✅ |  | Seconds to wait for the condition; a timeout fails the step, except `until: settled`, which passes with the screen as it stands. |
 
 ## Sleep
 
@@ -1163,8 +1163,8 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `seconds` | number | ✅ |  |  |
-| `reason` | string | ✅ |  |  |
+| `seconds` | number | ✅ |  | Seconds to pause, capped. |
+| `reason` | string | ✅ |  | Why a fixed pause is needed; required and shown in the report. |
 
 ## Assertion
 
@@ -1174,25 +1174,25 @@ One machine check.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `exists` | [Exists](#exists) |  |  |  |
-| `value` | [TextMatch](#textmatch) |  |  |  |
-| `label` | [TextMatch](#textmatch) |  |  |  |
-| `count` | [CountMatch](#countmatch) |  |  |  |
-| `enabled` | [ElementSelector](#elementselector) |  |  |  |
-| `disabled` | [ElementSelector](#elementselector) |  |  |  |
-| `selected` | [ElementSelector](#elementselector) |  |  |  |
-| `request` | [RequestMatch](#requestmatch) |  |  |  |
-| `event` | [EventMatch](#eventmatch) |  |  |  |
-| `requestSequence` | list of [RequestMatch](#requestmatch) |  |  |  |
-| `responseSchema` | [ResponseSchemaMatch](#responseschemamatch) |  |  |  |
-| `visual` | [VisualMatch](#visualmatch) |  |  |  |
-| `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  |  |
-| `var` | [VarMatch](#varmatch) |  |  |  |
-| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  |  |
-| `attribute` | [AttributeMatch](#attributematch) |  |  |  |
-| `golden` | [GoldenMatch](#goldenmatch) |  |  |  |
-| `from` | string |  |  |  |
-| `target` | string |  |  |  |
+| `exists` | [Exists](#exists) |  |  | The element the selector names must exist, or not exist with `negate`. |
+| `value` | [TextMatch](#textmatch) |  |  | Checks an element's value text. |
+| `label` | [TextMatch](#textmatch) |  |  | Checks an element's label text. |
+| `count` | [CountMatch](#countmatch) |  |  | Checks how many elements a selector matches. |
+| `enabled` | [ElementSelector](#elementselector) |  |  | The matched element must be enabled. |
+| `disabled` | [ElementSelector](#elementselector) |  |  | The matched element must be disabled. |
+| `selected` | [ElementSelector](#elementselector) |  |  | The matched element must be selected. |
+| `request` | [RequestMatch](#requestmatch) |  |  | A matching network exchange must have been observed. |
+| `event` | [EventMatch](#eventmatch) |  |  | A matching analytics or telemetry event must have been sent. |
+| `requestSequence` | list of [RequestMatch](#requestmatch) |  |  | Matching network exchanges must have been observed in this order. |
+| `responseSchema` | [ResponseSchemaMatch](#responseschemamatch) |  |  | A captured response body must validate against a stored JSON Schema. |
+| `visual` | [VisualMatch](#visualmatch) |  |  | A screenshot must match a baseline image. |
+| `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  | Checks the text the app copied to the pasteboard. |
+| `var` | [VarMatch](#varmatch) |  |  | Checks a variable an earlier step wrote; needs no device or element tree. |
+| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `saveEvents` list holds. |
+| `attribute` | [AttributeMatch](#attributematch) |  |  | Checks a DOM attribute of an element (web only). |
+| `golden` | [GoldenMatch](#goldenmatch) |  |  | The live element tree must match a recorded golden file. |
+| `from` | string |  |  | The natural-language phrase this check was normalized from; `run` never reads it. |
+| `target` | string |  |  | Which declared target this assertion checks; legal only on a top-level `expect` entry. |
 
 ## Relaunch
 
@@ -1202,8 +1202,8 @@ One machine check.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `env` | map of string to string |  |  |  |
-| `args` | list of string |  |  |  |
+| `env` | map of string to string |  |  | Environment variables merged over the launch environment, key by key. |
+| `args` | list of string |  |  | Launch arguments appended to the target's for this launch. |
 
 ## SetLocation
 
@@ -1213,8 +1213,8 @@ Override the device's GPS location.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `lat` | number | ✅ |  |  |
-| `lon` | number | ✅ |  |  |
+| `lat` | number | ✅ |  | Latitude in degrees. |
+| `lon` | number | ✅ |  | Longitude in degrees. |
 
 ## Push
 
@@ -1224,7 +1224,7 @@ Deliver a simulated push notification to the app under test.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `payload` | map | ✅ |  |  |
+| `payload` | map | ✅ |  | Push notification payload carrying an `aps` object, within the payload size limit. |
 
 ## Use
 
@@ -1234,8 +1234,8 @@ Invoke a reusable component, substituting its declared params with `with`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | string | ✅ |  |  |
-| `with` | map of string to string |  |  |  |
+| `component` | string | ✅ |  | Component to invoke: a bare name declared in this file, or a path to a component file. |
+| `with` | map of string to string |  |  | Values for the component's declared params, keyed by param name. |
 
 ## HttpRequest
 
@@ -1245,23 +1245,23 @@ Issue an HTTP request (for test-data setup, webhook triggers, API calls).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `method` | string |  | `"GET"` |  |
-| `url` | string | ✅ |  |  |
-| `headers` | map of string to string |  |  |  |
-| `body` | string |  |  |  |
-| `bodyFile` | string |  |  |  |
-| `multipart` | list of [MultipartPart](#multipartpart) |  |  |  |
-| `status` | integer or list of integer |  |  |  |
-| `timeout` | number |  |  |  |
-| `until` | [HttpCondition](#httpcondition) |  |  |  |
-| `failOn` | [HttpCondition](#httpcondition) |  |  |  |
-| `interval` | number |  |  |  |
-| `requestTimeout` | number |  |  |  |
-| `saveBody` | string |  |  |  |
-| `saveStatus` | string |  |  |  |
-| `stream` | [HttpStream](#httpstream) |  |  |  |
-| `saveEvents` | string |  |  |  |
-| `saveEventData` | [SaveEventData](#saveeventdata) |  |  |  |
+| `method` | string |  | `"GET"` | HTTP method; written exactly as sent. |
+| `url` | string | ✅ |  | URL to request. |
+| `headers` | map of string to string |  |  | Request headers, by name. |
+| `body` | string |  |  | Request body sent as UTF-8 text. |
+| `bodyFile` | string |  |  | Fixture file whose bytes are sent unchanged as the body. |
+| `multipart` | list of [MultipartPart](#multipartpart) |  |  | Form of text and file parts sent as the body. |
+| `status` | integer or list of integer |  |  | Acceptable response status, one code or a list; a status outside it fails the step. |
+| `timeout` | number |  |  | Seconds to repeat the request until the response satisfies `status` or `until`; GET or HEAD only. |
+| `until` | [HttpCondition](#httpcondition) |  |  | Body condition that ends the repeat. |
+| `failOn` | [HttpCondition](#httpcondition) |  |  | Body condition that fails the step at once. |
+| `interval` | number |  |  | Seconds between attempts, from 0.5 to 60. |
+| `requestTimeout` | number |  |  | Seconds one request may take, from 1 to 300. |
+| `saveBody` | string |  |  | Variable that receives the response body text. |
+| `saveStatus` | string |  |  | Variable that receives the response status as decimal text. |
+| `stream` | [HttpStream](#httpstream) |  |  | Read the response as a stream of events instead of one body. |
+| `saveEvents` | string |  |  | Name under which the parsed events are kept for the `streamEvents` assertion and the run's `events.json`. |
+| `saveEventData` | [SaveEventData](#saveeventdata) |  |  | Stores the `data` of one matching event in a variable. |
 
 ## Websocket
 
@@ -1271,13 +1271,13 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `url` | string | ✅ |  |  |
-| `headers` | map of string to string |  |  |  |
-| `send` | list of [WebsocketSend](#websocketsend) |  |  |  |
-| `until` | [WebsocketUntil](#websocketuntil) | ✅ |  |  |
-| `timeout` | number | ✅ |  |  |
-| `saveMessages` | string |  |  |  |
-| `saveMatched` | string |  |  |  |
+| `url` | string | ✅ |  | WebSocket URL to open. |
+| `headers` | map of string to string |  |  | Headers sent on the handshake. |
+| `send` | list of [WebsocketSend](#websocketsend) |  |  | Frames sent in order after the connection opens. |
+| `until` | [WebsocketUntil](#websocketuntil) | ✅ |  | The condition on a received frame that ends the wait. |
+| `timeout` | number | ✅ |  | Seconds to wait before the step fails. |
+| `saveMessages` | string |  |  | Variable that receives every received frame as a JSON array. |
+| `saveMatched` | string |  |  | Variable that receives the matching frame alone. |
 
 ## Totp
 
@@ -1287,10 +1287,10 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `secret` | string | ✅ |  |  |
-| `into` | [VarTarget](#vartarget) |  |  |  |
-| `name` | string |  |  |  |
-| `minRemaining` | integer |  |  |  |
+| `secret` | string | ✅ |  | Shared base32 key, commonly `${secrets.*}`. |
+| `into` | [VarTarget](#vartarget) |  |  | Variable that receives the code; may be omitted when `name` is set. |
+| `name` | string |  |  | Registers the secret as a named generator that an `otp` step can read. |
+| `minRemaining` | integer |  |  | Seconds the current 30-second window must still have; otherwise the run waits for the next window first. |
 
 ## Otp
 
@@ -1300,9 +1300,9 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | ✅ |  |  |
-| `into` | [VarTarget](#vartarget) | ✅ |  |  |
-| `minRemaining` | integer |  |  |  |
+| `from` | string | ✅ |  | Name of a generator an earlier `totp` step registered. |
+| `into` | [VarTarget](#vartarget) | ✅ |  | Variable that receives the code. |
+| `minRemaining` | integer |  |  | Seconds the current 30-second window must still have; otherwise the run waits for the next window first. |
 
 ## Generate
 
@@ -1312,9 +1312,9 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `random` | [RandomValue](#randomvalue) |  |  |  |
-| `datetime` | [DatetimeValue](#datetimevalue) |  |  |  |
-| `into` | [VarTarget](#vartarget) | ✅ |  |  |
+| `random` | [RandomValue](#randomvalue) |  |  | Generate a random value; exactly one of `random` and `datetime`. |
+| `datetime` | [DatetimeValue](#datetimevalue) |  |  | Generate the current time as text; exactly one of `random` and `datetime`. |
+| `into` | [VarTarget](#vartarget) | ✅ |  | Variable that receives the value. |
 
 ## Eval
 
@@ -1324,9 +1324,9 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | ✅ |  |  |
-| `ops` | list of string or map | ✅ |  |  |
-| `into` | [EvalTarget](#evaltarget) | ✅ |  |  |
+| `from` | string | ✅ |  | The string the operations start from. |
+| `ops` | list of string or map | ✅ |  | Operations applied in order, drawn from a fixed vocabulary. |
+| `into` | [EvalTarget](#evaltarget) | ✅ |  | Where the result is stored. |
 
 ## ParseJson
 
@@ -1336,8 +1336,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | ✅ |  |  |
-| `extract` | list of [ParseJsonField](#parsejsonfield) | ✅ |  |  |
+| `from` | string | ✅ |  | JSON text to read. |
+| `extract` | list of [ParseJsonField](#parsejsonfield) | ✅ |  | Values to copy out, each into a variable. |
 
 ## Email
 
@@ -1347,9 +1347,9 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [EmailMatch](#emailmatch) | ✅ |  |  |
-| `extract` | [EmailExtract](#emailextract) | ✅ |  |  |
-| `timeout` | number | ✅ |  |  |
+| `match` | [EmailMatch](#emailmatch) | ✅ |  | Which message to wait for. |
+| `extract` | [EmailExtract](#emailextract) | ✅ |  | The value to pull from the matched message. |
+| `timeout` | number | ✅ |  | Seconds to poll the mailbox before the step fails. |
 
 ## ClearKeychain
 
@@ -1371,7 +1371,7 @@ Seed the device clipboard with text, for paste flows.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `text` | string | ✅ |  |  |
+| `text` | string | ✅ |  | Text placed on the clipboard. |
 
 ## Mock
 
@@ -1404,8 +1404,8 @@ Install the build of the device-group member `from` onto the device the step run
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | ✅ |  |  |
-| `keepData` | boolean |  | `true` |  |
+| `from` | string | ✅ |  | Device-group member whose build is installed. |
+| `keepData` | boolean |  | `true` | Installs over an existing build and keeps its data container; false uninstalls first. |
 
 ## SetPrimaryTarget
 
@@ -1415,7 +1415,7 @@ From this step on, a step, `interrupts` entry, or `expect` entry omitting `targe
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `target` | string | ✅ |  |  |
+| `target` | string | ✅ |  | Name of the target that becomes the primary. |
 
 ## OverrideStatusBar
 
@@ -1425,11 +1425,11 @@ Override the Simulator's status bar for deterministic screenshots.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `time` | string |  |  |  |
-| `batteryLevel` | integer |  |  |  |
-| `batteryState` | string |  |  |  |
-| `cellularBars` | integer |  |  |  |
-| `wifiBars` | integer |  |  |  |
+| `time` | string |  |  | Time text shown in the status bar. |
+| `batteryLevel` | integer |  |  | Battery level percentage shown. |
+| `batteryState` | string |  |  | Battery state shown. |
+| `cellularBars` | integer |  |  | Number of cellular signal bars shown. |
+| `wifiBars` | integer |  |  | Number of Wi-Fi signal bars shown. |
 
 ## ClearStatusBar
 
@@ -1445,10 +1445,10 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [Selector](#selector) |  |  |  |
-| `prompt` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` |  |  |  |
-| `choice` | `"grant"` or `"deny"` |  |  |  |
-| `timeout` | number | ✅ |  |  |
+| `sel` | [Selector](#selector) |  |  | Label-based selector of the prompt button to tap; exclusive with `prompt` and `choice`. |
+| `prompt` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` |  |  | Name of the prompt to answer, with its button resolved from the scenario's locale. |
+| `choice` | `"grant"` or `"deny"` |  |  | The answer to give the named prompt: `grant` or `deny`. |
+| `timeout` | number | ✅ |  | Seconds to wait for the prompt to appear. |
 
 ## Web
 
@@ -1458,8 +1458,8 @@ Enter the web context: resolve a native WebView host, then run inner steps again
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `within` | [Selector](#selector) | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `within` | [Selector](#selector) | ✅ |  | Selector that resolves natively to exactly one WebView host element. |
+| `steps` | list of [Step](#step) | ✅ |  | Steps run against the WebView's normalized DOM. |
 
 ## App
 
@@ -1469,8 +1469,8 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `bundleId` | string | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `bundleId` | string | ✅ |  | Bundle identifier of the app to activate, or its package name on Android. |
+| `steps` | list of [Step](#step) | ✅ |  | Steps run against that app's own UI; control returns to the previously active app afterwards. |
 
 ## Manual
 
@@ -1480,8 +1480,8 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `label` | string | ✅ |  |  |
-| `bypass` | string |  |  |  |
+| `label` | string | ✅ |  | Message the step fails with at `run` time. |
+| `bypass` | string |  |  | The deterministic bridge that would make the step replayable; unset when none exists. |
 
 ## If
 
@@ -1491,9 +1491,9 @@ Conditional execution.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](#assertion) | ✅ |  |  |
-| `then` | list of [Step](#step) |  |  |  |
-| `else` | list of [Step](#step) |  |  |  |
+| `condition` | [Assertion](#assertion) | ✅ |  | Assertion read once to choose a branch. |
+| `then` | list of [Step](#step) |  |  | Steps run when the condition passes. |
+| `else` | list of [Step](#step) |  |  | Steps run when the condition does not pass. |
 
 ## ForEach
 
@@ -1503,9 +1503,9 @@ Iterate over elements matching a selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `as` | string | ✅ |  |  |
-| `steps` | list of [Step](#step) |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector whose matching elements are iterated. |
+| `as` | string | ✅ |  | Variable name that holds each element's identifier, read as `vars.<as>`. |
+| `steps` | list of [Step](#step) |  |  | Steps run once per matching element. |
 
 ## While
 
@@ -1515,9 +1515,9 @@ Repeat ``steps`` while ``condition`` holds, at most ``maxIterations`` times.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](#assertion) | ✅ |  |  |
-| `maxIterations` | integer | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `condition` | [Assertion](#assertion) | ✅ |  | Assertion read fresh before every run of the body. |
+| `maxIterations` | integer | ✅ |  | Maximum number of runs of the body; a condition still true after the last one fails the step. |
+| `steps` | list of [Step](#step) | ✅ |  | Steps repeated while the condition holds. |
 
 ## Group
 
@@ -1527,8 +1527,8 @@ A named run of steps, expanded in place before `run`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `steps` | list of [Step](#step) | ✅ |  |  |
+| `name` | string | ✅ |  | Name the report shows for the folded group. |
+| `steps` | list of [Step](#step) | ✅ |  | The steps in the group. |
 
 ## Parallel
 
@@ -1538,8 +1538,8 @@ A named run of steps, expanded in place before `run`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `steps` | list of [Step](#step) | ✅ |  |  |
-| `statusCounts` | map of string to integer |  |  |  |
+| `steps` | list of [Step](#step) | ✅ |  | The `http` steps released together. |
+| `statusCounts` | map of string to integer |  |  | Expected statuses as a multiset, such as `{201: 1, 409: 1}`; it does not say which request gets which status. |
 
 ## Extract
 
@@ -1549,8 +1549,8 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `prop` | `"value"` or `"label"` or `"identifier"` |  | `"value"` |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element to read. |
+| `prop` | `"value"` or `"label"` or `"identifier"` |  | `"value"` | Which property to read: `value`, `label`, or `identifier`. |
 
 ## HookWhen
 
@@ -1622,7 +1622,7 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `gone` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `gone` | [ElementSelector](#elementselector) | ✅ |  | Selector that must no longer match any element. |
 
 ## WaitRequest
 
@@ -1632,7 +1632,7 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](#requestmatch) | ✅ |  |  |
+| `request` | [RequestMatch](#requestmatch) | ✅ |  | Matcher for the network exchange to wait for. |
 
 ## TextMatch
 
@@ -1642,10 +1642,10 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `equals` | string |  |  |  |
-| `contains` | string |  |  |  |
-| `matches` | string |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element whose text is read. |
+| `equals` | string |  |  | The text must equal this. |
+| `contains` | string |  |  | The text must contain this. |
+| `matches` | string |  |  | Regex the text must match. |
 
 ## CountMatch
 
@@ -1655,10 +1655,10 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `equals` | integer |  |  |  |
-| `atLeast` | integer |  |  |  |
-| `atMost` | integer |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector whose matches are counted. |
+| `equals` | integer |  |  | The number of matches must equal this. |
+| `atLeast` | integer |  |  | The number of matches must be at least this. |
+| `atMost` | integer |  |  | The number of matches must be at most this. |
 
 ## RequestMatch
 
@@ -1668,16 +1668,16 @@ Network-traffic matcher, shared by the `request` assertion and `until: { request
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `method` | string |  |  |  |
-| `url` | string |  |  |  |
-| `urlMatches` | string |  |  |  |
-| `path` | string |  |  |  |
-| `pathMatches` | string |  |  |  |
-| `query` | map |  |  |  |
-| `body` | map |  |  |  |
-| `status` | integer |  |  |  |
-| `bodyMatches` | string |  |  |  |
-| `count` | integer |  |  |  |
+| `method` | string |  |  | HTTP method the request must use. |
+| `url` | string |  |  | Exact full URL the request must have. |
+| `urlMatches` | string |  |  | Regex or substring matched against the URL. |
+| `path` | string |  |  | Exact URL path, ignoring the query string. |
+| `pathMatches` | string |  |  | Regex matched against the URL path. |
+| `query` | map |  |  | Key/value dictionary matched against the URL-decoded query parameters. |
+| `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
+| `status` | integer |  |  | HTTP status code of the matched exchange. |
+| `bodyMatches` | string |  |  | Regex or substring matched against the raw request body. |
+| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for the `request` form of an `until` wait, and ignored inside `requestSequence` and `responseSchema.request`. |
 
 ## EventMatch
 
@@ -1687,14 +1687,14 @@ An analytics / telemetry event the app *sent*.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `method` | string |  |  |  |
-| `url` | string |  |  |  |
-| `urlMatches` | string |  |  |  |
-| `path` | string |  |  |  |
-| `pathMatches` | string |  |  |  |
-| `query` | map |  |  |  |
-| `body` | map |  |  |  |
-| `count` | [CountOp](#countop) |  |  |  |
+| `method` | string |  |  | HTTP method the request must use. |
+| `url` | string |  |  | Exact full URL the request must have. |
+| `urlMatches` | string |  |  | Regex or substring matched against the URL. |
+| `path` | string |  |  | Exact URL path, ignoring the query string. |
+| `pathMatches` | string |  |  | Regex matched against the URL path. |
+| `query` | map |  |  | Key/value dictionary matched against the URL-decoded query parameters. |
+| `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
+| `count` | [CountOp](#countop) |  |  | Expected number of matching events; at least one when omitted. |
 
 ## ResponseSchemaMatch
 
@@ -1704,8 +1704,8 @@ Validate a captured response body against a stored JSON Schema.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](#requestmatch) | ✅ |  |  |
-| `schema` | string | ✅ |  |  |
+| `request` | [RequestMatch](#requestmatch) | ✅ |  | Matcher that selects the exchange whose response is checked. |
+| `schema` | string | ✅ |  | JSON Schema file, resolved against the app's schemas directory; written as `schema`. |
 
 ## VisualMatch
 
@@ -1715,14 +1715,14 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `baseline` | string | ✅ |  |  |
-| `element` | [Selector](#selector) |  |  |  |
-| `fullPage` | boolean |  | `false` |  |
-| `compare` | `"exact"` or `"pixelmatch"` |  |  |  |
-| `threshold` | number |  | `0.0` |  |
-| `colorTolerance` | number |  | `0.1` |  |
-| `antialiasing` | boolean |  | `true` |  |
-| `exclude` | list of [ExcludeRegion](#excluderegion) or [SelectorRegion](#selectorregion) |  |  |  |
+| `baseline` | string | ✅ |  | Path of the baseline image to compare the screenshot against. |
+| `element` | [Selector](#selector) |  |  | Scopes the comparison to this element's frame, with the baseline being that crop. |
+| `fullPage` | boolean |  | `false` | Compares the whole scrollable page instead of the viewport; a web capability. |
+| `compare` | `"exact"` or `"pixelmatch"` |  |  | Comparison engine: `exact` or `pixelmatch`. |
+| `threshold` | number |  | `0.0` | Allowed percentage of changed pixels; 0.0 requires an exact match. |
+| `colorTolerance` | number |  | `0.1` | Per-pixel perceptual tolerance from 0 to 1; pixelmatch only. |
+| `antialiasing` | boolean |  | `true` | Discounts anti-aliased pixels from the diff; pixelmatch only. |
+| `exclude` | list of [ExcludeRegion](#excluderegion) or [SelectorRegion](#selectorregion) |  |  | Regions ignored in both images before comparison, as pixel boxes or element selectors. |
 
 ## ClipboardMatch
 
@@ -1732,8 +1732,8 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `equals` | string |  |  |  |
-| `matches` | string |  |  |  |
+| `equals` | string |  |  | The clipboard text must equal this text. |
+| `matches` | string |  |  | Regex the clipboard text must match. |
 
 ## VarMatch
 
@@ -1743,12 +1743,12 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `contains` | list of string |  |  |  |
-| `excludes` | list of string |  |  |  |
-| `matches` | string |  |  |  |
-| `json` | [VarJson](#varjson) |  |  |  |
-| `normalize` | `"none"` or `"casefold"` or `"nfkc"` or list of `"nfkc"` or `"casefold"` |  |  |  |
+| `name` | string | ✅ |  | Literal name of the variable to read. |
+| `contains` | list of string |  |  | Texts the variable must contain. |
+| `excludes` | list of string |  |  | Texts the variable must not contain. |
+| `matches` | string |  |  | Regex the variable text must match. |
+| `json` | [VarJson](#varjson) |  |  | A check on one JSON path inside the variable's text. |
+| `normalize` | `"none"` or `"casefold"` or `"nfkc"` or list of `"nfkc"` or `"casefold"` |  |  | Normalization applied before comparing: `none`, `casefold`, `nfkc`, or a list of the last two. |
 
 ## StreamEventsMatch
 
@@ -1758,13 +1758,13 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | ✅ |  |  |
-| `include` | list of string |  |  |  |
-| `exclude` | list of string |  |  |  |
-| `order` | list of string |  |  |  |
-| `name` | string |  |  |  |
-| `count` | [CountOp](#countop) |  |  |  |
-| `monotonic` | string |  |  |  |
+| `from` | string | ✅ |  | Name of the `saveEvents` list the checks read. |
+| `include` | list of string |  |  | Event names that must all appear. |
+| `exclude` | list of string |  |  | Event names that must not appear. |
+| `order` | list of string |  |  | Event names that must appear as a subsequence, in this order. |
+| `name` | string |  |  | Restricts `count` or `monotonic` to events of this name. |
+| `count` | [CountOp](#countop) |  |  | Expected number of events, all of them or those of `name`. |
+| `monotonic` | string |  |  | JSON path read from each checked event's data, whose number must rise strictly. |
 
 ## AttributeMatch
 
@@ -1774,12 +1774,12 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `name` | string | ✅ |  |  |
-| `equals` | string |  |  |  |
-| `contains` | string |  |  |  |
-| `matches` | string |  |  |  |
-| `absent` | `true` |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element whose attribute is read. |
+| `name` | string | ✅ |  | Name of the attribute to read. |
+| `equals` | string |  |  | The attribute value must equal this text. |
+| `contains` | string |  |  | The attribute value must contain this text. |
+| `matches` | string |  |  | Regex the attribute value must match. |
+| `absent` | `true` |  |  | When true, the attribute must not be present. |
 
 ## GoldenMatch
 
@@ -1789,7 +1789,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  |  |
+| `path` | string | ✅ |  | Golden file path, resolved against the run's goldens directory. |
 
 ## MultipartPart
 
@@ -1799,11 +1799,11 @@ One part of an `http` step's `multipart` body: a text `value` or a fixture `file
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `value` | string |  |  |  |
-| `file` | string |  |  |  |
-| `filename` | string |  |  |  |
-| `contentType` | string |  |  |  |
+| `name` | string | ✅ |  | Form field name of the part. |
+| `value` | string |  |  | Text content of the part; exclusive with `file`. |
+| `file` | string |  |  | Fixture file sent as the part, resolved against the file that holds the step; exclusive with `value`. |
+| `filename` | string |  |  | File name sent for a file part; the fixture's base name when omitted. |
+| `contentType` | string |  |  | Content type of a file part; `application/octet-stream` when omitted. |
 
 ## HttpCondition
 
@@ -1813,8 +1813,8 @@ A body condition: `bodyMatches` (a regular expression) or `json` (a path and one
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `bodyMatches` | string |  |  |  |
-| `json` | [HttpJsonCondition](#httpjsoncondition) |  |  |  |
+| `bodyMatches` | string |  |  | Regex the response body must match. |
+| `json` | [HttpJsonCondition](#httpjsoncondition) |  |  | A condition on one JSON path in the response body. |
 
 ## HttpStream
 
@@ -1824,12 +1824,12 @@ Read the response as a stream of events instead of one body.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | `"sse"` | ✅ |  |  |
-| `until` | [StreamUntil](#streamuntil) |  |  |  |
-| `timeout` | number | ✅ |  |  |
-| `idleTimeout` | number |  |  |  |
-| `maxEvents` | integer |  | `10000` |  |
-| `maxBytes` | integer |  | `16777216` |  |
+| `kind` | `"sse"` | ✅ |  | Stream format; only `sse` (Server-Sent Events) is supported. |
+| `until` | [StreamUntil](#streamuntil) |  |  | The event that ends the read. |
+| `timeout` | number | ✅ |  | Seconds bounding the whole read. |
+| `idleTimeout` | number |  |  | Seconds allowed between two chunks; the whole `timeout` when omitted. |
+| `maxEvents` | integer |  | `10000` | Event count that fails the step when crossed. |
+| `maxBytes` | integer |  | `16777216` | Byte count that fails the step when crossed. |
 
 ## SaveEventData
 
@@ -1839,9 +1839,9 @@ Store the `data` of one matching event in ``vars.<var>``; ``which`` picks first 
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `event` | string | ✅ |  |  |
-| `which` | `"first"` or `"last"` | ✅ |  |  |
-| `var` | string | ✅ |  |  |
+| `event` | string | ✅ |  | Name of the event whose data is stored. |
+| `which` | `"first"` or `"last"` | ✅ |  | Which matching event to store: `first` or `last`. |
+| `var` | string | ✅ |  | Variable that receives the data. |
 
 ## WebsocketSend
 
@@ -1851,9 +1851,9 @@ One frame to send: `text`, `json` (compact text), or `file` (a binary frame).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `text` | string |  |  |  |
-| `json` | map or list of any |  |  |  |
-| `file` | string |  |  |  |
+| `text` | string |  |  | Text frame to send. |
+| `json` | map or list of any |  |  | JSON frame, sent as compact text. |
+| `file` | string |  |  | Fixture file sent as a binary frame. |
 
 ## WebsocketUntil
 
@@ -1863,8 +1863,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `json` | list of [WebsocketJsonCondition](#websocketjsoncondition) |  |  |  |
-| `text` | [WebsocketText](#websockettext) |  |  |  |
+| `json` | list of [WebsocketJsonCondition](#websocketjsoncondition) |  |  | JSON conditions that must all hold on the frame. |
+| `text` | [WebsocketText](#websockettext) |  |  | Text condition on the frame. |
 
 ## VarTarget
 
@@ -1874,7 +1874,7 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string | ✅ |  |  |
+| `var` | string | ✅ |  | Name of the variable, read as `vars.<name>`. |
 
 ## RandomValue
 
@@ -1884,10 +1884,10 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `string` | [RandomString](#randomstring) |  |  |  |
-| `int` | [RandomInt](#randomint) |  |  |  |
-| `float` | [RandomFloat](#randomfloat) |  |  |  |
-| `uuid` | [RandomUuid](#randomuuid) |  |  |  |
+| `string` | [RandomString](#randomstring) |  |  | A random string. |
+| `int` | [RandomInt](#randomint) |  |  | A random integer. |
+| `float` | [RandomFloat](#randomfloat) |  |  | A random number. |
+| `uuid` | [RandomUuid](#randomuuid) |  |  | A version-4 UUID. |
 
 ## DatetimeValue
 
@@ -1897,12 +1897,12 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `format` | string |  |  |  |
-| `offsetSeconds` | integer |  |  |  |
-| `offsetMinutes` | integer |  |  |  |
-| `offsetHours` | integer |  |  |  |
-| `offsetDays` | integer |  |  |  |
-| `timezone` | string |  |  |  |
+| `format` | string |  |  | `strftime` pattern for the result; ISO 8601 when omitted. |
+| `offsetSeconds` | integer |  |  | Signed seconds added to the current time. |
+| `offsetMinutes` | integer |  |  | Signed minutes added to the current time. |
+| `offsetHours` | integer |  |  | Signed hours added to the current time. |
+| `offsetDays` | integer |  |  | Signed days added to the current time. |
+| `timezone` | string |  |  | IANA time zone name; UTC when omitted. |
 
 ## EvalTarget
 
@@ -1912,8 +1912,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string |  |  |  |
-| `vars` | list of string |  |  |  |
+| `var` | string |  |  | Variable that receives the result, read as `vars.<var>`. |
+| `vars` | list of string |  |  | Variables that receive the elements of a list result, in order. |
 
 ## ParseJsonField
 
@@ -1923,8 +1923,8 @@ One `parseJson.extract` entry: the value at `path`, stored as `vars.<var>`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string | ✅ |  |  |
-| `path` | string | ✅ |  |  |
+| `var` | string | ✅ |  | Variable that receives the value. |
+| `path` | string | ✅ |  | JSON path of the value. |
 
 ## EmailMatch
 
@@ -1934,9 +1934,9 @@ Which message `email` waits for: recipient and/or subject, AND-ed.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `to` | string |  |  |  |
-| `subject` | string |  |  |  |
-| `subjectMatches` | string |  |  |  |
+| `to` | string |  |  | Recipient address the message must be sent to. |
+| `subject` | string |  |  | Exact subject the message must have. |
+| `subjectMatches` | string |  |  | Regex the subject must match. |
 
 ## EmailExtract
 
@@ -1946,8 +1946,8 @@ Pull a value from the matched message body into `${vars.<var>}` via a regex.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string | ✅ |  |  |
-| `bodyMatches` | string | ✅ |  |  |
+| `var` | string | ✅ |  | Variable that receives the value, read as `vars.<var>`. |
+| `bodyMatches` | string | ✅ |  | Regex run over the message body; its first capturing group, or the whole match when it has none, becomes the value. |
 
 ## MockResponse
 
@@ -1970,9 +1970,9 @@ A count comparison with no element selector — exactly one of equals / atLeast 
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `equals` | integer |  |  |  |
-| `atLeast` | integer |  |  |  |
-| `atMost` | integer |  |  |  |
+| `equals` | integer |  |  | The count must equal this. |
+| `atLeast` | integer |  |  | The count must be at least this. |
+| `atMost` | integer |  |  | The count must be at most this. |
 
 ## ExcludeRegion
 
@@ -1982,10 +1982,10 @@ A rectangular region to ignore during visual comparison (e.g.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `x` | number | ✅ |  |  |
-| `y` | number | ✅ |  |  |
-| `w` | number | ✅ |  |  |
-| `h` | number | ✅ |  |  |
+| `x` | number | ✅ |  | Left edge in screenshot pixels. |
+| `y` | number | ✅ |  | Top edge in screenshot pixels. |
+| `w` | number | ✅ |  | Width in screenshot pixels. |
+| `h` | number | ✅ |  | Height in screenshot pixels. |
 
 ## SelectorRegion
 
@@ -1995,7 +1995,7 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `selector` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `selector` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element whose frame is masked. |
 
 ## VarJson
 
@@ -2005,11 +2005,11 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  |  |
-| `equals` | string or integer or number or boolean |  |  |  |
-| `exists` | `true` |  |  |  |
-| `notExists` | `true` |  |  |  |
-| `matches` | string |  |  |  |
+| `path` | string | ✅ |  | JSON path into the variable's text. |
+| `equals` | string or integer or number or boolean |  |  | The value at the path must equal this scalar, compared by its JSON text. |
+| `exists` | `true` |  |  | When true, the path must exist. |
+| `notExists` | `true` |  |  | When true, the path must not exist. |
+| `matches` | string |  |  | Regex the value at the path must match. |
 
 ## HttpJsonCondition
 
@@ -2019,10 +2019,10 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  |  |
-| `equals` | string or integer or number or boolean |  |  |  |
-| `in` | list of string or integer or number or boolean |  |  |  |
-| `matches` | string |  |  |  |
+| `path` | string | ✅ |  | JSON path into the response body. |
+| `equals` | string or integer or number or boolean |  |  | The value at the path must equal this scalar. |
+| `in` | list of string or integer or number or boolean |  |  | The value at the path must be one of these. |
+| `matches` | string |  |  | Regex the value at the path must match. |
 
 ## StreamUntil
 
@@ -2032,8 +2032,8 @@ The event that ends the read: by its name, its whole `data`, or both (both must 
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `event` | string |  |  |  |
-| `data` | string |  |  |  |
+| `event` | string |  |  | Event name that ends the read. |
+| `data` | string |  |  | Event data that ends the read; both must match when both are set. |
 
 ## WebsocketJsonCondition
 
@@ -2043,9 +2043,9 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  |  |
-| `equals` | string or integer or number or boolean |  |  |  |
-| `in` | list of string or integer or number or boolean |  |  |  |
+| `path` | string | ✅ |  | JSON path into the frame. |
+| `equals` | string or integer or number or boolean |  |  | The value at the path must equal this. |
+| `in` | list of string or integer or number or boolean |  |  | The value at the path must be one of these. |
 
 ## WebsocketText
 
@@ -2055,8 +2055,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `contains` | string |  |  |  |
-| `matches` | string |  |  |  |
+| `contains` | string |  |  | Text the frame must contain. |
+| `matches` | string |  |  | Regex the frame must match. |
 
 ## RandomString
 
@@ -2066,8 +2066,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `length` | integer | ✅ |  |  |
-| `charset` | `"alnum"` or `"alpha"` or `"numeric"` or `"hex"` |  | `"alnum"` |  |
+| `length` | integer | ✅ |  | Number of characters. |
+| `charset` | `"alnum"` or `"alpha"` or `"numeric"` or `"hex"` |  | `"alnum"` | Characters drawn from: `alnum`, `alpha`, `numeric`, or `hex`. |
 
 ## RandomInt
 
@@ -2077,8 +2077,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `min` | integer | ✅ |  |  |
-| `max` | integer | ✅ |  |  |
+| `min` | integer | ✅ |  | Lower bound of the inclusive range. |
+| `max` | integer | ✅ |  | Upper bound of the inclusive range. |
 
 ## RandomFloat
 
@@ -2088,9 +2088,9 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `min` | number | ✅ |  |  |
-| `max` | number | ✅ |  |  |
-| `precision` | integer |  |  |  |
+| `min` | number | ✅ |  | Lower bound of the range. |
+| `max` | number | ✅ |  | Upper bound of the range. |
+| `precision` | integer |  |  | Decimal places the number is rounded to. |
 
 ## RandomUuid
 

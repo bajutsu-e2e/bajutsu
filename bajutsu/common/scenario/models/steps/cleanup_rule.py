@@ -26,13 +26,24 @@ class CleanupRule(_Model):
     the very record an earlier ``http`` step's ``saveBody`` captured.
     """
 
-    on: Literal["always", "success", "failure"]
-    steps: list[Step] = Field(default_factory=list)
+    on: Literal["always", "success", "failure"] = Field(
+        description="The scenario outcome this entry answers: `always`, `success`, or `failure`."
+    )
+    steps: list[Step] = Field(
+        default_factory=list, description="Teardown steps, which share the scenario's `vars.*`."
+    )
     # Runs the rule only where the condition holds (BE-0513), decided before the scenario's first
     # step from the facts a hook command reads; `on` still answers the verdict afterwards.
-    when: HookWhen | None = None
+    when: HookWhen | None = Field(
+        default=None,
+        description="Runs the rule only where the condition holds, decided before the first step.",
+    )
     # Set by `hooks` component expansion (BE-0512) on a rule a component added.
-    origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(default=None, alias="_origin")
+    origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(
+        default=None,
+        alias="_origin",
+        description="Set by `hooks` component expansion on a rule a component added.",
+    )
 
     @property
     def needs_preparation(self) -> bool:

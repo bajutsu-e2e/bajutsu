@@ -30,11 +30,22 @@ class Scroll(_Model):
     it (BE-0400).
     """
 
-    to: ElementSelector
-    direction: Literal["up", "down", "left", "right"] = "down"
-    within: ElementSelector | None = None
-    amount: float | None = None
-    max_scrolls: int = Field(default=15, alias="maxScrolls", gt=0)
+    to: ElementSelector = Field(description="Selector of the element to scroll into view.")
+    direction: Literal["up", "down", "left", "right"] = Field(
+        default="down",
+        description="Direction the content scrolls; `down` reveals items below the fold.",
+    )
+    within: ElementSelector | None = Field(
+        default=None,
+        description="Scrollable container the gesture is scoped to; the whole screen when omitted.",
+    )
+    amount: float | None = Field(
+        default=None,
+        description="Starting step size as a fraction of the viewport, above 0 and at most 1.",
+    )
+    max_scrolls: int = Field(
+        default=15, alias="maxScrolls", gt=0, description="Most scroll steps before the step fails."
+    )
 
     @model_validator(mode="after")
     def _amount_range(self) -> Self:

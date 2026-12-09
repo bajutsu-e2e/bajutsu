@@ -23,6 +23,7 @@ def min_remaining_field() -> Any:
     return Field(
         default=None,
         alias="minRemaining",
+        description="Seconds the current 30-second window must still have; otherwise the run waits for the next window first.",
         strict=True,
         json_schema_extra={"minimum": 1, "maximum": TOTP_PERIOD_SECONDS},
     )
@@ -50,9 +51,16 @@ class Totp(_Model):
     outlives the steps that carry it to the app.
     """
 
-    secret: str
-    into: VarTarget | None = None
-    name: str | None = Field(default=None, min_length=1)
+    secret: str = Field(description="Shared base32 key, commonly `${secrets.*}`.")
+    into: VarTarget | None = Field(
+        default=None,
+        description="Variable that receives the code; may be omitted when `name` is set.",
+    )
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Registers the secret as a named generator that an `otp` step can read.",
+    )
     min_remaining: int | None = min_remaining_field()
 
     @field_validator("min_remaining")

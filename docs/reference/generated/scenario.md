@@ -42,9 +42,9 @@ A handler for an interstitial screen that can appear at an unpredictable point.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](scenario-assertions.md#assertion) | ✅ |  |  |
-| `steps` | list of [Step](scenario-steps.md#step) |  |  |  |
-| `target` | string |  |  |  |
+| `condition` | [Assertion](scenario-assertions.md#assertion) | ✅ |  | Assertion, checked against trees the runner already fetched, that detects the screen. |
+| `steps` | list of [Step](scenario-steps.md#step) |  |  | Steps that clear the screen when the condition matches. |
+| `target` | string |  |  | Which declared target the entry watches; omitted means the primary target. |
 
 ## SystemAlertInterrupt
 
@@ -54,10 +54,10 @@ An operating-system prompt the reactive guard answers, by name.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  |  |
-| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  |  |
-| `pollInterval` | number |  |  |  |
-| `frozenScreenTimeout` | number |  |  |  |
+| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  | Name of the OS prompt this entry answers. |
+| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  | The answer: `grant`, `deny`, or `leave` to answer nothing and turn off the target's answer. |
+| `pollInterval` | number |  |  | Seconds between the guard's SpringBoard checks while a wait is pending. |
+| `frozenScreenTimeout` | number |  |  | Seconds a guarded wait tolerates a frozen screen for a prompt raised into the app's own tree; 0 turns the stop off. |
 
 ## TipKitInterrupt
 
@@ -67,7 +67,7 @@ Apple's TipKit popover: ``dismiss`` clears a blocking tip, ``leave`` keeps it.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  |  |
+| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  | `dismiss` clears a blocking TipKit popover, `leave` keeps it (iOS only). |
 
 ## Preconditions
 
@@ -89,9 +89,9 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  |  |
-| `steps` | list of [Step](scenario-steps.md#step) |  |  |  |
-| `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  |  |
+| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  | The scenario outcome this entry answers: `always`, `success`, or `failure`. |
+| `steps` | list of [Step](scenario-steps.md#step) |  |  | Teardown steps, which share the scenario's `vars.*`. |
+| `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  | Runs the rule only where the condition holds, decided before the first step. |
 
 ## ScenarioHooks
 

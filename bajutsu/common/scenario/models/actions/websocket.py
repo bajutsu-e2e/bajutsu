@@ -28,9 +28,11 @@ _WS_SCHEMES = ("ws://", "wss://")
 class WebsocketSend(_Model):
     """One frame to send: `text`, `json` (compact text), or `file` (a binary frame)."""
 
-    text: str | None = None
-    json_: dict[str, Any] | list[Any] | None = Field(default=None, alias="json")
-    file: str | None = None
+    text: str | None = Field(default=None, description="Text frame to send.")
+    json_: dict[str, Any] | list[Any] | None = Field(
+        default=None, alias="json", description="JSON frame, sent as compact text."
+    )
+    file: str | None = Field(default=None, description="Fixture file sent as a binary frame.")
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
     _resolved: Path | None = PrivateAttr(default=None)
 
@@ -54,9 +56,14 @@ class WebsocketSend(_Model):
 class WebsocketJsonCondition(_Model):
     """One `until.json` condition: the value at `path` equals `equals` or is one of `in`."""
 
-    path: str
-    equals: Operand = None
-    in_: list[Operand] | None = Field(default=None, alias="in", min_length=1)
+    path: str = Field(description="JSON path into the frame.")
+    equals: Operand = Field(default=None, description="The value at the path must equal this.")
+    in_: list[Operand] | None = Field(
+        default=None,
+        alias="in",
+        min_length=1,
+        description="The value at the path must be one of these.",
+    )
 
     @field_validator("equals", mode="before")
     @classmethod
@@ -79,8 +86,8 @@ class WebsocketJsonCondition(_Model):
 class WebsocketText(_Model):
     """`until.text`: the frame holds `contains`, or matches the regular expression `matches`."""
 
-    contains: str | None = None
-    matches: str | None = None
+    contains: str | None = Field(default=None, description="Text the frame must contain.")
+    matches: str | None = Field(default=None, description="Regex the frame must match.")
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -100,9 +107,9 @@ class WebsocketUntil(_Model):
     """The condition that ends the wait: `json` (every condition holds) or `text`."""
 
     json_: Annotated[list[WebsocketJsonCondition], Field(min_length=1)] | None = Field(
-        default=None, alias="json"
+        default=None, alias="json", description="JSON conditions that must all hold on the frame."
     )
-    text: WebsocketText | None = None
+    text: WebsocketText | None = Field(default=None, description="Text condition on the frame.")
 
     @model_validator(mode="after")
     def _one_key(self) -> Self:
@@ -119,13 +126,32 @@ class Websocket(_Model):
     sent and received frames to ``websocket-<n>.json`` in its evidence directory.
     """
 
-    url: str
-    headers: dict[str, str] | None = None
-    send: list[WebsocketSend] | None = None
-    until: WebsocketUntil
-    timeout: float = Field(gt=0, le=MAX_WEBSOCKET_TIMEOUT, allow_inf_nan=False)
-    save_messages: str | None = Field(default=None, alias="saveMessages")
-    save_matched: str | None = Field(default=None, alias="saveMatched")
+    url: str = Field(description="WebSocket URL to open.")
+    headers: dict[str, str] | None = Field(
+        default=None, description="Headers sent on the handshake."
+    )
+    send: list[WebsocketSend] | None = Field(
+        default=None, description="Frames sent in order after the connection opens."
+    )
+    until: WebsocketUntil = Field(
+        description="The condition on a received frame that ends the wait."
+    )
+    timeout: float = Field(
+        gt=0,
+        le=MAX_WEBSOCKET_TIMEOUT,
+        allow_inf_nan=False,
+        description="Seconds to wait before the step fails.",
+    )
+    save_messages: str | None = Field(
+        default=None,
+        alias="saveMessages",
+        description="Variable that receives every received frame as a JSON array.",
+    )
+    save_matched: str | None = Field(
+        default=None,
+        alias="saveMatched",
+        description="Variable that receives the matching frame alone.",
+    )
 
     @model_validator(mode="after")
     def _check_url(self) -> Self:

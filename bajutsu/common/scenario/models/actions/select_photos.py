@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -23,8 +23,10 @@ class SelectPhotos(_Model):
     confirm control that follows the last tap.
     """
 
-    indices: list[int]
-    timeout: float
+    indices: list[int] = Field(
+        description="Zero-based positions in the picker grid of the images to pick."
+    )
+    timeout: float = Field(description="Seconds to wait for the picker.")
 
     @model_validator(mode="after")
     def _indices_shape(self) -> Self:

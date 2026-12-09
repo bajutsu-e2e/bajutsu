@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
@@ -22,9 +22,14 @@ class Drag(_Model):
     drag both scrolls and moves handles, so `swipe`'s directional form and `drag` coincide there.
     """
 
-    on: ElementSelector
-    direction: Literal["up", "down", "left", "right"]
-    amount: float | None = None
+    on: ElementSelector = Field(description="Selector of the element to drag.")
+    direction: Literal["up", "down", "left", "right"] = Field(
+        description="Direction of the drag: `up`, `down`, `left`, or `right`."
+    )
+    amount: float | None = Field(
+        default=None,
+        description="Distance as a fraction of the screen, above 0 and at most 1; a default distance when omitted.",
+    )
 
     @model_validator(mode="after")
     def _amount_range(self) -> Self:

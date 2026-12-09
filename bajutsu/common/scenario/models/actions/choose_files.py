@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import PrivateAttr, field_validator
+from pydantic import Field, PrivateAttr, field_validator
 
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
@@ -21,8 +21,10 @@ class ChooseFiles(_Model):
     sees each file under its ref's base name, typed from that name's extension.
     """
 
-    into: ElementSelector
-    files: list[str]
+    into: ElementSelector = Field(description="Selector of the file input to fill.")
+    files: list[str] = Field(
+        description="Fixture files to hand to the input, resolved against the file that holds the step."
+    )
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
     _resolved: list[Path] = PrivateAttr(default_factory=list)
 
