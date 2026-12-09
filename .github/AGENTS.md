@@ -50,5 +50,7 @@ Read this before you open, update, or reply on a pull request. The full procedur
 - Fix every finding, even one outside the PR's scope. Answer a `question` rather than fixing it.
   Decline a finding that is wrong, and state why.
 - Ask the human before a large change or a design change. Leave that thread open.
+- Once a fix is pushed, reply on that comment's thread with the commit and then resolve it. Never
+  leave a fixed comment unanswered, and never resolve one whose fix has not landed.
 - Reply to each comment with its grounds, then resolve the thread. Ask the human when unsure.
   Details: [`docs/contributing/pull-requests.md`](../docs/contributing/pull-requests.md).

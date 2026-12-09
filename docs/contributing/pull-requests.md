@@ -77,7 +77,8 @@ enough.
    human before a large change or a design change. A finding that nobody raised in review becomes an Issue ([`record-issue`](../../.apm/skills/record-issue/SKILL.md) skill).
 2. Reply on that thread with the grounds. Cite the commit or file and line that resolves it, or
    the reason it does not apply. A bare "done" is not a reply.
-3. Resolve the thread once its question has an answer.
+3. Resolve the thread once its question has an answer. Push the fix first, then reply and resolve, so the
+   reply can cite the commit. A thread left open after its fix landed is not done.
 4. When unsure, ask the human driving you (or the reviewer) and leave the thread open.
 
 ### The automated reviewer
