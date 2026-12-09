@@ -288,10 +288,6 @@ convention = "google"
 # by a `--dist` flag here: `-n0` overrides `-n auto` but not `--dist`, so a flag in `addopts` would
 # leak into every serial `-n0` lane.
 addopts = "-n auto -m 'not web and not ondevice and not live and not postgres and not mcp_wire and not roadmap_dates'"
-# A test that runs past five minutes dumps every thread's stack to stderr and keeps running, so a
-# CI run that stalls near the end (the last 1% took 16-20 minutes on `main`, issue pending) names
-# the test that holds it instead of showing only a frozen progress line. It never fails a test.
-faulthandler_timeout = 300
 markers = [
     "web: browser-driven test requiring the Playwright web extra + a browser binary: Chromium, plus WebKit for the full-page capture fixture (web CI only)",
     "ondevice: iOS Simulator test requiring a booted device + the showcase app (E2E workflow only)",
