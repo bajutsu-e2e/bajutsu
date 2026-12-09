@@ -93,8 +93,8 @@ and never a required check.
 
 The pass logic lives in [`claude_review_pass.py`](../../scripts/claude_review_pass.py).
 
-- Fix every finding, a real defect or not. Decline a wrong finding, with a reason.
-  Ask the human before a large change or a design change.
+- Fix every finding, a real defect or not. Answer a `question` rather than fixing it. Decline a
+  wrong finding, with a reason. Ask the human before a large change or a design change.
 - A comment starting a line with `@claude review full` forces another full pass ([`_FULL_REQUEST`](../../scripts/claude_review_pass.py)).
 - `@claude review` requests a pass. The [workflow](../../.github/workflows/claude-review.yml) honors it for owners, members, and
   collaborators.
