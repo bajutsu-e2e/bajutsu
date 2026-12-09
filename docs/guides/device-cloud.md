@@ -99,7 +99,7 @@ For iOS the script reads the target's `runsOn.ios.kind` from the packaged config
 
 ### Limits in the code
 
-The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py) and [`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
+The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py), [`packaging.py`](../../bajutsu/common/packaging.py), and [`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
 
 | Limit | Value |
 |---|---|
