@@ -72,7 +72,7 @@ class Scenario(_Model):
     # reads `target_names`, never this field, since an element may be a list.
     targets: list[str | list[str]] = Field(
         default_factory=list,
-        description="Names of the `targets.<name>` config units this scenario drives, launched before the first step; an element may be a list of names that share one device.",
+        description="Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device. Only the primary and the names `installs` lists launch before the first step; a later group member waits for an `installApp` step.",
     )
     # The target a step or top-level `expect` entry runs against when it omits `target` under two
     # or more declared `targets` (BE-0436). Pinned to the first member of the first group, the entry
@@ -82,7 +82,7 @@ class Scenario(_Model):
     primary_target: str | None = Field(
         default=None,
         alias="primaryTarget",
-        description="The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets.",
+        description="The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets; it must name the first declared target.",
     )
     # The members of a device group that install and launch before the first step besides the
     # primary, which always does (BE-0447). A member of a group of two or more left out of this list
@@ -101,7 +101,7 @@ class Scenario(_Model):
     # expects.
     permissions: dict[str, str] = Field(
         default_factory=dict,
-        description="OS permissions granted or revoked before the app starts, keyed by service (`grant` or `revoke`).",
+        description="OS permissions applied before the app starts, keyed by service, each set to `grant` or `revoke`.",
     )
     # What the run clears on its own when it surfaces mid-scenario (BE-0314, BE-0473): a screen in
     # the app's tree (`condition` + `steps`), checked opportunistically against trees the runner has
@@ -168,7 +168,7 @@ class Scenario(_Model):
     )
     redact: Redact | None = Field(
         default=None,
-        description="Redaction settings declared by the scenario; `patterns` is accepted in config only.",
+        description="Redaction this scenario adds to the config's; it can only widen masking, so `patterns` and the `unmask*` keys are accepted in config only.",
     )
     # Load-time provenance (BE-0417), set by a file loader after parsing. A `PrivateAttr` rather
     # than an ordinary field so it never leaks into `model_dump()` as part of the authored schema.

@@ -16,10 +16,10 @@ One scenario.
 | `description` | string |  |  | Free-text note on what the scenario covers, shown in listings. |
 | `from` | string |  |  | The natural-language goal `record` authored this scenario from; `run` never reads it. |
 | `tags` | list of string |  |  | Labels that include or exclude scenarios in a run and that hook conditions can test. |
-| `targets` | list of string or list of string |  |  | Names of the `targets.<name>` config units this scenario drives, launched before the first step; an element may be a list of names that share one device. |
-| `primaryTarget` | string |  |  | The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets. |
+| `targets` | list of string or list of string |  |  | Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device. |
+| `primaryTarget` | string |  |  | The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets; it must name the first declared target. |
 | `installs` | list of string |  |  | Members of a device group, besides the primary, that install and launch before the first step. |
-| `permissions` | map of string to string |  |  | OS permissions granted or revoked before the app starts, keyed by service (`grant` or `revoke`). |
+| `permissions` | map of string to string |  |  | OS permissions applied before the app starts, keyed by service, each set to `grant` or `revoke`. |
 | `interrupts` | list of [Interrupt](#interrupt) or [SystemAlertInterrupt](#systemalertinterrupt) or [TipKitInterrupt](#tipkitinterrupt) |  |  | Screens, system prompts, and the TipKit popover the run clears on its own when they appear mid-scenario, layered over the target's `hooks.interrupts`. |
 | `data` | list of map of string to string |  |  | Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; exclusive with `dataFile`. |
 | `dataFile` | string |  |  | Path to a CSV file whose rows expand the scenario into one run per row; exclusive with `data`. |
@@ -32,7 +32,7 @@ One scenario.
 | `capturePolicy` | list of [CaptureRule](#capturerule) |  |  | Rules that capture extra evidence when a trigger fires during a step. |
 | `network` | [Network](#network) |  |  | Network evidence settings for this scenario. |
 | `mocks` | list of [Mock](scenario-steps.md#mock) |  |  | Deterministic network stubs the app under test calls instead of the real service. |
-| `redact` | [Redact](#redact) |  |  | Redaction settings declared by the scenario; `patterns` is accepted in config only. |
+| `redact` | [Redact](#redact) |  |  | Redaction this scenario adds to the config's; it can only widen masking, so `patterns` and the `unmask*` keys are accepted in config only. |
 
 ## Interrupt
 
