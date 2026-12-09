@@ -26,7 +26,7 @@ One machine check.
 | `visual` | [VisualMatch](#visualmatch) |  |  | A screenshot must match a baseline image. |
 | `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  | Checks the text the app copied to the pasteboard. |
 | `var` | [VarMatch](#varmatch) |  |  | Checks a variable an earlier step wrote; needs no device or element tree. |
-| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `stream` block saved. |
+| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `saveEvents` list holds. |
 | `attribute` | [AttributeMatch](#attributematch) |  |  | Checks a DOM attribute of an element (web only). |
 | `golden` | [GoldenMatch](#goldenmatch) |  |  | The live element tree must match a recorded golden file. |
 | `from` | string |  |  | The natural-language phrase this check was normalized from; `run` never reads it. |
