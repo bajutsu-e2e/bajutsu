@@ -1,6 +1,6 @@
 # Evidence in the scenario file
 
-Evidence is what a run keeps to explain its verdict. This page covers where a scenario file asks for evidence. The places are the step `capture` list, `capturePolicy`, and `redact`. It gives the token grammar and the files each kind writes. It also lists the steps and assertions that write evidence on their own. The task view is in [capture and redact evidence](../../guides/evidence.md). The run directory layout is in [outputs](../outputs.md).
+Evidence is what a run keeps to explain its verdict. This page covers where a scenario file asks for evidence. The places are the step `capture` list, `capturePolicy`, `redact`, and `network`. It gives the token grammar and the files each kind writes. It also lists the steps and assertions that write evidence on their own. The task view is in [capture and redact evidence](../../guides/evidence.md). The run directory layout is in [outputs](../outputs.md).
 
 Evidence never decides a verdict. Assertions do ([concepts](../../concepts.md)).
 
@@ -19,16 +19,18 @@ The config adds a baseline under `evidence.capture`. A run takes the union of th
 
 A token is `<kind>` or `<kind>.<modifier>`. The loader refuses an unknown kind or modifier and names the token ([`_base.py`](../../../bajutsu/common/scenario/models/_base.py)).
 
-| Kind | Records | Files |
-|---|---|---|
-| `screenshot` | The screen as an image | `before.png`, `after.png`, `<modifier>.png` |
-| `elements` | The element tree, masked | `elements.json` |
-| `rawTree` | The device's own tree reply, untouched | `hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` |
-| `actionLog` | The gestures of each step, with channel and coordinates | None. The step's `actuations` in `manifest.json` |
-| `video` | A screen recording of the scenario | `scenario.mp4`, or `scenario.webm` on web |
-| `deviceLog` | The device log of the scenario | `device.log` |
-| `appTrace` | The app's started and finished markers as timed spans | `appTrace.raw`, `appTrace.json` |
-| `network` | The app's request and response exchanges | `network.json` |
+The guide's [capture kinds](../../guides/evidence.md#capture-kinds) table says what each kind records and where it runs. This table gives the files.
+
+| Kind | Files |
+|---|---|
+| `screenshot` | `before.png`, `after.png`, `<modifier>.png` |
+| `elements` | `elements.json` |
+| `rawTree` | `hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` |
+| `actionLog` | None. The step's `actuations` in `manifest.json` |
+| `video` | `scenario.mp4`, or `scenario.webm` on web |
+| `deviceLog` | `device.log` |
+| `appTrace` | `appTrace.raw`, `appTrace.json` |
+| `network` | `network.json` |
 
 [Outputs](../outputs.md#evidence-files) gives each file's directory and scope. [Capabilities](../generated/capabilities.md) list the kinds each backend declares. The backend may be unable to record a scenario-wide kind. The run then skips it and lists it under `skipped_captures` in the scenario entry of `manifest.json`. The step still passes.
 
@@ -41,7 +43,7 @@ A token is `<kind>` or `<kind>.<modifier>`. The loader refuses an unknown kind o
 | `around`, `onError` | `screenshot`: one shot after the action, named `around.png` or `onError.png`. Neither reads the step's outcome, so `onError` captures on a passing step too. No other kind reads them |
 
 - `elements` ignores its modifier. `elements.before` and `elements` make the same request.
-- Every action step already writes `before.png`, `after.png`, and `elements.json`. Write a token for what a step does not write by itself.
+- Write a token for what a step does not write by itself. The guide lists [what a run always captures](../../guides/evidence.md#what-a-run-always-captures).
 - `video`, `deviceLog`, and `appTrace` record the whole scenario. They start once per scenario. A step, a rule, the config baseline, or a `setup` or `cleanup` step requests them ([`evidence_rules.py`](../../../bajutsu/common/orchestrator/evidence_rules.py)).
 
 ## Step `capture`
@@ -52,7 +54,12 @@ steps:
     capture: [rawTree, deviceLog]
 ```
 
-`capture` takes a list of tokens on any action step. It fails at load on a control-flow step or a `web`, `app` or `group` step, or a `parallel` child ([`step.py`](../../../bajutsu/common/scenario/models/steps/step.py)). Put the token on a step inside the `if`, `forEach`, or `while` body.
+`capture` takes a list of tokens on any action step. It fails at load on a control-flow action, and on a `parallel` child. Put the token on a step inside the `if`, `forEach`, or `while` body instead.
+
+The control-flow actions ([`_base.py`](../../../bajutsu/common/scenario/models/_base.py)) are:
+
+- `if`, `forEach`, and `while`.
+- `web`, `app`, and `group`.
 
 ## `capturePolicy`
 
@@ -92,16 +99,14 @@ A scenario's `redact` adds its `labels`, `headers`, and `fields` to the config's
 
 ## Evidence from steps and assertions
 
-These write files whatever the `capture` lists say.
+These write files whatever the `capture` lists say. The files every run writes are in the guide's [always-captured list](../../guides/evidence.md#what-a-run-always-captures).
 
 | Source | File |
 |---|---|
-| `wait` with `for:` that times out | `wait-timeout.json`: the element tree, readiness, and poll counts |
 | `wait` with `until: renderSettled` or `settled` | `render-settle.json` or `settle.json`: the wait's trace |
 | `visual` assertion, Visual Regression Testing (VRT) | `baseline-<name>` and, on a mismatch, `diff-<name>`. See [`visual`](assertions.md#visual) |
 | `http` step with `saveEvents` | `events.json`, beside `network.json` |
 | `http` step | An entry in `network.json` with `source: step` |
-| Abnormal exit of the app | `app-crash/`: the platform's own report |
 
 [Outputs](../outputs.md#evidence-files) gives the fields of the wait files.
 
@@ -135,7 +140,7 @@ The `video` token starts one recording for the scenario. The `deviceLog` token i
 |---|---|
 | `unknown capture kind` at load | The kind is not in the table. Check the case: `actionLog`, `rawTree`, `deviceLog`, `appTrace` |
 | `unknown capture modifier` at load | The modifier is not `before`, `after`, `around`, or `onError` |
-| `capture` rejected on a step | The step is a control-flow, `web`, `app`, or `group` step, or a `parallel` child |
+| `capture` rejected on a step | The step is `if`, `forEach`, `while`, `web`, `app`, or `group`, or a `parallel` child |
 | A kind is absent from the run | The backend cannot record it. Read `skipped_captures` in the manifest |
 | `rawTree` writes nothing | `redact.labels` is set, or the step runs inside a `web` block |
 

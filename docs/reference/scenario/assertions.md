@@ -186,7 +186,7 @@ Write at least one check. `name` needs `count` or `monotonic`. Every check writt
 
 `visual` is Visual Regression Testing (VRT). It compares a fresh screenshot with a stored baseline image. It passes when the difference stays within `threshold`. It catches layout and style changes that no element assertion sees. The pixel comparison gives the verdict, so the check stays deterministic.
 
-1. Write a `visual` assertion with a baseline name. The first run fails with `baseline not found` and keeps the captured image.
+1. Write a `visual` assertion with a baseline name. The first run fails with `baseline not found` and keeps the captured image ([source](../../../bajutsu/common/assertions/visual/_functions.py)).
 2. Review the image, then run `bajutsu approve` to promote it to the baseline ([approve](../cli.md#approve)).
 3. Later runs compare against that baseline. A mismatch fails. It writes a `diff-<name>` image beside the `baseline-<name>` copy.
 
@@ -208,7 +208,6 @@ The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/asserti
 | `exclude` | none | Regions to ignore: `{ x, y, w, h }` in screenshot pixels, or `{ selector: <selector> }`. |
 
 - Baselines come from `--baselines`, else `paths.baselines`, else `baselines/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
-- A missing baseline fails with `baseline not found` and keeps the captured image ([source](../../../bajutsu/common/assertions/visual/_functions.py)). `bajutsu approve` promotes it to a baseline.
 - Images of different sizes fail with `size mismatch`.
 - `colorTolerance` or `antialiasing` with the `exact` engine fails. Remove them or use `pixelmatch`.
 - A `selector` region follows the element across reflow. A selector that matches nothing masks nothing, and an ambiguous one fails.
