@@ -113,9 +113,9 @@ A `capturePolicy` rule — capture the artifacts in `capture` when its `on` trig
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | [Trigger](#trigger) | ✅ |  |  |
-| `capture` | list of string | ✅ |  |  |
-| `from` | string |  |  |  |
+| `on` | [Trigger](#trigger) | ✅ |  | The condition that makes this rule capture evidence. |
+| `capture` | list of string | ✅ |  | Evidence tokens to capture when the trigger fires, such as `screenshot` or `elements.after`. |
+| `from` | string |  |  | The authoring instruction this rule was normalized from; `run` never reads it. |
 
 ## Network
 
@@ -125,7 +125,7 @@ Per-scenario network settings.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `filter` | [NetworkFilter](#networkfilter) |  |  |  |
+| `filter` | [NetworkFilter](#networkfilter) |  |  | Scopes which observed requests appear in the report's Steps timeline. |
 
 ## Redact
 
@@ -135,13 +135,13 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `labels` | list of string |  |  |  |
-| `headers` | list of string |  |  |  |
-| `fields` | list of string |  |  |  |
-| `patterns` | list of [RedactPattern](#redactpattern) |  |  |  |
-| `unmaskHeaders` | list of string |  |  |  |
-| `unmaskSecureFields` | boolean |  | `false` |  |
-| `unmaskCredentialNames` | boolean |  | `false` |  |
+| `labels` | list of string |  |  | Element labels whose value is masked in element evidence. |
+| `headers` | list of string |  |  | Header names masked in network evidence, in addition to the built-in credential headers. |
+| `fields` | list of string |  |  | JSON field names whose values are masked in written evidence. |
+| `patterns` | list of [RedactPattern](#redactpattern) |  |  | Shape-based masking rules for values no run knows in advance; accepted in config only. |
+| `unmaskHeaders` | list of string |  |  | Built-in masked header names to leave unmasked. |
+| `unmaskSecureFields` | boolean |  | `false` | Stop masking fields the platform marks as secure text entry. |
+| `unmaskCredentialNames` | boolean |  | `false` | Stop masking fields whose identifier or label names a credential. |
 
 ## PreconditionsApp
 
@@ -207,10 +207,10 @@ A `capturePolicy` trigger that fires its `CaptureRule` when a condition holds.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `action` | string |  |  |  |
-| `idMatches` | string |  |  |  |
-| `event` | `"screenChanged"` |  |  |  |
-| `result` | `"failure"` |  |  |  |
+| `action` | string |  |  | Fires after a step of this action kind. |
+| `idMatches` | string |  |  | Glob narrowing an `action` trigger to steps whose target element id matches; requires `action`. |
+| `event` | `"screenChanged"` |  |  | Fires when a step changes the screen. |
+| `result` | `"failure"` |  |  | Fires when the step fails. |
 
 ## NetworkFilter
 
@@ -220,7 +220,7 @@ Which observed requests to interleave into the report's Steps timeline.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `domains` | list of string |  |  |  |
+| `domains` | list of string |  |  | Host names whose exchanges appear in the Steps timeline, each matching exactly or as a parent domain; empty shows every exchange. |
 
 ## RedactPattern
 
@@ -230,9 +230,9 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `regex` | string | ✅ |  |  |
-| `replace` | string |  | `""` |  |
+| `name` | string | ✅ |  | Unique name of the rule, shown in diagnostics and used to merge rules across configs. |
+| `regex` | string | ✅ |  | RE2 expression matched against one line at a time; it must not match an empty string. |
+| `replace` | string |  | `""` | Literal text written over each match; defaults to `[masked:<name>]` and cannot be empty when given. |
 
 ## PreconditionsLaunch
 

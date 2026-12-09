@@ -39,9 +39,18 @@ class RedactPattern(_Model):
     fingerprint reads whether a field holds a value, and a masked field must still read as filled.
     """
 
-    name: str = Field(min_length=1)
-    regex: str = Field(min_length=1)
-    replace: str = ""
+    name: str = Field(
+        min_length=1,
+        description="Unique name of the rule, shown in diagnostics and used to merge rules across configs.",
+    )
+    regex: str = Field(
+        min_length=1,
+        description="RE2 expression matched against one line at a time; it must not match an empty string.",
+    )
+    replace: str = Field(
+        default="",
+        description="Literal text written over each match; defaults to `[masked:<name>]` and cannot be empty when given.",
+    )
 
     @model_validator(mode="after")
     def _check_rule(self) -> RedactPattern:
@@ -81,13 +90,37 @@ class Redact(_Model):
     value no run knows in advance. It is a config-only key: a scenario that declares it is refused.
     """
 
-    labels: list[str] = Field(default_factory=list)
-    headers: list[str] = Field(default_factory=list)
-    fields: list[str] = Field(default_factory=list)
-    patterns: list[RedactPattern] = Field(default_factory=list)
-    unmask_headers: list[str] = Field(default_factory=list, alias="unmaskHeaders")
-    unmask_secure_fields: bool = Field(default=False, alias="unmaskSecureFields")
-    unmask_credential_names: bool = Field(default=False, alias="unmaskCredentialNames")
+    labels: list[str] = Field(
+        default_factory=list,
+        description="Element labels whose value is masked in element evidence.",
+    )
+    headers: list[str] = Field(
+        default_factory=list,
+        description="Header names masked in network evidence, in addition to the built-in credential headers.",
+    )
+    fields: list[str] = Field(
+        default_factory=list,
+        description="JSON field names whose values are masked in written evidence.",
+    )
+    patterns: list[RedactPattern] = Field(
+        default_factory=list,
+        description="Shape-based masking rules for values no run knows in advance; accepted in config only.",
+    )
+    unmask_headers: list[str] = Field(
+        default_factory=list,
+        alias="unmaskHeaders",
+        description="Built-in masked header names to leave unmasked.",
+    )
+    unmask_secure_fields: bool = Field(
+        default=False,
+        alias="unmaskSecureFields",
+        description="Stop masking fields the platform marks as secure text entry.",
+    )
+    unmask_credential_names: bool = Field(
+        default=False,
+        alias="unmaskCredentialNames",
+        description="Stop masking fields whose identifier or label names a credential.",
+    )
 
     def extended_by(self, extra: Redact | None) -> Redact:
         """This config with a scenario's `labels` / `headers` / `fields` added, never removed.
