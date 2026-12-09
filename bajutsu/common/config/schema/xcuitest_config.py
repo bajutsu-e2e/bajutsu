@@ -10,7 +10,7 @@ from ._model import _Model
 
 
 class XcuitestConfig(_Model):
-    """The resolved XCUITest runner block, built from `driver.runner` and `runsOn.ios.kinds` (BE-0019, BE-0452)."""
+    """The resolved XCUITest runner block, built from `driver.runner` and `runsOn.ios.kind` (BE-0019, BE-0452)."""
 
     test_runner: str | None = Field(
         default=None,
@@ -27,7 +27,7 @@ class XcuitestConfig(_Model):
     device_type: Literal["simulator", "device"] = Field(
         default="simulator",
         alias="deviceType",
-        description="Whether the runner drives a `simulator` or a real `device`, taken from the first of `runsOn.ios.kinds`.",
+        description="Whether the runner drives a `simulator` or a real `device`, taken from the first kind of `runsOn.ios.kind`.",
     )
     # The host address(es) a real device reaches the network collector on, comma-separated. Unset,
     # the run offers every routable address of the host's interfaces and the app keeps the one that
