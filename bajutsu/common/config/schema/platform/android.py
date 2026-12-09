@@ -89,7 +89,7 @@ class AndroidDestination(_Model):
     locale: str | None = Field(
         default=None,
         min_length=1,
-        description="The app's own language, set per app before every launch; the device's language when unset.",
+        description="The app's own language, set per app before every launch; needs API level 33 or later, and keeps the device's language when unset.",
     )
     # Images seeded into the device's shared storage before launch, in order, so a photo picker
     # addresses a known set. Paths resolve against the config file; a scenario's own list replaces

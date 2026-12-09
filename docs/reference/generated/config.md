@@ -388,7 +388,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `kind` | `"emulator"` or `"device"` or `"any"` or list of `"emulator"` or `"device"` |  | `"emulator"` | Where the target runs: `emulator`, `device`, a list of them (one run each), or `any` (one of them). |
 | `avd` | string or list of string |  |  | Android Virtual Device the emulator boots; a list is a priority list. |
 | `apiLevel` | string or integer |  |  | API level or version range the device must match. |
-| `locale` | string |  |  | The app's own language, set per app before every launch; the device's language when unset. |
+| `locale` | string |  |  | The app's own language, set per app before every launch; needs API level 33 or later, and keeps the device's language when unset. |
 | `seedPhotos` | list of string |  |  | Images seeded into the device's shared storage before launch, resolved relative to the config file. |
 
 ## ResidentRecovery
