@@ -127,6 +127,7 @@ orgs:
 | `githubTeams` | Direct members of those Teams, at viewer. |
 | `editorTeams` | Direct members of those Teams, at editor. |
 | `targets` | The targets the org owns. Stays in config. |
+| `weight` | The org's share of the pool while jobs wait at a cap. A whole number from 1, default 1. Stays in config. |
 | `allowedRepositories` | Repositories whose CI jobs may act as the org. See [CI job auth](#authenticate-a-ci-job). |
 
 A login in more than one org lands in the best match: `members`, then `githubOrgs`, then Teams. The header selector switches among the orgs that admit the login. A target no org claims belongs to `default`.

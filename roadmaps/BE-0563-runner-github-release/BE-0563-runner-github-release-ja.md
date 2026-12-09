@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)（単位 6、7）、[#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)（ダウンロード版の実行） |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)（単位 6、7）、[#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)（ダウンロード版の実行）、[#2842](https://github.com/bajutsu-e2e/bajutsu/pull/2842)（タグ形式） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -192,11 +192,11 @@ Android のシナリオは、`adb shell input text` では送れない文字を�
 
 | 項目 | 内容 |
 |---|---|
-| タグ | `runner-<コミット日>-<短縮コミット>-<実行番号>` |
+| タグ | `runner-<コミット日>-<短縮コミット>` |
 | latest 指定 | 付けない（将来の Bajutsu 本体のリリースに譲る） |
 | アセット | 両方のアーカイブ、チェックサム、`bajutsu-runner-manifest.json` |
 | 説明文 | 設定キー、プロトコル番号、各プラットフォームがビルドかコピーかの区別 |
-| 同じタグがある場合 | 公開済みの Release を変えずにジョブを成功させる |
+| 同じタグがある場合 | その Release を置き換える。ジョブがビルドするのは、プラットフォームに変更があったときだけだから |
 
 マニフェストには、プラットフォームごとにファイル名、ソースのハッシュ、元コミット、ビルドに使ったバージョン情報、
 プロトコル番号を記録します。コピーしたアーカイブは、ビルド時の記録を
@@ -271,6 +271,8 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
   macOS がランナーの実行を止める Mac に備えて、検疫を解除するコマンドの記載は残す。
 - [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)：ブラウザでダウンロードしたランナーを使う `bajutsu run` を実行した。Safari でダウンロードした iOS のアーカイブで、検疫の属性を残したまま smoke シナリオが成功した（Xcode 27.0、iOS 27.0 の Simulator）。
   借りた Simulator のデバイスセットを Bajutsu から扱うため、リポジトリ外の一時的な `xcrun` と `xcodebuild` のラッパーを使った。
+- [#2842](https://github.com/bajutsu-e2e/bajutsu/pull/2842)：コミットだけでタグが一意になり、最新の Release は `publishedAt` で選ばれるため、タグから run 番号を外した。
+  公開済みのコミットを再ビルドすると、2 つ目の Release を作るのではなく、既存の Release を置き換えるようにした。
 
 ## 参考
 

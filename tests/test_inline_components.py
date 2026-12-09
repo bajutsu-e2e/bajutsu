@@ -45,7 +45,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
       - tap: { id: home.go }
 
 scenarios:
@@ -58,7 +58,7 @@ scenarios:
 DUPLICATED = """\
 - name: search returns dogs
   steps:
-    - type: { text: dog, into: { id: home.search }, submit: true }
+    - type: { text: dog, into: { id: home.search } }
     - tap: { id: home.go }
     - tap: { id: home.results }
 """

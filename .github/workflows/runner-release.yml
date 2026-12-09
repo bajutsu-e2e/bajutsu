@@ -246,12 +246,10 @@ jobs:
 
       - name: Assemble the release
         id: assemble
-        env:
-          RUN_NUMBER: ${{ github.run_number }}
         run: >-
           uv run --no-sync python scripts/runner_release.py assemble
           --ios build/runner-release/ios --android build/runner-release/android
-          --out build/runner-release/release --run-number "$RUN_NUMBER"
+          --out build/runner-release/release
 
       - name: Publish the release
         if: steps.assemble.outputs.publish == 'true'

@@ -133,6 +133,7 @@ def _start_browser(
     viewport: tuple[int, int] | None = None,
     device_scale_factor: float | None = None,
     web_context: WebContext | None = None,
+    bidi_port: int | None = None,
 ) -> Starter:  # pragma: no cover - needs a browser
     """A `Starter` that launches the browser a `runsOn.browser.kind` names (BE-0076, BE-0468).
 
@@ -151,7 +152,10 @@ def _start_browser(
         # A headed run adds a small slow-motion so a human can actually follow each action; headless
         # (the default / CI) stays at full speed.
         browser = getattr(pw, engine).launch(
-            headless=headless, slow_mo=0 if headless else 250, **_channel(channel)
+            headless=headless,
+            slow_mo=0 if headless else 250,
+            **_channel(channel),
+            **_bidi(bidi_port),
         )
         # reduced_motion="reduce" is the determinism lever (BE-0191 unit 5): CSS transitions the app
         # under test may run (e.g. the serve UI's own themable motion, dogfooded in demos/serve-ui/)
@@ -172,6 +176,13 @@ def _start_browser(
         return _Started(pw, browser, context, cast(_Page, page))
 
     return start
+
+
+def _bidi(port: int | None) -> dict[str, Any]:
+    """The Firefox launch keywords that open the Remote Agent for the header interceptor (BE-0568)."""
+    if port is None:
+        return {}
+    return {"args": [f"--remote-debugging-port={port}"]}
 
 
 def _channel(channel: str | None) -> dict[str, str]:

@@ -218,3 +218,8 @@ def queue_repository() -> Any:
     )
     Base.metadata.create_all(engine)
     return SqlRepository(engine)
+
+
+def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
+    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
+    return job if job in target.submit(job, **caps) else None

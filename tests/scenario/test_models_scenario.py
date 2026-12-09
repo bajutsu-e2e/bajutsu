@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from bajutsu.common.scenario import (
     Interrupt,
+    Mock,
     Scenario,
     SystemAlertInterrupt,
     TipKitInterrupt,
@@ -541,3 +542,22 @@ def test_set_mocks_obeys_the_one_action_rule_and_validates_its_entries() -> None
 def test_a_non_mapping_scenario_fails_as_a_type_error() -> None:
     with pytest.raises(ValidationError):
         Scenario.model_validate("x")
+
+
+@pytest.mark.parametrize("match", [{"status": 200}, {"status": 200, "count": 1}])
+def test_mock_match_without_a_request_side_field_is_refused(match: dict[str, int]) -> None:
+    """Web matches nothing and iOS matches everything for such a rule, so the loader refuses it."""
+    with pytest.raises(ValidationError, match="request-side field"):
+        Mock.model_validate({"match": match, "respond": {"status": 500}})
+
+
+@pytest.mark.parametrize("field", ["urlMatches", "pathMatches", "bodyMatches", "url", "path"])
+def test_mock_match_with_only_a_blank_request_side_field_is_refused(field: str) -> None:
+    """An empty regex matches every request, so a blank value is no criterion at all."""
+    with pytest.raises(ValidationError, match="request-side field"):
+        Mock.model_validate({"match": {field: ""}, "respond": {"status": 500}})
+
+
+def test_mock_match_with_a_request_side_field_stays_valid() -> None:
+    Mock.model_validate({"match": {"path": "/me", "status": 200}, "respond": {"status": 500}})
+    Mock.model_validate({"match": {"bodyMatches": "x"}})

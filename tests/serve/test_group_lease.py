@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _shared import _admitted
 from sqlalchemy import Engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -458,7 +459,7 @@ def test_the_state_counts_a_leased_group_job_against_a_plain_run(
     assert state.active_jobs() == 0
     assert state.repository.lease_job("w1", _WORKER) is not None
     assert state.active_jobs() == 1
-    assert state.try_register(srv.Job(cmd=[])) is None
+    assert not _admitted(state, srv.Job(cmd=[]))
 
 
 def test_a_full_scope_is_counted_once_per_lease_not_once_per_group(
