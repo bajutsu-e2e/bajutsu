@@ -48,7 +48,6 @@ def real_run(runs_dir: Path, run_id: str = RUN_ID) -> Path:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=["screenshot.after"],
         redact=Redact(),
     )
