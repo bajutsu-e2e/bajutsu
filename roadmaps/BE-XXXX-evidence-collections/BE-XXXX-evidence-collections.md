@@ -35,7 +35,7 @@ The second run holds the scenarios that did not pass first, and nothing else.
 
 A user who needs the combined set sends a list of links in a chat message and a pile of zips. The recipient has no single place that shows the set. The set also has no name, so nobody can find it again by searching the library.
 
-We add a named grouping that all three existing surfaces can address. Once the item ships, a user can point to two observations:
+We add a named grouping that all three existing surfaces can address. Once the item ships, a user can point to five observations:
 
 - One link opens a page that lists every member of the collection.
 - One download returns every member's evidence.
