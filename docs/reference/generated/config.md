@@ -325,7 +325,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `exists` | [Exists](#exists) | ✅ |  |  |
+| `exists` | [Exists](#exists) | ✅ |  | The element that must exist; only `exists`, without `negate`, is accepted. |
 
 ## IosLaunch
 
@@ -335,9 +335,9 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `env` | map of string to string |  |  |  |
-| `args` | list of string |  |  |  |
-| `deeplink` | string |  |  |  |
+| `env` | map of string to string |  |  | Environment variables the app is launched with. |
+| `args` | list of string |  |  | Arguments the app is launched with. |
+| `deeplink` | string |  |  | URL the app opens once it has launched; a scenario's own value replaces it. |
 
 ## IosDestination
 
@@ -347,12 +347,12 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `model` | string or list of string |  |  |  |
-| `os` | string or integer |  |  |  |
-| `kind` | `"simulator"` or `"device"` or `"any"` or list of `"simulator"` or `"device"` |  | `"simulator"` |  |
-| `family` | `"iphone"` or `"ipad"` or list of `"iphone"` or `"ipad"` |  |  |  |
-| `locale` | string |  |  |  |
-| `seedPhotos` | list of string |  |  |  |
+| `model` | string or list of string |  |  | Device model the Simulator must be; a list is a priority list. |
+| `os` | string or integer |  |  | OS version or version range the Simulator must match. |
+| `kind` | `"simulator"` or `"device"` or `"any"` or list of `"simulator"` or `"device"` |  | `"simulator"` | Where the target runs: `simulator`, `device`, a list of them (one run each), or `any` (one of them). |
+| `family` | `"iphone"` or `"ipad"` or list of `"iphone"` or `"ipad"` |  |  | Device family, `iphone` or `ipad`; a list is a priority list. |
+| `locale` | string |  |  | Language of the app and the Simulator. |
+| `seedPhotos` | list of string |  |  | Images seeded into the Simulator's photo library on the erase path, resolved relative to the config file. |
 
 ## IosRunner
 
@@ -362,9 +362,9 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `testRunner` | string |  |  |  |
-| `build` | string |  |  |  |
-| `hostAddress` | string |  |  |  |
+| `testRunner` | string |  |  | Prebuilt XCUITest runner. |
+| `build` | string |  |  | Command that builds the runner. |
+| `hostAddress` | string |  |  | Comma-separated host addresses a real device reaches the network collector on; every routable address when unset. |
 
 ## AndroidLaunch
 
@@ -374,8 +374,8 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `env` | map of string to string |  |  |  |
-| `deeplink` | string |  |  |  |
+| `env` | map of string to string |  |  | Launch environment, passed to the app as intent extras. |
+| `deeplink` | string |  |  | URL the app opens once it has launched. |
 
 ## AndroidDestination
 
@@ -385,11 +385,11 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | `"emulator"` or `"device"` or `"any"` or list of `"emulator"` or `"device"` |  | `"emulator"` |  |
-| `avd` | string or list of string |  |  |  |
-| `apiLevel` | string or integer |  |  |  |
-| `locale` | string |  |  |  |
-| `seedPhotos` | list of string |  |  |  |
+| `kind` | `"emulator"` or `"device"` or `"any"` or list of `"emulator"` or `"device"` |  | `"emulator"` | Where the target runs: `emulator`, `device`, a list of them (one run each), or `any` (one of them). |
+| `avd` | string or list of string |  |  | Android Virtual Device the emulator boots; a list is a priority list. |
+| `apiLevel` | string or integer |  |  | API level or version range the device must match. |
+| `locale` | string |  |  | The app's own language, set per app before every launch; the device's language when unset. |
+| `seedPhotos` | list of string |  |  | Images seeded into the device's shared storage before launch, resolved relative to the config file. |
 
 ## ResidentRecovery
 
@@ -399,8 +399,8 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `readRetries` | integer |  | `1` |  |
-| `restart` | boolean |  | `true` |  |
+| `readRetries` | integer |  | `1` | Times a timed-out resident read is repeated on a fresh connection, from 0 to 5. |
+| `restart` | boolean |  | `true` | Whether to restart the server once the retries are spent, and before a non-ASCII `type` step after the channel was lost. |
 
 ## AndroidRunner
 
@@ -410,7 +410,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `apkDir` | string |  |  |  |
+| `apkDir` | string |  |  | Directory holding the prebuilt resident server APKs, relative to the config file; the build output of a checkout when unset. |
 
 ## WebVersion
 
@@ -420,13 +420,13 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | `"url"` or `"hook"` | ✅ |  |  |
-| `url` | string |  |  |  |
-| `jsonPath` | string |  |  |  |
-| `commitPath` | string |  |  |  |
-| `hook` | string |  |  |  |
-| `key` | string |  |  |  |
-| `commitKey` | string |  |  |  |
+| `from` | `"url"` or `"hook"` | ✅ |  | Where the deployed version is read from, written as `from`: `url` or `hook`. |
+| `url` | string |  |  | URL of a JSON document the site serves; for `from: url`. |
+| `jsonPath` | string |  |  | Path of the version value in that document. |
+| `commitPath` | string |  |  | Path of the commit value in that document. |
+| `hook` | string |  |  | Name of the `beforeRun` hook entry that wrote the value; for `from: hook`. |
+| `key` | string |  |  | Output key of that entry holding the version. |
+| `commitKey` | string |  |  | Output key of that entry holding the commit. |
 
 ## LaunchEnv
 
@@ -436,7 +436,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `env` | map of string to string |  |  |  |
+| `env` | map of string to string |  |  | Environment variables read by Playwright code generation; the web run itself passes them nowhere. |
 
 ## WebContext
 
@@ -458,11 +458,11 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | `"chromium"` or `"chrome"` or `"edge"` or `"firefox"` or `"webkit"` or list of `"chromium"` or `"chrome"` or `"edge"` or `"firefox"` or `"webkit"` |  | `"chromium"` |  |
-| `version` | string or integer |  |  |  |
-| `emulate` | string |  | `"desktop"` |  |
-| `viewport` | [WebViewport](#webviewport) |  |  |  |
-| `deviceScaleFactor` | number |  |  |  |
+| `kind` | `"chromium"` or `"chrome"` or `"edge"` or `"firefox"` or `"webkit"` or list of `"chromium"` or `"chrome"` or `"edge"` or `"firefox"` or `"webkit"` |  | `"chromium"` | Browser that runs the page; a list runs once per listed browser. |
+| `version` | string or integer |  |  | Browser version or version range to match. |
+| `emulate` | string |  | `"desktop"` | Playwright device preset name; `desktop` is the plain desktop context. |
+| `viewport` | [WebViewport](#webviewport) |  |  | Explicit page size with the desktop user agent; the context's default when unset. |
+| `deviceScaleFactor` | number |  |  | Device pixel ratio of the context. |
 
 ## IosApp
 
@@ -472,14 +472,14 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `startWhen` | [StartWhen](#startwhen) |  |  |  |
-| `idNamespaces` | list of string |  |  |  |
-| `id` | string | ✅ |  |  |
-| `path` | string |  |  |  |
-| `build` | string |  |  |  |
-| `sourceRoot` | string |  |  |  |
-| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  |  |
-| `launch` | [IosLaunch](#ioslaunch) |  |  |  |
+| `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
+| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `id` | string | ✅ |  | Bundle identifier of the app under test. |
+| `path` | string |  |  | Path of the built app bundle. |
+| `build` | string |  |  | Command that builds the app. |
+| `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
+| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the whole device. |
+| `launch` | [IosLaunch](#ioslaunch) |  |  | How the app is launched. |
 
 ## IosRunsOn
 
@@ -489,8 +489,8 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `ignoredSettings` | map of string to string |  |  |  |
-| `ios` | [IosDestination](#iosdestination) |  |  |  |
+| `ignoredSettings` | map of string to string |  |  | Settings this target's environment cannot apply and runs without, each with the reason the report shows; accepted on a target only. |
+| `ios` | [IosDestination](#iosdestination) |  |  | The iOS destination the target runs on. |
 
 ## IosDriver
 
@@ -500,7 +500,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `runner` | [IosRunner](#iosrunner) |  |  |  |
+| `runner` | [IosRunner](#iosrunner) |  |  | The XCUITest runner the driver uses. |
 
 ## RenderSettle
 
@@ -541,15 +541,15 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `startWhen` | [StartWhen](#startwhen) |  |  |  |
-| `idNamespaces` | list of string |  |  |  |
-| `id` | string | ✅ |  |  |
-| `path` | string |  |  |  |
-| `build` | string |  |  |  |
-| `sourceRoot` | string |  |  |  |
-| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  |  |
-| `launch` | [AndroidLaunch](#androidlaunch) |  |  |  |
-| `grantPermissions` | list of string |  |  |  |
+| `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
+| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `id` | string | ✅ |  | Package name of the app under test. |
+| `path` | string |  |  | Path of the app's APK. |
+| `build` | string |  |  | Command that builds the app. |
+| `sourceRoot` | string |  |  | The app's source repository, whose commit the run's provenance records. |
+| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` is the same as `clean` on Android. |
+| `launch` | [AndroidLaunch](#androidlaunch) |  |  | How the app is launched. |
+| `grantPermissions` | list of string |  |  | Runtime permissions granted with `pm grant` before launch, so a prompt never blocks the run. |
 
 ## AndroidRunsOn
 
@@ -559,8 +559,8 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `ignoredSettings` | map of string to string |  |  |  |
-| `android` | [AndroidDestination](#androiddestination) |  |  |  |
+| `ignoredSettings` | map of string to string |  |  | Settings this target's environment cannot apply and runs without, each with the reason the report shows; accepted on a target only. |
+| `android` | [AndroidDestination](#androiddestination) |  |  | The Android destination the target runs on. |
 
 ## AndroidDriver
 
@@ -570,9 +570,9 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `nativeZ` | boolean |  | `false` |  |
-| `residentRecovery` | [ResidentRecovery](#residentrecovery) |  |  |  |
-| `runner` | [AndroidRunner](#androidrunner) |  |  |  |
+| `nativeZ` | boolean |  | `false` | Measures each opted-in view's `View.getZ()`; off by default because it costs 20-100ms on every read. |
+| `residentRecovery` | [ResidentRecovery](#residentrecovery) |  |  | What a timed-out resident read tries before the dump path. |
+| `runner` | [AndroidRunner](#androidrunner) |  |  | The prebuilt resident UI Automator server. |
 
 ## WebApp
 
@@ -582,12 +582,12 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `startWhen` | [StartWhen](#startwhen) |  |  |  |
-| `idNamespaces` | list of string |  |  |  |
-| `url` | string | ✅ |  |  |
-| `version` | [WebVersion](#webversion) |  |  |  |
-| `launch` | [LaunchEnv](#launchenv) |  |  |  |
-| `context` | [WebContext](#webcontext) |  |  |  |
+| `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
+| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `url` | string | ✅ |  | URL of the page under test. |
+| `version` | [WebVersion](#webversion) |  |  | Where the deployed build's version is read from. |
+| `launch` | [LaunchEnv](#launchenv) |  |  | Launch environment, read by Playwright code generation only. |
+| `context` | [WebContext](#webcontext) |  |  | Cookies, a storage-state file, and request headers the browser context starts from. |
 
 ## WebRunsOn
 
@@ -597,8 +597,8 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `ignoredSettings` | map of string to string |  |  |  |
-| `browser` | [WebBrowser](#webbrowser) |  |  |  |
+| `ignoredSettings` | map of string to string |  |  | Settings this target's environment cannot apply and runs without, each with the reason the report shows; accepted on a target only. |
+| `browser` | [WebBrowser](#webbrowser) |  |  | The browser the target runs on. |
 
 ## WebDriver
 
@@ -608,8 +608,8 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `headless` | boolean |  | `true` |  |
-| `idAttributes` | list of string |  |  |  |
+| `headless` | boolean |  | `true` | Whether the browser runs without a visible window. |
+| `idAttributes` | list of string |  |  | HTML attributes that name an element, in priority order; the element's identifier is the first one it carries. |
 
 ## FakeApp
 
@@ -619,9 +619,9 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `startWhen` | [StartWhen](#startwhen) |  |  |  |
-| `idNamespaces` | list of string |  |  |  |
-| `id` | string |  |  |  |
+| `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
+| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `id` | string |  |  | Optional identifier of the fake app. |
 
 ## FakeRunsOn
 
@@ -631,7 +631,7 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `ignoredSettings` | map of string to string |  |  |  |
+| `ignoredSettings` | map of string to string |  |  | Settings this target's environment cannot apply and runs without, each with the reason the report shows; accepted on a target only. |
 
 ## FakeDriver
 
@@ -892,8 +892,8 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `width` | integer | ✅ |  |  |
-| `height` | integer | ✅ |  |  |
+| `width` | integer | ✅ |  | Page width in CSS pixels. |
+| `height` | integer | ✅ |  | Page height in CSS pixels. |
 
 ## PointSelector
 
