@@ -34,9 +34,19 @@ class PlatformDefaults(_Model):
     are checked now, so a misspelled one fails even when no target of the platform exists.
     """
 
-    subject: dict[str, Any] = Field(default_factory=dict)
-    runs_on: dict[str, Any] = Field(default_factory=dict, alias="runsOn")
-    driver: dict[str, Any] = Field(default_factory=dict)
+    subject: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Defaults for the `subject` group of this platform's targets, kept as written.",
+    )
+    runs_on: dict[str, Any] = Field(
+        default_factory=dict,
+        alias="runsOn",
+        description="Defaults for the `runsOn` group of this platform's targets, kept as written.",
+    )
+    driver: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Defaults for the `driver` group of this platform's targets, kept as written.",
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -59,13 +69,22 @@ class Defaults(_Model):
     target winning, and the lists replace except `evidence.secrets` and `evidence.redact`, which union.
     """
 
-    services: Services | None = None
-    hooks: Hooks | None = None
-    evidence: Evidence | None = None
-    paths: Paths | None = None
+    services: Services | None = Field(
+        default=None, description="Default `services` for every target."
+    )
+    hooks: Hooks | None = Field(default=None, description="Default `hooks` for every target.")
+    evidence: Evidence | None = Field(
+        default=None, description="Default `evidence` for every target."
+    )
+    paths: Paths | None = Field(default=None, description="Default `paths` for every target.")
     # Team-wide AI provider/model/endpoint/key (BE-0047), overridable per target. None = env-only.
-    ai: AiSettings | None = None
-    platforms: dict[str, PlatformDefaults] = Field(default_factory=dict)
+    ai: AiSettings | None = Field(
+        default=None,
+        description="Team-wide AI settings, overridable per target; the environment alone when unset.",
+    )
+    platforms: dict[str, PlatformDefaults] = Field(
+        default_factory=dict, description="Platform-shaped defaults keyed by platform name."
+    )
 
     @model_validator(mode="before")
     @classmethod

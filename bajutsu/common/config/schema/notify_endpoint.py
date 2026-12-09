@@ -15,10 +15,18 @@ _NOTIFY_EVENTS = frozenset({"failure", "change", "recovery", "always", "start"})
 class NotifyEndpoint(_Model):
     """One webhook notification sink (`notify:` list entry, BE-0099)."""
 
-    format: str = "slack"
-    url: str
-    on: list[str] = Field(default_factory=lambda: ["failure"])
-    targets: list[str] = Field(default_factory=list)
+    format: str = Field(
+        default="slack", description="Payload format of the webhook; only `slack` is supported."
+    )
+    url: str = Field(description="Webhook URL.")
+    on: list[str] = Field(
+        default_factory=lambda: ["failure"],
+        description="Events that send a notification: `failure`, `change`, `recovery`, `always`, or `start`.",
+    )
+    targets: list[str] = Field(
+        default_factory=list,
+        description="Targets the endpoint is limited to; empty means every target.",
+    )
 
     @field_validator("format")
     @classmethod

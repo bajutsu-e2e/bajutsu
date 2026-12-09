@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from ._model import _Model
 
 
@@ -13,7 +15,19 @@ class Paths(_Model):
     `responseSchema`, and `golden` assertions.
     """
 
-    scenarios: str | None = None
-    baselines: str | None = None
-    schemas: str | None = None
-    goldens: str | None = None
+    scenarios: str | None = Field(
+        default=None,
+        description="Directory of the scenario files `run` reads and `record` writes, relative to the config file.",
+    )
+    baselines: str | None = Field(
+        default=None,
+        description="Directory of `visual` baseline images, overriding the default beside each scenario file.",
+    )
+    schemas: str | None = Field(
+        default=None,
+        description="Directory of `responseSchema` JSON Schemas, overriding the default beside each scenario file.",
+    )
+    goldens: str | None = Field(
+        default=None,
+        description="Directory of `golden` files, overriding the default beside each scenario file.",
+    )

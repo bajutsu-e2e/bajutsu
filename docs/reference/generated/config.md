@@ -12,11 +12,11 @@ A parsed `bajutsu.config.yaml`: team `defaults`, per-target config, and team-wid
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `defaults` | [Defaults](#defaults) |  |  |  |
-| `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  |  |
-| `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named, partial target blocks a target pulls in with `extends`. |
-| `notify` | list of [NotifyEndpoint](#notifyendpoint) |  |  |  |
-| `doctor` | [DoctorConfig](#doctorconfig) |  |  |  |
+| `defaults` | [Defaults](#defaults) |  |  | Team-wide defaults merged into each target before it is validated. |
+| `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  | Per-app config, keyed by target name. |
+| `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named partial target blocks that a target pulls in with `extends`; a template is never a target. |
+| `notify` | list of [NotifyEndpoint](#notifyendpoint) |  |  | Webhook notification sinks. |
+| `doctor` | [DoctorConfig](#doctorconfig) |  |  | Thresholds for `bajutsu doctor`'s identifier-coverage grading. |
 
 ## Defaults
 
@@ -26,12 +26,12 @@ Team-wide defaults under `defaults:`, merged into each target before it is valid
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `platforms` | map |  |  | The platform-shaped groups for each platform's targets, merged into them. |
+| `services` | [Services](#services) |  |  | Default `services` for every target. |
+| `hooks` | [Hooks](#hooks) |  |  | Default `hooks` for every target. |
+| `evidence` | [Evidence](#evidence) |  |  | Default `evidence` for every target. |
+| `paths` | [Paths](#paths) |  |  | Default `paths` for every target. |
+| `ai` | [AiSettings](#aisettings) |  |  | Team-wide AI settings, overridable per target; the environment alone when unset. |
+| `platforms` | map |  |  | Platform-shaped defaults keyed by platform name. |
 
 ## IosTarget
 
@@ -41,17 +41,17 @@ A target of platform `ios`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"ios"` | ✅ |  |  |
-| `subject` | [IosApp](#iosapp) |  |  |  |
-| `runsOn` | [IosRunsOn](#iosrunson) |  |  |  |
-| `driver` | [IosDriver](#iosdriver) |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `platform` | `"ios"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [IosApp](#iosapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [IosRunsOn](#iosrunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [IosDriver](#iosdriver) |  |  | Driver settings, validated by the model of `platform`. |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## AndroidTarget
@@ -62,17 +62,17 @@ A target of platform `android`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"android"` | ✅ |  |  |
-| `subject` | [AndroidApp](#androidapp) |  |  |  |
-| `runsOn` | [AndroidRunsOn](#androidrunson) |  |  |  |
-| `driver` | [AndroidDriver](#androiddriver) |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `platform` | `"android"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [AndroidApp](#androidapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [AndroidRunsOn](#androidrunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [AndroidDriver](#androiddriver) |  |  | Driver settings, validated by the model of `platform`. |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## WebTarget
@@ -83,17 +83,17 @@ A target of platform `web`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"web"` | ✅ |  |  |
-| `subject` | [WebApp](#webapp) |  |  |  |
-| `runsOn` | [WebRunsOn](#webrunson) |  |  |  |
-| `driver` | [WebDriver](#webdriver) |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `platform` | `"web"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [WebApp](#webapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [WebRunsOn](#webrunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [WebDriver](#webdriver) |  |  | Driver settings, validated by the model of `platform`. |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## FakeTarget
@@ -104,17 +104,17 @@ A target of platform `fake`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"fake"` | ✅ |  |  |
-| `subject` | [FakeApp](#fakeapp) |  |  |  |
-| `runsOn` | [FakeRunsOn](#fakerunson) |  |  |  |
-| `driver` | [FakeDriver](#fakedriver) |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `platform` | `"fake"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [FakeApp](#fakeapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [FakeRunsOn](#fakerunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [FakeDriver](#fakedriver) |  |  | Driver settings, validated by the model of `platform`. |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## IosTemplate
@@ -125,17 +125,17 @@ A template of platform `ios`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"ios"` | ✅ |  |  |
+| `platform` | `"ios"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## AndroidTemplate
@@ -146,17 +146,17 @@ A template of platform `android`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"android"` | ✅ |  |  |
+| `platform` | `"android"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## WebTemplate
@@ -167,17 +167,17 @@ A template of platform `web`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"web"` | ✅ |  |  |
+| `platform` | `"web"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## FakeTemplate
@@ -188,17 +188,17 @@ A template of platform `fake`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"fake"` | ✅ |  |  |
+| `platform` | `"fake"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## PlatformlessTemplate
@@ -212,13 +212,13 @@ A template with no `platform`, which its targets supply.
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
-| `services` | [Services](#services) |  |  |  |
-| `hooks` | [Hooks](#hooks) |  |  |  |
-| `evidence` | [Evidence](#evidence) |  |  |  |
-| `paths` | [Paths](#paths) |  |  |  |
-| `ai` | [AiSettings](#aisettings) |  |  |  |
-| `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
-| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
+| `services` | [Services](#services) |  |  | Services the run depends on. |
+| `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
+| `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
+| `paths` | [Paths](#paths) |  |  | Directories the target reads, relative to the config file. |
+| `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
+| `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## NotifyEndpoint
@@ -229,10 +229,10 @@ One webhook notification sink.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `format` | string |  | `"slack"` |  |
-| `url` | string | ✅ |  |  |
-| `on` | list of string |  |  |  |
-| `targets` | list of string |  |  |  |
+| `format` | string |  | `"slack"` | Payload format of the webhook; only `slack` is supported. |
+| `url` | string | ✅ |  | Webhook URL. |
+| `on` | list of string |  |  | Events that send a notification: `failure`, `change`, `recovery`, `always`, or `start`. |
+| `targets` | list of string |  |  | Targets the endpoint is limited to; empty means every target. |
 
 ## DoctorConfig
 
@@ -242,8 +242,8 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `idCoverageOk` | number |  | `0.9` |  |
-| `idCoverageFail` | number |  | `0.7` |  |
+| `idCoverageOk` | number |  | `0.9` | Minimum identifier coverage, from 0 to 1, to be graded Ready. |
+| `idCoverageFail` | number |  | `0.7` | Coverage below this, from 0 to 1, is graded Blocked; at most `idCoverageOk`. |
 
 ## Services
 
@@ -253,7 +253,7 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `mailbox` | [Mailbox](#mailbox) |  |  |  |
+| `mailbox` | [Mailbox](#mailbox) |  |  | The inbox an `email` step reads; a run reads it and never starts it. |
 
 ## Hooks
 
@@ -263,15 +263,15 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `setup` | list of [Step](#step) |  |  |  |
-| `cleanup` | list of [CleanupRule](#cleanuprule) |  |  |  |
-| `interrupts` | list of [Interrupt](#interrupt) or [SystemAlertInterrupt](#systemalertinterrupt) or [TipKitInterrupt](#tipkitinterrupt) |  |  |  |
-| `beforeRun` | list of [HookCommand](#hookcommand) |  |  |  |
-| `afterRun` | list of [HookCommand](#hookcommand) |  |  |  |
-| `beforeScenario` | list of [HookCommand](#hookcommand) |  |  |  |
-| `afterScenario` | list of [HookCommand](#hookcommand) |  |  |  |
-| `use` | list of [HookUse](#hookuse) |  |  |  |
-| `sandbox` | [HookSandbox](#hooksandbox) |  |  |  |
+| `setup` | list of [Step](#step) |  |  | Steps that run ahead of every scenario's own `setup`. |
+| `cleanup` | list of [CleanupRule](#cleanuprule) |  |  | Rules that run after every scenario's own `cleanup`. |
+| `interrupts` | list of [Interrupt](#interrupt) or [SystemAlertInterrupt](#systemalertinterrupt) or [TipKitInterrupt](#tipkitinterrupt) |  |  | Screens, system prompts, and the TipKit popover the target handles on its own, layered under the scenario's. |
+| `beforeRun` | list of [HookCommand](#hookcommand) |  |  | Commands run once before the run. |
+| `afterRun` | list of [HookCommand](#hookcommand) |  |  | Commands run once after the run. |
+| `beforeScenario` | list of [HookCommand](#hookcommand) |  |  | Commands run before each scenario. |
+| `afterScenario` | list of [HookCommand](#hookcommand) |  |  | Commands run after each scenario. |
+| `use` | list of [HookUse](#hookuse) |  |  | `hooks` components the target applies, expanded into the lists above when the config loads. |
+| `sandbox` | [HookSandbox](#hooksandbox) |  |  | How the container the commands run in is built, for a worker whose policy sandboxes them. |
 
 ## Evidence
 
@@ -281,11 +281,11 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `capture` | list of string |  |  |  |
-| `redact` | [Redact](#redact) |  |  |  |
-| `collectNetwork` | boolean |  | `true` |  |
-| `visualCompare` | `"exact"` or `"pixelmatch"` |  |  |  |
-| `secrets` | list of string |  |  |  |
+| `capture` | list of string |  |  | Evidence tokens captured for every step, such as `screenshot.after`. |
+| `redact` | [Redact](#redact) |  |  | Values masked before evidence is written; unions with `defaults.evidence.redact`. |
+| `collectNetwork` | boolean |  | `true` | Whether the app's network exchanges are collected for `request` assertions; the `--network` / `--no-network` flag wins. |
+| `visualCompare` | `"exact"` or `"pixelmatch"` |  |  | How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset. |
+| `secrets` | list of string |  |  | Inputs injected as `${secrets.X}` that are masked in evidence; unions with the defaults. |
 
 ## Paths
 
@@ -295,10 +295,10 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `scenarios` | string |  |  |  |
-| `baselines` | string |  |  |  |
-| `schemas` | string |  |  |  |
-| `goldens` | string |  |  |  |
+| `scenarios` | string |  |  | Directory of the scenario files `run` reads and `record` writes, relative to the config file. |
+| `baselines` | string |  |  | Directory of `visual` baseline images, overriding the default beside each scenario file. |
+| `schemas` | string |  |  | Directory of `responseSchema` JSON Schemas, overriding the default beside each scenario file. |
+| `goldens` | string |  |  | Directory of `golden` files, overriding the default beside each scenario file. |
 
 ## AiSettings
 
@@ -308,14 +308,14 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `provider` | string |  |  |  |
-| `model` | string |  |  |  |
-| `baseUrl` | string |  |  |  |
-| `keyEnv` | string |  |  |  |
-| `effort` | string |  |  |  |
-| `language` | string |  |  |  |
-| `usageLedger` | string |  |  |  |
-| `pricing` | map of string to [PricingEntry](#pricingentry) |  |  |  |
+| `provider` | string |  |  | Registered AI provider name; `BAJUTSU_AI_PROVIDER` or `api-key` when unset, where an unknown name fails when an AI path first resolves the provider. |
+| `model` | string |  |  | Model that overrides the AI path's default. |
+| `baseUrl` | string |  |  | Endpoint of a self-hosted gateway or proxy. |
+| `keyEnv` | string |  |  | Name of the environment variable that holds the API key, read at call time; never the key itself. |
+| `effort` | string |  |  | Reasoning-effort level the `claude-code` provider honors: `low`, `medium`, `high`, `xhigh`, or `max`; other providers ignore it. |
+| `language` | string |  |  | Language of the model's generated prose: `ja`, `en`, or `auto`; it never affects the run verdict. |
+| `usageLedger` | string |  |  | Path of the JSONL usage ledger; the default under `runs/` when unset, disabled when empty. |
+| `pricing` | map of string to [PricingEntry](#pricingentry) |  |  | Per-token rates that override the shipped ones, keyed by `provider/model`. |
 
 ## StartWhen
 
@@ -647,13 +647,13 @@ The mail server an `email` step reads (`targets.<name>.services.mailbox`).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | string | ✅ |  |  |
-| `host` | string | ✅ |  |  |
-| `port` | integer |  |  |  |
-| `security` | `"tls"` or `"starttls"` |  | `"tls"` |  |
-| `username` | string | ✅ |  |  |
-| `password` | string | ✅ |  |  |
-| `folder` | string |  |  |  |
+| `kind` | string | ✅ |  | Mailbox adapter: `imap` or `pop3`. |
+| `host` | string | ✅ |  | Mail server host. |
+| `port` | integer |  |  | Mail server port; defaulted from `kind` and `security`. |
+| `security` | `"tls"` or `"starttls"` |  | `"tls"` | Connection security: `tls` or `starttls`; both verify the certificate and server name. |
+| `username` | string | ✅ |  | Login name. |
+| `password` | string | ✅ |  | Login password, commonly a `${secrets.*}` reference. |
+| `folder` | string |  |  | IMAP folder to read; `INBOX` when unset, and ignored by POP3. |
 
 ## Step
 
@@ -817,9 +817,9 @@ One entry of a `hooks.use` list: which component to apply, and how.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `dockerImage` | string |  |  |  |
-| `dockerfile` | string |  |  |  |
-| `ports` | list of integer |  |  |  |
+| `dockerImage` | string |  |  | Image the hook container is built from; exactly one of `dockerImage` and `dockerfile` is required. |
+| `dockerfile` | string |  |  | Dockerfile inside the config's own directory the container is built from; exactly one of `dockerImage` and `dockerfile` is required. |
+| `ports` | list of integer |  |  | Container ports published to the worker's loopback interface. |
 
 ## Redact
 
@@ -845,10 +845,10 @@ Per-token rates for one `(provider, model)` in `ai.pricing`, USD per million tok
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `input` | number | ✅ |  |  |
-| `output` | number | ✅ |  |  |
-| `cacheWrite` | number |  | `0.0` |  |
-| `cacheRead` | number |  | `0.0` |  |
+| `input` | number | ✅ |  | USD per million input tokens. |
+| `output` | number | ✅ |  | USD per million output tokens. |
+| `cacheWrite` | number |  | `0.0` | USD per million cache-write tokens; 0 when the provider prices no cache separately. |
+| `cacheRead` | number |  | `0.0` | USD per million cache-read tokens; 0 when the provider prices no cache separately. |
 
 ## Exists
 
