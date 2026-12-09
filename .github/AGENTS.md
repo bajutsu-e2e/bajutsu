@@ -47,8 +47,8 @@ Read this before you open, update, or reply on a pull request. The full procedur
 
 - Every review pass after the first checks only what changed since the last one. Comment
   `@claude review full` to request the whole diff again.
-- Fix every finding, even one outside the PR's scope. Decline only a finding that is wrong, and
-  state why.
+- Fix every finding, even one outside the PR's scope. Answer a `question` rather than fixing it.
+  Decline a finding that is wrong, and state why.
 - Ask the human before a large change or a design change. Leave that thread open.
 - Reply to each comment with its grounds, then resolve the thread. Ask the human when unsure.
   Details: [`docs/contributing/pull-requests.md`](../docs/contributing/pull-requests.md).

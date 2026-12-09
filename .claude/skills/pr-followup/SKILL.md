@@ -79,8 +79,8 @@ itself.
   ```
 - For each comment:
   1. Read the comment and understand the request.
-  2. Fix every finding, a real defect or not, and even when it is outside this PR's scope. Decline
-     only a finding that is wrong, with the reason. When the fix is large or changes a design, ask
+  2. Fix every finding, a real defect or not, and even when it is outside this PR's scope. Answer a
+     `question` finding rather than fixing it. Decline a finding that is wrong, with the reason. When the fix is large or changes a design, ask
      the human, leave the conversation open, and escalate. When you fix one, fix every instance of
      the same pattern in the diff, because the verification pass will not search unchanged lines.
   3. Run `make check` to verify.
