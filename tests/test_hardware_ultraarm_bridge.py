@@ -29,7 +29,7 @@ arm = _load()
 
 @pytest.fixture
 def url() -> Iterator[str]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), arm.make_handler(arm.FakeLink(0.3)))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), arm.make_handler(arm.FakeLink(1.5)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}"

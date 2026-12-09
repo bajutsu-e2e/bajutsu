@@ -30,7 +30,7 @@ scenarios:
     cleanup:
       - on: always
         steps:
-          - http: { method: POST, url: "http://127.0.0.1:8790/stop" }
+          - http: { method: POST, url: "http://127.0.0.1:8790/stop", status: 200 }
   - name: a target outside the workspace is refused
     hooks: *bridge
     steps:

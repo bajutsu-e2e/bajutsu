@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# beforeRun 用。ブリッジを切り離して起動し、/health が答えたら終了する。
+# beforeScenario 用。ブリッジを切り離して起動し、/health が答えたら終了する。
 # サーバーを残して終了しても run は止まらない(出力はファイルへ。docs/reference/config-hooks.md)。
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"

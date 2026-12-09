@@ -208,7 +208,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--port", help="serial port, such as /dev/cu.usbserial-110")
     parser.add_argument("--fake", action="store_true", help="emulate the arm; no hardware")
-    parser.add_argument("--listen", default="127.0.0.1", help="bind address (default: loopback)")
+    parser.add_argument(
+        "--listen",
+        default="127.0.0.1",
+        choices=("127.0.0.1", "::1"),
+        help="bind address; loopback only, because the endpoints have no authentication",
+    )
     parser.add_argument("--http-port", type=int, default=8790)
     args = parser.parse_args()
     if not args.fake and not args.port:
