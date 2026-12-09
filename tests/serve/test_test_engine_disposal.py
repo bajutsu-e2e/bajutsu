@@ -31,3 +31,8 @@ def test_an_engine_that_never_connected_is_not_tracked(tmp_path: Path) -> None:
     dispose_test_engines()
 
     assert engine.pool is pool  # dispose() would have swapped in a fresh pool
+
+
+def test_every_test_disposes_its_engines_at_teardown(request: pytest.FixtureRequest) -> None:
+    """The tests above call `dispose_test_engines()` directly, so this one guards the autouse wiring."""
+    assert "_dispose_connected_engines" in request.fixturenames

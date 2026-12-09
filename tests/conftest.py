@@ -126,11 +126,14 @@ def _reset_usage_ledger() -> Iterator[None]:
 
 # Every engine that opened a connection since the last test teardown. Held strongly on purpose: an
 # engine the code under test builds and drops mid-test (a CLI call, a local start) must survive to
-# teardown, or the collector closes its connection first and the warning returns.
+# teardown, or the collector closes its connection first and the warning returns. The tracking
+# assumes test engines are function-scoped: an engine that outlives one test is disposed at that
+# test's teardown.
 _connected_engines: set[Engine] = set()
 
 
 def _remember_engine(connection: Connection) -> None:
+    """Keep the engine alive until teardown disposes it (issue #2870)."""
     _connected_engines.add(connection.engine)
 
 
@@ -152,6 +155,9 @@ def _track_connected_engines() -> Iterator[None]:
 
     event.listen(Engine, "engine_connect", _remember_engine)
     yield
+    # An engine can connect after the last test's teardown (a wider fixture's teardown, a background
+    # thread), so dispose once more before the listener goes away.
+    dispose_test_engines()
     event.remove(Engine, "engine_connect", _remember_engine)
 
 
