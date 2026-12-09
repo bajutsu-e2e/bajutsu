@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-account-page-ja.md)
+**English** · [日本語](BE-0571-serve-account-page-ja.md)
 
-# BE-XXXX — Account page in the serve Web UI: who am I, which org, which role, and sign out
+# BE-0571 — Account page in the serve Web UI: who am I, which org, which role, and sign out
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-account-page.md) |
+| Proposal | [BE-0571](BE-0571-serve-account-page.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0571") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
