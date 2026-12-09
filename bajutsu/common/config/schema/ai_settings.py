@@ -24,7 +24,7 @@ class AiSettings(_Model):
     # in that registry the first time an AI path resolves the provider, not at config load.
     provider: str | None = Field(
         default=None,
-        description="Registered AI provider name; `anthropic` when unset. An unknown name fails when an AI path first resolves the provider.",
+        description="Registered AI provider name, `anthropic` when unset, where an unknown name fails when an AI path first resolves the provider.",
     )
     model: str | None = Field(
         default=None, description="Model that overrides the AI path's default."

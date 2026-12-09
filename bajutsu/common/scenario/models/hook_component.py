@@ -113,7 +113,6 @@ class HookComponent(_Model):
 class HookUse(_Model):
     """One entry of a `hooks.use` list: which component to apply, and how."""
 
-    # The component file, resolved from the file that holds this entry.
     hook: str = Field(
         description="Component file to apply, resolved from the file that holds the entry."
     )

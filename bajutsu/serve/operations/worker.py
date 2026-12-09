@@ -13,6 +13,7 @@ from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
+from bajutsu.serve.operations.dispatch import dispatch_admitted
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
@@ -144,6 +145,9 @@ def worker_lease(
         return {"error": f"maxJobs must be an integer from 1 to {MAX_LEASE_JOBS}"}, 400
     advertised = _clean_capabilities(capabilities)
     state.repository.register_worker(worker_id, advertised)
+    # A worker asking for work is how a freed slot shows itself, so held jobs the caps now admit
+    # are queued first and this very lease can take one (BE-0170).
+    dispatch_admitted(state)
     leased = state.repository.lease_jobs(
         worker_id,
         advertised,
@@ -468,11 +472,18 @@ def worker_result(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, An
     info = state.repository.get_job(job_id)
     if info is None:
         return {"error": f"job {job_id} not found"}, 404
-    failed = result.get("ok") is False or "error" in result
+    # A run that exited nonzero still ran: it completes with its result (runId, exitCode) kept, and
+    # job_failed reads the verdict from exitCode. Only a result with no run behind it is a crash.
+    exit_code = result.get("exitCode")
+    # `bool` is an `int`, so `exitCode: true` is no exit code; nor is 0 beside `ok: false`, which
+    # the group verdict would read as a pass while the run row records the failure.
+    ran = isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0
+    crashed = "error" in result or (result.get("ok") is False and not ran)
+    failed = crashed or result.get("ok") is False
     stopped: list[str] = []
     if result.get("cancelled") is True:
         applied = state.repository.cancel_leased_job(job_id, result, worker_id=worker_id)
-    elif failed:
+    elif crashed:
         applied = state.repository.fail_job(
             job_id,
             error=result.get("error", "unknown"),

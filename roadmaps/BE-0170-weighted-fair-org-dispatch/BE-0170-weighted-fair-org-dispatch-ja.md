@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0170](BE-0170-weighted-fair-org-dispatch-ja.md) |
 | 提案者 | [@hirosassa](https://github.com/hirosassa) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0170") |
+| 実装 PR | [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) |
 | 由来 | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) |
@@ -60,15 +61,30 @@ Mac プールは希少で弾力性のない資源です。ステートレスな 
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 組織単位の待機キュー。上限超過のジョブを 429 で拒否せず保留する。
-- [ ] 待機中の作業を持つ組織を巡回し、上限未満の組織だけを受け入れるラウンドロビンのディスパッチャ。
-- [ ] 同じラウンドロビン上で優先度ティアを重みとして扱う。
-- [ ] 単一テナント・無制限上限の経路が FIFO のままであることの検証。
+- [x] 組織単位の待機キュー。上限超過のジョブを 429 で拒否せず保留する。
+- [x] 待機中の作業を持つ組織を巡回し、上限未満の組織だけを受け入れるラウンドロビンのディスパッチャ。
+- [x] 同じラウンドロビン上で優先度ティアを重みとして扱う。
+- [x] 単一テナント・無制限上限の経路が FIFO のままであることの検証。
+
+ログ：
+
+- [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) — 4つの単位をすべて実装した。提案の執筆後に、受け入れの継ぎ目は移っていた。
+  `try_register` はジョブレジストリ（BE-0198）に、`_register_and_dispatch` は dispatch の操作モジュールにある。
+  - すべてのジョブは、レジストリの submit メソッドを通って `queued` の状態で自分の org のキューに入る。
+  - drain は、上限に空きがあるあいだジョブを受け入れる。org は平滑化した重み付きラウンドロビンで選ぶ。
+  - 同点のときは、最後の順番がいちばん古い org を選ぶ。
+  - 最古のジョブが上限に阻まれている org は、その回を見送る。
+  - BE-0449 以降、サーバーが枠の空きを知る手段は jobs テーブルだけである。そのため、投入のたびとワーカーのリース要求のたびに drain を走らせる。
+  - 保留中のジョブを取り消すと、キューから取り除く。
+  - 優先度ティアは `orgs:` ブロックの org ごとの `weight` にした。サーバーは重みを起動時に一度だけ読む。アップロードしたバンドルで自分の org の取り分を引き上げることはできない。
+  - 重みは `targets` と同じく構成に置き、データベースの列は設けていない。
+  - org ごとのキューには上限がある（`BAJUTSU_MAX_PENDING_PER_ORG`、デフォルトは100）。満杯の org の次のジョブには 429 を返すので、背圧は上限を超えたところで効き続ける。
+  - 保留中のジョブはメモリ上にあるので、再起動すると失われる。
+  - 保留したジョブは `quota.held` を記録し、上限での拒否は `quota.rejected` で示す。メトリクスのエンドポイントには、保留中のジョブを org ごとに数えるゲージを加えた。
 
 ## 参考
 
-`bajutsu/serve/operations.py`（`_register_and_dispatch`）、`bajutsu/serve/jobs.py`（`try_register`）、
-[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)（この項目の由来であるセルフ
-ホストのアンブレラ。土台となる組織単位上限は [#367](https://github.com/bajutsu-e2e/bajutsu/pull/367) で
-出荷済み）、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)（マネージド
-クラウド側の対応項目）。
+- `bajutsu/serve/operations/dispatch.py` に `_register_and_dispatch` がある。
+- `bajutsu/serve/state/job_registry.py` にキューと drain がある。
+- [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) は、この項目の由来であるセルフホストのアンブレラ項目である。土台となる組織単位の上限は [#367](https://github.com/bajutsu-e2e/bajutsu/pull/367) で出荷済みである。
+- [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) は、マネージドクラウド側の対応項目である。

@@ -16,6 +16,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -261,7 +262,7 @@ def test_the_lease_relays_the_orgs_secrets_and_nothing_stores_them(tmp_path: Pat
     # Nothing at rest holds the plaintext: not the job row, not the database file.
     assert state.repository is not None
     assert _PASSWORD not in json.dumps(state.repository.get_job(body["job_id"]))
-    with sqlite3.connect(tmp_path / ".bajutsu" / "queue.db") as db:
+    with closing(sqlite3.connect(tmp_path / ".bajutsu" / "queue.db")) as db:
         dump = "\n".join(db.iterdump())
     assert _PASSWORD not in dump and _API_KEY not in dump
     # No other response a reader sees carries a value.

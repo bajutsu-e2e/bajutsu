@@ -131,7 +131,7 @@ The server never calls a driver. A worker runs the same code path as `bajutsu ru
 3. `run_job` boots devices, builds the app, and spawns `job.cmd` in its own process group. For a run, `cmd` is [`python -m bajutsu.run.internal`](../../bajutsu/run/internal.py), so the verdict comes from the [run pipeline](run-pipeline.md).
 4. A pipe named by [`PARENT_FD_ENV`](../../bajutsu/run/__init__.py) lets the child cancel itself when the caller exits.
 5. Log lines go to `/api/worker/log`. The worker uploads the run tree through presigned URLs, so it holds no cloud credentials.
-6. The worker posts the result to `/api/worker/result`. A 409 reply to `heartbeat_job` stops the run ([`operations/worker.py`](../../bajutsu/serve/operations/worker.py)).
+6. The worker posts the result to `/api/worker/result`. A cancelled result ends `cancelled`. A result with `error`, or with `ok: false` and no nonzero integer exit code, ends `failed`. Any other result ends `done` and keeps its `runId` and `exitCode`, whatever the exit code. A 409 reply to `heartbeat_job` stops the run ([`operations/worker.py`](../../bajutsu/serve/operations/worker.py)).
 
 `record` and `crawl` jobs use [`worker_relay.py`](../../bajutsu/serve/cli/worker_relay.py). `ArtifactStreamer` streams artifacts while the job runs. `HandoffRelay` carries human prompts to the UI and back.
 

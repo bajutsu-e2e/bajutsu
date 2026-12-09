@@ -20,7 +20,7 @@ Collection is on by default. [`evidence.collectNetwork`](../../../bajutsu/common
 
 ## Web request headers
 
-On a Chromium engine, `subject.context.headers` adds request headers to its scoped origins ([phases](phases.md)). A WebSocket handshake carries no injected header. It makes no difference whether the page or a Web Worker opens the socket. A context-wide header would reach the handshake and every other origin too.
+On Chromium or Firefox, `subject.context.headers` adds request headers to scoped origins ([phases](phases.md)). Chromium uses the Chrome DevTools Protocol. Firefox uses WebDriver BiDi on a local port. A `webkit` run fails before launch, since WebKit cannot scope an interception. A WebSocket handshake carries no injected header. It makes no difference whether the page or a Web Worker opens the socket. A context-wide header would reach the handshake and every other origin too.
 
 To check how a server answers a header on a socket, use the [`websocket` step](steps-data.md#websocket). It opens a separate socket from the runner and sends its own `headers`. The page's own socket still carries no injected header.
 
@@ -116,7 +116,8 @@ example, `example.com` covers `api.example.com`. An empty list shows all. The Ne
 | `respond.delayMs` | An artificial latency, applied by the stub. |
 
 - `match` is the request matcher of the assertions, minus `status` and `count`, which a mock ignores.
-  A mock refuses `query` and `body` dictionaries.
+  A mock refuses `query` and `body` dictionaries, and a `match` needs at least one of `method`, `url`,
+  `urlMatches`, `path`, `pathMatches`, or `bodyMatches`.
 - The first stub in declared order that matches wins.
 - `urlMatches`, `pathMatches`, and `bodyMatches` search the text, so they match unanchored. iOS
   evaluates them as International Components for Unicode (ICU) regular expressions. Web uses Python ones.

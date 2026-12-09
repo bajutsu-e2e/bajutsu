@@ -16,7 +16,6 @@ A parsed `bajutsu.config.yaml`: team `defaults`, per-target config, and team-wid
 | `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  |  |
 | `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named, partial target blocks a target pulls in with `extends`. |
 | `notify` | list of [NotifyEndpoint](#notifyendpoint) |  |  | Webhook notification sinks. |
-| `reservedNamespaces` | list of string |  |  | Identifier namespaces reserved team-wide; the value is carried onto the effective config, which no check reads today. |
 | `doctor` | [DoctorConfig](#doctorconfig) |  |  | Thresholds for `bajutsu doctor`'s identifier-coverage grading. |
 
 ## Defaults
@@ -309,7 +308,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `provider` | string |  |  | Registered AI provider name; `anthropic` when unset. |
+| `provider` | string |  |  | Registered AI provider name, `anthropic` when unset, where an unknown name fails when an AI path first resolves the provider. |
 | `model` | string |  |  | Model that overrides the AI path's default. |
 | `baseUrl` | string |  |  | Endpoint of a self-hosted gateway or proxy. |
 | `keyEnv` | string |  |  | Name of the environment variable that holds the API key, read at call time; never the key itself. |
@@ -515,7 +514,7 @@ Thresholds for judging that the rendered screen has stopped changing.
 | `tolerance` | integer |  | `4` | A cell counts as changed when its luminance differs by more than this. |
 | `onsetArea` | number |  | `0.0025` | Changed fraction of the screen that ends the onset phase. |
 | `quietArea` | number |  | `0.01` | Changed fraction of the screen the quiet phase must stay below. |
-| `quietWindow` | number |  | `0.5` | Seconds without such a change that end the quiet phase. |
+| `quietWindow` | number |  | `0.5` | Seconds without a change reaching `quietArea` that end the quiet phase. |
 | `minSamples` | integer |  | `3` | Grid comparisons the quiet phase needs since the last change. |
 | `onsetTimeout` | number |  | `2.0` | Seconds the onset phase may spend. |
 | `regionOnsetArea` | number |  | `0.01` | Onset fraction for `scroll`, measured over the scrolled region rather than the screen. |
@@ -788,10 +787,10 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 | `cmd` | string |  |  | Command line to run; exclusive with `use`. |
 | `use` | string |  |  | Name of a script the worker lists in `namedCommands`; exclusive with `cmd`. |
 | `name` | string |  |  | Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run. |
-| `cwd` | string |  |  | Working directory of the command. |
-| `env` | map of string to string |  |  | Environment variables set for the command. |
+| `cwd` | string |  |  | Working directory of the command; a `use` entry ignores it. |
+| `env` | map of string to string |  |  | Environment variables set for the command; a `use` entry may set only the variables its `namedCommands` entry lists. |
 | `timeout` | number |  | `300.0` | Seconds the command may run before it fails. |
-| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which run outcome an `after` entry runs for: `always`, `success`, or `failure`. |
+| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which verdict an `after` entry runs for, the scenario's on `afterScenario` and the run's on `afterRun`: `always`, `success`, or `failure`. |
 | `mask` | boolean |  | `false` | Masks the entry's output values in evidence. |
 | `when` | [HookWhen](#hookwhen) |  |  | Runs the entry only where the condition holds; always when omitted. |
 | `annotate` | string |  |  | Name the report's annotation panel shows; an entry that carries it reviews the run without failing it, and only `after` lists accept it. |
@@ -939,7 +938,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 ## TypeText
 
-`type` action — enter text, optionally into a selector and optionally submitting after.
+`type` action — enter text, optionally into a selector.
 
 ✅ required.
 
@@ -947,7 +946,6 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 |---|---|---|---|---|
 | `text` | string | ✅ |  | Text to enter. |
 | `into` | [ElementSelector](#elementselector) |  |  | Selector of the field to type into; the focused element when omitted. |
-| `submit` | boolean |  | `false` | Accepted but not read by any backend: typing does not submit. |
 
 ## SelectText
 
@@ -1190,7 +1188,7 @@ One machine check.
 | `visual` | [VisualMatch](#visualmatch) |  |  | A screenshot must match a baseline image. |
 | `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  | Checks the text the app copied to the pasteboard. |
 | `var` | [VarMatch](#varmatch) |  |  | Checks a variable an earlier step wrote; needs no device or element tree. |
-| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `stream` block saved. |
+| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `saveEvents` list holds. |
 | `attribute` | [AttributeMatch](#attributematch) |  |  | Checks a DOM attribute of an element (web only). |
 | `golden` | [GoldenMatch](#goldenmatch) |  |  | The live element tree must match a recorded golden file. |
 | `from` | string |  |  | The natural-language phrase this check was normalized from; `run` never reads it. |
@@ -1383,7 +1381,7 @@ A deterministic network stub.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: method / url / urlMatches / path / pathMatches / bodyMatches; `query` and `body` dictionaries are refused. |
+| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: at least one of method / url / urlMatches / path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply. |
 | `respond` | [MockResponse](#mockresponse) |  |  | The canned response returned for a matching request. |
 
 ## Background
@@ -1566,7 +1564,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 | `exclude` | list of string |  |  | Scenario tags that skip the entry; any one matches. |
 | `targets` | list of string |  |  | Names of the judged target; any one matches. |
 | `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  | Platforms of the judged target: `ios`, `android`, `web`, or `fake`. |
-| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target; a route is known only once the run has worked it out. |
+| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target, known only once the run has worked it out; `android` stands for both Android routes. |
 | `env` | map of string to string |  |  | Process environment variables that must hold, each by exact value; a null asks for an unset variable. |
 
 ## RedactPattern
@@ -1679,7 +1677,7 @@ Network-traffic matcher, shared by the `request` assertion and `until: { request
 | `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
 | `status` | integer |  |  | HTTP status code of the matched exchange. |
 | `bodyMatches` | string |  |  | Regex or substring matched against the raw request body. |
-| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... |
+| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for the `request` form of an `until` wait, and ignored inside `requestSequence` and `responseSchema.request`. |
 
 ## EventMatch
 
@@ -1791,7 +1789,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  | Golden file path, resolved against the golden context's base directory. |
+| `path` | string | ✅ |  | Golden file path, resolved against the run's goldens directory. |
 
 ## MultipartPart
 

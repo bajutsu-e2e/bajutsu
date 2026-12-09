@@ -91,7 +91,7 @@ evidence:
 | `unmaskHeaders` | Releases a default header, for example `authorization` |
 | `unmaskSecureFields`, `unmaskCredentialNames` | Release the matching default below |
 
-A scenario's `redact:` key is not applied at run time. The run refuses a scenario that declares `redact.patterns` ([`scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)). Put every rule in the config.
+A scenario's `redact:` adds its `labels`, `headers`, and `fields` to the config's and removes none. A header it names stays masked even when the config released it. The load refuses a scenario that declares `patterns` or any `unmask*` key ([`scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)). Put those in the config.
 
 **Patterns.** Rules ([`patterns.py`](../../bajutsu/common/evidence/patterns.py)) use RE2 syntax, which has no backreference or lookaround. `replace` is a literal and defaults to `[masked:<name>]`. A rule with a malformed regex, an empty match, or a repeated name stops the load. `manifest.json` counts the matches per rule and never records what matched.
 

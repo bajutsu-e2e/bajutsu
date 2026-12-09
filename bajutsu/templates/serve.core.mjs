@@ -396,6 +396,7 @@ function showView(name){
     name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('[data-view]:not([hidden])')?.dataset.view)||groupLeaf[name];
   }
   const group=VIEW_GROUP[name]||name;
+  const prevGroup=document.querySelector('.toptab.active')?.dataset.view;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
   closeSheet(true);
@@ -415,7 +416,8 @@ function showView(name){
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
   // A section switch inside Insights animates only the section, so the list beside it stays still.
-  const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
+  // Opening Insights from another tab appears at once; switching sections inside it still animates.
+  const shown=$('#view-'+name);if(shown&&!(group==='insights'&&prevGroup!=='insights'))playEnter(shown,'--motion-view-enter');
   hook('syncShareAddress')(name);
   if(!SCREENS[name])syncViewAddress(name);
   if(name==='evidence')hook('loadEvidence')();

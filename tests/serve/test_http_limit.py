@@ -1,7 +1,7 @@
 """Tests for the run-dispatch concurrency cap (BE-0051 slice 5).
 
 `bajutsu serve` caps how many run/record jobs may run at once so one caller can't monopolize the
-scarce device; over the cap, dispatch returns 429.
+scarce device; over the cap, a job is held until a slot frees (BE-0170).
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from _shared import _post, _serve, fake_popen, project
+from _shared import _admitted, _post, _serve, fake_popen, project
 from sqlalchemy import Engine
 
 from bajutsu import serve as srv
@@ -36,7 +36,7 @@ def test_active_jobs_counts_only_running() -> None:
     assert state.active_jobs() == 1
 
 
-def test_run_rejected_at_concurrency_cap(tmp_path: Path) -> None:
+def test_run_held_at_concurrency_cap(tmp_path: Path) -> None:
     scn_dir, cfg, runs = project(tmp_path)
     state = srv.ServeState(
         scenarios_dir=scn_dir,
@@ -54,13 +54,13 @@ def test_run_rejected_at_concurrency_cap(tmp_path: Path) -> None:
 
         _running(state, 1, start=1)  # now at the cap
         status, resp = _post(port, "/api/run", {"scenario": "smoke.yaml", "target": "demo"})
-        assert status == 429 and "too many concurrent jobs" in resp["error"]
+        assert status == 200 and state.jobs[resp["jobId"]].status == "queued"
     finally:
         server.shutdown()
         server.server_close()
 
 
-def test_record_rejected_at_concurrency_cap(tmp_path: Path) -> None:
+def test_record_held_at_concurrency_cap(tmp_path: Path) -> None:
     scn_dir, cfg, runs = project(tmp_path)
     state = srv.ServeState(
         scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path, max_concurrent=1
@@ -69,7 +69,7 @@ def test_record_rejected_at_concurrency_cap(tmp_path: Path) -> None:
     server, port = _serve(state)
     try:
         status, resp = _post(port, "/api/record", {"goal": "tap x", "target": "demo"})
-        assert status == 429 and "too many concurrent jobs" in resp["error"]
+        assert status == 200 and state.jobs[resp["jobId"]].status == "queued"
     finally:
         server.shutdown()
         server.server_close()
@@ -133,13 +133,13 @@ def test_cap_releases_a_job_the_jobs_table_finished(
         repository=repo,
         max_concurrent=1,
     )
-    first = state.try_register(srv.Job(cmd=[], org="o"))
+    first = _admitted(state, srv.Job(cmd=[], org="o"))
     assert first is not None
     # No row yet: a job is registered before the executor enqueues it, so a missing row must read as
     # still running — else every dispatch in that window slips past the cap instead of being capped.
-    assert state.try_register(srv.Job(cmd=[], org="o")) is None
+    assert not _admitted(state, srv.Job(cmd=[], org="o"))
     repo.enqueue_job(first.id, "o", {})
-    assert state.try_register(srv.Job(cmd=[], org="o")) is None  # at the cap
+    assert not _admitted(state, srv.Job(cmd=[], org="o"))  # at the cap
     assert state.active_jobs() == 1
 
     leased = repo.lease_job("w")
@@ -147,4 +147,36 @@ def test_cap_releases_a_job_the_jobs_table_finished(
     assert repo.fail_job(first.id, error="boom", worker_id="w")
 
     assert state.active_jobs() == 0
-    assert state.try_register(srv.Job(cmd=[], org="o")) is not None
+    # The slot goes to the jobs held meanwhile, oldest first, before any later arrival.
+    assert not _admitted(state, srv.Job(cmd=[], org="o"))
+    assert state.active_jobs() == 1
+
+
+def test_a_full_held_queue_answers_429_on_run_record_and_crawl(tmp_path: Path) -> None:
+    # Every start endpoint shares the bound on held jobs (BE-0170): the first over-cap job waits, and
+    # the next one of the org is refused rather than growing the server without limit.
+    scn_dir, cfg, runs = project(tmp_path)
+    state = srv.ServeState(
+        scenarios_dir=scn_dir,
+        config=cfg,
+        runs_dir=runs,
+        cwd=tmp_path,
+        max_concurrent=1,
+        max_pending_per_org=1,
+    )
+    _running(state, 1)  # at the cap, so every request is held
+    server, port = _serve(state)
+    posts = [
+        ("/api/run", {"scenario": "smoke.yaml", "target": "demo"}),
+        ("/api/record", {"goal": "tap x", "target": "demo"}),
+        ("/api/crawl", {"target": "demo"}),
+    ]
+    try:
+        status, resp = _post(port, *posts[0])
+        assert status == 200 and state.jobs[resp["jobId"]].status == "queued"
+        for path, body in posts:
+            status, resp = _post(port, path, body)
+            assert status == 429 and "too many jobs waiting" in resp["error"], path
+    finally:
+        server.shutdown()
+        server.server_close()

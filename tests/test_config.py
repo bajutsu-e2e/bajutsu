@@ -52,7 +52,6 @@ CONFIG_YAML = (
     "    evidence:\n"
     "      redact:\n"
     "        labels: [カード番号]\n"
-    "reservedNamespaces: [auth, nav]\n"
 )
 
 
@@ -63,7 +62,6 @@ def test_resolve_sample() -> None:
     assert eff.locale == "ja_JP"  # from defaults.platforms.ios
     assert eff.launch_env == {"SAMPLE_UITEST": "1"}
     assert eff.id_namespaces == ["home", "list", "counter", "settings"]
-    assert eff.reserved_namespaces == ["auth", "nav"]
 
 
 def test_redact_is_merged() -> None:
@@ -188,6 +186,11 @@ def test_ai_block_keys_in_config_are_rejected() -> None:
             "    platform: ios\n"
             "    subject: {id: com.x}\n"
         )
+
+
+def test_removed_reserved_namespaces_key_names_its_own_removal() -> None:
+    with pytest.raises(ValidationError, match="`reservedNamespaces` was removed"):
+        parse_config_dict({"reservedNamespaces": ["auth"], "targets": {}})
 
 
 def test_backend_is_derived_from_platform() -> None:
