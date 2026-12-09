@@ -35,8 +35,9 @@ NON_SITE_NAMES = frozenset({"AGENTS.md"})
 SOURCE_REQUIRED_DIRS = (Path("docs/reference"), Path("docs/internals"))
 
 # Markdown elsewhere in the repository (demos, skills, folder notes) must still link to real files.
-# Roadmap items are checked by scripts/lint_roadmap.py; the rest are vendored or scratch trees. The
-# skill bundle holds copies of docs pages whose relative links resolve only inside docs/.
+# Roadmap items are checked by scripts/lint_roadmap.py; the rest are vendored, scratch, or local build
+# trees (an Xcode build leaves SwiftPM checkouts under build/). The skill bundle holds copies of docs
+# pages whose relative links resolve only inside docs/.
 LINK_ONLY_SKIP_DIRS = frozenset(
     {
         "roadmaps",
@@ -45,6 +46,7 @@ LINK_ONLY_SKIP_DIRS = frozenset(
         ".venv",
         ".git",
         "tmp",
+        "build",
         "site",
         "worktrees",
         "__pycache__",
