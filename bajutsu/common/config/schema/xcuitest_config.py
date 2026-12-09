@@ -10,7 +10,7 @@ from ._model import _Model
 
 
 class XcuitestConfig(_Model):
-    """The resolved XCUITest runner block, built from `driver.runner` (BE-0019, BE-0452)."""
+    """The resolved XCUITest runner block, built from `driver.runner` and `runsOn.ios.kinds` (BE-0019, BE-0452)."""
 
     test_runner: str | None = Field(
         default=None,
