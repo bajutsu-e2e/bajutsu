@@ -16,7 +16,8 @@
 
 This item adds the **evidence collection** to `bajutsu serve`.
 A collection is a named set of runs, scenarios, and steps that a user gathers by hand.
-A run and the reruns of its unpassed scenarios form one collection, read as one unit.
+A run and its reruns read as one unit inside a collection.
+A collection may hold more than one such unit.
 A collection has one address and one archive.
 The Evidence library lists collections and filters by them.
 A collection also checks that its members ran one app build.
@@ -28,10 +29,11 @@ The item decides no verdict. It reads stored results and groups them for people.
 ## Motivation
 
 Evidence for one question seldom fits in one run.
-A release sign-off needs the passing runs of three platforms.
 The commonest case is a full run followed by `run --rerun-failed`.
 The second run holds the scenarios that did not pass first, and nothing else.
- A bug report needs the failing run, the run on the last good build, and one step from a third. Today the evidence library ([BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md)) lists runs one by one. The share URL ([BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md)) names one run, scenario, or step. The zip export ([BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)) archives one run.
+A release sign-off needs the passing runs of three platforms.
+A bug report needs the failing run, the run on the last good build, and one step from a third. 
+Today the evidence library ([BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md)) lists runs one by one. The share URL ([BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md)) names one run, scenario, or step. The zip export ([BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)) archives one run.
 
 A user who needs the combined set sends a list of links in a chat message and a pile of zips. The recipient has no single place that shows the set. The set also has no name, so nobody can find it again by searching the library.
 
@@ -88,6 +90,12 @@ It extends BE-0544:
 /?tab=evidence&collection=<slug>&org=<slug>
 ```
 
+The collection address carries no `run`.
+It needs a reader of its own ahead of the `tab=evidence` view.
+BE-0544's share-address reader returns nothing without a `run`.
+That view reads `kind` alone.
+Today both `collection` and `org` would vanish.
+The `scripts/post_run_url.py` allowlist gains `collection` as a sixth parameter.
 A recipient who can sign in opens the address and lands on the collection page.
 The page shows the latest outcomes, the reruns, and the consistency state together.
 A member's own address, from BE-0544, keeps working and gains an optional `collection` parameter.
@@ -143,9 +151,9 @@ A collection compares these values across its members and reports one of three s
 
 | State | Meaning |
 |---|---|
-| `consistent` | Every member that records a hash has the same app hash for each target. |
-| `mismatch` | Two members record different hashes for one target. |
-| `unchecked` | A member records no hash, or only an unreadable one. |
+| `mismatch` | Two members record different hashes for one target. This state wins over the two below. |
+| `unchecked` | No two members differ, and some member records no hash or only an unreadable one. |
+| `consistent` | Every member records a readable hash, and the hashes agree for each target. |
 
 A mismatch never blocks grouping.
 The user may group runs of different builds on purpose, such as a rerun after a fix.
@@ -184,6 +192,12 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 - **Copy evidence into the collection.** A copy would survive deletion of the run. It would also duplicate large videos. References keep one copy.
 - **Block the Trash move of a run in a collection.** This protects the set. It also lets any editor's collection stop an operator from freeing disk. A warning keeps deletion possible.
 - **Group inside the zip export alone.** A zip has no address, and the library cannot find it again.
+- **Reuse the run set.** A run set already groups runs, holds an address, and narrows the library.
+  [BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md) defines it.
+  A fan-out creates it, so a user cannot gather runs into one afterward.
+  It names no scenario or step.
+  A collection reuses the library's drilldown instead of adding a second one.
+  A run set may join a collection as one unit.
 
 ## Progress
 
@@ -194,6 +208,7 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 - [ ] Collection model, storage, and role checks
 - [ ] Add-to-collection actions, rerun grouping, and the collection page with latest outcomes
 - [ ] Consistency check over app hash and scenario hash
+- [ ] Missing-member state and the Trash-move warning that names the collections
 - [ ] Collections filter in the evidence library
 - [ ] `collection` address parameter
 - [ ] Collection zip export (API and `bajutsu export --collection`)
