@@ -11,7 +11,7 @@ Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge own
 
 ## What is in the folder
 
-Every path below is relative to this page; the files sit in its `ultraarm-bridge/` folder.
+Every path below starts from this page's folder; the files sit in its `ultraarm-bridge/` subfolder.
 
 | File | Role |
 |---|---|
