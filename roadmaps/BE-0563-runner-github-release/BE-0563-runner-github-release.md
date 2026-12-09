@@ -199,11 +199,11 @@ A last job creates the release with the `gh` command. It runs when each platform
 
 | Property | Value |
 |---|---|
-| Tag | `runner-<commit date>-<short commit>-<run number>` |
+| Tag | `runner-<commit date>-<short commit>` |
 | Latest flag | off, so a later release of Bajutsu itself keeps that place |
 | Assets | both archives, their checksums, and `bajutsu-runner-manifest.json` |
 | Notes | config keys, protocol numbers, and whether each platform was built or copied |
-| Existing tag | the job succeeds without changing the published release |
+| Existing tag | the job replaces that release, since it builds only when a platform changed |
 
 The manifest has one entry per platform. It records the file name, source hash, and source commit.
 It also records the toolchain versions and the protocol number.
