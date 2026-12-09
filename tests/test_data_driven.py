@@ -20,7 +20,7 @@ def test_inline_data_expands_per_row() -> None:
     - { q: dog }
     - { q: cat }
   steps:
-    - type: { into: { id: search.field }, text: "${row.q}", submit: true }
+    - type: { into: { id: search.field }, text: "${row.q}" }
   expect:
     - exists: { idMatches: "result.*" }
 """
@@ -89,7 +89,7 @@ def test_row_substitution_into_multiple_fields_stays_fully_typed() -> None:
   preconditions:
     device: { ios: { locale: "${row.loc}" } }
   steps:
-    - type: { into: { id: search.field }, text: "${row.q}", submit: true }
+    - type: { into: { id: search.field }, text: "${row.q}" }
     - tap: { id: "${row.target}" }
   expect:
     - value: { sel: { id: out }, equals: "${row.q}" }

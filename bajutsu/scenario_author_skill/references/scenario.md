@@ -54,9 +54,9 @@ A default is the value when the key is absent. "none" means the key is unset.
 | `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger runs. | [evidence](../../guides/evidence.md) |
 | `network` | none | Per-scenario network settings, namely `filter.domains`. | [network](network.md) |
 | `mocks` | `[]` | Network stubs for the whole scenario. | [network](network.md) |
-| `redact` | none | Accepted by the loader and never applied at run time. | [evidence](../../guides/evidence.md) |
+| `redact` | none | Adds `labels`, `headers`, and `fields` on top of the config's masking, and removes none. | [evidence](../../guides/evidence.md) |
 
-Declare every masking rule in the config under `evidence.redact`. The loader refuses a scenario's `redact.patterns`.
+Declare `patterns` and every `unmask*` release in the config under `evidence.redact`. The loader refuses both in a scenario.
 
 ## Load rules
 
