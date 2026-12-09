@@ -225,15 +225,15 @@ class WebEnvironment:
 
 
 def _check_header_browser(context: WebContext | None, browser: str) -> None:
-    """Refuse request headers on an engine without CDP, before the browser starts (BE-0565).
+    """Refuse request headers on WebKit, before the browser starts (BE-0565, BE-0568).
 
     A request sent without its header would fail later on an assertion and hide the cause.
     """
     if context is None or not context.header_groups() or browser in HEADER_BROWSERS:
         return
     raise simctl.DeviceError(
-        f"subject.context.headers needs a Chromium-based browser (chromium, chrome, edge), "
-        f"but this run uses {browser!r}"
+        f"subject.context.headers needs chromium, chrome, edge, or firefox: WebKit has no request "
+        f"interception that keeps the scope (BE-0568), but this run uses {browser!r}"
     )
 
 
