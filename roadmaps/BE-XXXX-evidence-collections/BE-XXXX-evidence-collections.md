@@ -97,7 +97,9 @@ That view reads `kind` alone.
 Today both `collection` and `org` would vanish.
 The `scripts/post_run_url.py` allowlist gains `collection` as a sixth parameter.
 A member's address may then carry it.
-Posting the collection address itself also needs `check_run_url` to accept a query with no `run`.
+`check_run_url` keeps requiring a `run`.
+The script posts one run's verdict, and that `run` ties the link to it.
+A CI comment reaches the collection through a member's address and its `collection` parameter.
 A recipient who can sign in opens the address and lands on the collection page.
 The page shows the latest outcomes, the reruns, and the consistency state together.
 A member's own address, from BE-0544, keeps working and gains an optional `collection` parameter.
