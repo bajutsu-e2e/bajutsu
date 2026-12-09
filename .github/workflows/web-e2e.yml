@@ -250,6 +250,12 @@ jobs:
       - name: full-page capture (Playwright)
         run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
 
+      # Scoped request headers (BE-0565, BE-0568): the CDP `Fetch` handler on Chromium and the
+      # WebDriver BiDi handler on Firefox only mean something against a browser that really pauses
+      # requests; same `-m web -n0` reasoning as above.
+      - name: scoped request headers (Playwright)
+        run: uv run --no-sync pytest tests/test_web_headers_web.py -m web -n0
+
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of
   # really-captured evidence — which the demo `smoke` above opts out of with --no-network. It runs
