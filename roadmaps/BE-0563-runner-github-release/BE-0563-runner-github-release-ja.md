@@ -272,7 +272,7 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 - [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)：ブラウザでダウンロードしたランナーを使う `bajutsu run` を実行した。Safari でダウンロードした iOS のアーカイブで、検疫の属性を残したまま smoke シナリオが成功した（Xcode 27.0、iOS 27.0 の Simulator）。
   借りた Simulator のデバイスセットを Bajutsu から扱うため、リポジトリ外の一時的な `xcrun` と `xcodebuild` のラッパーを使った。
 - [#2842](https://github.com/bajutsu-e2e/bajutsu/pull/2842)：コミットだけでタグが一意になり、最新の Release は `publishedAt` で選ばれるため、タグから run 番号を外した。
-  公開済みのコミットを再ビルドすると、2 つ目の Release を作るのではなく、その Release を置き換えるようにした。
+  公開済みのコミットを再ビルドすると、2 つ目の Release を作るのではなく、既存の Release を置き換えるようにした。
 
 ## 参考
 
