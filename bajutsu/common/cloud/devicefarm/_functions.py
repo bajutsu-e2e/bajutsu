@@ -69,6 +69,9 @@ DeviceType = Literal["VIRTUAL", "PHYSICAL"]
 DEVICE_TYPE: dict[IosKind, DeviceType] = {"simulator": "VIRTUAL", "device": "PHYSICAL"}
 # Device Farm runs an iOS Simulator on this test host alone, and its guide says to name it (BE-0557).
 _SIMULATOR_TEST_HOST = "macos_tahoe"
+# A real device lets Device Farm pick the host from its iOS version: an omitted key falls back to a
+# legacy host that does not support iOS 26 and later (#2740).
+_DEVICE_TEST_HOST = "default"
 _SIMULATOR_PROBE = "xcrun simctl list devices booted"
 
 
@@ -200,6 +203,13 @@ def _python_bootstrap_commands(
     ]
 
 
+def _ios_test_host(platform: Platform, *, simulator: bool) -> dict[str, str]:
+    """The spec's top-level `ios_test_host` entry, which Android has no counterpart of."""
+    if platform != "ios":
+        return {}
+    return {"ios_test_host": _SIMULATOR_TEST_HOST if simulator else _DEVICE_TEST_HOST}
+
+
 def _xctest_layout(xctest_runner: str, products_dir: str) -> _SpecLayout:
     """The layout of an XCTEST_UI run, whose package Device Farm unpacks beside its runner build.
 
@@ -277,7 +287,8 @@ def render_test_spec(
             directory, and puts Device Farm's re-signed runner there before the run (BE-0465). None
             renders the APPIUM_PYTHON spec, which runs from the unpacked package itself.
         ios_kind: The target's `runsOn.ios.kind`. A `simulator` run names the test host Device Farm
-            runs Simulators on and probes them through `simctl` (BE-0557).
+            runs Simulators on and probes them through `simctl` (BE-0557). Any other iOS run names
+            the `default` test host, so Device Farm picks one for the reserved device's iOS version.
 
     Raises:
         ValueError: If `scenarios` is empty — a spec that runs nothing would silently "pass" — or if
@@ -320,7 +331,7 @@ def render_test_spec(
     ]
     spec: dict[str, Any] = {
         "version": 0.1,
-        **({"ios_test_host": _SIMULATOR_TEST_HOST} if simulator else {}),
+        **_ios_test_host(platform, simulator=simulator),
         "phases": {
             "install": {"commands": _python_bootstrap_commands(python_version, layout)},
             "pre_test": {

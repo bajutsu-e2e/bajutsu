@@ -1350,10 +1350,16 @@ def test_a_simulator_spec_names_the_test_host_device_farm_runs_simulators_on() -
     assert spec["phases"]["pre_test"]["commands"][0] == "xcrun simctl list devices booted"
 
 
-def test_a_device_spec_keeps_its_shape() -> None:
+def test_a_device_spec_lets_device_farm_pick_the_test_host_for_its_ios_version() -> None:
+    # The legacy fallback an omitted key selects is unavailable on iOS 26 and later (#2740).
     spec = yaml.safe_load(render_test_spec(["s.yaml"], target="t", config="c.yaml", platform="ios"))
-    assert "ios_test_host" not in spec
+    assert spec["ios_test_host"] == "default"
     assert spec["phases"]["pre_test"]["commands"][0] == "xcrun xctrace list devices"
+
+
+def test_an_android_spec_names_no_ios_test_host() -> None:
+    spec = yaml.safe_load(render_test_spec(["s.yaml"], target="t", config="c.yaml"))
+    assert "ios_test_host" not in spec
 
 
 def test_a_simulator_xctest_spec_copies_the_simulator_products() -> None:
