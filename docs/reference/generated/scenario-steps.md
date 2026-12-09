@@ -121,7 +121,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 ## TypeText
 
-`type` action — enter text, optionally into a selector and optionally submitting after.
+`type` action — enter text, optionally into a selector.
 
 ✅ required.
 
@@ -129,7 +129,6 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 |---|---|---|---|---|
 | `text` | string | ✅ |  |  |
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) |  |  |  |
-| `submit` | boolean |  | `false` |  |
 
 ## SelectText
 
