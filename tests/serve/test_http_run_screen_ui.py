@@ -35,10 +35,19 @@ def test_the_global_menu_ships_six_screens_and_settings_and_admin_at_its_end(
     menu = re.search(r'<nav class="topnav".*?</nav>', index, re.DOTALL)
     assert menu
     tabs = re.findall(r'class="toptab[^"]*" data-(?:view|screen)="([a-z]+)"', menu.group(0))
-    assert tabs == ["evidence", "run", "authoring", "insights", "trash", "settings", "admin"]
+    assert tabs == [
+        "evidence",
+        "run",
+        "authoring",
+        "insights",
+        "trash",
+        "settings",
+        "account",
+        "admin",
+    ]
     # The bar has two rows: the menu follows the first row, and Settings and Admin end the menu.
     assert index.index('class="topline"') < index.index('class="topnav"')
-    for testid in ("nav.settings", "nav.admin"):
+    for testid in ("nav.settings", "nav.account", "nav.admin"):
         assert index.count(f'data-testid="{testid}"') == 1
         assert f'data-testid="{testid}"' in menu.group(0)
     # What moved behind Settings no longer sits in the header.

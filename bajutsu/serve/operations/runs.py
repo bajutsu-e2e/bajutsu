@@ -20,7 +20,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from bajutsu.serve import oplog
-from bajutsu.serve.authz import _record_audit, role_allows
+from bajutsu.serve.authz import _record_audit, effective_role, role_allows
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.jobs import index_run_trees
 from bajutsu.serve.state import ServeState
@@ -32,12 +32,10 @@ _NOT_FOUND = ({"error": "no such run"}, 404)
 
 def _forbidden_purge(state: ServeState, actor: str | None) -> bool:
     """Whether *actor* may not purge — the admin gate the path-based RBAC can't apply (`?purge=true`
-    isn't in the path `required_role` sees). Mirrors `forbidden_for_role`: local (no repository) and
-    a token/operator request (no identity) are full-access; an OAuth user needs the admin role."""
-    if state.repository is None or actor is None:
-        return False
-    role = state.repository.user_role(actor) or "viewer"
-    return not role_allows(role, "admin")
+    isn't in the path `required_role` sees). Local (no repository) and a token/operator request (no
+    identity) are full-access; an OAuth user needs the admin role."""
+    role = effective_role(state, actor)
+    return role is not None and not role_allows(role, "admin")
 
 
 def _apply_delete(

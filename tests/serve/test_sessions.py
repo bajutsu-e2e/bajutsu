@@ -246,6 +246,26 @@ def _stores(serve_engine: Callable[..., Engine]) -> list[Any]:
     return [InMemorySessionStore(), RedisSessionStore(FakeRedis()), _sql_store(serve_engine)]
 
 
+def test_every_store_revokes_exactly_the_one_session(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    for store in _stores(serve_engine):
+        keep, drop = store.issue("dana"), store.issue("dana")
+        assert store.revoke(drop) is True, type(store)
+        assert not store.valid(drop) and store.identity(drop) is None, type(store)
+        assert store.valid(keep), type(store)
+        # A second revoke, and an id never issued, drop nothing.
+        assert store.revoke(drop) is False, type(store)
+        assert store.revoke("nope") is False, type(store)
+
+
+def test_sql_revoke_of_an_expired_session_answers_false(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    store = _sql_store(serve_engine, ttl=-1)
+    assert store.revoke(store.issue("dana")) is False
+
+
 def test_every_store_defaults_a_session_to_a_human_principal(
     serve_engine: Callable[..., Engine],
 ) -> None:
