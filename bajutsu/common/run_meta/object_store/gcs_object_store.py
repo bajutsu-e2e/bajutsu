@@ -44,13 +44,17 @@ class GCSObjectStore:
             return {}
         from google.auth.credentials import Signing
 
-        email = getattr(self._credentials, "service_account_email", None)
-        if email is None or isinstance(self._credentials, Signing):
+        if getattr(self._credentials, "service_account_email", None) is None or isinstance(
+            self._credentials, Signing
+        ):
             return {}
         if not self._credentials.valid:
             from google.auth.transport.requests import Request
 
             self._credentials.refresh(Request())
+        # Read only after refresh: a GKE Workload Identity (compute_engine) credential reports the
+        # placeholder "default" until its first refresh, which IAM signBlob rejects.
+        email = self._credentials.service_account_email
         return {"service_account_email": email, "access_token": self._credentials.token}
 
     def exists(self, key: str) -> bool:

@@ -146,6 +146,27 @@ def test_presigned_url_signs_via_iam_when_credentials_injected() -> None:
     assert creds.refresh_count == 1
 
 
+def test_presigned_url_signs_as_the_email_resolved_by_refresh() -> None:
+    class _FakeComputeEngineCredentials(_FakeWIFCredentials):
+        """GKE Workload Identity credential: the email is the placeholder "default" until refresh."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.service_account_email = "default"
+
+        def refresh(self, request: Any) -> None:
+            super().refresh(request)
+            self.service_account_email = "gsa@project.iam.gserviceaccount.com"
+
+    creds = _FakeComputeEngineCredentials()
+    store = GCSObjectStore(_FakeBucket({"k": b"x"}), presign_ttl=60, credentials=creds)
+    put = store.presigned_put_url("k", ttl=120)
+    assert put == (
+        "https://signed.gcs/k?v=v4&m=PUT&exp=120"
+        "&sa=gsa@project.iam.gserviceaccount.com&tok=fresh-token"
+    )
+
+
 def test_presigned_url_signs_locally_when_credential_can_sign_itself() -> None:
     from google.auth.credentials import Signing
 
