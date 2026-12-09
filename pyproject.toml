@@ -486,3 +486,18 @@ protected_modules = [
 allowed_importers = [
     "bajutsu.common.evidence.sink",
 ]
+
+# A bundle's sha256 is the key a pipeline probes before it uploads (BE-0530), so the packager that
+# decides it, and the bundle code built on it, never follow one provider's module. Serve's dispatch
+# stays out: it reaches Device Farm through its job routing, not through the packager.
+[[tool.importlinter.contracts]]
+name = "Bundle packaging stays provider-neutral"
+type = "forbidden"
+source_modules = [
+    "bajutsu.common.packaging",
+    "bajutsu.common.project_bundle",
+    "bajutsu.cli.commands.bundle",
+]
+forbidden_modules = [
+    "bajutsu.common.cloud",
+]

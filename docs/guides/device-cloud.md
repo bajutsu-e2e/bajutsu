@@ -99,7 +99,7 @@ For iOS the script reads the target's `runsOn.ios.kind` from the packaged config
 
 ### Limits in the code
 
-The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py) and [`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
+The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py), [`packaging.py`](../../bajutsu/common/packaging.py), and [`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
 
 | Limit | Value |
 |---|---|
@@ -113,7 +113,7 @@ The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_fu
 
 The test spec installs Python and Bajutsu from the package. It probes that the reserved device is visible, then runs each scenario. An Android run uses the `APPIUM_PYTHON` test type ([`_spec_layout.py`](../../bajutsu/common/cloud/devicefarm/_spec_layout.py)).
 
-An iOS run uses `XCTEST_UI` ([`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py)). Device Farm re-signs that package, so the runner installs on whichever device the run reserves. The runner app sits at the package root. Bajutsu moves under a package directory. Build the runner with `bajutsu runner build --device --out <dir>` and package the Products directory. For a Simulator kind, the spec names the test-host app Device Farm uses.
+An iOS run uses `XCTEST_UI` ([`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py)). Device Farm re-signs that package, so the runner installs on whichever device the run reserves. The runner app sits at the package root. Bajutsu moves under a package directory. Build the runner with `bajutsu runner build --device --out <dir>` and package the Products directory. The spec's `ios_test_host` names the macOS machine that runs the tests. A Simulator kind pins `macos_tahoe`. A `device` kind sets `default`. Device Farm then picks a machine that supports the reserved device's iOS version.
 
 The demo configs under `demos/showcase/devicefarm/` are working inputs for each platform and kind.
 

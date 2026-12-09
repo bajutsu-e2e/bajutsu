@@ -12,7 +12,6 @@ from typing import Annotated
 import typer
 import yaml
 
-from bajutsu.common.cloud.devicefarm import DeviceFarmError
 from bajutsu.common.project_bundle import write_bundle
 
 
@@ -36,7 +35,7 @@ def bundle(
     """
     try:
         sha256 = write_bundle(config, out, no_app=no_app)
-    except (OSError, ValueError, yaml.YAMLError, DeviceFarmError) as e:
+    except (OSError, ValueError, yaml.YAMLError) as e:
         typer.echo(f"could not bundle {config}: {e}", err=True)
         raise typer.Exit(2) from e
     typer.echo(sha256)

@@ -13,9 +13,9 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from bajutsu.common.cloud.devicefarm import build_package, is_package_excluded
 from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.config.schema import Config
+from bajutsu.common.packaging import build_package, is_package_excluded
 from bajutsu.common.scenario import Step
 
 # The name `find_bundle_config` looks for first, so a server finds the config whatever it was called.

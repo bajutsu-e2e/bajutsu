@@ -26,12 +26,8 @@ from bajutsu.common.capability.command_policy import (
 )
 from bajutsu.common.capability.route_tokens import hook_command_needs, route_set_alternatives
 from bajutsu.common.capability.worker_capability import APPIUM
-from bajutsu.common.cloud.devicefarm import (
-    DeviceFarmError,
-    build_package,
-    is_package_excluded,
-)
 from bajutsu.common.config import load_config_file, resolve
+from bajutsu.common.packaging import build_package, is_package_excluded
 from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error, excluded_component
 from bajutsu.common.report.manifest import MAX_LABEL_LENGTH
 from bajutsu.common.run_meta.id import new_run_id
@@ -1046,7 +1042,7 @@ def _store_config_dir(
                 extra_texts={_BUNDLE_CONFIG: cfg.read_text(encoding="utf-8")},
                 exclude_arcnames={_BUNDLE_CONFIG},
             )
-        except (OSError, DeviceFarmError) as e:
+        except OSError as e:
             return None, ({"error": f"could not package the config's directory: {e}"}, 500)
         sha = _sha256(archive)
         key = upload_store_key(state.object_store_prefix, org, sha)
