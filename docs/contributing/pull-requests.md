@@ -73,8 +73,8 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 The PR owner, human or agent, answers each comment individually. A single summary reply is not
 enough.
 
-1. Fix the finding, or decline it with a reason. A finding outside the PR's scope becomes an
-   Issue ([`record-issue`](../../.apm/skills/record-issue/SKILL.md) skill).
+1. Fix the finding, even outside the PR's scope. Decline a wrong finding, and say why. Ask the
+   human before a large change or a design change. A finding that nobody raised in review becomes an Issue ([`record-issue`](../../.apm/skills/record-issue/SKILL.md) skill).
 2. Reply on that thread with the grounds. Cite the commit or file and line that resolves it, or
    the reason it does not apply. A bare "done" is not a reply.
 3. Resolve the thread once its question has an answer.
@@ -93,8 +93,8 @@ and never a required check.
 
 The pass logic lives in [`claude_review_pass.py`](../../scripts/claude_review_pass.py).
 
-- Fix a real defect (a correctness bug, security hazard, or prime-directive violation).
-  Fix or decline the rest with a reason.
+- Fix every finding, a real defect or not. Decline a wrong finding, with a reason.
+  Ask the human before a large change or a design change.
 - A comment starting a line with `@claude review full` forces another full pass ([`_FULL_REQUEST`](../../scripts/claude_review_pass.py)).
 - `@claude review` requests a pass. The [workflow](../../.github/workflows/claude-review.yml) honors it for owners, members, and
   collaborators.
