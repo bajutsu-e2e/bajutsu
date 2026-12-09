@@ -24,14 +24,12 @@ class CycleSettle(_Model):
         strict=True,
         description="Whether a screen that repeats the same states counts as settled.",
     )
-    # Seconds without a new state that close the set.
     window: float = Field(
         default=2.0,
         gt=0,
         json_schema_extra={"maximum": MAX_CYCLE_WINDOW_SECONDS},
         description="Seconds without a new state that close the set of states.",
     )
-    # Returns to another already-seen state needed after the last new one.
     min_recurrences: int = Field(
         default=2,
         alias="minRecurrences",

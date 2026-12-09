@@ -17,5 +17,5 @@ class GoldenMatch(_Model):
 
     path: str = Field(
         min_length=1,
-        description="Golden file path, resolved against the golden context's base directory.",
+        description="Golden file path, resolved against the run's goldens directory.",
     )

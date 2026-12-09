@@ -16,6 +16,7 @@ from pydantic import Field, create_model
 
 from .schema._model import _Model
 from .schema.config import Config
+from .schema.defaults import Defaults
 from .schema.platform.registry import GROUPS, PLATFORM_SCHEMAS
 from .schema.target_config import TargetConfig
 
@@ -38,7 +39,7 @@ def _target_model(platform: str) -> type[_Model]:
     fields: dict[str, Any] = {
         "platform": (
             Literal[platform],
-            Field(description=TargetConfig.model_fields["platform"].description),
+            Field(..., description=TargetConfig.model_fields["platform"].description),
         )
     }
     for name, info in TargetConfig.model_fields.items():
@@ -109,7 +110,7 @@ def config_json_schema() -> dict[str, Any]:
         }
     defs["Defaults"]["properties"]["platforms"] = {
         "type": "object",
-        "description": "The platform-shaped groups for each platform's targets, merged into them.",
+        "description": Defaults.model_fields["platforms"].description,
         "properties": platforms,
         "additionalProperties": False,
     }
@@ -162,6 +163,6 @@ def _templates_schema(
     refs.append({"$ref": "#/$defs/PlatformlessTemplate"})
     return {
         "type": "object",
-        "description": "Named, partial target blocks a target pulls in with `extends`.",
+        "description": Config.model_fields["templates"].description,
         "additionalProperties": {"anyOf": refs},
     }

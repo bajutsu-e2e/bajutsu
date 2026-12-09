@@ -18,13 +18,14 @@ class AiSettings(_Model):
     a literal key into config.
     """
 
-    # A registered provider name (BE-0104); anthropic is the default. The name is *not* validated
-    # here: the deterministic core must not import the AI provider stack (BE-0112), and the registry
-    # that owns the valid names lives in the periphery (`bajutsu.common.ai`). An unknown name fails closed
-    # in that registry the first time an AI path resolves the provider, not at config load.
+    # A registered provider name (BE-0104); `api-key` is the default and `anthropic` its legacy
+    # alias. The name is *not* validated here: the deterministic core must not import the AI
+    # provider stack (BE-0112), and the registry that owns the valid names lives in the periphery
+    # (`bajutsu.common.ai`). An unknown name fails closed in that registry the first time an AI
+    # path resolves the provider, not at config load.
     provider: str | None = Field(
         default=None,
-        description="Registered AI provider name; `anthropic` when unset. An unknown name fails when an AI path first resolves the provider.",
+        description="Registered AI provider name; `BAJUTSU_AI_PROVIDER` or `api-key` when unset, where an unknown name fails when an AI path first resolves the provider.",
     )
     model: str | None = Field(
         default=None, description="Model that overrides the AI path's default."
@@ -39,7 +40,7 @@ class AiSettings(_Model):
     )
     effort: str | None = Field(
         default=None,
-        description="Reasoning-effort level: `low`, `medium`, `high`, `xhigh`, or `max`.",
+        description="Reasoning-effort level the `claude-code` provider honors: `low`, `medium`, `high`, `xhigh`, or `max`; other providers ignore it.",
     )
     # AI output language for the model's generated prose (BE-0188): ja | en | auto. `auto` (the
     # default) keeps today's behavior — `record` follows the goal's language, `crawl` stays English.

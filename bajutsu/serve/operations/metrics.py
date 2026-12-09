@@ -34,6 +34,12 @@ def render_metrics(state: ServeState) -> tuple[str, int]:
         "Jobs the control plane is running, by org.",
         state.in_flight_by_org(),
     )
+    _gauge(
+        lines,
+        "bajutsu_held_jobs",
+        "Jobs held at the concurrency caps, waiting for a slot, by org (BE-0170).",
+        state.pending_by_org(),
+    )
     _scalar(
         lines,
         "bajutsu_max_concurrent",

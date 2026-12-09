@@ -47,13 +47,13 @@ class HookSandbox(_Model):
     docker_image: str | None = Field(
         default=None,
         alias="dockerImage",
-        description="Image the hook container is built from; exclusive with `dockerfile`.",
+        description="Image the hook container is built from; exactly one of `dockerImage` and `dockerfile` is required.",
     )
     # A path inside the config's own directory, so an uploaded bundle cannot build from elsewhere on
     # the host; checked where the container is started, against the directory the worker prepared.
     dockerfile: str | None = Field(
         default=None,
-        description="Dockerfile inside the config's own directory the container is built from; exclusive with `dockerImage`.",
+        description="Dockerfile inside the config's own directory the container is built from; exactly one of `dockerImage` and `dockerfile` is required.",
     )
     ports: list[int] = Field(
         default_factory=list,

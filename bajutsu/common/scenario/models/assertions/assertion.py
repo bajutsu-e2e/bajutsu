@@ -76,7 +76,7 @@ class Assertion(_Model):
     stream_events: StreamEventsMatch | None = Field(
         default=None,
         alias="streamEvents",
-        description="Checks the events an `http` step's `stream` block saved.",
+        description="Checks the events an `http` step's `saveEvents` list holds.",
     )
     # Web only (BE-0466): read on demand through `Driver.read_attributes`, gated by `elementAttribute`.
     attribute: AttributeMatch | None = Field(

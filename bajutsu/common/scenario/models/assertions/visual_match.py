@@ -38,7 +38,11 @@ class VisualMatch(_Model):
         description="Compares the whole scrollable page instead of the viewport; a web capability.",
     )
     compare: Literal["exact", "pixelmatch"] | None = Field(
-        default=None, description="Comparison engine: `exact` or `pixelmatch`."
+        default=None,
+        description=(
+            "Comparison engine: `exact` or `pixelmatch`. When omitted, the target's "
+            "`evidence.visualCompare` decides, itself `exact` unless configured."
+        ),
     )
     threshold: float = Field(
         default=0.0,

@@ -121,7 +121,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 ## TypeText
 
-`type` action — enter text, optionally into a selector and optionally submitting after.
+`type` action — enter text, optionally into a selector.
 
 ✅ required.
 
@@ -129,7 +129,6 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 |---|---|---|---|---|
 | `text` | string | ✅ |  | Text to enter. |
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) |  |  | Selector of the field to type into; the focused element when omitted. |
-| `submit` | boolean |  | `false` | Accepted but not read by any backend: typing does not submit. |
 
 ## SelectText
 
@@ -537,7 +536,7 @@ A deterministic network stub.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  | Which outgoing requests the mock answers: method / url / urlMatches / path / pathMatches / bodyMatches; `query` and `body` dictionaries are refused. |
+| `match` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  | Which outgoing requests the mock answers: at least one of method / url / urlMatches / path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply. |
 | `respond` | [MockResponse](#mockresponse) |  |  | The canned response returned for a matching request. |
 
 ## Background
@@ -720,7 +719,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 | `exclude` | list of string |  |  | Scenario tags that skip the entry; any one matches. |
 | `targets` | list of string |  |  | Names of the judged target; any one matches. |
 | `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  | Platforms of the judged target: `ios`, `android`, `web`, or `fake`. |
-| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target; a route is known only once the run has worked it out. |
+| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target, known only once the run has worked it out; `android` stands for both Android routes. |
 | `env` | map of string to string |  |  | Process environment variables that must hold, each by exact value; a null asks for an unset variable. |
 
 ## Gone
