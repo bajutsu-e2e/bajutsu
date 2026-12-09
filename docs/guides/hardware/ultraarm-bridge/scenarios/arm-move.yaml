@@ -1,0 +1,31 @@
+description: >-
+  Home the ultraArm, move it to one point, and wait until it is idle. The bridge refuses a target
+  outside the workspace. The cleanup stops the arm on every path.
+scenarios:
+  - name: the arm homes, moves to a point, and goes idle
+    steps:
+      - http: { method: POST, url: "http://127.0.0.1:8790/home", status: 200, requestTimeout: 60 }
+      - http:
+          method: POST
+          url: http://127.0.0.1:8790/move
+          headers: { Content-Type: application/json }
+          body: '{"x": 150, "y": 0, "z": 60, "speed": 80}'
+          status: 202
+      - http:
+          method: GET
+          url: http://127.0.0.1:8790/status
+          timeout: 20
+          interval: 0.5
+          until: { json: { path: state, equals: idle } }
+    cleanup:
+      - on: always
+        steps:
+          - http: { method: POST, url: "http://127.0.0.1:8790/stop" }
+  - name: a target outside the workspace is refused
+    steps:
+      - http:
+          method: POST
+          url: http://127.0.0.1:8790/move
+          headers: { Content-Type: application/json }
+          body: '{"x": 999, "y": 0, "z": 60}'
+          status: 400

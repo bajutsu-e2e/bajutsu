@@ -109,6 +109,9 @@ nav:
       - Web UI: guides/web-ui.md
       - Device cloud: guides/device-cloud.md
       - Multi-target: guides/multi-target.md
+      - Hardware:
+          - Overview: guides/hardware/README.md
+          - ultraArm: guides/hardware/ultraarm.md
       - Self-hosting:
           - Overview: guides/self-hosting/README.md
           - On one machine: guides/self-hosting/single-machine.md

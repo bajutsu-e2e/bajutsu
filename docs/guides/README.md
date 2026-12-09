@@ -13,4 +13,5 @@ Task-oriented steps for authoring, reporting, running in CI, and hosting. Each p
 | [Code generation](codegen.md) | Turning a scenario into a native XCUITest, Playwright, or UI Automator test. |
 | [Device cloud](device-cloud.md) | Running on a physical iPhone or iPad, or handing a batch to AWS Device Farm. |
 | [Web UI](web-ui.md) | Launching the browser app that runs scenarios, shows reports, and authors scenarios. |
+| [Hardware integration](hardware/README.md) | Driving physical hardware, such as a robot arm, from a scenario through a local bridge process. |
 | [Self-hosting](self-hosting/README.md) | Running the web UI, a server, and workers on your own machines. |

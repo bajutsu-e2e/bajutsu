@@ -1,0 +1,17 @@
+# Drives an ultraArm through the HTTP bridge. The `http` steps run in the runner process beside the
+# device, so any target works; this one is a web target that opens a blank page.
+# Set ARM_SERIAL_PORT in the environment to use real hardware. Without it the bridge emulates the arm.
+targets:
+  arm-rig:
+    platform: web
+    subject: { url: "about:blank" }
+    runsOn: { browser: { kind: chromium } }
+    paths: { scenarios: scenarios }
+    hooks:
+      beforeRun:
+        - name: armbridge
+          cmd: "./scripts/start-arm-bridge.sh"
+          env: { ARM_HTTP_PORT: "8790" }
+          timeout: 30
+      afterRun:
+        - cmd: "./scripts/stop-arm-bridge.sh"
