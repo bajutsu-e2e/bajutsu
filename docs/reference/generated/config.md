@@ -1789,7 +1789,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  | Golden file path, resolved against the golden context's base directory. |
+| `path` | string | ✅ |  | Golden file path, resolved against the run's goldens directory. |
 
 ## MultipartPart
 
