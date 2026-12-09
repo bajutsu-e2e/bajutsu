@@ -362,6 +362,40 @@ def test_worker_result_marks_error_as_failed(
     assert info["status"] == "failed"
 
 
+def test_worker_result_completes_a_run_that_exited_nonzero(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    """A scenario failure is a finished run, not a worker crash: the job keeps its runId and exit
+    code so the check report can link the evidence and read the failure from the manifest."""
+    state, repo = _state_with_db(serve_engine, tmp_path)
+    repo.enqueue_job("j1", org_id="default", spec={"cmd": []})
+    repo.lease_job("w1")
+    result = {"status": "done", "ok": False, "exitCode": 1, "runId": "20261209-045620"}
+    _payload, code = ops.worker_result(state, {"job_id": "j1", "worker_id": "w1", "result": result})
+    assert code == 200
+    info = repo.get_job("j1")
+    assert info is not None
+    assert info["status"] == "done"
+    assert info["result"]["runId"] == "20261209-045620"
+    assert info["result"]["exitCode"] == 1
+    assert [(r.id, r.ok) for r in repo.list_runs(org_id="default")] == [("20261209-045620", False)]
+
+
+def test_worker_result_marks_a_result_without_exit_code_as_failed(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    state, repo = _state_with_db(serve_engine, tmp_path)
+    repo.enqueue_job("j1", org_id="o1", spec={"cmd": []})
+    repo.lease_job("w1")
+    _payload, code = ops.worker_result(
+        state, {"job_id": "j1", "worker_id": "w1", "result": {"ok": False, "exitCode": None}}
+    )
+    assert code == 200
+    info = repo.get_job("j1")
+    assert info is not None
+    assert info["status"] == "failed"
+
+
 def test_worker_lease_then_result_round_trip(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
