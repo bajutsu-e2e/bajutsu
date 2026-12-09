@@ -1,8 +1,18 @@
 description: >-
   Home the ultraArm, move it to one point, and wait until it is idle. The bridge refuses a target
-  outside the workspace. The cleanup stops the arm on every path.
+  outside the workspace. Each scenario starts the bridge before it runs and stops it after. The
+  cleanup stops the arm on every path, ahead of the bridge's own stop.
 scenarios:
   - name: the arm homes, moves to a point, and goes idle
+    hooks: &bridge
+      beforeScenario:
+        # Set ARM_SERIAL_PORT in the environment to use real hardware. Without it the bridge
+        # emulates the arm. A relative path resolves against this file's directory.
+        - cmd: "../scripts/start-arm-bridge.sh"
+          env: { ARM_HTTP_PORT: "8790" }
+          timeout: 30
+      afterScenario:
+        - cmd: "../scripts/stop-arm-bridge.sh"
     steps:
       - http: { method: POST, url: "http://127.0.0.1:8790/home", status: 200, requestTimeout: 60 }
       - http:
@@ -22,6 +32,7 @@ scenarios:
         steps:
           - http: { method: POST, url: "http://127.0.0.1:8790/stop" }
   - name: a target outside the workspace is refused
+    hooks: *bridge
     steps:
       - http:
           method: POST

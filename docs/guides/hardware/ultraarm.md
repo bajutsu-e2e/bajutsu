@@ -1,6 +1,6 @@
 # Drive an ultraArm from a scenario
 
-Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge owns the serial port and the G-code, and the scenario calls it with `http` steps. The page covers the bridge and the config that starts it. It also covers a scenario that moves the arm, and the checks to run on a real arm first.
+Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge owns the serial port and the G-code, and the scenario calls it with `http` steps. The scenario starts and stops the bridge itself. The page covers the bridge and the scenario that moves the arm. It also lists the checks to run on a real arm first.
 
 ## Prerequisites
 
@@ -17,8 +17,8 @@ Every file sits in [`ultraarm-bridge/`](ultraarm-bridge/arm_bridge.py)'s folder.
 | [`arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It speaks G-code to the arm and HTTP to the scenario. `--fake` emulates the arm. |
 | [`ultraarm-bridge/scripts/start-arm-bridge.sh`](ultraarm-bridge/scripts/start-arm-bridge.sh) | Starts the bridge detached. Exits once `/health` answers. |
 | [`ultraarm-bridge/scripts/stop-arm-bridge.sh`](ultraarm-bridge/scripts/stop-arm-bridge.sh) | Stops the bridge that the start script launched. |
-| [`arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | A target whose `hooks` start and stop the bridge. |
-| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Homes, moves, waits for idle, and checks that the bridge refuses an out-of-range target. |
+| [`arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
+| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
 
 The bridge holds the arm's protocol and workspace limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
 
@@ -30,13 +30,13 @@ The bridge holds the arm's protocol and workspace limits. The `http` steps run i
    cd docs/guides/hardware/ultraarm-bridge
    ```
 
-2. Run the scenario. Without `ARM_SERIAL_PORT`, the start script launches the bridge with `--fake`.
+2. Run the scenario file. Without `ARM_SERIAL_PORT`, the start script launches the bridge with `--fake`.
 
    ```bash
    bajutsu run --config arm.config.yaml --target arm-rig --scenario scenarios/arm-move.yaml
    ```
 
-   The run prints `beforeRun: armbridge — running`. It ends with `PASS` and the path of the run's `manifest.json`.
+   The run prints a `beforeScenario` and an `afterScenario` line for each scenario. It ends with `PASS` and the path of the run's `manifest.json`.
 
 ## Check a real arm before the first move
 
@@ -74,11 +74,20 @@ ARM_SERIAL_PORT=/dev/cu.usbserial-110 \
 
 To keep the bridge up between runs, start it once under a service manager. The start script exits at once when `/health` already answers. The stop script stops a bridge when the start script launched it, and no other.
 
+A physical arm serves one scenario at a time. Run these scenarios without `--workers`, because each scenario starts and stops the bridge.
+
 ## The scenario
 
-The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes ([steps-data](../../reference/scenario/steps-data.md#http)).
+The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative `cmd` resolves against the scenario file's directory. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes ([steps-data](../../reference/scenario/steps-data.md#http)).
 
 ```yaml
+hooks:
+  beforeScenario:
+    - cmd: "../scripts/start-arm-bridge.sh"
+      env: { ARM_HTTP_PORT: "8790" }
+      timeout: 30
+  afterScenario:
+    - cmd: "../scripts/stop-arm-bridge.sh"
 steps:
   - http: { method: POST, url: "http://127.0.0.1:8790/home", status: 200, requestTimeout: 60 }
   - http:
@@ -133,9 +142,12 @@ The bridge sends one carriage-return-terminated line per command at 115200 baud.
 ## Behavior to know
 
 - One command talks to the arm at a time. The link takes a lock around each command, so two runs on one bridge never interleave lines.
-- The start script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. The runner copies each `hooks` command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
+- The start script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
+- The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
 - The runner starts each `hooks` command in its own process group and sends output to files. A bridge left running does not hold the run open.
 - A `cleanup` rule runs on every path, including a cancelled scenario ([phases](../../reference/scenario/phases.md)).
+- The `afterScenario` commands run after `cleanup`. The `/stop` call reaches the bridge before the stop script ends it.
+- A failing `beforeScenario` command fails the scenario before any step. The `afterScenario` commands still run.
 
 ## References
 
