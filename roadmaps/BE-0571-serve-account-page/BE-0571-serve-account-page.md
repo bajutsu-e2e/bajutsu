@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0571") |
+| Implementing PR | [#2881](https://github.com/bajutsu-e2e/bajutsu/pull/2881) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -70,7 +71,7 @@ A machine session or an API key cannot reach the route: their default-deny allow
 
 Log:
 
-- Added `GET /api/account` and `POST /api/logout`, a single-session delete on the in-memory, Redis, and
+- [#2881](https://github.com/bajutsu-e2e/bajutsu/pull/2881) — Added `GET /api/account` and `POST /api/logout`, a single-session delete on the in-memory, Redis, and
   SQL session stores, and the `oauth.logout` event. Added the Account screen, opened from a header
   button beside Settings and Admin. After sign-out the page shows a signed-out screen with a Sign in
   button rather than redirecting at once, because under GitHub OAuth an immediate redirect signs the
