@@ -334,7 +334,6 @@ def _eff(
         launch_env={"SHOWCASE_UITEST": "1"},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

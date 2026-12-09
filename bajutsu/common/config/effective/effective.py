@@ -43,7 +43,6 @@ class Effective:
     launch_env: dict[str, str]
     launch_args: list[str]
     id_namespaces: list[str]
-    reserved_namespaces: list[str]
     capture: list[str]
     redact: Redact
     secrets: list[str] = field(default_factory=list)

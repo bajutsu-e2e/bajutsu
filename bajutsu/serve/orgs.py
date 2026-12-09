@@ -160,6 +160,11 @@ class OrgConfig(_Model):
     allowed_repositories: list[AllowedRepository] = Field(
         default_factory=list, alias="allowedRepositories"
     )
+    # This org's share of the Mac pool when several orgs have jobs held at the concurrency caps
+    # (BE-0170): the dispatcher's weighted round-robin admits an org of weight 3 three times as
+    # often as one of weight 1. Scheduling, not membership, so it stays in configuration with
+    # `targets` and is read from the launch configuration alone (`org_weights`).
+    weight: int = Field(default=1, ge=1)
 
     @model_validator(mode="before")
     @classmethod
@@ -495,3 +500,8 @@ def load_serve_config(
     data = _yaml.safe_load(text) or {}
     orgs = parse_orgs(data.get("orgs") if isinstance(data, dict) else None)
     return parse_config_dict(data, path=path, root=root), orgs
+
+
+def org_weights(orgs: dict[str, OrgConfig]) -> dict[str, int]:
+    """The dispatcher's weight per org (BE-0170), naming only the orgs that set one above 1."""
+    return {name: oc.weight for name, oc in orgs.items() if oc.weight != 1}

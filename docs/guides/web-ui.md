@@ -28,7 +28,7 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
 | `--runs` | Runs root the reports are read from. Default: `runs`. |
 | `--host`, `--port` | Bind address. A non-loopback address requires a token ([`serve.py`](../../bajutsu/serve/cli/serve.py)). |
 | `--token` | Shared token for every request. Also read from `BAJUTSU_SERVE_TOKEN`. |
-| `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap answers 429 ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)). |
+| `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap waits as `queued` until a slot frees ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)). |
 
 The full flag list is in the CLI reference, section [bajutsu serve](../reference/generated/cli.md#bajutsu-serve). To run one machine for a team, see [single-machine hosting](self-hosting/single-machine.md).
 

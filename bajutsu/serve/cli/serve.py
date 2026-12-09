@@ -120,7 +120,7 @@ def serve(
     max_concurrent_runs: int = typer.Option(
         4,
         "--max-concurrent-runs",
-        help="cap on concurrently-running run/record jobs (0 = unlimited); over the cap returns 429",
+        help="cap on concurrently-running run/record jobs (0 = unlimited); over the cap a job waits",
     ),
     token: str = typer.Option(
         "",

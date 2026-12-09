@@ -13,7 +13,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-from _shared import fake_popen, project
+from _shared import _admitted, fake_popen, project
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
@@ -156,10 +156,10 @@ def test_a_registered_job_keeps_the_directory_it_was_accepted_against(tmp_path: 
 
 
 def test_the_capped_registration_path_freezes_it_too(tmp_path: Path) -> None:
-    # `try_register` is the path every dispatcher actually takes; a job accepted under the caps must
+    # `submit` is the path every dispatcher actually takes; a job accepted under the caps must
     # carry the same frozen directory as one registered directly.
     state = _state(tmp_path)
-    job = state.try_register(srv.Job(cmd=["bajutsu", "run"]))
+    job = _admitted(state, srv.Job(cmd=["bajutsu", "run"]))
     assert job is not None and job.cwd == state.binding.cwd
 
 
