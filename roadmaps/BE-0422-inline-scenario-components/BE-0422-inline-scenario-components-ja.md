@@ -76,12 +76,12 @@ BE-0030 のファイル型コンポーネントに、ファイルに閉じた兄
 scenarios:
   - name: 犬で検索すると1件返る
     steps:
-      - type: { text: dog, into: { id: home.search }, submit: true }
+      - type: { text: dog, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "1 result" }
   - name: 猫で検索すると2件返る
     steps:
-      - type: { text: cat, into: { id: home.search }, submit: true }
+      - type: { text: cat, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "2 results" }
 ```
@@ -94,7 +94,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: 犬で検索すると1件返る

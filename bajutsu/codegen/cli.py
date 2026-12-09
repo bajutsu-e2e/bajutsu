@@ -8,7 +8,11 @@ import typer
 
 from bajutsu.cli._shared import DEFAULT_CONFIG, _load_effective
 from bajutsu.codegen import EMIT_TARGETS, CodegenError, generate_test
-from bajutsu.common.scenario import _scenarios_declaring_targets, load_scenarios
+from bajutsu.common.scenario import (
+    _scenarios_declaring_targets,
+    load_scenarios,
+    parse_yaml_named,
+)
 
 
 def codegen(
@@ -29,7 +33,13 @@ def codegen(
     if not scenario_path.exists():
         typer.echo(f"scenario not found: {scenario}")
         raise typer.Exit(2)
-    scenarios = load_scenarios(scenario_path.read_text(encoding="utf-8"))
+    try:
+        scenarios = parse_yaml_named(scenario_path, load_scenarios)
+    except (OSError, ValueError) as e:
+        # pydantic's ValidationError is a ValueError, and `parse_yaml_named` normalizes a YAML syntax
+        # error into one (BE-0150); one clean line beats a traceback, as in `run`.
+        typer.echo(f"failed to load scenario ({scenario_path}): {e}")
+        raise typer.Exit(2) from None
     # Every generator emits against this run's single --target: a multi-target scenario's step
     # would silently lose which target it names, emitting a plausible-looking test that acts on
     # the wrong app with no error or marker (BE-0428) — refuse it instead, until a later unit

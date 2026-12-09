@@ -29,6 +29,7 @@ from bajutsu.common.evidence.patterns import (
     mask_tree,
 )
 from bajutsu.common.scenario import Redact
+from bajutsu.common.scenario.models.evidence.redact import with_cookie_linkage
 
 _logger = logging.getLogger(__name__)
 
@@ -93,7 +94,6 @@ DEFAULT_SENSITIVE_HEADERS = frozenset(
 
 # `cookie` (client→server) and `set-cookie` (server→client) carry the same secret in
 # opposite directions, so naming — or unmasking — either covers both.
-_COOKIE_HEADERS = frozenset({"cookie", "set-cookie"})
 
 # BE-0331: an element whose identifier or label names a credential has its value masked with no
 # configuration, the second of the two defaults whose secrecy is knowable at capture time. Kept
@@ -206,10 +206,6 @@ def names_credential(*texts: str | None) -> bool:
     return any(_CREDENTIAL_NAME.search(t) for t in texts if t)
 
 
-def _with_cookie_linkage(names: set[str]) -> set[str]:
-    return names | _COOKIE_HEADERS if names & _COOKIE_HEADERS else names
-
-
 def _masked(m: re.Match[str]) -> str:
     """The key, then the placeholder — quoted whenever the pattern consumed a JSON value.
 
@@ -283,10 +279,10 @@ class Redactor:
         # The same configured names, matched against a *structure's* keys rather than serialized
         # text, so `redact_structure` can mask a value the key patterns must never be shown.
         self._key_names: set[str] = {k.lower() for k in self._keys}
-        masked = set(DEFAULT_SENSITIVE_HEADERS) | _with_cookie_linkage(
+        masked = set(DEFAULT_SENSITIVE_HEADERS) | with_cookie_linkage(
             {h.lower() for h in redact.headers}
         )
-        unmasked = _with_cookie_linkage({h.lower() for h in redact.unmask_headers})
+        unmasked = with_cookie_linkage({h.lower() for h in redact.unmask_headers})
         self._header_names: set[str] = masked - unmasked
         self._labels: set[str] = set(redact.labels)
         # BE-0331's two element defaults run unless explicitly released, so they hold on a run that
