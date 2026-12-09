@@ -1677,7 +1677,7 @@ Network-traffic matcher, shared by the `request` assertion and `until: { request
 | `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
 | `status` | integer |  |  | HTTP status code of the matched exchange. |
 | `bodyMatches` | string |  |  | Regex or substring matched against the raw request body. |
-| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... |
+| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for the `request` form of an `until` wait, and ignored inside `requestSequence` and `responseSchema.request`. |
 
 ## EventMatch
 
