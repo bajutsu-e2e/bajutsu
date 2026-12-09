@@ -20,7 +20,7 @@ The facts already exist on the server. This item gathers them in one place and a
 
 ## Motivation
 
-A hosted `serve` deployment decides what each user may do by role: viewer, editor, or admin. GitHub Team membership sets the role at every sign-in. Today the Web UI tells a user almost nothing about it. The header shows the login name and an org badge or selector ([BE-0395](../BE-0395-serve-active-org-selection/BE-0395-serve-active-org-selection.md)). The role reaches the page only as the boolean `canEdit` in `GET /api/config`, and an admin gets no marker at all.
+A hosted `serve` deployment decides what each user may do by role: viewer, editor, or admin. GitHub Team membership sets the role at every sign-in. Today the Web UI tells a user almost nothing about it. The header shows the login name and an org badge or selector ([BE-0395](../BE-0395-serve-active-org-selection/BE-0395-serve-active-org-selection.md)). No field in `GET /api/config` names the role: the payload carries the boolean `canEdit` and the admin-tier `capabilities.orgs` and `capabilities.workers` flags, so a user reads their role off which surfaces appear rather than off anything the server states.
 
 That gap bites when a request fails. A viewer who presses a button that needs the editor role receives a 403 and cannot tell whether the cause is their role, their org, or a stale session. Support questions of the form "am I an admin here?" have no self-service answer.
 

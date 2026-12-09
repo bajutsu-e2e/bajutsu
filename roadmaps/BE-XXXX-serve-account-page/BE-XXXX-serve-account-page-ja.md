@@ -20,7 +20,7 @@
 
 ## 動機
 
-ホスティングした `serve` は、ロール（viewer、editor、admin）で各ユーザーに許す操作を決めます。ロールはサインインのたびに GitHub Team のメンバーシップから決まります。ところが現在の Web UI は、ロールについてほとんど何も伝えません。ヘッダーに出るのはログイン名と org のバッジまたは選択欄だけです（[BE-0395](../BE-0395-serve-active-org-selection/BE-0395-serve-active-org-selection-ja.md)）。ロールは `GET /api/config` の真偽値 `canEdit` としてしか画面に届かず、admin を示す印はありません。
+ホスティングした `serve` は、ロール（viewer、editor、admin）で各ユーザーに許す操作を決めます。ロールはサインインのたびに GitHub Team のメンバーシップから決まります。ところが現在の Web UI は、ロールについてほとんど何も伝えません。ヘッダーに出るのはログイン名と org のバッジまたは選択欄だけです（[BE-0395](../BE-0395-serve-active-org-selection/BE-0395-serve-active-org-selection-ja.md)）。ロールを名指しする項目は `GET /api/config` にありません。ペイロードが運ぶのは真偽値 `canEdit` と、admin の段で決まる `capabilities.orgs`、`capabilities.workers` だけです。ユーザーはどの画面が現れるかからロールを読み取るほかありません。
 
 この欠落は、リクエストが失敗したときに困ります。editor ロールが要るボタンを viewer が押すと 403 が返ります。しかし原因がロールなのか、org なのか、古いセッションなのかは判別できません。「ここで自分は admin か」という問い合わせにも、自分で答えを得る手段がありません。
 
