@@ -2,8 +2,9 @@
 
 The generated reference tables, the JSON Schemas, and an editor completing a scenario all read the
 description, so a field without one leaves them with a name and a type and no meaning (#2851).
-`COVERED` lists the model packages that are complete; a package joins it in the change that
-describes its last field, so the set only grows.
+`COVERED` pairs each model package with the sub-packages still undescribed; a package joins it as
+soon as its own fields carry descriptions, and its skip list empties as each slice lands, so the
+covered set only grows and the skipped set only shrinks.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ import pkgutil
 import pytest
 from pydantic import BaseModel
 
-# (package, sub-packages still without descriptions). The skip list empties as each slice lands.
 COVERED: list[tuple[str, tuple[str, ...]]] = [
     ("bajutsu.common.scenario.models", ()),
     ("bajutsu.common.config.schema", ("platform",)),
@@ -30,16 +30,19 @@ def _models(package: str, skip: tuple[str, ...]) -> list[type[BaseModel]]:
         importlib.import_module(info.name)
         for info in pkgutil.walk_packages(root.__path__, package + ".")
     ]
-    skipped = tuple(f"{package}.{name}" for name in skip)
+    skipped = {f"{package}.{name}" for name in skip}
+    # A trailing dot keeps `platform` from also skipping a sibling module named `platforms`.
+    prefixes = tuple(f"{name}." for name in skipped)
     for module in modules:
-        if module.__name__.startswith(skipped):
+        if module.__name__ in skipped or module.__name__.startswith(prefixes):
             continue
         for obj in vars(module).values():
             if (
                 isinstance(obj, type)
                 and issubclass(obj, BaseModel)
                 and obj.__module__.startswith(package)
-                and not obj.__module__.startswith(skipped)
+                and obj.__module__ not in skipped
+                and not obj.__module__.startswith(prefixes)
             ):
                 found[obj] = None
     return list(found)

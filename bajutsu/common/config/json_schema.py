@@ -16,6 +16,7 @@ from pydantic import Field, create_model
 
 from .schema._model import _Model
 from .schema.config import Config
+from .schema.defaults import Defaults
 from .schema.platform.registry import GROUPS, PLATFORM_SCHEMAS
 from .schema.target_config import TargetConfig
 
@@ -35,12 +36,20 @@ def _target_model(platform: str) -> type[_Model]:
         "runs_on": schema.runs_on,
         "driver": schema.driver,
     }
-    fields: dict[str, Any] = {"platform": (Literal[platform], ...)}
+    fields: dict[str, Any] = {
+        "platform": (
+            Literal[platform],
+            Field(..., description=TargetConfig.model_fields["platform"].description),
+        )
+    }
     for name, info in TargetConfig.model_fields.items():
         if name == "platform":
             continue
         if name in groups:
-            fields[name] = (groups[name] | None, Field(default=None, alias=info.alias))
+            fields[name] = (
+                groups[name] | None,
+                Field(default=None, alias=info.alias, description=info.description),
+            )
         else:
             fields[name] = (info.annotation, info)
     fields["extends"] = (
@@ -79,7 +88,10 @@ def config_json_schema() -> dict[str, Any]:
     fields: dict[str, Any] = {
         name: (info.annotation, info) for name, info in Config.model_fields.items()
     }
-    fields["targets"] = (dict[str, target], Field(default_factory=dict))
+    fields["targets"] = (
+        dict[str, target],
+        Field(default_factory=dict, description=Config.model_fields["targets"].description),
+    )
     model = create_model("Config", __base__=_Model, __doc__=Config.__doc__, **fields)
     schema = model.model_json_schema(by_alias=True, mode="validation")
     defs: dict[str, Any] = schema["$defs"]
@@ -97,7 +109,7 @@ def config_json_schema() -> dict[str, Any]:
         }
     defs["Defaults"]["properties"]["platforms"] = {
         "type": "object",
-        "description": "The platform-shaped groups for each platform's targets, merged into them.",
+        "description": Defaults.model_fields["platforms"].description,
         "properties": platforms,
         "additionalProperties": False,
     }
@@ -150,6 +162,6 @@ def _templates_schema(
     refs.append({"$ref": "#/$defs/PlatformlessTemplate"})
     return {
         "type": "object",
-        "description": "Named, partial target blocks a target pulls in with `extends`.",
+        "description": Config.model_fields["templates"].description,
         "additionalProperties": {"anyOf": refs},
     }

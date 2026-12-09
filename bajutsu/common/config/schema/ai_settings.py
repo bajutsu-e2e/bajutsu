@@ -40,7 +40,7 @@ class AiSettings(_Model):
     )
     effort: str | None = Field(
         default=None,
-        description="Reasoning-effort level: `low`, `medium`, `high`, `xhigh`, or `max`.",
+        description="Reasoning-effort level the `claude-code` provider honors: `low`, `medium`, `high`, `xhigh`, or `max`; other providers ignore it.",
     )
     # AI output language for the model's generated prose (BE-0188): ja | en | auto. `auto` (the
     # default) keeps today's behavior — `record` follows the goal's language, `crawl` stays English.

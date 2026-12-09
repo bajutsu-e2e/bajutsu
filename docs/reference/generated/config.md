@@ -13,8 +13,8 @@ A parsed `bajutsu.config.yaml`: team `defaults`, per-target config, and team-wid
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `defaults` | [Defaults](#defaults) |  |  | Team-wide defaults merged into each target before it is validated. |
-| `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  |  |
-| `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named, partial target blocks a target pulls in with `extends`. |
+| `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  | Per-app config, keyed by target name. |
+| `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named partial target blocks that a target pulls in with `extends`; a template is never a target. |
 | `notify` | list of [NotifyEndpoint](#notifyendpoint) |  |  | Webhook notification sinks. |
 | `doctor` | [DoctorConfig](#doctorconfig) |  |  | Thresholds for `bajutsu doctor`'s identifier-coverage grading. |
 
@@ -31,7 +31,7 @@ Team-wide defaults under `defaults:`, merged into each target before it is valid
 | `evidence` | [Evidence](#evidence) |  |  | Default `evidence` for every target. |
 | `paths` | [Paths](#paths) |  |  | Default `paths` for every target. |
 | `ai` | [AiSettings](#aisettings) |  |  | Team-wide AI settings, overridable per target; the environment alone when unset. |
-| `platforms` | map |  |  | The platform-shaped groups for each platform's targets, merged into them. |
+| `platforms` | map |  |  | Platform-shaped defaults keyed by platform name. |
 
 ## IosTarget
 
@@ -41,10 +41,10 @@ A target of platform `ios`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"ios"` | ✅ |  |  |
-| `subject` | [IosApp](#iosapp) |  |  |  |
-| `runsOn` | [IosRunsOn](#iosrunson) |  |  |  |
-| `driver` | [IosDriver](#iosdriver) |  |  |  |
+| `platform` | `"ios"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [IosApp](#iosapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [IosRunsOn](#iosrunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [IosDriver](#iosdriver) |  |  | Driver settings, validated by the model of `platform`. |
 | `services` | [Services](#services) |  |  | Services the run depends on. |
 | `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
 | `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
@@ -62,10 +62,10 @@ A target of platform `android`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"android"` | ✅ |  |  |
-| `subject` | [AndroidApp](#androidapp) |  |  |  |
-| `runsOn` | [AndroidRunsOn](#androidrunson) |  |  |  |
-| `driver` | [AndroidDriver](#androiddriver) |  |  |  |
+| `platform` | `"android"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [AndroidApp](#androidapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [AndroidRunsOn](#androidrunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [AndroidDriver](#androiddriver) |  |  | Driver settings, validated by the model of `platform`. |
 | `services` | [Services](#services) |  |  | Services the run depends on. |
 | `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
 | `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
@@ -83,10 +83,10 @@ A target of platform `web`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"web"` | ✅ |  |  |
-| `subject` | [WebApp](#webapp) |  |  |  |
-| `runsOn` | [WebRunsOn](#webrunson) |  |  |  |
-| `driver` | [WebDriver](#webdriver) |  |  |  |
+| `platform` | `"web"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [WebApp](#webapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [WebRunsOn](#webrunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [WebDriver](#webdriver) |  |  | Driver settings, validated by the model of `platform`. |
 | `services` | [Services](#services) |  |  | Services the run depends on. |
 | `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
 | `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
@@ -104,10 +104,10 @@ A target of platform `fake`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"fake"` | ✅ |  |  |
-| `subject` | [FakeApp](#fakeapp) |  |  |  |
-| `runsOn` | [FakeRunsOn](#fakerunson) |  |  |  |
-| `driver` | [FakeDriver](#fakedriver) |  |  |  |
+| `platform` | `"fake"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
+| `subject` | [FakeApp](#fakeapp) |  |  | The app under test, validated by the model of `platform`. |
+| `runsOn` | [FakeRunsOn](#fakerunson) |  |  | The destination the target runs on, validated by the model of `platform`. |
+| `driver` | [FakeDriver](#fakedriver) |  |  | Driver settings, validated by the model of `platform`. |
 | `services` | [Services](#services) |  |  | Services the run depends on. |
 | `hooks` | [Hooks](#hooks) |  |  | Steps and commands that wrap every scenario of the target. |
 | `evidence` | [Evidence](#evidence) |  |  | Evidence the run captures and the values it masks. |
@@ -125,7 +125,7 @@ A template of platform `ios`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"ios"` | ✅ |  |  |
+| `platform` | `"ios"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
@@ -146,7 +146,7 @@ A template of platform `android`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"android"` | ✅ |  |  |
+| `platform` | `"android"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
@@ -167,7 +167,7 @@ A template of platform `web`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"web"` | ✅ |  |  |
+| `platform` | `"web"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
@@ -188,7 +188,7 @@ A template of platform `fake`, every field optional.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `platform` | `"fake"` | ✅ |  |  |
+| `platform` | `"fake"` | ✅ |  | Platform of the target; it selects the models that validate `subject`, `runsOn`, and `driver`. |
 | `subject` | map |  |  |  |
 | `runsOn` | map |  |  |  |
 | `driver` | map |  |  |  |
@@ -312,7 +312,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `model` | string |  |  | Model that overrides the AI path's default. |
 | `baseUrl` | string |  |  | Endpoint of a self-hosted gateway or proxy. |
 | `keyEnv` | string |  |  | Name of the environment variable that holds the API key, read at call time; never the key itself. |
-| `effort` | string |  |  | Reasoning-effort level: `low`, `medium`, `high`, `xhigh`, or `max`. |
+| `effort` | string |  |  | Reasoning-effort level the `claude-code` provider honors: `low`, `medium`, `high`, `xhigh`, or `max`; other providers ignore it. |
 | `language` | string |  |  | Language of the model's generated prose: `ja`, `en`, or `auto`; it never affects the run verdict. |
 | `usageLedger` | string |  |  | Path of the JSONL usage ledger; the default under `runs/` when unset, disabled when empty. |
 | `pricing` | map of string to [PricingEntry](#pricingentry) |  |  | Per-token rates that override the shipped ones, keyed by `provider/model`. |
@@ -817,8 +817,8 @@ One entry of a `hooks.use` list: which component to apply, and how.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `dockerImage` | string |  |  | Image the hook container is built from; exclusive with `dockerfile`. |
-| `dockerfile` | string |  |  | Dockerfile inside the config's own directory the container is built from; exclusive with `dockerImage`. |
+| `dockerImage` | string |  |  | Image the hook container is built from; exactly one of `dockerImage` and `dockerfile` is required. |
+| `dockerfile` | string |  |  | Dockerfile inside the config's own directory the container is built from; exactly one of `dockerImage` and `dockerfile` is required. |
 | `ports` | list of integer |  |  | Container ports published to the worker's loopback interface. |
 
 ## Redact
