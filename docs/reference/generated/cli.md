@@ -273,7 +273,7 @@ Run a scenario deterministically.
 | `--maestro-dump` | flag | `false` | print the scenario --maestro translates to, as YAML, and exit without running |
 | `--maestro-timeout` | float |  | seconds each translated auto-wait lasts (default: 7, Maestro's documented wait) |
 | `--maestro-while-max` | integer |  | iteration bound for a translated `repeat` with `while`; such a loop is still refused until the bounded `while` step exists |
-| `--backend` | text | `""` | comma list of platforms (ios/android/web/fake) or actuators (idb); first available wins |
+| `--backend` | text | `""` | a check against the target's platform: the platform, its actuator name, or fake; one value, not a list |
 | `--worker-config` | path |  | the worker capability file (worker.yaml) this machine runs under, used in place of the shipped default; its environment is `local`, or `appium` to drive one platform's targets on the grid it names |
 | `--tag` | text | `""` | comma list; run only scenarios with any of these tags |
 | `--exclude` | text | `""` | comma list; skip scenarios with any of these tags |
@@ -404,10 +404,10 @@ Diagnose a failed run and suggest a minimal fix (advisory — never the pass/fai
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `--scenario` | text | `""` | only the scenario whose name contains this |
-| `--flaky` | flag | `false` | cross-run mode: diagnose why --scenario intermittently passes/fails across --history |
+| `--flaky` | flag | `false` | cross-run mode: diagnose why --scenario intermittently passes/fails across --history (needs --ai) |
 | `--history` | text | `""` | with --flaky, a dir of past runs (each with a manifest.json) to contrast |
 | `--runs` | text | `"runs"` | runs root (used when run_dir is omitted) |
-| `--ai` | flag | `false` | diagnose with Claude (needs ANTHROPIC_API_KEY) instead of the rule-based agent |
+| `--ai` | flag | `false` | diagnose with Claude (needs ANTHROPIC_API_KEY) instead of the rule-based agent; required by --flaky |
 | `--apply` | text | `""` | scenario source file to patch with the suggested fix (shows a dry-run diff) |
 | `--write` | flag | `false` | with --apply, write the patched file instead of only showing the diff |
 | `--rerun` | flag | `false` | after --write, re-run the patched scenario to verify the fix (needs --target + a device) |
