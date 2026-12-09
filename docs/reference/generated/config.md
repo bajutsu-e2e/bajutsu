@@ -1381,7 +1381,7 @@ A deterministic network stub.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: method / url / urlMatches / path / pathMatches / bodyMatches; `query` and `body` dictionaries are refused. |
+| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: at least one of method / url / urlMatches / path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply. |
 | `respond` | [MockResponse](#mockresponse) |  |  | The canned response returned for a matching request. |
 
 ## Background
