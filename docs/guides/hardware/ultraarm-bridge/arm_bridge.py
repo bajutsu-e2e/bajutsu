@@ -211,7 +211,7 @@ def main() -> None:
     parser.add_argument(
         "--listen",
         default="127.0.0.1",
-        choices=("127.0.0.1", "::1"),
+        choices=("127.0.0.1",),
         help="bind address; loopback only, because the endpoints have no authentication",
     )
     parser.add_argument("--http-port", type=int, default=8790)
