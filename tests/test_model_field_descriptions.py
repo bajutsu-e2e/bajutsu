@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 COVERED = [
     "bajutsu.common.scenario.models.evidence",
+    "bajutsu.common.scenario.models.mocks",
 ]
 
 

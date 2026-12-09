@@ -1381,8 +1381,8 @@ A deterministic network stub.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [RequestMatch](#requestmatch) | ✅ |  |  |
-| `respond` | [MockResponse](#mockresponse) |  |  |  |
+| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: at least one of method / url / urlMatches / path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply. |
+| `respond` | [MockResponse](#mockresponse) |  |  | The canned response returned for a matching request. |
 
 ## Background
 
@@ -1957,10 +1957,10 @@ The canned response a mock returns (defaults to an empty 200).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `status` | integer |  | `200` |  |
-| `headers` | map of string to string |  |  |  |
-| `body` | string |  |  |  |
-| `delayMs` | number |  |  |  |
+| `status` | integer |  | `200` | HTTP status code of the canned response. |
+| `headers` | map of string to string |  |  | Response headers, by name. |
+| `body` | string |  |  | Response body text; an empty body when omitted. |
+| `delayMs` | number |  |  | Artificial latency in milliseconds before the response is returned. |
 
 ## CountOp
 

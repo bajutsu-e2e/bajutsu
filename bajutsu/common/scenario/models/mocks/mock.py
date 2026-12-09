@@ -22,8 +22,16 @@ class Mock(_Model):
     must set at least one request-side field, or the backends would disagree on what it covers.
     """
 
-    match: RequestMatch
-    respond: MockResponse = Field(default_factory=MockResponse)
+    match: RequestMatch = Field(
+        description=(
+            "Which outgoing requests the mock answers: at least one of method / url / urlMatches / "
+            "path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply."
+        )
+    )
+    respond: MockResponse = Field(
+        default_factory=MockResponse,
+        description="The canned response returned for a matching request.",
+    )
 
     @model_validator(mode="after")
     def _no_dictionaries(self) -> Self:
