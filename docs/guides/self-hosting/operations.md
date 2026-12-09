@@ -39,7 +39,8 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |
 | `run.dispatched`, `run.recorded`, `run.imported`, `run.import_purged` | Run lifecycle, first half. |
 | `run.soft_deleted`, `run.restored`, `run.purged`, `runs.rescanned` | Run lifecycle, second half. |
-| `quota.rejected` | A job turned away at a concurrency cap. |
+| `quota.held` | A job held at a concurrency cap until a slot frees. |
+| `quota.rejected` | A job turned away because its org's held queue is full. |
 | `worker.job.started`, `worker.job.finished` | A leased job began or ended on a worker. |
 | `artifact.upload.failed` | A worker upload ended in an error. |
 | `group_event.retry`, `group_event.abandoned`, `group_event.pass_failed`, `group_event.contended` | Run-set notices. |
@@ -60,6 +61,7 @@ Actions by a signed-in user are also written to the `audit_log` table ([`model`]
 | `bajutsu_queue_depth{org}` | Jobs waiting. |
 | `bajutsu_leased_jobs{org}` | Jobs leased to a worker. |
 | `bajutsu_in_flight_jobs{org}` | Jobs the control plane tracks as running. |
+| `bajutsu_held_jobs{org}` | Jobs held at a concurrency cap, waiting for a slot. |
 | `bajutsu_max_concurrent` | The configured cap. 0 means unlimited. |
 | `bajutsu_worker_heartbeat_age_seconds{worker}` | Seconds since a worker's last `heartbeat`. Past the lease timeout, the worker is gone. |
 | `bajutsu_oldest_in_flight_seconds` | Age of the oldest in-flight job, queue time included. |
@@ -76,7 +78,15 @@ The queue series need a database. Start Prometheus and Grafana with `docker comp
 | Concurrent jobs per user | [`BAJUTSU_MAX_CONCURRENT_PER_USER`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
 | Concurrent jobs per org | [`BAJUTSU_MAX_CONCURRENT_PER_ORG`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
 
-A single run over a cap answers 429 and logs `quota.rejected` ([`bajutsu/serve/operations/dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). The server takes a run-set whole and holds its jobs back at lease time until a slot opens. A non-number or negative value stops the server at startup.
+A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. The registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
+
+- Each org has its own queue. Each freed slot goes to the next org in weighted round-robin order. One org's burst thus cannot keep the others waiting. An org at its own cap sits the turn out.
+- The `weight` key of an org's `orgs:` entry sets its share. An org of weight 3 gets three turns to each turn of an org at weight 1, the default. The server reads weights from the launch config alone. An uploaded bundle thus cannot raise its org's share.
+- Within an org, jobs start in arrival order. A user at their own cap does not block a colleague. A later job of someone under their cap starts first.
+- `BAJUTSU_MAX_PENDING_PER_ORG` bounds the jobs one org may hold. The default is 100, and `0` lifts the bound. A job still held beyond the bound answers 429 and logs `quota.rejected`. A job that can start at once is never refused.
+- Held jobs live in the memory of the replica that took the request, and a restart drops them. That replica starts them when a worker polls it, so point workers at every replica.
+
+A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
 
 Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
 

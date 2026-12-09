@@ -108,7 +108,7 @@ def dump_block(items: Sequence[BaseModel]) -> str:
 
     Alias keying matches `scenario_dict`, but a scoped block also drops default-valued fields
     (`exclude_defaults`), so a single spliced step / assertion stays as terse as the author wrote it
-    rather than sprouting `submit: false` and other model defaults. Used by the Author editor's
+    rather than sprouting `negate: false` and other model defaults. Used by the Author editor's
     scoped round-trip edits (BE-0261) to re-serialize just the changed step / expect block.
     """
     return _yaml.safe_dump(

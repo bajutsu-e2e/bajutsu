@@ -16,7 +16,6 @@ A parsed `bajutsu.config.yaml`: team `defaults`, per-target config, and team-wid
 | `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  |  |
 | `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named, partial target blocks a target pulls in with `extends`. |
 | `notify` | list of [NotifyEndpoint](#notifyendpoint) |  |  |  |
-| `reservedNamespaces` | list of string |  |  |  |
 | `doctor` | [DoctorConfig](#doctorconfig) |  |  |  |
 
 ## Defaults
@@ -939,7 +938,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 ## TypeText
 
-`type` action — enter text, optionally into a selector and optionally submitting after.
+`type` action — enter text, optionally into a selector.
 
 ✅ required.
 
@@ -947,7 +946,6 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 |---|---|---|---|---|
 | `text` | string | ✅ |  |  |
 | `into` | [ElementSelector](#elementselector) |  |  |  |
-| `submit` | boolean |  | `false` |  |
 
 ## SelectText
 

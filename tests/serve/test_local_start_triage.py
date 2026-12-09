@@ -421,10 +421,10 @@ def test_a_job_that_ships_no_bundle_keeps_the_binding_directory(tmp_path: Path) 
     recorder = _Recording()
     state.executor = recorder
     binding: Any = _Binding(tmp_path)
-    shipped, _ = _register_and_dispatch(state, Job(cmd=["x"]), binding=binding)
-    kept, _ = _register_and_dispatch(state, Job(cmd=["x"]), binding=binding, ship_bundle=False)
-    assert shipped is not None and shipped.bundle == {"id": "a" * 64}
-    assert kept is not None and kept.bundle is None and kept.cwd == tmp_path
+    shipped = _register_and_dispatch(state, Job(cmd=["x"]), binding=binding)
+    kept = _register_and_dispatch(state, Job(cmd=["x"]), binding=binding, ship_bundle=False)
+    assert shipped.bundle == {"id": "a" * 64}
+    assert kept.bundle is None and kept.cwd == tmp_path
 
 
 # --- a triage never claims the run it read ------------------------------------------------------
