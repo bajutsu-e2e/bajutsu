@@ -60,6 +60,8 @@
     <button class="toptab" data-view="trash" data-testid="nav.trash" title="Trash"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4"/></svg><span class="lbl">Trash</span></button>
     {#- Settings and Admin sit at the right end of the same row. -#}
     <button class="toptab" data-screen="settings" data-testid="nav.settings" title="Settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 6.5L14.5 6.9L14.5 9.1L12.8 9.5L12.4 10.3L13.4 11.8L11.8 13.4L10.3 12.4L9.5 12.8L9.1 14.5L6.9 14.5L6.5 12.8L5.7 12.4L4.2 13.4L2.6 11.8L3.6 10.3L3.2 9.5L1.5 9.1L1.5 6.9L3.2 6.5L3.6 5.7L2.6 4.2L4.2 2.6L5.7 3.6L6.5 3.2L6.9 1.5L9.1 1.5L9.5 3.2L10.3 3.6L11.8 2.6L13.4 4.2L12.4 5.7z"/><circle cx="8" cy="8" r="2"/></svg><span class="lbl">Settings</span></button>
+    {#- Account (BE-0571): who this session is and how to end it. Beside Settings and Admin at the right end. -#}
+    <button class="toptab" data-screen="account" data-testid="nav.account" title="Account"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg><span class="lbl">Account</span></button>
     <button class="toptab navend" data-screen="admin" id="openadmin" data-testid="nav.admin" title="Admin"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 2v4c0 3.2-2.3 5.6-5.5 7-3.2-1.4-5.5-3.8-5.5-7v-4z"/></svg><span class="lbl">Admin</span></button>
     {#- The appearance menu picks System, Light, or Dark. -#}
     <div class="appearance">
@@ -955,6 +957,25 @@
 <!-- ===== Admin: the running server and the interface itself — the server's configuration, the
      design-token reference, and (for an admin on a database-backed deployment) the org roster and the live workers. Every role may open it; the server info withholds host paths on a
      hosted deployment. ===== -->
+<!-- ===== Account (BE-0571): read-only identity rows and Sign out. Opened from the header's Account
+     button like Settings and Admin (?tab=account), filled by serve.account.mjs from GET /api/account. ===== -->
+<main id="view-account" class="bj-md screen" data-testid="view.account" hidden>
+  <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Account" data-testid="account.tabs">
+    <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-section="account" data-testid="account.tab-account" title="Account"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg><span class="lbl">Account</span></button>
+  </nav>
+  <div class="bj-md-detail">
+    <button type="button" class="bj-link bj-md-back" data-testid="account.back-to-list">Back to list</button>
+    <div class="bj-content-narrow" id="setpanel-account" data-section-panel="account" data-testid="account.panel-account">
+      <div class="setsection">
+        <div class="setlabel">Account</div>
+        <div class="fshint">Who you are signed in as, the org this session acts as, and the role the server enforces on it. The org is chosen from the header.</div>
+        <div id="account-rows" data-testid="account.rows"></div>
+        <div class="fshint" id="account-note" data-testid="account.note" hidden></div>
+        <div class="keyactions"><button class="cfgbtn" id="account-signout" type="button" data-testid="account.signout" hidden>Sign out</button></div>
+      </div>
+    </div>
+  </div>
+</main>
 <main id="view-admin" class="bj-md screen" data-testid="view.admin" hidden>
   <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Admin" data-testid="admin.tabs">
     <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-section="server" data-testid="admin.tab-server" title="Server"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01"/></svg><span class="lbl">Server</span></button>

@@ -94,6 +94,20 @@ class SqlSessionStore:
             session.expunge(row)
             return row
 
+    def revoke(self, sid: str) -> bool:
+        from sqlalchemy import delete
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import SessionRecord
+
+        # Deleted, not expired in place, for the same reason `revoke_identities` deletes. A row
+        # already past its expiry is not a live session, so it answers False like an unknown id.
+        live = self._live(sid) is not None
+        with Session(self._engine) as session:
+            session.execute(delete(SessionRecord).where(SessionRecord.id == sid))
+            session.commit()
+        return live
+
     def revoke_identities(self, identities: Iterable[str]) -> int:
         from sqlalchemy import delete
         from sqlalchemy.orm import Session

@@ -52,6 +52,14 @@ class SessionStore(Protocol):
         reach — neither of which an identity string is allowed to encode by convention.
         """
 
+    def revoke(self, sid: str) -> bool:
+        """Drop the one session *sid*; returns whether a live session was dropped.
+
+        The sign-out path (BE-0571): a user ends their own session, which neither
+        `revoke_identities` (every session of a login) nor `revoke_machine_sessions` (an org's
+        pipelines) can express. An unknown or already-expired id drops nothing and answers False.
+        """
+
     def revoke_identities(self, identities: Iterable[str]) -> int:
         """Drop every live session bound to one of *identities*; returns how many were dropped.
 

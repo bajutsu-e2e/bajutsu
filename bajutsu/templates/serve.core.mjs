@@ -380,7 +380,7 @@ const VIEW_GROUP={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'
 const LEAF_VIEWS=['record','replay','evidence','crawl','authoring','stats','flaky','usage','coverage','metrics','trash'];
 // A group whose leaves share one container: Insights' five sections sit in one list-and-detail screen.
 const GROUP_SCREENS=['insights'];
-const SCREENS={settings:'Settings',admin:'Admin'};
+const SCREENS={settings:'Settings',account:'Account',admin:'Admin'};
 // The full screen on view (settings / admin), or null on a daily view.
 let activeScreen=null;
 // The leaf a group's tab opens on, remembered so leaving and returning lands where the user was.
@@ -513,6 +513,7 @@ function selectSection(screen,section){
 function enterScreen(screen){
   if(screen==='settings')hook('enterSettings')();
   if(screen==='admin')hook('loadServerInfo')();
+  if(screen==='account')hook('loadAccount')();
 }
 // Open `screen` on `section`. `push` adds a history entry (a click); without it the current entry is
 // rewritten (an address opened directly, or the browser's own Back/Forward landing here).
@@ -553,7 +554,7 @@ document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click'
   if(activeScreen===b.dataset.screen)return;
   openScreen(b.dataset.screen,screenSection[b.dataset.screen]||null);
 }));
-['settings','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
+['settings','account','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
   if(i.classList.contains('is-selected'))return;
   const md=$('#view-'+screen);
   // A click opens the detail pane below phone width; an arrow move rewrites the entry in place.

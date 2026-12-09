@@ -67,6 +67,7 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 | Insights, Comparison | Targets side by side. Shown when the config has more than one target. | none |
 | Insights, Usage | AI token usage and cost. | none |
 | Trash | Restore or permanently delete a deleted run. | none |
+| Account | Your login, your org, your role, and Sign out. | none |
 | Settings | Config binding, AI provider, scenario secrets, layout outlines. | none |
 | Admin | Server, Design, Orgs, and Workers sections. Admin role. | none |
 
@@ -114,6 +115,20 @@ The address bar always holds a link that reopens the same view ([`serve.share.mj
 | `?tab=settings&section=ai` | A Settings or Admin section. |
 
 A link carries the sharer's organization as `org=<slug>`. The UI asks a viewer who belongs to that organization to switch to it. A sign-in round trip keeps the link.
+
+## Account
+
+The Account tab reads `GET /api/account` ([`account.py`](../../bajutsu/serve/operations/account.py)) and shows three rows.
+
+| Row | Shows |
+|---|---|
+| Login | The GitHub login. A shared-token sign-in has none, and a note says so. |
+| Org | The org your requests act as. Switch it from the header. |
+| Role | viewer, editor, or admin. A caller the server does not gate by role gets a note that no role limits it. |
+
+The server gates a GitHub login by role on a deployment with a database. Every other caller has no role limit. A deployment without a database still refuses the org and worker admin routes.
+
+Sign out ends your sign-in on the server and returns the browser to the sign-in screen. The browser's old credential opens no route. A server with no authentication has nothing to end, so the button is absent.
 
 ## Settings
 

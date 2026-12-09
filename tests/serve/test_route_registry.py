@@ -39,6 +39,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/version"),
         ("GET", "/api/version/checkout"),
         ("GET", "/api/config"),
+        ("GET", "/api/account"),
         ("GET", "/api/config/content"),
         ("GET", "/api/server"),
         ("GET", "/api/fs"),
@@ -83,6 +84,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/scenarios/upload"),
         # --- POST: login (off_loop, sets cookie) ---
         ("POST", "/api/login"),
+        ("POST", "/api/logout"),
         ("POST", "/api/oidc/exchange"),
         # --- POST: uniform JSON actions ---
         ("POST", "/api/config"),

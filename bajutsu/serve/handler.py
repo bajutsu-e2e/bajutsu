@@ -70,6 +70,13 @@ def _session_cookie(sid: str | None) -> str | None:
     return None if sid is None else f"{_SESSION_COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/"
 
 
+# Expires the session cookie in the browser (BE-0571): empty value, zero lifetime, a past date.
+_CLEARED_SESSION_COOKIE = (
+    f"{_SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0; "
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+)
+
+
 class _StdlibCtx:
     """Adapt one stdlib request to the backend-neutral `RequestCtx` the route registry expects
     (BE-0253): path parameters from the matcher, the query, session actor, and session id via the
@@ -508,6 +515,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             if path == gate.OIDC_EXCHANGE_PATH:
                 self._post_oidc_exchange(body)
                 return
+            if path == "/api/logout":
+                self._post_logout()
+                return
             self._dispatch_registry("POST", path, body)
 
         def do_DELETE(self) -> None:
@@ -699,6 +709,11 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             finally:
                 receiver.cleanup()
 
+        def _post_logout(self) -> None:
+            """End this request's own session and expire its cookie (BE-0571)."""
+            payload, status = ops.logout(state, self._session_value(), actor=self._actor())
+            self._json(payload, status, cookie=_CLEARED_SESSION_COOKIE if status == 200 else None)
+
         def _post_login(self, body: dict[str, Any]) -> None:
             """Exchange the shared token for a session cookie (BE-0051). The token is sent in the
             POST body (never a URL); on success the response sets an HttpOnly, SameSite cookie
@@ -861,6 +876,7 @@ _JS_MODULES = (
     "serve.metrics.mjs",
     "serve.orgs.mjs",
     "serve.workers.mjs",
+    "serve.account.mjs",
     "serve.runset.mjs",
     "serve.evidence.mjs",
     "serve.components.mjs",

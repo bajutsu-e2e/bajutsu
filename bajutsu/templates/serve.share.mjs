@@ -27,11 +27,11 @@ function parseGroupQuery(search){
   return q.get('tab')==='history'&&RUN_ID.test(group)?group:null;
 }
 
-// The Settings or Admin entry a query string names (?tab=settings&section=ai), or null when it names
+// The Settings, Account, or Admin entry a query string names (?tab=settings&section=ai), or null when it names
 // neither screen. The section is only checked for shape here: which sections exist, and which this
 // role may see, is the screen's own markup, so the screen falls back to its first visible entry when
 // the named one is absent or hidden.
-const SCREENS=['settings','admin'];
+const SCREENS=['settings','account','admin'];
 const SECTION=/^[a-z][a-z-]*$/;
 function parseScreenQuery(search){
   const q=new URLSearchParams(search);

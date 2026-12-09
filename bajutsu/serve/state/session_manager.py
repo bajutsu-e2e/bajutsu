@@ -86,3 +86,7 @@ class SessionManager:
     def principal(self, sid: str) -> Principal | None:
         """Who *sid* belongs to, or None when it is unknown or expired (BE-0414)."""
         return self.sessions.principal(sid)
+
+    def revoke_session(self, sid: str) -> bool:
+        """End the one session *sid* (sign-out, BE-0571); whether a live session was dropped."""
+        return self.sessions.revoke(sid)
