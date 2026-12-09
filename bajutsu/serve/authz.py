@@ -649,7 +649,9 @@ def forbidden_for_role(state: ServeState, login: str, method: str, path: str) ->
     """Whether *login* lacks the role for this request — the transport gate calls it for an
     OAuth-authenticated session when a database is wired. A user with no row defaults to viewer."""
     required = required_role(method, path)
+    if required is None:
+        return False  # reads and the open auth endpoints need no role, so skip the user lookup
     role = effective_role(state, login)
-    if required is None or role is None:
-        return False  # reads, open endpoints, or no database wired (DB-less = full access)
+    if role is None:
+        return False  # no database wired (DB-less = full access)
     return not role_allows(role, required)
