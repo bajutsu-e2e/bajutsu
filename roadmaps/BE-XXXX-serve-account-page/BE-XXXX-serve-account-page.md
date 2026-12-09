@@ -35,15 +35,15 @@ The idea stays inside the prime directives. The page reads server state and chan
 **A read-only account route.** `GET /api/account` returns the caller's identity as one object:
 
 - `actor`: the login name, or `null` for a shared-token or local session.
-- `kind`: `github`, `shared-token`, `machine`, or `local`, so the page can say why no login name exists.
-- `org`: the org the request acts as, as `ServeState.org_for` resolves it (the machine session's own org for a machine principal).
+- `kind`: `github`, `shared-token`, or `local`, so the page can say why no login name exists.
+- `org`: the org the request acts as, as `ServeState.org_for` resolves it.
 - `role`: the role the request gate enforces, as `forbidden_for_role` reads it (`repository.user_role`, defaulting to viewer). A shared-token or local session, or any session on a deployment without a database, reports `null`, since no role gate applies to it.
 
-The route needs no role gate: every caller may read their own identity. It returns nothing about other users or other orgs, so it discloses less than `GET /api/config` already does.
+A machine session or an API key cannot reach the route: their default-deny allowlists (`_MACHINE_PATHS`, `_API_KEY_PATHS` in `gate.py`) do not list it. The route needs no role gate: every caller may read their own identity. It returns nothing about other users or other orgs, so it discloses less than `GET /api/config` already does.
 
 **The page.** A new **Account** entry in the Web UI header opens a section with three read-only rows (login, org, role) and the Sign out button. The org selector from BE-0395 stays in the header. The page links to it and does not duplicate it. A shared-token session sees the page with a note that no per-user login applies, and keeps the Sign out button, because the token login issued a session cookie. Only a local session with no authentication omits the button, since it has no session to end.
 
-**Sign out.** `POST /api/logout` deletes the caller's session record from the session store and clears the session cookie with `Set-Cookie` and a past expiry. The route is idempotent: a second call, or a call with an unknown cookie, answers 200. It is a POST so that a link or an image tag cannot trigger it. The three session store implementations (in-memory, Redis, SQL) each gain a single-session delete beside the existing `revoke_identities`. Sign-out emits an oplog event (`oauth.logout`), as sign-in emits `oauth.login`.
+**Sign out.** `POST /api/logout` deletes the caller's session record from the session store and clears the session cookie with `Set-Cookie` and a past expiry. The route answers 200 for the caller's own live session. Once that session is gone, the gate answers 401 before the route runs, so a repeated call is refused rather than repeated. It is a POST so that a link or an image tag cannot trigger it. The three session store implementations (in-memory, Redis, SQL) each gain a single-session delete beside the existing `revoke_identities`. Sign-out emits an oplog event (`oauth.logout`), as sign-in emits `oauth.login`.
 
 **Tests and docs.** Tests cover three cases: the route's answer per caller kind, the role per org, and that a session id stops validating after logout on every store. The self-hosting server guide (`docs/guides/self-hosting/server.md`) describes the page and sign-out, and the route table in `docs/internals/serve.md` lists the two routes.
 
