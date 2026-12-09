@@ -46,7 +46,6 @@ def _eff(bundle: str, app_path: str | None = None, **xcuitest: Any) -> Effective
         launch_env={"FROM_CONFIG": "1"},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

@@ -79,10 +79,10 @@ itself.
   ```
 - For each comment:
   1. Read the comment and understand the request.
-  2. Fix a real defect: a correctness bug, a security hole, or a prime-directive violation. Any
-     other finding is optional. Fix it when the change is small and clearly better; otherwise decline
-     it with the reason. When you do fix one, fix every instance of the same pattern in the diff,
-     because the verification pass will not search unchanged lines.
+  2. Fix every finding, a real defect or not, and even when it is outside this PR's scope. Answer a
+     `question` finding rather than fixing it. Decline a finding that is wrong, with the reason. When the fix is large or changes a design, ask
+     the human, leave the conversation open, and escalate. When you fix one, fix every instance of
+     the same pattern in the diff, because the verification pass will not search unchanged lines.
   3. Run `make check` to verify.
   4. Reply to the comment stating the outcome and its grounds — the change you made (cite the
      file/line or commit), or, when you decline, the specific reason it does not apply. A bare
@@ -92,10 +92,10 @@ itself.
      always reflect exactly what still needs attention. The only conversations left open are the
      undecided ones you escalate (see below); never resolve a comment whose question is still
      unanswered.
-- A finding you notice **outside this PR's scope** — a minor defect or a small improvement in code a
-  review comment merely passed by — is neither a fix to make here nor a comment to leave unanswered.
-  Hand the finding to the [`record-issue` sub-step](#record-an-out-of-scope-finding) below instead
-  of widening the fix.
+- A finding a review comment raised is fixed here, even outside this PR's scope. A finding **you
+  notice yourself** — a defect or an improvement in code a comment merely passed by — is not a
+  comment to leave unanswered either. Fix it when it is small. Hand it to the
+  [`record-issue` sub-step](#record-an-out-of-scope-finding) below when it is large or a design change.
 
 ### 4. Self-review against the CI review contract
 
