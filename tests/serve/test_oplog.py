@@ -184,7 +184,7 @@ def test_event_registry_lists_the_stable_names() -> None:
         "oauth.login",
         "oauth.denied",
         "server.startup_warning",
-        "quota.rejected",
+        "quota.held",
         "worker.job.started",
         "worker.job.finished",
         "artifact.upload.failed",
@@ -194,7 +194,7 @@ def test_event_registry_lists_the_stable_names() -> None:
 
 def test_explicit_correlation_field_is_kept_and_context_fills_the_rest() -> None:
     # The control plane names ids directly (it binds nothing in context); the contextvar only fills
-    # the ids left unset. This is the path operations.py uses for run.dispatched / quota.rejected.
+    # the ids left unset. This is the path operations.py uses for run.dispatched / quota.held.
     stream = io.StringIO()
     logger = _emit(stream)
     with oplog.request_context("req-1"):
@@ -280,8 +280,8 @@ def test_text_format_is_human_readable_not_json() -> None:
         json.loads(out)
 
 
-# 5. Event taxonomy — the control-plane dispatch seam emits run.dispatched / quota.rejected.
-def test_dispatch_seam_emits_run_dispatched_then_quota_rejected() -> None:
+# 5. Event taxonomy — the control-plane dispatch seam emits run.dispatched / quota.held.
+def test_dispatch_seam_emits_run_dispatched_then_quota_held() -> None:
     from pathlib import Path
 
     from bajutsu import serve as srv
@@ -295,11 +295,10 @@ def test_dispatch_seam_emits_run_dispatched_then_quota_rejected() -> None:
     oplog.configure(fmt="json", level="INFO", stream=buf)
     try:
         state = srv.ServeState(runs_dir=Path("runs"), executor=_NoopExecutor(), max_concurrent=1)
-        dispatched, err = ops._register_and_dispatch(state, srv.Job(id="", cmd=[], org="acme"))
-        assert err is None and dispatched is not None
-        state.jobs[dispatched.id].status = "running"  # now at the cap
-        rejected, capped = ops._register_and_dispatch(state, srv.Job(id="", cmd=[], org="acme"))
-        assert rejected is None and capped is not None
+        dispatched = ops._register_and_dispatch(state, srv.Job(id="", cmd=[], org="acme"))
+        assert dispatched.status == "running"  # now at the cap
+        held = ops._register_and_dispatch(state, srv.Job(id="", cmd=[], org="acme"))
+        assert held.status == "queued"
     finally:
         oplog.reset()
     events = {
@@ -309,7 +308,7 @@ def test_dispatch_seam_emits_run_dispatched_then_quota_rejected() -> None:
     }
     assert events["run.dispatched"]["job_id"] == dispatched.id
     assert events["run.dispatched"]["org"] == "acme"
-    assert "quota.rejected" in events
+    assert events["quota.held"]["job_id"] == held.id
 
 
 # 4. Gate-clean (two-tier): oplog stays stdlib-only — importing it pulls in no heavy server dep.

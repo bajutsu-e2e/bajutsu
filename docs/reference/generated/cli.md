@@ -342,7 +342,7 @@ Launch a local web UI to run scenarios and view their reports (Tier 1; not for C
 | `--runs` | text | `"runs"` | runs root to serve reports from |
 | `--baselines` | text | `""` | visual-regression baselines dir (default: a `baselines` folder under --scenarios) |
 | `--host` | text | `"127.0.0.1"` |  |
-| `--max-concurrent-runs` | integer | `4` | cap on concurrently-running run/record jobs (0 = unlimited); over the cap returns 429 |
+| `--max-concurrent-runs` | integer | `4` | cap on concurrently-running run/record jobs (0 = unlimited); over the cap a job waits |
 | `--token` | text | `""` | shared token required for every request (or set BAJUTSU_SERVE_TOKEN). |
 | `--emit-launchagent` | flag | `false` | print a launchd LaunchAgent plist for these flags and exit |
 | `--asgi` | flag | `false` | serve the FastAPI app over uvicorn instead of the stdlib server |

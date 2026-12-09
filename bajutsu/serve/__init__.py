@@ -74,7 +74,7 @@ from bajutsu.serve.operations.config import (
     seed_orgs_from_bound_config,
 )
 from bajutsu.serve.operations.run_import import sweep_stale_imports
-from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.orgs import DEFAULT_ORG, org_weights
 from bajutsu.serve.provider_store import LocalProviderSettingsStore, ProviderSettingsStore
 from bajutsu.serve.scenarios import (
     LocalScenarioScope,
@@ -185,6 +185,27 @@ def _max_concurrent_from_env(raw: str | None, *, var: str) -> int:
     if n < 0:
         raise ValueError(f"{var} must be >= 0, got {n}")
     return n
+
+
+_DEFAULT_MAX_PENDING_PER_ORG = 100
+
+
+def _max_pending_from_env(raw: str | None) -> int:
+    """Parse ``BAJUTSU_MAX_PENDING_PER_ORG`` (BE-0170): how many jobs one org may have held at the
+    concurrency caps. Unset or empty keeps the default; 0 lifts the bound."""
+    if not raw:
+        return _DEFAULT_MAX_PENDING_PER_ORG
+    return _max_concurrent_from_env(raw, var="BAJUTSU_MAX_PENDING_PER_ORG")
+
+
+def _launch_org_weights(config: Path | None) -> dict[str, int]:
+    """The `orgs.<name>.weight` values of the launch configuration (BE-0170), or none without one.
+
+    Read here, once, rather than from whatever configuration a session binds later: a bundle an org
+    uploads must not be able to raise that org's own share of the pool.
+    """
+    parsed = load_serve_config_file(config)
+    return {} if parsed is None else org_weights(parsed[1])
 
 
 _DEFAULT_RUN_RETENTION_DAYS = 30
@@ -600,6 +621,8 @@ def _build_server_state(  # noqa: C901
             os.environ.get("BAJUTSU_MAX_CONCURRENT_PER_ORG"),
             var="BAJUTSU_MAX_CONCURRENT_PER_ORG",
         ),
+        max_pending_per_org=_max_pending_from_env(os.environ.get("BAJUTSU_MAX_PENDING_PER_ORG")),
+        org_weights=_launch_org_weights(config),
         evidence=evidence,
         # Uploaded bundles (BE-0073) extract under the shared Bajutsu cache root, a sibling of the
         # Git source's own checkout cache — the server backend previously left this at ServeState's
