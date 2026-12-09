@@ -16,6 +16,11 @@ class ForEach(_Model):
     Each element's identifier is stored as ``vars.<as>`` and the nested steps are executed.
     """
 
-    sel: ElementSelector
-    as_: str = Field(alias="as")
-    steps: list[Step] = Field(default_factory=list)
+    sel: ElementSelector = Field(description="Selector whose matching elements are iterated.")
+    as_: str = Field(
+        alias="as",
+        description="Variable name that holds each element's identifier, read as `vars.<as>`.",
+    )
+    steps: list[Step] = Field(
+        default_factory=list, description="Steps run once per matching element."
+    )

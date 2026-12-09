@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.selector import Selector
 
@@ -15,5 +17,7 @@ class Web(_Model):
     address the normalized DOM (``data-testid`` → ``Element.identifier``), not the native a11y tree.
     """
 
-    within: Selector
-    steps: list[Step]
+    within: Selector = Field(
+        description="Selector that resolves natively to exactly one WebView host element."
+    )
+    steps: list[Step] = Field(description="Steps run against the WebView's normalized DOM.")

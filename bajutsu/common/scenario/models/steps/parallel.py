@@ -29,8 +29,14 @@ class Parallel(_Model):
     never says which request receives which status, because the server picks that.
     """
 
-    steps: list[Step] = Field(min_length=2, max_length=_MAX_PARALLEL)
-    status_counts: dict[_Status, _Count] | None = Field(default=None, alias="statusCounts")
+    steps: list[Step] = Field(
+        min_length=2, max_length=_MAX_PARALLEL, description="The `http` steps released together."
+    )
+    status_counts: dict[_Status, _Count] | None = Field(
+        default=None,
+        alias="statusCounts",
+        description="Expected statuses as a multiset, such as `{201: 1, 409: 1}`; it does not say which request gets which status.",
+    )
 
     @model_validator(mode="after")
     def _check_children(self) -> Parallel:
