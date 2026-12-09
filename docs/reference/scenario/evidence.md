@@ -98,7 +98,7 @@ These write files whatever the `capture` lists say.
 |---|---|
 | `wait` with `for:` that times out | `wait-timeout.json`: the element tree, readiness, and poll counts |
 | `wait` with `until: renderSettled` or `settled` | `render-settle.json` or `settle.json`: the wait's trace |
-| `visual` assertion | `baseline-<name>` and, on a mismatch, `diff-<name>` |
+| `visual` assertion, Visual Regression Testing (VRT) | `baseline-<name>` and, on a mismatch, `diff-<name>`. See [`visual`](assertions.md#visual) |
 | `http` step with `saveEvents` | `events.json`, beside `network.json` |
 | `http` step | An entry in `network.json` with `source: step` |
 | Abnormal exit of the app | `app-crash/`: the platform's own report |

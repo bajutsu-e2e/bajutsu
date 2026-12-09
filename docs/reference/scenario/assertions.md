@@ -184,6 +184,12 @@ Write at least one check. `name` needs `count` or `monotonic`. Every check writt
 
 ## `visual`
 
+`visual` is Visual Regression Testing (VRT). It compares a fresh screenshot with a stored baseline image. It passes when the difference stays within `threshold`. It catches layout and style changes that no element assertion sees. The pixel comparison gives the verdict, so the check stays deterministic.
+
+1. Write a `visual` assertion with a baseline name. The first run fails with `baseline not found` and keeps the captured image.
+2. Review the image, then run `bajutsu approve` to promote it to the baseline ([approve](../cli.md#approve)).
+3. Later runs compare against that baseline. A mismatch fails. It writes a `diff-<name>` image beside the `baseline-<name>` copy.
+
 The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/assertions/visual_match.py), and the comparison is [`visual/`](../../../bajutsu/common/assertions/visual/).
 
 ```yaml
