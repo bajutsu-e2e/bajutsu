@@ -73,6 +73,12 @@ class InMemorySessionStore:
                 return None
             return entry
 
+    def revoke(self, sid: str) -> bool:
+        if self._live(sid) is None:
+            return False
+        with self._lock:
+            return self._sessions.pop(sid, None) is not None
+
     def revoke_identities(self, identities: Iterable[str]) -> int:
         wanted = set(identities)
         if not wanted:

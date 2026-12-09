@@ -31,6 +31,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 |---|---|
 | `server.startup_warning` | A boot-time misconfiguration. The `check` field names which one. |
 | `oauth.login`, `oauth.denied` | A sign-in, or a turned-away login. `bypass: true` marks admission via an admin Team. |
+| `oauth.logout` | A user signed out from the Account tab. |
 | `oauth.store_unavailable` | Sign-in answered 503 because the org database was unreadable. |
 | `oidc.exchange`, `oidc.denied`, `oidc.audit_failed` | A CI token exchange, a refusal with its cause, or a lost audit entry. |
 | `apikey.issue`, `apikey.revoke` | Issuing or revoking an API key |

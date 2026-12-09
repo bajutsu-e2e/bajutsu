@@ -1,9 +1,9 @@
-# Settings and Admin screens — Settings is a tab of the global menu beside Evidence, and Admin is a
-# button at the right of the bar. Each opens a full screen with its entries listed on the left and the
+# Settings, Account, and Admin screens — Settings is a tab of the global menu beside Evidence, and
+# Account and Admin are buttons at the right of the bar. Each opens a full screen with its entries listed on the left and the
 # chosen entry's detail on the right. Fully deterministic: the SPA toggles each screen and panel via
 # the `hidden` attribute, and a screen is left by choosing another tab.
 description: >-
-  Settings and Admin screens — open each from the top bar, switch entries in its list, and leave it by
+  Settings, Account, and Admin screens — open each from the top bar, switch entries in its list, and leave it by
   choosing another screen.
 scenarios:
   - name: settings opens as a screen and the Evidence tab returns to the library
@@ -53,3 +53,24 @@ scenarios:
     expect:
       - exists: { id: view.admin, negate: true }
       - exists: { id: nav.run }
+
+  - name: the account screen says who this session is
+    description: >-
+      Open Account from the global menu; the dogfood serve runs with no token, so the login rows
+      render, the note says why there is no login, and Sign out is absent because there is no
+      session to end.
+    steps:
+      - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.account }
+      - wait: { for: { id: view.account }, timeout: 5 }
+      - wait: { for: { id: account.role }, timeout: 5 }
+      - assert:
+          - exists: { id: account.login }
+          - exists: { id: account.org }
+          - exists: { id: account.note }
+          - exists: { id: account.signout, negate: true }
+          - exists: { id: view.settings, negate: true }
+      - tap: { id: nav.evidence }
+      - wait: { for: { id: view.evidence }, timeout: 5 }
+    expect:
+      - exists: { id: view.account, negate: true }

@@ -43,7 +43,8 @@ This page describes the control plane behind `bajutsu serve` and `bajutsu worker
 | Artifacts and uploads | `/api/artifacts/*`, `/api/upload`, `/api/runs/import`, `/api/compose` |
 | Run lifecycle | `/api/runs/{id}/upload-urls`, `/api/runs/bulk-delete`, `/api/runs/rescan`, `/api/runs/{id}/restore`, `DELETE /api/runs/{id}` |
 | Orgs and keys | `/api/orgs*`, `/api/orgs/{slug}/keys` |
-| Auth | `/api/login`, `/api/oauth/*`, `/api/oidc/exchange` |
+| Auth | `/api/login`, `/api/logout`, `/api/oauth/*`, `/api/oidc/exchange` |
+| Account | `GET /api/account` |
 | Settings | `/api/provider`, `/api/secrets`, `/api/apikey` |
 | Worker | `/api/worker/{lease,decline,heartbeat,log,artifact,handoff,handoff-response,batch-run,result,artifact-urls,scenario-url}` |
 | Metrics | `/metrics`, `/stats`, `/flakiness`, `/usage` |
@@ -118,6 +119,7 @@ Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.
 4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` ([`principal.py`](../../bajutsu/serve/sessions/principal.py)).
 5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
 
+- `POST /api/logout` ends the caller's sign-in. Each transport answers it itself, like `/api/login`, because it clears the browser credential. `GET /api/account` has no role gate. The machine and API-key allowlists omit both routes, so those callers get 403.
 - A machine identity may reach an allowlist alone. The list is `_MACHINE_PATHS` in [`gate.py`](../../bajutsu/serve/gate.py), plus job and group polls.
 - API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash ([`api_keys.py`](../../bajutsu/serve/api_keys.py)). It limits keys to `_API_KEY_PATHS` ([`gate.py`](../../bajutsu/serve/gate.py)).
 - `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*` configure OIDC and OAuth ([`oidc.py`](../../bajutsu/serve/oidc.py)).

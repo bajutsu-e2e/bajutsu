@@ -38,13 +38,29 @@ class WebVersion(_Model):
     exists and is unmasked is checked on the target, which is where `hooks` is visible.
     """
 
-    source: Literal["url", "hook"] = Field(alias="from")
-    url: str | None = None
-    json_path: str | None = Field(default=None, alias="jsonPath")
-    commit_path: str | None = Field(default=None, alias="commitPath")
-    hook: str | None = None
-    key: str | None = None
-    commit_key: str | None = Field(default=None, alias="commitKey")
+    source: Literal["url", "hook"] = Field(
+        alias="from",
+        description="Where the deployed version is read from, written as `from`: `url` or `hook`.",
+    )
+    url: str | None = Field(
+        default=None, description="URL of a JSON document the site serves; for `from: url`."
+    )
+    json_path: str | None = Field(
+        default=None, alias="jsonPath", description="Path of the version value in that document."
+    )
+    commit_path: str | None = Field(
+        default=None, alias="commitPath", description="Path of the commit value in that document."
+    )
+    hook: str | None = Field(
+        default=None,
+        description="Name of the `beforeRun` hook entry that wrote the value; for `from: hook`.",
+    )
+    key: str | None = Field(
+        default=None, description="Output key of that entry holding the version."
+    )
+    commit_key: str | None = Field(
+        default=None, alias="commitKey", description="Output key of that entry holding the commit."
+    )
 
     @model_validator(mode="after")
     def _keys_match_the_form(self) -> Self:
@@ -66,12 +82,20 @@ class WebVersion(_Model):
 class WebApp(AppCommon):
     """`subject` on the web: the page under test."""
 
-    url: str = Field(min_length=1)
-    version: WebVersion | None = None
+    url: str = Field(min_length=1, description="URL of the page under test.")
+    version: WebVersion | None = Field(
+        default=None, description="Where the deployed build's version is read from."
+    )
     # The web run passes the launch environment nowhere; Playwright code generation reads it.
-    launch: LaunchEnv = Field(default_factory=LaunchEnv)
+    launch: LaunchEnv = Field(
+        default_factory=LaunchEnv,
+        description="Launch environment, read by Playwright code generation only.",
+    )
     # Cookies and a storage-state file the browser context starts from (BE-0529).
-    context: WebContext | None = None
+    context: WebContext | None = Field(
+        default=None,
+        description="Cookies, a storage-state file, and request headers the browser context starts from.",
+    )
 
     @model_validator(mode="after")
     def _version_url_is_the_sites_origin(self) -> Self:
@@ -96,23 +120,39 @@ class WebViewport(_Model):
     """`runsOn.browser.viewport`: the page's size in CSS pixels (BE-0528)."""
 
     # Strict, so a YAML `"768"` or `768.5` is refused rather than coerced into another size.
-    width: int = Field(gt=0, strict=True)
-    height: int = Field(gt=0, strict=True)
+    width: int = Field(gt=0, strict=True, description="Page width in CSS pixels.")
+    height: int = Field(gt=0, strict=True, description="Page height in CSS pixels.")
 
 
 class WebBrowser(_Model):
     """`runsOn.browser`: which browser runs the page, its version range, and the device it emulates."""
 
     # A list runs once per listed browser, as the cross-browser matrix does (BE-0076, BE-0468).
-    kind: BrowserKind | list[BrowserKind] = "chromium"
-    version: RangeField = None
+    kind: BrowserKind | list[BrowserKind] = Field(
+        default="chromium",
+        description="Browser that runs the page; a list runs once per listed browser.",
+    )
+    version: RangeField = Field(
+        default=None, description="Browser version or version range to match."
+    )
     # A Playwright device preset name (BE-0228), resolved when the driver starts so loading never
     # imports Playwright; "desktop" is the plain desktop context.
-    emulate: str = "desktop"
+    emulate: str = Field(
+        default="desktop",
+        description="Playwright device preset name; `desktop` is the plain desktop context.",
+    )
     # An explicit size and scale with the desktop user agent and pointer input (BE-0528). Unset
     # leaves the context's own default, so a target with neither key runs unchanged.
-    viewport: WebViewport | None = None
-    device_scale_factor: float | None = Field(default=None, gt=0, alias="deviceScaleFactor")
+    viewport: WebViewport | None = Field(
+        default=None,
+        description="Explicit page size with the desktop user agent; the context's default when unset.",
+    )
+    device_scale_factor: float | None = Field(
+        default=None,
+        gt=0,
+        alias="deviceScaleFactor",
+        description="Device pixel ratio of the context.",
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -173,7 +213,9 @@ class WebBrowser(_Model):
 class WebRunsOn(RunsOnGroup):
     """`runsOn` on the web: the one destination a web target runs on, a browser (BE-0469)."""
 
-    browser: WebBrowser = Field(default_factory=WebBrowser)
+    browser: WebBrowser = Field(
+        default_factory=WebBrowser, description="The browser the target runs on."
+    )
 
 
 _ID_ATTRIBUTE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
@@ -182,10 +224,16 @@ _ID_ATTRIBUTE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 class WebDriver(_Model):
     """`driver` on the web: how Bajutsu shows the browser it drives."""
 
-    headless: bool = True
+    headless: bool = Field(
+        default=True, description="Whether the browser runs without a visible window."
+    )
     # The HTML attributes that name an element, in priority order (BE-0543): an element's identifier
     # is the value of the first one it carries. The default keeps every existing scenario unchanged.
-    id_attributes: list[str] = Field(default_factory=lambda: ["data-testid"], alias="idAttributes")
+    id_attributes: list[str] = Field(
+        default_factory=lambda: ["data-testid"],
+        alias="idAttributes",
+        description="HTML attributes that name an element, in priority order; the element's identifier is the first one it carries.",
+    )
 
     @field_validator("id_attributes")
     @classmethod

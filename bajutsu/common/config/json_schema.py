@@ -104,6 +104,7 @@ def config_json_schema() -> dict[str, Any]:
             group_props[group] = _group_defaults(defs, ref)
         platforms[platform] = {
             "type": "object",
+            "description": f"Defaults for the platform-shaped groups of `{platform}` targets.",
             "properties": group_props,
             "additionalProperties": False,
         }
