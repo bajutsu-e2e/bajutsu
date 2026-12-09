@@ -44,7 +44,7 @@ function _bjShowSignedOut(){
   el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:Canvas;color:CanvasText';
   el.innerHTML='<div>You are signed out.</div><button class="cfgbtn" type="button" data-testid="signedout.signin">Sign in</button>';
   el.querySelector('button').addEventListener('click',()=>{
-    try{sessionStorage.removeItem(_BJ_SIGNED_OUT)}catch(e){}
+    try{sessionStorage.removeItem(_BJ_SIGNED_OUT);}catch(e){}
     el.remove();_bjLoginShown=false;_bjLogin();
   });
   document.body.appendChild(el);
@@ -52,7 +52,7 @@ function _bjShowSignedOut(){
 async function _bjLogin(){
   if(_bjLoginShown)return; _bjLoginShown=true;
   let signedOut=false;
-  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1'}catch(e){}
+  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1';}catch(e){}
   if(signedOut){_bjShowSignedOut();return;}
   // When OAuth is configured, /api/oauth/login 302s to GitHub; detect that (without following it)
   // and navigate there. A non-redirect (404) means OAuth is off — fall back to the token prompt.
