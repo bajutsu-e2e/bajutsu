@@ -81,7 +81,9 @@ class IosDestination(_Model):
     family: IosFamily | list[IosFamily] | None = Field(
         default=None, description="Device family, `iphone` or `ipad`; a list is a priority list."
     )
-    locale: str | None = Field(default=None, description="Language of the app and the Simulator.")
+    locale: str | None = Field(
+        default=None, description="Language of the app and the Simulator; `en_US` when unset."
+    )
     # Images seeded into the Simulator's photo library on the erase path, in order, so
     # `selectPhotos` addresses a known library (BE-0452). Paths resolve against the config file; a
     # scenario's own list replaces this one, and the merged list needs an effective `subject.reinstall: erase`.
@@ -167,7 +169,9 @@ class IosRunner(_Model):
     """`driver.runner`: the prebuilt XCUITest runner, or the command that builds it (BE-0019)."""
 
     test_runner: str | None = Field(
-        default=None, alias="testRunner", description="Prebuilt XCUITest runner."
+        default=None,
+        alias="testRunner",
+        description="Path of a prebuilt `.xctestrun`, relative to the config file.",
     )
     build: str | None = Field(default=None, description="Command that builds the runner.")
     # The host address(es) a real device reaches the network collector on, comma-separated; the

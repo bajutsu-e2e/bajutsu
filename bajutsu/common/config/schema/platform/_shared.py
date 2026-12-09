@@ -54,7 +54,7 @@ class AppCommon(_Model):
     id_namespaces: list[str] = Field(
         default_factory=list,
         alias="idNamespaces",
-        description="Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against.",
+        description="The first segments of the ids the app declares; `doctor` and the coverage report grade an id against them.",
     )
 
 

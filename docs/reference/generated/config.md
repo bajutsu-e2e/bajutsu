@@ -351,7 +351,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `os` | string or integer |  |  | OS version or version range the Simulator must match. |
 | `kind` | `"simulator"` or `"device"` or `"any"` or list of `"simulator"` or `"device"` |  | `"simulator"` | Where the target runs: `simulator`, `device`, a list of them (one run each), or `any` (one of them). |
 | `family` | `"iphone"` or `"ipad"` or list of `"iphone"` or `"ipad"` |  |  | Device family, `iphone` or `ipad`; a list is a priority list. |
-| `locale` | string |  |  | Language of the app and the Simulator. |
+| `locale` | string |  |  | Language of the app and the Simulator; `en_US` when unset. |
 | `seedPhotos` | list of string |  |  | Images seeded into the Simulator's photo library on the erase path, resolved relative to the config file. |
 
 ## IosRunner
@@ -362,7 +362,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `testRunner` | string |  |  | Prebuilt XCUITest runner. |
+| `testRunner` | string |  |  | Path of a prebuilt `.xctestrun`, relative to the config file. |
 | `build` | string |  |  | Command that builds the runner. |
 | `hostAddress` | string |  |  | Comma-separated host addresses a real device reaches the network collector on; every routable address when unset. |
 
@@ -473,7 +473,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
-| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `idNamespaces` | list of string |  |  | The first segments of the ids the app declares; `doctor` and the coverage report grade an id against them. |
 | `id` | string | ✅ |  | Bundle identifier of the app under test. |
 | `path` | string |  |  | Path of the built app bundle. |
 | `build` | string |  |  | Command that builds the app. |
@@ -542,7 +542,7 @@ When a screen that repeats the same states counts as settled.
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
-| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `idNamespaces` | list of string |  |  | The first segments of the ids the app declares; `doctor` and the coverage report grade an id against them. |
 | `id` | string | ✅ |  | Package name of the app under test. |
 | `path` | string |  |  | Path of the app's APK. |
 | `build` | string |  |  | Command that builds the app. |
@@ -583,7 +583,7 @@ When a screen that repeats the same states counts as settled.
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
-| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `idNamespaces` | list of string |  |  | The first segments of the ids the app declares; `doctor` and the coverage report grade an id against them. |
 | `url` | string | ✅ |  | URL of the page under test. |
 | `version` | [WebVersion](#webversion) |  |  | Where the deployed build's version is read from. |
 | `launch` | [LaunchEnv](#launchenv) |  |  | Launch environment, read by Playwright code generation only. |
@@ -620,7 +620,7 @@ When a screen that repeats the same states counts as settled.
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `startWhen` | [StartWhen](#startwhen) |  |  | Condition the run waits for before the first step: an `exists` check on screen. |
-| `idNamespaces` | list of string |  |  | Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against. |
+| `idNamespaces` | list of string |  |  | The first segments of the ids the app declares; `doctor` and the coverage report grade an id against them. |
 | `id` | string |  |  | Optional identifier of the fake app. |
 
 ## FakeRunsOn
