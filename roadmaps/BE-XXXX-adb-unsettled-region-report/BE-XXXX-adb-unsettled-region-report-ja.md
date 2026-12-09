@@ -15,7 +15,7 @@
 
 ## はじめに
 
-Android の[ドライバー](../../docs/ja/glossary.md)は、ジェスチャーの前に画面が静止するのを待ちます。
+Android の[ドライバー](../../docs/reference/glossary.md)は、ジェスチャーの前に画面が静止するのを待ちます。
 [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md)は、この待ちを
 終える 2 つ目の狭い条件を加えました。対象と、対象に重なる要素がすべて静止していれば、ほかの場所が
 動いていても 2 回の読み取りで待ちを終える条件です。

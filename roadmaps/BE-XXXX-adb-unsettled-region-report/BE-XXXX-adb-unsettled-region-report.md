@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Before a gesture, the Android [driver](../../docs/glossary.md#driver-backend-actuator-platform)
+Before a gesture, the Android [driver](../../docs/reference/glossary.md#driver-backend-actuator-platform)
 waits until the screen settles. [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)
 added a second, narrower way to end that wait. The target and everything overlapping it must hold
 still across two reads. Motion elsewhere does not matter.
