@@ -95,10 +95,12 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
 - **One topic per branch, small changes.** Touch only the files your task needs. Prefer a new
   focused file over appending to a shared one, for example a new CLI command in
   `bajutsu/cli/commands/<name>.py` with tests in the matching `tests/<area>/`.
-- **Fix every review comment, in scope or not.** Never decline a finding because it is outside the
-  PR's scope. Ask the human before a large change or a design change, and leave that thread open.
-  File a GitHub Issue with the [`record-issue`](.apm/skills/record-issue/SKILL.md) skill only for
-  a finding nobody raised in review.
+- **Fix every review comment, in scope or not.** A comment on your own PR is the one exception to
+  the one-topic rule above. It never licenses widening the branch on your own initiative. Never
+  decline a finding because it is outside the PR's scope. Ask the human before a large change or a
+  design change, and leave that thread open. File a GitHub Issue with the
+  [`record-issue`](.apm/skills/record-issue/SKILL.md) skill only for a finding nobody raised in
+  review.
 - **Push coherent units.** Each push to a PR triggers a review, and a newer push cancels the
   running one.
 - **Never commit a secret.** gitleaks hooks and CI block it.
