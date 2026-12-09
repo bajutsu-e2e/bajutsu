@@ -16,7 +16,7 @@ One scenario.
 | `description` | string |  |  | Free-text note on what the scenario covers, shown in listings. |
 | `from` | string |  |  | The natural-language goal `record` authored this scenario from; `run` never reads it. |
 | `tags` | list of string |  |  | Labels that include or exclude scenarios in a run and that hook conditions can test. |
-| `targets` | list of string or list of string |  |  | Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device. |
+| `targets` | list of string or list of string |  |  | Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device, of which only the primary and the names `installs` lists launch before the first step, while a later member waits for an `installApp` step. |
 | `primaryTarget` | string |  |  | The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets; it must name the first declared target. |
 | `installs` | list of string |  |  | Members of a device group, besides the primary, that install and launch before the first step. |
 | `permissions` | map of string to string |  |  | OS permissions applied before the app starts, keyed by service, each set to `grant` or `revoke`. |

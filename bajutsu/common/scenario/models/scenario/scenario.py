@@ -72,7 +72,7 @@ class Scenario(_Model):
     # reads `target_names`, never this field, since an element may be a list.
     targets: list[str | list[str]] = Field(
         default_factory=list,
-        description="Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device. Only the primary and the names `installs` lists launch before the first step; a later group member waits for an `installApp` step.",
+        description="Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device, of which only the primary and the names `installs` lists launch before the first step, while a later member waits for an `installApp` step.",
     )
     # The target a step or top-level `expect` entry runs against when it omits `target` under two
     # or more declared `targets` (BE-0436). Pinned to the first member of the first group, the entry
