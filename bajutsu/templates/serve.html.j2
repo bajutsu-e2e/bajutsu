@@ -954,9 +954,6 @@
 </div>
 </main>
 
-<!-- ===== Admin: the running server and the interface itself — the server's configuration, the
-     design-token reference, and (for an admin on a database-backed deployment) the org roster and the live workers. Every role may open it; the server info withholds host paths on a
-     hosted deployment. ===== -->
 <!-- ===== Account (BE-0571): read-only identity rows and Sign out. Opened from the header's Account
      button like Settings and Admin (?tab=account), filled by serve.account.mjs from GET /api/account. ===== -->
 <main id="view-account" class="bj-md screen" data-testid="view.account" hidden>
@@ -976,6 +973,10 @@
     </div>
   </div>
 </main>
+
+<!-- ===== Admin: the running server and the interface itself — the server's configuration, the
+     design-token reference, and (for an admin on a database-backed deployment) the org roster and the live workers. Every role may open it; the server info withholds host paths on a
+     hosted deployment. ===== -->
 <main id="view-admin" class="bj-md screen" data-testid="view.admin" hidden>
   <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Admin" data-testid="admin.tabs">
     <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-section="server" data-testid="admin.tab-server" title="Server"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01"/></svg><span class="lbl">Server</span></button>
