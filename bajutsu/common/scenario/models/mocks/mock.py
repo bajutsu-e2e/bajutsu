@@ -24,8 +24,8 @@ class Mock(_Model):
 
     match: RequestMatch = Field(
         description=(
-            "Which outgoing requests the mock answers: method / url / urlMatches / path / "
-            "pathMatches / bodyMatches; `query` and `body` dictionaries are refused."
+            "Which outgoing requests the mock answers: at least one of method / url / urlMatches / "
+            "path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply."
         )
     )
     respond: MockResponse = Field(
