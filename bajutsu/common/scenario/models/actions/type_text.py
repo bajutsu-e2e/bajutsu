@@ -1,4 +1,4 @@
-"""The `type` action: enter text, optionally into a selector and optionally submitting."""
+"""The `type` action: enter text, optionally into a selector."""
 
 from __future__ import annotations
 
@@ -7,8 +7,7 @@ from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class TypeText(_Model):
-    """`type` action — enter text, optionally into a selector and optionally submitting after."""
+    """`type` action — enter text, optionally into a selector."""
 
     text: str
     into: ElementSelector | None = None
-    submit: bool = False

@@ -70,6 +70,32 @@ def _scn(name: str) -> Scenario:
     return Scenario.model_validate({"name": name, "steps": [{"tap": {"id": "ok"}}]})
 
 
+def test_the_leased_sink_masks_what_the_scenario_redact_adds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scenario's own `redact` reaches its sink's redactor on top of the config's (#2845)."""
+    monkeypatch.setattr(
+        "bajutsu.common.backends.make_driver",
+        lambda actuator, udid: FakeDriver([_el("ok", "OK")]),
+    )
+    lease, shutdown = device_pool(
+        ["UDID-A"], ["fake"], _eff(), Path("runs"), network=True, available=lambda b: True
+    )
+    scenario = Scenario.model_validate(
+        {"name": "a", "steps": [], "redact": {"headers": ["x-session"], "labels": ["Card number"]}}
+    )
+    leased = None
+    try:
+        leased = lease(_eff(), scenario)
+        assert isinstance(leased.sink, FileSink)
+        assert "x-session" in leased.sink.redactor._header_names
+        assert "Card number" in leased.sink.redactor._labels
+    finally:
+        if leased is not None:
+            leased.release()
+        shutdown()
+
+
 def test_device_pool_per_device_resources(monkeypatch: pytest.MonkeyPatch) -> None:
     """A pool of >1 devices gives each leased scenario its own collector (distinct url),
     interval-recording sink (bound to the udid), and device control — the three features

@@ -157,8 +157,6 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
         out: list[Part] = [("str", f"“{payload.get('text', '')}”")]
         if payload.get("into"):
             out += [("", " into "), *_sel_parts(payload["into"])]
-        if payload.get("submit"):
-            out += [("", " + submit")]
         return out
     if action == "press":
         return _press_parts(payload)

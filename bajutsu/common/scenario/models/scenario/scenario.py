@@ -253,13 +253,24 @@ class Scenario(_Model):
         return self
 
     @model_validator(mode="after")
-    def _no_scenario_redact_patterns(self) -> Self:
-        # A scenario's `redact` reaches no `Redactor`, so a rule here would pass validation and mask
-        # nothing (BE-0539). The loader reports this error with the file's path.
-        if self.redact is not None and self.redact.patterns:
+    def _scenario_redact_only_widens(self) -> Self:
+        # A scenario's `redact` adds element labels, headers, and fields on top of the config's
+        # (`Redact.extended_by`). Shape `patterns` stay config-only (BE-0539), and an `unmask*`
+        # opt-out would lower the config's protection, so both are refused. The loader reports the
+        # error with the file's path.
+        r = self.redact
+        if r is None:
+            return self
+        if r.patterns:
             raise ValueError(
                 "redact.patterns is not allowed in a scenario; declare it under the config's "
                 "`evidence.redact.patterns`"
+            )
+        if r.unmask_headers or r.unmask_secure_fields or r.unmask_credential_names:
+            raise ValueError(
+                "redact.unmaskHeaders / unmaskSecureFields / unmaskCredentialNames are not allowed "
+                "in a scenario; a scenario can only add masking, so release a default under the "
+                "config's `evidence.redact`"
             )
         return self
 
