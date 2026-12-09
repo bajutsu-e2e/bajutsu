@@ -43,7 +43,17 @@ class RequestMatch(_EndpointMatch):
     def has_request_side_criterion(self) -> bool:
         """Whether a request-side field (method/url/urlMatches/path/pathMatches/bodyMatches) is set.
 
-        `status` / `count` and the `query` / `body` dictionaries are not request-side here: a mock
-        matcher ignores the first two and refuses the last two.
+        A blank string counts as unset: an empty regex matches every request, which is the rule a
+        mock must not express. `status` / `count` and the `query` / `body` dictionaries are not
+        request-side here: a mock matcher ignores the first two and refuses the last two.
         """
-        return not self._endpoint_is_empty() or self.body_matches is not None
+        return any(
+            (
+                self.method,
+                self.url,
+                self.url_matches,
+                self.path,
+                self.path_matches,
+                self.body_matches,
+            )
+        )
