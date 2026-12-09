@@ -51,10 +51,10 @@ A default is the value when the key is absent. "none" means the key is unset.
 | `expect` | `[]` | Assertions evaluated after `steps`. | [assertions](assertions.md) |
 | `cleanup` | `[]` | Teardown rules keyed to the scenario outcome. | [phases](phases.md) |
 | `hooks` | none | External commands that run around this scenario. | [phases](phases.md) |
-| `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger runs. | [evidence](../../guides/evidence.md) |
+| `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger runs. | [evidence](evidence.md#capturepolicy) |
 | `network` | none | Per-scenario network settings, namely `filter.domains`. | [network](network.md) |
 | `mocks` | `[]` | Network stubs for the whole scenario. | [network](network.md) |
-| `redact` | none | Adds `labels`, `headers`, and `fields` on top of the config's masking, and removes none. | [evidence](../../guides/evidence.md) |
+| `redact` | none | Adds `labels`, `headers`, and `fields` on top of the config's masking, and removes none. | [evidence](evidence.md#redact) |
 
 Declare `patterns` and every `unmask*` release in the config under `evidence.redact`. The loader refuses both in a scenario.
 
@@ -104,6 +104,7 @@ Check a file without running it with `bajutsu lint <file>`. See [the command ref
 | [interrupts](interrupts.md) | Screen and OS-prompt handlers. |
 | [multi-target](multi-target.md) | Several targets and device groups in one scenario. |
 | [network](network.md) | Network observation and mocks. |
+| [evidence](evidence.md) | Capture tokens, `capturePolicy` rules, `redact`, and the files each writes. |
 
 ## References
 

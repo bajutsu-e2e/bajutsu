@@ -12,7 +12,7 @@ in one step, or none, fail at load ([`Step`](../../../bajutsu/common/scenario/mo
 | Modifier | Meaning |
 |---|---|
 | `name` | The step's label in the report. It must not contain `/` or `\`, and must not be `.` or `..` ([`step.py`](../../../bajutsu/common/scenario/models/steps/step.py)). |
-| `capture` | Evidence tokens for this step, such as `screenshot.after`. See [evidence](../../guides/evidence.md). |
+| `capture` | Evidence tokens for this step, such as `screenshot.after`. See [evidence](evidence.md#step-capture). |
 | `extract` | Map of variable name to `{ sel, prop }`. `prop` is `value` (default), `label`, or `identifier` ([`extract.py`](../../../bajutsu/common/scenario/models/steps/extract.py)). |
 | `from` | The natural-language phrase `record` wrote the step from. `run` ignores it. |
 | `target` | The target the step runs on. See [multi-target](multi-target.md). |

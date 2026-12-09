@@ -12,7 +12,7 @@ Three places request evidence. The run takes the union of all three ([`core/`](.
 | Scenario `capturePolicy:` | Steps a rule matches | Capture on an error or a screen change |
 | Config `evidence.capture:` | Every step of every scenario | A team-wide baseline |
 
-A token is `<kind>` or `<kind>.<modifier>`. The scenario [schema](../reference/generated/scenario.md#capturerule) and the config [schema](../reference/generated/config.md#evidence) list the keys.
+A token is `<kind>` or `<kind>.<modifier>`. The [scenario reference](../reference/scenario/evidence.md) owns the token grammar, the modifiers, and the `capturePolicy` triggers. The config [schema](../reference/generated/config.md#evidence) lists the config keys.
 
 ```yaml
 steps:
@@ -25,14 +25,7 @@ capturePolicy:
     capture: [screenshot.before]
 ```
 
-`bajutsu trace --explain <scenario>` previews which rules would trigger. It runs nothing ([`trace.py`](../../bajutsu/analysis/trace.py)). Each rule has one trigger:
-
-| `on` key | Triggers when |
-|---|---|
-| `action` | The step's action has this name, for example `tap` or `type` |
-| `action` and `idMatches` | Also the step's primary selector id matches the glob |
-| `event: screenChanged` | The step changed the screen |
-| `result: failure` | The step did not pass |
+`bajutsu trace --explain <scenario>` previews which rules would trigger. It runs nothing ([`trace.py`](../../bajutsu/analysis/trace.py)).
 
 ## Capture kinds
 
@@ -48,6 +41,17 @@ Instant kinds capture at one step. Interval kinds record the whole scenario. The
 | `deviceLog` | Interval | The device log | iOS, Android, web |
 | `appTrace` | Interval | The app's started and finished log markers as timed spans | iOS, Android |
 | `network` | Collector | Request and response exchanges, `network.json` | Web natively. iOS and Android through the in-app helper |
+
+Pick a kind by what you need to know after a run.
+
+| You need | Kind |
+|---|---|
+| The look of the screen | `screenshot` |
+| The ids and values of the elements | `elements` |
+| The gestures a step made | `actionLog`, plus `rawTree` for a wrong coordinate |
+| What happened between two steps | `video`, sought with `video_anchor_s` in the manifest |
+| The app's own errors and exits | `deviceLog`, `appTrace` |
+| What the app sent and received | `network` |
 
 `rawTree` is for diagnosing a wrong coordinate. It writes nothing when you set `redact.labels` ([`_functions.py`](../../bajutsu/common/evidence/core/_functions.py)). The collector is in [`network/`](../../bajutsu/common/evidence/network/), and interval kinds are in [`intervals/`](../../bajutsu/common/evidence/intervals/). Network observation is in [network](../reference/scenario/network.md). Per-backend tokens are in [capabilities](../reference/generated/capabilities.md).
 
@@ -125,6 +129,7 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 
 ## References
 
+- [Scenario evidence reference](../reference/scenario/evidence.md)
 - [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/)
 - [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py)
 - [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py)
