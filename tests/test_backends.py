@@ -532,7 +532,6 @@ def _ios_eff(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
         device_provider=device_provider,
@@ -588,7 +587,6 @@ def test_capabilities_for_run_is_a_noop_for_non_xcuitest_backends() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

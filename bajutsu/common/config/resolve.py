@@ -319,7 +319,6 @@ def resolve(config: Config, target: str) -> Effective:
         deeplink=deeplink,
         seed_photos=seed_photos,
         id_namespaces=list(app.id_namespaces) if isinstance(app, AppCommon) else [],
-        reserved_namespaces=list(config.reserved_namespaces),
         hooks=HookPhases(
             before_run=list(a.hooks.before_run),
             after_run=list(a.hooks.after_run),
