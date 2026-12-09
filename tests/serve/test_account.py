@@ -134,8 +134,7 @@ def test_the_route_answers_per_caller_kind_on_both_transports(
     if transport == "stdlib":
         server, port = _serve(state)
         try:
-            get = lambda cookie: _stdlib_get(port, cookie)  # noqa: E731
-            results = [get(None), get(human), get(shared), get(machine)]
+            results = [_stdlib_get(port, c) for c in (None, human, shared, machine)]
         finally:
             server.shutdown()
     else:

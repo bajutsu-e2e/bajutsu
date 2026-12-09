@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0571](BE-0571-serve-account-page.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0571") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
@@ -63,10 +63,19 @@ A machine session or an API key cannot reach the route: their default-deny allow
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] `GET /api/account` route and operation, with tests per caller kind.
-- [ ] `POST /api/logout` route in both transports (the stdlib handler and the FastAPI app) and a single-session delete on the three session stores, with a test per transport.
-- [ ] Account page and header entry in the Web UI.
-- [ ] Docs: Web UI guide tab table, self-hosting server guide, and `docs/internals/serve.md` route table.
+- [x] `GET /api/account` route and operation, with tests per caller kind.
+- [x] `POST /api/logout` route in both transports (the stdlib handler and the FastAPI app) and a single-session delete on the three session stores, with a test per transport.
+- [x] Account page and header entry in the Web UI.
+- [x] Docs: Web UI guide tab table, self-hosting server guide, and `docs/internals/serve.md` route table.
+
+Log:
+
+- Added `GET /api/account` and `POST /api/logout`, a single-session delete on the in-memory, Redis, and
+  SQL session stores, and the `oauth.logout` event. Added the Account screen, opened from a header
+  button beside Settings and Admin. After sign-out the page shows a signed-out screen with a Sign in
+  button rather than redirecting at once, because under GitHub OAuth an immediate redirect signs the
+  user straight back in. Updated the Web UI guide, the self-hosting server and operations guides, and
+  the serve internals route table.
 
 ## References
 
