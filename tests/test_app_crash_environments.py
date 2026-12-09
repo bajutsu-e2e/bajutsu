@@ -45,7 +45,6 @@ def _ios_eff(app_path: str | None) -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -60,7 +59,6 @@ def _android_eff() -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

@@ -32,7 +32,6 @@ def _eff(*, device_provider: DeviceProvider | None = None) -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
         device_provider=device_provider,

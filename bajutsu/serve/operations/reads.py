@@ -963,6 +963,7 @@ def job_view(
     if job is None or (machine_org is not None and job.org != machine_org):
         return {"error": "no such job"}, 404
     view = job.view(include_lines=include_lines)
+
     # A job that ended on this process's own `Job` (one failed at dispatch) has an authoritative
     # view. A job that ran on a worker leaves the control-plane Job "running"; fall back to the
     # bus's terminal status then (BE-0015 W2).
@@ -1091,6 +1092,12 @@ def cancel_job(
     if row is None:
         if job is None or not _may_act_on_job(state, job.org, actor=actor, machine_org=machine_org):
             return {"error": "no such job"}, 404
+        if state.withdraw(job):
+            # Held at the caps, it never reached the queue, so it ends here (BE-0170).
+            jobs.close_cancelled(state, [job_id])
+            with job.lock:
+                job.status = "done"
+            return {"cancelled": True}, 200
         in_process = jobs.cancel_job(job)
         # The job may be between registration and enqueue: its row can appear while this cancel
         # runs, after the dispatcher already checked `job.cancelled`. Re-reading closes that gap,

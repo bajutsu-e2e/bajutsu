@@ -96,8 +96,9 @@ _FORBIDDEN_HEADERS = frozenset(
 _FORBIDDEN_PREFIXES = ("proxy-", "sec-")
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
-# The browsers whose CDP `Fetch` domain carries the headers (BE-0565).
-HEADER_BROWSERS = frozenset({"chromium", "chrome", "edge"})
+# The browsers that carry the headers: CDP `Fetch` on Chromium (BE-0565), WebDriver BiDi on Firefox
+# (BE-0568). WebKit has neither, and a local proxy needs certificate errors ignored.
+HEADER_BROWSERS = frozenset({"chromium", "chrome", "edge", "firefox"})
 
 
 def origin_of(url: str) -> str | None:

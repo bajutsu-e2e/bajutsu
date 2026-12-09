@@ -16,7 +16,6 @@ A parsed `bajutsu.config.yaml`: team `defaults`, per-target config, and team-wid
 | `targets` | map of string to [IosTarget](#iostarget) or [AndroidTarget](#androidtarget) or [WebTarget](#webtarget) or [FakeTarget](#faketarget) |  |  |  |
 | `templates` | map of string to [IosTemplate](#iostemplate) or [AndroidTemplate](#androidtemplate) or [WebTemplate](#webtemplate) or [FakeTemplate](#faketemplate) or [PlatformlessTemplate](#platformlesstemplate) |  |  | Named, partial target blocks a target pulls in with `extends`. |
 | `notify` | list of [NotifyEndpoint](#notifyendpoint) |  |  |  |
-| `reservedNamespaces` | list of string |  |  |  |
 | `doctor` | [DoctorConfig](#doctorconfig) |  |  |  |
 
 ## Defaults
@@ -939,7 +938,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 ## TypeText
 
-`type` action — enter text, optionally into a selector and optionally submitting after.
+`type` action — enter text, optionally into a selector.
 
 ✅ required.
 
@@ -947,7 +946,6 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 |---|---|---|---|---|
 | `text` | string | ✅ |  | Text to enter. |
 | `into` | [ElementSelector](#elementselector) |  |  | Selector of the field to type into; the focused element when omitted. |
-| `submit` | boolean |  | `false` | Accepted but not read by any backend: typing does not submit. |
 
 ## SelectText
 
@@ -1383,7 +1381,7 @@ A deterministic network stub.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: method / url / urlMatches / path / pathMatches / bodyMatches; `query` and `body` dictionaries are refused. |
+| `match` | [RequestMatch](#requestmatch) | ✅ |  | Which outgoing requests the mock answers: at least one of method / url / urlMatches / path / pathMatches / bodyMatches; `status`, `count`, `query`, and `body` do not apply. |
 | `respond` | [MockResponse](#mockresponse) |  |  | The canned response returned for a matching request. |
 
 ## Background

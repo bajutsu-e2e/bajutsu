@@ -36,7 +36,8 @@ def triage(
     flaky: bool = typer.Option(
         False,
         "--flaky",
-        help="cross-run mode: diagnose why --scenario intermittently passes/fails across --history",
+        help="cross-run mode: diagnose why --scenario intermittently passes/fails across --history "
+        "(needs --ai)",
     ),
     history: str = typer.Option(
         "",
@@ -47,7 +48,8 @@ def triage(
     ai: bool = typer.Option(
         False,
         "--ai",
-        help="diagnose with Claude (needs ANTHROPIC_API_KEY) instead of the rule-based agent",
+        help="diagnose with Claude (needs ANTHROPIC_API_KEY) instead of the rule-based agent; "
+        "required by --flaky",
     ),
     apply: str = typer.Option(
         "",
@@ -292,7 +294,6 @@ def _ai_effective(config: str, target_name: str) -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
