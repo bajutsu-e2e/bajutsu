@@ -45,7 +45,7 @@ A machine session or an API key cannot reach the route: their default-deny allow
 
 **Sign out.** `POST /api/logout` deletes the caller's session record from the session store and clears the session cookie with `Set-Cookie` and a past expiry. Clearing the cookie is why the route cannot dispatch from the shared route table: like `POST /api/login`, it writes its own response, so the stdlib handler (`handler.py`) and the FastAPI app (`server/app.py`) each gain it, and a test per transport keeps the pair from drifting. The route answers 200 for the caller's own live session. Once that session is gone, the gate answers 401 before the route runs, so a repeated call is refused rather than repeated. It is a POST so that a link or an image tag cannot trigger it. The three session store implementations (in-memory, Redis, SQL) each gain a single-session delete beside the existing `revoke_identities`. Sign-out emits an oplog event (`oauth.logout`), as sign-in emits `oauth.login`.
 
-**Tests and docs.** Tests cover three cases: the route's answer per caller kind, the role per org, and that a session id stops validating after logout on every store. The self-hosting server guide (`docs/guides/self-hosting/server.md`) describes the page and sign-out, and the route table in `docs/internals/serve.md` lists the two routes.
+**Tests and docs.** Tests cover three cases: the route's answer per caller kind, the role per org, and that a session id stops validating after logout on every store. The Web UI guide (`docs/guides/web-ui.md`) adds the Account entry to its tab table, the self-hosting server guide (`docs/guides/self-hosting/server.md`) describes the page and sign-out, and the route table in `docs/internals/serve.md` lists the two routes.
 
 **Out of scope.** Session expiry time, a per-org role table, the caller's API keys, and "sign out everywhere" are left out. The last needs a user-scoped revoke that `revoke_identities` partly provides, but the decision to expose it deserves its own item.
 
@@ -66,7 +66,7 @@ A machine session or an API key cannot reach the route: their default-deny allow
 - [ ] `GET /api/account` route and operation, with tests per caller kind.
 - [ ] `POST /api/logout` route in both transports (the stdlib handler and the FastAPI app) and a single-session delete on the three session stores, with a test per transport.
 - [ ] Account page and header entry in the Web UI.
-- [ ] Docs: self-hosting server guide and `docs/internals/serve.md` route table.
+- [ ] Docs: Web UI guide tab table, self-hosting server guide, and `docs/internals/serve.md` route table.
 
 ## References
 
