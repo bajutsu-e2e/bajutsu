@@ -514,7 +514,7 @@ Thresholds for judging that the rendered screen has stopped changing.
 | `tolerance` | integer |  | `4` | A cell counts as changed when its luminance differs by more than this. |
 | `onsetArea` | number |  | `0.0025` | Changed fraction of the screen that ends the onset phase. |
 | `quietArea` | number |  | `0.01` | Changed fraction of the screen the quiet phase must stay below. |
-| `quietWindow` | number |  | `0.5` | Seconds without such a change that end the quiet phase. |
+| `quietWindow` | number |  | `0.5` | Seconds without a change reaching `quietArea` that end the quiet phase. |
 | `minSamples` | integer |  | `3` | Grid comparisons the quiet phase needs since the last change. |
 | `onsetTimeout` | number |  | `2.0` | Seconds the onset phase may spend. |
 | `regionOnsetArea` | number |  | `0.01` | Onset fraction for `scroll`, measured over the scrolled region rather than the screen. |
@@ -787,8 +787,8 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 | `cmd` | string |  |  | Command line to run; exclusive with `use`. |
 | `use` | string |  |  | Name of a script the worker lists in `namedCommands`; exclusive with `cmd`. |
 | `name` | string |  |  | Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run. |
-| `cwd` | string |  |  | Working directory of the command. |
-| `env` | map of string to string |  |  | Environment variables set for the command. |
+| `cwd` | string |  |  | Working directory of the command; a `use` entry ignores it. |
+| `env` | map of string to string |  |  | Environment variables set for the command; a `use` entry may set only the variables its `namedCommands` entry lists. |
 | `timeout` | number |  | `300.0` | Seconds the command may run before it fails. |
 | `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which verdict an `after` entry runs for, the scenario's on `afterScenario` and the run's on `afterRun`: `always`, `success`, or `failure`. |
 | `mask` | boolean |  | `false` | Masks the entry's output values in evidence. |
@@ -1564,7 +1564,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 | `exclude` | list of string |  |  | Scenario tags that skip the entry; any one matches. |
 | `targets` | list of string |  |  | Names of the judged target; any one matches. |
 | `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  | Platforms of the judged target: `ios`, `android`, `web`, or `fake`. |
-| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target; a route is known only once the run has worked it out. |
+| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target, known only once the run has worked it out; `android` stands for both Android routes. |
 | `env` | map of string to string |  |  | Process environment variables that must hold, each by exact value; a null asks for an unset variable. |
 
 ## RedactPattern

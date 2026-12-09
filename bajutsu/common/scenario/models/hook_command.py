@@ -148,7 +148,7 @@ class HookWhen(_Model):
     )
     routes: list[HookRoute | Literal["android"]] = Field(
         default_factory=list,
-        description="Routes of the judged target; a route is known only once the run has worked it out.",
+        description="Routes of the judged target, known only once the run has worked it out; `android` stands for both Android routes.",
     )
     env: dict[str, str | None] = Field(
         default_factory=dict,
@@ -360,9 +360,12 @@ class HookCommand(_Model):
         default=None,
         description="Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run.",
     )
-    cwd: str | None = Field(default=None, description="Working directory of the command.")
+    cwd: str | None = Field(
+        default=None, description="Working directory of the command; a `use` entry ignores it."
+    )
     env: dict[str, str] = Field(
-        default_factory=dict, description="Environment variables set for the command."
+        default_factory=dict,
+        description="Environment variables set for the command; a `use` entry may set only the variables its `namedCommands` entry lists.",
     )
     timeout: float = Field(
         default=300.0, description="Seconds the command may run before it fails."
@@ -375,7 +378,6 @@ class HookCommand(_Model):
     )
     # Masks this entry's output values in evidence, as a `${secrets.*}` value already is.
     mask: bool = Field(default=False, description="Masks the entry's output values in evidence.")
-    # Runs the entry only where the condition holds (BE-0497, BE-0513); absent, it always runs.
     when: HookWhen | None = Field(
         default=None,
         description="Runs the entry only where the condition holds; always when omitted.",
@@ -386,7 +388,6 @@ class HookCommand(_Model):
         default=None,
         description="Name the report's annotation panel shows; an entry that carries it reviews the run without failing it, and only `after` lists accept it.",
     )
-    # Files the command wrote, copied into the run directory and linked beside the annotation.
     files: list[str] = Field(
         default_factory=list,
         description="Files the command wrote, copied into the run directory and linked beside the annotation.",

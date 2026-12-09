@@ -177,8 +177,8 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 | `cmd` | string |  |  | Command line to run; exclusive with `use`. |
 | `use` | string |  |  | Name of a script the worker lists in `namedCommands`; exclusive with `cmd`. |
 | `name` | string |  |  | Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run. |
-| `cwd` | string |  |  | Working directory of the command. |
-| `env` | map of string to string |  |  | Environment variables set for the command. |
+| `cwd` | string |  |  | Working directory of the command; a `use` entry ignores it. |
+| `env` | map of string to string |  |  | Environment variables set for the command; a `use` entry may set only the variables its `namedCommands` entry lists. |
 | `timeout` | number |  | `300.0` | Seconds the command may run before it fails. |
 | `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which verdict an `after` entry runs for, the scenario's on `afterScenario` and the run's on `afterRun`: `always`, `success`, or `failure`. |
 | `mask` | boolean |  | `false` | Masks the entry's output values in evidence. |

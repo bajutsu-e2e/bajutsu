@@ -719,7 +719,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 | `exclude` | list of string |  |  | Scenario tags that skip the entry; any one matches. |
 | `targets` | list of string |  |  | Names of the judged target; any one matches. |
 | `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  | Platforms of the judged target: `ios`, `android`, `web`, or `fake`. |
-| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target; a route is known only once the run has worked it out. |
+| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target, known only once the run has worked it out; `android` stands for both Android routes. |
 | `env` | map of string to string |  |  | Process environment variables that must hold, each by exact value; a null asks for an unset variable. |
 
 ## Gone

@@ -189,7 +189,6 @@ class WebContext(_Model):
         default_factory=list,
         description="Cookies added to the browser context, overlaying those of the storage-state file.",
     )
-    # A Playwright storage-state JSON file. The cookies listed above overlay the file's own.
     storage_state: str | None = Field(
         default=None,
         alias="storageState",
