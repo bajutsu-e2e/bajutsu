@@ -180,7 +180,7 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 | `cwd` | string |  |  | Working directory of the command. |
 | `env` | map of string to string |  |  | Environment variables set for the command. |
 | `timeout` | number |  | `300.0` | Seconds the command may run before it fails. |
-| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which run outcome an `after` entry runs for: `always`, `success`, or `failure`. |
+| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which verdict an `after` entry runs for, the scenario's on `afterScenario` and the run's on `afterRun`: `always`, `success`, or `failure`. |
 | `mask` | boolean |  | `false` | Masks the entry's output values in evidence. |
 | `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  | Runs the entry only where the condition holds; always when omitted. |
 | `annotate` | string |  |  | Name the report's annotation panel shows; an entry that carries it reviews the run without failing it, and only `after` lists accept it. |

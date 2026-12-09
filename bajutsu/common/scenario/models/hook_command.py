@@ -371,7 +371,7 @@ class HookCommand(_Model):
     # yet to answer.
     on: HookOutcome = Field(
         default="always",
-        description="Which run outcome an `after` entry runs for: `always`, `success`, or `failure`.",
+        description="Which verdict an `after` entry runs for, the scenario's on `afterScenario` and the run's on `afterRun`: `always`, `success`, or `failure`.",
     )
     # Masks this entry's output values in evidence, as a `${secrets.*}` value already is.
     mask: bool = Field(default=False, description="Masks the entry's output values in evidence.")
