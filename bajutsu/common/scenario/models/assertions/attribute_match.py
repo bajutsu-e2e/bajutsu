@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal, Self
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
@@ -23,13 +23,19 @@ class AttributeMatch(_Model):
     the element snapshot never carries attributes no assertion names.
     """
 
-    sel: ElementSelector
-    name: str
-    equals: str | None = None
-    contains: str | None = None
-    matches: str | None = None  # regex over the attribute value
+    sel: ElementSelector = Field(description="Selector of the element whose attribute is read.")
+    name: str = Field(description="Name of the attribute to read.")
+    equals: str | None = Field(
+        default=None, description="The attribute value must equal this text."
+    )
+    contains: str | None = Field(
+        default=None, description="The attribute value must contain this text."
+    )
+    matches: str | None = Field(default=None, description="Regex the attribute value must match.")
     # `true` alone: "must not be absent" is what equals / contains / matches already say.
-    absent: Literal[True] | None = None
+    absent: Literal[True] | None = Field(
+        default=None, description="When true, the attribute must not be present."
+    )
 
     @field_validator("name")
     @classmethod

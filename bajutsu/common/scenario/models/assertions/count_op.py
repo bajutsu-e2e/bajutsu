@@ -16,9 +16,13 @@ class CountOp(_Model):
     `event`'s multiplicity) rather than over screen elements.
     """
 
-    equals: int | None = None
-    at_least: int | None = Field(default=None, alias="atLeast")
-    at_most: int | None = Field(default=None, alias="atMost")
+    equals: int | None = Field(default=None, description="The count must equal this.")
+    at_least: int | None = Field(
+        default=None, alias="atLeast", description="The count must be at least this."
+    )
+    at_most: int | None = Field(
+        default=None, alias="atMost", description="The count must be at most this."
+    )
 
     @model_validator(mode="after")
     def _one_op(self) -> Self:
