@@ -41,11 +41,20 @@ Webカメラが映すのは、アプリの画面には出ない現実の世界�
 
 ### 1. 設定
 
-カメラは1台のマシンにつながる物理的な機器で、名前はマシンごとに異なります。そのため設定は、チーム全体で共有する `defaults.evidence` ではなく、装置用の専用ターゲットの `targets.<name>.evidence` に置きます。
+カメラは1台のマシンにつながる物理的な機器で、名前はマシンごとに異なります。設定は、装置のマシンだけが走らせるターゲットの `targets.<name>.evidence` に置きます。チーム全体で共有する `defaults.evidence` には置きません。ターゲットは1つのアプリであり、`platform`、`subject`、`runsOn`、`driver` を宣言します。そこで、装置のターゲットはテンプレート経由でそのブロックを受け取り、カメラだけを加えます。
 
 ```yaml
+templates:
+  shop-web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/index.html" }
+    runsOn: { browser: { kind: [chromium] } }
+    driver: { headless: true }
 targets:
-  robot-arm:
+  shop:
+    extends: shop-web
+  shop-rig:
+    extends: shop-web
     evidence:
       capture: [screenshot.after, elements, actionLog, video, webcam]
       webcam:

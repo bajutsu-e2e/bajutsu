@@ -41,11 +41,20 @@ The design has six units. Units 1 to 4 build the recording and the report panel.
 
 ### 1. Configuration
 
-The camera is a physical device on one machine, and its name differs from machine to machine. The settings sit on a dedicated target for the rig, under `targets.<name>.evidence`. They do not sit under `defaults.evidence`, which the whole team shares.
+The camera is a physical device on one machine, and its name differs from machine to machine. The settings sit on the target that the rig's machine alone runs, under `targets.<name>.evidence`. They do not sit under `defaults.evidence`, which the whole team shares. A target is one app and declares `platform`, `subject`, `runsOn`, and `driver`. The rig's target reaches that block through a template and adds the camera alone.
 
 ```yaml
+templates:
+  shop-web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/index.html" }
+    runsOn: { browser: { kind: [chromium] } }
+    driver: { headless: true }
 targets:
-  robot-arm:
+  shop:
+    extends: shop-web
+  shop-rig:
+    extends: shop-web
     evidence:
       capture: [screenshot.after, elements, actionLog, video, webcam]
       webcam:
