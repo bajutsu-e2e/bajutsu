@@ -67,10 +67,13 @@ cancelled job:
 - `scripts/ci_queue_report.py`
 
 Today, `ci_queue_report.py` alone applies a never-started pre-filter. The other script reads the
-annotation for every cancelled job. This item extracts the read into one helper beside
-`scripts/gh_cli.py` and puts the pre-filter in it. All three callers then share both, and GitHub's
-wording lives in a single named constant. An API error makes the script classify the job as an ordinary cancellation. A job that fails either fact gets
-the same classification.
+annotation for every cancelled job. This item extracts the read into one helper. The helper
+sits beside the module that wraps the GitHub CLI. Each caller keeps its own never-started condition.
+A timeout classifier skips a job that never started. This classifier reads an annotation for such a
+job alone. GitHub's wording lives in a single named constant.
+
+An API error makes the script classify the job as an ordinary cancellation. A job that fails either
+fact gets the same classification.
 
 ### 2. Report the cause in the gate
 
