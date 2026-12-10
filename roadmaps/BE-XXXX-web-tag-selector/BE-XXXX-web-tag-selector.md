@@ -112,8 +112,13 @@ The script reuses those rules, lifted out of the page query as the `css` query d
 
 A selector with a `tag` field matches a tagged record whose `tag` equals the value.
 Every other field of the selector matches as before.
-A selector without a `tag` field skips every `tagOnly` record.
-It sees the page query's records alone, and never sees one element twice.
+A selector without a `tag` field sees the page query's records alone.
+It never sees one element twice.
+A selector with one sees the tagged query's records alone.
+The layer filter runs where the evaluation enters the snapshot, not inside the matcher `matches`.
+`find_all` resolves a single-id selector through its identifier index and never calls the matcher.
+A filter inside the matcher would let `{ id: save }` see both layers.
+A `count` assertion would then report two elements.
 Hence the tagged snapshot never changes what a selector without `tag` matches.
 Take the selector `{ label: Save, within: { tag: dialog } }`.
 Its `label` field sees the same candidates as before.
