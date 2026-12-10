@@ -72,7 +72,7 @@ The script prints one `::error::` line per job that never started. An example li
 The script also appends the same list to the step summary.
 
 In every case, the gate keeps its non-zero exit. A required check that went green with a job unrun would be a
-mistake. BE-0561's status-job rules exist to prevent that mistake. This change adds a cause to the red
+mistake. [BE-0561](../BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign.md)'s status-job rules exist to prevent that mistake. This change adds a cause to the red
 result and leaves the verdict alone. The gate job gains the `actions: read` and `checks: read`
 permissions. Both read run metadata and write nothing.
 
@@ -102,7 +102,7 @@ a capacity cancellation.
 - **Treat a capacity cancellation as neutral.** The gate would go green while a macOS job had not run.
   A required check must not do that.
 - **Enlarge the runner pool or switch to a larger runner.** Capacity grows, and so does the cost.
-  BE-0517 recorded that nobody has measured the benefit.
+  [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md) recorded that nobody has measured the benefit.
 
 ## Progress
 
