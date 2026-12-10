@@ -1,0 +1,14 @@
+#!/bin/bash
+# Check the commit subject (`type(scope): summary`) and scan the message itself for a pasted
+# secret. Merge, revert, fixup, and squash commits pass. Git allows one script per hook, so both
+# checks live here.
+set -euo pipefail
+
+if command -v gitleaks >/dev/null 2>&1; then
+	gitleaks stdin --redact --no-banner <"$1"
+else
+	echo "commit-msg: gitleaks is not installed; the message secret scan was skipped." >&2
+fi
+
+command -v python3 >/dev/null 2>&1 || exit 0  # no interpreter: never block a commit on the hook
+exec python3 @@bagu.kit_dir@@/lib/pr_lint.py --commit-msg "$1"

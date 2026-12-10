@@ -1,0 +1,133 @@
+# The gate and the review: workflows, the review contract and its lenses, git hooks, GitHub
+# issue and PR templates, and the pull request and documentation rules. The tools these call
+# (pr_lint, lint_docs, skills_audit, review_ledger) live in lib/ and ship with the kit.
+# Lens files are all generated; `review.lenses` picks among them at run time (docs/review.md).
+
+[[file]]
+id = "workflow:review"
+src = "workflows/review.yml"
+dest = ".github/workflows/bagu-review.yml"
+mode = "managed"
+
+[[file]]
+id = "workflow:pr-title"
+src = "workflows/pr-title.yml"
+dest = ".github/workflows/bagu-pr-title.yml"
+mode = "managed"
+
+[[file]]
+id = "workflow:bagu"
+src = "workflows/bagu.yml"
+dest = ".github/workflows/bagu.yml"
+mode = "managed"
+
+[[file]]
+id = "review:core"
+src = "prompts/review-core.md"
+dest = ".github/bagu/review/core.md"
+mode = "managed"
+
+[[file]]
+id = "review:lens-security"
+src = "prompts/lenses/security.md"
+dest = ".github/bagu/review/lenses/security.md"
+mode = "managed"
+
+[[file]]
+id = "review:lens-design"
+src = "prompts/lenses/design.md"
+dest = ".github/bagu/review/lenses/design.md"
+mode = "managed"
+
+[[file]]
+id = "review:lens-tests"
+src = "prompts/lenses/tests.md"
+dest = ".github/bagu/review/lenses/tests.md"
+mode = "managed"
+
+[[file]]
+id = "review:lens-comments"
+src = "prompts/lenses/comments.md"
+dest = ".github/bagu/review/lenses/comments.md"
+mode = "managed"
+
+[[file]]
+id = "review:lens-prose-en"
+src = "prompts/lenses/prose-en.md"
+dest = ".github/bagu/review/lenses/prose-en.md"
+mode = "managed"
+
+[[file]]
+id = "review:lens-prose-ja"
+src = "prompts/lenses/prose-ja.md"
+dest = ".github/bagu/review/lenses/prose-ja.md"
+mode = "managed"
+when = "pack:ja"
+
+[[file]]
+id = "review:lens-proposals"
+src = "prompts/lenses/proposals.md"
+dest = ".github/bagu/review/lenses/proposals.md"
+mode = "managed"
+when = "pack:proposals"
+
+[[file]]
+id = "githook:pre-commit"
+src = "githooks/pre-commit"
+dest = ".githooks/pre-commit"
+mode = "managed"
+
+[[file]]
+id = "githook:commit-msg"
+src = "githooks/commit-msg"
+dest = ".githooks/commit-msg"
+mode = "managed"
+
+[[file]]
+id = "githook:prepare-commit-msg"
+src = "githooks/prepare-commit-msg"
+dest = ".githooks/prepare-commit-msg"
+mode = "managed"
+
+[[file]]
+id = "githook:pre-push"
+src = "githooks/pre-push"
+dest = ".githooks/pre-push"
+mode = "managed"
+
+[[file]]
+id = "github:pr-template"
+src = "github/PULL_REQUEST_TEMPLATE.md"
+dest = ".github/PULL_REQUEST_TEMPLATE.md"
+mode = "initial"
+
+[[file]]
+id = "github:issue-bug"
+src = "github/ISSUE_TEMPLATE/bug_report.yml"
+dest = ".github/ISSUE_TEMPLATE/bug_report.yml"
+mode = "initial"
+
+[[file]]
+id = "github:issue-feature"
+src = "github/ISSUE_TEMPLATE/feature_request.yml"
+dest = ".github/ISSUE_TEMPLATE/feature_request.yml"
+mode = "managed"
+
+[[file]]
+id = "github:issue-config"
+src = "github/ISSUE_TEMPLATE/config.yml"
+dest = ".github/ISSUE_TEMPLATE/config.yml"
+mode = "managed"
+
+[[file]]
+id = "agents:github"
+src = "agents/github-AGENTS.md"
+dest = ".github/AGENTS.md"
+mode = "managed"
+
+[[file]]
+id = "agents:docs"
+src = "agents/docs-AGENTS.md"
+dest = "@@docs.dir@@/AGENTS.md"
+mode = "managed"
+ext_scope = "docs-agents"

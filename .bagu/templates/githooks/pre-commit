@@ -1,0 +1,14 @@
+#!/bin/bash
+# Block a staged secret before it is committed, with gitleaks (https://github.com/gitleaks/gitleaks).
+# Without gitleaks the hook warns and lets the commit through; install it to get the scan.
+#
+# Enabled by `git config core.hooksPath .githooks`.
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+	echo "pre-commit: gitleaks is not installed; the staged-secret scan was skipped." >&2
+	exit 0
+fi
+
+# --redact so a real match never prints in cleartext.
+exec gitleaks git --pre-commit --staged --redact --no-banner

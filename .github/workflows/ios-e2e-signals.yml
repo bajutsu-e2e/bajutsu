@@ -672,7 +672,7 @@ jobs:
       # As in `visual` below and ios-e2e.yml's `conformance`/`fault-injection`: this job drives a raw `bajutsu run`, not
       # the `bajutsu-e2e` action, so it wires the BE-0361 diagnostics itself. Without this, a host
       # render/window-server wedge (the `video-no-bytes` class #9/#11/#12 name in
-      # known-ci-failure-patterns.md) leaves no stall/crash-report evidence behind this job's own
+      # .bagu/ci/known-failures.md) leaves no stall/crash-report evidence behind this job's own
       # failures — only the bare job log.
       - name: Start iOS diagnostics
         # An observer may never decide this job: the step's own shell disables errexit and exits 0, and

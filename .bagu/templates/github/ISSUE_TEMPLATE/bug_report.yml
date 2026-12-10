@@ -1,0 +1,58 @@
+# This file is yours: bagu wrote it once and never overwrites it. Adapt the fields to the project.
+name: Bug report
+description: Report a defect in @@project.name@@.
+labels: ["@@issues.bug_label@@"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug. The more of the reproduction we can run ourselves, the faster it
+        gets fixed.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: Expected behavior, and what actually happened.
+      placeholder: |
+        Expected: …
+        Actual: …
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands or steps, and the smallest input that shows the bug.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Fill in what is relevant.
+      value: |
+        - OS:
+        - Version or commit:
+        - Runtime / toolchain versions:
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (logs, screenshots)
+      description: Logs, screenshots, or output files. Drag and drop images here.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true

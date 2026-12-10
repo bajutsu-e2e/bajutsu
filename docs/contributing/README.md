@@ -25,7 +25,8 @@ page that owns its rules. The prime directives in [`AGENTS.md`](../../AGENTS.md)
 ## Agent skills
 
 Skills live in `.apm/skills/<name>/SKILL.md`. `make skills` generates the deployed copies under
-`.claude/skills/`.
+`.claude/skills/`. The bagu kit generates some of the sources; [agent kit](agent-kit.md) lists which
+ones and how to change them.
 
 | Skill | Step it covers |
 |---|---|
@@ -45,14 +46,17 @@ Skills live in `.apm/skills/<name>/SKILL.md`. `make skills` generates the deploy
 | `investigate-ci-failure` | 8: classify a failing check |
 | `investigate-scenario-flakiness` | Rank scenarios by cross-run flakiness |
 | `cleanup` | After merge: remove stale worktrees and merged branches |
+| `bagu-setup` | Finish or change the bagu kit's setup: labels, the review secret, an upgrade |
 
 Rules for editing a skill are in [`.apm/AGENTS.md`](../../.apm/AGENTS.md). After a source edit run
-`make skills` and commit both trees plus `apm.lock.yaml`. `make lint-skills` fails on drift.
+`make skills` and commit both trees plus `apm.lock.yaml`. `make lint-skills` fails on drift, and
+`make lint-bagu` fails on a hand-edited generated source.
 
 ## Pages
 
 | Page | Covers |
 |---|---|
+| [Agent kit](agent-kit.md) | The skills, hooks, and review contract the bagu kit generates, and how to change them. |
 | [Git workflow](git-workflow.md) | A worktree per agent, a topic per branch, rebasing, and secret handling. |
 | [Roadmap items](roadmap-items.md) | The file layout, placeholders, and lifecycle of a roadmap item. |
 | [Writing](writing.md) | The rules for inline comments, docstrings, and commit text. |

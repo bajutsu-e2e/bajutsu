@@ -1,0 +1,41 @@
+# Skills that only a pack enables (docs/packs.md).
+
+[[file]]
+id = "skill:propose"
+src = "packs/proposals/skills/propose"
+dest = "@@skills.dir@@/propose"
+mode = "managed"
+when = "pack:proposals"
+ext_scope = "propose"
+
+[[file]]
+id = "skill:implement-proposal"
+src = "packs/proposals/skills/implement-proposal"
+dest = "@@skills.dir@@/implement-proposal"
+mode = "managed"
+when = "pack:proposals"
+ext_scope = "implement-proposal"
+
+[[file]]
+id = "skill:propose-and-build"
+src = "packs/proposals/skills/propose-and-build"
+dest = "@@skills.dir@@/propose-and-build"
+mode = "managed"
+when = "pack:proposals"
+ext_scope = "propose-and-build"
+
+[[file]]
+id = "skill:proposal-find"
+src = "packs/proposals/skills/proposal-find"
+dest = "@@skills.dir@@/proposal-find"
+mode = "managed"
+when = "pack:proposals"
+ext_scope = "proposal-find"
+
+[[file]]
+id = "skill:japanese-document-writing"
+src = "packs/ja/skills/japanese-document-writing"
+dest = "@@skills.dir@@/japanese-document-writing"
+mode = "managed"
+when = "pack:ja"
+ext_scope = "japanese-document-writing"

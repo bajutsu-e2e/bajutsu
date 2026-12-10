@@ -1,0 +1,8 @@
+# Core files every project gets. Other areas live in their own fragments (docs/templates.md).
+
+[[file]]
+id = "agents:root-block"
+src = "agents/AGENTS.block.md"
+dest = "AGENTS.md"
+mode = "block"
+ext_scope = "agents"

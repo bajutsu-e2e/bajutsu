@@ -74,6 +74,9 @@ jobs:
       - name: Lint agent skills (apm audit)
         run: make lint-skills
 
+      - name: Lint bagu-generated files (sync check, skills audit)
+        run: make lint-bagu
+
       - name: Lint docs (rules in docs/AGENTS.md, generated reference drift)
         run: make lint-docs
 

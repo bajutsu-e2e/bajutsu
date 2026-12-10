@@ -2,8 +2,8 @@
 #
 # This makes Claude Code the automated PR reviewer (replacing GitHub Copilot after a parallel
 # migration; see docs/contributing/pull-requests.md): Claude Code reviews against *this repository's* contract
-# (.github/claude-review-prompt.md — the three prime directives, the docstring standard, the
-# documentation rules, the BE-ID lifecycle) and posts inline line-level comments only — no top-level
+# (assembled by `.bagu/lib/review_ledger.py contract` from the bagu-generated core and lenses under
+# .github/bagu/review/ plus the project's .bagu/invariants.md and .bagu/review/lenses.md) and posts inline line-level comments only — no top-level
 # summary, which would leave stale, contradictory overviews across a PR's several runs — via the
 # action's native inline-comment tool (see the claude_args allowlist below).
 #
@@ -137,7 +137,7 @@ jobs:
       # Check out the DEFAULT branch, never the untrusted PR head. This job holds the review
       # credential (OAuth token / Bedrock role) and write scope, so checking out PR-authored code
       # here is the CodeQL "untrusted checkout in a privileged context" / TOCTOU risk (a fork PR
-      # could carry a hostile `.github/claude-review-prompt.md` or code). The review never needs the
+      # could carry a hostile review contract or code). The review never needs the
       # head checked out: it reads the change set with `gh pr diff` (below) and posts via the API.
       # The default branch is the canonical, trusted home of the review contract — the same version
       # for every PR regardless of its target base (and it resolves on comment events too, which
@@ -149,6 +149,20 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+
+      # Assemble the contract from the trusted checkout into .claude-review/, the one directory the
+      # reviewer may read. The copy covers only the pull request that brings in .bagu/, whose own
+      # runs check out a default branch that still holds the previous single-file contract.
+      - name: Assemble the review contract
+        if: steps.gate.outputs.provider != 'none'
+        run: |
+          if [ -f .bagu/lib/review_ledger.py ]; then
+            python3 .bagu/lib/review_ledger.py contract --out .claude-review/contract.md
+          else
+            echo "::warning::.bagu/lib/review_ledger.py is missing: using .github/claude-review-prompt.md. Expected only on the pull request that introduces bagu."
+            mkdir -p .claude-review
+            cp .github/claude-review-prompt.md .claude-review/contract.md
+          fi
 
       # Compute WHAT the reviewer dedupes against: the findings already posted inline, with an
       # instruction never to re-post one. What a pass may comment on is the next step's job.
@@ -272,7 +286,7 @@ jobs:
           # trade-off is that `@claude review` in a review-thread reply also runs a full contract pass
           # rather than answering that thread alone; the dedup input keeps it from re-raising what the
           # thread already settled.
-          prompt: ${{ format('Review this pull request (#{0}) as an advisory (non-gating) reviewer. Read the review contract at .github/claude-review-prompt.md and follow it exactly, including its "Identify yourself as Claude Code" rule (prefix every inline comment so the review reads as Claude Code, since it posts under github-actions[bot]). Read the diff with `gh pr diff {0}`. {2} {1} Post each finding as an inline comment with the mcp__github_inline_comment__create_inline_comment tool, adding a GitHub suggestion block wherever a concrete, mechanical fix fits. Do NOT post any top-level summary comment — post inline findings only, because a fresh summary from each of this PR''s runs leaves stale, contradictory overviews on it. If nothing warrants a comment, post nothing. This review is advisory only, never a merge gate.', steps.inputs.outputs.pr, steps.inputs.outputs.prior_section, steps.pass.outputs.scope_section) }}
+          prompt: ${{ format('Review this pull request (#{0}) as an advisory (non-gating) reviewer. Read the review contract at .claude-review/contract.md and follow it exactly, including its rule to prefix every inline comment so the review reads as Claude Code, since it posts under github-actions[bot]. Read the diff with `gh pr diff {0}`. {2} {1} Post each finding as an inline comment with the mcp__github_inline_comment__create_inline_comment tool, adding a GitHub suggestion block wherever a concrete, mechanical fix fits. Do NOT post any top-level summary comment — post inline findings only, because a fresh summary from each of this PR''s runs leaves stale, contradictory overviews on it. If nothing warrants a comment, post nothing. This review is advisory only, never a merge gate.', steps.inputs.outputs.pr, steps.inputs.outputs.prior_section, steps.pass.outputs.scope_section) }}
 
       # Replace the in-progress status comment with one saying what happened, so it sits below the
       # findings this run posted. Deterministic Python, not the reviewer, and it carries no review content. `always()` so a failed or

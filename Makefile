@@ -1,5 +1,5 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
-        lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-be-refs lint-pr lint-secrets skills lint-skills \
+        lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
         check new-roadmap-item \
@@ -357,6 +357,14 @@ skills:
 lint-skills:
 	uv run python scripts/audit_skills.py
 
+# Fail when a bagu-generated file (skill sources, the review contract, the pre-push hook, the
+# AGENTS.md block) differs from what .bagu/config.toml and .bagu/ext/ render, or when a skill source
+# carries invisible Unicode or a malformed frontmatter. bagu-generated skill sources are then
+# deployed by `make skills` like any other; docs/contributing/agent-kit.md has the split.
+lint-bagu:
+	uv run python .bagu/sync.py check
+	uv run python .bagu/lib/skills_audit.py
+
 # Filter roadmap (BE) items by Status into one small table — ID / Item / Topic / Path — so an AI
 # session surveys just the rows it needs (e.g. every Approved item) without paging through the dashboard's
 # rendered HTML or opening each item file to check its `Status` (BE-0162). Pure and offline: reads
@@ -426,7 +434,7 @@ coverage-floors: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-be-refs lint-skills lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

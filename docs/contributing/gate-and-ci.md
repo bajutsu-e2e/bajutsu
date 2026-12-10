@@ -24,6 +24,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
 | `lint-be-refs` | Every roadmap id (`BE-NNNN`) in hand-written Markdown outside `docs/` is a link; `ARGS="--fix"` links the bare ones ([`lint_be_refs.py`](../../scripts/lint_be_refs.py)) |
 | `lint-skills` | [`scripts/audit_skills.py`](../../scripts/audit_skills.py), Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
+| `lint-bagu` | Each file the bagu kit generates matches its template and settings, and each skill source is free of invisible Unicode with a well-formed frontmatter ([agent kit](agent-kit.md)) |
 | `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` ([`lint_docs.py`](../../scripts/lint_docs.py), [`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
 | `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` ([`maestro_compat.py`](../../scripts/maestro_compat.py)) |
 | `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent ([`lint_secrets.sh`](../../scripts/lint_secrets.sh)) |

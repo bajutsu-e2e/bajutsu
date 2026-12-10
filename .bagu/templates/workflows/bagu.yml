@@ -1,0 +1,39 @@
+# The kit's own checks: generated files match their templates, skills are clean, and the
+# documentation follows its mechanical rules. Standard library Python only; no install step.
+name: bagu
+
+on:
+  pull_request:
+  push:
+    branches: [@@project.default_branch@@]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bagu-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: bagu check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Generated files match their templates
+        run: python3 @@bagu.kit_dir@@/sync.py check
+
+      - name: Skills audit
+        run: python3 @@bagu.kit_dir@@/lib/skills_audit.py
+
+      - name: Documentation rules
+        run: |
+          if [ -d "@@docs.dir@@" ]; then
+            python3 @@bagu.kit_dir@@/lib/lint_docs.py
+          else
+            echo "No @@docs.dir@@/ directory: nothing to lint."
+          fi

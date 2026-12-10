@@ -1,0 +1,57 @@
+name: Feature request
+@@if pack:proposals@@
+description: Suggest an improvement. A substantial feature starts as a proposal instead; see below.
+@@else@@
+description: Suggest an improvement.
+@@endif@@
+labels: ["@@issues.enhancement_label@@"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+@@if pack:proposals@@
+        Substantial features in @@project.name@@ are designed as **proposals** under
+        `@@proposals.dir@@/`, not as long-lived issues. If your idea is already well formed,
+        consider writing a proposal (the `propose` skill drafts one). Use this issue for a
+        lightweight request or to start the conversation.
+@@else@@
+        Describe the need first; a rough idea of the solution is welcome but optional.
+@@endif@@
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What can't you do today, or what is painful? Describe the need, not only a solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed direction
+      description: How might @@project.name@@ address it? Rough ideas are fine.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have thought about.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The request is consistent with the project's invariants (`.bagu/invariants.md`, when present).
+          required: true
+@@if pack:proposals@@
+        - label: I checked the existing proposals and issues, and this is not already tracked.
+@@else@@
+        - label: I checked the existing issues, and this is not already tracked.
+@@endif@@
+          required: true

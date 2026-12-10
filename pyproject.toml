@@ -170,6 +170,9 @@ artifacts = ["bajutsu/_xcuitest_runner/**", "bajutsu/_runner_source/**"]
 
 [tool.ruff]
 line-length = 100
+# The vendored bagu kit is replaced whole by `python3 .bagu/sync.py upgrade` and follows its own
+# style; formatting or linting it here would make every upgrade a conflict.
+extend-exclude = [".bagu"]
 
 [tool.ruff.lint]
 select = [

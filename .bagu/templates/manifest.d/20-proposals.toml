@@ -1,0 +1,31 @@
+# The proposals pack: the rules for writing proposals and the workflows that number them, keep their
+# tracking issues, and check their format. The tools themselves ship with the kit in .bagu/lib.
+
+[[file]]
+id = "proposals:agents"
+src = "packs/proposals/AGENTS.md"
+dest = "@@proposals.dir@@/AGENTS.md"
+mode = "managed"
+when = "pack:proposals"
+ext_scope = "proposals"
+
+[[file]]
+id = "workflow:proposal-id"
+src = "workflows/proposal-id.yml"
+dest = ".github/workflows/proposal-id.yml"
+mode = "managed"
+when = "pack:proposals"
+
+[[file]]
+id = "workflow:proposal-issues"
+src = "workflows/proposal-issues.yml"
+dest = ".github/workflows/proposal-issues.yml"
+mode = "managed"
+when = "pack:proposals"
+
+[[file]]
+id = "workflow:proposal-check"
+src = "workflows/proposal-check.yml"
+dest = ".github/workflows/proposal-check.yml"
+mode = "managed"
+when = "pack:proposals"

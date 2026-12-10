@@ -1,0 +1,132 @@
+# Allocate permanent proposal ids on the default branch, after a merge.
+#
+# A proposal keeps the placeholder id @@proposals.id_placeholder@@ through authoring, review, and the merge
+# itself. The merge is a push to @@project.default_branch@@, which runs this workflow: it numbers every placeholder
+# with the next free id in merge order and commits the rename straight to @@project.default_branch@@. Numbers are
+# therefore contiguous, and a rejected proposal never burns one.
+#
+# Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose id
+# and private key are the @@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY secrets of the
+# `@@app.environment@@` environment. Without them the job is a green no-op, proposals merge with placeholder ids,
+# and a later manual run (workflow_dispatch) numbers the backlog in merge order.
+#
+# The App token never reaches an AI step: this workflow runs only the kit's standard-library tools.
+name: "Proposals: allocate ids"
+
+on:
+  push:
+    branches: [@@project.default_branch@@]
+    paths:
+      - '@@proposals.dir@@/**'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proposal-id-allocation
+  cancel-in-progress: false   # serialize; never drop a queued allocation
+
+jobs:
+  allocate:
+    name: allocate proposal ids
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+# @@if app.id_bot@@
+    environment: @@app.environment@@
+    steps:
+      - name: Gate on the App being configured
+        id: gate
+        env:
+          APP_ID: ${{ secrets.@@app.id_bot_secret_prefix@@_APP_ID }}
+          APP_KEY: ${{ secrets.@@app.id_bot_secret_prefix@@_PRIVATE_KEY }}
+        run: |
+          # Minting a token needs both; a half-configured App stays dormant instead of failing.
+          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::@@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY are not both set; proposal ids stay placeholders. No-op."
+          fi
+
+      - name: Mint a short-lived installation token
+        if: steps.gate.outputs.enabled == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
+        with:
+          app-id: ${{ secrets.@@app.id_bot_secret_prefix@@_APP_ID }}
+          private-key: ${{ secrets.@@app.id_bot_secret_prefix@@_PRIVATE_KEY }}
+
+      - name: Check out @@project.default_branch@@ with the App token
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: @@project.default_branch@@
+          fetch-depth: 0   # merge order is read from the first-parent history
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Allocate, guard the commit, and push
+        if: steps.gate.outputs.enabled == 'true'
+        id: allocate
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+
+          out="$(python3 @@bagu.kit_dir@@/lib/proposals.py allocate)"
+          echo "$out"
+          ids="$(printf '%s\n' "$out" | sed -n 's/^Allocated \([^ ]*\) for .*/\1/p' | paste -sd' ' -)"
+          if [ -z "$ids" ]; then
+            # The rename commit re-triggers this workflow; it carries no placeholder, so stop here.
+            echo "No placeholder proposals; nothing to allocate."
+            exit 0
+          fi
+          git add -A
+          git commit -m "docs(proposals): allocate ids for merged proposals"
+
+          # The commit lands with no review and no required check, so the guard is its only gate:
+          # it refuses anything but a pure placeholder-to-id rename inside @@proposals.dir@@/ and a tree
+          # that fails the format check. A failure stops before the push.
+          for attempt in 1 2 3 4 5; do
+            python3 @@bagu.kit_dir@@/lib/proposals.py guard HEAD~1 HEAD
+            if git push origin HEAD:@@project.default_branch@@; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "::error::Could not push the allocation to @@project.default_branch@@ after several attempts."
+              exit 1
+            fi
+            echo "::warning::push rejected (attempt ${attempt}); rebasing onto origin/@@project.default_branch@@."
+            if ! git fetch origin @@project.default_branch@@; then
+              continue
+            fi
+            if ! git rebase origin/@@project.default_branch@@; then
+              echo "::warning::rebase conflicted (attempt ${attempt}); aborting and retrying."
+              git rebase --abort
+            fi
+          done
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
+      - name: Comment the allocated ids on the merged pull request (best effort)
+        if: steps.gate.outputs.enabled == 'true' && steps.allocate.outputs.ids != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          MERGE_SHA: ${{ github.sha }}
+          IDS: ${{ steps.allocate.outputs.ids }}
+        run: |
+          # A push event carries no pull request number; resolve it from the merge commit.
+          pr="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${MERGE_SHA}/pulls" -q '.[0].number' 2>/dev/null || true)"
+          if [ -z "$pr" ] || [ "$pr" = "null" ]; then
+            echo "No pull request maps to ${MERGE_SHA}; skipping the comment."
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" \
+            -f body="Allocated **${IDS}** on \`@@project.default_branch@@\` after the merge." >/dev/null \
+            || echo "::warning::Could not comment on pull request #${pr} (non-fatal)."
+# @@else@@
+    steps:
+      - name: Id allocation is off
+        run: |
+          echo "::notice::app.id_bot is false in .bagu/config.toml: proposals keep the placeholder id @@proposals.id_placeholder@@. No-op."
+# @@endif@@

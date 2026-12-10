@@ -1,0 +1,48 @@
+# Validate the PR title: a conventional subject (`type(scope): summary`, types from `pr.types`)
+# within `pr.title_max` characters.
+@@if pack:proposals@@
+# When the branch name encodes a proposal id, the title must lead with that `[<id>] ` prefix.
+@@endif@@
+# Re-runs on `edited` so a later title change cannot slip past.
+#
+# Dependabot and code-scanning autofix PRs are exempt: a generator chooses their titles and no one
+# can act on a red check there. The exemption is a step-level guard so the job still completes
+# green, and the autofix exemption requires an in-repo branch so a fork cannot opt out by naming.
+name: PR title lint
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: validate PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # A fork PR runs the linter from the trusted base so it cannot edit the linter to pass;
+          # a same-repo PR runs its own head so a linter change is tested. The title and branch
+          # come from the event context, never from the checkout.
+          ref: ${{ github.event.pull_request.head.repo.fork && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Check the PR title
+        if: >-
+          github.event.pull_request.user.login != 'dependabot[bot]' &&
+          !(
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            startsWith(github.event.pull_request.head.ref, 'alert-autofix-')
+          )
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: python3 @@bagu.kit_dir@@/lib/pr_lint.py --title-only

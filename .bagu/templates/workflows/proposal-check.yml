@@ -1,0 +1,58 @@
+# Check every proposal's format on each pull request.
+# @@if proposals.topics@@
+# The second job labels the pull request with the `@@proposals.topic_label_prefix@@<topic>` of every proposal it adds or
+# re-topics, so reviewers can filter the pull request list by area.
+# @@endif@@
+name: "Proposals: check"
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proposal-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: proposal format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Fetch the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+
+      - name: Check proposals
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 @@bagu.kit_dir@@/lib/proposals.py check --base "$BASE_SHA"
+# @@if proposals.topics@@
+
+  topic-labels:
+    name: sync topic labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A fork's pull request gets a read-only token, so label edits would fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: write   # read the changed files
+      issues: write          # labels live under the Issues REST surface, even for a pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Reconcile topic labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 @@bagu.kit_dir@@/lib/issues.py pr-labels --pr "$PR" --base "$BASE_SHA" --head "$HEAD_SHA"
+# @@endif@@

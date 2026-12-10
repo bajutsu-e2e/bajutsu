@@ -160,6 +160,18 @@ def test_markdown_in_a_local_build_tree_is_not_checked(tmp_path: Path, tree: str
     assert ld.lint(root) == []
 
 
+def test_bagu_templates_are_not_link_checked_but_rendered_files_are(tmp_path: Path) -> None:
+    """A template's links resolve only where `sync` renders it, so only the rendered file counts."""
+    root = _repo(tmp_path, {"index.md": _PAGE})
+    template = root / ".bagu" / "templates" / "skills" / "x" / "SKILL.md"
+    template.parent.mkdir(parents=True)
+    template.write_text("[up](../document-writing/SKILL.md)\n", encoding="utf-8")
+    ext = root / ".bagu" / "ext" / "x" / "lint.md"
+    ext.parent.mkdir(parents=True)
+    ext.write_text("[gone](missing.md)\n", encoding="utf-8")
+    assert _messages(root) == ["link target does not exist: missing.md"]
+
+
 def test_link_syntax_inside_a_code_span_is_not_a_link(tmp_path: Path) -> None:
     page = _PAGE + "\nWrite `[text](../missing.md)` to link.\n"
     assert ld.lint(_repo(tmp_path, {"index.md": page})) == []

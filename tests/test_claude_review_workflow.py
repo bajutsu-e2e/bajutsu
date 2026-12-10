@@ -79,7 +79,19 @@ def test_the_review_prompt_is_supplied_on_every_event() -> None:
     step = _step(_workflow()["jobs"]["review"], "Run the advisory Claude review")
     prompt = step["with"]["prompt"]
     assert "github.event_name" not in prompt
-    assert ".github/claude-review-prompt.md" in prompt
+    assert ".claude-review/contract.md" in prompt
+
+
+def test_the_contract_is_assembled_before_the_review_reads_it() -> None:
+    """The reviewer may read only `.claude-review/`, so the contract has to be written there first,
+    from the trusted default-branch checkout."""
+    job = _workflow()["jobs"]["review"]
+    names = [s.get("name") for s in job["steps"]]
+    assemble = names.index("Assemble the review contract")
+    assert names.index("Check out the default branch (trusted) for the review contract") < assemble
+    assert assemble < names.index("Run the advisory Claude review")
+    run = _step(job, "Assemble the review contract")["run"]
+    assert "review_ledger.py contract --out .claude-review/contract.md" in run
 
 
 def test_the_status_report_follows_the_review_whatever_its_result() -> None:
@@ -111,8 +123,8 @@ def test_every_finding_filter_shares_one_prefix() -> None:
     prefix = job["env"]["FINDING_PREFIX"]
     # The contract defines the prefix the reviewer emits; a reworded contract with a stale copy here
     # would make every filter match nothing and every pass look clean.
-    contract = (WORKFLOW.parent.parent / "claude-review-prompt.md").read_text(encoding="utf-8")
-    assert f"`{prefix} — `" in contract
+    core = WORKFLOW.parent.parent / "bagu" / "review" / "core.md"
+    assert f"`{prefix} — `" in core.read_text(encoding="utf-8")
     runs = [s.get("run", "") for s in job["steps"]]
     assert not any('startswith("' in run for run in runs)
     assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 1

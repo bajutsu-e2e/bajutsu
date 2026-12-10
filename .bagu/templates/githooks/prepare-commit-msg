@@ -1,0 +1,40 @@
+#!/bin/bash
+@@if pack:proposals@@
+# Two jobs in one file, because git allows one script per hook:
+#
+#   1. Stamp `Refs: <proposal id>` from the branch name, so `git blame` on a line leads to the
+#      proposal it belongs to. Skipped for merge and squash messages (about other commits) and for
+#      a still-empty message, where the trailer would land on the subject line.
+#   2. Scan the index for a secret a merge would otherwise pull in silently.
+@@else@@
+# Scan the index for a secret a merge would otherwise pull in silently: at the merge-commit point
+# the index already holds the merged tree.
+@@endif@@
+set -euo pipefail
+
+msg_file=$1
+msg_source=${2-}
+@@if pack:proposals@@
+
+has_subject() {
+	grep -qEv '^(#|[[:space:]]*$)' "$1"
+}
+
+case "$msg_source" in
+merge | squash) ;;
+*)
+	branch=$(git symbolic-ref --quiet --short HEAD || true)
+	if [ -n "$branch" ] && command -v python3 >/dev/null 2>&1 &&
+		id=$(python3 @@bagu.kit_dir@@/lib/pr_lint.py --branch-id "$branch") && has_subject "$msg_file"; then
+		git interpret-trailers --in-place --if-exists doNothing --trailer "Refs: $id" "$msg_file"
+	fi
+	;;
+esac
+@@else@@
+: "$msg_file" "$msg_source"
+@@endif@@
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+	exit 0  # pre-commit already warned
+fi
+exec gitleaks git --pre-commit --staged --redact --no-banner

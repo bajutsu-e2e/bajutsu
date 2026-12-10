@@ -82,9 +82,9 @@ enough.
 
 ### The automated reviewer
 
-`claude-review.yml` reviews same-repository branches against
-[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md). The review is advisory
-and never a required check.
+`claude-review.yml` reviews same-repository branches against the review contract. The
+[agent kit](agent-kit.md#the-review-contract) page lists the parts of that contract. The
+review is advisory and never a required check.
 
 | Pass | Reads | Posts |
 |---|---|---|

@@ -1,0 +1,84 @@
+# bagu configuration. Every setting and its default: docs/configuration.md in the bagu repository.
+# Change a value here, then run `python3 .bagu/sync.py sync` and commit the result.
+# What bagu generates here, what stays Bajutsu-owned, and why: docs/contributing/agent-kit.md.
+
+[bagu]
+version = "0.1.0"
+packs = ["ja"]
+# Each id below keeps a Bajutsu-owned file in place of the generated one; the reason for each is
+# in docs/contributing/agent-kit.md.
+exclude = [
+  "agents:docs",
+  "agents:github",
+  "github:issue-config",
+  "github:issue-feature",
+  "githook:commit-msg",
+  "githook:pre-commit",
+  "githook:prepare-commit-msg",
+  "skill:cleanup",
+  "skill:document-writing",
+  "skill:fix-issue",
+  "skill:git-sync",
+  "skill:record-issue",
+  "skill:task-select",
+  "workflow:bagu",
+  "workflow:pr-title",
+  "workflow:review",
+]
+
+[project]
+name = "Bajutsu"
+repo = "bajutsu-e2e/bajutsu"
+default_branch = "main"
+
+[commands]
+setup = "make setup"
+gate = "make check"
+format = "make format"
+
+[skills]
+# APM deploys .apm/skills/ to .claude/skills/ (`make skills`); `make lint-skills` checks the pair.
+dir = ".apm/skills"
+
+[branches]
+prefix = "claude/"
+worktree_dir = ".claude/worktrees"
+
+[pr]
+# The types scripts/lint_pr.py accepts.
+types = ["feat", "fix", "docs", "refactor", "test", "chore", "ci", "perf"]
+body_language = "en"
+
+[issues]
+bug_label = "bug"
+enhancement_label = "enhancement"
+
+[languages]
+primary = "en"
+mirrors = ["ja"]
+mirror_suffix = "-ja"
+mirror_targets = ["proposals"]
+
+[docs]
+dir = "docs"
+max_lines = 250
+generated = ["docs/reference/generated"]
+nav = "mkdocs.yml"
+glossary = "docs/reference/glossary.md"
+
+[review]
+model = "opus"
+lenses = ["security", "design", "tests", "comments", "prose-en", "prose-ja"]
+# The marker .github/workflows/claude-review.yml (scripts/claude_review_pass.py) already writes.
+ledger_namespace = "bajutsu-claude-review"
+allowed_bots = ["bajutsu-automation-bot", "Copilot"]
+
+[app]
+# One App serves both roles here; its secrets are repository secrets, not Environment secrets.
+id_bot_secret_prefix = "AUTOMATION_BOT"
+automation_bot_secret_prefix = "AUTOMATION_BOT"
+
+[models]
+reviewer = "opus"
+doc_fixer = "sonnet"
+code_fixer = "opus"

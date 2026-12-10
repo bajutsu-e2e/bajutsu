@@ -1,0 +1,20 @@
+#!/bin/bash
+# Run the gate (`@@commands.gate@@`) before a push, so "green locally" predicts "green in CI".
+# `git push --no-verify` skips this hook; never use it.
+set -euo pipefail
+
+# git feeds `<local ref> <local oid> <remote ref> <remote oid>` lines on stdin. A push of only
+# deletes has nothing to verify.
+refs="$(cat || true)"
+if [ -z "$refs" ] || ! awk '$2 !~ /^0+$/ { found=1 } END { exit !found }' <<<"$refs"; then
+	exit 0
+fi
+
+# git exports its own location into every hook, and in a linked worktree those variables are
+# absolute: they would aim every git command the gate runs (including those against throwaway test
+# repositories) at the pushing checkout. Scrub them so the gate behaves as when run by hand.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+
+echo "pre-push: running the gate: @@commands.gate@@" >&2
+@@commands.gate@@
+echo "pre-push: gate passed." >&2
