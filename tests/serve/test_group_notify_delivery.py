@@ -358,13 +358,38 @@ def test_the_loop_runs_passes_on_a_daemon_thread(monkeypatch: pytest.MonkeyPatch
     import threading
 
     ran = threading.Event()
+    stop = threading.Event()
     monkeypatch.setattr(delivery, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(delivery, "deliver_once", lambda *_a, **_k: ran.set())
 
-    thread = delivery.start_delivery_loop(queue_repository(), _SINKS, {}, lambda _c: {})
+    thread = delivery.start_delivery_loop(queue_repository(), _SINKS, {}, lambda _c: {}, stop=stop)
 
-    assert thread is not None and thread.daemon
+    try:
+        assert thread is not None and thread.daemon
+        assert ran.wait(5)
+    finally:
+        stop.set()
+        assert thread is not None
+        thread.join(5)
+        assert not thread.is_alive()
+
+
+def test_setting_stop_ends_the_loop_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+
+    ran = threading.Event()
+    stop = threading.Event()
+    monkeypatch.setattr(delivery, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(delivery, "deliver_once", lambda *_a, **_k: ran.set())
+
+    thread = delivery.start_delivery_loop(queue_repository(), _SINKS, {}, lambda _c: {}, stop=stop)
+    assert thread is not None
+    # Wait for a pass first, so the stop lands between passes rather than before the first wait.
     assert ran.wait(5)
+    stop.set()
+    thread.join(5)
+
+    assert not thread.is_alive()
 
 
 def test_a_failed_pass_does_not_end_the_loop(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -372,6 +397,7 @@ def test_a_failed_pass_does_not_end_the_loop(monkeypatch: pytest.MonkeyPatch) ->
 
     calls: list[int] = []
     second = threading.Event()
+    stop = threading.Event()
 
     def flaky(*_a: object, **_k: object) -> None:
         calls.append(1)
@@ -382,9 +408,15 @@ def test_a_failed_pass_does_not_end_the_loop(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(delivery, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(delivery, "deliver_once", flaky)
 
-    delivery.start_delivery_loop(queue_repository(), _SINKS, {}, lambda _c: {})
+    thread = delivery.start_delivery_loop(queue_repository(), _SINKS, {}, lambda _c: {}, stop=stop)
 
-    assert second.wait(5)
+    try:
+        assert second.wait(5)
+    finally:
+        stop.set()
+        assert thread is not None
+        thread.join(5)
+        assert not thread.is_alive()
 
 
 def test_no_sink_starts_no_loop() -> None:
