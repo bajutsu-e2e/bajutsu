@@ -9,7 +9,9 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "gradle_retry_429.sh"
 
 
-def _run(tmp_path: Path, outputs: list[tuple[str, int]], attempts: int = 3) -> tuple[int, int]:
+def _run(
+    tmp_path: Path, outputs: list[tuple[str, int]], attempts: int | None = 3
+) -> tuple[int, int]:
     """Run the script over a fake command that replays `outputs`; return (exit code, calls)."""
     counter = tmp_path / "calls"
     counter.write_text("0")
@@ -22,7 +24,10 @@ def _run(tmp_path: Path, outputs: list[tuple[str, int]], attempts: int = 3) -> t
         f'line=$(sed -n "${{n}}p" {plan}); echo "${{line#*|}}"; exit "${{line%%|*}}"\n'
     )
     fake.chmod(0o755)
-    env = {**os.environ, "GRADLE_429_ATTEMPTS": str(attempts), "GRADLE_429_BACKOFF_SECONDS": "0"}
+    env = {k: v for k, v in os.environ.items() if k != "GRADLE_429_ATTEMPTS"}
+    env["GRADLE_429_BACKOFF_SECONDS"] = "0"
+    if attempts is not None:
+        env["GRADLE_429_ATTEMPTS"] = str(attempts)
     proc = subprocess.run(
         [str(SCRIPT), str(fake)], env=env, capture_output=True, text=True, check=False
     )
@@ -44,7 +49,7 @@ def test_other_failures_are_never_retried(tmp_path: Path) -> None:
     assert (rc, calls) == (7, 1)
 
 
-def test_default_budget_outlasts_the_observed_throttle_window() -> None:
-    text = SCRIPT.read_text()
-    assert "GRADLE_429_ATTEMPTS:-5" in text
-    assert "GRADLE_429_BACKOFF_SECONDS:-60" in text
+def test_default_budget_outlasts_the_observed_throttle_window(tmp_path: Path) -> None:
+    """With GRADLE_429_ATTEMPTS unset, the script's own default budget applies."""
+    rc, calls = _run(tmp_path, [("Received status code 429 from server", 1)] * 8, attempts=None)
+    assert (rc, calls) == (1, 5)
