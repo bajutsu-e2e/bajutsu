@@ -16,7 +16,7 @@
 ## はじめに
 
 ロードマップ項目の恒久 ID である `BE-NNNN` は、いまはプルリクエストを開いた瞬間に割り当てられます。
-[`roadmap-id`](../../.github/workflows/roadmap-id.yml) ワークフローが `pull_request` を契機に走り、
+[`roadmap-id`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) ワークフローが `pull_request` を契機に走り、
 次の空き番号を採番します。そして、番号を `refs/be-claims/*` ref として原子的に確保し、リネームを
 ブランチへ push し、PR タイトルの `BE-XXXX` を実 ID に書き換えます。
 [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)
@@ -81,7 +81,7 @@ push しない以上、失効は起きません。おまけに、契機は「承
 
 ## 詳細設計
 
-採番ロジック（[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)）は
+採番ロジック（[`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)）は
 **そのまま** 再利用します。このロジックはすでに、ワーキングツリー内の各 `BE-XXXX-<slug>/` プレースホルダを
 見つけ、項目ごとに `max(used) + 1` を採番し（決定性のため slug 順）、ディレクトリとファイルを `git mv` し、
 ファイル内のトークンを書き換え、索引の行を直します。変わるのは、走らせる場所とタイミング（`main` に対して、
@@ -297,10 +297,10 @@ bypass する ID は専用の GitHub App とし、admin 権限を持つメンテ
   本項目が拡張する項目です。[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の「検討した代替案」が、本項目で実現する「マージ時に採番する」案を
   記録しています。[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の堅牢化（原子的 claim、repair、claims-gc）は、本モデルが実証できたのちに撤去
   しました（[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の「進捗」を参照）。
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)：契機を
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml)：契機を
   `pull_request` から `push: main` へ移す対象です。`roadmap-id-repair` と `roadmap-claims-gc` の
   ワークフローも対象でしたが、その後削除しました。
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)（そのまま再利用）、
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)（そのまま再利用）、
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、
   `scripts/promote_roadmap_items.py`：いずれも `BE-XXXX`
   ディレクトリを読み飛ばすツールです。この 3 つが、一時的な窓の間 `main` を緑に保ちます。

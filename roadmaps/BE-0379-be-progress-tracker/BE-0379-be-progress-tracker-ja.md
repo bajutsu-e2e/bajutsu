@@ -16,8 +16,8 @@
 ## はじめに
 
 **`be-progress-tracker`** という小さな専用スキルを追加します。
-[`ideation`](../../.apm/skills/ideation/SKILL.md)、
-[`implement-be`](../../.apm/skills/implement-be/SKILL.md)、
+[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)、
+[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)、
 [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md)は、それぞれ自分のステップの区切りでこのスキルを呼び出します。
 トラッカーは、BE項目1件につき1枚の進捗ページ（概要、実装の進捗、作業ログ）を最新の状態に保ちます。
 長いセッションを見守る人が、会話全体を読まなくても項目の現状を把握できるようにするためです。
@@ -42,7 +42,7 @@
    チェックポイントのたびに`opus`の単価を払うのは無駄です。
    [BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)は、
    機械的なスキルに軽量なモデルをデフォルトとして与える方式をすでに確立しています
-   （[`roadmap-filter`](../../.claude/skills/roadmap-filter/SKILL.md)の`haiku`を参照）。
+   （[`roadmap-filter`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/roadmap-filter/SKILL.md)の`haiku`を参照）。
    本項目は、同じ方式をより狭い用途に適用します。
 2. **ロードマップを執筆・実装する3つのスキルは、すでに同じ形のチェックポイントを共有しています。**
    チェックポイントは、計画の承認、レビューの合格、ゲートの成功、PRの作成です。
@@ -130,9 +130,9 @@
   より狭い用途へ転用した、タスクとモデル・エフォートを対応づける規約。
 - [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) — Agentツール
   を通じて役割ごとに異なるモデルを割り当てる先例。
-- [`roadmap-filter`](../../.claude/skills/roadmap-filter/SKILL.md) — 本項目のClaudeアダプターが
+- [`roadmap-filter`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/roadmap-filter/SKILL.md) — 本項目のClaudeアダプターが
   踏襲した、既存の`model: haiku`スキル。
-- [`implement-be`](../../.apm/skills/implement-be/SKILL.md)、
-  [`ideation`](../../.apm/skills/ideation/SKILL.md)、
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)、
+  [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)、
   [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md) — 本スキルを
   呼び出す3つのワークフロー。

@@ -27,9 +27,9 @@ Skill sources land in `.apm/skills/` (`skills.dir`). `make skills` then deploys 
 |---|---|---|
 | `.apm/skills/claude-review/` | `skill:claude-review` | `review.*` settings |
 | `.apm/skills/pr-followup/` | `skill:pr-followup` | `models.*` and `followup.*` settings |
-| `.apm/skills/fix-issue/` | `skill:fix-issue` | `pr.*` settings, `.bagu/ext/fix-issue/` |
-| `.apm/skills/record-issue/` | `skill:record-issue` | `issues.*` settings, `.bagu/ext/record-issue/` |
-| `.apm/skills/task-select/` | `skill:task-select` | `.bagu/ext/task-select/sources.md` |
+| `.apm/skills/fix-issue/` | `skill:fix-issue` | `pr.*` settings, `.bagu/ext/fix-issue/verify-extra.md` |
+| `.apm/skills/record-issue/` | `skill:record-issue` | `issues.*` and `proposals.*` settings |
+| `.apm/skills/task-select/` | `skill:task-select` | `proposals.*` settings |
 | `.apm/skills/git-sync/` | `skill:git-sync` | `branches.worktree_command`, `.bagu/ext/git-sync/worktree.md` |
 | `.apm/skills/cleanup/` | `skill:cleanup` | `commands.cleanup` |
 | `.apm/skills/investigate-ci-failure/` | `skill:investigate-ci-failure` | `.bagu/ext/investigate-ci-failure/extra-lanes.md`, `.bagu/ci/known-failures.md` |
@@ -37,14 +37,21 @@ Skill sources land in `.apm/skills/` (`skills.dir`). `make skills` then deploys 
 | `.apm/skills/document-writing/` | `skill:document-writing` | `docs.prose_lint_command`, `.bagu/ext/document-writing/` |
 | `.apm/skills/english-document-writing/` | `skill:english-document-writing` | `.bagu/ext/english-document-writing/lint.md` |
 | `.apm/skills/japanese-document-writing/` | `skill:japanese-document-writing` | `.bagu/ext/japanese-document-writing/style.md` and `lint.md` |
+| `.apm/skills/propose/` | `skill:propose` | `proposals.*` settings, `.bagu/ext/propose/principles.md` |
+| `.apm/skills/implement-proposal/` | `skill:implement-proposal` | `proposals.*` settings, `.bagu/ext/implement-proposal/` |
+| `.apm/skills/propose-and-build/` | `skill:propose-and-build` | `proposals.*` settings, `.bagu/ext/propose-and-build/` |
+| `.apm/skills/proposal-find/` | `skill:proposal-find` | `proposals.*` settings |
 | `.apm/skills/bagu-setup/` | `skill:bagu-setup` | Settings |
 | [`claude-review.yml`](../../.github/workflows/claude-review.yml) | `workflow:review` | `review.*` settings, `[workflow_files]` |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | `workflow:pr-title` | `pr.*` settings, `[workflow_files]` |
+| [`proposal-id.yml`](../../.github/workflows/proposal-id.yml) | `workflow:proposal-id` | `proposals.*` and `app.*` settings |
+| [`proposal-issues.yml`](../../.github/workflows/proposal-issues.yml) | `workflow:proposal-issues` | `proposals.*` settings |
+| [`roadmaps/AGENTS.md`](../../roadmaps/AGENTS.md) | `proposals:agents` | `proposals.*` settings, `.bagu/ext/proposals/rules.md` |
 | `.github/bagu/review/` | `review:core`, `review:lens-*` | `review.lenses`, `.bagu/invariants.md`, `.bagu/review/lenses.md` |
 | [`.githooks/`](../../.githooks/) scripts | `githook:pre-commit`, `githook:commit-msg`, `githook:prepare-commit-msg`, `githook:pre-push` | Settings, and the scripts under `.bagu/hooks/` |
 | [`.github/AGENTS.md`](../../.github/AGENTS.md) | `agents:github` | `pr.*` settings, `.bagu/ext/github-agents/` |
 | [`docs/AGENTS.md`](../AGENTS.md) | `agents:docs` | `docs.*` settings, `.bagu/ext/docs-agents/` |
-| `.github/ISSUE_TEMPLATE/feature_request.yml`, `config.yml` | `github:issue-feature`, `github:issue-config` | `.bagu/ext/issue-feature/`, `.bagu/ext/issue-config/` |
+| `.github/ISSUE_TEMPLATE/feature_request.yml`, `config.yml` | `github:issue-feature`, `github:issue-config` | `.bagu/ext/issue-feature/`, `project.repo` |
 | The marked block at the end of `AGENTS.md` | `agents:root-block` | `.bagu/ext/agents/extra.md` |
 
 The kit writes the pull request template and the bug report template once, when they are missing.
@@ -63,12 +70,33 @@ The settings carry the Bajutsu conventions the generated text states:
 | `hooks.require_gitleaks` | `true` | A commit without `gitleaks` fails instead of skipping the scan |
 | `commit.msg_lint_command` | [`lint_pr.py`](../../scripts/lint_pr.py) `--commit-msg` | The commit-msg script applies the subject rule of `make lint-pr` |
 
-The prepare-commit-msg script runs every script under `.bagu/hooks/prepare-commit-msg.d/`. There,
-[`10-roadmap-refs.sh`](../../.bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh) adds a
-`Refs: BE-NNNN` trailer.
+The prepare-commit-msg script reads a `claude/be-NNNN-<slug>` branch and adds a `Refs: BE-NNNN`
+trailer. It then runs every script under `.bagu/hooks/prepare-commit-msg.d/`.
+[`10-roadmap-refs.sh`](../../.bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh) is one of them.
+It adds the same trailer for the other branch shapes Bajutsu accepts, such as `claude/be0378-x`.
 
-Where a generated skill hands work to a roadmap skill, an extension file names that skill. The
-roadmap skills here are `ideation`, `propose-and-build`, `roadmap-filter`, and `implement-be`.
+## Roadmap items as bagu proposals
+
+The `proposals` pack in `bagu.packs` treats each roadmap item as a proposal. The `[proposals]`
+settings carry the roadmap conventions:
+
+| Setting | Value | Effect |
+|---|---|---|
+| `proposals.dir`, `prefix`, `digits`, `placeholder` | `roadmaps`, `BE`, `4`, `XXXX` | Items are `roadmaps/BE-NNNN-<slug>/`, written as `BE-XXXX` until the merge |
+| `proposals.statuses`, `closed_statuses` | The five statuses; `Implemented`, `Deferred`, `Rejected` close | Validated by `make lint-proposals`; a closing status closes the tracking issue |
+| `proposals.topics`, `topic_label_prefix` | The topics of [`build_roadmap_index.py`](../../scripts/build_roadmap_index.py), `topic:` | `Topic` must be one of them; a tracking issue carries `topic:<Topic>` |
+| `proposals.tracking_label`, `metadata_marker` | `roadmap-tracking`, `BE-METADATA` | The tracking issue label and the metadata block fence |
+| `app.id_bot`, `app.automation_bot` | `true`, `true` | One App, `AUTOMATION_BOT_*` repository secrets, numbers items and opens maintenance PRs |
+
+`proposals.py new` writes the skeletons [`roadmaps/TEMPLATE.md`](../../roadmaps/TEMPLATE.md) and
+[`TEMPLATE-ja.md`](../../roadmaps/TEMPLATE-ja.md).
+
+- [`.bagu/metadata/ja.toml`](../../.bagu/metadata/ja.toml) holds the metadata words of the `-ja.md`
+  files. Each topic lists its accepted spellings.
+- `en.toml` names the label of the language switch line.
+- The `proposals` review lens covers roadmap items.
+- The `be-progress-tracker` skill stays Bajutsu's own. The `principles` and `implement-extra`
+  extension files of the roadmap skills call it.
 
 ## The review contract
 
@@ -101,9 +129,15 @@ The `bagu.exclude` setting names each id below, so the kit leaves the Bajutsu fi
 | Manifest id | Bajutsu file | Why the generated file does not fit |
 |---|---|---|
 | `workflow:bagu` | `make lint-bagu` | `make check` in [`ci.yml`](../../.github/workflows/ci.yml) runs the same checks |
+| `workflow:proposal-check` | `make lint-proposals` in `ci.yml`; [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | Its label job would strip the path labels of [`sync_roadmap_topic_labels.py`](../../scripts/sync_roadmap_topic_labels.py) |
 
-The roadmap skills and the `roadmap-*` workflows are Bajutsu's own files. The `bagu.packs` setting
-leaves out the kit's `proposals` pack.
+Bajutsu also keeps the roadmap tools the kit has no counterpart for:
+
+- the dashboard, [`build_roadmap_dashboard.py`](../../scripts/build_roadmap_dashboard.py);
+- the stricter format pins of [`check_roadmap_format.py`](../../scripts/check_roadmap_format.py);
+- the drift re-check, [`roadmap-drift-check.yml`](../../.github/workflows/roadmap-drift-check.yml);
+- the daily [`roadmap-refresh.yml`](../../.github/workflows/roadmap-refresh.yml);
+- `make lint-roadmap` and `make lint-be-refs`.
 
 ## Change a generated file
 
@@ -120,6 +154,7 @@ never rewrites that catalog.
 - [`.bagu/config.toml`](../../.bagu/config.toml)
 - [`.bagu/sync.py`](../../.bagu/sync.py)
 - [`.bagu/lib/review_ledger.py`](../../.bagu/lib/review_ledger.py)
+- [`.bagu/lib/proposals.py`](../../.bagu/lib/proposals.py)
 - [`.bagu/lib/pr_lint.py`](../../.bagu/lib/pr_lint.py)
 - [`.bagu/hooks/`](../../.bagu/hooks/)
 - [`Makefile`](../../Makefile)

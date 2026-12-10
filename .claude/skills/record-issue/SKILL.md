@@ -30,10 +30,7 @@ All GitHub calls use `gh api` (REST).
 
 Does it need a design, a discussion of trade-offs, or changes across several modules? Then it is
 not minor: file nothing, and
-tell the invoker it needs a design discussion first.
-In this repository the design goes to `ideation`, or to `propose-and-build` when it is settled
-enough to write the roadmap item and build it in one PR; an unattended pending draft names the one
-it recommends.
+point the invoker at `propose`, or at `propose-and-build` when the design is already settled.
 Unattended, return it as a pending draft marked as needing a design, not an issue.
 
 Otherwise it is a **bug** (something behaves other than intended) or an **enhancement** (a small,
@@ -43,29 +40,25 @@ bounded improvement). The kind decides the template and the label.
 
 ```bash
 repo=$(gh api repos/{owner}/{repo} --jq .full_name)
-gh api -X GET search/issues -f q="repo:$repo is:issue <keywords>" \
+gh api -X GET search/issues -f q="repo:$repo is:issue -label:roadmap-tracking <keywords>" \
   --jq '.items[] | {number, title, state, labels: [.labels[].name]}'
 ```
 
 Show the invoker every candidate with its number, title, state, and labels.
-Skip every candidate labeled `roadmap-tracking`: the roadmap sync opens and closes those issues on
-its own, so a comment on one lands nowhere. That leaves the roadmap itself to check, in two passes,
-and run both every time:
-
-```bash
-make roadmap-find ARGS="--grep <keyword>"   # id, title, Topic, and status of each match
-grep -ril "<keyword>" roadmaps/              # coverage inside an item's Detailed design
-```
-
-A `-ja.md` hit names the same item as its English sibling. Narrow a keyword that floods (a common
-word matches nearly every item), but never past the finding's own wording; when no faithful keyword
-discriminates, report the grep pass as inconclusive with the keywords tried and their hit counts.
-Both passes cover every status, `Deferred` and `Rejected` included. On a roadmap hit, show the
-invoker the item and ask whether to stop or proceed anyway. Never comment on a `roadmap-tracking`
-issue, and never create a roadmap item from this skill.
+The search skips issues labeled `roadmap-tracking`: they are bot-owned, and a comment
+there lands nowhere. Check the proposals directly instead, in two passes, and run both every time:
+first `proposal-find` with the finding's keywords (it answers with ids, titles, and statuses), then
+`git grep -il '<keyword>' -- roadmaps/` for coverage inside a design body, since a small
+finding is usually covered in a design's details rather than its title. A hit on one proposal in the
+first pass says nothing about another proposal's body. Narrow a
+keyword that floods, but never past the finding's own wording; when no faithful keyword
+discriminates, report the search as inconclusive with the keywords tried and their hit counts.
+Cover every status, deferred and rejected included: a decision against an idea is the last thing to
+re-file.
 
 The invoker makes each choice:
 
+- **A proposal hit:** show it and ask whether to stop or proceed anyway.
 - **An open issue that looks the same:** ask whether to comment on it instead, or proceed.
 - **A closed match:** never route onto it. File a new issue that links it as prior context.
 
@@ -123,6 +116,7 @@ starts design work instead.
 - File or comment without explicit approval.
 - Decide a design question.
 - Comment on a closed issue, or relabel an issue that already carries a kind label.
+- Comment on a `roadmap-tracking` issue, or create a proposal.
 
 ## Extension points
 

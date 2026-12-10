@@ -18,7 +18,7 @@
 
 [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) made Claude Code the
 automated PR reviewer. It gave the reviewer a repo-flavored contract,
-[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md). The contract covers
+[`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md). The contract covers
 three groups of checks:
 
 - the three prime directives;
@@ -251,7 +251,7 @@ Log:
 
 - [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) — the item that
   established Claude Code as the automated PR reviewer and the contract this item hardens.
-- [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) — the file this item
+- [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) — the file this item
   changes.
 - [`pyproject.toml`](../../pyproject.toml) — the `ruff` `select`/`ignore` configuration item 1's
   "review what the gate can't" principle is scoped against.

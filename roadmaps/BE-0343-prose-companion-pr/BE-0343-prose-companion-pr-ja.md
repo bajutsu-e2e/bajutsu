@@ -78,7 +78,7 @@ request が、これを実現します。
 
 ### 自動レビュー側で、言い回しだけの指摘に印を付ける
 
-[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) が名指しするのは、現在、
+[`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) が名指しするのは、現在、
 日本語の文章品質レンズだけです。対になる英語のレンズはありません。ほかには、バイリンガルなドキュメン
 トの同期を見るレンズと、用語の揺れを見るレンズがあります。どちらも、英語の言い回し品質は審査しません。
 
@@ -255,7 +255,7 @@ pull request のタイムラインに companion pull request が説明なく現�
 適用する自動レビューです。
 [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr-ja.md) は、本項目の
 companion branch が再利用する rolling branch の上書き防止ガードであり、本項目が却下する定期
-リフレッシュの代替案でもあります。[`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) と
+リフレッシュの代替案でもあります。[`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) と
 [`refresh.yml`](../../.github/workflows/refresh.yml) は、本項目のジョブが再利用する、自動化 App に
 よる push-and-open-a-pull-request のパターンです。
 [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) は、本項目の動機が

@@ -4,13 +4,14 @@
 
 [bagu]
 version = "0.1.0"
-packs = ["ja"]
+packs = ["ja", "proposals"]
 # The interpreter the Makefile runs every Python tool with.
 python = "uv run python"
 # Each id below keeps a Bajutsu-owned file in place of the generated one; the reason is in
 # docs/contributing/agent-kit.md.
 exclude = [
   "workflow:bagu",
+  "workflow:proposal-check",
 ]
 
 [project]
@@ -50,6 +51,48 @@ ready_reviewers = ["bajutsu-e2e/steering-committee"]
 bug_label = "bug"
 enhancement_label = "enhancement"
 
+[proposals]
+# Roadmap items are Bajutsu Evolution (BE) proposals; roadmaps/AGENTS.md holds the rules.
+dir = "roadmaps"
+prefix = "BE"
+digits = 4
+placeholder = "XXXX"
+statuses = ["Approved", "In progress", "Implemented", "Deferred", "Rejected"]
+closed_statuses = ["Implemented", "Deferred", "Rejected"]
+tracking_label = "roadmap-tracking"
+metadata_marker = "BE-METADATA"
+topic_label_prefix = "topic:"
+allow_manual = false
+# The order of scripts/build_roadmap_index.py TOPICS, which the dashboard and the PR topic labeler
+# key on.
+topics = [
+  "Platform support",
+  "Driver & backend architecture",
+  "Device-cloud execution",
+  "Scenario authoring features",
+  "Verification & coverage",
+  "Authoring experience",
+  "Record (action capture)",
+  "Autonomous crawl",
+  "codegen coverage",
+  "Self-healing triage",
+  "doctor / onboarding",
+  "Integration & automation",
+  "Integration with external services",
+  "AI provider configuration",
+  "AI usage and cost observability",
+  "Surfacing CLI features in the serve Web UI",
+  "Hosting the web UI",
+  "Configuration sourcing",
+  "Security hardening",
+  "Dogfood fixtures (demo apps)",
+  "Dogfood fixtures (web UI)",
+  "Contributor workflow",
+  "CI / build infrastructure",
+  "Codebase quality & technical debt",
+  "Miscellaneous / on hold",
+]
+
 [languages]
 primary = "en"
 mirrors = ["ja"]
@@ -69,13 +112,15 @@ prose_lint_command = "make lint-prose"
 model = "opus"
 # A Claude Code subscription token when set, else Amazon Bedrock over OIDC.
 provider = "auto"
-lenses = ["security", "design", "tests", "comments", "prose-en", "prose-ja"]
+lenses = ["security", "design", "tests", "comments", "prose-en", "prose-ja", "proposals"]
 # The marker the review's status comments already carry on open pull requests.
 ledger_namespace = "bajutsu-claude-review"
 allowed_bots = ["bajutsu-automation-bot", "Copilot"]
 
 [app]
 # One App serves both roles here; its secrets are repository secrets, not Environment secrets.
+id_bot = true
+automation_bot = true
 environment = ""
 id_bot_secret_prefix = "AUTOMATION_BOT"
 automation_bot_secret_prefix = "AUTOMATION_BOT"

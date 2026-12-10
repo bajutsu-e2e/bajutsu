@@ -1,7 +1,7 @@
 """Shared ``gh`` CLI subprocess wrapper (BE-0149).
 
-Every roadmap script that talks to GitHub (``sync_roadmap_tracking_issues.py``,
-``check_stale_roadmap_prs.py``) shelled out to ``gh`` via its own private helper; this is the one
+Every script that talks to GitHub through ``gh`` (``check_stale_roadmap_prs.py``,
+``refresh_pr.py``) shares this helper; this is the one
 place that invocation lives, so a fix (retry, error formatting) lands once instead of drifting
 across copies — the same reasoning that justified ``scripts/roadmap_ids.py``.
 """

@@ -145,5 +145,5 @@ PR の文脈が要る部分は、強制ではなく任意のままにします�
   preflight / BE-ID のレシピ。
 - [`Makefile`](../../Makefile)、[`scripts/`](../../scripts/)：ターゲットとスクリプトの置き場所。
   拡張する既存の、実行できるガードレール。
-- [`ideation`](../../.claude/skills/ideation/) と [`implement-be`](../../.claude/skills/implement-be/)
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/) と [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/)
   の skill：A が形式化し、コマンドを呼ぶように書き直す手順。

@@ -1,13 +1,13 @@
 ---
 name: be-progress-tracker
 model: haiku
-description: Create or update a per-BE-item status Artifact (overview, implementation progress, work log). Called by ideation, implement-be, or propose-and-build at their own step boundaries — not run standalone.
+description: Create or update a per-BE-item status Artifact (overview, implementation progress, work log). Called by propose, implement-proposal, or propose-and-build at their own step boundaries — not run standalone.
 ---
 
 # BE progress tracker
 
 Maintain one glanceable, continuously updated status page per BE item while another BE workflow
-(`ideation`, `implement-be`, `propose-and-build`, or a future one) does the real work. This skill
+(`propose`, `implement-proposal`, `propose-and-build`, or a future one) does the real work. This skill
 only records and displays; it never authors code, proposals, roadmap files, or PR content, and it
 never decides anything the calling workflow hasn't already decided itself.
 
@@ -32,8 +32,8 @@ workflow hands it, at each checkpoint:
   exists — omitted before allocation, since the file (and its slug) don't exist yet;
 - the handle of the page an earlier checkpoint already created for this id, when there is one, so
   this call updates that page instead of starting a second one;
-- when a step's own plan has been broken into more than one unit (e.g. `implement-be`'s step 5
-  plan) — the full ordered list of unit titles, copied verbatim from the plan, on *every*
+- when a step's own plan has been broken into more than one unit (e.g. the plan of
+  `implement-proposal`'s *Plan, then confirm* section) — the full ordered list of unit titles, copied verbatim from the plan, on *every*
   unit-level checkpoint for that step, not just the first (a skipped or failed early checkpoint
   must not cost the expansion permanently); which unit this checkpoint reports as just finished; and,
   when another unit follows it in the plan, which one that is, now starting — the tracker never
@@ -87,7 +87,7 @@ Field rules, all mandatory:
     text itself — never a judgment call: `done` when `Status` is exactly `Implemented`, `progress`
     when it is exactly `In progress`, `neutral` for every other value (`Approved`,
     `Approved (pre-allocation)`, `Deferred`, `Rejected`).
-  - `Workflow` — the name of the workflow making *this* call (`implement-be`, `ideation`, …), not
+  - `Workflow` — the name of the workflow making *this* call (`implement-proposal`, `propose`, …), not
     the skill that ends up shipping the item — this field changes mid-page when
     `propose-and-build` hands off between the two.
   - `{timestamp}` — always `YYYY-MM-DD HH:MM UTC`, from `date -u +"%Y-%m-%d %H:%M UTC"`. Never a
@@ -96,15 +96,15 @@ Field rules, all mandatory:
   workflow's draft) each call; it is a snapshot, not an append log. Read from
   `roadmaps/BE-NNNN-<slug>/BE-NNNN-<slug>.md` once it exists; before allocation, read from
   whatever draft the calling workflow has produced so far.
-- **Progress** — one `<li>` per step of the calling workflow's own step list (e.g. `implement-be`'s
-  numbered steps, or `ideation`'s), numbered to match that list, with the step's title copied
+- **Progress** — one `<li>` per step of the calling workflow's own step list (e.g. the `###` sections
+  under `implement-proposal`'s *Workflow*, or `propose`'s), numbered in that order, with the step's title copied
   verbatim — never paraphrased or shortened. Exactly three line shapes, no other suffix, class, or
   annotation is ever added:
   - done: `<li class="done"><span class="mark">✓</span> {n}. {title}</li>`
   - in progress: `<li class="active"><span class="mark">▶</span> {n}. {title} — in progress</li>`
   - pending: `<li class="pending"><span class="mark">○</span> {n}. {title}</li>`
-- **A step whose plan comes out as more than one unit** — `implement-be`'s step 6, once step 5's
-  plan is confirmed — replaces that single step line with one line per unit, dot-numbered `{n}.{u}`
+- **A step whose plan comes out as more than one unit** — `implement-proposal`'s *Implement* section (step 6),
+  once the plan is confirmed — replaces that single step line with one line per unit, dot-numbered `{n}.{u}`
   in the plan's own order (`6.1`, `6.2`, `6.3`, …), each using the same three shapes above with the
   unit's own title copied verbatim from the plan in place of `{title}`. A unit's line takes `done`
   only when the caller reports that unit as just finished, and `active` only when the caller reports
@@ -185,7 +185,7 @@ allocated id — and never again.
 
 - [`references/template.html`](references/template.html) — the Artifact template, copied verbatim
   every call; see "The template" above.
-- [`implement-be`](../../../.apm/skills/implement-be/SKILL.md), [`ideation`](../../../.apm/skills/ideation/SKILL.md),
+- [`implement-proposal`](../../../.apm/skills/implement-proposal/SKILL.md), [`propose`](../../../.apm/skills/propose/SKILL.md),
   [`propose-and-build`](../../../.apm/skills/propose-and-build/SKILL.md) — the workflows that call this one at
   their own step boundaries; `propose-and-build` inherits the checkpoints of the two it delegates
   to rather than defining its own.

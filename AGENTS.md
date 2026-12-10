@@ -146,7 +146,7 @@ tool loading a directory's `AGENTS.md` on its own.
 | Create or change a roadmap (BE) item | [`roadmaps/AGENTS.md`](roadmaps/AGENTS.md) |
 | Create or change an agent skill | [`.apm/AGENTS.md`](.apm/AGENTS.md) |
 | Change a bagu-generated file, `.bagu/config.toml`, or `.bagu/ext/` | [`docs/contributing/agent-kit.md`](docs/contributing/agent-kit.md) |
-| Implement a BE item or fix an issue end to end | the [`implement-be`](.apm/skills/implement-be/SKILL.md) or [`fix-issue`](.apm/skills/fix-issue/SKILL.md) skill |
+| Implement a BE item or fix an issue end to end | the [`implement-proposal`](.apm/skills/implement-proposal/SKILL.md) or [`fix-issue`](.apm/skills/fix-issue/SKILL.md) skill |
 | Change the code and need the layers, contracts, or where a change starts | [`docs/internals/architecture.md`](docs/internals/architecture.md) |
 | Change the runner, a step, an assertion, or a wait | [`docs/internals/run-pipeline.md`](docs/internals/run-pipeline.md) |
 | Change a driver or a backend | [`docs/internals/drivers.md`](docs/internals/drivers.md) |
@@ -169,6 +169,9 @@ This repository follows the bagu development style. The rules below are generate
   `record-issue` skill instead of fixing it in passing.
 - **Commit subjects are conventional:** `type(scope): summary`, with `type` one of
   feat, fix, docs, refactor, test, chore, ci, perf.
+- **Features that need a design start as a proposal** under `roadmaps/`, written with the
+  `propose` skill and the placeholder id `BE-XXXX`. The real id is allocated
+  when the proposal merges. Read `roadmaps/AGENTS.md` before you touch a proposal.
 - **AI writes and investigates; it never decides pass or fail.** The gate and CI decide.
 
 ### Skills
@@ -176,6 +179,10 @@ This repository follows the bagu development style. The rules below are generate
 | When you are about to | Use |
 |---|---|
 | Ship a plain issue (bug or small improvement) | `fix-issue` |
+| Turn an idea into a proposal | `propose` |
+| Implement a numbered proposal end to end | `implement-proposal` |
+| Write a small proposal and build it in one PR | `propose-and-build` |
+| Find proposals by status, topic, or keyword | `proposal-find` |
 | Pick the next task | `task-select` |
 | Follow up a PR until CI is green and review is quiet | `pr-followup` |
 | Classify a failing CI check | `investigate-ci-failure` |
@@ -186,9 +193,5 @@ This repository follows the bagu development style. The rules below are generate
 | Hand a cloud session off to a local one | `local-fit` |
 | Fetch, rebase, or prepare a worktree | `git-sync` |
 | Remove merged worktrees and branches | `cleanup` |
-| Implement a numbered roadmap (BE) item end to end | `implement-be` |
-| Turn a feature idea into a roadmap proposal | `ideation` |
-| Write a small roadmap item and build it in one PR | `propose-and-build` |
-| Find roadmap items by status, topic, or keyword | `roadmap-filter` |
 | Rank flaky scenarios in a run history | `investigate-scenario-flakiness` |
 <!-- bagu:end -->

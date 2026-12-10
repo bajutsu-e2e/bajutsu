@@ -62,8 +62,8 @@ green on both PRs the whole time, because the placeholder exemption left nothing
 Both PRs merged on 2026-07-03 still carrying the old template.
 
 The merge-time allocator then renamed `BE-0149` to [`BE-0137`](../BE-0137-serve-codegen/BE-0137-serve-codegen.md) and [`BE-0138`](../BE-0138-serve-lint/BE-0138-serve-lint.md) and rebuilt the index. The
-allocator is [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py), run by
-[`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml). The rename was purely mechanical, with no
+allocator is [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py), run by
+[`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml). The rename was purely mechanical, with no
 format validation of its own. [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)'s own design notes that the re-triggered `roadmap-id` run
 "finds no placeholders and exits as a no-op," so it never re-invokes the format check.
 
@@ -94,7 +94,7 @@ The pattern `^BE-(\d{4})-` is not a single check. It is hardcoded independently 
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py). It already carries three
   separate copies (`NUMBERED_DIR_RE`, `ITEM_DIR_RE`, `TITLE_RE`), and they already disagree: today
   only `ITEM_DIR_RE` accepts `XXXX`.
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py).
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py).
 - `scripts/promote_roadmap_items.py`.
 
 Patching `test_roadmap_format.py` alone would leave the other three to keep drifting independently.
@@ -173,7 +173,7 @@ hand" (as PR #568 did) into "review and merge one generated PR."
 ### 3. Make the merge-time allocator self-validate before landing on `main`
 
 `.github/workflows/roadmap-id.yml` already runs a guard between the renumber commit and the push:
-[`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py). The guard caps the commit's
+[`scripts/check_renumber_diff.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/check_renumber_diff.py). The guard caps the commit's
 blast radius to `roadmaps/**` ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)).
 
 Extend that guard rather than adding a second, parallel one. The extended guard also calls the

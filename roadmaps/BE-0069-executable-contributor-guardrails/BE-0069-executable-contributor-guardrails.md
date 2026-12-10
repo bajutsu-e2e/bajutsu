@@ -146,6 +146,6 @@ Each phase is a small, independent PR, following the parallel-work model of [BE-
   recipes C and A convert.
 - [`Makefile`](../../Makefile), [`scripts/`](../../scripts/) — where the targets and scripts
   land; the existing executable guardrails they extend.
-- The [`ideation`](../../.claude/skills/ideation/) and
-  [`implement-be`](../../.claude/skills/implement-be/) skills — the procedures A formalizes, which
+- The [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/) and
+  [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/) skills — the procedures A formalizes, which
   are rewritten to call the commands.

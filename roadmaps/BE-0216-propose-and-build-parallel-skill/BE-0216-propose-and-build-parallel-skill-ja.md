@@ -16,8 +16,8 @@
 ## はじめに
 
 Bajutsu のロードマップワークフローは、意図的に二段階に分かれています。
-[`ideation`](../../.claude/skills/ideation/SKILL.md) スキルは BE（Bajutsu Evolution）項目の提案を
-**執筆**し、ロードマップのファイルで手を止めます。[`implement-be`](../../.claude/skills/implement-be/SKILL.md)
+[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) スキルは BE（Bajutsu Evolution）項目の提案を
+**執筆**し、ロードマップのファイルで手を止めます。[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md)
 スキルは、番号の付いた既存の項目をその ID から**出荷**します。この二つは、構造上かならず直列になります。
 恒久的な `BE-NNNN` の ID は、提案 PR が `main` にマージされた**後**に初めて採番されるからです
 （[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）。
@@ -69,7 +69,7 @@ ideation の段階ですでに払っています。プライムディレクテ�
   含む場合だけです。`claude/<topic>` のようなブランチは、ID を含みません。素の scoped タイトルは、
   あらゆる提案 PR と同じく、ここでも正しい形です。
 
-第二に、採番スクリプト（[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)）は、
+第二に、採番スクリプト（[`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)）は、
 `BE-XXXX` → `BE-NNNN` の書き換えを**項目自身のディレクトリの中だけ**で行います。リポジトリ全体は
 走査しません。したがって、マージ時採番がこのフローに課す制約は一つです。`BE-XXXX` のプレースホルダが、
 項目自身のファイル以外のどこにも現れてはなりません。実装コード、テスト、コメント、別の場所のドキュメントに
@@ -260,9 +260,9 @@ SKILL.md が符号化する ID を閉じ込める不変条件に帰着します�
 
 ## 参考
 
-- [`ideation`](../../.claude/skills/ideation/SKILL.md)：フェーズ A で合成する上流のスキル（執筆のみで、
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md)：フェーズ A で合成する上流のスキル（執筆のみで、
   実装は決して行わない）
-- [`implement-be`](../../.claude/skills/implement-be/SKILL.md)：フェーズ B（ステップ 3〜9）で合成する
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md)：フェーズ B（ステップ 3〜9）で合成する
   スキル。番号付き項目を出荷する決定的な対応物
 - [BE-0089 — Merge-time BE-ID allocation on main](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)：
   1 つの PR が満たす制約。本物の ID は PR がマージされてから初めて存在し、採番の書き換えが項目自身の
@@ -274,7 +274,7 @@ SKILL.md が符号化する ID を閉じ込める不変条件に帰着します�
   自己アサインを先送りする
 - [BE-0103 — Right-size the model and reasoning effort per development task](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering-ja.md)：
   SKILL.md のフロントマターが持つ既定の `model:`
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)：項目自身のディレクトリだけを
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)：項目自身のディレクトリだけを
   書き換えるその範囲が、ID を閉じ込める不変条件の根拠になる採番スクリプト
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py) · [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)：
   BE 作成ブランチを素の scoped タイトルに保つ CI チェック。ブランチが本物の ID を含む場合にだけ働き、

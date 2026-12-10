@@ -25,7 +25,7 @@ Form: `[BE-NNNN] type(scope): summary`.
 | summary | Imperative, one line, no trailing full stop |
 | `[BE-NNNN] ` | Present only when the branch name carries `be-NNNN`, as in `claude/be-NNNN-<slug>` (the PR implements a numbered item, [`be_id_from_ref`](../../scripts/lint_pr.py)) |
 
-- A PR that creates a roadmap item has no prefix: CI allocates its id after merge ([`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)).
+- A PR that creates a roadmap item has no prefix: CI allocates its id after merge ([`proposal-id.yml`](../../.github/workflows/proposal-id.yml)).
 - [`pr-title.yml`](../../.github/workflows/pr-title.yml) runs the kit's [`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only` on open, edit, reopen, and push. The `[pr]` settings in [`.bagu/config.toml`](../../.bagu/config.toml) hold its rules.
 - It fails a title that is not a scoped conventional subject.
 - It fails a missing or mismatched `[BE-NNNN]` prefix on a `be-NNNN` branch. The branch names the id.
@@ -52,8 +52,8 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 
 | Work | Opened by | State |
 |---|---|---|
-| Roadmap proposal (`ideation`, proposal phase of `propose-and-build`) | The human; the agent only pushes | Ready for review |
-| Implementation (`implement-be`, `fix-issue`) | The agent, right after the gate passes | Draft |
+| Roadmap proposal (`propose`, proposal phase of `propose-and-build`) | The human; the agent only pushes | Ready for review |
+| Implementation (`implement-proposal`, `fix-issue`) | The agent, right after the gate passes | Draft |
 | Documentation or prose only | The agent, when asked | Ready for review, with `--reviewer bajutsu-e2e/steering-committee` |
 | Anything else | The human, unless asked | Draft |
 
@@ -110,9 +110,9 @@ Right-sizing is advisory and never touches the gate. Each skill sets its default
 
 | Tier | Model | Effort | Work |
 |---|---|---|---|
-| Heavy | `opus` | high | `implement-be`, `fix-issue`, `propose-and-build`, refactors, design, debugging a failing gate |
-| Medium | `sonnet` | moderate | `ideation`, `pr-followup`, `record-issue`, prose writing and review |
-| Light | `haiku` | low | `roadmap-filter`, `git-sync`, `cleanup`, status flips, link fixes, mechanical renames |
+| Heavy | `opus` | high | `implement-proposal`, `fix-issue`, `propose-and-build`, refactors, design, debugging a failing gate |
+| Medium | `sonnet` | moderate | `propose`, `pr-followup`, `record-issue`, prose writing and review |
+| Light | `haiku` | low | `proposal-find`, `git-sync`, `cleanup`, status flips, link fixes, mechanical renames |
 
 ## References
 

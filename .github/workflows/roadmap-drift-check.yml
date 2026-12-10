@@ -9,7 +9,7 @@
 # nothing is pushed to the PR's own branch, so it can never dismiss a stale approval, BE-0089), and on
 # drift opens a small, separate fix PR whose base is the stale branch.
 #
-# Opening that fix PR needs the same bypass App identity `roadmap-id.yml` uses: a PR created with the
+# Opening that fix PR needs the same bypass App identity `proposal-id.yml` uses: a PR created with the
 # default `GITHUB_TOKEN` doesn't trigger other workflows (so the fix PR's own `check` CI would never
 # run), while the App's installation token doesn't carry that restriction. Until the App secrets exist
 # the job is a green no-op, matching BE-0089's "no red window while provisioning" contract.
@@ -44,7 +44,7 @@ jobs:
           APP_ID: ${{ secrets.AUTOMATION_BOT_APP_ID }}
           APP_KEY: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
         run: |
-          # Enable only when BOTH the App id and its private key are present, matching roadmap-id.yml
+          # Enable only when BOTH the App id and its private key are present, matching proposal-id.yml
           # (BE-0089): a half-configured App must stay dormant rather than run and fail.
           if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"

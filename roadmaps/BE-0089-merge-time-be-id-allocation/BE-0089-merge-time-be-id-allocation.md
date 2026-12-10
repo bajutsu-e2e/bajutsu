@@ -16,7 +16,7 @@
 ## Introduction
 
 A roadmap item's permanent `BE-NNNN` id is assigned the moment its pull request opens. The
-[`roadmap-id`](../../.github/workflows/roadmap-id.yml) workflow runs on `pull_request` and allocates
+[`roadmap-id`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) workflow runs on `pull_request` and allocates
 the next free number. The workflow claims the number atomically as a `refs/be-claims/*` ref, pushes
 the rename back onto the branch, and rewrites the `BE-XXXX` in the PR title to the allocated id.
 [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)
@@ -85,7 +85,7 @@ collapses from "approval, then auto-merge, then rename" to a single "push to `ma
 
 ## Detailed design
 
-The allocation logic ([`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py))
+The allocation logic ([`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py))
 is reused **unchanged**: it already finds every `BE-XXXX-<slug>/` placeholder in the working tree,
 allocates `max(used) + 1` per item (sorted by slug for determinism), `git mv`s the directory and
 files, rewrites the in-file token, and fixes the index rows. What changes is *where* and *when* it
@@ -314,10 +314,10 @@ and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.m
   — the item this extends; its *Alternatives considered* records the "assign id at merge time" option
   this realizes, and its hardening (atomic claims, repair, claims-gc) was later retired once this
   model proved out (see its *Progress*).
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) (the trigger this
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) (the trigger this
   moves from `pull_request` to `push: main`). The `roadmap-id-repair` and `roadmap-claims-gc`
   workflows were in scope too and have since been removed.
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) (reused unchanged),
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) (reused unchanged),
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
   `scripts/promote_roadmap_items.py` — the three tools
   that all skip a `BE-XXXX` directory, which is what keeps `main` green during the transient window.

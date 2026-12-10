@@ -22,6 +22,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
 | `lint-js` | `node --check` over `bajutsu/templates/serve.*.mjs`; skips when Node is absent |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
+| `lint-proposals` | Roadmap items match the bagu proposal format (`proposals.py check`); on a PR, also that no item was numbered by hand ([roadmap items](roadmap-items.md)) |
 | `lint-be-refs` | Every roadmap id (`BE-NNNN`) in hand-written Markdown outside `docs/` is a link; `ARGS="--fix"` links the bare ones ([`lint_be_refs.py`](../../scripts/lint_be_refs.py)) |
 | `lint-skills` | [`scripts/audit_skills.py`](../../scripts/audit_skills.py), Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
 | `lint-bagu` | Each file the bagu kit generates matches its template and settings, and each skill source is free of invisible Unicode with a well-formed frontmatter ([agent kit](agent-kit.md)) |
@@ -40,7 +41,7 @@ Steps outside `make check`:
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
 | `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
-| `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`roadmap_query.py`](../../scripts/roadmap_query.py)) |
+| `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
 
 ## Never push red
@@ -97,8 +98,8 @@ blocking.
 | [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory AI review (job `ai review`), never required |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |
-| [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) | Push to `main` on `roadmaps/**` | Allocates ids ([roadmap items](roadmap-items.md)) |
-| [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues |
+| [`proposal-id.yml`](../../.github/workflows/proposal-id.yml) | Push to `main` on `roadmaps/**`, dispatch | Allocates ids ([roadmap items](roadmap-items.md)) |
+| [`proposal-issues.yml`](../../.github/workflows/proposal-issues.yml) | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues and their topic labels |
 | [`roadmap-drift-check.yml`](../../.github/workflows/roadmap-drift-check.yml), [`roadmap-refresh.yml`](../../.github/workflows/roadmap-refresh.yml), [`docs-refresh.yml`](../../.github/workflows/docs-refresh.yml), [`refresh.yml`](../../.github/workflows/refresh.yml) | Schedule, push on its scripts, dispatch, or `workflow_call` | Maintenance automation |
 | [`docs.yml`](../../.github/workflows/docs.yml) | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
 | [`runner-release.yml`](../../.github/workflows/runner-release.yml) | Push to `main` on runner paths, dispatch | Publishes the bundled runners |

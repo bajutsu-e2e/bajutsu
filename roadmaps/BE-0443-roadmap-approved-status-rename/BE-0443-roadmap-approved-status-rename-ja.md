@@ -74,7 +74,7 @@
 状態に付け替える新しい名前であって、軸そのものを変えるものではありません。
 
 新規に作成した直後の、レビューを受ける前の項目も、この原則どおり `状態` は `Approved` になります。
-`roadmap-filter`（[`scripts/roadmap_query.py`](../../scripts/roadmap_query.py)）は、ローカルの
+`roadmap-filter`（[`scripts/roadmap_query.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/roadmap_query.py)）は、ローカルの
 ブランチ上の `BE-0443` プレースホルダーも番号付きの項目と同じように読むため、未レビューの提案に
 取り組んでいるセッションは、レビュー前にこの値を目にすることがあります。これは新しい問題では
 ありません。本項目が実装される前は、スキャフォールドの従来のデフォルト値である `Proposal` も、
@@ -90,7 +90,7 @@
 ドキュメント更新の対象に含みます。加えて、`Proposal` の実装に着手した瞬間を「受理」と呼んでいる
 いくつかの箇所も対象に含みます。
 
-- [`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md)
+- [`.apm/skills/implement-be/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)
 - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md)
 - [`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md)
 
@@ -107,9 +107,9 @@
 | [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py) | `STATUS_PAIR` の `"Proposal": "提案"` を `"Approved": "承認済み"` に改称します。`ORDER_EN` / `REQUIRED_EN` / `REQUIRED_JA` はメタデータ表の別枠フィールド名を指しており、変更しません。 |
 | [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) | `STATUS_TO_BUCKET` の `"Proposal": "Proposals"` を `"Approved": "Approved"` に、`BUCKETS` タプルの `("Proposals", "proposals")` を `("Approved", "approved")` に改称します。`Proposals` バケットに言及しているモジュール docstring と `STATUS_TO_BUCKET` のコメントも更新します。 |
 | [`scripts/build_roadmap_dashboard.py`](../../scripts/build_roadmap_dashboard.py) | `BUCKET_COLOR` のキーと `BUCKET_LABEL` の `"Proposals": "Proposal"` エントリ（キーとバッジ表示値の両方）を `"Approved"` に改称します。色 `#534AB7` は維持します。「indigo as proposed」というコメント、`OPEN_BUCKETS=['Proposals', 'In progress']`、CLI ヘルプ文言を兼ねるモジュール docstring、ページ自身の公開される導入文（`_INTRO`）にある `Proposal` への2箇所の言及も更新します。 |
-| [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) | `OPEN_STATUSES = frozenset({"Proposal", "In progress"})` を `frozenset({"Approved", "In progress"})` に改称し、docstring とコメント中の `Proposal` 言及も更新します。 |
-| [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) | `--status` のデフォルト値 `"Proposal"` を `"Approved"` に、`--status` のヘルプ文言と docstring の使用例 `[STATUS=Proposal]` も更新します。 |
-| [`scripts/roadmap_query.py`](../../scripts/roadmap_query.py) | 改称するリテラルはありません。`VALID_STATUSES` は `STATUS_TO_BUCKET` から導出されるため、インデックス側の変更に自動的に追随します。`Proposal` を例示している2箇所の docstring 使用例だけを更新します。 |
+| [`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py) | `OPEN_STATUSES = frozenset({"Proposal", "In progress"})` を `frozenset({"Approved", "In progress"})` に改称し、docstring とコメント中の `Proposal` 言及も更新します。 |
+| [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py) | `--status` のデフォルト値 `"Proposal"` を `"Approved"` に、`--status` のヘルプ文言と docstring の使用例 `[STATUS=Proposal]` も更新します。 |
+| [`scripts/roadmap_query.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/roadmap_query.py) | 改称するリテラルはありません。`VALID_STATUSES` は `STATUS_TO_BUCKET` から導出されるため、インデックス側の変更に自動的に追随します。`Proposal` を例示している2箇所の docstring 使用例だけを更新します。 |
 | [`scripts/sync_roadmap_topic_labels.py`](../../scripts/sync_roadmap_topic_labels.py) | `SHIPPED_STATUS = "Implemented"` に添えたコメントにある `Proposal` への言及を更新します。値自体は `"Implemented"` のまま変更しません。 |
 
 ### CI ワークフロー
@@ -123,8 +123,8 @@ L98 の `::notice::` 文言、
 L12 と
 L59-60 のコメント中にある
 列挙値としての言及だけです。
-[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) の
-[L4](../../.github/workflows/roadmap-tracking-issues.yml#L4) にあるコメント「Status `Proposal` /
+[`roadmap-tracking-issues.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml) の
+[L4](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml#L4) にあるコメント「Status `Proposal` /
 `In progress`」と、[`.github/roadmap-refresh-prompt.md`](../../.github/roadmap-refresh-prompt.md)
 にある `状態` 遷移の説明も、同じ扱いで改称します。
 
@@ -179,7 +179,7 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
 同じ表の `In progress` 行は「accepted, actively being built」（受理済み、実装中）と読めますが、
 受理は1行前の `Approved` の時点ですでに完了しているため、いまや冗長な「accepted,」を落とし、
 「actively being built」とします。同じ修正は、実装への**着手**を受理の瞬間と呼んでいる他の箇所
-すべてに及びます。[`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md)
+すべてに及びます。[`.apm/skills/implement-be/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)
 （手順1に「implementing it accepts it」という一文があります）、`docs/roadmap-workflow.md` と
 その日本語版、`docs/contributor-workflow-tutorial.md` とその日本語版です。いずれも
 「`Approved` の項目を実装することは、それに**着手する**ことだ」という趣旨の言い回しに変わります。

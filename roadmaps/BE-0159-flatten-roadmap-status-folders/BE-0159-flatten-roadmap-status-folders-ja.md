@@ -38,7 +38,7 @@
 
 ### 既存の修復が届かない、現在進行形の具体的なバグ
 
-[`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）は、未完了の項目ごとに GitHub のトラッキング Issue を開きます。本文には、その項目のファイルへのリンクを埋め込みます。
+[`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py)（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）は、未完了の項目ごとに GitHub のトラッキング Issue を開きます。本文には、その項目のファイルへのリンクを埋め込みます。
 
 ```python
 href = f"{REPO_BLOB_ROOT}/roadmaps/{item.category}/{stem}/{stem}.md"
@@ -178,10 +178,10 @@ href = f"{REPO_BLOB_ROOT}/roadmaps/{item.category}/{stem}/{stem}.md"
   `scripts/check_roadmap_format.py` です。
 - [BE-0154：roadmap-promote をベース SHA から実行する](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md)：
   本項目が廃止するスクリプトを対象にした提案です。本項目が着地した段階で見直すか終了するべきです。
-- [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)、
+- [`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py)、
   `scripts/promote_roadmap_items.py`、
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、
-  [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)、
-  [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py)、
+  [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)、
+  [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py)、
   [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py)、
   [`scripts/roadmap_ids.py`](../../scripts/roadmap_ids.py)：本項目が触れるツール群です。

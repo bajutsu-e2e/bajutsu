@@ -31,7 +31,17 @@ Then explain it to the user: the number and title, the problem in your own words
 ownership, so read it before you write anything. Find your own login with
 `gh api user --jq .login`.
 
-The work is a GitHub issue, claimed on the issue itself.
+- **A proposal** is claimed through its tracking issue: the open issue labeled
+  `roadmap-tracking` whose title carries the proposal id.
+
+  ```bash
+  gh api "repos/{owner}/{repo}/issues?labels=roadmap-tracking&state=open&per_page=100" \
+    --paginate --jq '.[] | select(.title | contains("<proposal-id>")) | {number, assignees: [.assignees[].login]}'
+  ```
+
+  When no tracking issue exists yet (its sync lags the default branch, or the proposal is new),
+  note that and continue.
+- **A plain issue** is claimed on the issue itself.
 
 Read the issue (`gh api repos/{owner}/{repo}/issues/<N> --jq '{state, assignees: [.assignees[].login]}'`),
 then:
@@ -65,10 +75,8 @@ This skill ships fixes that need no design decision. Hold the fix against a shor
 When it misses the bar, stop and hand the work back:
 
 - Tell the user which part of the bar the fix misses, and why.
-- Say the issue needs a design before anyone builds it.
-- Point at the skill that fits instead: `ideation` when the design still needs shaping, or
-  `propose-and-build` when the design is settled enough to write the roadmap item and build it in
-  one PR.
+- Point at `propose` when the design still needs shaping, or at `propose-and-build` when it is
+  settled enough to write and build in one PR.
 - Release the claim, so an escalated issue does not stay marked as in flight.
 
 This valve stays open through planning and self-review: escalate whenever the fix's true shape
@@ -77,6 +85,8 @@ shows, including when the self-review finds that the fix needs a design change.
 ### 4. Set up the workspace
 
 Name the topic `fix-issue-<N>-<slug>`.
+Keep anything shaped like a proposal id out of it: the PR title check reads an id from the branch
+name and would then demand a matching title prefix this fix has no id to supply.
 
 **Work on a topic branch in its own worktree.** Never edit the default branch
 (`main`) or a checkout another session may be using.
@@ -146,6 +156,7 @@ behavior's own vocabulary (the flag, the field, the error text) to find every pa
 something false.
 When a page you change has a translated mirror (`<name>-ja.md`), update the
 mirror in the same change.
+The fix carries no proposal: touch no file under `roadmaps/` and change no status.
 
 ### 8. Self-review
 
@@ -238,13 +249,6 @@ The body carries `Closes #<N>`, so merging the PR closes the issue.
 A fix that touches only documentation opens Ready for review, as the procedure says; any other fix
 opens as a draft.
 
-The fix carries no roadmap item, so:
-
-- Touch no file under `roadmaps/`, and change no `Status`.
-- The title is a plain scoped subject with no `[BE-NNNN]` prefix. The title check reads a roadmap
-  id from the branch name, so a `be-NNNN` segment in the topic would demand a prefix this fix has
-  no id to supply: keep `be-` out of the topic name from step 4 on.
-- `Closes #<N>` closes the loop here, in place of the `Implementing PR` row a roadmap item records.
 
 ### 11. Follow up
 

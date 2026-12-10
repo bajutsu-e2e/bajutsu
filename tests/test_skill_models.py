@@ -99,7 +99,7 @@ def test_tiered_skills_declare_a_model() -> None:
     deployment share a directory name, so one flat set would let either side satisfy the other and
     hide a one-sided loss — dropping ``model:`` from a source while its deployment still carries it.
     """
-    tiered = {"fix-issue", "implement-be", "ideation", "japanese-document-writing"}
+    tiered = {"fix-issue", "implement-proposal", "propose", "japanese-document-writing"}
     for tree in (SKILLS, SOURCES):
         declared = {
             md.parent.name

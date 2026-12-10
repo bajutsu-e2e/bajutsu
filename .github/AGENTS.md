@@ -9,11 +9,8 @@ Read this before you open, update, or reply on a pull request in Bajutsu.
    pass.
 2. Search the GitHub Issues for a match. Write `Closes #N` only when the PR resolves the issue,
    and `Refs #N` otherwise.
+   Never close a proposal's tracking issue while the proposal stays open.
 3. Fill `.github/PULL_REQUEST_TEMPLATE.md`. Never write a free-form body.
-4. For roadmap (BE) work, write `Closes #N` only when the PR also moves the item to `Implemented`.
-   Never close an item's `roadmap-tracking` issue while the item stays open.
-5. A BE proposal PR (`ideation`, or the proposal phase of `propose-and-build`) is opened by the
-   human, Ready for review; you only push. An `implement-be` PR opens as a Draft, like `fix-issue`.
 
 ## Title and body
 
@@ -23,16 +20,16 @@ Read this before you open, update, or reply on a pull request in Bajutsu.
 - Every type needs a scope except docs.
 - Prefix `[BE-0001] ` when the PR implements a numbered item. CI requires the prefix
   when the branch name encodes the id (`claude/<id>-<slug>`, lowercase is fine).
-- A PR that creates a BE item carries no `[BE-NNNN]` prefix: its id is allocated after the merge.
-- Link a PR and its BE item both ways. The item's `Implementing PR` row lists every delivering PR,
-  updated in the same change.
+- A PR that creates a proposal carries no id prefix: the id is allocated after the merge.
+- Link a PR and its proposal both ways, in the same change.
 - Body: lead with `## Summary`, follow the template, and close with the gate's result.
 
 ## Who opens it, and in which state
 
 | Work | Opened by | State |
 |---|---|---|
-| Implementation (`fix-issue`) | you, right after the gate passes | Draft |
+| A proposal | the human; you only push | Ready for review |
+| Implementation (`implement-proposal`, `fix-issue`) | you, right after the gate passes | Draft |
 | Documentation or prose only | you, when asked | Ready for review, requesting bajutsu-e2e/steering-committee |
 | Anything else | the human, unless asked | Draft |
 

@@ -142,3 +142,14 @@ def test_rejected_item_with_a_reason_banner_passes(tmp_path: Path) -> None:
     )
     _write_item(tmp_path, "BE-0042", "a-thing", en=en, ja=ja)
     assert format_problems(tmp_path) == []
+
+
+def test_a_percent_encoded_tracking_link_passes(tmp_path: Path) -> None:
+    # `proposals.py new` writes the search query percent-encoded; it names the same search.
+    plus = "is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+%22BE-XXXX%22"
+    encoded = "is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22"
+    en = _valid_en("BE-XXXX", "a-thing").replace('+"BE-XXXX")', "+%22BE-XXXX%22)")
+    en = en.replace(plus, encoded)
+    _write_item(tmp_path, "BE-XXXX", "a-thing", en=en)
+    assert encoded in (tmp_path / "BE-XXXX-a-thing" / "BE-XXXX-a-thing.md").read_text()
+    assert format_problems(tmp_path) == []

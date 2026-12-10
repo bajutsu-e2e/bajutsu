@@ -47,7 +47,7 @@ git 側の防御は、**何も入っていません**。
 長命ブランチがドリフトして統合が遅れるため、衝突は大きくなってから顕在化します。
 
 BE ID の採番レースは、すでに解決済みです。
-`BE-0043` プレースホルダと `scripts/allocate_roadmap_ids.py` が担い、[`roadmap-id`](../../.github/workflows/roadmap-id.yml) ワークフローが実行します。
+`BE-0043` プレースホルダと `scripts/allocate_roadmap_ids.py` が担い、[`roadmap-id`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) ワークフローが実行します。
 しかし、**その ID を載せる索引表は手編集のまま**なので、索引表が最大の衝突源として残っています。
 本提案は、この穴を塞ぎ、得られた教訓を一般化します。
 
@@ -119,6 +119,6 @@ BE ID の採番レースは、すでに解決済みです。
 ## 参考
 
 - [ai-development.md](../../docs/contributing/README.md) — 並行作業ガイド（worktree、rebase、レーン分け）
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — 本提案が一般化する
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) — 本提案が一般化する
   既存の ID レース対策
 - [CLAUDE.md](../../AGENTS.md) — 「Working in parallel without breaking each other」

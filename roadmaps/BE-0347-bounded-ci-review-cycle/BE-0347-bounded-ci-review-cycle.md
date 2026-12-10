@@ -19,7 +19,7 @@ This item splits the local, pre-push review pass into two roles instead of one. 
 mirrors the "Claude review" GitHub Actions contract ([BE-0203][]).
 
 - A **Fable**-run reviewer and planner classifies findings against
-  [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) and writes fix
+  [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) and writes fix
   instructions.
 - A **Sonnet-or-Opus**-run implementer applies those instructions.
 
@@ -221,7 +221,7 @@ something adjacent after each push.
 
 ## References
 
-- [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) — the review contract
+- [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) — the review contract
   both the CI workflow and the local self-review pass apply.
 - [`.github/workflows/claude-review.yml`][claude-review.yml] — the CI workflow whose trigger this
   item narrows.

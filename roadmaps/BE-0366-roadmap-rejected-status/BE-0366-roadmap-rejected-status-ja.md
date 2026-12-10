@@ -106,17 +106,17 @@
   - `BUCKET_COLOR`：既存の灰色の `Deferred`（`#5F5E5A`）とは別の `"Rejected"` の項目を追加します。`#8B3A3A` のようなくすんだ赤なら、「終了」を表せます。既存の緑、琥珀、藍、灰の並びが「出荷済み／進行中／提案中／棚上げ」を表すのと同じ調子です。実際の配色とコントラストの検証は、本提案ではなく実装 PR の仕事です。
   - `BUCKET_LABEL`：`"Rejected": "Rejected"` を追加します。モジュールの docstring にあるバケット一覧も更新します。
   - `_topic_progress`：トピックの実装済み件数を、そのトピックの全項目で割っています。そのため、`Rejected` の項目は分母に残り続け、トピックの進捗バーを永久に押し下げてしまいます。`Rejected` は分母から除きます。却下された項目は、本項目自身の定義により二度と戻ってこないため、そのトピックに残された作業ではないからです。`Deferred` は分母に残します。保留の項目は、そのトピックがまだ答えを出していない生きた問いだからです。
-- [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py)：同じ表を二重に持っていた
+- [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py)：同じ表を二重に持っていた
   `STATUS_JA` を廃止し、`STATUS_PAIR` を読み込む `_status_ja()` ヘルパーに置き換えます。このヘルパーは、トピックやトラッキング Issue の URL について、このファイルがすでに使っている兄弟モジュールの読み込みと同じ形です。表を複製せず導出にすることで、今回の追加でも以降の追加でも、`make new-roadmap-item STATUS=…` が `check_roadmap_format.py` の認める値をそのまま受け付けます。
-- [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)：
+- [`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py)：
   ロジックの変更はありません。
   - `OPEN_STATUSES = frozenset({"Proposal", "In progress"})` は、`Rejected` を含めそれ以外のすべてを、すでに「オープンではない」として扱います。`Deferred` に対してすでに行っているのと同じように、トラッキング Issue を閉じます。
   - docstring と行内コメントは、棚上げのケースを `Proposal (deferred)` とだけ呼んでいます。`OPEN_STATUSES` の上のコメントは、オープンでない状態を「残りの2つ」と述べています。どちらも、オープンでない3つの値として `Deferred` と `Rejected` を名指しするよう直し、コードとコメントを一致させます。
 - ほかに6つの箇所が `Proposal (deferred)` という文字列そのものを名指ししており、改称のもとで古びてしまいます。6箇所はいずれも `Deferred` に改称します。
-  - [`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md)
+  - [`.apm/skills/implement-be/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)
     は、項目の `Status` による分岐の注記と、トラッキング Issue が見つからない場合の注記の2箇所で、エージェントが保留解除の確認を取るかどうかをこの文字列で判定しています。この `Status` 分岐には、`Rejected` に対しても同様の一時停止・確認の分岐を追加します。そうすれば、却下済みの項目の実装を頼まれたエージェントは、通常の提案として実装せず、人間が却下を明示的に覆したことを確認するまで止まります。
   - [`.github/roadmap-refresh-prompt.md`](../../.github/roadmap-refresh-prompt.md) には、更新ガード「（`Proposal (deferred)` は人間による意図的な決定であり、ここでは決して保留解除しない）」があります。このガードを `Deferred` に改称したうえで `Rejected` も加え、更新ジョブがどちらの値も再開しないようにします。後述の「検討した代替案」は、まさにこのガードを前提に論じています。
-  - [`.apm/skills/roadmap-filter/SKILL.md`](../../.apm/skills/roadmap-filter/SKILL.md)
+  - [`.apm/skills/roadmap-filter/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/roadmap-filter/SKILL.md)
     は、この文字列を有効な `STATUS` フィルタ値の一覧に挙げています。一覧には `Rejected` も追加します。
   - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) とその
     [`docs/ja/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) 対訳は、`implement-be` の手順説明でこの文字列を名指ししています。

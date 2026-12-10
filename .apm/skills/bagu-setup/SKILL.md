@@ -26,6 +26,7 @@ What the person wants: finish the first setup, turn on a pack or an App, or upgr
 Show the person each command and run it only after approval. Use `gh api` (REST).
 
 1. Labels: `bug`, `enhancement`
+   , and `roadmap-tracking`
    — create the missing ones with `gh api repos/bajutsu-e2e/bajutsu/labels -f name=<label>`.
 2. Branch protection: the default branch `main` requires a pull request and
    the `bagu` check. If the person prefers to do it in the browser, give them the settings path
@@ -60,6 +61,9 @@ repository explains both Apps).
 3. For the id bot only: add it to the default branch ruleset's bypass list.
 4. Set `app.id_bot = true` (or `app.automation_bot = true`) in `.bagu/config.toml`, run
    `uv run python .bagu/sync.py sync`, and open a pull request.
+5. After it merges, run the `proposal-id` workflow once by hand (`gh api -X POST
+   repos/bajutsu-e2e/bajutsu/actions/workflows/proposal-id.yml/dispatches -f ref=main`)
+   to number the proposals that merged with the placeholder id `BE-XXXX`.
 
 ## 4. Upgrade
 

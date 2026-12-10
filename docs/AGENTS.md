@@ -4,19 +4,18 @@
 Read this before you write or change a page under `docs/`, `README.md`,
 `CONTRIBUTING.md`, or an `AGENTS.md`. These rules outrank any existing page layout: when a page
 does not fit them, change the page.
+Proposals under `roadmaps/` follow their own rules instead.
 `make lint-docs` enforces every rule marked **(gate)**.
-Roadmap items follow [`roadmaps/AGENTS.md`](../roadmaps/AGENTS.md) instead.
 
 ## Content
 
 | Rule | Detail |
 |---|---|
-| Current facts only **(gate)** | State what the project does now, in the present tense. Never write what it did before, when or why a feature arrived, or a migration step from removed behavior. That record lives in the commit message. |
+| Current facts only **(gate)** | State what the project does now, in the present tense. Never write a proposal id (`BE-0001`), what it did before, when or why a feature arrived, or a migration step from removed behavior. That record lives in the proposal and the commit message. |
 | No status and no plans | A page never says what is unfinished, planned, or experimental. A feature is documented when it works. |
 | One fact, one place | Search the docs first. When another page owns the fact, link to it and do not restate it. |
 | Verified against the code | Check every statement against the implementation before you write it. Never carry a sentence over from older text unchecked. |
 | Rationale is one sentence | Give a reason only where a reader would otherwise misuse the feature. |
-| No roadmap ids **(gate)** | Never write a roadmap id. The record of why and when lives in the roadmap item and the commit message. |
 | Find the owner first | Run `make repo-map ARGS="--docs --grep <word>"` before you write a fact, and link the page that owns it. |
 
 ## Changing a page

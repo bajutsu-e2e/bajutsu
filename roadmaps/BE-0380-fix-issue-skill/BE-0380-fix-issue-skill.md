@@ -21,7 +21,7 @@ papercut, or a scoped improvement that never warranted a roadmap (Bajutsu Evolut
 skill touches no roadmap file and needs no new label.
 
 `fix-issue` plays the same role for a bare issue that
-[`implement-be`](../../.apm/skills/implement-be/SKILL.md) plays for a numbered BE item. It reuses the
+[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md) plays for a numbered BE item. It reuses the
 implementation, review, and follow-up steps of `implement-be` directly. It diverges in two places
 where a plain issue differs from a BE item: how the skill claims ownership, and what closes the loop
 once the fix merges.
@@ -53,7 +53,7 @@ to skip a BE item, the way
 roadmap-tracking issues. This item skips that label on purpose. The boundary between "ship it as a
 plain fix" and "this needs a proposal" is a judgment call. The call can surface mid-fix, not only at
 filing time, so the skill itself makes it.
-[`ideation`](../../.apm/skills/ideation/SKILL.md) already judges the opposite boundary this way. It
+[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md) already judges the opposite boundary this way. It
 redirects a user who wants to build, not propose, without leaning on a label to draw that line.
 
 ## Detailed design
@@ -67,7 +67,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
 
    When a fix turns out to need a design decision, a cross-cutting change, or a reshaping of an idea
    that brushes a directive, the skill stops and tells the user why. It points at
-   [`ideation`](../../.apm/skills/ideation/SKILL.md) or
+   [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md) or
    [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md) instead of continuing. It
    also releases the claim that design point 2 made (`gh issue edit <N> --remove-assignee @me`), so
    an escalated issue does not stay marked as in flight. This valve can trigger at any point through
@@ -85,7 +85,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
    a short plan: the files it will touch, the machine-checkable outcome, and the tests to add. It
    confirms the plan with the user before writing code. Implementation matches the grain of the
    codebase. A two-role self-review then checks the diff against
-   [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)
+   [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md)
    ([BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)). `make check`,
    never an AI call, is the sole verdict on the [Tier-2 gate](../../docs/reference/glossary.md).
    These steps need no re-specification here. `fix-issue` points straight at the steps of
@@ -169,9 +169,9 @@ redirects a user who wants to build, not propose, without leaning on a label to 
 
 ## References
 
-- [`implement-be`](../../.apm/skills/implement-be/SKILL.md) — the BE-item counterpart this
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md) — the BE-item counterpart this
   skill mirrors for a plain issue, and the source of the steps it reuses unmodified.
-- [`ideation`](../../.apm/skills/ideation/SKILL.md) — the skill this one's escalation valve
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md) — the skill this one's escalation valve
   points to, and the precedent for judging a scope boundary inside a skill rather than with a label.
 - [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md) — the other escalation
   target, for a small idea whose design is already settled enough to author and build in one PR.

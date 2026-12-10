@@ -46,7 +46,7 @@ A claim is a git ref named `refs/be-claims/<NNNN>`. GitHub's create-ref API (`PO
 
 The `roadmap-id` workflow folds the claims ledger into the reserved set, allocates, and then claims each allocated id atomically. If another PR races ahead and the workflow loses a claim, the workflow releases any ids that it did win, resets, and retries. The winning claim is now visible, so the next attempt steers off it.
 
-Allocation keeps the same monotonic rule: `max(used) + 1`, skipping any reserved or claimed number. [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) **stays pure**. It receives the reserved set through the environment and never talks to GitHub. The API calls and the retry loop live in the workflow, exactly as the existing reservation does.
+Allocation keeps the same monotonic rule: `max(used) + 1`, skipping any reserved or claimed number. [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) **stays pure**. It receives the reserved set through the environment and never talks to GitHub. The API calls and the retry loop live in the workflow, exactly as the existing reservation does.
 
 ### Claim lifecycle
 
@@ -89,5 +89,5 @@ The bot's token cannot push to a fork's branch or create refs in this repo. Both
 
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md): the sibling that this item extends from files to ids (self-healing hooks, generated indexes, merge drivers).
 - [CLAUDE.md](../../AGENTS.md) and [docs/ai-development.md](../../docs/contributing/README.md): the roadmap ID rules and the allocation and repair flow that this item hardens.
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) (allocation) and [`tests/test_allocate_roadmap_ids.py`](../../tests/test_allocate_roadmap_ids.py). The claims ledger (`scripts/be_claims.sh`) and the open-PR tiebreaker input (`scripts/open_pr_be_map.sh`) were removed when the reservation layer was retired (see *Progress*).
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml): the merge-time allocator. The `roadmap-id-repair` and `roadmap-claims-gc` workflows were removed with the reservation layer.
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) (allocation) and [`tests/test_allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/tests/test_allocate_roadmap_ids.py). The claims ledger (`scripts/be_claims.sh`) and the open-PR tiebreaker input (`scripts/open_pr_be_map.sh`) were removed when the reservation layer was retired (see *Progress*).
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml): the merge-time allocator. The `roadmap-id-repair` and `roadmap-claims-gc` workflows were removed with the reservation layer.

@@ -134,7 +134,7 @@ No change reaches [`propose-and-build`][propose-and-build] or
   Splitting the "what and why" of Motivation from the "how" of Detailed design into separate documents
   would fight the format that every existing BE item already uses.
 - A `constitution.md`-style gate already exists in a different shape: the prime directives
-  [step](../../.apm/skills/ideation/SKILL.md#prime-directives-these-bound-every-idea) of `ideation`,
+  [step](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md#prime-directives-these-bound-every-idea) of `ideation`,
   backed by `CLAUDE.md` and `DESIGN.md`. Adding a second, Spec-Kit-shaped gate on top would duplicate
   the existing gate, not close a gap.
 

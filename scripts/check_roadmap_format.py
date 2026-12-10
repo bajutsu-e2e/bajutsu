@@ -8,11 +8,12 @@ six Swift-Evolution sections (``Progress`` added in BE-0100). This pins that sha
 unnoticed — it walks the real tree, collects every deviation, and reports the full list (a gate, not
 a formatter: it reports, it does not rewrite).
 
-The logic lives here, in a **stdlib-only** module, rather than inside the test, for two reasons
-(BE-0149): the merge-time allocator (``roadmap-id.yml``) reaches it through
-``check_renumber_diff`` to self-validate before pushing to ``main``, and it must stay free of the
-third-party test toolchain that runs alongside that job's bypass token (BE-0089);
+The logic lives here, in a **stdlib-only** module, rather than inside the test (BE-0149): the
+roadmap drift re-check (``check_stale_roadmap_prs.py``) runs it against open PRs with a
+write-capable App token, so it must stay free of the third-party test toolchain;
 ``tests/test_roadmap_format.py`` is a thin wrapper that asserts these functions return no problems.
+The bagu format check (``make lint-proposals``) covers the shared proposal shape; this one adds
+Bajutsu's own pins, such as the exact metadata spelling and the rejection banner.
 
 An unallocated ``BE-XXXX-<slug>`` placeholder is checked the same way a numbered item is — closing
 the gap that let a malformed placeholder pass review and reach ``main`` untouched (BE-0149). The
@@ -27,6 +28,7 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote_plus
 
 # Import the shared id-shape predicate whether this file is run as ``python3 scripts/…`` (scripts/
 # already on the path) or loaded under its bare name by a test — add scripts/ so the sibling import
@@ -202,13 +204,15 @@ def _check_file(
             status_raw = m.group(1)
 
         # Tracking issue is purely mechanical (a function of the id), so its one failure mode is a
-        # stale value copy-pasted from another item; pin it to exactly the URL this id predicts.
-        # Uses be_id as-is, so a placeholder's own BE-XXXX self-reference works the same way.
+        # stale value copy-pasted from another item; pin it to the URL this id predicts. Uses be_id
+        # as-is, so a placeholder's own BE-XXXX self-reference works the same way. The comparison
+        # is decoded because `proposals.py new` percent-encodes the query (`%20`, `%22`) where the
+        # older items write `+` and bare quotes; both name the same search.
         tracking_field = "トラッキング Issue" if lang == "ja" else "Tracking issue"
         if tracking_field in values:
             label = "検索" if lang == "ja" else "Search"
             expected = f"[{label}]({tracking_issue_url(be_id)})"
-            if values[tracking_field] != expected:
+            if unquote_plus(values[tracking_field]) != unquote_plus(expected):
                 problems.append(
                     f"{tracking_field} must be exactly {expected!r} (a search URL derived from "
                     f"the item's own id), got {values[tracking_field]!r}"
@@ -340,8 +344,7 @@ def format_problems(roadmap: Path = ROADMAP) -> list[str]:
 def all_problems(roadmap: Path = ROADMAP) -> list[str]:
     """Every format violation and unresolved ``BE-XXXX`` reference — the full gate check.
 
-    The one entry point both ``main`` here and the merge-time allocator's self-check
-    (``check_renumber_diff``) call, so the two checks are composed in exactly one place.
+    The one entry point ``main`` here calls, so the two checks are composed in exactly one place.
     """
     return format_problems(roadmap) + unresolved_be_xxxx_references(roadmap)
 

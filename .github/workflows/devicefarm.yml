@@ -64,7 +64,7 @@ jobs:
         run: |
           # Enable the submit only when ALL three inputs are present — the OIDC role plus both ARNs.
           # A half-configured Environment stays a dormant no-op rather than running and failing red
-          # (same all-or-nothing shape as claude-review.yml / roadmap-id.yml).
+          # (same all-or-nothing shape as claude-review.yml / proposal-id.yml).
           if [ -n "$ROLE_ARN" ] && [ -n "$PROJECT_ARN" ] && [ -n "$DEVICE_POOL_ARN" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else

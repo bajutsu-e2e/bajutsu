@@ -124,3 +124,14 @@ def test_undefined_literal_brackets_are_replaced_not_nested(tmp_path: Path) -> N
         "Android ([BE-0001](roadmaps/BE-0001-first/BE-0001-first.md))"
         " and [`BE-0002`](roadmaps/BE-0002-second/BE-0002-second.md).\n"
     )
+
+
+def test_bagu_generated_files_are_skipped(tmp_path: Path) -> None:
+    # A kit template may show an example id; the fix belongs in .bagu/ext/, which stays covered.
+    files = {
+        ".bagu/lock.json": '{"version": "0.1.0", "files": {"skills/x/SKILL.md": {}}}\n',
+        "skills/x/SKILL.md": "An example: BE-0001.\n",
+        ".bagu/ext/x/point.md": "Cites BE-0002.\n",
+    }
+    found = lb.run(_repo(tmp_path, files), fix=False)
+    assert [(f.path.as_posix(), f.ref) for f in found] == [(".bagu/ext/x/point.md", "BE-0002")]

@@ -16,7 +16,7 @@
 
 ## はじめに
 
-本項目は、[`implement-be`](../../.claude/skills/implement-be/SKILL.md) スキルを拡張します。実装が決定的な
+本項目は、[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) スキルを拡張します。実装が決定的な
 ゲートを通過したあと、スキル自身が一連の後処理を進めます。ドラフトの Pull Request を開き、セッションを
 compact して文脈を解放します。その後、[`pr-followup`](../../.claude/skills/pr-followup/SKILL.md) スキルを
 一定間隔でループさせ、PR が静かになりゲートが緑になるまで対応を続けます。
@@ -63,7 +63,7 @@ implement セッションは設計の会話をまるごと抱えています。�
   セッションのトークン経済は、このプロジェクトで継続的に気にかけている点です。
 
 適用範囲は意図して狭く、**`implement-be` に限ります**。BE を作成するスキルは auto-PR してはいけません。
-該当するのは、[`ideation`](../../.claude/skills/ideation/SKILL.md) と
+該当するのは、[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) と
 [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md) の提案フェーズです。提案 PR は人間の
 レビューの分岐点です。その BE id は、人間がマージしたあとに初めて採番されます
 （[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)）。この分岐を
@@ -280,9 +280,9 @@ working agreement の PR 規則を更新し、二つの経路を明示的かつ�
 
 ## 参考
 
-- [`implement-be`](../../.claude/skills/implement-be/SKILL.md)：この項目が拡張するスキル（step 10〜12）。
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md)：この項目が拡張するスキル（step 10〜12）。
 - [`pr-followup`](../../.claude/skills/pr-followup/SKILL.md)：ループが各周回で呼ぶスキル。
-- [`ideation`](../../.claude/skills/ideation/SKILL.md) ·
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) ·
   [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md)：auto-PR から明示的に除外する、BE を作成するスキル。
 - [`CLAUDE.md`](../../AGENTS.md)：Unit 4 が PR 規則を更新する working agreement。
 - [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)：マージ時の

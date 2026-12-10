@@ -183,7 +183,7 @@ main への push が必要とする bypass 用 App も要りません。デフ�
 - [`roadmaps/README-ja.md`](../README-ja.md)：この項目が拡張する BE ID・メタデータの規約。
 - `scripts/promote_roadmap_items.py`：この項目の同期スクリプトが
   踏襲する、現在の状態だけを見る関数という設計。
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)：この新しいワークフローが
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml)：この新しいワークフローが
   隣に並ぶ、`push: main` のロードマップワークフロー。割り当てはここで実行されるので、同期処理の
   `BE-0109` スキップはこのワークフローに依存します。
 - [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)：`main` での

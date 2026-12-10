@@ -23,19 +23,20 @@ believe it followed the norm.
   and opening, heading order, the units of a procedure step, how terms relate, the main path versus
   the extras, and visual versus semantic breaks.
 
-**Scope.** Pages under `docs/`, the README, and contributor guides. Code docstrings keep
-their own standard.
+**Scope.** Pages under `docs/`, the README, contributor guides, and every proposal under
+`roadmaps/`. Code docstrings keep their own standard.
 
-- **Roadmap items are argued prose.** Every BE roadmap item (`roadmaps/BE-*/*.md` and its `*-ja.md`
-  mirror) makes a case the reader must be able to follow, and all of this skill applies to it, in
-  both languages. Its H2 headings are fixed in set and order by
-  [`roadmaps/README.md`](../../../roadmaps/README.md) and checked by `make lint-roadmap`.
+- **Roadmap items keep a fixed shape.** The H2 headings of a BE item (`roadmaps/BE-*/*.md` and its
+  `*-ja.md` mirror) are fixed in set and order by [`roadmaps/README.md`](../../../roadmaps/README.md)
+  and checked by `make check`.
 - **Every mention of an item is a link.** Write `[BE-NNNN](<relative path>)`, never a bare id, in
   prose and headings. `make lint-be-refs ARGS="--fix"` links the bare ones.
 - **Two kinds of prose.** Documentation states current facts in a structured form: it links to the
   page that owns a fact instead of restating it, and gives no motivation. When
   `docs/AGENTS.md` exists, it governs documentation pages and wins over this skill; from
   this skill they take the sentence technique, the anaphora rule, and the mechanical floor.
+  A proposal is argued prose: it makes a case the reader must be able to follow, and all of this
+  skill applies.
 - **Language layers.** These principles hold in every language. On top of them, apply the layer for
   the language you write: `english-document-writing` for English.
   `japanese-document-writing` for Japanese.
@@ -54,6 +55,10 @@ their own standard.
 - **Cut every word that carries no meaning.** Streamlining is a required pass, not a nicety.
 - **State the contribution up front.** A reader who stops after two paragraphs still gets the
   point: the problem, the background, the contribution, and why it matters.
+- **Name the observable outcome.** A proposal's motivation names one difference a later reader
+  could check against the shipped result: a behavior, an output, or a quantity. That outcome is not
+  the progress checklist, which tracks whether the work landed, not whether the effect followed. A
+  number is optional, as long as a reader can tell whether the outcome held.
 - **Use a sentence's two stress points.** The end carries the most weight, so put the new or
   important element there. Move from known to unknown, from background to result; put transitions
   ("therefore", "however", "in the last section") at the front.
@@ -63,10 +68,6 @@ their own standard.
 - **Cut filler:** "actually", "basically", "essentially", "note that", "it is important to note
   that", a bare "now". Keep "thus" and "therefore" only where they signal a conclusion.
 
-- **Name the observable outcome.** A roadmap item's Motivation names one difference a later reader
-  could check against the shipped result: a behavior, an output, or a quantity. That outcome is not
-  the item's *Progress* checklist, which tracks whether the work landed, not whether the effect
-  followed. A number is optional, as long as a reader can tell whether the outcome held.
 
 ## Paragraphs
 

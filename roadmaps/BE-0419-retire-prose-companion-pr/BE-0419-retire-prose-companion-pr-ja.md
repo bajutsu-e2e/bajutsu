@@ -67,7 +67,7 @@ push として、修正が届きます。
 
 ### 変更点
 
-- [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) から、「言い回しだけの
+- [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) から、「言い回しだけの
   指摘には `(non-blocking, prose)` という印を付ける」という箇条書きと、`(non-blocking, prose)` という
   印そのものを削除します。
   - どちらのレンズの指摘にも、素の `(non-blocking)` という印を付けます。修正が機械的に決まる場合は、

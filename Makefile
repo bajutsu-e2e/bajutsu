@@ -1,9 +1,9 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
-        lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
+        lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
         check new-roadmap-item \
-        roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
+        roadmap-status roadmap-find ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
 
 # One-command bootstrap for a fresh clone (cross-platform; the dev gate needs no
 # Simulator). Installs the Python toolchain, wires the tracked git hooks, and best-effort
@@ -265,6 +265,12 @@ lint-js:
 lint-roadmap:
 	uv run python scripts/lint_roadmap.py $(ARGS)
 
+# Check every roadmap item against the bagu proposal format: shape, metadata, statuses, topics, the
+# two languages agreeing, relative links, and placeholder links (roadmaps/AGENTS.md). On a pull
+# request CI passes BASE=<base sha>, which also fails an item numbered by hand in that PR.
+lint-proposals:
+	uv run python .bagu/lib/proposals.py check $(if $(BASE),--base "$(BASE)")
+
 # Every roadmap-item id (BE-NNNN) in hand-written Markdown outside docs/ must be a link. Pass
 # `ARGS="--fix"` to wrap each bare id in a link to the item's file.
 lint-be-refs:
@@ -306,13 +312,13 @@ maestro-compat:
 lint-maestro-compat:
 	uv run python scripts/maestro_compat.py
 
-# Scaffold a new roadmap (BE) item — both language files in the canonical format, with the literal
-# BE-XXXX placeholder (CI allocates the real id). The error-prone item-authoring recipe as one
-# command (BE-0069). Usage:
-#   make new-roadmap-item SLUG=<slug> TITLE="<title>" [TOPIC="<topic>"] [STATUS=Approved] [HANDLE=<handle>]
+# Scaffold a new roadmap (BE) item — both language files from roadmaps/TEMPLATE*.md, with the
+# literal BE-XXXX placeholder (the real id is allocated after the merge). A wrapper over
+# `proposals.py new` (BE-0069). Usage:
+#   make new-roadmap-item SLUG=<slug> TITLE="<title>" TOPIC="<topic>" [STATUS=Approved] [HANDLE=<handle>]
 new-roadmap-item:
-	uv run python scripts/new_roadmap_item.py --slug "$(SLUG)" --title "$(TITLE)" \
-	  $(if $(TOPIC),--topic "$(TOPIC)") $(if $(STATUS),--status "$(STATUS)") $(if $(HANDLE),--handle "$(HANDLE)")
+	uv run python .bagu/lib/proposals.py new "$(SLUG)" --title "$(TITLE)" \
+	  $(if $(TOPIC),--topic "$(TOPIC)") $(if $(STATUS),--status "$(STATUS)") $(if $(HANDLE),--author "$(HANDLE)")
 
 # Check the mechanical PR-metadata conventions on this branch vs origin/main (BE-0069):
 # conventional scoped commit subjects, a [BE-NNNN] PR-title prefix on a roadmap change, and a
@@ -365,24 +371,22 @@ lint-bagu:
 	uv run python .bagu/sync.py check
 	uv run python .bagu/lib/skills_audit.py
 
-# Filter roadmap (BE) items by Status into one small table — ID / Item / Topic / Path — so an AI
-# session surveys just the rows it needs (e.g. every Approved item) without paging through the dashboard's
-# rendered HTML or opening each item file to check its `Status` (BE-0162). Pure and offline: reads
-# roadmaps/ metadata only. The `roadmap-filter` skill wraps this.
+# Filter roadmap (BE) items by Status into one small table — ID / Proposal / Topic / Path — so an
+# AI session surveys just the rows it needs without opening each item file (BE-0162). Pure and
+# offline: `proposals.py find` reads roadmaps/ metadata only. The `proposal-find` skill wraps it.
 #   make roadmap-status STATUS="Approved"
 #   STATUS is one of: Approved / In progress / Implemented / Deferred / Rejected
 roadmap-status:
-	uv run python scripts/roadmap_query.py --status "$(STATUS)"
+	uv run python .bagu/lib/proposals.py find --status "$(STATUS)"
 
 # Find roadmap (BE) items by keyword, topic, or id — the same small table as `roadmap-status`, for
-# the question "is there already an item about X". Answers it from each item's title/Topic/
-# Introduction excerpt instead of a grep over ~127k lines of item prose (BE-0162). Composes with a
-# status, and refuses an unfiltered scan. Pure and offline, like `roadmap-status`.
+# the question "is there already an item about X". Matches each item's id, title, Topic, and
+# Introduction excerpt, never the body. Composes with a status, and refuses an unfiltered scan.
 #   make roadmap-find ARGS="--grep scroll"
 #   make roadmap-find ARGS="--status Implemented --topic driver"
 #   make roadmap-find ARGS="--id BE-0349"
 roadmap-find:
-	uv run python scripts/roadmap_query.py $(ARGS)
+	uv run python .bagu/lib/proposals.py find $(ARGS)
 
 # BE-0538: repeat one scenario on one device and report step latency with 95% confidence
 # intervals, optionally alternating two variants so both see the same device drift. Diagnostic only,
@@ -434,7 +438,7 @@ coverage-floors: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-skills lint-bagu lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

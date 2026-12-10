@@ -48,7 +48,7 @@ HEAD.
 
 ### A concrete, currently-live bug the existing repairs don't reach
 
-[`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md))
+[`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py) ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md))
 opens a GitHub tracking issue for every open item. The issue body links back to the item's file:
 
 ```python
@@ -299,10 +299,10 @@ Log:
   item's format-check change builds on.
 - [BE-0154 — Run roadmap-promote from the base SHA](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)
   — a proposal whose target script this item retires; should be revised or closed once this lands.
-- [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py),
+- [`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py),
   `scripts/promote_roadmap_items.py`,
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
-  [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py),
-  [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py),
+  [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py),
+  [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py),
   [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py),
   [`scripts/roadmap_ids.py`](../../scripts/roadmap_ids.py) — the tooling surface this item touches.

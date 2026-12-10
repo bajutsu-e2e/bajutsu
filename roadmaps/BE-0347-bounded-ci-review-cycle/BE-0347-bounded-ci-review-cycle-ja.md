@@ -17,7 +17,7 @@
 
 このBE項目は、push前のローカルレビュー工程を、1つの役割から2つの役割に分割します。この工程は、「Claude review」のGitHub Actionsワークフローの契約（[BE-0203][]）をすでに模倣しています。
 
-- **Fable**が担うレビュー・計画役は、[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)に基づいて指摘を分類し、修正指示を書き出します。
+- **Fable**が担うレビュー・計画役は、[`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md)に基づいて指摘を分類し、修正指示を書き出します。
 - **SonnetまたはOpus**が担う実装役は、その指示をそのまま適用します。
 
 さらに、CIワークフロー自体の起動条件を、pushごとの自動実行から、オープン・再オープン時の自動実行と明示的な依頼による実行に絞り込みます。そのうえで、レビューと修正のサイクルに回数の上限を設けます。目指す結果は、レビューコメントがゼロに収束するPRです。実質的に終わりのないライブサイクルは目指しません。
@@ -115,7 +115,7 @@
 
 ## 参考
 
-- [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) ── CIワークフローとロー
+- [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) ── CIワークフローとロー
   カルのセルフレビュー工程の両方が適用するレビュー契約。
 - [`.github/workflows/claude-review.yml`][claude-review.yml] ── この項目がトリガーを絞り込むCIワーク
   フロー。

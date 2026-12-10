@@ -46,7 +46,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
   Claude Code は、ランナーと同じ方向に力をかけます。
 - **部品はすでに揃っており、この項目はそれを PR に配線するだけです。**
   Claude Code 組み込みの `code-review` スキルはすでに指摘を生成し、`--comment` を付ければ**それらを
-  インラインの PR コメントとして投稿**します。[`implement-be`](../../.claude/skills/implement-be/SKILL.md) は、
+  インラインの PR コメントとして投稿**します。[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) は、
   このリポジトリが信頼するレビューの観点（握りつぶしの検出は「大きく失敗する」原則、strict な `mypy` のもとでの
   型設計、新しいロジックのテスト網羅）をすでに定式化しています。ただし現状では、これらは PR が存在する前の
   **セッション内、著者側**でしか走りません。人間が書いた PR にも、外部から寄せられた PR にも、再プッシュにも
@@ -263,7 +263,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
 
 - Claude Code 組み込みの `code-review` スキル：この項目が補う著者側のレビューパス。組み込みスキルであり、
   [`.claude/skills`](../../.claude/skills)（リポジトリ側で定義したスキル群）の配下にはありません。リポジトリの
-  [`implement-be`](../../.claude/skills/implement-be/SKILL.md) が著者側ですでに使っています（観点や
+  [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) が著者側ですでに使っています（観点や
   pr-review-toolkit を伴うレビュー手順）。CI のワークフローはこのスキルを直接**呼び出しません**。同じリポジトリの
   契約に照らし、action ネイティブの `mcp__github_inline_comment__create_inline_comment` ツールでインライン指摘を投稿します。
 - [`docs/ai-development.md`](../../docs/contributing/README.md)：この項目が更新する *Responding to PR review comments*

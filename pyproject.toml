@@ -256,7 +256,7 @@ max-statements = 80
 "scripts/split_modules.py" = ["N802"]
 # Investigation notebooks and one-off measurement harnesses (not shipped, not type-checked).
 # `misc/` is the generic home for a roadmap item's supporting material (`roadmaps/BE-NNNN-*/misc/**`);
-# the glob matches through the BE directory so it survives the roadmap-id workflow's BE-XXXX -> BE-NNNN rename.
+# the glob matches through the BE directory so it survives the proposal-id workflow's BE-XXXX -> BE-NNNN rename.
 "roadmaps/**/misc/**" = ["ANN", "ARG", "T20", "S"]
 # `_Loader` subclasses SafeLoader (it only tweaks on/off/yes/no resolving), so its `yaml.load`
 # is safe. Ignore S506 at the file level rather than inline, so the line stays byte-identical to

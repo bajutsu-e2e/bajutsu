@@ -2,8 +2,8 @@
 # SessionStart hook for Claude Code.
 #
 # Three independent jobs:
-#   1. Ensure the official `pr-review-toolkit` plugin is installed. The implement-be skill's step-6
-#      review pass launches its agents.
+#   1. Ensure the official `pr-review-toolkit` plugin is installed, so a session can launch its
+#      review agents.
 #   2. Wire the git hooks and sync the venv, the in-repo half of the `make setup` that AGENTS.md
 #      requires at session start, so local, worktree, and web sessions all start from the same
 #      state. The other half, the `--no-verify` shell guard, edits the user's shell rc outside the
