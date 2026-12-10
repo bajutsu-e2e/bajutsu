@@ -1,0 +1,55 @@
+# Re-run a macOS job that GitHub never started for lack of hosted-runner capacity.
+#
+# Only `iOS E2E (Simulator)` is watched. `Swift (BajutsuKit)` also has a macOS job, but it is one job
+# with no aggregate, so a capacity cancellation most likely concludes the run as `cancelled`, which the
+# `failure` filter below skips; add it once that conclusion is confirmed.
+#
+# `E2E (iOS)` turns red when a macOS job is cancelled before it starts, and the cancelled job has no
+# step to retry from inside the run, so only a workflow outside the run can act (issue #2889). This
+# one runs when a watched workflow finishes in `failure`, asks `scripts/ci_capacity_rerun.py` for the
+# first job that never started for capacity, and re-runs that one job. The re-run produces another
+# `workflow_run` event, so the script's attempt cap is what ends a persistent shortage. A run that a
+# newer push superseded concludes `cancelled`, not `failure`, and is never revived.
+#
+# `workflow_run` executes with write permissions in the default branch's context, so the job checks
+# out the default branch and never the run's head: nothing from a pull request runs here. The gate
+# itself is unchanged; a job that has not run still fails the required check until its re-run passes.
+name: CI capacity re-run
+
+on:
+  workflow_run:
+    workflows:
+      - "iOS E2E (Simulator)"
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+concurrency:
+  group: ci-capacity-rerun-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: Re-run capacity-cancelled jobs
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - name: Re-run a job that never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          python3 scripts/ci_capacity_rerun.py --repo "$REPO" --run-id "$RUN_ID" \
+            --run-attempt "$RUN_ATTEMPT" --head-repo "$HEAD_REPO" --head-sha "$HEAD_SHA" --head-branch "$HEAD_BRANCH"

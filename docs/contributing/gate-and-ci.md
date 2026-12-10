@@ -91,6 +91,7 @@ blocking.
 | [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | PR and push on dependency paths, weekly | Signal |
 | [`codeql-swift.yml`](../../.github/workflows/codeql-swift.yml) | Push on Swift paths, weekly | Signal |
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Dispatch | Signal; calls a live model |
+| [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) | `iOS E2E (Simulator)` ends in `failure` | Re-runs a macOS job that never started for runner capacity |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
 | [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory review, never required |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`lint_pr.py`](../../scripts/lint_pr.py) `--title-only`) |
@@ -117,8 +118,13 @@ Six jobs act as required status checks, matched by job `name:`.
 - When a macOS job reports `cancelled`, the `E2E (iOS)` gate asks
   [`scripts/ci_capacity_cancel.py`](../../scripts/ci_capacity_cancel.py) whether GitHub never started it
   for lack of hosted-runner capacity. A job that has no step, no runner, and a "not acquired by Runner"
-  annotation gets a `::error::` line saying it never started. Re-run those jobs. The gate stays red
-  whatever the script finds, because a required check must not pass while a job has not run.
+  annotation gets a `::error::` line saying it never started. The gate stays red whatever the script
+  finds, because a required check must not pass while a job has not run.
+- [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) re-runs such a job on its own.
+  When `iOS E2E (Simulator)` ends in `failure`, it runs
+  [`scripts/ci_capacity_rerun.py`](../../scripts/ci_capacity_rerun.py), which re-runs the first job that
+  never started. One job is re-run per event, and no re-run happens from the fifth attempt of a run.
+  A run that a newer push superseded, whose head is not its branch's head, or that comes from a fork is never revived. A second starved job gets its turn when a re-run's completion starts the workflow again, which a `GITHUB_TOKEN` re-run may not do. Once a run hits the cap, re-run it by hand.
 - A host-specific or upstream-fragile check stays a signal. Pixel comparison (`visual`) and
   element-tree `golden` jobs run in the signal tier on iOS and Android.
 - A new on-device lane starts as a signal.
