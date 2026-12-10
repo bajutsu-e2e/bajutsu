@@ -7,6 +7,7 @@ payload, so a worker cannot name a different executor. It is metadata only and n
 from __future__ import annotations
 
 import hashlib
+import hmac
 from typing import TYPE_CHECKING
 
 from bajutsu.common.run_identity.executor import (
@@ -28,10 +29,11 @@ def executor_for(
     local request), so the run keeps the CLI's own claim."""
     if not actor:
         return None
-    return _resolve(state, actor, ci_job).to_dict()
+    resolved = _resolve(state, actor, ci_job)
+    return resolved.to_dict() if resolved is not None else None
 
 
-def _resolve(state: ServeState, actor: str, ci_job: dict[str, str] | None) -> Executor:
+def _resolve(state: ServeState, actor: str, ci_job: dict[str, str] | None) -> Executor | None:
     repository = machine_repository(actor)
     if repository is not None:
         job = ci_job or {}
@@ -44,6 +46,11 @@ def _resolve(state: ServeState, actor: str, ci_job: dict[str, str] | None) -> Ex
         return api_key_executor(key_id, key_id if "@" in name else name)
     if "@" in actor:
         # An address never goes into a manifest that leaves in a zip export, so the id becomes a
-        # stable digest of it and the label a generic word.
-        return user_executor("user-" + hashlib.sha256(actor.encode()).hexdigest()[:12], "user")
+        # keyed digest of it and the label a generic word. Unkeyed, anyone holding the zip could
+        # test a guessed address against it. With no key, nothing is stamped and the run keeps the
+        # CLI's own claim.
+        if state.executor_key is None:
+            return None
+        digest = hmac.new(state.executor_key, actor.encode(), hashlib.sha256).hexdigest()
+        return user_executor("user-" + digest[:12], "user")
     return user_executor(actor, actor)

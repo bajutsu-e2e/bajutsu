@@ -427,6 +427,7 @@ def _build_server_state(  # noqa: C901
     from bajutsu.serve.server.local_keys import local_state_dir, machine_id
     from bajutsu.serve.server.local_start import (
         artifact_store,
+        executor_id_key,
         hosted_from_env,
         local_database_url,
         secrets_fernet,
@@ -658,6 +659,7 @@ def _build_server_state(  # noqa: C901
         # A paused `record` on a worker waits for a person's answer in the jobs table, encrypted
         # under the same key as the stored secrets (BE-0449 unit 8).
         handoff_cipher=_secrets_fernet,
+        executor_key=executor_id_key(state_dir, local_database=local_db_url is not None),
         # The authentication cluster (BE-0248): the shared token, the database-backed login-session
         # store (so sessions survive restarts), and the GitHub OAuth client + the server-wide admin
         # Teams (BE-0313).

@@ -151,6 +151,9 @@ class ServeState:
     # `record` (BE-0449 unit 8): the secrets key, which every deployment with a queue holds. None
     # without a queue, where the answer goes straight to the job's own standard input.
     handoff_cipher: Fernet | None = None
+    # Keys the id a run's executor gets from an address-shaped login (BE-0576), so no address reaches
+    # a manifest and the id cannot be tested against a guessed one. None where nothing holds a key.
+    executor_key: bytes | None = None
     # Run-artifact reads. Filesystem-confined by default; a server backend swaps in an
     # object-storage store (set after construction) that may serve signed-URL redirects (BE-0015).
     artifacts: ArtifactStore = field(init=False)
