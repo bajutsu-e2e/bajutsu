@@ -6,8 +6,6 @@ payload, so a worker cannot name a different executor. It is metadata only and n
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 from typing import TYPE_CHECKING
 
 from bajutsu.common.run_identity.executor import (
@@ -45,12 +43,8 @@ def _resolve(state: ServeState, actor: str, ci_job: dict[str, str] | None) -> Ex
         # A key's name is free text, and the label leaves in a zip export: an address never does.
         return api_key_executor(key_id, key_id if "@" in name else name)
     if "@" in actor:
-        # An address never goes into a manifest that leaves in a zip export, so the id becomes a
-        # keyed digest of it and the label a generic word. Unkeyed, anyone holding the zip could
-        # test a guessed address against it. With no key, nothing is stamped and the run keeps the
-        # CLI's own claim.
-        if state.executor_key is None:
-            return None
-        digest = hmac.new(state.executor_key, actor.encode(), hashlib.sha256).hexdigest()
-        return user_executor("user-" + digest[:12], "user")
+        # An address never goes into a manifest that leaves in a zip export, and no hash of one
+        # would hide it from anyone who can guess it. Nothing is stamped, so the run keeps the CLI's
+        # own claim, as for a request that authenticated nobody.
+        return None
     return user_executor(actor, actor)

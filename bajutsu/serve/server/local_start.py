@@ -9,20 +9,13 @@ defaults; ``_build_server_state`` wires them.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bajutsu.serve.helpers import ServeStartupError
 from bajutsu.serve.server.file_object_store import FileObjectStore, UrlSigner
-from bajutsu.serve.server.local_keys import (
-    claim_state_dir,
-    ensure_state_dir,
-    secrets_key,
-    signing_key,
-)
+from bajutsu.serve.server.local_keys import claim_state_dir, ensure_state_dir, signing_key
 from bajutsu.serve.server.object_store import (
     ObjectStore,
     artifact_prefix,
@@ -208,28 +201,3 @@ def secrets_fernet(state_dir: Path, *, local_database: bool) -> Fernet:
             "BAJUTSU_SECRETS_KEY is required with a configured BAJUTSU_DATABASE_URL"
         )
     return fernet
-
-
-# Names what the derived key is for, so the pseudonym key is never the key that encrypts secrets.
-_EXECUTOR_ID_CONTEXT = b"bajutsu/executor-id/v1"
-
-
-def executor_id_key(state_dir: Path, *, local_database: bool) -> bytes:
-    """The key that turns an address-shaped login into a stable executor id (BE-0576).
-
-    Derived from the secrets key by HMAC, so the same deployment key gives the same ids across
-    restarts and replicas, and a holder of a run's zip cannot test a guessed address against it.
-
-    Raises:
-        ValueError: as `secrets_fernet`.
-    """
-    env = os.environ.get("BAJUTSU_SECRETS_KEY")
-    if env:
-        material = env.encode("ascii", "replace")
-    elif local_database:
-        material = secrets_key(state_dir)
-    else:
-        raise ServeStartupError(
-            "BAJUTSU_SECRETS_KEY is required with a configured BAJUTSU_DATABASE_URL"
-        )
-    return hmac.new(material, _EXECUTOR_ID_CONTEXT, hashlib.sha256).digest()

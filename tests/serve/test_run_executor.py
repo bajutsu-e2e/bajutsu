@@ -3,13 +3,11 @@ subprocess or worker cannot name a different executor."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import pytest
 from _shared import fake_popen, project
 from sqlalchemy import Engine, create_engine
 
@@ -169,22 +167,8 @@ def test_the_executor_is_resolved_from_the_principal(tmp_path: Path) -> None:
     state = srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
     assert executor_for(state, None) is None
     assert executor_for(state, "alice") == _ALICE
-    # An address never reaches a manifest that leaves in a zip export.
-    state.executor_key = b"k" * 32
-    anonymous = executor_for(state, "alice@example.com")
-    assert anonymous is not None
-    assert anonymous["label"] == "user"
-    assert "alice" not in anonymous["id"]
-    assert anonymous == executor_for(state, "alice@example.com")  # stable across runs
-    assert anonymous["id"] != executor_for(state, "bob@example.com")["id"]  # type: ignore[index]
-    # Another deployment's key gives another id, and the id is no bare hash of the address.
-    state.executor_key = b"z" * 32
-    other = executor_for(state, "alice@example.com")
-    assert other is not None
-    assert other["id"] != anonymous["id"]
-    assert anonymous["id"] != "user-" + hashlib.sha256(b"alice@example.com").hexdigest()[:12]
-    # With no key there is nothing to derive an id from, so nothing is stamped.
-    state.executor_key = None
+    # An address never reaches a manifest that leaves in a zip export, and no hash of one stays
+    # hidden, so nothing is stamped and the run keeps its own claim.
     assert executor_for(state, "alice@example.com") is None
     machine = executor_for(state, "repo:acme/app", {"checkRunId": "42", "runId": "7"})
     assert machine == {
@@ -273,25 +257,3 @@ def test_an_api_key_named_like_an_address_is_labelled_by_its_id(tmp_path: Path) 
     block = executor_for(state, api_key_identity("0123456789abcdef"))
     assert block is not None
     assert block["label"] == "0123456789abcdef"
-
-
-def test_the_executor_id_key_follows_the_secrets_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from bajutsu.serve.helpers import ServeStartupError
-    from bajutsu.serve.server.local_start import executor_id_key
-
-    monkeypatch.delenv("BAJUTSU_SECRETS_KEY", raising=False)
-    state_dir = tmp_path / ".bajutsu"
-    state_dir.mkdir(mode=0o700)
-    local = executor_id_key(state_dir, local_database=True)
-    assert local == executor_id_key(state_dir, local_database=True)  # the same across restarts
-    assert len(local) == 32
-    with pytest.raises(ServeStartupError):
-        executor_id_key(state_dir, local_database=False)
-
-    monkeypatch.setenv("BAJUTSU_SECRETS_KEY", "A" * 43 + "=")
-    from_env = executor_id_key(state_dir, local_database=False)
-    assert from_env != local
-    # The key that encrypts secrets is never the one that names people.
-    assert from_env != ("A" * 43 + "=").encode()
