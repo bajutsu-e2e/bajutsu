@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0573") |
+| Implementing PR | [#2928](https://github.com/bajutsu-e2e/bajutsu/pull/2928) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) |
 <!-- /BE-METADATA -->
@@ -152,7 +153,7 @@ or a ticker also keeps producing new states, which that rule does not accept.
 
 Log:
 
-- 2026-12-11 — PR_LINK landed all four units.
+- 2026-12-11 — [#2928](https://github.com/bajutsu-e2e/bajutsu/pull/2928) landed all four units.
   The resident server adds `X-Bajutsu-Unsettled-Frames` beside a `false` settle verdict, built by
   `UnsettledFrames` with JVM unit tests (`make -C BajutsuAndroidUIAutomatorServer unit-test`).
   `HierarchyRead` carries the parsed frames. The scoped test in `AdbDriver._settle()` now accepts

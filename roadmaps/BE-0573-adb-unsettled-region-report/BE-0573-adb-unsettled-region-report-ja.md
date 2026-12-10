@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0573") |
+| 実装 PR | [#2928](https://github.com/bajutsu-e2e/bajutsu/pull/2928) |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md) |
 <!-- /BE-METADATA -->
@@ -147,7 +148,7 @@ Bajutsu のプロセスである常駐サーバーが、動いたノードの矩
 
 ログ：
 
-- 2026-12-11 — PR_LINK が 4 つの単位をすべて実装しました。
+- 2026-12-11 — [#2928](https://github.com/bajutsu-e2e/bajutsu/pull/2928) が 4 つの単位をすべて実装しました。
   常駐サーバーは、静止していない判定（`false`）に `X-Bajutsu-Unsettled-Frames` を添えます。
   このヘッダーは `UnsettledFrames` が作り、JVM の単体テスト
   （`make -C BajutsuAndroidUIAutomatorServer unit-test`）で確かめます。
