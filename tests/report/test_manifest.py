@@ -307,6 +307,22 @@ def test_manifest_persists_video_anchor_s() -> None:
     assert scenario["video_anchor_s"] == 1_700_000_000.5
 
 
+def test_manifest_persists_the_webcam_anchor() -> None:
+    # The webcam keeps its own anchor beside the screen recording's, since the two start at different
+    # moments; both survive the manifest so a report rebuilt from disk seeks the same instants.
+    r = RunResult(
+        scenario="s1",
+        ok=True,
+        steps=[],
+        video_anchor_s=1_700_000_000.5,
+        webcam_anchor_s=1_700_000_001.25,
+        webcam_anchor_approximate=True,
+    )
+    scenario = _scenarios(manifest_dict("run1", [r]))[0]
+    assert scenario["webcam_anchor_s"] == 1_700_000_001.25
+    assert scenario["webcam_anchor_approximate"] is True
+
+
 def test_manifest_excludes_wall_offset_s() -> None:
     # wall_offset_s is scenario_wall_start - scenario_start: a delta that converts *this run's*
     # time.monotonic() instants to wall-clock ones. No monotonic instant survives into the manifest

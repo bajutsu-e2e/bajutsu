@@ -353,9 +353,37 @@
   const vzVideoSlot = vz && vz.querySelector('.vz-video');
   const vzStepsEl = vz && vz.querySelector('.vz-steps');
   const vzTabsEl = vz && vz.querySelector('.vz-tabs');
+  const vzCamSlot = vz && vz.querySelector('.vz-cam');
+  let vzCam = null;             // {v, home}: the webcam clip riding beside the enlarged recording
   let vzActive = null;          // the <video> currently mounted inside the modal
   let vzUntrack = null;         // unbinds vzActive's playhead tracker (trackPlayhead) on swap/close
   let vzStepClick = null;       // the click listener bound to vzStepsEl, removed on rebuild/close
+  // The webcam clip (BE-0572) joins the enlarged view beside the screen recording, so both can be
+  // watched large. It is moved, not cloned, like the recording itself, so the sync group's video
+  // element stays the same one and keeps following the playhead.
+  function vzCamMount(scn){
+    if(!vzCamSlot || !scn) return;
+    const home = scn.querySelector('.player[data-kind="webcam"]');
+    const cv = home && home.querySelector('video');
+    if(!cv) return;
+    vzCamSlot.appendChild(cv);
+    const cctl = home.querySelector('.vctl');
+    if(cctl) vzCamSlot.appendChild(cctl);
+    vzCamSlot.classList.add('on');
+    home.hidden = true;
+    vzCam = {v: cv, home: home};
+  }
+  function vzCamRestore(){
+    if(!vzCam) return;
+    vzCam.home.appendChild(vzCam.v);
+    const cctl = vzCamSlot && vzCamSlot.querySelector('.vctl');
+    if(cctl) vzCam.home.appendChild(cctl);
+    vzCam.home.hidden = false;
+    if(vzCamSlot) vzCamSlot.classList.remove('on');
+    const scn = vzCam.home.closest('.scn');
+    vzCam = null;
+    if(scn) syncResultHeight(scn);
+  }
   // Puts vzActive's video back in its own player and clears the modal's own listener/state.
   // Idempotent (a no-op once vzActive is already null), so both vzMount and vzClose can call it.
   function vzRestore(){
@@ -514,6 +542,7 @@
   }
   function vzClose(){
     vzRestore();
+    vzCamRestore();
     if(vzStepClick && vzStepsEl){ vzStepsEl.removeEventListener('click', vzStepClick); vzStepClick = null; }
     if(vzStepsEl) vzStepsEl.innerHTML = '';
     if(vzTabsEl){ vzTabsEl.innerHTML = ''; vzTabsEl.hidden = true; }
@@ -524,7 +553,7 @@
   function vzOpen(player){
     if(!vz) return;
     let scn = player.closest('.scn');
-    const players = scn ? [...scn.querySelectorAll('.player')] : [player];
+    const players = scn ? [...scn.querySelectorAll('.player:not([data-kind="webcam"])')] : [player];
     if(vzTabsEl){
       vzTabsEl.innerHTML = '';
       if(players.length > 1){
@@ -545,6 +574,8 @@
       }
     }
     vzMount(player);
+    vzCamRestore();
+    vzCamMount(scn);
     vz.classList.add('open');
   }
   ROOT.addEventListener('click', (e) => {
@@ -609,6 +640,9 @@
     }
     return owned;
   }
+  // The webcam player (BE-0572) owns no step rows: it has no target of its own, so without this it
+  // would read as the primary's player and claim every row the primary owns.
+  function isCam(p){ return p.getAttribute('data-kind') === 'webcam'; }
   function rowsFor(scn, target){
     let owned = ownedTargets(scn);
     return [...(scn ? scn.querySelectorAll('tr.srow[data-target]') : [])].filter(
@@ -642,7 +676,7 @@
     // primary's own player, every row no *other* player already claims. Scoping ticks/bands/
     // highlighting to these — instead of every row in the scenario — is what keeps a second
     // target's steps off the first target's scrubber and vice versa.
-    function myRows(){ return rowsFor(scn, target); }
+    function myRows(){ return isCam(p) ? [] : rowsFor(scn, target); }
     if(scn){
       let group = scnGroups.get(scn);
       if(!group){ group = []; scnGroups.set(scn, group); }
@@ -942,9 +976,9 @@
   // keeps the plain default look.
   const LANES = 4;
   function assignLanes(scn){
-    let players = scn.querySelectorAll('.player');
+    let players = [...scn.querySelectorAll('.player')].filter((q) => !isCam(q));
     if(players.length < 2) return;
-    [...players].forEach((p, i) => {
+    players.forEach((p, i) => {
       const lane = `lane-${i % LANES}`;
       let rows = rowsFor(scn, p.getAttribute('data-target') || '');
       p.classList.add(lane);
@@ -960,7 +994,7 @@
     // (above) is what ties a row to the one player it belongs to, including the primary's own,
     // whose player carries no target name of its own to match against.
     scn.querySelectorAll('.player').forEach((p) => {
-      let v = p.querySelector('video'); if(!v) return;
+      let v = p.querySelector('video'); if(!v || isCam(p)) return;
       let target = p.getAttribute('data-target') || '';
       let rows = rowsFor(scn, target);
       if(!rows.length) return;

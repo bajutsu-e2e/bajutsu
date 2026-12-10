@@ -284,6 +284,7 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 | `capture` | list of string |  |  | Evidence tokens captured for every step, such as `screenshot.after`. |
 | `redact` | [Redact](#redact) |  |  | Values masked before evidence is written; unions with `defaults.evidence.redact`. |
 | `collectNetwork` | boolean |  | `true` | Whether the app's network exchanges are collected for `request` assertions; the `--network` / `--no-network` flag wins. |
+| `webcam` | [WebcamSettings](#webcamsettings) |  |  | The camera a `webcam` capture records; set it on the target the rig's machine runs. |
 | `visualCompare` | `"exact"` or `"pixelmatch"` |  |  | How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset. |
 | `secrets` | list of string |  |  | Inputs injected as `${secrets.X}` that are masked in evidence; unions with the defaults. |
 
@@ -836,6 +837,18 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 | `unmaskHeaders` | list of string |  |  | Built-in masked header names to leave unmasked. |
 | `unmaskSecureFields` | boolean |  | `false` | Stop masking fields the platform marks as secure text entry. |
 | `unmaskCredentialNames` | boolean |  | `false` | Stop masking fields whose identifier or label names a credential. |
+
+## WebcamSettings
+
+`evidence.webcam`: the camera a `webcam` capture records; the device name belongs to one machine.
+
+✅ required.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `device` | string |  |  | The camera's name as AVFoundation lists it; required when `webcam` is requested. |
+| `size` | string |  | `"1280x720"` | Frame width and height in pixels, written `WIDTHxHEIGHT`. |
+| `fps` | integer |  | `30` | Frames per second. |
 
 ## PricingEntry
 

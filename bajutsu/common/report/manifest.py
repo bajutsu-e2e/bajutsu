@@ -150,7 +150,11 @@ def _run_backend(results: list[RunResult]) -> str:
 # v29 (BE-0531): a run started by `run --rerun-failed` records "rerunOf", the run it reran, and
 # "notFound", the cells of that run the current suite could not match. Both are absent on every
 # other run, and a rerun's `ok` is false while "notFound" or "notApplicable" is non-empty.
-SCHEMA_VERSION = 29
+# v30 (BE-0572): every scenario carries "webcam_anchor_s", the absolute instant of its webcam clip's
+# first frame (0.0 when it recorded none), and "webcam_anchor_approximate", true when neither the
+# clip's duration nor a confirmed first frame placed it. Both are absent on an older run, which a
+# reader treats as no webcam clip.
+SCHEMA_VERSION = 30
 
 REDACTION_RULES_KEY = "redactionRules"
 

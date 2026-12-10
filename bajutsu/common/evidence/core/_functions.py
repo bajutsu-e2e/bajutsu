@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 # and the Playwright (web) providers, so the two never drift. `video`'s extension varies by
 # provider (see `_interval_filename`): simctl/adb record real ISO base media (mp4), Playwright
 # records Matroska/WebM, and naming the latter `.mp4` served it with a lying Content-Type.
-_INTERVAL_FILE = {"deviceLog": "device.log", "appTrace": "appTrace.raw"}
+_INTERVAL_FILE = {"deviceLog": "device.log", "appTrace": "appTrace.raw", "webcam": "webcam.mp4"}
 
 
 def _interval_filename(kind: str, video_extension: str = "mp4") -> str:

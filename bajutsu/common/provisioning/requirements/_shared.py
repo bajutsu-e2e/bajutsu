@@ -29,6 +29,10 @@ BACKENDS: dict[str, Requirement] = {
     "fake": Requirement(),
 }
 
+# The webcam capture records through `ffmpeg` (BE-0572). It is not a backend's need, so it sits beside
+# them and the installer adds it only when a target asks for a webcam.
+FFMPEG = Tool("ffmpeg", Brew("ffmpeg"))
+
 # Optional capability -> its pip extra (BE-0111 / BE-0048 / BE-0017). Centralized here for one
 # source of truth; the installer wires the `ai` extra from a config's AI provider, the others are
 # available for an explicit request.

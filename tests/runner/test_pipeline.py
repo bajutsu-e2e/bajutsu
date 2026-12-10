@@ -2644,6 +2644,97 @@ def test_network_json_anchors_to_the_video_corrected_start(tmp_path: Path) -> No
     ) == pytest.approx(2.5, abs=1e-3)
 
 
+def _webcam_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **interval_kw: object
+) -> RunResult:
+    from bajutsu.common.config.schema import WebcamSettings
+    from bajutsu.common.evidence import FileSink, intervals
+
+    run_dir = tmp_path / "runs" / "run1"
+
+    def fake_start(device: str, size: str, fps: int, path: Path) -> intervals.Interval:
+        path.write_bytes(b"clip")
+        return intervals.Interval(kind="webcam", path=path, provider="ffmpeg", **interval_kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(intervals, "start_webcam", fake_start)
+    scn = Scenario.model_validate(
+        {
+            "name": "cam",
+            "capturePolicy": [{"on": {"result": "failure"}, "capture": ["webcam"]}],
+            "steps": [{"tap": {"id": "a"}}],
+        }
+    )
+
+    def lease(eff: Effective, s: Scenario) -> Lease:
+        return Lease(
+            driver=FakeDriver([]),
+            sink=FileSink(run_dir, webcam=WebcamSettings(device="Cam")),
+            relaunch=None,
+            control=None,
+            collector=None,
+            release=lambda: None,
+        )
+
+    results, _ = run_and_report(
+        _eff(), [scn], lease, tmp_path / "runs", "run1", clock=_AdvancingClock()
+    )
+    return results[0]
+
+
+def test_webcam_anchor_is_its_own_confirmed_first_frame(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The camera starts on its own schedule, so its anchor is its own confirmed first frame, 1.5s
+    # before scenario_start, and never the screen recording's.
+    r = _webcam_run(tmp_path, monkeypatch, true_start=-1.5, start_confirmed=True)
+    assert [a.kind for a in r.artifacts] == ["webcam"]
+    assert r.webcam_anchor_approximate is False
+    assert r.video_anchor_s == pytest.approx(r.webcam_anchor_s + 1.5, abs=1e-6)
+
+
+def test_webcam_anchor_prefers_the_measured_origin_over_the_first_frame(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `measure_origin=False` keeps the fake's preset measurement: `stop()` would re-measure it.
+    r = _webcam_run(
+        tmp_path, monkeypatch, true_start=-1.5, measured_start=-3.0, measure_origin=False
+    )
+    assert r.video_anchor_s == pytest.approx(r.webcam_anchor_s + 3.0, abs=1e-6)
+
+
+def test_a_webcam_with_no_origin_signal_is_marked_approximate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = _webcam_run(tmp_path, monkeypatch, start_confirmed=False)
+    assert r.webcam_anchor_approximate is True
+
+
+def test_an_unconfirmed_webcam_notes_a_result_that_did_not_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The note explains a red verdict and never decides one (BE-0520's rule for the screen video).
+    r = _webcam_run(tmp_path, monkeypatch, start_confirmed=False)
+    assert not r.ok
+    assert any("webcam recording never confirmed" in n for n in r.device_notes)
+
+
+def test_a_webcam_that_cannot_be_finalized_is_a_skipped_capture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def gone(path: Path) -> Path:
+        raise OSError("camera vanished")
+
+    r = _webcam_run(tmp_path, monkeypatch, start_confirmed=True, _transform=gone)
+    assert [a.kind for a in r.artifacts] == []
+    assert [(c.kind, "finalized" in c.reason) for c in r.skipped_captures] == [("webcam", True)]
+    assert r.webcam_anchor_s == 0.0
+
+
+def test_a_confirmed_webcam_adds_no_note(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    r = _webcam_run(tmp_path, monkeypatch, true_start=-1.0, start_confirmed=True)
+    assert r.device_notes == []
+
+
 class _ConstantCollector:
     """A Collector that always reports the same exchanges (clear is a no-op) — test scaffolding so
     provenance/threading can be checked without live traffic during a fake run (BE-0020)."""

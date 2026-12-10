@@ -495,6 +495,7 @@ def device_pool(  # noqa: C901, PLR0915
                 secrets=secret_values,
                 pattern_counter=pattern_counter,
                 unavailable=frozenset(skipped),
+                webcam=eff.webcam,
                 # A web or Android lane supplies its own interval evidence (Playwright console / page
                 # errors; adb logcat — Android's video now takes the prestart/adopt path below); the
                 # iOS backend has no such method, so this is None there and the simctl path is used.

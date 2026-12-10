@@ -10,6 +10,8 @@ driver-native and lives in the Playwright driver, not here.
   after stop, since `screenrecord` cannot stream to a host file.
 - deviceLog: `simctl spawn <udid> log stream` (iOS) / `adb logcat` (Android) streamed to a file —
   stopped with SIGTERM.
+- webcam: `ffmpeg -f avfoundation` (macOS host) records an attached camera, finalized with SIGINT
+  like the screen recording. A host device, so it does not depend on the simulator or driver lane.
 """
 
 from ._functions import _ANCHOR_UNCORRECTED_MSG as _ANCHOR_UNCORRECTED_MSG
@@ -65,6 +67,14 @@ from ._shared import (
 from ._subprocess_proc import _STDERR_POLL as _STDERR_POLL
 from ._subprocess_proc import _STDERR_READ_SIZE as _STDERR_READ_SIZE
 from ._subprocess_proc import _SubprocessProc as _SubprocessProc
+from ._webcam import (
+    WEBCAM_PROVIDER,
+    list_cameras,
+    match_camera,
+    parse_cameras,
+    start_webcam,
+    webcam_cmd,
+)
 from .interval import _STOP_TIMEOUT as _STOP_TIMEOUT
 from .interval import PROVIDER, Interval
 from .proc import Proc
@@ -78,13 +88,17 @@ __all__ = [
     "SCREENRECORD_SIZE",
     "SCREENRECORD_TIME_LIMIT_S",
     "STARTERS",
+    "WEBCAM_PROVIDER",
     "Interval",
     "Proc",
     "Spawn",
     "adopt",
     "app_trace_cmd",
     "device_log_cmd",
+    "list_cameras",
+    "match_camera",
     "parse_app_trace",
+    "parse_cameras",
     "parse_logcat_app_trace",
     "record_video_cmd",
     "spawn",
@@ -94,4 +108,6 @@ __all__ = [
     "start_logcat_app_trace",
     "start_screenrecord",
     "start_video",
+    "start_webcam",
+    "webcam_cmd",
 ]

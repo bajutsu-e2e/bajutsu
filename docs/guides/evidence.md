@@ -1,6 +1,6 @@
 # Capture and redact evidence
 
-Choose which evidence a run keeps. Mask secrets before they reach disk. Evidence covers screenshots, trees, video, and logs. Evidence explains a verdict and never decides one ([concepts](../concepts.md)).
+Choose which evidence a run keeps. Mask secrets before they reach disk. Evidence covers screenshots, trees, recordings, and logs. Evidence explains a verdict and never decides one ([concepts](../concepts.md)).
 
 ## Request evidence
 
@@ -38,6 +38,7 @@ Instant kinds capture at one step. Interval kinds record the whole scenario. The
 | `rawTree` | Instant | The device's own tree reply, untouched | Android and iOS (XCUITest) |
 | `actionLog` | Instant | What each step did to the screen, in the manifest | All |
 | `video` | Interval | The scenario recording | iOS, Android, web |
+| `webcam` | Interval | A camera plugged into the Mac, as `webcam.mp4` | macOS, any target |
 | `deviceLog` | Interval | The device log | iOS, Android, web |
 | `appTrace` | Interval | The app's started and finished log markers as timed spans | iOS, Android |
 | `network` | Collector | Request and response exchanges, `network.json` | Web natively. iOS and Android through the in-app helper |
@@ -50,6 +51,7 @@ Pick a kind by what you need to know after a run.
 | The ids and values of the elements | `elements` |
 | The gestures a step made | `actionLog`, plus `rawTree` for a wrong coordinate |
 | What happened between two steps | `video`, sought with `video_anchor_s` in the manifest |
+| Whether physical equipment moved | `webcam`, played beside `video` in the report |
 | The app's own errors and exits | `deviceLog`, `appTrace` |
 | What the app sent and received | `network` |
 
@@ -58,6 +60,31 @@ Pick a kind by what you need to know after a run.
 The config default is `capture: [screenshot.after, elements, actionLog]` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). A `capture` list on a target replaces the one from `defaults`.
 
 `evidence.collectNetwork` defaults to `true` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). The run flag `--no-network` turns collection off, and `--network` turns it on ([`cli.py`](../../bajutsu/run/cli.py)).
+
+## Record a webcam
+
+A scenario that drives equipment through `http` steps can keep footage of that equipment. `webcam` records one camera plugged into the Mac for the whole scenario. It runs `ffmpeg` ([`_webcam.py`](../../bajutsu/common/evidence/intervals/_webcam.py)). The camera supplies evidence. Assertions decide pass or fail.
+
+Name the camera on the target that one machine runs. A device name belongs to that machine, so keep it out of `defaults`. A scenario against another target never requests `webcam`. A machine without the camera still runs those scenarios.
+
+```yaml
+targets:
+  shop-rig:
+    extends: shop-web
+    evidence:
+      capture: [screenshot.after, elements, actionLog, video, webcam]
+      webcam: { device: "FaceTime HD Camera", size: 1280x720, fps: 30 }
+```
+
+`device` must equal the camera name AVFoundation lists. A name that matches no camera, or two, stops the run. `size` and `fps` default to `1280x720` and `30`.
+
+The run stops before it starts in four cases. The machine is not a Mac. `ffmpeg` is missing. No camera matches the name. The camera delivers no frame, which often means your terminal lacks the macOS camera permission. `bajutsu doctor` checks the same four. It ignores scenario-level requests ([`webcam_preflight.py`](../../bajutsu/common/capability/webcam_preflight.py)).
+
+`report.html` shows the clip in its own panel under the screen recording. A click on a step seeks both players. One set of controls plays them together. The clip keeps its own start instant (`webcam_anchor_s` in the manifest). If neither the clip's duration nor a confirmed first frame places that start, the panel says so.
+
+One camera records one scenario at a time. A run that requests `webcam` uses one worker whatever `--workers` says, and prints a note saying so.
+
+A clip that never confirmed its start adds a note to a result that did not pass. A clip lost while finalizing appears as a skipped capture.
 
 ## What a run always captures
 
@@ -119,7 +146,7 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 
 ### What masking does not cover
 
-- **Images.** Screenshots and video are never masked. A password on screen stays in the pixels, including in an image sent to a model.
+- **Images.** Screenshots, video, and the webcam clip are never masked. A password on screen stays in the pixels, including in an image sent to a model. A webcam may also film people and rooms, so point it at the equipment alone.
 - **Unmarked values.** An undeclared secret in an ordinary field passes through unless a rule matches it.
 - **Other encodings.** A pattern rule sees text as the artifact holds it. It does not decode base64 or percent-encoding.
 - **Unlisted shapes.** A credential format outside the five default shapes passes through.

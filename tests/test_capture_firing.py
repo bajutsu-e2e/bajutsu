@@ -148,6 +148,11 @@ def test_requested_intervals_from_capture_policy_in_canonical_order() -> None:
     assert requested_intervals(scn) == ["video", "deviceLog", "appTrace"]
 
 
+def test_requested_intervals_includes_webcam_after_video() -> None:
+    scn = _scn({"name": "x", "steps": [{"tap": {"id": "a"}, "capture": ["webcam", "video"]}]})
+    assert requested_intervals(scn) == ["video", "webcam"]
+
+
 def test_requested_intervals_recurses_into_nested_steps() -> None:
     scn = _scn(
         {

@@ -28,6 +28,7 @@ The guide's [capture kinds](../../guides/evidence.md#capture-kinds) table says w
 | `rawTree` | `hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` |
 | `actionLog` | None. The step's `actuations` in `manifest.json` |
 | `video` | `scenario.mp4`, or `scenario.webm` on web |
+| `webcam` | `webcam.mp4` |
 | `deviceLog` | `device.log` |
 | `appTrace` | `appTrace.raw`, `appTrace.json` |
 | `network` | `network.json` |

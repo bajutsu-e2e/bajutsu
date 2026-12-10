@@ -1538,7 +1538,8 @@ class _ScenarioRunner:
         # having actually asked for video (BE-0028's opt-in) the same way `requested_intervals`
         # itself does, so an ordinary crashed scenario that never enabled video stays silent here
         # instead of claiming a recording went missing that was never going to exist.
-        wanted_video = "video" in requested_intervals(s, self.eff.capture)
+        wanted = requested_intervals(s, self.eff.capture)
+        wanted_video = "video" in wanted
         return RunResult(
             scenario=s.name,
             ok=False,
@@ -1555,7 +1556,10 @@ class _ScenarioRunner:
                 [SkippedCapture(kind="video", reason=failure)]
                 if wanted_video and recovered is None
                 else []
-            ),
+            )
+            # The webcam clip of a crashed attempt carries no anchor to seek it by, so it is not
+            # attached; the gap is disclosed instead.
+            + ([SkippedCapture(kind="webcam", reason=failure)] if "webcam" in wanted else []),
             # Every path here follows at least one crash, and that attempt's launch had already
             # dropped them: `enforce_settings` runs before any launch work (BE-0467).
             ignored_settings=self._ignored_settings(s, actuator),

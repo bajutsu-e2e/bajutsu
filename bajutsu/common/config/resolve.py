@@ -343,6 +343,7 @@ def resolve(config: Config, target: str) -> Effective:
         ),
         notify=list(config.notify),
         visual_compare=a.evidence.visual_compare or "exact",
+        webcam=a.evidence.webcam,
         render_settle=a.render_settle,
         cycle_settle=a.cycle_settle,
         run_defaults=RunDefaults(

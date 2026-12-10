@@ -70,6 +70,13 @@ class RunResult:
     # `video_anchor_s` above stays the primary's own anchor, unprefixed, for the same reason
     # `target_devices` leaves the singular device fields alone rather than moving them in here too.
     target_video_anchors: dict[str, float] = field(default_factory=dict)
+    # `video_anchor_s`'s counterpart for the webcam clip (BE-0572): the absolute instant of its first
+    # frame. A webcam starts on its own schedule, so it keeps its own anchor rather than sharing the
+    # screen recording's; 0.0 when the scenario recorded no webcam clip.
+    webcam_anchor_s: float = 0.0
+    # True when the webcam's origin is a guess: neither the finished clip's duration nor a confirmed
+    # first frame placed it, so the report says the alignment is approximate.
+    webcam_anchor_approximate: bool = False
     # Added to a raw `time.monotonic()` instant from this run to get its wall-clock epoch
     # (`scenario_wall_start - scenario_start`). The network collector stamps monotonic receive times,
     # so `pipeline.py` converts them through this rather than sampling its own wall/monotonic pair at

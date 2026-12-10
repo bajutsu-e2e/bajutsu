@@ -93,7 +93,7 @@ def doctor_check(
     if actuator_err is not None:
         return actuator_err
 
-    from bajutsu.common.capability import preflight
+    from bajutsu.common.capability import preflight, webcam_preflight
 
     cfg_checks = preflight.config_checks(
         actuator,
@@ -127,6 +127,7 @@ def doctor_check(
         web_engine=web_engine(eff),
         real_device=real_device,
     )
+    env_checks += webcam_preflight.doctor_checks(eff)
     all_checks = cfg_checks + env_checks
     ok = preflight.passed(all_checks)
 
