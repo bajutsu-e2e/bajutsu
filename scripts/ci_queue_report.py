@@ -22,9 +22,14 @@ import json
 import math
 import statistics
 import subprocess
+import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ci_annotations
 
 Gh = Callable[[Sequence[str]], str]
 
@@ -54,13 +59,8 @@ def _seconds(start: str | None, end: str | None) -> float | None:
 
 def _timed_out(gh: Gh, repo: str, job_id: object) -> bool:
     """Whether a cancelled job was killed by its timeout: only the check run's annotation says so."""
-    try:
-        messages = gh(
-            ["api", f"repos/{repo}/check-runs/{job_id}/annotations", "--jq", ".[].message"]
-        )
-    except subprocess.CalledProcessError:
-        return False
-    return "exceeded the maximum execution time" in messages
+    found = ci_annotations.messages(gh, repo, job_id)
+    return found is not None and ci_annotations.TIMEOUT_ANNOTATION in found
 
 
 def percentile(values: Sequence[float], share: float) -> float | None:

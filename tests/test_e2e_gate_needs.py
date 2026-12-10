@@ -93,6 +93,11 @@ GATED = {
 # What a dependency can report, and whether the gate must go red for it. A `skipped` dependency is a
 # pass on purpose: the device jobs are path-gated, so a PR that cannot affect a lane skips it
 # legitimately. That is exactly why `failure` must be told apart from it.
+# The verdict calls the capacity classifier when a job was cancelled and a token is present; these tests
+# judge the verdict alone, so they hold the token empty rather than let a developer's own `GH_TOKEN`
+# reach the real API from the suite.
+_NO_API = {"GH_TOKEN": ""}
+
 RESULTS = {"success": False, "skipped": False, "failure": True, "cancelled": True}
 
 # `${{ needs.<job>.result }}`, the only form the aggregators use to read a dependency's outcome. The
@@ -280,7 +285,7 @@ def test_the_verdict_script_reddens_the_gate_for_every_dependency() -> None:
                 env = dict.fromkeys(_read_jobs(step), "success") | {var: result}
                 completed = subprocess.run(
                     ["bash", "-e", "-c", step["run"]],
-                    env=os.environ | env,
+                    env=os.environ | _NO_API | env,
                     capture_output=True,
                     text=True,
                     check=False,
@@ -369,7 +374,7 @@ def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true() -> N
                 env = dict.fromkeys(read, "success") | {var: "skipped"} | context
                 completed = subprocess.run(
                     ["bash", "-e", "-c", step["run"]],
-                    env=os.environ | env,
+                    env=os.environ | _NO_API | env,
                     capture_output=True,
                     text=True,
                     check=False,
@@ -441,3 +446,61 @@ def test_the_android_smoke_shards_share_one_step_list() -> None:
     for job_id, shard in shards.items():
         assert jobs[job_id]["env"]["SMOKE_SHARD"] == shard
         assert shard.startswith(jobs[job_id]["env"]["SMOKE_TOOLKIT"])
+
+
+# --- The runner-capacity classifier on the iOS gate (BE-0579) ------------------------------------
+# The gate names a cancelled job that GitHub never started for lack of a hosted runner. It only
+# explains: the verdict stays red whatever the classifier does. Two things can silently rot — the
+# job-name table the call hands the classifier, and the red verdict when the classifier misbehaves.
+
+_COLLECT = re.compile(r'^\s*collect\s+"(?P<name>[^"]+)"\s+"\$(?P<var>[A-Z_]+)"\s*$', re.MULTILINE)
+
+
+def test_every_ios_gate_job_is_handed_to_the_classifier_by_its_display_name() -> None:
+    """The jobs API reports a job's `name:`, never its workflow key, so a stale name never matches.
+
+    A `collect` line that names a job its variable does not read, or that misses a job in `needs:`,
+    would leave a capacity cancellation reported as a bare `E2E failed` with nothing failing here.
+    """
+    job = _aggregator("ios")
+    step = _check_step(job)
+    jobs = _jobs("ios")
+    collected = {m["var"]: m["name"] for m in _COLLECT.finditer(step["run"])}
+    read = _read_jobs(step)
+    assert set(collected) == set(read), sorted(set(read) ^ set(collected))
+    for var, job_id in read.items():
+        assert collected[var] == jobs[job_id]["name"], (job_id, collected[var])
+
+
+def test_a_classifier_that_fails_or_prints_nothing_never_greens_the_gate(tmp_path: Path) -> None:
+    """Run the real script with a stub classifier: it is handed the cancelled names, and red stays red."""
+    step = _check_step(_aggregator("ios"))
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "ci_capacity_cancel.py").write_text("", encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "python3"
+    stub.write_text(f'#!/bin/sh\necho "$@" > "{tmp_path}/args"\nexit 3\n', encoding="utf-8")
+    stub.chmod(0o755)
+    env = dict.fromkeys(_read_jobs(step), "success") | {
+        "CODEGEN": "cancelled",
+        "RUN": "failure",
+        "GH_TOKEN": "t",
+        "REPO": "o/r",
+        "RUN_ID": "9",
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+    }
+    completed = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        env=os.environ | env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+    assert "E2E failed" in completed.stdout
+    assert (tmp_path / "args").read_text(encoding="utf-8").strip() == (
+        "scripts/ci_capacity_cancel.py --repo o/r --run-id 9 codegen (xcuitest)"
+    )

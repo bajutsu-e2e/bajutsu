@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0579](BE-0579-ci-runner-capacity-cancel-gate.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0579") |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
@@ -125,11 +125,15 @@ after a capacity cancellation.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Extract the shared annotation read into one helper, and move the two existing scripts onto it
-- [ ] Add `scripts/ci_capacity_cancel.py` with its unit tests
-- [ ] Wire the gate step and the permissions in `.github/workflows/ios-e2e.yml`
-- [ ] Extend `tests/test_e2e_gate_needs.py`
-- [ ] Document the message in `docs/contributing/gate-and-ci.md`
+- [x] Extract the shared annotation read into one helper, and move the two existing scripts onto it
+- [x] Add `scripts/ci_capacity_cancel.py` with its unit tests
+- [x] Wire the gate step and the permissions in `.github/workflows/ios-e2e.yml`
+- [x] Extend `tests/test_e2e_gate_needs.py`
+- [x] Document the message in `docs/contributing/gate-and-ci.md`
+
+Log:
+
+- PR_LINK: units 1 to 5 shipped. Two points differ from the design. The gate job gains a checkout of `scripts/` that runs only when a `needs` result is `cancelled`, because the job had no checkout. The classifier call also needs `GH_TOKEN`, and the gate tests hold it empty so no test reaches the real API.
 
 ## References
 

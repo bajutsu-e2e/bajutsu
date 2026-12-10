@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0579](BE-0579-ci-runner-capacity-cancel-gate-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0579") |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
@@ -73,11 +73,15 @@ API のエラーや、いずれかの条件を満たさないジョブは、通�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 注釈の共通の読み取りをヘルパーに抽出し、既存の2つのスクリプトをそれに移す
-- [ ] `scripts/ci_capacity_cancel.py` とユニットテストを追加する
-- [ ] `.github/workflows/ios-e2e.yml` のゲートのステップと権限を配線する
-- [ ] `tests/test_e2e_gate_needs.py` を拡張する
-- [ ] `docs/contributing/gate-and-ci.md` にメッセージを記載する
+- [x] 注釈の共通の読み取りをヘルパーに抽出し、既存の2つのスクリプトをそれに移す
+- [x] `scripts/ci_capacity_cancel.py` とユニットテストを追加する
+- [x] `.github/workflows/ios-e2e.yml` のゲートのステップと権限を配線する
+- [x] `tests/test_e2e_gate_needs.py` を拡張する
+- [x] `docs/contributing/gate-and-ci.md` にメッセージを記載する
+
+ログ：
+
+- PR_LINK: 単位 1〜5 を出荷しました。設計との違いは2点です。ゲートのジョブにはチェックアウトがなかったため、`needs` の結果に `cancelled` があるときだけ `scripts/` をチェックアウトします。また、分類スクリプトの呼び出しには `GH_TOKEN` が必要で、ゲートのテストはこれを空にして、実際の API に触れないようにしています。
 
 ## 参考
 
