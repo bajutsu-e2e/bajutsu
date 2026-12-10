@@ -24,7 +24,7 @@ GitHub ホステッドランナーの macOS ジョブは、開始前にキャン
 
 現在のゲートは、これらの原因を区別できません。`.github/workflows/ios-e2e.yml` のループは、`failure` と `cancelled` をどちらも同じに扱います。`needs.<job>.result` の値には、それ以上の情報がありません。キャンセルの原因は、新しい push による置き換え、`timeout-minutes` による打ち切り、ランナープールの空き不足のいずれかです。
 
-この変更が出荷されると、原因が容量不足である `E2E (iOS)` の失敗は、自身のログと注釈でそう述べます。メッセージは、開始されなかったジョブを名指しします。読者は、説明のない `E2E failed` ではなく「失敗したジョブを再実行する」という案内を、macOS ジョブを開かずに読めます。別の原因でキャンセルされたジョブは、従来どおりの失敗メッセージのままです。
+この変更が出荷されると、原因が容量不足である `E2E (iOS)` の失敗は、自身のログと注釈で容量不足を原因として挙げます。メッセージは、開始されなかったジョブを名指しし、そのジョブの再実行を案内します。読者は、説明のない `E2E failed` ではなく「開始されなかったジョブを再実行する」という案内を、macOS ジョブを開かずに読めます。別の原因でキャンセルされたジョブは、従来どおりの失敗メッセージのままです。
 
 ## 詳細設計
 
@@ -37,11 +37,17 @@ GitHub ホステッドランナーの macOS ジョブは、開始前にキャン
 - 開始されたステップがなく、割り当てられたランナーもない
 - 注釈に「not acquired by Runner」のメッセージがある
 
-注釈の文言は GitHub のものなので、スクリプトは名前付きの定数1つに置きます。API のエラーや、いずれかの条件を満たさないジョブは、通常のキャンセルとして分類します。
+注釈の読み取りに新規性はありません。`scripts/ci_telemetry.py` と `scripts/ci_queue_report.py` は、すでに注釈でキャンセルされたジョブを分類します。開始されなかったジョブを先に絞り込む条件も同じです。この項目は、その読み取りを `scripts/gh_cli.py` の隣の1つのヘルパーに抽出し、3つの呼び出し元すべてに使わせます。GitHub の文言は、名前付きの定数1つに収まります。API のエラーや、いずれかの条件を満たさないジョブは、通常のキャンセルとして分類します。
 
 ### 2. ゲートで報告する
 
-`.github/workflows/ios-e2e.yml` の `E2E (iOS)` ジョブは、結果が `cancelled` のときにスクリプトを呼びます。容量不足でキャンセルされたジョブごとに、`::error::` の行を1つ出力します。たとえば `::error::codegen (xcuitest) never started: hosted-runner capacity. Re-run the failed jobs.` です。同じ一覧を `$GITHUB_STEP_SUMMARY` にも追記します。
+`.github/workflows/ios-e2e.yml` の `E2E (iOS)` ジョブは、結果が `cancelled` のときにスクリプトを呼びます。容量不足でキャンセルされたジョブごとに、`::error::` の行を1つ出力します。次の行が例です。
+
+```text
+::error::codegen (xcuitest) never started: hosted-runner capacity. Re-run the jobs that never started.
+```
+
+同じ一覧を `$GITHUB_STEP_SUMMARY` にも追記します。
 
 ゲートは、どの場合も `exit 1` のままです。成功させると、必須チェックがジョブ未実行のまま通ります。[BE-0561](../BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign-ja.md) の status ジョブの規則は、この誤りを防ぐために存在します。この変更は失敗に原因を加えるだけで、判定は変えません。ゲートのジョブには `actions: read` と `checks: read` の権限が加わります。どちらも実行のメタデータを読むだけです。
 
@@ -51,7 +57,7 @@ GitHub ホステッドランナーの macOS ジョブは、開始前にキャン
 
 ### 4. ドキュメント
 
-`docs/contributing/gate-and-ci.md` に短い項目を加えます。容量不足のメッセージを説明し、失敗したジョブの再実行を貢献者に案内します。
+`docs/contributing/gate-and-ci.md` に短い項目を加えます。容量不足のメッセージを説明し、開始されなかったジョブの再実行を貢献者に案内します。
 
 ## 検討した代替案
 
@@ -65,6 +71,7 @@ GitHub ホステッドランナーの macOS ジョブは、開始前にキャン
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
+- [ ] 注釈の共通の読み取りをヘルパーに抽出し、既存の2つのスクリプトをそれに移す
 - [ ] `scripts/ci_capacity_cancel.py` とユニットテストを追加する
 - [ ] `.github/workflows/ios-e2e.yml` のゲートのステップと権限を配線する
 - [ ] `tests/test_e2e_gate_needs.py` を拡張する

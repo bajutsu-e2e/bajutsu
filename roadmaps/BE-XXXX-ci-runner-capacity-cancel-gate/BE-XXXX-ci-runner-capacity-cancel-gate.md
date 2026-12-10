@@ -34,8 +34,9 @@ job and a cancelled job alike. The value `needs.<job>.result` carries nothing fi
 may mean a newer push superseded the run. It may mean `timeout-minutes` stopped the job. It may mean
 the runner pool had no free slot.
 
-After this change ships, a red `E2E (iOS)` check says so when capacity is the cause. It says so in its
-own log and annotations. The message names each job that never started. A reader sees a hint to use GitHub's re-run action on the run. The reader no longer sees a bare `E2E failed`, and opens no macOS job to learn the
+After this change ships, a red `E2E (iOS)` check names capacity as its cause. The log and the
+annotations both say so. The message names each job that never started. It tells the reader to re-run those
+jobs. The reader no longer sees a bare `E2E failed`, and opens no macOS job to learn the
 cause. A job cancelled for another reason keeps the plain message.
 
 ## Detailed design
@@ -59,7 +60,14 @@ A job counts as cancelled for capacity when both facts hold:
 - the job has no started step and no assigned runner
 - an annotation carries the "not acquired by Runner" text
 
-The annotation text is GitHub's wording, so the script keeps it in one named constant. An API error
+The annotation read is not new. Two scripts already read a check run's annotation to classify a
+cancelled job:
+
+- `scripts/ci_telemetry.py`
+- `scripts/ci_queue_report.py`
+
+Both apply the same never-started pre-filter. This item extracts that read into one helper beside `scripts/gh_cli.py`. All three callers then use
+it, and GitHub's wording lives in a single named constant. An API error
 makes the script classify the job as an ordinary cancellation. A job that fails either fact gets
 the same classification.
 
@@ -69,7 +77,7 @@ The `E2E (iOS)` job in `.github/workflows/ios-e2e.yml` calls the script when a r
 The script prints one `::error::` line per job that never started. An example line follows.
 
 ```text
-::error::codegen (xcuitest) never started: hosted-runner capacity. Re-run the failed jobs.
+::error::codegen (xcuitest) never started: hosted-runner capacity. Re-run the jobs that never started.
 ```
 
 The script also appends the same list to the step summary.
@@ -93,8 +101,8 @@ every job in its `needs:` list. Neither test calls a language model, so the gate
 ### 4. Documentation
 
 The page `docs/contributing/gate-and-ci.md` gains a short entry. The entry explains the capacity
-message. It tells a contributor to use GitHub's re-run action after
-a capacity cancellation.
+message. It tells a contributor to re-run the jobs that never started
+after a capacity cancellation.
 
 ## Alternatives considered
 
@@ -113,6 +121,7 @@ a capacity cancellation.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
+- [ ] Extract the shared annotation read into one helper, and move the two existing scripts onto it
 - [ ] Add `scripts/ci_capacity_cancel.py` with its unit tests
 - [ ] Wire the gate step and the permissions in `.github/workflows/ios-e2e.yml`
 - [ ] Extend `tests/test_e2e_gate_needs.py`
