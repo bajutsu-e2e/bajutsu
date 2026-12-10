@@ -21,7 +21,7 @@ UPLOADER_KEY: Final = "uploader"
 KINDS: Final[tuple[ExecutorKind, ...]] = ("user", "apiKey", "ciJob", "local")
 TRUSTS: Final[tuple[Trust, ...]] = ("verified", "authenticated", "declared", "unknown")
 
-# What a run recorded before this item reads as, and what the CLI stamps on a run it executed.
+# What the CLI stamps on a run it executed. A run recorded before this item carries no executor.
 LOCAL_ID: Final = "local"
 
 
@@ -96,8 +96,3 @@ def ci_job_executor(
     job = check_run_id or run_id
     ident = f"{repository}#{job}" if job else repository
     return Executor("ciJob", ident, ident, "authenticated")
-
-
-def unknown_executor() -> Executor:
-    """What a run recorded before this item reads as."""
-    return Executor("local", LOCAL_ID, "unknown", "unknown")

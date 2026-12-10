@@ -45,7 +45,8 @@ MAX_EMBEDDED_BYTES = 512 * 1024 * 1024
 _LINKED_ONLY_KINDS = frozenset({"screenshot", "video"})
 
 # The file types that can be served from serve's origin without running anything. A signed run's
-# digest covers `DIGEST_SUFFIXES`, which this set must stay a superset of (a test pins it).
+# digest covers `DIGEST_SUFFIXES`, and this set must equal it: a type the import keeps but the digest
+# ignores could be swapped in a signed zip, and one it drops breaks old signatures (a test pins it).
 _PASSIVE_SUFFIXES = frozenset(
     {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".json", ".txt", ".log"}
     | {".yaml", ".yml"}

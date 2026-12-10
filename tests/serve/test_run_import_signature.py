@@ -290,9 +290,9 @@ def test_signing_leaves_the_run_on_disk_as_it_ran(tmp_path: Path) -> None:
     assert (run_dir / "manifest.json").read_bytes() == before
 
 
-def test_the_import_keeps_every_file_type_a_signed_digest_covers() -> None:
-    """Widening what serve keeps must never change what an already made signature covers."""
-    assert DIGEST_SUFFIXES <= run_bundle._PASSIVE_SUFFIXES
+def test_the_import_keeps_exactly_the_file_types_a_signed_digest_covers() -> None:
+    """Narrowing what serve keeps breaks old signatures; widening it would keep unsigned files."""
+    assert DIGEST_SUFFIXES == run_bundle._PASSIVE_SUFFIXES
 
 
 def test_the_signed_archive_unzips_to_the_signed_manifest(tmp_path: Path) -> None:

@@ -5,7 +5,6 @@ from bajutsu.common.run_identity.executor import (
     api_key_executor,
     ci_job_executor,
     local_executor,
-    unknown_executor,
     user_executor,
 )
 
@@ -42,7 +41,6 @@ def test_constructors_pick_the_trust_the_design_names() -> None:
     assert api_key_executor("k1", "ci").trust == "authenticated"
     assert api_key_executor("k1", "ci", trust="verified").trust == "verified"
     assert local_executor().trust == "declared"
-    assert unknown_executor().trust == "unknown"
 
 
 def test_a_ci_job_is_named_by_repository_and_check_run() -> None:

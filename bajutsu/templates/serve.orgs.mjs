@@ -167,13 +167,16 @@ async function issueKey(slug) {
   $('#orgs-key-name').value = '';
   reveal.innerHTML = `<div class="gitsrchint"><b>Copy this key now — it is not shown again, and refreshing the list clears it.</b> It expires ${esc(d.expiresAt.slice(0, 10))}.</div>
     <div class="gitsrcrow"><code class="prjsrc" data-testid="orgs.key-value">${esc(d.key)}</code>
-    ${component('button-default').render('normal', {label: 'Copy', action: 'key-copy', testid: 'orgs.key-copy'})}</div>`;
+    ${component('button-default').render('normal', {label: 'Copy', action: 'key-copy', testid: 'orgs.key-copy'})}</div>${d.signingKey ? `
+    <div class="gitsrchint">Its signing key, for <code>BAJUTSU_SIGNING_KEY</code> with <code>bajutsu export --sign</code>. It is not shown again either.</div>
+    <div class="gitsrcrow"><code class="prjsrc" data-testid="orgs.signing-key-value">${esc(d.signingKey)}</code>
+    ${component('button-default').render('normal', {label: 'Copy', action: 'key-copy', testid: 'orgs.signing-key-copy'})}</div>` : ''}`;
   reveal.hidden = false;
   await loadKeys(slug);
 }
 
 async function copyKey(btn) {
-  const value = $('#orgs-host').querySelector('[data-testid="orgs.key-value"]').textContent;
+  const value = btn.closest('.gitsrcrow').querySelector('code').textContent;
   try {
     await navigator.clipboard.writeText(value);
     btn.textContent = 'Copied';
