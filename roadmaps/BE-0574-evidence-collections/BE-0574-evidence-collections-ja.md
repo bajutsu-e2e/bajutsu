@@ -41,7 +41,7 @@
 |---|---|---|
 | run | `run` の id | run ディレクトリ全体。 |
 | シナリオ | `run` の id と `scenario` | その run の 1 シナリオ分の証跡ディレクトリ。 |
-| ステップ | `run`、`scenario`、`step` | BE-0544 が指す 1 ステップ。 |
+| ステップ | `run`、`scenario`、`step` | [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md) が指す 1 ステップ。 |
 
 同じ run を複数のコレクションに入れられます。コレクションは参照だけを保持し、証跡をコピーしません。run が唯一の正本であり続け、run に適用済みの伏せ字処理もそのまま効きます。
 
@@ -73,14 +73,14 @@ run セットを追加すると、その run が 1 件ずつ加わります。
 ### コレクションのアドレス
 
 コレクションのアドレスは、グループ全体を渡すために共有する唯一の URL です。
-BE-0544 を次のように拡張します。
+[BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md) を次のように拡張します。
 
 ```
 /?tab=evidence&collection=<slug>&org=<slug>
 ```
 
 アドレスには `run` がありません。
-BE-0544 の共有アドレスの読み取り処理は、`run` がないと何も返しません。
+[BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md) の共有アドレスの読み取り処理は、`run` がないと何も返しません。
 そのため、このアドレスを開く読み取り処理は、Web UI の姉妹項目が持ちます。
 `scripts/post_run_url.py` の許可リストには、6 番目のパラメータとして `collection` を加えます。
 これでメンバーのアドレスが `collection` を持てます。
@@ -91,7 +91,7 @@ CI のコメントは、メンバーのアドレスとその `collection` パラ
 
 ### コレクションを出力する
 
-`GET /api/collections/<slug>.zip` と `bajutsu export --collection <slug>` は、BE-0060 のアーカイバを呼びます。アーカイブには、最上位の `<slug>/` フォルダ、`collection.json`、`index.html` を入れます。各メンバーは、BE-0060 が定める配置の `<runId>/` フォルダに入るので、どのレポートもオフラインで開けます。シナリオまたはステップのメンバーには、そのシナリオの証跡ディレクトリと run の `manifest.json` を加えます。`collection.json` は、解決できなかったメンバーも含めて全メンバーを列挙します。
+`GET /api/collections/<slug>.zip` と `bajutsu export --collection <slug>` は、[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) のアーカイバを呼びます。アーカイブには、最上位の `<slug>/` フォルダ、`collection.json`、`index.html` を入れます。各メンバーは、[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) が定める配置の `<runId>/` フォルダに入るので、どのレポートもオフラインで開けます。シナリオまたはステップのメンバーには、そのシナリオの証跡ディレクトリと run の `manifest.json` を加えます。`collection.json` は、解決できなかったメンバーも含めて全メンバーを列挙します。
 
 ### run と再実行を 1 つの単位にする
 
