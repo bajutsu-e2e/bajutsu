@@ -66,9 +66,10 @@ cancelled job:
 - `scripts/ci_telemetry.py`
 - `scripts/ci_queue_report.py`
 
-Both apply the same never-started pre-filter. This item extracts that read into one helper beside `scripts/gh_cli.py`. All three callers then use
-it, and GitHub's wording lives in a single named constant. An API error
-makes the script classify the job as an ordinary cancellation. A job that fails either fact gets
+Today, `ci_queue_report.py` alone applies a never-started pre-filter. The other script reads the
+annotation for every cancelled job. This item extracts the read into one helper beside
+`scripts/gh_cli.py` and puts the pre-filter in it. All three callers then share both, and GitHub's
+wording lives in a single named constant. An API error makes the script classify the job as an ordinary cancellation. A job that fails either fact gets
 the same classification.
 
 ### 2. Report the cause in the gate
