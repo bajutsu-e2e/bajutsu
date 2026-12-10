@@ -114,6 +114,11 @@ Six jobs act as required status checks, matched by job `name:`.
 - Renaming a required job strands every open PR on a check that never reports. Keep these names.
 - Require a check if it always reports. Each E2E lane and `serve-db.yml` triggers on every PR.
 - An aggregator job reports even when path gating skips the heavy jobs.
+- When a macOS job reports `cancelled`, the `E2E (iOS)` gate asks
+  [`scripts/ci_capacity_cancel.py`](../../scripts/ci_capacity_cancel.py) whether GitHub never started it
+  for lack of hosted-runner capacity. A job that has no step, no runner, and a "not acquired by Runner"
+  annotation gets a `::error::` line saying it never started. Re-run those jobs. The gate stays red
+  whatever the script finds, because a required check must not pass while a job has not run.
 - A host-specific or upstream-fragile check stays a signal. Pixel comparison (`visual`) and
   element-tree `golden` jobs run in the signal tier on iOS and Android.
 - A new on-device lane starts as a signal.

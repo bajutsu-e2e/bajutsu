@@ -978,9 +978,25 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A job-level `permissions:` replaces the workflow's, so `contents` is restated. The two read
+    # scopes let the capacity classifier read run metadata; none of them writes (BE-0579).
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
+      # Only a cancellation needs the classifier script, so a green or plainly red run pays for no
+      # checkout.
+      - name: Check out the capacity classifier
+        if: contains(needs.*.result, 'cancelled')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: scripts
       - name: Check E2E results
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           CHANGES: ${{ needs.changes.result }}
           BUILD: ${{ needs.build.result }}
           RUN: ${{ needs.run.result }}
@@ -995,8 +1011,26 @@ jobs:
         run: |
           echo "changes=$CHANGES build=$BUILD run=$RUN codegen=$CODEGEN bundled_runner=$BUNDLED_RUNNER conformance=$CONFORMANCE fault_injection=$FAULT_INJECTION"
           echo "relevant=$RELEVANT shared=$SHARED affected=$AFFECTED lanes=$LANES"
+          # A cancelled job may be a superseded run, a timeout, or a hosted runner pool with no free
+          # slot; the classifier names the last kind (BE-0579). It only explains: the verdict below
+          # stays red whatever it prints, and a classifier failure must not change that. Each call
+          # pairs a job's display name, which is what the jobs API reports, with its result.
+          cancelled=()
+          collect() {
+            if [ "$2" = "cancelled" ]; then cancelled+=("$1"); fi
+          }
+          collect "detect relevant changes" "$CHANGES"
+          collect "build (app + runner)" "$BUILD"
+          collect "run (xcuitest)" "$RUN"
+          collect "codegen (xcuitest)" "$CODEGEN"
+          collect "bundled-runner (xcuitest)" "$BUNDLED_RUNNER"
+          collect "conformance (xcuitest)" "$CONFORMANCE"
+          collect "fault-injection (xcuitest)" "$FAULT_INJECTION"
           for result in "$CHANGES" "$BUILD" "$RUN" "$CODEGEN" "$BUNDLED_RUNNER" "$CONFORMANCE" "$FAULT_INJECTION"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              if [ "${#cancelled[@]}" -gt 0 ] && [ -n "${GH_TOKEN:-}" ] && [ -f scripts/ci_capacity_cancel.py ]; then
+                python3 scripts/ci_capacity_cancel.py --repo "$REPO" --run-id "$RUN_ID" "${cancelled[@]}" || true
+              fi
               echo "E2E failed"
               exit 1
             fi
