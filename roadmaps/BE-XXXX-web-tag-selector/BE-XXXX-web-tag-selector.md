@@ -76,7 +76,7 @@ A `tag` field counts as one field, so a selector with `tag` alone is valid.
 The page query keeps its present set of elements.
 Every step without a `tag` selector keeps using it.
 A new tagged query serves a step whose selectors hold a `tag`.
-It derives from the page query, the way `ATTRIBUTE_QUERY_JS` does (BE-0466).
+It derives from the page query, the way `ATTRIBUTE_QUERY_JS` does ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)).
 The tagged query lists every element the page query lists.
 It also lists every other element of the document that is visible.
 Visible means the box has a width and a height above zero.
@@ -123,16 +123,16 @@ The same rule covers these:
 - `forEach` and `extract`
 - `scroll`, `drag`, and `swipe`
 
-Six of the seven places that BE-0542 lists for `css` read the polled snapshot.
+Six of the seven places that [BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md) lists for `css` read the polled snapshot.
 They take the tagged one with no extra rule.
-The `attribute` assertion is the exception, because `read_attributes` walks the page itself (BE-0466).
+The `attribute` assertion is the exception, because `read_attributes` walks the page itself ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)).
 When the read's selector holds `tag`, that walk derives from the tagged query.
 The read then sees the same elements and `tag` fields.
 
 A place that the routing misses would match nothing.
 It would then pass `negate`, `count: 0`, and `until: gone` in silence.
 Hence the shared `matches` raises a programming error when a `tag` selector meets an untagged element.
-The error stays outside `SelectorError` and `ValueError`, as BE-0542 does for `css`.
+The error stays outside `SelectorError` and `ValueError`, as [BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md) does for `css`.
 
 `forEach` still needs an identifier on each match, because the `as` variable holds it.
 A `tag` selector there narrows elements that carry one, and a match without one stops the step.
@@ -180,7 +180,7 @@ The following are out of scope:
 - a tag on iOS or Android
 - tag names with a namespace prefix
 
-A WebView context (BE-0037) keeps its own selector grammar.
+A WebView context ([BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md)) keeps its own selector grammar.
 
 ### Documentation and tests
 

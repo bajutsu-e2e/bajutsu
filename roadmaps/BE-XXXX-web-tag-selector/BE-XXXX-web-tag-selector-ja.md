@@ -51,7 +51,7 @@ web シナリオは今、要素を次の 3 つのフィールドで指します�
 
 ページ照会が列挙する要素の集合は変えません。`tag` セレクタを含まないステップは、これまでどおりページ照会を使います。`tag` を含むステップには、新しいタグ付き照会を使います。
 
-タグ付き照会は、BE-0466 の `ATTRIBUTE_QUERY_JS` と同じように、ページ照会から派生させます。ページ照会が列挙する要素は、すべて列挙します。そのほかに、文書内の可視の要素も列挙します。可視とは、ボックスの幅と高さがどちらも 0 より大きいことです。`display: none` や `visibility: hidden` の要素は、可視ではありません。走査する文書は、ページ照会と同じです。
+タグ付き照会は、[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) の `ATTRIBUTE_QUERY_JS` と同じように、ページ照会から派生させます。ページ照会が列挙する要素は、すべて列挙します。そのほかに、文書内の可視の要素も列挙します。可視とは、ボックスの幅と高さがどちらも 0 より大きいことです。`display: none` や `visibility: hidden` の要素は、可視ではありません。走査する文書は、ページ照会と同じです。
 
 列挙した各要素に、小文字の要素名を値とする `tag` フィールドを足します。`Element` の TypedDict では、`crossOriginFrame` と同じく `NotRequired` にします。ほかのバックエンドは、このフィールドを設定しません。タグ付き照会だけが足した要素（ページ照会は列挙しない要素）には、さらに `tagOnly: true` を付けます。
 
@@ -78,9 +78,9 @@ web シナリオは今、要素を次の 3 つのフィールドで指します�
 - `forEach` と `extract`
 - `scroll`、`drag`、`swipe`
 
-BE-0542 が `css` について挙げた 7 か所のうち 6 か所は、ポーリングしたスナップショットを読みます。追加の規則なしに、タグ付きのものを受け取れます。例外は `attribute` アサーションです。`read_attributes` が自分でページを走査するからです（BE-0466）。読み取りのセレクタが `tag` を含むときは、その走査をタグ付き照会から派生させます。すると読み取りは、同じ要素と `tag` フィールドを見ます。
+[BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch-ja.md) が `css` について挙げた 7 か所のうち 6 か所は、ポーリングしたスナップショットを読みます。追加の規則なしに、タグ付きのものを受け取れます。例外は `attribute` アサーションです。`read_attributes` が自分でページを走査するからです（[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md)）。読み取りのセレクタが `tag` を含むときは、その走査をタグ付き照会から派生させます。すると読み取りは、同じ要素と `tag` フィールドを見ます。
 
-ルーティングが漏らした場所は、何にも一致せず、`negate`、`count: 0`、`until: gone` を黙って通してしまいます。そこで共有の `matches` は、`tag` セレクタが `tag` フィールドのない要素に出会うと、プログラミングエラーを送出します。このエラーは、BE-0542 が `css` に対して行ったとおり、`SelectorError` と `ValueError` の外に置きます。
+ルーティングが漏らした場所は、何にも一致せず、`negate`、`count: 0`、`until: gone` を黙って通してしまいます。そこで共有の `matches` は、`tag` セレクタが `tag` フィールドのない要素に出会うと、プログラミングエラーを送出します。このエラーは、[BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch-ja.md) が `css` に対して行ったとおり、`SelectorError` と `ValueError` の外に置きます。
 
 `forEach` は、各一致に識別子が必要です。`as` 変数が識別子を保持するためです。そこでの `tag` セレクタは、識別子を持つ要素を絞り込むものとし、識別子のない一致はステップをエラーで止めます。`visual` アサーションの `element` フィールドと `exclude` のマスクも、`tag` を受け付けます。ブロック内のほかのセレクタと同じスナップショットに対して解決します。
 
@@ -107,7 +107,7 @@ Playwright の codegen は、`tag` セレクタをタグ名の CSS ロケータ�
 - iOS と Android での tag
 - 名前空間の接頭辞を持つタグ名
 
-WebView のコンテキスト（BE-0037）は、独自のセレクタ文法を保ちます。
+WebView のコンテキスト（[BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)）は、独自のセレクタ文法を保ちます。
 
 ### ドキュメントとテスト
 
