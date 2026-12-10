@@ -65,7 +65,7 @@ The levels describe how the value was obtained. They never decide pass or fail.
 
 The manifest's provenance gains an `executor` block: `{kind, id, label, trust, keyId?, contentDigest?, signature?}`.
 `kind` is `user`, `apiKey`, `ciJob`, or `local`. `id` is stable: a user id, the key identifier from
-BE-0509, or the repository with the job's `check_run_id`
+[BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), or the repository with the job's `check_run_id`
 ([BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance.md)). `label` is the
 display text. The scenario hash excludes the block.
 
@@ -145,7 +145,7 @@ display name or a key name, never an email address.
   instead: a signature serve cannot verify is not evidence, and a run must be signed again with a
   current key to cross orgs or outlive a rotation.
 - **A free-text `--executor` flag.** It is simple and unverifiable, so it can only produce `declared`.
-- **Keyless signing through the CI provider's token.** BE-0414 already authenticates CI jobs, and a
+- **Keyless signing through the CI provider's token.** [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) already authenticates CI jobs, and a
   later item could attest a CI import without a key. This item leaves it out, because a key covers a
   person's script and a pipeline alike.
 

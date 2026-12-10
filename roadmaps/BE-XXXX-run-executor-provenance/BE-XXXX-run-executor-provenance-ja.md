@@ -44,7 +44,7 @@
 
 ### ユニット 1 — 実行者の値とマニフェストへの刻印
 
-マニフェストの出自に、`executor` ブロック `{kind, id, label, trust, keyId?, contentDigest?, signature?}` を追加します。`kind` は `user`、`apiKey`、`ciJob`、`local` のいずれかです。`id` は変わらない値で、ユーザー ID、BE-0509 のキー識別子、またはリポジトリ名とジョブの `check_run_id` の組（[BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md)）です。`label` は表示用の文字列です。シナリオハッシュにこのブロックは含めません。
+マニフェストの出自に、`executor` ブロック `{kind, id, label, trust, keyId?, contentDigest?, signature?}` を追加します。`kind` は `user`、`apiKey`、`ciJob`、`local` のいずれかです。`id` は変わらない値で、ユーザー ID、[BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys-ja.md) のキー識別子、またはリポジトリ名とジョブの `check_run_id` の組（[BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md)）です。`label` は表示用の文字列です。シナリオハッシュにこのブロックは含めません。
 
 ### ユニット 2 — run の行に保存する
 
@@ -86,7 +86,7 @@ run ディレクトリへの署名ステップは、まず `executor.contentDige
 - **共有鍵の HMAC。** serve が各キーの秘密を復元できる形で保存するため、運用者やデータベースの漏えいで、どのキーの署名も偽造できてしまいます。非対称の鍵ペアなら、署名用の秘密はアップロード者の手元に残ります。
 - **検証できない署名を `declared` として保存する。** 他組織のキーや、失効または期限切れのキーで署名された run も、理由を記録したうえで取り込めます。この項目では拒否します。serve が検証できない署名は証拠にならないためです。組織をまたぐ場合や、キーのローテーションを越える場合は、現在のキーで署名し直す必要があります。
 - **自由記述の `--executor` フラグ。** 単純ですが検証できないため、`declared` にしかなりません。
-- **CI プロバイダーのトークンによるキーレス署名。** BE-0414 は既に CI ジョブを認証しているため、後続の項目で、キーなしで CI の取り込みを保証できます。この項目では扱いません。キーなら、人のスクリプトにもパイプラインにも使えるためです。
+- **CI プロバイダーのトークンによるキーレス署名。** [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md) は既に CI ジョブを認証しているため、後続の項目で、キーなしで CI の取り込みを保証できます。この項目では扱いません。キーなら、人のスクリプトにもパイプラインにも使えるためです。
 
 ## 進捗
 
