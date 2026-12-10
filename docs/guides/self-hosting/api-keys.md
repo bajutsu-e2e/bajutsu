@@ -36,7 +36,7 @@ curl -b cookies.txt -X POST https://<host>/api/account/keys \
 |---|---|
 | `org` | An org you may act as. Default: your active org. |
 | `role` | `viewer` or `editor`, and no higher than the role you hold in that org. |
-| Reach | The same as an org key. The role your last sign-in recorded for the org caps it. A demotion or leaving the org takes effect when you next sign in (401 once you have left). An org admin can revoke the key at once. |
+| Reach | The same as an org key. The role your last sign-in recorded for the org caps it. A demotion reaches the key at your next sign-in. A person no org admits cannot sign in, so their key keeps its role until it expires. An org admin ends it at once from the org's key list. |
 
 You can also manage them in the web UI: open **Account** and use the API keys section. It issues keys for the org selected in the header and shows each key once.
 

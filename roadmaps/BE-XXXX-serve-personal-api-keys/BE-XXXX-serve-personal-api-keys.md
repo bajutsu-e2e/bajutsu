@@ -29,7 +29,7 @@ owner, and the history cannot say who uploaded it. A developer who wants to uplo
 must ask an administrator for a shared credential.
 
 With a personal key, the developer issues it from the Account page. A run imported with it belongs to
-that developer, and the audit entry names them. If the developer later loses the role or leaves the organization, the key narrows or stops from their next sign-in. An administrator who must stop it sooner revokes it from the organization's key list.
+that developer, and the audit entry names them. If the developer later loses a role, the key narrows at their next sign-in. A developer whom no organization admits can no longer sign in, so the key keeps its role until it expires. An administrator ends it at once from the organization's key list.
 
 ## Detailed design
 
@@ -44,8 +44,8 @@ must outlive the user and SQLite cannot add a foreign-key column. Migration `003
 
 The key's stored role is a ceiling. On every request, `admit` reads the holder's role in the key's
 organization (`ServeState.eligible_orgs`) and uses the lower of the two. That role comes from `user_orgs`, which each
-sign-in rewrites, so a change an administrator makes reaches a key at the holder's next sign-in. A holder with no role there
-gets `401` with the reason `membership_lost`. Issuing refuses a role above the one the issuer holds.
+sign-in rewrites, so a change an administrator makes reaches a key at the holder's next sign-in. A sign-in that no
+organization admits is refused before that write, so it never clears the row. A holder whose row for the key's organization is gone gets `401` with the reason `membership_lost`. Issuing refuses a role above the one the issuer holds.
 The roles stay `viewer` and `editor`, so a key is never an administrator and the allowlist of
 [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md) is unchanged.
 

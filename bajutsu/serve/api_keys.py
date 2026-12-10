@@ -134,8 +134,9 @@ def admit(
     role = key.role
     if reason is None and key.user_id is not None:
         # A personal key is never wider than its holder's membership, as `user_orgs` records it. That
-        # table is rewritten at each sign-in, so a role lost or an org left shows here from the
-        # holder's next sign-in; an admin who must stop a key sooner revokes it in the org's key list.
+        # table is rewritten at each successful sign-in, so a role lost shows here from the holder's
+        # next one. A holder no org admits is refused before that write, so their row stays and the
+        # key keeps its role until it expires: an admin ends it in the org's key list.
         held = state.eligible_orgs(key.user_id).get(key.org_id)
         if held is None:
             reason = "membership_lost"
