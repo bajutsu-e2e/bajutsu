@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0579") |
+| 実装 PR | [#2923](https://github.com/bajutsu-e2e/bajutsu/pull/2923) |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -81,7 +82,7 @@ API のエラーや、いずれかの条件を満たさないジョブは、通�
 
 ログ：
 
-- PR_LINK: 単位 1〜5 を出荷しました。設計との違いは2点です。ゲートのジョブにはチェックアウトがなかったため、`needs` の結果に `cancelled` があるときだけ `scripts/` をチェックアウトします。また、分類スクリプトの呼び出しには `GH_TOKEN` が必要で、ゲートのテストはこれを空にして、実際の API に触れないようにしています。
+- [#2923](https://github.com/bajutsu-e2e/bajutsu/pull/2923): 単位 1〜5 を出荷しました。設計との違いは2点です。ゲートのジョブにはチェックアウトがなかったため、`needs` の結果に `cancelled` があるときだけ `scripts/` をチェックアウトします。また、分類スクリプトの呼び出しには `GH_TOKEN` が必要で、ゲートのテストはこれを空にして、実際の API に触れないようにしています。
 
 ## 参考
 

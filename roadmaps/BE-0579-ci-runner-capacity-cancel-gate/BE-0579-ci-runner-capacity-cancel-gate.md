@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0579") |
+| Implementing PR | [#2923](https://github.com/bajutsu-e2e/bajutsu/pull/2923) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -133,7 +134,7 @@ after a capacity cancellation.
 
 Log:
 
-- PR_LINK: units 1 to 5 shipped. Two points differ from the design. The gate job gains a checkout of `scripts/` that runs only when a `needs` result is `cancelled`, because the job had no checkout. The classifier call also needs `GH_TOKEN`, and the gate tests hold it empty so no test reaches the real API.
+- [#2923](https://github.com/bajutsu-e2e/bajutsu/pull/2923): units 1 to 5 shipped. Two points differ from the design. The gate job gains a checkout of `scripts/` that runs only when a `needs` result is `cancelled`, because the job had no checkout. The classifier call also needs `GH_TOKEN`, and the gate tests hold it empty so no test reaches the real API.
 
 ## References
 
