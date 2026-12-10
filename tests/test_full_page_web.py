@@ -99,10 +99,13 @@ def test_a_full_page_capture_neither_relays_out_nor_starts_a_lazy_load(
 ) -> None:
     d = _driver(browser, _FIXTURE, dpr=dpr)
     page: Any = d._page
-    page.wait_for_timeout(200)
+    # WebKit delivers the ResizeObserver's first callback after `set_content` returns, so wait for
+    # that observation instead of a fixed pause; an empty log would make the final check vacuous.
+    page.wait_for_function("window.__vh.length > 0")
     assert page.evaluate("window.__lazyLoaded") is False
     d.capture_full_page(str(tmp_path / "p.png"), max_pixels=10**9)
-    page.wait_for_timeout(200)
+    # A relayout would append a new height; give the observer a frame to report one before checking.
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
     # `100vh` stays the viewport's height, and the lazy image stays unloaded.
     assert set(page.evaluate("window.__vh")) == {400}
     assert page.evaluate("window.__lazyLoaded") is False
