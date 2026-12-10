@@ -24,7 +24,7 @@ List keys with `GET /api/orgs/{slug}/keys`. Revoke with `DELETE /api/orgs/{slug}
 
 ## Personal keys
 
-A signed-in person can issue a key of their own. It acts for them inside one org. A run it uploads becomes their run, and the server notes the key. An org key's run has the same note and no owner.
+A signed-in person can issue a key of their own. It acts for them inside one org. A run it uploads becomes their run, and the server notes the key.
 
 ```sh
 curl -b cookies.txt -X POST https://<host>/api/account/keys \
@@ -36,7 +36,7 @@ curl -b cookies.txt -X POST https://<host>/api/account/keys \
 |---|---|
 | `org` | An org you may act as. Default: your active org. |
 | `role` | `viewer` or `editor`, and no higher than the role you hold in that org. |
-| Reach | The same as an org key. The role you hold in the org caps it on every request, so a demotion applies at once. Leaving the org ends the key (401). |
+| Reach | The same as an org key. The role your last sign-in recorded for the org caps it. A demotion or leaving the org takes effect when you next sign in (401 once you have left). An org admin can revoke the key at once. |
 
 You can also manage them in the web UI: open **Account** and use the API keys section. It issues keys for the org selected in the header and shows each key once.
 

@@ -1,7 +1,7 @@
 """API keys (BE-0509): their format, their hashing, and the bearer check.
 
 A key is either the organization's (acts for nobody, within its own role) or a person's (`user_id`
-set: acts for that user, capped by the role they hold in the org at the time of each request). Both
+set: acts for that user, capped by the role their last sign-in recorded for the org). Both
 are written `bajutsu_<id>_<secret>`. The identifier is random but not secret, so it finds the
 row; the secret is stored only as a SHA-256 hash. A fast hash is enough because the secret is
 random, not a password a person chose.
@@ -107,7 +107,8 @@ def admit(
     token that happens to look like a key keeps working.
 
     A key that is recognized is judged here and nowhere else: 401 with no hint when its secret is
-    wrong, it expired, it was revoked, or its org is gone; 403 off the allowlist or above its role.
+    wrong, it expired, it was revoked, its org is gone, or a personal key's holder no longer belongs to
+    that org; 403 off the allowlist or above its role.
     Every admitted use is audited; a refused one at most once a minute for each key, and always
     logged. A 401 is only logged, with the reason the caller is not told.
     """
@@ -132,8 +133,9 @@ def admit(
         reason = "org_retired"
     role = key.role
     if reason is None and key.user_id is not None:
-        # A personal key is never wider than its holder is right now, so a demotion or a removal from
-        # the org takes effect at the next request instead of waiting for the key to expire.
+        # A personal key is never wider than its holder's membership, as `user_orgs` records it. That
+        # table is rewritten at each sign-in, so a role lost or an org left shows here from the
+        # holder's next sign-in; an admin who must stop a key sooner revokes it in the org's key list.
         held = state.eligible_orgs(key.user_id).get(key.org_id)
         if held is None:
             reason = "membership_lost"

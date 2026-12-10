@@ -435,8 +435,9 @@ def _record_audit(
     goes into *detail* instead, so "which pipeline did this" is still answerable, and *ci_job* goes
     in under `actor`, so "which job of that pipeline" is too.
 
-    An API key (BE-0509) has no user row either: null `actor_id`, and the key identifier (never the
-    secret) in *detail* under `apiKey`.
+    An organization's API key (BE-0509) has no user row either: null `actor_id`, and the key
+    identifier (never the secret) in *detail* under `apiKey`. A personal key (`api_keys.user_id`)
+    does have one, so its entries name the holder as `actor_id` beside that same `apiKey` detail.
     """
     if state.repository is None or not actor:
         return

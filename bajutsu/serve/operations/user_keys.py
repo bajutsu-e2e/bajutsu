@@ -1,7 +1,8 @@
 """A signed-in person's own API keys: `/api/account/keys`.
 
 A personal key acts for its holder inside one org, so a run uploaded with it is recorded as that
-user's upload by key. It is never wider than the holder is: the role they hold in the org caps it on
+user's upload by key. It is never wider than the holder is: the role their last sign-in recorded
+for the org caps it on
 every use (`api_keys.admit`). Any signed-in person may manage their own, with no role gate: a viewer's
 key can only ever be a viewer's, which reaches nothing it cannot already read. An org's admins see
 these keys in the org's list and can revoke them there.

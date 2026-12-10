@@ -139,7 +139,7 @@ def test_an_org_key_upload_is_recorded_as_via_key_with_no_user(
     assert imported.actor_id is None
 
 
-def test_a_demotion_narrows_a_personal_key_at_once(
+def test_a_demotion_in_the_membership_record_narrows_a_personal_key(
     tmp_path: Path, backend: Callable[[ServeState], _Call]
 ) -> None:
     state = _state(tmp_path)
@@ -151,7 +151,7 @@ def test_a_demotion_narrows_a_personal_key_at_once(
     assert _repository(state).get_run(RUN_ID) is None
 
 
-def test_leaving_the_org_ends_a_personal_key(
+def test_losing_the_membership_record_ends_a_personal_key(
     tmp_path: Path, backend: Callable[[ServeState], _Call]
 ) -> None:
     state = _state(tmp_path)
