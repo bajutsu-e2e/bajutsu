@@ -15,6 +15,7 @@ from ._functions import _NATIVE_Z_HEADER as _NATIVE_Z_HEADER
 from ._functions import _NO_ENDPOINT_STATUS as _NO_ENDPOINT_STATUS
 from ._functions import _READ_MARK_HEADER as _READ_MARK_HEADER
 from ._functions import _SETTLED_HEADER as _SETTLED_HEADER
+from ._functions import _UNSETTLED_FRAMES_HEADER as _UNSETTLED_FRAMES_HEADER
 from ._functions import _STALE_STATUS as _STALE_STATUS
 from ._functions import _SYSTEM_DECOR_PACKAGES as _SYSTEM_DECOR_PACKAGES
 from ._functions import IDLE_WAIT_ENV as IDLE_WAIT_ENV

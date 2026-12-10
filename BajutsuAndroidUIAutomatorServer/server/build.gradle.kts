@@ -36,4 +36,6 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    // The server's pure helpers (BE-0573's moved-rectangle diff) run as plain JVM tests: no device.
+    testImplementation("junit:junit:4.13.2")
 }

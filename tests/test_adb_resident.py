@@ -125,6 +125,7 @@ class _SourceHandler(http.server.BaseHTTPRequestHandler):
     status = 200
     mark: str | None = None  # the X-Bajutsu-Read-Mark header value, when set (BE-0332 Unit 3)
     settled: str | None = None  # the X-Bajutsu-Settled header value, when set (BE-0505)
+    unsettled_frames: str | None = None  # the X-Bajutsu-Unsettled-Frames value, when set (BE-0573)
     clock = "12345"  # what GET /clock answers, a device-clock reading
     last_source_path: str | None = None  # the full GET /source target the client last sent
 
@@ -231,6 +232,8 @@ class _SourceHandler(http.server.BaseHTTPRequestHandler):
             self.send_header(adb_resident._READ_MARK_HEADER, self.mark)
         if with_mark and self.settled is not None:
             self.send_header(adb_resident._SETTLED_HEADER, self.settled)
+        if with_mark and self.unsettled_frames is not None:
+            self.send_header(adb_resident._UNSETTLED_FRAMES_HEADER, self.unsettled_frames)
         self.end_headers()
         self.wfile.write(payload)
 
@@ -242,6 +245,7 @@ def _serve_once(status: int = 200, mark: str | None = None) -> tuple[int, http.s
     _SourceHandler.status = status
     _SourceHandler.mark = mark
     _SourceHandler.settled = None  # opt in per test
+    _SourceHandler.unsettled_frames = None
     _SourceHandler.act_publish = (
         None  # opt in per test; a leaked value would confirm a publish here
     )
@@ -272,6 +276,7 @@ class _ActTreeHandler(_SourceHandler):
     act_body: bytes = _MULTI_WINDOW.encode("utf-8")
     act_mark: str | None = "98765"
     act_settled: str | None = None
+    act_unsettled_frames: str | None = None
 
     def do_POST(self) -> None:
         type(self).last_act_path = self.path
@@ -283,6 +288,8 @@ class _ActTreeHandler(_SourceHandler):
             self.send_header(adb_resident._READ_MARK_HEADER, self.act_mark)
         if self.act_settled is not None:
             self.send_header(adb_resident._SETTLED_HEADER, self.act_settled)
+        if self.act_unsettled_frames is not None:
+            self.send_header(adb_resident._UNSETTLED_FRAMES_HEADER, self.act_unsettled_frames)
         self.end_headers()
         self.wfile.write(self.act_body)
 
@@ -757,9 +764,60 @@ def test_the_resident_server_read_keeps_the_settle_flag() -> None:
     # `_read` rebuilds the `HierarchyRead` to attach the narrowed tree; the flag must survive that.
     server = adb_resident.ResidentServer("serial-1")
     server._read_with_recovery = lambda since: HierarchyRead(  # type: ignore[method-assign]
-        _MULTI_WINDOW, settled=False
+        _MULTI_WINDOW, settled=False, unsettled_frames=((1.0, 2.0, 3.0, 4.0),)
     )
-    assert server._read(None).settled is False
+    read = server._read(None)
+    assert read.settled is False
+    assert read.unsettled_frames == ((1.0, 2.0, 3.0, 4.0),)
+
+
+@pytest.mark.parametrize(
+    ("settled", "header", "expected"),
+    [
+        # BE-0573: `l,t,r,b` corners become `(x, y, width, height)` frames.
+        (
+            "false",
+            "300,0,400,50;300,10,400,60",
+            ((300.0, 0.0, 100.0, 50.0), (300.0, 10.0, 100.0, 50.0)),
+        ),
+        ("false", "-5,0,10,10", ((-5.0, 0.0, 15.0, 10.0),)),
+        # Absent: an older server, or a change the device could not describe completely.
+        ("false", None, None),
+        # Malformed counts as absent, never as a shorter list.
+        ("false", "", None),
+        ("false", "300,0,400,50;garbled", None),
+        ("false", "300,0,400", None),
+        ("false", "1,2,3,4,5", None),
+        ("false", "400,0,300,50", None),
+        # Only an unsettled verdict carries a meaningful list.
+        ("true", "300,0,400,50", None),
+        (None, "300,0,400,50", None),
+    ],
+)
+def test_fetch_source_reads_the_unsettled_frames_header(
+    settled: str | None, header: str | None, expected: tuple[tuple[float, ...], ...] | None
+) -> None:
+    port, server = _serve_once()
+    _SourceHandler.settled = settled
+    _SourceHandler.unsettled_frames = header
+    try:
+        assert adb_resident.fetch_source(port).unsettled_frames == expected
+    finally:
+        server.shutdown()
+
+
+def test_act_reply_tree_carries_the_unsettled_frames_header() -> None:
+    port, server = _serve_act_tree()
+    _ActTreeHandler.act_settled = "false"
+    _ActTreeHandler.act_unsettled_frames = "0,0,10,20"
+    try:
+        read = _tap(port).read
+        assert read is not None
+        assert read.unsettled_frames == ((0.0, 0.0, 10.0, 20.0),)
+    finally:
+        _ActTreeHandler.act_settled = None
+        _ActTreeHandler.act_unsettled_frames = None
+        server.shutdown()
 
 
 def test_fetch_source_without_the_mark_header_yields_a_none_mark() -> None:

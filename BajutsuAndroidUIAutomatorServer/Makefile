@@ -5,7 +5,7 @@
 # the showcase Android build, it goes through the committed `./gradlew`, so a fresh clone needs no
 # system-installed gradle. The Android e2e lane (.github/workflows/android-e2e.yml) builds these
 # before booting the emulator, so the resident read channel is on by default there (BE-0245).
-.PHONY: build server-apk test-apk wrapper clean
+.PHONY: build server-apk test-apk unit-test wrapper clean
 
 HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 GRADLEW := $(abspath $(HERE)/../scripts/gradle_retry_429.sh) $(HERE)/gradlew
@@ -21,6 +21,10 @@ server-apk:
 # The instrumentation APK holding ResidentServerTest (the resident server itself).
 test-apk:
 	cd $(HERE) && $(GRADLEW) :server:assembleDebugAndroidTest
+
+# The JVM unit tests of the server's pure helpers (src/test), which need no device.
+unit-test:
+	cd $(HERE) && $(GRADLEW) :server:testDebugUnitTest
 
 # The wrapper jar IS committed (like any standard Android repo), so a fresh clone builds with no
 # extra step. Only run this to bump the pinned Gradle version — it rewrites the tracked

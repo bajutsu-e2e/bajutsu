@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import subprocess
 import time
 from collections.abc import Callable
@@ -234,15 +235,9 @@ class ResidentServer:
         # — an active-window dump with no system decor to strip would otherwise have it write two
         # copies of the same body.
         root, narrowed, banner = narrowed_root(read.text)
-        return HierarchyRead(
-            read.text,
-            read.mark,
-            native_z=read.native_z,
-            root=root,
-            narrowed=narrowed,
-            heads_up=banner,
-            settled=read.settled,
-        )
+        # `replace`, so every field the reply carried — the settle verdict and where it moved among
+        # them — travels on without this method having to name it.
+        return dataclasses.replace(read, root=root, narrowed=narrowed, heads_up=banner)
 
     def _read_with_recovery(self, since: float | None) -> HierarchyRead:
         """One read, surviving a timeout where it can.

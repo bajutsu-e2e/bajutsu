@@ -262,8 +262,11 @@ class ResidentServerTest {
     private fun idleCapOf(target: String): Long =
         if (paramOf(target, "idle") == "0") 0L else IDLE_WAIT_MS
 
-    /** What one [settled] call ended with: the last read, and whether two reads agreed on it. */
-    private class Settle<T>(val value: T, val closed: Boolean)
+    /**
+     * What one [settled] call ended with: the last read, whether two reads agreed on it, and the read
+     * it was last compared against (null when no pair was ever read).
+     */
+    private class Settle<T>(val value: T, val closed: Boolean, val before: T? = null)
 
     /**
      * One request's allowance for waiting on the device, and the record of where it went.
@@ -1203,8 +1206,8 @@ class ResidentServerTest {
             out,
             "200 OK",
             "application/xml; charset=utf-8",
-            dump.value,
-            published + (READ_MARK_HEADER to mark.toString()) + (SETTLED_HEADER to dump.closed.toString()),
+            dump.xml,
+            published + (READ_MARK_HEADER to mark.toString()) + dump.headers(),
         )
     }
 
@@ -1374,10 +1377,8 @@ class ResidentServerTest {
         val mark = readMark.current()
         val dump = settledDump(device, budget, readsByTraversal(target))
         budget.report()
-        val headers = mutableMapOf(
-            READ_MARK_HEADER to mark.toString(),
-            SETTLED_HEADER to dump.closed.toString(),
-        )
+        val headers = mutableMapOf(READ_MARK_HEADER to mark.toString())
+        headers.putAll(dump.headers())
         // Only when the host asked, like `nativeZ` below: the records serve a verification run, and
         // the log alone runs to kilobytes that no driver read parses. Taken after the settle, unlike
         // the read mark: they describe what reached the cache up to the served body, and an event
@@ -1399,7 +1400,7 @@ class ResidentServerTest {
             out,
             "200 OK",
             "application/xml; charset=utf-8",
-            dump.value,
+            dump.xml,
             headers,
         )
     }
@@ -1505,6 +1506,7 @@ class ResidentServerTest {
         steady: (T, T) -> Boolean = sameAs,
     ): Settle<T> {
         var held = false
+        var compared: T? = null
         budget.capDumpWaits()
         var previous = read()
         budget.lap("dump")
@@ -1513,7 +1515,7 @@ class ResidentServerTest {
             // wait reads again, and its timeout is what a late answer would otherwise lose to.
             if (budget.spent()) {
                 Log.d(TAG, "$label stopped settling when its wait budget ran out")
-                return Settle(previous, closed = held)
+                return Settle(previous, closed = held, before = compared)
             }
             budget.awaitIdle()
             // Drop the platform's node cache before the re-read (BE-0490), so the pair that closes the
@@ -1527,12 +1529,13 @@ class ResidentServerTest {
             budget.capDumpWaits()
             val current = read()
             budget.lap("dump")
-            if (sameAs(current, previous)) return Settle(current, closed = true)
+            if (sameAs(current, previous)) return Settle(current, closed = true, before = previous)
             held = steady(current, previous)
+            compared = previous
             previous = current
         }
         Log.d(TAG, "$label did not settle after $SETTLE_DUMPS dumps")
-        return Settle(previous, closed = held)
+        return Settle(previous, closed = held, before = compared)
     }
 
     /**
@@ -1545,8 +1548,12 @@ class ResidentServerTest {
      * The dumps repeat until the compared nodes agree on every attribute. The verdict the host gets
      * is looser: a pair agreeing on which nodes exist and where counts as closed, so a screen whose
      * text never stops changing (a running timer) is not reported as torn.
+     *
+     * An unsettled verdict also names where its last pair moved, when [UnsettledFrames] can say so
+     * completely (BE-0573). A node outside every named rectangle held still across that pair, which is
+     * the same proof the settled verdict rests on, narrowed to the part of the screen a gesture reads.
      */
-    private fun settledDump(device: UiDevice, budget: WaitBudget, traverse: Boolean): Settle<ByteArray> {
+    private fun settledDump(device: UiDevice, budget: WaitBudget, traverse: Boolean): HierarchySettle {
         var seen: Dump? = null
         val settled = settled(
             budget,
@@ -1559,14 +1566,25 @@ class ResidentServerTest {
             sameAs = { a, b -> a.nodes != null && (a === b || a.nodes.full == b.nodes?.full) },
             steady = { a, b -> a.nodes != null && a.nodes.places == b.nodes?.places },
         )
-        return Settle(settled.value.xml, settled.closed)
+        val before = settled.before?.nodes?.places
+        val after = settled.value.nodes?.places
+        val moved = if (settled.closed || before == null || after == null) null else UnsettledFrames.between(before, after)
+        return HierarchySettle(settled.value.xml, settled.closed, moved)
+    }
+
+    /** What [settledDump] answers: the body, its verdict, and where an unsettled pair moved, if known. */
+    private class HierarchySettle(val xml: ByteArray, val closed: Boolean, val moved: List<Frame>?) {
+        /** The verdict headers: [SETTLED_HEADER], plus [UNSETTLED_FRAMES_HEADER] when `moved` is known. */
+        fun headers(): Map<String, String> =
+            mapOf(SETTLED_HEADER to closed.toString()) +
+                (moved?.let { mapOf(UNSETTLED_FRAMES_HEADER to UnsettledFrames.header(it)) } ?: emptyMap())
     }
 
     /** One dump and what [settledDump] compares of it; `nodes` is null when it would not parse. */
     private class Dump(val xml: ByteArray, val nodes: Nodes?)
 
     /** The compared nodes: `full` with every attribute, `places` with identity and bounds alone. */
-    private class Nodes(val full: List<String>, val places: List<String>)
+    private class Nodes(val full: List<String>, val places: List<Place>)
 
     /**
      * Describe every node outside SystemUI's windows, plus the heads-up banner's two nodes inside them.
@@ -1576,19 +1594,18 @@ class ResidentServerTest {
      */
     private fun describe(xml: ByteArray): Nodes? {
         val full = mutableListOf<String>()
-        val places = mutableListOf<String>()
+        val places = mutableListOf<Place>()
         try {
             forEachNode(xml) { parser, depth, decor ->
                 val id = parser.getAttributeValue(null, "resource-id")
                 if (decor && id !in HEADS_UP_IDS) return@forEachNode
-                val place = "$depth\u0000" + PLACE_ATTRIBUTES.joinToString("\u0000") {
-                    parser.getAttributeValue(null, it) ?: ""
-                }
+                fun attr(name: String) = parser.getAttributeValue(null, name) ?: ""
+                val place = Place(depth, IDENTITY_ATTRIBUTES.map(::attr), attr("content-desc"), attr("bounds"))
                 places.add(place)
                 // The banner's own text and state are the notification's business, not the app tree's.
                 full.add(
                     if (decor) {
-                        place
+                        place.toString()
                     } else {
                         (0 until parser.attributeCount).joinToString("\u0000", prefix = "$depth\u0000") {
                             "${parser.getAttributeName(it)}=${parser.getAttributeValue(it)}"
@@ -1973,6 +1990,12 @@ class ResidentServerTest {
         // sends none. Kept in sync with the host side (`adb_resident` `_SETTLED_HEADER`).
         const val SETTLED_HEADER = "X-Bajutsu-Settled"
 
+        // Beside a `false` [SETTLED_HEADER]: the `l,t,r,b` rectangles, joined by `;`, of every node
+        // the last pair of dumps moved (BE-0573). Absent whenever that list could be incomplete, which
+        // the host reads as the whole tree unsettled — the same as an older server. Kept in sync with
+        // the host side (`adb_resident` `_UNSETTLED_FRAMES_HEADER`).
+        const val UNSETTLED_FRAMES_HEADER = "X-Bajutsu-Unsettled-Frames"
+
         // The shape and capture time of a `/render-grid` reply, whose body is the cells alone.
         const val GRID_COLUMNS_HEADER = "X-Bajutsu-Grid-Columns"
         const val GRID_ROWS_HEADER = "X-Bajutsu-Grid-Rows"
@@ -2156,8 +2179,10 @@ class ResidentServerTest {
             "com.android.systemui:id/expandableNotificationRow",
         )
 
-        // What says which node this is and where: the settle verdict compares these alone (BE-0505).
-        val PLACE_ATTRIBUTES = listOf("package", "class", "resource-id", "content-desc", "bounds")
+        // What says which node this is: the settle verdict compares these, its depth, its content
+        // description, and its bounds alone (BE-0505). A change here changes the tree's shape, so an
+        // unsettled verdict then names no moved rectangles (BE-0573).
+        val IDENTITY_ATTRIBUTES = listOf("package", "class", "resource-id")
 
         // The wheel `/setPickerValue` drives, and the child that shows its selected row (BE-0480).
         // Kept in step with the host's `_NUMBER_PICKER_CLASS` (`bajutsu/common/drivers/adb/_functions.py`).

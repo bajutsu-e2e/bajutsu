@@ -142,6 +142,11 @@ jobs:
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 
+      # The server's pure helpers (BE-0573), in a job a server change triggers. A plain JVM run, so it
+      # needs no emulator and adds seconds to the build above.
+      - name: Run the resident server's unit tests
+        run: make -C BajutsuAndroidUIAutomatorServer unit-test
+
       - name: Cache AVD
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         id: avd-cache
