@@ -271,7 +271,14 @@ def _signature_refusal(
         or key.public_key is None
     ):
         return "the run's signing key is not valid for this organization"
-    return check_signature(manifest, run_dir, key.public_key)
+    problem = check_signature(manifest, run_dir, key.public_key)
+    if problem is not None:
+        return problem
+    # The zip's directory name is the stored run id and is not signed, so a signed run must name its
+    # id in the manifest, which is: otherwise one signed zip imports under any id.
+    if manifest.get("runId") != run_dir.name:
+        return "a signed run must name its own run id in manifest.json"
+    return None
 
 
 def _audit_refusal(

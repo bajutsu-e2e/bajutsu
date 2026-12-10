@@ -158,6 +158,29 @@ def test_an_unsigned_claim_is_stored_as_declared_whatever_the_upload_says(
     assert stored["provenance"]["uploader"]["id"] == "editor"
 
 
+def test_a_signed_run_must_name_its_own_run_id(
+    serve_engine: Callable[..., Engine], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The zip's directory name is not signed, so a manifest with no run id could be reimported as any."""
+    state, repo = _hosted(serve_engine, tmp_path)
+    key = _issue(repo)
+    refusals = _refusals(repo, monkeypatch)
+    run_dir = real_run(tmp_path / "laptop")
+    path = run_dir / "manifest.json"
+    doc = json.loads(path.read_text())
+    doc.pop("runId", None)
+    path.write_text(json.dumps(doc))
+
+    body, status = ops.import_run(
+        state, _signed_zip_of(run_dir, key, tmp_path / "x.zip"), actor="editor"
+    )
+
+    assert status == 400
+    assert "must name its own run id" in str(body)
+    assert repo.get_run(RUN_ID) is None
+    assert refusals
+
+
 def test_a_run_without_an_executor_stays_unknown(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
@@ -332,7 +355,7 @@ def test_a_stored_signed_run_downloads_and_imports_again(
     # ignore it for the stored run to verify a second time.
     run_dir = tmp_path / "laptop" / RUN_ID
     run_dir.mkdir(parents=True)
-    (run_dir / "manifest.json").write_text(manifest(), encoding="utf-8")
+    (run_dir / "manifest.json").write_text(manifest(runId=RUN_ID), encoding="utf-8")
     (run_dir / "scenario.yaml").write_text(SCENARIO_YAML, encoding="utf-8")
     (run_dir / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
     (run_dir / "hierarchy.xml").write_text("<hierarchy/>", encoding="utf-8")  # dropped on import

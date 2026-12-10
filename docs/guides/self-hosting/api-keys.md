@@ -55,13 +55,13 @@ Each new key has a signing key, `bajutsusign1_<id>_<seed>`, returned beside the 
 
 2. Import the zip with `curl`. `scripts/upload_run.py` zips the run itself and does not sign.
 
-The export moves the run's identity into `originalExecutor` and names the key as `executor`. It then signs the manifest and a digest of every file the import keeps. The import checks both.
+The export moves the run's identity into `originalExecutor` and names the key as `executor`. It then signs the manifest and a digest of every file the import keeps. The import checks both. A signed run must name its own run id in `manifest.json`. The zip's directory name is not signed.
 
 | Upload | Stored trust |
 |---|---|
 | Signed by a key of the caller's org | `verified` |
 | Not signed | `declared`, whatever trust the zip wrote |
-| The signature fails, a file changed, or the executor is not the signing key | Refused with 400 |
+| The signature fails, a file changed, the executor is not the signing key, or the manifest names no run id | Refused with 400 |
 | The key is unknown, of another org, revoked, expired, or cannot sign | Refused with 400 |
 
 The server audits each refusal as `run.import.refused`. `verified` means a key of the org vouches for the manifest and its files. The key's holder wrote `originalExecutor`, so the signature does not prove it. See [`run_signature.py`](../../../bajutsu/common/run_identity/run_signature.py).
