@@ -355,6 +355,11 @@ class MaestroDriver(CoordinateTreeDriver):
     def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
         raise base.UnsupportedAction("selectOption is web-backend-only")
 
+    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
+        raise base.UnsupportedAction(
+            "chooseFiles is web-backend-only, for a file input; Android has no file input to fill"
+        )
+
     def read_attributes(
         self,
         reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape

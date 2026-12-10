@@ -28,6 +28,7 @@ class MaestroEnvironment(AndroidEnvironment):
     def _make_resident(
         self,
         *,
+        apk_dir: str | None = None,  # noqa: ARG002  # parent signature
         native_z: bool = False,  # noqa: ARG002  # parent signature
         read_retries: int = 1,  # noqa: ARG002  # parent signature
         restart: bool = True,  # noqa: ARG002  # parent signature
@@ -38,7 +39,8 @@ class MaestroEnvironment(AndroidEnvironment):
         # The drivers this environment built, not `driver`: the run may hand back a wrapping proxy.
         built = [*self._drivers.values(), self._primary_driver]
         try:
-            for made in dict.fromkeys(d for d in built if isinstance(d, MaestroDriver)):
-                made.close()
+            made = [d for d in dict.fromkeys(built) if isinstance(d, MaestroDriver)]
+            for maestro_driver in made:
+                maestro_driver.close()
         finally:
             super().teardown(driver, eff)
