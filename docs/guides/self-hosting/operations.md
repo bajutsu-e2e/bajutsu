@@ -34,7 +34,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `oauth.logout` | A user signed out from the Account tab. |
 | `oauth.store_unavailable` | Sign-in answered 503 because the org database was unreadable. |
 | `oidc.exchange`, `oidc.denied`, `oidc.audit_failed` | A CI token exchange, a refusal with its cause, or a lost audit entry. |
-| `apikey.issue`, `apikey.revoke` | Issuing or revoking an API key |
+| `apikey.issue`, `apikey.revoke` | Issuing or revoking an API key, an org's or a person's |
 | `apikey.use`, `apikey.denied` | An API key used, or turned down. |
 | `org.switch`, `org.membership.ignored` | An org move, or a stale `orgs:` entry. |
 | `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |
@@ -109,7 +109,7 @@ A local start keeps its state in `.bajutsu` and `runs/` instead: back up both to
 
 A script can hand a run made elsewhere to the server. Use it to publish a CI run's report.
 
-1. Create an API key with the `editor` role. See [API keys](server.md#api-keys-for-scripts).
+1. Create an API key with the `editor` role. See [API keys](api-keys.md).
 2. Run the upload script ([`scripts/upload_run.py`](../../../scripts/upload_run.py)) with the key in the environment:
 
    ```sh

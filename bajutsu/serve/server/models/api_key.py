@@ -29,6 +29,10 @@ class ApiKey(Base):
     # A plain column, not an FK to `users.id` like `runs.deleted_by`: a shared-token admin has no
     # identity, and the row must outlive whoever issued it.
     created_by: Mapped[str | None] = mapped_column(default=None)
+    # The user a personal key acts for (null for an organization key). Plain for the same reason as
+    # `created_by`. `role` is then only a ceiling: the user's current role in `org_id` caps it on
+    # every use, so a demotion or removal takes effect at once.
+    user_id: Mapped[str | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = _created_at()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

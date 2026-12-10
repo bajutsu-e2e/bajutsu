@@ -201,25 +201,7 @@ commandExecution:
 
 ## API keys for scripts
 
-An API key lets a script import a finished run without a browser login ([`api_keys.py`](../../../bajutsu/serve/api_keys.py)). A key belongs to one org.
-
-1. As an admin, create it. The reply holds the key once.
-
-   ```sh
-   curl -b cookies.txt -X POST https://<host>/api/orgs/acme/keys \
-     -H 'Content-Type: application/json' \
-     -d '{"name":"ci-import","role":"editor","expiresInDays":90}'
-   ```
-
-2. Send it as `Authorization: Bearer bajutsu_<id>_<secret>`.
-
-| Field | Rule |
-|---|---|
-| `role` | `viewer` or `editor`. A key is never admin. |
-| `expiresInDays` | 1 to 365. Default 90. |
-| Reach | `POST /api/runs/import`, within the key's role. |
-
-List keys with `GET /api/orgs/{slug}/keys`. Revoke with `DELETE /api/orgs/{slug}/keys/{key_id}`. The script [`scripts/upload_run.py`](../../../scripts/upload_run.py) imports a run and reads the key from `BAJUTSU_SERVE_KEY`.
+A script uploads a finished run with an org's or a person's API key, with no browser login. See [API keys](api-keys.md).
 
 ## Authenticate a CI job
 
