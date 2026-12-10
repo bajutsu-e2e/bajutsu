@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from typing import Any
 
 import pytest
 from _sse_server import Script, events, serving
@@ -429,3 +430,51 @@ def test_a_failed_step_keeps_earlier_marks_and_skips_an_unbound_variable() -> No
     fresh = DerivedSecrets()
     record_http_secret(secret, None, {}, fresh, completed=False)
     assert "got" not in fresh.secret_vars
+
+
+# --- the reader's race handling -----------------------------------------------------------------
+
+
+class _RaisingResponse:
+    def read1(self, _n: int) -> bytes:
+        raise RuntimeError("closed mid-read")
+
+    def close(self) -> None:
+        pass
+
+
+def _read_with_a_raising_response(
+    monkeypatch: pytest.MonkeyPatch, *, stopped: bool
+) -> list[tuple[str, Any]]:
+    import queue
+    import urllib.request
+
+    from bajutsu.common.orchestrator.actions.handlers import http_sse
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _RaisingResponse())
+    out: queue.Queue[tuple[str, Any]] = queue.Queue()
+    stop = threading.Event()
+    if stopped:
+        # Set only once the response is open, as the step does when it leaves mid-read.
+        real_put = out.put
+
+        def put(item: tuple[str, Any]) -> None:
+            real_put(item)
+            if item[0] == "open":
+                stop.set()
+
+        monkeypatch.setattr(out, "put", put)
+    http_sse._reader(urllib.request.Request("http://x.invalid/"), 1.0, out, stop)
+    return list(out.queue)
+
+
+def test_reader_reports_an_unexpected_read_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    msgs = _read_with_a_raising_response(monkeypatch, stopped=False)
+    assert [m[0] for m in msgs] == ["open", "error"]
+
+
+def test_reader_stays_quiet_about_a_failure_after_the_step_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    msgs = _read_with_a_raising_response(monkeypatch, stopped=True)
+    assert [m[0] for m in msgs] == ["open"]
