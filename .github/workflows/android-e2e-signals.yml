@@ -36,10 +36,12 @@ on:
 permissions:
   contents: read
 
+# A schedule or dispatch run gets a group of its own too: it is the one writer of the Gradle cache
+# (issue #2887), and a later dispatch on `main` cancelling it left the next pull requests cold.
 # Its own group, so a signal run never cancels the gate on the same ref. An unrelated `labeled` event
 # gets a group of its own: in the shared group it would cancel the signal run already in flight.
 concurrency:
-  group: android-e2e-signals-${{ github.ref }}${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e-signals') && format('-noop-{0}', github.run_id) || '' }}
+  group: android-e2e-signals-${{ github.ref }}${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e-signals') && format('-noop-{0}', github.run_id) || '' }}${{ github.event_name != 'pull_request' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 # The AVD's system image, as in android-e2e.yml (issue #2519): each emulator job passes it to the
@@ -83,7 +85,9 @@ jobs:
     name: warm gradle cache (adb)
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A few minutes warm, but the 429 wrapper (scripts/gradle_retry_429.sh) may wait about 10 minutes
+    # per Gradle invocation, so the cap must outlast a throttled build, not just the happy path.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
