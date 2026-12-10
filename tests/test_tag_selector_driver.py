@@ -7,6 +7,8 @@ selection, the one-call read, and the fault handling on the fast gate.
 from __future__ import annotations
 
 import json
+import sys
+import types
 from typing import Any
 
 import pytest
@@ -218,3 +220,39 @@ def test_the_driver_advertises_the_tag_selector_capability() -> None:
     drv, _ = _driver([])
     assert base.Capability.TAG_SELECTOR in drv.capabilities()
     assert isinstance(drv, base.TaggedReadProvider)
+
+
+def test_launch_keyword_helpers_cover_both_branches() -> None:
+    from bajutsu.common.drivers.playwright import _functions as pf
+
+    assert pf._bidi(None) == {}
+    assert pf._bidi(9222) == {"args": ["--remote-debugging-port=9222"]}
+    assert pf._channel(None) == {}
+    assert pf._channel("chrome") == {"channel": "chrome"}
+
+
+def test_playwright_error_types_memoize_and_survive_a_missing_import(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    from bajutsu.common.drivers.playwright import _functions as pf
+
+    monkeypatch.setattr(pf, "_PW_ERRORS", None)
+    real_import = builtins.__import__
+
+    def _no_playwright(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name.startswith("playwright"):
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _no_playwright)
+    assert pf._playwright_error_types() == ()
+    monkeypatch.setattr(builtins, "__import__", real_import)
+    monkeypatch.setattr(pf, "_PW_ERRORS", None)
+    fake = types.ModuleType("playwright.sync_api")
+    fake.Error = ValueError  # type: ignore[attr-defined]
+    fake.TimeoutError = KeyError  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "playwright", types.ModuleType("playwright"))
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", fake)
+    assert pf._playwright_error_types() == (ValueError, KeyError)
