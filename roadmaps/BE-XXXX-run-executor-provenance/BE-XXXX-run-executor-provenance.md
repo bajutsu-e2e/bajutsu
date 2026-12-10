@@ -56,7 +56,7 @@ where a reader looks. A trust level records how far a given value can be believe
 |---|---|
 | `verified` | The manifest's signature checked out against the public key of an API key of the org |
 | `authenticated` | Serve dispatched the run itself and recorded the caller it had authenticated |
-| `declared` | The importer supplied the value unsigned; the stored run shows it as a claim |
+| `declared` | The CLI stamped a local run, or an importer supplied the value unsigned; the stored run shows it as a claim |
 | `unknown` | A run recorded before this item |
 
 The levels describe how the value was obtained. They never decide pass or fail.
@@ -102,9 +102,9 @@ implementation. The tests fix two points: an old key parses unchanged, and the s
 
 A signing step for a run directory first writes `executor.contentDigest`, a digest over every other
 file in the directory (sorted by path), so a re-zipped run with swapped screenshots or reports no
-longer matches. It then canonicalizes the manifest without the fields serve sets or the signer adds
-last (`trust`, `uploader`, and `signature`), signs that digest with the key's seed, and writes
-`executor.keyId` and `executor.signature`. Serve may therefore rewrite `trust` on import without
+longer matches. It then writes `executor.keyId`, canonicalizes the manifest without the fields serve
+sets or the signer adds last (`trust`, `uploader`, and `signature`), signs that digest with the key's
+seed, and writes `executor.signature`. Serve may therefore rewrite `trust` on import without
 breaking a later re-export. The CLI reads the
 key from an environment variable, never from an argument. At `run.import`, serve looks up the key id's
 public key within the caller's org, checks the signature, and recomputes the content digest. A
@@ -113,8 +113,9 @@ signature verifies only when the signed executor names the signing key itself (`
 outcomes:
 
 - A valid signature from a key of the caller's org stores `verified`.
-- A failed signature, a content digest that does not match, an executor that is not the signing key, an unknown key id, a key of another org, or a revoked key refuses the import
-  with a 4xx and audits the refusal.
+- Serve refuses the import with a 4xx and audits the refusal when the signature fails, the content
+  digest does not match, the executor is not the signing key, the key id is unknown, the key belongs
+  to another org, or the key is revoked.
 - No signature stores `declared`.
 
 The uploader is always the authenticated caller. When the executor and the uploader differ, serve
