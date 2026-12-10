@@ -6,7 +6,7 @@
 // write, so hiding a control here is a convenience and not the check.
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, switchOrg, activeOrg, orgChoices,
   canEdit, hook, registerHooks} from './serve.core.mjs';
-import {collectionUrl, shareQuery} from './serve.share.mjs';
+import {collectionQuery, collectionUrl, shareQuery} from './serve.share.mjs';
 import {filterCollections, heldNote} from './serve.compare.mjs';
 
 const col={
@@ -156,7 +156,7 @@ async function openCollection(slug,{narrow=true}={}){
   }
   col.slug=slug;col.view=d;
   renderPage();renderPageActions();renderList();
-  hook('holdShareAddress')('?'+new URLSearchParams({tab:'evidence',collection:slug,...(activeOrg?{org:activeOrg}:{})}));
+  hook('holdShareAddress')(collectionQuery({slug,org:activeOrg}));
   hook('syncShareAddress')('evidence');
   // The library narrows to the members' runs through the run-set drilldown, with no third mode.
   if(narrow)hook('narrowTo')({ids:[...new Set(d.members.map(m=>m.run))],label:'collection '+slug});
@@ -200,7 +200,9 @@ function openAddMenu(members,what){
   const sel=$('#col-add-select');
   sel.innerHTML=col.list.map(c=>`<option value="${esc(c.slug)}">${esc(c.title||c.slug)} (${esc(c.slug)})</option>`).join('')
     +`<option value="${NEW}">New collection…</option>`;
-  sel.value=col.slug&&col.list.some(c=>c.slug===col.slug)?col.slug:(col.list[0]?col.list[0].slug:NEW);
+  // With no members to place, this menu is the "+ New" button's, so it opens on the new-collection choice.
+  sel.value=!members.length?NEW
+    :col.slug&&col.list.some(c=>c.slug===col.slug)?col.slug:(col.list[0]?col.list[0].slug:NEW);
   $('#col-add-what').textContent=what;
   $('#col-add-slug').value='';$('#col-add-title').value='';
   $('#col-add-reruns').checked=true;
@@ -270,7 +272,8 @@ function initCollections(){
   root.addEventListener('click',async e=>{
     if(e.target.closest('#ev-col-add')){
       const ids=[...$('#ev-list').querySelectorAll('.rowck:checked')].map(b=>b.value);
-      if(ids.length)openAddMenu(ids.map(run=>({run})),`${ids.length} run${ids.length===1?'':'s'}`);
+      if(!ids.length){alert('Tick the runs to add in the Runs list first.');return}
+      openAddMenu(ids.map(run=>({run})),`${ids.length} run${ids.length===1?'':'s'}`);
       return;
     }
     if(e.target.closest('#ev-col-new')){openAddMenu([],'An empty collection');return}
@@ -296,6 +299,8 @@ function initCollections(){
       const r=await send('DELETE',url(col.slug));
       if(!r.ok){alert(r.data.error||'could not delete');return}
       closeCollectionPage();
+      // Drop the held address too: syncShareAddress would otherwise put the deleted collection back.
+      hook('holdShareAddress')('');
       hook('clearNarrow')();
       history.replaceState(null,'','/?tab=evidence');
       await loadCollections();

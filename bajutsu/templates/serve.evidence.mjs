@@ -6,7 +6,7 @@
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
   copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks} from './serve.core.mjs';
-import {shareQuery} from './serve.share.mjs';
+import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
 import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare.mjs';
 
@@ -81,7 +81,7 @@ async function refreshGroup(){
 // A collection's runs narrow the list through the same drilldown a run-set link uses (BE-0575).
 function narrowTo({ids,label}){setDrilldown({ids,label});drawnRuns='';loadEvidence()}
 function shareQueryBack(slug){
-  return '/?'+new URLSearchParams({tab:'evidence',collection:slug,...(activeOrg?{org:activeOrg}:{})}).toString();
+  return '/'+collectionQuery({slug,org:activeOrg});
 }
 function setDrilldown({ids,label,group}){
   const clean=(ids||[]).map(s=>String(s).trim()).filter(Boolean);

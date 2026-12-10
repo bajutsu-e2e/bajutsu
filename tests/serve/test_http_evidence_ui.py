@@ -250,9 +250,11 @@ def test_the_collection_screens_are_wired_into_the_library(tmp_path: Path) -> No
 
 
 def test_a_viewer_sees_no_collection_write_control(tmp_path: Path) -> None:
-    index, css, module = _fetch_many(tmp_path, "/", "/serve.collections.mjs", "/serve.evidence.mjs")
-    del css
+    index, collections, evidence = _fetch_many(
+        tmp_path, "/", "/serve.collections.mjs", "/serve.evidence.mjs"
+    )
     # The write controls hide under the same class the other write controls do.
     assert "#view-evidence.noedit .editor-only" in index
     assert 'class="bj-btn bj-btn-ghost editor-only" id="ev-col-new"' in index
-    assert "if(canEdit){" in module  # the pane's Add buttons are drawn for an editor alone
+    assert "if(canEdit){" in evidence  # the pane's Add buttons are drawn for an editor alone
+    assert "if(!canEdit)return" in collections  # the Add menu refuses to open for a viewer

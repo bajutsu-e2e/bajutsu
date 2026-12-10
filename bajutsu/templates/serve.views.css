@@ -1687,4 +1687,6 @@ div:is([class*=head],.planhd),header:is([class*=head],.planhd),.evlib .hhead{ali
 .colcmd{display:block;overflow-wrap:anywhere}
 .coladd{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0 / .35);z-index:50}
 .coladd[hidden]{display:none}
+/* `.bj-check`'s inline-flex outranks the UA `[hidden]{display:none}` here too. */
+#col-add-reruns-wrap[hidden]{display:none}
 .coladd-card{display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-4);min-width:min(24rem,90vw)}

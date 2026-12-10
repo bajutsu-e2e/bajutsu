@@ -115,7 +115,7 @@ function filterCollections(list,q){
 // The Trash confirmation's extra line when the runs being moved sit in collections, or ''. The move
 // still proceeds, so this only names them (BE-0574).
 function heldNote(slugs){
-  return slugs.length?`\n\nIt is in ${slugs.length===1?'collection':'collections'} ${slugs.join(', ')}, where it will show as missing.`:'';
+  return slugs.length?`\n\nAlso in ${slugs.length===1?'collection':'collections'} ${slugs.join(', ')}, where the evidence will show as missing.`:'';
 }
 
 export {compareRuns, filterRuns, filterCollections, heldNote, runTime, scenarioDir, sharedScenarios};
