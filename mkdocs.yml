@@ -132,6 +132,7 @@ nav:
           - Interrupts: reference/scenario/interrupts.md
           - Multi-target: reference/scenario/multi-target.md
           - Network: reference/scenario/network.md
+          - Evidence: reference/scenario/evidence.md
       - CLI: reference/cli.md
       - CLI rerun and skill install: reference/cli-rerun-skill.md
       - Config: reference/config.md
