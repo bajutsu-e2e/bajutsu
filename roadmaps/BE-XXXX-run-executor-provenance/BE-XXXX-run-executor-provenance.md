@@ -101,8 +101,9 @@ implementation. The tests fix two points: an old key parses unchanged, and the s
 
 ### Unit 5 — Sign on export and verify on import
 
-A signing step for a run directory first moves the run-time identity into `originalExecutor` and
-rewrites `executor` to name the signing key (`kind: apiKey`, `id` equal to the key identifier). The
+A signing step for a run directory first moves the run-time identity into `originalExecutor`, unless the
+manifest already carries one, in which case it keeps that value. It then rewrites `executor` to name
+the signing key (`kind: apiKey`, `id` equal to the key identifier). The
 key therefore vouches for the run under its own name, and the person, CI job, or local CLI that ran
 it stays on record. Then it writes `executor.contentDigest`, a digest over every other
 file in the directory (sorted by path), so a re-zipped run with swapped screenshots or reports no
