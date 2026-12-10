@@ -332,3 +332,23 @@ def test_a_signed_manifest_that_cannot_be_canonicalized_is_a_refusal_not_a_crash
     assert check_signature(manifest, run_dir, pair.public_key) == (
         "the run's signature does not verify"
     )
+
+
+@pytest.mark.parametrize("claimed", ["\ud800", "not-a-key-id"])
+def test_a_key_id_that_is_no_keys_shape_is_the_same_refusal(
+    serve_engine: Callable[..., Engine], tmp_path: Path, claimed: str
+) -> None:
+    state, repo = _hosted(serve_engine, tmp_path)
+    run_dir = real_run(tmp_path / "laptop")
+    key = _issue(repo)
+    manifest = sign_run(run_dir, key_id=key[0], seed=key[1])
+    executor = manifest["provenance"]["executor"]
+    executor["keyId"] = executor["id"] = claimed
+    path = tmp_path / "run.zip"
+    path.write_bytes(
+        archive_run_dir(run_dir, replace={"manifest.json": json.dumps(manifest).encode()})
+    )
+
+    body, status = ops.import_run(state, path, actor="editor")
+
+    assert (status, body) == (400, {"error": _REFUSED_KEY})

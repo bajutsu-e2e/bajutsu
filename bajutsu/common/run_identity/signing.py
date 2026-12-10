@@ -52,6 +52,11 @@ def parse_signing_key(value: str) -> tuple[str, str] | None:
     return parts[1], parts[2]
 
 
+def valid_key_id(value: object) -> bool:
+    """Whether *value* has the shape of a key identifier, before it reaches a database lookup."""
+    return isinstance(value, str) and _ID_RE.fullmatch(value) is not None
+
+
 def sign(seed: str, message: bytes) -> str:
     """The hex signature of *message* under *seed*."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

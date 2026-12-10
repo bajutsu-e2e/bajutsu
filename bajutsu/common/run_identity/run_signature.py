@@ -2,7 +2,7 @@
 
 The signer moves the run-time identity into `originalExecutor` and rewrites `executor` to name the
 signing key, so the key vouches for the run under its own name while the person, CI job, or CLI
-that ran it stays on record. A digest over every other file binds the evidence to that claim, so a
+that ran it stays on record. A digest over every file an import keeps binds the evidence to that claim, so a
 re-zipped run with swapped screenshots no longer verifies.
 
 `verified` therefore means a key of the org vouches for the manifest and its files. It does not
@@ -46,7 +46,8 @@ _UNSIGNED_ORIGINAL_FIELDS: Final = ("trust",)
 
 
 def content_digest(run_dir: Path) -> str:
-    """A digest over every file of the run but the manifest and the regenerated reports.
+    """A digest over the run's files an import keeps: not the manifest, the regenerated reports, or a
+    file of a type the import drops.
 
     Each file is bound to its path, in sorted path order, so a renamed or swapped file changes it.
     """

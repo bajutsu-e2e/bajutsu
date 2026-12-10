@@ -107,9 +107,10 @@ manifest already carries one, in which case it keeps that value. It then rewrite
 the signing key (`kind: apiKey`, `id` equal to the key identifier). The
 key therefore vouches for the run under its own name, and the person, CI job, or local CLI that ran
 it stays on record. Then it writes `executor.contentDigest`, a digest over every other
-file in the directory (sorted by path), so a re-zipped run with swapped screenshots or reports no
-longer matches. It then writes `executor.keyId`, canonicalizes the manifest without the fields serve
-sets or the signer adds last (`trust`, `uploader`, and `signature`), signs that digest with the key's
+file in the directory that an import keeps (sorted by path), so a re-zipped run with swapped
+screenshots no longer matches. An import drops the other file types and regenerates the reports, so
+the digest leaves those out. It then writes `executor.keyId`, canonicalizes the manifest without the fields serve
+sets or the signer adds last (`trust`, `uploader`, and `signature`, plus `provenance.source` and the original executor's `trust`), signs that digest with the key's
 seed, and writes `executor.signature`. Serve may therefore rewrite `trust` on import without
 breaking a later re-export. The CLI reads the
 key from an environment variable, never from an argument. At `run.import`, serve looks up the key id's

@@ -25,6 +25,7 @@ from bajutsu.common.run_identity.executor import (
     Executor,
 )
 from bajutsu.common.run_identity.run_signature import check_signature, signature_key_id
+from bajutsu.common.run_identity.signing import valid_key_id
 from bajutsu.common.run_meta.object_store import ObjectStore, upload_tree
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, api_key_user
@@ -260,7 +261,8 @@ def _signature_refusal(
     if repo is None:
         return "this server keeps no API keys, so it cannot check a signed run"
     key_id = signature_key_id(manifest)
-    key = repo.get_api_key(key_id) if key_id is not None else None
+    # A claimed id that is no key's shape never reaches the lookup, which cannot take every string.
+    key = repo.get_api_key(key_id) if valid_key_id(key_id) and key_id is not None else None
     if (
         key is None
         or key.org_id != org
