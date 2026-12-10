@@ -6,7 +6,7 @@
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
   copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks} from './serve.core.mjs';
-import {shareQuery} from './serve.share.mjs';
+import {collectionQuery, shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
 import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare.mjs';
 
@@ -20,6 +20,7 @@ const lib={
   spot:null,       // the step chosen in the report: {scenario, step, ok}
   compare:null,    // the second run's id while the center shows the comparison
   review:false,    // per-screen; never remembered, so a page always opens with it off
+  collection:null, // the collection a followed member address links back to (BE-0574)
 };
 let runSel=null,crawlSel=null;
 let paneCtx=null;  // {spot, fs, r, id} or {crawl} from the last action-pane render, for its delegated clicks
@@ -37,7 +38,7 @@ function syncShareAddress(view){
   if(new URLSearchParams(location.search).get('tab')==='evidence')history.replaceState(null,'',location.pathname);
 }
 function setAddress(spot){
-  address=shareQuery({...spot,org:activeOrg});
+  address=shareQuery({...spot,org:activeOrg,collection:lib.collection});
   if(!$('#view-evidence').hidden)syncShareAddress('evidence');
 }
 const runById=id=>lib.runs.find(r=>r.id===id);
@@ -76,6 +77,11 @@ async function refreshGroup(){
     lib.drill.ids=ids;
   }
   return true;
+}
+// A collection's runs narrow the list through the same drilldown a run-set link uses (BE-0575).
+function narrowTo({ids,label}){setDrilldown({ids,label});drawnRuns='';loadEvidence()}
+function shareQueryBack(slug){
+  return '/'+collectionQuery({slug,org:activeOrg});
 }
 function setDrilldown({ids,label,group}){
   const clean=(ids||[]).map(s=>String(s).trim()).filter(Boolean);
@@ -258,6 +264,7 @@ async function renderReport(host,id,ok,spot,{quiet=false}={}){
 }
 // Show one run's report, then `spot` within it.
 async function openEvidenceRun(id,{ok,spot}={}){
+  hook('closeCollectionPage')();
   lib.selected=id;lib.compare=null;lib.spot=spot&&spot.step?{scenario:spot.scenario,step:spot.step}:null;
   const r=runById(id);
   if(ok===undefined&&r)ok=r.ok;
@@ -295,6 +302,7 @@ function syncReviewAccess(){
 function kv(pairs){return component('key-value').render('normal',{pairs})}
 function renderActions(){
   const pane=$('#ev-actions');
+  if(!$('#ev-collection').hidden)return;  // a collection's page owns the pane while it is open
   if(lib.kind==='crawls'){renderCrawlActions(pane);return;}
   const r=runById(lib.selected);
   if(!lib.selected){paneCtx=null;pane.innerHTML='<div class="empty muted">Pick a run, then a step in its report.</div>';return;}
@@ -311,6 +319,10 @@ function renderActions(){
     paneCtx={};
     return;
   }
+  if(lib.collection){
+    const back=shareQueryBack(lib.collection);
+    h+=`<a class="bj-link" data-testid="evidence.back-to-collection" href="${esc(back)}">Back to collection ${esc(lib.collection)}</a>`;
+  }
   if(spot){
     h+=`<div class="evact-head">${lib.spot?'Selected step':'First failing step'}</div>`+kv([
       ['scenario',spot.scenario],['step',spot.step],
@@ -324,6 +336,15 @@ function renderActions(){
     +(spot?component('button-default').render('normal',{label:'Open in Authoring',action:'open-authoring',id:'ev-act-author',testid:'evidence.open-authoring'}):'')
     +`<a class="bj-btn bj-btn-default" data-testid="evidence.download" href="/runs/${esc(encodeURIComponent(lib.selected))}/archive.zip" download>Download .zip</a>`
     +'</div>';
+  // Adding to a collection changes stored state, so the editor alone is offered it; the server checks too.
+  if(canEdit){
+    const add=(label,action,testid)=>component('button-default').render('normal',{label,action,id:'ev-act-'+action,testid});
+    h+='<div class="evact-head">Collection</div><div class="evact-btns evcoladd">'
+      +add('Add run to collection','col-add-run','evidence.add-run')
+      +(spot?add('Add scenario to collection','col-add-scenario','evidence.add-scenario')
+        +add('Add step to collection','col-add-step','evidence.add-step'):'')
+      +'</div>';
+  }
   if(reviewOn()){
     h+=`<div class="evact-head">Review</div><div class="subhint">Approve a visual baseline from its row in the report.</div>`;
     if(r&&!r.ok)h+=`<div class="evact-btns">${component('button-primary').render('normal',{label:'Triage',action:'triage',id:'ev-act-triage',testid:'evidence.triage'})}</div>`
@@ -406,6 +427,7 @@ function syncCompare(){
 }
 // Older run first, so the duration difference reads as "how much later run b took".
 async function openComparison(x,y,name){
+  hook('closeCollectionPage')();
   const [a,b]=[x,y].sort();
   lib.selected=a;lib.compare=b;lib.spot=null;
   renderRuns();renderActions();
@@ -441,6 +463,7 @@ async function openComparison(x,y,name){
 // Follow the URL the page was opened with. The run is read directly, so the label filter that would
 // hide it from the list does not apply.
 async function followShareLink(link){
+  lib.collection=link.collection||null;
   if(link.org&&activeOrg&&link.org!==activeOrg){
     if(!orgChoices.includes(link.org)){
       // The same message as a deleted run, so the URL does not say whether the run exists.
@@ -456,7 +479,7 @@ async function followShareLink(link){
     else await openEvidenceRun(link.run,{spot:link});
   }
   // The narrow layout shows one pane at a time, and a followed link means the report.
-  $('#view-evidence .vstab[data-pane=report]').click();
+  $('#view-evidence .vstab[data-pane=report]')?.click();
 }
 // The run and crawl lists share one bulk bar. Each list's selector gets a view of the bar that
 // acts only while its list is on show, so the hidden list never repaints or deletes from it.
@@ -564,6 +587,7 @@ function initEvidence(){
 
 // Open the list a ?kind= link names (before any run is chosen).
 function showKind(kind){setKind(kind);syncShareAddress('evidence')}
-registerHooks({loadEvidence, syncShareAddress, syncReviewAccess, followShareLink});
+registerHooks({loadEvidence, syncShareAddress, syncReviewAccess, followShareLink, holdShareAddress,
+  narrowTo, clearNarrow:clearDrilldown, paneContext:()=>paneCtx});
 
 export {showKind, loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};

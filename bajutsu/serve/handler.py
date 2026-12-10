@@ -912,6 +912,7 @@ _JS_MODULES = (
     "serve.account.mjs",
     "serve.runset.mjs",
     "serve.evidence.mjs",
+    "serve.collections.mjs",
     "serve.components.mjs",
     "serve.design.mjs",
     "serve.share.mjs",
