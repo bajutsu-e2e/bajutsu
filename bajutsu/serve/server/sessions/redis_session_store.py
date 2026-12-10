@@ -73,6 +73,10 @@ class RedisSessionStore:
         raw = self._redis.get(f"{_SESSION}{sid}")
         return None if raw is None else _principal(_decode(raw))
 
+    def revoke(self, sid: str) -> bool:
+        # `delete` reports how many keys existed, so an expired or unknown id answers False.
+        return bool(self._redis.delete(f"{_SESSION}{sid}"))
+
     def revoke_identities(self, identities: Iterable[str]) -> int:
         wanted = set(identities)
         if not wanted:

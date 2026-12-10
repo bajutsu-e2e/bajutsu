@@ -23,6 +23,7 @@ from bajutsu.serve.operations._common import (
     _device_args,
     _resolve_org_or_forbid,
 )
+from bajutsu.serve.operations.account import account_info, logout
 from bajutsu.serve.operations.api_keys import create_api_key, list_api_keys, revoke_api_key
 from bajutsu.serve.operations.audit import audit_scenario
 from bajutsu.serve.operations.author_edit import apply_enrichment_edit, apply_selector_edit
@@ -177,6 +178,7 @@ __all__ = [
     "_terminal_payload",
     "_valid_key_env_name",
     "_valid_step_id",
+    "account_info",
     "active_key_env",
     "ant_login",
     "ant_login_status",
@@ -231,6 +233,7 @@ __all__ = [
     "list_targets_payload",
     "list_workers_view",
     "login",
+    "logout",
     "mark_capture",
     "oauth_callback",
     "oauth_login",

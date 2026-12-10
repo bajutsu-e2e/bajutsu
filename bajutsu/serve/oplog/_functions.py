@@ -33,6 +33,8 @@ EVENTS: frozenset[str] = frozenset(
         "run.imported",
         "run.import_purged",
         "oauth.login",
+        # A user ended their own session from the Account page (BE-0571).
+        "oauth.logout",
         "oauth.denied",
         # The OIDC exchange (BE-0414): a CI job traded its token for a machine session, or was
         # refused. The refusal is the one that matters operationally — every cause answers the

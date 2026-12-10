@@ -15,6 +15,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from _shared import FakeObjectStore
 from sqlalchemy import Engine, select
 
@@ -469,3 +470,21 @@ def test_history_filters_the_local_store_on_a_deployed_version(tmp_path: Path) -
     payload, _ = runs_payload(state, app_version="2026.11.3")
     assert [r["id"] for r in payload] == ["20260621-1"]
     assert payload[0]["appVersions"] == {"web": "2026.11.3"}
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, None),
+        ("", None),
+        ("not a date", None),
+        ("2026-01-02T03:04:05", datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)),
+        ("2026-01-02T03:04:05+00:00", datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)),
+    ],
+)
+def test_parse_iso_skips_a_corrupt_tombstone_and_reads_naive_as_utc(
+    raw: object, expected: datetime | None
+) -> None:
+    from bajutsu.serve.operations.runs import _parse_iso
+
+    assert _parse_iso(raw) == expected

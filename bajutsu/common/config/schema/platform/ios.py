@@ -22,22 +22,34 @@ from ._shared import (
 class IosLaunch(_Model):
     """`subject.launch` on iOS: the environment and arguments the app is launched with."""
 
-    env: dict[str, str] = Field(default_factory=dict)
-    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(
+        default_factory=dict, description="Environment variables the app is launched with."
+    )
+    args: list[str] = Field(default_factory=list, description="Arguments the app is launched with.")
     # A URL the app opens once it has launched (BE-0452); a scenario's own value replaces it.
-    deeplink: str | None = None
+    deeplink: str | None = Field(
+        default=None,
+        description="URL the app opens once it has launched; a scenario's own value replaces it.",
+    )
 
 
 class IosApp(AppCommon):
     """`subject` on iOS: the bundle under test, how to build and install it, and how to launch it."""
 
-    id: str = Field(min_length=1)
-    path: str | None = None
-    build: str | None = None
+    id: str = Field(min_length=1, description="Bundle identifier of the app under test.")
+    path: str | None = Field(default=None, description="Path of the built app bundle.")
+    build: str | None = Field(default=None, description="Command that builds the app.")
     # The app's source repository, whose commit the run's provenance records (BE-0506).
-    source_root: str | None = Field(default=None, alias="sourceRoot")
-    reinstall: Reinstall | None = None
-    launch: IosLaunch = Field(default_factory=IosLaunch)
+    source_root: str | None = Field(
+        default=None,
+        alias="sourceRoot",
+        description="The app's source repository, whose commit the run's provenance records.",
+    )
+    reinstall: Reinstall | None = Field(
+        default=None,
+        description="How much state is wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the whole device.",
+    )
+    launch: IosLaunch = Field(default_factory=IosLaunch, description="How the app is launched.")
 
 
 IosKind = Literal["simulator", "device"]
@@ -54,17 +66,32 @@ class IosDestination(_Model):
     (BE-0518).
     """
 
-    model: str | list[str] | None = None
-    os: RangeField = None
+    model: str | list[str] | None = Field(
+        default=None, description="Device model the Simulator must be; a list is a priority list."
+    )
+    os: RangeField = Field(
+        default=None, description="OS version or version range the Simulator must match."
+    )
     # A list runs once per listed kind, and `any` once on one of them; `family` is a priority list,
     # one run on the first that fits.
-    kind: IosKind | Literal["any"] | list[IosKind] = "simulator"
-    family: IosFamily | list[IosFamily] | None = None
-    locale: str | None = None
+    kind: IosKind | Literal["any"] | list[IosKind] = Field(
+        default="simulator",
+        description="Where the target runs: `simulator`, `device`, a list of them (one run each), or `any` (one of them).",
+    )
+    family: IosFamily | list[IosFamily] | None = Field(
+        default=None, description="Device family, `iphone` or `ipad`; a list is a priority list."
+    )
+    locale: str | None = Field(
+        default=None, description="Language of the app and the Simulator; `en_US` when unset."
+    )
     # Images seeded into the Simulator's photo library on the erase path, in order, so
     # `selectPhotos` addresses a known library (BE-0452). Paths resolve against the config file; a
     # scenario's own list replaces this one, and the merged list needs an effective `subject.reinstall: erase`.
-    seed_photos: list[str] = Field(default_factory=list, alias="seedPhotos")
+    seed_photos: list[str] = Field(
+        default_factory=list,
+        alias="seedPhotos",
+        description="Images seeded into the Simulator's photo library on the erase path, resolved relative to the config file.",
+    )
 
     @property
     def kinds(self) -> list[IosKind]:
@@ -133,20 +160,32 @@ class IosDestination(_Model):
 class IosRunsOn(RunsOnGroup):
     """`runsOn` on iOS: the one destination an iOS target runs on (BE-0469)."""
 
-    ios: IosDestination = Field(default_factory=IosDestination)
+    ios: IosDestination = Field(
+        default_factory=IosDestination, description="The iOS destination the target runs on."
+    )
 
 
 class IosRunner(_Model):
     """`driver.runner`: the prebuilt XCUITest runner, or the command that builds it (BE-0019)."""
 
-    test_runner: str | None = Field(default=None, alias="testRunner")
-    build: str | None = None
+    test_runner: str | None = Field(
+        default=None,
+        alias="testRunner",
+        description="Path of a prebuilt `.xctestrun`, relative to the config file.",
+    )
+    build: str | None = Field(default=None, description="Command that builds the runner.")
     # The host address(es) a real device reaches the network collector on, comma-separated; the
     # former `xcuitest.hostAddress`, which moved with the rest of the runner block (BE-0452).
-    host_address: str | None = Field(default=None, alias="hostAddress")
+    host_address: str | None = Field(
+        default=None,
+        alias="hostAddress",
+        description="Comma-separated host addresses a real device reaches the network collector on; every routable address when unset.",
+    )
 
 
 class IosDriver(_Model):
     """`driver` on iOS: how Bajutsu drives the app through XCUITest."""
 
-    runner: IosRunner = Field(default_factory=IosRunner)
+    runner: IosRunner = Field(
+        default_factory=IosRunner, description="The XCUITest runner the driver uses."
+    )

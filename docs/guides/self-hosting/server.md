@@ -94,6 +94,8 @@ With OAuth on, the shared token does not sign a human in. It authorizes worker r
 The server turns away a login that matches no org's membership ([`oauth_callback`](../../../bajutsu/serve/authz.py)).
 An admin Team login is the exception. An admin Team member can always sign in, so an admin can repair a broken membership list. List a GitHub organization you control, and no other. Anyone who can create a Team there with a matching slug can sign in as admin.
 
+The Account tab shows a user's login, org, and role ([Web UI guide](../web-ui.md)). **Sign out** ends that one sign-in and emits an `oauth.logout` event. The lifetime below bounds a sign-in nobody ends.
+
 `BAJUTSU_SESSION_TTL` sets the login lifetime in seconds. The default is 604800 (7 days) ([`sessions/_shared.py`](../../../bajutsu/serve/server/sessions/_shared.py)). The server recomputes roles from Team membership at every sign-in ([`role_for`](../../../bajutsu/serve/authz.py)).
 
 ## Roles

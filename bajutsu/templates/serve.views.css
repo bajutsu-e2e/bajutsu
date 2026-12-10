@@ -863,6 +863,7 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 /* Open-config control + its server-side file-browser modal. */
 .cfgbtn{display:inline-block;min-height:32px;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:var(--sp-1) var(--sp-4);font:inherit;line-height:22px;font-weight:500;border-radius:var(--radius-md);cursor:pointer}
 
+.cfgbtn[hidden]{display:none}
 .cfgbtn:hover{background:var(--card);border-color:var(--mut)}
 
 /* The Settings or Admin button of the screen on view. */

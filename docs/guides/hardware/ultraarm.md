@@ -7,15 +7,16 @@ Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge own
 - Bajutsu installed, on a machine with the arm connected over USB.
 - For a real arm: Python 3 with `pyserial` (`pip install pyserial`). The emulator needs nothing extra.
 - The serial port name your operating system gives the arm.
+- Chromium, which the guide's web target launches before the first step. See [quickstart](../../start/quickstart.md#if-chromium-is-not-found).
 
 ## What is in the folder
 
-Every file sits in [`ultraarm-bridge/`](ultraarm-bridge/arm_bridge.py)'s folder.
+Every path below starts from this page's folder; the files sit in its `ultraarm-bridge/` subfolder.
 
 | File | Role |
 |---|---|
-| [`arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It speaks G-code to the arm and HTTP to the scenario. `--fake` emulates the arm. |
-| [`arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
+| [`ultraarm-bridge/arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It speaks G-code to the arm and HTTP to the scenario. `--fake` emulates the arm. |
+| [`ultraarm-bridge/arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
 | [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
 
 The bridge holds the arm's protocol and workspace limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
@@ -122,7 +123,7 @@ steps:
 cleanup:
   - on: always
     steps:
-      - http: { method: POST, url: "http://127.0.0.1:8790/stop" }
+      - http: { method: POST, url: "http://127.0.0.1:8790/stop", status: 200 }
 ```
 
 ## Bridge API
