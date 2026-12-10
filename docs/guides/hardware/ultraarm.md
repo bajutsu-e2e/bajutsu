@@ -15,10 +15,8 @@ Every file sits in [`ultraarm-bridge/`](ultraarm-bridge/arm_bridge.py)'s folder.
 | File | Role |
 |---|---|
 | [`arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It speaks G-code to the arm and HTTP to the scenario. `--fake` emulates the arm. |
-| [`ultraarm-bridge/scripts/start-arm-bridge.sh`](ultraarm-bridge/scripts/start-arm-bridge.sh) | Starts the bridge detached. Exits once `/health` answers. |
-| [`ultraarm-bridge/scripts/stop-arm-bridge.sh`](ultraarm-bridge/scripts/stop-arm-bridge.sh) | Stops the bridge that the start script launched. |
 | [`arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
-| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
+| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
 
 The bridge holds the arm's protocol and workspace limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
 
@@ -30,7 +28,7 @@ The bridge holds the arm's protocol and workspace limits. The `http` steps run i
    cd docs/guides/hardware/ultraarm-bridge
    ```
 
-2. Run the scenario file. Without `ARM_SERIAL_PORT`, the start script launches the bridge with `--fake`.
+2. Run the scenario file. Without `ARM_SERIAL_PORT`, the `beforeScenario` script launches the bridge with `--fake`.
 
    ```bash
    bajutsu run --config arm.config.yaml --target arm-rig --scenario scenarios/arm-move.yaml
@@ -65,29 +63,48 @@ Run these once with the bridge started by hand. Keep the arm clear of the phone 
 
 ## Run the scenario against the arm
 
-Export the port and run the same command. The runner passes the variable to the start script.
+Export the port and run the same command. The runner passes the variable to the `beforeScenario` script.
 
 ```bash
 ARM_SERIAL_PORT=/dev/cu.usbserial-110 \
   bajutsu run --config arm.config.yaml --target arm-rig --scenario scenarios/arm-move.yaml
 ```
 
-To keep the bridge up between runs, start it once under a service manager. The start script exits at once when `/health` already answers. The stop script stops a bridge when the start script launched it, and no other.
+To keep the bridge up between runs, start it once under a service manager. The start script exits at once when `/health` already answers. The stop script ends a bridge that the start script launched, and no other.
 
 A physical arm serves one scenario at a time. Run these scenarios without `--workers`, because each scenario starts and stops the bridge.
 
 ## The scenario
 
-The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative `cmd` resolves against the scenario file's directory. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes ([steps-data](../../reference/scenario/steps-data.md#http)).
+The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative path in `cmd` resolves against the scenario file's directory. The runner splits a `cmd` with shell quoting rules and runs it without a shell. `bash -c '...'` passes a multi-line script as one argument. That script cannot hold a single quote. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes ([steps-data](../../reference/scenario/steps-data.md#http)).
 
 ```yaml
 hooks:
   beforeScenario:
-    - cmd: "../scripts/start-arm-bridge.sh"
-      env: { ARM_HTTP_PORT: "8790" }
+    - name: armbridge_up
       timeout: 30
+      cmd: |
+        bash -c '
+        set -eu
+        port=8790
+        curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1 && exit 0
+        if [ -n "${ARM_SERIAL_PORT:-}" ]; then link="--port $ARM_SERIAL_PORT"; else link=--fake; fi
+        nohup setsid python3 ../arm_bridge.py --http-port "$port" $link \
+          >"$BAJUTSU_SCRATCH_DIR/arm-bridge.log" 2>&1 &
+        echo $! >"$BAJUTSU_SCRATCH_DIR/arm-bridge.pid"
+        for _ in $(seq 1 50); do
+          curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1 && exit 0
+          sleep 0.2
+        done
+        echo "the arm bridge did not answer" >&2
+        exit 1
+        '
   afterScenario:
-    - cmd: "../scripts/stop-arm-bridge.sh"
+    - name: armbridge_down
+      cmd: |
+        bash -c '
+        kill "$(cat "$BAJUTSU_SCRATCH_DIR/arm-bridge.pid")" 2>/dev/null || true
+        '
 steps:
   - http: { method: POST, url: "http://127.0.0.1:8790/home", status: 200, requestTimeout: 60 }
   - http:
@@ -142,11 +159,11 @@ The bridge sends one carriage-return-terminated line per command at 115200 baud.
 ## Behavior to know
 
 - One command talks to the arm at a time. The link takes a lock around each command, so two runs on one bridge never interleave lines.
-- The start script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
+- The `beforeScenario` script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
 - The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
 - The runner starts each `hooks` command in its own process group and sends output to files. A bridge left running does not hold the run open.
 - A `cleanup` rule runs on every path, including a cancelled scenario ([phases](../../reference/scenario/phases.md)).
-- The `afterScenario` commands run after `cleanup`. The `/stop` call reaches the bridge before the stop script ends it.
+- The `afterScenario` commands run after `cleanup`. The `/stop` call reaches the bridge before the `afterScenario` script ends it.
 - A failing `beforeScenario` command fails the scenario before any step. The `afterScenario` commands still run.
 
 ## References
