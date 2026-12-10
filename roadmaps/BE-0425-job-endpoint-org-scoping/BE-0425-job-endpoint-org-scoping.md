@@ -139,7 +139,7 @@ The fast Python suite covers the following, with no Simulator and no browser:
 Log:
 
 - [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) — Units 1-3. By the time this was built, `cancel_job` and `respond_human` already took
-  `actor` / `machine_org` and scoped by membership with an editor check (BE-0449), so the writes
+  `actor` / `machine_org` and scoped by membership with an editor check ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)), so the writes
   needed no change. The reads (`job_view`, `job_log_events`, `job_sse`) now share one membership rule
   (`may_read_org`) instead of the active-org rule written above: it matches the shipped writes, and a
   member who switches org keeps seeing the run they started. Refusal is 404, checked once before the

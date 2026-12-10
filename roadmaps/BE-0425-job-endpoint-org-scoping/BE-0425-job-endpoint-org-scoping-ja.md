@@ -138,7 +138,7 @@ Simulator もブラウザも使わず、高速な Python のスイートで次�
 ログ：
 
 - [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) — 単位1〜3。実装の時点で、`cancel_job` と `respond_human` はすでに `actor`／`machine_org` を
-  受け取り、所属組織と editor 権限で絞り込んでいました（BE-0449）。そのため書き込みは変更不要でした。
+  受け取り、所属組織と editor 権限で絞り込んでいました（[BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md)）。そのため書き込みは変更不要でした。
   読み出し（`job_view`、`job_log_events`、`job_sse`）は、上に書いたアクティブ org の規則ではなく、共通の
   所属組織の規則（`may_read_org`）にそろえました。実装済みの書き込みと同じ規則で、org を切り替えても
   自分が始めた run が見え続けるためです。拒否は404で、ストリームは最初のフレームの前に一度だけ確認します。
