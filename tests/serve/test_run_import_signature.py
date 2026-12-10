@@ -72,13 +72,16 @@ def _issue(
     return parsed
 
 
-def _signed_zip(tmp_path: Path, key: tuple[str, str], name: str = "run.zip") -> Path:
-    run_dir = real_run(tmp_path / "laptop")
+def _signed_zip_of(run_dir: Path, key: tuple[str, str], out: Path) -> Path:
     manifest = sign_run(run_dir, key_id=key[0], seed=key[1])
-    data = archive_run_dir(run_dir, replace={"manifest.json": json.dumps(manifest).encode()})
-    out = tmp_path / name
-    out.write_bytes(data)
+    out.write_bytes(
+        archive_run_dir(run_dir, replace={"manifest.json": json.dumps(manifest).encode()})
+    )
     return out
+
+
+def _signed_zip(tmp_path: Path, key: tuple[str, str], name: str = "run.zip") -> Path:
+    return _signed_zip_of(real_run(tmp_path / "laptop"), key, tmp_path / name)
 
 
 def _rewrite(path: Path, edit: Callable[[str, bytes], bytes]) -> None:
@@ -298,6 +301,25 @@ def test_the_signed_archive_unzips_to_the_signed_manifest(tmp_path: Path) -> Non
     with zipfile.ZipFile(io.BytesIO(path.read_bytes())) as zf:
         manifest = json.loads(zf.read(f"{RUN_ID}/manifest.json"))
     assert manifest["provenance"]["executor"]["keyId"] == key[0]
+
+
+def test_a_null_provenance_key_the_producer_wrote_survives_the_import(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    """Only the keys serve itself rewrites are removed, so a signed run's canonical form holds."""
+    state, repo = _hosted(serve_engine, tmp_path)
+    key = _issue(repo)
+    run_dir = real_run(tmp_path / "laptop")
+    path = run_dir / "manifest.json"
+    doc = json.loads(path.read_text())
+    doc.setdefault("provenance", {})["configSource"] = None
+    path.write_text(json.dumps(doc))
+    zip_path = _signed_zip_of(run_dir, key, tmp_path / "null.zip")
+
+    assert ops.import_run(state, zip_path, actor="editor")[1] == 200
+    stored = json.loads(state.artifacts.open_bytes(f"{RUN_ID}/manifest.json") or b"{}")
+    assert "configSource" in stored["provenance"]
+    assert stored["provenance"]["configSource"] is None
 
 
 def test_a_stored_signed_run_downloads_and_imports_again(

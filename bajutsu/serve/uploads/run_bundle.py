@@ -355,8 +355,15 @@ def _drop_active_files(run_dir: Path) -> list[str]:
 
 def _mark_imported(run_dir: Path, manifest: dict[str, Any], updates: dict[str, Any]) -> None:
     existing = manifest.get("provenance")
-    merged = {**(existing if isinstance(existing, dict) else {}), **updates, "source": "import"}
-    manifest["provenance"] = {k: v for k, v in merged.items() if v is not None}
+    merged = {**(existing if isinstance(existing, dict) else {}), "source": "import"}
+    # A None update removes that one key. A null the producer wrote elsewhere stays, so a signed
+    # run's canonical form is the same after the import as it was when it was signed.
+    for key, value in updates.items():
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = value
+    manifest["provenance"] = merged
     # The producing machine redacted its text as it wrote it (BE-0331), and serve holds none of the
     # run's secret values, so only the sink's pattern backstop applies here.
     RunArtifactWriter(run_dir, Redactor(None)).write_json("manifest.json", manifest)
