@@ -27,7 +27,7 @@ starts after that item lands. It adds three mechanisms.
 - An executor-held key. The worker or CI runner that executed the run signs the manifest with a key
   the org registered only for that environment.
 - A CI OIDC attestation. Serve binds the run to the verified job that uploaded it, and grants the
-  `bound` level only to workflows the org registered.
+  `bound` mark only to workflows the org registered.
 - A step hash chain. Each step record carries a hash that covers the record before it. The runner
   reports each hash to serve while the run executes, so serve holds a head the signer cannot rewrite
   afterward.
@@ -52,7 +52,7 @@ for the manifest and the files". Three gaps remain between that statement and "t
   shorter run. Nothing outside the signer's hands records how long the run was.
 
 The outcome a reader can check is the run list and the run detail page. A run uploaded from a CI job
-shows a new trust mark, "bound", with the repository, workflow, commit, and job id that serve
+shows a new mark beside its trust level, "bound", with the repository, workflow, commit, and job id that serve
 verified. A run that carries an executor key signature shows "attested". A run signed by an org key
 alone keeps the `verified` mark and shows no attestation. A reader sees which guarantee a run carries.
 
@@ -65,20 +65,25 @@ judges stay as they are.
 
 ## Detailed design
 
-The design adds two trust levels and three producers of evidence for them. The two levels anchor
-different things, so the table orders them by what each proves. A reader gets the strongest level the
-run can prove.
+The design adds one trust level, one separate mark, and three producers of evidence for them. The
+level and the mark anchor different things, so a run can earn both. The ranked column below ranks the
+signature over the content. The `bound` mark records the session serve verified. A reader gets the
+strongest signature level a run proves, and `bound` beside it when a registered workflow uploaded
+the run.
 
 | Trust | Meaning |
 |---|---|
 | `attested` | A registered executor key signed the manifest and the content digest |
 | `verified` | An API key of the org signed the manifest and files ([BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md)) |
-| `bound` | A registered CI workflow uploaded the run over a session serve verified. No signature covers the content |
 | `authenticated` | Serve dispatched the run and recorded the caller it authenticated |
 | `declared` | The run states its own executor, unsigned |
 | `unknown` | A run recorded before executor provenance |
 
-The levels describe how a value was obtained. They never decide pass or fail. The step chain adds
+The `bound` mark is not a rank. A registered CI workflow uploaded the run over a session serve
+verified, and no signature covers the content. A run with the mark keeps its ranked level, which is
+`declared` when nothing signed it, and shows `bound` beside that level.
+
+The levels and the mark describe how a value was obtained. They never decide pass or fail. The step chain adds
 no level of its own. It narrows what a signer can hide, as unit 3 explains.
 
 ### Unit 1 — Executor-held keys
@@ -133,7 +138,7 @@ clock, and cannot change a step's result.
 
 ### Unit 4 — Show and verify
 
-The run list and detail page show `attested` or `bound` with its source: the executor's name, or the verified
+The run list and detail page show the ranked level, and the `bound` mark beside it, with its source: the executor's name, or the verified
 repository, workflow, commit, and job. The page also says whether serve compared the run's chain
 with the hashes it received. The list filters by trust level. An offline command,
 `bajutsu verify <run-dir>`, checks the signature, the chain, and the digest without serve, using a
@@ -184,7 +189,7 @@ attestation never stores the identity token.
 - [ ] Unit 1 — Executor-held keys: register, sign on run, verify on import
 - [ ] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
-- [ ] Unit 4 — Show the `attested` and `bound` levels, filter by it, and add `bajutsu verify`
+- [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [ ] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 
 ## References
