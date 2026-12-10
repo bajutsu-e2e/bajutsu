@@ -287,6 +287,27 @@ class _ActTreeHandler(_SourceHandler):
         self.wfile.write(self.act_body)
 
 
+_SOURCE_HANDLER_DEFAULTS = {
+    name: value
+    for name, value in vars(_SourceHandler).items()
+    if not name.startswith("__") and not callable(value)
+}
+_ACT_TREE_HANDLER_DEFAULTS = {
+    name: vars(_ActTreeHandler)[name] for name in ("act_body", "act_mark", "act_settled")
+}
+
+
+@pytest.fixture(autouse=True)
+def _reset_handler_state() -> None:
+    # The handlers keep their knobs on the class, so a test that sets one (`act_status = 500`) and does
+    # not undo it hands that status to whichever test the worker runs next — an HTTP 500 that moves
+    # with test order (issue #2894). Restore every knob before each test instead of trusting each to.
+    for name, value in _SOURCE_HANDLER_DEFAULTS.items():
+        setattr(_SourceHandler, name, value)
+    for name, value in _ACT_TREE_HANDLER_DEFAULTS.items():
+        setattr(_ActTreeHandler, name, value)
+
+
 def _serve_act_tree(
     body: bytes = _MULTI_WINDOW.encode("utf-8"), mark: str | None = "98765"
 ) -> tuple[int, http.server.HTTPServer]:
