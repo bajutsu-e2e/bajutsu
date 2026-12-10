@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-ci-runner-capacity-cancel-gate-ja.md)
+**English** · [日本語](BE-0579-ci-runner-capacity-cancel-gate-ja.md)
 
-# BE-XXXX — Name a runner-capacity cancellation in the E2E (iOS) gate
+# BE-0579 — Name a runner-capacity cancellation in the E2E (iOS) gate
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-ci-runner-capacity-cancel-gate.md) |
+| Proposal | [BE-0579](BE-0579-ci-runner-capacity-cancel-gate.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0579") |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 

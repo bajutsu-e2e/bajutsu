@@ -1,14 +1,14 @@
-[English](BE-XXXX-ci-runner-capacity-cancel-gate.md) · **日本語**
+[English](BE-0579-ci-runner-capacity-cancel-gate.md) · **日本語**
 
-# BE-XXXX — E2E (iOS) ゲートで、ランナー容量不足によるキャンセルを名指しする
+# BE-0579 — E2E (iOS) ゲートで、ランナー容量不足によるキャンセルを名指しする
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-ci-runner-capacity-cancel-gate-ja.md) |
+| 提案 | [BE-0579](BE-0579-ci-runner-capacity-cancel-gate-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0579") |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
