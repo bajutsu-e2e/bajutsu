@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0574](BE-0574-evidence-collections.md) |
 | Author | [@handle](https://github.com/handle) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
@@ -54,7 +54,7 @@ A collection has a slug, a title, an optional note, and an ordered list of membe
 |---|---|---|
 | Run | `run` id | The whole run directory. |
 | Scenario | `run` id and `scenario` | One scenario's evidence directory in that run. |
-| Step | `run`, `scenario`, and `step` | One step, as BE-0544 addresses it. |
+| Step | `run`, `scenario`, and `step` | One step, as [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md) addresses it. |
 
 The same run may appear in more than one collection. A collection keeps references and never copies evidence. The run stays the single source of truth. Its existing masking applies unchanged.
 
@@ -86,14 +86,14 @@ Adding a run set adds its runs one by one.
 ### The collection address
 
 The collection address is the one URL a user shares for the whole group.
-It extends BE-0544:
+It extends [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md):
 
 ```
 /?tab=evidence&collection=<slug>&org=<slug>
 ```
 
 The address carries no `run`.
-BE-0544's share-address reader returns nothing without a `run`.
+[BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md)'s share-address reader returns nothing without a `run`.
 The Web UI sibling item owns the reader that opens the address.
 The `scripts/post_run_url.py` allowlist gains `collection` as a sixth parameter.
 A member's address may then carry it.
@@ -104,7 +104,7 @@ The address grants no access beyond what the recipient already has.
 
 ### Exporting a collection
 
-The archiver of BE-0060 serves two entry points:
+The archiver of [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md) serves two entry points:
 
 - `GET /api/collections/<slug>.zip`
 - `bajutsu export --collection <slug>`
@@ -112,7 +112,7 @@ The archiver of BE-0060 serves two entry points:
 Both return one archive.
 The archive holds a top-level `<slug>/` folder, a `collection.json`, and an `index.html`.
 Each member sits in its own `<runId>/` folder.
-The folder follows the layout BE-0060 defines, so every report opens offline.
+The folder follows the layout [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md) defines, so every report opens offline.
 A scenario or step member adds that scenario's evidence directory and the run's `manifest.json`.
 `collection.json` lists every member, including any that no longer resolves.
 
@@ -204,14 +204,18 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Collection model, storage, and role checks
-- [ ] Collection API: collection routes and member routes
-- [ ] Resolved view: rerun chains and latest outcomes per cell
-- [ ] Consistency check over app hash and scenario hash
-- [ ] Missing-member state and the Trash-move warning that names the collections
-- [ ] `collection` address format and the `post_run_url.py` allowlist
-- [ ] Collection zip export (API and `bajutsu export --collection`)
-- [ ] Docs: `docs/guides/evidence.md` and the generated references
+- [x] Collection model, storage, and role checks
+- [x] Collection API: collection routes and member routes
+- [x] Resolved view: rerun chains and latest outcomes per cell
+- [x] Consistency check over app hash and scenario hash
+- [x] Missing-member state and the Trash-move warning that names the collections
+- [x] `collection` address format and the `post_run_url.py` allowlist
+- [x] Collection zip export (API and `bajutsu export --collection`)
+- [x] Docs: `docs/guides/evidence.md` and the generated references
+
+Log:
+
+- PR TBD — all units: the collection model with local-file and database stores (migration `0033`), the `/api/collections` routes (PATCH now served by both transports), the resolved view with rerun chains and latest outcomes, the app-hash and scenario-hash consistency check, missing members and the Trash warning, the `collection` share parameter, and the zip export through the API and `bajutsu export --collection`.
 
 ## References
 

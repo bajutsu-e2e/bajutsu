@@ -40,6 +40,8 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |
 | `run.dispatched`, `run.recorded`, `run.imported`, `run.import_purged` | Run lifecycle, first half. |
 | `run.soft_deleted`, `run.restored`, `run.purged`, `runs.rescanned` | Run lifecycle, second half. |
+| `collection.created`, `collection.updated`, `collection.deleted` | An evidence collection created, edited, or deleted. |
+| `collection.member_added`, `collection.member_removed` | A collection's members changed. |
 | `quota.held` | A job held at a concurrency cap until a slot frees. |
 | `quota.rejected` | A job turned away because its org's held queue is full. |
 | `worker.job.started`, `worker.job.finished` | A leased job began or ended on a worker. |

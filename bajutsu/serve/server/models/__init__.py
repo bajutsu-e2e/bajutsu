@@ -11,6 +11,7 @@ from ._shared import _JSON as _JSON
 from .api_key import ApiKey
 from .audit_log import AuditLog
 from .base import Base
+from .collection_row import CollectionRow
 from .group_event import GroupEvent
 from .job_group import JobGroup
 from .job_record import JobRecord
@@ -29,6 +30,7 @@ __all__ = [
     "ApiKey",
     "AuditLog",
     "Base",
+    "CollectionRow",
     "GroupEvent",
     "JobGroup",
     "JobRecord",

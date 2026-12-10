@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0574](BE-0574-evidence-collections-ja.md) |
 | 提案者 | [@handle](https://github.com/handle) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
@@ -41,7 +41,7 @@
 |---|---|---|
 | run | `run` の id | run ディレクトリ全体。 |
 | シナリオ | `run` の id と `scenario` | その run の 1 シナリオ分の証跡ディレクトリ。 |
-| ステップ | `run`、`scenario`、`step` | BE-0544 が指す 1 ステップ。 |
+| ステップ | `run`、`scenario`、`step` | [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md) が指す 1 ステップ。 |
 
 同じ run を複数のコレクションに入れられます。コレクションは参照だけを保持し、証跡をコピーしません。run が唯一の正本であり続け、run に適用済みの伏せ字処理もそのまま効きます。
 
@@ -73,14 +73,14 @@ run セットを追加すると、その run が 1 件ずつ加わります。
 ### コレクションのアドレス
 
 コレクションのアドレスは、グループ全体を渡すために共有する唯一の URL です。
-BE-0544 を次のように拡張します。
+[BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md) を次のように拡張します。
 
 ```
 /?tab=evidence&collection=<slug>&org=<slug>
 ```
 
 アドレスには `run` がありません。
-BE-0544 の共有アドレスの読み取り処理は、`run` がないと何も返しません。
+[BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md) の共有アドレスの読み取り処理は、`run` がないと何も返しません。
 そのため、このアドレスを開く読み取り処理は、Web UI の姉妹項目が持ちます。
 `scripts/post_run_url.py` の許可リストには、6 番目のパラメータとして `collection` を加えます。
 これでメンバーのアドレスが `collection` を持てます。
@@ -91,7 +91,7 @@ CI のコメントは、メンバーのアドレスとその `collection` パラ
 
 ### コレクションを出力する
 
-`GET /api/collections/<slug>.zip` と `bajutsu export --collection <slug>` は、BE-0060 のアーカイバを呼びます。アーカイブには、最上位の `<slug>/` フォルダ、`collection.json`、`index.html` を入れます。各メンバーは、BE-0060 が定める配置の `<runId>/` フォルダに入るので、どのレポートもオフラインで開けます。シナリオまたはステップのメンバーには、そのシナリオの証跡ディレクトリと run の `manifest.json` を加えます。`collection.json` は、解決できなかったメンバーも含めて全メンバーを列挙します。
+`GET /api/collections/<slug>.zip` と `bajutsu export --collection <slug>` は、[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) のアーカイバを呼びます。アーカイブには、最上位の `<slug>/` フォルダ、`collection.json`、`index.html` を入れます。各メンバーは、[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) が定める配置の `<runId>/` フォルダに入るので、どのレポートもオフラインで開けます。シナリオまたはステップのメンバーには、そのシナリオの証跡ディレクトリと run の `manifest.json` を加えます。`collection.json` は、解決できなかったメンバーも含めて全メンバーを列挙します。
 
 ### run と再実行を 1 つの単位にする
 
@@ -168,14 +168,18 @@ zip は残りのメンバーで作り続けます。
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] コレクションのモデル、保存、権限チェック
-- [ ] コレクション API：一覧、作成、編集、削除、メンバーの経路
-- [ ] 解決済みのビュー：再実行のチェインとセルごとの最新の結果
-- [ ] アプリのハッシュとシナリオのハッシュによる一貫性の検査
-- [ ] 欠落メンバーの状態と、コレクション名を示すごみ箱移動の警告
-- [ ] `collection` のアドレス形式と `post_run_url.py` の許可リスト
-- [ ] コレクションの zip 出力（API と `bajutsu export --collection`）
-- [ ] ドキュメント：`docs/guides/evidence.md`、生成リファレンス
+- [x] コレクションのモデル、保存、権限チェック
+- [x] コレクション API：一覧、作成、編集、削除、メンバーの経路
+- [x] 解決済みのビュー：再実行のチェインとセルごとの最新の結果
+- [x] アプリのハッシュとシナリオのハッシュによる一貫性の検査
+- [x] 欠落メンバーの状態と、コレクション名を示すごみ箱移動の警告
+- [x] `collection` のアドレス形式と `post_run_url.py` の許可リスト
+- [x] コレクションの zip 出力（API と `bajutsu export --collection`）
+- [x] ドキュメント：`docs/guides/evidence.md`、生成リファレンス
+
+ログ：
+
+- PR TBD — 全単位：ローカルファイルとデータベースの両方の保存先（マイグレーション `0033`）を持つコレクションのモデル、`/api/collections` の各経路（PATCH は両方のトランスポートで受け付ける）、再実行のチェインと最新の結果を持つ解決済みのビュー、アプリのハッシュとシナリオのハッシュによる一貫性の検査、欠落メンバーとごみ箱移動の警告、共有アドレスの `collection` パラメータ、API と `bajutsu export --collection` による zip 出力。
 
 ## 参考
 

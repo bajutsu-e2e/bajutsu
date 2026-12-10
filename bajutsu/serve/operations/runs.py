@@ -23,6 +23,7 @@ from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, effective_role, role_allows
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.jobs import index_run_trees
+from bajutsu.serve.operations.collections import collections_holding
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger("bajutsu.serve.operations")
@@ -75,9 +76,11 @@ def delete_run(
     if purge and _forbidden_purge(state, actor):
         return {"error": "forbidden"}, 403
     org = state.org_of(actor)
+    # Named before the move, which still proceeds: a stored run must stay removable (BE-0574).
+    held = collections_holding(state, org, run_id)
     if not _apply_delete(state, org, run_id, purge=purge, actor=actor, now=datetime.now(UTC)):
         return _NOT_FOUND
-    return {"ok": True, "purged": purge}, 200
+    return {"ok": True, "purged": purge, "collections": held}, 200
 
 
 def restore_run(state: ServeState, run_id: str, *, actor: str | None = None) -> tuple[Any, int]:
@@ -118,12 +121,20 @@ def bulk_delete_runs(
     now = datetime.now(UTC)
     deleted: list[str] = []
     not_found: list[str] = []
+    held: set[str] = set()
     for run_id in ids:
+        if valid_run_id(run_id):
+            held.update(collections_holding(state, org, run_id))
         acted = valid_run_id(run_id) and _apply_delete(
             state, org, run_id, purge=purge, actor=actor, now=now
         )
         (deleted if acted else not_found).append(run_id)
-    return {"deleted": deleted, "notFound": not_found, "purged": purge}, 200
+    return {
+        "deleted": deleted,
+        "notFound": not_found,
+        "purged": purge,
+        "collections": sorted(held),
+    }, 200
 
 
 def rescan_runs(state: ServeState, *, actor: str | None = None) -> tuple[Any, int]:

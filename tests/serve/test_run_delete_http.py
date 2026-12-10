@@ -51,7 +51,7 @@ def test_stdlib_delete_restore_roundtrip(tmp_path: Path) -> None:
     server, port = _serve(state)
     try:
         status, payload = _delete(port, "/api/runs/20260101-000001")
-        assert (status, payload) == (200, {"ok": True, "purged": False})
+        assert (status, payload) == (200, {"ok": True, "purged": False, "collections": []})
         assert [r["id"] for r in _get_json(port, "/api/runs")] == ["20260101-000002"]
 
         status, _ = _post(port, "/api/runs/20260101-000001/restore", {})
@@ -123,7 +123,7 @@ def test_fastapi_delete_restore_and_bulk(tmp_path: Path) -> None:
     client = TestClient(make_app(state))
 
     deleted = client.delete("/api/runs/20260101-000001")
-    assert deleted.json() == {"ok": True, "purged": False}
+    assert deleted.json() == {"ok": True, "purged": False, "collections": []}
     assert client.post("/api/runs/20260101-000001/restore").status_code == 200
 
     bulk = client.post("/api/runs/bulk-delete", json={"ids": ["20260101-000002", "ghost"]})

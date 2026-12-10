@@ -26,6 +26,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         # --- GET: streaming / binary (off_loop) ---
         ("GET", "/api/jobs/{job_id}/events"),
         ("GET", "/runs/{run_id}/archive.zip"),
+        ("GET", "/api/collections/{slug}.zip"),
         ("GET", "/api/capture/screenshot"),
         ("GET", "/runs/{rel:path}"),
         # --- POST: run import (off_loop) ---
@@ -55,6 +56,13 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/orgs"),
         ("GET", "/api/workers"),
         ("GET", "/api/orgs/{slug}/keys"),
+        ("GET", "/api/collections"),
+        ("GET", "/api/collections/{slug}"),
+        ("POST", "/api/collections"),
+        ("PATCH", "/api/collections/{slug}"),
+        ("POST", "/api/collections/{slug}/members"),
+        ("DELETE", "/api/collections/{slug}/members/{member}"),
+        ("DELETE", "/api/collections/{slug}"),
         ("GET", "/api/metrics/targets"),
         ("GET", "/api/crawl/runs"),
         ("GET", "/api/runs/trash"),
@@ -160,7 +168,7 @@ def test_no_duplicate_method_path() -> None:
 
 
 def test_methods_are_known() -> None:
-    assert all(r.method in {"GET", "POST", "DELETE"} for r in ROUTES)
+    assert all(r.method in {"GET", "POST", "PATCH", "DELETE"} for r in ROUTES)
 
 
 def test_off_loop_routes_have_no_handle_and_others_do() -> None:

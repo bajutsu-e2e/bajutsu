@@ -386,7 +386,7 @@ def _retiring_stale_routes[R](repo: R) -> R:
 
 # The count folds in the nested closures below (`_warn`, `make_bundle` and its org-store helpers),
 # which ruff checks on their own, plus a flat run of independent startup checks (BE-0386).
-def _build_server_state(  # noqa: C901
+def _build_server_state(  # noqa: C901, PLR0915
     *,
     runs_dir: Path,
     config: Path | None,
@@ -422,6 +422,7 @@ def _build_server_state(  # noqa: C901
     from bajutsu.serve.authz import ADMIN_TEAM_ENTRY_RE, admin_teams_unusable
     from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
     from bajutsu.serve.server.baselines import ObjectBaselineStore
+    from bajutsu.serve.server.collection_store import DbCollectionStore
     from bajutsu.serve.server.db import engine_from_url, repository_from_env
     from bajutsu.serve.server.db_executor import DbQueueExecutor
     from bajutsu.serve.server.local_keys import local_state_dir, machine_id
@@ -705,6 +706,8 @@ def _build_server_state(  # noqa: C901
         # The per-org AI provider selection (BE-0229), in the database so a saved choice survives a
         # restart per org. Not sensitive, so it is stored in the clear.
         provider_settings: ProviderSettingsStore | None = DbProviderSettingsStore(_db_engine, org)
+        # The org's evidence collections (BE-0574): a table row per collection, scoped by org.
+        db_collections = DbCollectionStore(_db_engine, org)
         if local_layout and org == DEFAULT_ORG:
             # A local start keeps the default org's scenarios, baselines, and AI provider settings
             # on the local tree (BE-0449), as it already does that org's runs. A saved scenario then
@@ -720,6 +723,7 @@ def _build_server_state(  # noqa: C901
                 baselines=LocalBaselineStore(baselines_dir),
                 secrets=secrets,
                 provider_settings=local_provider_settings,
+                collections=local_collections,
             )
         # Scenarios are read from the bound config's local-tree dir, not this org's object-storage
         # prefix (BE-0324): a Git- or zip-sourced scenario is already extracted onto the control
@@ -737,6 +741,7 @@ def _build_server_state(  # noqa: C901
             baselines=ObjectBaselineStore(store, prefix=base),
             secrets=secrets,
             provider_settings=provider_settings,
+            collections=db_collections,
         )
 
     # The default org's local stores on a local start (BE-0449), taken before the default bundle
@@ -744,6 +749,7 @@ def _build_server_state(  # noqa: C901
     # config's tree.
     local_scenarios = state.scenarios
     local_provider_settings = LocalProviderSettingsStore(_provider_settings_file(runs_dir))
+    local_collections = state.collections
     state.org_stores = make_bundle
     # The default-org bundle backs the bare ServeState fields, so code paths that don't resolve an
     # org (and local-parity tests) keep working.

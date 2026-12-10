@@ -127,10 +127,38 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 - **The scenario snapshot.** `scenario.yaml` keeps its literals, and a re-render copies them. Write `${secrets.NAME}` instead. The tool masks a literal `totp` seed there.
 - **Crawl output.** A crawl's screen map and `crashes/` and `flows/` scenarios keep the values they replay.
 
+## Group runs into a collection
+
+A collection is a named, ordered list of references to runs, scenarios, and steps. It answers one question, such as a release sign-off or a bug report. It stores references, so a run stays the single copy of its evidence and keeps its masking. Every role reads collections. The editor role creates and edits them through `/api/collections`.
+
+| Member | Reference | What it adds |
+|---|---|---|
+| Run | `run` | The whole run. |
+| Scenario | `run`, `scenario` | One scenario's evidence directory and the run's `manifest.json`. |
+| Step | `run`, `scenario`, `step` | One step, such as `main-3`, addressed within its scenario. |
+
+1. Create the collection with `POST /api/collections` and a lowercase slug.
+2. Add members with `POST /api/collections/<slug>/members`. Pass `"includeReruns": true` to bring in every `run --rerun-failed` run of an added run.
+3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
+4. Share the group with `/?tab=evidence&collection=<slug>`. Download it with `GET /api/collections/<slug>.zip` or `bajutsu export --collection <slug>`. The archive holds `<slug>/collection.json`, `index.html`, and one `<runId>/` folder per run.
+
+The `consistency` field of the view and of `collection.json` compares recorded hashes, never a device:
+
+| State | Meaning |
+|---|---|
+| `mismatch` | Two runs record different `provenance.targets.<name>.app.hash` for one target, or one scenario in a chain hashes differently across its runs. |
+| `unchecked` | No two differ, and some run records no readable app hash. |
+| `consistent` | Every run records an app hash, and the hashes agree. |
+
+A mismatch never blocks grouping or export. The CLI prints a warning and still writes the archive. Moving a run that a collection holds to the Trash names the collections in the reply and proceeds.
+
 ## References
 
 - [Scenario evidence reference](../reference/scenario/evidence.md)
 - [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/)
+- [`bajutsu/serve/collections/`](../../bajutsu/serve/collections/)
+- [`bajutsu/serve/operations/collections.py`](../../bajutsu/serve/operations/collections.py)
+- [`bajutsu/analysis/cli/export.py`](../../bajutsu/analysis/cli/export.py)
 - [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py)
 - [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py)
 - [`bajutsu/common/scenario/models/scenario/scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)

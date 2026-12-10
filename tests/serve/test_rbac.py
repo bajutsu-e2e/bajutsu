@@ -130,6 +130,16 @@ def test_required_role_maps_endpoints() -> None:
     assert ops.required_role("DELETE", "/api/crawl/runs/20260101-000000") == "editor"
     assert ops.required_role("POST", "/api/runs/20260101-000000/restore") == "editor"
     assert ops.required_role("POST", "/api/runs/bulk-delete") == "editor"
+    # Evidence collections (BE-0574): every role reads, an editor writes — including the PATCH and
+    # DELETE verbs the POST-only guard below would otherwise let through ungated.
+    assert ops.required_role("GET", "/api/collections") is None
+    assert ops.required_role("GET", "/api/collections/rel") is None
+    assert ops.required_role("GET", "/api/collections/rel.zip") is None
+    assert ops.required_role("POST", "/api/collections") == "editor"
+    assert ops.required_role("PATCH", "/api/collections/rel") == "editor"
+    assert ops.required_role("POST", "/api/collections/rel/members") == "editor"
+    assert ops.required_role("DELETE", "/api/collections/rel/members/m-1") == "editor"
+    assert ops.required_role("DELETE", "/api/collections/rel") == "editor"
     assert ops.required_role("POST", "/api/runs/20260101-000000/upload-urls") is None
     # Per-artifact uploads (BE-0268) are admin, like /api/upload; the exists check is a GET so it
     # needs its own early case (a GET path in `_ADMIN_PATHS` alone would never gate — the generic
