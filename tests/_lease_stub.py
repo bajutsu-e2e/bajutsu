@@ -7,7 +7,7 @@ from pathlib import Path
 
 # Behaves as the contract asks, or breaks it in the one way `mode` names. `log` records what it saw.
 _STUB = """\
-import json, os, signal, sys, time
+import json, os, select, signal, sys, time
 
 log, mode, *rest = sys.argv[1:]
 
@@ -24,22 +24,29 @@ def stop(*_):
 
 signal.signal(signal.SIGTERM, signal.SIG_IGN if mode == "stubborn" else stop)
 
+def idle(seconds):
+    # Short slices, never one blocking call: a SIGTERM that lands just before a blocking read or
+    # sleep begins is not interrupted by it, and the handler would run only when the call returns.
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        time.sleep(0.02)
+
 if mode == "decline":
     sys.stderr.write("no device free\\n")
     sys.exit(3)
 if mode == "silent":
-    time.sleep(30)
+    idle(30)
 if mode == "queued":
     sys.stderr.write("3 requests ahead\\n")
     sys.stderr.flush()
-    time.sleep(30)
+    idle(30)
 if mode == "dies":
     print(json.dumps({"device": {"address": "AAAA-1111"}}), flush=True)
     sys.stderr.write("revoked\\n")
     sys.exit(7)
 if mode == "garbage":
     print("not json", flush=True)
-    time.sleep(30)
+    idle(30)
 if mode.startswith("limit:"):
     # Lend `limit` devices in all, then decline: a counter file stands for the pool.
     limit = int(mode.split(":")[1])
@@ -59,7 +66,9 @@ if mode == "chatty":
     for _ in range(4000):
         print("x" * 200, flush=True)
     note("logged past its answer")
-sys.stdin.read()
+while True:
+    if select.select([sys.stdin], [], [], 0.02)[0] and not os.read(sys.stdin.fileno(), 4096):
+        break
 note("stdin closed " + platform)
 """
 
