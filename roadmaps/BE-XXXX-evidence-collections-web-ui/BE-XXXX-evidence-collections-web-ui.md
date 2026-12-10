@@ -19,7 +19,8 @@ A user builds a collection from run rows, scenario rows, and steps.
 The user then opens the collection page and shares its address.
 
 The screens read the data and the API of a sibling item.
-Its title is the evidence collection item itself, and its slug is `evidence-collections`.
+Its title is *Group runs and steps into a named evidence collection, shared and exported as one unit*.
+Its slug is `evidence-collections`.
 They add no storage and no verdict of their own.
 
 ## Motivation

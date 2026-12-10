@@ -32,7 +32,7 @@ Evidence for one question seldom fits in one run.
 The commonest case is a full run followed by `run --rerun-failed`.
 The second run holds the scenarios that did not pass first, and nothing else.
 A release sign-off needs the passing runs of three platforms.
-A bug report needs the failing run, the run on the last good build, and one step from a third. 
+A bug report needs the failing run, the run on the last good build, and one step from a third.
 Today the evidence library ([BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md)) lists runs one by one. The share URL ([BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md)) names one run, scenario, or step. The zip export ([BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)) archives one run.
 
 A user who needs the combined set sends a list of links in a chat message and a pile of zips. The recipient has no single place that shows the set. The set also has no name, so nobody can find it again by searching the library.
@@ -43,7 +43,6 @@ We add a named grouping that all three existing surfaces can address. Once the i
 - The same response carries the consistency state.
 - One download returns every member's evidence.
 - A collection that mixes app builds reports `mismatch` and still exports.
-- The address names the collection, and the screens of the sibling item open it.
 
 ## Detailed design
 
@@ -121,11 +120,11 @@ A scenario or step member adds that scenario's evidence directory and the run's 
 
 `run --rerun-failed` starts a new run whose manifest records `rerunOf`, the run it reran.
 A collection treats a run and its reruns as one unit.
-Adding a run offers to add its reruns too.
+Adding a run can include its reruns, through the option of the members route.
 A rerun started later joins every collection that holds the run named by its `rerunOf`.
 
-The page shows one row per scenario cell, not one row per run.
-The page groups rows by chain.
+The resolved view holds one entry per scenario cell, not one per run.
+It groups cells by chain.
 A chain is a root run plus the reruns that name it in `rerunOf`.
 A rerun of a rerun belongs to the same chain.
 A run outside every chain forms a chain of its own.
@@ -133,8 +132,8 @@ Runs of three platforms thus keep three separate groups.
 A cell is a scenario, a data row, or a matrix cell, as `--rerun-failed` defines it.
 A cell's row shows its **latest** recorded outcome.
 The outcome comes from the newest run of the same chain that contains the cell.
-Earlier outcomes stay one click away as history.
-The page also counts, per chain, the cells that pass in their latest run.
+The view keeps earlier outcomes as the cell's history.
+The view also counts, per chain, the cells that pass in their latest run.
 That count is a deterministic fold of recorded verdicts.
 It adds no judgment, and it changes no exit code or CI gate.
 
@@ -173,7 +172,7 @@ It runs no device and no AI, and it computes no verdict.
 ### Members that no longer exist
 
 A member's run may be in the Trash or deleted for good.
-The member then shows as **missing** on the page and in `collection.json`.
+The resolved view and `collection.json` then mark the member **missing**.
 It returns when a user restores the run.
 The zip carries on with the remaining members.
 Moving a run that a collection holds to the Trash warns the user and names the collections.
@@ -192,12 +191,12 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 - **Reuse run labels.** An author attaches a label to a scenario before a run. It cannot gather runs after the fact, and it cannot name one step. We keep labels as a filter and add a user-curated grouping.
 - **Copy evidence into the collection.** A copy would survive deletion of the run. It would also duplicate large videos. References keep one copy.
 - **Block the Trash move of a run in a collection.** This protects the set. It also lets any editor's collection stop an operator from freeing disk. A warning keeps deletion possible.
-- **Group inside the zip export alone.** A zip has no address, and the library cannot find it again.
 - **Reuse the run set.** A run set already groups runs, holds an address, and narrows the library.
   [BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md) defines it.
   A fan-out creates it, so a user cannot gather runs into one afterward.
   It names no scenario or step.
   Adding a run set adds its runs, each keeping its own chain.
+- **Group inside the zip export alone.** A zip has no address, and the library cannot find it again.
 
 ## Progress
 
@@ -206,8 +205,7 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 > (oldest first), linking the PRs.
 
 - [ ] Collection model, storage, and role checks
-- [ ] Collection API routes for listing and editing collections
-- [ ] Collection API routes for members
+- [ ] Collection API: collection routes and member routes
 - [ ] Resolved view: rerun chains and latest outcomes per cell
 - [ ] Consistency check over app hash and scenario hash
 - [ ] Missing-member state and the Trash-move warning that names the collections
