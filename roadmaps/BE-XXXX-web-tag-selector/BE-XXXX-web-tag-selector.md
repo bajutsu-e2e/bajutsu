@@ -100,7 +100,7 @@ A `<div>` nested in a `<div>` shares the tag, the rect, and the name.
 Hence `tag` alone does not separate that pair.
 A `tagOnly` record carries no identifier.
 A record with no accessible name matches by rect alone.
-The check then reports a cover, not a hit.
+The check then reports a hit for any node that shares the rect, a same-sized cover included.
 Both fields are `NotRequired` in the `Element` TypedDict, like `crossOriginFrame`.
 Other backends leave them unset.
 The snapshot of such a step holds the page query's records plus the tagged query's records.
