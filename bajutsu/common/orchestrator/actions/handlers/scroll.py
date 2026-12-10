@@ -189,14 +189,23 @@ def _region(
     really absent or ambiguous.
     """
     if within is None:
-        return elements, (0.0, 0.0, viewport[0], viewport[1])
+        return base.page_layer(elements), (0.0, 0.0, viewport[0], viewport[1])
     containers = within.find_all(elements)
     if len(containers) != 1:
         return [], (0.0, 0.0, 0.0, 0.0)
     container = containers[0]
     bounds = container["frame"]
+    # The container resolves against the full snapshot so a `tag` container still resolves, but the
+    # region reads the page layer alone: a tagged run mirrors each element, and the mirrors would
+    # collide on one key (BE-0577). A tag container is its own mirror, so its page twin (same
+    # identifier and frame) is excluded in its place.
+    twin = container.get("tagOnly", False)
     return [
-        el for el in elements if el is not container and base.contains(bounds, el["frame"])
+        el
+        for el in base.page_layer(elements)
+        if el is not container
+        and not (twin and el["identifier"] == container["identifier"] and el["frame"] == bounds)
+        and base.contains(bounds, el["frame"])
     ], bounds
 
 

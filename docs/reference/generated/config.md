@@ -284,6 +284,7 @@ Configurable thresholds for ``bajutsu doctor``'s id-coverage grading.
 | `capture` | list of string |  |  | Evidence tokens captured for every step, such as `screenshot.after`. |
 | `redact` | [Redact](#redact) |  |  | Values masked before evidence is written; unions with `defaults.evidence.redact`. |
 | `collectNetwork` | boolean |  | `true` | Whether the app's network exchanges are collected for `request` assertions; the `--network` / `--no-network` flag wins. |
+| `webcam` | [WebcamSettings](#webcamsettings) |  |  | The camera a `webcam` capture records; set it on the target the rig's machine runs. |
 | `visualCompare` | `"exact"` or `"pixelmatch"` |  |  | How `visual` assertions compare: `exact` or `pixelmatch`; `exact` when unset. |
 | `secrets` | list of string |  |  | Inputs injected as `${secrets.X}` that are masked in evidence; unions with the defaults. |
 
@@ -837,6 +838,18 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 | `unmaskSecureFields` | boolean |  | `false` | Stop masking fields the platform marks as secure text entry. |
 | `unmaskCredentialNames` | boolean |  | `false` | Stop masking fields whose identifier or label names a credential. |
 
+## WebcamSettings
+
+`evidence.webcam`: the camera a `webcam` capture records; the device name belongs to one machine.
+
+✅ required.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `device` | string |  |  | The camera's name as AVFoundation lists it; required when `webcam` is requested. |
+| `size` | string |  | `"1280x720"` | Frame width and height in pixels, written `WIDTHxHEIGHT`. |
+| `fps` | integer |  | `30` | Frames per second. |
+
 ## PricingEntry
 
 Per-token rates for one `(provider, model)` in `ai.pricing`, USD per million tokens.
@@ -911,6 +924,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 | `value` | string |  |  | Exact element value. |
 | `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
 | `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `tag` | string |  |  | HTML element name such as `dialog`, `nav`, or `h2`, matched ignoring case; matches any visible element and needs a backend with tag selectors (web). |
 | `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
 | `timeout` | number |  |  | Seconds to wait for exactly one visible, uncovered match; legal only beside `css`. |
 
@@ -1595,6 +1609,7 @@ How to address an element.
 | `value` | string |  |  | Exact element value. |
 | `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
 | `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `tag` | string |  |  | HTML element name such as `dialog`, `nav`, or `h2`, matched ignoring case; matches any visible element and needs a backend with tag selectors (web). |
 
 ## ElementSelector
 
@@ -1612,6 +1627,7 @@ A `Selector`, or a standalone `css`.
 | `value` | string |  |  | Exact element value. |
 | `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
 | `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `tag` | string |  |  | HTML element name such as `dialog`, `nav`, or `h2`, matched ignoring case; matches any visible element and needs a backend with tag selectors (web). |
 | `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
 
 ## Gone

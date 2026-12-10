@@ -24,7 +24,7 @@ _logger = logging.getLogger(__name__)
 # A startWhen selector is a usable readiness signal only if it carries a per-element condition;
 # positional-only fields (`index`, `within`) match every element via find_all, so they fall back to
 # the element-count heuristic rather than declaring the app ready on the first element.
-_READY_MATCH_KEYS = ("id", "idMatches", "label", "labelMatches", "traits", "value", "css")
+_READY_MATCH_KEYS = ("id", "idMatches", "label", "labelMatches", "traits", "value", "css", "tag")
 
 # How many extra polls the settle confirmation may spend after a readiness signal fires. A screen
 # transition settles well inside this; a screen that never holds still (a clock, a spinner, a looping
@@ -42,7 +42,7 @@ def _tree_signature(elements: list[base.Element]) -> tuple[object, ...]:
     still animating. Value is deliberately out: a field mirroring a live counter would keep the tree
     "moving" forever on a screen that is otherwise still.
     """
-    return tuple((el["identifier"], el["label"], el["frame"]) for el in elements)
+    return tuple((el["identifier"], el["label"], el["frame"]) for el in base.page_layer(elements))
 
 
 def await_boot(env: adb.Env, timeout: float = 60.0, poll: float = 0.5) -> None:
@@ -125,55 +125,61 @@ def await_ready(
     signal: Literal["readyWhen", "namespace", "count"] = (
         "readyWhen" if match_sel is not None else "namespace" if declared else "count"
     )
-    for _ in base.deadline_ticks(timeout, poll_init, poll_max):
-        # A `startWhen` match selector keeps its guarantee: the transition shortcut applies only when
-        # none is set, so an earlier base-screen transition can't preempt the modal `startWhen` waits
-        # for. The signal still outranks the namespace/count heuristics below. Only a transition
-        # received since this wait started counts — one left over from a prior launch (a mid-scenario
-        # relaunch reuses the same collector) must not satisfy readiness for a launch it predates. A
-        # collector only ever appends in receive order, so the most recent transition is always its
-        # last element: if that one doesn't clear `start`, none do.
-        reported = transitions()
-        if match_sel is None and reported and reported[-1][1] >= start:
-            # Diagnostic only (BE-0310 Unit 5): confirms the signal actually decided readiness on a
-            # real device, so on-device verification needs no extra instrumentation to observe it.
-            _logger.debug("readiness satisfied by the screenChanged signal")
-            settled = _await_settled(driver, timeout, poll_init, poll_max, start)
-            return ReadinessResult(True, "screenChanged", time.monotonic() - start, settled)
-        try:
-            elements = driver.query()
-            if match_sel is not None:
-                ready = (
-                    _css_ready(driver, match_sel["css"])
-                    if "css" in match_sel
-                    else len(base.find_all(elements, match_sel)) >= 1
-                )
-            elif declared:
-                ready = any(
-                    el["identifier"] is not None and namespace_of(el["identifier"]) in declared
-                    for el in elements
-                )
-            else:
-                ready = len(elements) >= 2
-            if ready:
-                # The signal fired against `elements`, so that sample is the settle's own first one —
-                # re-querying for it would compare two post-signal screens and miss a transition that
-                # started between them.
-                settled = _await_settled(
-                    driver, timeout, poll_init, poll_max, start, first=_tree_signature(elements)
-                )
-                return ReadinessResult(True, signal, time.monotonic() - start, settled)
-        except (OSError, subprocess.CalledProcessError, ValueError, base.AppNotInFront):
-            # The app is still coming up: a query before the UI exists can fail (no device
-            # yet / empty tree / CLI hiccup), and a device-group member's read shows another app
-            # until this one reaches the front (BE-0447). These are expected transient startup
-            # errors — swallow them and keep polling until the deadline.
-            pass
-    # Explicit rather than the field's `True` default: a gate that never became ready observed no
-    # settled screen either, and `launch_driver` carries this result through to the first-wait
-    # diagnostic — where `ready: false, settled: true` would read as reassurance in exactly the case
-    # the preceding actuation is most suspect.
-    return ReadinessResult(False, "timeout", time.monotonic() - start, settled=False)
+    # A `tag` startWhen reads the tagged layer for this wait alone (BE-0577); the scenario's own
+    # mode, set after the launch, is restored on the way out, since a relaunch re-enters here.
+    with base.tagged_reads(driver, match_sel is not None and base.selector_has_tag(match_sel)):
+        for _ in base.deadline_ticks(timeout, poll_init, poll_max):
+            # A `startWhen` match selector keeps its guarantee: the transition shortcut applies only when
+            # none is set, so an earlier base-screen transition can't preempt the modal `startWhen` waits
+            # for. The signal still outranks the namespace/count heuristics below. Only a transition
+            # received since this wait started counts — one left over from a prior launch (a mid-scenario
+            # relaunch reuses the same collector) must not satisfy readiness for a launch it predates. A
+            # collector only ever appends in receive order, so the most recent transition is always its
+            # last element: if that one doesn't clear `start`, none do.
+            reported = transitions()
+            if match_sel is None and reported and reported[-1][1] >= start:
+                # Diagnostic only (BE-0310 Unit 5): confirms the signal actually decided readiness on a
+                # real device, so on-device verification needs no extra instrumentation to observe it.
+                _logger.debug("readiness satisfied by the screenChanged signal")
+                settled = _await_settled(driver, timeout, poll_init, poll_max, start)
+                return ReadinessResult(True, "screenChanged", time.monotonic() - start, settled)
+            try:
+                elements = driver.query()
+                # The heuristics judge the app's own screen; a tagged run's extra records would let
+                # a lone page element pass the count check.
+                page = base.page_layer(elements)
+                if match_sel is not None:
+                    ready = (
+                        _css_ready(driver, match_sel["css"])
+                        if "css" in match_sel
+                        else len(base.find_all(elements, match_sel)) >= 1
+                    )
+                elif declared:
+                    ready = any(
+                        el["identifier"] is not None and namespace_of(el["identifier"]) in declared
+                        for el in page
+                    )
+                else:
+                    ready = len(page) >= 2
+                if ready:
+                    # The signal fired against `elements`, so that sample is the settle's own first one —
+                    # re-querying for it would compare two post-signal screens and miss a transition that
+                    # started between them.
+                    settled = _await_settled(
+                        driver, timeout, poll_init, poll_max, start, first=_tree_signature(elements)
+                    )
+                    return ReadinessResult(True, signal, time.monotonic() - start, settled)
+            except (OSError, subprocess.CalledProcessError, ValueError, base.AppNotInFront):
+                # The app is still coming up: a query before the UI exists can fail (no device
+                # yet / empty tree / CLI hiccup), and a device-group member's read shows another app
+                # until this one reaches the front (BE-0447). These are expected transient startup
+                # errors — swallow them and keep polling until the deadline.
+                pass
+        # Explicit rather than the field's `True` default: a gate that never became ready observed no
+        # settled screen either, and `launch_driver` carries this result through to the first-wait
+        # diagnostic — where `ready: false, settled: true` would read as reassurance in exactly the case
+        # the preceding actuation is most suspect.
+        return ReadinessResult(False, "timeout", time.monotonic() - start, settled=False)
 
 
 def _css_ready(driver: base.Driver, css: str) -> bool:

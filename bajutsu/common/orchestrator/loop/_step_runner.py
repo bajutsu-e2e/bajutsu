@@ -1604,7 +1604,9 @@ class _StepRunner:
                     )
             screen = _ScreenRead(active_driver, seed=snapshot, read=read)
             try:
-                screen_changed = before is not None and screen.get() != before
+                screen_changed = before is not None and base.page_layer(
+                    screen.get()
+                ) != base.page_layer(before)
             except base.AppNotInFront as exc:
                 # Another member holds the screen now, so it did change. As at the evidence read
                 # below, a step that acted on the screen fails here; so does one with an `extract`,

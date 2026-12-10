@@ -32,7 +32,7 @@ class Interval:
     (e.g. parse a raw log stream into a structured trace) and returns the final path.
     """
 
-    kind: str  # "video" | "deviceLog" | "appTrace"
+    kind: str  # "video" | "webcam" | "deviceLog" | "appTrace"
     path: Path
     provider: str = PROVIDER
     # The time.monotonic() instant the capture was confirmed to have begun, for the runner to anchor
@@ -99,7 +99,7 @@ class Interval:
         if self._after_stop is not None:
             self._after_stop(self.path)
         path = self._transform(self.path) if self._transform is not None else self.path
-        if self.kind == "video" and self.measure_origin:
+        if self.kind in ("video", "webcam") and self.measure_origin:
             # Imported in the method, not at module load: `_functions` builds intervals from this
             # class, and rule 5 breaks the cycle the split creates on this side.
             from ._functions import _measured_start

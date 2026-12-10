@@ -10,6 +10,7 @@ from bajutsu.common.config.schema import (
     DeviceProvider,
     Mailbox,
     NotifyEndpoint,
+    WebcamSettings,
 )
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario import CycleSettle, Redact, RenderSettle
@@ -89,6 +90,8 @@ class Effective:
     # Webhook notification sinks (BE-0099). Empty when no `notify:` is configured.
     notify: list[NotifyEndpoint] = field(default_factory=list)
     visual_compare: str = "exact"
+    # `targets.<name>.evidence.webcam`: the camera a `webcam` capture records. None when unset.
+    webcam: WebcamSettings | None = None
     # `targets.<name>.renderSettle` (BE-0547): the `renderSettled` wait, the `scroll` handler on the
     # render grid, and the audit all read these.
     render_settle: RenderSettle = field(default_factory=RenderSettle)

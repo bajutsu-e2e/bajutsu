@@ -71,7 +71,10 @@ def test_view_carries_no_run_control(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     view = _view(index)
     assert 'class="run"' not in view
-    assert "<select" not in view  # no target or scenario picker
+    # No target or scenario picker in the view: the one select on the page is the
+    # Add-to-collection menu's collection chooser, which sits beside the tiled view.
+    assert "<select" not in view
+    assert index.count('id="col-add-select"') == 1
 
 
 def test_module_is_served_and_lists_runs_read_only(tmp_path: Path) -> None:
@@ -221,3 +224,37 @@ def test_review_follow_ups_stay_wired(tmp_path: Path) -> None:
     assert "crawlArtifactLinks" in evidence and "function crawlLinks" not in evidence
     # The badge's keyboard reach likewise rides the Crawl root's delegated keydown.
     assert "e.target.closest('#crawl-pastbadge')" in crawl and "e.key==='Enter'" in crawl
+
+
+def test_the_collection_screens_are_wired_into_the_library(tmp_path: Path) -> None:
+    index, module, author = _fetch_many(
+        tmp_path, "/", "/serve.collections.mjs", "/serve.author.mjs"
+    )
+    view = _view(index)
+    for testid in (
+        "collections.list",
+        "collections.search",
+        "collections.view",
+        "evidence.add-to-collection",
+    ):
+        assert f'data-testid="{testid}"' in view
+    # The menu sits outside the tiled view, whose layout owns its children.
+    assert 'data-testid="collections.add-menu"' in index
+    assert 'data-testid="collections.add-menu"' not in view
+    # The list sits above the run list, in the same left pane.
+    assert view.index('id="ev-col-list"') < view.index('id="ev-list"')
+    # The page-load code reads a collection address and follows it once the boot read knows the org.
+    assert "parseCollectionQuery(location.search)" in author
+    assert "followCollectionLink(_collection)" in author
+    assert "collections.mismatch" in module and "collections.badge-" in module
+
+
+def test_a_viewer_sees_no_collection_write_control(tmp_path: Path) -> None:
+    index, collections, evidence = _fetch_many(
+        tmp_path, "/", "/serve.collections.mjs", "/serve.evidence.mjs"
+    )
+    # The write controls hide under the same class the other write controls do.
+    assert "#view-evidence.noedit .editor-only" in index
+    assert 'class="bj-btn bj-btn-ghost editor-only" id="ev-col-new"' in index
+    assert "if(canEdit){" in evidence  # the pane's Add buttons are drawn for an editor alone
+    assert "if(!canEdit)return" in collections  # the Add menu refuses to open for a viewer

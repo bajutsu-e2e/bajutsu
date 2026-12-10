@@ -86,6 +86,10 @@ summary::-webkit-details-marker{display:none}
 .player{border:1px solid var(--line,#d0d7de);border-radius:8px;overflow:hidden;background:#000;
  transition:box-shadow .2s}
 .player video{display:block;width:100%;background:#000;cursor:pointer}
+/* The webcam clip (BE-0572) is its own panel under the screen recording, labelled and set apart by
+   a dashed frame; it shares the playback group but owns no step rows. */
+.player[data-kind="webcam"]{border-style:dashed}
+.player .vnote{display:block;padding:.1rem .5rem;font-size:.72rem;color:#9a6700;background:#fff8c5}
 /* The recording actually playing back right now (report.js toggles this on play/pause) — a
    pulsing glow around the whole frame. A multi-target scenario's stacked recordings play in
    lockstep (`syncSiblings`, report.js, BE-0428), so several players can glow at once: this marks
@@ -251,6 +255,11 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
 .vz-video{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#000}
 .vz-video video{flex:1;min-height:0;width:100%;height:100%;object-fit:contain;display:block;cursor:pointer}
 .vz-video .vctl{flex:none}
+/* The webcam clip rides beside the enlarged screen recording; empty (and so absent) otherwise. */
+.vz-cam{flex:0 0 28%;min-width:0;display:none;flex-direction:column;background:#000;border-left:1px solid var(--line,#d0d7de)}
+.vz-cam.on{display:flex}
+.vz-cam video{flex:1;min-height:0;width:100%;object-fit:contain;display:block;cursor:pointer}
+.vz-cam .vctl{flex:none}
 .vz-steps{flex:none;width:340px;border-left:1px solid var(--line,#d0d7de);overflow:auto;padding:.4rem .6rem}
 /* The clone drops the screenshot/tree column's content (report.js empties `td.ev`) but keeps the
    column itself — `.sttbl`'s grid is keyed by `:nth-child`, so removing the cell would shift every

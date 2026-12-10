@@ -156,10 +156,14 @@ def _run_backend(results: list[RunResult]) -> str:
 # v29 (BE-0531): a run started by `run --rerun-failed` records "rerunOf", the run it reran, and
 # "notFound", the cells of that run the current suite could not match. Both are absent on every
 # other run, and a rerun's `ok` is false while "notFound" or "notApplicable" is non-empty.
-# v30 (BE-0576): provenance carries "executor", who the run is attributed to and how far that claim
+# v30 (BE-0572): every scenario carries "webcam_anchor_s", the absolute instant of its webcam clip's
+# first frame (0.0 when it recorded none), and "webcam_anchor_approximate", true when neither the
+# clip's duration nor a confirmed first frame placed it. Both are absent on an older run, which a
+# reader treats as no webcam clip.
+# v31 (BE-0576): provenance carries "executor", who the run is attributed to and how far that claim
 # can be believed, and a signed run also "originalExecutor". Neither enters the scenario hash. Absent
 # on every older run, which a reader treats as an unknown executor.
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 
 REDACTION_RULES_KEY = "redactionRules"
 

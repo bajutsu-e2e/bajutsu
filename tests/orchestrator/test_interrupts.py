@@ -471,6 +471,35 @@ def test_cleared_interstitial_is_not_misattributed_as_the_steps_screen_change() 
     ]
 
 
+def test_a_tagged_runs_tag_only_layer_does_not_fire_screen_changed() -> None:
+    """A run-wide tagged read must not make a markup-only move count as a screen change (BE-0577)."""
+
+    def react(d: FakeDriver, kind: str, arg: object) -> None:
+        if kind == "tap":
+            # A new dict, so the snapshot taken before the tap keeps the old frame.
+            d.tagged_layer[1] = {**d.tagged_layer[1], "frame": (0.0, 50.0, 10.0, 10.0)}
+
+    driver = FakeDriver([el("go", "Go", ["button"])], react=react)
+    mirror = {**driver.screen[0], "tag": "button", "tagOnly": True}
+    bystander = {**el("", "", []), "tag": "div", "tagOnly": True, "frame": (0.0, 0.0, 10.0, 10.0)}
+    driver.tagged_layer = [mirror, bystander]  # type: ignore[list-item]
+    sink = _RecordingSink()
+    run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [{"tap": {"id": "go", "tag": "button"}}],
+                "capturePolicy": [{"on": {"event": "screenChanged"}, "capture": ["actionLog"]}],
+            }
+        ),
+        clock=FakeClock(),
+        sink=sink,
+    )
+    step0 = [kinds for sid, kinds in sink.calls if sid == "x/step0"]
+    assert all("actionLog" not in kinds for kinds in step0)
+
+
 def test_pre_act_guard_reads_fresh_not_a_stale_prev_after_snapshot() -> None:
     """The pre-act check must catch an overlay that appears after the previous step's read.
 

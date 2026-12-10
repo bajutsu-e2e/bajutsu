@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0572](BE-0572-webcam-evidence-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0572") |
+| 実装 PR | [#2920](https://github.com/bajutsu-e2e/bajutsu/pull/2920) |
 | トピック | Verification & coverage |
 | 関連 | [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md), [BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer-ja.md), [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md), [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal-ja.md), [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md), [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) |
 <!-- /BE-METADATA -->
@@ -146,12 +147,16 @@ Webカメラは、機器に加えて、人や部屋を映すことがありま�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 1. 設定：`evidence.webcam` のキーと取得トークン `webcam`
-- [ ] 2. 録画：最初のフレームを確認する `ffmpeg` の `avfoundation` 区間
-- [ ] 3. 時刻の基準：結果とマニフェストの `webcam_anchor_s`
-- [ ] 4. レポートのパネル：Webカメラのパネルを、既存の同期再生グループに加える
-- [ ] 5. 事前検査とエラー処理：プラットフォーム、ツール、許可、`doctor`
-- [ ] 6. ドキュメントとプライバシー：証跡のガイド、設定リファレンス、[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md) の警告
+- [x] 1. 設定：`evidence.webcam` のキーと取得トークン `webcam`
+- [x] 2. 録画：最初のフレームを確認する `ffmpeg` の `avfoundation` 区間
+- [x] 3. 時刻の基準：結果とマニフェストの `webcam_anchor_s`
+- [x] 4. レポートのパネル：Webカメラのパネルを、既存の同期再生グループに加える
+- [x] 5. 事前検査とエラー処理：プラットフォーム、ツール、許可、`doctor`
+- [x] 6. ドキュメントとプライバシー：証跡のガイド、設定リファレンス、[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md) の警告
+
+ログ：
+
+- [#2920](https://github.com/bajutsu-e2e/bajutsu/pull/2920) — 単位 1〜6：`webcam` 区間を端から端まで実装した。設定は、1台のマシンが実行する target の`evidence.webcam`（`device`、`size`、`fps`）に置く。録画は`ffmpeg`の`avfoundation`入力で`webcam.mp4`に書く。開始は最初のフレームで確認し、停止は SIGINT で行う。結果には`webcam_anchor_s`と`webcam_anchor_approximate`を足し、マニフェストのスキーマ版は 30 になった。レポートは、既存の再生グループの中の専用パネルに映像を出す。展開表示では、画面録画の隣に並ぶ。次のいずれかの場合、`run`はフックの前に止まる。ホストが macOS でない。`ffmpeg`がない。カメラ名が何にも一致しないか、複数に一致する。フレームが届かない。`bajutsu doctor`とインストーラの計画も、同じ範囲を扱う。Mac 内蔵カメラで、web デモを1ワーカーで実行したところ、全シナリオにクリップができ、時刻の基準は測定で決まった。ステップを1回クリックすると、2つのプレイヤーが一緒にシークした。`webcam`を要求した run は、1台のカメラが一度に1つのシナリオしか録画できないため、ワーカーを1つに絞る。
 
 ## 参考
 

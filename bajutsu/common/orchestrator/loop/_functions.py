@@ -61,6 +61,7 @@ from bajutsu.common.orchestrator.types import (
     RelaunchFn,
     RunResult,
     SelectionState,
+    SkippedCapture,
     StepGate,
     StepOutcome,
     TargetRuntime,
@@ -102,6 +103,7 @@ from bajutsu.common.scenario import (
     Scenario,
     Step,
     While,
+    find_tag,
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
@@ -115,6 +117,10 @@ from .app_crash_latches import AppCrashLatches
 from .step_loop_state import StepLoopState
 from .target_roster import TargetRoster
 
+# BE-0572: what a result that did not pass says about a webcam clip whose first frame never arrived,
+# the counterpart of the screen recording's stalled-start note (BE-0520). It states the observation
+# only; the assertions alone decide the verdict.
+STALLED_WEBCAM_NOTE = "the webcam recording never confirmed it started; the camera may not have been delivering frames"
 # How often `email` re-polls the mailbox. Unlike the UI's 50 ms `_POLL`, each tick opens a mail
 # connection and logs in, which a (often rate-limited) server should see only about once a second.
 _EMAIL_POLL = 1.0
@@ -834,6 +840,11 @@ def _note_refusal(resolving: ResolvingReads | None, error: Exception) -> None:
         resolving.refused = True
 
 
+def _without_webcam(kinds: list[str]) -> list[str]:
+    """An extra target never records the webcam: one camera, one clip, on the primary's lane."""
+    return [k for k in kinds if k.partition(".")[0] != "webcam"]
+
+
 def _resolve_video_start_offset(
     video_interval: intervals.Interval | None, scenario_start: float
 ) -> float:
@@ -1032,6 +1043,25 @@ def _uses_render_settled(
     )
 
 
+def _uses_tag_selector(
+    scenario: Scenario,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    interrupts: list[Interrupt] | None,
+) -> bool:
+    """Whether a `tag` selector sits anywhere this run can evaluate one (BE-0577).
+
+    The scenario's own phases, `expect`, and interrupts, plus the interrupts a target's config and
+    the runner pass in: one walk over the typed models, so no position that takes a selector is
+    left to a per-place rule that a new position could miss.
+    """
+    declared = [
+        scenario,
+        *(interrupts or []),
+        *(entry for rt in (target_runtimes or {}).values() for entry in rt.interrupts),
+    ]
+    return find_tag(declared) is not None
+
+
 def run_scenario(  # noqa: C901, PLR0912, PLR0915
     driver: base.Driver,
     scenario: Scenario,
@@ -1183,7 +1213,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     recordings = sink.start_scenario_intervals(primary_sid, requested_intervals(scenario, capture))
     extra_recordings = {
         name: rt.sink.start_scenario_intervals(
-            f"{sid}/{name}", requested_intervals(scenario, rt.capture)
+            f"{sid}/{name}", _without_webcam(requested_intervals(scenario, rt.capture))
         )
         for name, rt in extra_runtimes.items()
     }
@@ -1230,10 +1260,21 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     # The offset this interval's recording implies is resolved once it is finalized, in the `finally`
     # below — the exact answer is the finished file's own duration, which does not exist yet here.
     video_interval = next((r for r in recordings if r.kind == "video"), None)
+    webcam_interval = next((r for r in recordings if r.kind == "webcam"), None)
+    webcam_anchor_s = 0.0
+    webcam_anchor_approximate = False
+    webcam_skipped: list[SkippedCapture] = []
     extra_video_intervals = {
         name: next((r for r in recs if r.kind == "video"), None)
         for name, recs in extra_recordings.items()
     }
+    # The tagged snapshot layer is read for the whole run when any selector in it names a `tag`
+    # (BE-0577). Set explicitly each way, so a driver a pool reuses never carries the last
+    # scenario's mode. A selector without `tag` never sees the layer, so one mode serves every step.
+    tagged = _uses_tag_selector(scenario, target_runtimes, interrupts)
+    for tagged_driver in (driver, *(rt.driver for rt in (target_runtimes or {}).values())):
+        if isinstance(tagged_driver, base.TaggedReadProvider):
+            tagged_driver.set_tagged_reads(tagged)
     # Mutable bindings: extract steps populate vars.* during the run; scenario-level
     # expect sees the accumulated values.
     live_bindings: dict[str, str] = dict(bindings or {})
@@ -1448,6 +1489,20 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             # place its origin, which is a measurement rather than the start-confirmation proxy a
             # scenario-start resolution would have to settle for (the correction BE-0346 introduced).
             video_start_offset = _resolve_video_start_offset(video_interval, scenario_start)
+            if webcam_interval is not None and any(a.kind == "webcam" for a in artifacts):
+                # Its own origin, not the screen recording's: the two start at different moments.
+                webcam_anchor_s = scenario_wall_start + _resolve_video_start_offset(
+                    webcam_interval, scenario_start
+                )
+                webcam_anchor_approximate = (
+                    webcam_interval.measured_start is None and webcam_interval.true_start is None
+                )
+            elif webcam_interval is not None:
+                # Started, yet no clip came out of the finalize (ffmpeg wrote nothing, or the file
+                # could not be redacted): disclosed on the result, never a run failure.
+                webcam_skipped.append(
+                    SkippedCapture("webcam", "the webcam recording could not be finalized")
+                )
             # Every other declared target's own recording finalizes here too (BE-0428), tagged with
             # its own name so the report can tell two scenario-wide videos apart and each gets its
             # own anchor — a second target's video rarely starts at the same instant the primary's
@@ -1487,6 +1542,16 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         duration_s=max(0.0, clock.now() - scenario_start),
         video_anchor_s=scenario_wall_start + video_start_offset,
         target_video_anchors=target_video_anchors,
+        webcam_anchor_s=webcam_anchor_s,
+        webcam_anchor_approximate=webcam_anchor_approximate,
+        skipped_captures=webcam_skipped,
+        device_notes=(
+            [STALLED_WEBCAM_NOTE]
+            if failure is not None
+            and webcam_interval is not None
+            and webcam_interval.start_confirmed is False
+            else []
+        ),
         wall_offset_s=wall_offset_s,
         expect_alerts=expect_alerts,
         expect_actuations=expect_actuations,

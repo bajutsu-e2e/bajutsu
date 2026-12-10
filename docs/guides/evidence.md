@@ -1,6 +1,6 @@
 # Capture and redact evidence
 
-Choose which evidence a run keeps. Mask secrets before they reach disk. Evidence covers screenshots, trees, video, and logs. Evidence explains a verdict and never decides one ([concepts](../concepts.md)).
+Choose which evidence a run keeps. Mask secrets before they reach disk. Evidence covers screenshots, trees, recordings, and logs. Evidence explains a verdict and never decides one ([concepts](../concepts.md)).
 
 ## Request evidence
 
@@ -38,6 +38,7 @@ Instant kinds capture at one step. Interval kinds record the whole scenario. The
 | `rawTree` | Instant | The device's own tree reply, untouched | Android and iOS (XCUITest) |
 | `actionLog` | Instant | What each step did to the screen, in the manifest | All |
 | `video` | Interval | The scenario recording | iOS, Android, web |
+| `webcam` | Interval | A camera plugged into the Mac, as `webcam.mp4` | macOS, any target |
 | `deviceLog` | Interval | The device log | iOS, Android, web |
 | `appTrace` | Interval | The app's started and finished log markers as timed spans | iOS, Android |
 | `network` | Collector | Request and response exchanges, `network.json` | Web natively. iOS and Android through the in-app helper |
@@ -50,6 +51,7 @@ Pick a kind by what you need to know after a run.
 | The ids and values of the elements | `elements` |
 | The gestures a step made | `actionLog`, plus `rawTree` for a wrong coordinate |
 | What happened between two steps | `video`, sought with `video_anchor_s` in the manifest |
+| Whether physical equipment moved | `webcam`, played beside `video` in the report |
 | The app's own errors and exits | `deviceLog`, `appTrace` |
 | What the app sent and received | `network` |
 
@@ -58,6 +60,31 @@ Pick a kind by what you need to know after a run.
 The config default is `capture: [screenshot.after, elements, actionLog]` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). A `capture` list on a target replaces the one from `defaults`.
 
 `evidence.collectNetwork` defaults to `true` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). The run flag `--no-network` turns collection off, and `--network` turns it on ([`cli.py`](../../bajutsu/run/cli.py)).
+
+## Record a webcam
+
+A scenario that drives equipment through `http` steps can keep footage of that equipment. `webcam` records one camera plugged into the Mac for the whole scenario. It runs `ffmpeg` ([`_webcam.py`](../../bajutsu/common/evidence/intervals/_webcam.py)). The camera supplies evidence. Assertions decide pass or fail.
+
+Name the camera on the target that one machine runs. A device name belongs to that machine, so keep it out of `defaults`. A scenario against another target never requests `webcam`. A machine without the camera still runs those scenarios.
+
+```yaml
+targets:
+  shop-rig:
+    extends: shop-web
+    evidence:
+      capture: [screenshot.after, elements, actionLog, video, webcam]
+      webcam: { device: "FaceTime HD Camera", size: 1280x720, fps: 30 }
+```
+
+`device` must equal the camera name AVFoundation lists. A name that matches no camera, or two, stops the run. `size` and `fps` default to `1280x720` and `30`.
+
+The run stops before it starts in four cases. The machine is not a Mac. `ffmpeg` is missing. No camera matches the name. The camera delivers no frame, which often means your terminal lacks the macOS camera permission. `bajutsu doctor` checks the same four. It ignores scenario-level requests ([`webcam_preflight.py`](../../bajutsu/common/capability/webcam_preflight.py)).
+
+`report.html` shows the clip in its own panel under the screen recording. A click on a step seeks both players. One set of controls plays them together. The clip keeps its own start instant (`webcam_anchor_s` in the manifest). If neither the clip's duration nor a confirmed first frame places that start, the panel says so.
+
+One camera records one scenario at a time. A run that requests `webcam` uses one worker whatever `--workers` says, and prints a note saying so.
+
+A clip that never confirmed its start adds a note to a result that did not pass. A clip lost while finalizing appears as a skipped capture.
 
 ## What a run always captures
 
@@ -119,7 +146,7 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 
 ### What masking does not cover
 
-- **Images.** Screenshots and video are never masked. A password on screen stays in the pixels, including in an image sent to a model.
+- **Images.** Screenshots, video, and the webcam clip are never masked. A password on screen stays in the pixels, including in an image sent to a model. A webcam may also film people and rooms, so point it at the equipment alone.
 - **Unmarked values.** An undeclared secret in an ordinary field passes through unless a rule matches it.
 - **Other encodings.** A pattern rule sees text as the artifact holds it. It does not decode base64 or percent-encoding.
 - **Unlisted shapes.** A credential format outside the five default shapes passes through.
@@ -127,10 +154,38 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 - **The scenario snapshot.** `scenario.yaml` keeps its literals, and a re-render copies them. Write `${secrets.NAME}` instead. The tool masks a literal `totp` seed there.
 - **Crawl output.** A crawl's screen map and `crashes/` and `flows/` scenarios keep the values they replay.
 
+## Group runs into a collection
+
+A collection is a named, ordered list of references to runs, scenarios, and steps. It answers one question, such as a release sign-off or a bug report. It stores references, so a run stays the single copy of its evidence and keeps its masking. Every role reads collections. The editor role creates and edits them through `/api/collections`.
+
+| Member | Reference | What it adds |
+|---|---|---|
+| Run | `run` | The whole run. |
+| Scenario | `run`, `scenario` | One scenario's evidence directory and the run's `manifest.json`. `scenario` is the name the run's `manifest.json` records, not the `<sid>` directory a share address names. |
+| Step | `run`, `scenario`, `step` | One step, such as `main-3`, addressed within its scenario. |
+
+1. Create the collection with `POST /api/collections` and a lowercase slug.
+2. Add members with `POST /api/collections/<slug>/members`. Pass `"includeReruns": true` to bring in every `run --rerun-failed` run of an added run.
+3. Read `GET /api/collections/<slug>`. A run and its reruns form one chain. Each scenario cell shows its latest recorded outcome and keeps the earlier ones as history. A member whose run is in the Trash or deleted reads as `missing`. It returns when you restore the run.
+4. Share the group with `/?tab=evidence&collection=<slug>`. Download it with `GET /api/collections/<slug>.zip` or `bajutsu export --collection <slug>`. The archive holds `<slug>/collection.json`, `index.html`, and one `<runId>/` folder per run.
+
+The `consistency` field of the view and of `collection.json` compares recorded hashes, never a device:
+
+| State | Meaning |
+|---|---|
+| `mismatch` | Two runs record different `provenance.targets.<name>.app.hash` for one target, or one scenario in a chain hashes differently across its runs. |
+| `unchecked` | No two app hashes differ, and some run records no readable app hash. A collection whose runs are all missing, or an empty one, reads `unchecked`. |
+| `consistent` | At least one run is readable, every readable run records an app hash, and the hashes agree. |
+
+A mismatch never blocks grouping or export. The CLI prints a warning and still writes the archive. Moving a run that a collection holds to the Trash names the collections in the reply and proceeds.
+
 ## References
 
 - [Scenario evidence reference](../reference/scenario/evidence.md)
 - [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/)
+- [`bajutsu/serve/collections/`](../../bajutsu/serve/collections/)
+- [`bajutsu/serve/operations/collections.py`](../../bajutsu/serve/operations/collections.py)
+- [`bajutsu/analysis/cli/export.py`](../../bajutsu/analysis/cli/export.py)
 - [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py)
 - [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py)
 - [`bajutsu/common/scenario/models/scenario/scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)

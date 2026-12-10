@@ -175,14 +175,17 @@ function bulkDeleteRuns(ids){return postJSON('/api/runs/bulk-delete',{ids},{erro
 // Confirm + soft-delete one row, then reload the caller's list. `noun` (e.g. 'run'/'crawl') only
 // changes the confirm wording — shared by every history list so that wording and error handling
 // (fail loudly via alert, rather than silently dropping the row) live in one place.
+// The collections that hold any of `ids` (BE-0574), through the section hook the evidence library
+// registers; none when no collection screen is wired.
+function heldBy(ids){const f=sectionHooks.collectionsHolding;return f?f(ids):''}
 async function confirmSoftDelete(id,{noun,reload}){
-  if(!window.confirm(`Move ${noun} ${id} to Trash?\n\nIt is ${trashWindowNote()}.`))return;
+  if(!window.confirm(`Move ${noun} ${id} to Trash?\n\nIt is ${trashWindowNote()}.${heldBy([id])}`))return;
   const d=await softDeleteRun(id);
   if(d&&d.error)window.alert('Delete failed: '+d.error);
   reload();
 }
 async function confirmBulkDelete(ids,{noun,reload,selector}){
-  if(!window.confirm(`Move ${ids.length} ${noun}${ids.length===1?'':'s'} to Trash?\n\nThey are ${trashWindowNote()}.`))return;
+  if(!window.confirm(`Move ${ids.length} ${noun}${ids.length===1?'':'s'} to Trash?\n\nThey are ${trashWindowNote()}.${heldBy(ids)}`))return;
   const d=await bulkDeleteRuns(ids);
   if(d&&d.error)window.alert('Delete failed: '+d.error);
   if(selector)selector.clear();

@@ -1953,3 +1953,40 @@ def test_version_is_web_only(platform: str) -> None:
 def test_web_version_url_must_be_an_absolute_http_url(url: str) -> None:
     with pytest.raises(ValidationError, match="absolute http"):
         load_config(_version_cfg(f"{{from: url, url: '{url}', jsonPath: v}}"))
+
+
+def test_webcam_settings_default_and_resolve_on_the_rig_target_alone() -> None:
+    cfg = load_config(
+        "templates:\n  web:\n    platform: web\n    subject: {url: 'http://127.0.0.1:1/'}\n"
+        "targets:\n  shop:\n    extends: web\n  rig:\n    extends: web\n    evidence:\n"
+        "      capture: [video, webcam]\n      webcam: {device: 'FaceTime HD Camera'}\n"
+    )
+    assert resolve(cfg, "shop").webcam is None
+    cam = resolve(cfg, "rig").webcam
+    assert cam is not None
+    assert (cam.device, cam.size, cam.fps) == ("FaceTime HD Camera", "1280x720", 30)
+
+
+def test_webcam_size_and_fps_are_taken_as_written() -> None:
+    cfg = load_config(
+        "targets:\n  s:\n    platform: ios\n    subject: {id: com.x}\n"
+        "    evidence: {webcam: {device: C, size: 640x480, fps: 15}}\n"
+    )
+    cam = resolve(cfg, "s").webcam
+    assert cam is not None and (cam.size, cam.fps) == ("640x480", 15)
+
+
+def test_a_webcam_device_name_cannot_hold_the_avfoundation_separator() -> None:
+    with pytest.raises(ValidationError, match="colon"):
+        load_config(
+            "targets:\n  s:\n    platform: ios\n    subject: {id: com.x}\n"
+            "    evidence: {webcam: {device: 'Cam:0'}}\n"
+        )
+
+
+def test_webcam_size_must_be_width_x_height() -> None:
+    with pytest.raises(ValidationError, match="1280x720"):
+        load_config(
+            "targets:\n  s:\n    platform: ios\n    subject: {id: com.x}\n"
+            "    evidence: {webcam: {device: C, size: big}}\n"
+        )

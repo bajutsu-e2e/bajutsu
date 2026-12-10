@@ -20,8 +20,46 @@ from bajutsu.common.run_identity.signing import SIGNING_KEY_VARIABLE, parse_sign
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 
 
+def _export_collection(slug: str, out: str, force: bool, runs: str) -> None:
+    """Write the zip of evidence collection *slug* (BE-0574), reading the files a local serve keeps."""
+    from bajutsu.common.run_meta.id import valid_run_id
+    from bajutsu.serve.collections import LocalCollectionStore
+    from bajutsu.serve.collections.archive import build_archive
+    from bajutsu.serve.collections.resolve import resolve
+
+    runs_dir = Path(runs)
+    doc = LocalCollectionStore(runs_dir.parent / "collections").get(slug)
+    if doc is None:
+        typer.echo(f"collection not found: {slug}")
+        raise typer.Exit(2)
+    out_path = Path(out) if out else runs_dir.parent / f"{slug}.zip"
+    if out_path.exists() and not force:
+        typer.echo(f"refusing to overwrite {out_path} (pass --force)")
+        raise typer.Exit(2)
+
+    def read(run: str, rel: str) -> bytes | None:
+        path = runs_dir / run / rel
+        return path.read_bytes() if valid_run_id(run) and path.is_file() else None
+
+    view = resolve(doc, read)
+    if view["consistency"]["state"] == "mismatch":
+        # A group may span builds on purpose, so this warns and still writes the archive.
+        typer.echo("warning: the collection mixes app or scenario versions (consistency: mismatch)")
+    zips = {
+        m["run"]: archive_run_dir(runs_dir / m["run"])
+        if valid_run_id(m["run"]) and (runs_dir / m["run"]).is_dir()
+        else None
+        for m in doc["members"]
+    }
+    out_path.write_bytes(build_archive(slug, view, zips))
+    typer.echo(f"wrote {out_path}")
+
+
 def export(
-    run: str = typer.Argument(..., help="a run id (under runs/) or a path to a run directory"),
+    run: str = typer.Argument("", help="a run id (under runs/) or a path to a run directory"),
+    collection: str = typer.Option(
+        "", "--collection", help="export this evidence collection (its slug) instead of one run"
+    ),
     out: str = typer.Option(
         "", "-o", "--output", help="output zip path (default: <id>.zip beside the run dir)"
     ),
@@ -35,7 +73,14 @@ def export(
         help=f"sign the archive's executor claim with the signing key in ${SIGNING_KEY_VARIABLE}",
     ),
 ) -> None:
-    """Archive an existing run into a single `.zip` for sharing / CI / offline viewing."""
+    """Archive an existing run, or with `--collection` a whole evidence collection, into one `.zip`
+    for sharing / CI / offline viewing."""
+    if bool(run) == bool(collection):
+        typer.echo("give a run or --collection, not both")
+        raise typer.Exit(2)
+    if collection:
+        _export_collection(collection, out, force, runs)
+        return
     run_dir = resolve_run_dir(run, runs)
     if not run_dir.is_dir():
         typer.echo(f"run not found: {run}")

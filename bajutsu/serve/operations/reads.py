@@ -1405,7 +1405,10 @@ def resolve_scenario_pick(  # noqa: C901, PLR0911
                 # claim an absence the evidence contradicts. Nothing downstream reads it today.
                 "nativeZ": driver_base.native_z_from_json(el.get("nativeZ")),
             }
+            # A tagged run's file also holds its `tagOnly` mirrors (BE-0577); a capture proposes a
+            # selector without `tag`, which never matches them, so they would only add ambiguity.
             for el in raw
+            if not el.get("tagOnly")
         ]
     except (json.JSONDecodeError, OSError, AttributeError, TypeError):
         return {"error": "elements.json is corrupt or unreadable"}, 400

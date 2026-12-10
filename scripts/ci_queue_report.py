@@ -22,9 +22,14 @@ import json
 import math
 import statistics
 import subprocess
+import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ci_annotations
 
 Gh = Callable[[Sequence[str]], str]
 
@@ -50,17 +55,6 @@ def _seconds(start: str | None, end: str | None) -> float | None:
     parse = datetime.fromisoformat
     span = parse(end.replace("Z", "+00:00")) - parse(start.replace("Z", "+00:00"))
     return max(span.total_seconds(), 0.0)
-
-
-def _timed_out(gh: Gh, repo: str, job_id: object) -> bool:
-    """Whether a cancelled job was killed by its timeout: only the check run's annotation says so."""
-    try:
-        messages = gh(
-            ["api", f"repos/{repo}/check-runs/{job_id}/annotations", "--jq", ".[].message"]
-        )
-    except subprocess.CalledProcessError:
-        return False
-    return "exceeded the maximum execution time" in messages
 
 
 def percentile(values: Sequence[float], share: float) -> float | None:
@@ -99,7 +93,9 @@ def collect(
                 conclusion = job.get("conclusion")
                 if conclusion == "cancelled":
                     # One that never started cannot have timed out, and costs no API call.
-                    if not job.get("runner_name") or not _timed_out(gh, repo, job.get("id")):
+                    if not job.get("runner_name") or not ci_annotations.timed_out(
+                        gh, repo, job.get("id")
+                    ):
                         continue
                 elif conclusion not in ("success", "failure"):
                     continue

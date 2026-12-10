@@ -24,7 +24,6 @@ from __future__ import annotations
 from bajutsu.codegen.common import (
     CleanupEmission,
     class_name,
-    css_todo,
     device_group_todo,
     eval_todo,
     ident,
@@ -39,6 +38,7 @@ from bajutsu.codegen.common import (
     render_test_file,
     sleep_comment,
     totp_todo,
+    web_selector_todo,
     websocket_todo,
 )
 from bajutsu.codegen.common.codegen_error import CodegenError
@@ -312,7 +312,7 @@ def _raise_edit_menu_item(target: str, label: str) -> list[str]:
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     # An `assert` step keeps its checkable assertions: only the css ones become a TODO each.
-    if step.assert_ is None and (todo := css_todo(step, _s)) is not None:
+    if step.assert_ is None and (todo := web_selector_todo(step, _s)) is not None:
         return [todo]
     if step.tap is not None:
         return [f"{_element(step.tap.as_selector())}.tap()"]
@@ -542,7 +542,7 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
 # One branch per assertion kind: the count tracks the schema's size, not tangled logic, and a split
 # would leave no single place a new assertion kind clearly belongs (BE-0386).
 def _emit_assertion(a: Assertion) -> list[str]:  # noqa: C901, PLR0911
-    if (todo := css_todo(a, _s)) is not None:
+    if (todo := web_selector_todo(a, _s)) is not None:
         return [todo]
     if a.exists is not None:
         element = _element(a.exists.sel.as_selector())
@@ -679,7 +679,7 @@ class _XcuitestGen:
         return _emit_step(step)
 
     def assertion_lines(self, assertion: Assertion) -> list[str]:
-        if (todo := css_todo(assertion, _s)) is not None:
+        if (todo := web_selector_todo(assertion, _s)) is not None:
             return [todo]
         return _emit_assertion(assertion)
 

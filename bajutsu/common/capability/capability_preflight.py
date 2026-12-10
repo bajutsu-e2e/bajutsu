@@ -29,6 +29,9 @@ The map gates only the **true hard requirements** the capability set cleanly dec
 - a `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (BE-0525): only the web
   backend resolves CSS against the page, so the scenario is rejected before any device work on
   iOS / Android, and inside a `web:` / `app:` block or an interrupt's steps as well.
+- a `tag` selector anywhere a selector sits needs `tagSelector` (BE-0577): only the web backend lists
+  every visible element by its HTML tag name, so the scenario is rejected before any device work on
+  iOS / Android, `within` chains, `expect`, `setup` / `cleanup`, and interrupts included.
 - `setPickerValue` needs `pickerWheel` (BE-0356, BE-0480): only the resident-runner XCUITest
   backend (`adjust(toPickerWheelValue:)`) and the adb backend (the resident server's
   `/setPickerValue`, which steps an `android.widget.NumberPicker` one row at a time) land a wheel on
@@ -78,7 +81,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import PRESS_KEYS, Assertion, Interrupt, Scenario, Step, find_css
+from bajutsu.common.scenario import (
+    PRESS_KEYS,
+    Assertion,
+    Interrupt,
+    Scenario,
+    Step,
+    find_css,
+    find_tag,
+)
 
 if TYPE_CHECKING:
     from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -225,6 +236,24 @@ def _css_selector_locations(sc: Scenario) -> list[str]:
         paths.append("expect")
     for i, entry in enumerate(sc.interrupts):
         if isinstance(entry, Interrupt) and find_css(entry.condition) is not None:
+            paths.append(f"interrupts[{i}] condition")
+    return paths
+
+
+def _step_carries_tag(step: Step) -> bool:
+    return find_tag(step, skip=_NESTED_STEPS) is not None
+
+
+_step_tag_locations = _deep_step_locations(_step_carries_tag)
+
+
+def _tag_selector_locations(sc: Scenario) -> list[str]:
+    """Where a `tag` selector sits: any step (setup and cleanup included), `expect`, or an interrupt (BE-0577)."""
+    paths = _step_tag_locations(sc)
+    if find_tag(sc.expect) is not None:
+        paths.append("expect")
+    for i, entry in enumerate(sc.interrupts):
+        if isinstance(entry, Interrupt) and find_tag(entry.condition) is not None:
             paths.append(f"interrupts[{i}] condition")
     return paths
 
@@ -447,6 +476,11 @@ _REQUIREMENTS = (
         base.Capability.CSS_SELECTOR,
         "css selector (address an element by CSS; web only, not supported on iOS / Android)",
         _css_selector_locations,
+    ),
+    _Requirement(
+        base.Capability.TAG_SELECTOR,
+        "tag selector (address an element by its HTML tag name; web only, not supported on iOS / Android)",
+        _tag_selector_locations,
     ),
     _Requirement(
         base.Capability.RENDER_GRID,

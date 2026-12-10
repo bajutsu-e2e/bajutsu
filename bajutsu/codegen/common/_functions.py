@@ -7,7 +7,15 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from bajutsu.common.scenario import Assertion, Interrupt, InterruptEntry, Scenario, Step, find_css
+from bajutsu.common.scenario import (
+    Assertion,
+    Interrupt,
+    InterruptEntry,
+    Scenario,
+    Step,
+    find_css,
+    find_tag,
+)
 from bajutsu.common.scenario.models.actions import bypass_hint
 
 from .code_generator import CodeGenerator
@@ -306,6 +314,20 @@ def css_todo(node: Step | Assertion, quote: Callable[[str], str]) -> str | None:
     if css is None:
         return None
     return f"// TODO: css(selector: {quote(css)}) — web-only; not generated"
+
+
+def web_selector_todo(node: Step | Assertion, quote: Callable[[str], str]) -> str | None:
+    """A labeled `// TODO` for a step or assertion holding a web-only selector (`css` or `tag`), or None.
+
+    A native target has no tag-name query over every visible element either (BE-0577), and for the
+    same reason as `css_todo` the whole step becomes the TODO, not a locator placeholder.
+    """
+    if (todo := css_todo(node, quote)) is not None:
+        return todo
+    tag = find_tag(node)
+    if tag is None:
+        return None
+    return f"// TODO: tag(name: {quote(tag)}) — web-only; not generated"
 
 
 def _reject_runtime_only(step: Step) -> None:

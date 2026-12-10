@@ -64,6 +64,8 @@ _SHARE_PARAMS = {
     "scenario": re.compile(r"[\w.-]+(?:/[\w.-]+)?"),
     "step": re.compile(r"(?:setup|main|cleanup)-[0-9]+"),
     "org": re.compile(r"[\w.-]+"),  # a config-seeded org name may hold capitals or a dot
+    # The evidence collection a member's address links back to (BE-0574): a slug, lowercase.
+    "collection": re.compile(r"[a-z0-9][a-z0-9-]{0,62}"),
 }
 
 

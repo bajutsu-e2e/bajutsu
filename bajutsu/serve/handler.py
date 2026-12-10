@@ -22,7 +22,7 @@ from jinja2 import Environment, FileSystemLoader
 from bajutsu.serve import api_keys, gate, oplog
 from bajutsu.serve import operations as ops
 from bajutsu.serve._paths import TEMPLATES_DIR as _TEMPLATE_DIR
-from bajutsu.serve.artifacts import SANDBOX_POLICY
+from bajutsu.serve.artifacts import SANDBOX_POLICY, Artifact
 from bajutsu.serve.helpers import (
     INLINE_ARTIFACT_CACHE_CONTROL,
     SIGNED_REDIRECT_CACHE_CONTROL,
@@ -386,6 +386,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self._sse_job(path[len("/api/jobs/") : -len("/events")])
             elif path.startswith("/runs/") and path.endswith("/archive.zip"):
                 self._serve_run_archive(unquote(path[len("/runs/") : -len("/archive.zip")]))
+            elif path.startswith("/api/collections/") and path.endswith(".zip"):
+                self._serve_collection_archive(path[len("/api/collections/") : -len(".zip")])
             elif path == "/api/capture/screenshot":
                 self._serve_capture_screenshot()
             elif path.startswith("/runs/"):
@@ -472,15 +474,25 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             if path == "/api/scenarios/upload":
                 self._handle_scenarios_upload()
                 return
+            body = self._read_json_body(path, "POST")
+            if body is None:
+                return
+            try:
+                self._dispatch_post(path, body)
+            except Exception as exc:
+                self._respond_uncaught(exc)
+
+        def _read_json_body(self, path: str, method: str) -> dict[str, Any] | None:
+            """Read and validate a JSON object body, or answer the refusal and return None."""
             length = int(self.headers.get("Content-Length") or 0)
-            cap = json_body_cap(ROUTES, path)
+            cap = json_body_cap(ROUTES, path, method)
             if length > cap:
                 # Refused before a byte is read, so an oversized body never reaches memory; the
                 # connection closes rather than draining it. `http.server` reads no chunked body
                 # (no Content-Length means an empty one), so the declared length is the whole bound.
                 self.close_connection = True
                 self._json({"error": f"request body over {cap} bytes"}, 413)
-                return
+                return None
             # Block cross-origin state-changing requests unconditionally (BE-0121) — not only when a
             # token is configured. The no-token loopback default is the common `make serve` case, and
             # an unguarded POST there is the CSRF-to-arbitrary-config hole this closes.
@@ -488,21 +500,18 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 if length:
                     self.rfile.read(length)  # drain so keep-alive isn't left with unread bytes
                 self._json({"error": "cross-origin request blocked"}, 403)
-                return
+                return None
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
             except json.JSONDecodeError:
                 self._json({"error": "bad json"}, 400)
-                return
+                return None
             if not isinstance(body, dict):
                 # Handlers treat the body as a mapping; reject a non-object JSON (a list, string,
                 # number) here rather than 500 on a `.get(...)`.
                 self._json({"error": "expected a JSON object"}, 400)
-                return
-            try:
-                self._dispatch_post(path, body)
-            except Exception as exc:
-                self._respond_uncaught(exc)
+                return None
+            return body
 
         def _dispatch_post(self, path: str, body: dict[str, Any]) -> None:
             # Login writes a Set-Cookie (off_loop) and needs the parsed body, so it stays bespoke;
@@ -519,6 +528,21 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self._post_logout()
                 return
             self._dispatch_registry("POST", path, body)
+
+        def do_PATCH(self) -> None:
+            # An edit in place (BE-0574). Same gate, body bounds, and cross-origin block as do_POST,
+            # then the shared registry.
+            oplog.bind_request(oplog.new_request_id())
+            if not self._gate():
+                return
+            path = urlparse(self.path).path
+            body = self._read_json_body(path, "PATCH")
+            if body is None:
+                return
+            try:
+                self._dispatch_registry("PATCH", path, body)
+            except Exception as exc:
+                self._respond_uncaught(exc)
 
         def do_DELETE(self) -> None:
             # DELETE surfaces: delete a run / crawl-run (BE-0239) and retire an org (BE-0375).
@@ -826,6 +850,15 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             self.end_headers()
             self.wfile.write(data)
 
+        def _serve_collection_archive(self, slug: str) -> None:
+            data, status = ops.collection_archive(state, unquote(slug), actor=self._actor())
+            if status is not None:
+                self._json(data, status)
+                return
+            self._serve_artifact(
+                Artifact(content_type="application/zip", body=data), filename=f"{unquote(slug)}.zip"
+            )
+
         def _serve_run_archive(self, run_id: str) -> None:
             # A one-file download of the whole run (BE-0060), through the same org-scoped store, so
             # containment / multi-tenancy hold identically to the per-file route. Reject a non-segment
@@ -879,6 +912,7 @@ _JS_MODULES = (
     "serve.account.mjs",
     "serve.runset.mjs",
     "serve.evidence.mjs",
+    "serve.collections.mjs",
     "serve.components.mjs",
     "serve.design.mjs",
     "serve.share.mjs",

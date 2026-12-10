@@ -13,7 +13,7 @@ from .config import Config
 from .defaults import Defaults, PlatformDefaults
 from .device_provider import DeviceProvider
 from .doctor_config import DoctorConfig
-from .evidence import Evidence
+from .evidence import Evidence, WebcamSettings
 from .hook_command import HookCommand, HookSandbox
 from .hooks import Hooks
 from .mailbox import Mailbox
@@ -42,5 +42,6 @@ __all__ = [
     "PricingEntry",
     "Services",
     "TargetConfig",
+    "WebcamSettings",
     "XcuitestConfig",
 ]

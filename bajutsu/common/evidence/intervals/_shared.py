@@ -26,4 +26,5 @@ STARTERS: dict[str, Callable[..., Interval]] = {
     "video": start_video,
     "deviceLog": start_device_log,
 }
-INTERVAL_KINDS = frozenset({*STARTERS, "appTrace"})
+# `webcam` is a host-side recording `FileSink` starts itself, so it has no udid-keyed starter here.
+INTERVAL_KINDS = frozenset({*STARTERS, "appTrace", "webcam"})

@@ -28,6 +28,12 @@ EVENTS: frozenset[str] = frozenset(
         "run.purged",
         # An admin indexed the run trees under `runs/` into the history (BE-0449).
         "runs.rescanned",
+        # An editor changed an evidence collection (BE-0574).
+        "collection.created",
+        "collection.updated",
+        "collection.deleted",
+        "collection.member_added",
+        "collection.member_removed",
         # A script uploaded a finished run, and a leftover of an upload that died was cleared
         # (BE-0510).
         "run.imported",

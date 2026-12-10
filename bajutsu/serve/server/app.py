@@ -453,7 +453,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # surface (the CSRF-to-arbitrary-config hole this closes). DELETE (delete a run,
         # BE-0225) is equally state-changing, so it is guarded too. No Origin (a non-browser client)
         # passes, matching the stdlib `_csrf_ok`.
-        if request.method in ("POST", "DELETE") and not gate.csrf_ok(
+        if request.method in ("POST", "PATCH", "DELETE") and not gate.csrf_ok(
             request.headers.get("origin"), request.headers.get("host") or ""
         ):
             return _hardened(
@@ -555,6 +555,21 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
             return _result(({"error": "not found"}, 404))
         store = state.for_org(state.org_of(_actor(request))).artifacts
         return _serve_artifact(store.archive(run_id), request, filename=f"{run_id}.zip")
+
+    @app.get("/api/collections/{slug}.zip")
+    async def collection_zip(slug: str, request: Request) -> Response:
+        # One archive of every member's evidence (BE-0574). Declared before the uniform
+        # `/api/collections/{slug}` read, which would otherwise take `<slug>.zip` as a slug.
+        data, status = await run_in_threadpool(
+            ops.collection_archive, state, slug, actor=_actor(request)
+        )
+        if status is not None:
+            return _result((data, status))
+        return Response(
+            data,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{slug}.zip"'},
+        )
 
     @app.get("/runs/{rel:path}")
     async def run_file(rel: str, request: Request) -> Response:
@@ -860,7 +875,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
 
         async def endpoint(request: Request) -> Response:
             body: dict[str, Any] = {}
-            if route.method == "POST":
+            if route.method in ("POST", "PATCH"):
                 # Parse the body the same way the stdlib handler does (empty -> {}, malformed -> 400,
                 # non-object -> 400) rather than via a typed `dict` param, so a bodyless POST (cancel,
                 # activate, restore) isn't forced to 422 and the two backends reject malformed input

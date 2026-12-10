@@ -51,7 +51,7 @@ def _content_type(kind: str, name: str) -> str:
     # `video` has no fixed MIME: the file's real extension names its actual container (mp4 for
     # simctl/adb, webm for Playwright — see `_interval_filename`), so it is derived the same way
     # `bajutsu serve` derives a served artifact's Content-Type, rather than assumed from the kind.
-    if kind == "video":
+    if kind in ("video", "webcam"):
         return content_type_for(name)
     return _ARTIFACT_MIME.get(kind, _DEFAULT_MIME)
 

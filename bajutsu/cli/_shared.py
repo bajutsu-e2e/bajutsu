@@ -123,12 +123,17 @@ def _warn_onscreen_secrets(eff: Effective) -> None:
     if not eff.secrets:
         return
     names = ", ".join(eff.secrets)
+    webcam = (
+        " A webcam clip is never masked either: it records the room as the camera sees it."
+        if any(t.partition(".")[0] == "webcam" for t in eff.capture)
+        else ""
+    )
     typer.echo(
         f"⚠️  on-screen secrets are not redacted from images: {names} are masked in text evidence "
         "(network, element tree, logs), but a secret the app shows on screen (a typed password, an "
         "OTP, displayed PII) stays in the raw pixels of the screenshot sent to the AI — the live "
         "screen each turn under record, the captured failure screenshot under triage --ai. That "
-        "image goes to the AI provider you configured.",
+        f"image goes to the AI provider you configured.{webcam}",
         err=True,
     )
 

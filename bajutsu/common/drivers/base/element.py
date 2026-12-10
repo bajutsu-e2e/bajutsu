@@ -33,3 +33,7 @@ class Element(TypedDict):
     # crawl's screen model) drop them via `without_cross_origin_frames`, since the app's developer
     # cannot add ids to, or explore, a page they do not serve. Absent on every other element.
     crossOriginFrame: NotRequired[bool]
+    # Set only on the web backend's tagged layer (BE-0577): the lowercase element name, and the mark
+    # that keeps the record out of every selector without `tag`. Absent on every other element.
+    tag: NotRequired[str]
+    tagOnly: NotRequired[bool]

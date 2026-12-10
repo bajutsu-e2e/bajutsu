@@ -46,3 +46,13 @@ def test_silent_when_no_secrets_bound(capsys: pytest.CaptureFixture[str]) -> Non
     eff = resolve(load_config(_NO_SECRETS), "app")
     _warn_onscreen_secrets(eff)
     assert capsys.readouterr().err == ""
+
+
+def test_the_warning_names_the_webcam_clip_only_when_one_is_requested(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _warn_onscreen_secrets(resolve(load_config(_WITH_SECRETS), "app"))
+    assert "webcam" not in capsys.readouterr().err
+    with_cam = _WITH_SECRETS + "      capture: [screenshot.after, webcam]\n"
+    _warn_onscreen_secrets(resolve(load_config(with_cam), "app"))
+    assert "webcam clip is never masked" in capsys.readouterr().err

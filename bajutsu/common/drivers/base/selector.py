@@ -25,6 +25,9 @@ class Selector(TypedDict, total=False):
     value: str  # accessibility value match
     within: Selector  # scope to a parent (needs a hierarchical query; not implemented)
     index: int  # nth of multiple matches (last resort; flaky)
+    # An HTML element name (BE-0577), matched ignoring case against the web backend's tagged
+    # snapshot only; a selector without it never sees an element that snapshot adds.
+    tag: str
     # Standard CSS, resolved against the page by the web driver's point actions alone (BE-0525). It
     # stands alone in a selector; the element-snapshot matcher refuses it (`CssSelectorUnsupported`).
     css: str

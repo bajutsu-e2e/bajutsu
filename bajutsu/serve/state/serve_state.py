@@ -17,6 +17,7 @@ from bajutsu.common.backend_cli import simctl as _simctl
 from bajutsu.common.run_meta.object_store import EvidenceTarget, ObjectStore
 from bajutsu.serve.artifacts import ArtifactStore, LocalArtifactStore
 from bajutsu.serve.baselines import BaselineStore, LocalBaselineStore
+from bajutsu.serve.collections import CollectionStore, LocalCollectionStore
 from bajutsu.serve.executor import RunExecutor, UnqueuedExecutor
 from bajutsu.serve.helpers import load_serve_config_file
 from bajutsu.serve.logbus import InMemoryLogBus, LiveLineBudget, LogBus
@@ -163,6 +164,8 @@ class ServeState:
     # Visual-regression baselines. Filesystem-confined by default; a server backend swaps in an
     # object-storage store (set after construction) (BE-0015).
     baselines: BaselineStore = field(init=False)
+    # Evidence collections (BE-0574); the default org's store, like the fields around it.
+    collections: CollectionStore = field(init=False)
     # Operator secrets (the Claude API key today). Write-once: set/describe only, no plaintext read
     # an HTTP handler can reach (BE-0136). Default holds the value in the process env (in memory, as
     # before); a server backend with a database swaps in an encrypted per-org store.
@@ -316,6 +319,9 @@ class ServeState:
             lambda target, session, org: _scenarios_dir_for(self, target, session, org)
         )
         self.baselines = LocalBaselineStore(self.baselines_dir)
+        # Evidence collections (BE-0574) sit beside the runs, where `bajutsu export --collection`
+        # also looks for them; a server backend swaps in a per-org database store per bundle.
+        self.collections = LocalCollectionStore(self.runs_dir.parent / "collections")
         # The local secret store holds the value in this process's env; the name->env-var mapping is
         # resolved lazily so a config bound later (its `ai.keyEnv`, BE-0097) is reflected.
         self.secrets = EnvSecretStore(self.env_var_for_secret)
@@ -558,6 +564,7 @@ class ServeState:
             self.baselines,
             self.secrets,
             self.providers.store,
+            self.collections,
         )
 
     def active_jobs(self) -> int:

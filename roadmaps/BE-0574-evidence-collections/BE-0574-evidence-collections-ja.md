@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0574](BE-0574-evidence-collections-ja.md) |
 | 提案者 | [@handle](https://github.com/handle) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
+| 実装 PR | [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -168,14 +169,18 @@ zip は残りのメンバーで作り続けます。
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] コレクションのモデル、保存、権限チェック
-- [ ] コレクション API：一覧、作成、編集、削除、メンバーの経路
-- [ ] 解決済みのビュー：再実行のチェインとセルごとの最新の結果
-- [ ] アプリのハッシュとシナリオのハッシュによる一貫性の検査
-- [ ] 欠落メンバーの状態と、コレクション名を示すごみ箱移動の警告
-- [ ] `collection` のアドレス形式と `post_run_url.py` の許可リスト
-- [ ] コレクションの zip 出力（API と `bajutsu export --collection`）
-- [ ] ドキュメント：`docs/guides/evidence.md`、生成リファレンス
+- [x] コレクションのモデル、保存、権限チェック
+- [x] コレクション API：一覧、作成、編集、削除、メンバーの経路
+- [x] 解決済みのビュー：再実行のチェインとセルごとの最新の結果
+- [x] アプリのハッシュとシナリオのハッシュによる一貫性の検査
+- [x] 欠落メンバーの状態と、コレクション名を示すごみ箱移動の警告
+- [x] `collection` のアドレス形式と `post_run_url.py` の許可リスト
+- [x] コレクションの zip 出力（API と `bajutsu export --collection`）
+- [x] ドキュメント：`docs/guides/evidence.md`、生成リファレンス
+
+ログ：
+
+- [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) — 後から始まった再実行の自動参加を除く全単位：ローカルファイルとデータベースの両方の保存先（マイグレーション `0034`）を持つコレクションのモデル、`/api/collections` の各経路（PATCH は両方のトランスポートで受け付ける）、再実行のチェインと最新の結果を持つ解決済みのビュー、アプリのハッシュとシナリオのハッシュによる一貫性の検査、欠落メンバーとごみ箱移動の警告、共有アドレスの `collection` パラメータ、API と `bajutsu export --collection` による zip 出力。追加後に記録された再実行は、メンバー経路の `includeReruns` でのみ参加する。実行の記録時に、その実行を持つすべてのコレクションへ参加させる処理は未実装である。
 
 ## 参考
 

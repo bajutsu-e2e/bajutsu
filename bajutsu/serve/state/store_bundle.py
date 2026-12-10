@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from bajutsu.serve.artifacts import ArtifactStore
 from bajutsu.serve.baselines import BaselineStore
+from bajutsu.serve.collections import CollectionStore
 from bajutsu.serve.scenarios import ScenarioStore
 from bajutsu.serve.secrets import SecretStore
 
@@ -30,3 +31,6 @@ class StoreBundle:
     # wired (a server backend without a database) — the selection is then session-only in-memory,
     # the pre-BE-0184 shape. Read/written through `for_org(org)` like the other per-tenant seams.
     provider_settings: ProviderSettingsStore | None = None
+    # The org's evidence collections (BE-0574): one JSON file per collection beside the runs on a
+    # local start, the ``collections`` table on a hosted deployment.
+    collections: CollectionStore | None = None

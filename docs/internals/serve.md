@@ -42,6 +42,7 @@ This page describes the control plane behind `bajutsu serve` and `bajutsu worker
 | Capture | `/api/capture/*` (`local_only`) |
 | Artifacts and uploads | `/api/artifacts/*`, `/api/upload`, `/api/runs/import`, `/api/compose` |
 | Run lifecycle | `/api/runs/{id}/upload-urls`, `/api/runs/bulk-delete`, `/api/runs/rescan`, `/api/runs/{id}/restore`, `DELETE /api/runs/{id}` |
+| Evidence collections | `GET/POST /api/collections`, `GET/PATCH/DELETE /api/collections/{slug}`, `POST /api/collections/{slug}/members`, `DELETE /api/collections/{slug}/members/{member}`, `GET /api/collections/{slug}.zip` |
 | Orgs and keys | `/api/orgs*`, `/api/orgs/{slug}/keys` |
 | Auth | `/api/login`, `/api/logout`, `/api/oauth/*`, `/api/oidc/exchange` |
 | Account | `GET /api/account` |

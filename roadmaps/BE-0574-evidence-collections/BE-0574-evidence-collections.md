@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0574](BE-0574-evidence-collections.md) |
 | Author | [@handle](https://github.com/handle) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
+| Implementing PR | [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -204,14 +205,18 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Collection model, storage, and role checks
-- [ ] Collection API: collection routes and member routes
-- [ ] Resolved view: rerun chains and latest outcomes per cell
-- [ ] Consistency check over app hash and scenario hash
-- [ ] Missing-member state and the Trash-move warning that names the collections
-- [ ] `collection` address format and the `post_run_url.py` allowlist
-- [ ] Collection zip export (API and `bajutsu export --collection`)
-- [ ] Docs: `docs/guides/evidence.md` and the generated references
+- [x] Collection model, storage, and role checks
+- [x] Collection API: collection routes and member routes
+- [x] Resolved view: rerun chains and latest outcomes per cell
+- [x] Consistency check over app hash and scenario hash
+- [x] Missing-member state and the Trash-move warning that names the collections
+- [x] `collection` address format and the `post_run_url.py` allowlist
+- [x] Collection zip export (API and `bajutsu export --collection`)
+- [x] Docs: `docs/guides/evidence.md` and the generated references
+
+Log:
+
+- [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) — all units except the automatic join of a later rerun: the collection model with local-file and database stores (migration `0034`), the `/api/collections` routes (PATCH now served by both transports), the resolved view with rerun chains and latest outcomes, the app-hash and scenario-hash consistency check, missing members and the Trash warning, the `collection` share parameter, and the zip export through the API and `bajutsu export --collection`. A rerun recorded after a run was added joins only through `includeReruns` on the members route; joining every holding collection on record is still open.
 
 ## References
 

@@ -31,6 +31,10 @@ ROUTES: tuple[Route, ...] = (
     # --- GET: streaming / binary (off_loop) ---
     Route("GET", "/api/jobs/{job_id}/events", off_loop=True),
     Route("GET", "/runs/{run_id}/archive.zip", off_loop=True),
+    # The collection archive (BE-0574). The `.zip` suffix shares its segment with the slug, which
+    # the template grammar cannot express, so both backends match it by suffix ahead of the
+    # `{slug}` read below.
+    Route("GET", "/api/collections/{slug}.zip", off_loop=True),
     Route("GET", "/api/capture/screenshot", off_loop=True, local_only=True),
     Route("GET", "/runs/{rel:path}", off_loop=True),
     # --- GET: index (off_loop) ---
@@ -427,6 +431,49 @@ ROUTES: tuple[Route, ...] = (
         lambda state, ctx: ops.revoke_machine_sessions(
             state, ctx.path_param("slug"), ctx.body(), actor=ctx.actor()
         ),
+    ),
+    # Evidence collections (BE-0574): every role reads, the editor writes (by path, in
+    # `authz.required_role`). One org's collection answers 404 to another, the store being per org.
+    Route(
+        "GET",
+        "/api/collections",
+        lambda state, ctx: ops.list_collections(state, actor=ctx.actor()),
+    ),
+    Route(
+        "GET",
+        "/api/collections/{slug}",
+        lambda state, ctx: ops.get_collection(state, ctx.path_param("slug"), actor=ctx.actor()),
+    ),
+    Route(
+        "POST",
+        "/api/collections",
+        lambda state, ctx: ops.create_collection(state, ctx.body(), actor=ctx.actor()),
+    ),
+    Route(
+        "PATCH",
+        "/api/collections/{slug}",
+        lambda state, ctx: ops.update_collection(
+            state, ctx.path_param("slug"), ctx.body(), actor=ctx.actor()
+        ),
+    ),
+    Route(
+        "POST",
+        "/api/collections/{slug}/members",
+        lambda state, ctx: ops.add_members(
+            state, ctx.path_param("slug"), ctx.body(), actor=ctx.actor()
+        ),
+    ),
+    Route(
+        "DELETE",
+        "/api/collections/{slug}/members/{member}",
+        lambda state, ctx: ops.remove_member(
+            state, ctx.path_param("slug"), ctx.path_param("member"), actor=ctx.actor()
+        ),
+    ),
+    Route(
+        "DELETE",
+        "/api/collections/{slug}",
+        lambda state, ctx: ops.delete_collection(state, ctx.path_param("slug"), actor=ctx.actor()),
     ),
     # Organization-scoped API keys (BE-0509). Under `/api/orgs/…` for the same inherited admin
     # gate: a route under the singular `/api/org` would let any signed-in viewer issue keys.

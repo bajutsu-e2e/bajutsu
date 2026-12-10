@@ -108,3 +108,60 @@ def test_export_sign_refuses_a_run_without_a_readable_manifest(
     assert result.exit_code == 2
     assert "no readable manifest.json" in result.output
     assert not (run.parent / f"{run.name}.zip").exists()
+
+
+def _collection(tmp_path: Path, slug: str, members: list[str]) -> None:
+    import json
+
+    from bajutsu.serve.collections import LocalCollectionStore, new_document, parse_member
+
+    doc = new_document(slug, slug, "")
+    doc["members"] = [m for r in members if not isinstance(m := parse_member({"run": r}), str)]
+    LocalCollectionStore(tmp_path / "collections").save(doc)
+    assert json.loads((tmp_path / "collections" / f"{slug}.json").read_text())["slug"] == slug
+
+
+def test_export_a_collection_packs_every_member_and_notes_a_missing_one(tmp_path: Path) -> None:
+    _run_dir(tmp_path, "r1")
+    _collection(tmp_path, "rel", ["r1", "gone"])
+    result = runner.invoke(app, ["export", "--collection", "rel", "--runs", str(tmp_path / "runs")])
+    assert result.exit_code == 0
+    with zipfile.ZipFile(tmp_path / "rel.zip") as zf:
+        names = set(zf.namelist())
+    assert {"rel/collection.json", "rel/index.html", "rel/r1/report.html"} <= names
+
+
+def test_export_warns_on_a_mismatch_and_still_writes(tmp_path: Path) -> None:
+    import json
+
+    for run, digest in (("r1", "a"), ("r2", "b")):
+        d = _run_dir(tmp_path, run)
+        (d / "manifest.json").write_text(
+            json.dumps({"provenance": {"targets": {"app": {"app": {"hash": digest}}}}})
+        )
+    _collection(tmp_path, "rel", ["r1", "r2"])
+    result = runner.invoke(app, ["export", "--collection", "rel", "--runs", str(tmp_path / "runs")])
+    assert result.exit_code == 0
+    assert "mismatch" in result.output and (tmp_path / "rel.zip").is_file()
+
+
+def test_export_needs_exactly_one_of_a_run_or_a_collection(tmp_path: Path) -> None:
+    assert runner.invoke(app, ["export"]).exit_code == 2
+    _run_dir(tmp_path, "r1")
+    both = runner.invoke(
+        app, ["export", "r1", "--collection", "x", "--runs", str(tmp_path / "runs")]
+    )
+    assert both.exit_code == 2
+    missing = runner.invoke(
+        app, ["export", "--collection", "nope", "--runs", str(tmp_path / "runs")]
+    )
+    assert missing.exit_code == 2
+
+
+def test_export_a_collection_refuses_to_overwrite_without_force(tmp_path: Path) -> None:
+    _run_dir(tmp_path, "r1")
+    _collection(tmp_path, "rel", ["r1"])
+    args = ["export", "--collection", "rel", "--runs", str(tmp_path / "runs")]
+    assert runner.invoke(app, args).exit_code == 0
+    assert runner.invoke(app, args).exit_code == 2
+    assert runner.invoke(app, [*args, "--force"]).exit_code == 0

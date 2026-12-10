@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0575](BE-0575-evidence-collections-web-ui.md) |
 | Author | [@handle](https://github.com/handle) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0575") |
+| Implementing PR | [#2922](https://github.com/bajutsu-e2e/bajutsu/pull/2922) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -135,13 +136,17 @@ It computes no verdict and adds no per-app setting.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Collections list and library filter
-- [ ] Add-to-collection actions
-- [ ] Collection page with chains, latest outcomes, and history
-- [ ] Consistency badge and mismatch panel
-- [ ] Copy link and Download zip actions
-- [ ] Address reader for `collection` and the back link on a member address
-- [ ] Docs: `docs/guides/web-ui.md`
+- [x] Collections list and library filter
+- [x] Add-to-collection actions
+- [x] Collection page with chains, latest outcomes, and history
+- [x] Consistency badge and mismatch panel
+- [x] Copy link and Download zip actions
+- [x] Address reader for `collection` and the back link on a member address
+- [x] Docs: `docs/guides/web-ui.md`
+
+Log:
+
+- [#2922](https://github.com/bajutsu-e2e/bajutsu/pull/2922) — all units: the Collections list and filter, Add to collection from the run list and the action pane, the collection page with chains, latest outcomes, history, and the consistency badge and mismatch panel, Copy link and Download zip, and the `collection` address reader with the back link on a member address.
 
 ## References
 

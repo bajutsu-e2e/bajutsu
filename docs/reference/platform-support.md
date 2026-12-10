@@ -40,6 +40,7 @@ Gated constructs include these:
 | `press: <Key>` | `pressKey.<Key>` |
 | A device-state step | Its own `deviceControl.*` token |
 | A `css` selector | `cssSelector` |
+| A `tag` selector | `tagSelector` |
 
 Every run needs `query` and `elements` ([`capability.py`](../../bajutsu/common/drivers/base/capability.py)).
 

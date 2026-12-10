@@ -2,15 +2,47 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from bajutsu.common.scenario import Redact
 
 from ._model import _Model
 
 DEFAULT_CAPTURE: tuple[str, ...] = ("screenshot.after", "elements", "actionLog")
+
+_WEBCAM_SIZE = re.compile(r"^[1-9][0-9]*x[1-9][0-9]*$")
+
+
+class WebcamSettings(_Model):
+    """`evidence.webcam`: the camera a `webcam` capture records; the device name belongs to one machine."""
+
+    device: str | None = Field(
+        default=None,
+        description="The camera's name as AVFoundation lists it; required when `webcam` is requested.",
+    )
+    size: str = Field(
+        default="1280x720",
+        description="Frame width and height in pixels, written `WIDTHxHEIGHT`.",
+    )
+    fps: int = Field(default=30, ge=1, le=120, description="Frames per second.")
+
+    @field_validator("device")
+    @classmethod
+    def _device_name(cls, v: str | None) -> str | None:
+        # A colon is avfoundation's own video/audio separator, so a name holding one cannot be passed.
+        if v is not None and ":" in v:
+            raise ValueError(f"webcam device names cannot hold a colon, got {v!r}")
+        return v
+
+    @field_validator("size")
+    @classmethod
+    def _size_shape(cls, v: str) -> str:
+        if not _WEBCAM_SIZE.match(v):
+            raise ValueError(f"webcam size must look like 1280x720, got {v!r}")
+        return v
 
 
 class Evidence(_Model):
@@ -31,6 +63,12 @@ class Evidence(_Model):
         default=True,
         alias="collectNetwork",
         description="Whether the app's network exchanges are collected for `request` assertions; the `--network` / `--no-network` flag wins.",
+    )
+    # The camera a `webcam` capture records. A machine-specific device, so it belongs on the one
+    # target that machine runs, never on the shared `defaults.evidence`.
+    webcam: WebcamSettings | None = Field(
+        default=None,
+        description="The camera a `webcam` capture records; set it on the target the rig's machine runs.",
     )
     # How `visual` assertions compare; None falls through to the built-in `exact`.
     visual_compare: Literal["exact", "pixelmatch"] | None = Field(

@@ -106,4 +106,16 @@ function filterRuns(runs,f,now){
   });
 }
 
-export {compareRuns, filterRuns, runTime, scenarioDir, sharedScenarios};
+// The collections whose slug or title holds the search text (BE-0575); an empty search keeps all.
+function filterCollections(list,q){
+  const needle=String(q||'').trim().toLowerCase();
+  if(!needle)return list;
+  return list.filter(c=>`${c.slug}\n${c.title||''}`.toLowerCase().includes(needle));
+}
+// The Trash confirmation's extra line when the runs being moved sit in collections, or ''. The move
+// still proceeds, so this only names them (BE-0574).
+function heldNote(slugs){
+  return slugs.length?`\n\nAlso in ${slugs.length===1?'collection':'collections'} ${slugs.join(', ')}, where the evidence will show as missing.`:'';
+}
+
+export {compareRuns, filterRuns, filterCollections, heldNote, runTime, scenarioDir, sharedScenarios};

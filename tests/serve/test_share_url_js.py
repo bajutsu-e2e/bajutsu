@@ -55,6 +55,7 @@ def test_a_url_round_trips_through_the_parser() -> None:
         "step": "main-3",
         "org": "acme",
         "compare": None,
+        "collection": None,
     }
 
 
@@ -182,3 +183,31 @@ def test_a_query_that_names_no_daily_view_is_not_one(search: str) -> None:
 def test_an_unknown_section_or_mode_names_no_leaf() -> None:
     assert _node("m.parseViewQuery('?tab=run&section=bogus')")["view"] is None
     assert _node("m.parseViewQuery('?tab=authoring&mode=bogus')")["mode"] is None
+
+
+def test_a_collection_address_round_trips_and_carries_no_run() -> None:
+    query = _node("m.collectionQuery({slug: 'release-1', org: 'acme'})")
+    assert query == "?tab=evidence&collection=release-1&org=acme"
+    assert _node(f"m.parseCollectionQuery({json.dumps(query)})") == {
+        "slug": "release-1",
+        "org": "acme",
+    }
+    assert _node("m.collectionUrl('https://h.test', {slug: 'a'})") == (
+        "https://h.test/?tab=evidence&collection=a"
+    )
+
+
+def test_a_slug_that_is_not_one_opens_no_collection() -> None:
+    for slug in ("Bad", "a/b", "..", "-x"):
+        assert _node(f"m.parseCollectionQuery('?tab=evidence&collection={slug}')") is None
+    assert _node("m.parseCollectionQuery('?tab=history&collection=a')") is None
+
+
+def test_a_members_address_keeps_its_collection_and_opens_the_run_not_the_page() -> None:
+    link = "?tab=evidence&run=r1&collection=rel"
+    assert _node(f"m.parseCollectionQuery({json.dumps(link)})") is None
+    assert _node(f"m.parseShareQuery({json.dumps(link)})")["collection"] == "rel"
+    assert _node("m.shareQuery({run: 'r1', collection: 'rel', org: 'acme'})") == (
+        "?tab=evidence&run=r1&collection=rel&org=acme"
+    )
+    assert _node("m.parseShareQuery('?tab=evidence&run=r1&collection=Bad')")["collection"] is None

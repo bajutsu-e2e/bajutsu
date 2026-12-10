@@ -63,6 +63,8 @@ class FullPageCapture:
     device_pixel_ratio: float
     document_overflow: float
     scrollers: list[HiddenScroller] = field(default_factory=list)
+    # Whether `elements` came from the tagged query (BE-0577), so a `tag` mask can resolve on them.
+    tagged: bool = False
 
 
 @runtime_checkable

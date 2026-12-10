@@ -42,6 +42,7 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 | `rawTree` | `step<N>/hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` | Step |
 | `actionLog` | No file: the `actuations` of each step in `manifest.json` | Step |
 | `video` | `scenario.mp4` on iOS and Android, `scenario.webm` on web | Scenario |
+| `webcam` | `webcam.mp4`, recorded on the Mac with `ffmpeg` | Scenario |
 | `deviceLog` | `device.log` | Scenario |
 | `appTrace` | `appTrace.raw` and `appTrace.json` | Scenario |
 | `network` | `network.json`: observed exchanges, each with `startedAt` | Scenario |
@@ -65,7 +66,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 30. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 31. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -120,6 +121,7 @@ The keys are the fields of [`RunResult`](../../bajutsu/common/orchestrator/types
 | `coordinates`, `run_coordinates` | The `runsOn` coordinates of this run |
 | `duration_s` | Wall-clock seconds |
 | `video_anchor_s`, `target_video_anchors` | Epoch instant the video starts; subtract it from a `started_at` to seek |
+| `webcam_anchor_s`, `webcam_anchor_approximate` | Epoch instant the webcam clip starts, and whether that instant is a fallback rather than a measurement |
 | `expect_alerts`, `expect_actuations`, `dropped_expect_actuations` | System prompts cleared and gestures made while `expect` ran |
 | `channel_notes`, `channel_degraded` | What the driver's read channel did, and why it had fallen back |
 | `device_notes`, `skipped_captures`, `ignored_settings`, `injected_contexts` | Disclosures: what the run observed, could not capture, went without, or injected |

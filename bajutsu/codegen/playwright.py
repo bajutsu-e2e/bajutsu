@@ -264,9 +264,13 @@ def _network_matchers(scenario: Scenario) -> list[RequestMatch]:
     return matchers + from_assertions(scenario.expect)
 
 
-def _attr_selector(op: str, value: str) -> str:
-    """One CSS attribute selector per id attribute the target lists, joined as alternatives (BE-0543)."""
-    return ", ".join(f'[{a}{op}"{_css_attr_value(value)}"]' for a in _id_attributes.get())
+def _attr_selector(op: str, value: str, prefix: str = "") -> str:
+    """One CSS attribute selector per id attribute the target lists, joined as alternatives (BE-0543).
+
+    `prefix` (an element name, BE-0577) leads each alternative, so `dialog[data-testid="x"], dialog[id="x"]`
+    stays a single element rather than a comma that splits off the element name.
+    """
+    return ", ".join(f'{prefix}[{a}{op}"{_css_attr_value(value)}"]' for a in _id_attributes.get())
 
 
 def _glob_to_css(glob: str) -> str | None:
@@ -298,6 +302,17 @@ def _primary_locator(sel: base.Selector) -> str | None:
         # and the gate never parses generated output. The visible filter keeps a hidden copy out of
         # Playwright's strict mode, matching the runner's count; open shadow roots still differ.
         return f"page.locator({_ts(sel['css'])}).filter({{ visible: true }})"
+    if "tag" in sel:
+        # BE-0577. A tag alone, or a tag beside an id, is one CSS selector; any other pairing (a label,
+        # a trait, a glob) has no single locator, so it falls back to the labeled TODO.
+        others = set(sel) - {"tag", "index"}
+        if not others:
+            tagged = sel["tag"]
+        elif others == {"id"}:
+            tagged = _attr_selector("=", base.id_candidates(sel["id"])[0], prefix=sel["tag"])
+        else:
+            return None
+        return f"page.locator({_ts(tagged)}).filter({{ visible: true }})"
     # A generated test targets one platform, so an `id` / `idMatches` list of cross-platform OR
     # candidates (BE-0221) emits its primary (first) form — the id the web build actually surfaces.
     if "id" in sel:
@@ -345,6 +360,7 @@ def _locator(sel: base.Selector) -> str | None:
 # reviewer sees *which* field blocked the locator and *why*, rather than a bare "unsupported selector".
 _WITHIN_REASON = "geometric frame containment, not a Playwright locator scope"
 _VALUE_REASON = "no Playwright locator constrains an element's current value"
+_TAG_REASON = "a tag beside a label, trait, or glob has no single Playwright locator"
 _GLOB_REASON = "fnmatch glob has no CSS attribute-selector equivalent (interior `*`, `?`, or `[…]`)"
 
 
@@ -354,6 +370,8 @@ def _unsupported_selector_todo(sel: base.Selector) -> str:
         field, reason = "within", _WITHIN_REASON
     elif "value" in sel:
         field, reason = "value", _VALUE_REASON
+    elif "tag" in sel:
+        field, reason = "tag", _TAG_REASON
     else:  # an `idMatches` glob the CSS attribute operators cannot express
         field, reason = "idMatches", _GLOB_REASON
     return f"// TODO: unsupported selector ('{field}': {reason})"

@@ -242,3 +242,10 @@ def test_main_empty_config_installs_nothing(tmp_path: Path) -> None:
     cfg_path = tmp_path / "bajutsu.config.yaml"
     cfg_path.write_text("targets:\n  t:\n    platform: fake\n    subject: {id: com.example.t}\n")
     assert provision.main(["--config", str(cfg_path)]) == 0
+
+
+def test_plan_adds_ffmpeg_only_when_a_target_names_a_webcam() -> None:
+    plain = "targets:\n  demo:\n    platform: ios\n    subject: {id: com.example.demo}\n"
+    cam = plain + "    evidence: {webcam: {device: 'FaceTime HD Camera'}}\n"
+    assert requirements.FFMPEG not in provision.plan(load_config(plain)).tools
+    assert requirements.FFMPEG in provision.plan(load_config(cam)).tools
