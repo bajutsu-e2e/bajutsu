@@ -67,7 +67,7 @@ source of truth は `docs/ja/architecture.md` であることを、はっきり�
 ### 2. ネットワーク証跡の取得元を整合させる（§3.2、§9）
 
 外部モックサーバの説明を、実際に入ったシナリオ内 `mocks`（in-protocol stubs）を反映するよう修正または
-注記します。外部サーバが棚上げされた理由として、BE-0027 を挙げます。
+注記します。外部サーバが棚上げされた理由として、[BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external-ja.md) を挙げます。
 
 ### 3. モジュール構成を整合させる（§4）
 
@@ -77,7 +77,7 @@ source of truth は `docs/ja/architecture.md` であることを、はっきり�
 
 ### 4. backend の状態を整合させる（§3）
 
-XCUITest backend の「(将来)」という表示を、BE-0019 が進行中であることを反映するよう更新し、BE-0019 を
+XCUITest backend の「(将来)」という表示を、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) が進行中であることを反映するよう更新し、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) を
 挙げます。
 
 ### 5. さらなる乖離を掃く
@@ -134,9 +134,9 @@ PR は、同じ変更のなかで該当する文書も更新しなければな�
 > ともに記録します。
 
 - [x] 冒頭の位置づけを改める（設計判断の記録とし、状態は architecture.md を指す）
-- [x] ネットワーク証跡の取得元（§3.2、§9）をシナリオ内 `mocks` に整合させ、BE-0027 を挙げる
+- [x] ネットワーク証跡の取得元（§3.2、§9）をシナリオ内 `mocks` に整合させ、[BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external-ja.md) を挙げる
 - [x] モジュール構成（§4）を現行のパッケージ構造に整合させる（または architecture.md が権威と注記する）
-- [x] backend の状態（§3）を整合させる。XCUITest は進行中（BE-0019）
+- [x] backend の状態（§3）を整合させる。XCUITest は進行中（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）
 - [x] さらなる乖離を範囲を限って掃き、同じ変更のなかで修正 / 注記する
 - [x] 挙動変更時に DESIGN.md / architecture.md の更新を求める規範を CLAUDE.md に加える
 

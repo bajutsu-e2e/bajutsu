@@ -75,7 +75,7 @@
 
 5. **`bajutsu/config/__init__.py`** が、4 つのサブモジュールの公開シンボルをすべて再エクスポートします。前例は、`bajutsu/report/__init__.py` の再エクスポートによるファサードです。その docstring は「Public API is re-exported here, so `from bajutsu.report import …` is unchanged」と説明しています。この分割は、前例を踏襲します。これにより、`from bajutsu.config import Effective, resolve, require_ios, …` は変更なく動作し続けます。パッケージの外にあるどの呼び出し側も、変更する必要がありません。
 
-6. **`config.py` に言及している箇所について、[`docs/architecture.md`](../../docs/internals/architecture.md)（と日本語版）を更新する。** BE-0113 の慣行は、このドキュメントを、記述対象の振る舞いに合わせて最新に保つことを求めています。
+6. **`config.py` に言及している箇所について、[`docs/architecture.md`](../../docs/internals/architecture.md)（と日本語版）を更新する。** [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) の慣行は、このドキュメントを、記述対象の振る舞いに合わせて最新に保つことを求めています。
 
 ## 検討した代替案
 

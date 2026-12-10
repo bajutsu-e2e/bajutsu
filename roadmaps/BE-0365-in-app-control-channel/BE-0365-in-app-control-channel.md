@@ -79,7 +79,7 @@ The units below are mutually exclusive and collectively exhaustive.
 |---|---|
 | 1 | The queue. `NetworkCollector` gains a pending-command list and an authenticated `GET` that drains the list. It also gains an acknowledgement endpoint, matched *ahead of* the catch-all route in `do_POST` today. That catch-all stores every other path as a network exchange. Matching first keeps each completion report out of the exchanges that a `request` assertion reads. The report says whether the app *applied* the command. When the app did not apply it, the report carries the app's own reason. Unit 3's wait then never receives "applied it" and "drained it and could not apply it" as the same message. The drain checks the token the same way `do_POST` checks it today. `clear()` drops the pending queue alongside the exchanges. A command that one scenario left undrained never reaches the next scenario |
 | 2 | The app side. `BajutsuKit` gains a poll loop and command dispatch. The code compiles out unless an explicit build setting selects it. When compiled in, it activates on its own launch-env key and stays inert without that key. The launch env never guards the channel by itself. The unit includes the acknowledgement `POST` on the existing report connection |
-| 3 | The wait. The run loop condition-waits on the acknowledgement and stops with a clear error on timeout. The unit also ships the first command. That command toggles the BE-0371 touch visualization around a screenshot-comparing step. The toggle replaces the whole-scenario opt-out that `--touch-markers` performs today. The wait reaches the app through the `Collector` protocol that the pipeline already drives. This unit also states which collectors carry a channel. A command sent to a collector without a channel stops with a clear error rather than a silent skip |
+| 3 | The wait. The run loop condition-waits on the acknowledgement and stops with a clear error on timeout. The unit also ships the first command. That command toggles the [BE-0371](../BE-0371-visualize-touches-in-app/BE-0371-visualize-touches-in-app.md) touch visualization around a screenshot-comparing step. The toggle replaces the whole-scenario opt-out that `--touch-markers` performs today. The wait reaches the app through the `Collector` protocol that the pipeline already drives. This unit also states which collectors carry a channel. A command sent to a collector without a channel stops with a clear error rather than a silent skip |
 | 4 | The second command. A mid-scenario stub-table replacement lets a scenario change a mocked response without splitting the scenario in two |
 | 5 | Documentation in both languages. It covers the channel, its activation key, and the boundaries above. It also covers the release-build gating that the channel makes mandatory |
 
@@ -113,8 +113,8 @@ Log:
   `request` assertion reads. The `applied` field of the report has no default value. That keeps a command
   the app drained but could not apply distinct from one it applied. `clear()` scopes the channel per
   scenario while the id counter survives. An unknown `GET` path now answers 404 rather than an empty 200
-  response. The same change rejected BE-0364 as a duplicate of this item. It folded the two sharper points
-  of BE-0364 into unit 1 and unit 2 of this item. It also retired this item's stale claim that the BE-0371
+  response. The same change rejected [BE-0364](../BE-0364-in-app-control-channel/BE-0364-in-app-control-channel.md) as a duplicate of this item. It folded the two sharper points
+  of [BE-0364](../BE-0364-in-app-control-channel/BE-0364-in-app-control-channel.md) into unit 1 and unit 2 of this item. It also retired this item's stale claim that the [BE-0371](../BE-0371-visualize-touches-in-app/BE-0371-visualize-touches-in-app.md)
   touch visualization had not yet reached `main` at the time.
 
 - [#1788](https://github.com/bajutsu-e2e/bajutsu/pull/1788) — unit 2: the app-side poll loop and command
@@ -137,7 +137,7 @@ Log:
   scenario not pass, as an ordinary failing step does. `--touch-markers` no longer skips a screenshot-comparing scenario outright. The
   flag arms the channel for each scenario that can carry one. Such a scenario uses the `xcuitest` actuator
   with network collection on. The flag also requires both actuator selectors to answer with `xcuitest` as
-  their choice. BE-0240 chooses the actuator per scenario. The channel rides collectors that the run
+  their choice. [BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection.md) chooses the actuator per scenario. The channel rides collectors that the run
   pre-starts from the run-level actuator. A multi-candidate `--backend` thus has to answer `xcuitest`
   twice over. Everywhere else, the flag falls back to the skip from before BE-0365. That fallback covers a
   scenario that resolved to another backend and a run with network off. It also covers a scenario that
@@ -171,7 +171,7 @@ Log:
 - [#2092](https://github.com/bajutsu-e2e/bajutsu/pull/2092) — unit 4 follow-up: BajutsuKit's
   `replace(with:)` releases the stub-table lock with `defer`, as the `rules` getter already did. A return
   added later inside the critical section thus cannot leave the table locked. A comment in
-  `_mock_swap_problem` records why `targets[0]` is the primary. BE-0436 refuses a `primaryTarget` that
+  `_mock_swap_problem` records why `targets[0]` is the primary. [BE-0436](../BE-0436-primary-target-default/BE-0436-primary-target-default.md) refuses a `primaryTarget` that
   names any other entry.
 
 - [#2608](https://github.com/bajutsu-e2e/bajutsu/pull/2608) — unit 5: the channel's own documentation. `docs/network.md` gains a section that
@@ -196,5 +196,5 @@ Log:
   per-scenario granularity for free. That behaviour bounds what this item still has to add.
 - [BE-0364](../BE-0364-in-app-control-channel/BE-0364-in-app-control-channel.md) — a parallel proposal
   for the same channel. It aimed to hide the touch visualization for a single capture. This item superseded
-  BE-0364, which now stands rejected. The work breakdown above absorbs two details that BE-0364 argued
+  [BE-0364](../BE-0364-in-app-control-channel/BE-0364-in-app-control-channel.md), which now stands rejected. The work breakdown above absorbs two details that [BE-0364](../BE-0364-in-app-control-channel/BE-0364-in-app-control-channel.md) argued
   more precisely.

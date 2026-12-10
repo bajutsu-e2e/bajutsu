@@ -108,7 +108,7 @@ The fragment of relevant paths for each lane names the signal workflow file as w
 Without that second change, editing the signal workflow alone would mark a pull request irrelevant.
 
 Moving jobs out must not lower the bar. Promotion from signal to gate counts runs.
-BE-0282 promoted a job after 50 runs in a row passed. A nightly cadence alone would need about 50 days. The
+[BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md) promoted a job after 50 runs in a row passed. A nightly cadence alone would need about 50 days. The
 report in unit 7 counts runs per job across all four triggers. History then builds up from pull
 request runs and dispatches too.
 
@@ -186,7 +186,7 @@ starts in the signal tier. Promotion to the gate states the slot minutes it adds
 - **Larger runners or arm Linux runners.** The Free plan has no larger runners. Arm Linux runners
   share the same 20-job pool. Neither adds capacity.
 - **The Simulator service reduction.** [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md)
-  owns it and measures a large drop in job time. This item leaves that decision with BE-0517.
+  owns it and measures a large drop in job time. This item leaves that decision with [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md).
 
 ## Progress
 

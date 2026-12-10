@@ -102,7 +102,7 @@
   テストで固定してあり（`tests/test_assert_pool_isolation.py`）、同一デバイス上の重なりが
   この検査を満たしては*ならない*ケースも含みます。デバイスの台数は等値ではなく下限で見ます。
   実行の途中で Simulator を失った run は、プールが引き受けた代替デバイスの上で続きます
-  （BE-0344。`--udid` でデバイスを固定した run でも起こります）。この代替デバイスはプールに
+  （[BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery-ja.md)。`--udid` でデバイスを固定した run でも起こります）。この代替デバイスはプールに
   渡されていないので、異なる udid の数がプールの台数を超えます。台数が増えても、ワーカーは
   より分かれるだけなので、渡された台数より*少ない*デバイスで走った run だけを失敗させます。
   **iOS**：`pool (xcuitest)` は Simulator を 2 台起動し、showcase のシナリオを
@@ -134,7 +134,7 @@
   発火します。ほかのすべてのジョブが読むレーン全体のシグナルより狭いので、通常の
   `bajutsu/` の変更でデバイス 2 台ぶんのコストを払いません。`workflow_dispatch` でも発火し、
   それが任意のタイミングで動かす手段になります。**DESIGN.md §3.3** は同じ変更で現状に
-  合わせました（BE-0113）。「ワーカーごとに固有の `runs/<runId>`」という記述は、本項目の
+  合わせました（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。「ワーカーごとに固有の `runs/<runId>`」という記述は、本項目の
   はじめに自身が述べる共有 run ディレクトリより前の記述でしたし、「`--udid` 明示時は単一デバイス
   に固定する」という記述は、本レーンが依拠するカンマ区切りリストと矛盾していました。
 - [#1666](https://github.com/bajutsu-e2e/bajutsu/pull/1666) — その後 CI が実測した内容と、次の
@@ -148,7 +148,7 @@
   after 60s` となり、ランナーのチャネルは `GET /screenshot: the runner became unreachable past the
   retry budget — a mid-run crash` を報告し、`xcrun simctl uninstall … timed out (this host's
   CoreSimulator may be wedged)` に至り、クラッシュレポートが 11 件集まりました。10 倍課金の
-  ランナーを約 34 分使っています。これは BE-0361 が記述したホスト枯渇の兆候そのものです。BE-0361 が
+  ランナーを約 34 分使っています。これは [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) が記述したホスト枯渇の兆候そのものです。[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) が
   名指しした `SimRenderServer` のキャプチャサービスのキューは、`simctl` の動画、ステップの
   スクリーンショット、XCUITest の `/screenshot` をどれも 1 本で受けるキューです。つまりこのジョブは
   プールの欠陥ではなく、ホストの枯渇に巻き込まれています。**負荷を軽くした構成**：そのキューへの
@@ -191,9 +191,9 @@
   タッチマーカーなし）で通りました。4 回の赤のあとの 1 回の緑であり、安定の記録ではありません。
   **削減が尽きた理由**：削るたびに失敗はなくならず、場所が移りました。3 回目の実行では、レーンが
   手放せるどのキャプチャよりも上流で CoreSimulator が固まっています。実行ループがリーフステップ
-  ごとに記録する `before.png` / `after.png` は、capture の一覧では落とせません（BE-0341）。
+  ごとに記録する `before.png` / `after.png` は、capture の一覧では落とせません（[BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)）。
   そのためシナリオセットが最後のレバーでしたが、いまはデバイスをまたぐ重なりの検査が要求する
-  下限にあります。BE-0361 はこの runner を 3 コア・7 GiB と実測しており、Simulator を **1 台**
+  下限にあります。[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) はこの runner を 3 コア・7 GiB と実測しており、Simulator を **1 台**
   起動した時点で物理メモリの未使用分は 189 MB しか残りません。残るレバーはより大きな runner だけで、
   それは有料であり、ここでは範囲外です。**その間のコスト**：赤くなるたびに 10 倍課金の runner を
   30 分ほど使いました。しかもこのジョブは `touches_pool` で発火し、その対象には runner パッケージ

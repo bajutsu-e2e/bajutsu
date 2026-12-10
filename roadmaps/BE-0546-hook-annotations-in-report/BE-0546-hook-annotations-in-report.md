@@ -103,8 +103,8 @@ What the command does while it runs never fails the scenario or the run for an `
 | Exit 0 | None | Exit code 0 |
 | Nonzero exit | None | The exit code |
 | `timeout` exceeded | None | Timed out |
-| A refusal before the command starts (the worker's policy, an unknown `use`) | Fails, as in BE-0491 | The reason |
-| A malformed `$BAJUTSU_OUTPUT` file | Fails, as in BE-0491 | The reason |
+| A refusal before the command starts (the worker's policy, an unknown `use`) | Fails, as in [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) | The reason |
+| A malformed `$BAJUTSU_OUTPUT` file | Fails, as in [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) | The reason |
 
 The last two rows keep failing. Each comes from a mistake in the config or the setup, not a review. Entries that lack the key behave as before.
 
@@ -114,7 +114,7 @@ A broken reviewing tool thus leaves the run passing. A reader notices through th
 
 The run's `manifest.json` already holds a record for each `hooks` entry. Each record of an `annotate` entry adds the name and how the command ended: an exit code or a timeout. For each attached file, it holds the stored path or the reason for skipping.
 
-Log capture reuses BE-0491 unchanged. Bajutsu writes the log under `hooks/`. The artifact sink of [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md) masks secret values on the way. The one new directory is `annotations/`, for attached files. This item adds no environment variable or file format.
+Log capture reuses [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) unchanged. Bajutsu writes the log under `hooks/`. The artifact sink of [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md) masks secret values on the way. The one new directory is `annotations/`, for attached files. This item adds no environment variable or file format.
 
 An offline `bajutsu report <run>` can draw the same panel again from the manifest alone.
 

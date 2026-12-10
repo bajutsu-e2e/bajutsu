@@ -43,10 +43,10 @@ The resolver that maps a point to an element and then to a selector is **the sam
 
 The editor and capture call the *same* resolver. Only **where the element tree and screenshot come from** differs:
 
-- **Capture (BE-0012):** a live `driver.query()` and `driver.screenshot()` taken at mark time. Capture is interactive and needs a booted-device session.
+- **Capture ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)):** a live `driver.query()` and `driver.screenshot()` taken at mark time. Capture is interactive and needs a booted-device session.
 - **Editor (this item):** the artifacts the run already captured. Per step, these are `runs/<runId>/<stepId>/elements.json` (`evidence.write_elements`) and `after.png` (the `screenshot` capture kind). The `stepId` is `<scenarioId>/<step name or stepN>`, for example `00-s/step0`. `orchestrator/loop.py` forms this key, and `manifest.json` records it. The editor works **offline, needs no live device, and is deterministic**.
 
-Whichever of BE-0012 and BE-0013 lands first introduces the resolver, and the other reuses it. There are never two copies. The `el → Selector` stability ladder is already implemented three times, in `crawl`, `crawl_repro`, and capture. BE-0012 already plans to factor the ladder into one helper, and the picker builds on that helper.
+Whichever of [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) and BE-0013 lands first introduces the resolver, and the other reuses it. There are never two copies. The `el → Selector` stability ladder is already implemented three times, in `crawl`, `crawl_repro`, and capture. [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) already plans to factor the ladder into one helper, and the picker builds on that helper.
 
 The author clicks a point on a step's screenshot. The client maps displayed pixels to normalized `[0,1]`, then to points, with the same scaling that the `tap_point` of `crawl.Action.perform` uses. The client POSTs the point, and the server runs `resolve_capture` against that step's `elements.json`.
 
@@ -72,7 +72,7 @@ The change touches three places:
 - **Orchestration in `serve/operations.py`.**
 - **The two-pane UI and picker overlay in `bajutsu/templates/serve.js`**, which reuse the crawl report's screenshot-overlay precedent.
 
-Unlike capture, the editor holds **no live driver across requests**. It reads captured artifacts statelessly, which keeps BE-0011's stateless shell-out model.
+Unlike capture, the editor holds **no live driver across requests**. It reads captured artifacts statelessly, which keeps [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)'s stateless shell-out model.
 
 ### Determinism, app-agnosticism, and the gate
 
@@ -80,16 +80,16 @@ The editor stays [Tier 1](../../docs/reference/glossary.md) and app-agnostic. It
 
 ### Dependency and ordering
 
-The picker's resolver is BE-0012's `capture.py` core (`hit_test` / `resolve_capture`) plus the shared `el → Selector` stability ladder. BE-0012 is still a proposal, so **this item is gated on that core existing**. Two orders are possible, and both yield a single resolver:
+The picker's resolver is [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)'s `capture.py` core (`hit_test` / `resolve_capture`) plus the shared `el → Selector` stability ladder. [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) is still a proposal, so **this item is gated on that core existing**. Two orders are possible, and both yield a single resolver:
 
-- **BE-0012 first** (the natural order): BE-0012 introduces `capture.py` and the consolidated ladder. BE-0013 reuses both unchanged and supplies its own artifact-backed element tree and screenshot.
-- **BE-0013 first**: the first slice factors the ladder, which is duplicated today in `crawl` and `crawl_repro`, into `resolve_capture` in `capture.py`. BE-0012 later builds its live-capture path on the same function.
+- **[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) first** (the natural order): [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) introduces `capture.py` and the consolidated ladder. BE-0013 reuses both unchanged and supplies its own artifact-backed element tree and screenshot.
+- **BE-0013 first**: the first slice factors the ladder, which is duplicated today in `crawl` and `crawl_repro`, into `resolve_capture` in `capture.py`. [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) later builds its live-capture path on the same function.
 
 Either way, no second copy of the resolver appears. The editor's own surface (the two-pane view, the artifact-backed picker, and the save-with-validate route) is independent of the order chosen, so the design here stands regardless.
 
 ### The editor API
 
-The editor adds three author-owned `serve` routes (stdlib `serve/handler.py` and the FastAPI `server/app.py` mirror). All three are stateless: no live driver is held across requests, which keeps BE-0011's shell-out model.
+The editor adds three author-owned `serve` routes (stdlib `serve/handler.py` and the FastAPI `server/app.py` mirror). All three are stateless: no live driver is held across requests, which keeps [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)'s shell-out model.
 
 - **Load for editing.** This route extends the existing `GET /api/scenario` (`operations.read_scenario`). For a chosen run, the route also returns each step's captured-artifact handles: `{ yaml, steps: [{ stepId, action, fields, elementsUrl, screenshotUrl }] }`. The URLs point at the already-byte-served `runs/<runId>/<stepId>/elements.json` and `after.png`. The run is the report the author is viewing. With no run, the handles are null, and the pane degrades to raw-field editing.
 - **Resolve a pick.** `POST /api/scenario/resolve { target, runId, stepId, point: [x, y] }` calls `resolve_capture(elements_of(stepId), point, namespaces_of(target))`. It returns `{ selector, rung, doctorScore, ambiguous, candidates? }`. The `point` is normalized `[0,1]`: the client maps displayed pixels to normalized values, with the scaling that `crawl.Action.perform` already uses. The server reads that step's `elements.json` and resolves **structurally, with no device and no LLM**. An ambiguous hit returns `ambiguous: true` with the candidates, so the author can narrow the choice (`within` / `index`). The route never picks silently.
@@ -99,7 +99,7 @@ The editor adds three author-owned `serve` routes (stdlib `serve/handler.py` and
 
 The fast gate needs no device, no browser, and no LLM. It covers three cases:
 
-- *Resolver reuse.* Against a fixed `elements.json` fixture, a point resolves to the expected id-first selector with its `doctor` rung. A point over overlapping frames returns `ambiguous` with its candidates. These are the same assertions that BE-0012's resolver tests make: one resolver, one test surface.
+- *Resolver reuse.* Against a fixed `elements.json` fixture, a point resolves to the expected id-first selector with its `doctor` rung. A point over overlapping frames returns `ambiguous` with its candidates. These are the same assertions that [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)'s resolver tests make: one resolver, one test surface.
 - *Save validates.* `load_scenario_file` rejects the save of a structurally edited but invalid scenario before any bytes are written, so no partial file remains.
 - *Route shapes.* The load, resolve, and save handlers return the shapes above for a fixture run. A scenario with no run degrades to null artifact handles instead of raising an error.
 
@@ -107,7 +107,7 @@ The fast gate does not cover the two-pane overlay rendering in `serve.js`. That 
 
 ## Alternatives considered
 
-* **Keep the raw YAML textarea only.** That is the BE-0011 baseline. Rejected as the end state. The author would still need to know selectors by hand and would get no feedback on selector stability. The picker plus the `doctor` score is the whole value add.
+* **Keep the raw YAML textarea only.** That is the [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) baseline. Rejected as the end state. The author would still need to know selectors by hand and would get no feedback on selector stability. The picker plus the `doctor` score is the whole value add.
 * **A fully visual, code-free editor that hides the YAML.** Rejected. A canonical YAML that is hand-editable and PR-reviewable is a core principle. The editor augments the YAML and must not replace or obscure it.
 * **A live, interactive Simulator embedded in the page (pick on the running app).** Rejected for the first cut. It needs a live device per editing session and a streaming pipeline. Picking against the screenshot and element tree that the run already captured is offline, cheap, and deterministic. A live picker can come later.
 

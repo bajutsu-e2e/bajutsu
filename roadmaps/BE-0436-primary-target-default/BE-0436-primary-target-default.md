@@ -52,15 +52,15 @@ cases.
 
 ## Motivation
 
-BE-0428's own validator, `_check_target_requirements`
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own validator, `_check_target_requirements`
 ([`bajutsu/common/scenario/models/scenario/_targets.py:80-143`](../../bajutsu/common/scenario/models/scenario/_targets.py)),
 requires `target` on every step and every `expect` entry once a scenario names two or more targets.
 
-That rule is deliberate. BE-0428's own *Alternatives considered* rules out any implicit source for a
+That rule is deliberate. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own *Alternatives considered* rules out any implicit source for a
 step's destination. A reader would otherwise have to memorize the source.
 
 The rule fits a scenario that keeps switching targets throughout. It fits a scenario less well
-when the scenario follows one target's flow and checks a second target once. BE-0428's own worked
+when the scenario follows one target's flow and checks a second target once. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own worked
 example shows this shape. One `tap` runs against `showcase-app`. A `wait` and a `value` assertion
 then run against `showcase-web` to confirm that the tap landed
 ([`docs/scenarios.md:1193-1206`](../../docs/reference/scenario/README.md)). In that example, naming
@@ -73,7 +73,7 @@ scenario's own shape already settled. The one step that finally turns to `showca
 the reader something new. That step stands out no more clearly among ten identical neighbors than
 among one.
 
-`primaryTarget` answers a narrower question than BE-0428's own validator does. It does not say
+`primaryTarget` answers a narrower question than [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own validator does. It does not say
 *which* target a step runs against. It says *which one goes unstated*.
 
 Once a scenario declares that answer, a step states its own target only where the target differs
@@ -147,7 +147,7 @@ the zero- or one-target case. It stays exactly as correct for a scenario with tw
 below). `Assertion.target` needs no further change: `_check_target` legalizing the omission is the
 whole fix.
 
-A step's own `target` needs one more piece. `_route`'s dispatch and the BE-0082 capability
+A step's own `target` needs one more piece. `_route`'s dispatch and the [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) capability
 preflight both read `step.target` directly, with no such fallback built in.
 
 The tempting fix is to have `_check_step_target` write the resolved name straight back onto
@@ -169,7 +169,7 @@ on the premise that the output mirrors what the author wrote:
 
 `Step` gains `_resolved_target: str | None = PrivateAttr(default=None)` instead, plus a read-only
 `resolved_target` property returning `self.target or self._resolved_target`. This mirrors
-`Scenario`'s own `_source_stem` / `source_stem` (BE-0417,
+`Scenario`'s own `_source_stem` / `source_stem` ([BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming.md),
 [`scenario.py:115-120`](../../bajutsu/common/scenario/models/scenario/scenario.py)), the exact
 precedent for "load-time state that rides along with a validated model without leaking into
 `model_dump()`".
@@ -229,7 +229,7 @@ later. Its docstring already limits the narrowing to top-level entries:
 `target` and the preflight walks into it anyway"
 ([`pipeline.py:1266-1269`](../../bajutsu/common/runner/pipeline.py)).
 
-BE-0428 already lets a nested step name a target different from its enclosing wrapper's target.
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already lets a nested step name a target different from its enclosing wrapper's target.
 Such a nested step is checked against the wrong backend's capabilities today, whenever its target
 differs from the wrapper that carried it into the preflight's filtered list. An author can already
 reach this mismatch by writing it out by hand, independently of this item.
@@ -239,7 +239,7 @@ meaning to. A nested step that merely omits `target` now resolves to the primary
 than forcing its author to notice and name a target.
 
 Closing the top-level-only narrowing in `_steps_for_target` is not this item's job, because the gap
-predates it and BE-0428 never closed it either. The work breakdown below adds a test that reaches
+predates it and [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) never closed it either. The work breakdown below adds a test that reaches
 this exact shape. The test keeps the gap visible rather than silently passing. It also names the
 gap as a known limitation for whichever item takes on `_steps_for_target`'s recursion next.
 
@@ -258,12 +258,12 @@ changes nothing about that block's own `target` field, which resolves the same w
 does: explicit, or defaulted to the primary once a scenario declares one.
 
 A `use:` step and a non-empty `interrupts` list stay rejected outright once a scenario declares two
-or more targets, the same way BE-0428 left them.
+or more targets, the same way [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) left them.
 [`_targets.py:58-67, 128-137`](../../bajutsu/common/scenario/models/scenario/_targets.py) gives the
 reason for each. Expansion discards a `use:` step's own `target`. An `interrupts` entry's
 `condition` has no enclosing step to fix a target for it in the first place.
 
-BE-0428 deferred both as open questions rather than guessing at them. `primaryTarget` answers
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) deferred both as open questions rather than guessing at them. `primaryTarget` answers
 neither one. A future item is still free to decide how a component's own steps should resolve
 `target`, or which target an interrupt's condition should poll.
 
@@ -310,10 +310,10 @@ neither one. A future item is still free to decide how a component's own steps s
 
 | Alternative | Summary | Why not chosen |
 |---|---|---|
-| Positional primary | Treat `targets`' own first entry as the primary, adding no new field at all. | BE-0428's own *Alternatives considered* already rejected this shape for `Step.target` itself, for the same reason it applies here: reordering `targets` would silently change which target every omitted step runs against, with no field anywhere recording that the order carries meaning. This item's own `primaryTarget` still resolves to `targets[0]` (see *Declaring `primaryTarget`*), but as a name the author states and the loader checks against the list — a `targets` edit that moves the intended primary out of first place is a load error naming the mismatch, not a silent change in behavior. |
+| Positional primary | Treat `targets`' own first entry as the primary, adding no new field at all. | [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own *Alternatives considered* already rejected this shape for `Step.target` itself, for the same reason it applies here: reordering `targets` would silently change which target every omitted step runs against, with no field anywhere recording that the order carries meaning. This item's own `primaryTarget` still resolves to `targets[0]` (see *Declaring `primaryTarget`*), but as a name the author states and the loader checks against the list — a `targets` edit that moves the intended primary out of first place is a load error naming the mismatch, not a silent change in behavior. |
 | Thread `primaryTarget` through the runner, allowing any declared target | Instead of constraining `primaryTarget` to `targets[0]`, extend `_lease_set`, `_target_runtimes`, and `_runtime_for`'s evidence-context resolution (`pipeline.py:930-1060`) to read `scenario.primary_target` wherever they hard-code `targets[0]` today. | The more flexible option — an author could pick any declared target as primary regardless of declared order. Rejected for this item: it turns a schema-only change into a runner change touching leasing, crash-recovery lease judging, and evidence-context resolution, for a benefit — choosing a primary independent of declaration order — an author already gets for free by ordering `targets` itself. Left as a follow-up if a real scenario ever needs primary and first-declared to differ. |
 | Mapping-form `targets` | Extend `targets` to accept `{name, primary}` entries (`targets: [{name: showcase-app, primary: true}, {name: showcase-web}]`), instead of a separate field. | `targets` stays a plain `list[str]` everywhere else in the schema — `tags`, `capturePolicy`'s tokens, and every other scenario-level list share that shape. A mapping form doubles the YAML Ain't Markup Language (YAML) for the common case (every entry, not only the primary) and buys nothing a separate `primaryTarget: <name>` does not already say more plainly. |
-| `primaryTarget` required once `targets` holds two or more | Force every multi-target scenario to declare a primary, even one that names `target` on every step and never relies on the omission. | Every multi-target scenario already committed under BE-0428 explicitly names `target` on every step; requiring `primaryTarget` regardless would force an edit to each one for a field it would never use. Optional costs nothing for a scenario indifferent to it — the load-time rule for an unset `primaryTarget` is unchanged from today's. |
+| `primaryTarget` required once `targets` holds two or more | Force every multi-target scenario to declare a primary, even one that names `target` on every step and never relies on the omission. | Every multi-target scenario already committed under [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) explicitly names `target` on every step; requiring `primaryTarget` regardless would force an edit to each one for a field it would never use. Optional costs nothing for a scenario indifferent to it — the load-time rule for an unset `primaryTarget` is unchanged from today's. |
 | Omission only on leaf action steps | Let a plain action step (`tap`, `type`, `wait`, and so on) omit `target`, but keep requiring it explicitly on `expect` entries and on `if` / `forEach` / `web` / `app` wrappers, since those decide or verify which target a check runs against. | The rule this item adds is already one sentence: omitted `target` means `primaryTarget`, everywhere `target` is legal. Splitting it into "omittable here, required there" adds a second rule the reader has to keep straight, for a distinction — leaf step versus wrapper or `expect` — that carries no reason to resolve differently once a scenario has already opted in by declaring a primary. |
 
 ## Progress

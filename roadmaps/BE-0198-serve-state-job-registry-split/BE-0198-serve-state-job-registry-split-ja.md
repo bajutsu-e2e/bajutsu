@@ -33,15 +33,15 @@ dataclass で背負っています。
 1. **run の入出力の場所**：`runs_dir`、`scenarios_dir`、`baselines_dir`、`uploads_dir`、`cwd`、`base_cwd`、`root`。
 2. **差し替え可能なストレージや配信の seam**：`artifacts`、`scenarios`、`baselines`、`secrets`、`executor`、
    `logbus`、`sessions`、`repository` に加え、org ごとのストア生成関数 `org_stores` と `for_org` / `StoreBundle` の
-   仕組み（BE-0015 のマルチテナント対応）。
+   仕組み（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のマルチテナント対応）。
 3. **認証と認可**：`token` / `check_token`、`issue_session` / `valid_session`、OAuth クライアント、
-   `oauth_allowed_users` / `oauth_admins` / `oauth_viewers` の許可リスト（BE-0051、BE-0015 の 7b・7c）。
+   `oauth_allowed_users` / `oauth_admins` / `oauth_viewers` の許可リスト（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の 7b・7c）。
 4. **AI プロバイダ設定**：`provider_settings` と `provider_settings_snapshot` / `set_provider_setting`、
-   サインインの状態を持つ `ant_login_proc` / `ant_login_lock`（BE-0183、BE-0175）。
-5. **監視**：`/metrics` エンドポイント向けの `active_jobs` / `in_flight_by_org`（BE-0169）。
+   サインインの状態を持つ `ant_login_proc` / `ant_login_lock`（[BE-0183](../BE-0183-per-provider-serve-settings/BE-0183-per-provider-serve-settings-ja.md)、[BE-0175](../BE-0175-serve-web-ui-ant-sso-login/BE-0175-serve-web-ui-ant-sso-login-ja.md)）。
+5. **監視**：`/metrics` エンドポイント向けの `active_jobs` / `in_flight_by_org`（[BE-0169](../BE-0169-serve-metrics-observability/BE-0169-serve-metrics-observability-ja.md)）。
 6. **ジョブレジストリ**：`jobs`、`_seq`、`_lock` と、メソッド `_register` / `register` / `try_register`。後者は、
-   各ジョブに id を採番し、全体、ユーザーごと、org ごとの同時実行数の上限を適用します（BE-0051、BE-0015 の 7c-3、
-   BE-0016 の Tier B）。
+   各ジョブに id を採番し、全体、ユーザーごと、org ごとの同時実行数の上限を適用します（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の 7c-3、
+   [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の Tier B）。
 
 6 番目のまとまりが、最も切り離しやすい部分です。`jobs` / `_seq` / `_lock` に触れるのは、登録と集計のメソッド
 （`_register`、`register`、`try_register`、`active_jobs`、`in_flight_by_org`）だけです。これらのメソッドは、
@@ -67,7 +67,7 @@ dataclass で背負っています。
 規模は M です。切り出し自体はほぼ機械的で、5 つのメソッドと 3 つのフィールドを新しいクラスへ移し、あとは委譲する
 だけです。ただし、広く参照される型に触れるので、`ServeState` の公開面は保たなければなりません。`serve` は意図して
 決定的なゲートの外に置かれており（`run` の判定ではなく Tier‑2 のツールです）、プライムディレクティブには抵触
-しません。得られるのは、複数の BE 項目（BE-0051、BE-0015、BE-0016）が 1 つの dataclass に積み上げてきた、希少な
+しません。得られるのは、複数の BE 項目（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)）が 1 つの dataclass に積み上げてきた、希少な
 デバイスをめぐる同時実行のロジックが、その不変条件をまさに名指しして所有する型に、ようやく収まることです。
 
 ## 詳細設計
@@ -157,7 +157,7 @@ id は引き続き単調増加の連番から採番され、同時実行数の�
   とアトミックな上限判定）
 - `bajutsu/serve/jobs.py:364`〜`386`（`provider_settings_snapshot` / `set_provider_setting` /
   `active_jobs` / `in_flight_by_org`。`_lock` を使うそのほかの箇所）
-- 同時実行数の上限を導入した BE-0051（全体・共有トークン）、BE-0015（7c-3 のユーザーごと）、BE-0016
+- 同時実行数の上限を導入した [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)（全体・共有トークン）、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)（7c-3 のユーザーごと）、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)
   （Tier B の org ごと）
-- 同じトピックの姉妹分解：BE-0143（run コマンドの分解）、BE-0172（run ループのステップ分解）、BE-0092
+- 同じトピックの姉妹分解：[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md)（run コマンドの分解）、[BE-0172](../BE-0172-run-loop-step-decomposition/BE-0172-run-loop-step-decomposition-ja.md)（run ループのステップ分解）、[BE-0092](../BE-0092-crawl-coordinator-extraction/BE-0092-crawl-coordinator-extraction-ja.md)
   （crawl coordinator の抽出）

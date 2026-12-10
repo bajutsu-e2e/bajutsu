@@ -232,7 +232,7 @@ A broadcast reaches the receiver while the app's process runs, and at no other t
 a push to an app that is not running; Android cannot through this route. bajutsu stops waiting for
 the receiver after ten seconds and fails the step.
 
-## Network capture (BE-0283)
+## Network capture ([BE-0283](../roadmaps/BE-0283-android-network-capture/BE-0283-android-network-capture.md))
 
 `request` / `requestSequence` assertions observe traffic through the same in-process collector model
 as iOS. When bajutsu runs a scenario with network capture, it does three things:

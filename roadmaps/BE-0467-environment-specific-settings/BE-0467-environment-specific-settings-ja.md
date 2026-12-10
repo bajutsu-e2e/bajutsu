@@ -37,23 +37,23 @@ iOS Simulator、実機の iPhone、WebDriver エンドポイントの向こう�
 |---|---|---|---|---|---|
 | `run.erase` | 適用 | 起動時に例外 | 起動時に例外 | 適用 | 無視 |
 | `app.path` のインストール、`app.reinstall` | 適用 | 起動時に例外 | 無視 | 適用 | 無視 |
-| `permissions` | 適用 | preflight で失敗（BE-0082） | preflight で失敗（BE-0082） | 適用 | preflight で失敗（BE-0082） |
+| `permissions` | 適用 | preflight で失敗（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)） | preflight で失敗（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)） | 適用 | preflight で失敗（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)） |
 | `runsOn.ios.seedPhotos` | 適用 | 未到達 | 未到達 | 設定不可 | 設定不可 |
 | `runsOn.ios.locale` | 適用 | アプリへの受け渡しのみ | 起動時に例外 | 設定不可 | 設定不可 |
 | `app.launch.env`、`args`、`deeplink` | 適用 | 適用 | 起動時に例外 | 適用 | 無視 |
 
 根拠は `bajutsu/common/platform_lifecycle/environments/` 配下の `xcuitest_environment.py:352-372`、`xcuitest_live.py:73-125`、`android_environment.py:186-243`、`web.py:40-61` です。
-「設定不可」は、iOS 専用のフィールドであることを表します。このフィールドは、読み込み時に Android や web のブロックへは書けません（BE-0452）。プラットフォームごとの書き分けであり、欠落ではありません。
+「設定不可」は、iOS 専用のフィールドであることを表します。このフィールドは、読み込み時に Android や web のブロックへは書けません（[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。プラットフォームごとの書き分けであり、欠落ではありません。
 この混在から、次の 3 つの負担が生じています。
 
 - **黙って無視すると、壊れた前提条件が隠れます。** ライブ WebDriver のルートではターゲットの `app.path` が使われません。そのため run は、直前にビルドしたものではなく、デバイスにすでに入っているビルドを操作します。web では `app.launch.env` がページに届きません。結果は緑でも、シナリオは別のものを検査しています。
-- **例外が遅れて表に出ます。** 例外が出るのは、デバイスを借りてアプリを起動する直前です。BE-0082 の capability preflight が扱うのは `permissions` だけで、`erase` やインストールは対象外です。
+- **例外が遅れて表に出ます。** 例外が出るのは、デバイスを借りてアプリを起動する直前です。[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の capability preflight が扱うのは `permissions` だけで、`erase` やインストールは対象外です。
 - **振り分けの前に何も検査しません。** `bajutsu lint` は設定を読まないため、ターゲットを見ません。serve はジョブを platform、host、environment、machine のトークンで振り分けます（`serve/capabilities.py:94-178`）。どのトークンも、ステップの capability や設定を表しません。そのため、`setLocation` を含むジョブが実機の iPhone を操作する worker に届き、そこで失敗することがあります。
 
-BE-0457 は、実機で*ステップ*を飛ばす修飾子 `skipOnRealDevice` を提案していました。
+[BE-0457](../BE-0457-real-device-step-lint/BE-0457-real-device-step-lint-ja.md) は、実機で*ステップ*を飛ばす修飾子 `skipOnRealDevice` を提案していました。
 しかしステップを飛ばすと、同じシナリオの結果が実行した場所によって変わります。
 実機では検査が減ったから合格する、ということが起き、結果を読む人を混乱させます。
-この項目は BE-0457 を置き換え、BE-0457 は却下とします。
+この項目は [BE-0457](../BE-0457-real-device-step-lint/BE-0457-real-device-step-lint-ja.md) を置き換え、[BE-0457](../BE-0457-real-device-step-lint/BE-0457-real-device-step-lint-ja.md) は却下とします。
 
 この項目が入ると、変化は 1 つのコマンドで確かめられます。
 `bajutsu lint --config <file> --target <実機>` は、ターゲットが扱えないステップと設定を列挙して終了コード 1 で終わります。この時点でデバイスは借りません。
@@ -93,7 +93,7 @@ web の run は毎回新しいブラウザコンテキストで始まるため�
 ルートは、`capabilities_for_run`（`bajutsu/common/backends.py:270`）がすでに解決しているものと同じです。アクチュエータ、ターゲットの `runsOn.kind`、WebDriver エンドポイントで決まります。
 関数 `settings_support(actuator, eff, udid_spec)` が、そのルートの対応表を返します。
 権限はステップより前に適用する設定なので、その行を `capability_preflight._REQUIREMENTS` からこちらへ移します。
-サービスごとの capability トークンは引き続きルートの対応を表し、BE-0082 のステップの検査は `permissions` を判定しなくなります。
+サービスごとの capability トークンは引き続きルートの対応を表し、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のステップの検査は `permissions` を判定しなくなります。
 そのため、`permissions.<service>` の無視の宣言は 1 つの検査だけで扱われます。
 `erase_precondition_supported`（`backends.py:326`）は、同じ表の参照に置き換えます。
 
@@ -129,7 +129,7 @@ targets:
 
 ### run
 
-実行の preflight（`bajutsu/common/runner/pipeline.py` の `_preflight_targets` と単一ターゲットの経路）に、BE-0082 のステップの検査と並べて検査を 1 つ加えます。
+実行の preflight（`bajutsu/common/runner/pipeline.py` の `_preflight_targets` と単一ターゲットの経路）に、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のステップの検査と並べて検査を 1 つ加えます。
 ターゲットごとに、シナリオが有効にする設定を解決し、そのターゲットの対応表で引きます。
 
 - `supported` か `satisfied`：指摘しません。
@@ -145,7 +145,7 @@ targets:
 - JUnit は `bajutsu.ignoredSettings` プロパティに記録します。
 - Common Test Report Format（CTRF）は、テストの `extra` に入れます。
 
-ステップの扱いは現状のままです。BE-0082 の preflight は、ターゲットが実行できないステップを含むシナリオを失敗させます。
+ステップの扱いは現状のままです。[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の preflight は、ターゲットが実行できないステップを含むシナリオを失敗させます。
 この項目は、ステップに修飾子を追加しません。
 
 ### lint
@@ -157,7 +157,7 @@ targets:
 - 宣言していないシナリオは、指定されたターゲットを使います。そうしたシナリオで `--target` を付けずに `--config` だけを渡すと、終了コード 2 で終わります。フラグの付け忘れで指摘が隠れないようにするためです。
 
 続いて lint は、展開後のシナリオをターゲットごとに 2 通りの方法で検査します。
-1 つは、そのターゲットへ振り分けられたステップに対する BE-0082 のステップの検査で、もう 1 つは上の設定の検査です。
+1 つは、そのターゲットへ振り分けられたステップに対する [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のステップの検査で、もう 1 つは上の設定の検査です。
 あわせて、現状は run だけが呼ぶ `check_preconditions`（`bajutsu/common/config/preconditions.py:230`）も実行します。
 各指摘は場所を示し、コンポーネントの中の指摘は、それを取り込んだ `use:` の行に表示します。
 `--config` がない場合、lint は現状と同じに振る舞います。
@@ -168,7 +168,7 @@ serve のエディタの lint（`bajutsu/serve/operations/lint.py`）は、エ�
 
 ### 振り分け
 
-serve はジョブを capability のトークンで振り分けます（BE-0166）。
+serve はジョブを capability のトークンで振り分けます（[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md)）。
 `can_serve`（`serve/capabilities.py:178`）は、ジョブが必要とするトークンをすべて掲げる worker にジョブを渡します。
 この項目は、トークンを 2 種類加えます。
 
@@ -184,12 +184,12 @@ worker は、駆動できるルートごとに集合を 1 つ掲げます。
 2 つのルートの集合の共通部分を取ると、Simulator の `setLocation` が消えてしまいます。
 
 `required_capabilities` は、展開後のシナリオとターゲット設定からジョブのトークンを導きます。
-`worker_capabilities`（`bajutsu/serve/capabilities.py:195`）は、worker のトークンを `worker.yaml` の環境とドライバ（BE-0450）から導きます。
+`worker_capabilities`（`bajutsu/serve/capabilities.py:195`）は、worker のトークンを `worker.yaml` の環境とドライバ（[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md)）から導きます。
 導くときは、同じ対応表と `capabilities_for_run` を通します。
 そのため、`local` の iOS worker は Simulator の集合を掲げ、`worker.yaml` に実機があれば実機のルートの集合も掲げます。
 `appium` の worker はライブのルートの集合を掲げ、そこには `cap:ios-live:deviceControl.setLocation` が含まれません。
 
-生きているどの worker も掲げないトークンを必要とするジョブは、キューに残り、`bajutsu_unroutable_jobs`（BE-0166）に数えられます。そのため、コールドスタート中や worker の再起動中に投入しても拒否されません。
+生きているどの worker も掲げないトークンを必要とするジョブは、キューに残り、`bajutsu_unroutable_jobs`（[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md)）に数えられます。そのため、コールドスタート中や worker の再起動中に投入しても拒否されません。
 投入時点で失敗するのは、ジョブのルートを駆動する worker が生きているのに、そのどれもジョブが必要とするトークンをすべては掲げていない場合だけです。
 失敗には、足りないトークンと、それを必要とするステップや設定を列挙します。
 worker の環境は登録から受け取りまでの間に変わりうるため、worker はジョブを受け取ったとき、デバイスを借りる前に同じ検査をもう一度行います。
@@ -199,7 +199,7 @@ worker の環境は登録から受け取りまでの間に変わりうるため�
 
 この項目より前の worker は、`cap:` や `setting:` のトークンを掲げません。
 サーバーはそうした worker を現状のトークンだけで照合し、扱えるものとして数えます。そのため、更新の途中でキューが止まることはありません。
-その worker はこの項目より前のコードで動きます。現状の BE-0082 のステップの preflight と起動時の例外は持ちますが、この項目の設定の検査は持ちません。そのため、更新するまでは黙って無視する処理が残ります。
+その worker はこの項目より前のコードで動きます。現状の [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のステップの preflight と起動時の例外は持ちますが、この項目の設定の検査は持ちません。そのため、更新するまでは黙って無視する処理が残ります。
 この項目は、移行期間中のこの残る欠落を受け入れたうえで、見える形にします。サーバーは、検査を持たない worker が実行したことをジョブに記録し、レポートにもその旨を表示します。
 
 ### 証跡の種類
@@ -216,13 +216,13 @@ worker の環境は登録から受け取りまでの間に変わりうるため�
 
 - **Android のエミュレータと実機の区別。** Android のターゲット設定には両者を区別するフィールドがないため、同じ対応表を共有します。後続の項目がフィールドを追加すれば、行を分けられます。
 - **実機向けの代替の分岐。** 別の環境で別のステップを実行するには `if` の拡張が必要です。その拡張はシナリオが実行するステップを変えるため、この項目の方針に反します。
-- **ライブ WebDriver の配線。** この項目がライブのルートに与える行は、`xcuitest_live.py` が現状で配線しているものを反映します。配線を増やすのは BE-0238 の作業で、配線するたびにその行が `supported` に変わります。
+- **ライブ WebDriver の配線。** この項目がライブのルートに与える行は、`xcuitest_live.py` が現状で配線しているものを反映します。配線を増やすのは [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) の作業で、配線するたびにその行が `supported` に変わります。
 
 ## 検討した代替案
 
 | 代替案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| 環境ごとにステップを飛ばす（BE-0457） | ステップ修飾子 `skipOnRealDevice` / `skipIfUnsupported` | 同じシナリオの結果が実行した場所によって変わります。検査が減ったことで合格してしまいます |
+| 環境ごとにステップを飛ばす（[BE-0457](../BE-0457-real-device-step-lint/BE-0457-real-device-step-lint-ja.md)） | ステップ修飾子 `skipOnRealDevice` / `skipIfUnsupported` | 同じシナリオの結果が実行した場所によって変わります。検査が減ったことで合格してしまいます |
 | シナリオに無視の宣言を書く | シナリオファイルの設定の隣に理由を書きます | シナリオが環境に依存するようになり、作者が見たこともない環境について判断することになります |
 | `worker.yaml` に無視の宣言を書く | 各 worker が無視してよい設定を述べます | 同じターゲットの振る舞いが worker ごとに変わり、worker を持たない lint では判定を知りえません |
 | 失敗させず警告にとどめる | 未対応の設定を報告して実行を続けます | 警告は判定を変えないため、黙って壊れた前提条件が合格し続けます |
@@ -249,13 +249,13 @@ worker 単位の宣言は、1 つのターゲットを本当に異なる環境�
 
 ログ：
 
-- [#2249](https://github.com/bajutsu-e2e/bajutsu/pull/2249) — 単位 1〜3。`bajutsu/common/capability/settings_support.py` を追加しました。ルートごとの表、検査、起動時の歯止めを持ちます。`permissions` の行を BE-0082 のステップの検査から移し、`erase_precondition_supported` を表の参照に置き換えました。`RunPolicy` に `run.ignoredSettings` を加え、`defaults` では書けないようにしました。
+- [#2249](https://github.com/bajutsu-e2e/bajutsu/pull/2249) — 単位 1〜3。`bajutsu/common/capability/settings_support.py` を追加しました。ルートごとの表、検査、起動時の歯止めを持ちます。`permissions` の行を [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のステップの検査から移し、`erase_precondition_supported` を表の参照に置き換えました。`RunPolicy` に `run.ignoredSettings` を加え、`defaults` では書けないようにしました。
 
   実行の preflight は、lease の前に各ターゲットの設定を検査します。iOS Simulator、実機、ライブ WebDriver、Android、Web の起動処理は、独自の条件分岐の代わりに表を読みます。デバイスグループのメンバーも同じです。`docs/configuration.md` とその日本語版に `run.ignoredSettings` を記載しました。
 
   設計の記述から外れた点が 5 つあります。
   - Android の `launchArgs` は `unsupported` としました。Android には `app.launch.args` がなく、`am start` も引数を受け取らないためです。
-  - シナリオの `app.launch` の値は、そのフィールドを持つプラットフォームのターゲットでだけ有効とみなします。BE-0452 の扱いに合わせたもので、iOS と Web を組み合わせたシナリオの deeplink で Web ターゲットが失敗することはありません。
+  - シナリオの `app.launch` の値は、そのフィールドを持つプラットフォームのターゲットでだけ有効とみなします。[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) の扱いに合わせたもので、iOS と Web を組み合わせたシナリオの deeplink で Web ターゲットが失敗することはありません。
   - 実機の `locale` は起動引数としてアプリへ届くので `supported` としました。
   - ライブのルートは `extra_env` の拒否を表の外に残しました。この値は設定ではなく、Bajutsu 自身が注入するものだからです。同じ理由で、実行時に Bajutsu が起動環境へ書き込む `BAJUTSU_*` のキー（`BAJUTSU_MOCKS` など）も `launchEnv` の設定とはみなしません。ライブのルートは、これらのキーを起動時に引き続き拒否します。
   - Web ターゲット自身の `app.launch.env` も有効とみなしません。スキーマ上、この値は Playwright のコード生成のためのものだからです。一方、シナリオ側の値は有効とみなします。そのため showcase の `web` ターゲットは、`cross_platform_app_web.yaml` のために `launchEnv` の無視を宣言しました。
@@ -278,7 +278,7 @@ worker 単位の宣言は、1 つのターゲットを本当に異なる環境�
 
   fake ドライバの環境は何も記録しないので、fake ドライバは 3 種のどれも宣言しません。ルートごとの表を `docs/evidence.md` と `docs/drivers.md`、およびその日本語版に記載しました。
 
-- [#2260](https://github.com/bajutsu-e2e/bajutsu/pull/2260) — 単位 6〜10。`bajutsu lint --config <file> --target <name>` は、各シナリオのターゲットを `run` と同じ方法で解決します。そのうえで、lifecycle hooks を畳み込んだ展開後のシナリオに対し、ターゲットごとに BE-0082 のステップの検査、設定の検査、`check_preconditions` を行います（`bajutsu/common/target_lint.py`）。両者で共有できるよう、`steps_for_target` をパイプラインから `capability_preflight` へ移しました。ステップの指摘には書いた行が付き、component が展開したステップでは `use:` の行が付きます。
+- [#2260](https://github.com/bajutsu-e2e/bajutsu/pull/2260) — 単位 6〜10。`bajutsu lint --config <file> --target <name>` は、各シナリオのターゲットを `run` と同じ方法で解決します。そのうえで、lifecycle hooks を畳み込んだ展開後のシナリオに対し、ターゲットごとに [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のステップの検査、設定の検査、`check_preconditions` を行います（`bajutsu/common/target_lint.py`）。両者で共有できるよう、`steps_for_target` をパイプラインから `capability_preflight` へ移しました。ステップの指摘には書いた行が付き、component が展開したステップでは `use:` の行が付きます。
 
   serve のエディタは、選択中のターゲットとシナリオのパスを `/api/lint` に送ります。サーバーはバインド済みの config に対して同じ指摘を加えます。各シナリオの scope は、ファイル参照を解決するディレクトリを返すようになりました。
 

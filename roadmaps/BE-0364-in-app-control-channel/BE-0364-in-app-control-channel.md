@@ -16,13 +16,13 @@
 ## Introduction
 
 > **Rejected — superseded by [BE-0365](../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md).**
-> BE-0365 proposes the same channel in the same place, with the same boundaries: a command queue
+> [BE-0365](../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md) proposes the same channel in the same place, with the same boundaries: a command queue
 > behind the collector's idle `GET`, the app polling it, and a condition wait on the completion
 > report. The two items were written in parallel and reached `main` as separate proposals. This
-> item is therefore rejected rather than deferred. Nothing here waits on a blocker, and BE-0365
+> item is therefore rejected rather than deferred. Nothing here waits on a blocker, and [BE-0365](../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md)
 > leaves nothing for it to propose.
 >
-> Two points this item argued more precisely are folded into BE-0365's work breakdown:
+> Two points this item argued more precisely are folded into [BE-0365](../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md)'s work breakdown:
 >
 > - The completion endpoint is matched ahead of `do_POST`'s catch-all, so a completion report never
 >   enters the exchanges a `request` assertion reads.

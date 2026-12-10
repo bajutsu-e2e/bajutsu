@@ -119,7 +119,7 @@ human or agent, per this project's working agreement.
   `propose-and-build` guidance into the tutorial, so the guidance does not sit stranded in the reference page.
 - **Write the tutorial from a hypothetical idea instead of reusing real, merged BE items as the
   worked example.** Rejected. A hypothetical example cannot show a reader the real proposal file, the
-  real PR, or the real `Progress` log. Reusing an already-merged item (like BE-0214) gives the reader
+  real PR, or the real `Progress` log. Reusing an already-merged item (like [BE-0214](../BE-0214-web-only-beginner-tutorial/BE-0214-web-only-beginner-tutorial.md)) gives the reader
   something to click through and verify. A first-timer needs that before trusting the shape of their
   own first proposal.
 

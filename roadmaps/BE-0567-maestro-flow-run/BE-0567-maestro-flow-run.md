@@ -211,7 +211,7 @@ Log:
   - **`waitForAnimationToEnd`** maps to `settled`, not `renderSettled`: Maestro proceeds on timeout,
     and `renderSettled` would fail.
   - **`env`** is substituted during translation, since a scenario has no file-level constants.
-  - **`repeat` with `while`** is refused, as BE-0566 has not landed.
+  - **`repeat` with `while`** is refused, as [BE-0566](../BE-0566-bounded-while-step/BE-0566-bounded-while-step.md) has not landed.
   - **Handover to the runner.** The runner loads the translated YAML under the flow file's own path,
     so baselines and refs resolve beside the flow.
   - **Web corpus.** The Playwright flows run in the required `E2E (web)` check. `make check` runs no

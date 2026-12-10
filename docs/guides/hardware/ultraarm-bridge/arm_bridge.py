@@ -30,6 +30,7 @@ from typing import Any, Protocol
 LIMITS = {"x": (-360.0, 365.55), "y": (-365.55, 365.55), "z": (-140.0, 130.0)}
 SPEED_RANGE = (1, 200)  # mm/s
 DEFAULT_SPEED = 50
+STOP_LINE = b"M15\r"  # the arm's jog-stop line, as the SDK sends it
 
 
 class ArmError(Exception):
@@ -63,9 +64,16 @@ class Arm(Protocol):
 class SdkArm:
     """The real arm, through `pymycobot.ultraArmP340`.
 
-    The SDK has no timeout: a silent arm leaves its call waiting for ever. Each call therefore runs
-    on one worker thread under a deadline. A call that misses the deadline answers 504 and stays
-    blocked, so every later call also answers 504 until the bridge restarts.
+    The SDK has no timeout: a silent arm leaves its call waiting for ever, and the call keeps the
+    SDK's own lock. Each call therefore runs on one worker thread under a deadline. A call that
+    misses the deadline answers 504 and stays blocked, so every later call also answers 504 until
+    the bridge restarts.
+
+    `stop` is the exception. It writes the stop line straight to the SDK's serial port, past the
+    SDK and its lock, so it still reaches the arm while another call is stuck. The write then
+    shares the port with that call: overlapping its read is harmless, but overlapping a command
+    the SDK is still writing can interleave the two lines on the wire. That is the price of
+    keeping the one endpoint that halts the arm open.
     """
 
     def __init__(self, port: str, timeout: float = 5.0, home_timeout: float = 60.0) -> None:
@@ -109,8 +117,20 @@ class SdkArm:
         return [float(v) for v in coords[:3]] if coords else None
 
     def stop(self) -> None:
-        """Stop a jog in progress (SDK `set_jog_stop`)."""
-        self._call(self._arm.set_jog_stop, timeout=self._timeout)
+        """Stop a jog in progress: write `M15` to the SDK's port, else call `set_jog_stop`."""
+        port = getattr(self._arm, "_serial_port", None)
+        if port is None:
+            sys.stderr.write(
+                "stop: the SDK exposes no _serial_port; falling back to set_jog_stop, "
+                "which blocks behind a stuck call\n"
+            )
+            self._call(self._arm.set_jog_stop, timeout=self._timeout)
+            return
+        try:
+            port.write(STOP_LINE)
+            port.flush()
+        except OSError as exc:  # pyserial's SerialException is an OSError
+            raise ArmError(f"the stop line did not reach the port: {exc}") from exc
 
 
 class FakeArm:

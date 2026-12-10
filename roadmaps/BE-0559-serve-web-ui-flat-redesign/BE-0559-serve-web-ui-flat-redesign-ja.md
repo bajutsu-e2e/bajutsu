@@ -80,7 +80,7 @@
 
 2段目はグローバルメニューです。左に Evidence、Run、Authoring、Insights、Trash を並べ、表示中の画面の名前の下に線を引きます。右端には、Settings、Admin、外観メニューを置きます。現状で現れていないセレクタは、同じ条件のもとで現れないままです。
 
-サイドバーは、画面そのものではなく、表示中の画面の構成要素を並べます。Evidence は Runs と Crawls を、Run は3つのモードを並べます。Insights は、BE-0556 が出荷したとおり、画面の中に自前のリストを保ちます。
+サイドバーは、画面そのものではなく、表示中の画面の構成要素を並べます。Evidence は Runs と Crawls を、Run は3つのモードを並べます。Insights は、[BE-0556](../BE-0556-serve-web-ui-settings-admin-screens/BE-0556-serve-web-ui-settings-admin-screens-ja.md) が出荷したとおり、画面の中に自前のリストを保ちます。
 
 | メニューの項目 | サイドバーに並ぶ構成要素 | テスト ID |
 |---|---|---|
@@ -106,7 +106,7 @@
 
 ### 部品
 
-`.bj-*` のカタログは、BE-0556 のリストと詳細の部品を含め、項目と状態を保ちます。この項目は、見た目を作り替え、2つの項目を加えます。
+`.bj-*` のカタログは、[BE-0556](../BE-0556-serve-web-ui-settings-admin-screens/BE-0556-serve-web-ui-settings-admin-screens-ja.md) のリストと詳細の部品を含め、項目と状態を保ちます。この項目は、見た目を作り替え、2つの項目を加えます。
 
 | 部品 | 見た目 |
 |---|---|
@@ -204,15 +204,15 @@ Design のリファレンスページは、削除するルートが返してい�
 - [x] 単位7。レポートのページ：`report.css` と単独ページのテンプレートを新しいトークンに向ける。
 - [x] 単位8。dogfood：外観メニューとサイドバーのシナリオを足す。`demos/serve-ui/` の全体を実行する。
 - [x] 単位9。ドキュメント：`docs/web-ui.md`、`docs/cli.md`、`docs/architecture.md`、そのミラーを更新する。
-- [x] 単位9b。ドキュメント：`main` で ID が割り当てられたあと、BE-0191 に `Superseded by` の行を、BE-0553 に対応する `Related` の注記を足す。
+- [x] 単位9b。ドキュメント：`main` で ID が割り当てられたあと、[BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md) に `Superseded by` の行を、[BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) に対応する `Related` の注記を足す。
 
 作業の記録は次のとおりです。
 
 実装 PR [#2749](https://github.com/bajutsu-e2e/bajutsu/pull/2749)：単位 1〜9 を、この提案と同じ 1 つの変更で実装しました。トークンは `serve.tokens.css` へ移り、ダークとライトの 2 つのブロックを持ちます。テーマのパッケージ、テーマエディタ、`--themes`、テーマの 2 つのルートは削除しました。読み取り専用のトークン一覧は `GET /api/design-tokens` が返します。トップバー、サイドバー、外観メニューが、ヘッダのタブとテーマのピッカーに代わりました。テストとして、コントラストの検査、`serve.css` のリテラルの走査、レポートの配色の比較を足しました。dogfood には `appearance.yaml` と `sidebar.yaml` を加えました。
 
-単位 9b は ID の割り当てを待ちます。仮の ID は、この項目のディレクトリの中にしか書けません。BE-0191 と BE-0553 からこの項目へのリンクは、マージで ID が決まってから足します。
+単位 9b は ID の割り当てを待ちます。仮の ID は、この項目のディレクトリの中にしか書けません。[BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md) と [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) からこの項目へのリンクは、マージで ID が決まってから足します。
 
-単位 9b、完了：BE-0559 の ID が割り当てられました。BE-0191 に `Superseded by` の行を足し、この項目を指すようにしました。この項目が BE-0191 の作ったテーマシステムを削除するためです。BE-0553 に対応する `Related` の行を足し、この項目を指すようにしました。この項目が BE-0553 の作ったデザインシステムの見た目を作り替えるためです。
+単位 9b、完了：BE-0559 の ID が割り当てられました。[BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md) に `Superseded by` の行を足し、この項目を指すようにしました。この項目が [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md) の作ったテーマシステムを削除するためです。[BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) に対応する `Related` の行を足し、この項目を指すようにしました。この項目が [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) の作ったデザインシステムの見た目を作り替えるためです。
 
 レビューで枠組みを変更しました。トップバーは 2 段になりました。2 段目がグローバルメニューで、左に 5 つの画面、右に Settings、Admin、外観メニューが並びます。サイドバーは文脈に応じて変わります。Evidence では Runs と Crawls を、Run では 3 つのモードを並べ、それ以外の画面には出ません。開閉ボタン、レール、ドロワーはありません。タブを選べば画面を離れるので、Back バーはなくなりました。証跡のフィルタはポップオーバーに移りました。設計の本文は、この変更のあとの形に書き直しました。
 

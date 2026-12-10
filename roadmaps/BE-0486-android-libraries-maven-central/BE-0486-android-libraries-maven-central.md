@@ -108,7 +108,7 @@ unsigned. Android libraries on Maven Central commonly publish with it today.
 
 ### Versions and tags
 
-Each library carries an independent version. BE-0405 split `IdentifierTool` out of `BajutsuAndroid`
+Each library carries an independent version. [BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool.md) split `IdentifierTool` out of `BajutsuAndroid`
 so that the two never share a release, and a single version would undo that split at the packaging
 step.
 
@@ -226,7 +226,7 @@ token later then follows the same page.
 | GitHub Packages | GitHub Packages requires a personal access token to resolve even a public package. Every consumer, including every CI job that builds an app, would have to provision one. |
 | AAR files attached to GitHub Releases alone | A downloaded AAR carries no POM, so Gradle resolves none of its dependencies, such as `androidx.core`. Nothing tells a consumer that a newer version exists. This item still attaches the AAR to each GitHub Release, for a reader who wants the file by itself. |
 | A groupId under an owned domain, such as `dev.bajutsu` (domain `bajutsu.dev`) or `dev.bajutsu-e2e` (domain `bajutsu-e2e.dev`) | Either keeps the hosting provider's name out of the coordinates, and `dev.bajutsu` matches the Kotlin packages exactly. But the domain must be bought, renewed every year, and never allowed to lapse, since a lapsed domain could pass to a third party. Bajutsu has no plan to own a domain. If it ever does, moving to that namespace changes every consumer's coordinates. |
-| One shared version and one tag for both libraries | One workflow path and one tag per release. But a fix to one library would bump the other's version with no change behind it, and BE-0405 split the two libraries so that each releases on its own schedule. |
+| One shared version and one tag for both libraries | One workflow path and one tag per release. But a fix to one library would bump the other's version with no change behind it, and [BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool.md) split the two libraries so that each releases on its own schedule. |
 | Apply the publishing plugin inside each library's own `build.gradle.kts` | Every build that includes the library by path would then have to declare the plugin's version too. The showcase and `IdentifierTool/sample` would need edits unrelated to their purpose. Configuring the plugin from `android-libraries/` keeps those builds untouched. |
 
 ## Progress

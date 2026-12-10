@@ -44,7 +44,7 @@
 - 再実行のたびに、macOS ランナーの従量課金枠を消費します。このジョブは、ジェスチャに到達する前に、アプリをビルドして Simulator を起動するからです。
 - `actual='idle'` というメッセージは、調査者を誤った場所に向かわせます。ピンチという操作が壊れているかのように読めますが、実際に起きたのは、runner がジェスチャを取りこぼしたことです。
 
-既存のリトライの継ぎ目（[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)）は、この状況を扱いません。もともと扱う設計でもありません。BE-0207 の継ぎ目は、1 回のチャネル呼び出しの中で起きる、*一時的な*ブレを吸収します。対象となる要求を計 3 回まで試行し、試行の間は 0.5 秒の指数バックオフを取ります。予算全体は、およそ 1.5 秒で尽きます。30 秒間いなくなった runner は、この予算を何倍も超えます。
+既存のリトライの継ぎ目（[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)）は、この状況を扱いません。もともと扱う設計でもありません。[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の継ぎ目は、1 回のチャネル呼び出しの中で起きる、*一時的な*ブレを吸収します。対象となる要求を計 3 回まで試行し、試行の間は 0.5 秒の指数バックオフを取ります。予算全体は、およそ 1.5 秒で尽きます。30 秒間いなくなった runner は、この予算を何倍も超えます。
 
 この継ぎ目は、書き込みに対して意図的に保守的でもあります。すでに届いた副作用のある要求は、再送しません。届いたかもしれないピンチを再送すると、二重に操作してしまうおそれがあるからです。したがって、予算を大きくしても、継ぎ目だけでは取りこぼしたジェスチャを覆い隠せません。実行途中のクラッシュからの回復は、1 秒未満のブレをならすのとは別の問題です。専用の仕組みが必要です。
 
@@ -132,7 +132,7 @@ runner はタップ時に、記録した位置パスから live な `XCUIElement
 
 ログ：
 
-- [#1200](https://github.com/bajutsu-e2e/bajutsu/pull/1200) — Unit 3・4: BE-0207 のリトライの上に、`XcuitestRunnerCrashError` と `_with_crash_recovery` の継ぎ目を追加します。
+- [#1200](https://github.com/bajutsu-e2e/bajutsu/pull/1200) — Unit 3・4: [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) のリトライの上に、`XcuitestRunnerCrashError` と `_with_crash_recovery` の継ぎ目を追加します。
   - 実行途中のクラッシュでは、runner の復帰を待ちます。その後、冪等な読み取り、あるいは runner に届かなかった書き込みを再送します。
   - 届いた書き込みは、専用のクラッシュ診断ではっきり失敗します。
   - クラッシュと回復は、すべて記録します。

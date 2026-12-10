@@ -112,7 +112,7 @@ showcase アプリが表示するタイトルを検証します。parity の表�
 
 `${vars.*}` や `${secrets.*}` のトークンは、読み込み後にペイロードを大きくします。
 実行時には置換後のステップを検証し直します。
-そのため、`bajutsu/common/orchestrator/substitution.py` の `_interp_step` は `eval` の先例（BE-0472）に従います。
+そのため、`bajutsu/common/orchestrator/substitution.py` の `_interp_step` は `eval` の先例（[BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md)）に従います。
 `eval` では、置換後ではなく書かれたままの `eval` を `Step.model_validate` に渡します。
 `ValidationError` は、置換後の文字列（秘密を含みうる）を `input_value=` に含めるからです。
 
@@ -248,7 +248,7 @@ showcase のアプリはすでにこの権限を宣言しています。作業�
   `bajutsu/` と `tests/` にある `adb.Env(serial, run=…)` の呼び出し箇所は、どれも変わりません。
   `push_run` を渡し忘れて本物のデバイスに届く箇所もありません。
   タイムアウトのエラーは、上限つきの実行関数の下で `subprocess.run` を差し替えるユニットテストが確かめます。
-- クリップボード（BE-0233）と位置情報（BE-0481）のブロードキャストは、上限のない `real_run` のままです。
+- クリップボード（[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)）と位置情報（[BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md)）のブロードキャストは、上限のない `real_run` のままです。
   エラーの形も `device_error()` のままです。上限が要るのはプッシュだけです。プッシュのレシーバはアプリのハンドラを呼びます。
   ハンドラは任意のアプリのコードを実行するので、途中で止まるおそれがあります。
   ほかの 2 つのレシーバは、すぐに応答するライブラリのコードだけを実行します。
@@ -303,7 +303,7 @@ Android のデバイス制御 `android_device_control` は、`bajutsu/common/pla
 （`orchestrator/types/device_control.py`）。import するのは `backend_cli` でも `devices.errors` でもありません。
 基底の `DeviceError` をそこで捕まえると、iOS が変わります。
 `simctl` によるプッシュのエラーがすべて、ステップの失敗になります。`simctl.DeviceTimeout` も含まれます。
-BE-0363 は、このエラーをあえて伝播させます。
+[BE-0363](../BE-0363-simctl-subprocess-timeout/BE-0363-simctl-subprocess-timeout-ja.md) は、このエラーをあえて伝播させます。
 そこで `_do_push` に捕捉は加えず、iOS の挙動は今のままです。
 `_do_push` の長さの検査は、すべてのバックエンドに対して `base.SelectorError` を送出し続けます。
 
@@ -326,7 +326,7 @@ Android の2つの双子アプリ `demos/showcase/android/compose` と `demos/sh
 では、この要素の id は `perm_push_received` です。Android のリソース id にはドットを使えないからです。
 `perm.` の接頭辞により、この要素は `perm.location.reading` と同じ Permissions の名前空間に入ります。
 
-要素は、Permissions タブに置きます。BE-0481 が `perm.location.reading` に使った画面です。このタブは、
+要素は、Permissions タブに置きます。[BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md) が `perm.location.reading` に使った画面です。このタブは、
 どの視覚ベースラインやゴールデンにも含まれません。`visual_android.yaml` は `stable.png` を比べ、
 `golden.yaml` は `goldens_android/lists.json` を確かめます。どちらの対象も Stable タブなので、
 要素は Stable に置きません。要素はプッシュより前から存在し、値は空です。シナリオは、その値が
@@ -357,14 +357,14 @@ Android の2つの双子アプリ `demos/showcase/android/compose` と `demos/sh
     コメントには「has no faithful」とあります。16 行目は実行コマンドなので、そのまま残します。
   - `demos/showcase/android/Makefile`（86 行目、「half lives in push.yaml」）は、push の部分を iOS 専用と呼んでいます。
   - `.github/workflows/ios-e2e.yml`（621〜624 行目）は、`actuation` ジョブのシナリオ数を数えています。
-    コメントは「push.yaml holds two since BE-0416」と書いています。
+    コメントは「push.yaml holds two since [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md)」と書いています。
     この数は、`push.yaml` が2つのシナリオを持つ前提です。
     バナーのシナリオはファイルを移すだけなので、シナリオの実行回数は23回のままです。ファイル数は11から12になるので、
     「eleven files」は「twelve files」になり、「push.yaml holds two」の節は削除します。
   - `.github/workflows/ios-e2e.yml`（680〜681 行目、`push.yaml (BE-0281)`）は、`push.yaml` を iOS 専用と呼んでいます。
     作業単位 5 でこの項目の文言を直し、実行ステップの上にあるファイルごとのコメント一覧（670〜700 行目）に
     `push_banner.yaml (BE-0416)` の項目を加えます。
-  - `.github/workflows/ios-e2e.yml`（612〜614 行目）は、BE-0322 の `actuation` ジョブを起動するシナリオを列挙しています。
+  - `.github/workflows/ios-e2e.yml`（612〜614 行目）は、[BE-0322](../BE-0322-e2e-scenario-scoped-filter/BE-0322-e2e-scenario-scoped-filter-ja.md) の `actuation` ジョブを起動するシナリオを列挙しています。
     この一覧に `push_banner` を加えます。
   - `demos/showcase/ios/scenarios-noax/push.yaml`（1〜4 行目）と
     `demos/showcase/ios/scenarios-noax/device.yaml`（5 行目）は、`push` に Android の対応物がないと書いています。
@@ -372,12 +372,12 @@ Android の2つの双子アプリ `demos/showcase/android/compose` と `demos/sh
     デリゲートを全モードで有効にすると、`push.yaml` の「最初のシナリオ」もバナーを出す、という内容です。
     これは基本のシナリオです。分割後の `push.yaml` はシナリオを 1 つしか持ちません。
     そのためコメントは、`push.yaml` の「シナリオ」と書きます。
-  - `demos/showcase/scenarios/push.yaml`（24 行目）の BE-0416 のコメントブロックは、
+  - `demos/showcase/scenarios/push.yaml`（24 行目）の [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) のコメントブロックは、
     バナーのシナリオと一緒に移ります。移る先は `push_banner.yaml` です。
     ブロックには、「push.yaml 自身の上の最初のシナリオ」がバナーを出さない、と書いてあります。
     `push_banner.yaml` には、その上にシナリオがありません。
     そのためコメントは、`push.yaml` のシナリオを指す書き方に直します。
-  - `tests/test_android_device_control.py`（406〜407 行目）には BE-0416 のコメントがあります。
+  - `tests/test_android_device_control.py`（406〜407 行目）には [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) のコメントがあります。
     このコメントは、`push.yaml` が 2 つ目のシナリオを持つと書いています。
     分割後のファイルはシナリオを 1 つしか持たないので、この文を消します。
     テストは名前での検索をそのまま使います。
@@ -403,7 +403,7 @@ API 34 で `background` ステップの後にプッシュする場合は、作�
 
 ドキュメントの変更は、古い記述を誤りにするコードと同じ作業単位で行います。
 そうしないと、2 つの PR の間で、ページが説明対象のコードと食い違います。
-`CLAUDE.md` の同じ変更で更新する規則（BE-0113）は、これを防ぐためにあります。
+`CLAUDE.md` の同じ変更で更新する規則（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）は、これを防ぐためにあります。
 
 作業単位 2 はペイロードの規則を加えるので、ペイロードの形を述べるページを更新します。
 
@@ -435,7 +435,7 @@ API 34 で `background` ステップの後にプッシュする場合は、作�
     ここには、iOS では `simctl push`、Android ではアプリ内の BajutsuAndroid の受信側で配信すると書きます。
   - `### setLocation / push (device control)` の節に、Android への対応づけを加えます。権限の規則も加えます。
     iOS では 2 つのステップとも `simctl` で Simulator を操作します。
-    Android では、`setLocation` がエミュレータのコンソールかアプリ内の受信側（BE-0481）を使います。
+    Android では、`setLocation` がエミュレータのコンソールかアプリ内の受信側（[BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md)）を使います。
     `push` は BajutsuAndroid の push 受信側を使います。
 - `docs/codegen.md`（712 行目付近）と `docs/ja/codegen.md`（693 行目付近）は、「`push` には adb の
   経路そのものがない」と書いています。`push` は `run` で動くと改めます。生成される UI Automator の

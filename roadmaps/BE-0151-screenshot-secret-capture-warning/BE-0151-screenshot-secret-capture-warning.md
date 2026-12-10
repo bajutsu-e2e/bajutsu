@@ -35,7 +35,7 @@ This is not a bug in the redaction mechanism. An image cannot be selectively mas
 which pixels are the secret. Visual evidence (seeing what the app rendered) is the point of a
 screenshot.
 
-But the behavior has a consequence. Suppose a scenario binds `secrets:` (BE-0032). The secret is most
+But the behavior has a consequence. Suppose a scenario binds `secrets:` ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)). The secret is most
 commonly a password or OTP field that the app under test displays or partially unmasks. The raw
 on-screen value can then end up in two places:
 
@@ -90,8 +90,8 @@ sits on the pass/fail path.
   authoring/investigation experience, and the author would not have chosen that trade-off. The flows
   affected, such as login and OTP, are often those where visual evidence is most useful for
   confirming the UI behaved correctly.
-- **Say nothing and rely on the general AI data sovereignty documentation (BE-0047).** Rejected:
-  BE-0047 covers the AI provider relationship in general. This exposure is specific and easy to miss,
+- **Say nothing and rely on the general AI data sovereignty documentation ([BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)).** Rejected:
+  [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) covers the AI provider relationship in general. This exposure is specific and easy to miss,
   because screenshots feel like "just UI evidence," not "a channel that shares typed secrets." It
   warrants its own explicit, moment-of-use warning.
 

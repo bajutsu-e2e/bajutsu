@@ -73,7 +73,7 @@ editing to reflect it.
   ([BE-0236](BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md)).
   In one possible design, the driver sends `Accept-Encoding: gzip` with each read. The server then
   compresses any `GET /source` body above a size threshold. The same rule covers the tree that a
-  confirmed `POST /act` reply already carries (BE-0407 unit 19). The decoded XML matches the uncompressed
+  confirmed `POST /act` reply already carries ([BE-0407](BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 19). The decoded XML matches the uncompressed
   reply byte for byte, so determinism holds. Nobody has measured a remote lease yet. The step's
   `after.png` screen capture also crosses the same link. Promote the idea once a benchmark shows tree
   transfer on the critical path of a remote lease.

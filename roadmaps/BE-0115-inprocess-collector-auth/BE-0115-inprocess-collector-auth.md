@@ -86,6 +86,6 @@ undermines the determinism the runner otherwise guarantees.
 ## References
 
 `bajutsu/network.py:63-160` (`NetworkCollector`, `_make_handler`),
-`bajutsu/scenario/models/assertions.py:76`, `bajutsu/runner/pipeline.py:189`. Related: BE-0020
+`bajutsu/scenario/models/assertions.py:76`, `bajutsu/runner/pipeline.py:189`. Related: [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md)
 (multi-backend evidence fallback). Originates from the 2026-07-02 codebase-analysis report
 (security).

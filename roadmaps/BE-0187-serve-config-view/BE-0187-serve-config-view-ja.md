@@ -32,11 +32,11 @@ config を bind したあと、いま実際に何に対して動いているの�
 - **中身を確認できません。** タブがどの target、どの `baseUrl`、どのシナリオを使うのかを確かめるには、UI を
   離れてディスク上のファイル（あるいはリポジトリ）を自分で開くしかありません。
 - **コミットを確認できません。** Git ソースは `ref`（ブランチ、タグ、SHA）で bind し、bind 時にその ref を
-  不変のコミットへ解決します（BE-0063 の決定性のアンカーです）。キャッシュパスにはその SHA が含まれますが、
+  不変のコミットへ解決します（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の決定性のアンカーです）。キャッシュパスにはその SHA が含まれますが、
   長いパスから 40 文字のハッシュを読み取るのは「いまどのコミットか」の答えとして使いものになりませんし、
   ブランチ ref の場合は何に解決されたのかの手がかりが何も得られません。
 
-必要な情報はすでにサーバ側にあります。bind したパス、ファイルのバイト列、そして Git bind であれば BE-0063 が
+必要な情報はすでにサーバ側にあります。bind したパス、ファイルのバイト列、そして Git bind であれば [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) が
 計算し、bind の応答としてすでに返している `source_provenance` の刻印です。ただし、bind の後にその情報が **UI に**
 出ることはありません。これを UI に出せば、「正しいものが bind されていると信じる」状態が「正しいものが bind
 されていると見て確かめられる」状態に変わります。これはこの提案が土台とする Git のパスでとくに効きます。
@@ -47,7 +47,7 @@ config を bind したあと、いま実際に何に対して動いているの�
 ディレクティブ 1）。これは Tier 1 の利便性のための機能です。
 
 - **bind した状態に Git 由来を保持する。** `ServeState` に `config_provenance` フィールドを足し、アクティブな
-  config が Git ソース由来のとき、BE-0063 の `source_provenance` の刻印（host / owner / repo / 要求した ref /
+  config が Git ソース由来のとき、[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の `source_provenance` の刻印（host / owner / repo / 要求した ref /
   解決された SHA）を保持します。ローカルファイルやアップロードしたバンドルのときは `None` です。実行時の
   Git bind で設定し、ローカルファイルやバンドルの bind でクリアします。起動時の Git `--config` も、その由来を
   状態まで伝搬させるので、起動時に bind した Git config もコミットを表示できます。

@@ -99,8 +99,8 @@ CI のどこにも、耐障害機構が生き延びるために存在する条�
     述べるとおりに検出ヒューリスティクスが壊れ、両方が赤くなります。組み立てた要素数シーケンスでは、
     これができません。
   - **XCUITest 側**：`fault-injection (xcuitest)` は、ランナー自身のホストプロセスにシグナルを送ります。
-    `SIGSTOP` はソケットを accept できる状態に保ったまま応答を止めます。短い凍結は BE-0207 のリトライが
-    吸収します（実測 15.5 秒、1 回目の再試行で回復）。リトライ予算を超える凍結は、BE-0287 の
+    `SIGSTOP` はソケットを accept できる状態に保ったまま応答を止めます。短い凍結は [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) のリトライが
+    吸収します（実測 15.5 秒、1 回目の再試行で回復）。リトライ予算を超える凍結は、[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) の
     crash-recovery が乗り越えます（実測 46.6 秒、ログは「recovered from a mid-run crash; re-issuing」）。
     `SIGKILL` では、実行中のランナー障害を名指しする `BackendCrashError` で読み取りが終わります。
   - どちらのレーンも待ち時間を推測しません。各ケースは、検証対象の層に到達したというドライバ自身のログ記録

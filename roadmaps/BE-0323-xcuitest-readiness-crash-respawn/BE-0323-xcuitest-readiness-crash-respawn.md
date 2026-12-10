@@ -142,7 +142,7 @@ is required.
    recovery then leases a fresh device and re-runs the scenario.
 
    Suppose the predicate is absent (a test fake) or reports the process alive. The behavior then
-   matches BE-0287 exactly. Unit 2 shortens an already-doomed wait. It never converts a recoverable
+   matches [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) exactly. Unit 2 shortens an already-doomed wait. It never converts a recoverable
    blip into a failure.
 
 3. **Off-device tests over both seams.** Units 1 and 2 are exercisable without a Simulator. The tests
@@ -154,11 +154,11 @@ is required.
      exactly the bounded number of leases.
    - Unit 2, in `tests/test_xcuitest.py`: a crash whose predicate reports the process **gone** fails
      fast. It never polls the recovery window. A crash whose predicate reports the process **alive**
-     still waits the window (BE-0287 intact). The absent-predicate default is unchanged.
+     still waits the window ([BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) intact). The absent-predicate default is unchanged.
 
 4. **Serialize the runner's XCUITest operations to remove the re-entrancy crash (root cause).** The
    resident runner's HTTP server (`BajutsuRunner`) handles connections concurrently. The concurrency
-   is deliberate: a `/health` poll stays answerable during a long gesture (BE-0287).
+   is deliberate: a `/health` poll stays answerable during a long gesture ([BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)).
 
    Every XCUITest call moves to the main thread through `DispatchQueue.main.sync`. But
    `app.snapshot()`, `app.screenshot()`, and an interaction pump the main run loop while they wait on
@@ -199,7 +199,7 @@ is required.
   Moving the lease inside the pipeline's existing `try` reuses one recovery for the bring-up crash and
   the step crash. Rejected in favor of the single seam.
 - **Shorten the 60-second recovery window globally.** A shorter window would fail this case faster.
-  It would also cut off the real BE-0287 recovery early: a runner unreachable for about 30 seconds
+  It would also cut off the real [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) recovery early: a runner unreachable for about 30 seconds
   that *does* come back. That cut would reintroduce the flake the window exists to ride out. Unit 2
   keys the fast path on the *process* being gone, not on a shorter clock. The recoverable case keeps
   its full window. Rejected.
@@ -223,7 +223,7 @@ is required.
 - [x] Unit 1 — lease inside the pipeline's crash-retry `try`, so a bring-up (launch/readiness) crash
   is recovered like a step-time crash.
 - [x] Unit 2 — fail fast in crash-recovery when the runner process has exited (liveness predicate
-  threaded from the environment; BE-0287's process-alive case unchanged).
+  threaded from the environment; [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)'s process-alive case unchanged).
 - [x] Unit 3 — off-device tests over the pipeline and channel seams.
 - [x] Unit 4 — serialize the runner's XCUITest operations (`Router.actuationLock`) to remove the
   concurrent-snapshot re-entrancy that aborts the XCTest host; reaches the `conformance` gate too.

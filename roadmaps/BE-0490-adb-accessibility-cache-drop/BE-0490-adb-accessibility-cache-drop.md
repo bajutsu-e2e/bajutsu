@@ -165,7 +165,7 @@ The cache drop strengthens wholeness: the agreeing dumps describe re-fetched nod
 Neither proof substitutes for the other, so the item keeps the two in their current order.
 
 The host driver does not change.
-The host settle's proven key ([BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md)) keeps the meaning BE-0351 gave the key.
+The host settle's proven key ([BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md)) keeps the meaning [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md) gave the key.
 The key now rests on dumps that a cache drop preceded, which is the gap this item closes.
 The one-shot `uiautomator dump` fallback does not change either.
 The fallback starts a fresh connection per invocation, so no cache outlives a single read there.

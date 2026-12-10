@@ -133,7 +133,7 @@ The shape is as follows.
 - **Forward-looking:** `crawl` is itself a proposal ([BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)), and it is not yet implemented.
   The showcase is built to be its first real target.
   The seed config and the expected screen-map notes ship as `crawl/` test data.
-  But the crawl demo lands when BE-0038 does.
+  But the crawl demo lands when [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) does.
 - **Migration:** the older `sample` fixture stays until the showcase covers its on-device CI and Web UI tours.
   Superseding `sample` is a follow-up, not part of this item.
 

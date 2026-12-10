@@ -16,12 +16,12 @@
 ## Introduction
 
 This item applies Bajutsu's **backend-agnostic** philosophy, *a platform is a backend behind one
-interface*, to where the `email` step (BE-0046) reads its mail: **a mailbox is a backend behind one
+interface*, to where the `email` step ([BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md)) reads its mail: **a mailbox is a backend behind one
 interface.** The step already talks to its inbox through a single `MailboxReader` seam that returns
 normalized messages (`MailboxMessage`). Today that seam has exactly one implementation, a generic
 HTTP-JSON reader. The item turns that single hardcoded path into a **provider registry keyed by
 transport protocol** (`http`, later `imap`), selected per target in config. Adding a second kind of
-mailbox then means *registering an adapter* instead of *editing the runner*, the same move BE-0104
+mailbox then means *registering an adapter* instead of *editing the runner*, the same move [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)
 made for AI providers.
 
 The registry ships with its HTTP reference adapter (the existing reader, re-homed behind the
@@ -30,18 +30,18 @@ items that plug into the seam this one defines.
 
 ## Motivation
 
-BE-0046 chose a generic HTTP-JSON mailbox precisely to stay provider-neutral without a vendor SDK,
+[BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) chose a generic HTTP-JSON mailbox precisely to stay provider-neutral without a vendor SDK,
 and its `messages` / `fields` mapping already absorbs the naming differences *between JSON
 providers*. It does not cover a mailbox that speaks a **different transport**, most
-notably IMAP, the one standard protocol real mail services share. BE-0046 explicitly deferred IMAP
+notably IMAP, the one standard protocol real mail services share. [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) explicitly deferred IMAP
 "behind the same `email` step contract if demand appears". Reaching an IMAP inbox today would mean
 editing `bajutsu/runner/mailbox.py` to branch on the source, which is exactly the factory
-`if`-chain that BE-0104 replaced with a registry for AI providers.
+`if`-chain that [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) replaced with a registry for AI providers.
 
 Two forces make the registry the right shape now:
 
 - **The seam already exists.** `MailboxReader` (a `fetch(timeout) -> list[MailboxMessage]`
-  protocol) and the neutral `MailboxMessage` type are the mailbox equivalents of BE-0104's
+  protocol) and the neutral `MailboxMessage` type are the mailbox equivalents of [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)'s
   `AiBackend` protocol and its neutral message types. Two of the three registry layers are already
   built; only the name → adapter table is missing.
 - **The deterministic core must not grow a transport `if`-chain.** The poll loop, the after-start
@@ -65,9 +65,9 @@ deterministic core (`bajutsu/mailbox.py`, the `_do_email` poll loop) stay unchan
   `imap`) to an adapter that builds a `MailboxReader` from the resolved mailbox config. It does
   **not** key on `mailosaur` / `mailslurp` / `gmail`: those differ merely in JSON field names, which
   the existing `fields` mapping already absorbs one level down. Keying on vendor would reproduce
-  the per-vendor client that BE-0046 rejected.
+  the per-vendor client that [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) rejected.
 - **`register(kind, adapter)` + fail-closed resolution.** An unknown `kind` fails closed the first
-  time a run resolves the mailbox (a clean config error), exactly as `_provider_name` in BE-0104
+  time a run resolves the mailbox (a clean config error), exactly as `_provider_name` in [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)
   raises on an unregistered provider. It never falls back silently.
 - **Built-in HTTP reference adapter.** The existing `build_mailbox_reader` HTTP-JSON reader is
   re-homed as the built-in `http` adapter; it remains the only shipped adapter.
@@ -75,7 +75,7 @@ deterministic core (`bajutsu/mailbox.py`, the `_do_email` poll loop) stay unchan
 ### Config — selection lives in config, not the scenario (`mailbox.kind`)
 
 The provider is chosen per target in config. That keeps the scenario app-agnostic and
-credential-free (the BE-0046 rule) and matches BE-0104, which selects the AI provider in config
+credential-free (the [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) rule) and matches [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md), which selects the AI provider in config
 (`defaults.ai` / `targets.<name>.ai`) and never per call site:
 
 ```yaml
@@ -90,7 +90,7 @@ targets:
 ```
 
 - **`kind` is optional and defaults to `http`.** Every existing `mailbox:` block keeps working
-  byte-for-byte (back-compat, like BE-0104 keeping the legacy `anthropic` provider name resolving).
+  byte-for-byte (back-compat, like [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) keeping the legacy `anthropic` provider name resolving).
 - **Credentials / endpoints stay in config**, referenced as `${secrets.*}`; nothing about the
   provider leaks into the scenario file.
 
@@ -143,16 +143,16 @@ targets:
 - **Key the registry on the mail vendor (`mailosaur` / `mailslurp` / `gmail`).** Rejected: within a
   transport these differ only in JSON field names, which the existing `fields` mapping already
   absorbs, so vendor-keyed adapters would be near-identical readers multiplying per vendor, the
-  per-provider client that BE-0046 already rejected. Keying on transport (`http` / `imap`) keeps the
+  per-provider client that [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) already rejected. Keying on transport (`http` / `imap`) keeps the
   adapter count proportional to protocols, not vendors.
 - **Select the provider in the scenario YAML.** Rejected: it ties a scenario to a provider and
-  risks credentials leaking into the scenario, breaking BE-0046's app-agnostic / credential-free
-  rule and diverging from BE-0104, which selects the AI provider in config. The scenario may at
+  risks credentials leaking into the scenario, breaking [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md)'s app-agnostic / credential-free
+  rule and diverging from [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md), which selects the AI provider in config. The scenario may at
   most name a *logical inbox* (`email.from`), which references a config entry, not a provider.
 - **Leave the single HTTP reader and add an `if` for IMAP when needed.** Rejected: that reintroduces
-  the factory `if`-chain BE-0104 removed, and pushes a second transport's concerns into the runner.
+  the factory `if`-chain [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) removed, and pushes a second transport's concerns into the runner.
   The registry costs one small layer now and makes every later transport a drop-in.
-- **Ship the IMAP adapter in this item.** Deferred, not rejected: BE-0104's precedent is "seam plus
+- **Ship the IMAP adapter in this item.** Deferred, not rejected: [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)'s precedent is "seam plus
   one reference adapter, second backend follows". Proving the seam with the provider already in use
   keeps the change small and low-risk. IMAP (client + credentials + MIME parsing) is its own
   surface and lands behind the seam this item defines.

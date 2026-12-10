@@ -45,7 +45,7 @@ launch-env key. The function stays inert unless the launch env carries one of th
 | `BAJUTSU_COLLECTOR` | network capture, and the screen-transition swizzle alongside it |
 | `BAJUTSU_MOCKS` | request stubbing |
 | `BAJUTSU_TOUCH_MARKERS` | the in-app touch visualization, which swizzles `-[UIWindow sendEvent:]` and draws a layer over the app's own window |
-| `BAJUTSU_ZORDER_PORT` + `BAJUTSU_ZORDER_TOKEN` | the `nativeZ` responder (BE-0355), a loopback-only HTTP listener that reports each element's front-to-back position and answers only requests bearing the token |
+| `BAJUTSU_ZORDER_PORT` + `BAJUTSU_ZORDER_TOKEN` | the `nativeZ` responder ([BE-0355](../roadmaps/BE-0355-native-z-position/BE-0355-native-z-position.md)), a loopback-only HTTP listener that reports each element's front-to-back position and answers only requests bearing the token |
 | `BAJUTSU_CONTROL_CHANNEL=1` | the in-app control channel ([below](#in-app-control-channel-be-0365)), and only in a build compiled with `BAJUTSU_ENABLE_CONTROL_CHANNEL` |
 
 bajutsu writes these keys on `run`, so the function is inert in normal use. Network capture
@@ -93,7 +93,7 @@ expect:
   - request: { method: POST, pathMatches: "^/login", count: 1 }
 ```
 
-## Screen-transition observation (BE-0310)
+## Screen-transition observation ([BE-0310](../roadmaps/BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md))
 
 `BajutsuNet.startIfEnabled()` also activates the `BajutsuScreen` component. `BajutsuScreen` swizzles
 `UIViewController.viewDidAppear(_:)` for that purpose. The swizzle uses the
@@ -115,14 +115,14 @@ readiness gate and the `settled` wait.
 
 The swizzle has one boundary. An in-place SwiftUI view swap *within* a single hosting controller
 posts no appearance. No new controller appears in that case. That swap is a within-screen update, not a
-container transition. BE-0299 already documents the swap as out of scope.
+container transition. [BE-0299](../roadmaps/BE-0299-settle-value-condition-wait/BE-0299-settle-value-condition-wait.md) already documents the swap as out of scope.
 
 Like network capture, the swizzle stays inert unless the launch env carries `BAJUTSU_COLLECTOR`. It
 needs no change to app screens, because it swizzles a framework method and never app screen code.
 Both waits keep their tree-diff fallback. A target that does not link BajutsuKit thus sees no
 change.
 
-## In-app control channel (BE-0365)
+## In-app control channel ([BE-0365](../roadmaps/BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md))
 
 Every other feature here reads its launch env once, when `startIfEnabled()` runs. The control
 channel lets bajutsu change one of BajutsuKit's own capabilities while a scenario runs. bajutsu

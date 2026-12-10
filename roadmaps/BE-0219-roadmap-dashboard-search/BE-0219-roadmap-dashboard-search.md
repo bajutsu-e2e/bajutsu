@@ -87,7 +87,7 @@ how a reader narrows the page changes.
 
 `docs/architecture.md` and `docs/ja/` need no update, because they describe the dashboard's purpose,
 not its filter affordances. If a sentence there enumerates the filters, update it in the same PR
-(BE-0113).
+([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 ## Alternatives considered
 
@@ -102,7 +102,7 @@ not its filter affordances. If a sentence there enumerates the filters, update i
   item. The dashboard renders only metadata, not the proposal bodies. Matching prose would force the
   generator to embed every item's full text into the page, a large and redundant payload for marginal
   gain. Scoping to id, title, topic, and status keeps the page lean. Prose search already lives in the
-  repo (grep and GitHub search) and in the `/roadmap-filter` AI skill (BE-0162).
+  repo (grep and GitHub search) and in the `/roadmap-filter` AI skill ([BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md)).
 
 ## Progress
 

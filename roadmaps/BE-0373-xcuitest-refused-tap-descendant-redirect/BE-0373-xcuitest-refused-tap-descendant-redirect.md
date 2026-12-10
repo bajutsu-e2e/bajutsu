@@ -116,10 +116,10 @@ The redirect is scoped to `tap`. A long-press or a two-finger gesture redirected
 different intent. It is not the same intent reaching its target.
 
 **The child is actuated by its own id.** `_actuate` re-resolves from the selector it was handed on a
-stale retry (BE-0289). Passing the selector of the container would silently undo the redirect on that
+stale retry ([BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)). Passing the selector of the container would silently undo the redirect on that
 retry.
 
-**Why this is not the implicit rewrite BE-0221 rejected.** That item refused a driver-side `.`↔`_` id
+**Why this is not the implicit rewrite [BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md) rejected.** That item refused a driver-side `.`↔`_` id
 transform for four reasons.
 
 - The fourth reason does not transfer. A driver transform would not reach the assertion, `wait`, and
@@ -155,7 +155,7 @@ iOS it is the container of the Stepper.
 container (`other`) and leaves exactly the increment. On Android the one button that the id names is
 already a `button`.
 
-That is a scenario saying what it means. It is also the BE-0221-consistent resolution for a selector
+That is a scenario saying what it means. It is also the [BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md)-consistent resolution for a selector
 with two possible meanings. The redirect of the driver serves the container that an author has no
 better way to address. It is not a licence to leave an ambiguous selector in place.
 
@@ -193,7 +193,7 @@ per-snapshot handle map and the only native hittability oracle. The orchestrator
 the Stepper tap of the showcase "work" with no scenario change. It would also have made
 `tap: { id: log.count }` mean "increment" on iOS. On a build that happened to emit the buttons in
 the other order, it would mean "decrement". Nothing in the scenario would say which. That is the
-author-unpredictability that BE-0221 named, and a determinism violation in substance if not in form.
+author-unpredictability that [BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md) named, and a determinism violation in substance if not in form.
 
 **Classify `.stepper` in the `typeName` of the runner.** The container falls through to the `other`
 trait because `typeName` does not name `XCUIElementType.stepper`. Classifying it looks like the

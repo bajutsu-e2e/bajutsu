@@ -22,8 +22,8 @@
 契約の対象は、ツール**自身**の診断の軌跡です。すでに存在する 3 つのログ面とは、意図的に切り分けます。
 
 - **証跡。** **テスト対象**の軌跡（`deviceLog`、`appTrace`、network、actionLog）です。evidence サブシステムが取得し、機密をスクラブします（[evidence.md](../../docs/guides/evidence.md)）。本提案の対象ではありません。
-- **run 出力。** `--progress` の scenario と step のストリームです。serve の LogBus がライブで配信し、保存します（BE-0015）。本提案の対象ではありません。
-- **監査ログ。** 誰が何をしたかを、`audit_log` テーブルに記録します（BE-0015）。隣接しますが別物で、その閲覧手段は別の関心事です。
+- **run 出力。** `--progress` の scenario と step のストリームです。serve の LogBus がライブで配信し、保存します（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)）。本提案の対象ではありません。
+- **監査ログ。** 誰が何をしたかを、`audit_log` テーブルに記録します（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)）。隣接しますが別物で、その閲覧手段は別の関心事です。
 
 設計は、prime directive（[CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../docs/concepts.md)）に従います。決定的な `run` / CI ゲートは、軽量に保ちます。stdlib のみで、静かで、人間が読める形です。**機密は、ログ行に絶対に出しません。**
 
@@ -42,7 +42,7 @@
 
 - `BAJUTSU_LOG_FORMAT=json|text`。serve は `json`、CLI は `text` を既定にします。
 - `BAJUTSU_LOG_LEVEL`。標準のレベル名を取り、モードごとに妥当な既定値を持ちます。
-- **出力先は stdout のみ**（12-factor）。集約（Sentry、Prometheus、OpenTelemetry）は**デプロイ側**の仕事で、BE-0015 の可観測性スコープに残します。本項目はこうした依存を足さないので、Linux ゲートでテストできます。
+- **出力先は stdout のみ**（12-factor）。集約（Sentry、Prometheus、OpenTelemetry）は**デプロイ側**の仕事で、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の可観測性スコープに残します。本項目はこうした依存を足さないので、Linux ゲートでテストできます。
 
 ### どこに差し込むか（継ぎ目）
 
@@ -93,7 +93,7 @@
 ### スコープ外
 
 - **メトリクス、エラートラッキング、分散トレーシング**（Prometheus、Sentry、OpenTelemetry）。デプロイと可観測性の領域で、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が所有します。
-- **監査ログの閲覧 UI。** `audit_log` テーブルは存在します（BE-0015）。それを見せるのは別の関心事です。
+- **監査ログの閲覧 UI。** `audit_log` テーブルは存在します（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)）。それを見せるのは別の関心事です。
 - **証跡と run 出力。** evidence サブシステムと LogBus が、すでに所有しています。
 - **ファイル出力とプロセス内ローテーション。** 出力先は stdout のみです。「検討した代替案」を参照してください。
 

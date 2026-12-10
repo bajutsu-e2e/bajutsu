@@ -38,7 +38,7 @@ S3 や GCS のオブジェクトストレージは、プレフィックスに基
 呼び出し側がアップロードパスを制御できれば、保持ポリシーをクラウドプロバイダに委譲できます。
 Bajutsu 自身には、TTL ロジック、ガベージコレクション、削除コードのいずれも要りません。
 
-現在の `serve` アーキテクチャ（BE-0015、BE-0106）には、`serve/server/object_store.py` に S3 向けの
+現在の `serve` アーキテクチャ（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md)）には、`serve/server/object_store.py` に S3 向けの
 `ObjectStore` プロトコルがあります。アーティファクトの読み出し、シナリオの保存、ビジュアル
 ベースラインの書き込みに使われています。この提案では、その継ぎ目を run 完了後の証跡アップロードへ
 拡張し、GCS 対応を加えます。あわせて、`serve` の設定を単一の URI フラグに統一します。

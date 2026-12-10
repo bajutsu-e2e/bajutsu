@@ -56,13 +56,13 @@ web ドライバーは、すべてのセレクタを正規化したスナップ�
 
 ### 標準の CSS だけを許す
 
-ドライバーは、Playwright のロケータエンジンではなく、ブラウザー自身の `querySelectorAll` で文字列を評価します。`:has-text`、`text=`、`>>` のような Playwright 独自の拡張は、ブラウザーが拒否します。失敗の理由には、文字列と構文エラーを書きます。メソッドはこの構文エラーをページの中で捕まえ、セレクタのエラーとして返します。そのため、書き間違いはステップの失敗になります。BE-0464 の `navigate` で宛先のアドレスを誤ったときと同じです。ブラウザーの障害として扱う経路には届かないので、実行がデバイスの障害で止まることはありません。この項目は、ツールに CSS のパーサーを足しません。
+ドライバーは、Playwright のロケータエンジンではなく、ブラウザー自身の `querySelectorAll` で文字列を評価します。`:has-text`、`text=`、`>>` のような Playwright 独自の拡張は、ブラウザーが拒否します。失敗の理由には、文字列と構文エラーを書きます。メソッドはこの構文エラーをページの中で捕まえ、セレクタのエラーとして返します。そのため、書き間違いはステップの失敗になります。[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md) の `navigate` で宛先のアドレスを誤ったときと同じです。ブラウザーの障害として扱う経路には届かないので、実行がデバイスの障害で止まることはありません。この項目は、ツールに CSS のパーサーを足しません。
 
 ### セレクタが現れるすべての場所
 
 セレクタを取る場所は、セレクタの `within` フィールドを除いて、すべて `css` を受け付けます。どの場所もスナップショットに対しては解決せず、ドライバーのメソッドで解決します。ステップと `wait` は、このメソッドを自分で呼びます。
 
-アサーションの評価側が受け取るのは、ポーリングで得た要素の一覧で、ドライバーは受け取りません。そのため、評価の途中でドライバーを呼びません。代わりにランナーが、ツリーをポーリングするたびに、ブロック内の `css` セレクタを 1 回の呼び出しで解決します。一致した要素は、BE-0466 が `attribute` の読み取り結果を渡すのと同じ形で評価側へ渡します。これにより、1 つのブロックの `attribute` 以外の `css` アサーションは、すべて同じページの状態を判定します。`if` と `interrupts` の条件にも、同じ方法で一致を渡します。
+アサーションの評価側が受け取るのは、ポーリングで得た要素の一覧で、ドライバーは受け取りません。そのため、評価の途中でドライバーを呼びません。代わりにランナーが、ツリーをポーリングするたびに、ブロック内の `css` セレクタを 1 回の呼び出しで解決します。一致した要素は、[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) が `attribute` の読み取り結果を渡すのと同じ形で評価側へ渡します。これにより、1 つのブロックの `attribute` 以外の `css` アサーションは、すべて同じページの状態を判定します。`if` と `interrupts` の条件にも、同じ方法で一致を渡します。
 
 次の 7 か所には、それぞれの規則があります。
 
@@ -78,15 +78,15 @@ web ドライバーは、すべてのセレクタを正規化したスナップ�
 
 **`visual` の `exclude` の `SelectorRegion`**：ブロックの他の一致と一緒に解決します。一致が 0 個なら何も隠さず、1 個ならその枠を隠し、複数ならアサーションが失敗します。
 
-**`attribute` アサーション**：`read_attributes` が、属性を読むページの呼び出しの中で `css` を解決します（BE-0466）。一致はちょうど 1 つ必要です。
+**`attribute` アサーション**：`read_attributes` が、属性を読むページの呼び出しの中で `css` を解決します（[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md)）。一致はちょうど 1 つ必要です。
 
-config の `subject.startWhen` もセレクタを取ります。今の準備完了の待機は、未知のキーを無視して、要素数を数える判定に切り替えます。web では、この待機がドライバーのメソッドで `css` を解決し、一致があれば成立します。ほかのプラットフォームでは、config のロードが `css` を拒否します。そうしたターゲットの `hooks.interrupts` に書いた `css` も、config のロードで拒否します。プリフライトはシナリオだけを読むからです。BE-0466 も、同じ理由で `attribute` をそこで拒否しています。
+config の `subject.startWhen` もセレクタを取ります。今の準備完了の待機は、未知のキーを無視して、要素数を数える判定に切り替えます。web では、この待機がドライバーのメソッドで `css` を解決し、一致があれば成立します。ほかのプラットフォームでは、config のロードが `css` を拒否します。そうしたターゲットの `hooks.interrupts` に書いた `css` も、config のロードで拒否します。プリフライトはシナリオだけを読むからです。[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) も、同じ理由で `attribute` をそこで拒否しています。
 
 ステップ、`wait`、アサーション、`if` と `interrupts` の条件、7 か所を、テストで確かめます。web の `startWhen` と、ほかのプラットフォームでの拒否もテストします。共有の `matches` も `css` のキーで例外を出すので、見落とした場所はエラーで止まります。例外は、`SelectorError` と `ValueError` のどちらでもない、プログラムの誤りを示す型にします。一部の呼び出し元は、この 2 つを不一致や一時的な失敗として扱い、誤りを隠してしまうからです。今の `matches` は未知のキーを無視するため、そのような場所の `css` セレクタはすべての要素に一致してしまいます。
 
 ### 監査とレポート
 
-監査は、`css` を持つセレクタを fragile の階層に置き、`css-selector` という専用の指摘の種類を付けます。今の監査がたどるのはステップと `expect` だけで、その中でも読まないフィールドがあります。たどる範囲を、`setup`、`cleanup`、`interrupts` の条件と復旧ステップに広げます。テキスト編集のステップ、`selectOption`、`web:` と `app:` のブロックもたどります。`visual.element` と、`visual` の `exclude` のマスクも対象にします。広げた範囲を使うのは `css-selector` の指摘だけです。他のセレクタの評価、安定度、カバレッジマップ（BE-0050）は、今と変わりません。監査は config を読まないので、`subject.startWhen` の `css` は件数に含みません。監査レポートとそのサマリーがこの指摘を数えるので、チームは実行をまたいで件数を追えます。ドキュメントでは、`css` を最後の手段として説明し、`id` を案内します。
+監査は、`css` を持つセレクタを fragile の階層に置き、`css-selector` という専用の指摘の種類を付けます。今の監査がたどるのはステップと `expect` だけで、その中でも読まないフィールドがあります。たどる範囲を、`setup`、`cleanup`、`interrupts` の条件と復旧ステップに広げます。テキスト編集のステップ、`selectOption`、`web:` と `app:` のブロックもたどります。`visual.element` と、`visual` の `exclude` のマスクも対象にします。広げた範囲を使うのは `css-selector` の指摘だけです。他のセレクタの評価、安定度、カバレッジマップ（[BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)）は、今と変わりません。監査は config を読まないので、`subject.startWhen` の `css` は件数に含みません。監査レポートとそのサマリーがこの指摘を数えるので、チームは実行をまたいで件数を追えます。ドキュメントでは、`css` を最後の手段として説明し、`id` を案内します。
 
 ### Codegen
 
@@ -94,7 +94,7 @@ Playwright の codegen は、`css` セレクタを `page.locator(...)` として
 
 ### 対象外
 
-XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中の `css`、iOS と Android での `css` は、対象外です。WebView のコンテキスト（BE-0037）は、独自のセレクタの文法を保ちます。
+XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中の `css`、iOS と Android での `css` は、対象外です。WebView のコンテキスト（[BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)）は、独自のセレクタの文法を保ちます。
 
 ## 検討した代替案
 
@@ -126,10 +126,10 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
 ログ：
 
 - 提案。
-- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)、2026-12-02：単位 1〜3 を出荷しました。BE-0525 の後のツリーに合わせて、設計の文面から 3 点を変えています。
-  - `css` を持つのは `ElementSelector` で、BE-0525 の `PointSelector` は `timeout` だけを持ちます。通常の `Selector` は引き続き `css` を拒否するので、位置が `css` を受け付けるには、その型を宣言します。
-  - ポイント操作は、BE-0525 の `timeout` と当たり判定つきのポーリングをそのまま使います。`css` のテキスト入力対象や `selectOption`、`pinch`、`rotate` も、同じポーリングを使い回します。
-  - 「見える」の条件は、幅と高さがともに 0 より大きいことです。これは BE-0525 の規則で、要素クエリの条件より厳しくなっています。
+- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)、2026-12-02：単位 1〜3 を出荷しました。[BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md) の後のツリーに合わせて、設計の文面から 3 点を変えています。
+  - `css` を持つのは `ElementSelector` で、[BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md) の `PointSelector` は `timeout` だけを持ちます。通常の `Selector` は引き続き `css` を拒否するので、位置が `css` を受け付けるには、その型を宣言します。
+  - ポイント操作は、[BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md) の `timeout` と当たり判定つきのポーリングをそのまま使います。`css` のテキスト入力対象や `selectOption`、`pinch`、`rotate` も、同じポーリングを使い回します。
+  - 「見える」の条件は、幅と高さがともに 0 より大きいことです。これは [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md) の規則で、要素クエリの条件より厳しくなっています。
 - [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734)、2026-12-03：単位 4〜8 を出荷し、この項目を完了しました。設計の文面から 4 点を変えています。
   - `clear` も `css` を受け付けます。`delete` と同じテキスト入力の対象だからです。`visual.element`、`setPickerValue`、`handleSystemAlert`、`web:` ブロックの `within` は、通常の `Selector` のままです。
   - `CssSelectorUnsupported` は `RuntimeError` で、`SelectorError` と `ValueError` のどちらにも属しません。

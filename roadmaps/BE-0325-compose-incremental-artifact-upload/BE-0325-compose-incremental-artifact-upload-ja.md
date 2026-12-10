@@ -31,7 +31,7 @@
 
 ## 動機
 
-BE-0268 は、変わっていないバイトの回線コストを解決しました。sha256 がすでに格納済みの成果物は再アップロード
+[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) は、変わっていないバイトの回線コストを解決しました。sha256 がすでに格納済みの成果物は再アップロード
 されません。しかし **選択のコスト** は残っています。Open config の UI は、いまも 1 回のモーダルセッションのなかで
 完全なトリプルを組み立てるよう運用者に求めます。次の 2 つの作業が損なわれます。
 
@@ -42,7 +42,7 @@ BE-0268 は、変わっていないバイトの回線コストを解決しまし
    content-addressed なストアには各成果物が残っています。しかしピッカーはライブなトリプルを判別できないので、
    運用者は記憶から選択を組み直します。
 
-修正は、BE-0268 の決定性を弱めてはなりません。欠けた leg をサーバ状態から「推測」して補う合成を考えます。
+修正は、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の決定性を弱めてはなりません。欠けた leg をサーバ状態から「推測」して補う合成を考えます。
 同じ POST ボディが「直前に誰が何をバインドしたか」で別ツリーになり、directive 2 の逆になります。
 
 リクエストボディは、完全で明示的なトリプルのままにします。クリックの前に、前回の leg を覚えて埋めるのは UI の役割です。
@@ -86,7 +86,7 @@ Git またはファイルシステムのバインドでは、どちらのマッ�
 - **合成バインドでなければ空です。** config がない場合、Git またはファイルシステムのバインド、従来の zip バインドは、
   Hypertext Transfer Protocol（HTTP）200 で `{"artifacts": {}}` を返します。404 にはしません。UI は「引き継ぐものがない」
   状態を、通常の空の種として扱えます。
-- **org スコープです。** バインドは、呼び出し元の org に属していなければなりません。BE-0243 がアップロードキャッシュに
+- **org スコープです。** バインドは、呼び出し元の org に属していなければなりません。[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) がアップロードキャッシュに
   すでに適用しているテナンシーと同じです。別の org のアクティブな合成は見えず、応答は空になります。
 - **`/api/artifacts/exists` と同じ admin ゲートです。** 応答は、格納済みの sha256 とファイル名を開示します。
   `required_role` に明示の早期ケースを置きます。GET は、POST 専用の `_ADMIN_PATHS` 集合に届かないためです。
@@ -127,11 +127,11 @@ sha をボディに残さないためです。
 
 ### 対象外
 
-- **scenarios ツリー内のファイル単位マージ。** YAML 1 本のドロップも、scenarios 成果物全体の置き換えです（BE-0268 の契約）。
+- **scenarios ツリー内のファイル単位マージ。** YAML 1 本のドロップも、scenarios 成果物全体の置き換えです（[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の契約）。
   既存ツリーへの個別マージは、別の機能です。
-- **過去の成果物カタログの閲覧。** 種にするのは、*アクティブな* 合成だけです。版付きライブラリは、BE-0268 と同様に
+- **過去の成果物カタログの閲覧。** 種にするのは、*アクティブな* 合成だけです。版付きライブラリは、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) と同様に
   対象外です。
-- **`POST /api/upload` を 3 分割の糖衣として読み替えること。** BE-0268 から据え置きます。
+- **`POST /api/upload` を 3 分割の糖衣として読み替えること。** [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) から据え置きます。
 
 ## 検討した代替案
 
@@ -143,7 +143,7 @@ sha をボディに残さないためです。
 - **専用エンドポイントではなく `GET /api/config` を広げる。** 却下します。`/api/config` は、各タブがポーリングする
   パスとソースの要約です。leg ごとの sha256 を押し込むと、すべてのクライアントへの開示面が広がります。専用の admin GET
   なら `/api/artifacts/exists` と揃い、頻繁に通る経路を軽く保てます。
-- **BE-0268 の Progress 編集に折り込む。** 却下します。BE-0268 は実装済みで安定しています。差分再開は、独自の API と
+- **[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の Progress 編集に折り込む。** 却下します。[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) は実装済みで安定しています。差分再開は、独自の API と
   テストを持つ別の UX 契約です。閉じた項目への遡及編集ではなく、`Related` として整理します。
 
 ## 進捗

@@ -40,13 +40,13 @@ steps:
 ```
 
 ターゲットグループは、読み込み時に展開される純粋な記法上の糖衣構文です。新しい読み込み時のパスが、
-バリデーションの前にターゲットグループを展開します。展開の結果は、BE-0428がすでに検証し実行している、
+バリデーションの前にターゲットグループを展開します。展開の結果は、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)がすでに検証し実行している、
 フラットな1ステップ1`target: <名前>`の形になります。
 
 `bajutsu run`はターゲットグループを一度も目にしません。今日すでに扱っている形のシナリオだけを見ます。
 
 この提案が変えるのは、シナリオのスキーマと、その読み込み時の展開だけです。Command Line Interface
-（CLI）も、起動と終了処理の手順も、ランナーも、レポートも変わりません。BE-0428がすでに作ったこの4つを、
+（CLI）も、起動と終了処理の手順も、ランナーも、レポートも変わりません。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)がすでに作ったこの4つを、
 この提案はそのまま再利用します。
 
 ## 動機
@@ -57,7 +57,7 @@ steps:
 この規則は`_check_target_requirements`が強制します
 （[`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)）。
 
-BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのまま示しています。仮想の例ではなく、実在する
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)自身が挙げた2つ目の実例が、この規則の代償をそのまま示しています。仮想の例ではなく、実在する
 2つのフィクスチャから組み立てた例です。10個の連続したステップが、`target: showcase-swiftui`か
 `target: web`のどちらかを繰り返します。値が変わるのは、4ステップと6ステップの連続する区間ごとに1回
 だけです
@@ -65,7 +65,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 `expect`の中でさらに2回、同じ繰り返しが続きます（150〜152行目）。合計12行がターゲットを名指しして、
 表しているのは2つのグループだけです。
 
-この繰り返しは、それ自体は正しさの欠陥ではありません。BE-0428のバリデーターは、`target`の設定漏れや、
+この繰り返しは、それ自体は正しさの欠陥ではありません。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)のバリデーターは、`target`の設定漏れや、
 宣言されていない名前を、すでに読み込み時に検出します。一方で、間違った場所からコピーしてきたターゲット
 は検出しません。`showcase-app`の区間に`target: showcase-web`を貼り付けても、その名前は宣言済みの
 ままです。そのため、読み込み時をエラーなく通過し、そのステップだけが黙って誤ったターゲットへ流れます。
@@ -81,14 +81,14 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 ありません。
 
 この提案が実装されると、著者は同じターゲットが続く区間ごとに一度だけターゲットを書けばよくなります。
-今日の規則では、ステップごとに一度書く必要があります。BE-0428自身の2つ目の実例も、10回ではなく
+今日の規則では、ステップごとに一度書く必要があります。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)自身の2つ目の実例も、10回ではなく
 2回ターゲットを書くだけで済むようになります。
 
 ## 詳細設計
 
 ### 構文：`Step`に`steps`を追加する
 
-`Step`に新しいフィールドを1つ追加します。`steps: list[Step] | None = None`です。BE-0428が
+`Step`に新しいフィールドを1つ追加します。`steps: list[Step] | None = None`です。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)が
 追加済みの`target: str | None = None`の隣に置きます
 （[`bajutsu/common/scenario/models/steps/step.py:131`](../../bajutsu/common/scenario/models/steps/step.py)）。
 `steps`を設定したステップは、ターゲットグループになります。ターゲットグループ自身はアクションを
@@ -110,7 +110,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 ### グループには`target`を必須にし、それ以外の修飾フィールドを禁止する
 
 葉ノードのアクションでは、シナリオが2つ以上のターゲットを宣言したときにだけ`target`が必須になります。
-2つ未満なら、このフィールドは省略できます。これはBE-0428自身の規則です
+2つ未満なら、このフィールドは省略できます。これは[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)自身の規則です
 （[`_check_target`](../../bajutsu/common/scenario/models/scenario/_targets.py)）。
 
 ターゲットグループでは、シナリオがいくつターゲットを宣言していても、`target`を無条件に必須とします。
@@ -136,7 +136,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 
 ターゲットグループ自身の`steps`リストに直接ネストしたステップは、どんな種類のステップであっても
 `target`を省略しなければなりません。葉ノードのアクションでも、`if`でも、`forEach`でも、`web`・
-`app`ブロックでも同じです。ターゲットはすでにグループが固定しています。BE-0428は、`web:`や`app:`
+`app`ブロックでも同じです。ターゲットはすでにグループが固定しています。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)は、`web:`や`app:`
 の中にネストしたステップにも、すでに同じ形を採用しています。囲むブロックがすでにターゲットを
 解決済みなので、そのステップも`target`を省略しなければなりません
 （[`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)の`targets` / `target`節）。ターゲット
@@ -157,7 +157,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 
 グループに直接ネストした`web`・`app`ブロックも、同じようにグループのターゲットを継承し、
 グループがすでに名指ししたターゲットに対してブリッジを開きます。そのブロックの中にネストした
-ステップは、BE-0428のもとの規則どおり`target`を省略し続けます。この規則はグループとは無関係です。
+ステップは、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)のもとの規則どおり`target`を省略し続けます。この規則はグループとは無関係です。
 
 ターゲットグループは、`web:`や`app:`ブロック自身のネストしたステップの中に置くことを、無条件に
 拒否します。それらのブロックの中では、すべてのステップがすでにブロック自身の解決したターゲットに
@@ -211,7 +211,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 
 この順序のおかげで、既存のターゲット規則はすべてグループの子ステップにも適用されます。新しい
 コードは1行も足しません。グループにネストした`use:`ステップは、展開されスタンプされたあとで、
-BE-0428の既存の規則にかかります。この規則は、2つ以上のターゲットを宣言した場合に`use:`を拒否する
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)の既存の規則にかかります。この規則は、2つ以上のターゲットを宣言した場合に`use:`を拒否する
 もので、手書きの`use:`ステップと同じようにかかります
 （[`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)の「制限」節）。
 
@@ -223,7 +223,7 @@ scenario's one declared target」というチェックが、グループのス�
 ### 変わらないもの
 
 ランナーとレポート、CLIには変更が要りません。`run_scenario`・`_run_one`・`StepOutcome`・
-`RunResult`、そしてBE-0428が追加・変更したすべてのCLIフラグは、展開がすでに終わったあとのシナリオ
+`RunResult`、そして[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)が追加・変更したすべてのCLIフラグは、展開がすでに終わったあとのシナリオ
 を読みます。どのステップがターゲットグループから来たのか、著者が最初からフラットに書いたのかを、
 これらのどれも見分けられません。どれが見る時点でも、シナリオはすでにフラットなリストになっている
 からです。
@@ -234,7 +234,7 @@ scenario's one declared target」というチェックが、グループのス�
 ### ドキュメント
 
 [`docs/scenarios.md`](../../docs/reference/scenario/README.md)の`targets` / `target`節に、ターゲットグループの
-構文と、そのネスト・省略の規則、実例を追加します。実例は、BE-0428自身の2つ目の例を、10回の繰り返し
+構文と、そのネスト・省略の規則、実例を追加します。実例は、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)自身の2つ目の例を、10回の繰り返し
 の代わりに2つのグループへ書き換えたものがふさわしいでしょう。書き換えれば、削減の効果がそのまま
 示せます。`docs/ja/`のミラーにも同じ内容を追加します。
 
@@ -247,9 +247,9 @@ scenario's one declared target」というチェックが、グループのス�
   あとのステップの引き継ぐターゲットが変わってしまうこともあります。そのステップ自身のどこにも、
   それが継承なのか宣言なのかを示す印がありません。
 
-  BE-0428も、似た理由で近い案`switchTarget`を却下しています。`switchTarget`は、ステップ列全体を
+  [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)も、似た理由で近い案`switchTarget`を却下しています。`switchTarget`は、ステップ列全体を
   通して読者が追いかけなければならない命令的なルーティング操作として読めてしまいます。そのステップ
-  自身に見える性質にはなりません（BE-0428の「検討した代替案」）。この提案が、グループの子ステップ
+  自身に見える性質にはなりません（[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)の「検討した代替案」）。この提案が、グループの子ステップ
   にターゲットの上書きを許さない理由（「ネスト」節を参照）も、同じ反論を読み込み時のエラーという
   形にしたものです。ステップの実効的なターゲットは、そのステップ自身から見えていなければなりません。
 - **専用のラッパーキーワード。** `group:`や`section:`のように、`target`と`steps`を自分自身の
@@ -259,7 +259,7 @@ scenario's one declared target」というチェックが、グループのス�
   これらのステップを」と読めます。間にラッパーの名前を挟む必要はありません。
 - **ランタイムに実在する仕組みとして実装する案。** `web`・`app`と同じように、実行を通してランナーと
   レポートが見る実在のノードとしてグループを残す案です。問題の大きさに対して不釣り合いだとして
-  却下しました。BE-0428がランタイムの仕組みを必要としたのは、`web`・`app`が、他に代わりのない
+  却下しました。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)がランタイムの仕組みを必要としたのは、`web`・`app`が、他に代わりのない
   実在のドライバコンテキストを開くからです。ターゲットグループは、実行について何も変えません。
   同じ1ステップ1`target`を、何度も書く手間を省くだけです。だからこそ、読み込み時の展開だけで
   同じ記述上の利点が得られます。ランナー・レポート・CLI、そのどれにも触れずに済みます。
@@ -311,7 +311,7 @@ scenario's one declared target」というチェックが、グループのス�
 
 - [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — この提案が拡張するシナリオファイルの形式。
 - [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)
-  — BE-0428のターゲットルーティング規則。展開を先に済ませれば、この提案はこれを変更せずそのまま
+  — [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)のターゲットルーティング規則。展開を先に済ませれば、この提案はこれを変更せずそのまま
   再利用します。
 - [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py) — 既存のコンパイル
   時展開モジュール（`use:`コンポーネント、セットアップ）。この提案の展開パスは、狙いとしてはこの

@@ -64,6 +64,9 @@ jobs:
       - name: Lint roadmap (cross-links + author handle)
         run: make lint-roadmap
 
+      - name: Lint roadmap ids (every BE reference is a link)
+        run: make lint-be-refs
+
       # Fails when a deployed .claude/skills/ file no longer matches its .apm/skills/ source —
       # a hand-edited deployment, or a source edit whose `make skills` was forgotten. apm-cli is a
       # `dev` dependency, so the `uv sync --group dev` above already installed the pinned version —

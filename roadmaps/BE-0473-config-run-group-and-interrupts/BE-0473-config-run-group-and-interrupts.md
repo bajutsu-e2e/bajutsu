@@ -37,7 +37,7 @@ The item also settles three smaller points in the same file:
 - The loader accepts top-level keys that start with `x-`, so a file can hold YAML anchors that
   targets share.
 
-Like BE-0452, the change drops backward compatibility. An old key fails to load and names its new
+Like [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), the change drops backward compatibility. An old key fails to load and names its new
 location.
 
 ## Motivation
@@ -51,7 +51,7 @@ The `run` group (`bajutsu/common/config/schema/run_policy.py`) collects six fiel
 | `network`, `visualCompare`, `secrets` | What does a run record, how does it compare, and what does it mask? |
 | `systemAlertHandling`, `tipKitHandling` | What clears an interruption that appears mid-run? |
 
-BE-0452 regrouped the flat target keys by purpose, and `run` is the one group that kept a mixed
+[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) regrouped the flat target keys by purpose, and `run` is the one group that kept a mixed
 list. The mixture costs readers in two places.
 
 First, interruption handling is split across two groups:
@@ -163,8 +163,8 @@ the two keys this item merges:
 
 | Entry form | How the target's and the scenario's entries combine |
 |---|---|
-| Screen | Concatenated, target entries first (BE-0314) |
-| System alert | Per prompt: a scenario entry replaces the target entry's `choice` for the same prompt and inherits an omitted `frozenScreenTimeout` from it; `pollInterval` resolves by layer instead, as *Tuning values on an entry* describes; other prompts from both apply (BE-0401, BE-0406) |
+| Screen | Concatenated, target entries first ([BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)) |
+| System alert | Per prompt: a scenario entry replaces the target entry's `choice` for the same prompt and inherits an omitted `frozenScreenTimeout` from it; `pollInterval` resolves by layer instead, as *Tuning values on an entry* describes; other prompts from both apply ([BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation.md), [BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md)) |
 | TipKit | The scenario's entry (`dismiss` or `leave`), else the target's; absent from both means off |
 
 A scenario entry with `choice: leave` replaces the target's answer for that prompt. That is how a
@@ -293,7 +293,7 @@ reader may already know it.
 | `run.systemAlertHandling.rules[]` | one `systemAlert` entry per rule in `hooks.interrupts` |
 | `run.systemAlertHandling.pollInterval`, `.frozenScreenTimeout` | the same keys on the entries they serve |
 | `run.systemAlertHandling: false` | `choice: leave` on the prompts to leave, or `--no-system-alert-handling` |
-| `run.systemAlertHandling.visionInstruction` | removed; `run` already rejects it (BE-0402), and `record` / `crawl` take `--alert-vision-instruction` |
+| `run.systemAlertHandling.visionInstruction` | removed; `run` already rejects it ([BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md)), and `record` / `crawl` take `--alert-vision-instruction` |
 | `run.tipKitHandling: true` | `- tipKit: dismiss` in `hooks.interrupts` |
 | `defaults.run.*`, `defaults.platforms.ios.run.tipKitHandling` | the same moves under `defaults` |
 | `targets.<name>.notify` | top-level `notify` with `targets: [<name>]` |
@@ -309,13 +309,13 @@ internal grouping, filled from the new locations.
 - **AI never judges.** The change moves declarations. The guard's matching stays deterministic and
   model-free.
 - **Determinism first.** A system-alert entry still names the prompt it expects. An alert no entry
-  identifies is still left alone rather than answered by a guessed button (BE-0406).
+  identifies is still left alone rather than answered by a guessed button ([BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md)).
 - **App-agnostic.** Every per-app difference stays in `targets.<name>`.
 
 ### Out of scope
 
 - **Writing both id spellings in a selector**, such as `id: [stable.row.1, stable_row_1]`. The
-  dotted and underscore forms are a selector decision, not a config-structure one. BE-0221 chose the
+  dotted and underscore forms are a selector decision, not a config-structure one. [BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md) chose the
   explicit candidate list over a driver-side rewrite, because a rewrite could conflate distinct ids
   such as `a.b` and `a-b`. The gap that matters is verification: a scenario that no Views target runs
   carries underscore candidates that nobody checks. A separate GitHub issue
@@ -419,7 +419,7 @@ Log:
   scenario drives merges its own `subject.reinstall`, and `--no-erase` lowers each target's own `erase`.
   Two consequences follow. An iOS device-group member that erases on a Simulator its lead did not
   erase now fails rather than running unwiped. And a stored plan shows the reinstall the scenario
-  wrote, not the one its target supplied. `run.ignoredSettings` (BE-0467), which the
+  wrote, not the one its target supplied. `run.ignoredSettings` ([BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)), which the
   *Where each old key goes* table predates, still sits under `run` and needs a home in unit 4.
 - [#2270](https://github.com/bajutsu-e2e/bajutsu/pull/2270): Landed units 1, 4, 7, and 8, completing the item. `hooks.interrupts` and a
   scenario's own `interrupts` take the `systemAlert` and `tipKit` forms beside the screen form, with
@@ -435,7 +435,7 @@ Log:
   with `systemAlertHandling: false` gone, no config switches the whole guard, so
   `--system-alert-handling` only restates the default, and `record` and `crawl` no longer read a
   target's switch. Fourth, the showcase config already stated the runner path and the launch
-  environment once through `templates` (BE-0471), so unit 7 moved no values into
+  environment once through `templates` ([BE-0471](../BE-0471-target-templates/BE-0471-target-templates.md)), so unit 7 moved no values into
   `defaults.platforms` or `x-` anchors. Fifth, a run's stored plan no longer records
   `--no-system-alert-handling`: no scenario form for a guard that is off remains, so the offline
   readers show such a run's plan like a guarded one's. Recording the resolved guard state in the

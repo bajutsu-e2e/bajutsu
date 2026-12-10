@@ -61,7 +61,7 @@ dashboard」が扱います。本項目が提供するのは、そのレジス�
 
 本項目は、**ローカル側の半分を、ホスト版のスキーマを再利用して**埋めます。2 つ目のスキーマは作りません。
 ローカルのハブと将来のホスト版プロジェクトピッカーは、同じ概念になります。ローカルのレジストリは、
-BE-0015 がフォールバック先にしている単一の `default` org に解決されます。DB 上の実行履歴の一覧も、
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) がフォールバック先にしている単一の `default` org に解決されます。DB 上の実行履歴の一覧も、
 すでに同じ解決をしています。
 
 **スケジューラではなく、ハブです。** 「config に対して継続的にテストを実行する」は、意図的に*外部
@@ -85,9 +85,9 @@ cron からの HTTP エンドポイント呼び出しのいずれかです。Baj
 
 作業は 5 つの単位に MECE に分かれます。レジストリのモデル、その永続化、API、UI、CLI/トリガーの画面です。
 
-### 1. プロジェクトのモデル（BE-0015 のスキーマを再利用する）
+### 1. プロジェクトのモデル（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のスキーマを再利用する）
 
-**プロジェクト**は、config ソースへの名前付きのバインディングです。BE-0015 がすでに定義した `projects`
+**プロジェクト**は、config ソースへの名前付きのバインディングです。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) がすでに定義した `projects`
 行を再利用します。使うのは `name`（org 内で一意）、`org_id`（ローカルでは単一の `default` org）、
 `created_at` です。この行を拡張して、バインドする **config ソース**を持たせます。
 
@@ -99,12 +99,12 @@ config ソースは、`serve` が今受け付けているのと同じ 3 種類�
 
 生のパスではなく、小さな判別付きレコード（`kind` とそのロケータ）として保存します。こうしておけば、
 ホスト版バックエンドが後から同じレコードを自前の `ScenarioStore` で解決するときにも、スキーマを変えずに
-済みます。プロジェクトに対して実行を開始すると `runs.project_id` に印が付きます。BE-0015 が宙吊りに
+済みます。プロジェクトに対して実行を開始すると `runs.project_id` に印が付きます。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が宙吊りに
 していた外部キーが、ようやく使われます。
 
 ### 2. 永続化（ローカルを起点に、ストレージのシームに沿わせる）
 
-レジストリは、BE-0015 が確立したのと同じシームの境界を通じて永続化します。
+レジストリは、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が確立したのと同じシームの境界を通じて永続化します。
 
 - データベースが配線されていれば（`BAJUTSU_DATABASE_URL`）、プロジェクトとその実行は `projects` と
   `runs` のテーブルに載ります。
@@ -157,7 +157,7 @@ serve のシェルに、**プロジェクトスイッチャー**を設けます�
 **Run** ボタンを表示します。
 
 プロジェクトを選ぶと、プロセスを再起動せずに UI の active なプロジェクトが切り替わります。既存の各タブ
-（run、record、crawl、BE-0102 のダッシュボード）は、そのプロジェクトの config と履歴に対して動くように
+（run、record、crawl、[BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md) のダッシュボード）は、そのプロジェクトの config と履歴に対して動くように
 なります。`serve` を単一 config のランチャーからハブに変えるのが、この画面です。
 
 ### 5. CLI/トリガーの画面
@@ -172,7 +172,7 @@ CI や cron が Web UI なしにハブをヘッドレスで駆動できるよう
 
 ## 検討した代替案
 
-- **ローカル専用のプロジェクトスキーマを新たに作る。** 却下しました。BE-0015 がすでに `projects` と
+- **ローカル専用のプロジェクトスキーマを新たに作る。** 却下しました。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) がすでに `projects` と
   `runs.project_id` を定義しています。互換性のない 2 つ目のローカルモデルを持つと、ホスト版ピッカーが
   着地したときに、面倒な統合を招くのが確実です。スキーマを再利用すれば、ローカルのハブとホスト版ピッカーが
   1 つの概念に保たれます。ローカルでは `default` org にフォールバックします。DB 上の実行履歴の一覧も、
@@ -185,8 +185,8 @@ CI や cron が Web UI なしにハブをヘッドレスで駆動できるよう
   「CI/通知層の領分」です。ハブはプロジェクトで指定できるトリガーを公開し、頻度は CI/cron に委ねます。
   通知の側は [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md)
   と組みます。
-- **BE-0015 に取り込む。** 却下しました。BE-0015 は、ホスト版のマルチテナントなトポロジー（OAuth、
-  ワーカープール、Orka）です。本項目は、BE-0015 のプロジェクトスキーマを初めて実際に使う*ローカル*の
+- **[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) に取り込む。** 却下しました。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) は、ホスト版のマルチテナントなトポロジー（OAuth、
+  ワーカープール、Orka）です。本項目は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のプロジェクトスキーマを初めて実際に使う*ローカル*の
   ハブで、クラウドがまったくなくても役に立ちます。分けておけば、ホスト版のスタックを待たずに、ローカルの
   ゲートだけで着地できます。両者は `関連` で結びます。
 
@@ -196,7 +196,7 @@ CI や cron が Web UI なしにハブをヘッドレスで駆動できるよう
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [x] 1. プロジェクトのモデル：BE-0015 の `projects` 行に config ソースのレコードを足し、`runs.project_id` に印を付ける。
+- [x] 1. プロジェクトのモデル：[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の `projects` 行に config ソースのレコードを足し、`runs.project_id` に印を付ける。
 - [x] 2. 永続化：`ProjectRegistry` シーム（リポジトリがあれば DB 上、なければディスク上の JSON）、どちらの経路でもプロジェクト単位に分割した実行履歴（DB なら `project_id` 列、なければプロジェクト→実行 ID の索引）、起動時 config の active プロジェクトへの自動登録。
 - [x] 3. API：org スコープの五つの `/api/projects…` エンドポイント（既存の単一 config 向けへの追加）。#921 のレビューで挙がったユニット 2 からの持ち越し三点をここで解決しました。解決済みの `project_id` は `job_spec` に載ってリモートワーカーまで届き、ワーカー側の `_persist_run` が刻印します。自動有効化は org 対応となり、active プロジェクトのない org で最初に登録したプロジェクト（`POST /api/projects`）が active になります。明示的な `name` により、同じ Git リポジトリの二つの config を区別できます。
 - [x] 4. UI：プロジェクトスイッチャーとプロジェクト一覧。再起動なしで active プロジェクトを切り替える。
@@ -204,7 +204,7 @@ CI や cron が Web UI なしにハブをヘッドレスで駆動できるよう
 
 ### ログ
 
-- 2026-07-11：ユニット 1 と 2 のうち DB 経路を実装しました（#909）。BE-0015 の `projects` 行に、
+- 2026-07-11：ユニット 1 と 2 のうち DB 経路を実装しました（#909）。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の `projects` 行に、
   プロジェクトが束ねる config ソースを表すレコード（`kind` と `locator`）を持つ nullable な
   `source` 列を alembic マイグレーション `0009` で追加し、シームの境界型 `ProjectRecord` を足し
   ました。`Repository` シームには、org スコープのプロジェクト操作（`create_project` /
@@ -236,7 +236,7 @@ CI や cron が Web UI なしにハブをヘッドレスで駆動できるよう
   ユニット 3（API）、4（UI）、5（CLI）が残ります。
 - 2026-07-11：ユニット 3 の API を実装しました（#923）。`bajutsu/serve/operations/projects.py`
   に五つのエンドポイントを追加しました。`GET /api/projects`（一覧。各プロジェクトのソース、active か
-  どうか、最新の実行要約を返します）、`POST /api/projects`（登録と束ね直し。BE-0108 の config ソース
+  どうか、最新の実行要約を返します）、`POST /api/projects`（登録と束ね直し。[BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md) の config ソース
   許可リストで検査し、ホスト版はファイルソースを拒否します）、`DELETE /api/projects/<name>`（登録解除。
   実行履歴は残します）、`POST /api/projects/<name>/run`（外部トリガー）、`GET /api/projects/<name>/runs`
   （プロジェクト単位のスライス）です。両トランスポートに配線しました。stdlib ハンドラには `do_DELETE`

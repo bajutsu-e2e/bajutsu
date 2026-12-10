@@ -117,12 +117,12 @@ class AppCrashSignal(Protocol):
 - `XcuitestDriver`
 - `AdbDriver`
 - `PlaywrightDriver`
-- [`XcuitestLiveDriver`](../../bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py)：BE-0238 が追加した4つ目のバックエンドです。実機の iOS 端末を W3C WebDriver 経由で操作します。
+- [`XcuitestLiveDriver`](../../bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py)：[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) が追加した4つ目のバックエンドです。実機の iOS 端末を W3C WebDriver 経由で操作します。
 
 さらに、`Driver` の一部だけを意図的に実装する、より狭いラッパーもあります。一例は
 [`WebContextDriver`](../../bajutsu/common/drivers/webview/web_context_driver.py) で、`web` ブロックへ入るときに実行ループが差し替えるドライバです。
 
-`Driver` へ必須メンバーを加えると、これらすべてがスタブを持つ必要に迫られます。`WebContextDriver` も例外ではありません。本項目は、`web` ブロックの中で確認するつもりがそもそもないのにです。`AppCrashSignal` は、この問題を回避します。実装するのは `XcuitestDriver` と `AdbDriver` だけで、後述の呼び出し箇所は `isinstance` で問い合わせます。BE-0406 がすでに `InterruptionPolicyTarget` に対して行っているのと同じ方式です。
+`Driver` へ必須メンバーを加えると、これらすべてがスタブを持つ必要に迫られます。`WebContextDriver` も例外ではありません。本項目は、`web` ブロックの中で確認するつもりがそもそもないのにです。`AppCrashSignal` は、この問題を回避します。実装するのは `XcuitestDriver` と `AdbDriver` だけで、後述の呼び出し箇所は `isinstance` で問い合わせます。[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md) がすでに `InterruptionPolicyTarget` に対して行っているのと同じ方式です。
 
 `TracingDriver`
 （[`bajutsu/common/drivers/tracing.py`](../../bajutsu/common/drivers/tracing.py)）は、`--trace-driver` が使うプロキシです。それぞれのプロトコルを、自身の `_PROTOCOLS` タプルの中で実インスタンス属性として設置します。設置は `isinstance(wrapped, protocol)` で判定しており、そのおかげでプロキシ自身に対する `isinstance` も正しく読めます。`AppCrashSignal` は、`InterruptionPolicyTarget` がすでにそうしているのと同じように、このタプルに加わります。
@@ -158,7 +158,7 @@ class AppCrashSignal(Protocol):
 （[`_functions.py:824-828`](../../bajutsu/common/orchestrator/loop/_functions.py)）を通ります。本体ステップのループとは別の経路で、自前の新しい `StepLoopState` を組み立てます（`_functions.py:994`）。
 
 `after` フェーズは、`_run_recovery`
-（[`_step_runner.py:70`](../../bajutsu/common/orchestrator/loop/_step_runner.py)）を通りません。`_run_recovery` は、BE-0314 の*割り込み*の回復ステップのための再入経路です。同じ `exec_steps` を `self.state.running_recovery = True` で囲みます（`_interrupt_guard.py:70`）。
+（[`_step_runner.py:70`](../../bajutsu/common/orchestrator/loop/_step_runner.py)）を通りません。`_run_recovery` は、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) の*割り込み*の回復ステップのための再入経路です。同じ `exec_steps` を `self.state.running_recovery = True` で囲みます（`_interrupt_guard.py:70`）。
 
 `_run_recovery` は、確認の回数を増やす3つ目の独立した要因であり、この設計は独立に勘定に入れる必要があります。すでに落ちたアプリに対して回復ステップが走る割り込みでは、回復ステップごとに1つの outcome が確定します。それぞれが、どちらのラッチも抑えない、ふつうの（`relaunch` でない）失敗です。次の段落がすでに織り込む、入れ子の深さと `after` ルールのコストと同じものが、3つ目の発生源からも生じます。
 
@@ -231,7 +231,7 @@ XCUITest は、対象アプリのプロセス状態を `XCUIApplication.state` �
 本項目は、web backend をすでに後続の項目へ切り出しているのと同じように、Simulator だけを対象にします。`XcuitestDriver.app_crash_signal()` は、実機に対してその場で `None` を返します。シグナルをまったく持たないバックエンドが返すのと同じ「確認できない」という答えです。実機自身の OS による強制終了や、`deviceType: device` ターゲット自身が抱える証跡の欠落を、確定したアプリクラッシュと読み違えないためです。
 
 シナリオのステップのうち1つ、`relaunch` だけは、どちらのデバイス種別でもアプリを意図的に終了させます。その iOS 側の経路は、`device_relauncher` の `e.terminate(bundle_id)` に続けて `e.launch(...)` を呼ぶものです
-（[`relaunchers.py:64`、`:78`](../../bajutsu/common/platform_lifecycle/relaunchers.py)）。`xcuitest_environment.py:855-856` の、見た目の似た組ではありません。あちらは `_resume_warm` で、BE-0291 の*リースをまたぐ*ウォーム再利用の経路です。
+（[`relaunchers.py:64`、`:78`](../../bajutsu/common/platform_lifecycle/relaunchers.py)）。`xcuitest_environment.py:855-856` の、見た目の似た組ではありません。あちらは `_resume_warm` で、[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) の*リースをまたぐ*ウォーム再利用の経路です。
 
 `XcuitestEnvironment.relauncher()` は `_DeviceEnvironment` の実装をオーバーライドしています。理由は無関係で、`app_launched_at` を再記録するためです（「iOS：`.ips` レポートの照合」を参照）。このオーバーライドが包むのは、`device_relauncher` がすでに返す `RelaunchFn` だけです。`_resume_warm` は一切呼びません。`_resume_warm` は、リースをまたぐ別経路のままで、この `relaunch` ステップは触れません。
 
@@ -301,19 +301,19 @@ XCUITest は、対象アプリのプロセス状態を `XCUIApplication.state` �
 
 新しいルートを
 [`BajutsuKit/Sources/BajutsuRunner/openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml)
-へ加えます。BE-0316 の `/systemAlert/query` と同じ形で、リクエストボディを受け取り、状態を運ぶ JSON を返します。生成された `APIHandler`
+へ加えます。[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) の `/systemAlert/query` と同じ形で、リクエストボディを受け取り、状態を運ぶ JSON を返します。生成された `APIHandler`
 （[`BajutsuKit/Sources/BajutsuRunner/APIHandler.swift`](../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift)）に、対応するメソッドが加わります。そのプロバイダ実装が、ランナー自身の `XCUIApplication` に `.state` を問い合わせます。
 
 今日、実際にリクエストを処理しているのは `Router.swift` ではなく `RunnerServer.swift` です。`APIHandler` を組み立て、その生成済みルートを登録しているのは後者です。`Router.swift` はパリティテストのためだけに残っており、実際の実行では何も答えません。本項目の初期の草案は、ルートを `Router.swift` にだけ加える指定でした。その場合、`XcuitestDriver` のリクエストは実サーバに対して404になります。
 
 `XcuitestDriver`
-（[`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)）に、`is_real_device: bool = False` というコンストラクタ引数を加えます。`device_os`（BE-0358）をすでに通しているのと同じ方法で、`make_driver` から通します。`app_crash_signal()` はまずこれを確認します。`True` であれば、ルートを呼ぶ前にその場で `None` を返します。上で決めた、Simulator だけを対象にする範囲です。
+（[`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)）に、`is_real_device: bool = False` というコンストラクタ引数を加えます。`device_os`（[BE-0358](../BE-0358-device-os-as-a-first-class-fact/BE-0358-device-os-as-a-first-class-fact-ja.md)）をすでに通しているのと同じ方法で、`make_driver` から通します。`app_crash_signal()` はまずこれを確認します。`True` であれば、ルートを呼ぶ前にその場で `None` を返します。上で決めた、Simulator だけを対象にする範囲です。
 
 それ以外では、`app_crash_signal()` はルートを1回呼びます。`notRunning` という答えが、そのままシグナルの文字列になります。それ以外の状態はすべて `None` を返します。
 
 この呼び出しに届いたチャンネルエラーは、`None` へ握りつぶしません。それは既存の `XcuitestRunnerCrashError` で、`BackendCrashError` の一種です。本項目は、これをすでに受け持つ回復経路へ、そのまま伝播させます。ステップ自身のセレクタ失敗の直後にルートが失敗するのは、ふつうの競合です。チャンネルがこのステップと無関係だという根拠にはなりません。
 
-### iOS：`.ips` レポートの照合、BE-0421 が着地させた掃引を再利用する
+### iOS：`.ips` レポートの照合、[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) が着地させた掃引を再利用する
 
 [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md)
 は**実装済み**です（PR [#1999](https://github.com/bajutsu-e2e/bajutsu/pull/1999)）。ランナー自身の `xcodebuild` プロセスが異常終了したとき、macOS が `~/Library/Logs/DiagnosticReports` へ書き出したものの中から正しい `.ips` ファイルを見つける処理は、すでに着地しています。担うのは、
@@ -327,7 +327,7 @@ XCUITest は、対象アプリのプロセス状態を `XCUIApplication.state` �
 
 本項目は、同じディレクトリに対して2つ目の掃引を書く代わりに、`_reports_since` を、テスト対象アプリ自身のバイナリに対してそのまま再利用します。掃引が2つあると、照合ルールへの修正が入ったとき、もう一方は古い実装のまま気づかれずに残ります。例は、新しい `.ips` ヘッダ形式や、`DiagnosticReports` の移動です。
 
-プロセス ID（PID）による絞り込みは、BE-0421 自身のレポートに対してと同じようには使えません。XCTest が公開する `XCUIApplication` の表面には PID を読む手段がなく、`BajutsuKit/` の中にも、今日それを読む箇所はありません。本項目は代わりに、Simulator の一意なデバイス識別子（UDID）で絞り込みます。
+プロセス ID（PID）による絞り込みは、[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) 自身のレポートに対してと同じようには使えません。XCTest が公開する `XCUIApplication` の表面には PID を読む手段がなく、`BajutsuKit/` の中にも、今日それを読む箇所はありません。本項目は代わりに、Simulator の一意なデバイス識別子（UDID）で絞り込みます。
 
 Simulator 上のアプリの `.ips` レポートは、実行ファイルのフルパスを*ペイロード*に持ちます。ペイロードは、このファイルが持つ2つの JSON ドキュメントのうち2つ目です。1行だけのヘッダには、フルパスがありません。
 [`_reported_pid`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)
@@ -339,7 +339,7 @@ Simulator 上のアプリの `.ips` レポートは、実行ファイルのフ�
 インストールパスの形は `.../CoreSimulator/Devices/<udid>/data/Containers/Bundle/Application/…` で、クラッシュしたプロセスが動いていた Simulator 自身を名指します。
 
 `Lease`
-（[`bajutsu/common/runner/types.py`](../../bajutsu/common/runner/types.py)）は、リースしたデバイス自身の `udid` をすでに記録しています。そこで、新しい `_app_crash_reports(pattern, launched_at, udid)` が絞り込みを担います。これは、BE-0421 自身の `XcuitestEnvironment._crash_reports(spawned_at, pid)` の姉妹にあたります。後者が `pattern` 引数を必要としないのは、自身の既知のプロセス向けに `"xcodebuild-*.ips"` を決め打ちしているためにすぎません。
+（[`bajutsu/common/runner/types.py`](../../bajutsu/common/runner/types.py)）は、リースしたデバイス自身の `udid` をすでに記録しています。そこで、新しい `_app_crash_reports(pattern, launched_at, udid)` が絞り込みを担います。これは、[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) 自身の `XcuitestEnvironment._crash_reports(spawned_at, pid)` の姉妹にあたります。後者が `pattern` 引数を必要としないのは、自身の既知のプロセス向けに `"xcodebuild-*.ips"` を決め打ちしているためにすぎません。
 
 `_app_crash_reports` は、`_reports_since` が返す候補を1件ずつ読みます。この関数は `list[Path]` を返し、レポート自身のファイル名に udid は現れません。実行ファイルのパスがペイロードの中で同じ `udid` を名指しているものだけを、受け入れます。`_reported_pid` による確認の代わりです。
 
@@ -347,7 +347,7 @@ Simulator 上のアプリの `.ips` レポートは、実行ファイルのフ�
 
 この絞り込みにより、同一の対象バイナリを動かす2台の Simulator が、同じ時間帯に存在する場合でも区別できます。並列実行の CI ホスト（`--workers 2`）で、このケースが生じ得ます。PID は一切要りません。
 
-`_reports_since(reports_dir, pattern, since)` は、それでもファイル名で照合します。`.ips` レポートのファイル名が名指すのはクラッシュしたプロセスであり（`Showcase-2026-…ips`）、バンドル ID ではありません。BE-0421 は、自分自身の既知のプロセスに対して、リテラルの `"xcodebuild-*.ips"` を渡しています。
+`_reports_since(reports_dir, pattern, since)` は、それでもファイル名で照合します。`.ips` レポートのファイル名が名指すのはクラッシュしたプロセスであり（`Showcase-2026-…ips`）、バンドル ID ではありません。[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) は、自分自身の既知のプロセスに対して、リテラルの `"xcodebuild-*.ips"` を渡しています。
 
 `XcuitestEnvironment` は `ios.bundle_id`（`self._bundle_id`、`com.example.Showcase`）を保持しています。この値はプロセス名ではなく、レポートのファイル名と一致することはありません。本項目は代わりに、インストール済みアプリ自身の `Info.plist`（`Path(self._app_path) / "Info.plist"`）から `CFBundleExecutable` を読み取ります。読み取りは `app_crash_artifacts()` 自身の中で行います。あらゆる iOS バンドルが宣言を義務づけられている、このキーから、掃引のパターンを組み立てます。
 
@@ -386,8 +386,8 @@ Simulator 上のアプリの `.ips` レポートは、実行ファイルのフ�
 `AndroidEnvironment` には、ここでも対応するオーバーライドは要りません。自前の `crawl_reset()` の `e.launch`
 （[`android_environment.py:410`](../../bajutsu/common/platform_lifecycle/environments/android/android_environment.py)）が、Unit 5 がすでに名指す3か所のうちの3つ目だからです。
 
-`_resume_warm` は、BE-0291 の*リースをまたぐ*ウォーム再利用の起動です
-（[`xcuitest_environment.py:855-856`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)）。iOS の4つ目の起動箇所で、リースをまたいで生き続ける同じ `XcuitestEnvironment` インスタンス上にあります。ランナーが再利用可能なときは、`start()` がここを通って返ります（`:297`）。`XcuitestEnvironment` は `has_reusable_resident()` をオーバーライドしているので、BE-0291 はこの環境を破棄せず、リースをまたいで保ちます。この経路でも、`app_launched_at` を再記録するものはありません。
+`_resume_warm` は、[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) の*リースをまたぐ*ウォーム再利用の起動です
+（[`xcuitest_environment.py:855-856`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)）。iOS の4つ目の起動箇所で、リースをまたいで生き続ける同じ `XcuitestEnvironment` インスタンス上にあります。ランナーが再利用可能なときは、`start()` がここを通って返ります（`:297`）。`XcuitestEnvironment` は `has_reusable_resident()` をオーバーライドしているので、[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) はこの環境を破棄せず、リースをまたいで保ちます。この経路でも、`app_launched_at` を再記録するものはありません。
 
 手を入れなければ、他の2つのオーバーライドが閉じたのと同じ古びが、ここで再び開きます。しかも状況は、もっと悪くなります。2つの絞り込みが、そろって効かなくなるためです。流れは次のとおりです。
 
@@ -490,7 +490,7 @@ Simulator 上のアプリの `.ips` レポートは、実行ファイルのフ�
 
 そこで `AdbDriver` に、`self._exit_info_exhausted: bool = False` というインスタンスフィールドを加えます。既存の `_act_warned` と `_act_unavailable` のラッチと同じ形です。上限つきのポーリングが一致するエントリなしで終わった最初の時点で立てます。
 
-`run` では、ドライバインスタンスが1つのシナリオより長く生きることはありません。`AndroidEnvironment.has_reusable_resident()` が無条件に `False` を返すためです（BE-0291 のリースをまたぐウォーム再利用は XCUITest 専用です。上の「iOS：`.ips` レポートの照合」を参照）。そのため、リースごとに新しい `AdbDriver` が構築されます。
+`run` では、ドライバインスタンスが1つのシナリオより長く生きることはありません。`AndroidEnvironment.has_reusable_resident()` が無条件に `False` を返すためです（[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) のリースをまたぐウォーム再利用は XCUITest 専用です。上の「iOS：`.ips` レポートの照合」を参照）。そのため、リースごとに新しい `AdbDriver` が構築されます。
 
 `crawl` は事情が異なります。`crawl` は、ウォーク*全体*で1つの `AdbDriver` を作ります。`_build_lane` が `launch_driver` を1回呼び、`crawl()` は決して作り直しません（[`crawl/cli.py:283-300`](../../bajutsu/crawl/cli.py)）。後述の「`crawl` 自身のクラッシュ記録を拡張する」は、このウォークに沿ったすべての検知に、同じ確認をつなぎます。`run` だけが無償で得られる暗黙のリセットでは足りません。最初に確認できなかったクロールの検知のあと、ラッチが立ったままになります。そのラッチは、実行の残りの間、*本物の*クラッシュのポーリングをすべて止めてしまいます。
 
@@ -559,7 +559,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 
    - 常駐サーバ自身の `am instrument -w` セッションを、`adb forward` のマッピングだけでなく丸ごと殺します。`instrument_cmd` の `-w` は、「`UiAutomation` セッションを保持して、インストルメンテーションをアタッチしたままにする」ものです
      （[`adb/_functions.py:604-616`](../../bajutsu/common/backend_cli/adb/_functions.py)）。
-   - BE-0283 のネットワークコレクタの `adb reverse` トンネル（`android_environment.py:298-306`）も、同じように落とします。
+   - [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture-ja.md) のネットワークコレクタの `adb reverse` トンネル（`android_environment.py:298-306`）も、同じように落とします。
 
    もう存在しないセッションにポートを張り直しても、回復しません。回復する唯一の方法は常駐サーバ自体の再起動で、これはこの層が試みない、より重い操作です。
 
@@ -620,7 +620,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 
 `AppCrashedError` は、送出された例外として `run_scenario` の外へ出ません。`pipeline.py` の既存のクラッシュリトライのループは、外へ出た `BackendCrashError` にだけ反応します。このエラーは、ループの目に触れません。シナリオは、他の終端のステップ失敗がすでにそうしているのと同じように、1回だけ失敗します。リトライを防ぐための特別扱いは要りません。
 
-証跡の*収集*は、経路の中の `_finish_outcome` に残します（「検知の方式」を参照）。証跡のディスクへの*コピー*は、その外に残します。BE-0421 自身のコピーがそうしているのと同じ理由です。`_step_runner` の sink
+証跡の*収集*は、経路の中の `_finish_outcome` に残します（「検知の方式」を参照）。証跡のディスクへの*コピー*は、その外に残します。[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) 自身のコピーがそうしているのと同じ理由です。`_step_runner` の sink
 （[`bajutsu/common/orchestrator/loop/_loop_config.py`](../../bajutsu/common/orchestrator/loop/_loop_config.py)）は `EvidenceSink` です。その表面は、`capture`、`wait_diagnostic`、区間の開始と終了のペアだけで、任意の名前付き書き込みはありません。しかも、動いているシナリオにスコープされています。クラッシュの証跡には、`pipeline.py` がすでに持つ、run スコープの `RunArtifactWriter` と `sid` が必要です。
 
 `Lease`（[`bajutsu/common/runner/types.py`](../../bajutsu/common/runner/types.py)）に、対応する2つの呼び出し可能オブジェクトを加えます。
@@ -643,7 +643,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 - 入れ子のクラッシュは、それを包む `if`・`forEach` の outcome を、クラッシュした outcome の*あとに*確定させます（`_step_runner.py:220`、`:238`）。クラッシュした outcome が最後とは限りません。
 - `result.steps` だけでは、`before` と `after` のフェーズがまったく含まれません。`RunResult.steps` は主フェーズ自身のリストです（`_functions.py:851`）。`before` のステップが失敗した場合は、まるごと `[]` になります（`_functions.py:732-740` が、その場合は主ステップを飛ばします）。
 
-走査が1つ見つけると、新しい `_write_app_crash_artifacts(lz, outcome, s, sid)` が書き込みを行います。これは `_write_crash_artifacts`（BE-0421、`pipeline.py:803`）とほぼ同じ形ですが、姉妹関数が必要としない引数を1つ多く取ります。姉妹関数は、すべての証跡を `lz.crash_artifacts()` から直接読みます。新しい関数は、見つけた `outcome` 自身の `app_crash_artifacts` から始めます。それは確認の時点ですでに収集済みで、ここで掃引し直しません。そのため、走査が見つけた outcome は、暗黙のままにせず、引数として渡す必要があります。
+走査が1つ見つけると、新しい `_write_app_crash_artifacts(lz, outcome, s, sid)` が書き込みを行います。これは `_write_crash_artifacts`（[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md)、`pipeline.py:803`）とほぼ同じ形ですが、姉妹関数が必要としない引数を1つ多く取ります。姉妹関数は、すべての証跡を `lz.crash_artifacts()` から直接読みます。新しい関数は、見つけた `outcome` 自身の `app_crash_artifacts` から始めます。それは確認の時点ですでに収集済みで、ここで掃引し直しません。そのため、走査が見つけた outcome は、暗黙のままにせず、引数として渡す必要があります。
 
 関数は次に、そのリストを無条件に、もう1回の呼び出し `lz.app_crash_tombstone()` で拡張します。この呼び出しが行われるのは、ここが初めてです。これは、本項目が `_finish_outcome` の内側では収集*しない*、唯一の証跡です。理由は「Android：まず `logcat` のクラッシュバッファ、次に root 権限に依存する tombstone 取得」にあります。取得には `adb root` が必要で、それをシナリオの途中で走らせると、外へ抜ける `BackendCrashError` によって `RunResult` 全体を失う危険があります。
 
@@ -653,10 +653,10 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 
 書き出されるのは、合わせたリストです。`logcat` が先で、tombstone のエントリがあとに加わります。iOS、web、fake では、`app_crash_tombstone()` が no-op なので、後者は空です。
 
-- `(name, content)` の各組は、`writer.write_text(f"{sid}/app-crash/{name}", content.decode(errors="replace"))` で書き出します。これは `write_bytes` ではなく、機密情報をマスクするテキストの経路です。BE-0421 自身のコピーも、同じ理由でこれを使います。クラッシュレポートは、クラッシュしたアプリが機密情報を書き込み得るテキストだからです。
+- `(name, content)` の各組は、`writer.write_text(f"{sid}/app-crash/{name}", content.decode(errors="replace"))` で書き出します。これは `write_bytes` ではなく、機密情報をマスクするテキストの経路です。[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) 自身のコピーも、同じ理由でこれを使います。クラッシュレポートは、クラッシュしたアプリが機密情報を書き込み得るテキストだからです。
 - ディレクトリを名指すトレーラーを `result.failure` に追記します。`_write_crash_artifacts` が `pipeline.py` の追記用に返すのと同じ形です。
 
-書き込みの問題や、`app_crash_tombstone()` 自身の失敗は、記録するだけで送出しません。これは、BE-0421 のコピーと同じ姿勢です。診断の収集が、すでに決まった失敗を別の失敗に変えてはなりません。tombstone を失っても、すでに outcome にある `logcat` の層を失ってはなりません。
+書き込みの問題や、`app_crash_tombstone()` 自身の失敗は、記録するだけで送出しません。これは、[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) のコピーと同じ姿勢です。診断の収集が、すでに決まった失敗を別の失敗に変えてはなりません。tombstone を失っても、すでに outcome にある `logcat` の層を失ってはなりません。
 
 これは、返ったあとの単純な確認であり、新しい `except` 節ではありません。上で述べたシナリオ自身のリトライの振る舞いは、この確認が走る時点で、すでに決まっています。
 
@@ -684,7 +684,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 
 [`bajutsu/crawl/cli.py`](../../bajutsu/crawl/cli.py) には、単一の `CrawlEnvironment` がスコープにあります（`plan.environment`）。ただし、これは上のヘルスの接合部を配線するためだけに、空の `udid` で構築されています（`environment_for(actuator, "")`）。クラッシュが実際に起きたデバイスではありません。
 
-クロールは代わりに、レーンごとに1つの環境を動かします。`_build_lane` が、そのレーン自身の `driver` と `reset` の隣で、`--udid` ごとに1つ構築します（BE-0064）。マルチレーンのクロールで `plan.environment` を使うと、誤ったデバイスの診断を収集するか、何も収集しません。
+クロールは代わりに、レーンごとに1つの環境を動かします。`_build_lane` が、そのレーン自身の `driver` と `reset` の隣で、`--udid` ごとに1つ構築します（[BE-0064](../BE-0064-parallel-crawl/BE-0064-parallel-crawl-ja.md)）。マルチレーンのクロールで `plan.environment` を使うと、誤ったデバイスの診断を収集するか、何も収集しません。
 
 そのため、収集は `driver` や `reset` がすでに通っているのと同じ方法で通します。`_build_lane` に3つ目の戻り値を加えます。そのレーン自身の `env.app_crash_artifacts` です。これを、レーンのドライバとリセットと並べて運びます。追加のレーンには `WorkerFactory`（`bajutsu/crawl/core/_functions.py`）を通し、最初のレーンには `crawl()` 自身の主レーンの引数を通します。
 
@@ -750,7 +750,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 - もっとも近い既存の先例は
   [`ConformanceView.swift`](../../demos/showcase/ios/swiftui/Sources/ConformanceView.swift) です。これ自身、起動環境変数 `SHOWCASE_CONFORMANCE` が設定されたときにだけ到達します
   （[`AppModel.swift:92`](../../demos/showcase/ios/swiftui/Sources/AppModel.swift)、
-  [`RootView.swift:7`](../../demos/showcase/ios/swiftui/Sources/RootView.swift)）。BE-0114 のドライバ適合性画面であり、デバイス上の診断ではありません。
+  [`RootView.swift:7`](../../demos/showcase/ios/swiftui/Sources/RootView.swift)）。[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) のドライバ適合性画面であり、デバイス上の診断ではありません。
 
 ビルド構成でゲートすると、仕掛けの存在自体が、iOS レーン自身の `build (app + runner)` ジョブがコンパイルする構成に左右されます。Release ビルドは、これをコンパイルから外してしまいます。新しい失敗を期待するシナリオは、クラッシュではなく、セレクタの欠落で失敗します。本項目が取り除こうとしている誤診断そのものです。
 
@@ -775,15 +775,15 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| 既存の `BackendCrashError` 回復ループでリトライする | クラッシュ検知をバックエンドクラッシュと同じ扱いにし、リースを破棄してリトライする | 壁打ちで却下しました。この事象は、一時的なインフラの不調ではなく、アプリ自身の不具合である可能性が高いためです。再起動してのリトライは、再び失敗する見込みが高いシナリオにクラッシュ回復の予算を費やし、本物の不具合を flakiness として吸収してしまう危険があります（BE-0049）。 |
+| 既存の `BackendCrashError` 回復ループでリトライする | クラッシュ検知をバックエンドクラッシュと同じ扱いにし、リースを破棄してリトライする | 壁打ちで却下しました。この事象は、一時的なインフラの不調ではなく、アプリ自身の不具合である可能性が高いためです。再起動してのリトライは、再び失敗する見込みが高いシナリオにクラッシュ回復の予算を費やし、本物の不具合を flakiness として吸収してしまう危険があります（[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)）。 |
 | 毎ステップの前に `app.state`・プロセスの生存を事前にポーリングする | 各ステップの実行前に、アプリがまだ動作しているかを確認する | 壁打ちで却下しました。構造上まれな失敗モードを捉えるためだけに、グリーンな実行を含むあらゆるシナリオのあらゆるステップへドライバの往復を1回追加してしまうためです。事後確認の設計でも、その事象が起きたまさにそのステップで捕まえられます。そのステップ自身のアクションかクエリが、すでに失敗しているからです。 |
 | `AppCrashedError` を `run_scenario` の外へ送出し、`pipeline.py` に `BackendCrashError` を真似た専用の `except` 節を設ける | バックエンドクラッシュと同じ扱いで、リトライループへ入れる | レビューで却下しました。バックエンドがクラッシュしたシナリオと違い、アプリがクラッシュしたシナリオでは、ドライバもバックエンドプロセスも、動作中のビデオ録画も残ります。落ちているのはアプリだけです。別経路の例外は、`run_scenario` 自身の組み立てが他のあらゆる終端失敗に対してすでに生み出している、ステップ・証跡・`after: on: error` の発火を、ゼロから作り直す終端 `RunResult` で捨ててしまいます。 |
 | `app_crash_signal()` を `Driver` プロトコルの必須メンバーにする | 個別の opt-in プロトコルではなく、`Driver` 自身にメソッドを1つ加える | レビューで却下しました。`Driver` は `@runtime_checkable` であり、あらゆる実装（`XcuitestDriver`、`AdbDriver`、`PlaywrightDriver`、`XcuitestLiveDriver`、fake backend、`WebContextDriver` のような狭いラッパー）がスタブを持つ必要に迫られます。本項目が確認するつもりのないバックエンドも例外ではありません。このコードベースがすでに `InterruptionPolicyTarget` や `SettledReadProvider` に使っている、狭い opt-in のケイパビリティプロトコルであれば、必要とする2つのバックエンドだけに届きます。 |
 | Android で `logcat` のクラッシュバッファだけを使い、tombstone は取得しない | ネイティブクラッシュの取得を諦め、常に取得できる `logcat` だけに頼る | 却下しました。ネイティブ（NDK）クラッシュの完全なバックトレースを失い、`logcat` 自身が出力する簡略化された要約しか残らないためです。常に取得できる基盤としては残し、tombstone の取得はそれを置き換えるのではなく、端末が許す場合により豊かな詳細を上乗せします。 |
 | Android で root 権限に依存する tombstone 取得だけを使い、`logcat` へのフォールバックを持たない | tombstone の取得だけに頼り、`logcat` の抽出は実装しない | 却下しました。実機、user ビルド、`adb root` を拒むエミュレータイメージでは、何も取得できなくなってしまうためです。`logcat` のクラッシュバッファは昇格した権限を必要とせず、よくあるマネージドコードのクラッシュについてすでに完全なスタックトレースを運びます。 |
 | 新しいシナリオアサーション（例：`assert: appCrashed: false`）を追加する | シナリオ作者が明示的に「アプリがクラッシュしていないこと」を検証できるようにする | 却下しました。この事象は、ステップ自身のアクションかクエリの失敗によって、すでにシナリオを終わらせているためです。それを確認するアサーションが後から走れる時点は、シナリオの中に残っていません。showcase 自身のテスト用シナリオは、代わりに、失敗の*形*を run の外側から検証します。`fault-injection (xcuitest)` がすでに採っている方式と同じです。 |
-| `video`・`deviceLog` と同様、`capturePolicy` の opt-in ルールの背後に収集を隠す | 明示的な指定がない限り収集を行わない | 却下しました。BE-0421 が自身の証跡について挙げた理由と同じです。この収集は、すでに失敗が確定したシナリオに対して一度だけ走ります。コストは、範囲の定まった掃引かログの読み取り1回であり、明示的な要求の背後へ隠すべき定常的なステップごとの負荷ではありません。 |
-| BE-0421 がバックエンドクラッシュ自身の収集を遅らせているのと同じ形で、照合条件を凍結し `take_crash_snapshot()` 風のサンクで掃引を遅延させる | 収集をその場で実行せず、リース解放のタイミングまで遅らせる | 却下しました。BE-0421 のサンクが存在するのは、プールがリースを解放するより前に、同じ温まったプールされた環境を別のワーカーが再利用してしまう事態を切り抜けるためです。本項目自身の競合はこれより狭く、同じシナリオの内側で起きます。`after` フェーズのあとかたづけ `relaunch` が、`run_scenario` の戻る前に `app_launched_at` を記録し直してしまいかねません。これを閉じるには逆向きの手当てが要ります。`app_crash_artifacts()` を確認の時点で `_finish_outcome` の内側から同期的に、より*早く*呼ぶことであり、目印がすでに動きうる時点より先へ遅らせることではありません。 |
+| `video`・`deviceLog` と同様、`capturePolicy` の opt-in ルールの背後に収集を隠す | 明示的な指定がない限り収集を行わない | 却下しました。[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) が自身の証跡について挙げた理由と同じです。この収集は、すでに失敗が確定したシナリオに対して一度だけ走ります。コストは、範囲の定まった掃引かログの読み取り1回であり、明示的な要求の背後へ隠すべき定常的なステップごとの負荷ではありません。 |
+| [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) がバックエンドクラッシュ自身の収集を遅らせているのと同じ形で、照合条件を凍結し `take_crash_snapshot()` 風のサンクで掃引を遅延させる | 収集をその場で実行せず、リース解放のタイミングまで遅らせる | 却下しました。[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md) のサンクが存在するのは、プールがリースを解放するより前に、同じ温まったプールされた環境を別のワーカーが再利用してしまう事態を切り抜けるためです。本項目自身の競合はこれより狭く、同じシナリオの内側で起きます。`after` フェーズのあとかたづけ `relaunch` が、`run_scenario` の戻る前に `app_launched_at` を記録し直してしまいかねません。これを閉じるには逆向きの手当てが要ります。`app_crash_artifacts()` を確認の時点で `_finish_outcome` の内側から同期的に、より*早く*呼ぶことであり、目印がすでに動きうる時点より先へ遅らせることではありません。 |
 | Android の tombstone の層も `logcat` と同じ、確認の時点で収集する。独立した2つ目の `app_crash_tombstone()` メソッドへ分けない | `app_crash_artifacts()` 1つに tombstone も含め、`_finish_outcome` から同期的に呼ぶ | 却下しました。本項目の初期の草案はまさにこれを採っていましたが、上の確認時点の移動が閉じようとした競合そのものを再発させます。`adb root` は `adbd` を再起動し、レジデントサーバの `am instrument -w` セッションをシナリオの途中で終わらせます。同じシナリオにまだ残る `if`・`forEach` の outcome、`expect`、`after` ルールのいずれかがそのあと `BackendCrashError` を送出すれば、`run_scenario` はそれを失敗へ畳み込む代わりに意図的に再送出し、`RunResult` 全体——すでに収集した `logcat` の層と `app_crashed` を含みます——を捨ててしまいます。tombstone の取得が抱えるリスクは `logcat` のそれと非対称です。あとかたづけの `relaunch` は `app_launched_at` を常に*前へ*しか動かさないため、`pipeline.py` の本当の事後走査から読んでも、リスクは取り逃しにとどまり、`logcat`・`.ips` を先に確認時点へ動かした理由だった誤帰属にはなりません。tombstone の層だけが、もとの事後タイミングにとどまる利益を得ます。 |
 
 ## 進捗
@@ -820,7 +820,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
       オーバーライドも同じ形でこれを3回目記録し直します。`crawl` 自身のフロンティア再訪ごとの
       relaunch の*前に*、`_DeviceEnvironment` が継承する `crawl_reset()` にも、それを更新
       すべき環境がその場にない、もう1つの呼び出し箇所です。`_resume_warm`
-      （BE-0291 のリースをまたぐウォーム再利用の起動、`xcuitest_environment.py:855-856`。
+      （[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) のリースをまたぐウォーム再利用の起動、`xcuitest_environment.py:855-856`。
       `start()` が再利用可能なたびに戻る、同じ長命の `XcuitestEnvironment` インスタンスの
       上で走ります）自身の中でも、その `e.launch` の*直前*に4回目記録し直します。そうしなければ、
       ウォーム再利用されたリースのクラッシュが、目印がたまたま古いタイムスタンプを共有する
@@ -875,7 +875,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
       ポーリングが一致なしで終わった最初の時点で立て、あとの確認では
       履歴を一度だけ読んで即座に答えるようにします。`run` ではこのリセットは無償で
       得られます。`AndroidEnvironment.has_reusable_resident()` は無条件に `False` を
-      返すため（BE-0291 のリースをまたぐ再利用は XCUITest だけの仕組みです）、この
+      返すため（[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) のリースをまたぐ再利用は XCUITest だけの仕組みです）、この
       バックエンドではリースごとに新しい `AdbDriver` が組み立てられるからです。しかし
       `crawl` は巡回全体を通じて1つの `AdbDriver` を使い続けるため
       （`crawl/cli.py:283-300`）、この専用のリセットが必要です。
@@ -923,7 +923,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
       `pidof` がすでに報告した死のあとにネイティブのブロックを書き込むからです。
       ベストエフォートで root 権限に依存する tombstone 取得は、独立した
       `app_crash_tombstone()` メソッドにします。`adb root` がレジデントサーバの
-      `am instrument -w` セッションと BE-0283 の `adb reverse` トンネルをまるごと
+      `am instrument -w` セッションと [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture-ja.md) の `adb reverse` トンネルをまるごと
       終わらせることを受け入れます。再確立はしません。このリースのこれ以降の処理は
       どちらのチャネルも必要とせず、プールが次のリースで両方を一から組み立て直すからです。
       `app_crash_artifacts()` からも `_finish_outcome` の呼び出し箇所からも外します。
@@ -1030,7 +1030,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 - [x] Unit 8 — `pipeline.py`：`_run_on_lease` が `run_scenario` の直後、まだ同じリースを
       保持したまま `(*result.before_outcomes, *result.steps, *result.after_outcomes)` を
       `app_crashed` で走査します（`result.steps[-1]` ではありません）。`_write_crash_artifacts`
-      （BE-0421、`pipeline.py:803`）を真似た新しい
+      （[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md)、`pipeline.py:803`）を真似た新しい
       `_write_app_crash_artifacts(lz, outcome, s, sid)`
       が、見つけた outcome 自身の `app_crash_artifacts`（Unit 7 が確認の時点ですでに収集
       済みで、ここで再び掃引するのではありません）から始め、条件なしに
@@ -1136,7 +1136,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
       `relaunch` ステップ自身が `app_crash_signal()` をまったく確認しないこと、それを包む
       `if`・`forEach` の outcome も、終了させられたアプリに対して失敗する
       `after: on: error` のステップも同様であること。割り込みの回復ステップ
-      （`after` フェーズとは別物の、BE-0314 の `_run_recovery`）が終了させられた
+      （`after` フェーズとは別物の、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) の `_run_recovery`）が終了させられた
       アプリに対して失敗する場合も、回復ステップごとに1回確認し、どちらのラッチも
       それを抑えないこと。3段の入れ子のふつうの（`relaunch`
       でも確定済みクラッシュでもない）失敗が、確定する outcome ごとに1回の確認を払い
@@ -1260,7 +1260,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) —
   `_run_on_lease`。まだリースを保持したまま `result` の `before_outcomes` / `steps` /
   `after_outcomes` を `app_crashed` で走査します。この新しい `_write_app_crash_artifacts`
-  が真似る `_write_crash_artifacts`（BE-0421）
+  が真似る `_write_crash_artifacts`（[BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact-ja.md)）
 - [`bajutsu/common/runner/types.py`](../../bajutsu/common/runner/types.py) —
   `Lease.crash_artifacts`。`Lease.app_crash_artifacts` が踏襲する前例
 - [`bajutsu/common/report/manifest.py`](../../bajutsu/common/report/manifest.py) —
@@ -1279,7 +1279,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
   `_DeviceEnvironment.crawl_reset()`。`app_launched_at` を最新に保つため、`relauncher()` と
   並んで `XcuitestEnvironment` がオーバーライドする、iOS の3つ目の起動箇所
 - [`bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py) —
-  `_resume_warm`。BE-0291 の、iOS の4つ目の起動箇所。リースをまたぐ同じ長命の環境の上で走り、
+  `_resume_warm`。[BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) の、iOS の4つ目の起動箇所。リースをまたぐ同じ長命の環境の上で走り、
   本項目はここでも `app_launched_at` を記録します
 - [`bajutsu/crawl/core/_functions.py`](../../bajutsu/crawl/core/_functions.py) —
   `record_crash` のロック外クラッシュ確認。本項目のクロール側の収集呼び出しが加わる場所

@@ -85,7 +85,7 @@ them stops loading. The message names IMAP, POP3, and the `http` step.
 A team that reads an `HTTP` mailbox today moves to the `http` step. Mail that arrives late also needs
 a status wait on that step, which a separate proposal adds. That proposal should ship no later than
 this item. The registry from
-BE-0186 stays, and its built-in adapters become `imap` and `pop3`. Both adapters use the Python
+[BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md) stays, and its built-in adapters become `imap` and `pop3`. Both adapters use the Python
 standard library, so the item adds no dependency.
 
 ### The `email` step
@@ -174,7 +174,7 @@ Log:
 
 - [#2581](https://github.com/bajutsu-e2e/bajutsu/pull/2581): units 1 to 3 landed together.
   The change removes the `HTTP` mailbox, and the manual check is still open. This design asks that
-  BE-0515 ship no later than this item, and BE-0515 has not shipped yet.
+  [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) ship no later than this item, and [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) has not shipped yet.
 - Review added two stricter rules. Matches of one poll that share the newest receive time stop it. The
   reader also gained `check_same_inbox`, which stops the step when an IMAP folder is rebuilt.
 - [#2589](https://github.com/bajutsu-e2e/bajutsu/pull/2589): unit 4 ran the `email` step against a local GreenMail server, version 2.1.15. The step read over
@@ -187,7 +187,7 @@ Log:
   and falls back to `RETR` when a server refuses `TOP`. After the change, no message the step read
   carried the read flag.
 - GreenMail offers no `STARTTLS` on its plain ports. The check thus covered the refusal path of
-  `security: starttls` and nothing more. Both adapters stopped without sending a credential. BE-0515
+  `security: starttls` and nothing more. Both adapters stopped without sending a credential. [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)
   has shipped, which meets the order this design asks for.
 
 ## References

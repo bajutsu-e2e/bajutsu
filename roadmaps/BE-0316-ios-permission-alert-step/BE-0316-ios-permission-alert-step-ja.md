@@ -33,11 +33,11 @@ Bajutsu はすでに権限プロンプトを 2 つの方法で扱っており、
 
 事前設定の `permissions` は、このケースを覆えません。リクエストはアプリがそれを発行した瞬間、つまりシナリオの途中で初めて発生するからです。その瞬間に残る手段は、視覚ガードの `dismissAlerts: { instruction: "tap Allow" }` だけでした。
 
-BE-0276 自身も、mid-flow の権限操作を将来の方向性として挙げています。ただし、そこで見送られたのは別の仕組みです。見送られたのは、命令的な `setPermissions` ステップです。このステップは、`simctl privacy` 経由で Transparency, Consent, and Control（TCC）の状態を mid-flow で設定または剥奪します。拒否済みの経路を revoke して再実行するためのものです。プロンプトをタップするステップではありません。
+[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) 自身も、mid-flow の権限操作を将来の方向性として挙げています。ただし、そこで見送られたのは別の仕組みです。見送られたのは、命令的な `setPermissions` ステップです。このステップは、`simctl privacy` 経由で Transparency, Consent, and Control（TCC）の状態を mid-flow で設定または剥奪します。拒否済みの経路を revoke して再実行するためのものです。プロンプトをタップするステップではありません。
 
 `handleSystemAlert` は、同じ mid-flow の場面に逆の側から応えます。権限の状態をプログラムで設定するのではありません。リクエストが上げる可視の SpringBoard プロンプトをタップします。
 
-シナリオの著者は、その時点でどのプロンプトが現れ、どのボタンが必要かをすでに知っています。BE-0276 が、事前に判明している権限を視覚ガードから切り離した論理が、ここでもそのまま成り立ちます。事前に判明している mid-flow のプロンプトを、AI 呼び出しに通す理由はありません。ネイティブなアクセシビリティクエリなら、同じボタンをより低コストで決定論的に解決でき、機械的に判定できる結果を返します。ステップは、唯一の一致するボタンをタップするか、明確に失敗するかのどちらかです。ボタンが動いていても黙って外れる座標の当て推量にはなりません（第一原則：AI が合否を判定することはない。第二原則：決定性を最優先する）。
+シナリオの著者は、その時点でどのプロンプトが現れ、どのボタンが必要かをすでに知っています。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) が、事前に判明している権限を視覚ガードから切り離した論理が、ここでもそのまま成り立ちます。事前に判明している mid-flow のプロンプトを、AI 呼び出しに通す理由はありません。ネイティブなアクセシビリティクエリなら、同じボタンをより低コストで決定論的に解決でき、機械的に判定できる結果を返します。ステップは、唯一の一致するボタンをタップするか、明確に失敗するかのどちらかです。ボタンが動いていても黙って外れる座標の当て推量にはなりません（第一原則：AI が合否を判定することはない。第二原則：決定性を最優先する）。
 
 ## 詳細設計
 
@@ -67,7 +67,7 @@ request-and-grant フローをテストするシナリオは、次のように�
   Android（adb）バックエンドは、最前面のウィンドウをすでにダンプ対象にしており、システムの権限ダイアログもそこに含まれます。通常の `tap` ステップが、今日すでにそのダイアログへ届きます。web（Playwright）バックエンドには、そもそも OS レベルの権限プロンプトがありません。`handleSystemAlert` をどちらかのバックエンドに対して指定したシナリオは、デバイスへの操作が始まる前の preflight で失敗します。失敗ではステップが個別に名指しされ、実行時まで持ち越されることはありません。
 - **codegen**：iOS の XCUITest codegen は、ネイティブなイディオムをそのまま生成します。生成されるテストは、`XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]` の存在をステップ自身の `timeout` を上限に待ってから、タップします。手で書いた XCUITest テストが、SpringBoard のアラートを片付ける書き方そのものです。生成される待ちには、ステップが必須とする `timeout` を引き継ぐので、値を取りこぼしません。
 
-  Android と web の codegen は、ラベル付きの `// TODO` を生成します。前例は、[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と BE-0276 です。どちらのバックエンドのネイティブなテストフレームワークも表現できないフィールドが対象でした。`permissions` は違います。bajutsu 自身が、起動前にすべてのバックエンドでこのフィールドを適用します。`handleSystemAlert` は mid-flow のステップで、そのネイティブなイディオムを表現できるのは iOS（XCUITest）のフレームワークだけです。両者の扱いが分かれるのは、このためです。
+  Android と web の codegen は、ラベル付きの `// TODO` を生成します。前例は、[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) です。どちらのバックエンドのネイティブなテストフレームワークも表現できないフィールドが対象でした。`permissions` は違います。bajutsu 自身が、起動前にすべてのバックエンドでこのフィールドを適用します。`handleSystemAlert` は mid-flow のステップで、そのネイティブなイディオムを表現できるのは iOS（XCUITest）のフレームワークだけです。両者の扱いが分かれるのは、このためです。
 - **ドキュメントとフィクスチャ**：[`docs/scenarios.md`](../../docs/reference/scenario/README.md)、その日本語版、DSL 文法に、このステップを記載します。
 
   `docs/scenarios.md` には、すでに「dismissAlerts（システムアラートガード）」の節があります。新しいステップの記述では、読み手が両者を混同しないよう、役割の違いを対比します。
@@ -120,7 +120,7 @@ request-and-grant フローをテストするシナリオは、次のように�
 
 ## 参考
 
-- [BE-0276：シナリオ単位の宣言的な権限状態](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md)は、反応的なガードに対する、起動前の決定論的な対の仕組みです。BE-0276 は、mid-flow の命令的な状態設定ステップ（`simctl privacy`）を見送っています。これは、本項目のプロンプトのタップとは別の仕組みです。
+- [BE-0276：シナリオ単位の宣言的な権限状態](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md)は、反応的なガードに対する、起動前の決定論的な対の仕組みです。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、mid-flow の命令的な状態設定ステップ（`simctl privacy`）を見送っています。これは、本項目のプロンプトのタップとは別の仕組みです。
 - [BE-0128：デバイス制御ステップの preflight ゲート](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)は、本項目が従う operation 単位の preflight パターンです。
 - [BE-0026：非対応構文の縮小](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md)は、バックエンドのネイティブなフレームワークが表現できないステップに対する、ラベル付き `// TODO` という codegen の前例です。
 - `bajutsu/agents/alerts.py` と `docs/scenarios.md`（`dismissAlerts` の節）は、本項目が補完する、既存の反応的な視覚ガードです。

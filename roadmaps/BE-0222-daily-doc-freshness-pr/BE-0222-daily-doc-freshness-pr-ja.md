@@ -62,7 +62,7 @@ LLM は `run`/CI の合否には一切関与しません。生成された各 PR
 人間が気づく瞬間と瞬間のあいだに溜まっていきます。
 
 照合の下書きを定期的に作り、マージの判断は人間に委ねるエージェントなら、その一線を越えずに遅延を縮められます。
-このエージェントは、自動レビューに対する起草側の対応物です。BE-0203 がマージを止めない AI *レビュアー*を足したのに
+このエージェントは、自動レビューに対する起草側の対応物です。[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) がマージを止めない AI *レビュアー*を足したのに
 対し、この項目はマージしない AI *起草者*を足します。
 
 **なぜ 1 本ではなく 2 本か。** 2 種類のドリフトは性質の異なる作業であり、分けてレビューするのが最適です。
@@ -111,7 +111,7 @@ LLM は `run`/CI の合否には一切関与しません。生成された各 PR
    2 つの既存の前例を組み合わせたものです。`roadmap-id.yml` が App トークンに用いている単独資格情報の休止ゲートと、
    `claude-review.yml` が AI プロバイダの資格情報に用いているそれです。どちらの前例も 2 つとも必須にはしておらず、
    両方を求めるのは本提案が初めてです。
-   - **AI プロバイダ。** `claude-review.yml` とまったく同じ方式で選びます（BE-0203、
+   - **AI プロバイダ。** `claude-review.yml` とまったく同じ方式で選びます（[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)、
      [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)）。Claude Code
      サブスクリプション（`CLAUDE_CODE_OAUTH_TOKEN`）があればそれを使います。なければ OIDC 経由の Amazon Bedrock
      （`AWS_BEDROCK_ROLE_ARN` + `BEDROCK_MODEL_ID`）を使い、どちらもなければ休止します。プロバイダが更新を
@@ -157,7 +157,7 @@ LLM は `run`/CI の合否には一切関与しません。生成された各 PR
 |---|---|---|
 | ブランチ / PR | `chore/roadmap-refresh` | `chore/docs-refresh` |
 | 契約 | `.github/roadmap-refresh-prompt.md` | `.github/docs-refresh-prompt.md` |
-| 照合対象 | マージ済み PR に対する BE 項目の `Status` / `Progress` / `Implementing PR`。索引に影響する項目を変えたときは `make roadmap-index` を実行 | `docs/architecture.md#implementation-status`、`DESIGN.md` / `docs/architecture.md` の文章と挙動（BE-0113） |
+| 照合対象 | マージ済み PR に対する BE 項目の `Status` / `Progress` / `Implementing PR`。索引に影響する項目を変えたときは `make roadmap-index` を実行 | `docs/architecture.md#implementation-status`、`DESIGN.md` / `docs/architecture.md` の文章と挙動（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)） |
 | パス許可リスト | `roadmaps/**` のみ | `docs/**` と `DESIGN.md` のみ |
 
 どちらのワークフローも、プロダクトコード（`bajutsu/`、`BajutsuKit/`、テスト、設定、デモ）には決して触れません。
@@ -190,12 +190,12 @@ LLM は純粋に*起草*の経路でのみ使います。`record` がシナリ�
   2 つの失敗モードと周期が結合することです。共有設計はここ（この項目）の 1 か所にまとまるので、2 本にする
   重複コストは小さく済みます。
 - **決定論のみの更新（LLM なし）。** 索引の再生成、リンクの再検査、トラッキング Issue の URL 補正を定期実行する
-  案です。*全体の*答えとしては却下します。これらの部分はすでに `make check` / `make roadmap-index` / BE-0096 で
+  案です。*全体の*答えとしては却下します。これらの部分はすでに `make check` / `make roadmap-index` / [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity-ja.md) で
   カバーされており、そもそも陳腐化する箇所ではありません。この項目が対象とするのは `Status`/`Progress` の遅れと、
   挙動とずれた文章です。どちらも本質的に意味的なドリフトで、判断なしには照合できません。
 - **更新を `main` に直接コミットする。** 却下します。人間をループから外し（プライムディレクティブ 1。ここでは
   人間が裁定者です）、AI が起草した文章のレビューを飛ばすうえ、ドラフト PR にすることこそが眼目だからです。
-- **新規ワークフローではなく自動レビュー（BE-0203）を拡張する。** 形が違います。BE-0203 は既存の PR を
+- **新規ワークフローではなく自動レビュー（[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)）を拡張する。** 形が違います。[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) は既存の PR を
   *レビュー*してコメントするのに対し、この項目のワークフローは定期的に PR をゼロから*起草*します。
   プロバイダ選択のロジックの再利用は適切な共有ですが、ジョブを統合すると、無関係なトリガと範囲を 1 本に
   詰め込みすぎます。
@@ -226,8 +226,8 @@ LLM は純粋に*起草*の経路でのみ使います。`record` がシナリ�
 
 ## 参考
 
-`.github/workflows/claude-review.yml`（BE-0203 —— AI プロバイダ選択と Claude Code アクションの使い方。
-共有された型が再利用するパターン）、`.github/workflows/roadmap-id.yml`（BE-0089）と
+`.github/workflows/claude-review.yml`（[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) —— AI プロバイダ選択と Claude Code アクションの使い方。
+共有された型が再利用するパターン）、`.github/workflows/roadmap-id.yml`（[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）と
 `.github/workflows/roadmap-drift-check.yml`
 （[BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail-ja.md)）
 （bot が開いた PR に自身の `check` CI を走らせる自動化 App トークン）、

@@ -38,12 +38,12 @@
 
 ## 動機
 
-BE-0208 の Android e2e レーンは、単一タッチの限界まで共有シナリオを走らせるようになりました。
+[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の Android e2e レーンは、単一タッチの限界まで共有シナリオを走らせるようになりました。
 
 - タブ操作（[BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md)）
-- 深いスクロールと segmented control（BE-0208 ユニット 5）
+- 深いスクロールと segmented control（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) ユニット 5）
 - root 化した `sendevent` によるダブルタップ
-- ランタイム権限（BE-0208 ユニット 6）
+- ランタイム権限（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) ユニット 6）
 
 残っているのは `gestures_multitouch` の 1 本だけで、その理由は具体的です。pinch や rotate は 2 つの接触点を
 同時に動かす必要があり、`input` コマンドでは表現できません。そのため、iOS が XCUITest で走らせている共有
@@ -62,7 +62,7 @@ BE-0208 の Android e2e レーンは、単一タッチの限界まで共有シ�
 確立しました。
 
 - エミュレータのタッチ入力ノードを見つける（最も番号の小さい `virtio_input_multi_touch_*` の `eventN`、
-  BE-0208 ユニット 5）。
+  [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) ユニット 5）。
 - 画面座標をタッチデバイスの生の範囲へ換算する。
 - protocol B の接触点を、1 回の `adb shell` の往復で `sendevent` の行として発行する。
 
@@ -74,19 +74,19 @@ BE-0208 の Android e2e レーンは、単一タッチの限界まで共有シ�
 証明します。この経路に LLM は入りません。待ちはそれらの値に対する条件待ちであり、固定の待ち時間ではありません
 （prime directive 1 と 2）。
 
-設計を形づくる、正直な制約が 1 つあります。`sendevent` 経路は、root 化したデバイスを必要とします。BE-0210 の
+設計を形づくる、正直な制約が 1 つあります。`sendevent` 経路は、root 化したデバイスを必要とします。[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md) の
 ダブルタップが持つのと同じ前提です。ダブルタップと違い、二本指ジェスチャには**単一タッチのフォールバックが
 ありません**。近似する手段が存在しないからです。root 化していないデバイスでは、ドライバは、静かに成功してしまう
-劣化したジェスチャを出さずに、明確に失敗しなければなりません。BE-0208 の e2e レーンはエミュレータで
+劣化したジェスチャを出さずに、明確に失敗しなければなりません。[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の e2e レーンはエミュレータで
 `adb root` を実行するので、CI はこの前提を満たします。
 
 ## 詳細設計
 
-作業は、BE-0210 が確立した `sendevent` の仕組みに立脚し、それを接触点 1 つから 2 つへ拡張します。そのうえで
+作業は、[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md) が確立した `sendevent` の仕組みに立脚し、それを接触点 1 つから 2 つへ拡張します。そのうえで
 capability を表明し、共有シナリオが期待するジェスチャ画面を Android showcase に与え、そのシナリオを e2e
 レーンに組み込みます。
 
-触れるのは、adb のコマンドビルダ、adb ドライバ、Android showcase アプリ、BE-0208 の配線です。共有シナリオには
+触れるのは、adb のコマンドビルダ、adb ドライバ、Android showcase アプリ、[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の配線です。共有シナリオには
 手を入れず、どの経路にも LLM を足しません。
 
 ### 作業分解（MECE）
@@ -109,7 +109,7 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
    `UnsupportedAction` を送出します。二本指ジェスチャには単一タッチのフォールバックがないので、劣化した近似は
    決して出しません。
 3. **`multiTouch` capability を表明する。** ドライバの静的な `CAPABILITIES` frozenset に
-   `base.Capability.MULTI_TOUCH` を加えます。このセットは、事前チェック（BE-0082）が
+   `base.Capability.MULTI_TOUCH` を加えます。このセットは、事前チェック（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）が
    `backends.capabilities_for` を通じて**デバイスなしで**読み取るクラス定数なので、表明は必然的に静的です。
    root の前提は、capability セットではなく操作時（項目 2）に強制します。その帰結を平明に記します。事前チェックは
    adb で `gestures_multitouch` を通過させます。root 化していないデバイスでは、その手前ではなくジェスチャの
@@ -128,7 +128,7 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
 5. **`gestures_multitouch` を e2e レーンに組み込む。**
    [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile) の `E2E_SCENARIOS` に追加します。
    `e2e` ターゲットはすでに `adb root` を実行するので、root の前提は満たされます。CI のドキュメント
-   （[`docs/ci.md`](../../docs/contributing/gate-and-ci.md) と日本語版）も更新します。これで、BE-0208 が外していた最後のシナリオが
+   （[`docs/ci.md`](../../docs/contributing/gate-and-ci.md) と日本語版）も更新します。これで、[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) が外していた最後のシナリオが
    片付きます。
 6. **テスト。** 既存のダブルタップのテストにならって、次の二つを単体テストします。
    - コマンドビルダ（ある中心、スケール、radians に対する 2 スロット protocol B のフレームの形）
@@ -167,7 +167,7 @@ capability を表明し、共有シナリオが期待するジェスチャ画面
 - [x] adb ドライバに `pinch` / `rotate` を実装する（root 化したデバイス限定、フォールバックなし）。
 - [x] adb ドライバの静的 capability セットに `multiTouch` を表明し、root の前提を文書化する。
 - [x] Compose の `SHOWCASE_GESTURES` ジェスチャ画面（`log.pinch` / `log.rotate` のミラー）を追加する。
-- [x] `gestures_multitouch` を BE-0208 の e2e レーンに組み込み、`docs/ci.md`（と日本語版）を更新する。
+- [x] `gestures_multitouch` を [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の e2e レーンに組み込み、`docs/ci.md`（と日本語版）を更新する。
 - [x] コマンドビルダとドライバの root ゲートを単体テストする。（conformance スイートの拡張は見送り。
       共有シナリオ `gestures_multitouch` が pinch / rotate を実機の adb で既に動かすためです。）
 

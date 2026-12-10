@@ -22,26 +22,26 @@ Today the serve Web UI resolves the AI provider choice, the model, and the reaso
 slots. The AI paths read the values from that one shared process environment, and spawned jobs
 inherit it.
 
-A hosted, multi-tenant serve (BE-0015) already scopes artifacts, scenarios, baselines, and secrets
+A hosted, multi-tenant serve ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)) already scopes artifacts, scenarios, baselines, and secrets
 *per organization*. It does so through a per-org `StoreBundle`, which the request's org selects
 (`ServeState.org_of`). The AI provider selection is the one setting that stays process-wide.
 
 This item resolves provider, model, and effort per organization at runtime. Each org's `record`,
-triage, and draft paths then use that org's saved selection instead of a single shared one. BE-0184
+triage, and draft paths then use that org's saved selection instead of a single shared one. [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md)
 named this as the prerequisite when it deferred its per-organization, DB-backed store.
 
 ## Motivation
 
-BE-0184 shipped durable persistence for the provider settings. It then deferred the per-organization,
+[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md) shipped durable persistence for the provider settings. It then deferred the per-organization,
 DB-backed store shape on purpose. Its reason: "in today's serve, provider/model/effort resolve
 process-globally (`os.environ` + a single `ServeState.provider_settings` map), not per organization,
 so a per-org store would persist values nothing reads per org." This item closes that gap.
 
 Without per-org runtime resolution, two organizations on one hosted serve process share one
 provider, model, and effort selection. Whoever saved last wins for everyone. That breaks the tenant
-isolation BE-0015 gives every other stateful surface.
+isolation [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) gives every other stateful surface.
 
-The per-org DB-backed store that BE-0184 deferred becomes meaningful only once a per-org read path
+The per-org DB-backed store that [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md) deferred becomes meaningful only once a per-org read path
 exists for it to feed. This item is that read path.
 
 ## Detailed design
@@ -56,13 +56,13 @@ exists for it to feed. This item is that read path.
    per-org values must therefore reach the spawn as that job's own environment (a per-job env overlay), and the
    shared `os.environ` stays unmutated. Otherwise one org's save would still leak into every other
    org's jobs. This is the load-bearing change; the store work below depends on it.
-3. **Wire the per-organization, DB-backed store deferred by BE-0184.** With per-org resolution in
+3. **Wire the per-organization, DB-backed store deferred by [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md).** With per-org resolution in
    place, add the DB-backed `ProviderSettingsStore` shape, parallel to `DbSecretStore`. It loads and
    saves per org through the repository seam that the secret store and job records already use. A
    saved selection then survives a restart *per organization* on a hosted deployment.
 4. **Local parity and zero-config unchanged.** Local serve has a single `default` org and no
-   database. It keeps BE-0184's file-backed `LocalProviderSettingsStore` and today's resolution
-   behavior. The AI-free zero-config path (BE-0101) is likewise untouched when nothing is persisted.
+   database. It keeps [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md)'s file-backed `LocalProviderSettingsStore` and today's resolution
+   behavior. The AI-free zero-config path ([BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md)) is likewise untouched when nothing is persisted.
 
 ## Alternatives considered
 
@@ -71,7 +71,7 @@ exists for it to feed. This item is that read path.
   stateful surface (artifacts, scenarios, secrets) is already per-org. A shared provider selection
   lets one operator's save change every other org's AI runs.
 - **Add the per-org DB-backed store without per-org runtime resolution first.** That would do
-  BE-0184's deferred box directly. Rejected for the reason BE-0184 recorded: nothing would read the
+  [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md)'s deferred box directly. Rejected for the reason [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md) recorded: nothing would read the
   stored values per org, so the store would persist state with no effect. Runtime resolution is the
   prerequisite, which is why it is a separate item.
 
@@ -84,7 +84,7 @@ exists for it to feed. This item is that read path.
 - [x] Introduce per-organization provider settings state, keyed like the per-org `StoreBundle`.
 - [x] Resolve provider/model/effort per request/job from the org's settings, passing them as a
   per-job environment overlay instead of mutating the shared process env.
-- [x] Add the per-organization, DB-backed `ProviderSettingsStore` shape (the box BE-0184 deferred).
+- [x] Add the per-organization, DB-backed `ProviderSettingsStore` shape (the box [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings.md) deferred).
 - [x] Confirm local parity (single `default` org, file-backed store) and the zero-config path are
   unchanged.
 

@@ -220,7 +220,7 @@ bajutsu runner build --device [--signing PATH] [--out DIR] [--force]
   どれにも合いません。
 - Xcode の `-allowProvisioningUpdates` が行う範囲を超えるデバイス登録。
 - 証明書や profile の作成、Keychain の管理。
-- CI での署名済み成果物のビルド。BE-0288 に書いたとおり、Apple Developer アカウントを CI に
+- CI での署名済み成果物のビルド。[BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build-ja.md) に書いたとおり、Apple Developer アカウントを CI に
   接続するまで待ちます。
 - Android、Simulator 用ランナー、Device Farm が行うアップロード済みアプリの再署名。
 
@@ -243,7 +243,7 @@ bajutsu runner build --device [--signing PATH] [--out DIR] [--force]
 | プロジェクト内の署名ファイル（`bajutsu.signing.yaml`） | 利用者固有のファイルがリポジトリ内にあると、誤ってコミットされるおそれがあります。`.gitignore` とシークレットスキャナの例外も必要です。グローバルなファイルと明示指定なら、どちらも避けられます。 |
 | コマンドラインの `xcodebuild PRODUCT_BUNDLE_IDENTIFIER=…` | 1 つの値が両ターゲットを上書きし、ホストとテストバンドルが衝突します。 |
 | コミット済み `project.yml` への `${VAR}` プレースホルダー | Simulator ビルドと単体テストが、その変数の設定や既定値に依存します。コミット済みの spec に、利用者ごとの事情が入り込みます。 |
-| BE-0288 が `ExportOptions.plist` に使う `sed` 置換 | 構造化されたファイルへのテキスト置換は、レイアウトが変わると黙って壊れます。パース済みの spec を上書きする方式なら、壊れたときに明示的に失敗します。 |
+| [BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build-ja.md) が `ExportOptions.plist` に使う `sed` 置換 | 構造化されたファイルへのテキスト置換は、レイアウトが変わると黙って壊れます。パース済みの spec を上書きする方式なら、壊れたときに明示的に失敗します。 |
 | キャッシュが空なら暗黙でビルドする | 署名ビルドは、Keychain のプロンプトを出し、実行中に Apple のサーバーへ接続することがあります。プール実行では、最初のシナリオが遅いというだけの症状に隠れてしまいます。 |
 | ビルド済みの実機用ランナーだけを配布する | ビルド済みランナーは 1 チームの署名を持ち、別のチームの下ではインストールできません。 |
 | ソースのチェックアウトだけを対象にし、wheel へソースを入れない | 設計レビューで見送りました。wheel だけの利用者が実機用ランナーを作れなくなるためです。同梱するソースが大きすぎる、または追従が難しいと分かったときに見直します。 |

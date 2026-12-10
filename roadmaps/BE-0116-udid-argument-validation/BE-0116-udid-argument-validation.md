@@ -32,7 +32,7 @@ leading-hyphen argument as an option rather than a positional value. A crafted `
 be interpreted as a flag by the downstream tool the subprocess invokes.
 
 Severity is Low. The attacker still needs a request that reaches `serve`'s `/api/run` (or
-`/api/record` / `/api/crawl`) with the RBAC/token gate already passed (BE-0051). The affected
+`/api/record` / `/api/crawl`) with the RBAC/token gate already passed ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)). The affected
 argument also feeds a fixed subprocess argv rather than a shell. That caps the blast radius at
 argument confusion in the downstream tool, not arbitrary command execution.
 
@@ -74,5 +74,5 @@ argument confusion in the downstream tool, not arbitrary command execution.
 
 ## References
 
-`bajutsu/serve/helpers.py:27` (`_UDID_RE`), `bajutsu/serve/helpers.py:481`. Related: BE-0035
+`bajutsu/serve/helpers.py:27` (`_UDID_RE`), `bajutsu/serve/helpers.py:481`. Related: [BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md)
 (device control primitives). Originates from the 2026-07-02 codebase-analysis report (security).

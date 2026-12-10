@@ -68,7 +68,7 @@ status. This resolves the "which document do I trust" ambiguity once, at the top
 ### 2. Reconcile the network evidence source (§3.2, §9)
 
 Correct or annotate the external-mock-server description so that it reflects the in-scenario `mocks`
-(in-protocol stubs) that shipped. Cite BE-0027 for why the external server was deferred.
+(in-protocol stubs) that shipped. Cite [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) for why the external server was deferred.
 
 ### 3. Reconcile the module layout (§4)
 
@@ -79,8 +79,8 @@ snapshot that will drift again.
 
 ### 4. Reconcile the backend status (§3)
 
-Update the XCUITest backend label from "(将来)" so that it reflects BE-0019 being In progress, and
-cite BE-0019.
+Update the XCUITest backend label from "(将来)" so that it reflects [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) being In progress, and
+cite [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md).
 
 ### 5. Sweep for further divergences
 
@@ -141,9 +141,9 @@ today.
 > (oldest first), linking the PRs.
 
 - [x] Reposition the opening (record of design decisions; point to architecture.md for status)
-- [x] Reconcile the network evidence source (§3.2, §9) with in-scenario `mocks`; cite BE-0027
+- [x] Reconcile the network evidence source (§3.2, §9) with in-scenario `mocks`; cite [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md)
 - [x] Reconcile the module layout (§4) with the current package structure (or note architecture.md is authoritative)
-- [x] Reconcile the backend status (§3) — XCUITest is In progress (BE-0019)
+- [x] Reconcile the backend status (§3) — XCUITest is In progress ([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md))
 - [x] Bounded sweep for further divergences; fix / annotate in the same change
 - [x] Add a CLAUDE.md norm requiring DESIGN.md/architecture.md updates alongside behavior changes
 

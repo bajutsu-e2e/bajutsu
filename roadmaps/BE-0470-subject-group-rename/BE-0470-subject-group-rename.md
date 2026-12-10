@@ -64,13 +64,13 @@ targets:
 
 ### Migration
 
-An old `app` key fails the load and names `subject`, as BE-0452 did for its own moves. The loader
+An old `app` key fails the load and names `subject`, as [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) did for its own moves. The loader
 never accepts both spellings. A scenario plan stored before the rename still loads, and two maps
 change to keep it loading:
 
 | Map | Change |
 |---|---|
-| `_PRECONDITION_MOVES` in `bajutsu/common/scenario/load.py` | Each destination moves from `app` to `subject`, for flat keys stored before BE-0452. The map also gains an `app` to `subject` step for a nested group stored after BE-0452. The step applies to stored plans alone. |
+| `_PRECONDITION_MOVES` in `bajutsu/common/scenario/load.py` | Each destination moves from `app` to `subject`, for flat keys stored before [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md). The map also gains an `app` to `subject` step for a nested group stored after [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md). The step applies to stored plans alone. |
 | `FLAT_PRECONDITION_KEYS` in `bajutsu/common/scenario/models/scenario/preconditions.py` | Each replacement path a migration error names moves to `subject`, so no message points at a key the loader no longer accepts. |
 
 ### Where the change lands

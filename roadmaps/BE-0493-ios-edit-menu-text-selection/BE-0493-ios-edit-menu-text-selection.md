@@ -62,7 +62,7 @@ on a device that was already in the broken state. The unpatched runner failed on
 
 Leaving the shortcuts in place keeps a hidden ordering rule on every iOS lane. A lane that runs
 scenario files in name order on one device breaks whenever a `setClipboard` scenario sorts ahead of a
-`select` scenario. Today, `paste.yaml` (BE-0489) avoids that rule twice over: it carries a
+`select` scenario. Today, `paste.yaml` ([BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md)) avoids that rule twice over: it carries a
 `pasteboard` tag that keeps it out of the bulk runs, and the `actuation` CI lane runs it after
 `text_editing.yaml` on purpose. A scenario author who adds the next `setClipboard` scenario has to
 know both workarounds.
@@ -108,7 +108,7 @@ actions from its existing primitives (`tap`, `long_press`, and `query`), the way
 already does. No runner endpoint is involved.
 
 - **`select_all`** counts the "Select All" labels on screen, then taps the field that `sel` names, before any other touch in the step. A tap on a field that already has focus can raise the edit menu
-  (BE-0489), though the probes below saw it fail to right after a `type` step. If no new "Select All" item appears within a
+  ([BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md)), though the probes below saw it fail to right after a `type` step. If no new "Select All" item appears within a
   second, the driver long-presses the field instead, since a second tap would read as a double-tap.
   The driver then taps the one "Select All" label that gained an element.
 - **`copy_selection`** does not rely on the menu that `select` left behind. It dismisses any edit
@@ -150,13 +150,13 @@ because the backspace deletes whatever selection the edit menu made. `clear` als
 ### The localized menu labels
 
 The menu items carry no identifier, only a label. UIKit renders that label in the app's localization,
-not the device's language, as BE-0489 found for "Paste". The driver therefore cannot look up the
+not the device's language, as [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md) found for "Paste". The driver therefore cannot look up the
 label from the scenario's locale. It accepts the label of every language UIKit ships and requires
 one of them, and no more, to gain an element.
 
 `bajutsu/common/drivers/xcuitest/paste_menu.py` becomes a module that holds three tables: "Paste",
 "Select All", and "Copy". Each table holds UIKit's own `Localizable.strings` values for that key, read
-from the iOS 26.5 runtime's `UIKitCore.framework`. BE-0489's extraction script
+from the iOS 26.5 runtime's `UIKitCore.framework`. [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md)'s extraction script
 (`roadmaps/BE-0489-paste-step/misc/extract_paste_labels.py`) gains the two new keys, so one run
 regenerates all three tables.
 
@@ -200,7 +200,7 @@ its own label in the exported test.
 
 ### Scope
 
-This item changes the local XCUITest route alone. The live Appium / WebDriver route (BE-0238) still
+This item changes the local XCUITest route alone. The live Appium / WebDriver route ([BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md)) still
 raises `UnsupportedAction` for `select`, `copy`, and `paste`. Moving these steps to driver-side
 composition makes that route a candidate for the same actuation later, but this item does not wire it.
 
@@ -225,7 +225,7 @@ first. If the toolbar exposes "Select All" and "Copy", the exclusion goes away. 
 | Write the pasteboard from inside the runner | Replace `simctl pbcopy` in `setClipboard` with a `UIPasteboard` write in the runner's process | The investigation showed that a write from the runner's process breaks the shortcuts the same way. The trigger is any writer other than the foreground app, not `simctl` itself. |
 | Restart SpringBoard after every `setClipboard` | Restart SpringBoard so it comes back with no broken state | SpringBoard owns the home screen and the app switcher, so a restart disturbs the app under test mid-scenario and adds several seconds of waiting for the device to settle. |
 | Try ⌘A first and fall back to the menu | Keep the fast shortcut and use the menu when it fails | No backend can read a selection range, so the driver cannot tell whether ⌘A worked. A fallback that guesses would make the step's actuation depend on device history (prime directive 2). |
-| Look up the labels at run time inside the runner | Ask UIKit for "Select All" and "Copy" in the right language from the runner process | The runner's own localization decides that lookup, while the menu follows the app's localization, so the two can disagree. It would also split the label handling from BE-0489's table. |
+| Look up the labels at run time inside the runner | Ask UIKit for "Select All" and "Copy" in the right language from the runner process | The runner's own localization decides that lookup, while the menu follows the app's localization, so the two can disagree. It would also split the label handling from [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md)'s table. |
 | Keep the shortcuts and document the ordering rule | Leave the actuation alone and describe the `pasteboard` tag and ordering as a known limitation | Every new `setClipboard` scenario would inherit the hidden ordering rule, and the regression would stay untested. |
 
 The edit menu costs about 1.6 seconds per `select` or `copy` on the iOS 26.5 Simulator, where a

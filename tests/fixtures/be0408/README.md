@@ -1,4 +1,4 @@
-# Language-neutral selector-resolution fixtures (BE-0408)
+# Language-neutral selector-resolution fixtures ([BE-0408](../../../roadmaps/BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md))
 
 Two fixture sets a future Swift ([BE-0409](../../../roadmaps/BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md))
 and Kotlin ([BE-0410](../../../roadmaps/BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md))
@@ -23,7 +23,7 @@ Ported from `tests/test_resolve.py`'s 28 semantic cases (its four purely Python-
 mechanism tests — the `_compile` cache, the `_id_index` cache, `id_candidates`'s scalar/list
 normalization — are implementation caching details, not selector semantics, so they carry nothing
 for a device-side port and are not fixtured here). Covers: exact `id` / OR-candidate-list `id`
-matching (BE-0221), glob `idMatches` (`fnmatch.fnmatchcase`, fully anchored) vs. regex
+matching ([BE-0221](../../../roadmaps/BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md)), glob `idMatches` (`fnmatch.fnmatchcase`, fully anchored) vs. regex
 `labelMatches` (`re.search`, unanchored) as two distinct matching engines, `traits` as a subset
 test, `within`'s geometric (edge-inclusive, non-hierarchical, nestable) containment, positive and
 negative `index` (including out-of-range at either end, and against zero candidates), identical

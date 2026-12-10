@@ -47,8 +47,8 @@ describes query and validation helpers, not command building.
 
 ## Detailed design
 
-Both moves stay inside `bajutsu.serve`, so the import-boundary contracts (BE-0112) are
-unaffected. The migration uses the re-export-facade pattern that BE-0127 shipped. The old module
+Both moves stay inside `bajutsu.serve`, so the import-boundary contracts ([BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)) are
+unaffected. The migration uses the re-export-facade pattern that [BE-0127](../BE-0127-split-serve-operations-module/BE-0127-split-serve-operations-module.md) shipped. The old module
 keeps re-exports while importers migrate, and the shim is dropped afterward.
 
 1. Create `bajutsu/serve/state.py` holding `Job`, `StoreBundle`, `CaptureSession`, `ServeState`,
@@ -70,7 +70,7 @@ keeps re-exports while importers migrate, and the shim is dropped afterward.
   and Simulator machinery, and the two lazy-import workarounds stay load-bearing. The file keeps
   growing on both axes, because hosted-mode state fields and execution features land
   independently.
-- **A broader serve re-layering.** BE-0127 already split the transport-shared operation bodies;
+- **A broader serve re-layering.** [BE-0127](../BE-0127-split-serve-operations-module/BE-0127-split-serve-operations-module.md) already split the transport-shared operation bodies;
   re-opening the whole package layout for this one seam is churn beyond what the evidence
   supports.
 - **Move `ServeState` into `serve/__init__.py`.** The composition root (`_build_server_state`)

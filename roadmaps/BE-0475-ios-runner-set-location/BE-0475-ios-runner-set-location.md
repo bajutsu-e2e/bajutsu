@@ -110,7 +110,7 @@ The other device-control operations keep `simctl` and stay on the Simulator:
 - **Deployment target.** The target stays at iOS 15 (`BajutsuKit/Runner/project.yml`). A toolchain
   older than Xcode 16.3 still builds the runner. The runner then answers `unsupported`.
 - **Contract.** The server stubs come from `openapi.yaml`. Declare the route and its reply there
-  first. `Router.swift` is legacy (BE-0381), and this item does not extend it.
+  first. `Router.swift` is legacy ([BE-0381](../BE-0381-runner-openapi-contract/BE-0381-runner-openapi-contract.md)), and this item does not extend it.
 
 ### Python driver and wiring (`bajutsu/`)
 

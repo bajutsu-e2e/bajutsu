@@ -15,7 +15,7 @@
 
 ## はじめに
 
-`push`・`clearKeychain`・`setLocation` といったデバイス制御ステップは、simctl 由来の意味論を共有のシナリオ語彙に持ち込んでいます。実デバイス環境を持たないバックエンドでは、いまも実行時にしか失敗しません。これは、BE-0082 がジェスチャーと visual アサーションについて解決済みの「late failure」の問題です。
+`push`・`clearKeychain`・`setLocation` といったデバイス制御ステップは、simctl 由来の意味論を共有のシナリオ語彙に持ち込んでいます。実デバイス環境を持たないバックエンドでは、いまも実行時にしか失敗しません。これは、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) がジェスチャーと visual アサーションについて解決済みの「late failure」の問題です。
 
 本提案は、同じ preflight チェックをデバイス制御ステップにも拡張し、ケイパビリティでゲートします。対応していないステップは、デバイス操作が始まる前に失敗します。
 
@@ -25,13 +25,13 @@
 
 `bajutsu/orchestrator/actions/handlers/device.py` にあるデバイス制御ステップの各ハンドラ（`_do_set_location`、`_do_push`、`_do_clear_keychain` など）は、いずれも `_need_control(control, "<name>")`（`bajutsu/orchestrator/actions/_registry.py:72-78`）を呼び出します。この呼び出しが `base.UnsupportedAction` を送出しますが、送出されるのはそのステップが実際に実行される瞬間だけです。
 
-BE-0082（ケイパビリティ preflight チェック）は、ジェスチャーと visual アサーションについて、まさにこの失敗モードを排除するために作られました。チェック自身の説明は次のとおりです。「対応していないケイパビリティを最後のステップで必要とするシナリオは、まずデバイス上ですべての先行ステップを実行してから、後になって失敗していた」（`bajutsu/capability_preflight.py:1-9`）。BE-0082 の `unsupported()` は、`pinch`/`rotate` を `MULTI_TOUCH` で、`visual` アサーションを `SCREENSHOT` でゲートします。どちらのトークンも、各ドライバクラスが `CAPABILITIES` で宣言しています。
+[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)（ケイパビリティ preflight チェック）は、ジェスチャーと visual アサーションについて、まさにこの失敗モードを排除するために作られました。チェック自身の説明は次のとおりです。「対応していないケイパビリティを最後のステップで必要とするシナリオは、まずデバイス上ですべての先行ステップを実行してから、後になって失敗していた」（`bajutsu/capability_preflight.py:1-9`）。[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の `unsupported()` は、`pinch`/`rotate` を `MULTI_TOUCH` で、`visual` アサーションを `SCREENSHOT` でゲートします。どちらのトークンも、各ドライバクラスが `CAPABILITIES` で宣言しています。
 
 一方、デバイス制御ステップにはケイパビリティトークンが一切ありません。実行時に `DeviceControl` がたまたま配線されているかどうかが、ゲートの役割を果たしています。preflight は `scenario` とドライバの `capabilities()` だけの純粋関数であり（`bajutsu/capability_preflight.py:109-122`）、この配線を見ることができません。
 
-この隙間は、現状では潜在的なものにとどまります。idb は常に実体を持つ `DeviceControl` を提供し、Playwright ベースのシナリオはデバイス制御ステップをめったに使わないからです。しかし、Android（BE-0007）や、より広い Web の対応領域が実現すると、避けて通れない問題になります。あるターゲット向けに書かれ、`push` や `setLocation` を使うシナリオを新しいバックエンドで実行したとします。シナリオは先行するすべてのステップを実行します。その構文に対応するものがないと実行途中で判明するのは、そのあとです。
+この隙間は、現状では潜在的なものにとどまります。idb は常に実体を持つ `DeviceControl` を提供し、Playwright ベースのシナリオはデバイス制御ステップをめったに使わないからです。しかし、Android（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）や、より広い Web の対応領域が実現すると、避けて通れない問題になります。あるターゲット向けに書かれ、`push` や `setLocation` を使うシナリオを新しいバックエンドで実行したとします。シナリオは先行するすべてのステップを実行します。その構文に対応するものがないと実行途中で判明するのは、そのあとです。
 
-深刻度は中です。現在出荷されている 2 つのバックエンドでは、実際の失敗は起きていません。ただし、失敗は予見でき、新しいバックエンドが増えるたびに悪化します。プライムディレクティブ 2（「大きな声で失敗する」。まさに BE-0082 が閉じようとした関心事）も直接後退させます。
+深刻度は中です。現在出荷されている 2 つのバックエンドでは、実際の失敗は起きていません。ただし、失敗は予見でき、新しいバックエンドが増えるたびに悪化します。プライムディレクティブ 2（「大きな声で失敗する」。まさに [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) が閉じようとした関心事）も直接後退させます。
 
 ## 詳細設計
 
@@ -48,7 +48,7 @@ BE-0082（ケイパビリティ preflight チェック）は、ジェスチャ�
 
 ## 検討した代替案
 
-- **この隙間を放置し、`_need_control` の実行時失敗に任せる。** 最も安上がりです。しかし、BE-0082 がジェスチャーについて排除済みの「先行ステップをすべて実行してから、後になって失敗する」という問題を、そのまま再現してしまいます。同じ失敗クラスに対する保護が一貫していないのは、preflight がない状態より悪いことです。ユーザーに「preflight は当てにならない」と学習させてしまうからです。
+- **この隙間を放置し、`_need_control` の実行時失敗に任せる。** 最も安上がりです。しかし、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) がジェスチャーについて排除済みの「先行ステップをすべて実行してから、後になって失敗する」という問題を、そのまま再現してしまいます。同じ失敗クラスに対する保護が一貫していないのは、preflight がない状態より悪いことです。ユーザーに「preflight は当てにならない」と学習させてしまうからです。
 - **専用のトークンを設けず、既存の `MULTI_TOUCH`/`SCREENSHOT` 的な場当たり的な要求にデバイス制御ケイパビリティを混ぜ込む。** 却下します。デバイス制御は本質的に異なる関心事です。アクチュエータ自体のジェスチャーや描画のケイパビリティではなく、simctl に裏打ちされた OS 操作を扱います。無関係なトークンを流用すると、要求の名前が実態と食い違い、`unsupported()` のエラーメッセージが誤解を招くものになります。
 - **最初からデバイス制御の各操作に、それぞれ専用の細粒度なケイパビリティトークンを与える。** より正確ですが、どのバックエンドも部分的な対応を必要としていない段階では先取りしすぎです。idb は今日、`DeviceControl` の対応領域全体を 1 つの単位としてサポートしています。単一の共有トークンは、現状のバックエンドの実態と一致します。後から分割するのは、実際にそれを必要とするバックエンドが現れたときで十分です。分割は、破壊的な変更ではなく、要求テーブルへの小さな追加変更で済みます。
 
@@ -70,8 +70,8 @@ BE-0082（ケイパビリティ preflight チェック）は、ジェスチャ�
 - `bajutsu/orchestrator/types.py:45-59` — simctl 由来の操作をまとめた `DeviceControl` Protocol
 - `bajutsu/orchestrator/actions/_registry.py:72-78` — `_need_control`、現状で唯一の（実行時の）ゲート
 - `bajutsu/orchestrator/actions/handlers/device.py` — デバイス制御ステップの各ハンドラ
-- `bajutsu/capability_preflight.py:1-9,109-122` — BE-0082 の preflight チェックと、本提案が拡張する `unsupported()` のエントリポイント
+- `bajutsu/capability_preflight.py:1-9,109-122` — [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の preflight チェックと、本提案が拡張する `unsupported()` のエントリポイント
 - `bajutsu/drivers/base.py` — 新しいトークンを追加する `Capability`
 - `bajutsu/drivers/idb.py:326-328`、`bajutsu/drivers/playwright.py:566-576` — 各バックエンドの `CAPABILITIES` 宣言
-- 関連: BE-0082（ケイパビリティ preflight チェック）、BE-0035（デバイス制御プリミティブ）、BE-0007（Android バックエンド）
+- 関連: [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)（ケイパビリティ preflight チェック）、[BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)（デバイス制御プリミティブ）、[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)（Android バックエンド）
 - 2026-07-02 のコードベース分析レポート（設計）に由来します。

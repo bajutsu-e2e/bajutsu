@@ -35,17 +35,17 @@ groups of responsibility:
    `base_cwd`, `root`.
 2. **Swappable storage / delivery seams**: `artifacts`, `scenarios`, `baselines`, `secrets`,
    `executor`, `logbus`, `sessions`, `repository`, plus the per-org store factory `org_stores` and
-   the `for_org` / `StoreBundle` machinery (BE-0015 multi-tenancy).
+   the `for_org` / `StoreBundle` machinery ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) multi-tenancy).
 3. **Authentication & authorization**: `token` / `check_token`, `issue_session` / `valid_session`,
    the OAuth client, and the `oauth_allowed_users` / `oauth_admins` / `oauth_viewers` allowlists
-   (BE-0051, BE-0015 7b/7c).
+   ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) 7b/7c).
 4. **AI provider settings**: `provider_settings` with `provider_settings_snapshot` /
-   `set_provider_setting`, and the `ant_login_proc` / `ant_login_lock` sign-in state (BE-0183,
-   BE-0175).
-5. **Observability**: `active_jobs` / `in_flight_by_org` for the `/metrics` endpoint (BE-0169).
+   `set_provider_setting`, and the `ant_login_proc` / `ant_login_lock` sign-in state ([BE-0183](../BE-0183-per-provider-serve-settings/BE-0183-per-provider-serve-settings.md),
+   [BE-0175](../BE-0175-serve-web-ui-ant-sso-login/BE-0175-serve-web-ui-ant-sso-login.md)).
+5. **Observability**: `active_jobs` / `in_flight_by_org` for the `/metrics` endpoint ([BE-0169](../BE-0169-serve-metrics-observability/BE-0169-serve-metrics-observability.md)).
 6. **The job registry**: `jobs`, `_seq`, `_lock`, and the methods `_register` / `register` /
    `try_register`, which assign each job its id and enforce the global / per-user / per-org
-   concurrency caps (BE-0051, BE-0015 7c-3, BE-0016 Tier B).
+   concurrency caps ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) 7c-3, [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) Tier B).
 
 The sixth group is the most separable. Only the registration and counting methods (`_register`,
 `register`, `try_register`, `active_jobs`, `in_flight_by_org`) touch `jobs`, `_seq`, and `_lock`, and
@@ -73,7 +73,7 @@ This is a size-M effort. The extraction is mostly mechanical: move five methods 
 new class, then delegate. It touches a widely referenced type, so it must preserve `ServeState`'s
 public surface. `serve` is deliberately outside the deterministic gate (it is Tier‑2 tooling, not the
 `run` verdict), so no prime directive is at stake. The payoff is that the scarce-device concurrency
-logic, which several BE items (BE-0051, BE-0015, BE-0016) layered onto one dataclass, finally lives in
+logic, which several BE items ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)) layered onto one dataclass, finally lives in
 a type that names and owns exactly that invariant.
 
 ## Detailed design
@@ -171,7 +171,7 @@ first, and doing it alone keeps the PR reviewable.
   behavior and the atomic cap check)
 - `bajutsu/serve/jobs.py:364`–`386` (`provider_settings_snapshot` / `set_provider_setting` /
   `active_jobs` / `in_flight_by_org` — the other users of `_lock`)
-- Concurrency caps introduced by BE-0051 (global / shared token), BE-0015 (7c-3 per-user), BE-0016
+- Concurrency caps introduced by [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) (global / shared token), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (7c-3 per-user), [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)
   (Tier B per-org)
-- Sibling decompositions on the same topic: BE-0143 (run-command decomposition), BE-0172 (run-loop
-  step decomposition), BE-0092 (crawl coordinator extraction)
+- Sibling decompositions on the same topic: [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) (run-command decomposition), [BE-0172](../BE-0172-run-loop-step-decomposition/BE-0172-run-loop-step-decomposition.md) (run-loop
+  step decomposition), [BE-0092](../BE-0092-crawl-coordinator-extraction/BE-0092-crawl-coordinator-extraction.md) (crawl coordinator extraction)

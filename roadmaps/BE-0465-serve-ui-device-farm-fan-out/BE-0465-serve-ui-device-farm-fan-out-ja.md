@@ -30,7 +30,7 @@ AWS Device Farm へシナリオごとに1 run ずつ展開するには、`POST /
 
 ## 動機
 
-BE-0336 は、serve の Web UI から Device Farm の run を直接投げられるようにすることを目標にしました。
+[BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md) は、serve の Web UI から Device Farm の run を直接投げられるようにすることを目標にしました。
 実際に出荷されたのはサーバー側の半分です。具体的には、`POST /api/run-set` のルート、シナリオごとの
 fan-out、各ジョブを提出するデバイスクラウド用 worker
 （[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)）です。
@@ -254,7 +254,7 @@ History の一覧に残ります。サーバー側に run-set の記録を持た
   内側の設定に対して動きます。`docs/ja/web-ui.md` と `docs/ja/devicefarm.md` が流れを説明します。
 - [#2215](https://github.com/bajutsu-e2e/bajutsu/pull/2215)（投入の修正）— ローカルの `make serve` で手動検証したところ、
   fan-out のジョブがすべてキューに残ったままでした。ジョブは、サーバのディスク上にある設定ファイルの
-  ディレクトリを指していました。そのためキューがジョブに `machine:<id>` を付けました（BE-0449）。Device Farm の
+  ディレクトリを指していました。そのためキューがジョブに `machine:<id>` を付けました（[BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md)）。Device Farm の
   worker は、この machine id を受け付けません。現在のサーバは、このディレクトリを zip にしてオブジェクトストアに保存します。Device Farm の
   パッケージが除くものは、ここでも除きます。各ジョブはこのアーカイブをバンドルとして運びます。設定ファイルは
   `bajutsu.config.yaml` として入り、シナリオの fixture、コンポーネント、バイナリも一緒に届きます。
@@ -262,13 +262,13 @@ History の一覧に残ります。サーバー側に run-set の記録を持た
   設定のパスも拒否します。
 - [#2215](https://github.com/bajutsu-e2e/bajutsu/pull/2215)（パッケージの修正）— worker が組んだパッケージを
   初めて実際の Device Farm で動かしたところ、Bajutsu のインストールに失敗しました。パッケージがソースツリーから
-  取り込むのは、`pyproject.toml`、`tests/`、`bajutsu/` の 3 つでした（BE-0448）。hatchling は、`pyproject.toml`
+  取り込むのは、`pyproject.toml`、`tests/`、`bajutsu/` の 3 つでした（[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)）。hatchling は、`pyproject.toml`
   が指定する readme とライセンスファイルがないとビルドしません。現在のパッケージは、`DESIGN.md`、`LICENSE`、
   `NOTICE` も取り込みます。
 - [#2215](https://github.com/bajutsu-e2e/bajutsu/pull/2215)（アプリケーションの修正）— Bajutsu のインストールが
   通ると、端末上の実行が `app.path not found` で止まりました。端末上の実行は、ローカルの実行と同じく
   `app.path` が指すバイナリをインストールします。worker は、このバイナリをアプリのアップロードでも送るため、
-  パッケージから除いていました（BE-0448）。Device Farm は、実行が始まる前にこのアップロードをインストールします。
+  パッケージから除いていました（[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)）。Device Farm は、実行が始まる前にこのアップロードをインストールします。
   そこで、現在のパッケージは `devicefarm-host` の worker ファイルを含み、各実行はそれを `--worker-config` として
   受け取ります。このファイルのデバイスプロバイダーは、デバイスが起動済みでアプリもインストール済みだと報告します。
   実行はそのビルドを起動し、何もインストールしません。これは Android と iOS で共通です。iOS の実機は `app.path`

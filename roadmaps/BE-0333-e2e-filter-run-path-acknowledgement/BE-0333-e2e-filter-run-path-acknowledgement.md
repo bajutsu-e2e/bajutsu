@@ -39,9 +39,9 @@ Three misses are on record, in two distinct failure modes:
 
 | Miss | Cause | How long it went unnoticed |
 |---|---|---|
-| `bajutsu/config` | split into a package by BE-0252, so the by-name entry anchored with `\.py$` stopped matching | roughly two weeks |
+| `bajutsu/config` | split into a package by [BE-0252](../BE-0252-config-package-split/BE-0252-config-package-split.md), so the by-name entry anchored with `\.py$` stopped matching | roughly two weeks |
 | `bajutsu/platform_lifecycle` | the same package split | until PR [#1403](https://github.com/bajutsu-e2e/bajutsu/pull/1403) changed the XCUITest cold spawn and the whole macOS fleet skipped |
-| the BE-0304 doctor gate | `bajutsu/doctor.py`, `cli/commands/doctor.py`, and `preflight.py` were never listed, though all three lanes run `bajutsu doctor --environment-only` | since the gate landed |
+| the [BE-0304](../BE-0304-doctor-provision-real-environment-verification/BE-0304-doctor-provision-real-environment-verification.md) doctor gate | `bajutsu/doctor.py`, `cli/commands/doctor.py`, and `preflight.py` were never listed, though all three lanes run `bajutsu doctor --environment-only` | since the gate landed |
 
 Guards added alongside those fixes close three narrow classes:
 

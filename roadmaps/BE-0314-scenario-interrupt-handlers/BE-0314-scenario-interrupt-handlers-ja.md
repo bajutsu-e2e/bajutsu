@@ -30,7 +30,7 @@ Bajutsu にはすでに、現在の画面で分岐する仕組みがあります
 
 特定のステップの後に `if` を1つ置くだけでは、割り込み画面がたまたまそこに現れたときしか捕捉できません。それ以外のタイミングは素通りします。以降のシナリオは、想定していない画面に対して失敗します。
 
-このギャップは仮説ではなく、既存のロードマップ項目がすでに具体的に記録しています。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、アプリの初回リクエストより前に OS の権限を許可または拒否しておく、決定論的な `permissions` フィールドを追加しました。同時に、その仕組みが届かない権限を明記しています。iOS の通知許諾には、`simctl privacy` に対応する TCC（Transparency, Consent, and Control。iOS のプライバシー許諾を管理する仕組み）サービスが存在しません。そのため BE-0276 は、`dismissAlerts`（視覚ベースの「アラートガード」、[`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)）に頼るしかないと述べています。
+このギャップは仮説ではなく、既存のロードマップ項目がすでに具体的に記録しています。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、アプリの初回リクエストより前に OS の権限を許可または拒否しておく、決定論的な `permissions` フィールドを追加しました。同時に、その仕組みが届かない権限を明記しています。iOS の通知許諾には、`simctl privacy` に対応する TCC（Transparency, Consent, and Control。iOS のプライバシー許諾を管理する仕組み）サービスが存在しません。そのため [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、`dismissAlerts`（視覚ベースの「アラートガード」、[`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)）に頼るしかないと述べています。
 
 アラートガードは、`run` に意図的に残された唯一の AI 呼び出しです（prime directive 1: AI は調査するが判定はしない）。ステップがすでに失敗したあと、または待機がすでにブロックされて見えるときにしか働きません。
 
@@ -91,12 +91,12 @@ config レベルの `interrupts` は、アプリ全体の既定です。シナ�
    キャプチャポリシーがなくツリーを取得しない種類のステップ（素の `tap`/`type` など）だけは、act の直前に追加で1回 `query()` を行います。`if` も、自身の一発判定のために、今すでに同じコストを払っています。追加コストが発生するのは、`interrupts` を1件以上宣言したシナリオだけです。
 3. **一致したらエントリの `steps` を実行し、元のステップを再開する。** `if` と `forEach` がすでに閉じ込めている同じ `_ExecSteps` 呼び出し可能オブジェクト（[`bajutsu/orchestrator/loop.py:452`](../../bajutsu/common/orchestrator/loop)）を再利用し、一致したエントリの `steps` を実行します。実行後は、割り込まれたステップを、中断した地点からそのまま再開します。
 
-   - `wait` は、元の `deadline` に向けてポーリングを続けます。BE-0269 が「アラートガード」向けに確立した、タイムアウトを立て直さずに再開するという契約と同じです。
+   - `wait` は、元の `deadline` に向けてポーリングを続けます。[BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention-ja.md) が「アラートガード」向けに確立した、タイムアウトを立て直さずに再開するという契約と同じです。
    - act 系のステップは、自身の動作を1回だけ再試行します。
 
    エントリの `steps` は、通常、割り込み画面を解消します。`condition` は真から偽に変わります。この通常のケースでは、再開後にそのまま普段どおり進行します。
-4. **再入回数の上限。** あるエントリの `steps` を実行しても、その `condition` が実際には解消されない場合があります。例は、セレクタの誤りと、同じ画面が再描画され続ける場合です。このとき、実行全体が無限ループに陥ってはなりません。同一エントリが1つのステップの解決の中で連続して発火できる回数に、小さな固定上限を設けます。上限に達したら、元のステップの通常の結果（成功、失敗、タイムアウト）にフォールバックします。この上限は、BE-0269 の `_GUARD_MAX_ATTEMPTS` / `_GUARD_COOLDOWN` と同じ形を踏襲します。設定を誤った条件は、実行を止まらせずに、そのステップを明確に失敗させます。
-5. **codegen。** 「このシナリオ全体を通じて、機会をとらえて条件をチェックし続ける」という挙動に対応する、ネイティブな XCUITest、Espresso、Playwright の構文はありません。フィールド名と各 `condition` を明記した、ラベル付きの `// TODO` を出力します。この出力は、[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と BE-0276 が、アプリレベルの対応物を持たないフィールドに対してすでに行っているのと同じ形です。
+4. **再入回数の上限。** あるエントリの `steps` を実行しても、その `condition` が実際には解消されない場合があります。例は、セレクタの誤りと、同じ画面が再描画され続ける場合です。このとき、実行全体が無限ループに陥ってはなりません。同一エントリが1つのステップの解決の中で連続して発火できる回数に、小さな固定上限を設けます。上限に達したら、元のステップの通常の結果（成功、失敗、タイムアウト）にフォールバックします。この上限は、[BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention-ja.md) の `_GUARD_MAX_ATTEMPTS` / `_GUARD_COOLDOWN` と同じ形を踏襲します。設定を誤った条件は、実行を止まらせずに、そのステップを明確に失敗させます。
+5. **codegen。** 「このシナリオ全体を通じて、機会をとらえて条件をチェックし続ける」という挙動に対応する、ネイティブな XCUITest、Espresso、Playwright の構文はありません。フィールド名と各 `condition` を明記した、ラベル付きの `// TODO` を出力します。この出力は、[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) が、アプリレベルの対応物を持たないフィールドに対してすでに行っているのと同じ形です。
 6. **ドキュメントとフィクスチャ。** [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) とその英語版に、`dismissAlerts` や `permissions` と並べて `interrupts` を記載します。どの仕組みを使うべきかを対比する表を添えます。
 
    - `if`：出現地点が既知の場合。

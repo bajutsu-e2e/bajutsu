@@ -61,7 +61,7 @@ on. Every resource id lives under the picker's own package. That package is
 
 A single-selection picker shows no check marks and no confirm button. It returns its one image and
 closes on the first tap, as the iOS picker does with a selection limit of one. Both pickers list the
-newest image first. A set seeded by BE-0479 therefore shows its last listed image at position 0,
+newest image first. A set seeded by [BE-0479](../BE-0479-android-seed-photos/BE-0479-android-seed-photos.md) therefore shows its last listed image at position 0,
 the same order the iOS Simulator shows after `simctl addmedia`.
 
 ### The driver operation
@@ -75,7 +75,7 @@ the same order the iOS Simulator shows after `simctl addmedia`.
 2. Wait, up to `timeout`, until the picker's grid holds more cells than the largest requested index.
    The cells are the `icon_thumbnail` nodes in the picker's two packages, ordered row by row: by top
    edge, then by left edge within a row. When the wait ends short, the step fails with
-   `ElementNotFound` and names how many cells the grid showed. The wait also covers BE-0479's media
+   `ElementNotFound` and names how many cells the grid showed. The wait also covers [BE-0479](../BE-0479-android-seed-photos/BE-0479-android-seed-photos.md)'s media
    scan, which finishes after the app launches. The driver treats the picker as multi-selection when
    the grid shows `icon_check` nodes, and as single-selection otherwise. A single-selection picker
    given more than one index fails here, before any tap.

@@ -30,7 +30,7 @@ the **showcase** suite as Bajutsu's next-generation dogfood target. The suite is
 UIKit and SwiftUI, each in an accessibility-on and an accessibility-off variant (four products from
 two codebases).
 
-BE-0045 scoped the migration *out* on purpose. Its design note says the older `sample` fixture
+[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md) scoped the migration *out* on purpose. Its design note says the older `sample` fixture
 "stays until the showcase covers its on-device CI and Web UI tours; superseding it is a follow-up,
 not part of this item." This item is that follow-up.
 
@@ -68,7 +68,7 @@ dogfood target". Pointing that sentence at the showcase makes it true again.
 config ([DESIGN §8](../../docs/concepts.md)). A single suite gives every future capability one ready,
 representative subject instead of a throwaway app each time. Those capabilities include
 visual-regression baselines, data-driven runs, the crawl screen-map, and `doctor`'s whole-app
-coverage. BE-0045 motivation #4 asked for this, and removing the alternatives realises it.
+coverage. [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md) motivation #4 asked for this, and removing the alternatives realises it.
 
 **4. The change respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). It touches only
 test *subjects*, config, scenarios, CI wiring, and docs. It adds **no** LLM call to any gate and
@@ -214,7 +214,7 @@ phases keep each PR reviewable and CI green throughout:
 - **Drop the redundant `sample` scenarios rather than reach full parity.** Rejected: full parity
   preserves the evidence and interaction coverage the `webui` tour and the codegen CI job depend on;
   trimming would quietly weaken the on-device regression net.
-- **Fold this into BE-0045.** Rejected: BE-0045 is shipped and explicitly scoped the migration out,
+- **Fold this into [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md).** Rejected: [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md) is shipped and explicitly scoped the migration out,
   and BE IDs are permanent — the migration is a distinct, trackable piece of work.
 
 ## Progress
@@ -222,9 +222,9 @@ phases keep each PR reviewable and CI green throughout:
 - [x] codegen → XCUITest and visual-regression paths on the showcase — a `UITests` target (`demos/showcase/swiftui/UITests/`) and the VRT scenario/baselines ([#371](https://github.com/bajutsu-e2e/bajutsu/pull/371)).
 - [x] On-device CI on the showcase — `e2e.yml` runs showcase smoke + xcuitest jobs alongside the sample ([#371](https://github.com/bajutsu-e2e/bajutsu/pull/371)).
 - [x] Remaining parity (E.1) — added a button-backed segmented control (`log.segment.*`) and an in-app pasteboard round-trip (`sys.*`) to both toolkits, plus the evidence-tour and first-look scenarios (`controls` / `system` / `network_live` / `evidence` / `relaunch` / `firstlook`); all pass on `run` against `showcase-swiftui` **and** `showcase-uikit`. Gestures already shipped in [#371](https://github.com/bajutsu-e2e/bajutsu/pull/371); the external-clipboard and background-counter mirrors were dropped as non-deterministic without AI (iOS's paste-permission prompt; `simctl ui home` is not a valid step on the CI toolchain).
-- [x] Switch (E.2) — the demo menu (`demos/Makefile`, `demos/demo.config.yaml`) and on-device CI already pointed at the showcase; ported the BE-0006 goldens to the showcase (`scenarios/golden.yaml` + recorded `goldens/`) and re-pointed `idb-monitor.yml`, and ported the scenario-engine feature demos with no showcase equivalent (`data_driven.yaml`, `device.yaml`, the FakeDriver `run_demo.py` / `run_tree_report.py`, and the offline-record `generate_from_nl.py`).
+- [x] Switch (E.2) — the demo menu (`demos/Makefile`, `demos/demo.config.yaml`) and on-device CI already pointed at the showcase; ported the [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md) goldens to the showcase (`scenarios/golden.yaml` + recorded `goldens/`) and re-pointed `idb-monitor.yml`, and ported the scenario-engine feature demos with no showcase equivalent (`data_driven.yaml`, `device.yaml`, the FakeDriver `run_demo.py` / `run_tree_report.py`, and the offline-record `generate_from_nl.py`).
 - [x] Retire (E.3) — deleted the legacy `demos/app/`, `demos/features/app/`, `demos/record/app/` and the orphaned configs / harnesses / redundant scenarios (`demos/features/`, `demos/record/` top-level), replaced `tests/test_sample_fixtures.py` with the showcase equivalent, and swept the retirement through the bilingual docs (DESIGN, docs/*, README, CONTRIBUTING, CLAUDE, demos/README) — the sample-app page became `docs/showcase.md`.
-- [x] Partial "no launch-time shortcut to a screen/state" — dropped `SHOWCASE_SEED` (the catalog is fixed) and the deeplink detail-push (a detail is reached only by tapping its row), both toolkits. Kept `SHOWCASE_TAB`: idb cannot tap a native tab bar, so switching tabs by tapping needs the XCUITest backend — deferred to [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md) (reach showcase tabs by navigation, retiring `SHOWCASE_TAB`), which depends on BE-0019 maturing.
+- [x] Partial "no launch-time shortcut to a screen/state" — dropped `SHOWCASE_SEED` (the catalog is fixed) and the deeplink detail-push (a detail is reached only by tapping its row), both toolkits. Kept `SHOWCASE_TAB`: idb cannot tap a native tab bar, so switching tabs by tapping needs the XCUITest backend — deferred to [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md) (reach showcase tabs by navigation, retiring `SHOWCASE_TAB`), which depends on [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) maturing.
 
 ## References
 

@@ -1,13 +1,13 @@
 # Self-hosting the bajutsu server backend (single-tenant)
 
 This directory holds a Docker Compose stack that runs bajutsu's **single-tenant** server backend
-(BE-0015's control plane) on one Linux node. The stack contains the FastAPI app, Postgres, and MinIO
+([BE-0015](../../roadmaps/BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s control plane) on one Linux node. The stack contains the FastAPI app, Postgres, and MinIO
 (S3-compatible), with GitHub OAuth, role-based access control (RBAC), and a per-user quota.
 
 The macOS **worker** is not part of this compose. It runs natively on a Mac, because it needs the
 Simulator, and joins over a Tailscale tailnet.
 
-The stack is the bridge between BE-0016 Tier A (single Mac, no control plane) and the future fully
+The stack is the bridge between [BE-0016](../../roadmaps/BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) Tier A (single Mac, no control plane) and the future fully
 multi-tenant Tier B. **One team = one org**; multi-tenant isolation is not implemented yet.
 
 The step-by-step guide covers the macOS worker, OAuth setup, and exposure. It is
@@ -54,7 +54,7 @@ bajutsu worker
 
 ### Linux web worker
 
-For a **web (Playwright) backend**, the worker is instead a Linux container (BE-0173), because the web
+For a **web (Playwright) backend**, the worker is instead a Linux container ([BE-0173](../../roadmaps/BE-0173-slim-web-worker-image/BE-0173-slim-web-worker-image.md)), because the web
 backend has no Simulator/GUI constraint. An optional `worker-web` service (off by default) builds
 [`worker-web.Dockerfile`](worker-web.Dockerfile). The image is a slim multi-stage build that carries
 `bajutsu[worker-web]` and Chromium's headless shell, and nothing else. Enable the service once
@@ -66,19 +66,19 @@ docker compose --profile web-worker up -d --build
 
 ### Capability routing
 
-`/api/worker/lease` filters by **worker capability** (BE-0166), so a mixed-backend fleet is safe:
+`/api/worker/lease` filters by **worker capability** ([BE-0166](../../roadmaps/BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md)), so a mixed-backend fleet is safe:
 
 - The web-worker container advertises `web` and leases web jobs alone.
 - A Mac worker leases iOS jobs alone.
 - The two never cross.
 
 Every worker also advertises `host:<os>` for its machine. An iOS job requires `host:darwin`, so the job
-reaches a Mac worker alone (BE-0450).
+reaches a Mac worker alone ([BE-0450](../../roadmaps/BE-0450-worker-capability/BE-0450-worker-capability.md)).
 
 A worker capability file declares what one machine can run. The file lists the drivers and caps the
 targets one scenario may hold. Pass it with `bajutsu worker --worker-config <worker.yaml>`.
 
-BE-0452 removed a target's `requires:` list, so no job can pin an iOS runtime or a device class yet.
+[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) removed a target's `requires:` list, so no job can pin an iOS runtime or a device class yet.
 The worker's `--capabilities` logs a deprecation notice and goes away in the next release. See
 [capability-routed queues](../../docs/guides/self-hosting/workers.md).
 

@@ -136,7 +136,7 @@
   イミュータブルな `_RunPlan` レコード、`_dispatch` / `_finish`（および `_write_zip` /
   `_upload_evidence`）へ分解しました。オプションのシグネチャはセクションコメントでまとめています。
   オプションバンドルは、serve が `run` の `typer` オプションメタデータをそのまま参照している
-  （BE-0134）ため採用していません。挙動は保ちつつ、BE-0142 のカバレッジに加えて新しい純粋な補助
+  （[BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md)）ため採用していません。挙動は保ちつつ、[BE-0142](../BE-0142-cli-command-coverage/BE-0142-cli-command-coverage-ja.md) のカバレッジに加えて新しい純粋な補助
   関数の単体テストを追加しました。
 
 ## 参考
@@ -146,7 +146,7 @@
   （本項目が並行して補助関数を積み上げる、既存の切り出し済みヘルパー）
 - この分解に安全網を持たせるため、先に着地させておくべき cli-command-coverage 項目より
   後の順序で進める
-- 関連: BE-0043（コンフリクトに強いファイルフロー／自動レジストリ）
+- 関連: [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)（コンフリクトに強いファイルフロー／自動レジストリ）
 - この同じフラグ面を `serve` 側から見た裏返しの問題については、serve-cli-flag-mirror-drift
   項目も参照
 - 2026-07-02 のコードベース分析レポート（技術的負債の棚卸し）に由来します。

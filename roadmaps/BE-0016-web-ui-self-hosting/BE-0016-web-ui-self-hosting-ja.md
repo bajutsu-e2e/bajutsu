@@ -19,7 +19,7 @@
 本提案は、Web UI を**自前の Mac で立ち上げて稼働させる**方法を扱います。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のマネージドなマルチテナント公開スタックに対する、セルフホスト版の対です。2 段階を文書化します。
 
 - **段階 A（今日すぐ使える）。** 段階 A は、既存の stdlib `bajutsu serve`（`bajutsu/serve/`）で*今日*動きます。この serve は [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) として実装済みで、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) のハードニング（トークン認証と入力検証）によって、安全に公開できるようになりました。段階 A は運用設定（LaunchAgent、自動ログイン、Tailscale）を加えます。追加する小さなコードは、LaunchAgent plist を出力する `serve --emit-launchagent` だけです。手順書は [docs/ja/self-hosting.md](../../docs/guides/self-hosting/server.md) にあります。
-- **段階 B（サーバ backend と Mac ワーカープール）。** 段階 B は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のサーバ backend を、各マネージドサービスをセルフホストの OSS（オープンソースソフトウェア）に置き換えて自前化したものです。その単一ノード版は、**複数 org の隔離を含めて**すでに出荷済みで、今日動かせます（[`deploy/self-host/`](../../deploy/self-host/)）。残るのは、そのノードを障害に強く org 間で公平な*プール*へ育てることです。フルマネージドな公開クラウドは、BE-0015 の領分のままです。
+- **段階 B（サーバ backend と Mac ワーカープール）。** 段階 B は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のサーバ backend を、各マネージドサービスをセルフホストの OSS（オープンソースソフトウェア）に置き換えて自前化したものです。その単一ノード版は、**複数 org の隔離を含めて**すでに出荷済みで、今日動かせます（[`deploy/self-host/`](../../deploy/self-host/)）。残るのは、そのノードを障害に強く org 間で公平な*プール*へ育てることです。フルマネージドな公開クラウドは、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の領分のままです。
 
 本項目は、**出荷済みのセルフホストのベースライン**を記録します。ベースラインは、段階 A と、単一ノードの段階 B です（複数 org の隔離、org 単位の同時実行上限、ワーカー死活監視による再投入を含みます）。その単一ノードを、障害に強く org 間で公平な*プール*へ育てる先の作業は、五つの焦点を絞ったロードマップ項目に分割しました。それぞれを個別に追跡します（後述の「1 ノードからプールへ：別項目として追跡」を参照してください）。本項目は、それらを束ねるアンブレラです。
 
@@ -85,7 +85,7 @@ plist は `bajutsu serve --emit-launchagent --config <config.yml> --token <token
 **2) セッションを維持する。** システム設定で自動ログインを有効化し、スリープを無効化します
 （`sudo pmset -a sleep 0 disablesleep 1`）。
 
-**3) 公開する（Tailscale 推奨）。** BE-0051 により、serve は全リクエストにトークン認証を要求します。
+**3) 公開する（Tailscale 推奨）。** [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) により、serve は全リクエストにトークン認証を要求します。
 また、`/api/run` と `/api/record` をアプリの scenarios dir に限定します。したがって、公開はもう未認証では
 ありません。それでも安全な既定は**プライベートな tailnet** であり、公開インターネットへの `0.0.0.0` では
 ありません。tailnet は、ID ベースのアクセスと自動 TLS を提供し、公開面はゼロになります。
@@ -102,7 +102,7 @@ tailscale serve --bg 8765    # → https://<machine>.<tailnet>.ts.net （tailnet
 
 ### 段階 B：Mac ワーカープールを備えたセルフホスト コントロールプレーン
 
-段階 B は、BE-0015 のサーバ backend を動かします。構成は、Linux ノード上の FastAPI コントロールプレーンと、
+段階 B は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のサーバ backend を動かします。構成は、Linux ノード上の FastAPI コントロールプレーンと、
 Tailscale tailnet 越しにジョブを lease する Mac ワーカーのプールです。段階 B の多くは**すでに出荷済み**なので、
 本節は 2 部構成にします。
 
@@ -267,7 +267,7 @@ BE ID を採番したあとに追記します。
 
 - **`LaunchAgent` ではなく `LaunchDaemon`**。却下しました。daemon には GUI / Aqua セッションがなく、Simulator は
   それなしには動きません。ユーザ単位の `LaunchAgent`（＋自動ログイン＋caffeinate）は好みの問題ではなく必須です。
-- **公開インターネットへの `0.0.0.0` バインド**。却下しました。BE-0051 のトークン認証があっても、公開バインドは
+- **公開インターネットへの `0.0.0.0` バインド**。却下しました。[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) のトークン認証があっても、公開バインドは
   攻撃面を不必要に広げます。プライベートな tailnet（Tailscale）を使い、社内ホスト名が必要な場合のみ
   Caddy + Basic 認証を前段に置きます。serve はトークンなしの非 loopback `--host` を既に拒否します。
 - **plist をテンプレートファイル（またはドキュメント中のシェル断片）として埋め込む案と `serve --emit-launchagent`**。
@@ -300,7 +300,7 @@ org 間で公平なプールへ育てる作業は、五つの個別のロード�
 
 単一ノードは現在動かせます（[#103](https://github.com/bajutsu-e2e/bajutsu/pull/103)、[#154](https://github.com/bajutsu-e2e/bajutsu/pull/154)、[#365](https://github.com/bajutsu-e2e/bajutsu/pull/365)、[#367](https://github.com/bajutsu-e2e/bajutsu/pull/367)）。プール化の作業は分割した各項目に移りました。
 
-- ワーカー死活監視とジョブ再投入。lease を更新するハートビート（`POST /api/worker/heartbeat`）、死んだワーカーの lease を再投入し試行回数の上限を超えたジョブを失敗にする `reclaim_expired_leases`（`lease_job` のたびに掃引）、そしてワーカー側のハートビートループを実装しました。あわせて、本項目の Tier B スタック、図、残作業の各項目を BE-0106 の Redis を使わない HTTP ワーカーモデルに合わせて再構成しました（[#507](https://github.com/bajutsu-e2e/bajutsu/pull/507)）。
+- ワーカー死活監視とジョブ再投入。lease を更新するハートビート（`POST /api/worker/heartbeat`）、死んだワーカーの lease を再投入し試行回数の上限を超えたジョブを失敗にする `reclaim_expired_leases`（`lease_job` のたびに掃引）、そしてワーカー側のハートビートループを実装しました。あわせて、本項目の Tier B スタック、図、残作業の各項目を [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) の Redis を使わない HTTP ワーカーモデルに合わせて再構成しました（[#507](https://github.com/bajutsu-e2e/bajutsu/pull/507)）。
 - 残るプール化の作業を五つの焦点を絞ったロードマップ項目（重み付き公平分配、能力別ルーティングキュー、制御プレーンのスケールアウト、高可用性、可観測性）へ分割し、このアンブレラを実装済みへ移して、出荷済みのセルフホストのベースラインを記録しました（[#674](https://github.com/bajutsu-e2e/bajutsu/pull/674)）。
 
 ## 参考

@@ -198,7 +198,7 @@ Two independent units.
    would raise past this loop's own `except BackendCrashError` and abort the whole run instead of
    retrying the one scenario. That outcome is worse than the bare in-place respawn this item replaces.
 
-   The function lives in `bajutsu/backends.py`, next to `capabilities_for_run` (BE-0238), not in
+   The function lives in `bajutsu/backends.py`, next to `capabilities_for_run` ([BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md)), not in
    `pipeline.py`. It reuses the exact two routing predicates of that function
    (`xcuitest_targets_real_device(eff)` and `is_webdriver_endpoint(udid_spec)`). The one file that
    already classifies a route's capabilities is also the one place that answers this question. A future
@@ -354,7 +354,7 @@ Two independent units.
   is a separate question. `bajutsu/platform_lifecycle/environments/android.py` and `bajutsu/adb.py` can
   take it up later, if the app-level path proves insufficient.
 - **Extend the run-scoped budget to the on-device driver conformance suite in the same change.** Left
-  for a follow-up. The conformance suite (`tests/test_driver_conformance_ondevice.py`, BE-0334) leases a
+  for a follow-up. The conformance suite (`tests/test_driver_conformance_ondevice.py`, [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md)) leases a
   module-scoped device directly, not through `Preconditions`, so forced erase does not carry over the
   same way. That suite's own job also already carries its own `timeout-minutes`.
 - **Read this as "automatic retry of failed tests."** The *Not adopting* list of the roadmap already

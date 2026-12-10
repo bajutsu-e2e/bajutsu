@@ -34,7 +34,7 @@
 - 6 つのチューニング定数のうち 5 つは、値もコメントも同一です。対象は `_READY_MIN`、
   `_EMPTY_RETRIES`、`_EMPTY_BACKOFF_S`、`_EMPTY_BACKOFF_MAX_S`、`_SETTLE_MAX_POLLS` です
   （`bajutsu/drivers/idb.py:213-218`、`bajutsu/drivers/adb.py:202-215`）。
-  残る `_SETTLE_POLL_S` はその後乖離しており、idb は `0.05`、adb は `0.0` です。BE-0234 で、adb の
+  残る `_SETTLE_POLL_S` はその後乖離しており、idb は `0.05`、adb は `0.0` です。[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) で、adb の
   約 2.4 秒の読み取り自体がループを律速するため、adb の poll を 0 に調整しました。そのため共有基底では、
   この 1 つだけをバックエンドごとの値として残します。
 - 型エイリアス `_StableKey` も同一です（`bajutsu/drivers/idb.py:24`、`bajutsu/drivers/adb.py:64`）。
@@ -123,7 +123,7 @@
 
 - [x] 共有の定数、`query()`、`_stable_key`、`_is_transient_empty`、`_empty_backoff`、`_resolve`、
       `wait_for` を持つ `CoordinateTreeDriver` を導入する。`_settle` は実装時点ですでに乖離して
-      いました。idb は固定回数のポーリングで打ち切り、adb は壁時計の締め切り（BE-0245。この提案が
+      いました。idb は固定回数のポーリングで打ち切り、adb は壁時計の締め切り（[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)。この提案が
       書かれた後にリリースされたもの）で打ち切るという、チューニング値ではなく戦略そのものの違い
       だったため、基底クラスへ無理に統合せずバックエンドごとに残しています（後述の「詳細設計から
       の乖離」を参照）。

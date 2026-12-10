@@ -35,7 +35,7 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
 
 しかし、候補が選ばれたあとにそれを仕上げる仕組みはありません。
 `implement-be`は計画をマージ済みの修正に変えるスキルですが、その手順すべてがBEファイルの存在を前提にしています。
-`Status`フィールドを読み、ボットが管理するトラッキングIssue（BE-0109）の担当を確保します。
+`Status`フィールドを読み、ボットが管理するトラッキングIssue（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）の担当を確保します。
 `Status`を`Implemented`に切り替え、PRタイトルに`[BE-NNNN]`を付けます。
 1行で済む不具合修正には、こうした足場がまったくありません。
 
@@ -70,7 +70,7 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
    修正の本当の形は、Issue本文だけでは見えないことがあります。
    そのためこのエスカレーションは、手順3の計画段階までのどの時点でも起こりえます。
 2. **担当の確保には、トラッキングIssueではなく、Issue自身のAssignee欄を使います。**
-   ボットが管理するトラッキングIssueは使いません。BE-0109は素のIssueを同期しないため、`fix-issue`はIssue自身で担当を確認し、確保します。
+   ボットが管理するトラッキングIssueは使いません。[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)は素のIssueを同期しないため、`fix-issue`はIssue自身で担当を確認し、確保します。
    まず`gh issue view <N> --json state,assignees`で確認します。
    Issueがオープンで、担当者がいないか、すでに自分が担当になっている場合に限り、`gh issue edit <N> --add-assignee @me`を実行します。
    閉じたIssueや、すでに他の人が担当になっているIssueでは、スキルはそこで止まります。
@@ -98,16 +98,16 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
    - ホストに依存しない`.agent-workflows/fix-issue/workflow.md`が、上記の手順を記述します。
    - Claude Codeアダプター`.claude/skills/fix-issue/SKILL.md`は、フロントマターで`model: opus`を宣言します。両者ともプロダクトコードを出荷するため、`implement-be`と同じHeavyティアです。
    - Codexアダプター`.agent-hosts/codex/skills/fix-issue/SKILL.md`は、既存のすべてのスキルが今日備えているホスト間の対応関係を保ちます（[`CLAUDE.md`](../../.apm/AGENTS.md)）。
-   - BE-0390が、のちにこの3つのファイルを単一ソース`.apm/skills/fix-issue/SKILL.md`へ畳み込みました。
+   - [BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management-ja.md)が、のちにこの3つのファイルを単一ソース`.apm/skills/fix-issue/SKILL.md`へ畳み込みました。
 6. **ドキュメントと引き渡しの整備です。**
    - [`docs/ai-development.md`](../../docs/contributing/README.md)（および`docs/ja/`側の対訳）のスキル別モデル一覧に、`fix-issue` → `opus`（Heavy）の1行を加えます。`propose-and-build`の項目の隣に、同じ理由で置きます。「ロードマップ項目を起草し出荷する3つのスキル」の節にも、短い注記を加えます。注記は、BE番号を一切受け取らない作業の対になる道として、`fix-issue`を指します。
-   - [`CLAUDE.md`](../../AGENTS.md)の「PRを開く担当は作業内容で決まる（BE-0230）」の箇条書きが、「実装作業」の項で`implement-be`と並べて`fix-issue`を挙げます。`fix-issue`が生むPRは、その箇条書きがすでにDraftとして自動で開き、ペースを保った追跡ループで進めている、まとまった状態でゲートを通る変更そのものだからです。
+   - [`CLAUDE.md`](../../AGENTS.md)の「PRを開く担当は作業内容で決まる（[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md)）」の箇条書きが、「実装作業」の項で`implement-be`と並べて`fix-issue`を挙げます。`fix-issue`が生むPRは、その箇条書きがすでにDraftとして自動で開き、ペースを保った追跡ループで進めている、まとまった状態でゲートを通る変更そのものだからです。
    - [`task-select`](../../.apm/skills/task-select/SKILL.md)の手順5の推奨コマンドは、選ばれた候補がBE番号を持たない素のGitHub Issueのとき、`fix-issue #<N>`になります。ロードマップ項目に対する既存の`implement-be BE-NNNN`という推奨は変わりません。
 
 ## 検討した代替案
 
 - **新しい`quick-fix`ラベルを設け、担当者がBE項目を要しないと判断したIssueに付ける案。** 見送りました。
-  - 独自に維持すべき分類体系が必要になります。誰が付けるか、BE-0109の`roadmap-tracking`ラベルのような同期ワークフローが必要か、誤って付けたときどうするかを、決めなければなりません。
+  - 独自に維持すべき分類体系が必要になります。誰が付けるか、[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)の`roadmap-tracking`ラベルのような同期ワークフローが必要か、誤って付けたときどうするかを、決めなければなりません。
   - この区別は、スキル自身がIssueを読むだけですでに下せます。
   - 起票時点で固定された静的なラベルには、調査の途中で修正が設計判断を要すると判明する事態は見えません。詳細設計の1の判断なら、それを捉えられます。
 - **既存の`good first issue`ラベルを流用する案。** 見送りました。このラベルにはすでに、初心者にも取り組みやすいという、人間向けの確立した意味があります。そこに「AI向けの即応可否」という意味を重ねると、見た目だけでは2つの意味を区別できなくなります。

@@ -24,7 +24,7 @@ devices.
 On iOS, the clouds *do* speak **XCTest**. AWS Device Farm also speaks **Appium's XCUITest driver**.
 
 This item adds an iOS execution path that produces those artifacts. The path builds on the
-already-shipped **XCUITest backend (BE-0019)**. It unlocks iOS real-device automation in the cloud
+already-shipped **XCUITest backend ([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md))**. It unlocks iOS real-device automation in the cloud
 and, as a side effect, locally.
 
 ## Motivation
@@ -40,7 +40,7 @@ confirmed here, so that nobody misdiagnoses it later:
 AWS Device Farm and Firebase both run iOS tests on physical devices via XCTest. Device Farm also
 supports Appium's XCUITest driver. Neither Device Farm nor Firebase documents `idb` or `simctl`.
 
-The path forward is therefore to speak XCTest and Appium-XCUITest. The **BE-0019 XCUITest backend**
+The path forward is therefore to speak XCTest and Appium-XCUITest. The **[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) XCUITest backend**
 serves as the driving layer, so no new driving layer is needed.
 
 The work also has standalone value. It is the same work that lets Bajutsu drive a **local iOS real
@@ -73,13 +73,13 @@ Two routes share the XCUITest driving layer:
   endpoint instead of an adb serial. Drive the endpoint through an Appium-XCUITest path. This route
   reuses the foundation seam directly.
 
-The unifying work makes the **XCUITest backend (BE-0019) real-device-capable**. Today the backend
+The unifying work makes the **XCUITest backend ([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)) real-device-capable**. Today the backend
 targets the Simulator through `xcodebuild`. This item generalises target selection to a real device,
 local first and then cloud-packaged. That generalisation is the reusable core of both routes.
 
 ### Work breakdown (MECE)
 
-1. **XCUITest real-device targeting.** Generalise the BE-0019 backend to drive a real iOS device
+1. **XCUITest real-device targeting.** Generalise the [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) backend to drive a real iOS device
    (a local `xcodebuild` device target). It is the shared foundation for both routes.
 2. **Batch packaging (Device Farm).** Build the XCTest/Appium-XCUITest package that carries scenario
    execution. Integrate it with the *aws-device-farm-submitter* upload/collect flow.
@@ -143,7 +143,7 @@ The URL scheme is the routing signal. It is exactly the value that `validated_ud
 the scheme up front both selects the live path and replaces the misleading `invalid udid` error. The
 endpoint never reaches the udid machinery, which structurally cannot carry a URL.
 
-The BE-0236 `ProvisionProfile` already reports the reserved device as booted, with its build
+The [BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md) `ProvisionProfile` already reports the reserved device as booted, with its build
 installed. The live path therefore honours no simctl bring-up flags. The real-device path (Unit 1)
 already skips them.
 
@@ -179,8 +179,8 @@ The follow-on lands in three slices. Each slice is faked at the WebDriver bounda
 
 - **Port `idb`/`simctl` to the cloud.** Rejected as structurally infeasible. A real-device cloud has
   no simulator, and managed macOS hosts cannot host daemons. Hence the XCTest/Appium route.
-- **A brand-new iOS cloud backend from scratch.** Rejected. It duplicates the BE-0019 XCUITest
-  backend. The BE-0019 backend is generalised to real devices instead.
+- **A brand-new iOS cloud backend from scratch.** Rejected. It duplicates the [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) XCUITest
+  backend. The [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) backend is generalised to real devices instead.
 - **Do iOS at the same time as Android.** Rejected. Android reuses the adb backend almost verbatim,
   while iOS needs real new driving and packaging code. The two stay separate, so that the Android
   path can ship first without waiting on the heavier iOS work.
@@ -191,7 +191,7 @@ The follow-on lands in three slices. Each slice is faked at the WebDriver bounda
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [x] XCUITest real-device targeting (generalise BE-0019 beyond the Simulator)
+- [x] XCUITest real-device targeting (generalise [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) beyond the Simulator)
 - [x] Batch packaging for Device Farm (submitter integration)
 - [x] Re-signing / entitlement handling (document + preflight degradation)
 - [x] Live route: Appium-endpoint `DeviceProvider`, driven end to end over a WebDriver transport
@@ -222,7 +222,7 @@ The follow-on lands in three slices. Each slice is faked at the WebDriver bounda
   (`xcuitest.deviceType: device`) loses the simctl-backed capabilities. A new
   `backends.capabilities_for_run(actuator, eff)` narrows the static XCUITest set — dropping the whole
   `DeviceControl` family and the simctl-privacy permission grants, which reach only the Simulator — so a
-  scenario that uses device control or a permission grant is skipped up front (BE-0082) with a clear
+  scenario that uses device control or a permission grant is skipped up front ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) with a clear
   reason instead of failing late with a `simctl` error, the preflight counterpart of Unit 1's loud
   runtime fail. Documented the Device Farm re-sign in `docs/devicefarm.md` (both languages): it strips
   entitlements (Push / App Groups), so an app feature depending on one behaves as re-signed, and the
@@ -230,7 +230,7 @@ The follow-on lands in three slices. Each slice is faked at the WebDriver bounda
   workflow job still await device-signing infrastructure (an unsigned device `.ipa` cannot be built),
   so they remain a follow-on.
 - Unit 4 ([#1196](https://github.com/bajutsu-e2e/bajutsu/pull/1196)): landed the live-route `DeviceProvider` (seam only), on the
-  BE-0236 provider seam. A new built-in `appium` provider (`deviceProvider.kind: appium`) hands a run
+  [BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md) provider seam. A new built-in `appium` provider (`deviceProvider.kind: appium`) hands a run
   the fixed Appium / WebDriver `endpoint` of a reserved iOS device (a self-hosted grid) as its udid
   spec, reporting the device booted with its build installed — a live remote device Bajutsu never
   boots or installs through simctl — and nothing to release (the reservation is the grid's). A missing
@@ -258,7 +258,7 @@ The follow-on lands in three slices. Each slice is faked at the WebDriver bounda
 - Unit 6 ([#1198](https://github.com/bajutsu-e2e/bajutsu/pull/1198)): added the iOS device-cloud how-to
   (`docs/ios-device-cloud.md` + the `docs/ja/` mirror), the *Docs* unit of the breakdown. The page
   explains why `idb`/`simctl` are structurally cloud-incompatible on a real device (Simulator-only /
-  daemon-hosting), the reusable `xcuitest.deviceType: device` core that generalises the BE-0019
+  daemon-hosting), the reusable `xcuitest.deviceType: device` core that generalises the [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)
   backend's `-destination` to a real device (a locally attached one included), the batch route
   (cross-linked to `docs/devicefarm.md` rather than duplicating its submitter machinery) and the
   seam-only live route (the `appium` endpoint provider and why the endpoint is not yet end-to-end
@@ -304,7 +304,7 @@ The follow-on lands in three slices. Each slice is faked at the WebDriver bounda
   and the driver stay in lockstep — dropping the three families the WebDriver transport cannot drive:
   `TEXT_SELECTION` (no first-class `mobile:` command for select-all / copy), and, as on any real
   device, the `DeviceControl` family and the simctl-privacy permission grants. A scenario needing one
-  is now skipped up front (BE-0082) with a clear reason instead of failing late with
+  is now skipped up front ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) with a clear reason instead of failing late with
   `UnsupportedAction` mid-run, the live-route counterpart of Unit 3's real-device narrowing.
   `capabilities_for_run` keys the run's resolved udid spec through `is_webdriver_endpoint` — the very
   predicate `environment_for` routes on — so preflight and routing can never diverge (an `appium`

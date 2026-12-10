@@ -54,7 +54,7 @@ This section stays at proposal altitude. The work is MECE along the units below.
 - **A dedicated Postgres CI job, not an addition to `check`.** `ci.yml` defines one test job,
   `check`, and `main` already requires it. A `postgres` service in `check` would gate every PR on
   container startup and on any dialect-specific failure from day one. No non-gating stage would
-  be achievable. Instead, add a new job that mirrors BE-0282's `network (playwright)` job in
+  be achievable. Instead, add a new job that mirrors [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)'s `network (playwright)` job in
   `web-e2e.yml`, and leave the existing required job unchanged. The new job uses a `postgres`
   service container, the standard GitHub Actions pattern. That job then has a real, ephemeral
   Postgres instance while it runs.
@@ -111,7 +111,7 @@ This section stays at proposal altitude. The work is MECE along the units below.
   parametrized over both dialects: SQLite in the fast gate, Postgres behind the `postgres` marker
   in the lane. The same assertions serve both dialects, and the lane runs `-m postgres -n0`.
   Migration 0010's `postgresql` FK branch and the JSONB column variants get their first
-  real-Postgres coverage. The lane is non-gating for now, per BE-0282's precedent.
+  real-Postgres coverage. The lane is non-gating for now, per [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)'s precedent.
 - Slice 2 — a shared `tests/conftest.py` adds the `serve_engine` fixture. The fixture parametrizes
   a requesting test over both dialects: SQLite in the gate, the `postgres`-marked parameter in the
   lane. It also gives the shared Postgres service a per-test schema reset, which SQLite got for

@@ -31,7 +31,7 @@ free `BE-NNNN`, and commits the result directly to `main`. The number therefore 
 that has actually shipped, in merge order. The `BE-NNNN` sequence on `main` is **contiguous by
 construction**, and a rejected or abandoned proposal never burns a number.
 
-This direction grew out of an alternative that BE-0061 set aside ("assign the real id only at merge
+This direction grew out of an alternative that [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md) set aside ("assign the real id only at merge
 time"). The alternative was awkward for the same reason that an earlier draft of *this* item, which
 allocated on approval by pushing a rename to the branch, was rejected: any commit pushed to a PR
 branch after approval trips branch protection's "dismiss stale approvals" and stalls the merge.
@@ -40,7 +40,7 @@ reviewed branch after approval, so no review is left to dismiss.
 
 The item is contributor-workflow infrastructure only: no LLM enters any path, `run` and CI stay
 deterministic, and nothing app-specific moves into the tool. It therefore touches none of the prime
-directives. The item is a direct sibling of BE-0061, which made allocation *collision-proof*; this
+directives. The item is a direct sibling of [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md), which made allocation *collision-proof*; this
 item makes allocation *acceptance-gated* and *gap-free*.
 
 ## Motivation
@@ -57,7 +57,7 @@ proposal is ever accepted. The existing machinery softens the effect but does no
   smallest free number. When allocation order and merge order diverge and a *lower*-numbered PR is
   rejected, its number becomes a permanent hole. Concretely, PR-A allocates `BE-0080` and PR-B
   allocates `BE-0081`; `BE-0081` merges first, and PR-A is then rejected. The next item allocates
-  `BE-0082`, and `BE-0080` is gone for good.
+  [`BE-0082`](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), and `BE-0080` is gone for good.
 
 So the `BE-NNNN` ids on `main` are not guaranteed contiguous, and an id can be permanently spent on a
 proposal that never ships. Gaps are not catastrophic — ids are permanent and monotonic by design, and
@@ -247,10 +247,10 @@ structurally small rather than trusting the secret alone:
   `main`-bypass identity at all — the strongest mitigation, at the cost of the
   stale-approval-dismissal setting.
 
-### Interaction with BE-0061's machinery
+### Interaction with [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s machinery
 
 Allocating on `main` **serializes** allocation on a single branch, which makes the same-window race
-BE-0061 closed largely moot: at most one allocate run touches `main` at a time, and it always reads
+[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md) closed largely moot: at most one allocate run touches `main` at a time, and it always reads
 the latest `main`. The atomic `refs/be-claims/*` ledger, `roadmap-id-repair`, and `roadmap-claims-gc`
 are therefore redundant under this model. They were initially kept in place as defense in depth; once
 merge-time allocation had proven out they were **retired** — the ledger, both workflows, their
@@ -265,7 +265,7 @@ Contributor-workflow infrastructure only. No LLM is added to any path; `run` and
 deterministic; nothing app-specific moves into the tool, drivers, or runner. It sits in the same
 family as
 [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md),
-BE-0061,
+[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md),
 [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md),
 and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md).
 
@@ -295,8 +295,8 @@ and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.m
 - **Accept gaps as harmless; document and stop.** Cheapest: ids are permanent and monotonic by
   design, and Swift-Evolution tolerates gaps. Rejected against the stated goal of keeping `main`'s
   numbering contiguous by construction.
-- **Leave BE-0061's decision untouched (do nothing).** Rejected: the spent-id and non-contiguous
-  concern is real, if minor, and is removable without reopening any of BE-0061's race guarantees.
+- **Leave [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s decision untouched (do nothing).** Rejected: the spent-id and non-contiguous
+  concern is real, if minor, and is removable without reopening any of [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s race guarantees.
 
 ## Progress
 

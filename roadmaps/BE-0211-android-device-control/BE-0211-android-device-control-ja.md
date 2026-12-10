@@ -100,11 +100,11 @@ iOS では simctl が `DeviceControl` Protocol を完全に裏付けているの
 - [#858](https://github.com/bajutsu-e2e/bajutsu/pull/858)：adb コマンドビルダ（`geo_fix_cmd`、`set`／`get`／`clear_primary_clip_cmd`）と `adb.Env`
   のラッパ、`DeviceControl` Protocol を実装する `android_device_control`（setLocation とクリップボードは
   adb へ委譲し、残りは `UnsupportedAction` を送出）を追加し、`AndroidEnvironment.controller()` が
-  それを返すよう配線しました。adb バックエンドは（BE-0212 のトークンに対して）
+  それを返すよう配線しました。adb バックエンドは（[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md) のトークンに対して）
   `deviceControl.setLocation` と `deviceControl.clipboard` を公開します。fast ゲートのテストで、
   コマンドの形、クリップボードの往復、委譲／非対応の送出、adb の能力集合での preflight の通過／拒否を
-  検証します。BE-0212（操作単位のトークン）に依存します。
-- 2026-07-12：BE-0208 のデバイス制御 e2e レーン
+  検証します。[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)（操作単位のトークン）に依存します。
+- 2026-07-12：[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) のデバイス制御 e2e レーン
   （[#934](https://github.com/bajutsu-e2e/bajutsu/pull/934)）を出荷する過程で、クリップボードの
   往復が google_apis API 34 エミュレータでは失敗することがわかりました。`cmd clipboard set/get-primary-clip`
   は「No shell command implementation」を返すため、ここのコマンドビルダと fast ゲートの往復は実機ではなく

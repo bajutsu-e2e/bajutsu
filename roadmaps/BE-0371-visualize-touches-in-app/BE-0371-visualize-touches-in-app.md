@@ -170,7 +170,7 @@ the gesture and occupies no fixed region.
 
 The skip is per scenario, not per run. The platform already gives that granularity. The app is
 terminated and relaunched with **each scenario's own** launch env. This holds on the warm-runner path
-(`_reuse_live_runner`, BE-0291) as much as on the cold one. A skipped scenario thus runs in a process
+(`_reuse_live_runner`, [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)) as much as on the cold one. A skipped scenario thus runs in a process
 where the hook was never installed. Every other scenario in the same run still draws.
 
 Narrowing further would need a channel into the running app. An example is drawing for the gestures

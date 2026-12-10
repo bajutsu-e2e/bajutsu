@@ -81,7 +81,7 @@ org のターゲットが与えられると、`LocalTreeScenarioStorage` は `_s
 `LocalScenarioScope`（`bajutsu/serve/scenarios.py`）に渡し、その `list` または `read` を呼びます。
 
 このように `LocalScenarioScope` をそのまま再利用すれば、同じディレクトリ解決とパス閉じ込めのロジックを
-`bajutsu/serve/server/scenarios.py` 側で作り直さずに済みます。BE-0051 のパス閉じ込め保護は、すでに実装とテストが
+`bajutsu/serve/server/scenarios.py` 側で作り直さずに済みます。[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) のパス閉じ込め保護は、すでに実装とテストが
 済んだ 1 か所に保たれます。食い違いうる二重実装も避けられます。
 
 `_build_server_state` は、束縛されている config が何であれ、その `cwd` を解決するだけです。Git checkout のルート、

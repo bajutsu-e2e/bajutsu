@@ -17,7 +17,7 @@
 
 本項目は、AWS Device Farm のバッチ経路が必要とする、署名済み iOS デバイス成果物をビルドします。[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) が唯一残していた欠落を埋めます。
 
-BE-0238 は、XCUITest バックエンドに実機を駆動させました。Device Farm のサブミッターにも、iOS 向けの投入を生成させました。しかし、その投入がアップロードするビルド自体の生成には、踏み込みませんでした。未署名の Simulator 用 `.app` は、実機にインストールできません。そのため、バッチ経路には、アップロードすべきアプリ `.ipa` もテストランナー `.xctestrun` も存在しなかったのです。
+[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) は、XCUITest バックエンドに実機を駆動させました。Device Farm のサブミッターにも、iOS 向けの投入を生成させました。しかし、その投入がアップロードするビルド自体の生成には、踏み込みませんでした。未署名の Simulator 用 `.app` は、実機にインストールできません。そのため、バッチ経路には、アップロードすべきアプリ `.ipa` もテストランナー `.xctestrun` も存在しなかったのです。
 
 本項目の貢献は、この 2 つの成果物を生成するビルド導線です。
 

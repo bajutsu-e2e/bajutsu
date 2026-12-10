@@ -28,7 +28,7 @@ The three open PRs that each held `BE-0056` (#166, #169, and #170, repaired by h
 
 This item closes both holes. Allocation now **claims each id atomically** as a `refs/be-claims/*` git ref, so two branches in the same window cannot both take a number. Repair becomes the **backstop** for anything that still slips through, such as a hand-typed id or a branch that predates the machinery. Its authority becomes `main` first. Failing that, the authority is the **lowest open-PR number** that holds the id. Repair runs on a schedule as well as on merge.
 
-This item is purely contributor-facing infrastructure. No tool behavior, runtime, or scenario semantics change, and the deterministic gate is untouched. It is a direct sibling of [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md). BE-0043 made the *roadmap files* conflict-resistant, and this item makes their *ids* collision-proof.
+This item is purely contributor-facing infrastructure. No tool behavior, runtime, or scenario semantics change, and the deterministic gate is untouched. It is a direct sibling of [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md). [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) made the *roadmap files* conflict-resistant, and this item makes their *ids* collision-proof.
 
 **Update:** The reservation ledger and the auto-repair backstop described below were later retired. [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) moved allocation to merge time on `main`. Serialized merge-order allocation reads the latest `main` and hands out one number at a time. Two branches can no longer contend for a number, so the ledger and its repair became redundant. Only the pure allocator (`allocate_roadmap_ids.py`, allocate-only now) and the merge-time `roadmap-id` workflow remain.
 
@@ -76,12 +76,12 @@ The bot's token cannot push to a fork's branch or create refs in this repo. Both
 - **Assign the real id only at merge time, keeping `BE-XXXX` through review.** This removes the race by serializing on `main`. It loses the stable, referenceable id during review, because the repo prefixes PR titles with the id and reviewers cite it. It is also awkward on plain GitHub, which cannot rewrite a merged tree without a merge queue.
 - **Switch to a counter-free id scheme** (content hash, ULID, or per-author ranges). Rejected. The roadmap is built on permanent, human-citable, monotonic `BE-NNNN` ids, in the Swift-Evolution tradition. Changing the scheme is large, irreversible churn for no reader benefit.
 - **Detect collisions with a failing check and fix only by hand.** A loud red check is a weaker backstop, and it adds manual toil on every slip. Auto-repair fixes the collision without intervention. A local `make roadmap-id-repair` target was also provided for deliberate, hands-on fixes.
-- **Author this as a Proposal first (a `BE-XXXX` placeholder).** Unnecessary here. The work is implemented in the same change, so it is filed directly as Implemented under *Development infrastructure*, a sibling to BE-0043. That is the born-implemented path the repo already uses.
+- **Author this as a Proposal first (a `BE-XXXX` placeholder).** Unnecessary here. The work is implemented in the same change, so it is filed directly as Implemented under *Development infrastructure*, a sibling to [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md). That is the born-implemented path the repo already uses.
 
 ## Progress
 
 - [x] Shipped — see the *Implementing PR* above.
-- [x] Reservation ledger + auto-repair retired as redundant under merge-time allocation (BE-0089):
+- [x] Reservation ledger + auto-repair retired as redundant under merge-time allocation ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)):
   removed `scripts/be_claims.sh`, `scripts/open_pr_be_map.sh`, `scripts/open_pr_be_ids.sh`, the
   `roadmap-id-repair` / `roadmap-claims-gc` workflows, and the allocator's `--repair` path.
 

@@ -117,7 +117,7 @@ web-only one. Android and web are unsupported by construction rather than by omi
 `webview.py`'s `WebContextDriver` also raises `UnsupportedAction`, matching its own
 `select_option`, because a `WKWebView` DOM has no picker wheel either.
 
-`xcuitest_live.py`'s `XcuitestLiveDriver` is the W3C WebDriver route that BE-0238 added for a
+`xcuitest_live.py`'s `XcuitestLiveDriver` is the W3C WebDriver route that [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) added for a
 device-cloud session. It is a second, independent implementer of the XCUITest family alongside the
 resident-runner `XcuitestDriver`. It raises `UnsupportedAction` for this item. The platform is the
 same, so a live-route implementation may be possible through Appium's XCUITest driver. That is a

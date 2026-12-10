@@ -145,7 +145,7 @@ indefinitely.
    from the `pull_request` trigger's `types`, keeping `opened` and `reopened`.
    - Extend the `prose-companion` job's `github.event_name == 'pull_request'` condition to the
      on-demand comment events in the same change. Otherwise a wording-only finding raised after
-     the open event has no job left to apply it, and BE-0343 stops working for every later review.
+     the open event has no job left to apply it, and [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) stops working for every later review.
    - Request every later check on demand, through the workflow's existing `@claude review` comment
      path (already gated to `OWNER`/`MEMBER`/`COLLABORATOR`), typically issued by unit 3.
    - Update the file's own top-of-file comment block to describe this model. It should also state

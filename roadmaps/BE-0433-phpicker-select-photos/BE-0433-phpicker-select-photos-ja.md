@@ -48,7 +48,7 @@ UIを、すでに操作できます。
 ## 動機
 
 このギャップは、機能そのものではなく、ステップの欠如です。`permissions: { photos: grant }`は
-すでに存在します（BE-0276）。`photos`は、`camera`や`location`と同じ、ごく普通の`simctl privacy`の
+すでに存在します（[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md)）。`photos`は、`camera`や`location`と同じ、ごく普通の`simctl privacy`の
 Transparency, Consent, and Control（TCC）サービスです。この設定は、アプリ側のクエリでは観測できない
 OSレベルの写真アクセスを、事前に許可します。
 

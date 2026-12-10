@@ -41,17 +41,17 @@ Device Farm run のスケジュール、判定（verdict）の収集を行いま
 ## 動機
 
 Prime directive 3 は Bajutsu をアプリ非依存に保ちます。アプリごとの差分は設定または呼び出し側が
-供給するフックに置き、ツール内部には決して置きません。BE-0432 はこれをデバイスホスト側セットアップ
+供給するフックに置き、ツール内部には決して置きません。[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) はこれをデバイスホスト側セットアップ
 について確立しました。同じ統合作業から、二つ目の別ケースが現れました。IP allowlist の背後にある
 staging バックエンドに、Device Farm デバイスから per-run 認証リレー経由で到達する、というものです。
 
 そのリレーは各 run を短命な per-run クレデンシャルで認証します。このクレデンシャルの二つの性質は、
-BE-0432 の `pre_test_commands` では満たせません。
+[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) の `pre_test_commands` では満たせません。
 
 - **クレデンシャルは、それを発行できる権限が存在する場所で発行されなければなりません。** per-run
   クレデンシャルの発行自体が、デプロイ自身のインフラに対する特権操作です。`serve` プロセスは
   その権限を持ちます（例：フェデレーションされたクラウド ID）。Device Farm ホストは持ちませんし、
-  意図的に持たせてはなりません。BE-0432 は既に、run のクラウド認証情報を行使しうるホストへ
+  意図的に持たせてはなりません。[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) は既に、run のクラウド認証情報を行使しうるホストへ
   呼び出し側入力を流すことを拒否しています。したがって発行は run 開始前に `serve` で行うほかありません。
 
 - **その結果はホストではなくテスト対象アプリに届かなければなりません。** アプリは launch 環境変数
@@ -63,7 +63,7 @@ BE-0432 の `pre_test_commands` では満たせません。
 対称的なティアダウンの必要もあります。run が終わったら、per-run クレデンシャルは失効を待つのではなく
 解放すべきであり、run が終わったことを知るのは `submit` だけです。
 
-BE-0432 と同様、これらは一切 Bajutsu の内部に属しません。別のデプロイは別のクレデンシャルを発行し、
+[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) と同様、これらは一切 Bajutsu の内部に属しません。別のデプロイは別のクレデンシャルを発行し、
 別の変数を注入し、あるいは何も必要としないかもしれません。Bajutsu は一つの汎用的な継ぎ目（seam）を
 提供し、呼び出し側がそれで何をするかには関与しません。
 
@@ -194,9 +194,9 @@ Bajutsu の唯一の寄与は、`ctx.job_id` が最初の submit と再開とで
 `importlib` でロードし、その結果を `DeviceFarmBatchProvider` に渡します。デプロイ側はフック
 モジュールをイメージに同梱し、その変数で名前を指定します。
 
-これは BE-0432 の信頼境界をそのまま踏襲します。`DeviceFarmBatchProvider` は `render_test_spec` の
+これは [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) の信頼境界をそのまま踏襲します。`DeviceFarmBatchProvider` は `render_test_spec` の
 引数を HTTP リクエストボディから組み立てます。一方フックはクレデンシャルを発行し、パッケージされる
-config を書き換えます。フックの選択や設定をリクエスト経由にすると、BE-0432 が拒否したのと同じ
+config を書き換えます。フックの選択や設定をリクエスト経由にすると、[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) が拒否したのと同じ
 「ホスト認証情報への到達」と「config 改ざん」をクライアントに与えてしまいます。したがって、次の
 規則を置きます。
 
@@ -204,7 +204,7 @@ config を書き換えます。フックの選択や設定をリクエスト経�
   選択・設定してはなりません。
 - フックの同一性はデプロイ時の環境からのみ与えられます。
 
-BE-0432 の `render_test_spec` に対する AST チェックと同じ精神で、リクエスト由来の値がフック選択に
+[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) の `render_test_spec` に対する AST チェックと同じ精神で、リクエスト由来の値がフック選択に
 到達しないことをユニットテストで確認します。
 
 ### デバイスに届くもの
@@ -219,12 +219,12 @@ Device Farm アーティファクトに載ります。デプロイ自身の Devi
 
 ## 検討した代替案
 
-- **BE-0432 の `pre_test_commands` だけで済ませる。** 却下。これらのコマンドは Device Farm
-  ホスト上で走りますが、ホストは per-run 秘密を発行するクレデンシャルを持たず、BE-0432 自身の決定に
+- **[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) の `pre_test_commands` だけで済ませる。** 却下。これらのコマンドは Device Farm
+  ホスト上で走りますが、ホストは per-run 秘密を発行するクレデンシャルを持たず、[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) 自身の決定に
   よって持たせてはなりません。またアプリの launch 環境（パッケージされた config を源とする）に書き
   込むこともできません。二つのフックは代替ではなく補完です。`pre_test_commands` はデバイスホスト
   側セットアップ、`before_submit`/`after_run` はサーバ側セットアップと config 注入のためのものです。
-- **専用の `proxy_config` / `vpn_config` / `relay_config` パラメータ。** BE-0432 が却下したのと
+- **専用の `proxy_config` / `vpn_config` / `relay_config` パラメータ。** [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) が却下したのと
   同じ理由で全面的に却下。prime directive 3 はアプリ固有の特別扱いを禁じます。デプロイごとに
   まったく異なる per-run セットアップが必要であり、Bajutsu はバックエンド形状ごとにパラメータを
   増やすのではなく一つの汎用フックを提供します。
@@ -243,7 +243,7 @@ Device Farm アーティファクトに載ります。デプロイ自身の Devi
 - **checkpoint 再開パスで `after_run` をスキップする。** 却下。それは per-run クレデンシャルを失効
   まで漏らすことになり、ティアダウンが存在する目的そのものを損ないます。クレデンシャルの同一性を
   `ctx.job_id` で永続化しておけば、再開された `after_run` がそれを解放できます。
-- **フックをリクエストから選択・設定する。** BE-0432 と一貫して、セキュリティ上の理由で却下。
+- **フックをリクエストから選択・設定する。** [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) と一貫して、セキュリティ上の理由で却下。
   フックの同一性はデプロイ時のみ。
 - **環境変数ではなくビルド/エントリポイントのプラグインレジストリ。** 必要以上に重いため却下。
   Bajutsu の既存 provider レジストリは bootstrap で命令的に populate されます。`BAJUTSU_BATCH_HOOKS`
@@ -278,7 +278,7 @@ Device Farm アーティファクトに載ります。デプロイ自身の Devi
   走り、ティアダウン順序がセットアップの逆順であり、verdict 前の失敗がそのまま伝播する
   （`UnboundLocalError` にならない）。
 - [x] ユニットテスト：いかなる `serve` エンドポイント・config フィールド・`BatchRequest` フィールドも
-  フックを選択・設定しない（BE-0432 の AST チェックと同様に配線を走査する）。
+  フックを選択・設定しない（[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) の AST チェックと同様に配線を走査する）。
 - [x] `docs/devicefarm.md` とその日本語ミラーを更新する。
 
 ログ：

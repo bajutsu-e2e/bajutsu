@@ -120,7 +120,7 @@ exclusive and collectively exhaustive (MECE).
   wired into the existing `xcuitest (multi-touch)` job (`search.yaml` for `/type`, `notices.yaml` for
   `/swipe` + `/back`) — one metered job added, not two, since idb and XCUITest coverage share a build
   where possible. Scope narrowed from the original design: idb cannot tap the native tab bar at all
-  (SPEC.md §3, BE-0107), so the interaction job could not run the tab-crossing `gestures.yaml` /
+  (SPEC.md §3, [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md)), so the interaction job could not run the tab-crossing `gestures.yaml` /
   `controls.yaml` scenarios over idb as the proposal assumed — confirmed by an on-device run before
   implementation (`一致なし` on a `Log` tab tap). `type` / `swipe` / `scroll` / `longPress` /
   `doubleTap` therefore stay proven over idb only by mocked unit tests; closing that gap needs a new

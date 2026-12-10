@@ -89,7 +89,7 @@ produced it.
 that retry and hardened it twice. It fails fast when the `xcodebuild` process dies, and it ends the
 wait when the test run ends rather than at the ceiling. Both hardenings watch the *spawn*.
 
-The "Alternatives considered" section of BE-0319 came close to naming the gap, while rejecting a
+The "Alternatives considered" section of [BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience.md) came close to naming the gap, while rejecting a
 different fix. A relaunch inside a runner "whose XCTest automation session has already wedged reuses
 the very session that just timed out". The reasoning was recorded, and then applied only to the
 rejected alternative. Nobody carried it across to the chosen design, where the retry spawns a whole
@@ -263,7 +263,7 @@ classification in unit 1. Unit 4 depends on units 2 and 3, and unit 5 depends on
   on the marker would spare the two failures that a reboot cannot fix:
   - A broken build pays one reboot-and-reinstall cycle before failing anyway. The cycle costs
     roughly the ~80s Simulator boot of the `golden` job, plus the install.
-  - A wait that reached its ceiling is exactly the case about which BE-0319 argued that a second
+  - A wait that reached its ceiling is exactly the case about which [BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience.md) argued that a second
     full wait "would double the worst case for no new information".
 
   Rejected, because the marker is a *detected* signature. It is not the full set of ways a Simulator
@@ -271,11 +271,11 @@ classification in unit 1. Unit 4 depends on units 2 and 3, and unit 5 depends on
   literal launch-timeout text fall through to the do-nothing rung. That reproduces the stall from
   before this item, for exactly the case that this item exists to recover.
 
-  The cost of a repeatable failure is bounded: one reboot cycle, not a multiplying one. BE-0049's
+  The cost of a repeatable failure is bounded: one reboot cycle, not a multiplying one. [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)'s
   guarantee holds either way: a repeatable failure still fails once `attempts` runs out.
   Under-recovering the dominant flake, by contrast, would not be caught by any test that the gate
   can express.
-- **Retry the app launch inside the Swift runner.** BE-0319 rejected this because a relaunch reuses
+- **Retry the app launch inside the Swift runner.** [BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience.md) rejected this because a relaunch reuses
   the wedged automation session. A second reason rejects it again here. The fix would ship in the
   Swift package, so every lane would need a rebuilt runner to pick it up. The recovery in the logic
   core reaches every lane at once.

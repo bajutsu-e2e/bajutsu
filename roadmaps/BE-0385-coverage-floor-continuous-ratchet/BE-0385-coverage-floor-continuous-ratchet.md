@@ -23,7 +23,7 @@ once. This item turns it into two standing checks instead of a one-time exercise
 - An advisory nudge when measured coverage has drifted well above the floor.
 - A hard per-file floor that a change can never lower.
 
-The per-file floor addresses the per-module blind spot that BE-0067 flagged and left for later ("a
+The per-file floor addresses the per-module blind spot that [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) flagged and left for later ("a
 heavier stance… per-file coverage floors… out of scope; noted as future steps").
 
 ## Motivation

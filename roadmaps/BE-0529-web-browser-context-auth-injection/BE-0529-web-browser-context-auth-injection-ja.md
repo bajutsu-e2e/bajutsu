@@ -91,7 +91,7 @@ Cookie は `name`、`domain`、`path` の組で統合し、シナリオの項目
 組の各要素は、比較の前にデフォルト値で補います。`domain` を省いたシナリオの項目も、`subject.url` のホストを明記したターゲットの項目を上書きします。
 `headers.values` は、キーごとに統合します。
 シナリオが `storageState` を書くと、ターゲットの値を丸ごと置き換えます。
-これは、BE-0452 と BE-0470 の `subject.launch.env` の統合規則に従います。
+これは、[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) と [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename-ja.md) の `subject.launch.env` の統合規則に従います。
 
 `headers.scope` は、それを書いた階層のヘッダだけに適用します。scope を省いた階層は `sameOrigin` を使います。
 引き継いだヘッダは、ターゲットの scope を保ちます。シナリオが書いたヘッダは、シナリオの scope に従います。
@@ -102,7 +102,7 @@ Cookie は `name`、`domain`、`path` の組で統合し、シナリオの項目
 飛ばしたエントリを指すトークンが統合後も残ると、ロードに失敗します。
 そうしたシナリオは、トークンを持つ Cookie、ヘッダ、`storageState` をそれぞれ上書きするか、`null` を書きます。
 
-BE-0228 は、デバイスのエミュレーションをターゲット単位に限っています。この項目は、その点で異なります。
+[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) は、デバイスのエミュレーションをターゲット単位に限っています。この項目は、その点で異なります。
 エミュレーションは、1 つのターゲットの全シナリオで同じです。認証情報は、そうではありません。
 
 ### フックの実行後に値を解決する
@@ -136,15 +136,15 @@ runner は、コマンドの後、`new_context` の前に、ブロックを解�
 これで、`beforeRun` のコマンドが 1 回だけログインし、全シナリオが同じ状態ファイルを読めます。
 Bajutsu は、どの経路で終了しても、存続期間の終わりに各ディレクトリを削除します。
 どちらの作業ディレクトリも、suite のツリーや実行ディレクトリと別の場所にあるので、生きたトークンが Git の作業ツリーや証跡に残りません。
-BE-0491 の `sandbox` モードでは、コンテナが `beforeRun` より前に起動します。そのため、2 種類の作業ディレクトリは、書き込み可能にしてマウントする 1 つの親ディレクトリの下に置きます。
-`BAJUTSU_SCRATCH_DIR` は、コンテナ内のパスに書き換えます。BE-0491 が `BAJUTSU_OUTPUT` を書き換えるのと同じ扱いです。
+[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) の `sandbox` モードでは、コンテナが `beforeRun` より前に起動します。そのため、2 種類の作業ディレクトリは、書き込み可能にしてマウントする 1 つの親ディレクトリの下に置きます。
+`BAJUTSU_SCRATCH_DIR` は、コンテナ内のパスに書き換えます。[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) が `BAJUTSU_OUTPUT` を書き換えるのと同じ扱いです。
 解決した `storageState` のパスは、コンテナ内のその場所を指すことがあります。その場合は、包含の検査とドライバの読み込みより前に、ホスト側のパスへ戻します。
 これで、検査はホスト側の作業ディレクトリを見て、ドライバはエントリが書いたファイルを読めます。
 
 [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md) は、`data` の行を、ロード時に 1 本ずつのシナリオへ展開します。
 展開された各シナリオは、自分のブラウザコンテキストを起動するので、行どうしで状態が混ざることはありません。
 
-`data` の行に、認証情報を載せてはいけません。BE-0031 は、派生したシナリオの名前を `"<name> [row N: col=val, …]"` に変えます。
+`data` の行に、認証情報を載せてはいけません。[BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md) は、派生したシナリオの名前を `"<name> [row N: col=val, …]"` に変えます。
 そのため、行の値は、レポートと JUnit の出力に平文で現れます。値を持つ `dataFile` は、suite のルートの内側にも残ります。
 認証情報は、`${hooks.*}` か `${secrets.*}` で渡します。
 
@@ -154,7 +154,7 @@ web ドライバは、解決したブロックを、デバイス記述子の隣�
 コンテキストを作る場所では、必ず適用します。スターターの最初のコンテキスト、`_new_context`、`reset_context`、`relaunch` です。
 `storage_state` は `new_context` の引数に入れ、`add_cookies` は、コンテキストができた直後に呼びます。
 解決した値は、その実行のあいだ、ドライバのメモリにだけ置きます。
-BE-0228 の不変条件は保たれます。新しいコンテキストは、置き換えたコンテキストと同じ素性を持ちます。
+[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) の不変条件は保たれます。新しいコンテキストは、置き換えたコンテキストと同じ素性を持ちます。
 
 `subject` グループに `context` を持つのは、web ターゲットだけです。ほかのプラットフォームのターゲットに書いた `subject.context` は、未知のフィールドとしてロード時に失敗します。
 シナリオの `preconditions.subject.context` は、`preconditions.subject` の既存の規則に従います。
@@ -239,7 +239,7 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
 | ヘッダ名のマスク | 注入したヘッダの名前を、その実行のマスク対象に加えます（[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)）。値は、デフォルトで `network.json` でマスクされます。 |
 | Cookie の値のマスク | 既存の `cookie` と `set-cookie` のデフォルトが、各交換に出る Cookie の値をマスクします。 |
 | storageState の扱い | storageState ファイルは生きたトークンを含むため、実行ディレクトリへ複写しません。 |
-| フックの出力のマスク | `context` の値が読むフックのエントリは、`mask: true` を書いた場合と同じようにマスクします。BE-0491 が、各エントリのログと出力ファイルを実行ディレクトリへ複写するためです。 |
+| フックの出力のマスク | `context` の値が読むフックのエントリは、`mask: true` を書いた場合と同じようにマスクします。[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) が、各エントリのログと出力ファイルを実行ディレクトリへ複写するためです。 |
 
 ### 設計方針との関係
 

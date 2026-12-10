@@ -15,11 +15,11 @@
 
 ## Introduction
 
-This item adds a link to the item's GitHub tracking issue (BE-0109), where ownership (Assignees) and
+This item adds a link to the item's GitHub tracking issue ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)), where ownership (Assignees) and
 discussion live. The link goes in both places where a reader looks at a roadmap item:
 
 - a second, small link on each card of the
-  [roadmap status dashboard](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html) (BE-0094)
+  [roadmap status dashboard](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html) ([BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md))
 - a new row in the item's own metadata block (its `.md` file under `roadmaps/`)
 
 Both links are the same deterministic GitHub issue *search* URL. The URL is built from the item's id
@@ -28,7 +28,7 @@ depends on network access, a GitHub token, or state that changes after the file 
 
 ## Motivation
 
-BE-0094 already renders one link per dashboard card, to the item's Markdown proposal on GitHub. BE-0109
+[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md) already renders one link per dashboard card, to the item's Markdown proposal on GitHub. [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)
 separately opens a GitHub issue titled `[BE-NNNN] <title>` for every item that is or was `Approved` or
 `In progress`. The issue's Assignees are the sole source of truth for who, if anyone, is working on the
 item.
@@ -53,7 +53,7 @@ the card already shows.
 
 ## Detailed design
 
-1. **A deterministic search URL, not a live issue lookup, used by both surfaces.** BE-0109's issue
+1. **A deterministic search URL, not a live issue lookup, used by both surfaces.** [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s issue
    titles are always `[BE-NNNN] <item title>`, and the issues always carry the `roadmap-tracking` label.
    The item's id alone therefore builds a GitHub issue search URL that finds the issue without knowing
    its number:
@@ -75,7 +75,7 @@ the card already shows.
    Its value is a pure function of the file's own `BE-NNNN` id, so it is as mechanical as the header
    link or the `# BE-NNNN — …` title that the format already requires.
 
-   The row is *not* the "write the issue number back" idea that BE-0109 already rejected (see
+   The row is *not* the "write the issue number back" idea that [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) already rejected (see
    *Alternatives considered*). The value never changes once written, whether the issue is later opened,
    assigned, or closed. It needs no upkeep and no write-back tied to the issue's lifecycle.
 4. **Canonical schema, scaffold, and backfill.** `Tracking issue` joins the canonical field order that
@@ -90,16 +90,16 @@ the card already shows.
    - CLAUDE.md's canonical-field-order sentence is updated to name the new field.
 5. **`BE-0139` placeholders resolve for free.** Until allocation, the row's value is literal text that
    contains `BE-0139`. The existing whole-file `text.replace(old_token, new_token)` in
-   `scripts/allocate_roadmap_ids.py` (BE-0089) already rewrites it to the real `BE-NNNN`. The same pass
+   `scripts/allocate_roadmap_ids.py` ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)) already rewrites it to the real `BE-NNNN`. The same pass
    fixes the header link and the title, so the allocator needs no new logic.
 6. **Validation.** Beyond the existing field-order and required-field checks,
    `tests/test_roadmap_format.py` gains a check that every numbered item's `Tracking issue` value is
    *exactly* the search URL its own id predicts. The check catches a stale value left over from
    copy-pasting another item's file, the one failure mode that a purely mechanical field can have.
-7. **No change to BE-0109's sync, label, or workflow.** The search URL derives from the id and from the
-   fixed title and label convention that BE-0109 already guarantees. Nothing needs to be read back from
+7. **No change to [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s sync, label, or workflow.** The search URL derives from the id and from the
+   fixed title and label convention that [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) already guarantees. Nothing needs to be read back from
    GitHub, so `sync_roadmap_tracking_issues.py` and `roadmap-tracking-issues.yml` are untouched.
-8. **The link can legitimately return zero results.** BE-0109 opens an issue only for an item that was
+8. **The link can legitimately return zero results.** [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) opens an issue only for an item that was
    `Approved` or `In progress` at some point when the sync ran. An item can ship as `Implemented` in the
    same PR that introduced it ("born implemented"). It never passes through an open status, so it never
    gets an issue, and its search link shows no results.
@@ -110,23 +110,23 @@ the card already shows.
    understands why.
 9. **Docs.** The docs change in three places:
    - This item's own file.
-   - A short cross-reference in BE-0109's References list that points at the shipped design. The
+   - A short cross-reference in [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s References list that points at the shipped design. The
      reference supersedes the "could render item → issue links from a read-only `gh issue list`" line in
-     BE-0109's Alternatives considered. This item's design deliberately does not follow that line (see
+     [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s Alternatives considered. This item's design deliberately does not follow that line (see
      below).
    - The CLAUDE.md field-order update from point 4.
 
 ## Alternatives considered
 
 - **A live `gh issue list` lookup**, at dashboard build time or when the `Tracking issue` row is
-  authored, resolving each item's real issue number instead of a search URL. BE-0109's own References
-  anticipated this for the dashboard: "the generated dashboard (BE-0094) can render item → issue links
+  authored, resolving each item's real issue number instead of a search URL. [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s own References
+  anticipated this for the dashboard: "the generated dashboard ([BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md)) can render item → issue links
   from a read-only `gh issue list`". Rejected for both surfaces.
   - `make docs` and `make docs-serve` regenerate the dashboard today with "only stdlib", with no network
     and no `gh auth`. The `docs` GitHub Actions workflow builds it with no `issues:` permission at all.
     A live lookup would require both a local `gh` session and a new `issues: read` grant in CI.
   - Authoring the item file's row from a live lookup is worse. The real issue number would not exist yet
-    for a brand-new proposal, because BE-0109 creates the issue once the id is allocated on `main`. The
+    for a brand-new proposal, because [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) creates the issue once the id is allocated on `main`. The
     field could not even be filled at scaffold time.
   - A search URL needs neither dependency. It is fillable from the moment the placeholder id exists.
 - **The dashboard alone, not the item's own file.** This was this item's original scope. Rejected. An
@@ -135,16 +135,16 @@ the card already shows.
   dashboard. A link on the derived HTML view alone would leave the source file, and every reader who
   reaches it directly, without the link.
 - **Writing the actual issue *number* back into the item's metadata block** (for example, a
-  `Tracking issue` row whose value is the real, resolved issue link). BE-0109 itself already rejected
+  `Tracking issue` row whose value is the real, resolved issue link). [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) itself already rejected
   this once. The write-back would force a commit to protected `main` through the bypass App. The state
   involved (which issue is open, who is assigned) changes far more often than the rest of an item's
-  metadata. That would undermine the "GitHub is the sole source of truth" design that BE-0109 is built
+  metadata. That would undermine the "GitHub is the sole source of truth" design that [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) is built
   around.
 
   This item's `Tracking issue` row looks similar but carries different content. It holds a URL computed
   once from the immutable `BE-NNNN` id. The URL is identical for every reader and never touched again,
   whatever happens to the issue behind it. It needs no live lookup and no write-back tied to the issue's
-  lifecycle, and it does not reopen the question that BE-0109 already settled.
+  lifecycle, and it does not reopen the question that [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) already settled.
 - **Replacing the proposal-file link (dashboard) or another existing row (item file) with the issue
   link.** Rejected. A reader wants the proposal file and the item's existing metadata first. The issue is
   a thin, secondary pointer to ownership and discussion. Adding it as an additional link or row keeps
@@ -163,7 +163,7 @@ the card already shows.
   `scripts/new_roadmap_item.py`'s scaffold; update CLAUDE.md's field-order sentence.
 - [x] 3. Run the one-time backfill script adding the `Tracking issue` row to every existing numbered
   item (both language files).
-- [x] 4. Cross-reference this item from BE-0109's References (superseding its "could render item →
+- [x] 4. Cross-reference this item from [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s References (superseding its "could render item →
   issue links from a read-only `gh issue list`" note).
 
 Log:
@@ -174,7 +174,7 @@ Log:
   - the required `Tracking issue` metadata field, with its value-matches-own-id check
   - the scaffold row
   - the one-time backfill of all existing items
-  - the CLAUDE.md and BE-0109 doc updates
+  - the CLAUDE.md and [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) doc updates
 - Filed the item under `implemented/`.
 
 ## References

@@ -132,8 +132,8 @@ breaks down into two independent axes:
   `_apply_dismiss_alerts`, `_alert_guard_factory`, `_apply_mocks`, `_resolve_evidence_dirs`), a
   frozen `_RunPlan` record, and `_dispatch`/`_finish` (with `_write_zip`/`_upload_evidence`); grouped
   the option signature with section comments (bundles were rejected because serve introspects `run`'s
-  exact `typer` option metadata — BE-0134). Behavior-preserving; added unit tests for the new pure
-  helpers alongside BE-0142's coverage.
+  exact `typer` option metadata — [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift.md)). Behavior-preserving; added unit tests for the new pure
+  helpers alongside [BE-0142](../BE-0142-cli-command-coverage/BE-0142-cli-command-coverage.md)'s coverage.
 
 ## References
 
@@ -142,7 +142,7 @@ breaks down into two independent axes:
   helpers this item builds alongside)
 - Sequenced after the cli-command-coverage item, which should land first to give this refactor a
   regression net
-- Related: BE-0043 (conflict-resistant file flow / auto-registry)
+- Related: [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) (conflict-resistant file flow / auto-registry)
 - See also the serve-cli-flag-mirror-drift item, the mirror-image problem on the `serve` side of
   this same flag surface
 - Originates from the 2026-07-02 codebase-analysis report (technical debt).

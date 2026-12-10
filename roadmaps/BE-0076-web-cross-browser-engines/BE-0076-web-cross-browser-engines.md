@@ -31,7 +31,7 @@ The Web backend that landed with [BE-0041](../BE-0041-web-playwright-backend/BE-
 - `bajutsu/drivers/playwright.py` starts the browser through `_start_chromium`, which calls `pw.chromium.launch(...)`.
 - `bajutsu/backends.py` `ensure_web_runtime` installs the `chromium` browser and no other.
 
-BE-0041's own seam table promised a "headless, **cross-browser**" actuator. The shipped v1 slice reaches only Chromium/Blink. The engine is not exposed anywhere the user can choose it.
+[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)'s own seam table promised a "headless, **cross-browser**" actuator. The shipped v1 slice reaches only Chromium/Blink. The engine is not exposed anywhere the user can choose it.
 
 ### Engine-specific breakage is exactly an E2E concern
 
@@ -163,7 +163,7 @@ A path filter gates this job, as it gates today's web-e2e, and the job is not a 
 
 ### Relationship to existing items
 
-* **Builds on [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)** (the web backend) and **reuses the parallel lanes of [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md)** for the fan-out. It is *distinct* from BE-0054. BE-0054's scope is explicitly the rich-end capabilities on a single engine: native network, video/console evidence, emulated multi-touch, and parallel runs. BE-0054 does not address engine selection or a cross-engine matrix. This item adds the engine axis on top.
+* **Builds on [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)** (the web backend) and **reuses the parallel lanes of [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md)** for the fan-out. It is *distinct* from [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md). [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md)'s scope is explicitly the rich-end capabilities on a single engine: native network, video/console evidence, emulated multi-touch, and parallel runs. [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md) does not address engine selection or a cross-engine matrix. This item adds the engine axis on top.
 * **[BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md) (AI triage)** extends naturally. A failure seen on only one engine is a strong, structured hint for the advisory root-cause investigation. It is still never a verdict.
 * **[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md) (Playwright codegen)** could later emit per-engine project configuration. That work is out of scope here.
 

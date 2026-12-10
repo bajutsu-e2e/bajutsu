@@ -225,7 +225,7 @@ glance. This closes the gap named in the Motivation: today's `setup` prelude lea
 
 ### Codegen
 
-`interrupts` (BE-0314) has no native equivalent and falls back to a labeled comment everywhere.
+`interrupts` ([BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)) has no native equivalent and falls back to a labeled comment everywhere.
 `before` and the `always` entries of `after` differ: they map onto a construct that every codegen
 target already exposes.
 
@@ -237,7 +237,7 @@ target already exposes.
 teardown hook: Playwright's `testInfo.status`, XCTest's `testRun?.hasSucceeded`, and JUnit's
 `TestWatcher`. A codegen target that supports this emits the branch. A target that does not yet
 falls back to the labeled `// TODO` comment that
-[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0314
+[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)
 already use elsewhere.
 
 ### Work breakdown (MECE)

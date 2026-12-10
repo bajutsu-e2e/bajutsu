@@ -64,13 +64,13 @@ targets:
 
 ### 移行
 
-旧キーの `app` は読み込みに失敗し、`subject` を示します。BE-0452 が自身の移動で採ったのと同じ方法です。
+旧キーの `app` は読み込みに失敗し、`subject` を示します。[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) が自身の移動で採ったのと同じ方法です。
 ローダーが両方の書き方を受け付けることはありません。改名前に保存したシナリオのプランは、引き続き
 読み込めます。そのために、次の 2 つの対応表を変えます。
 
 | 対応表 | 変更 |
 |---|---|
-| `bajutsu/common/scenario/load.py` の `_PRECONDITION_MOVES` | BE-0452 より前に保存した平らなキーのために、各移動先を `app` から `subject` に移します。BE-0452 より後に保存した入れ子のグループのために、`app` から `subject` への段階も加えます。この段階は、保存済みのプランに限って適用します。 |
+| `bajutsu/common/scenario/load.py` の `_PRECONDITION_MOVES` | [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) より前に保存した平らなキーのために、各移動先を `app` から `subject` に移します。[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) より後に保存した入れ子のグループのために、`app` から `subject` への段階も加えます。この段階は、保存済みのプランに限って適用します。 |
 | `bajutsu/common/scenario/models/scenario/preconditions.py` の `FLAT_PRECONDITION_KEYS` | 移行のエラーが示す移動先のパスを、それぞれ `subject` に移します。これで、ローダーの受け付けないキーをメッセージが示すことはなくなります。 |
 
 ### 変更が入る場所

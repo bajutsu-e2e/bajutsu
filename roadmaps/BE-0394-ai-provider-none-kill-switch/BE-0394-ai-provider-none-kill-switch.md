@@ -259,7 +259,7 @@ them one for one.
 
 | Alternative | Sketch | Why not adopted |
 |---|---|---|
-| `systemAlertHandling.vision: false` per scenario | A boolean beside `rules` and `instruction`, riding the BE-0177 resolution order | Answers the alert guard only. A policy against sending screenshots to a third party has to cover `record`, `crawl`, and triage as well, and a per-scenario switch cannot state it. Worth revisiting if a project ever wants vision off for one scenario and on for another, which no motivation here asks for |
+| `systemAlertHandling.vision: false` per scenario | A boolean beside `rules` and `instruction`, riding the [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md) resolution order | Answers the alert guard only. A policy against sending screenshots to a third party has to cover `record`, `crawl`, and triage as well, and a per-scenario switch cannot state it. Worth revisiting if a project ever wants vision off for one scenario and on for another, which no motivation here asks for |
 | `ai.enabled: false` | A new boolean on `AiSettings` | Admits `{ enabled: false, provider: api-key }`, a configuration with two answers, and needs a new branch at every site that reads the credential gap. The provider name already carries the same information |
 | `ai.provider: disabled` | The same adapter under a longer name | `none` reads as the natural opposite of a provider name and matches the vocabulary of other tools. It parses as the string `none` in YAML, not as a null, so the risk of confusion is a reader's rather than the parser's. Keeping one spelling avoids an alias nobody needs |
 | A command-line flag alone (`--no-vision-alert-handling`) | A `run` flag, no configuration key | Leaves the policy out of the repository, so every call site must remember it and a reviewer cannot see it. It also cannot reach the `serve` job paths, which take no flags from the user |
@@ -278,7 +278,7 @@ them one for one.
 - [x] The refusal tests for `record`, `crawl`, `triage --ai`, and enrichment, plus the pinned
       `claudeAvailable: true` limitation
 - [x] Documentation in `docs/configuration.md` and `docs/ai-boundary.md`, both languages
-- [x] Reciprocal `Related` rows in BE-0047, BE-0104, and BE-0315
+- [x] Reciprocal `Related` rows in [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md), and [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)
 
 ## References
 

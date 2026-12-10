@@ -117,7 +117,7 @@ through today. The design has two parts:
 - The `run` flags above are backfilled. `start_run` (`bajutsu/serve/operations/dispatch.py`) wires the
   client-safe ones from the request body. It deliberately leaves `--schemas` and `--goldens` (host
   directory paths), `--config-offline`, and `--require-pinned-config` config-driven, so a serve client
-  cannot supply an arbitrary host path (BE-0051).
+  cannot supply an arbitrary host path ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)).
 
 ## References
 
@@ -125,7 +125,7 @@ through today. The design has two parts:
 - `bajutsu/cli/commands/run.py:186` (the `run` typer command whose flags `run_command` mirrors)
 - `bajutsu/serve/operations.py:659` (`_register_and_dispatch`), `:687` (`start_run`) — the callers
   that build the request body `run_command` consumes
-- Related: BE-0069 (executable contributor guardrails), BE-0043 (conflict-resistant file flow /
+- Related: [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md) (executable contributor guardrails), [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) (conflict-resistant file flow /
   auto-registry)
 - See also the run-command-decomposition item's option-grouping work, which this item can build on
 - Originates from the 2026-07-02 codebase-analysis report (technical debt).

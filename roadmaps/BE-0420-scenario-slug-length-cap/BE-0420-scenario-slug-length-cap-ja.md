@@ -79,7 +79,7 @@ Bajutsu は、各シナリオの[証跡](../../docs/reference/glossary.md)を
 ## 動機
 
 [BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming-ja.md) は、
-本項目が最初に報告された失敗を、すでに解消しています。BE-0417 が入る前は、
+本項目が最初に報告された失敗を、すでに解消しています。[BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming-ja.md) が入る前は、
 [データ駆動シナリオ](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md)の CSV 展開後の
 各行が、自分自身の `key=value` というパラメータ文字列を `name` に持っていました。列数の多い行や値の
 長い行では、`scenario_slug(s.name)` の出力が巨大な `sid` になりえました。
@@ -186,7 +186,7 @@ Bajutsu は、各シナリオの[証跡](../../docs/reference/glossary.md)を
 - [x] 作業単位 5——`docs/reporting.md` と `docs/ja/reporting.md` の、既存の `runId` / `sid` /
   `stepId` を説明する箇所に段落を1つ追加しました。共通の上限、バイト数ではなく文字数で数える
   理由、そして `Scenario.name` 自体は切り詰めないことを説明しています。
-- [x] 作業単位 6——`tests/runner/test_pipeline.py` の、BE-0417 の既存のスラグのテストの隣に、
+- [x] 作業単位 6——`tests/runner/test_pipeline.py` の、[BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming-ja.md) の既存のスラグのテストの隣に、
   ユニットテストを7つ追加しました。設計が挙げた5つより2つ多くなっています。1つは、区切り文字が
   切断面に残るケースを、長い名前のテストの2つ目のアサーションではなく独立したテストにしたため
   です。回帰したときに、どの性質が壊れたのかがテスト名でわかります。もう1つは、作業単位 3 の

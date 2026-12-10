@@ -41,9 +41,9 @@ import するかです。複製はドリフトします。既定値が「ゲー�
 
 | 見落とし | 原因 | 気付かれなかった期間 |
 |---|---|---|
-| `bajutsu/config` | BE-0252 がパッケージへ分割したため、`\.py$` でアンカーした名前指定の項目が一致しなくなった | 約2週間 |
+| `bajutsu/config` | [BE-0252](../BE-0252-config-package-split/BE-0252-config-package-split-ja.md) がパッケージへ分割したため、`\.py$` でアンカーした名前指定の項目が一致しなくなった | 約2週間 |
 | `bajutsu/platform_lifecycle` | 同じパッケージ分割 | PR [#1403](https://github.com/bajutsu-e2e/bajutsu/pull/1403) が XCUITest のコールド起動を変更し、macOS のレーン全体が飛ばされるまで |
-| BE-0304 の doctor ゲート | 3レーンとも `bajutsu doctor --environment-only` を走らせるのに、`bajutsu/doctor.py` と `cli/commands/doctor.py` と `preflight.py` が最初から未登録だった | ゲートが着地して以来ずっと |
+| [BE-0304](../BE-0304-doctor-provision-real-environment-verification/BE-0304-doctor-provision-real-environment-verification-ja.md) の doctor ゲート | 3レーンとも `bajutsu doctor --environment-only` を走らせるのに、`bajutsu/doctor.py` と `cli/commands/doctor.py` と `preflight.py` が最初から未登録だった | ゲートが着地して以来ずっと |
 
 上記の修正とともに入れたガードは、3つの狭いクラスを塞ぎます。
 

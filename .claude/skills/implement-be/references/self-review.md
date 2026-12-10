@@ -9,7 +9,7 @@ review.
 Run the review CI runs on the PR, but locally on your diff: follow
 [`ideation`](../../../../.apm/skills/ideation/SKILL.md) step 5's two-role procedure — a fresh review/plan pass that
 classifies findings and never edits, then an implement pass that applies its instructions
-(BE-0347) — against the
+([BE-0347](../../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)) — against the
 [`.github/claude-review-prompt.md`](../../../../.github/claude-review-prompt.md) contract. Read
 that contract and hand it to the **review/plan** pass as text, so no review command is invoked.
 

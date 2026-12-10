@@ -121,7 +121,7 @@ macOS ランナーは Linux の 10 倍で課金されます。そのため、ど
   `/type` は `search.yaml`、`/swipe` + `/back` は `notices.yaml` で実行します。
   idb と XCUITest のカバレッジは、共有できる箇所でビルドを共有しました。
   そのため、課金対象の新規ジョブは 2 つではなく 1 つで済んでいます。
-  もとの設計からは範囲を狭めました。idb はネイティブのタブバーをまったくタップできないためです（SPEC.md §3、BE-0107）。
+  もとの設計からは範囲を狭めました。idb はネイティブのタブバーをまったくタップできないためです（SPEC.md §3、[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md)）。
   提案が想定していたようにタブをまたぐ `gestures.yaml` / `controls.yaml` のシナリオを、idb 上のインタラクションジョブで走らせることはできませんでした。
   この点は実装に先立つ実機での実行で確かめています（`Log` タブのタップで `一致なし`）。
   `type` / `swipe` / `scroll` / `longPress` / `doubleTap` は、idb 上ではモックしたユニットテストでしか実証されないままです。

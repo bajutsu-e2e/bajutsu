@@ -121,7 +121,7 @@ manifest がこの欄を記録し、HTML レポートがステップの上に表
 `totp` の待機も、同じ置き場所に従います。
 
 - ハンドラを呼ぶ前に、ループが `step.totp.minRemaining` を調べます。値があれば、新しい `_wait_for_totp_window(min_remaining, clock, cancelled, wall) -> str | None` を呼びます。この関数は警告の文を返し、壁時計が動かなかったときは `None` を返します。`bindings` が `None` のときは、ハンドラ自身の早期 return に合わせて待機を省きます。
-- この関数は、`clock.sleep` を通して `_SLEEP_SLICE` 単位のスライスでスリープします。各スライスの前に `cancelled()` を確認し、中断されていれば `_do_sleep` と同じく戻り値で返さずに `RunCancelled` を送出します。中断された実行は、`sleep` と同じく 1 スライス以内に抜けます（BE-0370）。
+- この関数は、`clock.sleep` を通して `_SLEEP_SLICE` 単位のスライスでスリープします。各スライスの前に `cancelled()` を確認し、中断されていれば `_do_sleep` と同じく戻り値で返さずに `RunCancelled` を送出します。中断された実行は、`sleep` と同じく 1 スライス以内に抜けます（[BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)）。
 - `_run_step_body` の戻り値のタプルには、警告を入れる場所がありません。そこでループは、返された文を新しい出力引数 `warnings: list[str] | None` に追加します。既存の `alerts` 引数や `system_alert_taps` 引数と同じ形です。ステップの実行側がこのリストを渡し、`StepOutcome.warnings` に写します。戻り値の型も、その呼び出し元も変わりません。
 - `wall` は `Callable[[], float]` で、デフォルト値は `time.time` です。テストは偽物を注入するため、実時間で 30 秒待たずに境界の計算を検証できます。`RealClock.now()` は単調時計であり（[`real_clock.py`](../../bajutsu/common/orchestrator/types/real_clock.py)）、窓の位相を与えられません。`Clock` が受け持つのはスリープだけです。
 - ハンドラは変更せず、待機のあとに `time.time()` からコードを計算します。

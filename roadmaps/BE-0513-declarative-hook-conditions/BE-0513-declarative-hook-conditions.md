@@ -29,7 +29,7 @@ field is declarative. The block holds no expression and runs no probe command.
 
 A *command `hook`* is an external command that Bajutsu runs around a run or a scenario. A target
 declares such entries under `targets.<name>.hooks`. A scenario declares its own under `hooks`.
-BE-0497 gave each entry an optional `when: { tags, exclude }` block. Tags describe what a scenario
+[BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md) gave each entry an optional `when: { tags, exclude }` block. Tags describe what a scenario
 is about. They do not describe where the scenario runs.
 
 Preparation often depends on where a scenario runs:
@@ -55,14 +55,14 @@ preparation of both platforms. The report lists each skipped entry and block wit
 
 | Field | Type | The condition holds when |
 |---|---|---|
-| `tags` | list of strings | the scenario carries at least one of the tags (BE-0497, unchanged) |
-| `exclude` | list of strings | the scenario carries none of the tags (BE-0497, unchanged) |
+| `tags` | list of strings | the scenario carries at least one of the tags ([BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md), unchanged) |
+| `exclude` | list of strings | the scenario carries none of the tags ([BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md), unchanged) |
 | `targets` | list of target names | a judged target is listed |
 | `platforms` | list of `ios`, `android`, `web`, `fake` | a judged target has a listed platform |
 | `routes` | list of route names | a judged target runs on a listed route |
 | `env` | map from name to string or null | every listed variable matches |
 
-Bajutsu already has route names (BE-0467). They decide which settings a destination can apply.
+Bajutsu already has route names ([BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)). They decide which settings a destination can apply.
 
 The iOS names are `ios-simulator`, `ios-device`, and `ios-live`. The other names are `android`
 and `web`. The `ios-live`
@@ -127,7 +127,7 @@ actual value of a variable.
 
 ### Run-level lists
 
-A `beforeRun` or `afterRun` entry has no single scenario. BE-0497 checks its condition against a set
+A `beforeRun` or `afterRun` entry has no single scenario. [BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md) checks its condition against a set
 of scenarios. The set holds the selected scenarios that drive the entry's target. This item keeps the
 set for `tags` and `exclude` alone.
 
@@ -161,7 +161,7 @@ cleanup:
       - tap: { id: debug.reset }
 ```
 
-The block resembles the existing *target group* (BE-0437). A group names one `target` for its
+The block resembles the existing *target group* ([BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups.md)). A group names one `target` for its
 steps.
 A block may also carry `target`. Without it, each step follows the usual target rules. A block needs
 at least one step. A block cannot sit inside another block, inside `steps`, or inside an `if` step.
@@ -175,7 +175,7 @@ variable saved inside a block to a later step that reads it.
 
 ### Reading the output of a conditional entry
 
-A scenario reads a command's output as `${hooks.<name>.<key>}`. Under BE-0497, a scenario cannot read
+A scenario reads a command's output as `${hooks.<name>.<key>}`. Under [BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md), a scenario cannot read
 an entry whose condition the scenario does not meet. This item keeps that rule in two stages:
 
 | Fields in the condition | Which scenarios Bajutsu checks | When |
@@ -197,14 +197,14 @@ Bajutsu does not check it.
 - **Routing under `serve`.** `serve` picks a worker by the capabilities a job needs. It drops a
   block's needs when `tags`, `exclude`, `targets`, or `platforms` rule the block out. It also
   drops them when `routes` lists the route of no judged target. A worker does not change a route.
-  `serve` already derives each route from the config and the request to route the job (BE-0467). An `env` block keeps its needs, since
+  `serve` already derives each route from the config and the request to route the job ([BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)). An `env` block keeps its needs, since
   `serve` does not know a worker's environment.
 - **Code generation.** `bajutsu codegen` does not accept a conditional block, nor a `cleanup` rule with `when`.
   The `if` step has the same limit. A block gated on `env` has no run
   that could decide it.
   Deciding the static fields would need the run's target and platform rules inside `codegen`. A
   later item can add that.
-- **Command policy.** The worker still checks every declared command (BE-0492). A condition that does not hold
+- **Command policy.** The worker still checks every declared command ([BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md)). A condition that does not hold
   changes nothing here.
 - **Evidence.** A skipped command shows as `skipped (when)` with its condition, as today. A skipped
   block shows the same label in the report.
@@ -221,7 +221,7 @@ the same `hooks`. The fields name no particular app, so per-app choices stay in 
 |---|---|
 | A probe command whose exit code decides | The result stays unknown until the run. The report could state no reason beyond a number. A later item can add the field if declarative fields prove too narrow. |
 | Judge every condition against any target the scenario drives | A shared `defaults` entry would run once per driven target, including targets the author meant to skip. The cost of this choice: a target's own entry cannot ask which other targets the scenario drives. |
-| An expression such as `target == 'ios' and env.CI` | BE-0034 and BE-0497 turned down an expression language. It needs a parser and a documented grammar. |
+| An expression such as `target == 'ios' and env.CI` | [BE-0034](../BE-0034-tags-selective-runs/BE-0034-tags-selective-runs.md) and [BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md) turned down an expression language. It needs a parser and a documented grammar. |
 | A separate `excludeEnv` field | A null value covers the common case of an unset variable. No known case needs "any value but this one". |
 | A `virtual` or `physical` field instead of `routes` | Bajutsu would need a new rule to classify Android and WebDriver destinations. The route names exist already. |
 | A `when` modifier on every step | The change would reach the scenario body, far past `hooks`. |

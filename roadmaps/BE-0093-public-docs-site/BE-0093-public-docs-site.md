@@ -130,7 +130,7 @@ with the existing docs workflow.
 - **Make the site the canonical home for docs (move `docs/` into a site-only structure).** The move
   is a larger restructuring that would break the GitHub-readable source layout and the bilingual mirror
   convention. The chosen path *publishes* `docs/` while keeping the in-repo source readable.
-- **Reuse the BE-0015 / BE-0016 hosting work.** Those items host the `serve` *application* (a
+- **Reuse the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) hosting work.** Those items host the `serve` *application* (a
   control-plane ⇄ macOS-worker service), which is unrelated to a static project website. The two
   concerns are distinct and do not overlap.
 

@@ -22,7 +22,7 @@ the headers through the Chrome DevTools Protocol (CDP). CDP controls Chromium-ba
 
 [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md)
 designed these headers together with Cookies and storage state. The Cookie half shipped. The header
-half stopped at its technical spike. This item replaces the header design of BE-0529.
+half stopped at its technical spike. This item replaces the header design of [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md).
 
 ## Motivation
 
@@ -34,7 +34,7 @@ A header set on the whole browser context would solve that and leak at the same 
 analytics tag, and an external identity provider would all receive the value. The header needs a
 scope.
 
-BE-0529 designed the scope on Playwright's route handler, a callback that intercepts requests. We
+[BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md) designed the scope on Playwright's route handler, a callback that intercepts requests. We
 measured two ways to use that handler with Playwright 1.60 on Linux:
 
 | Method | Chromium | Firefox | WebKit |

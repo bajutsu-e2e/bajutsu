@@ -47,7 +47,7 @@ the same fixed step parameters, the action is deterministic. *Its own outcome is
 asserted.* Verification lands on what happens next:
 
 - A `type` that replaces the selection is verified by the existing `value` assertion.
-- A `copy` is verified through the clipboard read-back that BE-0052 already shipped
+- A `copy` is verified through the clipboard read-back that [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md) already shipped
   (`expect: - clipboard: { equals | matches }`).
 
 `clear` and `delete` need no new assertion at all. Both are backspace-shaped mutations of `value`.
@@ -95,7 +95,7 @@ step's own effect runs.
   typo correction or a partial edit without clearing the whole field.
 
 **Per-backend actuation.** The concrete mechanism is a per-backend implementation detail, finalized
-at build time. This mirrors BE-0052's own experience, where two of four primitives needed
+at build time. This mirrors [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)'s own experience, where two of four primitives needed
 implementation-time triage to find a mechanism that holds up. The directions to evaluate are:
 
 - **idb.** `driver.type_text()` already reaches the focused field over `idb_companion`'s text gRPC
@@ -122,7 +122,7 @@ The design preserves the prime directives:
 - **App-agnostic.** No per-app code is needed. `into` addresses the target the same way every other
   selector-based step does.
 - **Codegen.** These steps map to native XCUITest, Espresso, and Playwright actions with direct
-  equivalents. Codegen therefore emits real calls, not a `// TODO` stub (unlike BE-0052's
+  equivalents. Codegen therefore emits real calls, not a `// TODO` stub (unlike [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)'s
   `simctl`-only primitives).
 
 ## Alternatives considered

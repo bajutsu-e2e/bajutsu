@@ -109,7 +109,7 @@ Tier 1 の読み取り専用です。UI は既存の集計を起動するだけ�
 - [x] 実行時に束縛される `${vars.*}` / `${secrets.*}` のプレースホルダを id マップから外す
 - [x] 分母が空の次元を、満たされたバーではなく空の状態として描く
 
-* [#702](https://github.com/bajutsu-e2e/bajutsu/pull/702)：BE-0050 の集計とその自己完結 HTML レポートを再利用して `POST /api/coverage`（stdlib と
+* [#702](https://github.com/bajutsu-e2e/bajutsu/pull/702)：[BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md) の集計とその自己完結 HTML レポートを再利用して `POST /api/coverage`（stdlib と
   FastAPI の両方の外殻で共有）を追加し、それを描く「Coverage」タブを設けました。デバイス不要の
   シナリオローダを `bajutsu/scenario` へ移し、run の証跡リーダを（run id フィルタ付きで）
   `bajutsu/analysis/coverage.py` に共有化して、CLI と serve が同じ読み方をするようにしました。選んだ run の

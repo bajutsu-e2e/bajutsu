@@ -211,7 +211,7 @@ attended turn where the human approved the exact draft the loop's report showed,
 5 executes an approval the gate already collected.
 
 **No human in the turn.** The case that matters is `pr-followup` running as one iteration of
-`implement-be`'s hands-free loop (BE-0230). The skill then files nothing and stalls nothing. It
+`implement-be`'s hands-free loop ([BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)). The skill then files nothing and stalls nothing. It
 returns the finished draft in a new **pending-draft** field of the iteration's structured summary.
 
 That field is distinct from the escalation field `implement-be` step 12 already reads. The
@@ -236,7 +236,7 @@ actually saw, rather than re-drafting it. A step 1 escalation entry carries no i
 not resumable at all. Approving it starts `ideation` or `propose-and-build` on the finding, never a
 re-entry at step 5.
 
-A pending draft is deliberately not an escalation. Every entry in BE-0230's escalation list stops
+A pending draft is deliberately not an escalation. Every entry in [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)'s escalation list stops
 the loop and hands the PR to the human, which an incidental out-of-scope note should never do to an
 otherwise-healthy follow-up loop.
 
@@ -244,7 +244,7 @@ otherwise-healthy follow-up loop.
 names it. `be-progress-tracker` runs because `ideation` and `implement-be` each name it. In the same
 way, `pr-followup` (and any other calling skill) gains an explicit `record-issue` sub-step. The same
 change wires the documentation: `docs/ai-development.md` (and its `docs/ja/` mirror) and
-`CLAUDE.md`, including the skill's default `model:` tier (BE-0103).
+`CLAUDE.md`, including the skill's default `model:` tier ([BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)).
 
 ## Alternatives considered
 
@@ -284,7 +284,7 @@ add process without adding information.
       deduplicated against earlier iterations' drafts, so a draft returned early in a run still
       reaches the human as one entry rather than one per iteration.
 - [x] Documentation wiring: `docs/ai-development.md` (+ ja) and `CLAUDE.md`, including the skill's
-      default `model:` tier (BE-0103).
+      default `model:` tier ([BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)).
 - [x] Verify the standalone path and at least one calling-skill path (for example `pr-followup`
       flagging an out-of-scope finding) both exercise the confirmation gate, that an unattended
       run (`pr-followup` inside `implement-be`'s hands-free loop) returns its draft in the
@@ -315,4 +315,4 @@ add process without adding information.
 - [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill.md) — the consuming counterpart that
   ships a fix for an issue this skill filed.
 - [`CLAUDE.md`](../../.apm/AGENTS.md) — the single-source skill convention
-  this item's layout follows (BE-0390).
+  this item's layout follows ([BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management.md)).

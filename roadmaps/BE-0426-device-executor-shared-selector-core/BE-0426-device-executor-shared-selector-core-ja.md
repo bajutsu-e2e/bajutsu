@@ -15,7 +15,7 @@
 
 ## はじめに
 
-[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、iOSとAndroid向けの端末側ステップ実行プロトコルを定義しています。BE-0408は、SwiftとKotlinがそれぞれ独自にホスト側のセレクタ照合ロジックを持つ必要があると述べています。さらに、2つの実装がホスト側とまったく同じ結果を返す必要があるとも述べています。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、iOSとAndroid向けの端末側ステップ実行プロトコルを定義しています。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、SwiftとKotlinがそれぞれ独自にホスト側のセレクタ照合ロジックを持つ必要があると述べています。さらに、2つの実装がホスト側とまったく同じ結果を返す必要があるとも述べています。
 
 本項目は、このロジックをRustで一度だけ書くことを提案します。両プラットフォームは、[UniFFI](https://mozilla.github.io/uniffi-rs/)が生成するバインディング経由で、これを呼び出します。手書きのSwift移植と手書きのKotlin移植の代わりに、1つのコンパイル済みコアを囲む2つの薄いバインディングを置きます。
 
@@ -23,11 +23,11 @@
 
 ## 動機
 
-BE-0408自身の設計は、リスクを明確に名指ししています。端末側の2つの実装は、「ホスト側の実装と同じ要素にすべてのセレクタを解決」しなければなりません。さらに、「あいまいな一致に対しても同じように失敗」しなければなりません。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)自身の設計は、リスクを明確に名指ししています。端末側の2つの実装は、「ホスト側の実装と同じ要素にすべてのセレクタを解決」しなければなりません。さらに、「あいまいな一致に対しても同じように失敗」しなければなりません。
 
-BE-0409とBE-0410は、順序付けでこのリスクに対応しています。iOS側の移植を先に行い、「この移植が明らかにするギャップを、両プラットフォームが個別に再発見しなくて済むように」する設計です。この順序付けは、ギャップを再発見するコストを下げます。しかし、2つの移植が最初から食い違うこと自体は防ぎません。
+[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)と[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)は、順序付けでこのリスクに対応しています。iOS側の移植を先に行い、「この移植が明らかにするギャップを、両プラットフォームが個別に再発見しなくて済むように」する設計です。この順序付けは、ギャップを再発見するコストを下げます。しかし、2つの移植が最初から食い違うこと自体は防ぎません。
 
-どちらの項目も、`find_all`／`resolve_unique`の移植をまだ始めていません。BE-0409はBE-0408（今は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)）の完了を待っており、BE-0410はBE-0409の完了を待っています。SwiftのコードにもKotlinのコードにも、この2つの関数の実装は今日の時点でまだ存在しません。だからこそ今は、1つの実装が2つの実装より安く済む時点です。
+どちらの項目も、`find_all`／`resolve_unique`の移植をまだ始めていません。[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)は[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（今は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)）の完了を待っており、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)は[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)の完了を待っています。SwiftのコードにもKotlinのコードにも、この2つの関数の実装は今日の時点でまだ存在しません。だからこそ今は、1つの実装が2つの実装より安く済む時点です。
 
 本項目が移す関数は、すでに純粋なデータ変換です。プラットフォーム固有の配線ではありません。[`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py)の`matches`、`find_all`、`resolve_unique`、`_collapse_identical_duplicates`は、`Element`のリストと`Selector`を受け取ります。どちらも、文字列・リスト・タプルだけの単純な辞書です。各関数は、真偽値、絞り込んだリスト、単一の要素、送出したエラーのいずれかを返します。
 
@@ -39,7 +39,7 @@ BE-0409とBE-0410は、順序付けでこのリスクに対応しています。
 
 Rustのエンジンを1つ共有すれば、エンジンの数は独立した3つから2つへ減ります。ホスト側では、Pythonの`re`と`fnmatch`が引き続き検証済みの基準です。Rustコアは、どちらの端末実行エンジンも走らせる、もう1つのパターンエンジンになります。
 
-実装が終われば、後の読者はこの結果を直接確かめられます。BE-0408は、それを確かめるためのフィクスチャをすでに出荷しています。[`tests/fixtures/be0408/`](../../tests/fixtures/be0408/)には、42件のセレクタ解決ケースと9件の派生ラベルケースがあります。[`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py)が、これをPythonの実装と照合しています。
+実装が終われば、後の読者はこの結果を直接確かめられます。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、それを確かめるためのフィクスチャをすでに出荷しています。[`tests/fixtures/be0408/`](../../tests/fixtures/be0408/)には、42件のセレクタ解決ケースと9件の派生ラベルケースがあります。[`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py)が、これをPythonの実装と照合しています。
 
 現行の計画では、SwiftとKotlinそれぞれの移植ができた時点で、この同じフィクスチャを別々に実行することになります。それぞれの移植は、全フィクスチャに通りながら、フィクスチャが網羅していないケースで互いに食い違う可能性があります。
 
@@ -47,17 +47,17 @@ Rustのエンジンを1つ共有すれば、エンジンの数は独立した3�
 
 ## 詳細設計
 
-**実装順序。** 本項目は、BE-0407→BE-0408→BE-0409→BE-0410という4項目の並びを拡張します。BE-0408は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（[#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)）です。本項目が置き換える手順は、コードとしてではなく、文章としてすでに出荷済みです。それは、[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)に新設された「端末側リゾルバの移植契約」節です。
+**実装順序。** 本項目は、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)→[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)→[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)→[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)という4項目の並びを拡張します。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（[#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)）です。本項目が置き換える手順は、コードとしてではなく、文章としてすでに出荷済みです。それは、[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)に新設された「端末側リゾルバの移植契約」節です。
 
 この節は、フィールドレベルのセレクタ契約を、2つの独立したSwiftとKotlinの実装が一致できるだけ精密に述べています。契約の対象は、`within`、`idMatches`、traitの導出、重複排除のキーです。動機の節が挙げたフィクスチャ一式が、この契約を裏づけています。
 
-本項目が置き換えるのは、まだ着手していない手順ではありません。「これを手作業で正しく再現する」という、すでに出荷済みの文章による契約を、コンパイル済みのクレートへ置き換えます。どちらの移植も、契約を手作業で再現する必要がなくなります。着手のタイミングは、BE-0408への後続作業としてであり、BE-0409またはBE-0410がプラットフォーム側の照合コードを書き始める前です。そうしないと、両者とも、本項目が無用にしようとしている契約を相手に、手作業での移植を始めてしまいます。
+本項目が置き換えるのは、まだ着手していない手順ではありません。「これを手作業で正しく再現する」という、すでに出荷済みの文章による契約を、コンパイル済みのクレートへ置き換えます。どちらの移植も、契約を手作業で再現する必要がなくなります。着手のタイミングは、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)への後続作業としてであり、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)または[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)がプラットフォーム側の照合コードを書き始める前です。そうしないと、両者とも、本項目が無用にしようとしている契約を相手に、手作業での移植を始めてしまいます。
 
-本項目が着地すると、BE-0409とBE-0410が互いに順序付けている理由も消えます。両者とも同じ検証済みのクレートを呼ぶだけなので、どちらかの手書き移植が先に終わるのを待つ必要がありません。本項目のクレートと2つのバインディングができたあとは、BE-0409とBE-0410は、どちらの順で進めても、並行に進めてもかまいません。
+本項目が着地すると、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)と[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)が互いに順序付けている理由も消えます。両者とも同じ検証済みのクレートを呼ぶだけなので、どちらかの手書き移植が先に終わるのを待つ必要がありません。本項目のクレートと2つのバインディングができたあとは、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)と[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)は、どちらの順で進めても、並行に進めてもかまいません。
 
 **クレートで実装し直す関数と、ホスト側だけに残す関数。** クレートは、[`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py)の9つの関数を、Rustで実装し直します。Pythonの実装は、適合スイートの基準としてそのまま残ります。9つは、`matches`、`find_all`、`resolve_unique`、`_collapse_identical_duplicates`、`contains`、`topmost_at_point`、`redirect_candidates`、`raise_if_covered`、`frame_center`です。
 
-これらは、セレクタ解決と、`tap`の被覆判定をカバーします。`tap`は、BE-0408が端末へ移すアクチュエーション種別の1つです。動機の節で示したとおり、各関数は純粋です。`Element`と`Selector`の組（またはそのリスト）を受け取ります。返すのは、真偽値、インデックスまたはそのリスト、座標、送出したエラーのいずれかです。
+これらは、セレクタ解決と、`tap`の被覆判定をカバーします。`tap`は、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)が端末へ移すアクチュエーション種別の1つです。動機の節で示したとおり、各関数は純粋です。`Element`と`Selector`の組（またはそのリスト）を受け取ります。返すのは、真偽値、インデックスまたはそのリスト、座標、送出したエラーのいずれかです。
 
 FFI（foreign function interface）境界を越えること自体が理由で、シグネチャが2箇所変わります。Pythonのオブジェクト同一性には、境界の向こう側に対応物がないためです。
 
@@ -93,9 +93,9 @@ FFI（foreign function interface）境界を越えること自体が理由で、
 
 クレートは、上の構文はすべて、単なる`$`も含めて、初回使用時の明確で大きな失敗として扱います。失敗は、次節のエラー列挙型に組み込みます。静かな不一致にすると、呼び出し元は「要素が存在しない」場合と区別できません。フィクスチャ一式に追加する1件のケース（検証の節を参照）が、そのようなパターンを固定します。どちらかのエンジンへの将来の変更がこのギャップを再び開いたとき、不安定なシナリオとして表面化する前に、スイートで検出できます。
 
-`gesture_anchor`も同じく純粋ですが、本項目の範囲外です。BE-0408が端末へ移すのは、`tap`、`type`、`swipe`、`scroll`です。`gesture_anchor`が支点を計算する2本指の`pinch`／`rotate`は移しません。この関数を今移植すると、本項目のプロトコルがまだ到達していない段階のための実装になってしまいます。
+`gesture_anchor`も同じく純粋ですが、本項目の範囲外です。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)が端末へ移すのは、`tap`、`type`、`swipe`、`scroll`です。`gesture_anchor`が支点を計算する2本指の`pinch`／`rotate`は移しません。この関数を今移植すると、本項目のプロトコルがまだ到達していない段階のための実装になってしまいます。
 
-`deadline_ticks`と`wait_until`も移しません。どちらも、単発の判定の周りにホスト側のポーリングループを実装したものです。BE-0408のステージ1は、ホストにポーリングの手段を公開する代わりに、端末側で内部的にポーリングさせる設計です。端末実行エンジンに必要なのは、共有した照合関数を包む、プラットフォームごとのイベント駆動またはタイマー駆動のループです。ホストのポーリングループをそのまま移植したものは要りません。
+`deadline_ticks`と`wait_until`も移しません。どちらも、単発の判定の周りにホスト側のポーリングループを実装したものです。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)のステージ1は、ホストにポーリングの手段を公開する代わりに、端末側で内部的にポーリングさせる設計です。端末実行エンジンに必要なのは、共有した照合関数を包む、プラットフォームごとのイベント駆動またはタイマー駆動のループです。ホストのポーリングループをそのまま移植したものは要りません。
 
 `default_wait_for`は、すべてのバックエンドの`wait_for`が委ねる単発判定です。同じ理由から、個別の移植は要りません。この関数の中身は`find_all(...).len() >= 1`そのものです。各実行エンジン自身のネイティブなループが、共有した`find_all`に対して、この判定を直接表現できます。
 
@@ -110,7 +110,7 @@ FFI（foreign function interface）境界を越えること自体が理由で、
 
 [`Selector`](../../bajutsu/common/drivers/base/selector.py)は、単純な改名だけでは済みません。
 
-- **`id`と`idMatches`。** Pythonでは、どちらも単一の文字列かリストのどちらかを受け取ります（`str | list[str]`、BE-0221のOR候補形式）。UniFFIにはこの種の合併型がないため、レコードの境界ではどちらも`Option<Vec<String>>`になります。フィールドが不在なら`None`です。これは、Python自身のフィールド存在チェック（`"id" in sel`）と対応します。空リストを不在の代わりに使うわけではありません。
+- **`id`と`idMatches`。** Pythonでは、どちらも単一の文字列かリストのどちらかを受け取ります（`str | list[str]`、[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md)のOR候補形式）。UniFFIにはこの種の合併型がないため、レコードの境界ではどちらも`Option<Vec<String>>`になります。フィールドが不在なら`None`です。これは、Python自身のフィールド存在チェック（`"id" in sel`）と対応します。空リストを不在の代わりに使うわけではありません。
 - **単一の値の包み込み。** 単一の値を1要素のリストへ包むのは、1行で済む作業です。各呼び出し元が、レコードを組み立てるときに自分で済ませます。今日同じ処理を担うPythonのヘルパー`id_candidates`が、クレートへ移らずホスト側に残る理由は、ここにあります。クレート内部の`matches`と`find_all`は、すでに正規化されたリストだけを見ます。
 - **`within`。** `Selector`が自分自身の`within`フィールドを入れ子として持てるため、`Option<Box<Selector>>`になります。
 - **`index`。** `u32`ではなく`Option<i32>`になります。Pythonでは、末尾からの位置を表す負の値を受け付けるためです（`_functions.py:322-325`）。
@@ -122,7 +122,7 @@ FFI（foreign function interface）境界を越えること自体が理由で、
 
 残る3つのバリアントは、整形済みのメッセージ文字列ではなく、型付きフィールドとして構造化された失敗の詳細を持ちます。
 
-- `ElementNotFound`は、セレクタと、`noMatch`または`outOfRange`のいずれかを表す`reason`を持ちます。`resolve_unique`は今日、「インデックスが範囲外」（`_functions.py:324`）と「一致なし」（`:327`）という2つの異なるメッセージを送出しています。BE-0408自身のフィクスチャ一式も、すでにこの同じ区別を`resolveUnique.reason`と名付けています。このバリアントは、新しい名前を発明せず、その名前を再利用します。
+- `ElementNotFound`は、セレクタと、`noMatch`または`outOfRange`のいずれかを表す`reason`を持ちます。`resolve_unique`は今日、「インデックスが範囲外」（`_functions.py:324`）と「一致なし」（`:327`）という2つの異なるメッセージを送出しています。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)自身のフィクスチャ一式も、すでにこの同じ区別を`resolveUnique.reason`と名付けています。このバリアントは、新しい名前を発明せず、その名前を再利用します。
 - `AmbiguousSelector`は、セレクタと候補数を持ちます。
 - `ElementNotTappable`は、セレクタに加えて、被覆した要素の識別子・ラベル・フレームを持ちます。`raise_if_covered`は、`covering["identifier"] or covering["label"] or "<unnamed>"`をメッセージへ整形しています（`_functions.py:452`）。このフォールバックを再現するには、識別子だけでなく、識別子とラベルの両方のフィールドが必要です。
 
@@ -138,11 +138,11 @@ Rustの`std::collections::HashMap`は同じ落とし穴であり、しかもさ�
 
 そのため、本項目のクレートは`_collapse_identical_duplicates`だけで止まります。`resolvableMatchingIndex`と`framesEqual`は、Swift側にそのまま残ります。本項目は、この2つに触れません。ここでのどの進捗ステップも、両者を1つに畳み込むことを提案してはなりません。
 
-Androidの派生ラベルのフォールバックは、パイプライン中の現在の位置にそのまま留まります。それは、`_derived_label`です。[`bajutsu/common/drivers/adb/_functions.py`](../../bajutsu/common/drivers/adb/_functions.py)にあり、`_to_element`の中で適用されます。共有した照合コードが`Element`を読む前に、`Element`へラベルを計算しておく処理です。今日のPythonドライバでも、BE-0410の実装後の`BajutsuAndroidUIAutomatorServer`のKotlin側呼び出し元でも、同じ位置にあります。
+Androidの派生ラベルのフォールバックは、パイプライン中の現在の位置にそのまま留まります。それは、`_derived_label`です。[`bajutsu/common/drivers/adb/_functions.py`](../../bajutsu/common/drivers/adb/_functions.py)にあり、`_to_element`の中で適用されます。共有した照合コードが`Element`を読む前に、`Element`へラベルを計算しておく処理です。今日のPythonドライバでも、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)の実装後の`BajutsuAndroidUIAutomatorServer`のKotlin側呼び出し元でも、同じ位置にあります。
 
 共有クレート側に、Android固有の分岐は要りません。呼び出し側がそれぞれ、自分のプラットフォームの生の読み取り結果を、素の`Element`へ正規化します。そのあとで、1つの共有コアを呼びます。
 
-ここには、手書きのKotlin移植が1つ残ります。`_derived_label`自体にはRust側の対応物がないためです。この移植は、Pythonの実装と歩調を合わせ続ける必要があります。その出力は、後続処理のない単一の文字列です。BE-0408の9件の[`android_derived_label.json`](../../tests/fixtures/be0408/android_derived_label.json)ケースが、すでにこれをカバーしています。残存リスクは、照合パス全体を独立に移植していた場合よりはるかに小さく済みます。
+ここには、手書きのKotlin移植が1つ残ります。`_derived_label`自体にはRust側の対応物がないためです。この移植は、Pythonの実装と歩調を合わせ続ける必要があります。その出力は、後続処理のない単一の文字列です。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)の9件の[`android_derived_label.json`](../../tests/fixtures/be0408/android_derived_label.json)ケースが、すでにこれをカバーしています。残存リスクは、照合パス全体を独立に移植していた場合よりはるかに小さく済みます。
 
 **iOS: `BajutsuRunner`。** パッケージマニフェストは、リポジトリのルートにある[`Package.swift`](../../Package.swift)です。`BajutsuKit/`配下のファイルではありません。SwiftPMのgit連携解決の都合で、クローンのルートに置く必要があります。各ターゲット自身の`path:`が、`BajutsuKit/Sources/`配下を指し戻します。
 
@@ -160,7 +160,7 @@ Androidの派生ラベルのフォールバックは、パイプライン中の�
 
 このマニフェストが1つしかないことは、このバイナリターゲットが無償ではない理由でもあります。`Package.swift`は、`BajutsuKit`と`BajutsuRunner`という2つのプロダクトを、1つのターゲットグラフから公開しています。`BajutsuKit`プロダクトだけに依存するアプリも、同じグラフを解決します。バイナリターゲットは、ビルド時プラグインと違い、SwiftPMのリゾルバがマニフェスト全体に対して所在確認と検証を行う対象です。消費者が実際にリンクするプロダクトだけには絞られません。そのため、`BajutsuRunner`に一切触れないアプリでも、使いもしない成果物の解決時コストを支払う可能性があります。
 
-このコストは、「`BajutsuKit`というアプリ組み込みライブラリを、このビルド手順から自由に保つ」という本項目自身の狙いに逆行します。BE-0405が`IdentifierTool`を`BajutsuAndroid`の依存から切り離しているのと、同じ意味です。このコストをそのまま受け入れるか、`BajutsuRunner`を切り離すための独自のマニフェストを持たせるかは、開かれた論点です。本項目はここで決め切らず、実装に委ねます。進捗の節は、これを決定としてではなく、論点として名指しします。
+このコストは、「`BajutsuKit`というアプリ組み込みライブラリを、このビルド手順から自由に保つ」という本項目自身の狙いに逆行します。[BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool-ja.md)が`IdentifierTool`を`BajutsuAndroid`の依存から切り離しているのと、同じ意味です。このコストをそのまま受け入れるか、`BajutsuRunner`を切り離すための独自のマニフェストを持たせるかは、開かれた論点です。本項目はここで決め切らず、実装に委ねます。進捗の節は、これを決定としてではなく、論点として名指しします。
 
 `BajutsuRunner`は、bajutsu自身が同梱するテストランナーです。[BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner-ja.md)のコンテンツハッシュ方式のキャッシュを通じて、開発者の手元にはビルド済みの状態で届きます。利用側プロジェクトのビルド内でコンパイルされることはありません。したがって、このビルド手順が走るのは、bajutsu自身のリリースパイプラインの中だけです。テスト対象アプリ自身のビルドの中では走りません。
 
@@ -196,11 +196,11 @@ Androidの派生ラベルのフォールバックは、パイプライン中の�
 
 `test_selector_fixtures.py`は、すでに`findAll`／`resolveUnique`の有無で分岐しているのと同じやり方で、`function`によって分岐します。この1つのフィクスチャ一式と1つの照合テストが、2つ目の仕組みへ分裂することなく、9関数すべてをカバーするよう育ちます。
 
-BE-0409とBE-0410が実装されたあとは、同じ一式を3回目として、各プラットフォームのバインディング経由でも実行します。そこでフィクスチャが落ちたときは、「バインディング側」だとすぐに絞り込めます。共有ロジック自体を疑い直す必要はありません。
+[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)と[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)が実装されたあとは、同じ一式を3回目として、各プラットフォームのバインディング経由でも実行します。そこでフィクスチャが落ちたときは、「バインディング側」だとすぐに絞り込めます。共有ロジック自体を疑い直す必要はありません。
 
 ## 検討した代替案
 
-- **BE-0408が出荷した計画を最終形のまま残す案。文章による移植契約とフィクスチャ一式、そしてそれに照らして検証する、独立に書いたSwift・Kotlinの2つの移植です。** 唯一の安全策としては採用しません。BE-0408自身がすでに名指ししているリスクは、設計で取り除かれないまま残ります。2つの独立した実装が、あいまいな一致でどの候補を報告するかまで含めて、完全に一致しなければならないというリスクです。今後セレクタ規則を追加するたびに、2つの手書きパッチが必要です。歩調を合わせる手段は、テストの失敗という事後の発見だけで、構造上は食い違いを防げません。
+- **[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)が出荷した計画を最終形のまま残す案。文章による移植契約とフィクスチャ一式、そしてそれに照らして検証する、独立に書いたSwift・Kotlinの2つの移植です。** 唯一の安全策としては採用しません。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)自身がすでに名指ししているリスクは、設計で取り除かれないまま残ります。2つの独立した実装が、あいまいな一致でどの候補を報告するかまで含めて、完全に一致しなければならないというリスクです。今後セレクタ規則を追加するたびに、2つの手書きパッチが必要です。歩調を合わせる手段は、テストの失敗という事後の発見だけで、構造上は食い違いを防げません。
 - **同じRustコアをPyO3経由でPythonにも広げ、3言語を1つの実装にまとめる案。** 採用しません。`bajutsu`のpipパッケージは、今日は純粋なPythonです。AI SDKとPlaywrightを基本の依存にせず、オプトインの拡張にとどめる方針を、すでに取っています（[BE-0111](../BE-0111-ai-sdk-optional-dependency/BE-0111-ai-sdk-optional-dependency-ja.md)）。基本インストールへネイティブ拡張を加えると、`pip install bajutsu`のたびに、クロスプラットフォームのwheelビルドが必要になります。[maturin](https://github.com/PyO3/maturin)のようなツールが、そのビルドを担います。上記のiOS・Androidのビルドは、bajutsu自身のリリースパイプラインの中だけで走ります。このビルドは、インストールのたびに走ります。Pythonの実装は、すでに適合スイートがRustコアを照合する、検証済みの基準です。本項目の動機は、Python側を変える理由になりません。
 - **同じRustコアを、BajutsuKitとBajutsuAndroidのアプリ組み込みコレクタ（`BajutsuNet`、`BajutsuZOrder`、クリップボードのレシーバ）にも広げる案。** 採用しません。これらのコンポーネントのプラットフォームフック機構は、収集先へPOSTするJSONペイロードの形という薄い契約以外に、共有できるロジックを持ちません。片方は`URLProtocol`のswizzlingで、もう片方はOkHttpの`Interceptor`です。片方はループバックのHTTPサーバで、もう片方は`AccessibilityNodeInfo`のextra-dataです。ここに共有Rustコアを持ち込んでも、置き換わるのはその薄い契約だけです。双方で、ゼロからのプラットフォーム固有実装が引き続き必要になります。`BajutsuRunner`と`BajutsuAndroidUIAutomatorServer`はbajutsu自身のテスト基盤として動きます。これらのライブラリは、テスト対象アプリの中に同梱されます。[BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool-ja.md)は、そこに置く`IdentifierTool`を、依存を持たない最小フットプリントの設計に、すでにコミットしています。同梱したRustの静的ライブラリは、その設計と噛み合いません。
 - **1つの仕様言語からSwiftとKotlinの同等なソースを生成する案。両プラットフォームがリンクする1つのネイティブライブラリをコンパイルする代わりに。** 採用しません。独立にコンパイルされた2つの生成コードは、言語ごとのコード生成バックエンドがそれぞれ固有のバグを抱えれば、それでも食い違いえます。これは、本項目がなくそうとしている失敗のパターンそのものです。このリポジトリには、この水準のコード生成バックエンドの前例がありません。一方UniFFIは、Rustのコアを1つ用意し、プラットフォームごとにホスト言語のバインディングを生成する形のために存在するツールです。しかも、保守が続いています。
@@ -256,7 +256,7 @@ BE-0409とBE-0410が実装されたあとは、同じ一式を3回目として�
   `cargo build`成果物を統合した、実質3系統のプラットフォームスライス）バイナリターゲットを生成します。
   このバイナリターゲットを追加する前に、リポジトリのルートにある`Package.swift`が1つのターゲットグラフ
   しか持たないことにより、`BajutsuKit`プロダクトだけに依存するアプリもこのターゲットを解決してしまうか
-  どうかを確認し、確認できたなら、そのコストを受け入れるか、BE-0405が`IdentifierTool`を
+  どうかを確認し、確認できたなら、そのコストを受け入れるか、[BE-0405](../BE-0405-android-identifiertool/BE-0405-android-identifiertool-ja.md)が`IdentifierTool`を
   `BajutsuAndroid`から切り離しているのと同じように、`BajutsuRunner`へ独自のマニフェストを持たせて
   切り離すかを決めます。
 - [ ] `cargo-ndk`と`uniffi-bindgen`を`BajutsuAndroidUIAutomatorServer`のGradleビルドに組み込みます。
@@ -267,14 +267,14 @@ BE-0409とBE-0410が実装されたあとは、同じ一式を3回目として�
   [日本語版](../../docs/reference/scenario/selectors.md)）を更新し、`find_all`・`resolve_unique`・
   `_collapse_identical_duplicates`が手書きのSwift・Kotlin移植ではなくこのクレートに由来すると述べます。
   「守るべきであり閉じてはならない2つの相違」節はそのまま残します。この2つの相違が説明しているのは
-  `resolvableMatchingIndex`であり、本項目はこれに触れないためです。BE-0409・BE-0410の「Swift／Kotlin
-  へ移植する」手順を、コンパイル済みバインディングを呼ぶ形に更新します。BE-0410の派生ラベル移植は、
+  `resolvableMatchingIndex`であり、本項目はこれに触れないためです。[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)の「Swift／Kotlin
+  へ移植する」手順を、コンパイル済みバインディングを呼ぶ形に更新します。[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)の派生ラベル移植は、
   `_derived_label`が共有コアより手前で正規化を行うため、独立したステップとして残します。あわせて、
-  iOS側移植を先に行うという順序付けを、BE-0409の詳細設計と、BE-0410の実装順序・「順序ステータス」の
-  両方から取り除きます。BE-0409の「順序ステータス」はBE-0408ではなく本項目を指すよう、BE-0410の
-  「順序ステータス」はBE-0409ではなく本項目を指すよう、それぞれ付け替えます。どちらも、互いの完了順
+  iOS側移植を先に行うという順序付けを、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)の詳細設計と、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)の実装順序・「順序ステータス」の
+  両方から取り除きます。[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)の「順序ステータス」は[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)ではなく本項目を指すよう、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)の
+  「順序ステータス」は[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)ではなく本項目を指すよう、それぞれ付け替えます。どちらも、互いの完了順
   ではなく本項目のクレートに依存するためです。
-- [ ] `roadmap-id`ワークフローがmain上で本項目のIDを割り当てたら、BE-0408・BE-0409・BE-0410へ相互の
+- [ ] `roadmap-id`ワークフローがmain上で本項目のIDを割り当てたら、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)・[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)へ相互の
   「関連」リンクを反映します。
 
 ## 参考

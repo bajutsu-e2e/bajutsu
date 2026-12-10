@@ -128,7 +128,7 @@ symbol in today's `config.py` falls into exactly one of them.
    site outside the new package is touched.
 
 6. **Update [`docs/architecture.md`](../../docs/internals/architecture.md)** (and the Japanese mirror) where
-   the module list names `config.py`. The BE-0113 norm requires that document to stay in step with
+   the module list names `config.py`. The [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) norm requires that document to stay in step with
    the code it describes.
 
 ## Alternatives considered

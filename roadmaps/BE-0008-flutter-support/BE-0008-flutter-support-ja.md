@@ -96,7 +96,7 @@ Flutter は UI を、子ビューのない 1 つのネイティブビュー（An
 ### スコープ外
 
 - **Dart VM Service の semantics ブリッジ。** 作りません（*検討した代替案* を参照）。救おうとするアプリを実際には救えず、その前提がエンドツーエンド（E2E）の用途と両立しないためです。
-- **WebView / 埋め込み Web ハイブリッド。** [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md) の領分で、こちらは**実装済み**です（`bajutsu/webview.py` と BajutsuKit のブリッジ）。Android の WebView へ広げるのは BE-0037 の後続作業で、Flutter 自身の描画とは無関係です。この項目には含めません。
+- **WebView / 埋め込み Web ハイブリッド。** [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md) の領分で、こちらは**実装済み**です（`bajutsu/webview.py` と BajutsuKit のブリッジ）。Android の WebView へ広げるのは [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md) の後続作業で、Flutter 自身の描画とは無関係です。この項目には含めません。
 - **Flutter Web（CanvasKit）。** Web 向けの Flutter は canvas へ描き、要素を Document Object Model（DOM）に出さないため、Playwright バックエンドでは解決できません。検索エンジン最適化（SEO）と semantics の DOM オーバーレイは別の問題であり、スコープ外とします。
 - **`identifier` を公開せず、かつ変更もできないアプリ。** *何らかの*ツリーに開発者付与の id が出ていなければ、座標 actuation はセレクタを決定的に解決できず、「曖昧なら即失敗」も守れません。壊れやすいブリッジで無理に救うのではなく、正直にスコープ外とします。
 
@@ -115,7 +115,7 @@ iOS（[XCUITest](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-defaul
 
   `identifier` を付けられず、かつ debug ビルドでなら駆動してよいアプリという具体的な需要が出たときにだけ、見直します。
 - **Flutter 向けの新しい OS レベル actuator（描画ピクセル上の座標 tap）。** 却下します。安定した開発者付与の id が*何らかの*ツリーに出ていなければ、座標 actuation はセレクタを決定的に解決できず、「曖昧なら即失敗」も守れません。OS のアクセシビリティツリーへ橋渡しされた Flutter 自身の semantics ツリーが正しい取得元であり、ネイティブバックエンドはそれをすでに読んでいます。
-- **ネイティブツリーが着地する前にブリッジを作る。** iOS と Android がまだ組み上がっている途中は、上記の展開順のとおり見送りました。両方がその後着地し（BE-0290、BE-0007）、これが今この項目の実機検証を着手可能にしています。
+- **ネイティブツリーが着地する前にブリッジを作る。** iOS と Android がまだ組み上がっている途中は、上記の展開順のとおり見送りました。両方がその後着地し（[BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend-ja.md)、[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）、これが今この項目の実機検証を着手可能にしています。
 
 ## 進捗
 

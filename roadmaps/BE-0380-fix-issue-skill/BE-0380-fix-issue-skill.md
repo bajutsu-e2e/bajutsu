@@ -38,7 +38,7 @@ alongside the roadmap and ranks them as candidates for the next task.
 
 Nothing ships a candidate once someone picks it, though. `implement-be` turns a plan into a merged
 fix, but every one of its steps assumes a BE file exists. It reads a `Status` field and claims a
-bot-managed tracking issue (BE-0109). It flips that `Status` to `Implemented` and prefixes the PR
+bot-managed tracking issue ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)). It flips that `Status` to `Implemented` and prefixes the PR
 title with `[BE-NNNN]`. A one-line bug fix has none of that scaffolding.
 
 A session that picks up a plain issue today faces two bad options:
@@ -73,7 +73,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
    an escalated issue does not stay marked as in flight. This valve can trigger at any point through
    the planning stage of step 3, because the true shape of a fix does not always show in the issue
    body alone.
-2. **Ownership through the issue's own assignee field, not a bot-managed tracking issue.** BE-0109
+2. **Ownership through the issue's own assignee field, not a bot-managed tracking issue.** [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)
    never syncs a plain issue, so `fix-issue` checks and claims ownership on the issue directly. It
    runs `gh issue view <N> --json state,assignees` first. It then runs
    `gh issue edit <N> --add-assignee @me` when the issue is open and carries no assignee, or already
@@ -110,14 +110,14 @@ redirects a user who wants to build, not propose, without leaning on a label to 
      frontmatter. That is the same Heavy tier as `implement-be`, since both ship product code.
    - A Codex adapter, `.agent-hosts/codex/skills/fix-issue/SKILL.md`, keeps the host parity that
      every existing skill has today ([`CLAUDE.md`](../../.apm/AGENTS.md)).
-   - BE-0390 later folded the three files into the single source `.apm/skills/fix-issue/SKILL.md`.
+   - [BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management.md) later folded the three files into the single source `.apm/skills/fix-issue/SKILL.md`.
 6. **Documentation and hand-off wiring.**
    - [`docs/ai-development.md`](../../docs/contributing/README.md) (and its `docs/ja/` mirror) gains a
      `fix-issue` → `opus` (Heavy) line in the per-skill model list. The line sits next to the entry
      for `propose-and-build`, for the same reason. The page also gains a short note beside "Authoring
      and shipping roadmap items: the three skills". The note points at `fix-issue` as the sibling
      path for work that never receives a BE id.
-   - The bullet "Who opens the PR depends on the work (BE-0230)" in [`CLAUDE.md`](../../AGENTS.md)
+   - The bullet "Who opens the PR depends on the work ([BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md))" in [`CLAUDE.md`](../../AGENTS.md)
      names `fix-issue` alongside `implement-be` under "Implementation work." A `fix-issue` PR is the
      same self-contained, gate-green change. That bullet already auto-opens such a PR as a Draft and
      drives it with the paced follow-up loop.
@@ -130,7 +130,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
 - **A new `quick-fix` label, applied once a maintainer judges an issue small enough to skip a BE
   item.** Rejected.
   - The label would need its own maintained taxonomy: who applies it, whether it needs a sync
-    workflow like the `roadmap-tracking` label of BE-0109, and what happens when someone applies it
+    workflow like the `roadmap-tracking` label of [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md), and what happens when someone applies it
     to the wrong issue.
   - The skill can already draw this distinction by reading the issue itself.
   - A static label fixed at filing time cannot see a fix turn out to need a design call

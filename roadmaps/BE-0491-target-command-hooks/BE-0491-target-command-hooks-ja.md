@@ -253,8 +253,8 @@ Bajutsu は、`${secrets.*}` の値と `mask: true` のエントリの出力値�
 | AWS Device Farm のようなデバイスクラウドの batch で始める | batch が `bajutsu run` を実行する、デバイスクラウドのホスト |
 
 フックが呼ぶ投入用の API や、フックが置くファイルは、そのマシンから届く必要があります。アプリではなく
-特定のデプロイ環境に属する準備は、これまでどおりの場所に置きます。BE-0432 の Device Farm の
-`pre_test_commands` と、BE-0435 の batch のライフサイクルのフックです。
+特定のデプロイ環境に属する準備は、これまでどおりの場所に置きます。[BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook-ja.md) の Device Farm の
+`pre_test_commands` と、[BE-0435](../BE-0435-devicefarm-batch-lifecycle-hook/BE-0435-devicefarm-batch-lifecycle-hook-ja.md) の batch のライフサイクルのフックです。
 
 Bajutsu のコマンドごとに、実行するリストは次のとおりです。
 
@@ -340,7 +340,7 @@ hooks:
 
 ## 検討した代替案
 
-- **シナリオの中の `shell` ステップ**：BE-0036 と同じ理由で採りません。任意のコマンドを実行する
+- **シナリオの中の `shell` ステップ**：[BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md) と同じ理由で採りません。任意のコマンドを実行する
   シナリオは、持ち運べず、レビューもできなくなります。本提案はコマンドをターゲットの設定に置き、
   運用者が管理する形にします。
 - **`services.server` を新しいフックと並べて残す**：採りません。サーバーを起動する方法が2つあると、

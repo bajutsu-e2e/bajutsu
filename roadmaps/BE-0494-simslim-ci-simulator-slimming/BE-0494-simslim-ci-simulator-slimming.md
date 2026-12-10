@@ -120,7 +120,7 @@ request wait longer.
 The stability claim stays unproven. Stock run 3 took 168 seconds to boot and 40 minutes to run, six
 times a normal run. After the install, that runner reported 54% free memory against about 80% for
 the other stock runs. The reading came after the slow boot, so it is as much a symptom as a cause.
-The slow run fits the host starvation that BE-0218, BE-0344, and BE-0354 address. Even so,
+The slow run fits the host starvation that [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md), [BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery.md), and [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md) address. Even so,
 one slow run in six cannot separate a slimming effect from a bad runner. The existing recovery
 also carried stock run 3 to a pass.
 

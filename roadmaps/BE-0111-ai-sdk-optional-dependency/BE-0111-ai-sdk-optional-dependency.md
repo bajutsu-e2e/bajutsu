@@ -24,7 +24,7 @@ dependencies, so every install pulls the SDK and its transitive dependencies, wh
 feature is ever used.
 
 This item is the **packaging** counterpart to
-[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md). BE-0101 already split the
+[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md). [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) already split the
 *runtime* into Claude-using and Claude-free paths.
 
 ## Motivation
@@ -49,16 +49,16 @@ The first cost is supply chain. A deterministic install carries an SDK and its t
 dependencies that the `run` / CI gate never exercises. That widens the attack and audit surface for
 no functional gain.
 
-The second cost is a contradiction of the promise the runtime already keeps. BE-0101 made the
+The second cost is a contradiction of the promise the runtime already keeps. [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) made the
 default path Claude-free at runtime. With the SDK still in the base install, the *package* says "AI
 is mandatory" even though the *code* no longer does.
 
-The change is narrow and separable from any interface redesign. BE-0104 (vendor-neutral AI backend)
+The change is narrow and separable from any interface redesign. [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) (vendor-neutral AI backend)
 abstracts *which model family* the AI paths speak to. This item only moves *where the SDK is
 declared*. The base package becomes AI-free, and the AI authoring and investigation features
 declare their SDK dependency explicitly through the `ai` extra.
 
-The two items compose: once BE-0104 lands, `anthropic` is one adapter's dependency rather than the
+The two items compose: once [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) lands, `anthropic` is one adapter's dependency rather than the
 whole package's. Neither blocks the other, and the base-install cleanup is worth doing on its own.
 
 ## Detailed design
@@ -115,7 +115,7 @@ in verifying any of this.
 
 ### Prime-directive compliance
 
-This item reinforces directive #1. The deterministic gate is model-free at runtime (BE-0101), and
+This item reinforces directive #1. The deterministic gate is model-free at runtime ([BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md)), and
 it now becomes SDK-free at the base install too. The item adds no LLM call anywhere. AI stays on
 the Tier-1 authoring and investigation paths, now gated behind an explicit extra. Determinism and
 app-agnostic behavior are untouched, because the change is purely a packaging change.
@@ -125,8 +125,8 @@ app-agnostic behavior are untouched, because the change is purely a packaging ch
 - **Keep `anthropic` in the base set (status quo).** Rejected. It carries an unused SDK and its
   transitive dependencies into every deterministic install. It is also the only optional subsystem
   not behind an extra, which contradicts the project's own extras discipline.
-- **Fold this into BE-0104.** The review that surfaced this item suggested augmenting BE-0104. The
-  item stays separate by choice. BE-0104 redesigns the *provider interface*, a behavior-preserving
+- **Fold this into [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md).** The review that surfaced this item suggested augmenting [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md). The
+  item stays separate by choice. [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) redesigns the *provider interface*, a behavior-preserving
   refactor of every AI call site. This item is a self-contained packaging move. It can land
   independently and deliver the AI-free base install even before the neutral seam exists. The two
   items are linked (`Related`) and compose cleanly.

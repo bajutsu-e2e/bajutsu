@@ -64,7 +64,7 @@ The change is confined to the capability layer and the preflight mapping. The st
    design decision: split far enough that every backend's real support is expressible, no finer.
 2. **Map each step to its token** (`bajutsu/capability_preflight.py`). The single `deviceControl`
    gate becomes a per-step lookup. An unsupported operation is then named individually in the
-   aggregated preflight message that BE-0128 already emits.
+   aggregated preflight message that [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md) already emits.
 3. **Declare support per backend**. idb advertises the full set (behavior byte-for-byte unchanged).
    Fake and the web backend are unchanged, since they declare none. This item adds no new backend
    support. It makes partial support *expressible*, nothing more.
@@ -85,7 +85,7 @@ authored separately in this same batch.
   clipboard, which the emulator supports, so scenarios that would run are refused. This is the
   opposite failure, and it is still dishonest about the backend's real capability.
 - **Try each operation at runtime and downgrade on failure.** Rejected: it violates determinism
-  first (BE-0082's whole point). The run would do partial device work before discovering that the
+  first ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)'s whole point). The run would do partial device work before discovering that the
   step is unsupported.
 
 ## Progress

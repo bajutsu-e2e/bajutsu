@@ -271,7 +271,7 @@ pipeline already drive `run_one` with a substituted lease callable. Four cases f
 - **Apply the same policy to a timeout on the first, non-forced-erase lease of a scenario.** The idea
   is tempting for symmetry. A wedged host is a wedged host, whichever lease met it. Today, the first
   lease's own `device_errors.DeviceError` propagates out of `run_all`. Left out deliberately:
-  - That is the pre-existing behavior of the ordinary lease path. BE-0353 explicitly did not touch
+  - That is the pre-existing behavior of the ordinary lease path. [BE-0353](../BE-0353-xcuitest-adb-crash-retry-device-recovery/BE-0353-xcuitest-adb-crash-retry-device-recovery.md) explicitly did not touch
     it.
   - Changing it would convert an established fail-loudly route into a per-scenario failure for every
     device fault, not only for a timeout.
@@ -324,7 +324,7 @@ pipeline already drive `run_one` with a substituted lease callable. Four cases f
 - [x] Unit 2: split the forced-erase-prep handler of `run_one` so a `device_errors.DeviceTimeout`
       fails the scenario with a named failure and its own progress wording instead of degrading to a
       bare respawn, while every other device fault still degrades. The split covers the escalated
-      replacement-device lease (BE-0354), which reaches the same handler.
+      replacement-device lease ([BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)), which reaches the same handler.
 - [x] Unit 3: latch the run from that branch through `mark_given_up()`, and give the latch a cause
       so a latched scenario reports the timeout rather than formatting an unset budget, which raises
       a `TypeError` out of `run_all` today.
@@ -333,13 +333,13 @@ Log:
 
 - [#1910](https://github.com/bajutsu-e2e/bajutsu/pull/1910): all three units in one change.
   - Added `device_errors.DeviceTimeout` and gave `simctl.DeviceTimeout` that neutral type as a second
-    base. Every handler that BE-0363 audited still matches, unchanged. `bajutsu/common/backend_cli/adb.py`
+    base. Every handler that [BE-0363](../BE-0363-simctl-subprocess-timeout/BE-0363-simctl-subprocess-timeout.md) audited still matches, unchanged. `bajutsu/common/backend_cli/adb.py`
     is untouched. The `is_host_fault` of `recovery` now names the neutral type, as its own docstring
     had promised this item would.
   - Split the forced-erase-prep handler of `run_one`. A timeout leaves the retry loop and fails the
     scenario, through the same `finally` that bills recovery time. The failure names the command and
     deadline that the exception carries, and has its own progress wording. Every other device fault
-    still degrades. The escalated replacement-device lease (BE-0354) is covered by the same branch and
+    still degrades. The escalated replacement-device lease ([BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)) is covered by the same branch and
     pinned by its own test.
   - Gave the run-level latch a cause: `mark_given_up(cause)` and `given_up_cause()` replace the bare
     `given_up()` predicate. That removes the `TypeError` which an unset

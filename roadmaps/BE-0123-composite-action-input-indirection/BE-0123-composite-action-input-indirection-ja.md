@@ -144,5 +144,5 @@ PR のラベル、イベントデータ由来の matrix の値です。その `r
   リテラルか `steps.sim.outputs.udid` しか渡していない
 - GitHub Security Lab, "Keeping your GitHub Actions and workflows secure: Preventing pwn
   requests"：本提案が対処する `${{ ... }}` スクリプトインジェクションパターンの背景資料
-- 関連: BE-0069（実行可能な contributor ガードレール）
+- 関連: [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)（実行可能な contributor ガードレール）
 - 2026-07-02 のコードベース分析レポート（セキュリティ）に由来します。

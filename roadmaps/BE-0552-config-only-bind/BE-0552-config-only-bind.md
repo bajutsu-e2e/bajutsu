@@ -31,7 +31,7 @@ Three terms recur below. A **leg** is one of the three artifacts of a compositio
 
 ## Motivation
 
-A team often knows its config before it has anything else. An operator pins the config for an organization first. A CI job builds the binary later, on its own schedule. Authors push scenarios from their branches. BE-0268 describes the same split of ownership.
+A team often knows its config before it has anything else. An operator pins the config for an organization first. A CI job builds the binary later, on its own schedule. Authors push scenarios from their branches. [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) describes the same split of ownership.
 
 The bind step ignores that order.
 It demands the scenarios and a built binary together with the config.
@@ -149,7 +149,7 @@ The chosen design derives the same effect from what the server holds.
 The error would surface late and far from its cause.
 The job would wait in the queue first.
 A gate before dispatch keeps the error at the request.
-BE-0268 intended the same for an incoherent triple.
+[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) intended the same for an incoherent triple.
 
 **Placeholder artifacts that satisfy the coherence check**
 

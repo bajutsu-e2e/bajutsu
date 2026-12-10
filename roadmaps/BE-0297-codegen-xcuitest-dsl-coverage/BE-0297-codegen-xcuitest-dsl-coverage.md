@@ -101,7 +101,7 @@ The work breaks down MECE into the units below.
 **Log**
 
 - Resolved `forEach` / `if` / `extract` codegen by failing loudly (the second option above): the shared
-  scenario walk (`bajutsu/codegen/common.py`, BE-0083) now raises `CodegenError` at generation time
+  scenario walk (`bajutsu/codegen/common.py`, [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md)) now raises `CodegenError` at generation time
   for these runtime-only constructs, so all three emitters (XCUITest / Playwright / UI Automator)
   refuse them uniformly instead of emitting a silent no-op `// TODO` stub. The `web` context step
   (the third control-flow action) is deliberately left on its pre-existing unsupported-`// TODO` path,

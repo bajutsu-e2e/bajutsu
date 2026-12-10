@@ -31,7 +31,7 @@
 - `bajutsu/drivers/playwright.py` は、ブラウザを `_start_chromium` 経由で起動します。`_start_chromium` は `pw.chromium.launch(...)` を呼びます。
 - `bajutsu/backends.py` の `ensure_web_runtime` は、`chromium` だけをインストールします。
 
-BE-0041 の seam 表は、「headless で**クロスブラウザ**」なアクチュエータを掲げていました。出荷した v1 スライスが届くのは、Chromium（Blink）までです。利用者がエンジンを選べる口は、どこにも開いていません。
+[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) の seam 表は、「headless で**クロスブラウザ**」なアクチュエータを掲げていました。出荷した v1 スライスが届くのは、Chromium（Blink）までです。利用者がエンジンを選べる口は、どこにも開いていません。
 
 ### エンジン固有の不具合こそ E2E が扱うべき対象
 
@@ -163,7 +163,7 @@ AI の役割は、従来どおり助言にとどまります。`triage`（[BE-00
 
 ### 既存項目との関係
 
-* **[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)（web backend）の上に積みます。** ファンアウトには、**[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) の並列レーンを再利用します**。本項目は BE-0054 とは*別物*です。BE-0054 のスコープは、単一エンジン上の rich-end な機能と明記されています。ネイティブネットワーク、video / console エビデンス、エミュレートした multi-touch、並列実行です。エンジン選択やクロスエンジンのマトリクスは扱いません。本項目は、その上にエンジン軸を加えます。
+* **[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)（web backend）の上に積みます。** ファンアウトには、**[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) の並列レーンを再利用します**。本項目は [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) とは*別物*です。[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) のスコープは、単一エンジン上の rich-end な機能と明記されています。ネイティブネットワーク、video / console エビデンス、エミュレートした multi-touch、並列実行です。エンジン選択やクロスエンジンのマトリクスは扱いません。本項目は、その上にエンジン軸を加えます。
 * **[BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage-ja.md)（AI triage）** が、素直に拡張されます。1 つのエンジンだけで見られた失敗は、助言的な原因調査にとって、強く構造化された手がかりになります。それでも判定にはなりません。
 * **[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md)（Playwright codegen）** は、将来、エンジンごとのプロジェクト設定を出力できるかもしれません。本項目の範囲外です。
 

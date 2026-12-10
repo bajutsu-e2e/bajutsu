@@ -59,7 +59,7 @@ The following table lists each concern, how the code handles it today, and the i
 | Live log lines | A Redis bus carries lines between replicas | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) |
 | Database | A bucket-backed deployment must name a shared database | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) |
 
-BE-0167 rested on a premise that no longer holds. In BE-0167, a worker
+[BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md) rested on a premise that no longer holds. In [BE-0167](../BE-0167-control-plane-scale-out/BE-0167-control-plane-scale-out.md), a worker
 posted its result once the job ended, so no log stream crossed replicas. A worker now posts log lines
 while the job runs. Each line reaches the browser over a long-lived event stream. With the default
 in-memory bus, a browser misses the lines a worker posted to another replica.

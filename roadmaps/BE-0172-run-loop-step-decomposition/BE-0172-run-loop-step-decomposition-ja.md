@@ -20,7 +20,7 @@
 
 この項目は、挙動を保存したリファクタリングです。隠れた状態を、素直なデータを受け渡す名前付きヘルパへ引き上げます。すべてのステップの合否を決めるコードが最初から最後まで読み通せるようになり、シミュレータなしで単体テストできるようになります。
 
-この項目は、[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が `run` の CLI コマンドに対して行った分解の、run 経路における兄弟にあたります。BE-0143 が触れなかった2つの関数を対象にします。
+この項目は、[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が `run` の CLI コマンドに対して行った分解の、run 経路における兄弟にあたります。[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が触れなかった2つの関数を対象にします。
 
 ## 動機
 
@@ -55,7 +55,7 @@
 
 - **どちらの関数もそのままにして、コメントに頼る。** [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が `run` について退けたのと同じ理由で退けます。これらの関数には、すでに工程ごとのコメントがあります。`[0]` の箱入りクロージャ状態と多数の自由変数の捕捉は、コメントでは安全に編集できるようにできません。リスクは説明文の不足ではなく、隠れた可変状態にあります。
 
-- **BE-0143 に取り込む。** 退けます。BE-0143 は `cli/commands/run.py` の `run` 関数に限定され、すでに出荷済みです（[#624](https://github.com/bajutsu-e2e/bajutsu/pull/624)）。こちらの関数は別のファイルにあります。別項目として追跡するほうが、各 PR を小さく保ち、回帰テストの網の焦点も絞れます。
+- **[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) に取り込む。** 退けます。[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) は `cli/commands/run.py` の `run` 関数に限定され、すでに出荷済みです（[#624](https://github.com/bajutsu-e2e/bajutsu/pull/624)）。こちらの関数は別のファイルにあります。別項目として追跡するほうが、各 PR を小さく保ち、回帰テストの網の焦点も絞れます。
 
 - **ステップループを再設計する（明示的な状態機械やイテレータプロトコルなど）。** スコープ外として退けます。そのような再設計は、決定的なゲート上の挙動に影響し、まさにこの項目が避けるものです。この項目は、現在の設計を読めるようにするだけにとどめます。再設計が必要になるなら、固有のリスクを負う別の提案にします。
 

@@ -17,7 +17,7 @@
 ## Introduction
 
 Replace the XCUITest runner's per-element, per-attribute element query with a single
-snapshot walk, cutting `GET /elements` from hundreds of XCUITest round-trips to one. BE-0019's
+snapshot walk, cutting `GET /elements` from hundreds of XCUITest round-trips to one. [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s
 addressing guarantees stay intact: Python resolves the unique element, the runner acts on exactly
 that element, ambiguity fails immediately, and staleness fails loudly.
 
@@ -35,7 +35,7 @@ for one screen. Materializing an `XCUIElement` per node via `allElementsBoundByI
 top of that.
 
 This item follows on from [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)
-and does not re-litigate it. BE-0019 established the snapshot-handle addressing: `SnapshotStore` mints a
+and does not re-litigate it. [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) established the snapshot-handle addressing: `SnapshotStore` mints a
 per-snapshot handle for each element, Python resolves the unique element from the `/elements` JSON, and
 the runner acts on the exact element that handle maps to. That design optimized for **correctness**, not
 query latency. This item narrows the design: it makes the query cheap without weakening any of those
@@ -70,7 +70,7 @@ resolve → handle flow are all **unchanged**. `ElementSnapshot.backingElement` 
    not a re-walk of all 84 — and then **verifies the re-derived element's attributes
    (`identifier` / `label` / `traits` / `frame`) match those recorded at snapshot time**. On a mismatch
    it returns `stale`; the driver raises the same error a vanished element raises today. This upgrades
-   stale detection from BE-0019's generation-only scheme (which catches an old-snapshot handle but not a
+   stale detection from [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s generation-only scheme (which catches an old-snapshot handle but not a
    same-generation UI change) to an attribute match, preserving "never silently act on whatever now
    matches." A pure index path without the attribute check would risk tapping a different element after a
    sibling-order change, so the verification is what keeps the path deterministic-safe. ([BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)
@@ -88,7 +88,7 @@ resolve → handle flow are all **unchanged**. `ElementSnapshot.backingElement` 
    and the on-device path proves the speed.
 
 **Acceptance criteria.** A typical screen's `GET /elements` completes within the target (proposed:
-1–2 seconds on the measured environment) with no regression to BE-0019's guarantees: Python-side
+1–2 seconds on the measured environment) with no regression to [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s guarantees: Python-side
 resolution, actuation of exactly the resolved element via its handle, ambiguous selectors failing
 immediately, and stale handles failing explicitly.
 
@@ -99,7 +99,7 @@ immediately, and stale handles failing explicitly.
   `XCAXClient_iOS` accessibility client WebDriverAgent uses) fetch the whole attribute tree in one
   accessibility query, often another order of magnitude faster than the public call. Rejected as the primary path:
   private symbols are fragile across Xcode versions and pull against the thin-dependency stance
-  (DESIGN §4) — the same reason BE-0019 deferred vendoring WebDriverAgent. It stays a deferred fallback,
+  (DESIGN §4) — the same reason [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) deferred vendoring WebDriverAgent. It stays a deferred fallback,
   reconsidered only if the public `app.snapshot()` walk misses the target.
 - **Narrow the walk (depth / type / `hittable`-only filters).** Dropping any element a selector could
   match breaks determinism (directive 2: an ambiguous selector must fail, and a match is never missed).
@@ -107,8 +107,8 @@ immediately, and stale handles failing explicitly.
   the filters stay rejected unless proven safe, rather than serving as a performance lever.
 - **Identifier alone as the handle backing.** An accessibility `identifier` need not be unique, so
   re-resolving by it on the runner reintroduces the very ambiguity selection removed — already rejected
-  by BE-0019. Position path + attribute verification is the unique-safe form.
-- **Fold into BE-0019.** BE-0019's Detailed design is MECE around correctness and capabilities and its
+  by [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md). Position path + attribute verification is the unique-safe form.
+- **Fold into [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md).** [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s Detailed design is MECE around correctness and capabilities and its
   close-out is on-device validation; query performance is a separable, measurable concern with its own
   acceptance number and its own design alternatives. Landing the work as a Related follow-on keeps both items'
   breakdowns clean, matching how the roadmap tracks performance follow-ons as their own items.

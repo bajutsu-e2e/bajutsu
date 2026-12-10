@@ -21,7 +21,7 @@ A Bajutsu scenario can declare two or more
 ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)).
 Such a scenario cannot reuse steps today. The loader refuses every `use:` step, which calls a
 reusable component, and every `group:` step, which names a folded section of the report. Both
-refusals were a deliberate fail-closed choice: BE-0428 left open how a target should reach the steps
+refusals were a deliberate fail-closed choice: [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) left open how a target should reach the steps
 that an expansion produces.
 
 This item answers that open question and lifts both refusals. A target reaches an expanded step in
@@ -44,7 +44,7 @@ steps:
 ```
 
 Expansion stays a load-time macro. `bajutsu run` still sees the flat per-step `target:` form that
-BE-0428 validates, so the runner, the report, and the Command Line Interface (CLI) need no change.
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) validates, so the runner, the report, and the Command Line Interface (CLI) need no change.
 
 ## Motivation
 
@@ -55,7 +55,7 @@ own steps, so expansion would drop any modifier on it without a word. The `Step`
 every modifier on a `use:` step, `target` included
 ([`step.py`](../../bajutsu/common/scenario/models/steps/step.py)). A `group:` step accepts a
 `target`, but expansion drops that value all the same. Faced with a required field that one step
-cannot hold and another loses without notice, BE-0428 refused both steps outright
+cannot hold and another loses without notice, [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) refused both steps outright
 ([`_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)). The three later items
 on the same surface left the refusal in place:
 
@@ -77,7 +77,7 @@ single-target scenario. An author who adds a second target to an existing scenar
 every component the scenario calls. The copies then drift apart over time.
 
 The refusal also buys less safety than it seems to. `expand_components` already re-runs the full
-target check on its own output, since BE-0428 added that pass to catch a component whose steps omit
+target check on its own output, since [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) added that pass to catch a component whose steps omit
 `target`. The load-time refusal thus guards a question, not a hazard: which target an expanded
 step should receive. Once this item defines that answer, the existing post-expansion check enforces
 the target rule on every expanded step, the same way it does for a hand-written one. One gap
@@ -172,7 +172,7 @@ branch. This item thus makes `expand()` recurse into each body it can hold:
 - **`web:` / `app:` blocks.** A `use:` step expands there too. The `use:` step and every step it
   produces must omit `target`, since the block already fixed the device.
 - **A `group:` reached inside any of these bodies.** Expansion raises a load-time error. The
-  nesting rule of BE-0439 already forbids a `group:` there, and this error extends that rule to a
+  nesting rule of [BE-0439](../BE-0439-step-groups-report-folding/BE-0439-step-groups-report-folding.md) already forbids a `group:` there, and this error extends that rule to a
   `group:` a component carries in.
 
 The recursion also fixes each case where the same `use:` step aborts a run today:

@@ -27,7 +27,7 @@ and a unit test can exercise it without a Simulator.
 
 The item is the run-path sibling of the decomposition that
 [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) did for the
-`run` CLI command. It targets the two functions that BE-0143 did not touch.
+`run` CLI command. It targets the two functions that [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) did not touch.
 
 ## Motivation
 
@@ -107,7 +107,7 @@ Each unit lands independently in its own small PR, and each keeps the suite gree
   state and the broad free-variable capture safe to edit. The risk lives in the hidden mutable
   state, not in missing prose.
 
-- **Fold this into BE-0143.** Rejected. BE-0143 is scoped to the `run` function in
+- **Fold this into [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md).** Rejected. [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) is scoped to the `run` function in
   `cli/commands/run.py` and has shipped ([#624](https://github.com/bajutsu-e2e/bajutsu/pull/624)).
   The functions here live in different files. Tracking them separately keeps each PR small and its
   regression net focused.

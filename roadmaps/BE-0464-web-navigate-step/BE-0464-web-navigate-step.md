@@ -84,7 +84,7 @@ The step stays inside the prime directives. It contains no fixed pause, and the 
 
 The driver method is named `goto` because `BackendLifecycle.navigate()` already means "open `baseUrl`" and takes no argument (`bajutsu/common/drivers/base/backend_lifecycle.py:25`). A second `navigate` with a different meaning on one driver would confuse readers.
 
-`navigate` resolves no selector, so on a device group it would land on whichever member is in front. For that reason, it joins `back` in the no-selector set (BE-0447).
+`navigate` resolves no selector, so on a device group it would land on whichever member is in front. For that reason, it joins `back` in the no-selector set ([BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md)).
 
 ### Codegen, authoring, and documentation surfaces
 

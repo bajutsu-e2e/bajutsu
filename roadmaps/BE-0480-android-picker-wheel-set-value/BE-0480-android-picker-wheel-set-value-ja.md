@@ -41,7 +41,7 @@ spinner モードの `DatePicker` と `TimePicker` は各項目を2つか3つの
 しかし、Android のシナリオで今使えるステップには、wheel を指定の値に合わせるものがありません。
 `docs/platform-parity.md` のパリティ表は、Android の `pickerWheel` を未対応（gap）としています。
 `setPickerValue` を使うシナリオは、adb backend ではデバイス操作の前の preflight で拒否されます。
-ほかのステップで代用できない理由は、BE-0356 が iOS について述べたものと同じです。`swipe`、`drag`、`scroll`
+ほかのステップで代用できない理由は、[BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust-ja.md) が iOS について述べたものと同じです。`swipe`、`drag`、`scroll`
 は座標で指定するドラッグです。wheel を目的の値の方向へ回せますが、その値で止まる保証はありません。
 隣の行への `tap` は wheel を1行だけ動かすので、行の数だけジェスチャーと待機を繰り返すことになります。
 しかもその `tap` は、常駐サーバーの `/act` エンドポイントが置き換えるために作られた座標経由の操作です。
@@ -67,7 +67,7 @@ spinner モードの `DatePicker` と `TimePicker`、および `AndroidView` で
 Compose の画面です。Compose 自身が描画する wheel は対象外とします。Compose には標準の wheel がなく、
 アプリごとに自作した wheel はアクセシビリティ上の構造がそれぞれ異なります。それらに対応するにはアプリごとの規約が必要になり、
 プライムディレクティブ3がそうした規約をドライバーに持ち込むことを認めません。シナリオのスキーマ、`Step` モデル、
-実行時のハンドラー、BE-0356 が追加した `FakeDriver` は変更しません。本項目が変更するのは、adb backend、
+実行時のハンドラー、[BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust-ja.md) が追加した `FakeDriver` は変更しません。本項目が変更するのは、adb backend、
 常駐サーバー、Android の showcase アプリ、それらを説明する文書です。
 
 **trait の対応づけ。** `bajutsu/common/drivers/adb/_functions.py` の `_traits` は、ノードの最初の trait
@@ -75,11 +75,11 @@ Compose の画面です。Compose 自身が描画する wheel は対象外とし
 `_traits` に規則を1つ加え、クラスが `android.widget.NumberPicker` のノードには `pickerWheel` も付けます。
 この token は `bajutsu/common/drivers/base/trait.py` の新しい `Trait.PICKER_WHEEL` として定義します。
 共通の名前の定義が1か所になり、各 backend の対応づけも conformance suite による検証も、そこを参照できます。
-`Trait.SECURE_TEXT_FIELD` が先例です（BE-0331）。
+`Trait.SECURE_TEXT_FIELD` が先例です（[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）。
 クラス由来の `numberPicker` は残すので、既存のセレクターはそのまま解決します。共通の token により、
 シナリオは両プラットフォームで同じセレクターを使って wheel を指定できます。spinner モードの `DatePicker`
 は、子の `NumberPicker` を含むコンテナとしてダンプに現れます。`within` は枠の包含関係で範囲を絞り、
-`traits` と `index` がその中から wheel を1つ選びます。これは BE-0356 が iOS ですでに使っている指定方法です。
+`traits` と `index` がその中から wheel を1つ選びます。これは [BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust-ja.md) が iOS ですでに使っている指定方法です。
 wheel の並び順は iOS と同じくロケールに従い、`en_US` では月、日、年の順です。
 
 **常駐サーバーのエンドポイント。**
@@ -136,7 +136,7 @@ stale ステータスを返します。そこから先は、座標ではなく�
 | `200` | 操作を記録し、返されたツリーを次の読み取りの起点にします。tap に対する `_device_act` と同じ扱いです。 |
 | stale | 再解決して再試行します。`/act` の stale 応答に対して `_device_act` がすでに使っている、回数に上限のある再試行と同じです。試行回数を使い切った場合と、解決した要素に送れる識別情報の記録がない場合と、序数を数えた読み取りより後まで要素が残っていた場合は、フォールバックできる座標経路がないため、セレクターを示して `ElementNotFound` を送出します。 |
 | not-a-picker-wheel | セレクターを示し、要素が `NumberPicker` ではないことを述べて `ElementNotFound` を送出します。 |
-| picker-value-absent | 現れなかった値を示して `ElementNotFound` を送出します。BE-0356 も iOS で同じ場合をこう扱います。 |
+| picker-value-absent | 現れなかった値を示して `ElementNotFound` を送出します。[BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust-ja.md) も iOS で同じ場合をこう扱います。 |
 | picker-walk-exhausted | 値が現れる前に、走査が行数の上限か期限に達したことを述べて `ElementNotFound` を送出します。存在しない値の場合とは別のメッセージにするので、調整が必要な予算が「行がない」と読まれることはありません。 |
 | 古いサーバーからの `404` | 配備されている常駐サーバーが `/setPickerValue` より古く、再ビルドが必要であることを述べて `UnsupportedAction` を送出します。`/act` がない場合に `AdbActUnsupported` がしているのと同じく、リースの間は `/setPickerValue` の不在だけを専用のフラグで記憶します。`/act` の経路はそのまま tap に使い続けます。 |
 | 送信後に応答が失われた | サーバーが wheel を動かした可能性はあるが、行を確認できなかったことを述べて `ElementNotFound` を送出します。tap の `_device_act` は、この場合に着地したものとして続行します。このステップは続行できません。走査の途中で止まった wheel は、誤った値を示すからです。 |
@@ -172,7 +172,7 @@ Compose 版の画面は、iOS の画面と同じ識別子 `form.school`、`form.
 `form.birthdate.value` を使います。Android のリソース名にはドットを含められないため、Views 版の画面は
 `form_school` のようにアンダースコアの形を使います。各アプリは選ばれた値を `.value` 要素の `content-desc`
 に書き写し、adb backend はそれを `value` として読みます。`picker_wheel.yaml` の各 `id` には、両方の形を並べます（`id: [form.school, form_school]`）。
-BE-0221 以降、Views のレーンで動かすシナリオはすべてこの書き方です。`swiftui` タグは引き続き UIKit と
+[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md) 以降、Views のレーンで動かすシナリオはすべてこの書き方です。`swiftui` タグは引き続き UIKit と
 Flutter の iOS のレーンを除外します。`picker_wheel` は、`demos/showcase/android/Makefile` の
 `E2E_SCENARIOS` と `E2E_VIEWS_SCENARIOS` に加えます。この2つは、`android-e2e.yml` の smoke ジョブが実行する
 シナリオの一覧です。ファイル冒頭のコメントからも、iOS 専用という記述を外します。SwiftUI 版専用という記述は、引き続き `swiftui` タグを除外する iOS のレーンに範囲を絞って残します。iOS のシナリオの月の値 `"May"` は、iOS の wheel が `en_US` で表示する行の名前です。
@@ -222,7 +222,7 @@ Flutter の iOS のレーンを除外します。`picker_wheel` は、`demos/sho
 | ホストから隣の行を tap する | 選択中の行の上か下の行に既存の `tap` を送り、値が一致するまで1行ずつ繰り返します。サーバーの変更は要りません。 | 1行ごとにジェスチャーの往復とアニメーションの待機がかかり、もっとも遅い案です。どの tap も座標経由で着地するので、常駐サーバーの `/act` が置き換えるために作られた経路に戻ってしまいます。 |
 | 向きの手がかりを使わず、常に両方向へ走査する | 値に関係なく、端まで順方向に走査してから逆方向に走査します。サーバーの論理がもっとも単純です。 | spinner の `DatePicker` の年の wheel は、デフォルトで約200行あります。前の年を設定すると、最後の年まで順方向に進んでから戻ることになり、1分を超えることがあります。向きの手がかりにより、折り返さない数値の wheel は最短の向きに走査します。2方向の走査は、文字列の行のためのフォールバックとして残します。 |
 | Compose が描画する wheel も対象にする | Compose の wheel が従うべきアクセシビリティの規約を定め、その規約に従う wheel を操作します。 | Compose には標準の wheel がないので、規約は Bajutsu が独自に作り、アプリに採用してもらうものになります。それは独自の得失を持つ別の設計で、`NumberPicker` の不足を埋めるより大きな作業です。 |
-| Android 用に別のステップ名を設ける | `setNumberPickerValue` を追加し、`setPickerValue` は iOS 専用のままにします。 | 「wheel を名前の付いた行まで動かす」という意図は、両プラットフォームで同じです。名前を分けても表現力は増えず、共通のシナリオが分断されるだけです。BE-0356 が「異なる部品には異なるステップ名を」と判断したのも、同じ考え方によります。 |
+| Android 用に別のステップ名を設ける | `setNumberPickerValue` を追加し、`setPickerValue` は iOS 専用のままにします。 | 「wheel を名前の付いた行まで動かす」という意図は、両プラットフォームで同じです。名前を分けても表現力は増えず、共通のシナリオが分断されるだけです。[BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust-ja.md) が「異なる部品には異なるステップ名を」と判断したのも、同じ考え方によります。 |
 
 ## 進捗
 

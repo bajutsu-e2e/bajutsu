@@ -98,7 +98,7 @@ Mac のループバックを共有しているからです。
    観測を意味し、それを持つのは Playwright だけだからです。ユニット 1 と 2 が完了すれば、adb にも同じ
    理屈が当てはまります。したがって `AdbDriver.CAPABILITIES`（`bajutsu/drivers/adb.py:542-554`）にも、
    `KIND_CAPABILITY` / `resolve_evidence_providers`（`bajutsu/backends.py:339-409`）にも、変更は要りません。
-   後者は BE-0020 の同一プラットフォーム内フォールバックで、Android には委譲先となる兄弟アクチュエータが
+   後者は [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) の同一プラットフォーム内フォールバックで、Android には委譲先となる兄弟アクチュエータが
    ないため、ここでは関係しません。このユニットは実装ではなく検証です。理由をここに記録しておくことで、
    将来の読み手が、`AdbDriver` を「`network` にネイティブ対応している」と誤って宣言する方向へ「修正」
    しないようにします。
@@ -112,7 +112,7 @@ Mac のループバックを共有しているからです。
 
 5. **ショーケースへの反映。** ショーケースの Android アプリに `BajutsuNet` の interceptor を組み込みます
    （クリップボード receiver の前例と同様、デバッグビルドに限ります）。そして Android の e2e シナリオを
-   `request` アサーションで拡張し、この機能に動作確認済みの実例を持たせます。BE-0233 では、
+   `request` アサーションで拡張し、この機能に動作確認済みの実例を持たせます。[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md) では、
    `device_android.yaml` のクリップボードの読み戻しが同じ役割を果たしています。
 
 ### 対応範囲の限界
@@ -134,11 +134,11 @@ Mac のループバックを共有しているからです。
   `10.0.2.2` はエミュレータ専用の慣習であり、実機には対応するものがありません。これでは対象の種類に
   よって通信経路が分岐してしまいます。また、`adb reverse` がすでに一様に果たしている役割を重複させる
   ことになります。常駐 UI Automator サーバー向けには、`forward_cmd` がすでにその役割を果たしています
-  （BE-0245）。
+  （[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)）。
 - **`mocks`（決定的なスタブ応答）を本項目に含め、iOS の `BajutsuMocks` と一気に機能を揃える案。**
   後続の項目へ切り出しました。スタブ応答を返すには、interceptor が通信を観測するだけでなく置き換える
   必要があり、これは設計として質の異なる部分です。含めると、観測側の変更に対して本項目のレビュー範囲を
-  広げるだけで、得るものがありません。BE-0003 自身も、その後の強化（BE-0115、BE-0130）を一度に
+  広げるだけで、得るものがありません。[BE-0003](../BE-0003-m3-codegen-traces-network-ci/BE-0003-m3-codegen-traces-network-ci-ja.md) 自身も、その後の強化（[BE-0115](../BE-0115-inprocess-collector-auth/BE-0115-inprocess-collector-auth-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)）を一度に
   まとめず、別々の後続項目として出荷しています。
 
 ## 進捗

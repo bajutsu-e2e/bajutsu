@@ -24,7 +24,7 @@
   set/get/clear-primary-clip` を土台にしています）
 
 バックエンドは、`DC_SET_LOCATION` と `DC_CLIPBOARD` の両方を capability として宣言しています。そのため、
-操作ごとの preflight（BE-0212）は、クリップボードのステップとクリップボードの読み戻し assertion を
+操作ごとの preflight（[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)）は、クリップボードのステップとクリップボードの読み戻し assertion を
 受け入れます。
 
 クリップボードの側は、実機で動きません。google_apis API 34 のエミュレータイメージでは、`cmd clipboard
@@ -40,7 +40,7 @@ set/get-primary-clip` が `No shell command implementation` を返します。`c
 ## 動機
 
 バックエンドが宣言していながら実現できない capability は、宣言していない capability よりたちが悪いものです。
-preflight（BE-0212）は、未対応のステップを使うシナリオを、実行の前に速く明確な理由で失敗させるために存在
+preflight（[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)）は、未対応のステップを使うシナリオを、実行の前に速く明確な理由で失敗させるために存在
 します。そうでなければ、シナリオは実行の奥深くで、満たしようのない assertion に当たって失敗します。adb の
 `DC_CLIPBOARD` は、この約束を裏切ります。
 
@@ -48,12 +48,12 @@ preflight（BE-0212）は、未対応のステップを使うシナリオを、�
 `clipboard was ''` という assertion で失敗します。これは、バックエンドの制約ではなく、アプリの不具合のように
 見えてしまいます。
 
-このギャップが見えていなかったのは、BE-0211 のクリップボード往復が、注入した **fake の `run`** に対してしか
+このギャップが見えていなかったのは、[BE-0211](../BE-0211-android-device-control/BE-0211-android-device-control-ja.md) のクリップボード往復が、注入した **fake の `run`** に対してしか
 実行されていなかったためです。`test_android_device_control.py` の `fake_run` は、文字列を dict に格納して返し、
 デバイスには触れません。fake は、コマンドの**ビルダ**と委譲の配線を証明します。デバイスがそのコマンドを実際に
 受け付けることは、証明しません。
 
-このギャップは、BE-0208 のデバイス制御レーンのスライスを出荷する過程で、実機上で見つかりました
+このギャップは、[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) のデバイス制御レーンのスライスを出荷する過程で、実機上で見つかりました
 （[PR #934](https://github.com/bajutsu-e2e/bajutsu/pull/934)）。この PR は、クリップボードの側を落とし、
 `setLocation` だけを出荷しています。
 
@@ -90,7 +90,7 @@ preflight（BE-0212）は、未対応のステップを使うシナリオを、�
      バックストップです。idb は capability を保ちます。
 
    判断は本項目に記録します。capability の面が変わる場合は、`DESIGN.md` と `docs/architecture.md` にも記録
-   します（BE-0113）。
+   します（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
 
 3. **選んだ方向を実装する。** `bajutsu/adb.py`、`bajutsu/platform_lifecycle.py`、`bajutsu/drivers/adb.py` に
    手を入れます。変更は adb バックエンドの内側にとどめ、バックエンドをまたぐ変更は生じさせません。
@@ -102,8 +102,8 @@ preflight（BE-0212）は、未対応のステップを使うシナリオを、�
    fake ランナーのテストは残しますが、実機の証明の代わりにはしません。
 
 5. **e2e レーンと整合させる。** 動作は、ユニット 2 の結果によって決まります。
-   - ユニット 2 で*修復*した場合は、BE-0208 の `device_android` シナリオを拡張して、クリップボードを書き込み
-     読み戻します。PR #934 が求めていた強い assertion です。復旧したカバレッジを BE-0208 に記録します。
+   - ユニット 2 で*修復*した場合は、[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の `device_android` シナリオを拡張して、クリップボードを書き込み
+     読み戻します。PR #934 が求めていた強い assertion です。復旧したカバレッジを [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) に記録します。
    - *狭めた*場合は、`device_android` を `setLocation` だけのままにします。クリップボードのステップが adb では
      設計上未対応であることを記録します。
 
@@ -111,9 +111,9 @@ preflight（BE-0212）は、未対応のステップを使うシナリオを、�
 
 - **現状のまま（宣言しているが壊れている）にする。** 却下します。preflight の約束に反し、実機ではアプリの
   不具合のように見えます。capability モデルの要点は、バックエンドごとに速く正直に失敗することにあります。
-- **BE-0208 のレーン PR の中で直す。** 却下します。BE-0208 は CI の e2e レーンについての項目であり、adb の
+- **[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) のレーン PR の中で直す。** 却下します。[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) は CI の e2e レーンについての項目であり、adb の
   デバイス制御の実装そのものではありません。あそこでドライバに手を入れると、レーンをまたいでしまいます。
-  変更は BE-0211 の面に属するからです。そのため、レーン PR は `setLocation` だけを出荷し、クリップボードは
+  変更は [BE-0211](../BE-0211-android-device-control/BE-0211-android-device-control-ja.md) の面に属するからです。そのため、レーン PR は `setLocation` だけを出荷し、クリップボードは
   本項目に先送りしました。
 - **root 前提の `service call clipboard` によるクリップボード。** ユニット 1 と 2 の候補となる仕組みであって、
   ここでの判断ではありません。生のパーセル呼び出しは、API レベルやエンコーディングをまたぐと脆いものです。
@@ -130,7 +130,7 @@ preflight（BE-0212）は、未対応のステップを使うシナリオを、�
   DESIGN / architecture も）。
 - [x] ユニット 3 — 選んだ方向を adb バックエンドの内側で実装する。
 - [x] ユニット 4 — ギャップを捕まえられたはずの、実機（または preflight での拒否）のカバレッジを追加する。
-- [x] ユニット 5 — 結果に合わせて BE-0208 の `device_android` レーンのシナリオを整合させる。
+- [x] ユニット 5 — 結果に合わせて [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の `device_android` レーンのシナリオを整合させる。
 
 **ログ**
 
@@ -147,7 +147,7 @@ preflight（BE-0212）は、未対応のステップを使うシナリオを、�
   ため per-app の設定差ではなく、アプリ非依存を保ちます。iOS で BajutsuKit が通信捕捉に使うのと同じ
   モデルです。`DC_CLIPBOARD` は adb で宣言し続けます（idb のクリップボードが simctl に乗るのと同じく、
   協調するアプリがあればバックエンドが駆動できます）。capability モデルに関するこの整理は `DESIGN.md`
-  §8 と `docs/architecture.md` / `docs/drivers.md` に記録しました（BE-0113）。
+  §8 と `docs/architecture.md` / `docs/drivers.md` に記録しました（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
 - ユニット 3（PR #949）：再利用可能なライブラリ `BajutsuAndroid/`（`BajutsuKit/` の Android 版）を
   新設し、クリップボードの `BroadcastReceiver` を置きました。`bajutsu/adb.py` が順序付き `am broadcast`
   で駆動し（両方向を base64 で運び、アプリにレシーバがなければ明確に失敗します）、

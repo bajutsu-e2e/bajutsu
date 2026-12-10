@@ -44,7 +44,7 @@ CLI フラグは意図して残します。一度限りの CI 実行、デバッ
 4. **serve Web UI**：削除は不要です。フラグと、erase（`#erasedev`）/ dismiss-alerts（`#nodismiss`）の Replay / Record / Crawl のチェックボックスは、そのまま動きます。[`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py) がフラグを mirror し、[`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) / `serve.js` がコントロールを持ちます。
 
    ターゲット config の既定値は、チェックが入っていないチェックボックスの*下位*に適用されます。`dismissAlerts` を設定したターゲットのバンドルを serve で実行すると、ユーザが何も切り替えなくても、その既定値が効きます。この層が serve を通しても成り立つことを確認します。削除するものはありません。
-5. **ドキュメント**：新しい config フィールド（英語版と `docs/ja/`）と、優先順位の全体を記載します。これらの設定の取得元を説明している箇所があれば、[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) を更新します。AI プロバイダの認証情報の要件（BE-0047 / BE-0053）は変わりません。
+5. **ドキュメント**：新しい config フィールド（英語版と `docs/ja/`）と、優先順位の全体を記載します。これらの設定の取得元を説明している箇所があれば、[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) を更新します。AI プロバイダの認証情報の要件（[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) / [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md)）は変わりません。
 6. **テスト**：新しいフィールドそれぞれの config パースをテストします。`dismissAlerts` の2つの on-disk 形も含めます。各設定について `CLI ＞ シナリオ ＞ ターゲット ＞ 既定` の優先順位を検証するテストも追加します。
 
 ## 検討した代替案
@@ -82,4 +82,4 @@ CLI フラグは意図して残します。一度限りの CI 実行、デバッ
 - config モデル：[`bajutsu/config.py`](../../bajutsu/common/config)（`TargetConfig`、`Defaults`）。
 - フラグと config の前例：[`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)（`_with_headed`、`TargetConfig.headless` に重なります）。この項目が足すのと同じ重ね方です。
 - serve での露出：[`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py)（フラグ mirror）、[`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) / `serve.js`（erase / dismiss-alerts のチェックボックス）。
-- 関連：BE-0134（serve と CLI のフラグ mirror）、BE-0047（AI データ主権 / redaction）、BE-0104 / BE-0053（ベンダー中立の AI プロバイダ）。
+- 関連：[BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md)（serve と CLI のフラグ mirror）、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)（AI データ主権 / redaction）、[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md) / [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md)（ベンダー中立の AI プロバイダ）。

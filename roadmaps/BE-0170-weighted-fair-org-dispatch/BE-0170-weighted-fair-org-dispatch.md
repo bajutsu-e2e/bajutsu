@@ -26,7 +26,7 @@ cap, a **per-user** cap, and a **per-org** cap (`max_concurrent_per_org`, shippe
 
 This proposal turns that rejection into **holding**. It adds per-org pending queues and a dispatcher
 that round-robins across organizations, so the scarce Mac pool stays fair under contention. The work
-is carved out of BE-0016's "growing one node into a pool" effort, where it was the one remaining
+is carved out of [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s "growing one node into a pool" effort, where it was the one remaining
 piece with a machine-checkable contract.
 
 ## Motivation
@@ -36,7 +36,7 @@ the way they would scale stateless web containers. Under pure first-in, first-ou
 organization that submits a burst of jobs takes every free slot and holds it until its runs finish.
 Other organizations wait behind the queue even though they are under their own caps.
 
-The per-org cap (BE-0016) limits how many slots one org can *hold at once*. But a job that hits the
+The per-org cap ([BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)) limits how many slots one org can *hold at once*. But a job that hits the
 cap is **rejected** (429) rather than queued, so the caller must retry. A well-behaved org that
 submits work slightly faster than the pool drains still sees spurious failures.
 
@@ -108,13 +108,13 @@ merges, or coordinate to avoid a conflict.
 Log:
 
 - [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) — implemented all four units. The admission seam had moved since this proposal.
-  `try_register` now lives on the job registry (BE-0198), and `_register_and_dispatch` lives in the
+  `try_register` now lives on the job registry ([BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md)), and `_register_and_dispatch` lives in the
   dispatch operations module.
   - Every job enters its org's queue as `queued` through the registry's submit method.
   - A drain admits jobs while the caps leave room. It picks the org by smooth weighted round-robin.
   - A tie goes to the org whose last turn is oldest.
   - An org whose oldest job a cap blocks sits the round out.
-  - Since BE-0449 the server sees a freed slot in the jobs table and nowhere else. So the drain runs
+  - Since [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) the server sees a freed slot in the jobs table and nowhere else. So the drain runs
     on every submission and on every worker lease poll.
   - A cancel takes a held job out of its queue.
   - The tiers became a per-org `weight` in the `orgs:` block. The server reads the weights once at

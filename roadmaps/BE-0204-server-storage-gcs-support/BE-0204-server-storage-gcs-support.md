@@ -39,7 +39,7 @@ as an alternative. That was a reasonable default for Bajutsu's own recommended s
 (GKE control plane, Cloud SQL, …) has no way to point the server's own storage at GCS, even though
 nothing in the seams that read and write that storage depends on S3 specifically.
 
-BE-0110 already solved the identical problem for a different seam, evidence upload. It promoted
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) already solved the identical problem for a different seam, evidence upload. It promoted
 `ObjectStore` to a top-level, backend-agnostic protocol so that `run` and `serve` could share one
 seam. It also added a `StoreURI` parser and an `object_store_from_uri` factory, which build either
 an `S3ObjectStore` or a working, tested `GCSObjectStore` from one URI, and it wired both to
@@ -48,7 +48,7 @@ an `S3ObjectStore` or a working, tested `GCSObjectStore` from one URI, and it wi
 (`bajutsu/serve/server/scenarios.py`), and `ObjectBaselineStore`
 (`bajutsu/serve/server/baselines.py`). They already depend on the same `ObjectStore` protocol, not
 on `S3ObjectStore` directly. They receive an `S3ObjectStore` every time because the server's own factory
-predates BE-0110's GCS work and never adopted it.
+predates [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s GCS work and never adopted it.
 
 The result is an inconsistency inside one deployment. Evidence can already be uploaded to
 `gs://…`, but the same server is forced onto an S3-compatible bucket for everything else it
@@ -98,13 +98,13 @@ already normalizes a trailing `/`), so a separate `BAJUTSU_S3_PREFIX` env var is
 ### 5. Documentation
 
 `docs/self-hosting.md` (+ Japanese mirror) gains a GCS example for server storage alongside the
-existing S3/R2/MinIO one, mirroring how BE-0110 documented the GCS option for `--evidence-store`.
+existing S3/R2/MinIO one, mirroring how [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) documented the GCS option for `--evidence-store`.
 
 ## Alternatives considered
 
 ### A. Default server storage to `BAJUTSU_EVIDENCE_STORE` when unset
 
-Rejected. Evidence retention is deliberately per-run-path and often short-lived: BE-0110's whole
+Rejected. Evidence retention is deliberately per-run-path and often short-lived: [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s whole
 point is to let feature-branch evidence auto-expire via a cloud lifecycle rule on its prefix.
 Server storage (scenarios, visual baselines, and the artifacts users browse in the report viewer)
 is long-lived and org-scoped. Defaulting one setting from the other would let a deployment's
@@ -114,12 +114,12 @@ who wants one bucket for both can already point both settings at the same URI ex
 ### B. Add a parallel `BAJUTSU_GCS_BUCKET` / `BAJUTSU_GCS_*` env-var family
 
 Rejected. This duplicates the `BAJUTSU_S3_*` sprawl (bucket/endpoint/region/prefix) for a second
-backend instead of reusing the single-URI form that BE-0110 already proved out for evidence
+backend instead of reusing the single-URI form that [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) already proved out for evidence
 storage. A URI also keeps the two storage settings visually and operationally consistent.
 
 ### C. Leave server storage S3-only; treat GCS support as out of scope
 
-Rejected. None of the seams that consume `ObjectStore` is actually S3-specific, because BE-0110
+Rejected. None of the seams that consume `ObjectStore` is actually S3-specific, because [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)
 already made the abstraction backend-agnostic and shipped a tested `GCSObjectStore`. The only place
 that hard-codes S3 is the small `object_store_from_env` factory. The cost of adding GCS there is
 low relative to the real deployment constraint it removes for self-hosters running on Google

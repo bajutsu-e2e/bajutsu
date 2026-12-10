@@ -55,7 +55,7 @@ Android 側の settle 待ちを、固定ポーリング回数から壁時計（�
 Bajutsu には、この競合への正しい修正がすでにあります。ただし、競合の起こりうる箇所すべてには適用
 されていません。`_evaluate_expect`（`bajutsu/orchestrator/loop.py:69`）は、シナリオ末尾の `expect`
 ブロックを条件待ちとして評価します。ツリーを読み直してブロックのアサーションを再評価する処理を、
-通るか壁時計のデッドラインに達するまで繰り返します。この関数の docstring（BE-0245 で追加されたもの）が
+通るか壁時計のデッドラインに達するまで繰り返します。この関数の docstring（[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) で追加されたもの）が
 理由を述べています。「アクションがツリーへ映す値は、アクションが返った後に一拍遅れて届くことがある」
 からです。
 
@@ -83,16 +83,16 @@ idb の settle の隙間は、`_settle` が採るポーリング戦略の違い�
 値、traits、label を意図的に除外します。これにより、静止した画面上の通常のデータ更新を、実際の
 ジェスチャーがまだ着地している最中の動きと取り違えません。
 
-BE-0245 は、`AdbDriver._settle` 自身のポーリング戦略を、固定回数から8秒の壁時計デッドラインで区切る
-方式へ切り替えました（`bajutsu/drivers/adb.py:230`）。理由は具体的です。BE-0245 自身が導入した常駐
+[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) は、`AdbDriver._settle` 自身のポーリング戦略を、固定回数から8秒の壁時計デッドラインで区切る
+方式へ切り替えました（`bajutsu/drivers/adb.py:230`）。理由は具体的です。[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) 自身が導入した常駐
 チャンネルのような速い読み取りが、settle の待ち時間を切り詰めてしまいます。その結果、まだ動いている
 途中のツリーを settle 済みとして通しかねなかったためです。
 
-`IdbDriver._settle`（`bajutsu/drivers/idb.py:335`〜`336`）は、BE-0245 が Android 側で置き換えた戦略を
+`IdbDriver._settle`（`bajutsu/drivers/idb.py:335`〜`336`）は、[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) が Android 側で置き換えた戦略を
 今も使っています。50ミリ秒間隔で固定3回ポーリングするだけです。実行機がどれだけ負荷が高くても、上限は
 150ミリ秒のままで、Android 側の8秒という猶予のおよそ53分の1にすぎません。
 
-固定回数のポーリングは、BE-0245 が手を入れる前の adb でそうだったのと同じく、idb でも猶予を使い切って
+固定回数のポーリングは、[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) が手を入れる前の adb でそうだったのと同じく、idb でも猶予を使い切って
 しまいます。`_settle` をバックエンドごとに保つという明文化された理由は、片方のバックエンドだけを、すでに
 猶予不足とわかっている戦略のまま残しておくべき理由にはなりません。後述する作業4は、idb に `_settle`
 自身は保ったまま、adb と同じ壁時計方式を採らせます。docstring が求めるバックエンドごとの分離は、
@@ -104,7 +104,7 @@ BE-0245 は、`AdbDriver._settle` 自身のポーリング戦略を、固定回�
 
 ## 詳細設計
 
-以下のどの作業も、新しい仕組みを考案するのではなく、BE-0245 がすでに確立した型を再利用します。壁時計の
+以下のどの作業も、新しい仕組みを考案するのではなく、[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) がすでに確立した型を再利用します。壁時計の
 デッドラインで区切ったポーリングです。ランナー内のあらゆる条件待ちがすでに従っている、同じ待ち時間の
 下限値を尊重します。固定の sleep は使いません。
 
@@ -121,7 +121,7 @@ BE-0245 は、`AdbDriver._settle` 自身のポーリング戦略を、固定回�
    し、1回のスナップショットだけで値を判定させません。
 
    この呼び出し箇所がすでに行っているコンテキストの絞り込みは、そのまま保ちます
-   （`bajutsu/orchestrator/loop.py:246`〜`249`、BE-0250 Unit 2）。ステップ単位の `assert` は per-step の
+   （`bajutsu/orchestrator/loop.py:246`〜`249`、[BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context-ja.md) Unit 2）。ステップ単位の `assert` は per-step の
    スクリーンショットを撮らないため、`ctx` から `visual` と `schema` を除外しています。
    `_evaluate_expect` は `ctx` を引数としてそのまま受け取り、自ら絞り込みはしません。そのため、この作業は
    絞り込み済みの `step_ctx` を共有ヘルパーへ渡します。素の `ctx` を渡すと、`visual` や
@@ -194,7 +194,7 @@ BE-0245 は、`AdbDriver._settle` 自身のポーリング戦略を、固定回�
    `tests/test_driver_conformance_ondevice.py` は実機の iOS Simulator バックエンドだけを駆動し、二重体を
    使いません。二重体を使う回帰テストの置き場所としては、高速ゲート側が自然です。
 
-   作業4の変換にも、BE-0245 が Android 側の対応する変更に追加したのと同じ形の、決定的な検証を与えます
+   作業4の変換にも、[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) が Android 側の対応する変更に追加したのと同じ形の、決定的な検証を与えます
    （`tests/test_adb.py:963`〜`1024`）。`tests/test_idb.py` に `FakeClock` を使ったテストを追加します。
    `IdbDriver._settle` が、古い固定ポーリング回数の上限を超えても、ツリーが動いている間はポーリングを
    続けることを確かめます。固定回数ではなく壁時計のデッドラインで諦めることも確かめます。これにより、
@@ -237,7 +237,7 @@ BE-0245 は、`AdbDriver._settle` 自身のポーリング戦略を、固定回�
 
 - **壁時計デッドラインへ切り替える代わりに、`IdbDriver` の固定ポーリング回数や間隔を増やすこと。**
   採りません。固定の猶予を大きくしても、新しい定数を決めた根拠のマシンよりさらに遅いマシンでは、いずれ
-  尽きてしまいます。BE-0245 は、まさにこの失敗のパターンを、Android 側で、実際に動かしているマシンに
+  尽きてしまいます。[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) は、まさにこの失敗のパターンを、Android 側で、実際に動かしているマシンに
   応じて伸び縮みするデッドラインへ置き換えました。
 
 ## 進捗

@@ -31,7 +31,7 @@ HMAC（keyed-hash message authentication code、鍵付きハッシュによる�
 通信の記録、画面遷移、制御チャネルの通信です。
 [BE-0115](../BE-0115-inprocess-collector-auth/BE-0115-inprocess-collector-auth-ja.md) は、コレクターに
 実行ごとのトークンを導入しました。アプリはそのトークンを `Authorization: Bearer <token>` として送ります。
-BE-0115 は、コレクターがループバックだけで待ち受けることを前提にしていました。ループバック上でトークンを
+[BE-0115](../BE-0115-inprocess-collector-auth/BE-0115-inprocess-collector-auth-ja.md) は、コレクターがループバックだけで待ち受けることを前提にしていました。ループバック上でトークンを
 読めるプロセスは、もともと同じマシンを共有しています。
 
 実機向けのホストチャネルの項目は、この前提を意図して崩します。その実装 PR

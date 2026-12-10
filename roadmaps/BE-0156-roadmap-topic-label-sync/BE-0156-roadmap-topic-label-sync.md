@@ -50,7 +50,7 @@ to help. The labeling has to track edits, not just additions.
 `Implemented` items are out of scope for the relabel side. Once an item has shipped, no open PR
 remains to triage by topic. Further prose edits to a shipped item's file are not the kind of
 routing decision this label exists to surface. This mirrors the open/shipped boundary that
-[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) (BE-0109)
+[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md))
 already draws. That workflow keeps a tracking issue open for `Approved` / `In progress` items and
 closes it once an item ships. It never touches `Implemented` items.
 
@@ -74,7 +74,7 @@ The work is three independent pieces.
    A new `scripts/sync_roadmap_topic_labels.py` is **reconciling, not a diff replay**. Its input is
    the PR's changed-file entries: path, status, and — for a rename — the previous path. It restricts
    them to English item files (the non-`-ja` file per item directory) in the flat
-   `roadmaps/BE-NNNN-<slug>/` tree (BE-0159 retired the per-`Status` folders). It then computes the
+   `roadmaps/BE-NNNN-<slug>/` tree ([BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md) retired the per-`Status` folders). It then computes the
    PR's **desired** `topic:<key>` set. It skips an item whose head `Status` is `Implemented`,
    because a shipped item has no open PR left to triage. No `implemented/` folder exists to key on,
    so the script reads the item's `Status` from the same head content. The cases are:
@@ -171,7 +171,7 @@ stays labeled, even when another item is reclassified away from it.
   (piece 2). This converges regardless of prior label state, at the cost of one extra read
   (`gh pr view --json labels`).
 - **Also label items whose `Status` is `Implemented`.** Rejected; see *Motivation*. A shipped item
-  has no open PR left to triage, so a label has nothing to route. (Before BE-0159 flattened the
+  has no open PR left to triage, so a label has nothing to route. (Before [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md) flattened the
   layout, this exclusion was a path check against `roadmaps/implemented/`. It is now the same
   decision read from the item's `Status`.)
 - **Recompute the previous `Topic` with a full-history checkout (`fetch-depth: 0`) instead of a
@@ -199,7 +199,7 @@ Log:
   found the originally-specified base→head delta was not convergent across pushes (it accumulated
   both labels when a new item was reclassified mid-review); reshaped piece 2 to reconcile a desired
   set against the PR's current `topic:*` labels instead (see *Alternatives considered*).
-- Reworked onto the BE-0159 flat roadmap layout before merge: the item moved to
+- Reworked onto the [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md) flat roadmap layout before merge: the item moved to
   `roadmaps/BE-0156-roadmap-topic-label-sync/`, the workflow's path filter widened to `roadmaps/**`,
   and the shipped-item exclusion moved from an `implemented/` path check to reading each item's
   `Status` (skipping `Implemented`) — since the per-`Status` folders no longer exist.
@@ -216,7 +216,7 @@ Log:
 - `.github/workflows/roadmap-proposal-approvals.yml` —
   precedent for a roadmap-scoped PR workflow with the same no-op-when-out-of-scope shape.
 - [`.github/workflows/roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) —
-  precedent (BE-0109) for the open/`Implemented` boundary this item reuses, and for reading
+  precedent ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)) for the open/`Implemented` boundary this item reuses, and for reading
   metadata via the same parsing utilities.
 - [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) — the
   merge-time workflow considered and rejected as the labeling point (see *Alternatives

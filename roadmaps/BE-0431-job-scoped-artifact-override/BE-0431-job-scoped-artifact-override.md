@@ -63,7 +63,7 @@ window between a caller's bind and its own `run`. The other caller's bind arrive
 run resolves against that bind instead. Neither caller meant to touch the other's job.
 
 **Second problem: a CI bind leaks beyond the CI caller.** The same rebind also writes the org's
-**remembered configuration** (BE-0393 unit 6). A colleague's *next* session inherits that
+**remembered configuration** ([BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md) unit 6). A colleague's *next* session inherits that
 configuration on first use. A build meant for one CI run can therefore become the binary that a human
 web-UI session opens against, with no bind of that member's own in between.
 
@@ -149,7 +149,7 @@ the artifact into serve's content-addressed cache (`local_artifact_dir`).
 
 The confinement that makes the lookup safe is unchanged. The client string is reduced to a basename
 and checked by `valid_scenario_ref` against a trusted listing. No client-controlled value becomes a
-path (BE-0051).
+path ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)).
 
 Two consequences follow. Both are design, not detail.
 
@@ -199,7 +199,7 @@ are safe reading either as "upload it again", so no client behavior changes ther
 #### Independence from the active binding
 
 The references travel as new `Job` fields, independent of `Job.bundle`. `Job.bundle` stays exactly
-what BE-0413 built: the tree that an `Upload` binding resolves to. Nothing here changes
+what [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md) built: the tree that an `Upload` binding resolves to. Nothing here changes
 `state.binding_for`, `bind_upload_config`, or `remember_org_config_source`.
 
 Two jobs that name different artifacts never contend for the same record. Neither does one job that
@@ -247,7 +247,7 @@ A job reaches one of two dispatch topologies, and an override leg lands differen
 
 | Topology | `binaryArtifact` | `scenariosArtifact` |
 |---|---|---|
-| `run` on a hosted deployment (BE-0106's `DbQueueExecutor`) | placed at the job's own target `appPath`, inside a job-scoped workspace | placed into that target's scenarios directory, in the same workspace |
+| `run` on a hosted deployment ([BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md)'s `DbQueueExecutor`) | placed at the job's own target `appPath`, inside a job-scoped workspace | placed into that target's scenarios directory, in the same workspace |
 | `run` on a single-process `serve` (`LocalExecutor`) | refused | refused |
 
 The hosted worker topology is the one that this item exists to serve. The rest of this unit describes
@@ -257,18 +257,18 @@ reason that this unit gives once the worker path is set out.
 #### Signing and fetching
 
 At lease, `worker_lease` signs a presigned GET for each named override, the same way it already signs
-`bundle_urls` (BE-0413) and `baseline_urls` (BE-0160). The lease returns the signed urls as two more
+`bundle_urls` ([BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md)) and `baseline_urls` ([BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md)). The lease returns the signed urls as two more
 keys, `binary_url` and `scenarios_url`.
 
 Each sha256 that the job carries is re-validated as a full hex digest before it becomes a storage key.
 That key stays scoped to the leased job's own org and is never a value that the worker supplies.
 
 Suppose a job carries an override and the lease signs no url for it, because no object store is
-configured. The worker then fails the job immediately. BE-0413 already takes the same posture when a
+configured. The worker then fails the job immediately. [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md) already takes the same posture when a
 bundle's lease signs no url (`bajutsu/serve/cli/worker.py`: "job needs bundle …, but the lease signed
 no url for it"). The failure is stated up front rather than surfacing opaquely at install time.
 
-The worker downloads and hashes each artifact before use. It reuses BE-0413's streamed
+The worker downloads and hashes each artifact before use. It reuses [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md)'s streamed
 download-and-verify path.
 
 #### Placing the binary
@@ -282,7 +282,7 @@ config declares. The reason is that the placement loop of `materialize_compositi
 The resolution is platform-general. An Android target's `appPath` is covered exactly like an iOS
 target's.
 
-The bytes go through the unzip-or-copy branch of `_place_binary`. They go under the same BE-0051 path
+The bytes go through the unzip-or-copy branch of `_place_binary`. They go under the same [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) path
 confinement that `validate_bundle_config` gives a composed tree. The write overwrites whatever an
 `Upload`'s tree, or a Git checkout, would otherwise have placed there. It is also the first delivery
 path that a materials-based job (one with no `bundle` at all) has ever had for a binary that it does
@@ -298,7 +298,7 @@ Replacement needs its own step. A reader may expect it to come for free, but it 
 `materialize_composition` ends up with a replaced tree only because it extracts into a freshly created
 empty directory. On the worker, the destination already holds whatever the bound tree put there. The
 worker therefore removes the target's scenarios directory and recreates it empty before extracting. It
-does so under the same BE-0051 confinement that every other placement gets.
+does so under the same [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) confinement that every other placement gets.
 
 Replacement is what makes the run match the branch that asked for it. A merge would leave a scenario
 that the branch deleted still sitting in the directory. A fan-out over every scenario in the target's
@@ -321,8 +321,8 @@ need to.
   ([BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md)). A worker that
   installed the wheel already holds it, so nothing about the runner travels per job.
 - A target that does pin `xcuitest.testRunner` has that path rebased against its own config's
-  directory, confined by BE-0051. This is how an uploaded bundle carries its own runner inside the tree
-  that BE-0413 already delivers.
+  directory, confined by [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md). This is how an uploaded bundle carries its own runner inside the tree
+  that [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md) already delivers.
 
 One case stays open, and this item does not close it. A real-device target (`xcuitest.deviceType:
 device`) must pin a signed runner that Bajutsu cannot ship
@@ -365,13 +365,13 @@ workload that this item exists to speed up.
 
 The two keys therefore stay separate. The bundle cache keeps its bundle-id key and is still fetched
 once. The job's tree is a per-override directory built **from** that cached bundle, so an override
-costs a local copy rather than a network round trip. The disk cost that it inherits is BE-0413's.
+costs a local copy rather than a network round trip. The disk cost that it inherits is [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md)'s.
 `docs/self-hosting.md` already tells an operator to manage that cost by pruning the bundle cache.
 
 A job that names no override keeps today's key exactly, so nothing about existing behavior changes.
 Only a job that carries an override gets a tree of its own. That makes the placement job-scoped by
 construction. It also lets the scenarios step above empty a directory without ever touching the bound
-tree. The design follows BE-0413's own principle that an artifact's identity is a digest of its
+tree. The design follows [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md)'s own principle that an artifact's identity is a digest of its
 contents, so two different binaries are two different trees.
 
 #### The single-process topology
@@ -379,7 +379,7 @@ contents, so two different binaries are two different trees.
 A local, single-process `serve` is a different topology. It runs the job itself, in the operator's own
 project directory. `_register_and_dispatch` freezes `job.cwd` from the binding in every topology, so the
 discriminator is not the binding kind. The discriminator is the executor: `LocalExecutor`, versus
-BE-0106's `DbQueueExecutor` on a hosted deployment.
+[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md)'s `DbQueueExecutor` on a hosted deployment.
 
 This item **refuses** both override fields on a `LocalExecutor` deployment with a clear error. The
 alternative would overwrite the operator's build output at `appPath` or the scenarios that the operator
@@ -421,14 +421,14 @@ duplicating it.
 
 #### Failure and provenance
 
-A 404 or 410 on a fetch ends the job the way BE-0413 treats a bundle that is not there (`bundle
-unavailable`). A hash mismatch is different. BE-0413 classifies it as transient, so the lease lapses and
+A 404 or 410 on a fetch ends the job the way [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md) treats a bundle that is not there (`bundle
+unavailable`). A hash mismatch is different. [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md) classifies it as transient, so the lease lapses and
 another attempt can succeed. One truncated download does not end the job for good.
 
 Either way, a run never starts against the wrong binary or the wrong scenarios. Nor does it fall back,
 unannounced, to whatever the binding would otherwise have resolved to.
 
-The run's manifest records each overridden sha256 as provenance, alongside BE-0073's existing bundle
+The run's manifest records each overridden sha256 as provenance, alongside [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s existing bundle
 provenance. Which artifacts a job actually installed stays answerable after the fact.
 
 ### Unit 3 — Tests and documentation
@@ -494,7 +494,7 @@ override fields and what a job's manifest records for them.
 
 | Alternative | Why we did not take it |
 |---|---|
-| Name an artifact by a raw object-storage path (`prefix/org/<path>`), trusted by location alone | Drops content-addressing: the object at that path can change after the fact, so a run's manifest can no longer say which bytes it installed. It also reopens the path-validation surface BE-0413's sha-revalidation and BE-0051's confinement already close, for no capability a sha256 reference does not already give. |
+| Name an artifact by a raw object-storage path (`prefix/org/<path>`), trusted by location alone | Drops content-addressing: the object at that path can change after the fact, so a run's manifest can no longer say which bytes it installed. It also reopens the path-validation surface [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md)'s sha-revalidation and [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)'s confinement already close, for no capability a sha256 reference does not already give. |
 | Override the `binary` leg alone, leaving scenarios to a rebind | Closes only half of the motivating case. A pull request that changes code commonly adds or edits a scenario in the same commit, so its CI run would still have to rebind the org's active config for the scenarios — reinstating both contention on the deployment fallback binding and the write into the org's remembered configuration that this item exists to remove. |
 | Extend the per-job override to the `config` leg as well | The config decides which targets exist, what each target's `appPath` is, and where its scenarios live, so overriding it changes the very inputs the other two legs and both topologies resolve against. A job's named target might not exist in the overridden config at all. That needs an answer this item's motivation does not yet demand. The two fields here are optional and independent, so a `configArtifact` stays a purely additive change for a later item. |
 | Accept a single-YAML `scenarios` override, as `POST /api/compose` does | Compose can take one YAML file because the same request carries its filename alongside the bytes; the dispatch fields carry a digest and nothing else. A single-file override would therefore have to land under a generated name, which the request's own `scenario` value could never match — so the job would resolve to a scenario that is not the one the caller uploaded. Requiring a zip keeps the entry names inside the artifact, where the resolution needs them. |
@@ -532,7 +532,7 @@ Log:
   The worker builds an override-keyed tree and places the overrides with `place_overrides`. Three
   deviations from the text above, each forced by today's code:
   - `job_spec` never carried `provenance`, so a worker-run job stamped none into its manifest. The
-    spec now carries it, which also fixes that gap for bundle jobs (BE-0073).
+    spec now carries it, which also fixes that gap for bundle jobs ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)).
   - The scenario lookup reads the artifact through `_fetch_artifact` (local cache, then the object
     store), since a replica other than the uploading one holds no local copy.
   - The worker's tree key also covers the target, because the binary lands at that target's

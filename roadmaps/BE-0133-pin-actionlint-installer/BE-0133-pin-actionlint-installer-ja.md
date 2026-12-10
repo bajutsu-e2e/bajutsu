@@ -75,5 +75,5 @@ git タグは可変です。アップストリームのメンテナが付け替�
 - `.github/workflows/ci.yml` トップレベルの `permissions: contents: read` — 今回のステップの影響
   範囲を限定している設定
 - `rhysd/actionlint` — https://github.com/rhysd/actionlint
-- 関連: BE-0067（コード品質ゲートの強化）、BE-0069（実行可能な contributor ガードレール）
+- 関連: [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening-ja.md)（コード品質ゲートの強化）、[BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)（実行可能な contributor ガードレール）
 - 2026-07-02 のコードベース分析レポート（セキュリティ）に由来します。

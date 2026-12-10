@@ -22,8 +22,8 @@ Yet the tool has **almost no operational logging of its own**. The whole codebas
 The contract covers the tool's *own* diagnostic trace. Three log surfaces already exist, and this proposal keeps them distinct:
 
 - **Evidence.** The *test subject's* trace (`deviceLog`, `appTrace`, network, actionLog). The evidence subsystem captures and scrubs it ([evidence.md](../../docs/guides/evidence.md)). It is not in scope here.
-- **Run output.** The `--progress` scenario and step stream. The serve LogBus delivers it live and stores it (BE-0015). It is not in scope here.
-- **Audit log.** Who did what, in the `audit_log` table (BE-0015). It is adjacent but separate, and a viewer for it is a distinct concern.
+- **Run output.** The `--progress` scenario and step stream. The serve LogBus delivers it live and stores it ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)). It is not in scope here.
+- **Audit log.** Who did what, in the `audit_log` table ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)). It is adjacent but separate, and a viewer for it is a distinct concern.
 
 The prime directives ([CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../docs/concepts.md)) shape the design. The deterministic `run` / CI gate must stay lean: stdlib-only, quiet, and human-readable. **Secrets must never reach a log line.**
 
@@ -42,7 +42,7 @@ The deterministic `run` (Tier 2 / CI gate) keeps its current behavior: human-rea
 
 - `BAJUTSU_LOG_FORMAT=json|text`. Serve defaults to `json`, and the CLI defaults to `text`.
 - `BAJUTSU_LOG_LEVEL`. It takes standard level names and has a sensible default per mode.
-- **Sink: stdout only** (12-factor). Aggregation (Sentry, Prometheus, OpenTelemetry) is the *deployment's* job and stays in BE-0015's observability scope. This item adds no such dependency, so the Linux gate can still test it.
+- **Sink: stdout only** (12-factor). Aggregation (Sentry, Prometheus, OpenTelemetry) is the *deployment's* job and stays in [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s observability scope. This item adds no such dependency, so the Linux gate can still test it.
 
 ### Where it plugs in (the seams)
 
@@ -93,7 +93,7 @@ Key-based masking (sensitive field *names*) backstops both sources. It catches a
 ### Out of scope
 
 - **Metrics, error tracking, and distributed tracing** (Prometheus, Sentry, OpenTelemetry). They belong to deployment and observability, which [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) owns.
-- **An audit-log viewer.** The `audit_log` table exists (BE-0015). Surfacing it is a separate concern.
+- **An audit-log viewer.** The `audit_log` table exists ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)). Surfacing it is a separate concern.
 - **Evidence and run output.** The evidence subsystem and the LogBus already own them.
 - **A file sink and in-process rotation.** Output goes to stdout only. See Alternatives.
 

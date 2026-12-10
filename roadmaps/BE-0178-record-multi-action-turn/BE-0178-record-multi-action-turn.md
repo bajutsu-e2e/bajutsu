@@ -56,7 +56,7 @@ action is resolved.
 [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) is
 complementary and independent. That item made a *single* `query()` cheap on the XCUITest backend,
 with fewer XCUITest round-trips per query. This item reduces the *number* of model turns (and
-top-of-loop observations) a record session needs. BE-0105 shrinks the cost of an observation; this
+top-of-loop observations) a record session needs. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) shrinks the cost of an observation; this
 item cuts how many observations happen.
 
 ## Detailed design
@@ -176,7 +176,7 @@ Nothing here is app-specific. The change reads no new config, and the driver int
 - The `crawl` explorer loop (`bajutsu/crawl.py`). Its per-step branching decisions are inherent to
   exploration and out of scope here.
 - Changing the scenario schema or any `run`/replay behavior.
-- Reducing the cost of a single `query()`, which is BE-0105's separate concern.
+- Reducing the cost of a single `query()`, which is [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md)'s separate concern.
 
 ### Decisions
 

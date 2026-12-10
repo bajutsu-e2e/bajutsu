@@ -53,7 +53,7 @@ mid-flight has no structured place to say *which* part shipped. Three consequenc
 
 [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)
 already established the project's answer to "the template drifts": pin the shape and gate it.
-BE-0074 fixed five sections and a metadata field set, and deliberately scoped progress *out*. This
+[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) fixed five sections and a metadata field set, and deliberately scoped progress *out*. This
 item adds the missing piece on the same machinery, so "how far along" becomes a first-class,
 gate-checked part of every item.
 
@@ -162,7 +162,7 @@ All four pieces shipped together in [#415](https://github.com/bajutsu-e2e/bajuts
 
 ## References
 
-- [BE-0074 — Standardize the BE item template (EN / JA)](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) — the template-pinning item this one extends from five sections to six; BE-0074 carries the reciprocal `Related` back-link.
+- [BE-0074 — Standardize the BE item template (EN / JA)](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) — the template-pinning item this one extends from five sections to six; [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) carries the reciprocal `Related` back-link.
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) — the "make the invariant machine-checked" precedent.
 - [BE-0078 — Status-driven roadmap folders](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) — `Status` as the lifecycle source of truth, which `Progress` complements with finer-grained state.
 - [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) · [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) — the scaffolder and the gate the implementing PR extends.

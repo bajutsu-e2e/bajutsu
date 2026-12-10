@@ -35,7 +35,7 @@
   だけで整えるのも面倒です。
 
 索引は、[`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)が各項目自身のメタデータ
-（`Status`、`Topic`、タイトル）から生成しています（BE-0043、BE-0078）。状態フィルタが必要とするのも、
+（`Status`、`Topic`、タイトル）から生成しています（[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)）。状態フィルタが必要とするのも、
 その同じメタデータです。機械可読で、権威のある情報源だからです。AI セッションが欲しい射影
 （「`Approved` の行をパス付きで」）は、リポジトリがすでに解析しているデータに対する小さな決定論的な
 クエリであり、新たな情報源ではありません。
@@ -90,7 +90,7 @@
   返ること。未知の状態がきれいに失敗すること。既存のロードマップ形式テストや索引テストと同じ形で、
   `tests/test_roadmap_*` が自然な置き場所です。
 - [`docs/ai-development.md`](../../docs/contributing/README.md)に短い記述を足し、セッションがこのスキルの
-  存在を知れるようにします。置き場所は、モデルと reasoning effort のティア分けの記述（BE-0103）の隣です。
+  存在を知れるようにします。置き場所は、モデルと reasoning effort のティア分けの記述（[BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering-ja.md)）の隣です。
 
 **プライムディレクティブとの整合。** これはドキュメントに対するコントリビュータ向けツールです。Tier-2 の
 `run` / CI ゲートに LLM は入りません（第 1 原則）。クエリは決定論的でオフラインです（第 2 原則）。
@@ -104,7 +104,7 @@
 - **項目メタデータではなく生成済みの索引表を対象にする。** README の表は情報源ではなく、レンダリング結果
   です。表を対象にすると、フィルタが索引の再生成に依存してしまいます。生成器と同じく各項目自身の
   メタデータを読むほうが権威のある経路で、編集の途中でも正しさを保ちます。
-- **代わりに GitHub Pages のロードマップダッシュボード（BE-0094）を拡張する。** ダッシュボードは
+- **代わりに GitHub Pages のロードマップダッシュボード（[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md)）を拡張する。** ダッシュボードは
   ブラウザ上の人間に向けたもので、ネットワーク取得なしに行を文脈に載せたい AI セッションの役には立ち
   ません。読み手と面が異なるので、重複ではなく補完の関係にあります。
 - **トピックやテキストなどでも絞れる汎用のロードマップ検索スキル。** 機能は広がりますが、`Status` で
@@ -127,7 +127,7 @@
   `iter_item_dirs` を再利用し、`make roadmap-status STATUS="…"` がこれを包みます。読み取り専用の
   `roadmap-filter` スキル（`haiku`）が状態でロードマップを見渡し、次に開くべき各項目のパスを返します。
   `tests/test_roadmap_query.py` が状態の解決、フィルタ、表の出力、CLI の終了コードを固定します。
-  `docs/ai-development.md`（両言語）が、モデルとエフォートのティア分け（BE-0103）の隣にこのスキルを
+  `docs/ai-development.md`（両言語）が、モデルとエフォートのティア分け（[BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering-ja.md)）の隣にこのスキルを
   記します。
 
 ## 参考

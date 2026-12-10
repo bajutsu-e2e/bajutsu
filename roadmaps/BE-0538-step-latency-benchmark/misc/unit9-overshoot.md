@@ -20,7 +20,7 @@ Its second argument is the viewport height:
 | iPhone 16 | 852 |
 
 Each cell is the largest travel minus request over that cell's drags, in points. Negative is short of
-the request. Above +10 counts as overshoot. BE-0400 found that a drag at a safe speed comes back
+the request. Above +10 counts as overshoot. [BE-0400](../../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) found that a drag at a safe speed comes back
 about 10 points short and never long.
 
 ## Two screens
@@ -91,7 +91,7 @@ iPhone 17 Pro, iOS 26.5 Simulator:
   - The iPhone 17 Pro overshoots first at 500 points per second.
   - The iPhone 16 overshoots first at 600, on one drag of the four in that cell.
   - The other three drags came back the usual 10 points short, and that one travelled 681 points.
-- The iPhone 17 Pro travels 133 points too far at 500. BE-0400 reported the same figure.
+- The iPhone 17 Pro travels 133 points too far at 500. [BE-0400](../../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) reported the same figure.
 - The shipped speed of 200 points per second stays below every onset.
 - The margin at the smallest step is one 100-point increment.
 - A later proposal could scale speed with drag length.

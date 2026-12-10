@@ -127,7 +127,7 @@ artifact のリンクは、サインインを必要とする URL なので、コ
 
 **コメントを投稿する `bajutsu` のサブコマンド。** サブコマンドなら、レポートのコードを直接再利用でき、GitHub Actions の外でも動きます。採用しなかったのは、目標が Bajutsu 本体を変えないポータブルな形だからです。さらに、コメントを投稿するためだけに、利用側の全ジョブが Bajutsu を入れる必要が出ます。
 
-**[BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check-ja.md) の拡張。** チェックはすでに `serve` 上で動くので、証跡のリンクを足すのは自然です。それでも分けたのは、必要とする前提が違うからです。BE-0500 は `serve` の運用と GitHub App を必要とし、この Action はどちらも要りません。Markdown の描画処理を将来共有する余地はありますが、ここでは扱いません。
+**[BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check-ja.md) の拡張。** チェックはすでに `serve` 上で動くので、証跡のリンクを足すのは自然です。それでも分けたのは、必要とする前提が違うからです。[BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check-ja.md) は `serve` の運用と GitHub App を必要とし、この Action はどちらも要りません。Markdown の描画処理を将来共有する余地はありますが、ここでは扱いません。
 
 **`ctrf.json` を読むレポーターの Action。** `ctrf.json` は Common Test Report Format (CTRF) のファイルです。[BE-0161](../BE-0161-ctrf-report-export/BE-0161-ctrf-report-export-ja.md) のファイルから、結果の表を描画するレポーターはすでにあります。ただし、添付ファイルの扱いはレポーターごとに異なります。失敗と artifact 内のスクリーンショットを結ぶ保証もありません。自分たちで制御できる描画処理を選びました。両方を使うことも妨げません。
 
@@ -161,7 +161,7 @@ artifact のリンクは、サインインを必要とする URL なので、コ
 - [x] サイズの制御：ログを切り詰めるステージ済みのコピー、`size-warn-mb` の保護、`retention-days`、`compression-level`。ユニットテストの対象は、切り詰めと保護、マニフェストなしでの切り詰め。
 - [x] 既存 Action の出力：`bajutsu-e2e` に、`actions/upload-artifact` 自身の `artifact-url` を転送する出力を足す。ジョブがそれを、`upload: false` の `post-evidence` へ渡せるようにする。
 - [x] composite action：`env:` を通す入力の配線、実行全体の zip のアップロード。zip にしない6つのアップロードのスロット。`upload` と `artifact-url` の入力と、任意の `evidence-base-url`。
-- [x] ゲートの対象化：スクリプトが `make check` の `ruff` と `mypy --strict` を通ること。`make typecheck` の対象に `.github/actions/post-evidence` を加える。ユニットテストは、そのパスからスクリプトを読み込む。`make test` は `--cov` で計測する。BE-0385 のファイル単位の下限を `coverage-floors.json` で適用し、`bajutsu/` と同じ水準に保つ。
+- [x] ゲートの対象化：スクリプトが `make check` の `ruff` と `mypy --strict` を通ること。`make typecheck` の対象に `.github/actions/post-evidence` を加える。ユニットテストは、そのパスからスクリプトを読み込む。`make test` は `--cov` で計測する。[BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet-ja.md) のファイル単位の下限を `coverage-floors.json` で適用し、`bajutsu/` と同じ水準に保つ。
 - [x] ドキュメント：`docs/reporting.md` の節と、`docs/ja/` のミラー。
 - [x] 導入：このリポジトリの web E2E ワークフローから Action を呼ぶこと。
 

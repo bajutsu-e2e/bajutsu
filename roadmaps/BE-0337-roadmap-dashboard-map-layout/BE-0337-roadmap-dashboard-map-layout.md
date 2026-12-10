@@ -66,7 +66,7 @@ Moving the layout out of the browser and into the build strengthens determinism 
    - an arc bulging above the row when both items share the row
    - a curve that leaves one row horizontally and arrives at the other horizontally when the items sit in different rows
 
-   Both read as one continuous line, not a diagonal cutting across the rows. Keep BE-0335's edge semantics unchanged. A mutual `Related` pair is one undirected line. `Origin` and `Superseded by` stay directed and keep their arrowhead and dash pattern.
+   Both read as one continuous line, not a diagonal cutting across the rows. Keep [BE-0335](../BE-0335-roadmap-dashboard-relationship-graph/BE-0335-roadmap-dashboard-relationship-graph.md)'s edge semantics unchanged. A mutual `Related` pair is one undirected line. `Origin` and `Superseded by` stay directed and keep their arrowhead and dash pattern.
 5. **Nodes.** Render each item as a link holding three pieces:
    - a transparent circle wide enough to be an easy pointer and touch target
    - a smaller visible dot in its status colour
@@ -77,7 +77,7 @@ Moving the layout out of the browser and into the build strengthens determinism 
 7. **Retiring the simulation.** Delete the force simulation, the fit-to-box pass, and the drag, pan, and zoom handling from the inline script. What remains is the filter composition and the pointing behaviour above. A map with a fixed address for every item need not be dragged, and its container scrolls. Panning and zooming lose their purpose along with the simulation that made them necessary. This removes roughly two hundred lines of browser code, and with them the only part of the page whose output no test could pin.
 8. **Fitting the drawing on the page.** Wrap the map in a container that scrolls horizontally. Give the drawing a minimum width equal to its natural size, so it is never scaled below the size its labels were drawn for. The reader scrolls a wide map instead of squinting at a shrunken one.
 9. **Renaming the view.** Rename the third toggle entry from Graph to Map, and update the page's introductory prose to describe the arrangement. The stored preference keeps its key and its `graph` value, so a reader who chose this view before the change still lands on it.
-10. **Tests.** Replace BE-0335's payload tests with tests over the layout:
+10. **Tests.** Replace [BE-0335](../BE-0335-roadmap-dashboard-relationship-graph/BE-0335-roadmap-dashboard-relationship-graph.md)'s payload tests with tests over the layout:
     - Every drawn item is placed exactly once.
     - An item's row is its topic's row.
     - Each row's items ascend by identifier.
@@ -105,7 +105,7 @@ Moving the layout out of the browser and into the build strengthens determinism 
 - [x] Build-time layout function, pure in the item metadata.
 - [x] Per-row packing, with the caption stating the arrangement.
 - [x] One row per topic that has a drawn item, with a rule and a gutter label.
-- [x] Curved connectors, keeping BE-0335's directed and undirected edge semantics.
+- [x] Curved connectors, keeping [BE-0335](../BE-0335-roadmap-dashboard-relationship-graph/BE-0335-roadmap-dashboard-relationship-graph.md)'s directed and undirected edge semantics.
 - [x] Nodes: hit target, status dot, identifier label, real link.
 - [x] Hover and focus highlighting, with a live caption line naming the item.
 - [x] Force simulation, fit pass, and drag / pan / zoom handling removed.

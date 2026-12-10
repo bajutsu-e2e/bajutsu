@@ -26,7 +26,7 @@ answers "which job did this". Today it stops at "some job in this repository".
 ## Motivation
 
 An audit entry exists to let an operator trace an action back to whoever performed it. For a human
-caller the entry's `actor_id` names a user. A pipeline has no user row, so BE-0414 leaves
+caller the entry's `actor_id` names a user. A pipeline has no user row, so [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) leaves
 `actor_id` null and writes the repository into the entry's detail payload instead. That repository
 is too coarse to trace anything once a repository runs more than one workflow. Concurrent jobs, a
 rerun of a failed job, and a pull request build next to a main-branch build all share one
@@ -34,7 +34,7 @@ repository. Their dispatched runs and uploaded artifacts produce audit entries a
 tell apart.
 
 The token the job presents already says which job it is. GitHub Actions signs `run_id`,
-`run_attempt`, and `check_run_id` into every OIDC token, beside the `repository` BE-0414 reads
+`run_attempt`, and `check_run_id` into every OIDC token, beside the `repository` [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) reads
 ([GitHub's claim reference](https://docs.github.com/en/actions/reference/security/oidc)).
 `check_run_id` is the job's own identifier, the one in the job page's URL. `serve` verifies the
 token's signature at the exchange, so these claims are as trustworthy as the repository. Today
@@ -118,7 +118,7 @@ an audit entry carries the job.
 job.
 
 `_record_audit` (in `bajutsu/serve/authz.py`) takes the record as an optional `ci_job` argument. For
-a machine principal, it keeps writing `repository` into the detail payload, which BE-0414 documents.
+a machine principal, it keeps writing `repository` into the detail payload, which [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) documents.
 It also adds the record under `actor`. The key `actor` says what the record stands in for. The
 record fills the role `actor_id` fills for a person, in the one place a pipeline can carry it.
 
@@ -167,7 +167,7 @@ record, and `docs/ja/self-hosting.md` mirrors the change.
 
 | Alternative | Why not |
 |---|---|
-| Write the job URL into `actor_id` | `actor_id` is a foreign key to `users.id`. An insert naming a job URL fails, and a synthetic user row per job would put pipelines in the roster `/api/orgs` discloses — the reason BE-0414 left the column null. |
+| Write the job URL into `actor_id` | `actor_id` is a foreign key to `users.id`. An insert naming a job URL fails, and a synthetic user row per job would put pipelines in the roster `/api/orgs` discloses — the reason [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) left the column null. |
 | A dedicated audit column for the machine actor | No code reads the audit log back today, so nothing needs to filter on such a column yet. The detail payload already carries the repository, and a column would split one actor across two places. |
 | Encode the job into the session identity (`repo:acme/app#123`) | Revocation matches sessions by identity. A per-job identity would make "revoke this repository's sessions" match nothing. |
 | Read the job from a request-scoped context variable instead of passing it | The context variable would hide a dependency that `machine_org` already passes explicitly through `RequestCtx`, and both backends would need to reset it per request. |

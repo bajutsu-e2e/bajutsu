@@ -30,7 +30,7 @@ LLM and has no effect on the verdict.
 
 ## Motivation
 
-Bajutsu already writes `junit.xml` for CI integration (BE-0003), and that remains the lingua franca
+Bajutsu already writes `junit.xml` for CI integration ([BE-0003](../BE-0003-m3-codegen-traces-network-ci/BE-0003-m3-codegen-traces-network-ci.md)), and that remains the lingua franca
 of CI test-result ingestion. JUnit XML is a lowest-common-denominator format, though. It carries a
 test's name, class, time, and a failure blob, and little else.
 
@@ -133,7 +133,7 @@ CTRF generation lives beside the existing JUnit path. A `ctrf_json()` builder si
 `report.html`: `_assemble_report()` in `bajutsu/runner/pipeline.py`, via `write_report()` in
 `bajutsu/report/html.py`.
 
-BE-0068 made reports regenerable from stored run data. `bajutsu report <run>` re-emits
+[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md) made reports regenerable from stored run data. `bajutsu report <run>` re-emits
 `ctrf.json` for past runs, the same way it re-emits HTML and JUnit. The exporter reads the persisted
 model and never reads live device state.
 
@@ -179,7 +179,7 @@ mirroring how `junit_xml()` already encodes the engine in the JUnit `classname`.
   makes the integration a one-line consumer step. The transform belongs in the tool that owns the
   model.
 - **Replace `manifest.json` with CTRF as the canonical model.** Rejected. `manifest.json` is
-  Bajutsu-native and versioned (BE-0068). It carries Bajutsu-specific structure with no CTRF home
+  Bajutsu-native and versioned ([BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md)). It carries Bajutsu-specific structure with no CTRF home
   (matrix cells, skipped captures, visual evidence), and it drives `report.html`. CTRF is an *export
   target*, not the internal contract, which is the relationship JUnit already has.
 - **Emit CTRF and drop JUnit.** Rejected. JUnit remains the widest-supported CI format, and CTRF is

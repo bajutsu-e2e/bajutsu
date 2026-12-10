@@ -14,7 +14,7 @@ app has — tabbed + navigation + modal screen transitions, text entry, gestures
 loading, networking (live and mockable), and a screen that intentionally raises OS-level
 alerts — into the smallest coherent app that still tells that whole story.
 
-It is the **single iOS fixture** (BE-0079 retired the older `demo`/`sample`/`sample2` apps).
+It is the **single iOS fixture** ([BE-0079](../../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md) retired the older `demo`/`sample`/`sample2` apps).
 A single-variant app is one codebase. The showcase instead ships **the same app written twice**
 (UIKit and SwiftUI), **each in two accessibility variants**, to make visible a teaching point
 that Bajutsu's whole design rests on:
@@ -46,7 +46,7 @@ The two `-a11y` apps MUST expose **byte-for-byte identical** identifier sets, la
 and deeplinks, so `demos/showcase/scenarios/*.yaml` runs unchanged against either. The UIKit and
 SwiftUI views may differ in construction but never in the contract below.
 
-### 2.1 Android twins ([`android/`](android/), BE-0007 preparation)
+### 2.1 Android twins ([`android/`](android/), [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md) preparation)
 
 The same fixture exists for Android, built ahead of the
 [BE-0007 Android backend](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md)
@@ -62,7 +62,7 @@ as the app pair that backend will drive. **Jetpack Compose** mirrors the SwiftUI
 | `showcase-views-noax` | Views | false | `com.bajutsu.showcase.android.views.noax` | `showcaseviewsnoax` | Showcase Views (no a11y) |
 
 The §5 contract is the shared **logical** inventory; how each platform surfaces it differs only
-in the channel (the BE-0007 selector mapping):
+in the channel (the [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md) selector mapping):
 
 | iOS (§5, §8) | Android Compose | Android Views |
 |---|---|---|
@@ -91,10 +91,10 @@ set drives `showcase-compose` unchanged. The Views ids are underscore-mapped (an
 name allows neither `.` nor `-`); the shared scenarios a Views lane runs drive `showcase-views`
 unchanged too because each of their selectors lists **both** id forms — `id: [stable.refresh,
 stable_refresh]` matches whichever the tree renders, an OR resolved by the deterministic core, keeping
-the id convention explicit in the scenario rather than a driver-side `.` ↔ `_` rewrite (BE-0221). A
+the id convention explicit in the scenario rather than a driver-side `.` ↔ `_` rewrite ([BE-0221](../../roadmaps/BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md)). A
 scenario no Views lane runs carries the dotted id alone, since no lane would ever resolve its underscore
 form ([cross-platform ids](../../docs/reference/scenario/selectors.md)). Networking goes through **OkHttp** with
-`BajutsuAndroid`'s interceptor, so `network` evidence works on Android too (BE-0283, §6); `mocks`
+`BajutsuAndroid`'s interceptor, so `network` evidence works on Android too ([BE-0283](../../roadmaps/BE-0283-android-network-capture/BE-0283-android-network-capture.md), §6); `mocks`
 stay a follow-up. Everything else below holds for all four Android products, except the native alert
 carve-out above.
 
@@ -115,15 +115,15 @@ The scenario sets these variables via `launchEnv` ([the design](../../docs/conce
 
 > The app has **no auth gate**: it launches straight into the tab UI, always on the Stable tab.
 > Every other tab is reached by tapping the native tab bar, which the XCUITest backend does by
-> label (BE-0107 retired the `SHOWCASE_TAB` launch shortcut, which the retired idb backend needed because it could not tap the tab bar, BE-0290). The
-> catalog is **fixed** at five horses — there is no launch-env seed knob (BE-0079): a scenario
+> label ([BE-0107](../../roadmaps/BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md) retired the `SHOWCASE_TAB` launch shortcut, which the retired idb backend needed because it could not tap the tab bar, [BE-0290](../../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)). The
+> catalog is **fixed** at five horses — there is no launch-env seed knob ([BE-0079](../../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md)): a scenario
 > observes the app's own data, it cannot inject a data state. Likewise, no launch-env
 > shortcut leads onto a *pushed* screen (see §4).
 
 ## 4. Deeplinks
 
 The scheme differs per variant (§2); the host grammar is shared. A deeplink **selects a tab** (and
-dismisses modals / pops that tab to root); it does **not** push a detail screen (BE-0079). A
+dismisses modals / pops that tab to root); it does **not** push a detail screen ([BE-0079](../../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md)). A
 detail is reached only by tapping its catalog row, so there is no shortcut straight onto a
 pushed screen.
 
@@ -175,7 +175,7 @@ A `NavigationStack` (SwiftUI) / `UINavigationController` (UIKit). Catalog list w
 - `stable.refresh` — toolbar/button that re-fetches the catalog (GET `SHOWCASE_API_URL` + `/horses`); sets `stable.status` value to `loading` → `done`/`error`
 - `stable.status` — text; `accessibilityValue` = `idle`/`loading`/`done`/`error`
 - `stable.row.<horseId>` — one per catalog row, `<horseId>` data-derived (e.g. `stable.row.3`). Tapping pushes Horse Detail. Use `idMatches: "stable.row.*"` + `count` for set assertions.
-- `stable.empty` — shown only when the catalog is empty; the catalog is fixed non-empty (BE-0079), so this is defensive markup, not a reachable state in the showcase
+- `stable.empty` — shown only when the catalog is empty; the catalog is fixed non-empty ([BE-0079](../../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md)), so this is defensive markup, not a reachable state in the showcase
 
 **Horse Detail** (pushed by tapping a Stable row):
 - `horse.title` — the horse's name
@@ -199,8 +199,8 @@ A training-log composer that exercises every input control and every modal style
 
 - `log.note` — multiline text field
 - `log.count` — stepper for a numeric count, starting at 1 (the shared `extract.yaml` asserts an absolute count, so every target starts here); `log.count.value` mirrors the number
-- `log.intense` — a button-backed toggle "Intense" (the retired idb backend could not flip a native Toggle/UISwitch on iOS 26, BE-0290); `log.intense.value` = `on`/`off`
-- `log.segment.<one|two|three>` — a button-backed segmented control (the retired idb backend could not switch a native `Picker(.segmented)` / `UISegmentedControl` on iOS 26, BE-0290); the selected button carries the `selected` trait and the choice mirrors to `log.segment.value` (`one`/`two`/`three`, default `one`)
+- `log.intense` — a button-backed toggle "Intense" (the retired idb backend could not flip a native Toggle/UISwitch on iOS 26, [BE-0290](../../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)); `log.intense.value` = `on`/`off`
+- `log.segment.<one|two|three>` — a button-backed segmented control (the retired idb backend could not switch a native `Picker(.segmented)` / `UISegmentedControl` on iOS 26, [BE-0290](../../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)); the selected button carries the `selected` trait and the choice mirrors to `log.segment.value` (`one`/`two`/`three`, default `one`)
 - `log.submit` — button: POST to `SHOWCASE_HTTP_BASE` + `/post` with the note/count as JSON; on success shows `log.toast` (auto-dismiss ~3 s, long enough for a scenario to observe it appear and go across a step boundary → exercises `wait until gone`) and appends a row
 - `log.status` — value `idle`/`loading`/`done`/`error`
 - `log.row.<n>` — submitted entries
@@ -214,7 +214,7 @@ them into view first):
 Modals reachable from Log (the five presentation styles):
 - `log.openFilter` → **sheet** with detents: `log.sheet.title`, `log.sheet.apply`, `log.sheet.close`
 - `log.openGallery` → **fullScreenCover**: `log.cover.title`, `log.cover.close`
-- `log.openDelete` → **action sheet** (a custom overlay of plain buttons, not a confirmationDialog / UIAlertController, whose actions the retired idb backend could not drive on iOS 26, BE-0290): choices `log.dialog.archive`, `log.dialog.delete` (destructive), `log.dialog.cancel`; result mirrored to `log.dialog.value` (`none`/`archive`/`delete`)
+- `log.openDelete` → **action sheet** (a custom overlay of plain buttons, not a confirmationDialog / UIAlertController, whose actions the retired idb backend could not drive on iOS 26, [BE-0290](../../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)): choices `log.dialog.archive`, `log.dialog.delete` (destructive), `log.dialog.cancel`; result mirrored to `log.dialog.value` (`none`/`archive`/`delete`)
 - `log.openAlert` → **native alert** (SwiftUI `.alert` / UIKit `UIAlertController` style `.alert` — unlike the action sheet above, this genuinely native style is drivable on the XCUITest backend): two actions, `log.alert.cancel` ("Cancel") and `log.alert.ok` ("OK"); result mirrored to `log.alert.value` (`none`/`cancel`/`ok`). On UIKit the alert action is the one identifier surface that needs a helper of its own (§8), a `UIAlertAction` being no kind of view; SwiftUI's alert buttons take the ordinary helper. In the `-noax` twin, which carries no identifier at all, `label` + `traits` stays the only route to either button. **iOS-only for now** — the Compose / Views / Flutter Log screens carry no native-alert affordance, which is why its scenario lives apart in `scenarios/alert.yaml`
 - `log.toast` — the transient toast described above
 
@@ -229,12 +229,12 @@ flow is reached directly — plus a System section with a pasteboard round-trip.
 - `perm.notif.authorized` — element shown only once granted (gives the run a positive condition to wait for)
 - `perm.requestLocation` — button → `CLLocationManager.requestWhenInUseAuthorization`. Raises the **system location prompt** (also SpringBoard).
 - `perm.location.value` — `notDetermined`/`authorizedWhenInUse`/`denied`
-- `perm.location.read` — Android only: button that asks the `gps` provider for one fresh fix (BE-0481)
+- `perm.location.read` — Android only: button that asks the `gps` provider for one fresh fix ([BE-0481](../../roadmaps/BE-0481-android-device-set-location/BE-0481-android-device-set-location.md))
 - `perm.location.reading` — Android only: that fix as `lat,lon` with three decimals, `reading` while
   the request runs, `(none)` without a fix, or `denied` without the permission
 - `perm.push.received` — Android only. The title of the last push the app's push handler received
-  (BE-0498). Empty until a push arrives. Views names it `perm_push_received`.
-- `perm.requestTracking` — button → `ATTrackingManager.requestTrackingAuthorization`, the last row of the form. Raises the **App Tracking Transparency prompt** (SpringBoard), which BE-0445's probe measures beside the notification and paste prompts.
+  ([BE-0498](../../roadmaps/BE-0498-android-push-notification/BE-0498-android-push-notification.md)). Empty until a push arrives. Views names it `perm_push_received`.
+- `perm.requestTracking` — button → `ATTrackingManager.requestTrackingAuthorization`, the last row of the form. Raises the **App Tracking Transparency prompt** (SpringBoard), which [BE-0445](../../roadmaps/BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer.md)'s probe measures beside the notification and paste prompts.
 - `perm.tracking.value` — `notDetermined`/`authorized`/`denied`
 
 **Password AutoFill** — iOS's *real* "Save Password" alert, with the notification request stacked on
@@ -257,7 +257,7 @@ sequence, each against a freshly erased device:
   long enough to outlast the sign-in, so the save alert holds the screen alone — measured, iOS
   raises no SpringBoard authorization alert over it — and a `handleSystemAlert` step placed with no
   `wait` step covering the interruption answers the prompt, which iOS raises only once the guard has
-  cleared the save alert (BE-0406)
+  cleared the save alert ([BE-0406](../../roadmaps/BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md))
 
 **Sign In** (`SHOWCASE_SIGNIN`, SwiftUI and Android) — the *other* route iOS raises the same alert from: the
 app's own `.username` / `.password` fields rather than a page in the browser. A launch-env swap like
@@ -273,7 +273,7 @@ sign-in screen. Driven by `save_password_native.yaml`:
 - `signin.value` — `idle` / `signedIn`
 - `signin.signedIn` — element shown only on the pushed screen (a positive condition to wait for)
 
-The Android Compose and Views apps carry the same screen (BE-0548), without AutoFill's apparatus.
+The Android Compose and Views apps carry the same screen ([BE-0548](../../roadmaps/BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md)), without AutoFill's apparatus.
 It exists so a 7-bit `type` step can enter a real password field. Submitting pushes nothing.
 The screen sets `signin.value` to `signedIn` and shows `signin.signedIn` in place. A masked field
 reads back as dots, so the Android screens add one element. Driven by
@@ -281,7 +281,7 @@ reads back as dots, so the Android screens add one element. Driven by
 - `signin.passwordLength` — the character count of the password field
 
 **Motion** (`SHOWCASE_MOTION`, Android Compose only) — a screen with one tap target and one node that
-slides back and forth for as long as the screen is up (BE-0550). The slide changes the node's layout
+slides back and forth for as long as the screen is up ([BE-0550](../../roadmaps/BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)). The slide changes the node's layout
 bounds, and the node sits far from the target, so a whole-screen settle never sees two equal reads
 while the target's own neighborhood stays still. It exists to measure the Android driver's
 target-scoped settle exit. A launch-env swap like `SHOWCASE_SIGNIN`, so no other scenario's tab bar
@@ -294,7 +294,7 @@ moves. Driven by `tap_with_motion_android.yaml`:
   the device animation scale, so it proves the motion even with animations disabled
 
 **Cycle** (`SHOWCASE_CYCLE`, SwiftUI and Compose only) — one repeating screen per value, each with one
-moving region (BE-0562). The motion follows a timer or the frame clock, not an animation, so disabled
+moving region ([BE-0562](../../roadmaps/BE-0562-cycle-aware-settle/BE-0562-cycle-aware-settle.md)). The motion follows a timer or the frame clock, not an animation, so disabled
 animations cannot freeze it. `tests/test_cycle_settle_ondevice.py` and its Android twin drive these:
 - `cycle.title` — the screen's static title
 - `cycle.banner` — `blink`: switches on and off once a second without a fade, mirrored as `on` / `off`
@@ -305,7 +305,7 @@ animations cannot freeze it. `tests/test_cycle_settle_ondevice.py` and its Andro
 **System** — a pasteboard round-trip, mirroring state the backend's app-scoped query cannot
 otherwise observe. A value this app itself wrote reads back silently; a pasteboard seeded by another
 process trips iOS's paste-consent prompt, which `paste_system_alert.yaml` answers with
-`handleSystemAlert` (BE-0369). The iOS apps read the pasteboard **off the main thread**, because
+`handleSystemAlert` ([BE-0369](../../roadmaps/BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md)). The iOS apps read the pasteboard **off the main thread**, because
 that read blocks its caller for as long as the prompt is up — a blocked main thread would never let
 the tap that triggered it return:
 - `sys.copy` — button that writes a known string (`bajutsu-clip`) to the pasteboard
@@ -316,7 +316,7 @@ the tap that triggered it return:
   a value to wait for rather than a field it cannot tell from one never read
 - `sys.locale.value` — Android only: the language tag of the app's own configuration (`en-US`,
   `ja-JP`) — the per-app locale that `runsOn.android.locale`, or a scenario's
-  `preconditions.device.android.locale` override, applies (BE-0478)
+  `preconditions.device.android.locale` override, applies ([BE-0478](../../roadmaps/BE-0478-android-device-control-parity/BE-0478-android-device-control-parity.md))
 
 **In-app browser** — the same section opens `SFSafariViewController` on `SHOWCASE_BROWSER_URL`.
 The browser draws its interface in a separate process, `com.apple.SafariViewService`. The backend
@@ -397,7 +397,7 @@ The app uses the standard in-app collector integration (iOS: BajutsuKit; Android
   then flow through the interceptor, so `network` evidence and `mocks` work without app changes
   ([the design](../../docs/concepts.md)).
 - **Android** — the app links **BajutsuAndroid**, calls `BajutsuNet.configure(launchEnv)` at launch,
-  and adds `BajutsuNet.interceptor()` to its OkHttp client (BE-0283). `network` evidence then works
+  and adds `BajutsuNet.interceptor()` to its OkHttp client ([BE-0283](../../roadmaps/BE-0283-android-network-capture/BE-0283-android-network-capture.md)). `network` evidence then works
   the same way; `mocks` stay a follow-up, and capture is OkHttp-only (the `URLSession`-only bound's
   Android twin).
 - Endpoints: catalog GET `SHOWCASE_API_URL` (default `https://example.com`), detail GET
@@ -420,7 +420,7 @@ The app uses the standard in-app collector integration (iOS: BajutsuKit; Android
   ([`permission.yaml`](scenarios/permission.yaml) is this fixture's scenario). Reading a pasteboard
   seeded by another process raises a third on that same tab — the paste-consent prompt, answered
   natively by [`paste_system_alert.yaml`](scenarios/paste_system_alert.yaml)'s `handleSystemAlert`
-  (BE-0369).
+  ([BE-0369](../../roadmaps/BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md)).
 
 ## 8. The `ACCESSIBLE` build flag (how the variants share one codebase)
 
@@ -520,4 +520,4 @@ exposes no identifiers, which is what makes `doctor --target showcase-…-noax` 
 | `run` | `-a11y` | Deterministic replay of every scenario in `scenarios/` — tabs, push nav, all five modal styles, networking (live + mocked), and the alert-guarded Permissions flow. |
 | `doctor --target` | both | `-a11y` → **Ready**; `-noax` → **Blocked** (`idCoverage` ≈ 0). The pair quantifies accessibility debt. |
 | `record` | `-noax` | AI authors a scenario for a natural-language goal against an app with no identifiers, falling to label/traits/coordinates — the stability-ladder cost made visible. The `-a11y` twin shows the clean id-based output for the same goal. |
-| `crawl` ([BE-0038](../../roadmaps/BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)) | `-a11y` | Breadth-first exploration over a genuinely branchy app (5 tabs × pushes × 5 modal styles) → a screen map; the id-based state fingerprint is stable because §5 identifiers are. (Forward-looking: lands when BE-0038 ships.) |
+| `crawl` ([BE-0038](../../roadmaps/BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)) | `-a11y` | Breadth-first exploration over a genuinely branchy app (5 tabs × pushes × 5 modal styles) → a screen map; the id-based state fingerprint is stable because §5 identifiers are. (Forward-looking: lands when [BE-0038](../../roadmaps/BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) ships.) |

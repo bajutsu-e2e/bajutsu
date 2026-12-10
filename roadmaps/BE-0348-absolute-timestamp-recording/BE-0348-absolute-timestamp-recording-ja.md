@@ -24,14 +24,14 @@
 
 本項目には、関連する2つの問題があります。
 
-**1. 確認ポーリングのタイムアウトの再発が、BE-0346が修正したまさにそのズレを再び引き起こします。** `_await_video_file_growing` / `_await_screenrecord_started`（`bajutsu/evidence/intervals.py`）は、固定の`_VIDEO_START_TIMEOUT = 5.0`という締め切りまでポーリングして、`true_start`を確認します。この締め切りはハードコードされた定数です。一方、`bajutsu/platform_lifecycle/environments/xcuitest.py`にある、CIで影響を受けやすい4つの兄弟タイムアウト（`BAJUTSU_XCUITEST_STARTUP_TIMEOUT`とその仲間たち）は、すべて環境変数で上書きできます。負荷の高いmacOS CIランナーはローカルより明確に遅いため、`.github/workflows/ios-e2e.yml`で引き上げられています。実際に、あるCI実行がこの問題に遭遇しました。
+**1. 確認ポーリングのタイムアウトの再発が、[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)が修正したまさにそのズレを再び引き起こします。** `_await_video_file_growing` / `_await_screenrecord_started`（`bajutsu/evidence/intervals.py`）は、固定の`_VIDEO_START_TIMEOUT = 5.0`という締め切りまでポーリングして、`true_start`を確認します。この締め切りはハードコードされた定数です。一方、`bajutsu/platform_lifecycle/environments/xcuitest.py`にある、CIで影響を受けやすい4つの兄弟タイムアウト（`BAJUTSU_XCUITEST_STARTUP_TIMEOUT`とその仲間たち）は、すべて環境変数で上書きできます。負荷の高いmacOS CIランナーはローカルより明確に遅いため、`.github/workflows/ios-e2e.yml`で引き上げられています。実際に、あるCI実行がこの問題に遭遇しました。
 
 ```
 recordVideo produced no new bytes in runs/20260806-073350/02-filter-narrows-the-catalog/scenario.mp4
 within 5.0s; step/network timestamps stay uncorrected for this scenario's video
 ```
 
-ポーリングがタイムアウトすると、`true_start`は`None`のままになります。設計どおり、`_resolve_video_start_offset`（`bajutsu/orchestrator/loop.py`）は推測せずに`0.0`へフォールバックします。すると、そのシナリオのレポートタイムスタンプは、レポート上は何の警告もないまま、素朴な`step_start - run_start`というズレへ退行します。BE-0346が防ごうとしたズレです。`_VIDEO_START_TIMEOUT`は、この一族のタイムアウトの中で唯一、兄弟たちがすでに受けている「環境変数による上書きとCI側の調整」という扱いを受けていません。
+ポーリングがタイムアウトすると、`true_start`は`None`のままになります。設計どおり、`_resolve_video_start_offset`（`bajutsu/orchestrator/loop.py`）は推測せずに`0.0`へフォールバックします。すると、そのシナリオのレポートタイムスタンプは、レポート上は何の警告もないまま、素朴な`step_start - run_start`というズレへ退行します。[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)が防ごうとしたズレです。`_VIDEO_START_TIMEOUT`は、この一族のタイムアウトの中で唯一、兄弟たちがすでに受けている「環境変数による上書きとCI側の調整」という扱いを受けていません。
 
 **2. `RunResult.video_anchor_s`は、プロセスが終了すると意図的に復元不能になります。** このフィールドは、生の`time.monotonic()`の値です。`manifest_dict`（`bajutsu/report/manifest.py`）は、モノトニックな値は別プロセスで読み返しても意味を持たないという理由で、これを永続化される`manifest.json`から明示的に除外しています。その結果、シナリオの実行中に`StepOutcome.started_at`や`network.json`の`startedAt`へ焼き込まれる相対オフセットが、生き残るタイミング関係の**唯一の**写しになります。
 
@@ -82,7 +82,7 @@ within 5.0s; step/network timestamps stay uncorrected for this scenario's video
 ## 検討した代替案
 
 - **相対オフセット方式のまま、`video_anchor_s`をmanifestから除外するのをやめるだけの案。** 見送りました。`video_anchor_s`は依然として生の`time.monotonic()`の値であり、別プロセス（あるいは別のマシン）で読み返しても意味を持ちません。永続化しても、何も変わりません。本当のギャップは、プロセスをまたいでも意味のある生のタイミングデータが、実行を越えて生き残らないことにあります。manifestからの除外を直しても、このギャップには対処できません。
-- **壁時計アンカーの代わりに、完成した録画から`ffprobe`などでフレーム単位のタイムコードを抽出する案。** BE-0346自身の*検討した代替案*が事後的な長さの推定を却下しているのと同じ理由で、見送りました。動画の正確なタイミングは、`stop()`が録画を確定するまで確実にはわかりません。その時点は、すべてのステップのタイムスタンプがすでに必要になっている、はるか後です。この方式では、一度だけ早い段階で解決して持ち越す値ではなく、各ステップの`started_at`を後から遡って書き直す必要が生じます。
+- **壁時計アンカーの代わりに、完成した録画から`ffprobe`などでフレーム単位のタイムコードを抽出する案。** [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)自身の*検討した代替案*が事後的な長さの推定を却下しているのと同じ理由で、見送りました。動画の正確なタイミングは、`stop()`が録画を確定するまで確実にはわかりません。その時点は、すべてのステップのタイムスタンプがすでに必要になっている、はるか後です。この方式では、一度だけ早い段階で解決して持ち越す値ではなく、各ステップの`started_at`を後から遡って書き直す必要が生じます。
 - **変更しない`time.monotonic()`の経路の上に壁時計アンカーを重ねるのではなく、実行中の経過時間とタイムアウトの判定に`time.time()`を直接使う案。** 見送りました。壁時計は実行中に後方へ調整されることがあり（NTP補正、手動の時刻変更）、`wait`のタイムアウトやステップの`duration_s`を壊しかねません。あらゆるタイミングの*判定*には`time.monotonic()`を使い続け、本項目が追加する、シナリオごとに一度だけのアンカーにのみ`time.time()`を使います。これで、このリスクをゼロに保てます。
 
 ## 進捗

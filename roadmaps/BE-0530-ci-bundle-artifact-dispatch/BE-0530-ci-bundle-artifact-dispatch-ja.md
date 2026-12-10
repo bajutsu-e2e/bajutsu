@@ -129,7 +129,7 @@ viewerを含むサインイン済みのすべてのメンバーがbundleを保�
 | bundleを指定できる呼び出し元 | dispatchできるすべての呼び出し元です。machine identityも含みます |
 | sha256が指すbundle | 呼び出し元のorgの下に保存されたものです。別のorgが同じ内容をアップロードしていても、それには解決しません |
 | 存在しないsha256 | 400を返し、ストアが答えられなければ503を返します。`artifact_presence`と同じ3状態の確認を、`upload_store_key`に対して行います |
-| パスの閉じ込め | 各ターゲットのパスのフィールドを、bundleの中へ付け替えます（`Effective.rebased`、BE-0051） |
+| パスの閉じ込め | 各ターゲットのパスのフィールドを、bundleの中へ付け替えます（`Effective.rebased`、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)） |
 | コマンドの信頼 | ジョブは`uploaded`のconfigの取得元を持ち、workerはそのコマンドポリシーを適用します（[BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)） |
 | ジョブが運ぶもの | バインドしたアップロードと同じく、`Job.bundle`にbundleの`worker_ref`を入れます |
 | org外のターゲット | `_target_forbidden`で拒否します。この関数と`ServeState.targets_for`は、`org`を呼び出し元のorgとしたリクエスト限りのバインディングを読みます。`binding_for`のままでは、どちらも空のフォールバックを読んでしまいます |
@@ -260,10 +260,10 @@ Issue [#2646](https://github.com/bajutsu-e2e/bajutsu/issues/2646)は、Gitを取
   `bundleArtifact` は、`ServeState.pinned_binding` でリクエスト限りの binding を固定します。何も
   バインドしないまま、`binding_for` を読む箇所はすべて bundle を読みます。`build_package` を再現可能にし、
   その上に `bajutsu bundle` を作りました。設計とは、今のコードに合わせて次の4点が異なります。
-  設計が `appPath` と呼ぶ config のフィールドは、BE-0470 以降 `subject.path` なので、メッセージと
+  設計が `appPath` と呼ぶ config のフィールドは、[BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename-ja.md) 以降 `subject.path` なので、メッセージと
   文書はその名前を使います。`--no-app` の名前は変えていません。アプリの確認はディレクトリも受け付けます。
   シミュレータの `.app` はディレクトリだからです。bundle の target は、バインドしたアップロードと同じく、
-  すべて保存した org のものです（BE-0375）。org の境界は保存キーで、別の org のリクエストからは解決できません。
+  すべて保存した org のものです（[BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management-ja.md)）。org の境界は保存キーで、別の org のリクエストからは解決できません。
   `subject.build` を宣言した target の `run` は、worker がアプリをビルドするのでアプリの確認を省きます。
   `run-set` では確認を残します。デバイスクラウドの worker はビルドしないからです。
 

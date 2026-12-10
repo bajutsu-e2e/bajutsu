@@ -35,7 +35,7 @@ Postgres became the one stateful single point of failure (SPOF). Postgres holds 
 This proposal specifies the high-availability topology that removes that SPOF: a Postgres primary
 with a replica, a redundant load balancer, and a backed-up object store. It also states when a
 single-node deploy is an acceptable, explicitly flagged trade-off. The work is carved out of
-BE-0016's "growing one node into a pool" effort.
+[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s "growing one node into a pool" effort.
 
 ## Motivation
 

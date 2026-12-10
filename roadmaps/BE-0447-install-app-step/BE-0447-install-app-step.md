@@ -254,14 +254,14 @@ primary. This item makes the assignment follow the current primary. `target` nam
 target.
 
 The first member of the first group still governs leasing, evidence directories, and crash
-recovery. The run fixes all three at the start (BE-0428). Each member keeps its own config, driver,
+recovery. The run fixes all three at the start ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)). Each member keeps its own config, driver,
 and environment, so the step swaps nothing mid-run. It moves the default to a member whose
 `launchEnv`, `locale`, `ready_when`, and baselines already applied to the steps that named it.
 
 `setPrimaryTarget` may appear among a scenario's top-level `steps` alone, never inside any of these:
 
 - `if` or `forEach`
-- a target group (BE-0437)
+- a target group ([BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups.md))
 - `web:` or `app:`
 - an `interrupts` entry
 
@@ -288,7 +288,7 @@ update scenario that primary is the retired member, so its `after` steps name th
 ### Using these steps inside components
 
 `use:` and `group:` expand at load time. Expansion stamps the caller's `target` onto expanded steps
-that omit one (BE-0446). Three rules keep the new steps consistent with that stamping:
+that omit one ([BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md)). Three rules keep the new steps consistent with that stamping:
 
 - `setPrimaryTarget` takes its target as an argument, not as the step modifier, so it needs an
   explicit exemption. Both stamping points skip it: a `use:` or `group:` caller's, and a target
@@ -327,7 +327,7 @@ which brings the following:
 
 - The same launch environment and arguments: config, scenario preconditions, locale, and the
   environment's own extra environment such as the collector URL.
-- The same launch-marker stamp for crash attribution (BE-0424).
+- The same launch-marker stamp for crash attribution ([BE-0424](../BE-0424-app-crash-diagnostics/BE-0424-app-crash-diagnostics.md)).
 - The readiness wait.
 - On Android, the settle-cache and exit-info resets.
 
@@ -351,7 +351,7 @@ fails by that record. The device check covers members with distinct identifiers.
 ### Worked example: how `target` resolves
 
 This section gathers the resolution rules in one place and follows the update scenario through them.
-The first diagram is the rule that exists today (BE-0428, BE-0436). This item changes one thing in
+The first diagram is the rule that exists today ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md), [BE-0436](../BE-0436-primary-target-default/BE-0436-primary-target-default.md)). This item changes one thing in
 it: what "the current primary" means.
 
 ```mermaid
@@ -406,7 +406,7 @@ flowchart LR
 ```
 
 Inside a component, the caller's `target` and the expanded step's own `target` combine as follows
-(BE-0446). `setPrimaryTarget` is the one step kind that expansion never stamps, wherever it sits.
+([BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md)). `setPrimaryTarget` is the one step kind that expansion never stamps, wherever it sits.
 Steps inside a `web:` or `app:` block receive the target through their block:
 
 ```mermaid
@@ -442,7 +442,7 @@ A step writes `target` in the cases below and no others:
 | XCUITest (iOS Simulator) | `simctl install` over the existing bundle keeps the data container, which `reinstall: overwrite` already relies on (`xcuitest_environment.py:974`). Digest skipping stays a precondition optimization and never applies to the step, since the step is explicit. An `installApp` step resets the tracked digest on every member's environment on that device, not only on the member it installed, since each member tracks device-scoped state of its own. A later `reinstall: overwrite` precondition therefore never skips installing over a build the step put there. |
 | Android (adb) | `adb install -r` keeps app data. Going to an older build fails on Android, so a downgrade needs `keepData: false`, and the environment names that cause in the error. |
 | Web | Rejected before any device is leased, through the capability check each target's steps already pass. |
-| Device-cloud lease that hands over an installed build | Rejected with a named cause, since the provider holds the binary and the local path does not exist (BE-0236). |
+| Device-cloud lease that hands over an installed build | Rejected with a named cause, since the provider holds the binary and the local path does not exist ([BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md)). |
 | Code generation (XCUITest, UIAutomator) | Emits the generator's usual unsupported-step marker; the generated test has no equivalent. |
 
 Whether the OS stops the running process on a same-bundle install differs by platform. The

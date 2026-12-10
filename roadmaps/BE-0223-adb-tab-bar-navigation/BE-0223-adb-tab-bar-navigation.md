@@ -33,11 +33,11 @@ Stable-tab scenarios.
 
 This item gives the adb driver the ability to reach every tab by driving the tab bar with the same
 selector that iOS uses. That restores the portability of the shared scenarios to Android and unblocks
-the scenario growth of BE-0208.
+the scenario growth of [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md).
 
 ## Motivation
 
-BE-0107 removed `SHOWCASE_TAB`. Reaching a non-Stable tab then became a tab-bar tap by
+[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md) removed `SHOWCASE_TAB`. Reaching a non-Stable tab then became a tab-bar tap by
 `{ label, traits: [button] }` on every backend. On the adb backend the tap *mechanism* works: the
 driver resolves a selector to an element frame and taps its centre. The *resolution* fails, however.
 
@@ -51,7 +51,7 @@ If so, the driver never emits the trait. It finds the element by label and then 
 Under determinism, the run then correctly fails rather than tapping something that only half-matched.
 Work item 1 pins this against a real `uiautomator dump` before the fix is designed.
 
-The cost is concrete. The Android e2e lane of BE-0208 holds out `search`, `data_driven`, `relaunch`,
+The cost is concrete. The Android e2e lane of [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) holds out `search`, `data_driven`, `relaunch`,
 `system`, and the Log/Notices-tab flows (`components`, `modals`, `gestures`, `controls`, `notices`).
 These scenarios are the majority of the shared set. Android on-device coverage is left at `smoke`,
 `firstlook`, and `navigation`, all Stable-tab. Every held-out scenario begins by switching tabs, so
@@ -94,7 +94,7 @@ which is the point, and adds no LLM to any path.
    shared scenarios back to the `E2E_SCENARIOS` of
    [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile), as each passes on device.
    `search`, `data_driven`, `relaunch`, and `system` come first. The Log/Notices flows follow, subject
-   to the software-render timing of the CI emulator. This step discharges Unit 5 of BE-0208.
+   to the software-render timing of the CI emulator. This step discharges Unit 5 of [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md).
 5. **Add tab navigation to the driver conformance suite.** Extend the driver conformance contract
    ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) with a
    tab-bar navigation case. The suite then checks the capability on every backend rather than leaving it
@@ -103,7 +103,7 @@ which is the point, and adds no LLM to any path.
 ## Alternatives considered
 
 - **Keep a launch-time tab shortcut for Android only.** Rejected, for two reasons. It reintroduces the
-  exact fixture-fidelity gap that BE-0107 removed: a scenario for the Log tab that launches *onto* the
+  exact fixture-fidelity gap that [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md) removed: a scenario for the Log tab that launches *onto* the
   Log tab and exercises none of the tab switching a user performs. It also makes Android diverge from
   iOS on the shared set, an app/backend-specific carve-out that prime directive 3 forbids.
 - **Give the showcase tab items explicit ids and switch the shared scenarios to id-based tab taps.**
@@ -124,8 +124,8 @@ which is the point, and adds no LLM to any path.
 - [x] Diagnose the Compose / Views tab-bar tree via `uiautomator dump` on device.
 - [x] Resolve `{ label, traits: [button] }` to the tab item in the adb driver (fail-fast on ambiguity).
 - [x] Cover both toolkits: confirm Views (plain `android.widget.Button`s) already resolves, and the Compose fix does not regress it.
-- [x] Reintroduce the held-out shared scenarios into the Android e2e lane (BE-0208 Unit 5).
-- [x] Add a tab-navigation case to the driver conformance suite (BE-0114).
+- [x] Reintroduce the held-out shared scenarios into the Android e2e lane ([BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) Unit 5).
+- [x] Add a tab-navigation case to the driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)).
 
 ### Log
 
@@ -140,13 +140,13 @@ which is the point, and adds no LLM to any path.
   `text`/`content-desc` derives its label from its descendants' text — so the Compose tab resolves
   `{ label, traits: [button] }` the way iOS does, Views stays unaffected, and non-interactive
   containers stay label-less. Ambiguity stays fail-fast (the child `TextView` shares the label but
-  not the button trait, so the match is unique). **Scenarios** (unit 4, BE-0208 Unit 5): `search`,
+  not the button trait, so the match is unique). **Scenarios** (unit 4, [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) Unit 5): `search`,
   `data_driven`, `relaunch`, `system` rejoin `demos/showcase/android/Makefile`'s `E2E_SCENARIOS`,
   all verified on device; `components` / `modals` pass on the local hardware emulator but their 5s
   sheet-open waits risk the CI x86_64 software renderer (shared scenarios can't be retuned per
-  backend), and `gestures` (multi-touch, BE-0210) / `controls` (segmented-control value) / `notices`
-  (deep scroll) fail for reasons unrelated to the tab bar — all held for BE-0007 follow-ups.
-  **Conformance** (unit 5, BE-0114): a `test_label_and_trait_selector_resolves_a_button` case pins
+  backend), and `gestures` (multi-touch, [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)) / `controls` (segmented-control value) / `notices`
+  (deep scroll) fail for reasons unrelated to the tab bar — all held for [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) follow-ups.
+  **Conformance** (unit 5, [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)): a `test_label_and_trait_selector_resolves_a_button` case pins
   the `{ label, traits: [button] }` resolution as a contract invariant across backends (the web
   harness now renders a `button`-trait seed as `<button>`). The Android golden baseline was
   re-recorded (`lists_android.json`): `stable.refresh` gains its accessible name "Refresh" and the

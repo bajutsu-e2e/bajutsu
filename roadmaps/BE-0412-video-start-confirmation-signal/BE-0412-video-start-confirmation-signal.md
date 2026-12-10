@@ -73,7 +73,7 @@ Three consumers keep their present semantics and timing:
 
 - the tri-state `Interval.start_confirmed`
 - the pre-scenario `on_video_start_stall` report
-- the BE-0354 replacement-device rung that reads the report
+- the [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md) replacement-device rung that reads the report
 
 The one change is that the signal is now true.
 

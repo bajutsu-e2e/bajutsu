@@ -94,7 +94,7 @@ idb is referenced across roughly 60 modules and as many tests, so the breakdown 
 Two of these deletions carry a caveat:
 
 - The crawl vision tab locator covers a narrower case than the opaque-group argument of the Motivation. The case is custom image tabs with no accessibility identifier and no `tab` trait. Removing the locator is therefore gated on Unit 5 confirming that XCUITest addresses this case, not only the opaque-group case.
-- BE-0005 (companion-version monitoring) is `Implemented` today. The roadmap taxonomy has no "implemented-then-removed" status. This unit marks BE-0005 `Superseded by` this item, with the reciprocal link, and records the disposition in both Progress logs. BE-0005 then stops reading as still true once idb is gone.
+- [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) (companion-version monitoring) is `Implemented` today. The roadmap taxonomy has no "implemented-then-removed" status. This unit marks [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) `Superseded by` this item, with the reciprocal link, and records the disposition in both Progress logs. [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) then stops reading as still true once idb is gone.
 
 ### Unit 5 — Confirm every scenario runs on the Simulator
 

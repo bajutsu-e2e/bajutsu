@@ -33,7 +33,7 @@ That value drops the header on Chromium too, along with the Cookies and the stor
 [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md) thus loses
 the scenarios that sign in or select a variant by header.
 
-Plain Playwright cannot close the gap. BE-0565 measured two route-handler methods on all three
+Plain Playwright cannot close the gap. [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) measured two route-handler methods on all three
 engines. One method leaks the header to a redirect target. The other loses the header at the next
 hop and breaks event streams.
 
@@ -68,7 +68,7 @@ before the item relies on BiDi.
 ### The measurement and its gate
 
 The first unit runs each candidate against a local server on each engine. It records the same
-properties that BE-0565 recorded on Chromium:
+properties that [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) recorded on Chromium:
 
 - A redirect to an origin outside the scope carries no injected header.
 - A redirect from outside into the scope gets the header.
@@ -83,12 +83,12 @@ that engine.
 
 ### What stays as designed
 
-The `headers` group, its scopes, its merge rules, and its evidence follow BE-0565 unchanged. The
+The `headers` group, its scopes, its merge rules, and its evidence follow [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) unchanged. The
 manifest, `network.json`, and the masking names behave the same on every supported engine. The
 header names join the masked-header set of
 [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md).
 
-The engine check of BE-0565 uses a fixed list of Chromium browsers. This item replaces that list
+The engine check of [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) uses a fixed list of Chromium browsers. This item replaces that list
 with the one that the measurement produces. The error message keeps naming the field and the
 browser.
 
@@ -104,14 +104,14 @@ own for each run. It refuses any client except the run's browser.
 
 ## Alternatives considered
 
-**Plain Playwright route handlers.** BE-0565 measured both methods. Neither holds the scope.
+**Plain Playwright route handlers.** [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) measured both methods. Neither holds the scope.
 
 **Set `extra_http_headers` on the context.** The call has no scope and leaks every header.
 
 **Keep the Chromium-only limit.** This choice costs nothing. The engine matrix keeps losing the
 scenarios that need a header.
 
-**A `headers: null` form per engine.** It would drop the header on Chromium too. BE-0565 declined it.
+**A `headers: null` form per engine.** It would drop the header on Chromium too. [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) declined it.
 
 ## Progress
 
