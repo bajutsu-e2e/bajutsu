@@ -14,6 +14,7 @@ from bajutsu.serve.helpers import (
     valid_backend,
     valid_udid,
 )
+from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.state import Job, ServeState
 
 # A live capture/enrich driver paired with the teardown that releases whatever backs it. Some
@@ -155,3 +156,20 @@ def awaiting_human(state: ServeState, job: Job) -> bool:
         return bool(row.get("awaiting_human"))
     with job.lock:
         return job.awaiting_human
+
+
+def may_read_org(
+    state: ServeState, org: str | None, actor: str | None, machine_org: str | None
+) -> bool:
+    """Whether the caller may read a job or group of *org* (BE-0425, BE-0484).
+
+    A machine reads its own org alone; a person reads any org they belong to, or their active one,
+    so switching orgs never hides a job they started. A deployment with no signed-in caller keeps
+    the unscoped read. The membership rule is the one `cancel_job` applies (BE-0449).
+    """
+    if machine_org is not None:
+        return (org or DEFAULT_ORG) == machine_org
+    if not actor:
+        return True
+    org = org or DEFAULT_ORG
+    return org in state.eligible_orgs(actor) or org == state.org_of(actor)

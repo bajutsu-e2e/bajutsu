@@ -7,7 +7,7 @@ from collections.abc import Generator, Iterator
 
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
-from bajutsu.serve.operations._common import awaiting_human, no_worker_notice
+from bajutsu.serve.operations._common import awaiting_human, may_read_org, no_worker_notice
 from bajutsu.serve.state import Job, ServeState
 
 
@@ -31,13 +31,21 @@ def format_sse(event: str, data: str) -> str:
     return f"event: {event}\n{body}\n"
 
 
-def job_log_events(state: ServeState, job_id: str) -> Iterator[tuple[str, str]] | None:
+def job_log_events(
+    state: ServeState,
+    job_id: str,
+    *,
+    actor: str | None = None,
+    machine_org: str | None = None,
+) -> Iterator[tuple[str, str]] | None:
     """The live-log stream for *job_id* as ``(event, data)`` pairs — a ``log`` per line (backlog +
     live from the LogBus), then a terminal ``done`` carrying the job's final view — or None if the
-    job is unknown. The buffered bus means a subscriber that attaches after the job finished still
+    job is unknown or outside the caller's orgs (BE-0425). The buffered bus means a subscriber that attaches after the job finished still
     replays everything. The blocking iteration is the caller's to host (a thread per request)."""
     job = state.jobs.get(job_id)
-    if job is None:
+    # Checked once, before the first frame: the caller's org is fixed for the request, and refusing
+    # up front lets each backend answer an ordinary 404 instead of an error inside an open stream.
+    if job is None or not may_read_org(state, job.org, actor, machine_org):
         return None
     return _job_event_pairs(state, job, job_id)
 
@@ -59,14 +67,21 @@ def _terminal_payload(state: ServeState, job: Job, job_id: str) -> str:
     return final if final is not None else json.dumps(job.view(include_lines=False))
 
 
-def job_sse(state: ServeState, job_id: str, *, keepalive: float) -> Generator[str] | None:
+def job_sse(
+    state: ServeState,
+    job_id: str,
+    *,
+    keepalive: float,
+    actor: str | None = None,
+    machine_org: str | None = None,
+) -> Generator[str] | None:
     """The job's log as ready-to-send SSE strings — `log` frames, a terminal `done` frame, and a
     ``:keepalive`` comment whenever the stream is idle for *keepalive* seconds (so a reverse proxy
-    won't drop the connection during a quiet stretch) — or None if the job is unknown (BE-0015).
+    won't drop the connection during a quiet stretch) — or None if the job is unknown or outside the caller's orgs (BE-0015, BE-0425).
     A `notice` frame says when a queued job has no live worker, and again when that ends (BE-0449).
     A generator so the caller can ``close()`` it to stop the underlying stream on a disconnect."""
     job = state.jobs.get(job_id)
-    if job is None:
+    if job is None or not may_read_org(state, job.org, actor, machine_org):
         return None
     return _job_sse_frames(state, job, job_id, keepalive)
 

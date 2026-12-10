@@ -219,6 +219,7 @@ ROUTES: tuple[Route, ...] = (
         lambda state, ctx: ops.job_view(
             state,
             ctx.path_param("job_id"),
+            actor=ctx.actor(),
             machine_org=ctx.machine_org(),
             include_lines=ctx.query("lines") != "0",
         ),

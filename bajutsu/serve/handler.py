@@ -215,7 +215,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             (backlog + live from the LogBus), then a terminal `done` event carrying the job's final
             view. The buffered bus means a subscriber that attaches after the job finished still
             replays everything."""
-            events = ops.job_log_events(state, job_id)
+            events = ops.job_log_events(
+                state, job_id, actor=self._actor(), machine_org=self._machine_org
+            )
             if events is None:
                 self._json({"error": "no such job"}, 404)
                 return

@@ -95,7 +95,11 @@ function setBusy(btn,stop,on,busyLabel){
 // Ask the server to abort a running job; the live stream then sees it finish and resets the UI.
 async function cancelJob(id,stop){
   if(!id)return;stop.disabled=true;stop.textContent='Stopping…';
-  try{await fetch('/api/jobs/'+id+'/cancel',{method:'POST'})}catch(e){}
+  try{
+    const res=await fetch('/api/jobs/'+id+'/cancel',{method:'POST'});
+    // A refusal (404: the job is not in the caller's orgs; BE-0425) would otherwise leave the button on "Stopping…".
+    if(!res.ok){stop.disabled=false;stop.textContent=res.status===404?'Job not reachable':'Stop failed'}
+  }catch(e){}
 }
 // Live-stream a job's log over SSE (BE-0015): a `log` event per line, then one `done` event with
 // the job's final view. Returns the EventSource so a restart can close it. Replaces 1s polling.
@@ -112,6 +116,11 @@ function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact){
   // onHuman; run/crawl never emit it.
   es.addEventListener('human-request',e=>{if(onHuman)onHuman(JSON.parse(e.data))});
   es.addEventListener('done',e=>{es.close();onDone(JSON.parse(e.data))});
+  // The server answers 404 before the first frame for a job outside the caller's orgs (BE-0425); an
+  // EventSource would retry it forever, so a stream that never opened ends here and says why.
+  es.addEventListener('error',()=>{
+    if(es.readyState===EventSource.CLOSED&&onNotice)onNotice('This job is not reachable from the active org.');
+  });
   return es;
 }
 function appendLine(el,line){el.textContent+=(el.textContent?'\n':'')+line;el.scrollTop=el.scrollHeight}

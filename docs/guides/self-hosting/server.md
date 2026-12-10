@@ -134,6 +134,8 @@ orgs:
 
 A login in more than one org lands in the best match: `members`, then `githubOrgs`, then Teams. The header selector switches among the orgs that admit the login. A target no org claims belongs to `default`.
 
+A job's status and live log follow the same rule as cancelling it. A member reads a job of any org they belong to, so switching org does not hide a run they started. Any other job answers 404, the same reply as an id that names nothing.
+
 The admin API needs the admin role throughout. A slug is lowercase letters a to z, digits, `-`, or `_`.
 It has up to 64 characters ([`orgs.py`](../../../bajutsu/serve/operations/orgs.py)).
 

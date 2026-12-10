@@ -37,6 +37,7 @@ from bajutsu.serve.helpers import (
 from bajutsu.serve.operations._common import (
     _resolve_org_or_forbid,
     awaiting_human,
+    may_read_org,
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
@@ -940,6 +941,7 @@ def job_view(
     state: ServeState,
     job_id: str,
     *,
+    actor: str | None = None,
     machine_org: str | None = None,
     include_lines: bool = True,
 ) -> tuple[Any, int]:
@@ -948,19 +950,16 @@ def job_view(
     `include_lines=False` omits the log buffer, for a poller that only needs the status (the
     run-set panel polls many jobs and reads each log from its own stream).
 
-    A **machine** principal reads only its own org's jobs (BE-0414 unit 3), and one belonging to
-    another org is answered **404, not 403**: a job id is opaque, so "forbidden" would confirm that
+    The view is scoped the way the other job endpoints are (BE-0425): a machine principal reads only
+    its own org's jobs (BE-0414 unit 3), and a person reads the jobs of their active org or any org
+    they belong to. Membership rather than the active org alone, because a job's org is frozen at
+    dispatch while `set_active_org` rewrites the active one: scoping by the active org would 404 a
+    member on a run they started seconds earlier merely because they switched org. A job of any
+    other org is answered **404, not 403**: a job id is sequential, so "forbidden" would confirm that
     this particular id exists, the one thing the refusal is there to withhold.
-
-    The check is deliberately narrowed to a machine rather than applied to every caller. A person's
-    active org is read from their user row, which `set_active_org` rewrites, while a job's org is
-    frozen at dispatch — so scoping a human by active org here would 404 a member on a run they
-    started seconds earlier, merely because they switched org while it was in flight. The view stays
-    unscoped for people. `cancel_job` scopes them by membership instead (`org_of` plus
-    `eligible_orgs`, BE-0449), because a cancel reaches jobs this process never registered.
     """
     job = state.jobs.get(job_id)
-    if job is None or (machine_org is not None and job.org != machine_org):
+    if job is None or not may_read_org(state, job.org, actor, machine_org):
         return {"error": "no such job"}, 404
     view = job.view(include_lines=include_lines)
 
@@ -1153,7 +1152,7 @@ def job_group_view(
         the id exists.
     """
     group = _group(state, group_id)
-    if group is None or not _may_read_org(state, group["org_id"], actor, machine_org):
+    if group is None or not may_read_org(state, group["org_id"], actor, machine_org):
         return {"error": "no such group"}, 404
     assert state.repository is not None  # a group was read from it just above
     rows = state.repository.group_jobs(group_id)
@@ -1213,16 +1212,6 @@ def cancel_job_group(
 
 def _group(state: ServeState, group_id: str) -> dict[str, Any] | None:
     return state.repository.get_job_group(group_id) if state.repository is not None else None
-
-
-def _may_read_org(state: ServeState, org: str, actor: str | None, machine_org: str | None) -> bool:
-    """Whether the caller may read a group of *org*: a machine its own org alone, a person any org
-    they belong to, so switching orgs never hides a group they started. Tighter than `job_view`,
-    which leaves a person unscoped: the design scopes the group read by org (BE-0484), and the
-    membership rule follows `cancel_job` (BE-0449)."""
-    if machine_org is not None:
-        return org == machine_org
-    return not actor or org in state.eligible_orgs(actor) or org == state.org_of(actor)
 
 
 def _may_act_on_job(
