@@ -40,20 +40,21 @@ _ACTIONS_SHELL = ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail"]
 _ACTION = Path(__file__).resolve().parents[1] / ".github/actions/collect-ios-diagnostics/action.yml"
 
 
-def _script(phase: str) -> str:
+def _script(phase: str, *, short_limits: bool = True) -> str:
     """The `run:` block of the action's `start` or `collect` step.
 
-    The watchdog limits are shortened here: what is under test is that a killed probe cannot fail the
-    step, not how long the real limits wait.
+    With `short_limits`, the watchdog limits are shortened: what is under test is that a killed probe
+    cannot fail the step, not how long the real limits wait. A case that never hangs keeps the real
+    limits, so a loaded machine cannot make an instant stub look like a hang.
     """
     steps = yaml.safe_load(_ACTION.read_text())["runs"]["steps"]
     wanted = "Start" if phase == "start" else "Collect"
     (step,) = (s for s in steps if s["name"].startswith(wanted))
     run: str = step["run"]
+    run = run.replace("sleep 5", "sleep 0.2")
     for slow, quick in (
         ("reap $! 15", "reap $! 1"),
         ('reap "$video" 15', 'reap "$video" 1'),
-        ("sleep 5", "sleep 0.2"),
         ("bounded 300", "bounded 1"),
         ("bounded 180", "bounded 1"),
         ("bounded 30", "bounded 1"),
@@ -62,7 +63,8 @@ def _script(phase: str) -> str:
         ("reap $! 60", "reap $! 1"),
         ("reap $! 180", "reap $! 1"),
     ):
-        run = run.replace(slow, quick)
+        if short_limits:
+            run = run.replace(slow, quick)
     return _WATCHDOG.sub(_tick_faster, run)
 
 
@@ -127,16 +129,16 @@ def _run(
     dest = tmp_path / "runs" / "diagnostics"
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        return _spawn(phase, tmp_path, bin_dir, env)
+        return _spawn(phase, tmp_path, bin_dir, env, short_limits=hangs)
     finally:
         _reap_sampler(dest)
 
 
 def _spawn(
-    phase: str, tmp_path: Path, bin_dir: Path, env: dict[str, str]
+    phase: str, tmp_path: Path, bin_dir: Path, env: dict[str, str], *, short_limits: bool
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [*_ACTIONS_SHELL, "-c", _script(phase)],
+        [*_ACTIONS_SHELL, "-c", _script(phase, short_limits=short_limits)],
         cwd=tmp_path,
         env={
             **os.environ,
@@ -269,8 +271,8 @@ def test_the_start_phase_launches_the_synthesis_stream_recorder_once(tmp_path: P
     dest = tmp_path / "runs" / "diagnostics"
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        first = _spawn("start", tmp_path, bin_dir, {})
-        second = _spawn("start", tmp_path, bin_dir, {})
+        first = _spawn("start", tmp_path, bin_dir, {}, short_limits=True)
+        second = _spawn("start", tmp_path, bin_dir, {}, short_limits=True)
     finally:
         _reap_sampler(dest)
     assert first.returncode == 0, first.stderr
@@ -284,9 +286,9 @@ def test_the_collect_phase_stops_the_recorder_and_counts_its_events(tmp_path: Pa
     dest = tmp_path / "runs" / "diagnostics"
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        _spawn("start", tmp_path, bin_dir, {})
+        _spawn("start", tmp_path, bin_dir, {}, short_limits=True)
         pid = int((dest / "synthesis-stream.pid").read_text().strip())
-        done = _spawn("collect", tmp_path, bin_dir, {})
+        done = _spawn("collect", tmp_path, bin_dir, {}, short_limits=True)
     finally:
         _reap_sampler(dest)
     assert done.returncode == 0, done.stderr

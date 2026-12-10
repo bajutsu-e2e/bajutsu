@@ -55,15 +55,16 @@ def _run(
     return runner.run_list("afterScenario", [entry], ctx), run_dir
 
 
+# A 0.5 s cap on the exiting cases times out on a loaded machine before `sh` even starts.
 @pytest.mark.parametrize(
-    ("body", "exit_code", "timed_out"),
-    [("exit 0", 0, False), ("exit 3", 3, False), ("sleep 5", None, True)],
+    ("body", "timeout", "exit_code", "timed_out"),
+    [("exit 0", 30, 0, False), ("exit 3", 30, 3, False), ("sleep 5", 0.5, None, True)],
 )
 def test_the_ending_of_an_annotation_entry_fails_nothing(
-    tmp_path: Path, body: str, exit_code: int | None, timed_out: bool
+    tmp_path: Path, body: str, timeout: float, exit_code: int | None, timed_out: bool
 ) -> None:
     entry = HookCommand(
-        cmd=_script(tmp_path, "check.sh", body), annotate="Accessibility", timeout=0.5
+        cmd=_script(tmp_path, "check.sh", body), annotate="Accessibility", timeout=timeout
     )
     result, _ = _run(tmp_path, entry)
     assert result.ok
