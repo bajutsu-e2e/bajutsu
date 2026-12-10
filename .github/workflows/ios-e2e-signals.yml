@@ -312,7 +312,7 @@ jobs:
       # The resident XCUITest runner builds into its own DerivedData dir; cache it separately so
       # `runner-build` is incremental too. The key covers the runner's Swift sources and project
       # spec, plus three inputs that are not Swift and so would otherwise restore a stale build:
-      # Package.swift (the manifest lives at the repo root, so the BajutsuKit/**/*.swift glob no
+      # Package.swift (the manifest lives at the repo root, so the BajutsuKit/Sources/**/*.swift glob no
       # longer covers it), Package.resolved (the resolved dependency versions),
       # and openapi.yaml with its generator config (the build-tool
       # plugin's input, from which the server types are generated).
