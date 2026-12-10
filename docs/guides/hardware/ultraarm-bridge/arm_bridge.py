@@ -1,81 +1,120 @@
 #!/usr/bin/env python3
 """Serve an Elephant Robotics ultraArm P340 over HTTP so a scenario can drive it with `http` steps.
 
-The bridge owns the serial port, the G-code, the workspace limits, and the end-of-move check.
-Bajutsu knows none of it. Run it against hardware with `--port`, or with `--fake` for an emulator.
+The bridge drives the arm through the vendor's SDK, `pymycobot`, and owns the workspace limits and
+the end-of-move check. Bajutsu knows none of it. Run it against hardware with `--port`, or with
+`--fake` for an emulator that needs no SDK and no arm.
 
 Endpoints (JSON):
     GET  /health                 -> 200 {"ok": true}
-    POST /home                   -> 200 once the arm has homed (G28)
-    POST /move {x,y,z,speed}     -> 202 once the move is queued (G0); poll /status for the end
+    POST /home                   -> 200 once the arm has homed
+    POST /move {x,y,z,speed}     -> 202 once the move is queued; poll /status for the end
     GET  /status                 -> 200 {"state": "idle" | "moving", "pose": [x, y, z] | null}
-    POST /stop                   -> 200 after the jog stop (M15)
-A coordinate outside the workspace answers 400. A silent serial line answers 504.
+    POST /stop                   -> 200 after the jog stop
+A coordinate outside the workspace answers 400. A silent arm answers 504.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
-import re
 import sys
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Protocol
 
-# Workspace in millimetres, from the `ultraArm` docstrings in pymycobot.
+# Workspace in millimetres. The SDK also checks its own, slightly wider, range.
 LIMITS = {"x": (-360.0, 365.55), "y": (-365.55, 365.55), "z": (-140.0, 130.0)}
 SPEED_RANGE = (1, 200)  # mm/s
 DEFAULT_SPEED = 50
 
 
-class LinkError(Exception):
+class ArmError(Exception):
     """The arm did not answer in time."""
 
 
-class Link(Protocol):
-    """One text line out, the reply text back."""
+class Arm(Protocol):
+    """What the bridge asks of an arm."""
 
-    def command(self, line: str, until: str = "", timeout: float = 5.0) -> str:
-        """Send `line`, then return the reply once `until` matches or `timeout` passes."""
+    def home(self) -> None:
+        """Return to the zero position and wait until the arm reports it is there."""
+        raise NotImplementedError
+
+    def move(self, x: float, y: float, z: float, speed: int) -> None:
+        """Queue a move to a point in millimetres at `speed` mm/s."""
+        raise NotImplementedError
+
+    def is_idle(self) -> bool:
+        """Report whether the arm has finished its last move."""
+        raise NotImplementedError
+
+    def pose(self) -> list[float] | None:
+        """Read the current x, y, z in millimetres, or None when the arm gave no reading."""
+        raise NotImplementedError
+
+    def stop(self) -> None:
+        """Stop a jog in progress."""
         raise NotImplementedError
 
 
-class SerialLink:
-    """The real arm: 115200 baud, one carriage-return-terminated line per command."""
+class SdkArm:
+    """The real arm, through `pymycobot.ultraArmP340`.
 
-    def __init__(self, port: str, baud: int = 115200) -> None:
-        import serial  # pip install pyserial
+    The SDK has no timeout: a silent arm leaves its call waiting for ever. Each call therefore runs
+    on one worker thread under a deadline. A call that misses the deadline answers 504 and stays
+    blocked, so every later call also answers 504 until the bridge restarts.
+    """
 
-        self._ser = serial.Serial()
-        self._ser.port, self._ser.baudrate, self._ser.timeout = port, baud, 0.1
-        self._ser.dtr = self._ser.rts = True
-        self._ser.open()
-        self._lock = threading.Lock()
-        self._read("", 3.0)  # drop the boot banner, bounded
+    def __init__(self, port: str, timeout: float = 5.0, home_timeout: float = 60.0) -> None:
+        from pymycobot import ultraArmP340  # pip install pymycobot
+        from pymycobot.error import ultraArmP340DataException
 
-    def _read(self, until: str, timeout: float) -> str:
-        buf, end = "", time.monotonic() + timeout
-        while time.monotonic() < end:
-            buf += str(self._ser.read(256).decode(errors="replace"))
-            if until and re.search(until, buf):
-                return buf
-        if until:
-            raise LinkError(f"no reply matching {until!r}: {buf!r}")
-        return buf
+        self._arm = ultraArmP340(port)
+        self._data_error = ultraArmP340DataException
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        self._timeout = timeout
+        self._home_timeout = home_timeout
 
-    def command(self, line: str, until: str = "", timeout: float = 5.0) -> str:
-        """Send `line`, then read until the `until` pattern appears or `timeout` passes."""
-        with self._lock:
-            self._ser.reset_input_buffer()
-            self._ser.write((line + "\r").encode())
-            self._ser.flush()
-            return self._read(until, timeout)
+    def _call(self, fn: Callable[..., Any], *args: Any, timeout: float) -> Any:
+        future = self._pool.submit(fn, *args)
+        try:
+            return future.result(timeout)
+        except concurrent.futures.TimeoutError:
+            raise ArmError(f"{fn.__name__} did not finish in {timeout} s") from None
+
+    def home(self) -> None:
+        """Return to the zero position (SDK `go_zero`)."""
+        self._call(self._arm.go_zero, timeout=self._home_timeout)
+
+    def move(self, x: float, y: float, z: float, speed: int) -> None:
+        """Queue a move (SDK `set_coords`); the SDK's own range error becomes a ValueError."""
+        try:
+            self._call(self._arm.set_coords, [x, y, z], speed, timeout=self._timeout)
+        except self._data_error as exc:
+            raise ValueError(str(exc)) from exc
+
+    def is_idle(self) -> bool:
+        """Ask whether the move ended (SDK `is_moving_end`)."""
+        reply = self._call(self._arm.is_moving_end, timeout=self._timeout)
+        if reply is None:
+            raise ArmError("the arm gave no reply to the move check")
+        return bool(reply == 1)
+
+    def pose(self) -> list[float] | None:
+        """Read the position (SDK `get_coords_info`)."""
+        coords = self._call(self._arm.get_coords_info, timeout=self._timeout)
+        return [float(v) for v in coords[:3]] if coords else None
+
+    def stop(self) -> None:
+        """Stop a jog in progress (SDK `set_jog_stop`)."""
+        self._call(self._arm.set_jog_stop, timeout=self._timeout)
 
 
-class FakeLink:
-    """An emulator that answers like the arm: G0 returns ok at once, M9 waits out the move."""
+class FakeArm:
+    """An emulator: a move keeps the arm busy for `move_seconds`, then it reports idle."""
 
     def __init__(self, move_seconds: float = 1.5) -> None:
         self._pose = [0.0, 0.0, 0.0]
@@ -83,25 +122,31 @@ class FakeLink:
         self._move_seconds = move_seconds
         self._lock = threading.Lock()
 
-    def command(self, line: str, until: str = "", timeout: float = 5.0) -> str:  # noqa: ARG002
-        """Answer one G-code line the way the arm does."""
+    def home(self) -> None:
+        """Return to the zero position at once."""
         with self._lock:
-            if line.startswith("G28"):
-                self._pose = [0.0, 0.0, 0.0]
-                return "ok\n"
-            if line.startswith("G0"):
-                axes = dict(re.findall(r"([XYZ])(-?\d+(?:\.\d+)?)", line))
-                self._pose = [float(axes.get(a, 0)) for a in "XYZ"]
-                self._busy_until = time.monotonic() + self._move_seconds
-                return "ok\n"
-            if line.startswith("M9"):
-                return "Moving end\n" if time.monotonic() >= self._busy_until else "\n"
-            if line.startswith("M114"):
-                return "COORDS[" + ",".join(str(v) for v in self._pose) + "]\n"
-            if line.startswith("M15"):
-                self._busy_until = 0.0
-                return "ok\n"
-            return "ERROR: COMMAND NOT RECOGNIZED\n"
+            self._pose = [0.0, 0.0, 0.0]
+
+    def move(self, x: float, y: float, z: float, speed: int) -> None:  # noqa: ARG002
+        """Take a target and stay busy for the configured time."""
+        with self._lock:
+            self._pose = [x, y, z]
+            self._busy_until = time.monotonic() + self._move_seconds
+
+    def is_idle(self) -> bool:
+        """Report idle once the busy time has passed."""
+        with self._lock:
+            return time.monotonic() >= self._busy_until
+
+    def pose(self) -> list[float] | None:
+        """Report the last target."""
+        with self._lock:
+            return list(self._pose)
+
+    def stop(self) -> None:
+        """End the busy time at once."""
+        with self._lock:
+            self._busy_until = 0.0
 
 
 def check_move(body: dict[str, Any]) -> dict[str, float | int]:
@@ -123,35 +168,32 @@ def check_move(body: dict[str, Any]) -> dict[str, float | int]:
     return out
 
 
-def read_status(link: Link) -> dict[str, Any]:
-    """Ask the arm whether it is still moving and where it is."""
-    idle = "Moving end" in link.command("M9", r"Moving end|\n", 2.0)
-    coords = re.search(r"COORDS\[([^\]]*)\]", link.command("M114", r"COORDS\[[^\]]*\]", 2.0))
-    pose = [float(v) for v in coords.group(1).split(",")[:3]] if coords else None
-    return {"state": "idle" if idle else "moving", "pose": pose}
-
-
-def home(link: Link) -> tuple[int, dict[str, Any]]:
-    """Home the arm and answer once G28 reports ok."""
-    link.command("G28", "ok", 60.0)
+def home(arm: Arm) -> tuple[int, dict[str, Any]]:
+    """Home the arm and answer once it is there."""
+    arm.home()
     return 200, {"ok": True}
 
 
-def move(link: Link, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+def move(arm: Arm, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     """Queue one move; the arm is still travelling when this returns."""
     m = check_move(body)
-    link.command(f"G0 X{m['x']} Y{m['y']} Z{m['z']} F{m['speed']}", "ok", 5.0)
+    arm.move(float(m["x"]), float(m["y"]), float(m["z"]), int(m["speed"]))
     return 202, {"queued": True}
 
 
-def stop(link: Link) -> tuple[int, dict[str, Any]]:
+def stop(arm: Arm) -> tuple[int, dict[str, Any]]:
     """Stop a jog in progress."""
-    link.command("M15", "ok", 2.0)
+    arm.stop()
     return 200, {"ok": True}
 
 
-def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
-    """Build the request handler around one arm link."""
+def read_status(arm: Arm) -> tuple[int, dict[str, Any]]:
+    """Ask the arm whether it is still moving and where it is."""
+    return 200, {"state": "idle" if arm.is_idle() else "moving", "pose": arm.pose()}
+
+
+def make_handler(arm: Arm) -> type[BaseHTTPRequestHandler]:
+    """Build the request handler around one arm."""
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
@@ -174,7 +216,7 @@ def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
                 code, payload = route()
             except (TypeError, ValueError) as exc:
                 code, payload = 400, {"error": str(exc)}
-            except LinkError as exc:
+            except ArmError as exc:
                 code, payload = 504, {"error": str(exc)}
             self._send(code, payload)
 
@@ -189,16 +231,16 @@ def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
             self._dispatch(
                 {
                     "/health": lambda: (200, {"ok": True}),
-                    "/status": lambda: (200, read_status(link)),
+                    "/status": lambda: read_status(arm),
                 }
             )
 
         def do_POST(self) -> None:
             self._dispatch(
                 {
-                    "/home": lambda: home(link),
-                    "/move": lambda: move(link, self._json_body()),
-                    "/stop": lambda: stop(link),
+                    "/home": lambda: home(arm),
+                    "/move": lambda: move(arm, self._json_body()),
+                    "/stop": lambda: stop(arm),
                 }
             )
 
@@ -206,10 +248,10 @@ def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
 
 
 def main() -> None:
-    """Parse the flags, open the link, and serve until killed."""
+    """Parse the flags, open the arm, and serve until killed."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--port", help="serial port, such as /dev/cu.usbserial-110")
-    parser.add_argument("--fake", action="store_true", help="emulate the arm; no hardware")
+    parser.add_argument("--fake", action="store_true", help="emulate the arm; no SDK, no hardware")
     parser.add_argument(
         "--listen",
         default="127.0.0.1",
@@ -220,8 +262,8 @@ def main() -> None:
     args = parser.parse_args()
     if not args.fake and not args.port:
         parser.error("--port or --fake is required")
-    link: Link = FakeLink() if args.fake else SerialLink(args.port)
-    server = ThreadingHTTPServer((args.listen, args.http_port), make_handler(link))
+    arm: Arm = FakeArm() if args.fake else SdkArm(args.port)
+    server = ThreadingHTTPServer((args.listen, args.http_port), make_handler(arm))
     sys.stderr.write(f"arm bridge on http://{args.listen}:{args.http_port}\n")
     server.serve_forever()
 

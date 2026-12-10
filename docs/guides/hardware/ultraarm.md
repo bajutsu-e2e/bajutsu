@@ -1,11 +1,11 @@
 # Drive an ultraArm from a scenario
 
-Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge owns the serial port and the G-code, and the scenario calls it with `http` steps. The scenario starts and stops the bridge itself. The page covers the bridge and the scenario that moves the arm. It also lists the checks to run on a real arm first.
+Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge drives the arm through the vendor's SDK. The scenario calls the bridge with `http` steps. The scenario starts and stops the bridge itself. The page covers the bridge and the scenario that moves the arm. It also lists the checks to run on a real arm first.
 
 ## Prerequisites
 
 - Bajutsu installed, on a machine with the arm connected over USB.
-- For a real arm: Python 3 with `pyserial` (`pip install pyserial`). The emulator needs nothing extra.
+- For a real arm: Python 3 with the vendor's SDK (`pip install pymycobot`). The emulator needs neither the SDK nor an arm.
 - The serial port name your operating system gives the arm.
 - Chromium, which the guide's web target launches before the first step. See [quickstart](../../start/quickstart.md#if-chromium-is-not-found).
 
@@ -19,7 +19,7 @@ Every path below starts from this page's folder; the files sit in its `ultraarm-
 | [`ultraarm-bridge/arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
 | [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
 
-The bridge holds the arm's protocol and workspace limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
+The bridge holds the arm's SDK calls and workspace limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
 
 ## Run it against the emulator
 
@@ -56,10 +56,10 @@ Run these once with the bridge started by hand. Keep the arm clear of the phone 
 
    `/home` must return 200. `/status` must return `idle` with a pose. A 504 means the arm did not answer in time.
 
-3. Confirm each point the bridge assumes. The code follows the vendor's library, not your firmware.
-   - `G0` answers `ok` when the arm queues the line. `M9` answers `Moving end` after the arm stops.
-   - Opening the port does not move the arm. The bridge drops the boot banner for three seconds.
-   - `M15` halts a queued move. The cleanup rule depends on it.
+3. Confirm each point the bridge assumes about your arm.
+   - Opening the port does not move the arm.
+   - `/status` reports `moving` right after a `/move` and `idle` once the arm stops.
+   - `/stop` halts a queued move. The cleanup rule depends on it.
    - `LIMITS` matches what the arm can reach without hitting the phone or the stand. Tighten it.
 
 ## Run the scenario against the arm
@@ -130,36 +130,37 @@ cleanup:
 
 ✅ blocks until the arm finishes, ❌ returns once the arm has the command.
 
-| Request | Arm command | Waits | Answers |
+| Request | SDK call | Waits | Answers |
 |---|---|---|---|
 | `GET /health` | none | ❌ | 200 `{"ok": true}` |
-| `POST /home` | `G28` | ✅ | 200 after homing |
-| `POST /move` with `x`, `y`, `z`, optional `speed` | `G0 X Y Z F` | ❌ | 202 `{"queued": true}` |
-| `GET /status` | `M9`, `M114` | ❌ | 200 `{"state": "idle" or "moving", "pose": [x, y, z]}` |
-| `POST /stop` | `M15` | ✅ | 200 |
+| `POST /home` | `go_zero` | ✅ | 200 after homing |
+| `POST /move` with `x`, `y`, `z`, optional `speed` | `set_coords` | ❌ | 202 `{"queued": true}` |
+| `GET /status` | `is_moving_end`, `get_coords_info` | ❌ | 200 `{"state": "idle" or "moving", "pose": [x, y, z]}` |
+| `POST /stop` | `set_jog_stop` | ✅ | 200 |
 
 - `x`, `y`, and `z` are millimetres. `speed` is 1 to 200 mm/s and defaults to 50.
 - A coordinate outside `LIMITS`, or a malformed body, answers 400 with the reason.
-- A silent serial line answers 504.
+- A silent arm answers 504.
 - The bridge binds to `127.0.0.1` and has no authentication. Keep it on the loopback address.
 
-## The arm's protocol
+## The SDK calls
 
-The bridge sends one carriage-return-terminated line per command at 115200 baud. The lines come from the vendor's `ultraArm` classes.
+The bridge calls the vendor's `ultraArmP340` class in `pymycobot`. The SDK talks to the arm over USB serial.
 
-| Purpose | Line | Reply the bridge reads |
+| Purpose | SDK call | Result the bridge reads |
 |---|---|---|
-| Home | `G28` | `ok` |
-| Move | `G0 X<mm> Y<mm> Z<mm> F<mm/s>` | `ok` once the arm has the line |
-| Position | `M114` | `COORDS[x,y,z]` |
-| Move ended | `M9` | `Moving end` after the arm stops |
-| Stop jog | `M15` | `ok` |
+| Home | `go_zero()` | Returns once the arm reports it is home. |
+| Move | `set_coords([x, y, z], speed)` | Returns once the arm has the command. |
+| Position | `get_coords_info()` | A list of coordinates, or nothing. |
+| Move ended | `is_moving_end()` | `1` after the arm stops, `0` while it moves. |
+| Stop jog | `set_jog_stop()` | Returns once the arm has the command. |
 
-`G0` answers when the arm takes the line, not when it stops. The bridge polls `M9`, and the scenario waits on `/status`.
+`set_coords` returns when the arm takes the command, not when it stops. The bridge polls `is_moving_end`, and the scenario waits on `/status`.
 
 ## Behavior to know
 
-- One command talks to the arm at a time. The link takes a lock around each command, so two runs on one bridge never interleave lines.
+- The SDK has no timeout, so a silent arm would block a call for ever. The bridge runs each SDK call on one worker thread under a deadline: 5 seconds, and 60 for `/home`. A call that misses it answers 504 and stays blocked, so restart the bridge after a 504.
+- One call talks to the arm at a time. A `/stop` waits behind a `/home` that is still running.
 - The `beforeScenario` script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
 - The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
 - The runner starts each `hooks` command in its own process group and sends output to files. A bridge left running does not hold the run open.
@@ -169,7 +170,7 @@ The bridge sends one carriage-return-terminated line per command at 115200 baud.
 
 ## References
 
-- [`pymycobot`](https://pypi.org/project/pymycobot/): the vendor's Python library, the source of the serial settings and command lines.
+- [`pymycobot`](https://pypi.org/project/pymycobot/): the vendor's Python SDK that the bridge calls.
 - [ultraArm P340](https://robots.ros.org/ultraarm-p340/): the arm.
 - [Scenario steps: data](../../reference/scenario/steps-data.md): the `http` step and its wait form.
 - [Config hooks](../../reference/config-hooks.md): `beforeRun`, `afterRun`, and how a command runs.
