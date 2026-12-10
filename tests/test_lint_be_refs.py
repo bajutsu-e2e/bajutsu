@@ -115,3 +115,12 @@ def test_japanese_punctuation_ends_a_bare_url(tmp_path: Path) -> None:
     )
     found = lb.run(_repo(tmp_path, {"README.md": text}), fix=False)
     assert [(f.line, f.ref) for f in found] == [(1, "BE-0001"), (2, "BE-0002")]
+
+
+def test_undefined_literal_brackets_are_replaced_not_nested(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, {"README.md": "Android ([BE-0001]) and [`BE-0002`].\n"})
+    assert lb.run(repo, fix=True) == []
+    assert (repo / "README.md").read_text(encoding="utf-8") == (
+        "Android ([BE-0001](roadmaps/BE-0001-first/BE-0001-first.md))"
+        " and [`BE-0002`](roadmaps/BE-0002-second/BE-0002-second.md).\n"
+    )

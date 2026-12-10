@@ -31,7 +31,7 @@
 - `browser`（`config.py:471`、デフォルトは `chromium`）と `headless`（`config.py:468`、デフォルトは `True`）は Playwright（web）用の項目です。それでも iOS target の `Effective` インスタンス上に、読み書き可能な状態で存在します。
 - `xcuitest`（`config.py:478`）と `idb_version`（`config.py:481`）は iOS 専用です。web target の
   `Effective` にも同様に存在します。
-- `package`（`config.py:464`）は、未実装の Android backend（[[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)]）向けに予約されています。
+- `package`（`config.py:464`）は、未実装の Android backend（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）向けに予約されています。
   現状、すべての iOS・web target で常に `""` です。
 
 型システムは、iOS の実行で `eff.browser` を読むことも、web の実行で `eff.xcuitest` を読むことも
@@ -45,7 +45,7 @@
 3）を型のレベルで侵食しています。プラットフォーム固有のフィールドが増えるたびに、「妥当な
 `Effective` とは何か」がさらに曖昧になります。
 
-Android（[[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)]）は、この問題を押し進める要因です。`adb` 固有のフィールド（デバイス選択、
+Android（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）は、この問題を押し進める要因です。`adb` 固有のフィールド（デバイス選択、
 `am`/`pm` 呼び出しの項目など）を今の union にそのまま積むと、フィールド数は 35 を大きく超えます。
 すべての target の設定に、常に無関係なフィールドの軸が 4 つ目できます。新しいプラットフォームが追加
 されるたびに、dataclass の可読性、レビューのしやすさ、正しさの維持が難しくなります。
@@ -70,7 +70,7 @@ Android（[[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)]�
 3. **web 用サブ設定。** `base_url`、`headless`、`browser` を、`platform == "web"` のときだけ
    付与される `WebConfig` に移します。
 4. **Android 用の受け皿。** `package` を、`platform == "android"` のときだけ付与される
-   `AndroidConfig` に移します。これにより [[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)] は、他の 2 つのサブ設定に手を入れることなく
+   `AndroidConfig` に移します。これにより [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) は、他の 2 つのサブ設定に手を入れることなく
    拡張できます。
 5. **`resolve()` と `rebased()` の更新。** `resolve()` は `Config` から `Effective` を組み立てます。
    `Effective.rebased()`（`config.py:489`）は、Git 由来の設定（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）向けに

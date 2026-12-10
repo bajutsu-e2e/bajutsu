@@ -140,8 +140,10 @@ def scan_text(
         target = link_target(path, be_id, dirs, repo)
         if target is None and match.group("code"):
             continue  # a code-spanned id with no item is an illustration, not a reference
-        label = match.group(0)
-        edits.append((match.start(), match.end(), f"[{label}]({target})" if target else ""))
+        label, start, end = match.group(0), match.start(), match.end()
+        if target and text[start - 1 : start] == "[" and text[end : end + 1] == "]":
+            start, end = start - 1, end + 1  # literal brackets: replace them, do not nest inside
+        edits.append((start, end, f"[{label}]({target})" if target else ""))
     return edits
 
 

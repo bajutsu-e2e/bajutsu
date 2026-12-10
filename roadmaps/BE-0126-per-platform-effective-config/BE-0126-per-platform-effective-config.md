@@ -32,7 +32,7 @@ all of them onto one type. Concretely:
   iOS target.
 - `xcuitest` (`config.py:478`) and `idb_version` (`config.py:481`) are iOS-only. They are equally
   present on a web target's `Effective`.
-- `package` (`config.py:464`) is reserved for the not-yet-built Android backend ([[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)]). It is
+- `package` (`config.py:464`) is reserved for the not-yet-built Android backend ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)). It is
   currently always `""` for every iOS and web target.
 
 Nothing in the type system stops a caller from reading `eff.browser` on an iOS run or `eff.xcuitest`
@@ -44,7 +44,7 @@ This is a **medium-severity** correctness and maintainability risk. It does not 
 does erode the "app-agnostic, platform is a backend" boundary (prime directive 3) at the type level,
 and every new platform-specific field further dilutes what "a valid `Effective`" means.
 
-Android ([[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)]) is the forcing function. Adding `adb`-specific fields (device selection,
+Android ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)) is the forcing function. Adding `adb`-specific fields (device selection,
 `am`/`pm` invocation knobs, and so on) on top of the existing union would push the field count well
 past 35. Every target's config would gain a fourth axis of always-irrelevant fields. The dataclass
 would then get harder to read, review, and keep correct as each new platform lands.
@@ -69,7 +69,7 @@ down MECE by field-ownership group:
 3. **Web sub-config.** Move `base_url`, `headless`, and `browser` into a `WebConfig` attached only
    when `platform == "web"`.
 4. **Android placeholder.** Move `package` into an `AndroidConfig` attached only when
-   `platform == "android"`. [[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)] can then extend it without touching the other two configs.
+   `platform == "android"`. [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) can then extend it without touching the other two configs.
 5. **`resolve()` and `rebased()` updates.** `resolve()` is the `Config` → `Effective` builder.
    `Effective.rebased()` (`config.py:489`) rebases path fields such as `xcuitest.testRunner` for a
    Git-sourced config ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)). Both need updating to build and rebase through the new sub-configs
