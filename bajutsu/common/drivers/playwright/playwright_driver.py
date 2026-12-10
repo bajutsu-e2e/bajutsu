@@ -215,7 +215,7 @@ def _as_tagged_inputs(elements: list[base.Element], sel: base.Selector) -> list[
     Every record is an `<input>`, so the same dicts serve as the page layer and the tagged one, and
     the caller's identity lookup back to the record still holds.
     """
-    if "tag" not in sel:
+    if not base.selector_has_tag(sel):
         return elements
     for e in elements:
         e["tag"] = "input"

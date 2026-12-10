@@ -413,3 +413,9 @@ def test_a_tag_that_names_no_file_input_is_a_clean_selector_failure() -> None:
     drv, _ = _upload_driver(_input("one"))
     with pytest.raises(base.ElementNotFound):
         drv.choose_files({"tag": "dialog"}, _FILES)
+
+
+def test_a_tag_nested_under_within_fails_as_a_selector_error() -> None:
+    drv, _ = _upload_driver(_input("one"))
+    with pytest.raises(base.SelectorError):
+        drv.choose_files({"id": "one", "within": {"tag": "form"}}, _FILES)
