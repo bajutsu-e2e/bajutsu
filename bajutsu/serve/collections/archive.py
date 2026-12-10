@@ -23,9 +23,10 @@ def _run_files(blob: bytes) -> list[tuple[str, bytes]]:
 def _wanted(run: str, name: str, whole: bool, dirs: set[str]) -> bool:
     if whole:
         return True
-    # A scenario or step member keeps that scenario's evidence directory and the run's manifest.
+    # A scenario or step member keeps that scenario's evidence directory, the run's manifest, and its
+    # report, which the index links to.
     rel = name[len(run) + 1 :]
-    return rel == "manifest.json" or any(rel.startswith(d + "/") for d in dirs)
+    return rel in ("manifest.json", "report.html") or any(rel.startswith(d + "/") for d in dirs)
 
 
 def _index(view: Mapping[str, Any], held: set[str]) -> str:
@@ -57,8 +58,12 @@ def build_archive(
     dirs: dict[str, set[str]] = {}
     for chain in view["chains"]:
         for cell in chain["cells"]:
-            if cell["dir"]:
-                dirs.setdefault(cell["run"], set()).add(cell["dir"])
+            # An earlier outcome is evidence a member pinned too, so its directory stays.
+            for run, folder in [(cell["run"], cell["dir"])] + [
+                (h["run"], h["dir"]) for h in cell["history"]
+            ]:
+                if folder:
+                    dirs.setdefault(run, set()).add(folder)
     files: list[tuple[str, bytes]] = []
     held: set[str] = set()
     for run, blob in sorted(run_zips.items()):

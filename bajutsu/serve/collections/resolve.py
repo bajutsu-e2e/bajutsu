@@ -87,6 +87,20 @@ def _cells(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _has_step(manifest: Mapping[str, Any], scenario: str, step: str) -> bool:
+    """Whether the run recorded *scenario*'s step *step* (``main-3``: phase and index)."""
+    phase, _, index = step.partition("-")
+    key = {"setup": "before_outcomes", "main": "steps", "cleanup": "after_outcomes"}[phase]
+    for entry in manifest.get("scenarios") or ():
+        if isinstance(entry, dict) and entry.get("scenario") == scenario:
+            outcomes = entry.get(key)
+            return any(
+                isinstance(o, dict) and str(o.get("index")) == index
+                for o in (outcomes if isinstance(outcomes, list) else ())
+            )
+    return False
+
+
 def _chains(manifests: Mapping[str, dict[str, Any]]) -> list[list[str]]:
     """The runs grouped by rerun chain, each chain oldest to newest.
 
@@ -209,6 +223,8 @@ def resolve(doc: Mapping[str, Any], read: Reader) -> dict[str, Any]:
         missing = manifest is None
         if manifest is not None and m.get("kind") != RUN:
             missing = not any(c["scenario"] == m.get("scenario") for c in _cells(manifest))
+            if not missing and m.get("step"):
+                missing = not _has_step(manifest, str(m["scenario"]), str(m["step"]))
         out_members.append({**m, "missing": missing})
 
     chains = _chains(manifests)
@@ -223,7 +239,11 @@ def resolve(doc: Mapping[str, Any], read: Reader) -> dict[str, Any]:
                 key = (cell["scenario"], cell["engine"], cell["coordinates"])
                 if key in cells:
                     history.setdefault(key, []).append(
-                        {"run": cells[key]["run"], "outcome": cells[key]["outcome"]}
+                        {
+                            "run": cells[key]["run"],
+                            "outcome": cells[key]["outcome"],
+                            "dir": cells[key]["dir"],
+                        }
                     )
                 cells[key] = {**cell, "run": run}
         rows = [{**cell, "history": history.get(key, [])} for key, cell in cells.items()]

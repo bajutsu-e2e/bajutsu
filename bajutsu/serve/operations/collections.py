@@ -32,6 +32,7 @@ from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger(__name__)
 
+ARCHIVE_MAX_BYTES = 512 * 1024 * 1024
 _NOT_FOUND = ({"error": "no such collection"}, 404)
 _NO_STORE = ({"error": "collections need a collection store"}, 409)
 
@@ -96,20 +97,22 @@ def _members_from(raw: object) -> list[dict[str, str]] | str:
 
 def _rerun_runs(read: Reader, ids: list[str], known: list[str]) -> list[str]:
     """Runs among *known* that rerun any of *ids*, directly or through another rerun."""
-    found: list[str] = []
+    parents: dict[str, str] = {}
+    for run in known:  # one manifest read per run, then the chains are walked in memory
+        raw = read(run, "manifest.json")
+        try:
+            of = json.loads(raw).get("rerunOf") if raw else None
+        except (ValueError, AttributeError):
+            of = None
+        if isinstance(of, str):
+            parents[run] = of
     wanted = set(ids)
+    found: list[str] = []
     grew = True
     while grew:
         grew = False
-        for run in known:
-            if run in wanted:
-                continue
-            raw = read(run, "manifest.json")
-            try:
-                of = json.loads(raw).get("rerunOf") if raw else None
-            except (ValueError, AttributeError):
-                of = None
-            if isinstance(of, str) and of in wanted:
+        for run, of in parents.items():
+            if run not in wanted and of in wanted:
                 wanted.add(run)
                 found.append(run)
                 grew = True
@@ -173,7 +176,12 @@ def update_collection(
     order = body.get("order")
     if order is not None:
         current = {m["id"]: m for m in doc["members"]}
-        if not isinstance(order, list) or len(order) != len(current) or set(order) != set(current):
+        if (
+            not isinstance(order, list)
+            or not all(isinstance(i, str) for i in order)
+            or len(order) != len(current)
+            or set(order) != set(current)
+        ):
             return {"error": "order must list every member id exactly once"}, 400
         doc["members"] = [current[i] for i in order]
     for key in ("title", "note"):
@@ -260,18 +268,35 @@ def collection_archive(
     view = resolve(doc, read)
     artifacts = state.for_org(org).artifacts
     zips: dict[str, bytes | None] = {}
+    total = 0
     for run in sorted({m["run"] for m in doc["members"]}):
         art = artifacts.archive(run)
         zips[run] = art.body if art is not None else None
+        total += len(zips[run] or b"")
+        if total > ARCHIVE_MAX_BYTES:  # the archive is built in memory, so it is bounded
+            return {"error": f"the collection's runs are over {ARCHIVE_MAX_BYTES} bytes"}, 413
     return build_archive(slug, view, zips), None
 
 
-def collections_holding(state: ServeState, org: str, run_id: str) -> list[str]:
-    """Slugs of *org*'s collections that hold a member of *run_id*, for the Trash warning."""
+def collections_holding(
+    state: ServeState, org: str, run_id: str, *, docs: list[dict[str, Any]] | None = None
+) -> list[str]:
+    """Slugs of *org*'s collections that hold a member of *run_id*, for the Trash warning.
+
+    Never raises: a stored run must stay removable, so a hand-edited collection file that does not
+    parse reads as holding nothing. Pass *docs* to reuse one listing across many runs.
+    """
     store = state.for_org(org).collections
-    if store is None:
-        return []
-    return [d["slug"] for d in store.list() if any(m["run"] == run_id for m in d["members"])]
+    if docs is None:
+        docs = store.list() if store is not None else []
+    held: list[str] = []
+    for doc in docs:
+        members = doc.get("members")
+        if isinstance(members, list) and any(
+            isinstance(m, dict) and m.get("run") == run_id for m in members
+        ):
+            held.append(str(doc.get("slug")))
+    return held
 
 
 def _audit(

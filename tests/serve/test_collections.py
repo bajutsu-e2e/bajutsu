@@ -96,7 +96,7 @@ def test_a_rerun_chain_shows_the_latest_outcome_and_keeps_history(tmp_path: Path
     cells = {c["scenario"]: c for c in chains["r1"]["cells"]}
     assert (cells["a"]["outcome"], cells["a"]["run"]) == ("passed", "r1")
     assert (cells["b"]["outcome"], cells["b"]["run"]) == ("passed", "r2")
-    assert cells["b"]["history"] == [{"run": "r1", "outcome": "failed"}]
+    assert cells["b"]["history"] == [{"run": "r1", "outcome": "failed", "dir": "01-b"}]
     assert (chains["r1"]["passing"], chains["r1"]["total"]) == (2, 2)
 
 
@@ -309,3 +309,103 @@ def test_trashing_a_run_names_the_collections_and_marks_the_member_missing(
     assert call("POST", "/api/runs/r1/restore", {})[0] == 200
     _, view = call("GET", "/api/collections/rel")
     assert view["members"][0]["missing"] is False
+
+
+def test_a_step_member_whose_step_the_run_never_recorded_is_missing(tmp_path: Path) -> None:
+    _write_run(tmp_path, "r1", {"a": True})
+
+    view = resolve(
+        _doc(
+            {"run": "r1", "scenario": "a", "step": "main-0"},
+            {"run": "r1", "scenario": "a", "step": "main-9"},
+        ),
+        _reader(tmp_path),
+    )
+
+    assert [m["missing"] for m in view["members"]] == [False, True]
+
+
+def test_a_scenario_pinned_on_a_run_and_its_rerun_keeps_both_evidence_folders(
+    backend: tuple[srv.ServeState, Call],
+) -> None:
+    state, call = backend
+    _write_run(state.runs_dir, "r1", {"a": False})
+    _write_run(state.runs_dir, "r2", {"a": True}, rerun_of="r1")
+    call("POST", "/api/collections", {"slug": "rel"})
+    call(
+        "POST",
+        "/api/collections/rel/members",
+        {"members": [{"run": "r1", "scenario": "a"}, {"run": "r2", "scenario": "a"}]},
+    )
+
+    _, data = call("GET", "/api/collections/rel.zip")
+
+    names = set(zipfile.ZipFile(io.BytesIO(data)).namelist())
+    assert {"rel/r1/00-a/result.json", "rel/r2/00-a/result.json", "rel/r1/report.html"} <= names
+
+
+def test_a_malformed_order_is_a_400_and_a_hand_edited_file_never_blocks_a_delete(
+    backend: tuple[srv.ServeState, Call],
+) -> None:
+    state, call = backend
+    _write_run(state.runs_dir, "r1", {"a": True})
+    call("POST", "/api/collections", {"slug": "rel", "members": [{"run": "r1"}]})
+    assert call("PATCH", "/api/collections/rel", {"order": [{"x": 1}]})[0] == 400
+    (state.runs_dir.parent / "collections" / "bad.json").write_text('{"members": 3}')
+
+    status, payload = call("DELETE", "/api/runs/r1")
+
+    assert (status, payload["collections"]) == (200, ["rel"])
+
+
+def test_a_damaged_run_directory_reads_as_missing_or_skipped_not_as_an_error(
+    tmp_path: Path,
+) -> None:
+    _write_run(tmp_path, "good", {"a": True})
+    for run, raw in (("notjson", b"\xff{"), ("notobject", b"[1]")):
+        (tmp_path / run).mkdir()
+        (tmp_path / run / "manifest.json").write_bytes(raw)
+    (tmp_path / "good" / "scenario.yaml").write_bytes(b"\xff\xfe")
+
+    view = resolve(
+        _doc({"run": "good"}, {"run": "notjson"}, {"run": "notobject"}), _reader(tmp_path)
+    )
+
+    assert [m["missing"] for m in view["members"]] == [False, True, True]
+    assert view["consistency"]["state"] == "consistent"
+
+
+def test_a_failure_in_setup_or_cleanup_names_its_phase_and_a_not_applicable_cell_is_listed(
+    tmp_path: Path,
+) -> None:
+    run = tmp_path / "r1"
+    run.mkdir()
+    (run / "manifest.json").write_text(
+        json.dumps(
+            {
+                "scenarios": [
+                    {
+                        "scenario": "s",
+                        "ok": False,
+                        "before_outcomes": [{"index": 0, "action": "launch", "ok": False}],
+                    },
+                    {
+                        "scenario": "c",
+                        "ok": False,
+                        "after_outcomes": [{"index": 1, "action": "tap", "ok": False}],
+                    },
+                    "junk",
+                ],
+                "notApplicable": [{"scenario": "n", "coordinates": "SE / 17"}, "junk"],
+            }
+        )
+    )
+
+    cells = {
+        c["scenario"]: c
+        for c in resolve(_doc({"run": "r1"}), _reader(tmp_path))["chains"][0]["cells"]
+    }
+
+    assert cells["s"]["failingStep"]["phase"] == "setup"
+    assert cells["c"]["failingStep"]["phase"] == "cleanup"
+    assert cells["n"]["outcome"] == "notApplicable"

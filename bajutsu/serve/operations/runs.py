@@ -122,9 +122,11 @@ def bulk_delete_runs(
     deleted: list[str] = []
     not_found: list[str] = []
     held: set[str] = set()
+    store = state.for_org(org).collections
+    docs = store.list() if store is not None else []
     for run_id in ids:
         if valid_run_id(run_id):
-            held.update(collections_holding(state, org, run_id))
+            held.update(collections_holding(state, org, run_id, docs=docs))
         acted = valid_run_id(run_id) and _apply_delete(
             state, org, run_id, purge=purge, actor=actor, now=now
         )
