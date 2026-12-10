@@ -86,7 +86,7 @@ BE-0428 already keeps the scenario-wide recordings of a multi-target run in step
 - **Group membership.** The function that lists a result's recordings admits the webcam clip. Its offset comes from `webcam_anchor_s`, as the other offsets come from their anchors. The webcam owns no step rows. A row click seeks the recording that owns the row. Then `syncSiblings()` carries the webcam to the same instant through its offset. The row assignment must not count the webcam's player as the primary's player.
 - **Panel.** The webcam renders in a separate panel beside the screen recording. A step row's `data-t` stays a position on its own target's screen recording. A click seeks that recording, and the group follows it.
 - **Playback.** The existing play, pause, and scrub controls drive the group. The existing drift rule of `syncSiblings()` governs the webcam too.
-- **A missing recording.** A scenario without a webcam recording renders no panel. An unconfirmed start renders the panel with a notice of approximate alignment.
+- **A missing recording.** A scenario without a webcam recording renders no panel. A clip with neither a measured duration nor a confirmed first frame lacks an exact origin. The panel then carries a notice of approximate alignment.
 
 [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand.md) enlarges a recording beside the step list. Its expanded view shows both players side by side.
 
