@@ -41,8 +41,8 @@ def test_the_global_menu_ships_six_screens_and_settings_and_admin_at_its_end(
         "authoring",
         "insights",
         "trash",
-        "settings",
         "account",
+        "settings",
         "admin",
     ]
     # The bar has two rows: the menu follows the first row, and Settings and Admin end the menu.

@@ -433,9 +433,11 @@ function showView(name){
   [...GROUP_SCREENS,...Object.keys(SCREENS)].forEach(g=>{$('#view-'+g).hidden=g!==group});
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
-  // A section switch inside Insights animates only the section, so the list beside it stays still.
-  // Opening Insights from another tab appears at once; switching sections inside it still animates.
-  const shown=$('#view-'+name);if(shown&&!(group==='insights'&&prevGroup!=='insights'))playEnter(shown,'--motion-view-enter');
+  // Opening Insights from another tab animates the whole screen; a section switch inside it animates
+  // only the section, so the list beside it stays still.
+  const shown=$('#view-'+name);
+  const entering=group==='insights'&&prevGroup!=='insights'?$('#view-insights'):shown;
+  if(entering)playEnter(entering,'--motion-view-enter');
   hook('syncShareAddress')(name);
   if(!SCREENS[name])syncViewAddress(name);
   if(name==='evidence')hook('loadEvidence')();
