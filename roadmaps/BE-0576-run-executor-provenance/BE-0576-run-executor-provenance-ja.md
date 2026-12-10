@@ -1,14 +1,14 @@
-[English](BE-XXXX-run-executor-provenance.md) · **日本語**
+[English](BE-0576-run-executor-provenance.md) · **日本語**
 
-# BE-XXXX — run の実行者を記録し、API キーによる署名でその申告を裏付ける
+# BE-0576 — run の実行者を記録し、API キーによる署名でその申告を裏付ける
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-run-executor-provenance-ja.md) |
+| 提案 | [BE-0576](BE-0576-run-executor-provenance-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys-ja.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md) |
 <!-- /BE-METADATA -->

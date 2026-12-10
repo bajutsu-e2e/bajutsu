@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-run-executor-provenance-ja.md)
+**English** · [日本語](BE-0576-run-executor-provenance-ja.md)
 
-# BE-XXXX — Record who executed a run, and sign the claim with the API key
+# BE-0576 — Record who executed a run, and sign the claim with the API key
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-run-executor-provenance.md) |
+| Proposal | [BE-0576](BE-0576-run-executor-provenance.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
 | Topic | Hosting the web UI |
 | Related | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md) |
 <!-- /BE-METADATA -->
