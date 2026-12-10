@@ -109,7 +109,7 @@ example, `example.com` covers `api.example.com`. An empty list shows all. The Ne
 
 | Key | Meaning |
 |---|---|
-| `match` | `method`, `url`, `urlMatches`, `path`, `pathMatches`, `bodyMatches`, each must match. Set at least one: a `match` with none of them loads, then stubs every request on iOS and none on web. |
+| `match` | `method`, `url`, `urlMatches`, `path`, `pathMatches`, `bodyMatches`, each must match. Set at least one: a `match` with none of them is a load error. |
 | `respond.status` | Default `200` ([`MockResponse`](../../../bajutsu/common/scenario/models/mocks/mock_response.py)). |
 | `respond.headers` | A map of strings. |
 | `respond.body` | A string. |
