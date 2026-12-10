@@ -61,8 +61,7 @@ event: the new attempt finishes, fires the workflow again, and the script re-run
 ### 3. Bound the loop
 
 The script takes the run's attempt number and a cap, `5` by default. It re-runs nothing when the
-attempt number has reached the cap, and it prints a notice that says why. Every re-run emits another
-`workflow_run` event, so the cap is the only thing that ends a persistent starvation. A job that
+attempt number has reached the cap, and it prints a notice that says why. The cap counts the run's attempts whatever their origin, so a contributor's manual re-runs spend it too: it is a ceiling on a run's attempts, not a counter of this script's retries. When a re-run's completion fires `workflow_run` again, the cap is what ends a persistent starvation. A job that
 never started consumes no runner minutes, so the cap bounds queue churn, not spend.
 
 ### 4. The workflow
@@ -80,8 +79,7 @@ never started consumes no runner minutes, so the cap bounds queue churn, not spe
 
 A unit test drives the script with recorded job and annotation payloads: a capacity cancellation, a
 timeout, a superseded run, a started job, two starved jobs, a run at the cap, a stale head, and an API error. Each
-asserts which call the fake `gh` received. A second test pins the workflow: its trigger names the
-workflows with a macOS job, its checkout takes no head ref, and its permissions are the three above.
+asserts which call the fake `gh` received. A second test pins the workflow: its trigger names the iOS lane alone, its checkout takes no head ref, and its permissions are the three above.
 Neither test calls a language model.
 
 The page `docs/contributing/gate-and-ci.md` gains a workflow row and a changed bullet. The bullet no

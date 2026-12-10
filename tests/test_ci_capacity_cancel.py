@@ -84,7 +84,7 @@ def test_main_prints_an_error_line_and_a_step_summary(
     assert code == 0
     assert capsys.readouterr().out.strip() == (
         "::error::codegen (xcuitest) never started: hosted-runner capacity. "
-        "Re-run the jobs that never started."
+        "A re-run starts on its own; re-run by hand if it does not."
     )
     text = summary.read_text(encoding="utf-8")
     assert "`codegen (xcuitest)`" in text

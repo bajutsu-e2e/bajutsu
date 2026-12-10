@@ -5,9 +5,7 @@
 it is `cancelled`, has no runner and no started step, and carries the "not acquired by Runner"
 annotation. Only one job is re-run per call, through the single-job endpoint, which re-runs only
 the starved job and its dependents and never a job whose failure is real; a community report says
-GitHub refuses a second job of an older attempt. The re-run finishes and
-fires the workflow again, so the next qualifying job is picked up then. The attempt cap ends a
-persistent shortage, since every re-run produces another event.
+GitHub refuses a second job of an older attempt. When the re-run's completion fires the workflow again, the next qualifying job is picked up then; that is unconfirmed for a `GITHUB_TOKEN` re-run, and if it does not, each run gets one automatic retry. The attempt cap is a ceiling on a run's attempts whatever their origin, manual re-runs included; it ends a persistent shortage once the event does refire.
 
 The run must still be current: both E2E workflows cancel an in-progress run of the same ref, and a
 re-run of a stale run could cancel the run of a newer push, so a run whose `head_sha` is no longer

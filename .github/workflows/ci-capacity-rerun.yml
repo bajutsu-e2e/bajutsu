@@ -7,9 +7,10 @@
 # `E2E (iOS)` turns red when a macOS job is cancelled before it starts, and the cancelled job has no
 # step to retry from inside the run, so only a workflow outside the run can act (issue #2889). This
 # one runs when a watched workflow finishes in `failure`, asks `scripts/ci_capacity_rerun.py` for the
-# first job that never started for capacity, and re-runs that one job. The re-run produces another
-# `workflow_run` event, so the script's attempt cap is what ends a persistent shortage. A run that a
-# newer push superseded concludes `cancelled`, not `failure`, and is never revived.
+# first job that never started for capacity, and re-runs that one job. When a re-run's completion
+# fires `workflow_run` again (unconfirmed for a `GITHUB_TOKEN` re-run; if it does not, each run gets
+# one automatic retry), the script's attempt cap ends a persistent shortage. A run that a newer push
+# superseded concludes `cancelled`, not `failure`, and is never revived.
 #
 # `workflow_run` executes with write permissions in the default branch's context, so the job checks
 # out the default branch and never the run's head: nothing from a pull request runs here. The gate

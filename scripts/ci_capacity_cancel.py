@@ -30,7 +30,7 @@ import ci_annotations
 
 Gh = Callable[[Sequence[str]], str]
 
-ADVICE = "Re-run the jobs that never started."
+ADVICE = "A re-run starts on its own; re-run by hand if it does not."
 
 
 def _gh(args: Sequence[str]) -> str:

@@ -123,7 +123,7 @@ Six jobs act as required status checks, matched by job `name:`.
 - [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) re-runs such a job on its own.
   When `iOS E2E (Simulator)` ends in `failure`, it runs
   [`scripts/ci_capacity_rerun.py`](../../scripts/ci_capacity_rerun.py), which re-runs the first job that
-  never started. One job is re-run per event, and no re-run happens from the fifth attempt of a run.
+  never started. One job is re-run per event, and no re-run happens from the fifth attempt of a run, whoever started the earlier attempts.
   A run that a newer push superseded, whose head is not its branch's head, or that comes from a fork is never revived. A second starved job gets its turn when a re-run's completion starts the workflow again, which a `GITHUB_TOKEN` re-run may not do. Once a run hits the cap, re-run it by hand.
 - A host-specific or upstream-fragile check stays a signal. Pixel comparison (`visual`) and
   element-tree `golden` jobs run in the signal tier on iOS and Android.
