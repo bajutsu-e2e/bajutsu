@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-evidence-collections-ja.md)
+**English** · [日本語](BE-0574-evidence-collections-ja.md)
 
-# BE-XXXX — Group runs and steps into a named evidence collection, shared and exported as one unit
+# BE-0574 — Group runs and steps into a named evidence collection, shared and exported as one unit
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-evidence-collections.md) |
+| Proposal | [BE-0574](BE-0574-evidence-collections.md) |
 | Author | [@handle](https://github.com/handle) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 

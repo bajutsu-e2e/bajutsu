@@ -1,14 +1,14 @@
-[English](BE-XXXX-evidence-collections-web-ui.md) · **日本語**
+[English](BE-0575-evidence-collections-web-ui.md) · **日本語**
 
-# BE-XXXX — serve の Web UI に証跡コレクションの画面を追加する
+# BE-0575 — serve の Web UI に証跡コレクションの画面を追加する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-evidence-collections-web-ui-ja.md) |
+| 提案 | [BE-0575](BE-0575-evidence-collections-web-ui-ja.md) |
 | 提案者 | [@handle](https://github.com/handle) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0575") |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
