@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | トピック | Verification & coverage |
-| 関連 | [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md), [BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer-ja.md), [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md), [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) |
+| 関連 | [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md), [BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer-ja.md), [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md), [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal-ja.md), [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md), [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -23,12 +23,12 @@ Webカメラが映すのは、アプリの画面には出ない現実の世界�
 
 ## 動機
 
-物理的な機器を制御するシナリオには、2つの半分があります。リクエストが送られ、機器が動きます。Bajutsu が今日記録するのは前半です。`video` 種別がアプリの画面を撮り、マニフェストが各ステップを記録します。後半を記録する手段はありません。run が緑になっても、レビュー担当者はアームが動いたかどうかを判断できません。画面録画からわかるのは、リクエストが返ったことだけです。
+物理的な機器を制御するシナリオは、リクエストを送る前半と、機器が動く後半からなります。Bajutsu が現在記録するのは前半です。`video` 種別がアプリの画面を撮り、マニフェストが各ステップを記録します。後半を記録する手段はありません。run が緑になっても、レビュー担当者はアームが動いたかどうかを判断できません。画面録画からわかるのは、リクエストが返ったことだけです。
 
 回避策は3つありますが、どれも要件に合いません。
 
 - **手で立てかけたスマートフォン**：映像とステップの対応がない。レビュー担当者は、ステップが走った瞬間を探して映像を送り続ける。
-- **`hooks` の `ffmpeg` コマンド**：[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) は、`hooks` の各コマンドが終わるまで待つ。ここで録画を始めるにはプロセスを切り離す必要があり、シナリオの終了時に止める手段がない。最初のフレームがいつ届いたかも、Bajutsu は把握できない。
+- **`hooks` の `ffmpeg` コマンド**：[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) は、`hooks` の各コマンドが終わるまで待つ。`beforeScenario` のコマンドは切り離した録画プロセスを起動でき、`afterScenario` のコマンドはそれを止められる。それでも、映像はレポートが示す run の成果物にならない。最初のフレームがいつ届いたかも、Bajutsu は把握できない。
 - **別の録画ツール**：映像が run ディレクトリの外に残る。時計もステップのタイムスタンプとは無関係である。
 
 3つに共通する欠点は、映像の中での各ステップの位置が失われることです。[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md) と [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md) は、画面録画についてこの問題を解決しました。各ステップを、録画の確認済みの開始時刻に、絶対的な実時間で結び付けています。この項目は、同じ結び付けを2本目の録画に適用します。
@@ -41,15 +41,16 @@ Webカメラが映すのは、アプリの画面には出ない現実の世界�
 
 ### 1. 設定
 
-カメラは、テスト対象のアプリではなく、Bajutsu を実行するマシンに属します。設定は、ほかの取得設定の隣にある `evidence` の下に置きます。ターゲットごとの上書きもできます。
+カメラは、テスト対象のアプリではなく、Bajutsu を実行するマシンに属します。設定は、ほかの取得設定の隣にある `defaults.evidence` の下に置きます。ターゲット自身の `evidence` で上書きもできます。
 
 ```yaml
-evidence:
-  capture: [screenshot.after, elements, actionLog, video, webcam]
-  webcam:
-    device: "FaceTime HD Camera"
-    size: 1280x720
-    fps: 30
+defaults:
+  evidence:
+    capture: [screenshot.after, elements, actionLog, video, webcam]
+    webcam:
+      device: "FaceTime HD Camera"
+      size: 1280x720
+      fps: 30
 ```
 
 | キー | 意味 |
@@ -67,35 +68,40 @@ evidence:
 `bajutsu/common/evidence/intervals/` に新しい関数を足します。この関数は `ffmpeg` を起動し、`avfoundation` の入力を読んで `webcam.mp4` を書きます。戻り値は、`start_video` と同じ `Interval` オブジェクトです。以降は、画面録画と同じ経路でシンクがクリップを扱います。
 
 - **開始**：`ffmpeg` が報告する最初のフレームを待つ。その時点が確認済みの開始時刻になる。限られた待ち時間を過ぎても報告がなければ、未確認として扱う。
-- **停止**：シンクが `SIGINT` を送り、ファイルが閉じるのを待つ。プロセスを強制終了すると、索引のない mp4 になり、再生できなくなる。
+- **停止**：シンクが `SIGINT` を送り、ファイルが閉じるのを待つ。プロセスを強制終了すると、インデックス（moov アトム）のない mp4 になり、再生できなくなる。
 - **エンコード**：mp4 コンテナの H.264。画面録画を再生できるブラウザなら、レポートの `<video>` 要素でも再生できる。
 
 ### 3. 時刻の基準
 
-結果に `webcam_anchor_s` を加えます。Webカメラの最初のフレームの絶対的な実時間です。`video_anchor_s` と対になり、BE-0346 の定めに従って確認済みの開始時刻で補正します。レポートは、ステップの `started_at` からこの基準値を引いて、Webカメラをシークする秒数を求めます。
+結果に `webcam_anchor_s` を加えます。Webカメラの最初のフレームの絶対的な実時間です。`video_anchor_s` と対になります。録画が終わったクリップの長さが起点を決める方法は [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal-ja.md) が定め、確認済みの最初のフレームを代わりに使う方法は BE-0346 が定めています。
+
+`Interval.stop()` は現在、`video` 種別に限って、この起点を測ります。この項目は測定を `webcam` に広げます。広げなければ、Webカメラは主たる補正を黙って失います。
 
 2本の録画は始まる時刻が違うので、基準値はそれぞれが持ちます。レポートが開始時刻の一致を仮定することはありません。
 
 ### 4. レポートのパネル
 
-レポートは、Webカメラを画面録画の隣の別のパネルに表示します。ステップ一覧の各行は、すでにオフセットを `data-t` 属性に持っています。[BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md) は、クリックで動画をシークできるようにしました。この項目は、その両方を拡張します。
+BE-0428 は、シナリオ全体にわたる複数の録画を、すでに歩調を合わせて動かしています。レポートは各録画に、先頭の録画に対する小さなオフセットを持たせます。`report.js` の `syncSiblings()` は、再生、一時停止、シークでプレイヤーを揃えます。この項目はその仕組みを再利用し、2本目の同期経路を作りません。
 
-- **シーク**：ステップ行をクリックすると、各プレイヤーがシークする。画面録画は `video_anchor_s` を、Webカメラは `webcam_anchor_s` を使う。
-- **再生**：再生、一時停止、スクラブの操作が両方のプレイヤーを動かす。Webカメラのプレイヤーは画面録画の時計に従う。1フレームを超えるずれは、次のシークで解消する。
+- **グループへの参加**：結果の録画を列挙する関数が、Webカメラのクリップを加える。オフセットは、ほかの録画と同じく、`webcam_anchor_s` から求める。Webカメラはステップ行を持たない。行をクリックすると、その行を持つ録画がシークする。続いて `syncSiblings()` が、オフセットを通じてWebカメラを同じ瞬間へ運ぶ。行の割り当てで、Webカメラのプレイヤーを主ターゲットのプレイヤーとして数えてはならない。
+- **パネル**：Webカメラは、画面録画の隣の別のパネルに描く。ステップ行の `data-t` は、そのターゲットの画面録画上の位置のままとする。クリックはその録画をシークし、グループがそれに従う。
+- **再生**：既存の再生、一時停止、スクラブの操作がグループを動かす。ずれの扱いも `syncSiblings()` の既存の規則に従う。
 - **録画がない場合**：Webカメラの録画がないシナリオは、パネルを描かない。開始が未確認の場合は、位置合わせが概算であることを示す注記を付けてパネルを描く。
 
-BE-0442 の拡大表示では、2つのプレイヤーを並べて見せます。
+[BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md) は、ステップ一覧の隣で録画を拡大します。その拡大表示では、2つのプレイヤーを並べて見せます。
 
 ### 5. 事前検査とエラー処理
 
-不適切な環境は、run を始める前に止めます。求めた映像がない run では、その映像が答えるはずの問いに答えられないからです。
+環境に不備があれば、run を始める前に止めます。求めた映像がない run では、その映像が答えるはずの問いに答えられないからです。
 
 - macOS 以外で `webcam` を要求すると、プラットフォーム名を挙げたエラーで run が止まる。
 - `ffmpeg` がなければ、そのツール名を挙げたエラーで run が止まる。
 - macOS のカメラ許可がなければ、許可の名前を挙げたエラーで run が止まる。
 - 設定が `webcam` を要求していれば、`bajutsu doctor` が同じ3つの条件を検査する。[BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer-ja.md) は `ffmpeg` を導入できる。
 
-シナリオの開始後に録画が壊れたときは、[BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) に従います。壊れたことは結果への注記になります。判定を決めるのはアサーションだけです。証跡は判定を説明するもので、決めるものではないからです。
+シナリオの途中で録画が壊れたときは、結果に「取得をスキップした」記録を理由つきで残します。画面録画が失われたときと同じで、合格した run にも残ります。
+
+開始が確認できなかった場合は、BE-0520 が赤い結果について定める注記も付きます。判定を決めるのはアサーションだけです。証跡は判定を説明するもので、決めるものではありません。
 
 ### 6. ドキュメントとプライバシー
 
@@ -112,17 +118,15 @@ Webカメラは、機器に加えて、人や部屋を映すことがありま�
 
 ## 検討した代替案
 
-**`ffmpeg` を走らせる `hooks` コマンド。** 新しいコードは要りません。それでも2つの理由で足りません。`hooks` のコマンドは終了まで走り、あとで録画を止める手段がありません。最初のフレームの確認もないため、映像をステップに合わせられません。
+**`ffmpeg` を走らせる `hooks` コマンド。** 新しいコードは要りません。それでも2つの理由で足りません。録画した映像は run の成果物の外に残るため、レポートに映せません。最初のフレームの確認もないため、映像をステップに合わせられません。
 
 **iOS、web、Android のドライバーと並ぶカメラドライバー。** ドライバーはデバイスに働きかけ、その要素ツリーを読みます。Webカメラはどちらもしません。観測するだけで、観測は証跡の種別がすでに表現しています。
 
 **Python の OpenCV による取得。** フレーム単位の制御ができます。一方で、コアのインストールに重いネイティブ依存が加わります。`ffmpeg` は単体の外部バイナリで、環境インストーラーが必要に応じて導入できます。
 
-**シナリオ内のカメラステップ。**
+**シナリオ内のカメラステップ。** ステップ単位の録画は、そのステップより前の様子を逃します。シナリオが名指ししないはずの、マシン固有の機器も持ち込みます。
 
-録画を始めるステップは、カメラが温まるまでの待機を必要とします。固定の待機は決定論の規則に反します。録画はシナリオ全体にわたり、ステップを待たせません。
-
-**録画が途中で止まったときに run を終わらせる案。** 証跡のツールが判定を変えることになります。BE-0520 の規則は、注記を残し、判定には触れません。
+**録画が途中で止まったときに run を終わらせる案。** 証跡のツールが判定を変えることになります。スキップした取得の開示は、記録を残し、判定には触れません。
 
 ## 進捗
 
@@ -133,7 +137,7 @@ Webカメラは、機器に加えて、人や部屋を映すことがありま�
 - [ ] 1. 設定：`evidence.webcam` のキーと取得トークン `webcam`
 - [ ] 2. 録画：最初のフレームを確認する `ffmpeg` の `avfoundation` 区間
 - [ ] 3. 時刻の基準：結果とマニフェストの `webcam_anchor_s`
-- [ ] 4. レポートのパネル：同期再生とシークを備えたWebカメラの専用パネル
+- [ ] 4. レポートのパネル：Webカメラのパネルを、既存の同期再生グループに加える
 - [ ] 5. 事前検査とエラー処理：プラットフォーム、ツール、許可、`doctor`
 - [ ] 6. ドキュメントとプライバシー：証跡のガイド、設定リファレンス、BE-0151 の警告
 
@@ -141,9 +145,11 @@ Webカメラは、機器に加えて、人や部屋を映すことがありま�
 
 - [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)：ステップを録画の確認済みの開始時刻に結び付ける。
 - [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md)：その基準を絶対的な実時間で記録する。
+- [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal-ja.md)：録画が終わったクリップの長さから、録画の起点を決める。
+- [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)：シナリオ全体にわたる録画のグループと、その同期。Webカメラはこれに加わる。
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md)：ステップパネルと同期する、動画の拡大表示。
 - [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)：この項目が録画に使わない `hooks` のコマンド。
-- [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md)：止まった録画は注記になり、判定にはならない。
+- [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md)：止まった録画の開始は、赤い結果への注記になり、判定にはならない。
 - [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md)：新しい種別を加える、画面上の秘密情報への警告。
 - [BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer-ja.md)：`ffmpeg` を導入できるインストーラー。
 - [`docs/guides/evidence.md`](../../docs/guides/evidence.md)：現在出荷されている証跡の種別。
