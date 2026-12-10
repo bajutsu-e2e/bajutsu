@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-webcam-evidence-ja.md)
+**English** · [日本語](BE-0572-webcam-evidence-ja.md)
 
-# BE-XXXX — Record an external webcam as synchronized evidence
+# BE-0572 — Record an external webcam as synchronized evidence
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-webcam-evidence.md) |
+| Proposal | [BE-0572](BE-0572-webcam-evidence.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0572") |
 | Topic | Verification & coverage |
 | Related | [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md), [BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer.md), [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md), [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal.md), [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md), [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result.md) |
 <!-- /BE-METADATA -->
