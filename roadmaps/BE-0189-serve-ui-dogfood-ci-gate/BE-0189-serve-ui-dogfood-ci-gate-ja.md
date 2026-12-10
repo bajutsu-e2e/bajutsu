@@ -46,7 +46,7 @@ Bajutsu 自身の `serve` Web UI を駆動する `demos/serve-ui` ハーネス�
   ように置くため、`down` がおよそ 50px 離れた位置、つまりハンドルの脇の隣接パネル上に落ち、何もドラッグ
   しません。この限界は、このシナリオに限らず swipe プリミティブそのものにあります。
 
-**3. この変更は、すべてのプライム原則を守ります**（[CLAUDE.md](../../CLAUDE.md)）。ジョブは純粋な Tier-2 のままです。
+**3. この変更は、すべてのプライム原則を守ります**（[CLAUDE.md](../../AGENTS.md)）。ジョブは純粋な Tier-2 のままです。
 キーなし、モデルなしで、判定は機械アサーションだけで決まり、Mac も Simulator もない Linux 上で走ります。提案する
 ジェスチャの変更も swipe を決定的に保ちます（解決した要素からの固定距離の移動であり、`sleep` もあいまいさも
 ありません）。`run`/CI 経路に LLM を置くものは、ここにはありません。
@@ -76,7 +76,7 @@ Bajutsu 自身の `serve` Web UI を駆動する `demos/serve-ui` ハーネス�
 
 ### 2. 方向スワイプを要素の*上で*始めるジェスチャ修正
 
-[`_scroll_gesture`](../../bajutsu/orchestrator/actions/handlers/gestures.py) は、`{ on, direction }`
+[`_scroll_gesture`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) は、`{ on, direction }`
 スワイプの `(from, to)` を、移動区間を要素の中央に対して対称に置く形で計算します。そのため `down` の点は
 要素から移動距離の半分だけ離れた位置に来ます。ジェスチャが広い領域を通過するだけのスクロールでは、
 このずれは目に見えません。しかし小さなハンドルは掴めなくなります。幅 10px のリサイズ divider では、`down` が
@@ -106,7 +106,7 @@ web 経路のすべての PR でこれを走らせます。`make check` は、�
 ## 検討した代替案
 
 - **`panel-resize` をジェスチャではなく生の `{ from, to }` 座標で直す。** 却下しました。生の座標は
-  ビューポートに対して脆く、[`audit`](../../bajutsu/audit.py) はすでに作者を生座標から安定した id 上の
+  ビューポートに対して脆く、[`audit`](../../bajutsu/analysis/audit) はすでに作者を生座標から安定した id 上の
   `{ on, direction }` へ誘導しています。適切な修正は、安定セレクタの形でハンドルを掴めるようにすることです。
   この修正は、このシナリオだけでなくすべてのバックエンドに効きます。
 - **swipe の `amount` を小さくして `down` を divider の近くに落とす。** 却下しました。`amount` は*画面*に
@@ -148,4 +148,4 @@ web 経路のすべての PR でこれを走らせます。`make check` は、�
 - [BE-0101：AI なしのゼロコンフィグ](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md)：`record-form` がガードする graceful degradation
 - [BE-0041：Web (Playwright) バックエンド](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：テスト対象のバックエンド
 - [`.github/workflows/web-e2e.yml`](../../.github/workflows/web-e2e.yml)：ジョブが加わるワークフロー
-- [`demos/serve-ui`](../../demos/serve-ui)：ハーネス · [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)：swipe ジェスチャ
+- [`demos/serve-ui`](../../demos/serve-ui)：ハーネス · [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)：swipe ジェスチャ

@@ -21,11 +21,11 @@ Yet the tool has **almost no operational logging of its own**. The whole codebas
 
 The contract covers the tool's *own* diagnostic trace. Three log surfaces already exist, and this proposal keeps them distinct:
 
-- **Evidence.** The *test subject's* trace (`deviceLog`, `appTrace`, network, actionLog). The evidence subsystem captures and scrubs it ([evidence.md](../../docs/evidence.md)). It is not in scope here.
+- **Evidence.** The *test subject's* trace (`deviceLog`, `appTrace`, network, actionLog). The evidence subsystem captures and scrubs it ([evidence.md](../../docs/guides/evidence.md)). It is not in scope here.
 - **Run output.** The `--progress` scenario and step stream. The serve LogBus delivers it live and stores it (BE-0015). It is not in scope here.
 - **Audit log.** Who did what, in the `audit_log` table (BE-0015). It is adjacent but separate, and a viewer for it is a distinct concern.
 
-The prime directives ([CLAUDE.md](../../CLAUDE.md), [DESIGN.md](../../DESIGN.md)) shape the design. The deterministic `run` / CI gate must stay lean: stdlib-only, quiet, and human-readable. **Secrets must never reach a log line.**
+The prime directives ([CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../docs/concepts.md)) shape the design. The deterministic `run` / CI gate must stay lean: stdlib-only, quiet, and human-readable. **Secrets must never reach a log line.**
 
 ## Motivation
 
@@ -51,11 +51,11 @@ The codebase today has no operational logging to speak of. A lone `logging.getLo
 - **A new `bajutsu/serve/oplog.py`**, named to avoid shadowing the stdlib `logging`, owns the whole contract. `configure(format, level)` installs the root formatter plus the redacting and correlation filters. The module also holds the `contextvars`, the event-name registry, and the JSON formatter. `serve` calls it at startup. The CLI and `run` path never import it, which keeps the gate stdlib-only and quiet.
 - **Two HTTP surfaces, one filter.** The filter sits at the **root logger**, so it covers both servers. One is the hosted FastAPI app ([`serve/server/app.py`](../../bajutsu/serve/server/app.py)). It already has an `@app.middleware("http")` at the request boundary, the natural place to mint `request_id` and bind the contextvar. The other is the local stdlib server ([`serve/handler.py`](../../bajutsu/serve/handler.py)'s `do_GET` and `do_POST`). Serve mode enables JSON, and the local CLI stays text.
 - **Worker boundary.** [`serve/server/worker_job.py`](../../bajutsu/serve/server/worker_job.py)'s `execute_job_spec(spec, …)` is where the job's ids bind. The job spec carries **`job_id`, `org`, and `actor`**, which `worker_job.py` builds. The worker mints **`run_id` when the run starts**, so the spec does not carry it, and the worker binds it there. This corrects the invariant below. Cross-process correlation therefore uses *shared id values* that already exist on both sides. It never propagates a context object.
-- **Redaction reuse.** The filter wraps the existing `Redactor` ([`redaction.py`](../../bajutsu/redaction.py), `redact_text`) for value masking. It adds the new key-based masker.
+- **Redaction reuse.** The filter wraps the existing `Redactor` ([`redaction.py`](../../bajutsu/common/evidence/redaction.py), `redact_text`) for value masking. It adds the new key-based masker.
 
 ### The contract — machine-checkable invariants
 
-Operational logs are **non-deterministic**, because timestamps and ordering vary. Unlike evidence ([DESIGN §2](../../DESIGN.md)), the design therefore does **not** assert byte-equality. It asserts a **schema and a set of invariants**. A gate test verifies each one:
+Operational logs are **non-deterministic**, because timestamps and ordering vary. Unlike evidence ([DESIGN §2](../../docs/concepts.md)), the design therefore does **not** assert byte-equality. It asserts a **schema and a set of invariants**. A gate test verifies each one:
 
 1. **Secret-free (redaction).** A single redacting filter or formatter sits at the **root logger**. *Every* record is scrubbed, including records from third-party libraries, so correctness does not depend on each call site behaving. Two masking modes apply:
    - **Value-based.** Known secret values are masked: resolved `${secrets.X}`, `BAJUTSU_SERVE_TOKEN`, the OAuth session id and client secret, and `ANTHROPIC_API_KEY`. The mode reuses the existing redaction machinery (`redaction.py`).
@@ -111,9 +111,9 @@ Key-based masking (sensitive field *names*) backstops both sources. It catches a
 
 ## References
 
-- [DESIGN.md](../../DESIGN.md) §2: determinism-first and secret masking.
+- [DESIGN.md](../../docs/concepts.md) §2: determinism-first and secret masking.
 - [BE-0015 — Public hosting of the web UI](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md): the hosted topology and the deferred "structured JSON logs" observability row that this item realizes.
 - [BE-0032 — Secret variables](../BE-0032-secret-variables/BE-0032-secret-variables.md): the secret-masking machinery that this item shares.
 - [BE-0047 — AI data sovereignty](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md): the redacted-path philosophy that this item extends to operational logs.
 - [BE-0011 — Local web UI (`bajutsu serve`)](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) and [BE-0051 — Serve hardening](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md): the serve that this logging instruments.
-- [evidence.md](../../docs/evidence.md): the evidence subsystem that this item deliberately keeps distinct.
+- [evidence.md](../../docs/guides/evidence.md): the evidence subsystem that this item deliberately keeps distinct.

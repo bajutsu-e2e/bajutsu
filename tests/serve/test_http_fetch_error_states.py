@@ -84,9 +84,14 @@ def test_post_json_still_hands_back_a_write_s_error_body(tmp_path: Path) -> None
 
 
 def test_the_failure_sentinel_ships_and_is_exported(tmp_path: Path) -> None:
+    # Since the core split (BE-0560 unit 4) the sentinel is defined in the pure layer; core
+    # re-exports it, so the sections that import it from core keep working.
+    pure = (Path(srv.__file__).parents[1] / "templates" / "serve.pure.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert "Object.freeze(" in pure  # identity-compared, so no payload can match it
+    assert "function isFetchError(" in pure
     text = _fetch(tmp_path, "/serve.core.mjs")
-    assert "Object.freeze(" in text  # identity-compared, so no payload can match it
-    assert "function isFetchError(" in text
     # Importable by the section modules, wherever the export list happens to order it.
     exports = text[text.index("\nexport {") : text.index("};", text.index("\nexport {"))]
     assert "FETCH_ERROR" in exports
@@ -95,8 +100,10 @@ def test_the_failure_sentinel_ships_and_is_exported(tmp_path: Path) -> None:
 
 def test_metrics_separates_a_failed_read_from_an_empty_comparison(tmp_path: Path) -> None:
     text = _fetch(tmp_path, "/serve.metrics.mjs")
-    assert 'data-testid="metrics.error"' in text
-    assert 'data-testid="metrics.empty"' in text  # the genuine "no targets declared" state
+    # Since BE-0560 unit 2 both states are the catalog's empty state; the testids ride in the
+    # render's data argument and land on the rendered div.
+    assert "testid:'metrics.error'" in text
+    assert "testid:'metrics.empty'" in text  # the genuine "no targets declared" state
     body = _fn_body(text, "async function loadMetrics(")
     assert "/api/metrics/targets" in body
     assert (
@@ -105,24 +112,19 @@ def test_metrics_separates_a_failed_read_from_an_empty_comparison(tmp_path: Path
 
 
 def test_history_separates_a_failed_read_from_an_empty_history(tmp_path: Path) -> None:
-    text = _fetch(tmp_path, "/serve.panels.mjs")
-    assert 'data-testid="replay.history-error"' in text
-    assert (
-        "'no runs yet'" in text
-    )  # still the copy for a genuinely empty history, not for a failure
-    # The bare assignment, distinct from the success path's `'History'+(runs.length?…)`: a failed
-    # read drops the tab's stale "(N)" rather than advertising a count nothing on screen backs.
-    assert "tab.textContent='History';" in _fn_body(text, "async function loadHistory(")
+    text = _fetch(tmp_path, "/serve.evidence.mjs")
+    body = _fn_body(text, "async function loadEvidence(")
+    assert 'data-testid="evidence.history-error"' in body
+    assert "evidence.history-empty" in text  # still the copy for a genuinely empty history
 
 
 def test_crawl_history_separates_a_failed_read_from_an_empty_history(tmp_path: Path) -> None:
     """The Crawl history is the same surface class as the Replay one — same `wireHistoryList` wiring,
     same placeholder — so it separates the two states the same way, rather than leaving the sibling
     list contradicting the rule."""
-    text = _fetch(tmp_path, "/serve.crawl.mjs")
-    assert 'data-testid="crawl.history-error"' in text
-    assert ">no crawls yet<" in text  # still the copy for a genuinely empty history
-    assert "tab.textContent='History';" in _fn_body(text, "async function loadCrawlHistory(")
+    text = _fetch(tmp_path, "/serve.evidence.mjs")
+    assert 'data-testid="evidence.crawls-error"' in _fn_body(text, "async function loadEvidence(")
+    assert "evidence.crawls-empty" in text  # still the copy for a genuinely empty history
 
 
 def test_coverage_run_picker_reports_a_failed_read(tmp_path: Path) -> None:

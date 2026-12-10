@@ -54,7 +54,16 @@ def test_a_url_round_trips_through_the_parser() -> None:
         "scenario": "webkit/00-決済",
         "step": "main-3",
         "org": "acme",
+        "compare": None,
     }
+
+
+def test_a_comparison_link_names_its_second_run() -> None:
+    query = _node("m.shareQuery({run: 'r1', compare: 'r2'})")
+    assert query == "?tab=evidence&run=r1&compare=r2"
+    assert _node(f"m.parseShareQuery({json.dumps(query)})")["compare"] == "r2"
+    # The second run is fetched by id, so one that is no run id is dropped, not followed.
+    assert _node("m.parseShareQuery('?tab=evidence&run=r1&compare=../x')")["compare"] is None
 
 
 def test_a_step_without_a_scenario_is_dropped() -> None:
@@ -117,3 +126,59 @@ def test_a_run_set_link_names_its_group() -> None:
 )
 def test_a_query_that_names_no_group_is_not_a_run_set_link(search: str) -> None:
     assert _node(f"m.parseGroupQuery({json.dumps(search)})") is None
+
+
+def test_a_settings_or_admin_address_names_its_screen_and_section() -> None:
+    query = _node("m.screenQuery('settings', 'ai')")
+    assert query == "?tab=settings&section=ai"
+    assert _node(f"m.parseScreenQuery({json.dumps(query)})") == {
+        "screen": "settings",
+        "section": "ai",
+    }
+    assert _node("m.parseScreenQuery('?tab=admin&section=design')") == {
+        "screen": "admin",
+        "section": "design",
+    }
+    # No section, or one that is no section id, leaves the screen to open its first entry.
+    assert _node("m.parseScreenQuery('?tab=admin')") == {"screen": "admin", "section": None}
+    assert _node("m.parseScreenQuery('?tab=settings&section=%3Cscript%3E')")["section"] is None
+    assert _node("m.screenQuery('admin', null)") == "?tab=admin"
+
+
+@pytest.mark.parametrize("search", ["", "?tab=evidence&run=r1", "?tab=orgs", "?section=ai"])
+def test_a_query_that_names_neither_screen_is_not_a_screen_address(search: str) -> None:
+    assert _node(f"m.parseScreenQuery({json.dumps(search)})") is None
+
+
+def test_a_daily_view_address_round_trips_through_the_parser() -> None:
+    for view, kwargs, tab in [
+        ("replay", "", "run"),
+        ("crawl", "", "run"),
+        ("coverage", "", "insights"),
+        ("trash", "", "trash"),
+        ("authoring", "{mode: 'edit'}", "authoring"),
+    ]:
+        query = _node(f"m.viewQuery('{view}', {kwargs or '{}'})")
+        parsed = _node(f"m.parseViewQuery({json.dumps(query)})")
+        assert parsed["tab"] == tab
+        assert parsed["view"] == view
+
+
+def test_a_run_and_an_insights_address_name_their_section() -> None:
+    assert _node("m.parseViewQuery('?tab=run&section=record')")["view"] == "record"
+    assert _node("m.parseViewQuery('?tab=insights&section=usage')")["view"] == "usage"
+    assert _node("m.parseViewQuery('?tab=authoring&mode=enrich')")["mode"] == "enrich"
+    assert _node("m.parseViewQuery('?tab=evidence&kind=crawls')")["kind"] == "crawls"
+
+
+@pytest.mark.parametrize(
+    "search",
+    ["", "?tab=settings", "?tab=nowhere", "?section=usage"],
+)
+def test_a_query_that_names_no_daily_view_is_not_one(search: str) -> None:
+    assert _node(f"m.parseViewQuery({json.dumps(search)})") is None
+
+
+def test_an_unknown_section_or_mode_names_no_leaf() -> None:
+    assert _node("m.parseViewQuery('?tab=run&section=bogus')")["view"] is None
+    assert _node("m.parseViewQuery('?tab=authoring&mode=bogus')")["mode"] is None

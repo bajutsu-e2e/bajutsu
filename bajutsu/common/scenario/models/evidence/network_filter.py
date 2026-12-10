@@ -15,4 +15,7 @@ class NetworkFilter(_Model):
     unset shows every captured exchange. The Network tab always lists them all.
     """
 
-    domains: list[str] = Field(default_factory=list)
+    domains: list[str] = Field(
+        default_factory=list,
+        description="Host names whose exchanges appear in the Steps timeline, each matching exactly or as a parent domain; empty shows every exchange.",
+    )

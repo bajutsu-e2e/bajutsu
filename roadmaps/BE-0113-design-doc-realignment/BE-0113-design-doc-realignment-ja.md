@@ -56,7 +56,7 @@
 作業は、次の6つの作業項目に MECE に分解できます。後半の「機械的に検査できる成果」と
 「プライムディレクティブとの整合」は成果条件の整理であり、追加の作業項目ではありません。
 `DESIGN.md` は日本語で書かれているため、すべての編集は
-[`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/SKILL.md) スキルに従います。
+[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing/SKILL.md) スキルに従います。
 
 ### 1. 冒頭の位置づけを改める
 
@@ -87,7 +87,7 @@ XCUITest backend の「(将来)」という表示を、BE-0019 が進行中で�
 
 ### 6. 再発を防ぐ規範を加える
 
-[`CLAUDE.md`](../../CLAUDE.md) の Conventions に一文を加えます。`docs/` と `docs/ja/` を挙動変更時に
+[`CLAUDE.md`](../../AGENTS.md) の Conventions に一文を加えます。`docs/` と `docs/ja/` を挙動変更時に
 両方更新するという既存の規範と並べます。DESIGN.md または `docs/ja/architecture.md` が述べる挙動を変える
 PR は、同じ変更のなかで該当する文書も更新しなければならない、という内容です。
 
@@ -142,9 +142,9 @@ PR は、同じ変更のなかで該当する文書も更新しなければな�
 
 ## 参考
 
-- [DESIGN.md](../../DESIGN.md)（本項目が合わせ直す文書。`pyproject.toml` の `readme = "DESIGN.md"` を通じて、パッケージが公開する説明文でもあります）
-- [architecture.md](../../docs/ja/architecture.md)（DESIGN.md が委ねるべき、実装状態の source of truth）
-- [CLAUDE.md](../../CLAUDE.md)（既存の bilingual ドキュメント規範と並べて、再発防止の規範を加える先）
+- [DESIGN.md](../../docs/concepts.md)（本項目が合わせ直す文書。`pyproject.toml` の `readme = "DESIGN.md"` を通じて、パッケージが公開する説明文でもあります）
+- [architecture.md](../../docs/internals/architecture.md)（DESIGN.md が委ねるべき、実装状態の source of truth）
+- [CLAUDE.md](../../AGENTS.md)（既存の bilingual ドキュメント規範と並べて、再発防止の規範を加える先）
 - [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external-ja.md)（外部モックサーバが棚上げされ、シナリオ内 `mocks` に置き換わった理由）
 - [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)（「将来」ではなくいま進行中の XCUITest backend）
 - [BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement-ja.md)（前例：スコープ記述を現実に合わせ直した文書項目）

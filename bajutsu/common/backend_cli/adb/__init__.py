@@ -118,6 +118,7 @@ from ._functions import (
     newest_exit_info,
     package_path_cmd,
     parse_clipboard_result,
+    parse_devices,
     parse_file_size,
     parse_location_result,
     parse_push_result,
@@ -174,7 +175,6 @@ from ._functions import _contact_move as _contact_move
 from ._functions import _Contacts as _Contacts
 from ._functions import _event_index as _event_index
 from ._functions import _num as _num
-from ._functions import _parse_devices as _parse_devices
 from ._functions import _Point as _Point
 from ._functions import _rotate_point as _rotate_point
 from ._functions import _tap_events as _tap_events
@@ -286,6 +286,7 @@ __all__ = [
     "package_path_cmd",
     "parse_app_locales",
     "parse_clipboard_result",
+    "parse_devices",
     "parse_file_size",
     "parse_location_result",
     "parse_logcat_line",

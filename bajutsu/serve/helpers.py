@@ -21,6 +21,7 @@ import yaml
 from bajutsu.common.backend_cli import simctl as _simctl
 from bajutsu.common.backends import KNOWN_ACTUATORS, PLATFORMS, backend_override, resolve_actuators
 from bajutsu.common.capability.command_policy import ConfigSource
+from bajutsu.common.capability.worker_capability import RUNNER_RESOLVE_TOKEN
 from bajutsu.common.config import (
     AndroidConfig,
     Config,
@@ -30,8 +31,10 @@ from bajutsu.common.config import (
     unknown_target,
 )
 from bajutsu.common.devices.id import is_valid_device_id
+from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary
 from bajutsu.common.run_meta.files import is_soft_deleted
+from bajutsu.common.run_meta.id import valid_run_id as valid_run_id
 from bajutsu.common.scenario import Scenario, load_scenario_file
 from bajutsu.serve.capabilities import (
     device_requirements,
@@ -44,10 +47,6 @@ from bajutsu.serve.orgs import OrgConfig, load_serve_config
 
 # Tokens a `--backend` may name: a platform (ios/android/web/fake) or a known actuator (xcuitest/…).
 _VALID_BACKENDS = frozenset(PLATFORMS) | frozenset(KNOWN_ACTUATORS)
-# A run id is a single safe path segment (timestamps like 20260610-153045): alphanumeric start,
-# then [A-Za-z0-9._-]. Blocks "..", path separators, and absolute paths, so a client-supplied run
-# id (a resumed crawl) can't redirect a run's --out dir outside runs_dir.
-_RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # A content-addressed upload's identity (see `valid_sha256`): exactly 64 lowercase hex characters.
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -125,7 +124,7 @@ def warn_unsafe_env_name(name: str, where: str) -> None:
         _warned_env_names.add((name, where))
     logging.getLogger(__name__).warning(
         "%s: ignoring %r — a secret may not set a loader, interpreter, shell, or BAJUTSU_* "
-        "variable (see docs/self-hosting.md)",
+        "variable (see docs/guides/self-hosting/server.md)",
         where,
         name,
     )
@@ -396,13 +395,34 @@ def group_capabilities(config_path: Path, target: str) -> list[str]:
 
 
 def _ios_kinds(eff: Effective) -> list[str]:
-    """The kinds an iOS target's runs take: the listed `kind`, else the one its driver implies."""
+    """The kinds an iOS target's runs take: the listed `kind`, else the one its driver implies.
+
+    Empty for `any`: such a target's family and kind tokens ride in each candidate route's token
+    set instead (`_any_kind_tokens`), since each kind needs its own.
+    """
     from bajutsu.run.device_matrix import driven_kind
 
     listed = eff.conditions.get("kind")
-    # TODO(BE-0518): unit 4 gives an `any` job one token group per candidate route; until then its
-    # run stops before any device work, so the simulator token alone does no harm.
+    if listed == "any":
+        return []
     return list(listed) if isinstance(listed, list) else [driven_kind(eff) or "simulator"]
+
+
+def _any_kind_tokens(eff: Effective, kind: str, fan_out: bool) -> list[str]:
+    """What one candidate kind of a `kind: any` iOS target needs of a worker beyond its route.
+
+    The family tokens that follow the kind today, the `kind:` token of a fan-out job, and for a real
+    device the runner token: an `any` target cannot pin a `testRunner`, so only a worker that
+    resolves the runner itself may take it (BE-0518). An Android target needs none.
+    """
+    if eff.platform != "ios":
+        return []
+    tokens = device_requirements([kind], eff.conditions.get("family"))
+    if fan_out:
+        tokens.append(kind_capability(kind))
+    if kind == "device":
+        tokens.append(RUNNER_RESOLVE_TOKEN)
+    return tokens
 
 
 def _family_requirements(eff: Effective) -> list[str]:
@@ -557,8 +577,12 @@ def scenario_route_needs(
     tags: str = "",
     exclude: str = "",
     grid: bool = False,
+    fan_out: bool = False,
 ) -> dict[str, list[str]]:
-    """The `cap:` / `setting:` tokens a run of scenario *text* needs, each with why (BE-0467).
+    """The `cap:`, `setting:`, and `route:` tokens a run of scenario *text* needs, each with why.
+
+    A `kind: any` target left with several candidate routes needs one `routeset:` token instead,
+    which a worker meets by holding every token of any one route (BE-0467, BE-0518).
 
     Read from the scenario and the target config the way the run preflight reads them, so the job
     reaches only a worker whose routes can run every step and apply every setting it needs.
@@ -575,6 +599,7 @@ def scenario_route_needs(
         tags: The run's `--tag` selection, comma separated.
         exclude: The run's `--exclude` selection, comma separated.
         grid: Whether the run goes to an Appium grid, which puts its iOS targets on the live route.
+        fan_out: Whether the job is a `run-set` fan-out, which adds each route's `kind:` token.
     """
     if text is None:
         return {}
@@ -601,6 +626,8 @@ def scenario_route_needs(
                 tags=[t.strip() for t in tags.split(",") if t.strip()],
                 exclude=[t.strip() for t in exclude.split(",") if t.strip()],
                 grid=grid,
+                fan_out=fan_out,
+                kind_tokens=_any_kind_tokens,
             )
         except (TargetRequired, KeyError, OSError, ValueError) as e:
             # The run preflight judges the scenario anyway and fails it with the same cause, so the
@@ -743,6 +770,8 @@ def list_runs(runs_dir: Path) -> list[dict[str, Any]]:
                 # The scenario names, the counts, and any not-applicable count (BE-0452), read the
                 # same way by every history list.
                 **history_summary(data),
+                # The failing step, evidence kinds, and thumbnail the evidence library row shows (BE-0554).
+                **library_summary(data),
                 # The run-history partition and the target axis (BE-0404 units 2-4). Both empty on a
                 # run recorded before the stamp, which reads as "unlabeled" and so stays visible
                 # under the label filter's empty-match fallback.
@@ -882,12 +911,6 @@ def valid_udid(udid: str) -> bool:
     run argv — in particular a leading `-` that xcrun/adb would read as an option."""
     tokens = [t.strip() for t in udid.split(",") if t.strip()]
     return bool(tokens) and all(is_valid_device_id(t) for t in tokens)
-
-
-def valid_run_id(run_id: str) -> bool:
-    """Whether `run_id` is a single safe path segment, so ``runs_dir / run_id`` can't escape
-    ``runs_dir`` — a resumed crawl takes the run id from the client."""
-    return bool(_RUN_ID_RE.fullmatch(run_id))
 
 
 def valid_sha256(value: object) -> TypeGuard[str]:

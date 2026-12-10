@@ -94,7 +94,11 @@ def test_run_posts_explicit_scenario_names_to_run_set(tmp_path: Path) -> None:
     assert "postJSON('/api/run-set',{target:$('#target').value,scenarios}" in js
     # All scenarios sends every listed name rather than omitting the field.
     assert "scnFiles.map(s=>s.file)" in js
-    assert "if(fanOut())return dispatchRunSet();" in panels
+    # Since the core split (BE-0560 unit 4) panels reach the run-set section through the
+    # registry rather than importing it, so the fan-out dispatch reads in its registry form.
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the dispatch (PR #2761 review).
+    assert "if(hook('fanOut')())return hook('dispatchRunSet')();" in panels
 
 
 def test_rows_poll_the_job_without_its_log_and_stream_one_row_at_a_time(tmp_path: Path) -> None:
@@ -205,9 +209,9 @@ def test_environments_route_is_empty_without_a_repository(tmp_path: Path) -> Non
 def test_a_run_set_link_filters_the_history_to_the_groups_runs_across_labels(
     tmp_path: Path,
 ) -> None:
-    author, panels = _fetch(tmp_path, "/serve.author.mjs", "/serve.panels.mjs")
+    author, evidence = _fetch(tmp_path, "/serve.author.mjs", "/serve.evidence.mjs")
     assert "parseGroupQuery(location.search)" in author
-    assert "setGroupFilter(group||rawGroup)" in author
-    assert "'/api/run-set/'+encodeURIComponent(group)" in panels
-    assert "'?label='+encodeURIComponent(ALL_LABELS)" in panels
-    assert "load this run-set" in panels
+    assert "setDrilldown({group:group||rawGroup})" in author
+    assert "'/api/run-set/'+encodeURIComponent(group)" in evidence
+    assert "'?label='+encodeURIComponent(ALL_LABELS)" in evidence
+    assert "load this run-set" in evidence

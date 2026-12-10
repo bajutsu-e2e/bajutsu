@@ -21,9 +21,9 @@ This item makes the showcase the **single** iOS fixture. It proceeds in three mo
 
 1. Bring the showcase to feature parity with the three legacy apps.
 2. Re-point every demo and on-device CI job at the showcase.
-3. **Retire** `demo` ([`demos/app`](../../demos/app)), `sample`
-   ([`demos/features/app`](../../demos/features/app)), and `sample2`
-   ([`demos/record/app`](../../demos/record/app)).
+3. **Retire** `demo` (`demos/app`), `sample`
+   (`demos/features/app`), and `sample2`
+   (`demos/record/app`).
 
 [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md) shipped
 the **showcase** suite as Bajutsu's next-generation dogfood target. The suite is the same app in
@@ -44,9 +44,9 @@ on-device verification spread across four codebases:
 
 | Fixture | Location | Bundle id | Used by |
 |---|---|---|---|
-| `demo` | [`demos/app`](../../demos/app) | `com.bajutsu.demo` | the `tour` demo (and top-level `make -C demos features`) |
-| `sample` | [`demos/features/app`](../../demos/features/app) | `com.bajutsu.sample` | the `webui` tour, **and the on-device CI** ([`e2e.yml`](../../.github/workflows/e2e.yml): `smoke (idb)` + `xcuitest (codegen)`) |
-| `sample2` | [`demos/record/app`](../../demos/record/app) | `com.bajutsu.sample2` | the `record` demo |
+| `demo` | `demos/app` | `com.bajutsu.demo` | the `tour` demo (and top-level `make -C demos features`) |
+| `sample` | `demos/features/app` | `com.bajutsu.sample` | the `webui` tour, **and the on-device CI** (`e2e.yml`: `smoke (idb)` + `xcuitest (codegen)`) |
+| `sample2` | `demos/record/app` | `com.bajutsu.sample2` | the `record` demo |
 | `showcase` (4 products) | [`demos/showcase`](../../demos/showcase) | four `targets.<name>` | `run` / `doctor` / `record`, and the future `crawl` |
 
 Each fixture is a separate Xcode project to keep building, keep accessible, and keep aligned with
@@ -58,22 +58,22 @@ packs the full interaction surface: five tabs, navigation pushes, all four modal
 entry, async loading, live and mockable networking, and an OS-alert screen. It adds two axes that
 no single-variant app can show. The **toolkit** axis covers the element-tree differences between
 UIKit and SwiftUI. The **accessibility** axis (`-a11y` ↔ `-noax`) is the controlled experiment for
-selector stability ([DESIGN §5](../../DESIGN.md)).
+selector stability ([DESIGN §5](../../docs/concepts.md)).
 
 The showcase README and `SPEC.md` already describe the showcase as superseding `sample`. Meanwhile
-[DESIGN §1.1](../../DESIGN.md) still names `demos/features/app` (`com.bajutsu.sample`) as "the first
+[DESIGN §1.1](../../docs/concepts.md) still names `demos/features/app` (`com.bajutsu.sample`) as "the first
 dogfood target". Pointing that sentence at the showcase makes it true again.
 
 **3. One fixture is one contract to practise against.** Per-app differences live entirely in
-config ([DESIGN §8](../../DESIGN.md)). A single suite gives every future capability one ready,
+config ([DESIGN §8](../../docs/concepts.md)). A single suite gives every future capability one ready,
 representative subject instead of a throwaway app each time. Those capabilities include
 visual-regression baselines, data-driven runs, the crawl screen-map, and `doctor`'s whole-app
 coverage. BE-0045 motivation #4 asked for this, and removing the alternatives realises it.
 
-**4. The change respects every prime directive** ([CLAUDE.md](../../CLAUDE.md)). It touches only
+**4. The change respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). It touches only
 test *subjects*, config, scenarios, CI wiring, and docs. It adds **no** LLM call to any gate and
 leaves the tool, drivers, and runner unchanged. Entries under `targets.<name>` onboard the showcase
-entirely, as [DESIGN §7.1](../../DESIGN.md) prescribes.
+entirely, as [DESIGN §7.1](../../docs/concepts.md) prescribes.
 
 ## Detailed design
 
@@ -128,7 +128,7 @@ notices, permission, and a smoke path.
      `_components/login.yaml`) re-expressed over a showcase flow — e.g. a "navigate + seed" prelude
      rather than a login, since the showcase is deliberately a no-auth app.
    [`SPEC.md`](../../demos/showcase/SPEC.md) (§5 / §9) is updated alongside any new id.
-4. **The full evidence tour.** Port [`WEBUI.md`](../../demos/features/WEBUI.md)'s walk through
+4. **The full evidence tour.** Port `WEBUI.md`'s walk through
    *every* evidence type — screenshots, video, device logs, network (observed + mocked), visual
    regression, system-alert handling — onto the showcase, and make sure the showcase `scenarios/` +
    `capturePolicy` actually fire each one (adding the `evidence` / `network` / `relaunch` /
@@ -146,7 +146,7 @@ notices, permission, and a smoke path.
 
 ### C. What gets re-pointed (same behaviour, new subject)
 
-- **On-device CI** — [`e2e.yml`](../../.github/workflows/e2e.yml): point `smoke (idb)` and
+- **On-device CI** — `e2e.yml`: point `smoke (idb)` and
   `xcuitest (codegen)` at the showcase (build → install → run), and update the `changes` path-gate
   (`demos/features/app/`, `demos/features/demo.config.yaml` → `demos/showcase/…`), the DerivedData
   cache path + `hashFiles` key, the install path, and the [`bajutsu-e2e`](../../.github/actions)
@@ -159,13 +159,13 @@ notices, permission, and a smoke path.
   the harness scripts that hard-code the legacy apps
   ([`demos/tour/demo.sh`](../../demos/tour/demo.sh),
   [`demos/tour/tour.py`](../../demos/tour/tour.py)'s bundle id,
-  [`demos/record/demo.sh`](../../demos/record/demo.sh)); rewrite
+  `demos/record/demo.sh`); rewrite
   [`demos/README.md`](../../demos/README.md) (+ `.ja`) and each demo's README so the whole
   `make -C demos …` menu drives the one app.
 - **Docs (bilingual — update each EN file and its `docs/ja` mirror).** `DESIGN.md` §1.1 (the "first
   dogfood target" sentence) and the `bajutsusample` examples in §6.1 / §8; the "Validated on a real
-  Simulator" note in [`architecture.md`](../../docs/architecture.md);
-  [`docs/sample-app.md`](../../docs/sample-app.md) → a showcase page; the `sample` references in
+  Simulator" note in [`architecture.md`](../../docs/internals/architecture.md);
+  [`docs/sample-app.md`](../../demos/README.md) → a showcase page; the `sample` references in
   `docs/getting-started.md`, `docs/cli.md`, `docs/configuration.md`, `docs/evidence.md`, and the
   `docs/README.md` index; the config example in the root `README.md` / `README.ja.md`; the root
   [`Makefile`](../../Makefile) help lines; and [`.gitignore`](../../.gitignore) (drop the three
@@ -176,13 +176,13 @@ notices, permission, and a smoke path.
 
 Only after B/C land and the on-device path is green on the showcase:
 
-- [`demos/app/`](../../demos/app) — the `demo` app (`BajutsuDemo`: 5 Swift files + `Info.plist` +
+- `demos/app/` — the `demo` app (`BajutsuDemo`: 5 Swift files + `Info.plist` +
   `project.yml`), its `scenarios/` (`counter.yaml`, `features.yaml`, `_components/login.yaml`), and
   READMEs.
-- [`demos/features/app/`](../../demos/features/app) — the `sample` app (`BajutsuSample`, ~15
+- `demos/features/app/` — the `sample` app (`BajutsuSample`, ~15
   Swift files), `BajutsuSampleUITests/`, all 21 `scenarios/*.yaml` + `baselines/`, `project.yml`,
   README — once their coverage is reproduced on the showcase (B).
-- [`demos/record/app/`](../../demos/record/app) — the `sample2` app (`BajutsuSample`,
+- `demos/record/app/` — the `sample2` app (`BajutsuSample`,
   `project.yml`, README).
 - The now-orphaned per-app configs and harnesses: `demos/demo.config.yaml`,
   `demos/features/demo.config.yaml`, `demos/record/demo.config.yaml`, and whatever of the
@@ -232,5 +232,5 @@ phases keep each PR reviewable and CI green throughout:
 - [BE-0058 — Dogfood the serve Web UI](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) — the web-side dogfood counterpart
 - [BE-0038 — Autonomous crawl exploration](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) — the showcase is its first real target
 - [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md) — the screen-by-screen contract · [`demos/README.md`](../../demos/README.md) — the demo menu
-- [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml) — the on-device CI to re-point
-- [DESIGN §1.1 / §5 / §7.1 / §8](../../DESIGN.md) — first dogfood target, stability ladder, per-target onboarding, config · [architecture.md](../../docs/architecture.md) — implementation status
+- `.github/workflows/e2e.yml` — the on-device CI to re-point
+- [DESIGN §1.1 / §5 / §7.1 / §8](../../docs/concepts.md) — first dogfood target, stability ladder, per-target onboarding, config · [architecture.md](../../docs/internals/architecture.md) — implementation status

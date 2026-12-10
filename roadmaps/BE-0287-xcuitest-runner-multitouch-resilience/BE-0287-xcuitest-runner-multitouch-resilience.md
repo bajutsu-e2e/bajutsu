@@ -75,7 +75,7 @@ In practice, the source often answers the question directly. The serial accept l
 
 The distinction is the `delivered` split that the retry seam already draws. This unit extends the seam instead of inventing a parallel one.
 
-**Unit 4 — Keep every recovery visible in the record.** Prime directive 2 of [`CLAUDE.md`](../../CLAUDE.md) puts determinism first. It forbids smoothing a genuine failure into a pass, so a recovery must never pass silently. Every recovery logs the crash as visibly as the retry seam logs a retried blip. A run that crashed and recovered is then never indistinguishable from a run that never crashed. A recovered run stays reproducible and auditable. A crash that cannot be recovered idempotently stays the loud failure that Unit 3 raises.
+**Unit 4 — Keep every recovery visible in the record.** Prime directive 2 of [`CLAUDE.md`](../../AGENTS.md) puts determinism first. It forbids smoothing a genuine failure into a pass, so a recovery must never pass silently. Every recovery logs the crash as visibly as the retry seam logs a retried blip. A run that crashed and recovered is then never indistinguishable from a run that never crashed. A recovered run stays reproducible and auditable. A crash that cannot be recovered idempotently stays the loud failure that Unit 3 raises.
 
 Not re-applying a delivered write is the job of Unit 3. Unit 4 adds the observability guarantee and nothing more.
 
@@ -159,5 +159,5 @@ Log:
   the backend whose runner channel this item hardens, and where idb's single-touch `UnsupportedAction` sends multi-touch to the xcuitest and adb lanes.
 - [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml):
   the pinch / rotate scenario that exposes the flake.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): `_with_retry`, `_is_retry_eligible`,
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_with_retry`, `_is_retry_eligible`,
   and `await_ready` — the retry seam and health-poll this item builds on.

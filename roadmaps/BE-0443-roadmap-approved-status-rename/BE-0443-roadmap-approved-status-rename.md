@@ -41,11 +41,11 @@ next action.
 ## Motivation
 
 A roadmap item whose `Status` is `Proposal` needs two reviewer approvals before it merges to
-`main`. The [`roadmap-proposal-approvals.yml`](../../.github/workflows/roadmap-proposal-approvals.yml)
+`main`. The `roadmap-proposal-approvals.yml`
 workflow enforces this by comparing the item's `Status` field against the literal string
-`"Proposal"` ([L88](../../.github/workflows/roadmap-proposal-approvals.yml#L88)). A pull request
+`"Proposal"` (L88). A pull request
 carrying the exemption label `single-approver proposal` needs only one approval instead
-([L101-110](../../.github/workflows/roadmap-proposal-approvals.yml#L101-L110)).
+(L101-110).
 
 Most items that reach `main` with `Status: Proposal` thus already cleared a two-reviewer
 review. The exemption label covers only a minority of merges.
@@ -67,7 +67,7 @@ After this item ships, three differences appear:
 - The roadmap dashboard's bucket that used to read "Proposals" reads "Approved".
 
 The rename does not conflict with the "the code decides the Status" principle that
-[`docs/ai-development.md`](../../docs/ai-development.md#roadmap-items-be-ids-strict) states. That
+[`docs/ai-development.md`](../../docs/contributing/README.md) states. That
 principle's axis is whether an item's implementation exists, not whether the item has been
 reviewed. `Approved` is a new name for the same status (no implementation yet), not a new axis.
 
@@ -87,8 +87,8 @@ The paragraph in `docs/ai-development.md` that states the principle itself names
 is in scope for this item's documentation updates too. A few other surfaces call implementing a
 `Proposal` the moment it is *accepted*:
 [`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md),
-[`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md), and
-[`docs/contributor-workflow-tutorial.md`](../../docs/contributor-workflow-tutorial.md). This item's
+[`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md), and
+[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md). This item's
 own premise is that acceptance already happened at the two-approval merge. Those surfaces are
 thus reworded to say implementing an `Approved` item **starts** it, not that starting it
 accepts it (see *Detailed design*).
@@ -109,15 +109,15 @@ accepts it (see *Detailed design*).
 
 ### CI workflows
 
-[`roadmap-proposal-approvals.yml`](../../.github/workflows/roadmap-proposal-approvals.yml) keeps
+`roadmap-proposal-approvals.yml` keeps
 its job name, `require two approvals for BE proposals`, and its exemption label,
 `single-approver proposal`, since both name the act of proposing a new item rather than a `Status`
 value. It renames only the literal comparison at
-[L88](../../.github/workflows/roadmap-proposal-approvals.yml#L88) — `if [ "$status" = "Proposal" ]`
+L88 — `if [ "$status" = "Proposal" ]`
 becomes `"Approved"` — the `::notice::` text at
-[L98](../../.github/workflows/roadmap-proposal-approvals.yml#L98), and the `Status` value mentioned
-in comments at [L12](../../.github/workflows/roadmap-proposal-approvals.yml#L12) and
-[L59-60](../../.github/workflows/roadmap-proposal-approvals.yml#L59-L60).
+L98, and the `Status` value mentioned
+in comments at L12 and
+L59-60.
 [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)'s comment
 naming `Status Proposal / In progress` at
 [L4](../../.github/workflows/roadmap-tracking-issues.yml#L4), and the `Status` transition described
@@ -135,7 +135,7 @@ every fenced pair a whole-file scan would find. That distinction matters for
 only to "inside a fence" would still catch that second pair; scoping to the *first* fence in the
 file does not, so BE-0074's example line stays exactly as written — it illustrates the template as
 it stood, not the item's current status. This differs from
-[`roadmap-proposal-approvals.yml:86-87`](../../.github/workflows/roadmap-proposal-approvals.yml#L86-L87),
+`roadmap-proposal-approvals.yml:86-87`,
 whose `sed` reads every fenced pair in a changed file: that is safe for a CI gate, which only ever
 sees a PR that touches one item's own two files, but not for a repository-wide migration that also
 touches BE-0074. On the Japanese side, the metadata block also carries a
@@ -147,20 +147,20 @@ left untouched.
 ### Documentation
 
 The following pages enumerate `Status`'s possible values and are updated to list `Approved` in
-place of `Proposal`: [`CLAUDE.md`](../../CLAUDE.md), [`roadmaps/README.md`](../../roadmaps/README.md)
+place of `Proposal`: [`CLAUDE.md`](../../AGENTS.md), [`roadmaps/README.md`](../../roadmaps/README.md)
 and its [`README-ja.md`](../../roadmaps/README-ja.md) mirror,
-[`docs/ai-development.md`](../../docs/ai-development.md) and its
-[`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) mirror,
-[`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md) and its
-[`docs/ja/roadmap-workflow.md`](../../docs/ja/roadmap-workflow.md) mirror — body prose, a diagram
+[`docs/ai-development.md`](../../docs/contributing/README.md) and its
+[`docs/ja/ai-development.md`](../../docs/contributing/README.md) mirror,
+[`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) and its
+[`docs/ja/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) mirror — body prose, a diagram
 alt text, and a mermaid diagram node; only the node change needs `make docs-diagrams` afterward, to
 regenerate `docs/assets/diagrams/roadmap-workflow-cycle.svg` and
 `docs/ja/assets/diagrams/roadmap-workflow-cycle-ja.svg` from the edited fences —
-[`docs/contributor-workflow-tutorial.md`](../../docs/contributor-workflow-tutorial.md) and its
-Japanese mirror, [`docs/overview.md`](../../docs/overview.md) and its Japanese mirror,
-[`docs/specs/roadmap-dashboard-pagination-and-quick-filters.md`](../../docs/specs/roadmap-dashboard-pagination-and-quick-filters.md),
+[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md) and its
+Japanese mirror, [`docs/overview.md`](../../docs/README.md) and its Japanese mirror,
+`docs/specs/roadmap-dashboard-pagination-and-quick-filters.md`,
 and the [`Makefile`](../../Makefile) help text for `new-roadmap-item` and `roadmap-status`.
-`docs/architecture.md` and `docs/developer-guide.md`, [`docs/recording.md`](../../docs/recording.md),
+`docs/architecture.md` and `docs/developer-guide.md`, [`docs/recording.md`](../../docs/guides/ai-authoring.md),
 and their Japanese mirrors (including the `docs/ja/developer-guide.md` class diagram) mention a
 `Proposal` that names the unrelated agent dataclass from *Introduction* and stay as they are.
 
@@ -357,7 +357,7 @@ Log:
   — merge-time id allocation is why a freshly scaffolded item reaches review still carrying the
   literal `BE-0443` placeholder, with whatever `Status` the scaffolder set — `Approved` by default,
   once this item ships (see *Motivation*).
-- [`docs/ai-development.md`](../../docs/ai-development.md#roadmap-items-be-ids-strict) — the
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the
   roadmap metadata rules and the "the code decides the Status" principle this item's *Motivation*
   addresses.
 - [`roadmaps/README.md`](../../roadmaps/README.md) — the status list this item updates.

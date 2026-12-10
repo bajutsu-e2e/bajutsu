@@ -14,9 +14,8 @@ import OpenAPIRuntime
 /// here, because nothing in this type accepts a connection: it is the transport's to enforce. Unit 4
 /// discharged that obligation by construction rather than by carrying anything over — `RunnerServer`
 /// serves these operations through `LegacyBackedTransport`, which accepts nothing of its own, so
-/// `HTTPServer`'s `DispatchSemaphore(value: 8)` still bounds exactly what it always bounded. Unit 5
-/// is where the bound has to be re-established deliberately, because its listener accepts its own
-/// connections.
+/// `HTTPServer`'s `DispatchSemaphore(value: 8)` still bounds exactly what it always bounded. A
+/// listener that accepts its own connections would have to re-establish the bound deliberately.
 final class APIHandler: APIProtocol {
     private let provider: ElementProviding
     private let store = SnapshotStore()
@@ -39,14 +38,10 @@ final class APIHandler: APIProtocol {
     /// operation never even enqueues onto main while the first is in flight.
     ///
     /// It is a dedicated queue rather than a lock taken inline so that the `async` caller suspends
-    /// instead of blocking. Under Unit 4's transport that caller is one of `HTTPServer`'s eight
-    /// connection threads, which `LegacyBackedTransport` blocks for the life of the request either
-    /// way — so the choice costs nothing on this stack, and it is what Unit 5 needs: once the
-    /// listener is Hummingbird the caller is a shared event loop, and blocking that in
-    /// `DispatchQueue.main.sync` would stall every other connection on it, including the
-    /// `GET /health` poll the driver uses to tell "runner busy" from "runner dead" — exactly the
-    /// distinction BE-0287's concurrent server exists to keep. `health` below never touches this
-    /// queue, so it answers during a long gesture on either stack.
+    /// instead of blocking. The caller is one of `HTTPServer`'s eight connection threads, which
+    /// `LegacyBackedTransport` blocks for the life of the request either way, so the choice costs
+    /// nothing on this stack. `health` below never touches this queue, so it answers during a long
+    /// gesture, which is how the driver tells "runner busy" from "runner dead" (BE-0287).
     ///
     /// Internal rather than `private` so `APIHandlerConcurrencyTests` can assert the one property of
     /// this invariant that is observable in-process — that the queue admits a single operation at a
@@ -133,7 +128,7 @@ final class APIHandler: APIProtocol {
     func health(_ input: Operations.health.Input) async throws -> Operations.health.Output {
         // Deliberately does not touch `operations`: it reports whether the runner is serving, which
         // must stay answerable while a long gesture holds the main thread.
-        .ok(.init(body: .json(.init(status: .ready))))
+        .ok(.init(body: .json(.init(status: .ready, _protocol: RunnerProtocol.version))))
     }
 
     func queryElements(

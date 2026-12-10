@@ -389,7 +389,7 @@ def test_html_interactive_structure(tmp_path: Path) -> None:
     assert '<details class="scn"' in out
     assert 'data-tab="log"' in out and 'data-tab="trace"' in out
     assert 'class="logfilter"' in out
-    assert "onlyFailures(this)" in out
+    assert 'data-act="only-failures"' in out
     # log embedded inline (filterable without a server) and trace rendered as a table
     assert "ERROR boom" in out
     assert "reindex" in out and "12.3" in out
@@ -399,7 +399,9 @@ def test_html_dark_mode_and_log_highlight() -> None:
     out = html_report("run9", [_passing()])
     assert "@media (prefers-color-scheme: dark)" in out  # dark-mode CSS is bundled
     assert ".log mark{" in out  # highlight style for log matches
-    assert "'<mark>'" in out  # the log filter wraps matches in <mark>
+    assert (
+        "<mark>" in out and "</mark>" in out
+    )  # the log filter wraps matches in <mark> (BE-0560 unit 6: built by a template literal, was '<mark>' concatenation)
 
 
 def _group_scenario_result(*, second_step_id: str) -> tuple[Scenario, RunResult]:

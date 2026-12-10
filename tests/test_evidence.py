@@ -349,6 +349,26 @@ def test_file_sink_wait_diagnostic_writes_a_render_waits_trace_alone(tmp_path: P
     assert doc["captures"] == 7
 
 
+def test_file_sink_wait_diagnostic_writes_a_settle_waits_counts(tmp_path: Path) -> None:
+    # BE-0562: a `settled` wait never fails, so its record is what the recurrence rule saw.
+    from bajutsu.common.orchestrator.waits import WaitTrace
+
+    trace = WaitTrace(
+        settle=True, timeout_s=5.0, polls=9, closed_by="cycle", cycle_states=2, cycle_recurrences=3
+    )
+    art = FileSink(tmp_path).wait_diagnostic("00-x/step0", trace=trace, elements=[])
+
+    assert art is not None
+    assert art.name == "00-x/step0/settle.json"
+    doc = json.loads((tmp_path / art.name).read_text(encoding="utf-8"))
+    assert (doc["closedBy"], doc["statesSeen"], doc["recurrences"], doc["overflows"]) == (
+        "cycle",
+        2,
+        3,
+        0,
+    )
+
+
 def test_file_sink_wait_diagnostic_survives_missing_readiness_and_provenance(
     tmp_path: Path,
 ) -> None:
@@ -537,7 +557,7 @@ def test_filesink_without_web_provider_uses_udid_gate(tmp_path: Path) -> None:
 
 
 def test_filesink_dispatches_adb_driver_intervals_end_to_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, virtual_time: Callable[..., object]
 ) -> None:
     # The real seam: FileSink + AdbDriver.driver_interval start BOTH kinds via adb (not the simctl
     # path), even with a udid set. The subprocess spawn is faked so no adb process runs; the video's
@@ -552,6 +572,8 @@ def test_filesink_dispatches_adb_driver_intervals_end_to_end(
     monkeypatch.setattr(
         intervals._functions, "_SubprocessProc", lambda argv, stdout_path: _FakeProc()
     )
+    # The scripted device never grows the recording, so the growth check would wait five seconds.
+    virtual_time(intervals._functions)
 
     ran: list[list[str]] = []
     pgrep_calls = 0

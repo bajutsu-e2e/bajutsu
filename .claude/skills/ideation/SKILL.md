@@ -29,7 +29,7 @@ it together in one BE-creation PR. The only files *this* skill touches are under
 
 ## Prime directives (these bound every idea)
 
-Read [`AGENTS.md`](../../../AGENTS.md) and [`DESIGN.md`](../../../DESIGN.md) before
+Read [`AGENTS.md`](../../../AGENTS.md) and [`docs/concepts.md`](../../../docs/concepts.md) before
 proposing. Any idea must respect them, and you should say so when an idea brushes against
 a boundary:
 
@@ -70,9 +70,9 @@ Before ideating, pull in what already exists:
   the stray word. This bites on the most natural query for a request, so reach for the quotes
   first rather than after the error.
 - `make roadmap-status STATUS="Approved"` — the open backlog, when a keyword misses the framing.
-- `make repo-map ARGS="--headings docs/architecture.md"` names the groups under **Implemented**.
-  That section records what already exists. Read the group covering the area, not the whole
-  section, so you never propose something shipped.
+- `make repo-map ARGS="--docs --grep <word>"` finds the page that documents an area. The pages
+  under `docs/` state what already exists, so read the one covering the area and never propose
+  something shipped.
 - The `BE-NNNN-*/` files those queries surface. Read the English `.md` alone: the `-ja.md`
   mirror holds nothing it lacks.
 - [`roadmaps/README.md`](../../../roadmaps/README.md) — what a roadmap item *is*, and how to add
@@ -111,7 +111,7 @@ which you're choosing and why:
   [`record-issue`](../../../.apm/skills/record-issue/SKILL.md), not a proposal.
   **This landing ends the session.** There is no item to draft, so steps 4 through 7 do not apply —
   the reply itself is the deliverable and the working tree stays clean. Say where the behaviour is
-  documented (`docs/cli.md` and its `docs/ja/` mirror, plus the command module) rather than pointing
+  documented (`docs/reference/cli.md`, plus the command module) rather than pointing
   only at the BE item: an item's `Detailed design` describes what was intended, and the user needs
   the flag as it actually shipped.
 - **Novel and scoped enough for an item** → draft a new BE item (step 4).
@@ -257,7 +257,7 @@ green is the contract. (It needs no Simulator and runs on Linux.)
 ### 7. Open the PR (only when the user is happy)
 
 Work on the session's designated branch. If the session has none — a bare worktree sitting on
-`main`, say — cut `claude/<topic>` before committing; CLAUDE.md forbids committing to `main`
+`main`, say — cut `claude/<topic>` before committing; AGENTS.md forbids committing to `main`
 directly, and a detached or default checkout is not an exemption. Commit with a scoped message
 (`docs(roadmap): …`), push, and — **only if the user asked for a PR** — open it. The PR
 title and body are in English. In the body, state plainly that the items carry the

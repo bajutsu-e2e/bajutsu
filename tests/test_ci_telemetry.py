@@ -818,8 +818,40 @@ def test_fetch_can_narrow_to_one_trigger(tmp_path: Path) -> None:
     assert listing[-2:] == ["--event", "workflow_dispatch"]
 
 
-def test_measure_dispatch_runs_only_the_measured_jobs() -> None:
-    workflow = yaml.safe_load((REPO / ".github/workflows/ios-e2e.yml").read_text(encoding="utf-8"))
+# BE-0561 split the iOS lane across a gate and a signal file; a measure or extend dispatch starts
+# both, so each file keeps only its own share of the arm's jobs. The signal file's `changes`,
+# `build` and `report-failures` carry no `!=` lanes conjunct; the report skips a partial arm through
+# its own `== 'all'` guard.
+_IOS_WORKFLOWS = ("ios-e2e.yml", "ios-e2e-signals.yml")
+_MEASURE_KEPT = {
+    "ios-e2e.yml": {"changes", "build", "run", "e2e"},
+    "ios-e2e-signals.yml": {"changes", "build", "actuation", "report-failures"},
+}
+_EXTEND_KEPT = {
+    "ios-e2e.yml": {"changes", "build", "conformance", "fault-injection", "e2e"},
+    "ios-e2e-signals.yml": {"changes", "build", "golden", "network", "report-failures"},
+}
+
+
+def _ios_workflow(name: str) -> Any:
+    return yaml.safe_load((REPO / ".github/workflows" / name).read_text(encoding="utf-8"))
+
+
+def test_the_measure_and_extend_kept_sets_cover_the_arm_lanes() -> None:
+    assert set().union(*_EXTEND_KEPT.values()) >= set(ct.EXTENSION_LANES)
+    assert set().union(*_MEASURE_KEPT.values()) >= {"run", "actuation"}
+
+
+def test_a_measurement_dispatch_files_no_signal_failure() -> None:
+    # An arm runs a few lanes on purpose, so its red result is the experiment's, not `main`'s, and
+    # the skipped rest would keep the Issue from ever closing.
+    guard = _ios_workflow("ios-e2e-signals.yml")["jobs"]["report-failures"]["if"]
+    assert "(inputs.lanes || 'all') == 'all'" in guard
+
+
+@pytest.mark.parametrize("name", _IOS_WORKFLOWS)
+def test_measure_dispatch_runs_only_the_measured_jobs(name: str) -> None:
+    workflow = _ios_workflow(name)
     on = workflow.get("on", workflow.get(True))
     assert on["workflow_dispatch"]["inputs"]["lanes"]["options"] == [
         "all",
@@ -828,24 +860,32 @@ def test_measure_dispatch_runs_only_the_measured_jobs() -> None:
     ]
     # Alternating arms in the same hours must not cancel each other.
     assert "github.run_id" in workflow["concurrency"]["group"]
-    measured = {"changes", "build", "run", "actuation", "e2e"}
-    for name, job in workflow["jobs"].items():
+    measured = _MEASURE_KEPT[name]
+    for job_name, job in workflow["jobs"].items():
         gated = "inputs.lanes != 'measure'" in str(job.get("if", ""))
-        assert gated is (name not in measured), name
+        assert gated is (job_name not in measured), job_name
 
 
-def test_extend_dispatch_runs_only_the_extension_lanes() -> None:
-    workflow = yaml.safe_load((REPO / ".github/workflows/ios-e2e.yml").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("name", _IOS_WORKFLOWS)
+def test_extend_dispatch_runs_only_the_extension_lanes(name: str) -> None:
+    workflow = _ios_workflow(name)
     assert "github.run_id" in workflow["concurrency"]["group"]
     extended = set(ct.EXTENSION_LANES)
-    kept = {"changes", "build", "e2e", *extended}
-    for name, job in workflow["jobs"].items():
+    adopted = {"golden", "fault-injection", "network"}
+    kept = _EXTEND_KEPT[name]
+    for job_name, job in workflow["jobs"].items():
         gated = "inputs.lanes != 'extend'" in str(job.get("if", ""))
-        assert gated is (name not in kept), name
+        assert gated is (job_name not in kept), job_name
         steps = {s.get("name"): s for s in job.get("steps", [])}
         reduce = steps.get("Reduce Simulator services")
-        # Only a `lanes: extend` dispatch applies the list to these lanes; every other trigger keeps
-        # the stock Simulator, and run and actuation keep their own unconditional step.
-        if name in extended:
-            assert reduce is not None and reduce["if"] == "inputs.lanes == 'extend'", name
-            assert "inputs.lanes == 'extend'" in steps["Log Simulator service counts"]["if"], name
+        # The lanes unit 5 adopted apply the list on every trigger, as run and actuation do. The
+        # one it did not adopt applies it only on a `lanes: extend` dispatch.
+        if job_name in extended:
+            assert reduce is not None, job_name
+            counts_if = steps["Log Simulator service counts"]["if"]
+            if job_name in adopted:
+                assert "if" not in reduce, job_name
+                assert "inputs.lanes" not in counts_if, job_name
+            else:
+                assert reduce["if"] == "inputs.lanes == 'extend'", job_name
+                assert "inputs.lanes == 'extend'" in counts_if, job_name

@@ -306,4 +306,4 @@ Issue #2520 は、ヘッドアップ通知の解除が記録されなかった�
 - [#2525](https://github.com/bajutsu-e2e/bajutsu/pull/2525)：インストールのブロードキャストを待つ変更
 - [#2519](https://github.com/bajutsu-e2e/bajutsu/issues/2519)：上で別扱いにした、システムイメージの
   破損したダウンロード
-- [`docs/ja/drivers.md`](../../docs/ja/drivers.md)：バックエンドが引き受ける read lag の契約
+- [`docs/ja/drivers.md`](../../docs/internals/drivers.md)：バックエンドが引き受ける read lag の契約

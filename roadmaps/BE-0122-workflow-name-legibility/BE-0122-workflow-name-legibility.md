@@ -21,7 +21,7 @@ A reviewer who scans a red checks list cannot tell what any of these verifies wi
 
 ## Motivation
 
-- **The checks list is read far more often than the workflow files.** A reviewer, human or agent, triages every PR from the checks list first. A name that needs the run opened to decode adds a click to every red build. The many parallel sessions this repo runs multiply that cost (see "Working in parallel" in [CLAUDE.md](../../CLAUDE.md)).
+- **The checks list is read far more often than the workflow files.** A reviewer, human or agent, triages every PR from the checks list first. A name that needs the run opened to decode adds a click to every red build. The many parallel sessions this repo runs multiply that cost (see "Working in parallel" in [CLAUDE.md](../../AGENTS.md)).
 - **The good pattern already exists but is applied unevenly.** `E2E (Simulator)` and `Swift (BajutsuKit)` show that someone already found the target shape. The other ten workflows never got the same treatment, so a new contributor cannot infer the convention from the repo alone.
 - **This is legibility, not correctness.** [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) hardened what the gate checks. This item changes how the result is labeled, so it carries none of the behavioral risk of that item.
 
@@ -61,7 +61,7 @@ The work is a metadata-only rename plus one documentation addition. No job logic
 
    A future rename of any of them is out of scope here. It must come with an admin edit to the ruleset's `required_status_checks` contexts. That edit is a manual, human-executed step, because ruleset edits are out-of-repo admin state that a normal PR cannot reach.
 
-4. **Document the convention** in [`docs/ai-development.md`](../../docs/ai-development.md) (English) and its Japanese mirror. Add a short subsection, "Naming GitHub Actions workflows and jobs". It states the shape: a short phrase, a parenthetical for tool or scope, and no bare single-word `name:`. It points at `e2e.yml` and `swift.yml` as the canonical examples. It also flags the required-status-check constraint from item 3, so that a future rename does not repeat the mistake that item 3 heads off.
+4. **Document the convention** in [`docs/ai-development.md`](../../docs/contributing/README.md) (English) and its Japanese mirror. Add a short subsection, "Naming GitHub Actions workflows and jobs". It states the shape: a short phrase, a parenthetical for tool or scope, and no bare single-word `name:`. It points at `e2e.yml` and `swift.yml` as the canonical examples. It also flags the required-status-check constraint from item 3, so that a future rename does not repeat the mistake that item 3 heads off.
 
 5. **Verify manually.** `actionlint` (already part of `make check`) validates workflow syntax but has no opinion on naming, so no automated check fits here. Verification means pushing the branch, then reading the Actions tab and a PR's checks list. Every check name should read standalone, without opening the run.
 
@@ -105,7 +105,7 @@ Log:
 ## References
 
 - [`.github/workflows/`](../../.github/workflows/) — the workflows this item renames
-- [`docs/ai-development.md`](../../docs/ai-development.md) — where the naming convention
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — where the naming convention
   is documented
 - [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) —
   prior CI-hardening item this one complements (correctness vs. legibility)

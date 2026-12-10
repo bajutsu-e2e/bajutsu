@@ -52,4 +52,4 @@ Bajutsu の前提は、決定的ゲートが信頼できることです。防御
 
 ## 参考
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

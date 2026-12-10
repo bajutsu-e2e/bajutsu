@@ -15,13 +15,13 @@
 
 ## Introduction
 
-This item adds a `sleep` step: `sleep: { seconds: 2, reason: "the server rate-limits retries for two seconds" }`. The step pauses the scenario for a fixed number of seconds and does nothing else. It is the one sanctioned exception to "condition waits only" ([prime directive 2](../../CLAUDE.md#prime-directives-do-not-violate)), and it is built to stay visible: the schema requires a `reason` and caps `seconds`, the report shows every fixed pause, and the determinism audit ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)) lists each one as a finding.
+This item adds a `sleep` step: `sleep: { seconds: 2, reason: "the server rate-limits retries for two seconds" }`. The step pauses the scenario for a fixed number of seconds and does nothing else. It is the one sanctioned exception to "condition waits only" ([prime directive 2](../../AGENTS.md#prime-directives-do-not-violate)), and it is built to stay visible: the schema requires a `reason` and caps `seconds`, the report shows every fixed pause, and the determinism audit ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)) lists each one as a finding.
 
 The step is for a wait that no condition on the screen, the accessibility tree, or the network log can observe. A scenario author has no way to express such a wait today, so the author either invents a `wait` with an unrelated condition or leaves the scenario flaky.
 
 ## Motivation
 
-Waiting in a scenario is a condition wait: the `wait` step polls `query()` until a selector appears, disappears, or the screen settles, and it requires a `timeout` ([`docs/scenarios.md`](../../docs/scenarios.md), [BE-0118](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)). The run loop's wait never sleeps for a fixed duration. That default is right, and this item keeps it.
+Waiting in a scenario is a condition wait: the `wait` step polls `query()` until a selector appears, disappears, or the screen settles, and it requires a `timeout` ([`docs/scenarios.md`](../../docs/reference/scenario/README.md), [BE-0118](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)). The run loop's wait never sleeps for a fixed duration. That default is right, and this item keeps it.
 
 Some waits have no observable condition, though. A server throttles a retry for a fixed interval and shows nothing until the interval ends. An animation outlives the point where the tree stops changing, so `until: settled` returns early. A scenario that records a demo video needs a screen to stay visible for a moment, and no element encodes "long enough to read". In each case the author works around the missing step. The workaround is either a `wait` on an unrelated element, which hides the real reason in a condition that happens to hold late enough, or a retry loop that burns device time. Both workarounds look deterministic, and neither is, because the delay the author needed was never written down.
 
@@ -79,7 +79,7 @@ The Web UI's Author editor ([`serve.author.mjs`](../../bajutsu/templates/serve.a
 ### Prime-directive compliance
 
 - **AI never judges.** A fixed pause has no verdict. The pass or fail of the scenario still comes from the assertions, and no model call is involved.
-- **Determinism first.** The pause is deterministic in duration and recorded. It is a deliberate, named exception: the cap, the mandatory reason, the report line, and the audit finding keep it from becoming a silent habit. The wording of the principle in [`CLAUDE.md`](../../CLAUDE.md), `README.md`, `DESIGN.md`, and the `docs/` pages that restate it gains the exception, so the documents and the schema do not disagree.
+- **Determinism first.** The pause is deterministic in duration and recorded. It is a deliberate, named exception: the cap, the mandatory reason, the report line, and the audit finding keep it from becoming a silent habit. The wording of the principle in [`CLAUDE.md`](../../AGENTS.md), `README.md`, `DESIGN.md`, and the `docs/` pages that restate it gains the exception, so the documents and the schema do not disagree.
 - **App-agnostic.** The step takes no selector and no target-specific value, so nothing about one application enters the tool.
 
 ### Work breakdown (MECE)
@@ -93,7 +93,7 @@ The Web UI's Author editor ([`serve.author.mjs`](../../bajutsu/templates/serve.a
 | 5 | Keep `sleep` off the `record` and `crawl` AI surfaces | `tests/test_sleep_step.py` | A test shows the model's tool list lacks `sleep` | 1 |
 | 6 | The three codegen emitters and their coverage entries | `bajutsu/codegen/*.py` | Each emitter has a golden-output test with the reason comment | 1 |
 | 7 | The serve Author editor's step label | `templates/serve.author.mjs` | `make lint-js` passes; `/api/lint` rejects a reason-less draft | 1 |
-| 8 | Documentation in both languages, including the reworded principle | `docs/scenarios.md`, `docs/concepts.md`, `docs/cli.md`, `docs/index.md`, `docs/vision.md`, `docs/run-loop.md`, `docs/dsl-grammar.md`, `docs/codegen.md`, `DESIGN.md`, `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, the PR and issue templates, the skills that restate the directive, and the Japanese mirrors | `make check` passes and no statement of the principle omits the exception | 1–7 |
+| 8 | Documentation in both languages, including the reworded principle | `docs/scenarios.md`, `docs/concepts.md`, `docs/cli.md`, `docs/README.md`, `docs/vision.md`, `docs/run-loop.md`, `docs/dsl-grammar.md`, `docs/codegen.md`, `DESIGN.md`, `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, the PR and issue templates, the skills that restate the directive, and the Japanese mirrors | `make check` passes and no statement of the principle omits the exception | 1–7 |
 
 ### Decisions taken during implementation
 

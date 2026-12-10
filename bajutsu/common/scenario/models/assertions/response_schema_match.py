@@ -17,5 +17,10 @@ class ResponseSchemaMatch(_Model):
     field is aliased `schema` to avoid shadowing pydantic's own `schema` attribute).
     """
 
-    request: RequestMatch
-    schema_path: str = Field(alias="schema")
+    request: RequestMatch = Field(
+        description="Matcher that selects the exchange whose response is checked."
+    )
+    schema_path: str = Field(
+        alias="schema",
+        description="JSON Schema file, resolved against the app's schemas directory; written as `schema`.",
+    )

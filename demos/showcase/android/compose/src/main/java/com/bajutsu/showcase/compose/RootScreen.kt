@@ -67,6 +67,18 @@ fun RootScreen(model: AppModel) {
         SignInScreen()
         return
     }
+    // BE-0550: the SHOWCASE_MOTION launch env swaps the whole five-tab UI for the screen with a
+    // perpetually moving node. Otherwise the normal tab app (BE-0079) is untouched.
+    if (model.motionMode) {
+        MotionScreen()
+        return
+    }
+    // BE-0562: the SHOWCASE_CYCLE launch env swaps the whole five-tab UI for one repeating screen
+    // (mirroring the iOS RootView).
+    model.cycleKind?.let { kind ->
+        CycleScreen(kind)
+        return
+    }
     Scaffold(
         modifier = Modifier
             .fillMaxSize()

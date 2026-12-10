@@ -242,7 +242,7 @@ Log:
 
 ## References
 
-- [`CLAUDE.md`](../../CLAUDE.md) — the source of the 敬体 requirement for `*-ja.md` and `docs/ja/`.
+- [`CLAUDE.md`](../../AGENTS.md) — the source of the 敬体 requirement for `*-ja.md` and `docs/ja/`.
 - [`japanese-document-writing`](../../.apm/skills/japanese-document-writing/SKILL.md) — the skill
   this item amends.
 - [GitHub Issue #1842](https://github.com/bajutsu-e2e/bajutsu/issues/1842) — the corpus measurement,

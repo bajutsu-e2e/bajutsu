@@ -100,8 +100,10 @@ from .selector import Selector
 from .selector_error import SelectorError
 from .settled_cache_invalidator import SettledCacheInvalidator
 from .settled_read_provider import SettledReadProvider
+from .touch_not_delivered import TouchNotDelivered
 from .trait import Trait
 from .unsupported_action import UnsupportedAction
+from .upload_file import UploadFile
 from .viewport_provider import ViewportProvider
 
 __all__ = [
@@ -166,8 +168,10 @@ __all__ = [
     "SettledReadProvider",
     "SystemAlertResolution",
     "SystemAlertResolutionStatus",
+    "TouchNotDelivered",
     "Trait",
     "UnsupportedAction",
+    "UploadFile",
     "ViewportProvider",
     "cell_edge",
     "changed_area",

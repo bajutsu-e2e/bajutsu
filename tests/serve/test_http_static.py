@@ -33,7 +33,7 @@ def test_http_lists_and_index(tmp_path: Path) -> None:
 
 
 def test_http_index_inlines_css_and_loads_js_as_modules(tmp_path: Path) -> None:
-    """The index inlines the CSS/themes, but loads the JS as ES modules (BE-0247): it references the
+    """The index inlines the design tokens and the CSS, but loads the JS as ES modules (BE-0247): it references the
     entry module via `<script type="module">` and preloads the rest, rather than inlining the code."""
     scn_dir, cfg, runs = project(tmp_path)
     server, port = _serve(
@@ -43,7 +43,7 @@ def test_http_index_inlines_css_and_loads_js_as_modules(tmp_path: Path) -> None:
         status, body, ctype = _get(port, "/")
         text = body.decode("utf-8")
         assert status == 200 and ctype.startswith("text/html")
-        assert '[data-theme="daylight"]' in text  # from serve.themes.css (still inlined)
+        assert '[data-theme="light"]' in text  # from serve.tokens.css (inlined)
         assert "--bg2" in text  # from serve.css (theme-aware inset color, still inlined)
         # The frontend loads as a module, not inlined: the entry <script type="module"> and a
         # modulepreload for every section module are present.
@@ -92,16 +92,22 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
     try:
         # One unique marker per module; each is served with a JavaScript MIME and is a real module.
         markers = {
+            "serve.pure.mjs": "function esc",  # the pure layer (BE-0560 unit 4)
+            "serve.theme.mjs": "function initAppearance",  # appearance + motion (BE-0560 unit 4)
             "serve.core.mjs": "function startJob",  # shared helpers
+            "serve.settings.mjs": "function saveSettings",  # Settings/Admin sections (BE-0560 unit 4)
             "serve.panels.mjs": "function loadGenerated",  # Record/Replay/Triage
             "serve.crawl.mjs": "function openShot",  # crawl graph / lightbox
             "serve.metrics.mjs": "function renderMetrics",  # cross-target comparison
             "serve.orgs.mjs": "function renderOrgsView",  # the Orgs page (BE-0375)
+            "serve.workers.mjs": "function renderWorkers",  # the Workers page (BE-0558)
+            "serve.account.mjs": "function renderAccount",  # the Account screen (BE-0571)
             "serve.runset.mjs": "function dispatchRunSet",  # device-cloud fan-out (BE-0465)
             "serve.evidence.mjs": "function loadEvidence",  # the Evidence tab (BE-0545)
             "serve.components.mjs": "const CATALOG",  # the component catalog (BE-0553)
             "serve.design.mjs": "function loadDesign",  # the Design tab (BE-0553)
             "serve.share.mjs": "function parseShareQuery",  # share URLs (BE-0544)
+            "serve.compare.mjs": "function compareRuns",  # the evidence library logic (BE-0554)
             "serve.author.mjs": "function initTiling",  # layout + Author + boot
         }
         assert set(markers) == set(srv.handler._JS_MODULES)  # every served module is covered here
@@ -187,22 +193,22 @@ def test_http_index_carries_responsive_layout(tmp_path: Path) -> None:
 
 
 def test_http_index_carries_crawl_history_markup(tmp_path: Path) -> None:
-    """The Crawl tab ships the history affordance (BE-0180): the Form/History sub-tabs, the list
-    container, the read-only "past crawl" badge, and the crash/flow links strip ship as markup in the
-    index; the JS wired to /api/crawl/runs ships in the crawl module. Structural facts only."""
+    """Past crawls (BE-0180) are listed in the evidence library (BE-0554); the Crawl tab keeps the
+    read-only "past crawl" badge and the crash/flow links strip for a past crawl opened there.
+    Structural facts only."""
     scn_dir, cfg, runs = project(tmp_path)
     server, port = _serve(
         srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
     )
     try:
         text = _get(port, "/")[1].decode("utf-8")
-        assert 'id="crawl-histtab"' in text and 'data-tab="crawlhistory"' in text
-        assert 'id="crawl-history"' in text  # the list container
+        assert 'id="ev-crawls"' in text  # the list container, in the library
         assert 'id="crawl-pastbadge"' in text  # read-only framing badge
         assert 'id="crawl-artifacts"' in text  # crash/flow links strip
         # The crawl module fetches the crawl-specific listing and reuses the existing graph render path.
         crawl_js = _get(port, "/serve.crawl.mjs")[1].decode("utf-8")
-        assert "/api/crawl/runs" in crawl_js and "viewCrawlRun" in crawl_js
+        evidence_js = _get(port, "/serve.evidence.mjs")[1].decode("utf-8")
+        assert "/api/crawl/runs" in evidence_js and "function openPastCrawl" in crawl_js
     finally:
         server.shutdown()
         server.server_close()
@@ -232,7 +238,15 @@ def test_hosted_backend_serves_frontend_modules(tmp_path: Path) -> None:
 def test_serve_assets_present() -> None:
     """Guard against a template file going missing from the package — including every serve.*.mjs
     ES module (BE-0247), which handler.py serves at its own route."""
-    for name in ("serve.html.j2", "serve.css", "serve.themes.css", *srv.handler._JS_MODULES):
+    # BE-0560 unit 5: serve.css is now the three layers the handler concatenates.
+    for name in (
+        "serve.html.j2",
+        "serve.base.css",
+        "serve.components.css",
+        "serve.views.css",
+        "serve.tokens.css",
+        *srv.handler._JS_MODULES,
+    ):
         assert srv.handler._asset(name).strip()  # non-empty
 
 

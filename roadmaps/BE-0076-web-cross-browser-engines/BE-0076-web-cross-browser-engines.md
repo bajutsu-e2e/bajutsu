@@ -20,7 +20,7 @@ This proposal gives the Web (Playwright) backend a **browser-engine axis** in tw
 1. **Engine selection.** A `--browser chromium|firefox|webkit` flag (with a config default) lets `record` and `run` drive a chosen engine. Today both are hard-wired to Chromium.
 2. **Cross-browser matrix.** A `--browsers chromium,firefox,webkit` fan-out runs the same scenario(s) across several engines. It emits a deterministic **engine × scenario pass/fail matrix**. A cell that fails on one engine while passing on another surfaces as a machine-detected rendering-engine or spec incompatibility.
 
-The browser engine is an **execution axis**, like `--workers` or device selection. It is not scenario content, so scenarios stay engine-neutral and platform-neutral. No large language model (LLM) enters the gate. Each per-engine result is the existing deterministic `run` verdict, and the matrix purely aggregates those verdicts. The proposal sits entirely inside the prime directives ([CLAUDE.md](../../CLAUDE.md)).
+The browser engine is an **execution axis**, like `--workers` or device selection. It is not scenario content, so scenarios stay engine-neutral and platform-neutral. No large language model (LLM) enters the gate. Each per-engine result is the existing deterministic `run` verdict, and the matrix purely aggregates those verdicts. The proposal sits entirely inside the prime directives ([CLAUDE.md](../../AGENTS.md)).
 
 ## Motivation
 
@@ -181,7 +181,7 @@ A path filter gates this job, as it gates today's web-e2e, and the job is not a 
 
 ## References
 
-* [CLAUDE.md](../../CLAUDE.md), [DESIGN.md](../../DESIGN.md) — the prime directives this
+* [CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../docs/concepts.md) — the prime directives this
   respects: AI never judges (the matrix aggregates deterministic verdicts), determinism first
   (per-engine condition-waited runs), app-agnostic (engine is an execution axis, not scenario content).
 * [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)
@@ -200,5 +200,5 @@ A path filter gates this job, as it gates today's web-e2e, and the job is not a 
   (`TargetConfig.headless` → `Effective.headless` → `resolve`, the template the `browser` field
   follows), `bajutsu/cli/commands/run.py` / `record.py` (the `--headed` override the `--browser` flag
   mirrors), `bajutsu/report/manifest.py` (`manifest_dict`, `junit_xml`), and
-  `.github/workflows/web-e2e.yml`; [drivers.md](../../docs/drivers.md),
-  [multi-platform.md](../../docs/multi-platform.md).
+  `.github/workflows/web-e2e.yml`; [drivers.md](../../docs/internals/drivers.md),
+  [multi-platform.md](../../docs/reference/platform-support.md).

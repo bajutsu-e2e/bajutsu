@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0529](BE-0529-web-browser-context-auth-injection-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
+| 実装 PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782)（spike、スキーマ、コンテキストへの配線）、[#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804)（証跡、デモ、ドキュメント）、[#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818)（スクラッチディレクトリ、トークンの検査） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)、[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)、[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md)、[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)、[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)、[BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks-ja.md)、[BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename-ja.md)、[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)、[BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->
@@ -277,17 +278,26 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
 > 作業の進行に合わせて更新してください。チェックリストは「詳細設計」の MECE な作業分解（作業単位ごとに
 > 1 つのチェックボックス）に対応し、ログには変更内容と時期を古い順に、PR へのリンクとともに記録します。
 
-- [ ] spike（実装に進むかの関門）を Chromium、Firefox、WebKit で実施する。
-  fulfill したリダイレクトが route ハンドラに再び届くかを確かめる。
-  ハンドラが fetch して fulfill した応答の `Set-Cookie` が、ブラウザコンテキストの Cookie に入るかを確かめる。
-  ストリーミング応答と長時間続く応答が動くかを確かめる。
-  Web Worker と Service Worker を測る。
-  Web Worker のリクエストがネットワークコレクタに届くかも確かめる。
-- [ ] スキーマ：`subject.context` の定義、統合規則、トークンの静的検査。
-- [ ] コンテキストへの配線：2 種類の作業ディレクトリ、`storage_state`、`add_cookies`、`reset_context` と `relaunch` での再適用。
-- [ ] リダイレクトを自分で追う scope 付きヘッダのハンドラと、モックのハンドラの `fallback()` への切り替え。
-- [ ] 証跡：manifest の名前、`injectedHeaders`、デフォルトのマスク。
-- [ ] テストと、ログイン手順を持たない実 backend のシナリオ、両言語のドキュメント。
+- [x] spike（実装に進むかの関門）。Chromium だけで実施した。クラウドセッションでは Firefox と WebKit を取得できず、この 2 つのエンジンは未計測である。
+  Chromium では、fulfill したリダイレクトが route ハンドラに再び届かない。そのため、scope 付きヘッダのハンドラは、リダイレクトをまたいで scope を保てない。
+  終わらない Server-Sent Events のストリームは、`route.fetch` がタイムアウトまで応答を溜めるので壊れる。
+  fetch して fulfill した応答の `Set-Cookie` は、Cookie の保管先に入る。ロングポーリング、チャンク応答、20 MiB の応答は動くが、まとめて届く。
+  Web Worker のリクエストは route を通り、ネットワークコレクタにも届く。Service Worker のリクエストは route を通るが、コレクタには届かない。
+- [x] スキーマと統合規則：`subject.context`（`cookies` と `storageState`）の定義と、lease の前のトークン置換。
+  `${hooks.*}` の静的検査とスクラッチディレクトリは、後続の範囲で追加した。
+- [x] コンテキストへの配線：`storage_state` と `add_cookies`、`reset_context` と `relaunch` での再適用。
+  直接書いた `storageState` のパスは、スイートのルートの内側に限る。`${hooks.*}` から組み立てたパスは、スクラッチディレクトリの内側に限る。
+- [x] ~~リダイレクトを自分で追う scope 付きヘッダのハンドラと、モックのハンドラの `fallback()` への切り替え。~~
+  - spike の結果、fulfill したリダイレクトはハンドラを通らず、ストリーミング応答も壊れた。ヘッダの半分は後続のアイテム「Chromium の Web ブラウザから、送り先を限ったリクエストヘッダーを送る」に移し、このアイテムは Cookie とストレージステートを扱う。上の「詳細設計」のうち`headers`に関する部分は、後続のアイテムが置き換える。対象は「ヘッダの scope」と「リダイレクトの扱い」の節、ブロックの`headers`の行である。「2 つの階層の統合」と「証跡とマスク」のヘッダに関する文も含む。いずれも、このアイテムの予定する作業ではない。
+- [x] 証跡：manifest の名前とデフォルトのマスク。manifest、HTML レポート、JUnit、CTRF に、注入した Cookie 名とステートファイルの有無を残す。
+  `context` の値が読むフックは、`mask: true` と同じ扱いでマスクする。`injectedHeaders` の一覧はヘッダの半分に属するので、含めていない。
+- [x] テストと、ログイン手順を持たない実 backend のシナリオ、両言語のドキュメント。
+
+ログは次のとおりです。
+
+- [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) — Chromium で spike を実施した。fulfill したリダイレクトが route ハンドラを通らず、ストリーミング応答も壊れるため、ヘッダの単位は設計に戻す。`subject.context` の Cookie とストレージステートを出荷した。スキーマと統合規則、単一ターゲットと複数ターゲットの両方での lease 前のトークン置換、ドライバーが作るすべてのコンテキストへの適用である。
+- [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — 証跡の単位、`demos/web` の `signed_in.yaml`、ドキュメントを追加した。設計のうち次の 2 つは出荷していない。`${hooks.*}` のトークンから組み立てる `storageState` のパス（作業ディレクトリを含む）と、ブロックの `${hooks.*}` トークンに対する読み込み時の検査である。どちらも [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) で追跡する。
+- [#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818) — `storageState` のパスを `${hooks.*}` のトークンから組み立てられるようにした。コマンドは `BAJUTSU_SCRATCH_DIR` を受け取り、読み込み時には統合後のブロックのトークンを検査する。
 
 ## 参考
 

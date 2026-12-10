@@ -67,6 +67,7 @@ def enrich(
             base.SelectorError,
             base.ElementNotTappable,
             base.NotificationBannerBlocking,
+            base.TouchNotDelivered,
             base.UnsupportedAction,
             _ReplayFailed,
             AssertionError,

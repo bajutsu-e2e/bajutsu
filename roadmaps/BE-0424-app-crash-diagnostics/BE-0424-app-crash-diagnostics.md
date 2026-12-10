@@ -336,7 +336,7 @@ app. That later step, not the tap itself, fails and gets probed. Only one kind o
 `_finish_outcome` calls `active_driver.app_crash_signal()` only when neither latch is set. A
 non-`None` answer raises `base.AppCrashedError(signal)` at once and catches it in the same
 expression. This is the one `raise`-within-`try` that this item deliberately keeps. It carries a
-`# noqa: TRY301` with a suppression reason ([`CLAUDE.md`](../../CLAUDE.md)'s inline-comment rule),
+`# noqa: TRY301` with a suppression reason ([`CLAUDE.md`](../../AGENTS.md)'s inline-comment rule),
 rather than restructuring the raise away. `AppCrashedError`'s whole reason to exist is naming this
 one raise/catch pair, as its own docstring above says.
 
@@ -1205,7 +1205,7 @@ Calling it here instead is genuinely safe. `run_scenario` has already returned. 
 
 `_run_on_lease` holds a `Lease`, not a backend identity. The call stays unconditional
 rather than branching on `result.backend == "adb"`. Branching would put per-backend knowledge into
-the deterministic core, which the "a platform is a backend" seam ([`CLAUDE.md`](../../CLAUDE.md))
+the deterministic core, which the "a platform is a backend" seam ([`CLAUDE.md`](../../AGENTS.md))
 keeps out. The unconditional call is also one fewer site to edit the day a second backend grows a
 tombstone equivalent.
 
@@ -1425,7 +1425,7 @@ scenario per platform taps it.
 
 Both new scenarios are *expected* to fail. The CI wrapper around them asserts two things. The failure carries the new app-crash classification, and `app-crash/` holds the expected file. The
 `fault-injection (xcuitest)` job already asserts a diagnosed failure shape rather than a green run in
-the same way ([`docs/ci.md`](../../docs/ci.md#the-ios-lane)).
+the same way ([`docs/ci.md`](../../docs/contributing/gate-and-ci.md)).
 
 The scenarios land as a non-gating per-PR signal in `ios-e2e.yml` / `android-e2e.yml`, next to
 `actuation (xcuitest)` and `golden (adb)`. Both of those are deliberately excluded from their lanes'
@@ -1928,6 +1928,6 @@ Log:
 - [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py) — `make_driver`, whose existing
   `fetch_clock`/`act` keywords on the adb branch are the precedent this item's `package` keyword
   follows
-- [`docs/ci.md`](../../docs/ci.md#the-ios-lane) — `actuation (xcuitest)` and `golden (adb)`, whose
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) — `actuation (xcuitest)` and `golden (adb)`, whose
   non-gating placement this item's showcase scenarios follow; `fault-injection (xcuitest)`, whose
   failure-shape-asserting behavior (not its own, now-required gating) this item's CI wrapper follows

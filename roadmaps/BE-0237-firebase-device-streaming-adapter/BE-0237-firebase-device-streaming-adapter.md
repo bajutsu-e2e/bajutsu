@@ -7,12 +7,16 @@
 |---|---|
 | Proposal | [BE-0237](BE-0237-firebase-device-streaming-adapter.md) |
 | Author | [@hirosassa](https://github.com/hirosassa) |
-| Status | **Approved** |
+| Status | **Rejected** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0237") |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
 ## Introduction
+
+> **Rejected — Firebase Test Lab shuts down on September 30, 2027.**
+> A new item, "Borrow a Developer Device Platform device through the lease command", replaces this one.
+> `Rejected` fits better than `Deferred`, because we will not revive a Firebase-based adapter.
 
 This item adds the first concrete **device provider** on top of the *device-cloud-provider-
 abstraction* seam. It runs a Bajutsu Android scenario against a Google-hosted real device through
@@ -124,6 +128,11 @@ The cloud-difference hooks defined by the foundation item apply here:
 - [ ] Config (provider fields validated, loud on unknown/missing)
 - [ ] Tests (faked CLI/tunnel boundary)
 - [ ] Docs (Device Streaming how-to; Test Lab limitation stated)
+
+- 2026-12-08: Rejected before any implementation. Google deprecated Firebase Test Lab in favor of
+  Developer Device Platform. Device Streaming continues inside that platform. The replacing item
+  builds on it through the lease command of
+  [BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker.md).
 
 ## References
 

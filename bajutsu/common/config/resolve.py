@@ -24,6 +24,7 @@ from bajutsu.common.config.effective import (
     PlatformConfig,
     RunDefaults,
     WebConfig,
+    WebVersionSource,
 )
 from bajutsu.common.config.schema import (
     AiSettings,
@@ -36,7 +37,13 @@ from bajutsu.common.config.schema.hooks import Hooks
 from bajutsu.common.config.schema.platform._shared import ANY_KIND, AppCommon, RunsOnGroup
 from bajutsu.common.config.schema.platform.android import AndroidApp, AndroidDriver, AndroidRunsOn
 from bajutsu.common.config.schema.platform.ios import IosApp, IosDriver, IosKind, IosRunsOn
-from bajutsu.common.config.schema.platform.web import WebApp, WebDriver, WebRunsOn, WebViewport
+from bajutsu.common.config.schema.platform.web import (
+    WebApp,
+    WebDriver,
+    WebRunsOn,
+    WebVersion,
+    WebViewport,
+)
 from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
@@ -144,6 +151,20 @@ def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
     )
 
 
+def _version_source(v: WebVersion | None) -> WebVersionSource | None:
+    if v is None:
+        return None
+    return WebVersionSource(
+        source=v.source,
+        url=v.url,
+        json_path=v.json_path,
+        commit_path=v.commit_path,
+        hook=v.hook,
+        key=v.key,
+        commit_key=v.commit_key,
+    )
+
+
 def _platform_config(a: TargetConfig) -> PlatformConfig:
     """Build the platform-specific sub-config for the target's platform (BE-0126).
 
@@ -166,6 +187,8 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             viewport=_viewport(runs_on.browser.viewport),
             device_scale_factor=runs_on.browser.device_scale_factor,
             id_attributes=tuple(driver.id_attributes),
+            context=app.context,
+            version_source=_version_source(app.version),
         )
     if isinstance(app, AndroidApp):
         driver = a.driver
@@ -180,6 +203,7 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             native_z=driver.native_z,
             resident_read_retries=driver.resident_recovery.read_retries,
             resident_restart=driver.resident_recovery.restart,
+            resident_apk_dir=driver.runner.apk_dir,
             locale=android.locale if android is not None else None,
             # A listed kind, and `any`, resolve to their first; each run replaces it (BE-0518).
             device_kind=android.kinds[0] if android is not None else "emulator",
@@ -295,7 +319,6 @@ def resolve(config: Config, target: str) -> Effective:
         deeplink=deeplink,
         seed_photos=seed_photos,
         id_namespaces=list(app.id_namespaces) if isinstance(app, AppCommon) else [],
-        reserved_namespaces=list(config.reserved_namespaces),
         hooks=HookPhases(
             before_run=list(a.hooks.before_run),
             after_run=list(a.hooks.after_run),
@@ -321,6 +344,7 @@ def resolve(config: Config, target: str) -> Effective:
         notify=list(config.notify),
         visual_compare=a.evidence.visual_compare or "exact",
         render_settle=a.render_settle,
+        cycle_settle=a.cycle_settle,
         run_defaults=RunDefaults(
             system_alerts=system_alert_entries(a.hooks.interrupts),
             network=a.evidence.collect_network,
@@ -341,13 +365,14 @@ def parse_config_dict(
     """Validate an already-parsed config document into a `Config`.
 
     Top-level `orgs:` and `ui:` keys are dropped before validation: the hosted multi-tenancy org
-    model (BE-0129) and the serve UI's `ui.default_theme` (BE-0191) are `serve` concerns the
-    deterministic core does not model, and a run in the hosted topology legitimately reads a config
-    carrying them, so the core must ignore the keys rather than reject them under `extra="forbid"`.
-    `bajutsu.serve.orgs` / `bajutsu.serve.themes` parse those blocks separately. A key starting with
-    `x-` is dropped too: it only hosts a YAML anchor that targets merge with `<<` (BE-0473), and the
-    loader has already expanded every alias of it. Every other unknown key still fails loudly,
-    preserving the typo guard.
+    model (BE-0129) is a `serve` concern the deterministic core does not model, and a run in the
+    hosted topology legitimately reads a config carrying it, so the core must ignore the key rather
+    than reject it under `extra="forbid"`. `bajutsu.serve.orgs` parses that block separately. `ui:`
+    held the retired `ui.default_theme`; it stays accepted so an older config still loads, and
+    `bajutsu serve` warns that the key is no longer read. A key starting with `x-` is dropped too:
+    it only hosts a YAML anchor that targets merge with `<<` (BE-0473), and the loader has already
+    expanded every alias of it. Every other unknown key still fails loudly, preserving the typo
+    guard.
 
     Args:
         data: The parsed YAML document.

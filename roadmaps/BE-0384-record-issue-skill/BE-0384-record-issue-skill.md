@@ -65,7 +65,7 @@ as a candidate. The two items never overlap in scope.
 ## Detailed design
 
 **Skill layout.** The skill follows the single-source convention in
-[`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout). It is one source directory,
+[`CLAUDE.md`](../../.apm/AGENTS.md). It is one source directory,
 `.apm/skills/record-issue/`, holding a `SKILL.md` that carries both the procedure and the Claude Code
 invocation it needs. A `references/` file holds any depth that would push the body past APM's size
 budget. `make skills` deploys the skill to `.claude/skills/record-issue/`, and both the source and
@@ -314,5 +314,5 @@ add process without adding information.
   Issues as a candidate source; the intended consumer of what this skill files.
 - [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill.md) — the consuming counterpart that
   ships a fix for an issue this skill filed.
-- [`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout) — the single-source skill convention
+- [`CLAUDE.md`](../../.apm/AGENTS.md) — the single-source skill convention
   this item's layout follows (BE-0390).

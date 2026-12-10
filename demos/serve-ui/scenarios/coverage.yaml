@@ -11,6 +11,7 @@ scenarios:
   - name: compute renders the target's coverage map
     description: The target picker holds the bound config's web app; Compute replaces the empty state with the map.
     steps:
+      - tap: { id: nav.insights }
       - tap: { id: nav.coverage }
       - wait: { for: { id: view.coverage }, timeout: 5 }
       # The picker fills from /api/targets at bind time; poll until it selects the web app's option.

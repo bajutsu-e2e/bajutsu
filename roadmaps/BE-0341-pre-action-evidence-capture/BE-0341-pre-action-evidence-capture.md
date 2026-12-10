@@ -31,7 +31,7 @@ screenshot at that moment. The writers are `write_screenshot` and `write_element
 
 The constant `_BASELINE_INSTANT = ("screenshot.after", "elements")` drives this behavior. It lives
 in `bajutsu/orchestrator/evidence_rules.py:14` and is unconditional. Every step gets this pair,
-regardless of [`capturePolicy`](../../docs/glossary.md#evidence-capturepolicy-trace-triage). The one
+regardless of [`capturePolicy`](../../docs/reference/glossary.md). The one
 artifact that every step carries thus pictures where the tap landed. It does not picture the button
 that the step tapped.
 
@@ -46,11 +46,11 @@ Two examples show the cost:
 A reviewer may ask "why did this scenario tap the wrong row" or "what did the screen look like when
 this assertion ran". To answer, the reviewer must read the *previous* step's artifact. The reviewer
 then re-derives what was on screen a moment later. The evidence subsystem exists to remove that
-reconstruction ([evidence](../../docs/evidence.md)).
+reconstruction ([evidence](../../docs/guides/evidence.md)).
 
 The gap is not only the timing default. It is also a standing correctness bug in the modifier that
 already claims to solve this problem.
-[`docs/evidence.md`](../../docs/evidence.md#evidence-kinds-and-acquisition-timing) documents
+[`docs/evidence.md`](../../docs/guides/evidence.md) documents
 `before` / `after` / `around` as real acquisition-timing modifiers. A scenario can already write
 `capture: [screenshot.before]`. But `capture()` runs from one call site
 (`bajutsu/evidence/core.py:145-180`). That site sits at the single post-step moment described above.
@@ -248,7 +248,7 @@ otherwise. The call never queries to fill that gap.
 4. **`elements` stays post-step-capable for a rule that asks for it.** `elements` has no acquisition
    modifier (`docs/evidence.md:44-46`). It is one file, `elements.json`. A `capturePolicy` rule may
    also list `elements`, for example the `result: error` "capture the maximum" pattern from
-   [evidence.md](../../docs/evidence.md#a-capturepolicy-rule-based). The rule's post-step write
+   [evidence.md](../../docs/guides/evidence.md). The rule's post-step write
    still fires and overwrites the pre-step one on disk.
 
    A rule's condition (`screenChanged` / `result: error`) becomes knowable after the step ran, never
@@ -346,14 +346,14 @@ otherwise. The call never queries to fill that gap.
    - A regression test proves that `extract` / `assert` still read the settled post-action tree,
      unaffected by this item.
 
-7. **Document the new default.** [`docs/evidence.md`](../../docs/evidence.md) and its Japanese
+7. **Document the new default.** [`docs/evidence.md`](../../docs/guides/evidence.md) and its Japanese
    mirror change the "Default modifiers … default to `after`" line (`docs/evidence.md:44-46`). The
    line now states the always-on baseline: `screenshot.before` + `elements`, taken before the step
    acts. An explicit rule or inline request keeps today's `after` default.
 
-   [`DESIGN.md`](../../DESIGN.md) already lists `before.png` alongside `after.png` in its directory
+   [`DESIGN.md`](../../docs/concepts.md) already lists `before.png` alongside `after.png` in its directory
    layout (§9). Its acquisition-timing table gains the same before/after distinction.
-   [`docs/architecture.md`](../../docs/architecture.md) is checked for any description of this
+   [`docs/architecture.md`](../../docs/internals/architecture.md) is checked for any description of this
    behavior, and updated if one exists (BE-0113).
 
 ### Machine-checkable outcome
@@ -440,5 +440,5 @@ What this item established survives both revisions: every step captures `screens
   `extract` / `assert` use, deliberately untouched by this item.
 - [BE-0028](../BE-0028-evidence-rule-overmatch-guard/BE-0028-evidence-rule-overmatch-guard.md) —
   the evidence-rule-firing guard this item's Topic sits alongside.
-- [`docs/evidence.md`](../../docs/evidence.md) — the acquisition-timing modifiers (`before` /
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the acquisition-timing modifiers (`before` /
   `after` / `around`) this item makes honest for `screenshot`.

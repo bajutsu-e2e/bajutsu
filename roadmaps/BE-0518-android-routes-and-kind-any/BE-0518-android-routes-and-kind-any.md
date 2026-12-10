@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0518](BE-0518-android-routes-and-kind-any.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3) |
+| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3), [#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741) (unit 5), [#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772) (unit 4), [#2806](https://github.com/bajutsu-e2e/bajutsu/pull/2806) (unit 6) |
 | Topic | Platform support |
 | Related | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) |
 <!-- /BE-METADATA -->
@@ -17,8 +17,8 @@
 ## Introduction
 
 An environment route names the environment a run lands on. Bajutsu derives the route from the
-[target](../../docs/glossary.md#target-app-device) config and the
-[driver](../../docs/glossary.md#driver-backend-actuator-platform). The route selects the table of settings and capabilities
+[target](../../docs/reference/glossary.md) config and the
+[driver](../../docs/reference/glossary.md). The route selects the table of settings and capabilities
 that a run may use. iOS has separate routes for the Simulator, a real device, and a live WebDriver
 endpoint. Android has one route, `android`, for emulators and real devices alike.
 
@@ -28,7 +28,7 @@ This item makes two changes.
   says which kind a target runs on. The server then hands a job to a worker that holds that kind.
 - Add `kind: any` on iOS and Android. A target then accepts a virtual device or a real device.
   Bajutsu picks among the kinds that can run the whole
-  [scenario](../../docs/glossary.md#scenario-authoring).
+  [scenario](../../docs/reference/glossary.md).
 
 `any` is a config value, never a route. Every run still lands on one concrete route.
 
@@ -102,7 +102,7 @@ Bajutsu computes the candidate kinds for each scenario and target before it leas
 is a candidate when its route meets both conditions.
 
 - The route advertises every capability that the target's steps need. Lifecycle
-  [hooks](../../docs/glossary.md#scenario-authoring) count as steps.
+  [hooks](../../docs/reference/glossary.md) count as steps.
 - The route supports or satisfies every setting in effect. A setting under
   `runsOn.ignoredSettings` does not count against the route.
 
@@ -233,9 +233,9 @@ first reason still holds, and this item accepts it: the preference stays virtual
 - [x] Unit 1 — Config keys, load checks, and `--kind`
 - [x] Unit 2 — Route split and physical mark on Android
 - [x] Unit 3 — Candidate selection under `any`
-- [ ] Unit 4 — Dispatch tokens
-- [ ] Unit 5 — Worker declaration and detection
-- [ ] Unit 6 — Documents and demos
+- [x] Unit 4 — Dispatch tokens
+- [x] Unit 5 — Worker declaration and detection
+- [x] Unit 6 — Documents and demos
 
 Log:
 
@@ -265,9 +265,40 @@ Log:
   `any` participants on a pool of one emulator and one phone both choose the emulator and the
   combination fails.
 
+- 2026-12-03 — Unit 5 landed ([#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741)). `worker.yaml`
+  takes `androidKinds`, and each route's token set now carries `route:<route>`, a reserved prefix.
+  Before each lease a local worker reads adb and adds `route:android-emulator` or
+  `route:android-device` for each allowed kind that answers. It adds `ios-device` while `devicectl`
+  finds a real iPhone or iPad. The startup set no longer holds those routes, and the claim-time
+  recheck still reads the file alone. No job requires the `route:` token yet — unit 4 adds the
+  dispatch side — so until it lands this change cannot strand a queued job.
+
+- 2026-12-06 — Unit 4 landed ([#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772)). Every iOS and Android job now requires `route:<route>`, even one
+  with no capability or setting. A list-kind job needs the tokens of every listed route. A
+  `kind: any` job needs one `routeset:` token per scenario and target pair: it lists the whole token
+  set of each candidate route, and a worker meets it by holding every token of one of them, so a
+  capability of one route never combines with a setting of the other. The iOS sets carry the family
+  tokens of their kind, a fan-out job adds `kind:`, and the real-device set adds `runner:resolve`,
+  which a local worker that finds a real iPhone advertises and a Device Farm worker does not, so an
+  `any` job reaches a local worker. A Device Farm worker advertises `route:android-device` and
+  `route:ios-device`. The server never sets the `route:` need aside, and the claim-time recheck reads
+  it too. At startup the server fails each queued job that waits on a `cap:android:` or
+  `setting:android:` token, with a message that names the upgrade. A run-set job whose target takes
+  the default `emulator` kind no longer reaches a Device Farm worker: add `kind: device` to such a
+  target. Known limits: a job with no scenario text routes by its base tokens alone, and a `kind: any` one then also
+  lacks its family tokens. The
+  members of one device group each pick their own route set rather than the kinds they share.
+
+- 2026-12-07 — Unit 6 landed ([#2806](https://github.com/bajutsu-e2e/bajutsu/pull/2806)). The pages in both languages now cover the two Android routes,
+  `runsOn.android.kind`, `kind: any`, the stale-declaration rule over a target's kind set, the
+  route tokens, the workers' device reads, and the upgrade order. The `--kind` help of `record`,
+  `crawl`, and `repl` names the `any` behavior. The demo configs needed no change: the Device Farm
+  config already declares `kind: device`, and every other Android target runs on an emulator. The
+  known limits above stay open.
+
 ## References
 
 - `bajutsu/common/capability/settings_support.py` — the settings table per route.
 - `bajutsu/common/capability/route_tokens.py` — the tokens per route.
 - `bajutsu/common/devices/facts.py` — the device facts that the kind filter reads.
-- [Self-hosting](../../docs/self-hosting.md) — how the server routes a job.
+- [Self-hosting](../../docs/guides/self-hosting/server.md) — how the server routes a job.

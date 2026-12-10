@@ -30,6 +30,7 @@ from .concurrency_caps import ConcurrencyCaps
 from .group_event_claim import GroupEventClaim
 from .job_metrics import JobMetrics
 from .leased_job import LeasedJob
+from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
 from .repository import Repository
@@ -53,6 +54,7 @@ __all__ = [
     "GroupEventClaim",
     "JobMetrics",
     "LeasedJob",
+    "LiveWorker",
     "OrgRecord",
     "QueuedJob",
     "Repository",

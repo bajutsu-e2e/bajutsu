@@ -6,6 +6,7 @@ import base64
 import contextlib
 import hashlib
 import http.client
+import json
 import math
 import os
 import select
@@ -229,6 +230,17 @@ def _tree_read_param() -> str | None:
     return "traverse" if os.environ.get(TREE_READ_ENV) == "traverse" else None
 
 
+# Set to `0` to cut every idle wait of a tree read to nothing (BE-0537 unit 1). A diagnostic only:
+# paired with the default dump it separates what the waits cost from what the walk costs, and it
+# is the one setting that has no place in a run's own configuration.
+IDLE_WAIT_ENV = "BAJUTSU_ADB_IDLE_WAIT"
+
+
+def _idle_wait_param() -> str | None:
+    """`0` when the diagnostic asks for no idle waits, else None (the server's own cap)."""
+    return "0" if os.environ.get(IDLE_WAIT_ENV) == "0" else None
+
+
 def fetch_source(
     host_port: int,
     since: float | None = None,
@@ -267,6 +279,8 @@ def fetch_source(
         query["nativeZ"] = 1
     if (read := _tree_read_param()) is not None:
         query["read"] = read
+    if (idle := _idle_wait_param()) is not None:
+        query["idle"] = idle
     path = f"/source?{urllib.parse.urlencode(query)}"
     try:
         with _channel(host_port, keepalive, timeout) as conn:
@@ -340,6 +354,8 @@ def act(
         fields["since"] = str(request.since)
     if (read := _tree_read_param()) is not None:
         fields["read"] = read
+    if (idle := _idle_wait_param()) is not None:
+        fields["idle"] = idle
     # A longer timeout than a read: the server honors the `since` mark and settles before it injects,
     # and a press-and-hold then holds for its own duration on top of that.
     with _channel(host_port, keepalive, timeout) as conn:
@@ -749,6 +765,34 @@ def fetch_clock(
     # barrier, never fail the gesture that was about to take a mark.
     except (OSError, ValueError, UnicodeDecodeError, http.client.HTTPException, AdbResidentError):
         return None
+
+
+def fetch_protocol(
+    host_port: int, *, timeout: float = READ_TIMEOUT_S, keepalive: Keepalive | None = None
+) -> int | None:
+    """GET the resident server's protocol number (BE-0563), or None when it states none.
+
+    A server older than the route answers 404, which is a server with no number rather than a fault.
+
+    Raises:
+        AdbResidentError: the channel could not be reached, which says nothing about the number.
+    """
+    try:
+        with _channel(host_port, keepalive, timeout) as conn:
+            conn.request("GET", "/health")
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status != 200:
+                return None
+    except (OSError, http.client.HTTPException) as exc:
+        raise AdbResidentError(f"resident channel unreachable on port {host_port}: {exc}") from exc
+    try:
+        reply = json.loads(body)
+    except ValueError:
+        return None
+    number = reply.get("protocol") if isinstance(reply, dict) else None
+    # `type(...) is int`, so a `true` is not read as protocol 1.
+    return number if type(number) is int else None
 
 
 def fetch_render_grid(

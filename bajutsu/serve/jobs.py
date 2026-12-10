@@ -42,7 +42,8 @@ from bajutsu.common.devices.runs import coordinates_from_manifest
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX as _HANDOFF_REQUEST_PREFIX
-from bajutsu.common.report.manifest import history_summary
+from bajutsu.common.report.library import library_summary
+from bajutsu.common.report.manifest import history_summary, stamped_app_versions
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR, RunArtifactReader
 from bajutsu.run import PARENT_FD_ENV
 from bajutsu.serve.helpers import unsafe_env_name, valid_run_id, warn_unsafe_env_name
@@ -744,8 +745,10 @@ def record_run_row(
         scenario_hash=scenario_hash,
         tool_version=tool_version,
         git_revision=git_revision,
+        app_versions=stamped_app_versions(manifest) if manifest is not None else {},
         device_runtime=_run_device_runtime(manifest),
         run_coordinates=coordinates_from_manifest(manifest) if manifest is not None else None,
+        rerun_of=_run_str(manifest, "rerunOf"),
         label=label,
         target=target,
     )
@@ -913,6 +916,8 @@ def _run_summary(
         "ok": bool(manifest.get("ok")),
         "report": True,
         **history_summary(manifest),
+        # The failing step, evidence kinds, and thumbnail the evidence library row shows (BE-0554).
+        **library_summary(manifest),
         # Mirrored so the DB-backed history list and the local artifact-store one carry the same
         # shape, and the label filter reads one field either way (BE-0404 unit 4).
         "label": label or str(manifest.get("label") or ""),

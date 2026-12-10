@@ -1,4 +1,5 @@
-// serve.orgs.mjs — the admin's Orgs page: create, retire, and re-member a tenant (BE-0375).
+// serve.orgs.mjs — the admin's Orgs page: create, retire, and re-member a tenant (BE-0375), and
+// issue, list, and revoke a tenant's API keys (BE-0509's routes, driven from the page).
 //
 // A serve.*.mjs section module (BE-0247 ES-module split). Where
 // that page manages what a tenant tests, this one manages the tenant itself: which GitHub login,
@@ -9,7 +10,8 @@
 // hides the tab otherwise; a non-list answer from `/api/orgs` stays the fallback for a role that
 // changed after boot (issue 1721). The body only defines; the entry module (serve.author.mjs)
 // calls initOrgsView() once every section has evaluated.
-import {$, esc, postJSON, setStatus, getJSON, unavailableReason} from './serve.core.mjs';
+import {$, esc, postJSON, setStatus, getJSON, unavailableReason, screenSectionsChanged, registerHooks} from './serve.core.mjs';
+import {component} from './serve.components.mjs';
 
 // The last list `/api/orgs` returned, so the edit form can prefill from what the server actually
 // holds rather than from what the row happens to render.
@@ -35,8 +37,9 @@ function orgRow(o) {
   return `<li class="prjrow orgrow" data-testid="orgs.row" data-slug="${esc(o.slug)}"${o.reserved ? ' data-reserved="1"' : ''}>
     <span class="prjname" data-testid="orgs.slug">${esc(o.slug)}</span>
     <span class="prjsrc" data-testid="orgs.summary">${o.reserved ? 'sign-in fallback · ' : ''}${o.name && o.name !== o.slug ? esc(o.name) + ' · ' : ''}${o.members.length} member(s) · ${o.githubOrgs.length} GitHub org(s) · ${o.githubTeams.length} Team(s) · ${o.editorTeams.length} editor Team(s)</span>
-    <button class="cfgbtn" data-act="edit" data-testid="orgs.edit" title="${esc(editTitle)}"${o.reserved ? ' disabled' : ''}>Membership</button>
-    <button class="cfgbtn prjremove" data-act="remove" data-testid="orgs.remove" title="${esc(removeTitle)}"${disabled ? ' disabled' : ''}>Delete</button>
+    ${component('button-default').render('normal', {label: 'API keys', action: 'keys', testid: 'orgs.keys', title: 'issue, list, and revoke the API keys a script uses to act as this org'})}
+    ${component('button-default').render('normal', {label: 'Membership', action: 'edit', testid: 'orgs.edit', title: editTitle, disabled: !!o.reserved})}
+    ${component('button-danger').render('normal', {label: 'Delete', action: 'remove', testid: 'orgs.remove', title: removeTitle, disabled})}
   </li>`;
 }
 
@@ -44,14 +47,16 @@ function orgRow(o) {
 // replaced as one unit — the same granularity a config edit had — so the form always shows the
 // whole roster rather than offering per-entry adds that could interleave.
 function membershipForm(o) {
+  const field = (id, testid, placeholder, value) =>
+    component('text-field').render('normal', {id, testid, placeholder, value});
   return `<div class="gitsrc orgedit" data-testid="orgs.form" data-slug="${esc(o.slug)}">
     <label class="gitsrclbl" for="orgs-members">Membership of "${esc(o.slug)}" — replaces all four fields</label>
-    <input type="text" id="orgs-members" data-testid="orgs.members" placeholder="member GitHub logins (comma-separated)" value="${esc(o.members.join(', '))}">
-    <input type="text" id="orgs-github-orgs" data-testid="orgs.github-orgs" placeholder="GitHub organizations (comma-separated)" value="${esc(o.githubOrgs.join(', '))}">
-    <input type="text" id="orgs-github-teams" data-testid="orgs.github-teams" placeholder="GitHub Teams that may sign in, e.g. acme-gh/qa (comma-separated)" value="${esc(o.githubTeams.join(', '))}">
-    <input type="text" id="orgs-editor-teams" data-testid="orgs.editor-teams" placeholder="editor Teams, e.g. acme-gh/scenario-maintainers (comma-separated) — their members may sign in too" value="${esc(o.editorTeams.join(', '))}">
-    <button class="cfgbtn" data-act="save" data-testid="orgs.save">Save</button>
-    <button class="cfgbtn" data-act="cancel" data-testid="orgs.cancel">Cancel</button>
+    ${field('orgs-members', 'orgs.members', 'member GitHub logins (comma-separated)', o.members.join(', '))}
+    ${field('orgs-github-orgs', 'orgs.github-orgs', 'GitHub organizations (comma-separated)', o.githubOrgs.join(', '))}
+    ${field('orgs-github-teams', 'orgs.github-teams', 'GitHub Teams that may sign in, e.g. acme-gh/qa (comma-separated)', o.githubTeams.join(', '))}
+    ${field('orgs-editor-teams', 'orgs.editor-teams', 'editor Teams, e.g. acme-gh/scenario-maintainers (comma-separated) — their members may sign in too', o.editorTeams.join(', '))}
+    ${component('button-default').render('normal', {label: 'Save', action: 'save', testid: 'orgs.save'})}
+    ${component('button-default').render('normal', {label: 'Cancel', action: 'cancel', testid: 'orgs.cancel'})}
   </div>`;
 }
 
@@ -59,14 +64,10 @@ function renderOrgsView() {
   const host = $('#orgs-host');
   if (!host) return;
   if (!orgsCache.length) {
-    host.innerHTML = '<div class="empty" data-testid="orgs.empty">No orgs yet — create one above.</div>';
+    host.innerHTML = component('empty-state').render('normal', {testid: 'orgs.empty', text: 'No orgs yet — create one above.'});
     return;
   }
   host.innerHTML = '<ul class="fslist prjlist" data-testid="orgs.list">' + orgsCache.map(orgRow).join('') + '</ul>';
-  host.querySelectorAll('button[data-act="edit"]').forEach(b =>
-    b.addEventListener('click', () => openMembership(b.closest('.orgrow').dataset.slug)));
-  host.querySelectorAll('button[data-act="remove"]').forEach(b =>
-    b.addEventListener('click', () => deleteOrg(b.closest('.orgrow').dataset.slug)));
 }
 
 function openMembership(slug) {
@@ -79,8 +80,120 @@ function openMembership(slug) {
   const row = $('#orgs-host').querySelector(`.orgrow[data-slug="${CSS.escape(slug)}"]`);
   row.insertAdjacentHTML('afterend', `<li class="prjrow">${membershipForm(org)}</li>`);
   const form = row.nextElementSibling.querySelector('.orgedit');
-  form.querySelector('button[data-act="save"]').addEventListener('click', () => saveMembership(slug));
-  form.querySelector('button[data-act="cancel"]').addEventListener('click', () => renderOrgsView());
+  form.querySelector('input').focus();  // its Save/Cancel clicks are the panel's delegated listener's
+}
+
+// The per-org API-key panel, revealed by the row's API keys button. Unlike the membership form it
+// is not a replace-the-whole-value edit: the list is read from the server each time it opens, an
+// issue adds one key, and a revoke removes one. Its input ids are singletons for the same reason
+// the membership form's are, so `openKeys` closes any open panel first.
+function keysPanel(slug) {
+  const roles = '<option value="editor" selected>editor — may import runs</option><option value="viewer">viewer — read-only</option>';
+  return `<div class="gitsrc orgkeys" data-testid="orgs.keys-panel" data-slug="${esc(slug)}">
+    <label class="gitsrclbl" for="orgs-key-name">API keys of "${esc(slug)}" — a script sends one as <code>Authorization: Bearer &lt;key&gt;</code> and acts as this org</label>
+    <div class="gitsrcrow">
+      ${component('text-field').render('normal', {id: 'orgs-key-name', testid: 'orgs.key-name', placeholder: 'name, e.g. laptop'})}
+      ${component('select').render('normal', {id: 'orgs-key-role', testid: 'orgs.key-role', title: 'the role the key acts with; an editor key can import runs', options: roles})}
+      ${component('text-field').render('normal', {id: 'orgs-key-days', testid: 'orgs.key-days', placeholder: 'days until it expires (1-365)', value: '90'})}
+      ${component('button-default').render('normal', {label: 'Issue', action: 'key-issue', testid: 'orgs.key-issue'})}
+      ${component('button-default').render('normal', {label: 'Close', action: 'cancel', testid: 'orgs.keys-close'})}
+    </div>
+    <div class="gitsrchint">The key is shown <b>once</b>, right after you issue it, and the server stores only a hash, so a lost key cannot be recovered. Issue a new one and revoke the old one to rotate.</div>
+    <div class="orgkey-reveal" data-testid="orgs.key-reveal" hidden></div>
+    <div class="orgkeys-list" data-testid="orgs.keys-list"><div class="empty">Loading keys…</div></div>
+  </div>`;
+}
+
+function keyRow(k) {
+  const when = iso => iso ? iso.replace('T', ' ').replace(/\.\d+/, '').replace('+00:00', ' UTC') : '';
+  return `<li class="prjrow keyrow" data-testid="orgs.key-row" data-key-id="${esc(k.id)}">
+    <span class="prjname" data-testid="orgs.key-name-cell">${esc(k.name)}</span>
+    <span class="prjsrc" data-testid="orgs.key-summary">${esc(k.role)} · ${esc(k.id)} · issued by ${esc(k.createdBy || 'the shared token')} · expires ${esc(when(k.expiresAt))} · ${k.lastUsedAt ? 'last used ' + esc(when(k.lastUsedAt)) : 'never used'}</span>
+    ${component('button-danger').render('normal', {label: 'Revoke', action: 'key-revoke', testid: 'orgs.key-revoke', title: 'revoke this key — its next request answers 401'})}
+  </li>`;
+}
+
+const keysUrl = slug => '/api/orgs/' + encodeURIComponent(slug) + '/keys';
+
+async function loadKeys(slug) {
+  const host = $('#orgs-host').querySelector('.orgkeys-list');
+  if (!host) return;
+  const err = $('#orgs-error');
+  const d = await getJSON(keysUrl(slug), {error: 'could not load the API keys'});
+  // A reply that lands after the admin opened another org's panel must not draw into it, nor push
+  // its error into the error line, which the re-render leaves standing.
+  if (!host.isConnected || host.closest('.orgkeys').dataset.slug !== slug) return;
+  if (!d || d.error || !Array.isArray(d.keys)) {
+    host.innerHTML = '';
+    err.textContent = (d && d.error) || 'could not load the API keys';
+    err.hidden = false;
+    return;
+  }
+  host.innerHTML = d.keys.length
+    ? '<ul class="fslist prjlist" data-testid="orgs.key-list">' + d.keys.map(keyRow).join('') + '</ul>'
+    : component('empty-state').render('normal', {testid: 'orgs.keys-empty', text: 'No API keys yet.'});
+}
+
+function openKeys(slug) {
+  if (!orgsCache.some(o => o.slug === slug)) return;
+  $('#orgs-error').hidden = true;
+  renderOrgsView();  // closes any open membership form or key panel before the singleton ids appear
+  const row = $('#orgs-host').querySelector(`.orgrow[data-slug="${CSS.escape(slug)}"]`);
+  row.insertAdjacentHTML('afterend', `<li class="prjrow">${keysPanel(slug)}</li>`);
+  $('#orgs-key-name').focus();
+  return loadKeys(slug);
+}
+
+// Issue a key and show it where it can be copied. The reply is the only place the secret exists, so
+// the reveal stays until the panel closes or another key is issued.
+async function issueKey(slug) {
+  const err = $('#orgs-error');
+  err.hidden = true;
+  const reveal = $('#orgs-host').querySelector('.orgkey-reveal');
+  const body = {name: $('#orgs-key-name').value.trim(), role: $('#orgs-key-role').value};
+  const days = $('#orgs-key-days').value.trim();
+  if (days) body.expiresInDays = /^\d+$/.test(days) ? Number(days) : days;
+  const d = await postJSON(keysUrl(slug), body, {error: 'request failed'});
+  if (d && d.error) { err.textContent = d.error; err.hidden = false; return; }
+  // The panel can close while the request is in flight (Close, refresh, another row's button). `reveal`
+  // is then a detached node, and the one copy of the secret would vanish while the key stays live on
+  // the server, so say which key to revoke instead. The guard sits before any panel lookup, which
+  // would return null.
+  if (!reveal.isConnected) {
+    err.textContent = `issued key ${d.id}, but the panel closed before its secret could be shown — revoke it from the list and issue another`;
+    err.hidden = false;
+    return;
+  }
+  $('#orgs-key-name').value = '';
+  reveal.innerHTML = `<div class="gitsrchint"><b>Copy this key now — it is not shown again, and refreshing the list clears it.</b> It expires ${esc(d.expiresAt.slice(0, 10))}.</div>
+    <div class="gitsrcrow"><code class="prjsrc" data-testid="orgs.key-value">${esc(d.key)}</code>
+    ${component('button-default').render('normal', {label: 'Copy', action: 'key-copy', testid: 'orgs.key-copy'})}</div>`;
+  reveal.hidden = false;
+  await loadKeys(slug);
+}
+
+async function copyKey(btn) {
+  const value = $('#orgs-host').querySelector('[data-testid="orgs.key-value"]').textContent;
+  try {
+    await navigator.clipboard.writeText(value);
+    btn.textContent = 'Copied';
+  } catch (e) {
+    btn.textContent = 'Select the key and copy it by hand';
+  }
+}
+
+async function revokeKey(slug, id) {
+  if (!window.confirm(`Revoke the API key ${id}? Any script using it gets 401 from its next request.`)) return;
+  const err = $('#orgs-error');
+  err.hidden = true;
+  let d;
+  try {
+    d = await (await fetch(keysUrl(slug) + '/' + encodeURIComponent(id), {method: 'DELETE'})).json();
+  } catch (e) {
+    d = {error: 'request failed'};
+  }
+  if (d && d.error) { err.textContent = d.error; err.hidden = false; }
+  await loadKeys(slug);
 }
 
 // Fetch the roster — but only where there is one to fetch. The boot read says whether this
@@ -89,12 +202,13 @@ function openMembership(slug) {
 // non-array answer still hides the tab: the flag was read at boot and a role can change under it,
 // and the server, not the page, stays the authority on what this caller may see.
 async function loadOrgs() {
-  const tab = document.querySelector('.toptab[data-view="orgs"]');
+  const tab = document.querySelector('#view-admin [data-section="orgs"]');
   const blocked = unavailableReason('orgs');
   const list = blocked ? null : await getJSON('/api/orgs', null);
   const allowed = Array.isArray(list);
   orgsCache = allowed ? list : [];
   if (tab) tab.hidden = !allowed;
+  screenSectionsChanged();  // an address that asked for Orgs before this answered opens it now
   renderOrgsView();
 }
 
@@ -147,11 +261,35 @@ async function deleteOrg(slug) {
   await loadOrgs();
 }
 
-// Wire the static controls once. Called by the entry module's boot after every section evaluates.
+// One delegated listener on the page's root (BE-0560 unit 3, rule 4): the static controls by id,
+// the rendered rows and form by their data-action. Enter in the slug field still creates the org,
+// through a delegated keydown on the same root. Called by the entry module's boot after every
+// section evaluates.
 function initOrgsView() {
-  $('#orgs-add-submit').addEventListener('click', addOrg);
-  $('#orgs-add-slug').addEventListener('keydown', e => { if (e.key === 'Enter') addOrg(); });
-  $('#orgs-refresh').addEventListener('click', loadOrgs);
+  const panel = $('#setpanel-orgs');
+  panel.addEventListener('click', e => {
+    if (e.target.closest('#orgs-add-submit')) { addOrg(); return; }
+    if (e.target.closest('#orgs-refresh')) { loadOrgs(); return; }
+    const act = e.target.closest('[data-action]');
+    if (!act) return;
+    const row = act.closest('.orgrow');
+    const form = act.closest('.orgedit');
+    const keys = act.closest('.orgkeys');
+    const keyRowEl = act.closest('.keyrow');
+    if (act.dataset.action === 'edit' && row) openMembership(row.dataset.slug);
+    else if (act.dataset.action === 'keys' && row) openKeys(row.dataset.slug);
+    else if (act.dataset.action === 'key-issue' && keys) issueKey(keys.dataset.slug);
+    else if (act.dataset.action === 'key-copy' && keys) copyKey(act);
+    else if (act.dataset.action === 'key-revoke' && keys && keyRowEl) revokeKey(keys.dataset.slug, keyRowEl.dataset.keyId);
+    else if (act.dataset.action === 'remove' && row) deleteOrg(row.dataset.slug);
+    else if (act.dataset.action === 'save' && form) saveMembership(form.dataset.slug);
+    else if (act.dataset.action === 'cancel') renderOrgsView();
+  });
+  panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'orgs-add-slug') addOrg();
+    else if (e.key === 'Enter' && e.target.id === 'orgs-key-name') { const k = e.target.closest('.orgkeys'); if (k) issueKey(k.dataset.slug); }
+  });
 }
+
+registerHooks({loadOrgs});
 
 export {loadOrgs, initOrgsView};

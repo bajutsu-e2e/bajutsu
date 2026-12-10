@@ -95,7 +95,7 @@ class _Requirement:
 
 
 def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step]]:
-    """Every step with its human-readable path, recursing into `if` / `forEach` / `parallel`.
+    """Every step with its human-readable path, recursing into `if` / `forEach` / `while` / `parallel`.
 
     Those blocks run at runtime (only `use` is expanded away before the run), so a construct
     nested inside them must still be seen — otherwise the preflight misses it and the run
@@ -109,6 +109,8 @@ def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step
             yield from _walk_steps(step.if_.else_ or [], f"{path} > if > else")
         if step.for_each is not None:
             yield from _walk_steps(step.for_each.steps, f"{path} > forEach")
+        if step.while_ is not None:
+            yield from _walk_steps(step.while_.steps, f"{path} > while")
         if step.parallel is not None:
             yield from _walk_steps(step.parallel.steps, f"{path} > parallel")
         # `web.steps` and `app.steps` are deliberately not recursed into. A `web:`/`app:` step
@@ -139,7 +141,7 @@ def _walk_scenario(sc: Scenario) -> Iterator[tuple[str, Step]]:
 def _assertions_with_path(scenario: Scenario) -> Iterator[tuple[str, Assertion]]:
     """Every assertion with its path across the whole step tree.
 
-    Covers the scenario `expect`, each step's `assert`, and every `if` condition — in the lifecycle
+    Covers the scenario `expect`, each step's `assert`, and every `if` / `while` condition — in the lifecycle
     phases as well as in `steps`.
     """
     for i, a in enumerate(scenario.expect or []):
@@ -149,6 +151,8 @@ def _assertions_with_path(scenario: Scenario) -> Iterator[tuple[str, Assertion]]
             yield f"{step_path} > assert[{j}]", a
         if step.if_ is not None:
             yield f"{step_path} > if > condition", step.if_.condition
+        if step.while_ is not None:
+            yield f"{step_path} > while > condition", step.while_.condition
 
 
 def _multi_touch_locations(sc: Scenario) -> list[str]:
@@ -226,6 +230,8 @@ def _css_selector_locations(sc: Scenario) -> list[str]:
 
 
 _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
+# Deep, as `navigate` is: no backend that runs a `web:` / `app:` block can fill a file input (BE-0535).
+_choose_files_locations = _deep_step_locations(lambda s: s.choose_files is not None)
 # Deep for the reason `navigate` is: no backend that runs a `web:` / `app:` block can resize a page.
 _set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
 
@@ -284,6 +290,13 @@ def _press_in_web(sc: Scenario) -> list[str]:
     ]
 
 
+def _condition_paths(step: Step, path: str, matches: Callable[[Assertion], bool]) -> Iterator[str]:
+    """The paths of *step*'s `if` / `while` condition when it `matches`."""
+    for kind, block in (("if", step.if_), ("while", step.while_)):
+        if block is not None and matches(block.condition):
+            yield f"{path} > {kind} > condition"
+
+
 def _deep_assertion_locations(
     matches: Callable[[Assertion], bool],
 ) -> Callable[[Scenario], list[str]]:
@@ -300,8 +313,7 @@ def _deep_assertion_locations(
             for j, a in enumerate(step.assert_ or []):
                 if matches(a):
                     yield f"{path} > assert[{j}]"
-            if step.if_ is not None and matches(step.if_.condition):
-                yield f"{path} > if > condition"
+            yield from _condition_paths(step, path, matches)
             for name, block in (("web", step.web), ("app", step.app)):
                 if block is not None:
                     yield from found(_walk_steps(block.steps, f"{path} > {name}"))
@@ -404,6 +416,11 @@ _REQUIREMENTS = (
         base.Capability.URL_NAVIGATION,
         "navigate (open a URL; web only, not supported on iOS / Android)",
         _navigate_locations,
+    ),
+    _Requirement(
+        base.Capability.CHOOSE_FILES,
+        "chooseFiles (fill a file input; web only, not supported on iOS / Android)",
+        _choose_files_locations,
     ),
     _Requirement(
         base.Capability.VIEWPORT_RESIZE,

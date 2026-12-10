@@ -12,11 +12,17 @@ from .trigger import Trigger
 class CaptureRule(_Model):
     """A `capturePolicy` rule — capture the artifacts in `capture` when its `on` trigger fires."""
 
-    on: Trigger
-    capture: list[str]
+    on: Trigger = Field(description="The condition that makes this rule capture evidence.")
+    capture: list[str] = Field(
+        description="Evidence tokens to capture when the trigger fires, such as `screenshot` or `elements.after`."
+    )
     # Provenance (BE-0044): the instruction this evidence rule was normalized from. Authoring
     # metadata only — `run` never reads it.
-    from_: str | None = Field(default=None, alias="from")
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description="The authoring instruction this rule was normalized from; `run` never reads it.",
+    )
 
     @field_validator("capture")
     @classmethod

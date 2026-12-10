@@ -11,7 +11,7 @@ it — the mechanism the earlier attempt lacked. On-screen text and element labe
 attacker-influenced (BE-0125), so every other tool is denied and `--permission-mode` stays
 fail-closed. Billing draws on the `claude` CLI's Claude Pro / Max / Console credential, so
 `ANTHROPIC_API_KEY` is stripped from the child (its presence would force API billing) and the call
-runs from the empty scratch directory so the CLI loads none of this repo's CLAUDE.md / skills / MCP.
+runs from the empty scratch directory so the CLI loads none of this repo's AGENTS.md / skills / MCP.
 """
 
 from __future__ import annotations

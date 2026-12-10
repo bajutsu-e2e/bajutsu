@@ -96,7 +96,7 @@ def _handler_for(status: int, body: bytes, calls: list[int] | None = None) -> ty
 @contextmanager
 def _serving(handler: type) -> Iterator[int]:
     server = HTTPServer(("127.0.0.1", 0), handler)
-    thread = Thread(target=server.serve_forever, daemon=True)
+    thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     try:
         yield server.server_address[1]

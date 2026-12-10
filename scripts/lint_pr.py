@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the *mechanical* PR-metadata conventions on the current branch (BE-0069 D).
 
-The contributor conventions in [`CLAUDE.md`](../CLAUDE.md) that are purely **mechanical** — and so
+The contributor conventions in [`AGENTS.md`](../AGENTS.md) that are purely **mechanical** — and so
 can be checked without judgement — made into one command a human and an AI run identically::
 
     make lint-pr
@@ -42,7 +42,7 @@ from pathlib import Path
 
 # A conventional, scoped commit subject. The scope charset (lower-case words, digits, and
 # ``,_-``) covers a multi-area scope like ``feat(run,record): …``. ``docs`` may omit the scope
-# (``docs: …``), matching CLAUDE.md's stated convention; every other type requires one.
+# (``docs: …``), matching AGENTS.md's stated convention; every other type requires one.
 _SUBJECT_RE = re.compile(
     r"^(?:feat|fix|chore|ci|refactor|test|perf)\([a-z0-9,_-]+\): \S.*$|^docs(?:\([a-z0-9,_-]+\))?: \S.*$"
 )

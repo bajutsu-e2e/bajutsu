@@ -6,10 +6,13 @@ item's shape cannot:
 
 - **Cross-link resolution.** Every markdown link to an item's file must resolve to a file that
   exists — both the links *between* items and the links *into* ``roadmaps/`` from ``docs/`` and the
-  top-level ``README*`` / ``CLAUDE.md`` (BE-0096). Since BE-0159 every item lives at a permanent flat
+  top-level ``README*`` / ``AGENTS.md`` (BE-0096). Since BE-0159 every item lives at a permanent flat
   ``roadmaps/BE-NNNN-<slug>/`` path, so promotion no longer moves a file and cannot rot a link; this
   still catches the plain mistakes a fixed layout doesn't prevent — a typo'd slug, a link to a
   renamed item, or a reference to an id that never existed.
+- **Repository links.** Every relative link in an item file must resolve to a file or directory in
+  the checkout, so a moved or deleted page or module cannot leave a dead link behind. Text inside a
+  fenced block or a code span is not a link and is skipped.
 - **Author handle-link.** The ``Author`` (``提案者``) value must be ``[@handle](https://github.com/handle)``.
 
 ``--fix`` rewrites a broken item link to its target's current ``BE-NNNN-slug`` path (located by
@@ -36,7 +39,7 @@ from roadmap_ids import is_numbered_dir, iter_item_dirs
 ROADMAP = Path(__file__).resolve().parent.parent / "roadmaps"
 # Markdown outside roadmaps/ that links *into* it and so rots on promotion the same way item bodies
 # do (BE-0096): every page under docs/, plus the repo-root README/CLAUDE files.
-TOP_LEVEL_DOCS = ("README.md", "README.ja.md", "CLAUDE.md")
+TOP_LEVEL_DOCS = ("README.md", "AGENTS.md")
 # Excluded from that scan: the generated roadmap dashboard (build_roadmap_dashboard.py). It is a
 # build artifact regenerated from live metadata on every docs build (never committed, so it cannot
 # rot on promotion the way authored prose can), and it deliberately links every item via an absolute
@@ -51,6 +54,10 @@ _ITEM_LINK_RE = re.compile(
     r"\]\((?P<target>[^)\s]*BE-\d{4}-[^)/]+/BE-\d{4}-[^)/]+\.md)(?P<frag>#[^)]*)?\)"
 )
 _DIR_RE = re.compile(r"(BE-\d{4}-[^/)]+)/(BE-\d{4}-[^/)]+\.md)$")
+_RELATIVE_LINK_RE = re.compile(r"\]\(<?(?P<target>[^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+_SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
+_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _AUTHOR_RE = re.compile(r"^\|\s*(?:Author|提案者)\s*\|\s*(?P<val>.+?)\s*\|\s*$", re.MULTILINE)
 _HANDLE_RE = re.compile(r"^\[@[^\]]+\]\(https://github\.com/[^)]+\)$")
 
@@ -88,7 +95,7 @@ def _item_files(roadmap: Path) -> list[Path]:
 
 def _docs_files(repo: Path) -> list[Path]:
     """Markdown that may link into ``roadmaps/``: every page under ``docs/`` plus the top-level
-    ``README*`` / ``CLAUDE.md`` (BE-0096). These rot on promotion just like item bodies do."""
+    ``README*`` / ``AGENTS.md`` (BE-0096). These rot on promotion just like item bodies do."""
     files = sorted((repo / "docs").rglob("*.md"))
     files.extend(p for name in TOP_LEVEL_DOCS if (p := repo / name).is_file())
     return [p for p in files if p.relative_to(repo).as_posix() not in _EXCLUDED_DOCS]
@@ -150,10 +157,41 @@ def broken_links(roadmap: Path) -> list[BrokenLink]:
 
 
 def docs_broken_links(roadmap: Path, repo: Path | None = None) -> list[BrokenLink]:
-    """Every ``docs/`` (or top-level ``README*`` / ``CLAUDE.md``) link into ``roadmaps/`` that does
+    """Every ``docs/`` (or top-level ``README*`` / ``AGENTS.md``) link into ``roadmaps/`` that does
     not resolve (BE-0096). ``repo`` defaults to the parent of ``roadmap``."""
     item_dirs = _item_dirs(roadmap)
     return _broken_in(_docs_files(repo or roadmap.parent), item_dirs, _dirs_by_id(item_dirs))
+
+
+def _without_code(text: str) -> str:
+    """The text with fenced blocks and code-span contents blanked, so only real links remain."""
+    lines: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            lines.append("")
+        elif in_fence:
+            lines.append("")
+        else:
+            lines.append(_CODE_SPAN_RE.sub(lambda m: m.group(1) * 2, line))
+    return "\n".join(lines)
+
+
+def dead_repo_links(roadmap: Path) -> list[str]:
+    """Every relative link in an item file whose target does not exist in the checkout."""
+    problems: list[str] = []
+    for source in sorted(roadmap.rglob("*.md")):
+        text = _without_code(source.read_text(encoding="utf-8"))
+        for number, line in enumerate(text.splitlines(), start=1):
+            for m in _RELATIVE_LINK_RE.finditer(line):
+                target = m.group("target").split("#", 1)[0]
+                if not target or target.startswith("/") or _SCHEME_RE.match(target):
+                    continue
+                if not (source.parent / target).exists():
+                    rel = source.relative_to(roadmap.parent)
+                    problems.append(f"{rel}:{number}: link target does not exist: {target!r}")
+    return problems
 
 
 def author_problems(roadmap: Path) -> list[str]:
@@ -199,6 +237,7 @@ def _problems(roadmap: Path) -> list[str]:
             problems.append(f"{rel}: link to a non-existent item: {link.target!r}")
         else:
             problems.append(f"{rel}: broken link {link.target!r} -> should be {link.suggestion!r}")
+    problems.extend(dead_repo_links(roadmap))
     problems.extend(author_problems(roadmap))
     return problems
 

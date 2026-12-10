@@ -265,3 +265,30 @@ def test_the_shipped_default_builds_every_platform() -> None:
 def test_a_bad_build_list_is_refused(build: str) -> None:
     with pytest.raises(WorkerCapabilityError):
         parse_worker_capability(f"version: 1\ndrivers: [adb]\nbuild: {build}\n")
+
+
+def test_a_device_farm_worker_defaults_to_physical_devices() -> None:
+    cap = parse_worker_capability("version: 1\nenvironment: devicefarm\ndrivers: [xcuitest]\n")
+    assert cap.device_kinds == ("device",)
+
+
+def test_a_device_farm_worker_may_opt_into_simulators() -> None:
+    cap = parse_worker_capability(
+        "version: 1\nenvironment: devicefarm\ndrivers: [xcuitest]\nkinds: [simulator, device]\n"
+    )
+    assert cap.device_kinds == ("device", "simulator")
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("environment: local\nkinds: [device]", "belongs to environment 'devicefarm'"),
+        ("environment: devicefarm\nkinds: []", "kinds"),
+        ("environment: devicefarm\nkinds: [device, device]", "lists a kind twice"),
+        ("environment: devicefarm\nkinds: [emulator]", "kinds"),
+    ],
+    ids=["other-environment", "empty", "repeated", "unknown"],
+)
+def test_kinds_is_refused_outside_its_shape(body: str, message: str) -> None:
+    with pytest.raises(WorkerCapabilityError, match=message):
+        parse_worker_capability(f"version: 1\ndrivers: [xcuitest]\n{body}\n")

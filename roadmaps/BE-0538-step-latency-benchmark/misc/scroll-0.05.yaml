@@ -1,0 +1,13 @@
+# BE-0538 unit 7: one `scroll` at step size 0.05 of the viewport toward a Notices row several steps
+# away. Run through scripts/step_bench.py; see unit7-scroll.md for the measured table.
+- name: scroll-0.05
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1" }
+  steps:
+    - tap: { label: "Notices", traits: [button] }
+    - wait: { for: { id: notice.row.1 }, timeout: 10 }
+    - scroll: { to: { id: notice.row.20 }, direction: down, amount: 0.05, maxScrolls: 60 }
+  expect:
+    - exists: { id: notice.row.20 }

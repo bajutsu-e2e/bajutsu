@@ -36,11 +36,13 @@ def _fetch(tmp_path: Path, route: str) -> str:
     return _fetch_many(tmp_path, route)[0]
 
 
-def test_orgs_tab_and_view_ship_with_the_tab_hidden(tmp_path: Path) -> None:
+def test_orgs_tab_and_panel_ship_with_the_tab_hidden(tmp_path: Path) -> None:
+    # Orgs is an Admin entry, not a top tab.
     text = _fetch(tmp_path, "/")
-    assert 'data-view="orgs"' in text
-    assert 'data-testid="nav.orgs-view" hidden' in text  # revealed only by a list answer
-    assert 'data-testid="view.orgs"' in text
+    assert 'data-section="orgs"' in text
+    assert 'data-testid="admin.tab-orgs" hidden' in text  # revealed only by a list answer
+    assert 'data-testid="admin.panel-orgs"' in text
+    assert 'data-view="orgs"' not in text
     assert 'data-testid="orgs.host"' in text  # the client-rendered list host
 
 
@@ -76,7 +78,10 @@ def test_js_offers_no_control_on_the_reserved_fallback_row(tmp_path: Path) -> No
     text = _fetch(tmp_path, "/serve.orgs.mjs")
     body = text.split("function orgRow")[1].split("\n}")[0]
     assert "o.reserved" in body
-    assert 'data-act="edit"' in body and "disabled" in body
+    # Since BE-0560 units 2-3 the row's buttons are catalog renders; the edit action (dispatched
+    # by the panel's one delegated listener) and the reserved row's disabled flag ride in the
+    # render's data argument.
+    assert "action: 'edit'" in body and "disabled" in body
 
 
 def test_js_keeps_one_membership_form_open_at_a_time(tmp_path: Path) -> None:
@@ -132,36 +137,62 @@ def test_switching_org_reloads_the_page(tmp_path: Path) -> None:
 
 
 def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
-    # The bug this exists for: the Orgs tab, its section, and its refresh hook all shipped, every
-    # test passed, and the page was unreachable — `showView` sets `.hidden` on one `#view-<name>` per
-    # view by hand, and `#view-orgs` was missing from that line, so selecting the tab hid every other
-    # view and revealed nothing. Asserted over every tab the shell declares rather than over `orgs`
-    # alone, since the hand-written line is one edit away from dropping the next view the same way.
-    index, core = _fetch_many(tmp_path, "/", "/serve.core.mjs")
+    # The bug this exists for: a view whose tab shipped but which `showView` never unhid, so selecting
+    # the tab hid every other view and revealed nothing. `showView` now hides every name in
+    # `LEAF_VIEWS`, so each declared tab or sub-tab must be a leaf, or a group that resolves to one.
+    index, core, share = _fetch_many(tmp_path, "/", "/serve.core.mjs", "/serve.share.mjs")
     views = set(re.findall(r'data-view="([a-z]+)"', index))
-    assert "orgs" in views  # the regex has to be finding tabs at all for the rest to mean anything
-    missing = [v for v in sorted(views) if f"#view-{v}" not in core]
+    assert {"evidence", "run", "authoring", "insights", "trash", "replay", "stats"} <= views
+    leaves = re.search(r"const LEAF_VIEWS=\[([^\]]*)\]", core)
+    assert leaves, "showView lost its LEAF_VIEWS list"
+    declared = set(re.findall(r"'([a-z]+)'", leaves.group(1)))
+    groups = set(re.findall(r"(\w+):'", core.split("const groupLeaf=")[1].split("}")[0]))
+    missing = [v for v in sorted(views) if v not in declared and v not in groups]
     assert not missing, f"showView never unhides these declared views: {missing}"
-
-
-def test_the_orgs_view_gets_the_single_column_layout(tmp_path: Path) -> None:
-    # The second thing only a browser showed: the page rendered, in a ~340px column with every row
-    # truncated. A `main` view is a grid, and the single-card views name themselves in one rule to
-    # take the full width. Any single-card view added later needs that rule too — shipping the
-    # markup without it is exactly the miss this pins.
-    css = _fetch(tmp_path, "/")  # serve.css is inlined into the index
-    rule = next(
-        line
-        for line in css.splitlines()
-        if "grid-template-columns:1fr}" in line and "#view-" in line
+    # A leaf with no `#view-<name>` pane leaves `$('#view-'+v)` null, so every showView call throws and
+    # the tab bar stops working altogether: the half the old `#view-{v} in core` check pinned.
+    paneless = [v for v in sorted(declared) if f'id="view-{v}"' not in index]
+    assert not paneless, f"LEAF_VIEWS names views the shell never renders: {paneless}"
+    # The containers and screens showView hides alongside the leaves carry the same hazard, and the
+    # address parser's own screen list must name the same screens as core's.
+    containers = set(
+        re.findall(r"'([a-z]+)'", core.split("const GROUP_SCREENS=[")[1].split("]")[0])
     )
-    assert "#view-orgs" in rule and "#view-metrics" in rule
+    screens = set(re.findall(r"(\w+):'", core.split("const SCREENS={")[1].split("}")[0]))
+    missing_panes = [g for g in sorted(containers | screens) if f'id="view-{g}"' not in index]
+    assert not missing_panes, f"showView hides containers the shell never renders: {missing_panes}"
+    parsed = set(re.findall(r"'([a-z]+)'", share.split("const SCREENS=[")[1].split("]")[0]))
+    assert parsed == screens, "serve.share.mjs and serve.core.mjs disagree on the screen list"
+
+
+def test_the_insights_sections_fill_the_detail_side(tmp_path: Path) -> None:
+    # The second thing only a browser showed: a single-card view rendered in a ~340px column with
+    # every row truncated. The Insights sections are one card each, so each panel is a flex column
+    # whose card takes the whole detail side; a section added later inherits that by its class.
+    index = _fetch(tmp_path, "/")  # serve.css is inlined into the index
+    assert ".insightpanel{display:flex;flex-direction:column;height:100%;min-height:0}" in index
+    assert ".insightpanel>.statscard{flex:1}" in index
+    for view in ("stats", "flaky", "usage", "coverage", "metrics"):
+        assert f'<div class="insightpanel bj-content-full" id="view-{view}"' in index
+
+
+def test_every_section_panel_declares_a_content_width(tmp_path: Path) -> None:
+    """Nothing caps a Settings or Admin panel structurally now, so each one must declare its width."""
+    index = _fetch(tmp_path, "/")
+    panels = re.findall(r'<div([^>]*\sdata-section-panel="[^"]*"[^>]*)>', index)
+    assert len(panels) == 9
+    for attrs in panels:
+        assert "bj-content-narrow" in attrs, attrs
 
 
 def test_core_js_refreshes_the_orgs_page_on_entry(tmp_path: Path) -> None:
     # Another admin may have created or retired an org since this tab was last opened.
     text = _fetch(tmp_path, "/serve.core.mjs")
-    assert "loadOrgs()" in text
+    # Since the core split (BE-0560 unit 4) core dispatches to the Orgs section through the
+    # registry rather than importing it, so the entry refresh reads as a registry dispatch.
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the refresh (PR #2761 review).
+    assert "hook('loadOrgs')()" in text
 
 
 def test_js_asks_for_the_roster_only_where_the_server_offers_one(tmp_path: Path) -> None:
@@ -182,3 +213,45 @@ def test_js_keeps_the_capability_block_when_a_later_config_read_fails(tmp_path: 
     # treats as available — re-enabling Capture on a deployment that 404s it (#1721).
     text = _fetch(tmp_path, "/serve.core.mjs")
     assert "if(c.capabilities&&typeof c.capabilities==='object')capabilities=c.capabilities" in text
+
+
+def test_js_wires_the_api_key_routes_and_shows_the_secret_only_from_the_issue_reply(
+    tmp_path: Path,
+) -> None:
+    # The list route never returns a key, so the one place the page can show it is the issue reply.
+    # Pin that the page reads the secret from that reply alone and re-renders the list without it.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    assert "'/keys'" in text and "'/api/orgs/' + encodeURIComponent(slug)" in text
+    revoke = text.split("async function revokeKey")[1].split("\n}")[0]
+    assert "method: 'DELETE'" in revoke  # the per-key revoke, not deleteOrg's DELETE
+    issue = text.split("async function issueKey")[1].split("\n}")[0]
+    assert "d.key" in issue and "orgs.key-value" in issue
+    row = text.split("function keyRow")[1].split("\n}")[0]
+    assert "k.key" not in row  # a listed key is never rendered with a secret
+
+
+def test_js_offers_the_key_panel_on_every_row_and_keeps_one_open_at_a_time(tmp_path: Path) -> None:
+    # The sign-in fallback takes keys too (the API allows it), so the button is not gated on
+    # `reserved`. The panel's input ids are singletons, so it re-renders before inserting.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    row = text.split("function orgRow")[1].split("\n}")[0]
+    assert "action: 'keys'" in row
+    body = text.split("function openKeys")[1].split("\n}")[0]
+    assert body.index("renderOrgsView") < body.index("insertAdjacentHTML")
+
+
+def test_js_defaults_a_new_key_to_editor(tmp_path: Path) -> None:
+    # An editor key is the one that can import runs, the only route a key opens today; defaulting to
+    # viewer produced keys whose first import answered 403.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    assert '<option value="editor" selected>' in text
+
+
+def test_js_names_the_key_when_the_panel_closes_before_the_secret_is_shown(tmp_path: Path) -> None:
+    # The issue request is async. If the panel goes away meanwhile, the reveal node is detached and
+    # the only copy of the secret would be lost with the key still live, so the page must say which
+    # key to revoke. The guard must precede the panel lookups, which return null once it is gone.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    body = text.split("async function issueKey")[1].split("\n}")[0]
+    assert "reveal.isConnected" in body and "${d.id}" in body
+    assert body.index("reveal.isConnected") < body.index("$('#orgs-key-name').value = ''")

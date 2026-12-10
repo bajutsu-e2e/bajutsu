@@ -15,14 +15,14 @@
 
 ## Introduction
 
-The web (Playwright) [backend](../../docs/glossary.md#driver-backend-actuator-platform) always drives
+The web (Playwright) [backend](../../docs/reference/glossary.md) always drives
 a desktop browser. Every context is a plain `browser.new_context(reduced_motion="reduce")` with the
 default desktop viewport, no touch input, and `is_mobile` false. A web app under test therefore sees
 only its desktop layout and desktop input, even when the team wants to test the mobile behaviour.
 
 This proposal adds a target-level **device mode**: desktop or mobile emulation, covering viewport,
 `is_mobile`, `has_touch`, device scale, and user agent. A web
-[target](../../docs/glossary.md#target-app-device) can then be driven as either, using Playwright's
+[target](../../docs/reference/glossary.md) can then be driven as either, using Playwright's
 built-in device emulation.
 
 ## Motivation
@@ -49,7 +49,7 @@ thread it through the backend's context creation. It does not invent emulation.
 A scope boundary is worth stating up front. This is emulation in a desktop-class browser (Chromium,
 Firefox, or WebKit) with a mobile viewport and touch input. Chrome DevTools' device toolbar does the
 same thing. It is **not** a real mobile browser on a real device or a device cloud. That stays out of
-scope per [DESIGN §1](../../DESIGN.md) and the roadmap's "cloud device farm" non-goal. For a real
+scope per [DESIGN §1](../../docs/concepts.md) and the roadmap's "cloud device farm" non-goal. For a real
 mobile operating system, the Android backend (BE-0007) is the path. This item is specifically about
 the web target's rendering and input mode.
 
@@ -167,8 +167,8 @@ This stays within the prime directives:
 ## References
 
 - [Playwright — device emulation](https://playwright.dev/python/docs/emulation)
-- [configuration.md](../../docs/configuration.md)
-- [drivers.md](../../docs/drivers.md)
+- [configuration.md](../../docs/reference/config.md)
+- [drivers.md](../../docs/internals/drivers.md)
 - [BE-0076 — Selectable browser engines & cross-browser compatibility matrix (web backend)](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md)
 - Companion item: **web-swipe-scroll-fidelity** (branches `swipe` on the input mode this item
   configures)

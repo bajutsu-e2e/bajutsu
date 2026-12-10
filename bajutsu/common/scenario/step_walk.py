@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from bajutsu.common.scenario.models import Step
+if TYPE_CHECKING:
+    # For annotations alone: the scenario model's own load-time checks import this walk.
+    from bajutsu.common.scenario.models import Step
 
 # Where a step nests further steps, as (model attribute path, YAML key path). `nested_steps` walks
 # the models by the first and a template file's `use` rewrite (BE-0471) walks raw YAML by the second,
@@ -16,6 +18,7 @@ STEP_CONTAINERS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("if_", "then"), ("if", "then")),
     (("if_", "else_"), ("if", "else")),
     (("for_each", "steps"), ("forEach", "steps")),
+    (("while_", "steps"), ("while", "steps")),
     (("web", "steps"), ("web", "steps")),
     (("app", "steps"), ("app", "steps")),
     (("parallel", "steps"), ("parallel", "steps")),

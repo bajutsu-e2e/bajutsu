@@ -19,8 +19,8 @@
 
 本アイテムは、showcase を**唯一**の iOS フィクスチャにします。showcase を旧来の 3 アプリと同等の機能まで
 引き上げ、すべてのデモとオンデバイス CI ジョブの向き先を showcase に変え、その上で `demo`
-（[`demos/app`](../../demos/app)）、`sample`（[`demos/features/app`](../../demos/features/app)）、`sample2`
-（[`demos/record/app`](../../demos/record/app)）を**退役**させます。
+（`demos/app`）、`sample`（`demos/features/app`）、`sample2`
+（`demos/record/app`）を**退役**させます。
 
 [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) は、**showcase** 群を
 Bajutsu の次世代 dogfood 対象として出荷しました。showcase 群は、同じアプリを UIKit と SwiftUI で書き、各々を
@@ -39,9 +39,9 @@ Web フィクスチャ（[`demos/web`](../../demos/web)、Playwright backend）�
 
 | フィクスチャ | 場所 | bundle id | 使う場所 |
 |---|---|---|---|
-| `demo` | [`demos/app`](../../demos/app) | `com.bajutsu.demo` | `tour` デモ（およびトップレベルの `make -C demos features`） |
-| `sample` | [`demos/features/app`](../../demos/features/app) | `com.bajutsu.sample` | `webui` ツアー、**およびオンデバイス CI**（[`e2e.yml`](../../.github/workflows/e2e.yml) の `smoke (idb)` + `xcuitest (codegen)`） |
-| `sample2` | [`demos/record/app`](../../demos/record/app) | `com.bajutsu.sample2` | `record` デモ |
+| `demo` | `demos/app` | `com.bajutsu.demo` | `tour` デモ（およびトップレベルの `make -C demos features`） |
+| `sample` | `demos/features/app` | `com.bajutsu.sample` | `webui` ツアー、**およびオンデバイス CI**（`e2e.yml` の `smoke (idb)` + `xcuitest (codegen)`） |
+| `sample2` | `demos/record/app` | `com.bajutsu.sample2` | `record` デモ |
 | `showcase`（4 プロダクト） | [`demos/showcase`](../../demos/showcase) | 4 つの `targets.<name>` | `run` / `doctor` / `record`、将来の `crawl` |
 
 どのフィクスチャも個別の Xcode プロジェクトで、ビルドし続け、アクセシビリティを保ち、DESIGN や規約と揃え続ける
@@ -52,20 +52,20 @@ Web フィクスチャ（[`demos/web`](../../demos/web)、Playwright backend）�
 （5 タブ、ナビゲーションの push、4 種すべてのモーダル、テキスト入力、非同期読み込み、ライブ＋モック可能なネットワーク、
 OS アラートを出す画面）を備え、さらに単一変種のアプリでは示せない 2 つの軸を持ちます。**ツールキット**軸は
 UIKit と SwiftUI の要素ツリーの違いを示します。**アクセシビリティ**軸（`-a11y` ↔ `-noax`）は、セレクタ安定性の
-対照実験です（[DESIGN §5](../../DESIGN.md)）。
+対照実験です（[DESIGN §5](../../docs/concepts.md)）。
 
 showcase の README と `SPEC.md` は、すでに `sample` を置き換えるものとして記述しています。一方で
-[DESIGN §1.1](../../DESIGN.md) は今なお `demos/features/app`（`com.bajutsu.sample`）を「最初の dogfood 対象」と
+[DESIGN §1.1](../../docs/concepts.md) は今なお `demos/features/app`（`com.bajutsu.sample`）を「最初の dogfood 対象」と
 名指ししており、この記述は陳腐化しています。記述の向き先を showcase に変えれば、再び真になります。
 
 **3. フィクスチャが 1 本なら、練習対象となる契約も 1 つで済む。** アプリ固有の差分はすべて config に寄せてある
-（[DESIGN §8](../../DESIGN.md)）ため、フィクスチャが 1 群あれば、今後のあらゆる機能（visual 回帰のベースライン、
+（[DESIGN §8](../../docs/concepts.md)）ため、フィクスチャが 1 群あれば、今後のあらゆる機能（visual 回帰のベースライン、
 データ駆動の run、crawl の画面マップ、`doctor` のアプリ全体カバレッジ）が、そのつど使い捨てアプリを作ることなく、
 すぐ使える代表的な対象を 1 つ持てます（BE-0045 の動機 4 を、代替肢を取り除くことで実現します）。
 
-**4. すべてのプライム指令を尊重する**（[CLAUDE.md](../../CLAUDE.md)）。変更はテスト**対象**＋ config ＋シナリオ＋
+**4. すべてのプライム指令を尊重する**（[CLAUDE.md](../../AGENTS.md)）。変更はテスト**対象**＋ config ＋シナリオ＋
 CI 配線＋ドキュメントのみです。どのゲートにも LLM 呼び出しを足さず、ツール／ドライバ／実行系は不変です。showcase は
-[DESIGN §7.1](../../DESIGN.md) のとおり、すべて `targets.<name>` エントリ経由でオンボードされます。
+[DESIGN §7.1](../../docs/concepts.md) のとおり、すべて `targets.<name>` エントリ経由でオンボードされます。
 
 ## 詳細設計
 
@@ -117,7 +117,7 @@ smoke 経路を駆動しています。
      showcase のフローで表現し直します。showcase は意図的にログイン無しのアプリなので、ログインではなく「ナビゲート＋
      シード」の前段にします。
    新しい id を足したら、あわせて [`SPEC.md`](../../demos/showcase/SPEC.md)（§5 / §9）も更新します。
-4. **証跡ツアーの全体。** [`WEBUI.md`](../../demos/features/WEBUI.md) の、証跡の全種別（スクリーンショット、動画、
+4. **証跡ツアーの全体。** `WEBUI.md` の、証跡の全種別（スクリーンショット、動画、
    デバイスログ、ネットワーク（観測＋モック）、visual 回帰、システムアラート処理）を一巡する道筋を showcase に移植し、
    showcase の `scenarios/` と `capturePolicy` がそのすべてを実際に発火させることを確かめます（surface が揃った範囲で
    `evidence` / `network` / `relaunch` / `controls` / `gestures` / `system` / `text` / `async` 相当のシナリオを足します。
@@ -132,7 +132,7 @@ smoke 経路を駆動しています。
 
 ### C. 向き先を変えるもの（挙動は同じ、対象が変わる）
 
-- **オンデバイス CI**：[`e2e.yml`](../../.github/workflows/e2e.yml)：`smoke (idb)` と `xcuitest (codegen)` の
+- **オンデバイス CI**：`e2e.yml`：`smoke (idb)` と `xcuitest (codegen)` の
   向き先を showcase に変え（ビルド → インストール → 実行）、`changes` のパスゲート
   （`demos/features/app/`、`demos/features/demo.config.yaml` → `demos/showcase/…`）、DerivedData のキャッシュパスと
   `hashFiles` キー、インストールパス、[`bajutsu-e2e`](../../.github/actions) アクションの入力
@@ -142,12 +142,12 @@ smoke 経路を駆動しています。
 - **デモのメニュー**：トップレベルの [`demos/Makefile`](../../demos/Makefile)（`tour` / `features` / `offline` /
   `webui` / `record`、`app-build`）と [`demos/demo.config.yaml`](../../demos/demo.config.yaml) の向き先を showcase に
   変え、旧アプリをハードコードしているハーネススクリプト（[`demos/tour/demo.sh`](../../demos/tour/demo.sh)、
-  [`demos/tour/tour.py`](../../demos/tour/tour.py) の bundle id、[`demos/record/demo.sh`](../../demos/record/demo.sh)）を
+  [`demos/tour/tour.py`](../../demos/tour/tour.py) の bundle id、`demos/record/demo.sh`）を
   showcase に向け直すか畳み込み、[`demos/README.md`](../../demos/README.md)（＋ `.ja`）と各デモの README を、
   `make -C demos …` のメニュー全体が 1 本のアプリを駆動するように書き直します。
 - **ドキュメント（英日両方。各 EN ファイルとその `docs/ja` ミラーを更新）。** `DESIGN.md` §1.1（「最初の dogfood 対象」の
-  文）と §6.1 / §8 の `bajutsusample` の例、[`architecture.md`](../../docs/ja/architecture.md) の「実機 Simulator で
-  検証済み」の記述、[`docs/sample-app.md`](../../docs/sample-app.md) → showcase のページ化、
+  文）と §6.1 / §8 の `bajutsusample` の例、[`architecture.md`](../../docs/internals/architecture.md) の「実機 Simulator で
+  検証済み」の記述、[`docs/sample-app.md`](../../demos/README.md) → showcase のページ化、
   `docs/getting-started.md`、`docs/cli.md`、`docs/configuration.md`、`docs/evidence.md` と `docs/README.md` の索引にある
   `sample` 参照、ルートの `README.md` / `README.ja.md` の config 例、ルートの [`Makefile`](../../Makefile) のヘルプ行、
   そして [`.gitignore`](../../.gitignore)（3 アプリの `build/` と `*.xcodeproj/` の行を落とす）。最後に、もはや真でなくなった
@@ -157,12 +157,12 @@ smoke 経路を駆動しています。
 
 B／C が入り、オンデバイス経路が showcase で緑になった後に限ります。
 
-- [`demos/app/`](../../demos/app)：`demo` アプリ（`BajutsuDemo`：Swift 5 ファイル＋ `Info.plist` ＋ `project.yml`）、
+- `demos/app/`：`demo` アプリ（`BajutsuDemo`：Swift 5 ファイル＋ `Info.plist` ＋ `project.yml`）、
   その `scenarios/`（`counter.yaml`、`features.yaml`、`_components/login.yaml`）、README。
-- [`demos/features/app/`](../../demos/features/app)：`sample` アプリ（`BajutsuSample`、Swift 約 15 ファイル）、
+- `demos/features/app/`：`sample` アプリ（`BajutsuSample`、Swift 約 15 ファイル）、
   `BajutsuSampleUITests/`、21 個すべての `scenarios/*.yaml` ＋ `baselines/`、`project.yml`、README。そのカバレッジを
   showcase 上で再現できてから（B）。
-- [`demos/record/app/`](../../demos/record/app)：`sample2` アプリ（`BajutsuSample`、`project.yml`、README）。
+- `demos/record/app/`：`sample2` アプリ（`BajutsuSample`、`project.yml`、README）。
 - 孤立する per-app の config とハーネス：`demos/demo.config.yaml`、`demos/features/demo.config.yaml`、
   `demos/record/demo.config.yaml`、および `demos/tour/`、`demos/record/`、`demos/features/` のトップレベルの
   スクリプト／シナリオのうち showcase の配線が置き換えるもの（向け直す／削除する／`demos/showcase/scenarios/` へ移すの
@@ -208,5 +208,5 @@ B／C が入り、オンデバイス経路が showcase で緑になった後に�
 - [BE-0058 — serve Web UI の Dogfood](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui-ja.md) — Web 側の dogfood の対応物
 - [BE-0038 — 自律クロール探索](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) — showcase はその最初の現実的な対象
 - [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md) — 画面ごとの契約 · [`demos/README.md`](../../demos/README.md) — デモのメニュー
-- [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml) — 向き先を変えるオンデバイス CI
-- [DESIGN §1.1 / §5 / §7.1 / §8](../../DESIGN.md) — 最初の dogfood 対象、stability ladder、per-target オンボーディング、config · [architecture.md](../../docs/ja/architecture.md) — 実装状況
+- `.github/workflows/e2e.yml` — 向き先を変えるオンデバイス CI
+- [DESIGN §1.1 / §5 / §7.1 / §8](../../docs/concepts.md) — 最初の dogfood 対象、stability ladder、per-target オンボーディング、config · [architecture.md](../../docs/internals/architecture.md) — 実装状況

@@ -9,8 +9,16 @@ decision, and the body text's gate line.
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
+import pytest
+
 from scripts.refresh_pr import (
     Change,
+    _apply,
+    _bundle,
+    _enforce,
     is_bot_authored,
     parse_porcelain,
     partition,
@@ -63,6 +71,17 @@ def test_partition_matches_any_of_several_patterns() -> None:
     assert [c.path for c in disallowed] == ["README.md"]
 
 
+def test_partition_never_allows_an_agents_md_inside_an_allowed_subtree() -> None:
+    changes = [
+        Change("docs/AGENTS.md", untracked=False),
+        Change("roadmaps/AGENTS.md", untracked=False),
+        Change("docs/architecture.md", untracked=False),
+    ]
+    allowed, disallowed = partition(changes, ["docs/**", "roadmaps/**"])
+    assert [c.path for c in allowed] == ["docs/architecture.md"]
+    assert [c.path for c in disallowed] == ["docs/AGENTS.md", "roadmaps/AGENTS.md"]
+
+
 def test_partition_everything_disallowed_leaves_no_allowed() -> None:
     changes = [Change("bajutsu/run.py", untracked=False)]
     allowed, disallowed = partition(changes, ["roadmaps/**"])
@@ -106,7 +125,77 @@ def test_pr_body_reports_gate_pass_and_fail_distinctly() -> None:
 def test_pr_body_surfaces_discarded_strays_to_the_reviewer() -> None:
     # A repeated attempt to reach product code is worth showing the human who is the sole merger.
     clean = pr_body("docs", "main", "pass", [])
-    strayed = pr_body("docs", "main", "pass", ["bajutsu/run.py", "CLAUDE.md"])
+    strayed = pr_body("docs", "main", "pass", ["bajutsu/run.py", "AGENTS.md"])
     assert "attempted edits outside" not in clean
     assert "attempted edits outside" in strayed
-    assert "`bajutsu/run.py`" in strayed and "`CLAUDE.md`" in strayed
+    assert "`bajutsu/run.py`" in strayed and "`AGENTS.md`" in strayed
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def _seed_repo(root: Path) -> Path:
+    repo = root / "repo"
+    (repo / "docs").mkdir(parents=True)
+    _git(root, "init", "-q", str(repo))
+    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.name", "t")
+    (repo / "docs" / "a.md").write_text("old\n")
+    (repo / "keep.txt").write_text("keep\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "seed")
+    return repo
+
+
+def test_bundle_then_apply_carries_only_allowed_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _seed_repo(tmp_path / "src")
+    (src / "docs" / "a.md").write_text("new\n")
+    (src / "docs" / "b.md").write_text("added\n")
+    (src / "keep.txt").write_text("stray\n")
+    patch = tmp_path / "refresh.patch"
+    monkeypatch.chdir(src)
+    assert _bundle(["docs/**"], str(patch)) == 0
+
+    dst = _seed_repo(tmp_path / "dst")
+    monkeypatch.chdir(dst)
+    assert _apply(str(patch)) == 0
+    assert (dst / "docs" / "a.md").read_text() == "new\n"
+    assert (dst / "docs" / "b.md").read_text() == "added\n"
+    assert (dst / "keep.txt").read_text() == "keep\n"
+
+
+def test_bundle_with_no_allowed_changes_writes_an_empty_patch_that_applies_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _seed_repo(tmp_path)
+    (repo / "keep.txt").write_text("stray\n")
+    patch = tmp_path / "refresh.patch"
+    monkeypatch.chdir(repo)
+    assert _bundle(["docs/**"], str(patch)) == 0
+    assert patch.read_text() == ""
+    assert _apply(str(patch)) == 0
+
+
+def test_enforce_after_apply_restores_a_disallowed_path_a_patch_carried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The publish job's defence in depth: the patch is untrusted, so enforce runs after apply."""
+    src = _seed_repo(tmp_path / "src")
+    (src / "keep.txt").write_text("tampered\n")
+    _git(src, "add", "-A")
+    patch = tmp_path / "crafted.patch"
+    patch.write_text(_git(src, "diff", "--cached", "--binary"))
+
+    dst = _seed_repo(tmp_path / "dst")
+    strays = tmp_path / "strays.txt"
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    monkeypatch.chdir(dst)
+    assert _apply(str(patch)) == 0
+    assert _enforce(["docs/**"], str(strays)) == 0
+    assert (dst / "keep.txt").read_text() == "keep\n"
+    assert strays.read_text() == "keep.txt\n"

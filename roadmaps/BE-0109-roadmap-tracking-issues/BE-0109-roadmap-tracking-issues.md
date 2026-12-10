@@ -185,7 +185,7 @@ Log:
 ## References
 
 - [`roadmaps/README.md`](../README.md) — the BE ID / metadata conventions this extends.
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py) — the
+- `scripts/promote_roadmap_items.py` — the
   pure-function-of-current-state pattern that this item's sync script follows.
 - [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) — the
   `push: main` roadmap workflow that this new one sits beside. Allocation runs there, so the sync's

@@ -22,7 +22,7 @@
 
 2 つめは、シナリオがボタンではなくプロンプトを名指しするようにすることです。`systemAlertHandling` は、候補ボタンラベルの順序付きリストである `labels` を落とします。`labels` に対して照合していた経路は、すべてシナリオが書く `rules` へ付け替えます。ツリー内消去もその 1 つです。アプリ自身のプロセスに出るアラートを片付けられる経路は、これしかありません。動機とした事例を宣言可能にするには、iOS の「パスワードを保存」のアラートをプロンプト表に加えます。この表で SpringBoard が所有しないプロンプトは、これが最初になります。
 
-今日、このようなプロンプトには 2 つの経路で答えています。1 つは `handleSystemAlert` ステップです。[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)がプロンプトを予期する 1 箇所にステップを置き、ステップが名指ししたボタンをタップします。もう 1 つは `systemAlertHandling` が設定する反応的なガードです。実行中のどこであれプロンプトが割り込んだら、シナリオの方針が名指ししたボタンをタップします。
+今日、このようなプロンプトには 2 つの経路で答えています。1 つは `handleSystemAlert` ステップです。[シナリオ](../../docs/reference/glossary.md)がプロンプトを予期する 1 箇所にステップを置き、ステップが名指ししたボタンをタップします。もう 1 つは `systemAlertHandling` が設定する反応的なガードです。実行中のどこであれプロンプトが割り込んだら、シナリオの方針が名指ししたボタンをタップします。
 
 1 つの面は、同じやり方で付け替えられません。理由を先に述べます。XCUITest は、自分の操作に割り込んだアラートを、その操作を合成する前に解決します。その解決には常に何かが答えます。辞退した監視は、アラートを XCUITest 自身のデフォルトハンドラへ渡します。ハンドラはアラートの**デフォルト**ボタンをタップして片付けます。これは、その監視が存在する前に起きていたことと同じです。
 
@@ -36,9 +36,9 @@
 
 `handleSystemAlert` ステップは、待機中に iOS の「パスワードを保存」のアラートが画面に出ているとタイムアウトします。サインインしたあとに通知の認可を要求するアプリで実測しました。ステップは目的のプロンプトを一度も見ないまま `timeout` を使い切り、`no system alert appeared within <timeout>s` で失敗します。実際に出ていたアラートは、実行結果のどこにも現れません。そのためこの失敗は、割り込みではなく、許可プロンプトが現れなかった事象に見えます。
 
-原因は、ステップの待機と、割り込みを片付けられるガードが、呼び出しの反対側にいることです。`XcuitestDriver.handle_system_alert` は、`springboard.alerts` を自分の期限まで poll します。実装は [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) にあります。反応的なガードは、[`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) の `_AlertGuardGate` です。これは `wait` ステップが 1 poll ずつ駆動する orchestrator 側のオブジェクトです。
+原因は、ステップの待機と、割り込みを片付けられるガードが、呼び出しの反対側にいることです。`XcuitestDriver.handle_system_alert` は、`springboard.alerts` を自分の期限まで poll します。実装は [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) にあります。反応的なガードは、[`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) の `_AlertGuardGate` です。これは `wait` ステップが 1 poll ずつ駆動する orchestrator 側のオブジェクトです。
 
-ガードを背後で走らせるスレッドはありません。`_run_step_body` が `alert_guard` を渡すのは、`kind == "wait"` のときだけです。他のステップ種別は無視すると、その docstring 自身が記録しています。実装は [`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py) にあります。つまり、ドライバのループが回っているあいだ、ガードは割り込めません。ステップ終端のガードは、どのステップ種別でも発火します。`handleSystemAlert` も例外ではありません。ただし発火するのは、ステップが `timeout` を使い切って失敗したあとです。
+ガードを背後で走らせるスレッドはありません。`_run_step_body` が `alert_guard` を渡すのは、`kind == "wait"` のときだけです。他のステップ種別は無視すると、その docstring 自身が記録しています。実装は [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) にあります。つまり、ドライバのループが回っているあいだ、ガードは割り込めません。ステップ終端のガードは、どのステップ種別でも発火します。`handleSystemAlert` も例外ではありません。ただし発火するのは、ステップが `timeout` を使い切って失敗したあとです。
 
 「パスワードを保存」のアラートは、ステップが poll する問い合わせから見えません。[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) は、どのプロンプトがどこに出るかを実測しています。通知の認可要求は、別プロセスの SpringBoard のアラートです。これに対し、iOS は「パスワードを保存」のアラートを**アプリ自身のプロセス**に出します。アラートはアプリ自身のツリーに、識別子のないラベル付きボタンとして現れます。Web フォームに対しては `app.alerts`、アプリ自身の入力欄に対しては `app.sheets` のシートです。
 
@@ -72,7 +72,7 @@ BE-0399 は、この危険を直接記録しています。「Cancel」と「Clo
 
 XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリングループを落とします。そして `/systemAlert/query` の 1 回の読み取りに対して、セレクタを解決します。Swift 側の変更は不要で、他のバックエンドにも影響しません。`HANDLE_SYSTEM_ALERT` を広告しないバックエンドでは、`capability_preflight` がこのステップをすでに拒否します。ドライバは、実行中の最後の砦として `UnsupportedAction` を送出し続けます。
 
-待機そのものは、ステップのハンドラへ移ります。ハンドラは [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) の `_do_handle_system_alert` で、ガードを引数として受け取ります。ハンドラは `_AlertGuardGate` をステップにつき 1 つ作り、ステップ自身の期限まで poll します。この形は `_wait` がすでに使っているものと同じです。`_wait` もゲートを 1 度だけ作り、各 poll で `gate.observe(elements)` を呼びます。各 poll は、次の順序で 2 つのことを行います。
+待機そのものは、ステップのハンドラへ移ります。ハンドラは [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) の `_do_handle_system_alert` で、ガードを引数として受け取ります。ハンドラは `_AlertGuardGate` をステップにつき 1 つ作り、ステップ自身の期限まで poll します。この形は `_wait` がすでに使っているものと同じです。`_wait` もゲートを 1 度だけ作り、各 poll で `gate.observe(elements)` を呼びます。各 poll は、次の順序で 2 つのことを行います。
 
 1. `driver.system_alert_labels()` を読む。ステップ自身のセレクタがそのラベル群に対して解決したら、`driver.handle_system_alert(sel, 0)` でタップして復帰する。
 2. 解決しないなら、その poll のツリーを `gate.observe` へ渡し、poll を続ける。
@@ -103,7 +103,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 ### 単位 2a — アラートをプロンプトで宣言し、ラベルを照合していた経路を付け替える
 
-`labels` を [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py) の `SystemAlertHandling` から削除します。`run` からは `--alert-labels` オプションを削除します。`_flag_alert_policy` に残すのは `--alert-poll-interval` だけです。`--alert-vision-instruction` は、BE-0402 がそのフラグの誘導していたフォールバックごと、すでに `run` から退けています。このオプションは [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) にあります。
+`labels` を [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario) の `SystemAlertHandling` から削除します。`run` からは `--alert-labels` オプションを削除します。`_flag_alert_policy` に残すのは `--alert-poll-interval` だけです。`--alert-vision-instruction` は、BE-0402 がそのフラグの誘導していたフォールバックごと、すでに `run` から退けています。このオプションは `bajutsu/cli/commands/run.py` にあります。
 
 `rules` の代わりのフラグは設けません。ルールはプロンプトと選択の組であり、それを読みやすく運べるフラグはないと BE-0401 がすでに記録しています。プロンプトごとの宣言は、シナリオファイルとターゲット設定の宣言のままにします。
 
@@ -131,11 +131,11 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 これは偶然ではなく、構成として成り立たせます。除外の集合を持ち、なおかつツリー内だけのものではないルールを、push は拒否します。将来 SpringBoard に届く形が除外を必要としたとき、はっきり失敗します。拒否しなければ、除外が黙って落ちたまま監視へ届きます。それは、1 つ表を足したあとの部分集合の衝突です。
 
-`labels` を読む場所は、いま削除した `push_interruption_policy` の候補のフォールバックを除くと、あと 1 つです。ここも照合の場所ではありません。[`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) の `_warn_target_rules_reach` は、シナリオが自分で答えているかどうかを判定します。そのために `any(layer.labels for layer in inner_layers)` を読みます。判定は `any(layer.rules for layer in inner_layers)` へ付け替えます。
+`labels` を読む場所は、いま削除した `push_interruption_policy` の候補のフォールバックを除くと、あと 1 つです。ここも照合の場所ではありません。`bajutsu/cli/commands/run.py` の `_warn_target_rules_reach` は、シナリオが自分で答えているかどうかを判定します。そのために `any(layer.labels for layer in inner_layers)` を読みます。判定は `any(layer.rules for layer in inner_layers)` へ付け替えます。
 
 これと並べて付け替えるビジョンのフォールバック向けの指示は、もうありません。BE-0402 が、`run` のフォールバックごと `_vision_instruction` を削除しました。シナリオの `labels` がそこを誘導していたのは、その変更が着地するまでのことです。
 
-`_resolve_rules` は、覆っていない言語に対して `UncoveredSystemAlertLocale` を送出し、その救済として `labels` を案内しています。このメッセージを、残る 2 つの救済を名指しする形に書き直します。言語を [`bajutsu/scenario/system_alerts.py`](../../bajutsu/scenario/system_alerts.py) に加えるか、表が覆うロケールを固定するかです。
+`_resolve_rules` は、覆っていない言語に対して `UncoveredSystemAlertLocale` を送出し、その救済として `labels` を案内しています。このメッセージを、残る 2 つの救済を名指しする形に書き直します。言語を [`bajutsu/scenario/system_alerts.py`](../../bajutsu/common/scenario/system_alerts) に加えるか、表が覆うロケールを固定するかです。
 
 `labels` を書いたままのシナリオは、読み込みに失敗し、`rules` を名指しするエラーになります。BE-0401 は `enabled` と 2 つの非推奨の綴りを同じやり方で削除し、後方互換を保たないことを明言しました。本提案は別名を持ち回るのではなく、その先例に従います。
 
@@ -169,9 +169,9 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 `POST /interruptionPolicy/drain` の応答は、既存の `labels` と並んで `unmatched` フィールドを得ます。辞退して記録された各アラートにつき 1 つのボタン一覧を、古い順に持ちます。
 
-[`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) の `Driver.drain_interruptions` は、戻り値の型を `list[str]` から小さな組に変えます。組の中身は 2 つです。タップ済みのラベル（変わらず）と、辞退したものが持っていたボタン一覧です。`bajutsu/orchestrator/types.py` の orchestrator 側 `drain_interruptions` も、後半の扱いを変えます。`AlertEvent` ではなく `UndeclaredInterruption` の記録にします。シナリオに代わって何も答えていないので、片付けとして報告するものがないからです。
+[`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) の `Driver.drain_interruptions` は、戻り値の型を `list[str]` から小さな組に変えます。組の中身は 2 つです。タップ済みのラベル（変わらず）と、辞退したものが持っていたボタン一覧です。`bajutsu/orchestrator/types.py` の orchestrator 側 `drain_interruptions` も、後半の扱いを変えます。`AlertEvent` ではなく `UndeclaredInterruption` の記録にします。シナリオに代わって何も答えていないので、片付けとして報告するものがないからです。
 
-[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py) の `run_scenario` は、この 2 つめの一覧を、すでに 1 つめを drain している場所すべてで読みます。retry を数えれば、2 箇所ではなく 3 箇所です。
+[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) の `run_scenario` は、この 2 つめの一覧を、すでに 1 つめを drain している場所すべてで読みます。retry を数えれば、2 箇所ではなく 3 箇所です。
 
 1 つめは、step の終端です。`outcome.alerts.extend(drain_interruptions(active_driver))` は、step 自身の本体から `outcome.ok` と `outcome.reason` が決まったあとに実行されます。未対応の割り込みは、それらを上書きします。step は無条件で失敗し、そのアラートが提示したボタンを名指しします。それまで通っていた step でも同じです。
 
@@ -187,7 +187,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 ### 単位 3 — 「パスワードを保存」をラベル表に加える
 
-[`bajutsu/scenario/system_alerts.py`](../../bajutsu/scenario/system_alerts.py) の `SystemAlertPrompt` と `_LABELS` に、`savePassword` を加えます。このプロンプトは、表がいま置いている前提を 3 つ壊します。3 つを閉じることも、この単位の一部です。
+[`bajutsu/scenario/system_alerts.py`](../../bajutsu/common/scenario/system_alerts) の `SystemAlertPrompt` と `_LABELS` に、`savePassword` を加えます。このプロンプトは、表がいま置いている前提を 3 つ壊します。3 つを閉じることも、この単位の一部です。
 
 **SpringBoard の所有ではありません。** 表はボタンの**ラベル**の出所です。そのラベルをタップする経路は、SpringBoard への問い合わせがアラートを見られるかどうかで、別に選ばれます。したがって参照の側は、どのプロセスがアラートを所有するかに依存しません。表に載っていることから SpringBoard のアラートだと推論されないよう、docstring にこの区別を記録します。
 

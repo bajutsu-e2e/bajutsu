@@ -59,6 +59,8 @@ def _stub_advertised_capabilities(monkeypatch: pytest.MonkeyPatch) -> None:
     test_capabilities.py; a test that cares about flag wiring overrides this with its own recorder."""
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *a, **k: ["platform:ios"])
     monkeypatch.setattr(worker_mod, "devicectl_capabilities", lambda **k: set())
+    # The per-lease adb read (BE-0518) must not see whatever emulator this machine has running.
+    monkeypatch.setattr(worker_mod, "_route_reader", lambda devices, *_a: devices)
     # The command-policy tokens (BE-0492) are covered by test_command_policy.py; stubbing them keeps
     # a lease body independent of whether this machine has Docker.
     monkeypatch.setattr(worker_mod, "_command_policy_tokens_or_exit", lambda *a, **k: [])
@@ -96,7 +98,9 @@ def _server(routes: dict[str, tuple[int, Any]]) -> Iterator[tuple[ThreadingHTTPS
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     httpd.routes = routes  # type: ignore[attr-defined]
     httpd.last_request = None  # type: ignore[attr-defined]
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread = threading.Thread(
+        target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    )
     thread.start()
     try:
         yield httpd, f"http://127.0.0.1:{_port(httpd)}"
@@ -905,7 +909,9 @@ def _evidence_server(
     httpd.put_fail = put_fail or set()  # type: ignore[attr-defined]
     httpd.url_override = url_override  # type: ignore[attr-defined]
     httpd.urls_response = urls_response  # type: ignore[attr-defined]
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread = threading.Thread(
+        target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    )
     thread.start()
     try:
         yield httpd, f"http://127.0.0.1:{_port(httpd)}"
@@ -1065,7 +1071,9 @@ def _worker_io_server(
     httpd.put_fail = put_fail or set()  # type: ignore[attr-defined]
     httpd.post_status = post_status  # type: ignore[attr-defined]
     httpd.scenario_url = scenario_url  # type: ignore[attr-defined]  # "@self" = a live PUT URL
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread = threading.Thread(
+        target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    )
     thread.start()
     try:
         yield httpd, f"http://127.0.0.1:{_port(httpd)}"

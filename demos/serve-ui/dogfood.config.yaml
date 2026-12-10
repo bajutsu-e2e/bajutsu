@@ -8,15 +8,15 @@ targets:
     subject:
       url: "http://127.0.0.1:8799/"
       # The data-testid namespaces the WebUI exposes (the web equivalent of accessibility ids).
-      idNamespaces: [nav, view, record, replay, evidence, report, crawl, author, stats, coverage, settings, config, upload]
+      idNamespaces: [nav, view, record, replay, evidence, report, crawl, authoring, insights, stats, coverage, settings, admin, config, upload, flaky, usage, trash, orgs, metrics]
     # Bring up the inner serve (the WebUI under test) on :8799 for the run, then tear it down — so
     # the run needs no hand-started server. The start script reuses a server already answering
     # :8799 untouched, and hands its process id to the teardown through $BAJUTSU_OUTPUT, so only a
     # server this run started is stopped (BE-0491). The inner serve loads inner.config.yaml
     # (demos/web's target, so its dropdowns show a real app + scenario, plus an Android target the
     # device-cloud fan-out dogfood dispatches), confines its file browser to demos/serve-ui via
-    # --root, and serves runs from the committed fixtures: a crawl run (BE-0181) for the Crawl
-    # History tab and a failed regular run (BE-0545) for the Evidence tab.
+    # --root, and serves runs from the committed fixtures: past runs and a crawl run (BE-0181) for the
+    # evidence library (BE-0554).
     # A relative path in an entry resolves against this config file's own directory, so each script
     # is named from here and finds the repository root itself.
     hooks:

@@ -18,7 +18,7 @@
 
 [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md) stated a rule once. This proposal turns the rule into a standing convention.
 
-A BE roadmap item or a page under `docs/` may use a term defined in [`docs/glossary.md`](../../docs/glossary.md) in its Bajutsu-specific sense. The first substantive mention of that term then links to the glossary entry. The text does not re-explain the term inline.
+A BE roadmap item or a page under `docs/` may use a term defined in [`docs/glossary.md`](../../docs/reference/glossary.md) in its Bajutsu-specific sense. The first substantive mention of that term then links to the glossary entry. The text does not re-explain the term inline.
 
 The proposal adds the rule to `CLAUDE.md` and to the *Documentation style* section of `docs/ai-development.md`. In `CLAUDE.md`, the rule sits next to the bilingual-docs and DESIGN.md-alignment norms. The proposal also backfills the `docs/` pages that define a glossary term without linking it.
 
@@ -45,7 +45,7 @@ None of these pages points back to the page that defines those words. Four more 
 
 Other items use terms from the driver, backend, actuator, and platform cluster. They give no link to the definitions. The same holds for the target, app, and device cluster, for `trace` and `triage`, and for `capturePolicy`.
 
-One page already gets this right. [`getting-started/web.md`](../../docs/getting-started/web.md) links `glossary.md` on the first mention of its vocabulary. This proposal wants every other page to read the same way. The page shows that the convention is straightforward to follow once a rule states it.
+One page already gets this right. [`getting-started/web.md`](../../docs/start/quickstart.md) links `glossary.md` on the first mention of its vocabulary. This proposal wants every other page to read the same way. The page shows that the convention is straightforward to follow once a rule states it.
 
 Left alone, the same gap recurs. BE-0213 began from a concrete drift, found by inventorying the docs side by side. `getting-started.md` called a scenario a "test". `scenarios.md` called the same thing "a scenario". No glossary caught that mismatch before it shipped.
 
@@ -108,11 +108,11 @@ An item that someone edits for other reasons is a natural place to apply the con
 
 - [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md) — built
   `docs/glossary.md` and first stated the link-on-first-mention rule this proposal makes standing
-- [`docs/glossary.md`](../../docs/glossary.md) · [`docs/ja/glossary.md`](../../docs/ja/glossary.md)
+- [`docs/glossary.md`](../../docs/reference/glossary.md) · [`docs/ja/glossary.md`](../../docs/reference/glossary.md)
   — the page every link in this proposal points to
-- [`docs/ai-development.md`](../../docs/ai-development.md) — *Documentation style* section this
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — *Documentation style* section this
   proposal's convention is added to, next to the bilingual-docs and DESIGN.md-alignment norms
 - [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) — the
   DESIGN.md-alignment norm this proposal's enforcement status (review-time, not a CI gate) follows
-- [`docs/getting-started/web.md`](../../docs/getting-started/web.md) — the one page that already
+- [`docs/getting-started/web.md`](../../docs/start/quickstart.md) — the one page that already
   follows this convention, cited as the model for the backfill

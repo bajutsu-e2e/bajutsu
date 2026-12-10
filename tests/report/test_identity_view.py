@@ -120,3 +120,21 @@ def test_the_written_and_rerendered_report_both_show_the_stamp(tmp_path: Path) -
     assert set(ctrf["results"]["environment"]["extra"]["targets"]) == {"shop", "admin"}
     (run_dir / "scenario.yaml").write_text("scenarios: []\n", encoding="utf-8")
     assert rerender_html(run_dir).count('<div class="build">') == 2
+
+
+_WEB = {
+    "targets": {
+        "web": {
+            "app": {"version": "2026.11.3"},
+            "appSource": {"commit": "abcdef0123456789abcd"},
+        },
+        "gap": {"app": {"version": None, "unavailable": {"version": "version-fetch-failed"}}},
+    }
+}
+
+
+def test_a_web_target_shows_its_version_without_hash_or_changes() -> None:
+    # The group carries neither key, so neither line is printed as an unfinished read (BE-0532).
+    web, gap = identity_lines(_WEB)
+    assert web["parts"] == ["version 2026.11.3", "source abcdef012345"]
+    assert gap["parts"] == ["version unknown (version-fetch-failed)"]

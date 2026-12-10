@@ -53,7 +53,7 @@ _REPO = Path(__file__).resolve().parent.parent
 _SHOWCASE = _REPO / "demos" / "showcase"
 _SCENARIOS = _SHOWCASE / "scenarios"
 _NOAX_SCENARIOS = _SHOWCASE / "ios" / "scenarios-noax"
-_IOS_WORKFLOW = _REPO / ".github" / "workflows" / "ios-e2e.yml"
+_IOS_WORKFLOW = _REPO / ".github" / "workflows" / "ios-e2e-signals.yml"
 
 # The `network` job's artifact — the handle the upload-path pin below identifies its step by.
 _NET_ARTIFACT = "ios-e2e-network-run"

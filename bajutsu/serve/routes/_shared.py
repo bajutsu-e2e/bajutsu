@@ -60,6 +60,15 @@ ROUTES: tuple[Route, ...] = (
         "/api/config",
         lambda state, ctx: ops.config_info(state, actor=ctx.actor(), session=ctx.session()),
     ),
+    # The caller's own identity, org, and role (BE-0571). No role gate: every caller reads their own
+    # row, and the machine / API-key allowlists (`gate.py`) leave it closed to those shapes.
+    Route(
+        "GET",
+        "/api/account",
+        lambda state, ctx: ops.account_info(
+            state, actor=ctx.actor(), machine_org=ctx.machine_org()
+        ),
+    ),
     Route(
         "GET",
         "/api/config/content",
@@ -90,7 +99,7 @@ ROUTES: tuple[Route, ...] = (
         lambda state, ctx: ops.scenario_secrets_info(state, ctx.actor(), ctx.session()),
     ),
     Route("GET", "/api/provider", lambda state, ctx: ops.provider_info(state, ctx.actor())),
-    Route("GET", "/api/themecontract", lambda state, _ctx: ops.get_theme_contract(state)),
+    Route("GET", "/api/design-tokens", lambda state, _ctx: ops.get_design_tokens(state)),
     Route(
         "GET",
         "/api/ant/login",
@@ -109,12 +118,16 @@ ROUTES: tuple[Route, ...] = (
             target=ctx.query("target"),
             label=ctx.query("label"),
             ran_target=ctx.query("ranTarget"),
+            app_version=ctx.query("appVersion"),
             machine_org=ctx.machine_org(),
         ),
     ),
     # The org roster an admin administers (BE-0375). Admin-gated in `authz.required_role`, which
     # needs its own early case for this path since two of the four routes here aren't POST.
     Route("GET", "/api/orgs", lambda state, ctx: ops.list_orgs_view(state, actor=ctx.actor())),
+    # The live workers (BE-0558), admin-gated like the org roster. Plural on purpose: the worker
+    # token reaches `/api/worker/*`, and this must stay outside that prefix.
+    Route("GET", "/api/workers", lambda state, _ctx: ops.list_workers_view(state)),
     Route(
         "GET",
         "/api/orgs/{slug}/keys",
@@ -148,6 +161,13 @@ ROUTES: tuple[Route, ...] = (
             actor=ctx.actor(),
             machine_org=ctx.machine_org(),
             ci_job=ctx.ci_job(),
+        ),
+    ),
+    Route(
+        "GET",
+        "/api/artifacts/binaries",
+        lambda state, ctx: ops.list_stored_binaries(
+            state, actor=ctx.actor(), machine_org=ctx.machine_org()
         ),
     ),
     Route(
@@ -250,6 +270,9 @@ ROUTES: tuple[Route, ...] = (
     Route("POST", "/api/scenarios/upload", off_loop=True),
     # --- POST: login (off_loop, sets the session cookie) ---
     Route("POST", "/api/login", off_loop=True),
+    # Sign out (BE-0571): deletes the caller's session and clears the cookie, so it writes its own
+    # response like login does. A POST, so a link or an image tag cannot trigger it.
+    Route("POST", "/api/logout", off_loop=True),
     # A CI job's way in (BE-0414): it presents the OIDC token its platform issued and gets a
     # machine session cookie back, so every later call in the pipeline is an ordinary session
     # request. `off_loop` for the same reason login is — it writes a `Set-Cookie`.
@@ -306,9 +329,6 @@ ROUTES: tuple[Route, ...] = (
         "POST",
         "/api/secrets",
         lambda state, ctx: ops.set_scenario_secret(state, ctx.body(), ctx.actor(), ctx.session()),
-    ),
-    Route(
-        "POST", "/api/theme", lambda state, ctx: ops.upload_theme(state, ctx.body(), ctx.actor())
     ),
     Route(
         "POST",

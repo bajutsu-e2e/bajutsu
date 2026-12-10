@@ -46,6 +46,12 @@ To bump a version, edit `package.json`, run `npm install` once, and always commi
 - `js-yaml: ^4.3.2`, with per-parent `^3.15.2` for `prh`, `textlint-rule-ja-hiragana-fukushi`, and
   `textlint-rule-ja-hiragana-hojodoushi` (which require the 3.x line): GHSA-2883-xcg3-v3hh
 
+- `minimatch: ^11.0.8`, `glob: ^14.0.6`, and `cross-spawn: ^7.1.1`: Dependabot alerts #163 to #170.
+  `glob` is a tree-wide floor rather than a per-parent one, so `textlint`'s declared `^13.0.6` and
+  `unified-engine`'s `^8.0.0` both resolve to 14.x. After the `glob` bump no `cross-spawn` node
+  remains in the lock, so that entry only guards against a transitive dependency reintroducing an
+  affected version.
+
 After any bump, re-run `npm audit` in this directory and confirm it still reports 0 vulnerabilities.
 
 ## The rules enabled today
@@ -105,12 +111,15 @@ All four kanji-range rules are pinned in `package.json` but left disabled (`fals
   allow-list, only if a specific document needs a bounded kanji set.
 
 `preset-ja-technical-writing`'s own `no-mix-dearu-desumasu` stays enabled. The rule requires every
-bulleted or numbered list in a document to use plain (である) style, and it fails the moment even one
-list item ends in です/ます. `japanese-document-writing` and `CLAUDE.md` both require every BE roadmap
-item and every `docs/ja/` page to stay in 敬体 (ですます) throughout, with no 常体 exception for lists.
-A list written to satisfy that mandate therefore leaves this rule's findings behind rather than
-clearing them. See `document-writing`'s "Mandatory textlint verification after drafting" section for the
-count-based bar that accepts this residue instead of chasing an unreachable zero.
+bulleted or numbered list in a document to use plain (である) style. It fails the moment even one
+list item ends in です/ます. The writing norms now match that rule.
+`japanese-document-writing` and `AGENTS.md` keep prose in 敬体 (ですます).
+That covers roadmap items.
+Both assign bulleted and numbered list items to the plain style.
+A plain list item is the documented norm, not register mixing.
+Zero findings is the bar for every file a change writes or edits.
+No residue allowance and no count-based bar remain.
+See `document-writing`'s "Mandatory textlint verification after drafting" section.
 
 ### English
 
@@ -121,15 +130,18 @@ count-based bar that accepts this residue instead of chasing an unreachable zero
   `Australian Broadcasting Commission`). A lowercase gloss such as
   `MECE (mutually exclusive, collectively exhaustive)` therefore still fires. `ignore_acronyms` in
   `.textlintrc.json` lists three kinds of entries:
-  - `MECE`: BE roadmap items' own jargon, defined once in `docs/ai-development.md` and reused without
+  - `MECE`: BE roadmap items' own jargon, defined once in `docs/contributing/writing.md` and reused without
     re-expansion everywhere else.
   - `XXXX`: the literal `BE-XXXX` placeholder every unallocated roadmap item carries. It is not an
     acronym, so no expansion could ever satisfy the rule.
-  - `HTML` / `HTTP` / `JSON` / `UTC` / `XML` / `YAML`: well-known acronyms. The rule can't
-    match their usual expansion. Take `Coordinated Universal Time (UTC)` as one case. Its words
-    do not spell the letters in order. Clearing the finding would mean bending the prose (issue
-    #2572). To pass, `HTML` and `HTTP` need the split spelling `Hyper Text`. `YAML` needs its
-    retired name, `Yet Another Markup Language`.
+  - Well-known acronyms that a developer reader knows without a gloss: web and data formats
+    (`HTML`, `HTTP`, `HTTPS`, `JSON`, `XML`, `YAML`, `CSV`, `PNG`, `ASCII`, `UUID`), protocols and
+    web terms (`API`, `URL`, `URI`, `CSS`, `DOM`, `TLS`, `SSE`, `CSRF`, `JWT`, `OIDC`, `REST`, `RPC`,
+    `SSH`, `TCP`, `DNS`, `IP`), and tooling and hardware (`CLI`, `SDK`, `CI`, `SQL`, `SHA`, `UTC`,
+    `EOF`, `OS`, `GPS`, `GUI`, `USB`, `CPU`, `RAM`, `IDE`, `JDK`, `APK`, `AWS`, `USD`). The rule
+    can't match some usual expansions anyway, such as `Coordinated Universal Time (UTC)`, whose
+    words do not spell the letters in order. Add a term here when a typical developer knows it.
+    Never add Bajutsu's own jargon or a niche protocol: expand those on first use.
 - `abbr-within-parentheses` — abbreviation-in-parentheses form
 - `alex` — gender-, race-, or religion-insensitive phrasing
 - `ukraine` — Ukrainian place and person names spelled the Russian way

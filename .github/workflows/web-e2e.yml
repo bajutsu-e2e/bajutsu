@@ -110,16 +110,28 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
-      - name: Install the web backend (Playwright + Chromium)
-        run: uv sync --extra web && uv run --no-sync playwright install --with-deps chromium
+      - name: Install the web backend package (Playwright, no browsers yet)
+        run: uv sync --extra web
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+
 
       - name: Web smoke (demos/web)
         run: make -C demos/web e2e
+
+      # An `http` step reads a local Server-Sent Events chat API and asserts on its events (BE-0540).
+      - name: Web stream (demos/web)
+        run: make -C demos/web e2e-stream
 
       # A page with no `data-testid`, addressed through `driver.idAttributes` (BE-0543), plus the
       # negative twin that must fail without the key.
       - name: Web id attributes (demos/web)
         run: make -C demos/web e2e-id-attributes
+
+      # Maestro flows run through the deterministic translation (BE-0567).
+      - name: Web Maestro flows (demos/web)
+        run: make -C demos/web e2e-maestro
 
       # First user of the post-evidence action (BE-0504): one sticky comment per job on the PR, with
       # the failing step's screenshot and video. `always()` so a red run is the case it exists for;
@@ -158,8 +170,12 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
-      - name: Install the web backend (Playwright + Chromium)
-        run: uv sync --extra web && uv run --no-sync playwright install --with-deps chromium
+      - name: Install the web backend package (Playwright, no browsers yet)
+        run: uv sync --extra web
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+
 
       - name: Serve UI dogfood (demos/serve-ui)
         run: make -C demos/serve-ui e2e
@@ -186,12 +202,19 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          # Own key: this job needs WebKit and Firefox too, and the shared key is written by a Chromium-only job.
+          key: playwright-${{ runner.os }}-webkit-firefox-${{ hashFiles('uv.lock') }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-${{ runner.os }}-webkit-firefox-
 
-      - name: Install the web backend + test tooling (Playwright + Chromium + pytest)
-        run: uv sync --extra web --group dev && uv run --no-sync playwright install --with-deps chromium
+      - name: Install the web backend package + test tooling (Playwright, pytest; no browsers yet)
+        run: uv sync --extra web --group dev
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+        with:
+          browsers: chromium webkit firefox
+
 
       # `-m web` overrides the default `-m 'not web'` (pyproject addopts) so the browser-driven
       # conformance suite — deselected everywhere else — actually runs here. `-n0` overrides the
@@ -222,10 +245,16 @@ jobs:
 
       # The full-page capture (BE-0536): the relayout / lazy-load / placement fixture that decides
       # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
-      # Only a real engine can answer either; same `-m web -n0` reasoning as above. Only Chromium is
-      # installed here, so it is the one engine the kind table lists.
+      # Only a real engine can answer either; same `-m web -n0` reasoning as above. Chromium and WebKit
+      # are the measured engines the kind table lists; Firefox joins once it has been measured.
       - name: full-page capture (Playwright)
         run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
+
+      # Scoped request headers (BE-0565, BE-0568): the CDP `Fetch` handler on Chromium and the
+      # WebDriver BiDi handler on Firefox only mean something against a browser that really pauses
+      # requests; same `-m web -n0` reasoning as above.
+      - name: scoped request headers (Playwright)
+        run: uv run --no-sync pytest tests/test_web_headers_web.py -m web -n0
 
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of
@@ -267,8 +296,12 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
-      - name: Install the web backend (Playwright + Chromium)
-        run: uv sync --extra web && uv run --no-sync playwright install --with-deps chromium
+      - name: Install the web backend package (Playwright, no browsers yet)
+        run: uv sync --extra web
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+
 
       - name: Web network smoke + redaction check (demos/web)
         run: make -C demos/web e2e-network

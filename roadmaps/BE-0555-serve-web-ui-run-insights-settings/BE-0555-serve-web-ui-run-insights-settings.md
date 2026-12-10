@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0555](BE-0555-serve-web-ui-run-insights-settings.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0555") |
+| Implementing PR | [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -108,18 +109,28 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Run screen: scenario drop zone, and a picker over the bound config's scenarios. Add an optional binary drop zone, hidden for a web target.
-- [ ] Run screen: target and device, workers, and fan-out.
-- [ ] Record, Crawl, and Run in one form with a modes control, and the **Open in Evidence** link.
-- [ ] Send the dropped files through the BE-0431 override.
-- [ ] Keep recording each input's sha256 in each run's `manifest.json`.
-- [ ] Let an editor name a binary that the org already stores, and keep binary upload at admin.
-- [ ] Insights screen with five sections, sharing code with the standalone pages.
-- [ ] Settings screen with the six entries.
-- [ ] Author and Trash on the shared components, with the Author entry from the evidence library.
-- [ ] Reduce the header to five tabs and one settings entry.
-- [ ] Tests: `demos/serve-ui/` scenarios for each screen and the role gates.
-- [ ] Documentation: `docs/web-ui.md`, `docs/cli.md`, and their `docs/ja/` mirrors.
+- [x] Run screen: scenario drop zone, and a picker over the bound config's scenarios. Add an optional binary drop zone, hidden for a web target.
+- [x] Run screen: target and device, workers, and fan-out.
+- [x] Record, Crawl, and Run in one form with a modes control, and the **Open in Evidence** link.
+- [x] Send the dropped files through the BE-0431 override.
+- [x] Keep recording each input's sha256 in each run's `manifest.json`.
+- [x] Let an editor name a binary that the org already stores, and keep binary upload at admin.
+- [x] Insights screen with five sections, sharing code with the standalone pages.
+- [x] Settings screen with the six entries.
+- [x] Author and Trash on the shared components, with the Author entry from the evidence library.
+- [x] Reduce the header to five tabs and one settings entry.
+- [x] Tests: `demos/serve-ui/` scenarios for each screen and the role gates.
+- [x] Documentation: `docs/web-ui.md`, `docs/cli.md`, and their `docs/ja/` mirrors.
+
+Log:
+
+- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — landed every unit in one change. The header shows five tabs and a Settings button. Run groups Run, Record, and Crawl behind a modes control, takes a dropped scenario, and takes an optional binary that rides the BE-0431 override. Insights merges the five analysis views, and Settings holds the six entries (plus the Design reference). `GET /api/artifacts/binaries` joined the editor tier so an editor can name a stored binary. Three choices differ from the design text:
+
+| Design text | What shipped |
+|---|---|
+| The five analysis tabs become sections of one screen whose rows open Evidence. | Stats, Flaky, and Comparison rows already opened Evidence and still do. Coverage and Usage aggregate over many runs and have no per-row run set. |
+| The Author entry from the evidence library is new. | It already shipped with BE-0554 (**Open in Author**), so this change only keeps it working. |
+| Author and Trash move to the shared components. | Trash's buttons use the shared button components. Author keeps its own markup, which the catalog does not cover yet. |
 
 ## References
 
@@ -129,4 +140,4 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout every screen keeps.
 - [BE-0195](../BE-0195-ai-usage-cost-dashboard/BE-0195-ai-usage-cost-dashboard.md): the usage summary that becomes a section of Insights.
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md): the theme system whose editor moves into Settings.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current tabs of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current tabs of the web interface.

@@ -1,22 +1,28 @@
-// serve.core.mjs — shared helpers, cross-panel state, config, and Settings for the serve Web UI.
+// serve.core.mjs — the one small shared module of the serve Web UI (BE-0560 unit 4, rule 8):
+// the login fetch wrapper, the JSON fetch helpers, the cross-panel mutable state (`state`), job
+// and run-delete helpers, the modal/sheet helpers, the shared data loaders, and the view /
+// list-and-detail framework. The pure helpers live in serve.pure.mjs, appearance and motion in
+// serve.theme.mjs, and the Settings/Admin sections in serve.settings.mjs.
 //
-// One of the serve.*.mjs section files, now native ES modules (BE-0247, converting BE-0202's split):
-// each file `export`s its public surface and `import`s what it needs, so a file's dependencies are
-// declared in the file itself rather than implied by a load order handler.py used to maintain. This
-// file holds the shared primitives (`$`, setBusy, streamJob, startJob, …) the panels import, plus the
-// cross-panel mutable state (`state`). The forward references below (the section functions showView /
-// loadSims / loadShared reach into) are real imports; core and the sections form an import cycle,
-// which is safe because every cross-module binding is used at call time, never at module-evaluation
-// time. serve.author.mjs is the entry module the page loads.
-import {loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent} from './serve.panels.mjs';
-import {loadMetrics} from './serve.metrics.mjs';
-import {syncFanOutForm} from './serve.runset.mjs';
-import {loadOrgs} from './serve.orgs.mjs';
-import {loadEvidence, syncShareAddress} from './serve.evidence.mjs';
-import {loadDesign} from './serve.design.mjs';
-import {shareUrl, stashReturnQuery} from './serve.share.mjs';
-import {onCrawlSimChange} from './serve.crawl.mjs';
-import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
+// Core imports no section module. A section registers the entry points the framework dispatches
+// to (its view loaders, the Author hooks, the Settings entry reads) in `sectionHooks` at its own
+// module scope, and showView / loadConfig / loadShared dispatch through that registry — so the
+// import graph among the serve.*.mjs modules is acyclic (test_module_graph.py proves it), where
+// core and the sections used to form a cycle that was safe only because every cross-module
+// binding was read at call time. serve.author.mjs is the entry module the page loads; it imports
+// every section, so the registry is complete before any dispatch happens.
+import {esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
+import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery, viewQuery} from './serve.share.mjs';
+import {prefersReducedMotion, motionOff, playEnter} from './serve.theme.mjs';
+
+// The view-loader registry: section name is not needed — each entry point's name is unique across
+// sections, so one flat map serves every dispatch. Sections call registerHooks at module scope.
+// Dispatch goes through hook(), never an optional call on the map: a name no section registered
+// is a wiring bug, and it must throw here instead of silently skipping the view's loader.
+// test_module_graph.py scrapes both name sets and asserts every dispatch names a registration.
+export const sectionHooks={};
+export function registerHooks(hooks){Object.assign(sectionHooks,hooks);}
+export function hook(name){const fn=sectionHooks[name];if(!fn)throw new Error('unregistered section hook: '+name);return fn;}
 
 // ---- login: a request 401s when the server requires auth. If GitHub OAuth is configured, send the
 // browser through it; otherwise prompt for the shared token, POST /api/login (which sets an HttpOnly
@@ -25,11 +31,29 @@ const _bjFetch=window.fetch.bind(window);
 let _bjLoginShown=false;
 window.fetch=async(...a)=>{
   const r=await _bjFetch(...a);
-  if(r.status===401 && !String(a[0]).includes('/api/login')) _bjLogin();
+  if(r.status===401 && !/\/api\/log(in|out)/.test(String(a[0]))) _bjLogin();
   return r;
 };
+// Set by the Account screen's Sign out (serve.account.mjs). The page that follows must not send the
+// browser straight back through GitHub, which would approve an already-authorized app and sign the
+// user in again, so it waits for an explicit Sign in.
+const _BJ_SIGNED_OUT='bj-signed-out';
+function _bjShowSignedOut(){
+  const el=document.createElement('div');
+  el.setAttribute('data-testid','signedout');
+  el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;background:Canvas;color:CanvasText';
+  el.innerHTML='<div>You are signed out.</div><button class="cfgbtn" type="button" data-testid="signedout.signin">Sign in</button>';
+  el.querySelector('button').addEventListener('click',()=>{
+    try{sessionStorage.removeItem(_BJ_SIGNED_OUT);}catch(e){}
+    el.remove();_bjLoginShown=false;_bjLogin();
+  });
+  document.body.appendChild(el);
+}
 async function _bjLogin(){
   if(_bjLoginShown)return; _bjLoginShown=true;
+  let signedOut=false;
+  try{signedOut=sessionStorage.getItem(_BJ_SIGNED_OUT)==='1';}catch(e){}
+  if(signedOut){_bjShowSignedOut();return;}
   // When OAuth is configured, /api/oauth/login 302s to GitHub; detect that (without following it)
   // and navigate there. A non-redirect (404) means OAuth is off — fall back to the token prompt.
   try{
@@ -91,22 +115,7 @@ function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact){
   return es;
 }
 function appendLine(el,line){el.textContent+=(el.textContent?'\n':'')+line;el.scrollTop=el.scrollHeight}
-function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function setStatus(el,t,c){el.textContent=t;el.className='status '+c}
-// The failure value a caller passes as its `fallback` when it must tell "the request failed" apart
-// from "the result was legitimately empty" (#1716). Frozen and compared by identity, so no server
-// payload can ever be mistaken for one.
-const FETCH_ERROR=Object.freeze({fetchError:true});
-function isFetchError(v){return v===FETCH_ERROR}
-// The failure value for `fallback`. An `{error:'…'}` fallback marks a call site that renders
-// `d.error`, so a failing response carrying its own message hands that message through — the server's
-// specific reason beats a generic stand-in. Every other shape (an empty list, null, FETCH_ERROR)
-// passes straight back, so an error body can never reach a caller as data.
-function failedJSON(fallback,body){
-  return fallback&&typeof fallback.error==='string'&&body&&typeof body.error==='string'&&body.error
-    ?{...fallback,error:body.error}
-    :fallback;
-}
 // Fetch JSON, resolving to `fallback` on any failure — a network error, a non-2xx response, or an
 // unparseable body. Every panel degrades this way, so the try/catch lives here once instead of at
 // each call site. `res.ok` is part of that: a non-2xx body is the server's error payload, never data
@@ -206,8 +215,8 @@ function historySelector({list, allBox, bar, count, delBtn, clearBtn, onDelete})
   return {sync, clear};
 }
 // The full BE-0239 delete surface for one history list — row-open click, per-row 🗑 delete (with
-// confirm), and the bulk-select toolbar — in one call. The Replay run-history and Crawl run-history
-// lists are otherwise identical here; they differ only in what "open a row" means (`onOpen`) and how
+// confirm), and the bulk-select toolbar — in one call. The evidence library's run and crawl lists
+// are otherwise identical here; they differ only in what "open a row" means (`onOpen`) and how
 // to reload after a change (`reload`), so unifying this avoids re-wiring the same delegation twice.
 //   o: {list, noun, onOpen(li), reload, allBox, bar, count, delBtn, clearBtn}
 // Returns the underlying historySelector so the caller can `.sync()` it after each re-render.
@@ -253,14 +262,6 @@ async function startJob(o){
 // ---- determinism audit badge (BE-0145): shared by the Author editor and the Replay views ----
 // The audit returns one report per scenario in a file; the badge shows the file's worst grade and
 // its overall id-based selector ratio. Read-only and AI-free — it never gates a run.
-const GRADE_CLASS={Stable:'stable',Moderate:'moderate',Fragile:'fragile'};
-const GRADE_RANK={Stable:0,Moderate:1,Fragile:2};
-function gradeSummary(reports){
-  const grade=reports.reduce((w,r)=>GRADE_RANK[r.grade]>GRADE_RANK[w]?r.grade:w,'Stable');
-  const sel=reports.reduce((a,r)=>a+r.selectors,0);
-  const stable=reports.reduce((a,r)=>a+r.stable,0);
-  return {grade,text:grade+(sel?' · '+stable+'/'+sel+' id-based':'')};
-}
 function renderGradeBadge(el,reports){
   if(!reports||!reports.length){el.hidden=true;return;}
   const {grade,text}=gradeSummary(reports);
@@ -272,7 +273,6 @@ function renderGradeBadge(el,reports){
 // Simulator booted?) and the current screen's convention score (Ready/Partial/Blocked with the
 // per-id gaps). Read-only and AI-free — it never gates a run. Shared by the Record and Replay
 // panels; a sequence guard drops a stale response so a slow check can't overwrite a newer one.
-const DR_GRADE_CLASS={Ready:'ready',Partial:'partial',Blocked:'blocked'};
 function renderDoctorChecks(box,checks){
   box.innerHTML=(checks||[]).map(c=>
     `<div class="dr-check-line ${c.ok?'ok':'ng'}">${c.ok?'✓':'✗'} ${esc(c.name)}: ${esc(c.detail)}</div>`).join('');
@@ -282,15 +282,6 @@ function renderDoctorScore(el,score){
   el.hidden=false;
   el.textContent=score.grade+' · '+Math.round(score.idCoverage*100)+'% id coverage';
   el.className='grade-badge '+(DR_GRADE_CLASS[score.grade]||'');
-}
-// The score's "what to fix" list: unnamed controls, off-namespace ids, and duplicate ids.
-function doctorFindings(score){
-  const out=[];
-  if(score.noActionable)out.push('no actionable elements — is the app on the expected screen and loaded?');
-  (score.missingId||[]).forEach(m=>out.push('missing id: '+(m.label||'(no label)')+' ['+(m.traits||[]).join(', ')+']'));
-  (score.offNamespace||[]).forEach(i=>out.push('off-namespace id: '+i));
-  (score.duplicates||[]).forEach(i=>out.push('duplicate id: '+i));
-  return out;
 }
 function wireDoctor(ids,getTarget){
   const btn=$(ids.btn);
@@ -320,95 +311,14 @@ function wireDoctor(ids,getTarget){
   });
 }
 
-// ---- theme picker (BE-0191 unit 3; theme token blocks live in serve.themes.css) ----
-// A <select> of every registered theme (window.__bajutsuThemes, built-in + drop-in), replacing the
-// old two-state toggle. Default follows the OS (or the configured ui.default_theme) and updates
-// live; an explicit pick persists in localStorage until the OS changes. The pre-paint inline script
-// (serve.html.j2) already applied the resolved theme before first paint — here we only seed the
-// widget's shown value from it and wire the change/OS handlers.
-const SYS_MQ=matchMedia('(prefers-color-scheme: light)');
-const THEMES=Array.isArray(window.__bajutsuThemes)?window.__bajutsuThemes:[];
-function themeExists(t){return THEMES.some(x=>x.id===t)}
-function systemTheme(){
-  // The OS scheme maps to whichever registered theme declares that kind first, falling back to the
-  // built-in pair so a registry that dropped one kind still resolves.
-  const want=SYS_MQ.matches?'light':'dark';
-  const hit=THEMES.find(x=>x.kind===want);
-  return hit?hit.id:(SYS_MQ.matches?'daylight':'midnight');
-}
-function currentTheme(){
-  return document.documentElement.getAttribute('data-theme')
-    ||localStorage.getItem('bajutsu-theme')
-    ||window.__bajutsuDefaultTheme
-    ||systemTheme();
-}
-function applyTheme(t,persist){
-  document.documentElement.setAttribute('data-theme',t);
-  try{if(persist)localStorage.setItem('bajutsu-theme',t)}catch(e){}
-  const sel=$('#theme');if(sel&&sel.value!==t&&themeExists(t))sel.value=t;
-}
-// A theme id from a display name: lowercased, non-alnum runs hyphenated, edges trimmed. Mirrors the
-// server's `_slug` so an exported/uploaded theme's id (its `[data-theme]` selector and filename
-// stem) agrees across both sides.
-function slugTheme(name){return (name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
 
-// Keep the `[data-theme="custom"]` block in sync with the local draft's tokens. Scoped to the custom
-// theme (unlike the editor's `:root` live preview), so it only paints when `custom` is the selected
-// theme; tokens the draft omits fall back to the :root/midnight defaults, as the contract promises.
-function applyCustomThemeStyle(draft){
-  let el=$('#theme-custom');
-  if(!el){el=document.createElement('style');el.id='theme-custom';document.head.appendChild(el);}
-  const rules=Object.entries(draft&&draft.tokens||{}).filter(([k,v])=>safeThemeToken(k,v)).map(([k,v])=>`${k}:${v};`).join('');
-  el.textContent=`[data-theme="custom"]{${rules}}`;
+// ---- sidebar: present or absent ----
+// The sidebar lists the parts of the screen on view (Evidence's runs and crawls, Run's three modes).
+// A screen with no parts hides it and gives its column back; there is nothing to collapse.
+const SIDEBAR_GROUPS=new Set(['evidence','run']);
+function sidebarForView(group){
+  document.documentElement.dataset.side=SIDEBAR_GROUPS.has(group)?'1':'0';
 }
-
-// Reflect the local draft as a `custom` entry in the picker: register it in THEMES (so it resolves
-// like any theme), inject its `<style>`, and add/refresh its <option>. With no draft, tear all three
-// down so a cleared draft leaves no dangling entry.
-function surfaceCustomDraft(){
-  const sel=$('#theme');
-  const opt=sel?sel.querySelector('option[value="custom"]'):null;
-  const draft=readCustomDraft();
-  if(!draft){
-    if(opt)opt.remove();
-    const el=$('#theme-custom');if(el)el.remove();
-    const i=THEMES.findIndex(x=>x.id==='custom');if(i>=0)THEMES.splice(i,1);
-    return;
-  }
-  const label=draft.name||'custom',kind=draft.kind==='light'?'light':'dark';
-  const entry=THEMES.find(x=>x.id==='custom');
-  if(entry){entry.name=label;entry.kind=kind;}else{THEMES.push({id:'custom',name:label,kind:kind});}
-  applyCustomThemeStyle(draft);
-  if(!sel)return;
-  // Always route through the optgroup for the current kind; appendChild re-parents an already-attached
-  // <option> (keeping its selected state), so editing the draft's kind moves `custom` under the right
-  // Dark/Light section header rather than stranding it under the old one.
-  const target=sel.querySelector(`optgroup[label="${kind==='light'?'Light':'Dark'}"]`)||sel;
-  if(opt){opt.textContent=label;target.appendChild(opt);}
-  else{
-    const o=document.createElement('option');o.value='custom';o.textContent=label;
-    target.appendChild(o);
-  }
-}
-
-function initTheme(){
-  const sel=$('#theme');
-  // Register any saved local draft before resolving the active theme, so a previously-selected
-  // `custom` pick (persisted in localStorage) both lists in the picker and paints on load.
-  surfaceCustomDraft();
-  applyTheme(currentTheme(),false);
-  // An explicit pick wins and is remembered until the OS scheme changes.
-  sel.addEventListener('change',()=>applyTheme(sel.value,true));
-  // An OS theme change drops any manual override and adopts the new system mode.
-  const onSys=()=>{try{localStorage.removeItem('bajutsu-theme')}catch(e){}applyTheme(systemTheme(),false)};
-  if(SYS_MQ.addEventListener)SYS_MQ.addEventListener('change',onSys);
-  else if(SYS_MQ.addListener)SYS_MQ.addListener(onSys);
-}
-
-// Phone tier (BE-0072): below this width the single-column stack + per-view switcher take over, so
-// the desktop drag-resize / tiling layouts are not applied (they have no touch equivalent and no
-// room). One matchMedia, shared by the layout guards and the switcher wiring.
-const NARROW_MQ=matchMedia('(max-width:640px)');
 
 // ---- per-view switcher (BE-0072): at the phone tier, bring one stacked pane to full width ----
 // Each switcher's buttons carry data-pane; clicking one sets the view's data-pane, which the
@@ -420,7 +330,7 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
     view.dataset.pane=b.dataset.pane;
     sw.querySelectorAll('.vstab').forEach(x=>x.classList.toggle('active',x===b));
     // Fade the pane brought to full width (BE-0191 unit 4); a no-op on desktop, under reduced motion,
-    // or when the theme opts the enter animation out (--motion-view-enter:none → animationend never fires).
+    // or when the token opts the enter animation out (--motion-view-enter:none → animationend never fires).
     if(!prefersReducedMotion()&&!motionOff('--motion-view-enter')){
       view.classList.remove('pane-switching');void view.offsetWidth;view.classList.add('pane-switching');
       // End on the pane's own fade — guard e.target so an unrelated descendant animation (e.g. a
@@ -431,29 +341,9 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
   }));
 });
 
-// ---- themable screen transitions (BE-0191 unit 4) ----
-// JS only applies semantic state classes; the theme's CSS (--motion-* tokens + keyframes) decides
-// what they look like. Everything below is a no-op under prefers-reduced-motion, which is also the
-// determinism lever (unit 5): the Playwright backend runs with reduced_motion=reduce, so in the
-// dogfood every transition is instant and no condition-wait ever races an animation.
-const REDUCED_MOTION=matchMedia('(prefers-reduced-motion: reduce)');
-const prefersReducedMotion=()=>REDUCED_MOTION.matches;
-// Read a --motion-* animation-name token off <html> (where the theme sets it); '' / 'none' means the
-// theme opts that transition out, so it plays instantly.
-const motionOff=tok=>{const v=getComputedStyle(document.documentElement).getPropertyValue(tok).trim();return !v||v==='none';};
-// Restart-and-play an enter animation: toggling the class off, forcing a reflow, then on again lets
-// the same element re-animate on a repeat (a second view switch to the same view). `tok` is the
-// --motion-* enter token for this surface; if the theme sets it to `none`, skip immediately — with
-// animation-name:none no animationend fires, so the class and its listener would otherwise leak.
-function playEnter(el,tok){
-  if(prefersReducedMotion()||motionOff(tok))return;
-  el.classList.remove('is-entering');void el.offsetWidth;el.classList.add('is-entering');
-  const done=e=>{if(e.target!==el)return;el.removeEventListener('animationend',done);el.classList.remove('is-entering');};
-  el.addEventListener('animationend',done);
-}
 // Close a modal with its leave animation, then hide it (and run an optional content-reset once the
-// animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when the
-// theme sets --motion-modal-leave:none (no animationend would fire) — the dogfood path is the former.
+// animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when
+// --motion-modal-leave is none (no animationend would fire) — the dogfood path is the former.
 function closeModal(el,cleanup){
   if(el.hidden){if(cleanup)cleanup();return;}
   // Abort (not just null) the controller so its animationend listener is *removed*. Nulling alone
@@ -496,25 +386,206 @@ function openModal(el){
 }
 
 // ---- top-level Record / Replay / Crawl views ----
+// Whether a config is bound: null until the boot read answers, so entering a view before it does
+// never opens the dialog on a guess.
+let configBound=null;
+const CONFIG_VIEWS=new Set(['record','replay','crawl','authoring','coverage']);
+// The global menu (BE-0555): Evidence, Run, Authoring, Insights, Trash, and Settings. Run groups three
+// modes switched from the sidebar, and Insights lists its sections on the left: a leaf view is one
+// `#view-<name>` pane, and `VIEW_GROUP` names the tab it sits under. Settings is a tab that opens a
+// list-and-detail screen, and so does Admin, the one screen with no tab (see openScreen below).
+const VIEW_GROUP={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'insights',coverage:'insights',metrics:'insights',usage:'insights'};
+const LEAF_VIEWS=['record','replay','evidence','crawl','authoring','stats','flaky','usage','coverage','metrics','trash'];
+// A group whose leaves share one container: Insights' five sections sit in one list-and-detail screen.
+const GROUP_SCREENS=['insights'];
+const SCREENS={settings:'Settings',account:'Account',admin:'Admin'};
+// The full screen on view (settings / admin), or null on a daily view.
+let activeScreen=null;
+// The leaf a group's tab opens on, remembered so leaving and returning lands where the user was.
+const groupLeaf={run:'replay',insights:'stats'};
+// The leaf view on screen: the active top tab, resolved through its group's remembered leaf.
+function currentView(){const v=document.querySelector('.toptab.active')?.dataset.view;return groupLeaf[v]||v;}
 function showView(name){
-  document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
-  $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-evidence').hidden=name!=='evidence';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';
+  if(groupLeaf[name]){
+    // A remembered leaf whose entry is hidden (Comparison after the config drops to one target)
+    // falls back to the group's first visible entry, read off its switch so a new group needs no edit.
+    const bar=document.querySelector('[data-group="'+name+'"]');
+    const sub=bar&&bar.querySelector('[data-view="'+groupLeaf[name]+'"]');
+    name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('[data-view]:not([hidden])')?.dataset.view)||groupLeaf[name];
+  }
+  const group=VIEW_GROUP[name]||name;
+  const prevGroup=document.querySelector('.toptab.active')?.dataset.view;
+  if(VIEW_GROUP[name])groupLeaf[group]=name;
+  // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
+  closeSheet(true);
+  const leavingScreen=activeScreen&&!SCREENS[name];
+  if(!SCREENS[name])activeScreen=null;
+  sidebarForView(group);
+  // Leaving Settings or Admin by a tab unwinds the entries the screen pushed, so Back returns to the
+  // view the user came from; the address it lands on is then dropped, so a reload opens the view on view.
+  if(leavingScreen)unwindScreen();
+  document.querySelectorAll('[data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
+  document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',(t.dataset.view||t.dataset.screen)===group));
+  document.querySelectorAll('.subtabs').forEach(b=>{b.hidden=b.dataset.group!==group});
+  document.querySelectorAll('.subtab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
+  document.querySelectorAll('[data-group="insights"] [data-view]').forEach(t=>markSelected(t,t.dataset.view===name));
+  LEAF_VIEWS.forEach(v=>{$('#view-'+v).hidden=v!==name});
+  [...GROUP_SCREENS,...Object.keys(SCREENS)].forEach(g=>{$('#view-'+g).hidden=g!==group});
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
-  // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
-  const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
-  if(name==='replay')loadHistory();
-  syncShareAddress(name);
-  if(name==='evidence')loadEvidence();
-  if(name==='author')authorInit();
-  if(name==='stats')loadStats();
-  if(name==='flaky')loadFlaky();
-  if(name==='usage')loadUsage();
-  if(name==='coverage')coverageInit();
-  if(name==='metrics')loadMetrics();
-  if(name==='orgs')loadOrgs();  // re-fetch so the page reflects an org another admin just changed
-  if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
+  // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
+  // A section switch inside Insights animates only the section, so the list beside it stays still.
+  // Opening Insights from another tab appears at once; switching sections inside it still animates.
+  const shown=$('#view-'+name);if(shown&&!(group==='insights'&&prevGroup!=='insights'))playEnter(shown,'--motion-view-enter');
+  hook('syncShareAddress')(name);
+  if(!SCREENS[name])syncViewAddress(name);
+  if(name==='evidence')hook('loadEvidence')();
+  // The boot opens on the library without asking for a config (BE-0554), so a view that runs or
+  // edits scenarios asks for one when it is entered with none bound.
+  if(configBound===false&&CONFIG_VIEWS.has(name))openFs();
+  if(name==='authoring')hook('authorInit')();
+  if(name==='stats')hook('loadStats')();
+  if(name==='flaky')hook('loadFlaky')();
+  if(name==='usage')hook('loadUsage')();
+  if(name==='coverage')hook('coverageInit')();
+  if(name==='metrics')hook('loadMetrics')();
+  if(name==='trash')hook('loadTrash')();  // BE-0239: list soft-deleted runs on entry
 }
-document.querySelectorAll('.toptab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+// Every daily view keeps its selection in the address: the tab, a Run mode or Insights section, the
+// Authoring mode, and Evidence's list (that last one in serve.evidence.mjs, which also carries a run's
+// share link). Written in place, so choosing a tab adds no history entry; Settings and Admin push
+// their own entries (openScreen). `name` defaults to the leaf on screen.
+export function syncViewAddress(name=currentView()){
+  if(activeScreen||name==='evidence')return;
+  const mode=document.querySelector('.modetab.active')?.dataset.mode;
+  const q=viewQuery(name,{mode});
+  if(q)history.replaceState(history.state,'',location.pathname+q);
+}
+// The Authoring mode switch lives in serve.author.mjs, whose setMode calls this once the mode has
+// actually changed (a click, the boot default, or the Capture-unavailable fallback).
+
+// ---- list and detail: the Insights, Settings, and Admin screens ----
+// One entry is selected at a time; aria-selected and the roving tabindex follow it, so the list reads
+// as one vertical tab list to a screen reader and the keyboard.
+function markSelected(item,on){
+  item.classList.toggle('is-selected',on);
+  item.setAttribute('aria-selected',on?'true':'false');
+  item.tabIndex=on?0:-1;
+}
+// Wire a list: a click (or Enter/Space, native to <button>) chooses the entry, and the arrow keys move
+// between the visible ones. `choose(item)` does the screen's own work for the chosen entry.
+function wireList(list,choose){
+  const visible=()=>[...list.querySelectorAll('.bj-md-item')].filter(i=>!i.hidden);
+  let viaKey=false;  // an arrow move chooses without opening the detail pane, so the list stays in view
+  list.querySelectorAll('.bj-md-item').forEach(i=>i.addEventListener('click',()=>{
+    choose(i,{keyboard:viaKey});
+    if(!viaKey)list.closest('.bj-md').classList.add('is-detail');  // below phone width, show the chosen entry
+  }));
+  list.addEventListener('keydown',e=>{
+    const step={ArrowDown:1,ArrowUp:-1}[e.key];
+    if(!step&&e.key!=='Home'&&e.key!=='End')return;
+    const items=visible();if(!items.length)return;
+    const at=items.indexOf(document.activeElement);
+    const next=e.key==='Home'?items[0]:e.key==='End'?items[items.length-1]:items[(at+step+items.length)%items.length];
+    e.preventDefault();next.focus();viaKey=true;next.click();viaKey=false;
+  });
+  // Below phone width the list and the entry stack; the entry's own Back returns to the list.
+  list.closest('.bj-md').querySelector('.bj-md-back')?.addEventListener('click',e=>{
+    const md=e.target.closest('.bj-md');md.classList.remove('is-detail');
+    md.querySelector('.bj-md-item.is-selected')?.focus();
+  });
+}
+wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
+
+// ---- Settings and Admin: full screens with an address ----
+// Each section change goes through the browser's history, so the browser's Back steps back through the
+// entries and then out to the view the user came from. history.state.bjScreen counts the entries this
+// page pushed since entering, so choosing a tab of the global menu can pop them all in one step.
+let screenPrev='evidence';      // the daily view the browser's Back returns to
+let screenUnwinding=false;      // history.go is async: its popstate must not reopen the screen
+let screenWanted=null;          // a section asked for but hidden for now (Orgs before its probe answers)
+const screenSection={};         // the entry each screen last showed, so its tab reopens there rather than on the default
+const screenDepth=()=>(history.state&&history.state.bjScreen)||0;
+function screenItems(screen){return [...$('#view-'+screen).querySelectorAll(':scope>.bj-md-list>.bj-md-item')]}
+// Select `section` on `screen`, or the first visible entry when it is absent or hidden. Returns the
+// section actually shown, which is what the address then names.
+function selectSection(screen,section){
+  const items=screenItems(screen);
+  const wanted=items.find(i=>i.dataset.section===section);
+  const item=wanted&&!wanted.hidden?wanted:items.find(i=>!i.hidden);
+  screenWanted=wanted&&wanted.hidden?section:null;
+  const chosen=item.dataset.section;
+  screenSection[screen]=chosen;
+  items.forEach(i=>markSelected(i,i===item));
+  closeSheet(true);
+  $('#view-'+screen).querySelectorAll(':scope>.bj-md-detail>[data-section-panel]').forEach(p=>{p.hidden=p.dataset.sectionPanel!==chosen});
+  // The note that settings live in server memory belongs to the entries that hold such values.
+  const memnote=$('#setmemnote');if(memnote)memnote.hidden=!(screen==='settings'&&(chosen==='ai'||chosen==='secrets'));
+  if(chosen==='config'&&screen==='settings')enterConfigSection();
+  if(chosen==='design')hook('loadDesign')();  // BE-0553: the token reference, painted from the live contract
+  if(chosen==='orgs')hook('loadOrgs')();      // re-fetch so the page reflects an org another admin just changed
+  if(chosen==='workers')hook('loadWorkers')(); // fetched on open, never polled (BE-0558)
+  return chosen;
+}
+// What each screen reads when it opens: the server values it shows can change under it between visits.
+function enterScreen(screen){
+  if(screen==='settings')hook('enterSettings')();
+  if(screen==='admin')hook('loadServerInfo')();
+  if(screen==='account')hook('loadAccount')();
+}
+// Open `screen` on `section`. `push` adds a history entry (a click); without it the current entry is
+// rewritten (an address opened directly, or the browser's own Back/Forward landing here).
+function openScreen(screen,section,{push=true,detail=false}={}){
+  if(!activeScreen){const v=currentView();if(v)screenPrev=v;}
+  const entering=activeScreen!==screen;
+  if(entering){activeScreen=screen;showView(screen);enterScreen(screen);}
+  const chosen=selectSection(screen,section);
+  // Arriving with a section named (an address, the AI gate's shortcut) shows that entry at once below
+  // phone width; arriving from the header button shows the list first.
+  $('#view-'+screen).classList.toggle('is-detail',detail);
+  const addr=location.pathname+screenQuery(screen,chosen);
+  if(push)history.pushState({bjScreen:screenDepth()+1,bjDetail:detail},'',addr);
+  else history.replaceState({bjScreen:screenDepth(),bjDetail:detail},'',addr);
+}
+// Pop every entry the screen pushed. The entry it lands on can still carry the screen's address (an
+// address opened directly), so the next popstate drops that address instead of reopening the screen.
+function unwindScreen(){
+  const d=screenDepth();
+  if(d>0){screenUnwinding=true;history.go(-d);}
+  else history.replaceState(null,'',location.pathname);
+}
+function leaveScreen(){
+  const back=screenPrev;
+  activeScreen=null;screenWanted=null;
+  showView(back);
+}
+window.addEventListener('popstate',()=>{
+  // Drop the address the pop lands on, then re-sync it for the view now shown: showView's own sync ran
+  // on the entry this pop discards.
+  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)hook('syncShareAddress')('evidence');else syncViewAddress();return}
+  const s=parseScreenQuery(location.search);
+  const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
+  if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
+  if(activeScreen)leaveScreen();
+});
+document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{
+  if(activeScreen===b.dataset.screen)return;
+  openScreen(b.dataset.screen,screenSection[b.dataset.screen]||null);
+}));
+['settings','account','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
+  if(i.classList.contains('is-selected'))return;
+  const md=$('#view-'+screen);
+  // A click opens the detail pane below phone width; an arrow move rewrites the entry in place.
+  if(keyboard)openScreen(screen,i.dataset.section,{push:false,detail:md.classList.contains('is-detail')});
+  else openScreen(screen,i.dataset.section,{detail:true});
+}));
+// Called once a role-gated entry may have appeared (the Orgs probe answered): a section the address
+// asked for but that was hidden at the time opens now, without a new history entry.
+function screenSectionsChanged(){
+  if(!activeScreen||!screenWanted)return;
+  const item=screenItems(activeScreen).find(i=>i.dataset.section===screenWanted);
+  if(item&&!item.hidden)openScreen(activeScreen,screenWanted,{push:false,detail:true});
+}
 
 // ---- config: bound at startup or opened from the UI's file browser ----
 // Whether the file-browser source is offered — a hosted deployment omits `fs` from configSources
@@ -523,6 +594,9 @@ export let fsSourceEnabled=true;
 // The org this session acts as and those it may switch to, which a share URL names (BE-0544). Null
 // on a deployment that names no identity, where a URL carries no org.
 export let activeOrg=null;
+// Whether this caller may triage and approve (BE-0554), from the boot read. The server checks both
+// routes itself; this only decides whether the evidence library offers its review mode.
+export let canEdit=false;
 export let orgChoices=[];
 // Put a run's, scenario's, or step's URL on the clipboard (BE-0544). The clipboard exists only in a
 // secure context, so a plain-HTTP deployment gets the URL in a field to copy by hand.
@@ -533,8 +607,8 @@ async function copyShareLink(btn,spot){
   btn.classList.add('copied');
   setTimeout(()=>btn.classList.remove('copied'),1500);
 }
-// `skipOpenFs` is set for a page that opened on the Evidence tab: reading past runs needs no config
-// (BE-0545), so the Open config dialog would only be in the way.
+// `skipOpenFs` is set by the boot, which opens on the evidence library: reading past runs needs no
+// config (BE-0545, BE-0554), so the Open config dialog waits until a view that needs one is entered.
 async function loadConfig({skipOpenFs=false}={}){
   const c=await getJSON('/api/config',{hasConfig:false});
   if(typeof c.retentionDays==='number')retentionDays=c.retentionDays;  // BE-0239: trash window for the delete confirms
@@ -545,6 +619,10 @@ async function loadConfig({skipOpenFs=false}={}){
   fsSourceEnabled=!c.configSources||c.configSources.includes('fs');
   $('#fssrc').hidden=!fsSourceEnabled;
   setCfgName(c.hasConfig?c.config:'no config bound — open one →',c.hasConfig);
+  configBound=!!c.hasConfig;
+  canEdit=c.canEdit===true;
+  // The library opens before its first poll, so an editor's Review toggle appears from this read.
+  hook('syncReviewAccess')();
   setOrgBadge(c.actor,c.org,c.orgs);
   activeOrg=c.actor&&c.org?c.org:null;
   orgChoices=Array.isArray(c.orgs)?c.orgs:[];
@@ -552,12 +630,14 @@ async function loadConfig({skipOpenFs=false}={}){
   // The bind modal says what a bind reaches only where the org actually remembers one: no org store
   // means nothing is inherited, and a member who may not administer orgs may not bind either.
   const note=$('#inheritnote');if(note)note.hidden=!(c.actor&&c.org&&capabilities.orgs&&capabilities.orgs.available);
-  // Both capability consumers run from here, not from the entry module's boot, so each reads a
+  // Every capability consumer runs from here, not from the entry module's boot, so each reads a
   // block that has arrived (#1721). The Author tab may already have initialised — it re-applies on
   // its own lazy init too, so whichever of the two happens first, the other still lands.
-  applyCaptureCapability();
-  loadOrgs();
-  if(c.hasConfig){await loadShared()}else if(!skipOpenFs){openFs()}
+  hook('applyCaptureCapability')();
+  hook('loadOrgs')();
+  hook('applyWorkersCapability')();
+  if(c.hasConfig){await loadShared();}
+  else if(!skipOpenFs||CONFIG_VIEWS.has(currentView()))openFs();
 }
 // Show which org this session acts as, next to the config it acts on (BE-0375). Both come from the
 // same boot read; the badge stays hidden unless the server named an identity, so a local or
@@ -609,7 +689,7 @@ async function switchOrg(slug){
   location.reload();
 }
 // Set the nav's config-name label and reveal the "View" button only when a config is actually bound.
-function setCfgName(text,hasConfig){$('#cfgname').textContent=text;$('#viewcfg').hidden=!hasConfig}
+function setCfgName(text,hasConfig){if(hasConfig)configBound=true;$('#cfgname').textContent=text;$('#viewcfg').hidden=!hasConfig}
 // Running-tool identity badge (BE-0272): "which build of bajutsu am I looking at". Version is
 // always shown once the endpoint answers; commit/branch/dirty are appended only when serve runs
 // from a Git checkout AND the caller may see them — the checkout read is admin-gated, and getJSON's
@@ -646,17 +726,29 @@ async function browseFs(dir){
   $('#fslist').querySelectorAll('li[data-dir]').forEach(li=>li.addEventListener('click',()=>browseFs(li.dataset.dir)));
   $('#fslist').querySelectorAll('li[data-file]').forEach(li=>li.addEventListener('click',()=>chooseConfig(li.dataset.file)));
 }
-function openFs(){openModal($('#fsmodal'));$('#gitcred').value='';loadGitCred();if(fsSourceEnabled)browseFs('');seedComposeFromCurrent()}
-function closeFs(){closeModal($('#fsmodal'))}
-$('#opencfg').addEventListener('click',openFs);
-$('#fsclose').addEventListener('click',closeFs);
-$('#fsmodal').addEventListener('click',e=>{if(e.target===$('#fsmodal'))closeFs()});
+// Binding a config happens on Settings > Config, where the sources sit inline. A view that needs a
+// config and finds none sends the user there; once one binds, that user returns to the view they
+// came from. Someone who navigated to Config themselves stays on it and sees the bound name.
+let configGate=false,gatedFrom=null;
+function openFs(){
+  if(activeScreen==='settings'&&$('#view-settings [data-section="config"]').classList.contains('is-selected'))return;
+  // Leaving the gate lands back on the view that raised it, so re-gating would trap the user (and push
+  // another history entry on every Back): the gate fires once per view until a config actually binds.
+  const from=currentView();
+  if(gatedFrom===from)return;
+  gatedFrom=from;configGate=true;openScreen('settings','config',{detail:true});
+}
+function closeFs(){if(configGate){configGate=false;if(activeScreen)leaveScreen();}}
+// What the Config section reads each time it opens: the credential state, the file browser, and the
+// artifact zones seeded from the bound composition.
+function enterConfigSection(){$('#gitcred').value='';loadGitCred();hook('seedComposeFromCurrent')()}
+$('#fsopen').addEventListener('click',()=>{openSheet('fsbrowse','Browse the server');browseFs('')});
 
 
 // ---- Run-history label filter (BE-0404 unit 4) ----
 // A `serve` process binds one config at a time, so restarting it against a second config used to
 // leave both configs' runs interleaved in one history. Every run now records the config it ran, and
-// the Replay history, Stats, and Flaky all read one label's runs — by default the bound config's.
+// the evidence library, Stats, and Flaky all read one label's runs — by default the bound config's.
 // The switcher names the partitions the history actually holds plus an "all labels" entry, and stays
 // hidden while there is only one, so a single-config serve sees no control it has no use for.
 export const ALL_LABELS='*';
@@ -718,8 +810,81 @@ async function saveGitCred(){
 }
 $('#gitcredsave').addEventListener('click',saveGitCred);
 
+// ---- detail sheet: a panel from the right edge, laid over the content ----
+// One sheet serves every detail view; `name` picks which `data-sheet-panel` it shows. It is laid over
+// the content inside `.bj-sheet-host` (absolute, fixed only at the phone tier), so what is beneath keeps
+// its width, and it closes by its button, Esc, or any change of screen or section.
+function openSheet(name,title){
+  const sh=$('#sheet');
+  // The one host moves to the screen that opens it, so every list-and-detail screen shares the sheet.
+  const screen=activeScreen&&$('#view-'+activeScreen);
+  if(screen&&$('#sheet-host').parentElement!==screen)screen.append($('#sheet-host'));
+  sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
+  $('#sheet-title').textContent=title;
+  sh.classList.remove('is-leaving');
+  sh.dataset.panel=name;
+  document.documentElement.style.setProperty('--sheet-max',sheetMax()+'px');
+  sh.hidden=false;
+  playEnter(sh,'--motion-view-enter');
+}
+// Closing slides the sheet back out before it is hidden. A reduced-motion setting, a token that turns
+// the animation off, or `immediate` (the screen around it is about to be hidden, so no animationend
+// would fire) hides it at once; a reopen mid-close wins.
+function closeSheet(immediate){
+  const sh=$('#sheet');
+  if(sh.hidden||sh.classList.contains('is-leaving'))return;
+  const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;};
+  if(immediate||prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
+  sh.classList.remove('is-entering');
+  sh.classList.add('is-leaving');
+  sh.addEventListener('animationend',e=>{if(e.target===sh&&sh.classList.contains('is-leaving'))finish()},{once:true});
+}
+$('#sheet-close').addEventListener('click',()=>closeSheet());
+// The sheet's width is the user's to set: drag its left edge, or focus it and use the arrow keys (Home
+// resets). The width is kept in the browser, so the next sheet opens as wide as the last was left.
+const SHEET_W_KEY='bajutsu-sheet-w',SHEET_MIN=320,SHEET_DEFAULT=560;
+// The sheet belongs to the content, so its host is the content pane's own grid cell: the global menu and
+// the left list are outside it. The sheet never grows past the host.
+const sheetBox=()=>{const r=$('#sheet-host').getBoundingClientRect();return {left:r.left,right:r.right}};
+const sheetMax=()=>Math.floor((sheetBox().right-sheetBox().left)*.96);
+function setSheetWidth(px,save=true){
+  const w=Math.max(SHEET_MIN,Math.min(Math.max(SHEET_MIN,sheetMax()),Math.round(px)));
+  document.documentElement.style.setProperty('--sheet-w',w+'px');
+  if(save)try{localStorage.setItem(SHEET_W_KEY,String(w))}catch(e){}
+  return w;
+}
+try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.style.setProperty('--sheet-w',w+'px');}catch(e){}
+(function(){
+  const grip=$('#sheet-resize');
+  // Pointer events with capture: the drag keeps following the pointer past the window edge or over
+  // other content, and a touch screen drags it too.
+  grip.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();try{grip.setPointerCapture(e.pointerId)}catch{}
+    grip.classList.add('dragging');document.body.style.userSelect='none';document.body.style.cursor='col-resize';
+  });
+  grip.addEventListener('pointermove',e=>{if(grip.hasPointerCapture(e.pointerId))setSheetWidth(sheetBox().right-e.clientX,false)});
+  const end=e=>{
+    if(!grip.hasPointerCapture(e.pointerId))return;
+    grip.releasePointerCapture(e.pointerId);
+    grip.classList.remove('dragging');document.body.style.userSelect='';document.body.style.cursor='';
+    setSheetWidth(sheetBox().right-e.clientX);
+  };
+  grip.addEventListener('pointerup',end);
+  grip.addEventListener('pointercancel',end);
+  grip.addEventListener('dblclick',()=>setSheetWidth(SHEET_DEFAULT));
+  grip.addEventListener('keydown',e=>{
+    const cur=$('#sheet').getBoundingClientRect().width;
+    if(e.key==='ArrowLeft')setSheetWidth(cur+24);
+    else if(e.key==='ArrowRight')setSheetWidth(cur-24);
+    else if(e.key==='Home')setSheetWidth(SHEET_DEFAULT);
+    else return;
+    e.preventDefault();
+  });
+})();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();});
+
 // ---- view the loaded config: a structured key/value tree (or the raw YAML) + its Git origin ----
-function closeCfgView(){closeModal($('#cfgviewmodal'))}
 // Toggle between the collapsible structured tree and the raw YAML text.
 function cfgViewMode(raw){
   $('#cfgviewtree').hidden=raw;$('#cfgviewbody').hidden=!raw;
@@ -727,9 +892,6 @@ function cfgViewMode(raw){
   $('#cfgview-structured').classList.toggle('active',!raw);
 }
 // Is `v` a container (object or array) that gets a collapsible node, vs a scalar leaf?
-function cfgIsContainer(v){return v!==null&&typeof v==='object'}
-function cfgScalar(v){return v===null?'null':(typeof v==='string'?v:String(v))}
-function cfgScalarClass(v){return v===null?'nul':(typeof v==='boolean'?'bool':(typeof v==='number'?'num':'str'))}
 // Build one node: a scalar row, or a <details> whose summary is the key and body its children. The
 // first two levels open by default so `defaults`/`targets` are visible without a click; deeper nests
 // stay collapsed. `key` is null for a scalar array item (shown as a bare value).
@@ -758,7 +920,7 @@ async function openCfgView(){
   const d=await getJSON('/api/config/content',{error:'request failed'});
   const prov=$('#cfgprov'),tree=$('#cfgviewtree');
   tree.textContent='';
-  if(d.error){prov.hidden=true;$('#cfgviewpath').textContent='';$('#cfgviewbody').textContent=d.error;$('#cfgview-structured').disabled=true;cfgViewMode(true);openModal($('#cfgviewmodal'));return;}
+  if(d.error){prov.hidden=true;$('#cfgviewpath').textContent='';$('#cfgviewbody').textContent=d.error;$('#cfgview-structured').disabled=true;cfgViewMode(true);openSheet('cfgview','Loaded config');return;}
   const p=d.provenance;
   if(p){
     // A Git source: show which commit was materialized (ref → resolved sha), not the opaque cache path.
@@ -772,190 +934,14 @@ async function openCfgView(){
   if(hasTree)tree.appendChild(cfgNode(null,d.parsed,0));
   $('#cfgview-structured').disabled=!hasTree;
   cfgViewMode(!hasTree);
-  openModal($('#cfgviewmodal'));
+  openSheet('cfgview','Loaded config');
 }
-$('#viewcfg').addEventListener('click',openCfgView);
-$('#cfgviewclose').addEventListener('click',closeCfgView);
+$('#viewcfg').addEventListener('click',()=>openCfgView());
 $('#cfgview-structured').addEventListener('click',()=>cfgViewMode(false));
 $('#cfgview-raw').addEventListener('click',()=>cfgViewMode(true));
-$('#cfgviewmodal').addEventListener('click',e=>{if(e.target===$('#cfgviewmodal'))closeCfgView()});
 
-// ---- Claude API key: write-once — shown masked only, never revealed (BE-0136) ----
-let keyState={set:false,masked:''};
-function setSettingsStatus(t,c){const st=$('#setstatus');st.textContent=t;st.className='keystatus '+(c||'')}
-function renderKey(){
-  const cur=$('#keycur'),inp=$('#apikey');
-  if(keyState.set){
-    cur.innerHTML='Current key: <code>'+esc(keyState.masked)+'</code>';
-    inp.placeholder='Enter a new key to replace it';
-  }else{cur.textContent='No key set yet.';inp.placeholder='sk-ant-…'}
-}
-async function loadKey(){
-  const d=await getJSON('/api/apikey',{set:false});
-  keyState={set:!!d.set,masked:d.masked||''};
-  renderKey();
-}
-async function postKey(value){
-  const r=await fetch('/api/apikey',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-  return r.json();
-}
-async function clearKey(){
-  if(!keyState.set){setSettingsStatus('no key to clear','ng');return}
-  setSettingsStatus('clearing…','');
-  let d;try{d=await postKey('')}catch(e){d={error:'request failed'}}
-  if(d.error){setSettingsStatus(d.error,'ng');return}
-  $('#apikey').value='';keyState={set:false,masked:''};renderKey();
-  setSettingsStatus('cleared','ok');
-}
-$('#keyclear').addEventListener('click',clearKey);
 
-// ---- Scenario secrets (BE-0274): the ${secrets.X} names the bound config declares, each a
-// write-once masked field — the same non-disclosure shape as the API key, looped over the declared
-// list. Set/cleared through POST /api/secrets (admin); the section hides entirely when none.
-function renderScnSecret(row,d){
-  const cur=row.querySelector('.scnsecret-cur'),inp=row.querySelector('input');
-  if(d.set){cur.innerHTML='Current: <code>'+esc(d.masked||'')+'</code>';inp.placeholder='Enter a new value to replace it'}
-  else{cur.textContent='Not set yet.';inp.placeholder='value'}
-}
-async function postScnSecret(name,value,row,err,inp){
-  err.textContent='';err.className='keystatus';
-  const d=await postJSON('/api/secrets',{name,value},{error:'request failed'});
-  if(d.error){err.textContent=d.error;err.className='keystatus ng';return;}
-  inp.value='';renderScnSecret(row,{set:!!d.set,masked:d.masked||''});
-  err.textContent=d.set?'saved':'cleared';err.className='keystatus ok';
-}
-// Fetch the declared list and (re)render one field per name. Called on config change and when the
-// Settings modal opens, so switching to a config with a different `secrets:` refreshes the panel.
-// Row markup follows the innerHTML+esc pattern of renderKey/renderGitCred; only the two nodes that
-// take listeners are grabbed afterward. `d.name` is escaped, like every other masked-field render.
-async function loadScenarioSecrets(){
-  const sec=$('#scnsecretsection'),host=$('#scnsecrets-list');if(!sec||!host)return;
-  const list=await getJSON('/api/secrets',[]);
-  const items=Array.isArray(list)?list:[];
-  host.textContent='';
-  // On its own Settings tab the section stays visible; an empty-state line stands in when the bound
-  // config declares no secrets, so the Secrets tab teaches the feature instead of showing a blank body.
-  const empty=$('#scnsecrets-empty');if(empty)empty.hidden=items.length!==0;
-  for(const d of items){
-    const row=document.createElement('div');row.className='scnsecret';
-    row.innerHTML='<label class="keylabel">'+esc(d.name)+'</label>'
-      +'<div class="keycur scnsecret-cur"></div>'
-      +'<div class="keyrow"><input type="password" class="keyinput" autocomplete="off" spellcheck="false" data-testid="settings.scnsecret-input"></div>'
-      +'<div class="keyactions"><button class="cfgbtn scnsecret-save" data-testid="settings.scnsecret-save">Save</button>'
-      +'<button class="keyclear scnsecret-clear" data-testid="settings.scnsecret-clear">Clear</button>'
-      +'<span class="keystatus scnsecret-err"></span></div>';
-    host.appendChild(row);renderScnSecret(row,d);
-    const inp=row.querySelector('input'),err=row.querySelector('.scnsecret-err');
-    row.querySelector('.scnsecret-save').addEventListener('click',()=>postScnSecret(d.name,inp.value,row,err,inp));
-    row.querySelector('.scnsecret-clear').addEventListener('click',()=>postScnSecret(d.name,'',row,err,inp));
-  }
-}
 
-// ---- Claude Code OAuth token (BE-0215): the claude-code provider's headless credential. Same
-// write-once shape as the API key — masked only, never revealed — held under CLAUDE_CODE_OAUTH_TOKEN.
-let ccTokState={set:false,masked:''};
-function renderCcTok(){
-  const cur=$('#cctokcur'),inp=$('#cctoken');if(!cur||!inp)return;
-  if(ccTokState.set){
-    cur.innerHTML='Current token: <code>'+esc(ccTokState.masked)+'</code>';
-    inp.placeholder='Enter a new token to replace it';
-  }else{cur.textContent='No token set yet.';inp.placeholder='sk-ant-oat01-…'}
-}
-async function loadCcTok(){
-  const d=await getJSON('/api/claudecodetoken',{set:false});
-  ccTokState={set:!!d.set,masked:d.masked||''};
-  renderCcTok();
-}
-async function postCcTok(value){
-  const r=await fetch('/api/claudecodetoken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-  return r.json();
-}
-async function clearCcTok(){
-  if(!ccTokState.set){setSettingsStatus('no token to clear','ng');return}
-  setSettingsStatus('clearing…','');
-  let d;try{d=await postCcTok('')}catch(e){d={error:'request failed'}}
-  if(d.error){setSettingsStatus(d.error,'ng');return}
-  $('#cctoken').value='';ccTokState={set:false,masked:''};renderCcTok();
-  setSettingsStatus('cleared','ok');
-}
-$('#cctokclear').addEventListener('click',clearCcTok);
-
-// ---- AI provider: Anthropic API (Claude API key), Amazon Bedrock (AWS creds), Anthropic CLI (ant, OAuth), or Claude Code CLI (claude, subscription) ----
-// Each provider's remembered model/effort/region, keyed by provider name (BE-0183); loadProv fills
-// it from /api/provider's `providers` map so a dropdown change swaps to that provider's own values
-// instead of leaving the previous provider's sitting in what looks like a shared textbox.
-let provState={};
-// Show only the selected provider's own config block — nothing until one is explicitly picked — and
-// swap the model/effort/region fields to the selected provider's remembered values (BE-0183).
-function renderProv(){
-  const v=$('#provider').value;
-  $('#apikeysection').hidden=v!=='api-key';        // the Claude API key is the api-key provider's config
-  $('#bedrockfields').hidden=v!=='bedrock';        // region + model id
-  $('#antfields').hidden=v!=='ant';                // ant CLI prerequisites (OAuth sign-in button)
-  $('#claudecodefields').hidden=v!=='claude-code'; // claude CLI prerequisites (subscription sign-in note)
-  const s=provState[v]||{};
-  if(v==='bedrock'){$('#bedrock-region').value=s.region||'';$('#bedrock-model').value=s.model||'';}
-  else{$('#ai-model').value=s.model||'';}          // the non-Bedrock providers share the general model field
-  $('#ai-effort').value=s.effort||'';
-  if(v==='ant')refreshAntLogin();                  // reflect the CLI's current sign-in state on the button
-}
-// ---- ant CLI SSO sign-in (BE-0175): start `ant auth login` from the Web UI instead of a terminal.
-// Local serve only (the server refuses it when hosted). The button state comes from /api/provider —
-// the same reachability the record/crawl gate reads — so "Signed in ✓" and the gate never disagree.
-function setAntStatus(t,c){const st=$('#ant-login-status');if(st){st.textContent=t;st.className='keystatus '+(c||'')}}
-async function refreshAntLogin(){
-  const btn=$('#ant-login');if(!btn)return;
-  const d=await getJSON('/api/provider',{});
-  // claudeGap is provider-specific only once `ant` is the active provider; before Save we can't tell
-  // "signed in" apart, so the button stays actionable and the login endpoint reports a missing CLI.
-  const signedIn=d.provider==='ant'&&d.claudeAvailable===true;
-  btn.hidden=false;btn.disabled=signedIn;
-  btn.textContent=signedIn?'Signed in ✓':'Sign in with SSO';
-  setAntStatus(signedIn?'signed in':'', signedIn?'ok':'');
-}
-// Each click bumps the generation; a poll loop bails the moment a newer click supersedes it, so a
-// stale attempt (the operator abandoned the browser flow and clicked again) can't clobber the UI or
-// leave two loops running. The button stays clickable throughout — clicking while a sign-in is still
-// waiting restarts it (the server terminates the stuck CLI and spawns a fresh one).
-let antLoginGen=0;
-async function antLogin(){
-  const myGen=++antLoginGen;
-  const btn=$('#ant-login');
-  setAntStatus('starting sign-in…','');
-  const d=await postJSON('/api/ant/login',{},{error:'request failed'});
-  if(myGen!==antLoginGen)return;                    // a newer click already took over
-  if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return}  // restore button, then show why
-  if(btn)btn.textContent='Retry sign-in';           // keep it enabled so a stuck flow can be restarted
-  setAntStatus('complete the sign-in in your browser…','');
-  for(let i=0;i<200;i++){                            // ~5 min ceiling (matches the CLI's callback timeout)
-    await new Promise(r=>setTimeout(r,1500));
-    if(myGen!==antLoginGen)return;                   // superseded — stop polling, let the newer loop drive
-    const s=await getJSON('/api/ant/login',{state:'error',detail:'status check failed'});
-    if(s.state==='running')continue;
-    if(s.state==='ok'){
-      // Align the server's active provider to `ant` so the record/crawl gate reflects the new
-      // credential, then re-read availability and the button (which restores its label).
-      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch(e){}
-      if($('#provider').value==='ant')setSettingsStatus('signed in — provider set to ant','ok');
-      refreshAiAvailability();refreshAntLogin();
-    }else{
-      await refreshAntLogin();                       // restore the button, then surface why it failed
-      setAntStatus(s.detail||'sign-in did not complete','ng');
-    }
-    return;
-  }
-  await refreshAntLogin();
-  setAntStatus('sign-in timed out — try again','ng');
-}
-async function loadProv(){
-  // Explicit selection: don't pre-select a provider from the server's (env-derived) default —
-  // the user must consciously pick one, so the #provider placeholder stays until they do. The
-  // per-provider map is cached so renderProv can pre-fill each provider's own values on pick (BE-0183).
-  const d=await getJSON('/api/provider',{});
-  provState=d.providers||{};
-  $('#ai-language').value=d.language||'auto';  // AI output language (BE-0188); blank env = auto
-  renderProv();
-}
 // ---- Claude reachability (BE-0101): the record/crawl surfaces degrade gracefully when Claude
 // can't be reached — the tabs read disabled and each view shows an inline explanation naming what
 // is missing with a pointer to Settings, instead of only failing on click. Flips live as soon as a
@@ -966,138 +952,18 @@ async function refreshAiAvailability(){
   const ok=d.claudeAvailable!==false, hint=d.claudeHint||'set an API key, configure Bedrock, or sign in with `ant auth login`.';
   aiAvailable=ok;  // the triage panel's opt-in Claude toggle reads this (BE-0147)
   const ta=$('#triage-ai');if(ta)ta.disabled=!ok;  // reflect live if a triage panel is open
-  document.querySelectorAll('.toptab[data-view="record"],.toptab[data-view="crawl"]').forEach(t=>t.classList.toggle('disabled',!ok));
+  document.querySelectorAll('.subtab[data-view="record"],.subtab[data-view="crawl"]').forEach(t=>t.classList.toggle('disabled',!ok));
   [['#rec-aigate','#rec-go'],['#crawl-aigate','#crawl-go']].forEach(([gate,btn])=>{
     const g=$(gate);
     if(g){g.hidden=ok;if(!ok)g.innerHTML='<b>This needs Claude.</b> '+esc(hint)+' <button class="link" type="button" data-open-settings>Open Settings</button>';}
     const b=$(btn);if(b)b.disabled=!ok||!!b.dataset.legBlocked;
   });
 }
-// One delegated listener: the gate banner's "Open Settings" button is re-created on every refresh.
-document.addEventListener('click',e=>{if(e.target.closest('[data-open-settings]'))openSettings();});
-// ---- Settings: one Save persists the provider; the API key saves on every path but Bedrock ----
-async function saveSettings(){
-  const provider=$('#provider').value,body={provider};
-  if(!provider){setSettingsStatus('select an AI provider','ng');return}  // explicit choice required
-  // The reasoning effort applies to any provider that supports it; the general model override applies
-  // to the non-Bedrock providers (Bedrock keeps its own prefixed id). Blank clears either.
-  body.effort=$('#ai-effort').value;
-  body.language=$('#ai-language').value;  // AI output language (BE-0188); auto clears the override
-  if(provider==='bedrock'){
-    body.region=$('#bedrock-region').value.trim();
-    body.model=$('#bedrock-model').value.trim();
-    if(!body.model){setSettingsStatus('enter a Bedrock model id','ng');return}
-  }else{
-    body.aiModel=$('#ai-model').value.trim();
-  }
-  setSettingsStatus('saving…','');
-  const d=await postJSON('/api/provider',body,{error:'request failed'});
-  if(d.error){setSettingsStatus(d.error,'ng');return}
-  // Remember this provider's just-saved values locally so switching away and back keeps them (BE-0183),
-  // matching the per-provider slot the server now holds.
-  provState[provider]={model:body.model||body.aiModel||'',effort:body.effort||'',region:body.region||''};
-  if(provider==='api-key'){  // only the api-key provider needs the key (Bedrock uses AWS creds, ant uses its OAuth token)
-    const v=$('#apikey').value.trim();
-    if(v){
-      let k;try{k=await postKey(v)}catch(e){k={error:'request failed'}}
-      if(k.error){setSettingsStatus(k.error,'ng');return}
-      $('#apikey').value='';keyState={set:true,masked:k.masked||''};renderKey();
-    }
-  }
-  if(provider==='claude-code'){  // optional headless credential; blank leaves an interactive login in place (BE-0215)
-    const v=$('#cctoken').value.trim();
-    if(v){
-      let t;try{t=await postCcTok(v)}catch(e){t={error:'request failed'}}
-      if(t.error){setSettingsStatus(t.error,'ng');return}
-      $('#cctoken').value='';ccTokState={set:true,masked:t.masked||''};renderCcTok();
-    }
-  }
-  // persisted: true = durably saved; false = save failed (won't survive restart); null = session-only
-  // (hosted deployment, no durable store). Only false warrants a warning (BE-0184).
-  if(d.persisted===false){setSettingsStatus('active for this session, but could not be saved — it will reset on restart','ng');}
-  else{setSettingsStatus('saved','ok');}
-  refreshAiAvailability();  // a just-saved key / provider can flip the record/crawl gate live
-  // The ant sign-in button reads the *server-side* active provider (d.provider==='ant'), which only
-  // becomes ant once the save lands; refresh it now so "Signed in ✓" reflects the save without
-  // waiting for the modal to reopen or the dropdown to toggle.
-  if(provider==='ant')refreshAntLogin();
-}
-// ---- Settings modal: two tabs — the AI provider + API-key controls, and the scenario secrets ----
-// showSettingsTab mirrors the Replay view's showTab (serve.panels.mjs), scoped to the modal so the
-// two .tab idioms don't collide; the AI tab is the entry point openSettings resets to.
-function showSettingsTab(name){
-  document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
-  $('#setpanel-ai').hidden=name!=='ai';$('#setpanel-secrets').hidden=name!=='secrets';$('#setpanel-server').hidden=name!=='server';
-  $('#setpanel-design').hidden=name!=='design';
-  if(name==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
-}
-// ---- Server tab (BE-0318): a read-only view of the running server's resolved configuration, read
-// once when the Settings modal opens (the server config doesn't change without a restart). Rows are
-// built with the same innerHTML+esc pattern as the masked-field renders; host paths are absent from
-// the payload on a hosted deployment (BE-0108), so those rows simply don't render there.
-function srvRow(key,valHtml){return '<div class="srvrow"><span class="srvkey">'+esc(key)+'</span><span class="srvval">'+valHtml+'</span></div>'}
-function loadServerInfo(){
-  const host=$('#serverinfo-rows');if(!host)return;
-  return getJSON('/api/server',{}).then(d=>{
-    if(!d||!d.mode){host.innerHTML='<div class="fshint">Server info is unavailable.</div>';return}
-    let h='';
-    h+=srvRow('Deployment mode','<code>'+esc(d.mode)+'</code>');
-    if(d.version)h+=srvRow('Version','v'+esc(d.version));
-    // Bound config: the path locally, "(hosted — path hidden)" when hosted, or the no-config note.
-    if(d.hasConfig){
-      const cfg='config' in d?('<code>'+esc(d.config)+'</code>'):'<span class="muted">(hosted &mdash; path hidden)</span>';
-      h+=srvRow('Config',cfg);
-    }else{h+=srvRow('Config','<span class="muted">no config bound</span>')}
-    // Config source: the Git provenance stamp when the config came from Git, else a local/upload
-    // note. Mirrors the config-view provenance line (host/owner/repo @ ref → sha) for consistency.
-    const src=d.configSource;
-    if(src&&src.repo){
-      let s='<code>'+esc([src.host,src.owner,src.repo].filter(Boolean).join('/'))+'</code>';
-      if(src.ref)s+=' @ <code>'+esc(src.ref)+'</code>';
-      if(src.sha)s+=' &rarr; <code>'+esc(String(src.sha).slice(0,12))+'</code>';
-      h+=srvRow('Config source',s);
-    }else if(d.hasConfig){h+=srvRow('Config source','<span class="muted">local file / upload</span>')}
-    if(Array.isArray(d.backends)&&d.backends.length)h+=srvRow('Backends','<code>'+esc(d.backends.join(', '))+'</code>');
-    if('runsDir' in d)h+=srvRow('Runs directory','<code>'+esc(d.runsDir)+'</code>');
-    if('baselinesDir' in d)h+=srvRow('Baselines directory','<code>'+esc(d.baselinesDir)+'</code>');
-    if(typeof d.retentionDays==='number')h+=srvRow('Trash retention',d.retentionDays>0?(d.retentionDays+' days'):'<span class="muted">disabled</span>');
-    const c=d.concurrency||{};
-    // cap() returns only digits or the literal "unlimited", so the row needs no escaping.
-    const cap=v=>(typeof v==='number'&&v>0)?String(v):'unlimited';
-    h+=srvRow('Max concurrent runs',cap(c.total)+' total &middot; '+cap(c.perUser)+' / user &middot; '+cap(c.perOrg)+' / org');
-    // iOS test runner (BE-0292/BE-0318): the one row whose absence silently blocks every iOS
-    // Simulator run — shown "deployed / not deployed", with the build toolchain when known and a note
-    // when the bound config overrides the runner (so the bundle isn't what would run).
-    const ios=d.iosRunner||{};
-    let iosHtml;
-    if(ios.bundled){
-      let s='<span class="ok">deployed</span>';
-      const bi=ios.buildInfo;
-      if(bi&&(bi.xcode||bi.sdk)){
-        const parts=[];if(bi.xcode)parts.push('Xcode '+esc(bi.xcode));if(bi.sdk)parts.push('SDK '+esc(bi.sdk));
-        s+=' <span class="muted">(built against '+parts.join(' / ')+')</span>';
-      }
-      iosHtml=s;
-    }else{iosHtml='<span class="muted">not deployed</span>'}
-    if(ios.override)iosHtml+=' <span class="muted">&mdash; config sets an explicit testRunner</span>';
-    h+=srvRow('iOS test runner',iosHtml);
-    host.innerHTML=h;
-  });
-}
-function openSettings(){openModal($('#settingsmodal'));showSettingsTab('ai');$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();loadServerInfo();}
-function closeSettings(){closeModal($('#settingsmodal'))}
-$('#opensettings').addEventListener('click',openSettings);
-$('#settingsclose').addEventListener('click',closeSettings);
-$('#settingsmodal').addEventListener('click',e=>{if(e.target===$('#settingsmodal'))closeSettings()});
-document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.addEventListener('click',()=>showSettingsTab(t.dataset.settab)));
-$('#provider').addEventListener('change',renderProv);
-$('#settingssave').addEventListener('click',saveSettings);
-$('#ant-login').addEventListener('click',antLogin);
 async function chooseConfig(path){
   const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
   const d=await r.json();
   if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
-  setCfgName(d.config,true);closeFs();await loadShared();
+  setCfgName(d.config,true);closeSheet();closeFs();await loadShared();
 }
 // From-Git picker (BE-0063): POST the github:… spec; the server materializes the checkout, binds
 // its config, and repoints its cwd there. Errors (a bad spec, a fetch/auth failure) show inline.
@@ -1125,21 +991,21 @@ async function loadShared(){
   // The cross-target comparison (BE-0226, repointed by BE-0404) only means something with more than
   // one target to compare, so its tab tracks the bound config's target count — a single-target
   // config never shows it, exactly as a single-config serve never showed the earlier version.
-  const mtab=document.querySelector('.toptab[data-view="metrics"]');if(mtab)mtab.hidden=targets.length<2;
+  const mtab=document.querySelector('[data-group="insights"] [data-view="metrics"]');if(mtab)mtab.hidden=targets.length<2;
   // each target carries its primary backend (data-backend) so the UI shows only that platform's device controls
   const opts=targets.map(a=>{const n=typeof a==='string'?a:a.name,b=typeof a==='string'?'':(a.backend||'');
     return `<option value="${esc(n)}" data-backend="${esc(b)}">${esc(n)}</option>`;}).join('');
   $('#target').innerHTML=opts;$('#rec-target').innerHTML=opts;$('#crawl-target').innerHTML=opts;$('#au-target').innerHTML=opts;$('#cov-target').innerHTML=opts;
   applyLegGate();
-  syncPlatform('#panel-run','#target');
-  syncPlatform('#panel-record','#rec-target');
-  syncPlatform('#panel-crawl','#crawl-target');
-  syncPlatform('#panel-author','#au-target');
-  replayCodegen.sync();  // offer the emit valid for the (re)loaded Replay target
+  hook('syncPlatform')('#panel-run','#target');
+  hook('syncPlatform')('#panel-record','#rec-target');
+  hook('syncPlatform')('#panel-crawl','#crawl-target');
+  hook('syncPlatform')('#panel-author','#au-target');
+  hook('replayCodegen').sync();  // offer the emit valid for the (re)loaded Replay target
   await loadScenarios();
-  if(!$('#view-author').hidden)authorRefresh();
+  if(!$('#view-authoring').hidden)hook('authorRefresh')();
   refreshAiAvailability();  // a newly-bound config's ai.keyEnv can change reachability
-  loadScenarioSecrets();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
+  hook('loadScenarioSecrets')();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
 }
 // ---- Missing legs of a composed bind (BE-0552): a config can bind before its scenarios and binary
 // arrive. `/api/targets` reports, per target, which job kinds that blocks and why — the same
@@ -1189,9 +1055,9 @@ async function loadScenarios(){
   const target=$('#target').value;
   scnFiles=target?await getJSON('/api/scenarios?target='+encodeURIComponent(target),[]):[];
   $('#scn').innerHTML=scnFiles.map(s=>`<option value="${esc(s.path)}">${esc(s.file)}</option>`).join('');
-  showInfo();replayAudit();syncFanOutForm();
+  hook('showInfo')();hook('replayAudit')();hook('syncFanOutForm')();
 }
-$('#target').addEventListener('change',()=>{loadScenarios();replayCodegen.sync();replayCodegen.reset();});
+$('#target').addEventListener('change',()=>{loadScenarios();hook('replayCodegen').sync();hook('replayCodegen').reset();});
 async function loadSims(){
   sims=await getJSON('/api/simulators',[]);
   // One checklist template for both multi-select pickers — Replay and Crawl differ only in the
@@ -1201,224 +1067,13 @@ async function loadSims(){
     el.querySelectorAll('.'+cls).forEach(c=>c.addEventListener('change',onChange));
   };
   // Replay: multi-select checkboxes (parallel pool).
-  simChecklist($('#sims'),'simck',onSimChange);
+  simChecklist($('#sims'),'simck',e=>hook('onSimChange')(e));
   // Crawl: multi-select checkboxes too (a parallel pool sharing one screen map — BE-0064).
-  simChecklist($('#crawl-sims'),'crawl-simck',onCrawlSimChange);
+  simChecklist($('#crawl-sims'),'crawl-simck',e=>hook('onCrawlSimChange')(e));
   // Record: single-device dropdown ("booted" = whatever is already up).
   const single='<option value="booted">booted (already up)</option>'+sims.map(s=>`<option value="${esc(s.udid)}">${esc(s.name)} · ${esc(s.runtime)}${s.booted?'':' · off'}</option>`).join('');
   $('#rec-device').innerHTML=single;
 }
-
-// ---- theme editor (BE-0191 unit 6): modal form generated from the token contract ----
-// (Re)build the editor form from the token contract. Called on every open — the form's inputs are
-// replaced wholesale (innerHTML), so their `input` listeners live on the fresh elements and never
-// stack. The modal's *static* buttons are wired once at page load (see the bottom of this file), so
-// re-opening the editor cannot duplicate their listeners.
-async function initThemeEditor(){
-  // An error-shaped fallback, so a failure can't read as "the contract is empty": an empty
-  // {colors,transitions} would otherwise mean either "server returned nothing" or "request failed",
-  // and the editor would silently render an empty form. `error` also makes getJSON hand through the
-  // server's own message when the failing response carried one.
-  const contract=await getJSON('/api/themecontract',{error:'unreachable',colors:{},transitions:{}});
-  if(contract.error){setStatus($('#themestatus'),'contract not available','ng');return;}
-
-  const htmlParts=[];
-  // Reopen onto the saved local draft if one exists, so editing continues where it left off rather
-  // than resetting to the contract defaults every open.
-  const draft=readCustomDraft();
-
-  // The name seeds the export filename, the `custom` picker entry, and the uploaded theme's id — so
-  // the author names the theme here rather than it defaulting to a fixed "custom".
-  htmlParts.push('<div class="setsection"><div class="setlabel">Theme</div>');
-  htmlParts.push('<label class="keylabel" for="theme-name">name</label>');
-  htmlParts.push(`<input type="text" id="theme-name" data-testid="theme.name" class="keyinput" value="${esc(draft&&draft.name||'')}" placeholder="e.g. Ocean">`);
-  // Kind decides how the OS-scheme picker matches this theme once dropped in — a real property, not
-  // cosmetic — so the author picks it rather than it being hardcoded.
-  htmlParts.push('<label class="keylabel" for="theme-kind">kind</label>');
-  htmlParts.push('<select id="theme-kind" data-testid="theme.kind" class="keyinput"><option value="dark">dark</option><option value="light">light</option></select>');
-  htmlParts.push('</div>');
-
-  // Color token inputs. A native color swatch only when the default is a plain hex, since it silently
-  // coerces anything else (e.g. --scrim's rgba(...)) to #000000; a non-hex color (rgba/hsl) gets a
-  // text input so its value round-trips untouched.
-  if(Object.keys(contract.colors||{}).length>0){
-    htmlParts.push('<div class="setsection"><div class="setlabel">Colors</div>');
-    for(const[token,meta] of Object.entries(contract.colors||{})){
-      const val=meta.default||'';
-      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
-      if(/^#[0-9a-fA-F]{6}$/.test(val)){
-        htmlParts.push(`<input type="color" id="${esc(token)}" value="${esc(val)}" class="theme-color" data-token="${esc(token)}">`);
-      }else{
-        htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(val||'#ffffff')}" class="theme-color" data-token="${esc(token)}" placeholder="e.g. rgba(0,0,0,.5)">`);
-      }
-    }
-    htmlParts.push('</div>');
-  }
-
-  // Motion token inputs (text: durations, easing, and keyframe names are all free-form CSS values).
-  if(Object.keys(contract.transitions||{}).length>0){
-    htmlParts.push('<div class="setsection"><div class="setlabel">Motion</div>');
-    for(const[token,meta] of Object.entries(contract.transitions||{})){
-      const val=meta.default||'';
-      const type=meta.type||'unknown';
-      const ph=type==='duration'?'e.g. 0.18s':type==='easing'?'e.g. cubic-bezier(.4,0,.2,1)':'keyframe name';
-      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
-      htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(val)}" class="theme-motion" data-token="${esc(token)}" placeholder="${ph}">`);
-    }
-    htmlParts.push('</div>');
-  }
-
-  // Type, spacing, and shape tokens (BE-0553): plain CSS lengths, so text inputs in their own sections.
-  for(const[group,label] of [['typography','Type'],['spacing','Spacing'],['shape','Shape']]){
-    const entries=Object.entries(contract[group]||{});
-    if(entries.length===0)continue;
-    htmlParts.push(`<div class="setsection"><div class="setlabel">${label}</div>`);
-    for(const[token,meta] of entries){
-      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
-      htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(meta.default||'')}" class="theme-scale" data-token="${esc(token)}" placeholder="e.g. 0.5rem">`);
-    }
-    htmlParts.push('</div>');
-  }
-
-  $('#themecontent').innerHTML=htmlParts.join('');
-  // Overlay the saved draft's kind + token values onto the freshly built form (which defaulted to the
-  // contract), so reopening resumes the draft rather than discarding it.
-  if(draft){
-    if(draft.kind)$('#theme-kind').value=draft.kind;
-    for(const[k,v] of Object.entries(draft.tokens||{})){const el=document.getElementById(k);if(el)el.value=v;}
-    applyThemePreview(collectThemeTokens());
-  }
-  document.querySelectorAll('#themecontent [class^="theme-"]').forEach(el=>el.addEventListener('input',()=>applyThemePreview(collectThemeTokens())));
-}
-
-// The saved local draft ({tokens,name,kind}) or null. A parse/quota failure degrades to "no draft"
-// rather than throwing — the editor still opens on the contract defaults.
-function readCustomDraft(){
-  try{const s=localStorage.getItem('bajutsu-custom-theme-draft');return s?JSON.parse(s):null;}catch(e){return null;}
-}
-
-// The current form's token values, keyed by token name.
-function collectThemeTokens(){
-  const tokens={};
-  document.querySelectorAll('#themecontent [class^="theme-"]').forEach(el=>{tokens[el.dataset.token]=el.value;});
-  return tokens;
-}
-// The author's chosen kind (defaults to dark if the form isn't built yet).
-function currentThemeKind(){const s=$('#theme-kind');return s?s.value:'dark';}
-
-// A token name/value that can't break out of the `:root{ … }` rule it's interpolated into. A theme
-// is operator-trusted (drop-in / their own upload — BE-0191), so this isn't a security boundary; it
-// stops a malformed *imported* value (a stray `{`/`}`/`;`) from silently corrupting the whole preview
-// stylesheet. The token name must be a plain custom property; the value carries no rule-delimiters.
-const safeThemeToken=(k,v)=>/^--[\w-]+$/.test(k)&&!/[{};]/.test(v);
-
-// Apply live preview: inject or update a <style> block with the edited token values.
-function applyThemePreview(tokens){
-  let styleEl=$('#theme-editor-preview');
-  if(!styleEl){
-    styleEl=document.createElement('style');
-    styleEl.id='theme-editor-preview';
-    document.head.appendChild(styleEl);
-  }
-  const rules=Object.entries(tokens).filter(([k,v])=>safeThemeToken(k,v)).map(([k,v])=>`${k}:${v};`).join('');
-  styleEl.textContent=`:root{${rules}}`;
-}
-
-// The author's chosen name (empty if the form isn't built yet).
-function currentThemeName(){const el=$('#theme-name');return el?el.value.trim():'';}
-
-// Save the edited theme to localStorage as a local draft, then surface it as the `custom` picker
-// entry and switch to it — so "Save to Local Draft" makes the look immediately selectable.
-function saveThemeLocal(){
-  const draft={tokens:collectThemeTokens(),name:currentThemeName()||'custom',kind:currentThemeKind()};
-  try{localStorage.setItem('bajutsu-custom-theme-draft',JSON.stringify(draft))}catch(e){
-    setStatus($('#themestatus'),'failed to save (quota exceeded?)','ng');return;
-  }
-  surfaceCustomDraft();
-  applyTheme('custom',true);
-  setStatus($('#themestatus'),'saved to local draft','ok');
-}
-
-// Export theme as a CSS file that round-trips with the drop-in format (manifest comment + block).
-// The id (its `[data-theme]` selector and filename stem) is the slug of the name — the same id the
-// server derives on upload — so an exported file, dropped into --themes, discovers under that id.
-function exportTheme(){
-  const tokens=collectThemeTokens(),kind=currentThemeKind(),name=currentThemeName()||'custom';
-  const id=slugTheme(name)||'custom';
-  // Mirror the server's manifest-name guard (upload_theme): strip `*/` and newlines/CR so a name
-  // can't close the comment early or introduce its own field line, and emit kind before name so the
-  // authoritative kind wins the parser's unanchored first-match `kind:` search.
-  const manifest=`/* bajutsu-theme\nkind: ${kind}\nname: ${name.replace(/\*\//g,'').replace(/[\r\n]/g,' ').trim()||id}\n*/\n`;
-  const css=`[data-theme="${id}"]{\n${Object.entries(tokens).filter(([k,v])=>safeThemeToken(k,v)).map(([k,v])=>`  ${k}: ${v};`).join('\n')}\n}\n`;
-  const blob=new Blob([manifest+css],{type:'text/css'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=`${id}-theme.css`;a.click();
-  URL.revokeObjectURL(url);
-}
-
-// Upload the edited theme to the serve instance's --themes dir (BE-0191 unit 6, part 2). The server
-// slugs the name into the id, composes the canonical file, and rescans — so it becomes a discoverable
-// drop-in on the next load. Only wired when the instance was started with --themes (see below).
-async function uploadTheme(){
-  const name=currentThemeName();
-  if(!name){setStatus($('#themestatus'),'a theme name is required to upload','ng');return;}
-  const res=await postJSON('/api/theme',{name:name,kind:currentThemeKind(),tokens:collectThemeTokens()},{error:'upload failed'});
-  if(res&&res.ok)setStatus($('#themestatus'),'uploaded'+(res.overwritten?' (overwritten)':'')+' — reload to see it in the picker','ok');
-  else setStatus($('#themestatus'),(res&&res.error)||'upload failed','ng');
-}
-
-// Import a theme file: parse the [data-theme] block, populate the form, and preview. Values that a
-// native color input rejects are reported rather than silently dropped, so an invalid file fails
-// loudly instead of appearing to import while leaving those swatches unchanged.
-function importThemeFile(){
-  const file=$('#themeimport-input').files[0];
-  if(!file){return;}
-  const reader=new FileReader();
-  reader.onerror=()=>setStatus($('#themestatus'),'failed to read file','ng');
-  reader.onload=e=>{
-    try{
-      const match=e.target.result.match(/\[data-theme="[^"]+"\]\s*{([^}]*)}/);
-      if(!match){setStatus($('#themestatus'),'invalid theme file (no [data-theme] rule)','ng');return;}
-      const tokens={};
-      for(const line of match[1].split(';')){
-        const idx=line.indexOf(':');
-        if(idx>0){const k=line.slice(0,idx).trim();if(k.startsWith('--'))tokens[k]=line.slice(idx+1).trim();}
-      }
-      const rejected=[],unknown=[];
-      for(const[k,v] of Object.entries(tokens)){
-        const el=document.getElementById(k);
-        if(!el){unknown.push(k);continue;}  // token in the file has no form field (older export or typo)
-        el.value=v;
-        if(el.value.toLowerCase()!==v.toLowerCase()&&el.type==='color')rejected.push(k);  // the color input coerced/dropped it
-      }
-      applyThemePreview(collectThemeTokens());
-      const msgs=[];
-      if(rejected.length)msgs.push('invalid value for '+rejected.join(', '));
-      if(unknown.length)msgs.push('unknown token(s): '+unknown.join(', '));
-      if(msgs.length)setStatus($('#themestatus'),'imported; '+msgs.join('; '),'ng');
-      else setStatus($('#themestatus'),'imported','ok');
-    }catch(e){
-      setStatus($('#themestatus'),'import failed','ng');
-    }
-  };
-  reader.readAsText(file);
-}
-
-// ---- one-time wiring (page load) ----
-// The modal's static controls are wired exactly once; only the generated form inputs are rebuilt
-// (and re-listened) per open, so reopening the editor never stacks duplicate button listeners.
-$('#opentheme').addEventListener('click',()=>{initThemeEditor();openModal($('#thememodal'));});
-$('#themeclose').addEventListener('click',()=>closeModal($('#thememodal')));
-// Dismiss on a backdrop click, like every other modal (this one was missing it).
-$('#thememodal').addEventListener('click',e=>{if(e.target===$('#thememodal'))closeModal($('#thememodal'))});
-$('#themesave-local').addEventListener('click',saveThemeLocal);
-$('#themeexport').addEventListener('click',exportTheme);
-$('#themeimport-input').addEventListener('change',importThemeFile);
-$('#themeimport').addEventListener('click',()=>$('#themeimport-input').click());
-// The "Upload to Server" button ships hidden; reveal + wire it only when the instance was started
-// with --themes (there's a directory to write into), signaled by the server-set writable flag.
-if(window.__bajutsuThemesWritable){$('#themesave-upload').hidden=false;$('#themesave-upload').addEventListener('click',uploadTheme);}
 
 // Public surface the other section modules import. `state`, `scnFiles`, `aiAvailable` are already
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
@@ -1426,8 +1081,32 @@ export {
   copyShareLink, switchOrg,
   $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
-  renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initTheme,
-  openModal, closeModal, showView, loadConfig, loadVersion, setCfgName, closeFs,
+  renderGradeBadge, wireDoctor,
+  openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
+  openScreen, screenSectionsChanged,
 };
+
+// ---- Debug mode: outlines of every element, colored by nesting depth ----
+// An outline (not a border) leaves every size and position alone. The depth is the element's distance
+// from <body>, which a child-combinator chain expresses, so a style sheet built once colors the page
+// without walking the DOM; the hue steps 52 degrees per level, so neighbours differ and 7 levels wrap.
+(function initDebugOutlines(){
+  const KEY='bajutsu-debug-outlines',DEPTHS=24,HUES=7;
+  const hue=d=>Math.round((d%HUES)*360/HUES);
+  const color=d=>`hsl(${hue(d)} 90% 52%)`;
+  let sel='body',css='';
+  for(let d=0;d<DEPTHS;d++){
+    css+=`html.dbg-outlines ${sel}{outline:1px solid ${color(d)};outline-offset:-1px}\n`;
+    sel+='>*';
+  }
+  const st=document.createElement('style');st.id='dbg-outline-style';st.textContent=css;document.head.appendChild(st);
+  const box=$('#dbg-outlines');if(!box)return;
+  const apply=on=>{document.documentElement.classList.toggle('dbg-outlines',on);box.checked=on};
+  let on=false;try{on=localStorage.getItem(KEY)==='1';}catch(e){}
+  apply(on);
+  box.addEventListener('change',()=>{apply(box.checked);try{localStorage.setItem(KEY,box.checked?'1':'0')}catch(e){}});
+  const leg=$('#dbg-legend');
+  if(leg)for(let i=0;i<HUES;i++){const li=document.createElement('li');li.style.borderLeftColor=color(i);li.textContent='depth '+(i+1)+(i===HUES-1?' (then repeats)':'');leg.appendChild(li);}
+})();

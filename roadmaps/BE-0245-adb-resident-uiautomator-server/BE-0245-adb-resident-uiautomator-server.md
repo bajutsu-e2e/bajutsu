@@ -65,7 +65,7 @@ drivers, and runner stay unchanged across targets, and no scenario changes.
 ## Detailed design
 
 The change is confined to how the adb driver *obtains* a hierarchy dump. It swaps the internals of
-`AdbDriver._describe()` ([`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)) alone. These parts
+`AdbDriver._describe()` ([`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)) alone. These parts
 stay exactly as they are:
 
 - the parsing (`parse_hierarchy`)
@@ -260,5 +260,5 @@ Log:
 [BE-0233 — adb clipboard on-device fidelity](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
 [BE-0208 — Android on-device e2e in CI](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md),
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py),
-[`bajutsu/adb.py`](../../bajutsu/adb.py)
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb),
+`bajutsu/adb.py`

@@ -32,8 +32,6 @@ does not silently break it.
 from ._functions import _BAJUTSU as _BAJUTSU
 from ._functions import _DF_PLATFORM_ATTR as _DF_PLATFORM_ATTR
 from ._functions import _HARD_CAP_SECONDS as _HARD_CAP_SECONDS
-from ._functions import _PACKAGE_EXCLUDE_PREFIXES as _PACKAGE_EXCLUDE_PREFIXES
-from ._functions import _PACKAGE_EXCLUDES as _PACKAGE_EXCLUDES
 from ._functions import _PLATFORM_RUN as _PLATFORM_RUN
 from ._functions import _POLL_INITIAL_SECONDS as _POLL_INITIAL_SECONDS
 from ._functions import _POLL_INTERVAL_SECONDS as _POLL_INTERVAL_SECONDS
@@ -41,15 +39,17 @@ from ._functions import _UV as _UV
 from ._functions import _VENV as _VENV
 from ._functions import (
     APP_UPLOAD_TYPE,
+    DEVICE_TYPE,
     TEST_UPLOAD_TYPES,
     XCTEST_PACKAGE_DIR,
+    DeviceType,
+    IosKind,
     Platform,
     TestType,
     build_package,
     collect_run,
     device_selection_for,
     host_backend,
-    is_package_excluded,
     render_test_spec,
     schedule_run,
     stop_run,
@@ -66,6 +66,7 @@ from ._platform_run import _PlatformRun as _PlatformRun
 from ._shared import REQUIREMENTS_TXT
 from .device_farm_client import DeviceFarmClient
 from .device_farm_error import DeviceFarmError
+from .device_pool import DevicePoolReader, check_pool_kind, pool_device_type
 from .http_transfer import HttpTransfer
 from .run_interrupted import Interrupt, RunInterrupted
 from .transfer import Transfer
@@ -73,23 +74,28 @@ from .verdict import Verdict
 
 __all__ = [
     "APP_UPLOAD_TYPE",
+    "DEVICE_TYPE",
     "REQUIREMENTS_TXT",
     "TEST_UPLOAD_TYPES",
     "XCTEST_PACKAGE_DIR",
     "DeviceFarmClient",
     "DeviceFarmError",
+    "DevicePoolReader",
+    "DeviceType",
     "HttpTransfer",
     "Interrupt",
+    "IosKind",
     "Platform",
     "RunInterrupted",
     "TestType",
     "Transfer",
     "Verdict",
     "build_package",
+    "check_pool_kind",
     "collect_run",
     "device_selection_for",
     "host_backend",
-    "is_package_excluded",
+    "pool_device_type",
     "render_test_spec",
     "schedule_run",
     "stop_run",

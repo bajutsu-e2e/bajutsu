@@ -76,12 +76,12 @@ BE-0030 のファイル型コンポーネントに、ファイルに閉じた兄
 scenarios:
   - name: 犬で検索すると1件返る
     steps:
-      - type: { text: dog, into: { id: home.search }, submit: true }
+      - type: { text: dog, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "1 result" }
   - name: 猫で検索すると2件返る
     steps:
-      - type: { text: cat, into: { id: home.search }, submit: true }
+      - type: { text: cat, into: { id: home.search } }
     expect:
       - label: { sel: { id: home.status }, equals: "2 results" }
 ```
@@ -94,7 +94,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: 犬で検索すると1件返る
@@ -187,5 +187,5 @@ scenarios:
 [BE-0174 — シナリオの component／data 参照をスイートのルート内に封じ込める](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)。
 ファイル内のコンポーネントは2つ目のファイルを開かないため、この封じ込め保証に変更は要りません。
 
-[docs/scenarios.md](../../docs/ja/scenarios.md)、[docs/dsl-grammar.md](../../docs/ja/dsl-grammar.md)。
+[docs/scenarios.md](../../docs/reference/scenario/README.md)、[docs/dsl-grammar.md](../../docs/reference/scenario/README.md)。
 この項目が更新するオーサリング向け・規範向けのドキュメントです。

@@ -131,8 +131,8 @@ adds a second coverage collection pass.
 - [x] Add the per-file floor check to `make check` (blocking, check-only — never writes).
 - [x] Add the separate `make coverage-floors` rewrite target that a human runs and commits once
   coverage has risen.
-- [x] Document both checks in [CLAUDE.md](../../CLAUDE.md)'s gate list and in
-  [docs/ai-development.md](../../docs/ai-development.md).
+- [x] Document both checks in [CLAUDE.md](../../AGENTS.md)'s gate list and in
+  [docs/ai-development.md](../../docs/contributing/README.md).
 
 ## References
 

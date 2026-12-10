@@ -214,6 +214,7 @@ def test_start_run_derives_the_jobs_required_capabilities(tmp_path: Path) -> Non
         "cap:ios-simulator:query",
         "host:darwin",
         "platform:ios",
+        "route:ios-simulator",
     ]
 
 
@@ -250,6 +251,7 @@ def test_start_run_routes_an_appium_environment_to_its_grid(tmp_path: Path) -> N
         "cap:ios-live:elements",
         "cap:ios-live:query",
         "environment:appium",
+        "route:ios-live",
     ]
     for bad in ("devicefarm", "local"):
         payload, code = ops.start_run(state, {**body, "environment": bad})

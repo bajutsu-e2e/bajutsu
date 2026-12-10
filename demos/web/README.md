@@ -1,7 +1,5 @@
 # Web demo on the Playwright backend
 
-[日本語](README.ja.md)
-
 This demo drives a tiny static web app with Bajutsu's **Playwright** backend ([BE-0041](../../roadmaps/BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)).
 Unlike the iOS demos, it needs **no Mac and no Simulator** and runs on Linux inside the same
 toolchain as `make check`.
@@ -18,6 +16,8 @@ toolchain as `make check`.
 | `scenarios/smoke.yaml` | the deterministic smoke scenario (same step/expect schema as the iOS demos) |
 | `scenarios/navigate.yaml` | opens `help.html` with a `navigate` step and returns by a relative reference ([BE-0464](../../roadmaps/BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)) |
 | `scenarios/form_navigation.yaml` | types into `signin.html`'s form, submits it, and asserts the page the submit navigated to — a regression for a tap that navigates ([#2432](https://github.com/bajutsu-e2e/bajutsu/issues/2432)) |
+| `app/account.html` · `state/signed-in.json` | a page that shows a sign-in Cookie and a stored profile, and the Playwright storage-state file holding that profile |
+| `scenarios/signed_in.yaml` | opens `account.html` signed in with `subject.context` and no login step, then signed out without the block ([BE-0529](../../roadmaps/BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md)) |
 | `scenarios/html_attribute.yaml` | asserts the home screen's `docs.link` `href`, then taps `panel.load` and waits for the panel's `data-state` to settle from `loading` to `ready` with `aria-busy` removed ([BE-0466](../../roadmaps/BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)) |
 | `app/widget.html` | a page of calendar cells with no `data-testid`, no text, and no accessible name, the markup of a widget the team cannot annotate — what `scenarios/css_selector.yaml` drives |
 | `scenarios/css_selector.yaml` | picks a calendar day on `widget.html` with a `css` selector and asserts the page with `css`-based `exists` and `count` assertions, the escape hatch of last resort that the audit counts ([BE-0542](../../roadmaps/BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md)) |
@@ -172,4 +172,4 @@ The web app exposes `data-testid` attributes, the web equivalent of iOS accessib
 A scenario's `{ id: counter.increment }` selector resolves through the **same**
 `resolve_unique` / `find_all` determinism core as every other backend. The Playwright driver changes
 only *which* attribute satisfies the selector (`data-testid`) and *how* the tap is delivered
-(coordinate-click the resolved frame center). See [drivers → Playwright](../../docs/drivers.md#playwright-web).
+(coordinate-click the resolved frame center). See [drivers → Playwright](../../docs/internals/drivers.md).

@@ -6,6 +6,8 @@ A `fake` target declares no condition to check: its `runsOn` and `driver` take n
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from .._model import _Model
 from ._shared import AppCommon, RunsOnGroup
 
@@ -17,7 +19,7 @@ class FakeApp(AppCommon):
     scoring), so the shared fields stay; nothing that builds, installs, or launches an app does.
     """
 
-    id: str | None = None
+    id: str | None = Field(default=None, description="Optional identifier of the fake app.")
 
 
 class FakeRunsOn(RunsOnGroup):

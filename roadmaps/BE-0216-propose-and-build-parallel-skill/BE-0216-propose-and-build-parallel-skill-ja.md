@@ -178,7 +178,7 @@ ideation の段階ですでに払っています。プライムディレクテ�
      判定経路に LLM を置かないこと、決定性を最優先すること、アプリ非依存の設定に寄せることです。
      スキルは人間とエージェントの手順にすぎず、CI に自動化を足しません。そのため、どのゲートにも新しい
      仕組みを持ち込みません。
-7. **ドキュメント。** [`docs/ai-development.md`](../../docs/ai-development.md)（と `docs/ja/` の対応版）に
+7. **ドキュメント。** [`docs/ai-development.md`](../../docs/contributing/README.md)（と `docs/ja/` の対応版）に
    ある、三つのスキルの三角形と、コントリビュータ向けチュートリアルを、スキルと歩調を合わせます。
    `ideation` は執筆のみ、`implement-be` は番号付き項目の出荷、`propose-and-build` は両方を 1 つの PR で
    行います。三つの SKILL.md の `References` を相互リンクします。
@@ -279,5 +279,5 @@ SKILL.md が符号化する ID を閉じ込める不変条件に帰着します�
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py) · [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)：
   BE 作成ブランチを素の scoped タイトルに保つ CI チェック。ブランチが本物の ID を含む場合にだけ働き、
   このフローのブランチは決して含まない
-- [`CLAUDE.md`](../../CLAUDE.md) · [`docs/ai-development.md`](../../docs/ai-development.md)：このドキュメント
+- [`CLAUDE.md`](../../AGENTS.md) · [`docs/ai-development.md`](../../docs/contributing/README.md)：このドキュメント
   が記す並行作業の規則と、三つのスキルの三角形

@@ -405,12 +405,12 @@ this item's scope; a separate GitHub issue tracks it
 
 ## References
 
-- [docs/specs/step-groups-report-folding.md](../../docs/specs/step-groups-report-folding.md) — the
+- docs/specs/step-groups-report-folding.md — the
   detailed technical design (Japanese) this item summarizes
 - [BE-0044 — Scenario provenance](../BE-0044-scenario-provenance/BE-0044-scenario-provenance.md) —
   the `from:` grouping this item's Alternatives section distinguishes itself from
 - [BE-0030 — Parameterized shared steps](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps.md),
   [BE-0422 — Inline, scenario-local components](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components.md)
   — the `use:` / `components:` machinery `group` does not reuse
-- [docs/scenarios.md](../../docs/scenarios.md#step-grammar-steps),
-  [docs/reporting.md](../../docs/reporting.md#reporthtml) — the docs this item updates
+- [docs/scenarios.md](../../docs/reference/scenario/README.md),
+  [docs/reporting.md](../../docs/reference/outputs.md) — the docs this item updates

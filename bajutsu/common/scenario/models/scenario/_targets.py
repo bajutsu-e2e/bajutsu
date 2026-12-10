@@ -105,6 +105,12 @@ def _expand_nested(step: Step, *, inside_web: bool) -> Step:
                 )
             }
         )
+    if step.while_ is not None:
+        updates["while_"] = step.while_.model_copy(
+            update={
+                "steps": _expand_steps(step.while_.steps, group_target=None, inside_web=inside_web)
+            }
+        )
     if step.web is not None:
         updates["web"] = step.web.model_copy(
             update={"steps": _expand_steps(step.web.steps, group_target=None, inside_web=True)}
@@ -333,7 +339,7 @@ class _LifecycleChecks:
         if not top:
             raise ValueError(
                 f"{context}: setPrimaryTarget is allowed only among a scenario's top-level steps — "
-                "not inside if, forEach, a target group, web:, app:, before, after, or interrupts"
+                "not inside if, forEach, while, a target group, web:, app:, before, after, or interrupts"
             )
         assert step.set_primary_target is not None
         _check_target(
@@ -508,6 +514,17 @@ def _check_target_requirements(scenario: Scenario) -> None:  # noqa: C901
             if step.for_each is not None:
                 walk_steps(
                     step.for_each.steps,
+                    mode=mode,
+                    caller=caller,
+                    primary=primary,
+                    entry_target=entry_target,
+                )
+            if step.while_ is not None:
+                _reject_assertion_target(
+                    step.while_.condition, context=f"step {_step_label(step)}: while condition"
+                )
+                walk_steps(
+                    step.while_.steps,
                     mode=mode,
                     caller=caller,
                     primary=primary,

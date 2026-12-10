@@ -3,9 +3,9 @@
 // chosen scenarios to /api/run-set, the server routes each job to any worker serving the target's
 // platform, and the panel tracks one row per dispatched job. Off leaves the single-run form untouched.
 import {
-  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, scnFiles,
+  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, scnFiles, hook, registerHooks,
 } from './serve.core.mjs';
-import {setReport} from './serve.panels.mjs';
+import {component} from './serve.components.mjs';
 
 const POLL_MS=2000;
 // Consecutive failed status reads before a row stops polling and reads `unknown`.
@@ -52,9 +52,9 @@ async function dispatchRunSet(){
 
 function rowHtml(r){
   return `<li class="rs-row" data-job="${esc(r.id)}" data-testid="replay.runset-row">`
-    +`<div class="rs-head"><button type="button" class="linklike rs-toggle" aria-expanded="false" data-testid="replay.runset-toggle">${esc(r.name)}</button>`
-    +`<span class="rs-status run" data-testid="replay.runset-status">dispatched</span>`
-    +`<button type="button" class="linklike rs-report" data-testid="replay.runset-report" hidden>report</button></div>`
+    +`<div class="rs-head">${component('link-button').render('normal',{label:r.name,cls:'rs-toggle',action:'toggle',testid:'replay.runset-toggle',expanded:false})}`
+    +component('status-pill').render('running',{label:'dispatched',testid:'replay.runset-status'})
+    +`${component('link-button').render('normal',{label:'report',cls:'rs-report',action:'report',testid:'replay.runset-report',hidden:true})}</div>`
     +`<div class="subhint rs-detail" data-testid="replay.runset-detail" hidden></div>`
     +`<pre class="out rs-log" data-testid="replay.runset-log" hidden></pre></li>`;
 }
@@ -84,7 +84,8 @@ function rowState(v){
 }
 function renderRow(row){
   const v=row.view,[label,cls]=row.lost?['unknown','ng']:rowState(v),el=row.el;
-  const st=el.querySelector('.rs-status');st.textContent=label;st.className='rs-status '+cls;
+  // The status is the catalog's pill: rowState's ok/ng/run classes name its pass/fail/running states.
+  const st=el.querySelector('.bj-pill');st.textContent=label;st.className='bj-pill '+({ok:'is-pass',ng:'is-fail',run:'is-running'}[cls]||'');
   const detail=row.pollError||row.cancelError||(v&&(v.error||v.notice))||'',d=el.querySelector('.rs-detail');
   d.textContent=detail;d.hidden=!detail;
   el.querySelector('.rs-report').hidden=!(v&&v.runId);
@@ -148,8 +149,9 @@ function onRowClick(e){
   const set=runSet,li=e.target.closest('li[data-job]');
   if(!set||!li)return;
   const row=set.rows.find(r=>r.id===li.dataset.job);if(!row)return;
-  if(e.target.closest('.rs-toggle'))toggleRow(set,row);
-  else if(e.target.closest('.rs-report')&&row.view&&row.view.runId)setReport(row.view.runId,row.view.ok);
+  const act=e.target.closest('[data-action]');if(!act)return;
+  if(act.dataset.action==='toggle')toggleRow(set,row);
+  else if(act.dataset.action==='report'&&row.view&&row.view.runId)hook('setReport')(row.view.runId,row.view.ok);
 }
 // The cancel's refusal, or '' when it was accepted. The shared cancel helper swallows a refusal, so
 // Stop all posts its own and reports each failure on its row.
@@ -176,10 +178,22 @@ async function stopAll(){
 }
 
 function initRunSet(){
-  $('#fanout').addEventListener('change',syncFanOutForm);
-  $('#all-scns').addEventListener('change',()=>{$('#scns').disabled=$('#all-scns').checked;});
-  $('#runset-rows').addEventListener('click',onRowClick);
-  $('#runset-stop').addEventListener('click',stopAll);
+  // One delegated listener per event type on the Replay view (BE-0560 unit 3, rule 4): clicks
+  // dispatch on data-action (Stop all, and the rows through onRowClick), changes on the two
+  // fan-out checkboxes by id. The change listener captures: Triage's Apply & re-run dispatches a
+  // non-bubbling `change` on #fanout (serve.panels.mjs), which a bubble-phase listener on the
+  // view would never see.
+  const view=$('#view-replay');
+  view.addEventListener('click',e=>{
+    if(e.target.closest('[data-action="stop-all"]')){stopAll();return;}
+    if(e.target.closest('#runset-rows'))onRowClick(e);
+  });
+  view.addEventListener('change',e=>{
+    if(e.target.id==='fanout')syncFanOutForm();
+    else if(e.target.id==='all-scns')$('#scns').disabled=$('#all-scns').checked;
+  },true);
 }
+
+registerHooks({syncFanOutForm, fanOut, dispatchRunSet});
 
 export {initRunSet, syncFanOutForm, fanOut, dispatchRunSet};

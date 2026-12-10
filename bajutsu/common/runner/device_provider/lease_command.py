@@ -27,6 +27,8 @@ from bajutsu.common.config import Effective
 # The most of the answer line, and of the broker's standard error, that is ever held.
 _MAX_ANSWER_BYTES = 65536
 _STDERR_TAIL_BYTES = 4096
+# How long a reason waits for standard error to close once the command has exited.
+_STDERR_DRAIN_SECONDS = 1.0
 _PLACEHOLDERS = re.compile("|".join(map(re.escape, (PLATFORM_PLACEHOLDER, DEVICE_PLACEHOLDER))))
 # An argument of this length or more is masked even without a flag before it.
 _TOKEN_LENGTH = 8
@@ -143,7 +145,7 @@ def borrow_device(
     def problem() -> str | None:
         if released.is_set() or proc.poll() is None:
             return None
-        said = _said(stderr_tail, command)
+        said = _last_words(errors, stderr_tail, command)
         return (
             f"the lease on {address} ended before the run released it "
             f"(exit status {proc.returncode})" + (f": {said}" if said else "")
@@ -173,6 +175,13 @@ def _said(stderr_tail: bytearray, command: Sequence[str]) -> str:
     return said
 
 
+def _last_words(errors: threading.Thread, stderr_tail: bytearray, command: Sequence[str]) -> str:
+    """What an exited command said, once its reader has caught up with the exit."""
+    # Bounded: a helper the command left behind may hold standard error open.
+    errors.join(timeout=_STDERR_DRAIN_SECONDS)
+    return _said(stderr_tail, command)
+
+
 def _silent(acquire_timeout: float, said: str) -> LeaseDeclinedError:
     return LeaseDeclinedError(
         f"the lease command printed no line within {acquire_timeout:g} seconds"
@@ -190,8 +199,7 @@ def _ended_early(
     """The decline of a command that closed its output before naming a device, with its reason."""
     with contextlib.suppress(subprocess.TimeoutExpired):
         proc.wait(timeout=release_timeout)
-    errors.join(timeout=1.0)
-    said = _said(stderr_tail, command)
+    said = _last_words(errors, stderr_tail, command)
     status = proc.returncode
     ended = f"exit status {status}" if status is not None else "output closed"
     return LeaseDeclinedError(

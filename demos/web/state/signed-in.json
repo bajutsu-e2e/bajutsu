@@ -1,0 +1,9 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://127.0.0.1:8787",
+      "localStorage": [{ "name": "profile.name", "value": "Ada" }]
+    }
+  ]
+}

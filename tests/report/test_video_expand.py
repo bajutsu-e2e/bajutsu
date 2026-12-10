@@ -212,12 +212,16 @@ def test_video_expand_shares_the_playing_row_rule_with_the_compact_view() -> Non
     out = html_report("run1", [_passing()])
     assert "function pickPlayingRow(rows, currentTime)" in out
     build = _function_body(out, "function vzBuildSteps(player)", "function vzMount(player)")
-    assert "vzUntrack = trackPlayhead(vzActive, function(t){" in build
+    assert (
+        "vzUntrack = trackPlayhead(vzActive, (t) => {" in build
+    )  # BE-0560 unit 6: report.js callbacks are arrows now
     assert "pickPlayingRow(cloneRows, t)" in build
     # A modal row click seeks where a compact row click does: to the step's action.
-    assert "var t = rowSwitchTime(row);" in build
-    sync = _function_body(out, "ROOT.querySelectorAll('.scn').forEach(function(scn){", "})();")
-    assert "trackPlayhead(v, function(t){" in sync
+    assert "let t = rowSwitchTime(row);" in build  # BE-0560 unit 6: `var` is gone from report.js
+    sync = _function_body(
+        out, "ROOT.querySelectorAll('.scn').forEach((scn) => {", "})();"
+    )  # BE-0560 unit 6: arrow callback
+    assert "trackPlayhead(v, (t) => {" in sync  # BE-0560 unit 6: arrow callback
     assert "pickPlayingRow(rows, t)" in sync
 
 

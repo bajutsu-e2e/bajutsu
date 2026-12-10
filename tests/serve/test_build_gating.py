@@ -104,9 +104,7 @@ class _Recording:
 
 def _dispatched(state: srv.ServeState) -> srv.Job:
     state.executor = _Recording()
-    job, capped = _register_and_dispatch(state, srv.Job(cmd=["x"]), binding=state.binding)
-    assert capped is None and job is not None
-    return job
+    return _register_and_dispatch(state, srv.Job(cmd=["x"]), binding=state.binding)
 
 
 def test_a_dispatched_job_carries_its_binding_source(tmp_path: Path) -> None:
@@ -124,8 +122,8 @@ def test_a_dispatch_without_a_binding_takes_the_deployments_source(tmp_path: Pat
     state = _state(tmp_path)
     state.binding = replace(state.binding, git_from_api=True)
     state.executor = _Recording()
-    job, _ = _register_and_dispatch(state, srv.Job(cmd=["x"]))
-    assert job is not None and job.config_source == "remote"
+    job = _register_and_dispatch(state, srv.Job(cmd=["x"]))
+    assert job.config_source == "remote"
 
 
 def test_the_source_travels_in_the_job_spec() -> None:

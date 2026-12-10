@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated
 
@@ -47,6 +47,7 @@ from bajutsu.cli._shared import (
     _resolve_language,
     _select_actuator_or_exit,
     _start_hooks_or_exit,
+    _with_context_hooks_or_exit,
     _with_headed,
     _with_worker_device,
     resolve_system_alert_handling_flag,
@@ -331,15 +332,17 @@ def _execute(plan: _CrawlPlan, guide: crawl_engine.Guide, report: Report) -> cra
     # `services.server`. The matching `afterRun` runs when this command exits (atexit), since the
     # crawl is a single linear flow with no run-style teardown.
     hook_run_id = new_run_id("crawl-")
-    _start_hooks_or_exit(
+    session = _start_hooks_or_exit(
         plan.eff,
         run_id=hook_run_id,
         runs_dir=runs_root(),
         run_dir=runs_root() / hook_run_id,
         teardown_at_exit=True,
+        scenarioless=True,
         actuator=plan.actuator,
         udid_spec=plan.udids[0] if plan.udids else "booted",
     )
+    plan = replace(plan, eff=_with_context_hooks_or_exit(plan.eff, session))
 
     workers = len(plan.udids)  # one lane per resolved udid (the pool is already capped)
     if not plan.environment.has_devices():
@@ -519,7 +522,8 @@ def crawl(
         "--kind",
         help="iOS and Android: the one of the target's runsOn.<platform>.kind to crawl on — "
         "simulator / device on iOS, emulator / device on Android; a kind the target does not "
-        "declare exits 2 (default: the first listed kind)",
+        "declare exits 2 (default: the first listed kind; an any target takes the first candidate "
+        "kind with a fitting device, virtual first)",
     ),
     language: str = typer.Option(
         "",

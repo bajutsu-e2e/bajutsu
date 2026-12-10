@@ -27,10 +27,10 @@ The suite ships **the same app written twice**, once in UIKit and once in SwiftU
 **Each version comes in two accessibility variants**, with identifiers on and off.
 Two codebases thus yield four installable products.
 
-The full screen-by-screen contract lives in [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md) ([ja](../../demos/showcase/SPEC.ja.md)).
+The full screen-by-screen contract lives in [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md) ([ja](../../demos/showcase/SPEC.md)).
 This item records the rationale and the scope.
 
-The suite supersedes the older single-app `sample` fixture ([`demos/features/app`](../../demos/features/app)).
+The suite supersedes the older single-app `sample` fixture (`demos/features/app`).
 `sample` proves the feature surface on one SwiftUI app.
 But it cannot demonstrate two axes:
 
@@ -57,9 +57,9 @@ A genuinely branchy app (5 tabs × pushes × 4 modal styles) also makes `crawl`'
 There is a real graph to map.
 
 **2. The accessibility pairing is a controlled experiment, not just a fixture**.
-Selector stability is *the* determinism lever ([DESIGN §2](../../DESIGN.md)).
+Selector stability is *the* determinism lever ([DESIGN §2](../../docs/concepts.md)).
 Id-based selectors resolve uniquely and survive layout and locale changes.
-Coordinate and label fallbacks are fragile ([DESIGN §5](../../DESIGN.md) stability ladder).
+Coordinate and label fallbacks are fragile ([DESIGN §5](../../docs/concepts.md) stability ladder).
 
 The `-a11y` ↔ `-noax` twins make that abstract claim concrete and measurable.
 The app and the flows are the same, and identifiers are the only difference.
@@ -73,13 +73,13 @@ Run the same natural-language goal through `record` against both twins, and the 
 No single-variant fixture can give this demo.
 
 **3. The toolkit axis catches element-tree differences early**.
-idb's element-tree normalization is a known risk area, especially for SwiftUI standard controls ([DESIGN §11](../../DESIGN.md); [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md)).
+idb's element-tree normalization is a known risk area, especially for SwiftUI standard controls ([DESIGN §11](../../docs/concepts.md); [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md)).
 The UIKit twin exposes the *same* identifier contract as the SwiftUI twin.
 We can then run the *same* scenario set across both, and surface where the a11y trees of the two toolkits diverge.
 The fixture gives the driver a regression net, free, as a byproduct of the fixture existing.
 
 **4. A stable base for practising future features**.
-Per-app differences live entirely in config ([DESIGN §8](../../DESIGN.md)).
+Per-app differences live entirely in config ([DESIGN §8](../../docs/concepts.md)).
 The showcase is thus the natural target for trying new capabilities, without inventing a throwaway app each time.
 All of these then have a ready, representative subject:
 
@@ -89,10 +89,10 @@ All of these then have a ready, representative subject:
 - the crawl screen-map
 - `doctor`'s whole-app coverage ([BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md))
 
-The suite respects every prime directive ([CLAUDE.md](../../CLAUDE.md)).
+The suite respects every prime directive ([CLAUDE.md](../../AGENTS.md)).
 It is purely a test *subject* plus config and scenarios.
 It adds **no** LLM call to any gate, and it changes **nothing** in the tool, drivers, or runner.
-The whole suite is onboarded through `apps.<name>` entries, exactly as [DESIGN §7.1](../../DESIGN.md) prescribes.
+The whole suite is onboarded through `apps.<name>` entries, exactly as [DESIGN §7.1](../../docs/concepts.md) prescribes.
 
 ## Detailed design
 
@@ -123,7 +123,7 @@ The shape is as follows.
   There they serve as the canonical fixture for the run's vision alert guard and `dismissAlerts`.
   The showcase's own [`permission.yaml`](../../demos/showcase/scenarios/permission.yaml) scenario covers them.
 - **Networking** reuses the `sample` app's BajutsuKit integration unchanged.
-  Thus `network` evidence and `mocks` work with no app-side change ([DESIGN §3.2](../../DESIGN.md)).
+  Thus `network` evidence and `mocks` work with no app-side change ([DESIGN §3.2](../../docs/concepts.md)).
 
 ### Scope and phasing
 
@@ -165,9 +165,9 @@ The shape is as follows.
 
 ## References
 
-- [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md) ([ja](../../demos/showcase/SPEC.ja.md)) — the screen-by-screen contract
-- [DESIGN §2 / §5 / §7.1 / §7.3 / §8 / §11](../../DESIGN.md) — determinism, stability ladder, per-app onboarding, identifier naming, config, risks
+- [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md) ([ja](../../demos/showcase/SPEC.md)) — the screen-by-screen contract
+- [DESIGN §2 / §5 / §7.1 / §7.3 / §8 / §11](../../docs/concepts.md) — determinism, stability ladder, per-app onboarding, identifier naming, config, risks
 - [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) — autonomous crawl exploration (this fixture's forward-looking target)
 - [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) — doctor / onboarding (consumes this fixture's coverage)
 - [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md) — idb element-tree normalization (the toolkit axis stresses this)
-- [`demos/features/app`](../../demos/features/app) — the `sample` fixture this supersedes
+- `demos/features/app` — the `sample` fixture this supersedes

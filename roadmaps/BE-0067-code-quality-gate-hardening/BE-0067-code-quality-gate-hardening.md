@@ -15,7 +15,7 @@
 
 ## Introduction
 
-The deterministic dev-time gate of Bajutsu is `make check`, which runs lock-check, format-check, ruff, shellcheck, actionlint, mypy, and pytest with coverage. The pre-push hook and CI mirror it. The gate lets many parallel branches stay green without colliding ([CLAUDE.md](../../CLAUDE.md), [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)).
+The deterministic dev-time gate of Bajutsu is `make check`, which runs lock-check, format-check, ruff, shellcheck, actionlint, mypy, and pytest with coverage. The pre-push hook and CI mirror it. The gate lets many parallel branches stay green without colliding ([CLAUDE.md](../../AGENTS.md), [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)).
 
 An audit of the gate *itself* found it strong, with one confirmed fidelity defect and several missing layers. This item hardens the gate in four ways:
 
@@ -99,7 +99,7 @@ A CI `audit` job exports the locked graph (`uv export`, runtime plus all shipped
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md) — the gate as the contract; `make check` mirrored by CI and the
+- [CLAUDE.md](../../AGENTS.md) — the gate as the contract; `make check` mirrored by CI and the
   pre-push hook.
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)
   — the contributor-workflow sibling (self-healing hooks, generated indexes) this extends.

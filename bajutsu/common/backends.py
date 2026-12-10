@@ -10,7 +10,7 @@ not `IMPLEMENTED`, e.g. a future Flutter bridge) can still be requested; it fail
 "not implemented yet" instead of a generic error. Unknown tokens are skipped (forward-compat: an
 older build can run a config that lists a future backend).
 
-See `docs/vision.md` for the per-platform actuator/environment/id design.
+See `docs/reference/platform-support.md` for the per-platform actuator/environment/id design.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.opt_in_actuators import OPT_IN_ACTUATORS, opt_in_for, opt_in_platform
+from bajutsu.common.scenario.models.web_context import WebContext
 
 if TYPE_CHECKING:
     from bajutsu.common.config import Effective
@@ -40,7 +41,7 @@ if TYPE_CHECKING:
         RenderGridFn,
         TypeFn,
     )
-    from bajutsu.common.drivers.xcuitest import UrlSchemeSource
+    from bajutsu.common.drivers.xcuitest import TouchVerdictSource, UrlSchemeSource
     from bajutsu.common.drivers.zorder import ZOrderSource
     from bajutsu.common.scenario import Scenario
 
@@ -167,7 +168,7 @@ def select_actuator(
     if planned:
         raise RuntimeError(
             f"backend(s) {planned} are recognized but not implemented yet "
-            f"(see docs/vision.md); requested {backends}"
+            f"(see docs/reference/platform-support.md); requested {backends}"
         )
     raise RuntimeError(f"no available actuator among {actuators} (requested {backends})")
 
@@ -256,7 +257,7 @@ def capabilities_for(actuator: str) -> frozenset[str]:
         return MaestroDriver.CAPABILITIES
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(
-            f"backend {actuator!r} is planned but not implemented yet (see docs/vision.md)"
+            f"backend {actuator!r} is planned but not implemented yet (see docs/reference/platform-support.md)"
         )
     raise ValueError(f"unknown backend: {actuator!r}")
 
@@ -314,7 +315,7 @@ def capabilities_for_run(
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
 
-    `capabilities_for` returns a backend's *static* capabilities. Two XCUITest device targets and
+    `capabilities_for` returns a backend's *static* capabilities. Three XCUITest device targets and
     the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
     instead of failing late:
 
@@ -332,6 +333,9 @@ def capabilities_for_run(
       cannot reach a physical device), the
       same fail-fast the permission preconditions already get in the XCUITest lifecycle (Unit 1). This
       keys on config (`deviceType`), which a udid spec cannot express, so it stays an `eff` check.
+    - **A Simulator a `devicefarm-host` provider manages** (BE-0557) keeps the simctl families a
+      proof of concept verified on Device Farm's host and loses the rest: `simctl pbcopy` crashed
+      there, and the others no scenario has yet exercised.
 
     A web target that names a device preset in `runsOn.browser.emulate` loses `viewportResize`
     (BE-0528): a preset sets `is_mobile`, so the page's own viewport meta tag can set the layout
@@ -347,6 +351,7 @@ def capabilities_for_run(
     """
     # Lazy import: `bajutsu.common.config` imports this module (`resolve` -> `platform_of`), so a top-level
     # import would close the cycle. By call time config is fully loaded.
+    from bajutsu.common.capability.worker_capability import DEVICEFARM_HOST
     from bajutsu.common.config import xcuitest_targets_real_device
     from bajutsu.common.config.effective import WebConfig
 
@@ -367,6 +372,8 @@ def capabilities_for_run(
             return capabilities_for_route("ios-live")
         if xcuitest_targets_real_device(eff):
             return capabilities_for_route("ios-device")
+        if provider is not None and provider.kind == DEVICEFARM_HOST:
+            return capabilities_for_route("ios-managed-simulator")
     web = eff.platform_config
     if actuator == "playwright" and isinstance(web, WebConfig):
         from bajutsu.common.drivers.playwright import PlaywrightDriver
@@ -395,6 +402,16 @@ def capabilities_for_route(route: str) -> frozenset[str]:
     """
     if route == "ios-simulator":
         return capabilities_for("xcuitest")
+    if route == "ios-managed-simulator":
+        # Each one a later manual run verifies on the host moves back in (BE-0557). The device and
+        # its build belong to the provider, so it cannot share the device with a second build either.
+        return capabilities_for("xcuitest") - {
+            base.Capability.DC_CLIPBOARD,
+            base.Capability.DC_BACKGROUND,
+            base.Capability.DC_FOREGROUND,
+            base.Capability.DC_CLEAR_KEYCHAIN,
+            base.Capability.DEVICE_GROUP,
+        }
     if route == "ios-live":
         from bajutsu.common.drivers.xcuitest_live import XcuitestLiveDriver
 
@@ -588,6 +605,7 @@ def make_driver(
     device_scale_factor: float | None = None,
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     record_video_dir: Path | None = None,
+    web_context: WebContext | None = None,
     runner_port: int = 0,
     runner_alive: Callable[[], bool] | None = None,
     on_stall: Callable[[], None] | None = None,
@@ -608,6 +626,7 @@ def make_driver(
     launched_at: Callable[[], tuple[float, str] | None] | None = None,
     zorder: ZOrderSource | None = None,
     url_schemes: UrlSchemeSource | None = None,
+    touch_monitor: TouchVerdictSource | None = None,
 ) -> base.Driver:
     """Construct the driver for an actuator, wiring up its backend-specific arguments.
 
@@ -688,6 +707,7 @@ def make_driver(
             is_real_device=is_real_device,
             zorder=zorder,
             url_schemes=url_schemes,
+            touch_monitor=touch_monitor,
         )
     if actuator == "playwright":
         # Lazy: keep Playwright (a heavy optional dep) off the default import path.
@@ -704,10 +724,11 @@ def make_driver(
             device_scale_factor=device_scale_factor,
             id_attributes=id_attributes,
             record_video_dir=record_video_dir,
+            web_context=web_context,
         )
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(
-            f"backend {actuator!r} is planned but not implemented yet (see docs/vision.md)"
+            f"backend {actuator!r} is planned but not implemented yet (see docs/reference/platform-support.md)"
         )
     raise ValueError(f"unknown backend: {actuator!r}")
 

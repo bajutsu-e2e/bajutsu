@@ -23,7 +23,7 @@
 要約も投稿していましたが、のちに取りやめました。詳細は進捗ログを参照してください。再実行のたびに新しい要約を
 出すと、古い要約が残って PR 上で矛盾するためです。）Copilot に対する利点は、Claude Code が
 **このリポジトリ自身の契約** に照らしてレビューできる点にあります。三つの
-[prime directive](../../CLAUDE.md#prime-directives-do-not-violate)、docstring 規約、ドキュメントの二言語ルール、
+[prime directive](../../AGENTS.md#prime-directives-do-not-violate)、docstring 規約、ドキュメントの二言語ルール、
 BE ID のライフサイクルといった、汎用のレビュアーには知りようのない事項です。
 
 この項目が決して越えない一線は **prime directive 1** です。自動レビューは**助言**にとどまります。ほかの
@@ -98,7 +98,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
 4. **手動での再レビュー（任意で、追加のみ）。** 自動起動とは別に、`issue_comment` /
    `pull_request_review_comment` の起動を用意し、コントリビューターが `@claude review` と書く（あるいはスレッドに
    返信する）ことで、新しいレビューや特定コメントへの追随を依頼できるようにします。これは
-   [PR レビューコメントへの返信ルール](../../docs/ai-development.md#responding-to-pr-review-comments)が AI レビュアーに
+   [PR レビューコメントへの返信ルール](../../docs/contributing/README.md)が AI レビュアーに
    すでに想定している作法と同じものです。項目 1 に純粋に足すだけで、既定は自動レビューであり、メンションは
    要りません。
 
@@ -112,7 +112,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
      大きく失敗すること）、strict な `mypy` のもとでの型不変条件、新しいロジックが実際にテストで覆われているか、
      です。
    - ゲートが判定できない**プロジェクトの慣行**。二言語のドキュメントが両方の言語で更新されているか、
-     [docstring 規約](../../docs/ai-development.md#code-documentation-comments-docstrings--be-0065)、ロードマップの PR が
+     [docstring 規約](../../docs/contributing/README.md)、ロードマップの PR が
      BE 項目を双方向にリンクしているか、`## Progress` が最新に保たれているか、です。
 
    このプロンプトはレビューの*補助*にとどまります。レビュアーが何を見るかを形づくるだけで、何がマージされるかは
@@ -123,7 +123,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
    （`ANTHROPIC_API_KEY`、OAuth トークン、または Bedrock 向けの Amazon Web Services（AWS）資格情報）を通じて認証し、
    その資格情報は Environment でスコープした Actions のシークレットとして保管して、無関係なジョブから読めないように
    します。フォークからの素の `pull_request` イベントは（GitHub の設計上）シークレットを露出しないため、自動レビューは
-   [CLAUDE.md](../../CLAUDE.md) がすでに前提とする同一リポジトリの `claude/<topic>` / `<user>/<topic>` ブランチを
+   [CLAUDE.md](../../AGENTS.md) がすでに前提とする同一リポジトリの `claude/<topic>` / `<user>/<topic>` ブランチを
    対象とし、フォークの PR は代わりにメンテナーがオンデマンドでレビューします。この項目はあえて
    `pull_request_target`（信頼できないフォークのコードに対してシークレット付きで実行する）を**使いません**。この
    トレードオフは*代替案*に記録します。
@@ -140,13 +140,13 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
      ではなく、明示的にドキュメント化された手動の手順です。切り替えが中途半端に終わらない（両方のレビュアーが
      いつまでも有効なまま残る）よう、ドキュメント（項目 8）に記録します。
 
-8. **レビュアーをドキュメント化する（二言語）。** [`docs/ai-development.md`](../../docs/ai-development.md) の
+8. **レビュアーをドキュメント化する（二言語）。** [`docs/ai-development.md`](../../docs/contributing/README.md) の
    *Responding to PR review comments* 節（すでに「GitHub Copilot and other AI reviewers」に言及している）を更新し、
    **Claude Code** を*その*自動レビュアーとして名指しします。あわせて、自動レビューのワークフローを説明する短い
    小節を追加します。助言であること（必須チェックには決してならない）、何にコメントするか、`@claude review` の
    オンデマンド経路、フォークの制約、そして項目 7 の手動での Copilot 無効化手順です。
-   [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) スキルに従って、
-   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) にも反映します。
+   [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) スキルに従って、
+   [`docs/ja/ai-development.md`](../../docs/contributing/README.md) にも反映します。
 
 9. **検証。** `actionlint`（すでに `make check` に入っている）が新しいワークフローの YAML を検証するので、
    追加の自動テストなしにゲートは緑のままです。レビューの*挙動*はライブの PR とプロバイダー呼び出しを要するため、
@@ -266,11 +266,11 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
   [`implement-be`](../../.claude/skills/implement-be/SKILL.md) が著者側ですでに使っています（観点や
   pr-review-toolkit を伴うレビュー手順）。CI のワークフローはこのスキルを直接**呼び出しません**。同じリポジトリの
   契約に照らし、action ネイティブの `mcp__github_inline_comment__create_inline_comment` ツールでインライン指摘を投稿します。
-- [`docs/ai-development.md`](../../docs/ai-development.md)：この項目が更新する *Responding to PR review comments*
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：この項目が更新する *Responding to PR review comments*
   のルール（すでに AI レビュアーに言及）と、そこがならう必須ステータスチェック／管理状態の制約。
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)：唯一のマージ裁定者であり続ける決定論的なゲート。
   このワークフローがならう `concurrency` の形。
-- [`CLAUDE.md`](../../CLAUDE.md)：レビュープロンプト（項目 5）が符号化する三つの prime directive。
+- [`CLAUDE.md`](../../AGENTS.md)：レビュープロンプト（項目 5）が符号化する三つの prime directive。
 - [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)、
   [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)、
   [BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md)：ワークフローが認証を通す、

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import stat
 import time
 import zipfile
@@ -35,7 +34,9 @@ from bajutsu.common.cloud.devicefarm import (
     _store_artifact,
     _wait_run,
     build_package,
+    check_pool_kind,
     device_selection_for,
+    pool_device_type,
     render_test_spec,
     schedule_run,
     submit_and_collect,
@@ -357,202 +358,13 @@ def test_devicefarm_ios_config_targets_a_real_device() -> None:
 
 
 # ---------------------------------------------------------------------------
-# build_package
+# build_package (Device Farm's contract over the neutral packager)
 # ---------------------------------------------------------------------------
 
 
-def test_package_bundles_files_and_directories_under_their_arcnames(tmp_path: Path) -> None:
-    (tmp_path / "showcase.config.yaml").write_text("targets: {}")
-    scenarios = tmp_path / "scenarios"
-    scenarios.mkdir()
-    (scenarios / "smoke.yaml").write_text("scenarios: []")
-    (scenarios / "nested").mkdir()
-    (scenarios / "nested" / "deep.yaml").write_text("scenarios: []")
-    out = tmp_path / "package.zip"
-
-    build_package(
-        [
-            (tmp_path / "showcase.config.yaml", "showcase.config.yaml"),
-            (scenarios, "scenarios"),
-        ],
-        out,
-    )
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "showcase.config.yaml" in names
-    assert "scenarios/smoke.yaml" in names
-    assert "scenarios/nested/deep.yaml" in names
-
-
-def test_package_raises_when_a_source_is_missing(tmp_path: Path) -> None:
+def test_package_raises_a_device_farm_error_when_a_source_is_missing(tmp_path: Path) -> None:
     with pytest.raises(DeviceFarmError, match="not found"):
         build_package([(tmp_path / "ghost.whl", "ghost.whl")], tmp_path / "p.zip")
-
-
-def test_package_skips_symlinks_under_a_packaged_directory(tmp_path: Path) -> None:
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "real.yaml").write_text("scenarios: []")
-    # A symlink pointing at the real file must not be zipped (a link could point outside the tree).
-    (src / "link.yaml").symlink_to(src / "real.yaml")
-    out = tmp_path / "package.zip"
-
-    build_package([(src, "src")], out)
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "src/real.yaml" in names
-    assert "src/link.yaml" not in names
-
-
-def test_package_excludes_vcs_and_build_noise_dirs(tmp_path: Path) -> None:
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "keep.yaml").write_text("scenarios: []")
-    # Noise dirs (VCS metadata, build caches, scratch output) must never reach the upload.
-    (src / ".git").mkdir()
-    (src / ".git" / "config").write_text("[core]")
-    (src / "__pycache__").mkdir()
-    (src / "__pycache__" / "x.pyc").write_bytes(b"\x00")
-    (src / "runs").mkdir()
-    (src / "runs" / "leftover.log").write_text("noise")
-    out = tmp_path / "package.zip"
-
-    build_package([(src, "src")], out)
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "src/keep.yaml" in names
-    assert "src/.git/config" not in names
-    assert "src/__pycache__/x.pyc" not in names
-    assert "src/runs/leftover.log" not in names
-
-
-def test_package_leaves_out_the_bundled_simulator_runner(tmp_path: Path) -> None:
-    # A source checkout's `make runner-bundle` output: an XCTEST_UI package refuses a second .app.
-    app = tmp_path / "bajutsu" / "_xcuitest_runner" / "Debug-iphonesimulator" / "Host.app"
-    app.mkdir(parents=True)
-    (app / "Host").write_bytes(b"\x00")
-    (tmp_path / "bajutsu" / "__init__.py").write_text("")
-    out = tmp_path / "package.zip"
-
-    build_package([(tmp_path / "bajutsu", "bajutsu")], out)
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "bajutsu/__init__.py" in names
-    assert not any("_xcuitest_runner" in n for n in names)
-
-
-def test_package_excludes_credential_files(tmp_path: Path) -> None:
-    # When the package root is the Bajutsu checkout, `.env`, `.env.local`, and `.aws/` can carry live
-    # API keys that must never reach a shared Device Farm host. The build strips any path component
-    # that starts with `.env` or `.aws`.
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "keep.py").write_text("pass")
-    (src / ".env").write_text("ANTHROPIC_API_KEY=sk-live")
-    (src / ".env.local").write_text("SECRET=x")
-    aws_dir = src / ".aws"
-    aws_dir.mkdir()
-    (aws_dir / "credentials").write_text("[default]")
-    out = tmp_path / "package.zip"
-
-    build_package([(src, ".")], out)
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "keep.py" in names
-    assert ".env" not in names
-    assert ".env.local" not in names
-    assert ".aws/credentials" not in names
-
-
-def test_package_root_arcname_places_contents_at_the_zip_root(tmp_path: Path) -> None:
-    # `--package .=.` puts the repo (its real tests/ + pyproject.toml) at the zip root, which
-    # Device Farm's APPIUM_PYTHON_TEST_PACKAGE validation requires: the tests/ directory must sit
-    # at the root, and `pip install <root>` needs pyproject.toml there too.
-    src = tmp_path / "repo"
-    src.mkdir()
-    (src / "pyproject.toml").write_text("[project]\nname = 'x'")
-    (src / "tests").mkdir()
-    (src / "tests" / "test_x.py").write_text("def test_x() -> None: ...")
-    out = tmp_path / "package.zip"
-
-    build_package([(src, ".")], out)
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "pyproject.toml" in names
-    assert "tests/test_x.py" in names
-    # Nothing is nested under a "./" or "repo/" prefix — contents land directly at the root.
-    assert not any(n.startswith(("./", "repo/")) for n in names)
-
-
-def test_package_writes_synthesized_extra_texts_at_their_arcnames(tmp_path: Path) -> None:
-    # Device Farm's APPIUM_PYTHON_TEST_PACKAGE validation requires a root requirements.txt the repo
-    # doesn't carry; build_package synthesizes it from `extra_texts` rather than a real file.
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "keep.yaml").write_text("scenarios: []")
-    out = tmp_path / "package.zip"
-
-    build_package([(src, ".")], out, extra_texts={"requirements.txt": "# empty\n"})
-
-    with zipfile.ZipFile(out) as zf:
-        assert "requirements.txt" in set(zf.namelist())
-        assert zf.read("requirements.txt").decode() == "# empty\n"
-
-
-def test_package_bytes_do_not_depend_on_the_clock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # The archive's sha256 keys a run-set's compat key (BE-0484), so unchanged inputs must hash alike.
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "keep.yaml").write_text("scenarios: []")
-    digests = []
-    for i, now in enumerate((1_700_000_000.0, 1_800_000_000.0)):
-        monkeypatch.setattr(time, "time", lambda now=now: now)
-        out = tmp_path / f"p{i}.zip"
-        build_package([(src, ".")], out, extra_texts={"requirements.txt": "# empty\n"})
-        digests.append(out.read_bytes())
-
-    assert digests[0] == digests[1]
-
-
-def test_package_exclude_arcnames_skips_individual_file_entry(tmp_path: Path) -> None:
-    # An individual-file source entry whose arcname is in exclude_arcnames must be omitted.
-    config = tmp_path / "bajutsu.config.yaml"
-    config.write_text("targets: {}")
-    out = tmp_path / "p.zip"
-
-    build_package(
-        [(config, "bajutsu.config.yaml")],
-        out,
-        exclude_arcnames={"bajutsu.config.yaml"},
-    )
-
-    with zipfile.ZipFile(out) as zf:
-        assert "bajutsu.config.yaml" not in zf.namelist()
-
-
-def test_package_never_zips_the_output_archive_into_itself(tmp_path: Path) -> None:
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "keep.yaml").write_text("scenarios: []")
-    # The output zip commonly lands inside the tree being packaged: `--out` defaults into the
-    # repo root that `--package .=.` walks. Zipping the archive into itself reads back its
-    # own growing bytes and blows the file up without bound, so it must be skipped.
-    out = src / "package.zip"
-
-    build_package([(src, "src")], out)
-
-    with zipfile.ZipFile(out) as zf:
-        names = set(zf.namelist())
-    assert "src/keep.yaml" in names
-    assert "src/package.zip" not in names
 
 
 # ---------------------------------------------------------------------------
@@ -930,6 +742,29 @@ def test_wait_run_still_raises_at_the_hard_cap(monkeypatch: pytest.MonkeyPatch) 
         _wait_run(_FakeClient(run_status="RUNNING"), "arn:run/1", sleep=advance)
 
 
+def test_upload_raises_at_the_hard_cap_when_it_never_settles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = {"t": 0.0}
+    monkeypatch.setattr(time, "monotonic", lambda: clock["t"])
+
+    def advance(seconds: float) -> None:
+        clock["t"] += seconds
+
+    apk = tmp_path / "app.apk"
+    apk.write_bytes(b"apk")
+    with pytest.raises(DeviceFarmError, match="upload did not complete within the 150-minute cap"):
+        upload(
+            _FakeClient(upload_status="IN_PROGRESS"),
+            _FakeTransfer(),
+            project_arn="arn:project/1",
+            name="app",
+            upload_type="ANDROID_APP",
+            path=apk,
+            sleep=advance,
+        )
+
+
 def test_device_selection_for_pins_the_platform_and_a_single_device() -> None:
     # BE-0336's serve fan-out reserves exactly one shared-pool device per run through
     # deviceSelectionConfiguration (devicePoolArn would run on *every* pool device). The Bajutsu-side
@@ -1181,7 +1016,7 @@ def test_main_package_only_renders_an_ios_spec_via_platform_and_app_alias(tmp_pa
     # `--platform ios` renders an XCUITest spec, and `--app` is the platform-neutral alias for
     # `--app-apk` (the app is an .ipa on iOS, not an APK).
     config = tmp_path / "c.yaml"
-    config.write_text("targets: {}")
+    config.write_text(_IOS_TARGET.format(kind="device"))
     out = tmp_path / "package.zip"
 
     exit_code = main(
@@ -1265,69 +1100,200 @@ def test_main_still_accepts_the_legacy_app_apk_flag(
     assert captured["app_upload_type"] == "ANDROID_APP"
 
 
-# --- a reproducible package (BE-0530) -------------------------------------------------------
+# ---------------------------------------------------------------------------
+# A Simulator route on Device Farm (BE-0557)
+# ---------------------------------------------------------------------------
 
 
-def _tree(root: Path) -> None:
-    (root / "scenarios").mkdir(parents=True)
-    (root / "scenarios" / "b.yaml").write_text("b", encoding="utf-8")
-    (root / "scenarios" / "a.yaml").write_text("a", encoding="utf-8")
-    (root / "tool.sh").write_text("#!/bin/sh\n", encoding="utf-8")
-
-
-def test_build_package_writes_identical_bytes_whatever_the_files_times_and_modes(
-    tmp_path: Path,
-) -> None:
-    first, second = tmp_path / "one", tmp_path / "two"
-    _tree(first)
-    _tree(second)
-    for path in (p for p in second.rglob("*") if p.is_file()):
-        os.utime(path, (1_900_000_000, 1_900_000_000))
-        path.chmod(0o600)
-    (first / "tool.sh").chmod(0o755)
-    (second / "tool.sh").chmod(0o700)
-
-    one = build_package([(first, ".")], tmp_path / "one.zip", extra_texts={"cfg.yaml": "x"})
-    two = build_package([(second, ".")], tmp_path / "two.zip", extra_texts={"cfg.yaml": "x"})
-
-    assert one.read_bytes() == two.read_bytes()
-
-
-def test_build_package_pins_each_entrys_metadata_and_sorts_them(tmp_path: Path) -> None:
-    _tree(tmp_path / "src")
-    (tmp_path / "src" / "tool.sh").chmod(0o755)
-    out = build_package(
-        [(tmp_path / "src", ".")], tmp_path / "out.zip", extra_texts={"bajutsu.config.yaml": "x"}
+def test_a_simulator_spec_names_the_test_host_device_farm_runs_simulators_on() -> None:
+    spec = yaml.safe_load(
+        render_test_spec(
+            ["s.yaml"], target="t", config="c.yaml", platform="ios", ios_kind="simulator"
+        )
     )
+    assert spec["ios_test_host"] == "macos_tahoe"
+    assert spec["phases"]["pre_test"]["commands"][0] == "xcrun simctl list devices booted"
 
-    with zipfile.ZipFile(out) as zf:
-        infos = zf.infolist()
-    assert [i.filename for i in infos] == [
-        "bajutsu.config.yaml",
-        "scenarios/a.yaml",
-        "scenarios/b.yaml",
-        "tool.sh",
+
+def test_a_device_spec_lets_device_farm_pick_the_test_host_for_its_ios_version() -> None:
+    # The legacy fallback an omitted key selects is unavailable on iOS 26 and later (#2740).
+    spec = yaml.safe_load(render_test_spec(["s.yaml"], target="t", config="c.yaml", platform="ios"))
+    assert spec["ios_test_host"] == "default"
+    assert spec["phases"]["pre_test"]["commands"][0] == "xcrun xctrace list devices"
+
+
+def test_an_android_spec_names_no_ios_test_host() -> None:
+    spec = yaml.safe_load(render_test_spec(["s.yaml"], target="t", config="c.yaml"))
+    assert "ios_test_host" not in spec
+
+
+def test_a_simulator_xctest_spec_copies_the_simulator_products() -> None:
+    spec = render_test_spec(
+        ["s.yaml"],
+        target="t",
+        config="c.yaml",
+        platform="ios",
+        xctest_runner="products/Runner.xctestrun",
+        ios_kind="simulator",
+    )
+    pre_test = yaml.safe_load(spec)["phases"]["pre_test"]["commands"]
+    assert (
+        'ditto "$(dirname "$DEVICEFARM_XCUITESTRUN_FILE")/Debug-iphonesimulator"'
+        ' "$HOME/bajutsu-work"/products/Debug-iphonesimulator'
+    ) in pre_test
+
+
+def test_a_simulator_kind_applies_to_ios_alone() -> None:
+    with pytest.raises(ValueError, match="iOS alone"):
+        render_test_spec(["s.yaml"], target="t", config="c.yaml", ios_kind="simulator")
+
+
+def test_a_device_type_narrows_the_selection_beside_the_platform() -> None:
+    filters = device_selection_for("ios", device_type="VIRTUAL")["filters"]
+    assert {"attribute": "DEVICE_TYPE", "operator": "EQUALS", "values": ["VIRTUAL"]} in filters
+    assert filters[0]["attribute"] == "PLATFORM"
+    assert len(device_selection_for("ios")["filters"]) == 1
+
+
+class _Pools:
+    """A device-pool reader holding one pool's rules and each device's type."""
+
+    def __init__(self, rules: list[dict[str, str]], devices: dict[str, str] | None = None) -> None:
+        self.rules = rules
+        self.devices = devices or {}
+        self.read: list[str] = []
+
+    def get_device_pool(self, *, arn: str) -> dict[str, Any]:
+        return {"devicePool": {"arn": arn, "rules": self.rules}}
+
+    def get_device(self, *, arn: str) -> dict[str, Any]:
+        self.read.append(arn)
+        return {"device": {"arn": arn, "type": self.devices[arn]}}
+
+
+def test_a_pool_type_rule_decides_the_pools_device_type() -> None:
+    pools = _Pools([{"attribute": "DEVICE_TYPE", "operator": "EQUALS", "value": '"VIRTUAL"'}])
+    assert pool_device_type(pools, "pool") == "VIRTUAL"
+
+
+def test_a_pool_of_listed_devices_is_read_device_by_device() -> None:
+    pools = _Pools(
+        [{"attribute": "ARN", "operator": "IN", "value": '["d1", "d2"]'}],
+        {"d1": "PHYSICAL", "d2": "PHYSICAL"},
+    )
+    assert pool_device_type(pools, "pool") == "PHYSICAL"
+    assert pools.read == ["d1", "d2"]
+
+
+def test_a_pool_that_names_no_type_is_undecided() -> None:
+    pools = _Pools([{"attribute": "PLATFORM", "operator": "EQUALS", "value": '"IOS"'}])
+    assert pool_device_type(pools, "pool") is None
+    check_pool_kind(pools, "pool", "simulator")  # an undecided pool is let through
+
+
+def test_a_pool_of_the_other_device_type_is_refused() -> None:
+    pools = _Pools([{"attribute": "DEVICE_TYPE", "operator": "EQUALS", "value": '"PHYSICAL"'}])
+    with pytest.raises(DeviceFarmError, match=r"runsOn\.ios\.kind is 'simulator'"):
+        check_pool_kind(pools, "pool", "simulator")
+    check_pool_kind(pools, "pool", "device")
+
+
+_IOS_TARGET = (
+    "targets:\n  showcase-swiftui:\n    platform: ios\n    subject: {{ id: com.example }}\n"
+    "    runsOn: {{ ios: {{ kind: {kind} }} }}\n"
+)
+
+
+def _ios_argv(tmp_path: Path, kind: str, *extra: str) -> list[str]:
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "c.yaml").write_text(_IOS_TARGET.format(kind=kind))
+    return [
+        "--scenario",
+        "s.yaml",
+        "--target",
+        "showcase-swiftui",
+        "--config",
+        "c.yaml",
+        "--app",
+        str(tmp_path / "app.ipa"),
+        "--package",
+        f"{bundle}=.",
+        "--out",
+        str(tmp_path / "package.zip"),
+        "--platform",
+        "ios",
+        *extra,
     ]
-    modes = {i.filename: stat.S_IMODE(i.external_attr >> 16) for i in infos}
-    assert modes == {
-        "bajutsu.config.yaml": 0o644,
-        "scenarios/a.yaml": 0o644,
-        "scenarios/b.yaml": 0o644,
-        "tool.sh": 0o755,
-    }
-    for info in infos:
-        assert info.date_time == (1980, 1, 1, 0, 0, 0)
-        assert info.extra == b""
-        assert info.compress_type == zipfile.ZIP_DEFLATED
 
 
-def test_build_package_never_zips_an_earlier_archive_it_left_in_the_source(tmp_path: Path) -> None:
-    # The walk now runs before the archive opens, so only an archive from an earlier build sits in
-    # the tree; it must stay out, or every rebuild would nest the previous one.
-    _tree(tmp_path / "src")
-    out = tmp_path / "src" / "out.zip"
-    first = build_package([(tmp_path / "src", ".")], out).read_bytes()
-    second = build_package([(tmp_path / "src", ".")], out).read_bytes()
-    assert first == second
-    with zipfile.ZipFile(out) as zf:
-        assert "out.zip" not in zf.namelist()
+def test_main_renders_a_simulator_spec_for_a_simulator_target(tmp_path: Path) -> None:
+    assert main(_ios_argv(tmp_path, "simulator", "--package-only")) == 0
+    spec = yaml.safe_load((tmp_path / "testspec.yml").read_text(encoding="utf-8"))
+    assert spec["ios_test_host"] == "macos_tahoe"
+
+
+def test_main_refuses_a_pool_of_the_other_device_type_before_any_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.devicefarm_submit as mod
+
+    pools = _Pools([{"attribute": "DEVICE_TYPE", "operator": "EQUALS", "value": '"PHYSICAL"'}])
+    monkeypatch.setattr(mod, "_devicefarm_client", lambda: pools)
+    monkeypatch.setattr(mod, "submit_and_collect", pytest.fail)
+    argv = _ios_argv(tmp_path, "simulator", "--project-arn", "p", "--device-pool-arn", "pool")
+    with pytest.raises(DeviceFarmError, match="reserves PHYSICAL devices"):
+        main(argv)
+
+
+def test_main_refuses_an_ios_config_outside_the_package(tmp_path: Path) -> None:
+    argv = _ios_argv(tmp_path, "device", "--package-only")
+    argv[argv.index("c.yaml")] = "elsewhere.yaml"
+    with pytest.raises(SystemExit):
+        main(argv)
+
+
+def test_main_refuses_a_target_that_may_run_on_either_kind(tmp_path: Path) -> None:
+    with pytest.raises(DeviceFarmError, match="one kind"):
+        main(_ios_argv(tmp_path, "any", "--package-only"))
+
+
+@pytest.mark.parametrize(
+    ("layout", "arcname"),
+    [
+        ({"c.yaml": "c.yaml"}, "c.yaml"),
+        ({"pkg": "sub"}, "sub/c.yaml"),
+        ({"pkg": "."}, "c.yaml"),
+    ],
+    ids=["exact-file", "nested-dir", "root-dir"],
+)
+def test_local_path_resolves_a_packaged_config(
+    tmp_path: Path, layout: dict[str, str], arcname: str
+) -> None:
+    import scripts.devicefarm_submit as mod
+
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "c.yaml").write_text("x")
+    (tmp_path / "c.yaml").write_text("x")
+    entries = [(tmp_path / src, arc) for src, arc in layout.items()]
+    found = mod._local_path(entries, arcname)
+    assert found is not None
+    assert found.read_text() == "x"
+
+
+def test_local_path_takes_the_later_entry_at_a_shared_arcname(tmp_path: Path) -> None:
+    import scripts.devicefarm_submit as mod
+
+    (tmp_path / "c.yaml").write_text("root")
+    (tmp_path / "override.yaml").write_text("override")
+    entries = [(tmp_path, "."), (tmp_path / "override.yaml", "c.yaml")]
+    found = mod._local_path(entries, "c.yaml")
+    assert found is not None
+    assert found.read_text() == "override"
+
+
+def test_local_path_is_none_outside_every_entry(tmp_path: Path) -> None:
+    import scripts.devicefarm_submit as mod
+
+    (tmp_path / "c.yaml").write_text("x")
+    assert mod._local_path([(tmp_path, "sub")], "other/c.yaml") is None

@@ -21,7 +21,7 @@ right content and nothing more. They use `wait` and `expect`. None contains a `t
 gesture step.
 
 The one real action that idb actuates in CI is `tap`, through the conformance job. Its other
-[actuators](../../docs/glossary.md#driver-backend-actuator-platform) are actuated on no iOS lane:
+[actuators](../../docs/reference/glossary.md) are actuated on no iOS lane:
 `type_text`, `swipe`, `scroll`, `back`, `long_press`, `double_tap`, and `tap_point`. The same holds
 for the whole device-control family.
 

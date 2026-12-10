@@ -19,16 +19,16 @@
 英語でも日本語でも、この一つの規範に従います。規範の中身は、Jeffrey Scott Vitter の
 *Structure + Style = Communication* から言語に依存しない執筆技法を抽出し、その記事が定める英語固有の
 作法と組み合わせたものです。既存の
-[`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) スキルは、この規範の下位に位置する
+[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) スキルは、この規範の下位に位置する
 日本語レイヤーになります。一つの規範が執筆全体を統べながら、各言語は、その文法にしか関わらない指針
 だけを保ちます。
 
 ## 動機
 
 プロジェクトの執筆規則は存在しますが、二つの言語のあいだで偏っています。日本語の散文には、専用の厚い
-規範があります。[`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) スキルが、冗語、
+規範があります。[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) スキルが、冗語、
 重複、段落構成、論証の厳密さ、演出の抑制までを定めています。一方、英語の散文には、
-[`docs/ai-development.md`](../../docs/ai-development.md) の *Documentation style* 節にある数項目しかありません。
+[`docs/ai-development.md`](../../docs/contributing/README.md) の *Documentation style* 節にある数項目しかありません。
 造語をしない、不自然な訳語を避ける、省略しない、略語を初出で綴る、の 4 つです。
 英語については、次の 4 点が、どこにも書かれていません。
 
@@ -96,9 +96,9 @@ Vitter の記事は、この英語側の空白をちょうど埋める、簡潔�
    英語固有の作法が日本語に適用されることもありません。日本語にはダッシュや約物の独自規則があり、
    それはすでにこのスキルに含まれています。
 3. **重複のない参照配線。** 中身を写し取るのではなく、既存の置き場所から新しいスキルを指します。
-   - [`docs/ai-development.md`](../../docs/ai-development.md) の *Documentation style* 節で、両言語の
+   - [`docs/ai-development.md`](../../docs/contributing/README.md) の *Documentation style* 節で、両言語の
      散文規範として `tech-writing` を名指します。現在の `japanese-tech-writing` へのポインタと並べます。
-   - [`CLAUDE.md`](../../CLAUDE.md) の *Conventions* に短い形のポインタを、既存の
+   - [`CLAUDE.md`](../../AGENTS.md) の *Conventions* に短い形のポインタを、既存の
      `japanese-tech-writing` の行と並べて足します。
    - [`roadmaps/README.md`](../../roadmaps/README.md)（と `README-ja.md`）の BE 執筆節に、項目は
      `tech-writing` に従う旨を、既存の敬体と `japanese-tech-writing` の記述の隣に書きます。
@@ -170,9 +170,9 @@ Vitter の記事は、この英語側の空白をちょうど埋める、簡潔�
 
 - Jeffrey Scott Vitter, *Structure + Style = Communication*（The University of Kansas, 2011）：これらの
   技法の抽出元となった出典です。
-- [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/SKILL.md)：このスキルが上に立つ
+- [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing/SKILL.md)：このスキルが上に立つ
   日本語レイヤーであり、執筆の前に呼び出す専用の散文規範という先例です。
-- [`docs/ai-development.md`](../../docs/ai-development.md)：このスキルが権威ある参照先となる
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：このスキルが権威ある参照先となる
   *Documentation style* 節です。
 - [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)：docstring の規範であり、この規範があえて手を触れない対の規範です。
 - [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)：この規範が

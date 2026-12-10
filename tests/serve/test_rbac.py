@@ -102,6 +102,8 @@ def test_role_for_admin_match_is_case_insensitive() -> None:
 def test_required_role_maps_endpoints() -> None:
     assert ops.required_role("GET", "/api/runs") is None  # reads need no role
     assert ops.required_role("POST", "/api/run") == "editor"
+    # Triage writes into the run, so a viewer may not start it (BE-0554 review mode).
+    assert ops.required_role("POST", "/api/triage") == "editor"
     assert ops.required_role("POST", "/api/jobs/abc/cancel") == "editor"
     assert ops.required_role("POST", "/api/jobs/abc/respond-human") == "editor"  # BE-0179 handoff
     assert ops.required_role("POST", "/api/run-set/g-1/cancel") == "editor"  # BE-0484 group cancel
@@ -138,6 +140,9 @@ def test_required_role_maps_endpoints() -> None:
     # A stored project bundle (BE-0530) is what a run naming it executes, so a viewer may not store one.
     assert ops.required_role("POST", "/api/artifacts/bundle") == "admin"
     assert ops.required_role("GET", "/api/artifacts/exists") == "admin"
+    # The stored-binary picker (BE-0555): an editor names a stored binary but cannot upload one, so
+    # the digests the org holds are an editor read while the upload above stays admin.
+    assert ops.required_role("GET", "/api/artifacts/binaries") == "editor"
     # A scenario zip added straight to a bound config's scope (BE-0340) sits at the same tier as
     # /api/scenario, not the content-addressed compose leg above.
     assert ops.required_role("POST", "/api/scenarios/upload") == "editor"
@@ -161,6 +166,23 @@ def test_forbidden_for_role_without_a_database_is_allowed(tmp_path: Path) -> Non
     assert (
         ops.forbidden_for_role(ServeState(runs_dir=tmp_path), "alice", "POST", "/api/run") is False
     )
+
+
+def test_the_boot_read_says_whether_the_caller_may_edit(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    """The evidence library offers review mode from this flag alone (BE-0554)."""
+    engine = serve_engine()
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("default", slug="default", name="Default")
+    repo.upsert_user("v", org_id="default", github_login="v", email="v@x", role="viewer")
+    repo.upsert_user("e", org_id="default", github_login="e", email="e@x", role="editor")
+    state = ServeState(runs_dir=tmp_path, repository=repo)
+    assert ops.config_info(state, actor="v")[0]["canEdit"] is False
+    assert ops.config_info(state, actor="e")[0]["canEdit"] is True
+    # No signed-in identity (local serve) means no role gate, so every control is offered.
+    assert ops.config_info(ServeState(runs_dir=tmp_path), actor=None)[0]["canEdit"] is True
 
 
 def test_forbidden_for_role_reads_the_stored_role(

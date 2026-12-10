@@ -42,8 +42,9 @@ jobs:
 
       # Each step invokes the matching `make` target so the gate's commands and file/target lists
       # live only in the Makefile. gitleaks and actionlint are the separately-installed tools
-      # (kept inline below: `make lint-secrets`/`make lint-actions` only run them when on PATH, but
-      # CI installs each). apm is not among them — it is a `dev` dependency, so the sync above
+      # (kept inline below with CI's own pinned release and checksum: `make lint-secrets` and
+      # `make lint-actions` fail when the tool is absent, and locally scripts/install-lint-tools.sh
+      # installs the same pins, which tests/test_install_lint_tools.py holds in step). apm is not among them — it is a `dev` dependency, so the sync above
       # covers it and `make lint-skills` has no skip branch to defeat.
       - name: Lockfile up to date (uv lock --check)
         run: make lock-check
@@ -70,8 +71,11 @@ jobs:
       - name: Lint agent skills (apm audit)
         run: make lint-skills
 
-      - name: Lint module map (architecture table vs the package tree)
-        run: make lint-module-map
+      - name: Lint docs (rules in docs/AGENTS.md, generated reference drift)
+        run: make lint-docs
+
+      - name: Maestro compatibility ratchet
+        run: make lint-maestro-compat
 
       # gitleaks (https://github.com/gitleaks/gitleaks) isn't pip/uv-installable — one of the two
       # gate checks needing its own install, alongside actionlint below. Same pattern

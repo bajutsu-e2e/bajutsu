@@ -440,13 +440,13 @@ iOS の `tipKitHandling` だけだったからです。解決後の `Effective` 
 
 ## 参考
 
-- [`bajutsu/common/config/schema/run_policy.py`](../../bajutsu/common/config/schema/run_policy.py)：
+- `bajutsu/common/config/schema/run_policy.py`：
   この項目が取り除くグループです。
 - [`bajutsu/common/config/schema/hooks.py`](../../bajutsu/common/config/schema/hooks.py) と
   [`bajutsu/common/scenario/models/steps/interrupt.py`](../../bajutsu/common/scenario/models/steps/interrupt.py)：
   この項目が広げる割り込みの一覧です。
-- [`bajutsu/common/scenario/models/scenario/system_alert_handling.py`](../../bajutsu/common/scenario/models/scenario/system_alert_handling.py)：
+- `bajutsu/common/scenario/models/scenario/system_alert_handling.py`：
   割り込みエントリになる宣言です。
 - [`bajutsu/common/config/schema/_merge.py`](../../bajutsu/common/config/schema/_merge.py)：和集合と
   null 禁止の規則です。
-- [`docs/configuration.md`](../../docs/configuration.md)：いま文書化されている target のキーです。
+- [`docs/configuration.md`](../../docs/reference/config.md)：いま文書化されている target のキーです。

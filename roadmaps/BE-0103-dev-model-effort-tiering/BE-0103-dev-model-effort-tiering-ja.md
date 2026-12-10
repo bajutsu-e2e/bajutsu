@@ -21,7 +21,7 @@ Claude Code のセッションが費やす**モデルと推論エフォート**�
 本項目は**コントリビューターの作業フロー**に属します。対象は Claude Code で Bajutsu を開発するときの進め方であって、
 Bajutsu 自身が Claude を呼び出す経路ではなく、製品機能も追加しません。
 
-成果物は 2 つの部分から成ります。1 つ目は、[`docs/ai-development.md`](../../docs/ai-development.md)（日英両方）に置く
+成果物は 2 つの部分から成ります。1 つ目は、[`docs/ai-development.md`](../../docs/contributing/README.md)（日英両方）に置く
 「タスク → モデル/エフォート」の規約です。作業のフェーズ（探索や雑務は軽く、実装や設計は重く）と、サブエージェントへ
 委譲するときに適切な `model` を渡す方法の両方を扱います。2 つ目は、リポジトリ自身のスキル（`.claude/skills/*`）の
 frontmatter に**既定の `model:` を埋め込む**ことです。こうすれば経済的な選択が自動で適用され、切り替えを覚えておく
@@ -141,7 +141,7 @@ frontmatter に**既定の `model:` を埋め込む**ことです。こうすれ
 
 `.claude/skills/ideation/SKILL.md`、`.claude/skills/implement-be/SKILL.md`、
 `.claude/skills/japanese-tech-writing/SKILL.md`（既定の `model:` が加わる frontmatter）、
-[`CLAUDE.md`](../../CLAUDE.md) と [`docs/ai-development.md`](../../docs/ai-development.md)
+[`CLAUDE.md`](../../AGENTS.md) と [`docs/ai-development.md`](../../docs/contributing/README.md)
 （規約が置かれる作業合意とコントリビューターガイドの面）、Claude Code のスキルごと/サブエージェントごとの
 `model:` frontmatter、Agent ツールの `model` 上書き、対話的な `/model` / `/fast`（エフォート）制御。
 関連として [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)

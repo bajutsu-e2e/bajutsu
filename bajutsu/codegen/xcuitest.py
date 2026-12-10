@@ -15,7 +15,7 @@ one NSPredicate query, a negative index counting from the live `count`. Only a `
 regex, a `within` (geometric) scope, or an unknown trait stays unsupported.
 A device-family or network construct with no on-device XCUITest form emits a labeled
 `// TODO` rather than failing, so the output is always reviewable; a runtime-only
-construct the shared walk cannot translate at all (`if` / `forEach` / `extract`) fails
+construct the shared walk cannot translate at all (`if` / `forEach` / `while` / `extract`) fails
 loudly with a `CodegenError` instead of a silent no-op stub (BE-0297).
 """
 
@@ -39,6 +39,7 @@ from bajutsu.codegen.common import (
     render_test_file,
     sleep_comment,
     totp_todo,
+    websocket_todo,
 )
 from bajutsu.codegen.common.codegen_error import CodegenError
 from bajutsu.common.assertions import request_label
@@ -472,6 +473,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     if (todo := parse_json_todo(step)) is not None:
         return [todo]
     if (todo := parallel_todo(step)) is not None:
+        return [todo]
+    if (todo := websocket_todo(step)) is not None:
         return [todo]
     if step.relaunch is not None:
         return ["app.terminate()", "app.launch()"]

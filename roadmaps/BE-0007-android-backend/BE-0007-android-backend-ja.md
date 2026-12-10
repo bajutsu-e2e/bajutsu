@@ -24,7 +24,7 @@ Android エミュレータ向けの driver を追加します。driver は `adb`
 
 ## 動機
 
-Android は **idb の構造的双子**です。どちらも subprocess 駆動で、座標 actuation を行います。さらに、遷移中の一過性に空なツリーを返す点も同じです。そのため、idb の *retry 付き解決、曖昧は即失敗* パターンをほぼそのまま再利用できます（[drivers](../../docs/ja/drivers.md) を参照）。
+Android は **idb の構造的双子**です。どちらも subprocess 駆動で、座標 actuation を行います。さらに、遷移中の一過性に空なツリーを返す点も同じです。そのため、idb の *retry 付き解決、曖昧は即失敗* パターンをほぼそのまま再利用できます（[drivers](../../docs/internals/drivers.md) を参照）。
 
 バックエンドを作ることで、iOS 固有の部分が 3 つの継ぎ目（actuator、環境マネージャ、安定 id 規約）に隔離されていたことを実証できます。「不変」なコアに、ほぼ新しい形は持ち込まれません。
 
@@ -58,7 +58,7 @@ Android は **idb の構造的双子**です。どちらも subprocess 駆動で
 
 ### idb の構造的双子
 
-Android は **idb の構造的双子**です。どちらも subprocess 駆動で、座標 actuation を行います。さらに、画面遷移中の一過性に空なツリーを返す点も同じです。この共通の形ゆえに、Android は idb の *retry 付き解決、曖昧は即失敗* パターンをそのまま再利用します（[drivers](../../docs/ja/drivers.md) を参照）。パターンは 3 つの規則からなります。
+Android は **idb の構造的双子**です。どちらも subprocess 駆動で、座標 actuation を行います。さらに、画面遷移中の一過性に空なツリーを返す点も同じです。この共通の形ゆえに、Android は idb の *retry 付き解決、曖昧は即失敗* パターンをそのまま再利用します（[drivers](../../docs/internals/drivers.md) を参照）。パターンは 3 つの規則からなります。
 
 - ツリーをポーリングします。
 - 一過性に空な結果なら retry します。
@@ -196,7 +196,7 @@ Android はその後、すでに一般化されたコアの上で、*小さい /
 
 ## 参考
 
-[DESIGN](../../DESIGN.md)、`bajutsu/drivers/`、`bajutsu/backends.py`、
-[drivers.md](../../docs/ja/drivers.md)、
+[DESIGN](../../docs/concepts.md)、`bajutsu/drivers/`、`bajutsu/backends.py`、
+[drivers.md](../../docs/internals/drivers.md)、
 [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、
 [BE-0008 — Flutter support](../BE-0008-flutter-support/BE-0008-flutter-support-ja.md)

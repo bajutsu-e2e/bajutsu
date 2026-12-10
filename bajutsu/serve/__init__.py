@@ -27,7 +27,7 @@ import os
 import sys
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from bajutsu.common.config_source import _bajutsu_cache_root
 from bajutsu.common.run_meta.object_store import EvidenceTarget
@@ -74,7 +74,7 @@ from bajutsu.serve.operations.config import (
     seed_orgs_from_bound_config,
 )
 from bajutsu.serve.operations.run_import import sweep_stale_imports
-from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.orgs import DEFAULT_ORG, org_weights
 from bajutsu.serve.provider_store import LocalProviderSettingsStore, ProviderSettingsStore
 from bajutsu.serve.scenarios import (
     LocalScenarioScope,
@@ -185,6 +185,27 @@ def _max_concurrent_from_env(raw: str | None, *, var: str) -> int:
     if n < 0:
         raise ValueError(f"{var} must be >= 0, got {n}")
     return n
+
+
+_DEFAULT_MAX_PENDING_PER_ORG = 100
+
+
+def _max_pending_from_env(raw: str | None) -> int:
+    """Parse ``BAJUTSU_MAX_PENDING_PER_ORG`` (BE-0170): how many jobs one org may have held at the
+    concurrency caps. Unset or empty keeps the default; 0 lifts the bound."""
+    if not raw:
+        return _DEFAULT_MAX_PENDING_PER_ORG
+    return _max_concurrent_from_env(raw, var="BAJUTSU_MAX_PENDING_PER_ORG")
+
+
+def _launch_org_weights(config: Path | None) -> dict[str, int]:
+    """The `orgs.<name>.weight` values of the launch configuration (BE-0170), or none without one.
+
+    Read here, once, rather than from whatever configuration a session binds later: a bundle an org
+    uploads must not be able to raise that org's own share of the pool.
+    """
+    parsed = load_serve_config_file(config)
+    return {} if parsed is None else org_weights(parsed[1])
 
 
 _DEFAULT_RUN_RETENTION_DAYS = 30
@@ -304,8 +325,6 @@ def _build_state(
     evidence: EvidenceTarget | None = None,
     cwd: Path | None = None,
     config_provenance: dict[str, str] | None = None,
-    themes_dir: Path | None = None,
-    default_theme: str | None = None,
     host: str = "127.0.0.1",
     port: int = 8765,
 ) -> ServeState:
@@ -336,8 +355,6 @@ def _build_state(
             port=port,
             cwd=cwd,
             config_provenance=config_provenance,
-            themes_dir=themes_dir,
-            default_theme=default_theme,
         )
     except ImportError as e:
         # Only a missing third-party extra earns the install hint. A failed `bajutsu.*` import is a
@@ -350,6 +367,21 @@ def _build_state(
             "for s3://, db adds psycopg for a PostgreSQL BAJUTSU_DATABASE_URL, gcs is only "
             "needed if BAJUTSU_SERVER_STORE or --evidence-store uses gs://)"
         ) from e
+
+
+def _retiring_stale_routes[R](repo: R) -> R:
+    """*repo* after it fails the queued jobs an older server left on the retired Android route.
+
+    Returns *repo* itself (None for no database), so a caller wraps its construction in one call and
+    keeps its own type for the rest of the startup wiring.
+    """
+    if repo is not None and (retired := cast(Any, repo).retire_stale_route_jobs()):
+        _logger.warning(
+            "failed %d queued Android job(s) from before the route split (BE-0518): %s",
+            len(retired),
+            ", ".join(retired),
+        )
+    return repo
 
 
 # The count folds in the nested closures below (`_warn`, `make_bundle` and its org-store helpers),
@@ -368,8 +400,6 @@ def _build_server_state(  # noqa: C901
     port: int = 8765,
     cwd: Path | None = None,
     config_provenance: dict[str, str] | None = None,
-    themes_dir: Path | None = None,
-    default_theme: str | None = None,
 ) -> ServeState:
     """Wire the queue seams from the environment (the server backend, BE-0015/BE-0106/BE-0449).
 
@@ -440,7 +470,7 @@ def _build_server_state(  # noqa: C901
     # unless it names a database.
     local_db_url = local_database_url(state_dir) if local_layout and not db_url else None
     # `repository_from_env` migrates the default SQLite, since no operator will.
-    repo = repository_from_env(default_url=local_db_url)
+    repo = _retiring_stale_routes(repository_from_env(default_url=local_db_url))
     engine_url = db_url or local_db_url
     # Every start that reaches here has a database: the configured one, or a local start's SQLite.
     assert repo is not None and engine_url is not None
@@ -578,12 +608,10 @@ def _build_server_state(  # noqa: C901
         scenarios_dir=scenarios_dir,
         root=root,
         baselines_dir=baselines_dir,
-        # The startup config's directory, its Git provenance, and the theme settings, as the local
+        # The startup config's directory and its Git provenance, as the local
         # backend always took them (BE-0449): a config's relative paths resolve from its own folder.
         cwd=cwd or Path.cwd(),
         config_provenance=config_provenance,
-        themes_dir=themes_dir,
-        default_theme=default_theme,
         max_concurrent=max_concurrent,
         max_concurrent_per_user=_max_concurrent_from_env(
             os.environ.get("BAJUTSU_MAX_CONCURRENT_PER_USER"),
@@ -593,6 +621,8 @@ def _build_server_state(  # noqa: C901
             os.environ.get("BAJUTSU_MAX_CONCURRENT_PER_ORG"),
             var="BAJUTSU_MAX_CONCURRENT_PER_ORG",
         ),
+        max_pending_per_org=_max_pending_from_env(os.environ.get("BAJUTSU_MAX_PENDING_PER_ORG")),
+        org_weights=_launch_org_weights(config),
         evidence=evidence,
         # Uploaded bundles (BE-0073) extract under the shared Bajutsu cache root, a sibling of the
         # Git source's own checkout cache — the server backend previously left this at ServeState's
@@ -844,8 +874,6 @@ def serve(
     asgi: bool = False,
     cwd: Path | None = None,
     config_provenance: dict[str, str] | None = None,
-    themes_dir: Path | None = None,
-    default_theme: str | None = None,
     group_sinks: dict[str, GroupSink] | None = None,
 ) -> None:
     state = _build_state(
@@ -859,8 +887,6 @@ def serve(
         evidence=evidence,
         cwd=cwd,
         config_provenance=config_provenance,
-        themes_dir=themes_dir,
-        default_theme=default_theme,
         host=host,
         port=port,
     )

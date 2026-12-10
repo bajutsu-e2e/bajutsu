@@ -8,7 +8,7 @@ import select
 import sys
 import time
 import typing
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, NoReturn, cast
@@ -92,7 +92,14 @@ from bajutsu.common.orchestrator.types import ResolvedAlertRule, StepGate
 from bajutsu.common.platform_lifecycle import ProvisionProfile, environment_for
 from bajutsu.common.report import ScenarioPlanSource
 from bajutsu.common.report.archive import archive_run_dir
-from bajutsu.common.report.manifest import MAX_LABEL_LENGTH, _run_backend
+from bajutsu.common.report.manifest import (
+    MAX_LABEL_LENGTH,
+    NOT_FOUND_MESSAGE,
+    RerunRecord,
+    _run_backend,
+    not_found_name,
+    run_ok,
+)
 from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.id import new_run_id
@@ -123,6 +130,7 @@ from bajutsu.common.runner.scenario_hooks import (
     sandbox_targets,
 )
 from bajutsu.common.runner.types import AlertGuardFor, LeaseFn, TargetPool
+from bajutsu.common.runner.web_context_tokens import context_hook_names
 from bajutsu.common.scenario import (
     ComponentResolver,
     RawScenario,
@@ -167,7 +175,23 @@ from bajutsu.run.device_matrix import (
     render_not_applicable,
 )
 from bajutsu.run.device_matrix import plan as plan_device_matrix
+from bajutsu.run.extras import websocket_problem
+from bajutsu.run.maestro_source import MaestroRun, maestro_run_or_exit
 from bajutsu.run.pool_demand import pool_demand
+from bajutsu.run.rerun import (
+    EarlierRun,
+    RerunCell,
+    RerunError,
+    allowed_coordinates,
+    changed_definitions,
+    engine_indexes,
+    read_earlier_run,
+    snapshot_hashes,
+    unformed_cells,
+)
+from bajutsu.run.rerun import (
+    select as select_rerun,
+)
 from bajutsu.run.step_gate import PromptStepGate
 
 
@@ -277,6 +301,240 @@ def _resolve_primary_target(target_name: str, scenario: list[str]) -> str:
     return primary
 
 
+@dataclass
+class _RerunRun:
+    """What `--rerun-failed` adds to a run, inert (and every method a no-op) without the flag.
+
+    Held as one object so `run_body` calls it unconditionally instead of branching on the flag at
+    each of the six points a rerun differs from an ordinary run (BE-0531).
+    """
+
+    earlier: EarlierRun | None = None
+    # The earlier run's cells the current suite cannot match, set by `select`.
+    not_found: list[RerunCell] = field(default_factory=list)
+
+    def select(self, scenarios: list[Scenario]) -> list[Scenario]:
+        """Narrow the expanded suite to the earlier run's cells, noting the ones it cannot match.
+
+        Raises:
+            typer.Exit: A recorded name matches more than one current scenario (exit 2).
+        """
+        if self.earlier is None:
+            return scenarios
+        try:
+            selection = select_rerun(scenarios, self.earlier.cells)
+        except RerunError as e:
+            typer.echo(f"--rerun-failed: {e}")
+            raise typer.Exit(2) from None
+        self.not_found[:] = selection.not_found
+        return selection.scenarios
+
+    def allow(self) -> dict[str, set[str]] | None:
+        """The coordinates each scenario's runs may take, for `plan` to form no others."""
+        return allowed_coordinates(self.earlier.cells) if self.earlier is not None else None
+
+    def engine_scenarios(
+        self, scenarios: list[Scenario], engines: list[str]
+    ) -> dict[str, list[int]] | None:
+        """For a `--browsers` rerun, the indexes into *scenarios* each engine runs."""
+        if self.earlier is None or len(engines) < 2:
+            return None
+        return engine_indexes(scenarios, self.earlier.cells, engines)
+
+    def stop_if_nothing_selected(
+        self,
+        scenarios: list[Scenario],
+        eff: Effective,
+        *,
+        runs_dir: Path,
+        source_name: str,
+        description: str | None,
+        plan_sources: Mapping[str, ScenarioPlanSource],
+        config_source: dict[str, str] | None,
+        label: str,
+    ) -> None:
+        """Record a rerun none of whose cells is in the current suite, then exit 1.
+
+        Nothing the earlier run left unpassed exists now, or `--tag` / `--exclude` skipped what
+        does. The run is still written, with the list, since a rerun that quietly ran nothing would
+        read as the cells having passed.
+        """
+        if self.earlier is None or scenarios:
+            return
+        _fail_before_scenarios(
+            _UnstartedRun(
+                eff=eff,
+                scenarios=[],
+                runs_dir=runs_dir,
+                run_id=new_run_id(),
+                secret_values=[],
+                source_name=source_name,
+                description=description,
+                plan_sources=plan_sources,
+                config_source=config_source,
+                label=label,
+                gate=None,
+                rerun=self.record(scenarios, None),
+            ),
+            "\n".join(f"not found: {c.label()}" for c in self.not_found),
+            exit_code=1,
+        )
+
+    def record(self, scenarios: list[Scenario], matrix: DeviceMatrix | None) -> RerunRecord | None:
+        """The manifest's `rerunOf` and `notFound`, or None for an ordinary run.
+
+        A cell with coordinates that the suite or the device pool no longer forms has nothing to
+        rerun. It is listed with the cells no scenario matched, never dropped.
+        """
+        if self.earlier is None:
+            return None
+        formed = (
+            {(scenarios[r.scenario].name, r.combination.label) for r in matrix.records}
+            if matrix is not None
+            else set()
+        )
+        found = {s.name for s in scenarios}
+        missing = [
+            *self.not_found,
+            *(c for c in unformed_cells(self.earlier.cells, formed) if c.scenario in found),
+        ]
+        return RerunRecord(self.earlier.run_id, tuple(c.record() for c in missing))
+
+    def warn_changed_definitions(
+        self,
+        eff: Effective,
+        scenarios: list[Scenario],
+        target_effs: Mapping[str, Effective],
+        *,
+        skip: Mapping[int, str],
+        conditions: ConditionContext,
+    ) -> None:
+        """Warn, on stderr, about each scenario whose executed definition differs from the earlier run's.
+
+        Both sides hash the definition that ran, after the target's `setup` / `cleanup` folded in
+        and the conditional blocks were decided, so the earlier snapshot is the comparand. The
+        run's single `scenarioHash` covers the whole list and cannot say which scenario changed.
+        The rerun goes ahead either way: checking a fix is the usual reason to rerun.
+        """
+        if self.earlier is None or (hashes := snapshot_hashes(self.earlier.snapshot)) is None:
+            return
+        folded = with_lifecycle_phases(
+            eff, scenarios, target_effs, skip=skip, conditions=conditions
+        )
+        if not (changed := changed_definitions(folded, hashes)):
+            return
+        typer.echo(
+            f"warning: the definition that ran differs from run {self.earlier.run_id}'s for: "
+            f"{', '.join(changed)}\n"
+            "  possible causes: an edit to the scenario or to the target's setup / cleanup steps, "
+            "a run flag that rewrites the scenario (--erase, the TipKit option), or a different "
+            "condition outcome",
+            err=True,
+        )
+
+
+def _all_self_declaring(scenario: Sequence[str]) -> bool:
+    """Whether `--scenario` names files that each declare their own `targets` (BE-0428)."""
+    paths = [Path(raw) for raw in scenario]
+    return bool(paths) and all(p.exists() and _declared_targets_in(p) for p in paths)
+
+
+def _prepare_rerun(
+    ref: str,
+    runs_dir: Path,
+    *,
+    target_name: str,
+    scenario: Sequence[str],
+    browser: str,
+    browsers: str,
+) -> tuple[_RerunRun, str, str]:
+    """Read the run `--rerun-failed` names, and settle the target and engines it reruns on (BE-0531).
+
+    The target is `--target` or the earlier run's recorded one. A scenario that declares its own
+    `targets` derives its primary as an ordinary run does, since the earlier run derived its
+    recorded target the same way and passing that back could refuse a later file. A `--target`
+    naming another app is refused, as the rerun would confirm an app that did not fail. The engines
+    come from the cells that did not pass, so a flag that names others is refused too.
+
+    Returns:
+        The rerun (inert for an empty *ref*), the target name to resolve (empty to derive it), and
+        the `--browsers` list.
+
+    Raises:
+        typer.Exit: The run cannot be read, the target or engines conflict with it (exit 2), or
+            nothing in it needs a rerun (exit 0).
+    """
+    if not ref:
+        return _RerunRun(), target_name, browsers
+    try:
+        earlier = read_earlier_run(ref, runs_dir)
+    except RerunError as e:
+        typer.echo(f"--rerun-failed: {e}")
+        raise typer.Exit(2) from None
+    if not earlier.cells:
+        typer.echo(
+            f"run {earlier.run_id}: every scenario passed and none was not applicable; "
+            "nothing to rerun"
+        )
+        raise typer.Exit(0)
+    if not _all_self_declaring(scenario):
+        if earlier.target is None:
+            typer.echo(
+                f"--rerun-failed: run {earlier.run_id} recorded no target, so the rerun cannot "
+                "confirm it runs the same app; rerun it with --scenario files that declare their "
+                "own targets"
+            )
+            raise typer.Exit(2)
+        if target_name and target_name != earlier.target:
+            typer.echo(
+                f"--rerun-failed: run {earlier.run_id} ran target '{earlier.target}', not "
+                f"'{target_name}'; a rerun confirms the app that did not pass"
+            )
+            raise typer.Exit(2)
+        target_name = earlier.target
+    if earlier.engines:
+        if browser or browsers:
+            typer.echo(
+                f"--rerun-failed: the engines come from run {earlier.run_id}'s cells "
+                f"({', '.join(earlier.engines)}); drop --browser / --browsers"
+            )
+            raise typer.Exit(2)
+        browsers = ",".join(earlier.engines)
+    return _RerunRun(earlier), target_name, browsers
+
+
+@dataclass(frozen=True)
+class _RunFlags:
+    """The web and kind flags `_reject_bad_run_setup` checks against every target."""
+
+    headed: bool | None
+    browser: str
+    browsers: str
+    kind: str
+
+
+def _reject_bad_run_setup(
+    target_effs: Mapping[str, Effective],
+    effs: Mapping[str, Effective],
+    scenarios: list[Scenario],
+    all_scenarios: list[Scenario],
+    engines: list[str],
+    target_name: str,
+    *,
+    flags: _RunFlags,
+) -> None:
+    """Exit 2 on a flag, a hook, or a matrix this run's targets cannot honor, before any build."""
+    _reject_web_flags_across_targets(
+        target_effs, headed=flags.headed, browser=flags.browser, browsers=flags.browsers
+    )
+    _reject_kind_across_targets(target_effs, kind=flags.kind)
+    # Every scenario, not only the runnable ones: the matrix still carries the failed ones to the
+    # pipeline, whose own guard would otherwise raise mid-run instead of this clean exit 2.
+    _reject_browser_matrix_conflicts(all_scenarios, effs, engines)
+    _reject_bad_target_config_hooks(target_effs, scenarios, target_name)
+    _reject_unknown_hook_tokens(effs, all_scenarios, target_name)
+
+
 def _reject_self_declaring_in_dir(scenarios: list[Scenario], target_name: str) -> None:
     """Refuse a self-declaring scenario reached through the target's scenarios dir (BE-0428).
 
@@ -335,7 +593,7 @@ def _scenario_files(
 
 
 def _expand_file(
-    path: Path, root: Path, *, config_dir: ConfigDir = NO_CONFIG
+    path: Path, root: Path, *, config_dir: ConfigDir = NO_CONFIG, text: str | None = None
 ) -> tuple[list[Scenario], str | None, dict[str, ScenarioPlanSource]]:
     """Load one scenario file and expand its component and data refs.
 
@@ -352,7 +610,7 @@ def _expand_file(
     count, so the guard above would not catch it, and every row would otherwise share one
     unsubstituted template — showing none of them what actually ran.
     """
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8") if text is None else text
     scenario_file = load_scenario_file(text)
     scenarios = scenario_file.scenarios
     raw_sources = scenario_sources(text)
@@ -461,6 +719,32 @@ def _resolve_config_and_engines(
     return loaded, eff, config_source, engines
 
 
+def _maestro_or_dump(
+    flow_run: MaestroRun | None,
+    scenario: list[str] | None,
+    *,
+    dump: bool,
+    config: str,
+    target_name: str,
+    offline: bool,
+    require_pinned: bool,
+) -> tuple[MaestroRun | None, list[str] | None, str]:
+    """The `--maestro` run, the scenario list it loads, and the primary target.
+
+    A given flow stands in as the scenario list (BE-0567).
+
+    Raises:
+        typer.Exit: `--maestro-dump` printed the translation, so nothing runs.
+    """
+    if flow_run is None:
+        return None, scenario, _resolve_primary_target(target_name, scenario or [])
+    if dump:
+        loaded = _load_config_with_source(config, offline=offline, require_pinned=require_pinned)
+        typer.echo(flow_run.translate(_effective_for(loaded, target_name)), nl=False)
+        raise typer.Exit(0)
+    return flow_run, [str(flow_run.flow)], target_name
+
+
 def _resolve_secrets(effs: Iterable[Effective]) -> tuple[dict[str, str], list[str]]:
     """Resolve declared secrets from the environment into ${secrets.X} bindings and mask values.
 
@@ -489,7 +773,12 @@ def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) ->
 
 
 def _load_scenarios(
-    eff: Effective, scenario: list[str], target_name: str, *, config_dir: Path
+    eff: Effective,
+    scenario: list[str],
+    target_name: str,
+    *,
+    config_dir: Path,
+    maestro: MaestroRun | None = None,
 ) -> tuple[list[Scenario], str | None, str, list[Path], dict[str, ScenarioPlanSource]]:
     """Load and fully expand the run's scenarios: the `--scenario` files, or the target's dir.
 
@@ -509,7 +798,14 @@ def _load_scenarios(
     # rather than let one file's source silently attach to the other file's scenario.
     ambiguous: set[str] = set()
     for path in files:
-        expanded, file_desc, file_plan_sources = _expand_file(path, root, config_dir=config_dir)
+        # A Maestro flow stands in for its own file: refs, baselines, and the report keep its path,
+        # and only the text loaded from it is the translation (BE-0567).
+        expanded, file_desc, file_plan_sources = _expand_file(
+            path,
+            root,
+            config_dir=config_dir,
+            text=None if maestro is None else maestro.translate(eff),
+        )
         scenarios.extend(expanded)
         ambiguous.update(file_plan_sources.keys() & plan_sources.keys())
         plan_sources.update(file_plan_sources)
@@ -1210,6 +1506,8 @@ def _install_steps(s: Scenario) -> Iterator[Step]:
                 yield from walk(step.if_.else_ or [])
             if step.for_each is not None:
                 yield from walk(step.for_each.steps)
+            if step.while_ is not None:
+                yield from walk(step.while_.steps)
             # A conditional setup block, still undecided before the run (BE-0513).
             if step.steps is not None:
                 yield from walk(step.steps)
@@ -1319,6 +1617,7 @@ def _plan_device_runs(
     step_gate: StepGate | None,
     read_facts: Callable[[TargetLanes], list[device_facts.DeviceFacts]] = read_pool_facts,
     read_browser: Callable[[str], device_facts.DeviceFacts] | None = None,
+    allow: Mapping[str, Collection[str]] | None = None,
 ) -> DeviceMatrix | None:
     """The runs the scenarios' `runsOn` conditions form, or None when no scenario declares one.
 
@@ -1354,6 +1653,7 @@ def _plan_device_runs(
             read_facts=read_facts,
             read_browser=read_browser or installed_browser(_web_backends(setups)),
             skip=skip,
+            allow=allow,
         )
     except device_errors.DeviceError as e:
         typer.echo(str(e))
@@ -1375,6 +1675,7 @@ def _filter_scenarios(
     target_ios_tipkit_handling: bool = False,
     check: Callable[[list[Scenario]], None] | None = None,
     check_all: Callable[[list[Scenario], list[Scenario]], None] | None = None,
+    allow_empty: bool = False,
 ) -> list[Scenario]:
     """Apply `--tag`/`--exclude` selection and apply `--erase` / `--no-erase` to each scenario.
 
@@ -1394,7 +1695,7 @@ def _filter_scenarios(
     excluded = [t.strip() for t in exclude.split(",") if t.strip()]
     if include or excluded:
         scenarios = select_scenarios(scenarios, include, excluded)
-        if not scenarios:
+        if not scenarios and not allow_empty:
             typer.echo("no scenarios match --tag/--exclude")
             raise typer.Exit(2)
     if check_all is not None:
@@ -1699,6 +2000,8 @@ def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
             yield from _walk_visual_steps(step.if_.else_ or [])
         if step.for_each is not None:
             yield from _walk_visual_steps(step.for_each.steps)
+        if step.while_ is not None:
+            yield from _walk_visual_steps(step.while_.steps)
         if step.app is not None:
             yield from _walk_visual_steps(step.app.steps)
         # A conditional setup block, still undecided before the run (BE-0513).
@@ -1757,14 +2060,14 @@ def _apply_touch_markers(
     the channel rides the network collector and the app-side poll loop BajutsuKit runs only there,
     never under `fake` (nothing polls its collector) or a backend with no such collector at all. It
     takes a scenario rather than a run-level bool because the actuator itself is chosen per scenario
-    once `--backend` resolves to more than one candidate (BE-0240, `select_actuator_for_scenario`):
+    once the resolved backends hold more than one candidate (BE-0240, `select_actuator_for_scenario`):
     a run-level answer would arm the channel on a scenario that escalated to a backend whose
     collector deliberately carries none, failing it on a wait no app there will ever answer. The
     caller's own answer has to stay run-aware as well as per-scenario, since the collectors
     themselves are provisioned from the run-level actuator — see `_channel_available_for`.
     Where the channel cannot be carried, this reverts to the pre-BE-0365 behavior instead: that
     scenario's markers stay off, at the same per-scenario granularity
-    ([`docs/evidence.md`](../../docs/evidence.md) — a relaunched process is unaffected by another
+    (`docs/guides/evidence.md` — a relaunched process is unaffected by another
     scenario's own launch env either way).
 
     Where these partitions read a launch env they read `target_launch_env` merged with the
@@ -1829,7 +2132,8 @@ def _apply_touch_markers(
     needs_channel = [s for s in wants_markers if id(s) not in declines_channel]
     armed = {id(s) for s in needs_channel if channel_available(s)}
     # Both partitions can be non-empty in one run: availability follows the actuator each scenario
-    # resolved to, so a `--backend ios,web` run can arm one scenario and skip the next.
+    # resolved to, so a target whose platform resolves to more than one actuator can arm one scenario and skip
+    # the next.
     channel_less = {id(s) for s in needs_channel if id(s) not in armed}
     # `setdefault` below never overrides a key a scenario already set, so a scenario (or target)
     # that pinned `BAJUTSU_TOUCH_MARKERS: "1"` keeps drawing markers regardless of what this
@@ -1980,6 +2284,8 @@ def _mock_swaps(
             yield from _mock_swaps(step.if_.else_ or [], block, runs_on)
         if step.for_each is not None:
             yield from _mock_swaps(step.for_each.steps, block, runs_on)
+        if step.while_ is not None:
+            yield from _mock_swaps(step.while_.steps, block, runs_on)
         if step.app is not None:
             yield from _mock_swaps(step.app.steps, block or "app", runs_on)
         if step.web is not None:
@@ -2107,15 +2413,14 @@ def _channel_available_for(
     command. That last one is why this selector, rather than the collector's shape, is what keeps
     the channel to `xcuitest` (`_hides_touch_markers`, `orchestrator/loop.py`).
 
-    Both selectors have to answer `xcuitest`, because a multi-candidate `--backend` can disagree
-    with itself in either direction and only one of the two answers provisions a collector.
+    Both selectors have to answer `xcuitest`, because a run whose resolved backends hold more than one
+    candidate can disagree with itself in either direction and only one of the two answers provisions a collector.
     `select_actuator_for_scenario` is the per-scenario one the run loop resolves each actuator with
     (BE-0240), given the requested `backends` rather than the run-level first choice, so a scenario
     escalating *away* from `xcuitest` is not armed for an acknowledgement its collector will never
     send. `select_actuator` is the run-level one `runner/pool.py` pre-starts the collectors from
     (`if network and not pool_env.observes_network_via_driver()`): a scenario escalating *toward*
-    `xcuitest` under a run whose first choice observes network through the driver — `--backend
-    web,ios` — leases a `None` collector out of that never-filled dict, so arming it there would
+    `xcuitest` under a run whose first choice observes network through the driver leases a `None` collector out of that never-filled dict, so arming it there would
     fail the scenario on a channel that structurally cannot exist. The conjunct is deliberately
     stricter than that one condition: requiring `xcuitest` at both levels keeps this predicate from
     having to track a provisioning decision made in another module from another actuator.
@@ -2458,6 +2763,11 @@ class _RunPlan:
     identity: RunIdentity = field(default_factory=RunIdentity)
     # How often each `redact.patterns` rule matched in this run's artifacts (BE-0539).
     pattern_counter: PatternCounter = field(default_factory=PatternCounter)
+    # The run this one reruns and the cells it could not find (BE-0531); None for an ordinary run.
+    rerun: RerunRecord | None = None
+    # For a rerun's `--browsers` pass, the indexes into `scenarios` each engine runs; None runs
+    # every scenario on every engine.
+    engine_scenarios: Mapping[str, Sequence[int]] | None = None
 
 
 def _finish_hooks(plan: _RunPlan) -> None:
@@ -2495,8 +2805,10 @@ def _run_conditions_or_exit(
     The routes come from the actuator and device spec each pool runs on, the ones `run_all` reads
     from the same setups, so a hook command and a setup block decide one `when` alike (BE-0513).
     Fixed before the first hook, with the environment snapshot every condition reads, which is also
-    when the run-time half of the `${hooks.*}` check can first decide `env` and `routes`.
+    when the run-time half of the `${hooks.*}` check can first decide `env` and `routes`. The
+    optional-package check runs here too, so no hook has run when it stops the run (BE-0533).
     """
+    _require_extras_or_exit(scenarios, effs)
     conditions = condition_context(
         effs,
         actuators={name: setup.actuator for name, setup in setups.items()},
@@ -2504,6 +2816,17 @@ def _run_conditions_or_exit(
     )
     _reject_unmet_run_conditions(scenarios, effs, primary, conditions)
     return conditions
+
+
+def _require_extras_or_exit(scenarios: Sequence[Scenario], effs: Mapping[str, Effective]) -> None:
+    """Exit 2 when a scenario needs an optional package the install lacks (BE-0533).
+
+    Runs ahead of the target's `hooks.setup` and every scenario's own `setup`, so the run never
+    stops midway with the app already changed.
+    """
+    if (problem := websocket_problem(scenarios, effs)) is not None:
+        typer.echo(f"error: {problem}", err=True)
+        raise typer.Exit(2)
 
 
 def _hook_session_or_exit(
@@ -2520,6 +2843,7 @@ def _hook_session_or_exit(
     component_targets: set[str],
     tags: Mapping[str, Sequence[Sequence[str]]],
     conditions: ConditionContext,
+    masked_names: Collection[str] = (),
 ) -> tuple[HookSession | None, ConditionContext]:
     """The run's hook session, or None when nothing in this run declares a hook command (BE-0491).
 
@@ -2555,6 +2879,7 @@ def _hook_session_or_exit(
             component_targets=component_targets,
             tags=tags,
             conditions=conditions,
+            masked_names=masked_names,
         )
     except ValueError as e:
         typer.echo(str(e))
@@ -2622,6 +2947,7 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
                 hooks=plan.hooks,
                 pattern_counter=plan.pattern_counter,
                 target_effs={name: setup.eff for name, setup in plan.targets.items()},
+                rerun=plan.rerun,
             ),
             before.reason,
         )
@@ -2634,6 +2960,7 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
             identity=read_run_identity(
                 {name: setup.eff for name, setup in plan.targets.items()},
                 trusted=plan.command_gate.policy.source == OPERATOR,
+                outputs=plan.hooks.outputs if plan.hooks is not None else None,
             ),
         )
         if plan.matrix is not None:
@@ -2662,17 +2989,23 @@ class _UnstartedRun:
     plan_sources: Mapping[str, ScenarioPlanSource]
     config_source: dict[str, str] | None
     label: str
-    gate: CommandGate
+    # None for a run that stopped before the config's commands were governed (an empty rerun).
+    gate: CommandGate | None
     # The run's hook session, so a run that failed in `beforeRun` still renders the hook block and
     # the link to the log its command wrote (BE-0491).
     hooks: HookSession | None = None
     pattern_counter: PatternCounter = field(default_factory=PatternCounter)
     # Every declared target's config, so the report applies each one's `redact.patterns` (BE-0539).
     target_effs: Mapping[str, Effective] = field(default_factory=dict)
+    # A rerun records the run it reran even when it stopped here (BE-0531).
+    rerun: RerunRecord | None = None
 
 
-def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
+def _fail_before_scenarios(run: _UnstartedRun, message: str, *, exit_code: int = 2) -> NoReturn:
     """Fail every scenario with *message*, write the run's report, and exit 2 (BE-0492).
+
+    A rerun that found nothing to run (BE-0531) has no scenario to fail and exits *exit_code* 1, the
+    code of a run whose verdict is a failure, since nothing went wrong with the environment.
 
     For a server command the policy refused or that failed to come up: the command's record lands
     in `manifest.json` like any run's, so an operator finds it in the history. No scenario takes a
@@ -2699,14 +3032,15 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
         plan_sources=run.plan_sources,
         worker_failures=dict.fromkeys(range(len(run.scenarios)), message),
         config_source=run.config_source,
-        command_executions=run.gate.records,
+        command_executions=run.gate.records if run.gate is not None else None,
         label=run.label or None,
         pattern_counter=run.pattern_counter,
         patterns=patterns,
+        rerun=run.rerun,
     )
     typer.echo(PatternMasker(patterns).mask(message))
     typer.echo(f"FAIL  {manifest}")
-    raise typer.Exit(2)
+    raise typer.Exit(exit_code)
 
 
 def _open_pools(plan: _RunPlan) -> dict[str, tuple[LeaseFn, Callable[[], None]]]:
@@ -2840,6 +3174,7 @@ def _dispatch_single(
             step_gate=plan.step_gate,
             hooks=plan.hooks,
             conditions=plan.conditions,
+            rerun=plan.rerun,
         )
     finally:
         _close_pools(pools)
@@ -2873,10 +3208,11 @@ def _dispatch_matrix(
             identity=plan.identity,
             pattern_counter=plan.pattern_counter,
         )
+        scenarios, failures = _engine_slice(plan, engine)
         try:
             return run_all(
                 eff_e,
-                plan.scenarios,
+                scenarios,
                 lease,
                 alert_guard_for=plan.alert_guard_for,
                 workers=plan.workers,
@@ -2888,7 +3224,7 @@ def _dispatch_matrix(
                 baselines_dir=plan.baselines_dir,
                 schemas_dir=plan.schemas_dir,
                 actuator=plan.actuator,
-                worker_failures=plan.worker_failures,
+                worker_failures=failures,
                 golden_context=plan.golden_context,
                 # Each engine pass scores its own entry screen once (`--score`); off by default.
                 on_score=_print_score if plan.score else None,
@@ -2926,6 +3262,23 @@ def _dispatch_matrix(
         worker_failures=plan.worker_failures,
         hooks=plan.hooks,
         conditions=plan.conditions,
+        engine_scenarios=plan.engine_scenarios,
+        rerun=plan.rerun,
+    )
+
+
+def _engine_slice(plan: _RunPlan, engine: str) -> tuple[list[Scenario], Mapping[int, str]]:
+    """The scenarios *engine*'s pass runs, and the worker failures renumbered to match them.
+
+    Every scenario for an ordinary run; a rerun's engine runs only those that did not pass on it
+    (BE-0531), so the failures, which index into the whole list, follow their scenarios.
+    """
+    if plan.engine_scenarios is None:
+        return plan.scenarios, plan.worker_failures
+    chosen = plan.engine_scenarios[engine]
+    return (
+        [plan.scenarios[i] for i in chosen],
+        {n: plan.worker_failures[i] for n, i in enumerate(chosen) if i in plan.worker_failures},
     )
 
 
@@ -3015,6 +3368,7 @@ def _dispatch_runs(
         hooks=plan.hooks,
         conditions=plan.conditions,
         cancelled=plan.cancelled,
+        rerun=plan.rerun,
     )
     return results, manifest, not_applicable
 
@@ -3190,12 +3544,14 @@ def _finish(
     """
     for record in not_applicable:
         typer.echo(render_not_applicable(record))
+    for missing in plan.rerun.not_found if plan.rerun is not None else ():
+        typer.echo(f"not found: {not_found_name(missing)}\n  {NOT_FOUND_MESSAGE}")
     masker = _printed_masker({name: setup.eff for name, setup in plan.targets.items()})
     # The webhook and the CI job summary read each failure text outside the run directory (BE-0539).
     reported = [
         replace(r, failure=masker.mask(r.failure)) if masker and r.failure else r for r in results
     ]
-    ok = all(r.ok for r in results) and bool(results or not not_applicable)
+    ok = run_ok(results, not_applicable, plan.rerun)
     if plan.matrix is not None:
         passed = sum(1 for r in results if r.ok)
         typer.echo(
@@ -3203,7 +3559,16 @@ def _finish(
         )
         if not results:
             typer.echo("no run executed: every run was not applicable")
-    github_actions.emit(reported, manifest.parent / "report.html")  # annotations + summary in CI
+    # Annotations + summary in CI; a rerun's not-found cells annotate as the failures they are.
+    github_actions.emit(
+        reported,
+        manifest.parent / "report.html",
+        ok=ok,
+        unconfirmed=[
+            (not_found_name(m), NOT_FOUND_MESSAGE)
+            for m in (plan.rerun.not_found if plan.rerun is not None else ())
+        ],
+    )
     # Webhook: post-verdict notification (BE-0099).
     if plan.eff.notify:
         from bajutsu.run import notify
@@ -3223,6 +3588,7 @@ def _finish(
             bindings=plan.secret_bindings,
             runs_dir=plan.runs_dir,
             not_applicable=not_applicable,
+            ok=ok,
         )
     typer.echo(f"{'PASS' if ok else 'FAIL'}  {manifest}")
     if plan.zip_run:
@@ -3280,6 +3646,16 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
     worker_file = params["worker_config"]
     worker = _load_device_worker_or_exit(Path(worker_file) if worker_file else None)
     files = list(params["scenario"] or [])
+    flow_run = maestro_run_or_exit(
+        Path(params["maestro"]) if params.get("maestro") else None,
+        dump=bool(params.get("maestro_dump")),
+        timeout=params.get("maestro_timeout"),
+        while_max=params.get("maestro_while_max"),
+        target_name=params["target_name"],
+        scenario=files,
+    )
+    if flow_run is not None:
+        files = [str(flow_run.flow)]
     explicit = bool(params["target_name"])
     primary = _resolve_primary_target(params["target_name"], files)
     erase = params["erase"]
@@ -3295,7 +3671,9 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
             browsers=params["browsers"],
             kind=params["kind"],
         )
-        scenarios, *_rest = _load_scenarios(eff, files, target, config_dir=loaded.path.parent)
+        scenarios, *_rest = _load_scenarios(
+            eff, files, target, config_dir=loaded.path.parent, maestro=flow_run
+        )
         selected = _filter_scenarios(scenarios, params["tag"], params["exclude"], erase)
         return loaded, eff, selected
 
@@ -3377,9 +3755,48 @@ def run_body(
             ),
         ),
     ] = None,
+    rerun_failed: str = typer.Option(
+        "",
+        "--rerun-failed",
+        help="rerun the scenarios, data rows, and matrix cells that did not pass in an earlier run "
+        "(a run id under --runs-dir, or an evidence-store URI such as s3://bucket/runs/<runId>), as "
+        "a new run whose manifest records rerunOf. A cancelled cell and a not-applicable one count "
+        "as not passing; a cell the current suite cannot match is listed as not found and fails the "
+        "run. The earlier run is only read",
+    ),
+    maestro: Annotated[
+        Path | None,
+        typer.Option(
+            "--maestro",
+            help="run a Maestro flow file, translated deterministically into a scenario "
+            "(BE-0567). Needs --target. A command with no faithful translation stops the run "
+            "before any device starts",
+        ),
+    ] = None,
+    maestro_dump: bool = typer.Option(
+        False,
+        "--maestro-dump",
+        help="print the scenario --maestro translates to, as YAML, and exit without running",
+    ),
+    maestro_timeout: Annotated[
+        float | None,
+        typer.Option(
+            "--maestro-timeout",
+            help="seconds each translated auto-wait lasts (default: 7, Maestro's documented wait)",
+        ),
+    ] = None,
+    maestro_while_max: Annotated[
+        int | None,
+        typer.Option(
+            "--maestro-while-max",
+            help="iteration bound for a translated `repeat` with `while`; such a loop is still "
+            "refused until the bounded `while` step (BE-0566) exists",
+        ),
+    ] = None,
     backend: str = typer.Option(
         "",
-        help="comma list of platforms (ios/android/web/fake) or actuators (idb); first available wins",
+        help="a check against the target's platform: the platform, its actuator name, or fake; "
+        "one value, not a list",
     ),
     worker_config: Annotated[
         Path | None,
@@ -3616,10 +4033,33 @@ def run_body(
     # `--target` may be omitted for a run driven entirely by self-declaring scenarios (BE-0428), so
     # the primary target is resolved first, from the flag or from the `--scenario` files themselves;
     # everything below — the config load, the pool, the evidence dirs — is unchanged once it has one.
+    rerun_run, target_name, browsers = _prepare_rerun(
+        rerun_failed,
+        Path(runs_dir),
+        target_name=target_name,
+        scenario=scenario or [],
+        browser=browser,
+        browsers=browsers,
+    )
     explicit_target = bool(target_name)
+    flow_run, scenario, target_name = _maestro_or_dump(
+        maestro_run_or_exit(
+            maestro,
+            dump=maestro_dump,
+            timeout=maestro_timeout,
+            while_max=maestro_while_max,
+            target_name=target_name,
+            scenario=scenario or [],
+        ),
+        scenario,
+        dump=maestro_dump,
+        config=config,
+        target_name=target_name,
+        offline=config_offline,
+        require_pinned=require_pinned_config,
+    )
     worker = _load_device_worker_or_exit(worker_config)
     _reject_url_udid(udid)
-    target_name = _resolve_primary_target(target_name, scenario or [])
 
     def load_under(
         primary: str,
@@ -3647,8 +4087,11 @@ def run_body(
             kind=kind,
         )
         scenarios, description, source_name, files, plan_sources = _load_scenarios(
-            eff, scenario or [], primary, config_dir=loaded.path.parent
+            eff, scenario or [], primary, config_dir=loaded.path.parent, maestro=flow_run
         )
+        # Before the self-declaring check below, so a file the collected cells never named cannot
+        # refuse the rerun.
+        scenarios = rerun_run.select(scenarios)
         scenarios = _filter_scenarios(
             scenarios,
             tag,
@@ -3662,6 +4105,8 @@ def run_body(
             check_all=lambda everything, selected: _reject_unmet_hook_conditions(
                 loaded, everything, primary, selected=selected
             ),
+            # A rerun asked for cells it may not find: that is a run to record, not a usage error.
+            allow_empty=bool(rerun_run.not_found),
         )
         return (
             loaded,
@@ -3686,6 +4131,16 @@ def run_body(
         files,
         plan_sources,
     ) = load_under(target_name)
+    rerun_run.stop_if_nothing_selected(
+        scenarios,
+        eff,
+        runs_dir=Path(runs_dir),
+        source_name=source_name,
+        description=description,
+        plan_sources=plan_sources,
+        config_source=config_source,
+        label=label,
+    )
     if not explicit_target and scenarios and not _uses_target(scenarios, target_name):
         # The primary inferred from the first file's first target belongs to a scenario `--tag` /
         # `--exclude` just selected away, so no scenario left drives it: re-infer it from the first
@@ -3798,16 +4253,21 @@ def run_body(
                 label=label,
                 gate=gate,
                 target_effs=effs,
+                # No matrix was planned before the refusal, so nothing can be called unformed:
+                # `self.not_found` is all this run knows.
+                rerun=rerun_run.record([], None),
             ),
             refusal,
         )
-    _reject_web_flags_across_targets(target_effs, headed=headed, browser=browser, browsers=browsers)
-    _reject_kind_across_targets(target_effs, kind=kind)
-    # Every scenario, not only the runnable ones: the matrix still carries the failed ones to the
-    # pipeline, whose own guard would otherwise raise mid-run instead of this clean exit 2.
-    _reject_browser_matrix_conflicts(all_scenarios, effs, engines)
-    _reject_bad_target_config_hooks(target_effs, scenarios, target_name)
-    _reject_unknown_hook_tokens(effs, all_scenarios, target_name)
+    _reject_bad_run_setup(
+        target_effs,
+        effs,
+        scenarios,
+        all_scenarios,
+        engines,
+        target_name,
+        flags=_RunFlags(headed=headed, browser=browser, browsers=browsers, kind=kind),
+    )
     # Built only now, once `--tag` / `--exclude` and the worker check have settled the primary: an
     # inferred primary of a scenario selected away is never built (an iOS app on a Linux lane).
     rebuilt: set[str] = set()
@@ -3865,6 +4325,7 @@ def run_body(
             engine_flag=engine_flag,
             skip=worker_failures,
             step_gate=step_gate,
+            allow=rerun_run.allow(),
         )
         workers = _resolve_multi_target_workers(scenarios, setups, primary.workers)
         alert_guard_for = _alert_guard_factory(
@@ -3911,9 +4372,17 @@ def run_body(
             # The whole selection, a scenario the worker's capability check failed included: what a
             # run-level `when` sees depends on the files and the flags, never on the worker.
             tags=run_tags(all_scenarios, target_name),
+            masked_names=context_hook_names([*target_effs.values(), eff], all_scenarios),
             conditions=_run_conditions_or_exit(
                 {**target_effs, target_name: eff}, setups, all_scenarios, target_name
             ),
+        )
+        rerun_run.warn_changed_definitions(
+            eff,
+            all_scenarios,
+            {**target_effs, target_name: eff},
+            skip=worker_failures,
+            conditions=conditions,
         )
         # Answer a `SIGTERM` by asking the run to stop at its next safe boundary instead of dying
         # where it stands, leaving no manifest, no report, and no history row (BE-0370). The window
@@ -3966,6 +4435,8 @@ def run_body(
                 worker_failures=worker_failures,
                 matrix=matrix,
                 pattern_counter=pattern_counter,
+                rerun=rerun_run.record(all_scenarios, matrix),
+                engine_scenarios=rerun_run.engine_scenarios(all_scenarios, engines),
             )
             # No usage ledger and no token accounting here: since BE-0402 removed the alert guard's
             # vision fallback, nothing in `run` can reach a model, so there is nothing to attribute.

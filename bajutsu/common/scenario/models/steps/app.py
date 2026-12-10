@@ -20,5 +20,10 @@ class App(_Model):
     contract.
     """
 
-    bundle_id: str = Field(alias="bundleId")
-    steps: list[Step]
+    bundle_id: str = Field(
+        alias="bundleId",
+        description="Bundle identifier of the app to activate, or its package name on Android.",
+    )
+    steps: list[Step] = Field(
+        description="Steps run against that app's own UI; control returns to the previously active app afterwards."
+    )

@@ -16,9 +16,11 @@ from bajutsu.common.drivers.dom import (
     ATTRIBUTE_QUERY_JS,
     CSS_QUERY_JS,
     DEFAULT_ID_ATTRIBUTES,
+    FILE_INPUT_QUERY_JS,
     QUERY_JS,
     parse_dom_with_attributes,
 )
+from bajutsu.common.scenario.models.web_context import WebContext
 
 from ._frame_scope import _FrameScope
 from ._page import _Page
@@ -85,11 +87,53 @@ def _size_context_kwargs(
     return out
 
 
+def _storage_state_kwargs(web_context: WebContext | None) -> dict[str, Any]:
+    """The `storage_state` option of `new_context` for a context block that names a file (BE-0529)."""
+    if web_context is None or web_context.storage_state is None:
+        return {}
+    return {"storage_state": web_context.storage_state}
+
+
+def _add_cookies(context: Any, web_context: WebContext | None) -> None:
+    """Overlay the block's cookies on a fresh context, after any storage state it started from.
+
+    A value that still holds a `${...}` token was never resolved (the token names nothing the run
+    provides), so the run fails here rather than sending the literal token to the app as a session.
+    The message names the cookie and never its value.
+    """
+    if web_context is None or not web_context.cookies:
+        return
+    cookies: list[dict[str, Any]] = []
+    for c in web_context.cookies:
+        if "${" in c.value or "${" in (c.domain or ""):
+            raise ValueError(
+                f"cookie {c.name!r} still holds an unresolved ${{...}} token: "
+                "its value is not a secret or hook output this run provides"
+            )
+        cookie: dict[str, Any] = {
+            "name": c.name,
+            "value": c.value,
+            "path": c.path,
+            "secure": c.secure,
+            "httpOnly": c.http_only,
+        }
+        if c.domain is not None:
+            cookie["domain"] = c.domain
+        if c.same_site is not None:
+            cookie["sameSite"] = c.same_site
+        if c.expires is not None:
+            cookie["expires"] = c.expires
+        cookies.append(cookie)
+    context.add_cookies(cookies)
+
+
 def _start_browser(
     kind: str,
     device_mode: str = "desktop",
     viewport: tuple[int, int] | None = None,
     device_scale_factor: float | None = None,
+    web_context: WebContext | None = None,
+    bidi_port: int | None = None,
 ) -> Starter:  # pragma: no cover - needs a browser
     """A `Starter` that launches the browser a `runsOn.browser.kind` names (BE-0076, BE-0468).
 
@@ -108,7 +152,10 @@ def _start_browser(
         # A headed run adds a small slow-motion so a human can actually follow each action; headless
         # (the default / CI) stays at full speed.
         browser = getattr(pw, engine).launch(
-            headless=headless, slow_mo=0 if headless else 250, **_channel(channel)
+            headless=headless,
+            slow_mo=0 if headless else 250,
+            **_channel(channel),
+            **_bidi(bidi_port),
         )
         # reduced_motion="reduce" is the determinism lever (BE-0191 unit 5): CSS transitions the app
         # under test may run (e.g. the serve UI's own themable motion, dogfooded in demos/serve-ui/)
@@ -119,7 +166,9 @@ def _start_browser(
             reduced_motion="reduce",
             **_device_context_kwargs(pw, device_mode),
             **_size_context_kwargs(viewport, device_scale_factor),
+            **_storage_state_kwargs(web_context),
         )
+        _add_cookies(context, web_context)
         page = context.new_page()
         # cast bridges playwright's real Page to our structural _Page: mypy only sees the real type
         # when the web extra is installed, and a bare `# type: ignore` would be flagged unused when
@@ -127,6 +176,13 @@ def _start_browser(
         return _Started(pw, browser, context, cast(_Page, page))
 
     return start
+
+
+def _bidi(port: int | None) -> dict[str, Any]:
+    """The Firefox launch keywords that open the Remote Agent for the header interceptor (BE-0568)."""
+    if port is None:
+        return {}
+    return {"args": [f"--remote-debugging-port={port}"]}
 
 
 def _channel(channel: str | None) -> dict[str, str]:
@@ -235,6 +291,11 @@ def attribute_query_script(names: list[str], id_attributes: Sequence[str]) -> st
 def css_query_script(css: Sequence[str], id_attributes: Sequence[str]) -> str:
     """The expression that resolves each `css` string against the main document (BE-0542)."""
     return _call_script(CSS_QUERY_JS, list(css), *_id_args(id_attributes))
+
+
+def file_input_script(selector: str, id_attributes: Sequence[str]) -> str:
+    """The expression that lists the file inputs *selector* matches in the main document (BE-0535)."""
+    return _call_script(FILE_INPUT_QUERY_JS, selector, *_id_args(id_attributes))
 
 
 def css_attribute_script(names: list[str], css: Sequence[str], id_attributes: Sequence[str]) -> str:

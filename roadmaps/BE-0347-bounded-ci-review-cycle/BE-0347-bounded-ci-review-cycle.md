@@ -225,7 +225,7 @@ something adjacent after each push.
   both the CI workflow and the local self-review pass apply.
 - [`.github/workflows/claude-review.yml`][claude-review.yml] — the CI workflow whose trigger this
   item narrows.
-- [`docs/ai-development.md`](../../docs/ai-development.md#right-sizing-the-model-and-reasoning-effort-be-0103)
+- [`docs/ai-development.md`](../../docs/contributing/README.md)
   — the task-to-capability matrix this item's model choices follow.
 - [BE-0203][] — the CI reviewer whose contract this item's local pass reuses.
 - [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) — the other consumer of

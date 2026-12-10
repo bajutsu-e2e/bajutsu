@@ -683,6 +683,9 @@ class _VideoTargetSink:
     def capture(self, *args: object, **kwargs: object) -> list[Artifact]:
         return []
 
+    def write_step_document(self, *args: object, **kwargs: object) -> Artifact | None:
+        return None
+
     def wait_diagnostic(self, *args: object, **kwargs: object) -> Artifact | None:
         return None
 

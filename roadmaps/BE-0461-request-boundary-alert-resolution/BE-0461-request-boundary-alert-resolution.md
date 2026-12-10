@@ -16,7 +16,7 @@
 ## Introduction
 
 Bajutsu's reactive system-alert guard clears prompts that block a
-[scenario](../../docs/glossary.md#scenario-authoring). Two examples are the notification permission
+[scenario](../../docs/reference/glossary.md). Two examples are the notification permission
 request and iOS's "Save Password" sheet. Today the Python orchestrator watches for those prompts
 from outside the device. During every wait it queries SpringBoard (the iOS system shell) on an
 interval. It also samples the accessibility tree every 50 ms and runs a state machine of latches
@@ -77,7 +77,7 @@ A later reader can tell the change arrived by three observations:
 The work moves in order. We measure first, then build the runner side, then the Python side. The
 old path goes after on-device verification, and the documentation goes with it. Every runner change
 sits behind a capability token that the XCUITest
-[backend](../../docs/glossary.md#driver-backend-actuator-platform) advertises. The adb and
+[backend](../../docs/reference/glossary.md) advertises. The adb and
 Playwright backends keep today's gate, so prime directive 3 holds.
 
 ### Unit 1 — Measure before building (gate)
@@ -451,7 +451,7 @@ exception is a `handleSystemAlert` step.
 - The rule covers every guarded wait, `screenChanged` included, so its frozen-screen stop keeps
   working.
 
-[Evidence](../../docs/glossary.md#evidence-capturepolicy-trace-triage) screenshots and tree dumps
+[Evidence](../../docs/reference/glossary.md) screenshots and tree dumps
 never set the flag, so evidence shows the real screen. A scenario that turns the guard off keeps
 calling `Driver.query`, so it sends no resolving read.
 

@@ -26,5 +26,8 @@ class Component(_Model):
     as `${params.<name>}`.
     """
 
-    params: list[str] = Field(default_factory=list)
-    steps: list[Step]
+    params: list[str] = Field(
+        default_factory=list,
+        description="Names a caller must supply through `use: { with: {...} }`, referenced in the steps as `${params.<name>}`.",
+    )
+    steps: list[Step] = Field(description="The steps the component expands to.")

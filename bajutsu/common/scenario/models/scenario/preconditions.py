@@ -8,11 +8,13 @@ a run happens belongs to the target alone (BE-0469): a scenario names a target t
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import PurePath
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models.web_context import WebContext
 
 # Where each flat key of the pre-BE-0452 `preconditions` went; the loader reads none of them, and a
 # stored run's plan is rewritten by `load_stored_scenario_file` instead.
@@ -102,9 +104,14 @@ class PreconditionsLaunch(_Model):
     replaces the target's.
     """
 
-    env: dict[str, str] = Field(default_factory=dict)
-    args: list[str] = Field(default_factory=list)
-    deeplink: str | None = None
+    env: dict[str, str] = Field(
+        default_factory=dict,
+        description="Environment variables added to the target's launch environment; a key set here wins over the target's.",
+    )
+    args: list[str] = Field(
+        default_factory=list, description="Launch arguments the scenario adds to the target's."
+    )
+    deeplink: str | None = Field(default=None, description="URL the app is opened with at launch.")
 
 
 class PreconditionsApp(_Model):
@@ -118,8 +125,33 @@ class PreconditionsApp(_Model):
     # the existing app and keeps its data container, `clean` uninstalls first, `erase` wipes the whole
     # device (on Android, the same as `clean`). Unset inherits the target's `subject.reinstall`, then the
     # built-in `clean` (BE-0452).
-    reinstall: Literal["overwrite", "clean", "erase"] | None = None
-    launch: PreconditionsLaunch = Field(default_factory=PreconditionsLaunch)
+    reinstall: Literal["overwrite", "clean", "erase"] | None = Field(
+        default=None,
+        description="How much state is wiped before launch: `overwrite` keeps the data container, `clean` uninstalls first, `erase` wipes the device; unset inherits the target's.",
+    )
+    launch: PreconditionsLaunch = Field(
+        default_factory=PreconditionsLaunch,
+        description="What the scenario adds to the target's launch.",
+    )
+    # The web browser context's cookies and storage state (BE-0529), merged over the target's. An
+    # explicit `null` drops the target's block, which `model_fields_set` tells apart from unset.
+    context: WebContext | None = Field(
+        default=None,
+        description="Web browser context cookies and storage state merged over the target's; an explicit `null` drops the target's block.",
+    )
+
+    @field_validator("context")
+    @classmethod
+    def _storage_state_is_relative(cls, v: WebContext | None) -> WebContext | None:
+        # The target's path is rebased and confined with the config; a scenario's resolves later
+        # against the suite, so an absolute path would leave it.
+        if (
+            v is not None
+            and v.storage_state is not None
+            and PurePath(v.storage_state).is_absolute()
+        ):
+            raise ValueError("preconditions.subject.context.storageState must be a relative path")
+        return v
 
 
 class PreconditionsIosDevice(_Model):
@@ -131,11 +163,19 @@ class PreconditionsIosDevice(_Model):
     # The app's and the Simulator's language; a value that differs from the target's forces a cold
     # respawn (BE-0320).
     # An empty value would silently fall back to the target's locale, so it fails instead.
-    locale: str | None = Field(default=None, min_length=1)
+    locale: str | None = Field(
+        default=None,
+        min_length=1,
+        description="App and Simulator language; a value that differs from the target's forces a cold respawn.",
+    )
     # Images seeded into the photo library on the erase path, in order. Paths resolve against the
     # scenario file when it loads; None keeps the target's list, and the merged list needs an
     # effective `subject.reinstall: erase`.
-    seed_photos: list[str] | None = Field(default=None, alias="seedPhotos")
+    seed_photos: list[str] | None = Field(
+        default=None,
+        alias="seedPhotos",
+        description="Images seeded into the photo library on the erase path, resolved relative to the scenario file; unset keeps the target's list.",
+    )
 
 
 class PreconditionsAndroidDevice(_Model):
@@ -147,12 +187,20 @@ class PreconditionsAndroidDevice(_Model):
     # The app's per-app language (BE-0478). It reaches the app alone, never the system dialogs, so it
     # leaves the system-alert label lookup on the target's locale. An empty value would silently fall
     # back to the target's locale, so it fails instead.
-    locale: str | None = Field(default=None, min_length=1)
+    locale: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Per-app language; it reaches the app only, not system dialogs.",
+    )
 
     # Images seeded into the device's shared storage before launch, in order. Paths resolve against
     # the scenario file when it loads; None keeps the target's list. No wipe is needed: every
     # launch empties the directory Bajutsu owns before seeding, and `[]` seeds nothing.
-    seed_photos: list[str] | None = Field(default=None, alias="seedPhotos")
+    seed_photos: list[str] | None = Field(
+        default=None,
+        alias="seedPhotos",
+        description="Images seeded into the device's shared storage before launch, resolved relative to the scenario file; unset keeps the target's list and `[]` seeds nothing.",
+    )
 
 
 class PreconditionsDevice(_Model):
@@ -161,19 +209,34 @@ class PreconditionsDevice(_Model):
     A block for a platform the run does not drive has no effect.
     """
 
-    ios: PreconditionsIosDevice = Field(default_factory=PreconditionsIosDevice)
-    android: PreconditionsAndroidDevice = Field(default_factory=PreconditionsAndroidDevice)
+    ios: PreconditionsIosDevice = Field(
+        default_factory=PreconditionsIosDevice,
+        description="iOS device state applied over the target's.",
+    )
+    android: PreconditionsAndroidDevice = Field(
+        default_factory=PreconditionsAndroidDevice,
+        description="Android device state applied over the target's.",
+    )
 
 
 class Preconditions(_Model):
     """Per-test environment setup: the target's `subject` overridden, and the device state."""
 
-    subject: PreconditionsApp = Field(default_factory=PreconditionsApp)
-    device: PreconditionsDevice = Field(default_factory=PreconditionsDevice)
+    subject: PreconditionsApp = Field(
+        default_factory=PreconditionsApp,
+        description="The scenario's override of the target's launch and install fields.",
+    )
+    device: PreconditionsDevice = Field(
+        default_factory=PreconditionsDevice, description="Device state keyed by destination."
+    )
     # False skips the `hooks.setup` of every target the scenario declares (the target it runs
     # against, when it declares none). The targets' cleanup still runs, since cleanup runs on every
     # path out of a scenario.
-    inherit_setup: bool = Field(default=True, alias="inheritSetup")
+    inherit_setup: bool = Field(
+        default=True,
+        alias="inheritSetup",
+        description="When false, skips the `hooks.setup` of every target the scenario declares; their cleanup still runs.",
+    )
 
     @model_validator(mode="before")
     @classmethod

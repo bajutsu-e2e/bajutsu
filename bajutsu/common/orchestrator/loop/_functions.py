@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast
 
 from bajutsu.common import assertions
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope, VisualContext
@@ -34,6 +35,7 @@ from bajutsu.common.orchestrator.actions.handlers.http import _do_http
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.actions.handlers.scroll import render_settle_scope
 from bajutsu.common.orchestrator.actions.handlers.totp import generator_key
+from bajutsu.common.orchestrator.actions.handlers.websocket import _do_websocket, bound_entries
 from bajutsu.common.orchestrator.control_channel import (
     ControlChannelError,
     capability_suspended,
@@ -73,6 +75,7 @@ from bajutsu.common.orchestrator.types import (
     scenario_slug,
     undeclared_interruption_note,
 )
+from bajutsu.common.orchestrator.types.pumping_clock import PumpingClock
 from bajutsu.common.orchestrator.waits import (
     ActuationMark,
     ResolvingReads,
@@ -88,6 +91,7 @@ from bajutsu.common.orchestrator.waits import (
 from bajutsu.common.scenario import (
     Assertion,
     CleanupRule,
+    CycleSettle,
     ElementSelector,
     Email,
     Extract,
@@ -97,6 +101,7 @@ from bajutsu.common.scenario import (
     RenderSettle,
     Scenario,
     Step,
+    While,
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
@@ -124,7 +129,16 @@ _SLEEP_SLICE = 0.25
 # them. Any other (tree-derived) kind — value / label / exists / count / state / golden, and any
 # future UI kind — keeps the wait, which is the read-race this poll exists to close.
 _READ_ONCE_KINDS = frozenset(
-    {"clipboard", "visual", "request", "responseSchema", "requestSequence", "event", "var"}
+    {
+        "clipboard",
+        "visual",
+        "request",
+        "responseSchema",
+        "requestSequence",
+        "event",
+        "var",
+        "streamEvents",
+    }
 )
 
 # Mid-wait TipKit dismisses allowed within one step, for the same reason as the two ceilings above.
@@ -430,6 +444,45 @@ def _do_sleep(seconds: float, clock: Clock, cancelled: CancelSource) -> None:
         clock.sleep(min(_SLEEP_SLICE, remaining))
 
 
+def _websocket_recorder(
+    sink: EvidenceSink | None,
+    artifacts: list[Artifact] | None,
+    step_id: str | None,
+    step_index: int | None,
+    deferred: list[Callable[[], None]],
+    log: list[dict[str, Any]],
+) -> Callable[[list[dict[str, Any]]], None]:
+    """The callback that queues a `websocket` step's `websocket-<n>.json` write.
+
+    `<n>` is the step's outcome index, so a retry or a `forEach` iteration never overwrites another
+    file, as `visual-<n>` already works (BE-0533). The write is queued, not made: a token the peer
+    returned is registered as a secret only after the step body, and the file must be masked with
+    it, so the step runner runs the queue once `record_websocket_secret` has run (BE-0524). `log`
+    collects the entries as well, whether or not a sink writes them, since that registration reads
+    every frame the peer sent.
+    """
+
+    def record(entries: list[dict[str, Any]]) -> None:
+        log.extend(entries)
+        if sink is None or step_id is None or step_index is None:
+            return
+
+        def write() -> None:
+            art = sink.write_step_document(
+                step_id,
+                f"websocket-{step_index}.json",
+                entries,
+                kind="websocket",
+                bound=bound_entries,
+            )
+            if art is not None and artifacts is not None:
+                artifacts.append(art)
+
+        deferred.append(write)
+
+    return record
+
+
 def _do_clocked_step(
     step: Step,
     clock: Clock,
@@ -437,10 +490,13 @@ def _do_clocked_step(
     cancelled: CancelSource,
     selection: SelectionState | None,
     exchanges: list[ParallelExchange] | None,
+    on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
+    secret_bearing: bool = False,
 ) -> str:
-    """Run a step that needs the clock: `sleep`, `parallel`, or an `http` that waits for its status
-    under `timeout` (BE-0515). Returns the failure reason of a `parallel` that did not pass
-    (BE-0522), or an empty string; the other two fail by raising.
+    """Run a step that needs the clock: `sleep`, `parallel`, `websocket`, or any `http` step. Every
+    `http` step sends on this path, so `requestTimeout` and cancellation apply with or without
+    `timeout` (BE-0515, BE-0534). Returns the failure reason of a `parallel` that did not pass
+    (BE-0522), or an empty string; the others fail by raising.
     """
     if step.sleep is not None:
         _do_sleep(step.sleep.seconds, clock, cancelled)
@@ -449,10 +505,13 @@ def _do_clocked_step(
     if step.parallel is not None:
         records = exchanges if exchanges is not None else []
         failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
+    elif step.websocket is not None:
+        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing)
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
-    # Bypassing `_do_action` skips its selection invalidation, so repeat it, as a one-shot `http` does.
+    # Bypassing `_do_action` skips its selection invalidation, so repeat it, as that function does
+    # for every other step.
     if selection is not None:
         selection.invalidate()
     return failure
@@ -564,7 +623,13 @@ def _run_step_body(
     resolving: ResolvingReads | None = None,
     exchanges: list[ParallelExchange] | None = None,
     render_settle: RenderSettle | None = None,
+    cycle_settle: CycleSettle | None = None,
     actuation_mark: ActuationMark | None = None,
+    sink: EvidenceSink | None = None,
+    artifacts: list[Artifact] | None = None,
+    deferred_writes: list[Callable[[], None]] | None = None,
+    websocket_log: list[dict[str, Any]] | None = None,
+    secret_bearing: bool = False,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -612,6 +677,7 @@ def _run_step_body(
                 cancelled=cancelled,
                 resolving=resolving,
                 render_settle=render_settle,
+                cycle_settle=cycle_settle,
                 actuation_mark=actuation_mark,
             )
             return ok, reason, [], tree
@@ -651,12 +717,26 @@ def _run_step_body(
             except ControlChannelError as exc:
                 return False, f"control channel: {exc}", [], None
             return True, "", [], None
-        if kind in ("sleep", "parallel") or (
-            step.http is not None and step.http.timeout is not None
-        ):
+        if kind in ("sleep", "parallel", "http", "websocket"):
             # Here rather than through `_do_action`, like `wait`: each needs the clock and the
             # cancel source, which the action-handler signature carries neither of.
-            failure = _do_clocked_step(step, clock, bindings, cancelled, selection, exchanges)
+            failure = _do_clocked_step(
+                step,
+                clock,
+                bindings,
+                cancelled,
+                selection,
+                exchanges,
+                _websocket_recorder(
+                    sink,
+                    artifacts,
+                    step_id,
+                    step_index,
+                    deferred_writes if deferred_writes is not None else [],
+                    websocket_log if websocket_log is not None else [],
+                ),
+                secret_bearing,
+            )
             return not failure, failure, [], None
         if kind == "email":
             assert step.email is not None
@@ -701,10 +781,7 @@ def _run_step_body(
                     cancelled=cancelled,
                     full_page=_wants_full_page(step.assert_),
                 )
-            # `SchemaContext` stays dropped here: BE-0250 Unit 2 dropped it to preserve pre-refactor
-            # behavior, not because a step-level assert lacks the network exchange `responseSchema`
-            # reads — lifting that drop is a separate change this one leaves alone.
-            step_ctx = replace(ctx or EvalContext(), visual=visual_ctx, schema=None, clipboard=clip)
+            step_ctx = replace(ctx or EvalContext(), visual=visual_ctx, clipboard=clip)
             # A condition wait, not a single snapshot: a value the prior action mirrors into the tree
             # a beat late is caught, the same race the trailing `expect` already closes (BE-0299
             # Unit 2). Zero-budget (no wait floor) reads exactly once, as before; `visual` is a
@@ -734,6 +811,7 @@ def _run_step_body(
         base.SelectorError,
         base.ElementNotTappable,
         base.NotificationBannerBlocking,
+        base.TouchNotDelivered,
         base.UnsupportedAction,
         NotImplementedError,
     ) as e:
@@ -985,6 +1063,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     roster: TargetRoster | None = None,
     derived_secrets: DerivedSecrets | None = None,
     render_settle: RenderSettle | None = None,
+    cycle_settle: CycleSettle | None = None,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1052,7 +1131,27 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     exception itself (`crash.partial_artifacts`) before it propagates, so the pipeline's
     exhausted-retry `RunResult` can still show a video that *was* captured on the doomed attempt.
     """
-    clock = clock or RealClock()
+    # Every pause goes through the drivers that must keep delivering browser events (BE-0565), the
+    # roster's later members included.
+    clock = PumpingClock(
+        clock or RealClock(),
+        lambda: list(
+            {
+                id(d): d
+                for d in [
+                    driver,
+                    *(
+                        rt.driver
+                        for rt in (
+                            roster.live(target_runtimes)
+                            if roster is not None
+                            else (target_runtimes or {})
+                        ).values()
+                    ),
+                ]
+            }.values()
+        ),
+    )
     sink = sink or NullSink()
     ctx = ctx or EvalContext()
     sid = scenario_id or scenario_slug(scenario.name)
@@ -1201,6 +1300,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             derived,
             render_settle,
             actuation_marks,
+            cycle_settle,
         )
 
     try:
@@ -1513,7 +1613,7 @@ def _clear_notification_banner(driver: base.Driver, clock: Clock) -> AlertEvent 
     frm, to = points
     try:
         driver.swipe(frm, to)
-    except base.NotificationBannerBlocking as exc:
+    except (base.NotificationBannerBlocking, base.TouchNotDelivered) as exc:
         # A backend that guards its own gestures (BE-0496) can refuse this flick if the banner moved
         # between the reads. The sweep protects a screenshot, so it logs and leaves the banner rather
         # than unwinding the whole run.
@@ -1616,6 +1716,31 @@ def _sweep_notification_banner(
     return _clear_notification_banner(driver, clock)
 
 
+def _condition_holds(
+    driver: base.Driver,
+    condition: Assertion,
+    network: NetworkSource,
+    bindings: dict[str, str],
+    scope: VarScope | None,
+    label: str,
+) -> tuple[bool | None, str]:
+    """One fresh read of the screen against *condition*: (holds, "") or (None, why it cannot run).
+
+    The single read `if` and `while` share (BE-0566). An ambiguous selector in a value or label
+    condition does not raise here: it evaluates to false, so a `while` ends the way an `if` takes
+    its `else`.
+    """
+    interp_condition = _interp_asserts([condition], bindings)[0]
+    elements = driver.query()
+    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
+    try:
+        raise_on_invalid_css(ctx)
+    except base.SelectorError as e:
+        return None, f"{label}: {e}"
+    results = assertions.evaluate(elements, [interp_condition], network(), ctx=ctx)
+    return assertions.passed(results), ""
+
+
 def _run_if(
     driver: base.Driver,
     if_block: If,
@@ -1625,19 +1750,55 @@ def _run_if(
     scope: VarScope | None = None,
 ) -> tuple[bool, str]:
     """Evaluate the condition (with interpolation) and run the matching branch."""
-    interp_condition = _interp_asserts([if_block.condition], bindings)[0]
-    elements = driver.query()
-    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
-    try:
-        raise_on_invalid_css(ctx)
-    except base.SelectorError as e:
-        return False, f"if condition: {e}"
-    results = assertions.evaluate(elements, [interp_condition], network(), ctx=ctx)
-    branch = if_block.then if assertions.passed(results) else (if_block.else_ or [])
+    holds, error = _condition_holds(
+        driver, if_block.condition, network, bindings, scope, "if condition"
+    )
+    if holds is None:
+        return False, error
+    branch = if_block.then if holds else (if_block.else_ or [])
     if not branch:
         return True, ""
     failure = exec_steps(branch, driver)
     return (True, "") if failure is None else (False, failure)
+
+
+def _run_while(
+    driver: base.Driver,
+    loop: While,
+    network: NetworkSource,
+    bindings: dict[str, str],
+    exec_steps: _ExecSteps,
+    scope: VarScope | None,
+    checks: list[bool],
+) -> tuple[bool, str, int]:
+    """Repeat the body while the condition holds, at most `maxIterations` times (BE-0566).
+
+    The condition is read before every run and once more after the last allowed one, so a loop
+    that is still true at the bound fails instead of passing. *checks* receives every read's
+    result in order, so the manifest records what each check saw. Returns (ok, reason, body runs).
+    """
+    runs = 0
+    while True:
+        holds, error = _condition_holds(
+            driver, loop.condition, network, bindings, scope, "while condition"
+        )
+        if holds is None:
+            return False, error, runs
+        checks.append(holds)
+        if not holds:
+            return True, "", runs
+        if runs >= loop.max_iterations:
+            shown = json.dumps(loop.condition.model_dump(by_alias=True, exclude_none=True))
+            return (
+                False,
+                f"while: condition {shown} still held after {runs} runs "
+                f"(maxIterations: {loop.max_iterations})",
+                runs,
+            )
+        runs += 1
+        failure = exec_steps(loop.steps, driver)
+        if failure is not None:
+            return False, failure, runs
 
 
 def _run_for_each(
@@ -1697,6 +1858,7 @@ def _config_for(cfg: _LoopConfig, rt: TargetRuntime) -> _LoopConfig:
         webview_bridge=rt.webview_bridge,
         transitions=rt.transitions,
         render_settle=rt.render_settle,
+        cycle_settle=rt.cycle_settle,
         interrupts=rt.interrupts,
         locale=rt.locale,
         capture=rt.capture,
@@ -1741,6 +1903,7 @@ def _run_steps(
     derived: DerivedSecrets | None = None,
     render_settle: RenderSettle | None = None,
     actuation_marks: dict[str, ActuationMark] | None = None,
+    cycle_settle: CycleSettle | None = None,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -1803,6 +1966,7 @@ def _run_steps(
         channel=channel,
         hide_markers=hide_markers,
         render_settle=render_settle or RenderSettle(),
+        cycle_settle=cycle_settle or CycleSettle(),
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

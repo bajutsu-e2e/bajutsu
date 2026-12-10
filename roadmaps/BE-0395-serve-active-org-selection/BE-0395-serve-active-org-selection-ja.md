@@ -16,7 +16,7 @@
 
 ## はじめに
 
-**org** とは、ホスティングされた `serve` があらゆるものを分割する単位となるテナントのことです。実行結果と証跡、シナリオとシークレット、登録されたプロジェクト、サインインしたユーザーが到達できる[ターゲット](../../docs/ja/glossary.md#target-app-device)は、いずれも org ごとに分かれています。ところが現在、ユーザーはそのうちちょうど 1 つにしか所属できません。GitHub OAuth のサインインは、ログインを 1 つの org に解決して `users.org_id` 列に書き込みます。それ以降のすべてのリクエストは、`ServeState.org_of` を通じてその 1 列だけを読みます。
+**org** とは、ホスティングされた `serve` があらゆるものを分割する単位となるテナントのことです。実行結果と証跡、シナリオとシークレット、登録されたプロジェクト、サインインしたユーザーが到達できる[ターゲット](../../docs/reference/glossary.md)は、いずれも org ごとに分かれています。ところが現在、ユーザーはそのうちちょうど 1 つにしか所属できません。GitHub OAuth のサインインは、ログインを 1 つの org に解決して `users.org_id` 列に書き込みます。それ以降のすべてのリクエストは、`ServeState.org_of` を通じてその 1 列だけを読みます。
 
 この 1 列は、GitHub 上のメンバーシップが複数の org に一致するユーザーにとって誤った表現です。解決処理は最初に一致した org を選び、その選択を二度と見直しません。したがって残りの org には到達できません。到達しにくいという程度の話ではなく、Web UI 上にその org の存在を示すものが何もないため、見えないのです。
 
@@ -147,4 +147,4 @@ Web UI のヘッダーにはすでに org バッジ（`#orgbadge`）があり、
 - [BE-0375 — serve の org のライフサイクルとメンバーシップをデータベースで管理する](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management-ja.md)。この項目が読むデータベース上の名簿であり、この項目を後続として名指しした項目。
 - [BE-0393 — org ごとの設定の記憶をセッションへ復元する](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md)。org ごとに固有の設定を与える提案であり、作業単位 6 が記録するプロセス全体のバインドを閉じる項目。
 - [BE-0225 — serve の設定プロジェクトハブ](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)。この項目の選択欄がヘッダーで隣に並ぶプロジェクトの切替欄。
-- [`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py) · [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py) · [`bajutsu/serve/state.py`](../../bajutsu/serve/state.py)。この項目が変更する、メンバーシップの順位付けと OAuth のコールバックと `org_of` の接合点。
+- [`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py) · [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py) · [`bajutsu/serve/state.py`](../../bajutsu/serve/state)。この項目が変更する、メンバーシップの順位付けと OAuth のコールバックと `org_of` の接合点。

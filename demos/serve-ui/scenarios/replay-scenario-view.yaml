@@ -11,6 +11,7 @@ scenarios:
       With counter.yaml auto-selected, View scenario opens the read-only viewer; the raw YAML holds
       the scenario text and the structured view lists the first step (tap onboarding.start).
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: replay.scenario, labelMatches: "counter" }, timeout: 10 }
       # The View-scenario control enables as soon as a scenario is picked — no prior run required.

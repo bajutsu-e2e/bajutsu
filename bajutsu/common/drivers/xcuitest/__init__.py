@@ -57,9 +57,11 @@ from ._health_wait import _HealthWait as _HealthWait
 from ._reply import _Reply as _Reply
 from ._shared import _OK as _OK
 from ._shared import _TIPKIT_DISMISS_REGION as _TIPKIT_DISMISS_REGION
-from ._shared import TransportFn, UrlSchemeSource
+from ._shared import TouchVerdictSource, TransportFn, UrlSchemeSource
 from ._transport_failure import _TransportFailure as _TransportFailure
 from .runner_target import RunnerTarget
+from .touch_monitor import TouchMonitor
+from .touch_monitor_error import TouchMonitorError
 from .xcuitest_channel_error import XcuitestChannelError
 from .xcuitest_driver import _NOT_FOUND as _NOT_FOUND
 from .xcuitest_driver import _NOT_HITTABLE as _NOT_HITTABLE
@@ -69,15 +71,20 @@ from .xcuitest_driver import _STALE_MAX_ATTEMPTS as _STALE_MAX_ATTEMPTS
 from .xcuitest_driver import _UNIT as _UNIT
 from .xcuitest_driver import _VALUE_NOT_FOUND as _VALUE_NOT_FOUND
 from .xcuitest_driver import XcuitestDriver
+from .xcuitest_protocol_error import XcuitestProtocolError
 from .xcuitest_route_missing_error import XcuitestRouteMissingError
 from .xcuitest_runner_crash_error import XcuitestRunnerCrashError
 
 __all__ = [
     "RunnerTarget",
+    "TouchMonitor",
+    "TouchMonitorError",
+    "TouchVerdictSource",
     "TransportFn",
     "UrlSchemeSource",
     "XcuitestChannelError",
     "XcuitestDriver",
+    "XcuitestProtocolError",
     "XcuitestRouteMissingError",
     "XcuitestRunnerCrashError",
 ]

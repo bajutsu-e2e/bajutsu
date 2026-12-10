@@ -1,12 +1,21 @@
 """Routing tokens for what each environment route can run and apply (BE-0467).
 
-serve routes a job by capability tokens (BE-0166). Two kinds name an environment route, one of the
+serve routes a job by capability tokens (BE-0166). Three kinds name an environment route, one of the
 columns of the settings table (`settings_support.Route`):
 
 - `cap:<route>:<capability>` — a step routed to a target on `<route>` needs the capability; a worker
   that drives `<route>` advertises every capability the route has.
 - `setting:<route>:<key>` — a setting is in effect on a target on `<route>` that does not declare it
   ignored; a worker that drives `<route>` advertises every key the route supports or satisfies.
+- `route:<route>` — the route itself (BE-0518). `is_route_token` leaves it out on purpose: unlike a
+  `cap:` or `setting:` need, this token is the worker's own claim to drive the route right now, and a
+  worker that cannot compute it must not be matched as if it could. The `can_serve` legacy fallback
+  (`checks_routes`) therefore cannot strip it. Every iOS and Android job requires its route's token,
+  so a worker from before BE-0467, which advertises none, takes no such job. That is the one break
+  in the fallback's "an upgrade never strands a queue": upgrade the fleet together, and the server
+  fails a job a retired `cap:android:` token left queued (`retire_stale_route_jobs`). A target whose
+  `kind` is `any` needs one `routeset:` token (`route_set_token`) that holds each candidate route's
+  whole token set, so a worker cannot take a capability from one route and a setting from another.
 
 A platform alone is not enough, since the three iOS routes differ: a Mac serving the Simulator and an
 attached iPhone advertises both routes' sets, so it never takes an `erase` job on the device route
@@ -18,7 +27,8 @@ preflight judges, so a job a worker can lease is one its run will accept. Pure: 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import json
+from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, get_args
 from urllib.parse import quote
 
@@ -39,7 +49,9 @@ from bajutsu.common.capability.settings_support import (
 )
 from bajutsu.common.capability.worker_capability import (
     CAP_ROUTING_PREFIX,
+    ROUTE_ROUTING_PREFIX,
     SETTING_ROUTING_PREFIX,
+    AndroidKind,
 )
 from bajutsu.common.drivers import base
 
@@ -210,7 +222,10 @@ def is_route_token(token: str) -> bool:
 
 
 def token_route(token: str) -> str | None:
-    """The route a `cap:` or `setting:` token names, or None for any other token."""
+    """The route a `cap:`, `setting:`, or `route:` token names, or None for any other token."""
+    if token.startswith(ROUTE_ROUTING_PREFIX):
+        route = token.removeprefix(ROUTE_ROUTING_PREFIX)
+        return route if route in ROUTES else None
     if not is_route_token(token):
         return None
     route = token.split(":", 2)[1]
@@ -218,8 +233,13 @@ def token_route(token: str) -> str | None:
     return route if route in ROUTES else None
 
 
+def environment_route_token(route: Route) -> str:
+    """The token that names *route* itself, e.g. ``route:android-device`` (BE-0518)."""
+    return f"{ROUTE_ROUTING_PREFIX}{route}"
+
+
 def route_tokens(route: Route) -> set[str]:
-    """Every token a worker driving *route* advertises."""
+    """Every token a worker driving *route* advertises, `route:<route>` included."""
     from bajutsu.common.backends import capabilities_for_route
 
     caps = {cap_token(route, c) for c in capabilities_for_route(route)}
@@ -228,11 +248,19 @@ def route_tokens(route: Route) -> set[str]:
         for key, support in route_settings(route).items()
         if support != "unsupported"
     }
-    return caps | settings
+    return caps | settings | {environment_route_token(route)}
+
+
+# The routes a worker reaches only while a device of that kind is connected (BE-0518).
+DETECTED_ROUTES: tuple[Route, ...] = ("ios-device", "android-emulator", "android-device")
 
 
 def worker_routes(
-    actuators: Iterable[str], *, real_devices: bool | None = None, appium: bool = False
+    actuators: Iterable[str],
+    *,
+    real_devices: bool | None = None,
+    appium: bool = False,
+    android_kinds: Iterable[AndroidKind] | None = None,
 ) -> list[Route]:
     """The routes a worker drives, in `ROUTES` order.
 
@@ -241,10 +269,14 @@ def worker_routes(
         real_devices: Whether its `worker.yaml` says it drives attached real iPhones too; None (not
             said) counts as yes, so a worker that served real-device jobs before still does.
         appium: Whether it drives an Appium grid, which is the live WebDriver route.
+        android_kinds: The Android kinds its `worker.yaml` allows; None allows both.
     """
     routes = {r for a in actuators for r in _ACTUATOR_ROUTES.get(a, ())}
     if real_devices is not False and "xcuitest" in actuators:
         routes.add("ios-device")
+    if android_kinds is not None:
+        allowed = {f"android-{k}" for k in android_kinds}
+        routes -= {r for r in ("android-emulator", "android-device") if r not in allowed}
     if appium:
         routes.add("ios-live")
     return [r for r in ROUTES if r in routes]
@@ -259,7 +291,44 @@ def advertised_route_tokens(routes: Iterable[Route]) -> set[str]:
     return out
 
 
-def target_route_needs(
+# The routes whose jobs require `route:<route>`. The web route and a Device Farm host's managed
+# Simulator are left out: no job of theirs picks between kinds, so none needs the name. A worker
+# still advertises the token of every route it drives, `route:web` included (`route_tokens`).
+ROUTE_TOKEN_ROUTES: frozenset[str] = frozenset(
+    {"ios-simulator", "ios-device", "ios-live", "android-emulator", "android-device"}
+)
+
+# One stored token for a job that may run on any of several whole token sets, written
+# `routeset:<json>` (BE-0518). A `kind: any` target needs the tokens of one candidate route
+# together: a capability of one route and a setting of the other would let a worker pass that
+# can run neither. The members are a JSON list of token lists, since an any-of family token inside
+# a set already uses `|`.
+ROUTE_SET_PREFIX = "routeset:"
+
+
+def route_set_token(alternatives: Iterable[Iterable[str]]) -> str:
+    """The token a worker meets by holding every token of any one of *alternatives*.
+
+    The sets are sorted, so two jobs that accept the same routes store the same token.
+    """
+    sets = sorted(sorted(set(a)) for a in alternatives)
+    return ROUTE_SET_PREFIX + json.dumps(sets, separators=(",", ":"))
+
+
+def route_set_alternatives(token: str) -> list[frozenset[str]] | None:
+    """The token sets *token* accepts, or None when it is not a route-set token."""
+    if not token.startswith(ROUTE_SET_PREFIX):
+        return None
+    return [frozenset(a) for a in json.loads(token.removeprefix(ROUTE_SET_PREFIX))]
+
+
+# What the serve layer adds to one candidate route of a `kind: any` target: the family and kind
+# tokens that follow the route today. Given the target, the route's kind, and whether the job is a
+# `run-set` fan-out; kept a callback because those tokens belong to the server's own axes.
+KindTokens = Callable[["Effective", str, bool], Iterable[str]]
+
+
+def target_route_options(
     s: Scenario,
     name: str,
     actuator: str | None,
@@ -269,8 +338,14 @@ def target_route_needs(
     grouped: bool,
     udid_spec: str = "booted",
     grid: bool = False,
-) -> dict[str, list[str]]:
-    """The tokens one target of *s* needs, each with the constructs or settings that need it.
+    fan_out: bool = False,
+    kind_tokens: KindTokens | None = None,
+) -> list[dict[str, list[str]]]:
+    """The token sets one target of *s* may run on, each token with the constructs that need it.
+
+    One set for a fixed kind, a list (the tokens of every listed route together, since one worker
+    runs the whole list), or an `any` target left with one candidate. A `kind: any` target left
+    with several candidates gets one set per candidate route, in preference order (BE-0518).
 
     Args:
         s: The expanded scenario, with its lifecycle hooks folded in.
@@ -282,27 +357,72 @@ def target_route_needs(
         udid_spec: The device spec, which names a WebDriver endpoint on the live route.
         grid: Whether the job runs on an Appium grid, whose worker supplies the endpoint an iOS
             target's config does not name; such a target is on the live route.
+        fan_out: Whether the job is a `run-set` fan-out.
+        kind_tokens: What the server adds to each candidate route of an `any` target.
+
+    Returns:
+        The sets, empty for a backend with no route.
     """
     from bajutsu.common.config.preconditions import resolve_preconditions
 
     route = route_for(actuator, eff, udid_spec)
     if route is None:
-        return {}
+        return []
     if grid and route in ("ios-simulator", "ios-device"):
         route = "ios-live"
     narrowed = capability_preflight.steps_for_target(s, name) if routed else s
-    needs = {
-        cap_token(route, cap): why
-        for cap, why in capability_preflight.requirements(narrowed).items()
-    }
-    if grouped:
-        needs[cap_token(route, base.Capability.DEVICE_GROUP)] = [f"target '{name}': a device group"]
+    required = capability_preflight.requirements(narrowed)
     declared = eff.run_defaults.ignored_settings
     pre = resolve_preconditions(eff, s.preconditions)
-    for key in settings_in_effect(eff, pre, s.permissions):
-        if key not in declared:
-            needs[setting_token(route, key)] = [f"target '{name}': setting {key}"]
-    return needs
+    in_effect = [key for key in settings_in_effect(eff, pre, s.permissions) if key not in declared]
+
+    def needs_for(r: Route) -> dict[str, list[str]]:
+        needs = {cap_token(r, cap): why for cap, why in required.items()}
+        if grouped:
+            needs[cap_token(r, base.Capability.DEVICE_GROUP)] = [f"target '{name}': a device group"]
+        for key in in_effect:
+            needs[setting_token(r, key)] = [f"target '{name}': setting {key}"]
+        if r in ROUTE_TOKEN_ROUTES:
+            needs[environment_route_token(r)] = [f"target '{name}': route {r}"]
+        return needs
+
+    return _kind_options(s, eff, route, needs_for, fan_out, kind_tokens, name)
+
+
+def _kind_options(
+    s: Scenario,
+    eff: Effective,
+    route: Route,
+    needs_for: Callable[[Route], dict[str, list[str]]],
+    fan_out: bool,
+    kind_tokens: KindTokens | None,
+    name: str,
+) -> list[dict[str, list[str]]]:
+    """The token sets of one target, one per candidate route of a `kind: any` target (BE-0518)."""
+    from bajutsu.common.capability.kind_candidates import KIND_ROUTES, kind_candidates
+    from bajutsu.common.config.schema.platform._shared import ANY_KIND
+
+    routes = KIND_ROUTES.get(eff.platform, {})
+    listed = eff.conditions.get("kind")
+    if route not in routes.values() or not (listed == ANY_KIND or isinstance(listed, list)):
+        return [needs_for(route)]
+    if isinstance(listed, list):
+        merged: dict[str, list[str]] = {}
+        for kind in listed:
+            for token, why in needs_for(routes[kind]).items():
+                merged.setdefault(token, []).extend(why)
+        return [merged]
+    # `any`: the candidates the run itself would pick from. With none, every kind stays. No checked
+    # worker advertises a token a route lacks, so the job then finds no worker and is refused at
+    # submission, naming the tokens each route lacks.
+    candidates = kind_candidates(eff, s).kinds or tuple(routes)
+    options: list[dict[str, list[str]]] = []
+    for kind in candidates:
+        needs = needs_for(routes[kind])
+        for token in kind_tokens(eff, kind, fan_out) if kind_tokens is not None else ():
+            needs[token] = [f"target '{name}': kind {kind}"]
+        options.append(needs)
+    return options
 
 
 def hook_command_needs(

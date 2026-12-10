@@ -15,13 +15,13 @@
 
 ## はじめに
 
-本項目は `sleep` step を追加します。書き方は `sleep: { seconds: 2, reason: "サーバーが再試行を 2 秒間制限する" }` です。この step は、指定した秒数だけシナリオを止め、それ以外は何もしません。「待機は条件待ちのみ」という原則（[Prime directive 2](../../CLAUDE.md#prime-directives-do-not-violate)）に対する、唯一の公認された例外です。例外が埋もれないように、スキーマで `reason` を必須にして `seconds` に上限を設けます。report は固定の待機をすべて表示し、決定性の監査（[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)）は 1 件ずつ finding として挙げます。
+本項目は `sleep` step を追加します。書き方は `sleep: { seconds: 2, reason: "サーバーが再試行を 2 秒間制限する" }` です。この step は、指定した秒数だけシナリオを止め、それ以外は何もしません。「待機は条件待ちのみ」という原則（[Prime directive 2](../../AGENTS.md#prime-directives-do-not-violate)）に対する、唯一の公認された例外です。例外が埋もれないように、スキーマで `reason` を必須にして `seconds` に上限を設けます。report は固定の待機をすべて表示し、決定性の監査（[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)）は 1 件ずつ finding として挙げます。
 
 対象は、画面、アクセシビリティツリー、ネットワークログのどの条件でも観測できない待機です。現状では、そのような待機をシナリオに書く手段がありません。そのため作者は、無関係な条件で `wait` をでっち上げるか、flaky なままシナリオを放置しています。
 
 ## 動機
 
-シナリオの待機は条件待ちです。`wait` step は、セレクタの出現、消失、または画面の安定まで `query()` を poll し、`timeout` を必須とします（[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)、[BE-0118](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)）。run loop の wait が固定時間だけ待つことはありません。その既定は正しいので、本項目も維持します。
+シナリオの待機は条件待ちです。`wait` step は、セレクタの出現、消失、または画面の安定まで `query()` を poll し、`timeout` を必須とします（[`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)、[BE-0118](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)）。run loop の wait が固定時間だけ待つことはありません。その既定は正しいので、本項目も維持します。
 
 一方で、観測できる条件を持たない待機が存在します。サーバーが再試行を一定時間だけ絞り、終わるまで何も表示しない場合があります。アニメーションがツリーの変化の止まる時点より長く続き、`until: settled` が早く戻る場合もあります。デモ動画を録るシナリオでは、画面をしばらく見せ続ける必要があり、「読むのに十分な長さ」を表す要素はありません。どの場合も、作者は欠けた step を回避しています。回避策は、無関係な要素への `wait` か、デバイス時間を浪費する再試行ループです。前者は本当の理由を「たまたま十分遅く成立する条件」に隠します。どちらも決定的に見えますが、作者が必要とした遅延がどこにも書かれていないため、決定的ではありません。
 
@@ -79,7 +79,7 @@ Web UI の Author エディタ（[`serve.author.mjs`](../../bajutsu/templates/se
 ### Prime directive との整合
 
 - **AI は判定者ではない。** 固定待機に判定はありません。シナリオの合否は従来どおりアサーションが決め、モデルの呼び出しは含みません。
-- **決定性が最優先。** 待機の長さは決まっており、記録されます。意図して名前を付けた例外であり、上限、必須の reason、report の行、audit の finding が、例外が無自覚な習慣になることを防ぎます。原則の文言は [`CLAUDE.md`](../../CLAUDE.md)、`README.md`、`DESIGN.md`、原則を述べ直す `docs/` のページで、例外を明記する形に改めます。文書とスキーマが食い違うことを避けるためです。
+- **決定性が最優先。** 待機の長さは決まっており、記録されます。意図して名前を付けた例外であり、上限、必須の reason、report の行、audit の finding が、例外が無自覚な習慣になることを防ぎます。原則の文言は [`CLAUDE.md`](../../AGENTS.md)、`README.md`、`DESIGN.md`、原則を述べ直す `docs/` のページで、例外を明記する形に改めます。文書とスキーマが食い違うことを避けるためです。
 - **アプリ非依存。** セレクタもターゲット固有の値も取らないので、特定のアプリの事情はツールに入りません。
 
 ### 作業分解（MECE）
@@ -93,7 +93,7 @@ Web UI の Author エディタ（[`serve.author.mjs`](../../bajutsu/templates/se
 | 5 | `record` と `crawl` の AI 経路に `sleep` を出さない | `tests/test_sleep_step.py` | モデルのツール一覧に `sleep` がないことをテストで示す | 1 |
 | 6 | 3 つの codegen エミッタとカバレッジ項目 | `bajutsu/codegen/*.py` | 各エミッタに reason コメント付きの golden 出力テストがある | 1 |
 | 7 | serve Author エディタの step ラベル | `templates/serve.author.mjs` | `make lint-js` が通り、`/api/lint` が reason のない下書きを拒否する | 1 |
-| 8 | 両言語のドキュメントと、改めた原則の文言 | `docs/scenarios.md`、`docs/concepts.md`、`docs/cli.md`、`docs/index.md`、`docs/vision.md`、`docs/run-loop.md`、`docs/dsl-grammar.md`、`docs/codegen.md`、`DESIGN.md`、`README.md`、`CLAUDE.md`、`CONTRIBUTING.md`、PR と Issue のテンプレート、原則を述べ直すスキル、日本語の対応ファイル | `make check` が通り、例外を欠いた原則の記述が残らない | 1〜7 |
+| 8 | 両言語のドキュメントと、改めた原則の文言 | `docs/scenarios.md`、`docs/concepts.md`、`docs/cli.md`、`docs/README.md`、`docs/vision.md`、`docs/run-loop.md`、`docs/dsl-grammar.md`、`docs/codegen.md`、`DESIGN.md`、`README.md`、`CLAUDE.md`、`CONTRIBUTING.md`、PR と Issue のテンプレート、原則を述べ直すスキル、日本語の対応ファイル | `make check` が通り、例外を欠いた原則の記述が残らない | 1〜7 |
 
 ### 実装時に決めたこと
 

@@ -75,7 +75,7 @@ push として、修正が届きます。
   - 「文章表現にまつわる規範」の節は、2 つのレンズの基準を、そのまま残します。基準とは、明確で名指し
     できる違反と、具体的な書き換えです。ただし、その根拠から「修正が無償である」という理由は外れます。
   - 基準が残る理由は 2 つあります。`suggestion` ブロックが、書き換えをすでに一行の適用に変えている
-    こと。そして、この 2 つのレンズが、[`CLAUDE.md`](../../CLAUDE.md) がすでに求めている
+    こと。そして、この 2 つのレンズが、[`CLAUDE.md`](../../AGENTS.md) がすでに求めている
     `document-writing` の文章表現の規範に対する、レビューの唯一の自動チェックであることです。
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml) から、
   `prose-companion` ジョブをまるごと削除します。`review` ジョブには手を入れません。このジョブは
@@ -88,10 +88,10 @@ push として、修正が届きます。
 - [`.apm/skills/claude-review/SKILL.md`](../../.apm/skills/claude-review/SKILL.md) から、印を付けて
   投稿する手順を削除します。対象は、手順 3 の適用範囲の注記と、手順 5 の投稿フォーマットです。
   そのうえで `make skills` を実行し、デプロイ先の `.claude/skills/claude-review/SKILL.md` を同期します。
-- [`CLAUDE.md`](../../CLAUDE.md) から、「言い回しだけの指摘は companion PR として届く」という箇条書きを
+- [`CLAUDE.md`](../../AGENTS.md) から、「言い回しだけの指摘は companion PR として届く」という箇条書きを
   削除します。
-- [`docs/ai-development.md`](../../docs/ai-development.md) と、その対訳である
-  [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) からは、「文章表現だけの指摘に対する
+- [`docs/ai-development.md`](../../docs/contributing/README.md) と、その対訳である
+  [`docs/ja/ai-development.md`](../../docs/contributing/README.md) からは、「文章表現だけの指摘に対する
   companion PR（BE-0343）」の節を削除します。代わりに、自動レビューの説明のすぐそばに短い段落を
   置きます。段落の内容は、言い回しだけの指摘も、ほかの指摘と同じく、同じ pull request への通常の push で
   直す、というものです。
@@ -125,7 +125,7 @@ push として、修正が届きます。
   読み手に説明するものも残りません。
 - **companion PR による届け方だけでなく、2 つのレンズ自体を丸ごと削除する案。** 2 つのレンズが下す
   判定そのものの価値が、下がったわけではありません。修正を 2 つ目の pull request で届ける方法が、
-  割に合わなくなっただけです。レンズまで削除すると、[`CLAUDE.md`](../../CLAUDE.md) がいまも求めている
+  割に合わなくなっただけです。レンズまで削除すると、[`CLAUDE.md`](../../AGENTS.md) がいまも求めている
   `document-writing` の house convention に対するレビューのカバレッジが、気づかないうちに下がって
   しまいます。
 

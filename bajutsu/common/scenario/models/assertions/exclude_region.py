@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 
 
@@ -12,7 +14,7 @@ class ExcludeRegion(_Model):
     Use `SelectorRegion` to mask by element instead, which survives reflow and resolution changes.
     """
 
-    x: float
-    y: float
-    w: float
-    h: float
+    x: float = Field(description="Left edge in screenshot pixels.")
+    y: float = Field(description="Top edge in screenshot pixels.")
+    w: float = Field(description="Width in screenshot pixels.")
+    h: float = Field(description="Height in screenshot pixels.")

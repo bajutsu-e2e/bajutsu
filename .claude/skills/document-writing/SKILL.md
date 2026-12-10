@@ -1,7 +1,7 @@
 ---
 name: document-writing
 model: sonnet
-description: Apply Bajutsu's language-independent prose rules when writing or revising roadmap items or documentation. Use it with the matching English or Japanese writing skill.
+description: Apply Bajutsu's language-independent prose rules when writing or revising roadmap items. For a docs/ page, docs/AGENTS.md governs and this skill adds sentence technique. Use it with the matching English or Japanese writing skill.
 ---
 
 <!--
@@ -12,10 +12,16 @@ mechanics from the same source now live in the `english-document-writing` skill.
 
 # Technical-writing norm
 
-Bajutsu's writing is argued prose: BE items and the documents under `docs/` make a case a reader
-must be able to follow. This skill is the authoritative norm for that prose, in both languages.
-Invoke it **before** you write or revise, not after — it shapes the draft, it is not a proofreading
-pass.
+A BE roadmap item is argued prose: it makes a case a reader must be able to follow. This skill is
+the authoritative norm for that prose, in both languages. Invoke it **before** you write or revise,
+not after — it shapes the draft, it is not a proofreading pass.
+
+**A page under `docs/`, `README.md`, and `CONTRIBUTING.md` are not argued prose.** They state
+current facts in a structured form, and [`docs/AGENTS.md`](../../../docs/AGENTS.md) governs their
+content, form, and how to change them. Where that file and this skill disagree, that file wins: a
+documentation page links to the page that owns a fact instead of restating it, and gives no
+motivation. From this skill, a documentation page takes the sentence-level technique, the anaphora
+rule, and the textlint limits.
 
 **Load every file under [`references/`](references/) before drafting, together with this file.**
 Apply this norm in full, not step by step: a session that loads references on demand could apply a
@@ -25,8 +31,8 @@ subset and still believe it followed the norm.
   and opening, heading order, the units of a procedure step, how terms relate, the main path versus
   the extras, and visual versus semantic breaks.
 
-- **Scope.** Every BE roadmap item (`roadmaps/BE-*/*.md` and its `*-ja.md` mirror) and every
-  document under `docs/` (and the `docs/ja/` mirror), in both languages. It does **not** govern
+- **Scope.** Every BE roadmap item (`roadmaps/BE-*/*.md` and its `*-ja.md` mirror), in both
+  languages. It does **not** govern
   code docstrings, which keep their own standard ([BE-0065](../../../roadmaps/BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)).
 - **An umbrella above two language layers.** The *language-agnostic principles* below hold for both
   languages. On top of them, apply the layer for the language you are writing: for **English**,
@@ -39,9 +45,7 @@ subset and still believe it followed the norm.
   for its language.
 - **Enforcement stays a review-time norm, not a CI gate.** Judging clarity, emphasis, and argument order
   needs semantic judgment; putting that on the gate would put an LLM on the `run` / CI verdict path,
-  which prime directive 1 forbids. It holds the same way the bilingual-docs and DESIGN.md-alignment
-  ([BE-0113](../../../roadmaps/BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md))
-  norms hold: a contributor and reviewer expectation, checked by people.
+  which prime directive 1 forbids. It is a contributor and reviewer expectation, checked by people.
 
 ## Language-agnostic principles (both languages)
 
@@ -116,10 +120,14 @@ to follow it start to finish.
 - **Never assume prior reading.** Do not write as though the reader already read a linked document, an
   earlier roadmap item, or an earlier section of the same document. Give each piece the background it
   needs in place.
-- **Spell out an abbreviation or acronym on first use.** Write the full term, with the acronym in
-  parentheses right after — "role-based access control (RBAC)" — then the acronym alone for the rest
-  of the piece. This holds everywhere a term appears, in a roadmap item as much as in `docs/`.
-  Re-expand the acronym if a long document's later section could plausibly be read on its own.
+- **Spell out an unfamiliar abbreviation or acronym on first use.** Write the full term, with the
+  acronym in parentheses right after — "role-based access control (RBAC)" — then the acronym alone
+  for the rest of the piece. Use a well-known acronym bare: HTTP, API, GPS, and CLI need no
+  expansion for a developer reader. Well-known means a developer meets it daily outside this
+  project. Bajutsu's own jargon never qualifies. The list lives in `ignore_acronyms` of
+  [`.textlintrc.json`](../../../tools/textlint/.textlintrc.json). Add a term there instead of
+  expanding it when a typical reader knows it. Re-expand an unfamiliar acronym if a long
+  document's later section could plausibly be read on its own.
 - **Define a term where you introduce it, and let a cross-reference only send the reader further.**
   A link is a supplement for a reader who wants depth — for elaboration, the canonical wording of a
   cross-cutting rule, or the record — never a substitute for the context this document needs at
@@ -160,7 +168,7 @@ Reread again against paragraph structure: does every paragraph carry exactly one
 its first sentence, and does the argument move in one direction without restating its conclusion?
 
 Reread a third time against self-containment: could a reader who has not read anything else in the
-repository follow this piece start to finish, with every acronym expanded and every term defined
+repository follow this piece start to finish, with every unfamiliar acronym expanded and every term defined
 where it is first used?
 
 Reread a fourth time against anaphora: does every pronoun or demonstrative resolve to a single,
@@ -213,12 +221,15 @@ for the norms above, so clearing it does not mean the piece satisfies them.
   items.
 - **Clear a finding by revising the prose.** Never loosen
   [`.textlintrc.json`](../../../tools/textlint/.textlintrc.json), raise a threshold, or add a
-  disable comment to reach zero.
-- **Japanese keeps 敬体, and still reaches zero.** [`CLAUDE.md`](../../../CLAUDE.md) puts every
-  `*-ja.md` and `docs/ja/` page in 敬体. `no-mix-dearu-desumasu` fires on 敬体 bullet and numbered
-  lists. Reach zero with paragraphs, tables, or noun-ending lines. Never switch the file to である調
-  to silence the rule. A `## Progress` / `## 進捗` checklist bullet is exempt, like a heading
-  (BE-0434).
+  disable comment to reach zero. One exception: a well-known acronym belongs in `ignore_acronyms`
+  rather than in an expansion.
+- **Japanese prose keeps 敬体; list items take the plain style.** The prose rule sits in
+  [`AGENTS.md`](../../../AGENTS.md) and covers every `*-ja.md`.
+  Bulleted and numbered list items take the plain style instead, which is what
+  `no-mix-dearu-desumasu` requires of a list, so a plain list item is the norm rather than
+  register mixing. Writing each register in its own place reaches zero without restructuring a
+  list into paragraphs or a table. A `## Progress` / `## 進捗` checklist bullet is exempt, like a
+  heading (BE-0434).
 
 Practical lessons that save reruns:
 
@@ -227,8 +238,10 @@ Practical lessons that save reruns:
   word, and keep table rows short.
 - **`alex` flags words such as "dirty", "failed", and "executed".** Reword them ("stale", "did not
   pass", "ran"). When the word is a key or a field name, rename the key if you own it.
-- **Expand an acronym on first use in each file**, in title case: "Large Language Model (LLM)". A
-  later section of a long file re-expands it only when it could be read alone.
+- **Expand an unfamiliar acronym on first use in each file**, in title case: "Model Context Protocol
+  (MCP)". Skip the expansion for a well-known acronym: it sits in `ignore_acronyms`, so write `API`
+  or `GPS` bare. A later section of a long file re-expands an acronym only when it could be read
+  alone.
 
 ### Running it
 
@@ -273,5 +286,4 @@ dodge a finding on prose you have written; per the priority above, fix the prose
   this norm.
 - [`japanese-document-writing`](../../../.apm/skills/japanese-document-writing/SKILL.md) — the Japanese layer beneath this
   norm.
-- [`docs/ai-development.md`](../../../docs/ai-development.md) — the *Documentation style* section
-  this skill is the authoritative reference for.
+- [`docs/AGENTS.md`](../../../docs/AGENTS.md) — the rules for documentation pages.

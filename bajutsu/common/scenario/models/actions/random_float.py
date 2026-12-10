@@ -12,9 +12,11 @@ from bajutsu.common.scenario.models._base import _Model
 class RandomFloat(_Model):
     """`random: { float: … }` — a number in `[min, max]`, rounded to `precision` decimal places."""
 
-    min: float
-    max: float
-    precision: int | None = Field(default=None, ge=0)
+    min: float = Field(description="Lower bound of the range.")
+    max: float = Field(description="Upper bound of the range.")
+    precision: int | None = Field(
+        default=None, ge=0, description="Decimal places the number is rounded to."
+    )
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:

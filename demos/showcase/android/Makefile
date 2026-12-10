@@ -4,7 +4,7 @@
 #
 # `run` / `doctor` land with the BE-0007 adb backend; until then these targets only build.
 .PHONY: build-all wrapper \
-	compose-build compose-noax-build compose-previous-build views-build views-noax-build e2e e2e-pool e2e-network e2e-golden \
+	compose-build compose-noax-build compose-previous-build views-build views-noax-build e2e e2e-compose e2e-compose-a e2e-compose-b e2e-views e2e-pool e2e-network e2e-golden \
 	e2e-fallback e2e-visual e2e-conformance e2e-fault-injection e2e-app-crash e2e-notification-banner e2e-codegen e2e-device-group \
 	e2e-location-connect clean
 
@@ -158,10 +158,17 @@ SERIAL ?= booted
 #
 # Observed network capture lands in its own `e2e-network` target below (BE-0283); mocked network
 # (deterministic stub responses) stays a follow-up.
-E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
-	controls notices gestures gestures_multitouch permission device extract foreach interrupts \
-	text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
-	webview open_url_android push push_android
+#
+# CI runs the Compose set as two shards on two emulators (BE-0561), so the list is written as its two
+# halves; `E2E_SCENARIOS` is their union and keeps its order. The split is by measured duration, not
+# by count: the first half also carries the unrooted multitouch rerun. A new scenario joins whichever
+# half is shorter.
+E2E_COMPOSE_A_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components \
+	modals controls notices gestures gestures_multitouch
+E2E_COMPOSE_B_SCENARIOS := permission device extract foreach interrupts text_entry_android \
+	text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single \
+	app_android location_android webview open_url_android push push_android
+E2E_SCENARIOS := $(E2E_COMPOSE_A_SCENARIOS) $(E2E_COMPOSE_B_SCENARIOS)
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator
 # presents sheets/covers slower than the shared scenarios' 5s waits allow. A wait returns as soon as
@@ -281,23 +288,17 @@ ANR_QUIET = $(ADB) shell settings put global hide_error_dialogs 1 && $(ADB) shel
 TOUCH_DEBUG_ON = $(ADB) shell settings put system show_touches 1 && $(ADB) shell settings put system pointer_location 1
 TOUCH_DEBUG_OFF = $(ADB) shell settings put system show_touches 0 && $(ADB) shell settings put system pointer_location 0
 
-e2e: compose-build views-build
+# `e2e` is split into shards that android-e2e.yml runs as parallel jobs, each on its own AVD:
+# `e2e-compose-a` and `e2e-compose-b` (the two halves of the Compose set, the first plus the unrooted
+# multitouch run) and `e2e-views` (the Views subset). `e2e-compose` runs both Compose halves in one
+# session. Every shard shares the same prelude (`adb root`, TOUCH_DEBUG) and the same bounded
+# `adb unroot` teardown, defined once below. `e2e` composes them for a local run.
+define E2E_ROOT
 	adb root && adb wait-for-device
 	$(TOUCH_DEBUG_ON)
-	cd $(ROOT) && for s in $(E2E_SCENARIOS); do \
-		echo "=== showcase-compose / $$s ==="; \
-		$(ANR_QUIET) && \
-		$(E2E_ENV) \
-		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
-			--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
-	done
-	cd $(ROOT) && for s in $(E2E_VIEWS_SCENARIOS); do \
-		echo "=== showcase-views / $$s ==="; \
-		$(ANR_QUIET) && \
-		$(E2E_ENV) \
-		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
-			--target showcase-views --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
-	done
+endef
+
+define E2E_UNROOT
 	for attempt in $$(seq 1 $(UNROOT_ATTEMPTS)); do \
 		adb unroot || true; \
 		adb wait-for-device; \
@@ -306,11 +307,57 @@ e2e: compose-build views-build
 		echo "adb unroot: attempt $$attempt left uid='$$uid'"; \
 	done; \
 	echo "adb unroot: adbd still runs as root after $(UNROOT_ATTEMPTS) attempts" >&2; exit 1
+endef
+
+# One emulator serves both shards, so they must never overlap: under `make -j` they would interleave
+# their `adb root` / `adb unroot` and installs on the same $(SERIAL). Both APKs are built up front so a
+# compile error fails before the first scenario, and the shards run as ordered recipe lines.
+e2e: compose-build views-build
+	$(MAKE) e2e-compose
+	$(MAKE) e2e-views
+
+# The Compose scenarios named in $(1), rooted, then unrooted again.
+define e2e_compose_run
+	$(E2E_ROOT)
+	cd $(ROOT) && for s in $(1); do \
+		echo "=== showcase-compose / $$s ==="; \
+		$(ANR_QUIET) && \
+		$(E2E_ENV) \
+		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
+			--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
+	done
+	$(E2E_UNROOT)
+endef
+
+define E2E_COMPOSE_MULTITOUCH_UNROOTED
 	echo "=== showcase-compose / gestures_multitouch (unrooted) ==="
 	$(ANR_QUIET)
 	cd $(ROOT) && $(E2E_ENV) uv run bajutsu run \
 		--scenario demos/showcase/scenarios/gestures_multitouch.yaml \
 		--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG)
+endef
+
+e2e-compose: compose-build
+	$(call e2e_compose_run,$(E2E_SCENARIOS))
+	$(E2E_COMPOSE_MULTITOUCH_UNROOTED)
+
+e2e-compose-a: compose-build
+	$(call e2e_compose_run,$(E2E_COMPOSE_A_SCENARIOS))
+	$(E2E_COMPOSE_MULTITOUCH_UNROOTED)
+
+e2e-compose-b: compose-build
+	$(call e2e_compose_run,$(E2E_COMPOSE_B_SCENARIOS))
+
+e2e-views: views-build
+	$(E2E_ROOT)
+	cd $(ROOT) && for s in $(E2E_VIEWS_SCENARIOS); do \
+		echo "=== showcase-views / $$s ==="; \
+		$(ANR_QUIET) && \
+		$(E2E_ENV) \
+		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
+			--target showcase-views --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
+	done
+	$(E2E_UNROOT)
 
 # The in-app setLocation route on the emulator lane (BE-0481). `e2e` runs location_android.yaml over
 # the local `emulator-<port>` serial, which takes the console's `emu geo fix`; this target runs it again
@@ -424,8 +471,9 @@ e2e-pool: compose-build
 # (bajutsu/evidence/golden.py), so the baseline recorded on the local arm64 emulator also passes on the CI
 # x86_64 one: identity / label / traits are stable across the ABI, only the density-scaled frame
 # differs and it is only sanity-checked. The scenario runs on the Stable tab (the launch tab), so it
-# needs no tab-bar navigation. Not part of `make check`: it needs a booted AVD, so android-e2e.yml
-# drives it in its own `golden (adb)` job, which runs this target then `e2e-fallback` in one AVD boot.
+# needs no tab-bar navigation. Not part of `make check`: it needs a booted AVD, so
+# android-e2e-signals.yml drives it in its own `golden (adb)` job, which runs this target then
+# `e2e-fallback` in one AVD boot.
 e2e-golden: compose-build
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_OFF)
@@ -439,7 +487,8 @@ e2e-golden: compose-build
 # `e2e-golden` exercise that path; this target pins BAJUTSU_ADB_RESIDENT=0 to run the *same* golden
 # through the dump path instead, so the fallback stays exercised on every run and the two paths are
 # proven to yield the same element tree. Not part of `make check`: it needs a booted AVD, so
-# android-e2e.yml drives it right after `e2e-golden` in the same `golden (adb)` job's AVD session.
+# android-e2e-signals.yml drives it right after `e2e-golden` in the same `golden (adb)` job's AVD
+# session.
 e2e-fallback: compose-build
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_OFF)
@@ -454,9 +503,9 @@ e2e-fallback: compose-build
 # pixel baseline is host-specific — the CI x86_64 software renderer (swiftshader) and a local arm64
 # emulator diverge per pixel — so the baseline is RECORDED ON CI and committed (see that dir's
 # README); this target reads it via --baselines. Runs on the Stable (launch) tab, so it needs no
-# tab-bar navigation. Not part of `make check`: it needs a booted AVD, so android-e2e.yml drives it
-# in its own `visual (adb)` job (a separate AVD boot). The pixel compare needs Pillow, so this
-# pulls in the `visual` extra (the element-tree golden does not) — the adb backend itself has none.
+# tab-bar navigation. Not part of `make check`: it needs a booted AVD, so android-e2e-signals.yml
+# drives it in its own `visual (adb)` job (a separate AVD boot). The pixel compare needs Pillow, so
+# this pulls in the `visual` extra (the element-tree golden does not) — the adb backend itself has none.
 #
 # The pin script runs first: the emulator enables the pixel_6 display-cutout overlays at a varying
 # point of boot, sometimes not at all, and System UI keeps whatever geometry it laid out first. The
@@ -484,8 +533,9 @@ e2e-visual: compose-build
 # the MULTI_TOUCH capability test drives a pinch/rotate, which the driver actuates through the resident
 # server and, where that is unavailable, via a rooted `sendevent` sweep (BE-0232). `-n0` runs
 # serially (the suite reseeds one shared emulator), and BAJUTSU_CONFORMANCE_SERIAL both routes the
-# backend and un-skips the module. Not part of `make check`: it needs a booted AVD, so
-# android-e2e.yml drives it in its own `conformance (adb)` job, once per API level (34, 33, 32).
+# backend and un-skips the module. Not part of `make check`: it needs a booted AVD, so CI drives it
+# in its own jobs: android-e2e.yml's `conformance` on API 34, and android-e2e-signals.yml's
+# `conformance-older-api` on 33 and 32 (BE-0561).
 e2e-conformance: compose-build
 	adb root && adb wait-for-device
 	$(ANR_QUIET)
@@ -522,14 +572,13 @@ e2e-fault-injection: compose-build
 # The fast suite covers the parsing against stubbed `adb` output; only a real crash shows that
 # `logcat`'s crash buffer carries the `FATAL EXCEPTION` block and that `pidof` plus
 # `dumpsys activity exit-info` then report it. Not part of `make check`: it needs a booted AVD, so
-# android-e2e.yml drives it in its own `app-crash (adb)` job.
+# android-e2e-signals.yml drives it in its own `app-crash (adb)` job.
 #
 # `bajutsu run` mints its own timestamped run id (there is no `--run-id` override), so `--runs-dir`
 # points at a directory this target creates fresh and owns alone, and the one run inside it is found
 # the same way `scripts/android_pool_e2e.sh` finds its own single run directory. Gitignored `tmp/`,
-# not the repo root, and removed first: `make lint-secrets` runs `gitleaks dir .`, a directory scan
-# that does not consult .gitignore, so a leftover run tree at the repo root would redden the gate —
-# the same reasoning `NET_RUNS` documents for its own run directory (demos/showcase/Makefile).
+# not the repo root, so run output never sits among tracked files, and removed first so a leftover
+# tree from an earlier run is never mistaken for this one's.
 APP_CRASH_RUNS := $(ROOT)/tmp/showcase-android-app-crash-runs
 e2e-app-crash: compose-build
 	$(ANR_QUIET)
@@ -553,12 +602,13 @@ e2e-app-crash: compose-build
 # reads the finished run's manifest for a `notificationBanner` dismissal and names the cause when the
 # resident channel was down (the guard needs its SystemUI windows). Both toolkits run it, each into
 # its own fresh runs directory under gitignored `tmp/`, found the way `e2e-app-crash` finds its one
-# run. Builds the resident server too: without it reads fall back to `uiautomator dump`, which cannot
-# see the banner. Not part of `make check`: it needs a booted AVD, so android-e2e.yml drives it in its
-# own `notification-banner (adb)` job. Rerunning it locally within a minute fails the evidence check:
-# SystemUI snoozes an app's heads-ups for a minute after one is swiped away, so the next post shows no
-# banner at all. The CI job runs each toolkit once on a fresh emulator, and the two toolkits are two
-# packages, so it never meets the snooze.
+# run. Builds the resident server too: without it reads fall back to `uiautomator dump`, which
+# cannot see the banner. Not part of `make check`: it needs a booted AVD, so
+# android-e2e-signals.yml drives it in its own `notification-banner (adb)` job. Rerunning it
+# locally within a minute fails the evidence check: SystemUI snoozes an app's heads-ups for a
+# minute after one is swiped away, so the next post shows no banner at all. The CI job runs each
+# toolkit once on a fresh emulator, and the two toolkits are two packages, so it never meets the
+# snooze.
 #
 # SystemUI drops a heads-up after about five seconds, and a step on a software-rendered CI emulator
 # takes seconds of its own: on the first CI run the tap arrived after the banner had left, so the run
@@ -621,7 +671,7 @@ e2e-device-group: compose-build compose-previous-build views-build
 # Automator API drift), then `connectedA11yDebugAndroidTest` builds the app + instrumentation APKs,
 # installs both, and runs the generated test against the booted emulator. Compose only, matching the
 # XCUITest gate's single-toolkit scope; the a11y flavor carries the ids the test queries by name. Not
-# part of `make check`: it needs a booted AVD, so android-e2e.yml drives it in its own
+# part of `make check`: it needs a booted AVD, so android-e2e-signals.yml drives it in its own
 # `uiautomator (codegen)` job (a separate AVD boot).
 CODEGEN_SCENARIO := codegen_android
 CODEGEN_KT := demos/showcase/android/compose/src/androidTest/java/CodegenAndroidUITest.kt
@@ -642,7 +692,8 @@ e2e-codegen:
 	# On failure the generated test dumps the window hierarchy, a screenshot, and the accessibility
 	# window list into the directory Gradle names with `additionalTestOutputDir` and copies back into
 	# compose/build/outputs/connected_android_test_additional_output — no `adb pull` here, because
-	# `adb` cannot read /sdcard/Android/data/<package> from Android 11 on. android-e2e.yml uploads it.
+	# `adb` cannot read /sdcard/Android/data/<package> from Android 11 on.
+	# android-e2e-signals.yml uploads it.
 	#
 	# This lane has been observed flaky (a launcher ANR dialog transiently stealing window focus so
 	# the app's own window drops out of the accessibility tree, or the tree reporting empty right
@@ -692,8 +743,7 @@ e2e-codegen:
 	( cd $(HERE) && $(GRADLEW) :compose:connectedA11yDebugAndroidTest ); rc=$$?; \
 	exit "$$rc"
 
-# $(APP_CRASH_RUNS) is gitignored but still swept: `make lint-secrets` runs `gitleaks dir .`, and a
-# directory scan does not consult .gitignore — the same reasoning demos/showcase/Makefile documents
-# for its own $(NET_RUNS).
+# $(APP_CRASH_RUNS) is gitignored run output; clean removes it with the other generated trees,
+# like $(NET_RUNS) in demos/showcase/Makefile.
 clean:
 	rm -rf $(HERE)/build $(HERE)/compose/build $(HERE)/views/build $(HERE)/.gradle $(APP_CRASH_RUNS)

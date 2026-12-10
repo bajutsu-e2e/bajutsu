@@ -28,7 +28,7 @@ web-scenarios:
 # Launch the serve Web UI under test for manual poking. We start serve directly (not `make serve`,
 # which installs the iOS backend deps) because the dogfood is web-only — no iOS actuator is involved.
 # Ctrl-C to stop. --root confines the in-UI file browser to this directory; --runs points at the
-# committed crawl-history fixture so the Crawl History tab shows the past run the dogfood reopens.
+# committed run fixtures, so the evidence library lists the past runs and crawl the dogfood opens.
 serve-ui: web-scenarios
 	cd $(ROOT) && uv run bajutsu serve --config $(INNER_CONFIG) --root $(HERE) --runs $(HERE)/fixtures/crawl-runs --port $(PORT)
 

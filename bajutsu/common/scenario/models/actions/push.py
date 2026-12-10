@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -68,7 +68,9 @@ class Push(_Model):
     payload must stay within `PUSH_PAYLOAD_LIMIT` (see `push_payload_size`).
     """
 
-    payload: dict[str, Any]
+    payload: dict[str, Any] = Field(
+        description="Push notification payload carrying an `aps` object, within the payload size limit."
+    )
 
     @model_validator(mode="after")
     def _check_payload(self) -> Push:

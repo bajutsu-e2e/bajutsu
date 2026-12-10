@@ -502,7 +502,7 @@ def test_the_primarys_own_target_runtime_reuses_primary_ctx_verbatim() -> None:
     # exact `EvalContext` `run_scenario` itself was given — never rebuilt through
     # `_eval_context_for`. That helper checks the target's own config *before* the run-wide
     # flag/default (`_dir_or(eff.evidence_dirs.schemas, self.schemas_dir)`), which is the right
-    # precedence for every *other* declared target (`docs/scenarios.md`) but wrong for the primary:
+    # precedence for every *other* declared target (`docs/reference/scenario/README.md`) but wrong for the primary:
     # `self.schemas_dir` already resolved flag > the primary's own config > the scenario-relative
     # default, once, in the CLI, so re-checking the primary's bare config in front of it would let a
     # value the flag already overrode win back.
@@ -568,3 +568,41 @@ def test_a_collector_that_saw_nothing_writes_no_network_json(tmp_path: Path) -> 
     )
     assert result.artifacts == []
     assert not (tmp_path / "00-s").exists()
+
+
+def test_a_web_target_context_token_is_substituted_on_the_multi_target_path() -> None:
+    # The single-target path substitutes a `${secrets.*}` cookie value before the lease; a scenario
+    # that declares `targets:` takes the same rule, so the driver never sees the literal token (BE-0529).
+    from bajutsu.common.config import WebConfig
+    from bajutsu.common.scenario.models.web_context import WebContext, WebCookie
+
+    web = _web_eff()
+    assert isinstance(web.platform_config, WebConfig)
+    cookie = WebCookie(name="session", value="${secrets.token}", domain="app.test")
+    web = replace(
+        web,
+        platform_config=replace(web.platform_config, context=WebContext(cookies=[cookie])),
+    )
+    seen: list[str] = []
+
+    def web_lease(eff: Effective, scenario: Scenario) -> Lease:
+        assert isinstance(eff.platform_config, WebConfig) and eff.platform_config.context
+        seen.append(eff.platform_config.context.cookies[0].value)
+        return _recording_lease([], "site")(eff, scenario)
+
+    order: list[str] = []
+    targets = _pools(
+        app=TargetPool(_eff(), _recording_lease(order, "app"), "fake"),
+        site=TargetPool(web, web_lease, "playwright"),
+    )
+    results = run_all(
+        _eff(),
+        [_cross()],
+        _recording_lease(order, "primary"),
+        targets=targets,
+        bindings={"secrets.token": "TOKEN-VALUE"},
+    )
+    assert results[0].ok, results[0].failure
+    assert seen == ["TOKEN-VALUE"]
+    # The pool's own config keeps the token: only the lease's copy is substituted.
+    assert targets["site"].eff.platform_config.context.cookies[0].value == "${secrets.token}"  # type: ignore[union-attr]

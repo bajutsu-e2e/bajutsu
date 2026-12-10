@@ -4,7 +4,7 @@
 .PHONY: build-all \
 	swiftui-gen swiftui-build swiftui-noax-build swiftui-previous-build \
 	uikit-gen uikit-build uikit-noax-build runner-build \
-	swiftui-archive-device swiftui-ipa-device runner-build-device \
+	swiftui-archive-device swiftui-ipa-device runner-build-device swiftui-ipa-simulator \
 	run-swiftui run-uikit run-swiftui-tabs run-uikit-tabs \
 	run-swiftui-noax run-uikit-noax doctor record ui-test ui-test-coverage \
 	vrt vrt-approve vrt-swiftui vrt-swiftui-approve vrt-uikit vrt-uikit-approve \
@@ -29,6 +29,11 @@ define build_scheme
 	cd $(1) && xcodebuild -project $(2).xcodeproj -scheme $(3) \
 		-destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd build
 endef
+
+# `PREBUILT=1` drops the build prerequisites of the e2e-visual, e2e-network and e2e-device-group
+# targets, which otherwise always rebuild. CI sets it in the jobs that install the products its
+# `build` job already made (BE-0561); a developer's Mac leaves it unset and builds as before.
+PREBUILT ?=
 
 build-all: swiftui-build swiftui-noax-build uikit-build uikit-noax-build
 
@@ -66,7 +71,7 @@ runner-build:
 	cd $(RUNNER) && xcodegen generate
 	cd $(RUNNER) && xcodebuild build-for-testing -project BajutsuRunner.xcodeproj -scheme BajutsuRunner \
 		-destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
-		-skipPackagePluginValidation
+		-skipPackagePluginValidation $(RUNNER_BUILD_FLAGS)
 	cp $(RUNNER_PRODUCTS)/BajutsuRunner_*.xctestrun $(RUNNER_PRODUCTS)/BajutsuRunner.xctestrun
 
 # ---- Device builds for a device cloud (BE-0238 batch route) ---------------------------------------
@@ -78,7 +83,7 @@ runner-build:
 # The runner is the exception: `runner-build-device` signs from the per-user signing file instead
 # (BE-0456), because its bundle identifiers must belong to the signing team too.
 # The Simulator recipes above are untouched — device signing is turned on only here, via command-line
-# build settings, so `make check` and the Simulator lanes stay unsigned. See docs/ios-device-cloud.md
+# build settings, so `make check` and the Simulator lanes stay unsigned. See docs/guides/device-cloud.md
 # and demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml.
 SWIFTUI_EXPORT         := $(SWIFTUI)/build/export-device
 RUNNER_DD_DEVICE       := $(RUNNER)/build/dd-device
@@ -118,11 +123,27 @@ swiftui-ipa-device: swiftui-archive-device
 # Farm runbook packages, since the .xctestrun's __TESTROOT__ points beside the built products.
 runner-build-device:
 	@if [ -n "$(DEVELOPMENT_TEAM)" ] && [ -z "$(SIGNING)" ]; then \
-		echo "note: DEVELOPMENT_TEAM does not sign the runner; it reads the signing file (docs/ios-device-cloud.md)"; \
+		echo "note: DEVELOPMENT_TEAM does not sign the runner; it reads the signing file (docs/guides/device-cloud.md)"; \
 	fi
 	rm -rf $(RUNNER_DEVICE_PRODUCTS)
 	cd $(ROOT) && uv run bajutsu runner build --device --out $(RUNNER_DEVICE_PRODUCTS) $(if $(SIGNING),--signing $(SIGNING))
 	@echo "device .xctestrun: $(RUNNER_DEVICE_PRODUCTS)/BajutsuRunner.xctestrun (package its Products dir alongside)"
+
+# ---- A Simulator build for AWS Device Farm (BE-0557) ----------------------------------------------
+# Device Farm installs a Simulator app from an IOS_APP upload too: an `.ipa` holding the unsigned
+# Simulator `.app` under `Payload/`. Device Farm does not re-sign a Simulator build, so no team or
+# signing file takes part. Pair it with `runner-build` (the unsigned Simulator runner) and
+# devicefarm/showcase.devicefarm.ios-simulator.config.yaml.
+SWIFTUI_SIM_APP     := $(SWIFTUI)/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app
+SWIFTUI_SIM_PAYLOAD := $(SWIFTUI)/build/ipa-simulator
+SWIFTUI_SIM_IPA     := $(SWIFTUI)/build/BajutsuShowcaseSwiftUI-simulator.ipa
+
+swiftui-ipa-simulator: swiftui-build
+	rm -rf $(SWIFTUI_SIM_PAYLOAD) $(SWIFTUI_SIM_IPA)
+	mkdir -p $(SWIFTUI_SIM_PAYLOAD)/Payload
+	cp -R $(SWIFTUI_SIM_APP) $(SWIFTUI_SIM_PAYLOAD)/Payload/
+	cd $(SWIFTUI_SIM_PAYLOAD) && zip -qry $(abspath $(SWIFTUI_SIM_IPA)) Payload
+	@echo "Simulator .ipa: $(SWIFTUI_SIM_IPA)"
 
 # Run the shared id-based scenarios against the a11y apps on a booted Simulator. `--backend ios`
 # resolves to XCUITest, the sole iOS backend since idb was retired (BE-0290). `scenarios/tabs.yaml`
@@ -165,7 +186,7 @@ runner-build-device:
 # has no lane of its own yet. With both devices already up, run it directly — `bajutsu run
 # --scenario demos/showcase/scenarios/cross_platform_search.yaml --config demos/showcase/
 # showcase.config.yaml` (self-declaring `targets`, so no `--target` is needed) — and see `bajutsu
-# run --help` / docs/cli.md for how to point each declared target's own actuator at its own device
+# run --help` / docs/reference/cli.md for how to point each declared target's own actuator at its own device
 # when more than "whatever's already booted / the sole attached adb device" is needed.
 # Prereqs: a booted simulator, `make runner-build`.
 # Extracts the UDID from the parenthesized group immediately before "(Booted)" rather than the
@@ -292,14 +313,14 @@ vrt-uikit-approve: vrt-uikit
 # Committed iOS pixel VRT (parity with android/Makefile's e2e-visual + baselines_android). Unlike the
 # `vrt` demo above — every screen, XCUITest, local gitignored baselines — this is one screen (the
 # Stable catalog on the launch tab, so no tab navigation is needed), compared to a committed baseline
-# under scenarios/visual/baselines_ios/. It runs on the path-gated, non-required ios-e2e.yml lane (the
-# iOS twin of android-e2e.yml's e2e-visual): a pixel baseline is host-specific (Simulator renderer
-# varies by Xcode / device / OS), so drift surfaces on that lane rather than blocking PRs on the
-# required gate. `e2e-visual-approve` re-records the baseline from the latest run (do this on the
+# under scenarios/visual/baselines_ios/. It runs in the non-required ios-e2e-signals.yml workflow
+# (the iOS twin of android-e2e-signals.yml's e2e-visual): a pixel baseline is host-specific
+# (Simulator renderer varies by Xcode / device / OS), so drift surfaces as a signal rather than
+# blocking PRs on the required gate. `e2e-visual-approve` re-records the baseline from the latest run (do this on the
 # lane's Simulator if it drifts). Needs the `visual` extra (Pillow); status bar + Liquid Glass tab bar
 # are masked in the scenario.
 BASELINES_IOS_VRT = $(HERE)/scenarios/visual/baselines_ios
-e2e-visual: swiftui-build
+e2e-visual: $(if $(PREBUILT),,swiftui-build)
 	cd $(ROOT) && uv run --extra visual bajutsu run \
 		--scenario demos/showcase/scenarios/visual/visual_ios.yaml \
 		--baselines $(BASELINES_IOS_VRT) \
@@ -347,7 +368,7 @@ e2e-visual-approve:
 # tests/test_showcase_network_demo.py::test_the_network_jobs_artifact_uploads_the_makefile_runs_dir
 # pins the two together.
 NET_RUNS ?= $(ROOT)/tmp/showcase-network-runs
-e2e-network: swiftui-build runner-build
+e2e-network: $(if $(PREBUILT),,swiftui-build runner-build)
 	rm -rf $(NET_RUNS)
 	cd $(ROOT) && uv run bajutsu run \
 		--scenario demos/showcase/scenarios/network_mock.yaml \
@@ -429,7 +450,7 @@ e2e-cross-app: swiftui-build uikit-build runner-build
 # SwiftUI and UIKit apps side by side and switches between them with `foreground`. `--tag ios` picks
 # each file's iOS scenario; the Android twins run from android/Makefile's own `e2e-device-group`. Both
 # files declare their own `targets`, so no `--target` is passed, and each group needs one device.
-e2e-device-group: swiftui-build swiftui-previous-build uikit-build runner-build
+e2e-device-group: $(if $(PREBUILT),,swiftui-build swiftui-previous-build uikit-build runner-build)
 	cd $(ROOT) && uv run bajutsu run --scenario demos/showcase/scenarios/device_group_update.yaml \
 		--scenario demos/showcase/scenarios/device_group_companion.yaml \
 		--tag ios --udid $(SIM) --config $(CONFIG)
@@ -523,7 +544,7 @@ e2e-savepassword-native: swiftui-build runner-build
 # ---- Flutter (BE-0008) ----------------------------------------------------------------------------
 # The Flutter twin (demos/showcase/flutter), one Dart codebase built for both platforms. It adds no
 # backend: `Semantics(identifier: …)` surfaces into the OS accessibility tree the native backends
-# already read, so the shared scenarios drive it through XCUITest / adb unchanged (docs/drivers.md).
+# already read, so the shared scenarios drive it through XCUITest / adb unchanged (docs/internals/drivers.md).
 # `--dart-define=ACCESSIBLE` is the a11y/noax switch (the analog of the iOS ACCESSIBLE condition).
 # Flutter must be on PATH. NOT part of `make check` — these need a Simulator / emulator.
 flutter-build:
@@ -534,7 +555,7 @@ flutter-android-noax-build:
 	cd $(FLUTTER) && flutter build apk --debug --flavor noax --dart-define=ACCESSIBLE=false
 
 # The shared id-based scenarios against the Flutter app. iOS resolves to XCUITest; `--exclude`
-# drops what a Flutter target does not serve (see docs/drivers.md "Flutter" out-of-scope): `network`
+# drops what a Flutter target does not serve (see docs/internals/drivers.md "Flutter" out-of-scope): `network`
 # (Dart HTTP bypasses the native interceptors, so capture / mocks see nothing), the AI-path
 # `systemalert`, `alert` (scenarios/alert.yaml — no Flutter Log screen has a native-alert affordance
 # yet), `visual` (scenarios/visual.yaml, which needs the `--baselines` directory `vrt` supplies), and
@@ -542,7 +563,7 @@ flutter-android-noax-build:
 # "Permissions" screen, which Flutter has no counterpart for). `textselection` (scenarios/paste.yaml
 # and text_editing.yaml) drops the scenarios that `copy`: the iOS driver copies through UIKit's edit
 # menu, and Flutter's own text-selection toolbar closes after "Select All" with no "Copy" item to tap
-# (BE-0493; docs/drivers.md "Flutter"). `android` drops the scenarios that only
+# (BE-0493; docs/internals/drivers.md "Flutter"). `android` drops the scenarios that only
 # an Android target can run.
 # Prereqs: a booted Simulator, `make runner-build`; an attached emulator for Android.
 run-flutter: flutter-build runner-build
@@ -552,7 +573,7 @@ run-flutter: flutter-build runner-build
 # The same on-device set the native Compose lane runs (demos/showcase/android/Makefile), minus three
 # files. device.yaml's device-control clipboard round-trip and text_selection_android's sentinel /
 # clipboard read-back both go through the in-app BajutsuAndroid receiver, which the plugin-free
-# Flutter app does not link (docs/drivers.md "Flutter" out-of-scope).
+# Flutter app does not link (docs/internals/drivers.md "Flutter" out-of-scope).
 # text_entry_android's non-ASCII text needs ACTION_SET_TEXT, which no one has checked on a Flutter
 # field, so it joins this set only once this lane has run it. `adb root`
 # enables the `sendevent` path the gestures double-tap and multi-touch use, exactly as the native
@@ -580,8 +601,7 @@ run-flutter-android: flutter-android-build
 			--target showcase-flutter-android --backend android --config $(CONFIG) || exit 1; \
 	done
 
-# $(NET_RUNS) is gitignored but still swept: `make lint-secrets` runs `gitleaks dir .`, and a
-# directory scan does not consult .gitignore (.gitleaks.toml), so a stale local run can redden the gate.
+# $(NET_RUNS) is gitignored run output; clean removes it with the other generated trees.
 clean:
 	rm -rf $(SWIFTUI)/build $(UIKIT)/build \
 		$(SWIFTUI)/*.xcodeproj $(UIKIT)/*.xcodeproj $(FLUTTER)/build $(NET_RUNS)

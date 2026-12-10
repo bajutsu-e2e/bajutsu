@@ -33,7 +33,7 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 
 **並列クロールを最も低摩擦で活かせるのが Web です。** Mac もエミュレータも要らず、既存の Linux の `make check` / CI ゲート上で動きます（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）。速いクロールを、CI 内の発見ステップとしてそのまま回せます。ブラウザプロセスは、端末の起動なしに数秒で立ち上がります。N レーンを用意するコストも小さくなります。
 
-`run` は、すでにレーンで並列化されています（[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) がプールの Web 分岐を N レーンへ一般化します）。クロールだけが、いまだ 1 つのブラウザに固定された、唯一の Tier 1 経路です。この固定が、`record` の入口として、また全画面のカバレッジ計測の実行として、クロールを使いにくくしています（[DESIGN §7.2](../../DESIGN.md)、[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) 動機 #2）。
+`run` は、すでにレーンで並列化されています（[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) がプールの Web 分岐を N レーンへ一般化します）。クロールだけが、いまだ 1 つのブラウザに固定された、唯一の Tier 1 経路です。この固定が、`record` の入口として、また全画面のカバレッジ計測の実行として、クロールを使いにくくしています（[DESIGN §7.2](../../docs/concepts.md)、[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) 動機 #2）。
 
 ## 詳細設計
 
@@ -61,7 +61,7 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 
 ワーカーの永続的なレーンは、1 つの**ブラウザプロセス**です。障害時に、コーディネータが強制終了して再起動する単位です（後述）。一方、反復ごとの `reset` は**ブラウザの再起動ではありません**。ワーカーのブラウザ内に新しい `BrowserContext` を作ることです。`erase` に相当し、ほぼ無コストです。
 
-設計は、BE-0066 の既存の Web リセットの継ぎ目をそのまま再利用します。`reset` は、すでに新しいコンテキストへの `driver.navigate()` にすぎず、[`runner/pool.py`](../../bajutsu/runner/pool.py) の `_web_relauncher` と同じです。「ブラウザプロセスを分ける」コストは、画面ごとではなく、**ワーカーごと**（および障害ごと）のブラウザ起動 1 回です。
+設計は、BE-0066 の既存の Web リセットの継ぎ目をそのまま再利用します。`reset` は、すでに新しいコンテキストへの `driver.navigate()` にすぎず、[`runner/pool.py`](../../bajutsu/common/runner/pool.py) の `_web_relauncher` と同じです。「ブラウザプロセスを分ける」コストは、画面ごとではなく、**ワーカーごと**（および障害ごと）のブラウザ起動 1 回です。
 
 ### 決定性の境界（要点）
 
@@ -71,7 +71,7 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 - メインフレームの HTTP 4xx/5xx ステータス
 - 空の DOM
 
-いずれも LLM の判断ではありません。AI は、依然として「何を試すか」だけを選び、判定は下しません（[prime directive #1](../../CLAUDE.md)）。
+いずれも LLM の判断ではありません。AI は、依然として「何を試すか」だけを選び、判定は下しません（[prime directive #1](../../AGENTS.md)）。
 
 並列化で緩むのは、**探索順序**と、**記録される正準 `path_to`** の 2 つです。どのワーカーが画面に先に到達するかは、スケジュールに依存します。アプリ自体に非決定性があると、記録されるパス（およびタイブレークされた発見順）は、実行ごとに変わりえます。決定的なアプリでは、発見されるノードとエッジの*集合*は不変で、順序とパスのメタデータだけが変わります。
 
@@ -86,7 +86,7 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 
 ### Web プールの再利用（BE-0054）
 
-本項目は、BE-0054 が N レーンへ一般化する [`runner/pool.py`](../../bajutsu/runner/pool.py) の Web 分岐を土台にします。唯一の違いは、レーンの隔離単位です。
+本項目は、BE-0054 が N レーンへ一般化する [`runner/pool.py`](../../bajutsu/common/runner/pool.py) の Web 分岐を土台にします。唯一の違いは、レーンの隔離単位です。
 
 - 本項目のクロールレーンは、1 つのブラウザプロセスです。クロールはわざとクラッシュや固まりを誘発するので、障害隔離のためにこの単位を選びます。
 - BE-0054 の `run` レーンは、`BrowserContext` です。より安価で、独立シナリオには十分です。
@@ -113,5 +113,5 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 * [BE-0054 — Web バックエンドの完成](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)：Web プールを N レーンへ一般化します。本項目のレーンは、コンテキストではなくブラウザプロセスです。
 * [BE-0038 — 自律クロール探索](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)：プラットフォーム非依存のクロールエンジン。
 * [BE-0041 — Web（Playwright）バックエンド](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：Web ドライバと、決定的な Web `run` 経路。
-* [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py)、[`bajutsu/crawl.py`](../../bajutsu/crawl.py)、[`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)、[`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py)。
-* [CLAUDE.md](../../CLAUDE.md)：prime directive #1（AI は判定しない）と #2（決定性優先）。[DESIGN §7.2](../../DESIGN.md)：クロールのダンプから全画面カバレッジを得ます。クロールが速くなれば実用的になります。
+* [`bajutsu/runner/pool.py`](../../bajutsu/common/runner/pool.py)、[`bajutsu/crawl.py`](../../bajutsu/crawl)、`bajutsu/cli/commands/crawl.py`、[`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright)。
+* [CLAUDE.md](../../AGENTS.md)：prime directive #1（AI は判定しない）と #2（決定性優先）。[DESIGN §7.2](../../docs/concepts.md)：クロールのダンプから全画面カバレッジを得ます。クロールが速くなれば実用的になります。

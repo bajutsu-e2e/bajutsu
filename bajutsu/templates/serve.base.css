@@ -1,0 +1,50 @@
+/* serve.base.css — the base layer of the serve Web UI (BE-0560 unit 5, rule 7): element
+   defaults and the mode-independent globals. The handler serves the layers in one fixed order —
+   serve.tokens.css, this file, serve.components.css, then serve.views.css — inlined into the
+   shell as one style block. */
+/* serve WebUI styles. Every color, corner, and font size comes from serve.tokens.css — keep new
+   rules on var(--…) (--bg2 for inset wells, --on-* for text on a fill, --canvas for screenshot
+   backdrops, --scrim for overlays) rather than literals. tests/serve/test_design_tokens.py fails on
+   a raw color, corner, or font-size literal here. The interface is flat: a 1px --line border
+   separates surfaces, and nothing casts a shadow. */
+/* Globals that don't vary by appearance mode: the system font stacks and the sidebar widths. */
+:root{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sb-w:200px}
+
+/* The frame: the top bar across (the global menu lives in it), a contextual sidebar down the left, and
+   the screen on the right. A screen with no sidebar sets html[data-side="0"], which gives its column back. */
+*{box-sizing:border-box}
+
+body{margin:0;font:var(--fs-md)/1.5 var(--sans);background:var(--bg);color:var(--fg);height:100vh;overflow:hidden;display:grid;grid-template-columns:var(--sb-w) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+
+body>main{grid-column:2;grid-row:3}
+
+:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+a{color:var(--acc)}
+
+@media (min-width:641px) and (max-width:960px){
+:root{--sb-w:52px}
+}
+
+main[hidden]{display:none}
+
+label{display:block;margin:var(--sp-3) 0 var(--sp-1);color:var(--fg);font-size:var(--fs-sm);font-weight:600}
+
+select,input[type=text],input[type=number],input[type=password],textarea{width:100%;min-height:32px;padding:var(--sp-1) var(--sp-3);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius-md);font:inherit}
+
+:is(select,input,textarea):focus-visible{border-color:var(--acc)}
+
+iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--canvas)}
+
+@media (max-width:640px){
+body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+/* One column: the sidebar becomes a strip of items above the content. */
+body{display:block}
+}
+
+@media (prefers-reduced-motion: reduce){
+:root{
+    --motion-view:0s; --motion-modal:0s; --motion-pane:0s; --motion-fast:0s;
+    --motion-view-enter:none; --motion-view-leave:none; --motion-modal-enter:none; --motion-modal-leave:none;
+  }
+}

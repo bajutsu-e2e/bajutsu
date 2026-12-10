@@ -10,6 +10,7 @@ from pathlib import Path
 
 from bajutsu.common import stall_diagnostics
 from bajutsu.common.backend_cli import adb
+from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL, mismatch_message
 from bajutsu.common.drivers.adb import (
     ActOutcome,
     ActRequest,
@@ -28,6 +29,7 @@ from ._functions import (
     _parse_forward_port,
     act,
     fetch_clock,
+    fetch_protocol,
     fetch_render_grid,
     fetch_source,
     gesture,
@@ -47,6 +49,7 @@ Spawn = Callable[[list[str]], _Process]
 # asks for `nativeZ`, are bound by `ResidentServer` when it builds its own defaults.
 Fetch = Callable[[int, float | None], HierarchyRead]
 ClockProbe = Callable[[int], float | None]
+ProtocolProbe = Callable[[int], int | None]
 ActProbe = Callable[[int, ActRequest], ActOutcome]
 
 # How many times a lease restarts its server without a read answering first try in between.
@@ -86,6 +89,7 @@ class ResidentServer:
         gesture_probe: GestureProbe | None = None,
         picker_probe: PickerProbe | None = None,
         render_grid_probe: RenderGridProbe | None = None,
+        protocol_probe: ProtocolProbe | None = None,
         server_apk: Path = _SERVER_APK,
         test_apk: Path = _TEST_APK,
         installed: dict[str, tuple[str, str]] | None = None,
@@ -143,6 +147,9 @@ class ResidentServer:
             lambda port, cell_px, cell_points: fetch_render_grid(
                 port, cell_px, cell_points, keepalive=self._keepalive
             )
+        )
+        self._protocol = protocol_probe or (
+            lambda port: fetch_protocol(port, keepalive=self._keepalive)
         )
         self._server_apk = server_apk
         self._test_apk = test_apk
@@ -329,6 +336,27 @@ class ResidentServer:
             self.stop()
             raise AdbResidentError(f"could not start the resident server: {exc}") from exc
         self._await_ready()
+        self._require_protocol()
+
+    def _require_protocol(self) -> None:
+        """Stop the server and fail unless it speaks this Bajutsu's protocol (BE-0563).
+
+        A mismatch raises `adb.DeviceError`, not `AdbResidentError`, so no caller reads it as a
+        channel to degrade from: the run stops instead of falling back to `uiautomator dump`.
+        """
+        assert self._host_port is not None
+        try:
+            found = self._protocol(self._host_port)
+        except AdbResidentError:
+            self.stop()
+            raise
+        if found != ANDROID_RUNNER_PROTOCOL:
+            self.stop()
+            raise adb.DeviceError(
+                mismatch_message(
+                    "resident UI Automator server", expected=ANDROID_RUNNER_PROTOCOL, found=found
+                )
+            )
 
     def _install_apks(self) -> None:
         """Put this run's resident-server pair on the device, unless it is already the pair there.

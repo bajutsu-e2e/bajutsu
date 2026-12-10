@@ -16,5 +16,9 @@ class InstallApp(_Model):
     identifier first. The step launches nothing — a `foreground` addressed to the member does.
     """
 
-    from_: str = Field(alias="from")
-    keep_data: bool = Field(default=True, alias="keepData")
+    from_: str = Field(alias="from", description="Device-group member whose build is installed.")
+    keep_data: bool = Field(
+        default=True,
+        alias="keepData",
+        description="Installs over an existing build and keeps its data container; false uninstalls first.",
+    )

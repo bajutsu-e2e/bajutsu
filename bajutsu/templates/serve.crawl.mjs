@@ -1,48 +1,25 @@
-// serve.crawl.mjs — the Crawl panel, its history, and the crawl-graph render / zoom-pan / lightbox.
+// serve.crawl.mjs — the Crawl panel, a past crawl's read-only map, and the crawl-graph render / zoom-pan / lightbox.
 // A serve.*.mjs section module (BE-0247); imports its shared helpers from serve.core.mjs. The
 // largest section — the ~400-line graph lives here, kept together with its panel. Its body only
 // defines; every top-level listener (the form, the graph interaction, the lightbox) is wired by
 // initCrawl(), which the entry module (serve.author.mjs) calls after all sections evaluate.
-import {$, esc, getJSON, isFetchError, FETCH_ERROR, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob, openModal, closeModal, loadSims, wireHistoryList} from './serve.core.mjs';
+import {$, esc, getJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob, openModal, closeModal, loadSims, showView, registerHooks} from './serve.core.mjs';
+import {component} from './serve.components.mjs';
 
 // ---- Crawl: explore the app and watch the screen map grow live ----
 let crawlPoll=null,crawlJobId=null,crawlRunId=null;
 function crawlPickedUdids(){return [...$('#crawl-sims').querySelectorAll('.crawl-simck:checked')].map(c=>c.value)}
 function onCrawlSimChange(){const n=crawlPickedUdids().length;if(n>0)$('#crawl-workers').value=n}
 
-// ---- Crawl history (BE-0180): reopen a past crawl's screen map read-only ----
-// A crawl writes no manifest.json (it has no pass/fail), so its runs never appear in the Replay tab's
-// History; they're keyed on the screenmap.json each one streams and listed here instead. Selecting one
-// reuses loadGraph — the same render path as a live crawl — and disables the live form so a past map
-// can't be mistaken for a running one. Returning to the Form tab clears the selection.
+// ---- Past crawls (BE-0180): reopen a past crawl's screen map read-only ----
+// A crawl writes no manifest.json (it has no pass/fail); its runs are keyed on the screenmap.json each
+// one streams. The evidence library lists them (BE-0554) and opens one here through openPastCrawl,
+// which reuses loadGraph — the same render path as a live crawl — and disables the live form so a past
+// map can't be mistaken for a running one. The past-crawl badge leaves that mode.
 let crawlHistoryRun=null,crawlLiveRun=null;  // crawlLiveRun parks a running crawl's id while history borrows the graph
+let crawlContinueId=null;  // the past run the Continue control would continue, for the delegated click in initCrawl
 function setCrawlFormDisabled(on){
   $('#panel-crawl').querySelectorAll('input,select,button').forEach(el=>{el.disabled=on});
-}
-// Per-crawl delete + bulk-select (BE-0239), wired via the same shared `wireHistoryList`
-// (serve.core.mjs) the Replay history list uses. `crawlHistRuns` keeps the last-fetched rows so the
-// delegated open handler (`onOpen`) can resolve an id back to its run object; `crawlSel` is the
-// selector wireHistoryList returns (assigned in initCrawl), re-synced by loadCrawlHistory.
-let crawlSel=null,crawlHistRuns=[];
-async function loadCrawlHistory(){
-  // FETCH_ERROR, the same as the Replay history this list is wired alongside (#1716): an early
-  // return left the list showing whatever was there — at boot, the "no crawls yet" placeholder —
-  // so a failed read was indistinguishable from an empty history. `crawlHistRuns` keeps its last
-  // good rows, since the delegated open handler still resolves ids against them on a retry.
-  const runs=await getJSON('/api/crawl/runs',FETCH_ERROR);
-  if(isFetchError(runs)){
-    $('#crawl-history').innerHTML='<li class="muted" data-testid="crawl.history-error">Couldn\u2019t load the crawl history. Refresh to retry.</li>';
-    const tab=$('#crawl-histtab');if(tab)tab.textContent='History';  // the "(N)" came from the last good read
-    if(crawlSel)crawlSel.sync();
-    return;
-  }
-  if(!runs)return;
-  crawlHistRuns=runs;
-  const tab=$('#crawl-histtab');if(tab)tab.textContent='History'+(runs.length?` (${runs.length})`:'');
-  const ul=$('#crawl-history');
-  if(!runs.length){ul.innerHTML='<li class="muted">no crawls yet</li>';if(crawlSel)crawlSel.sync();return}
-  ul.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-testid="crawl.history-item"${r.id===crawlHistoryRun?' class="sel"':''}><input type="checkbox" class="rowck" aria-label="select crawl for deletion" data-testid="crawl.history-select" value="${esc(r.id)}"><span class="hid">${esc(r.id)}</span><span class="hsum">${r.screens} screens · ${r.transitions} transitions${r.crashes?' · '+r.crashes+' crashes':''}</span><button type="button" class="rowdel" title="Delete this crawl" aria-label="Delete crawl" data-testid="crawl.history-delete">&#128465;</button></li>`).join('');
-  if(crawlSel)crawlSel.sync();
 }
 // Link the crash/flow scenario files a run produced — plain links into the existing /runs/<id>/ mount,
 // each opening the raw runnable YAML. Empty groups are omitted; the whole strip hides when there's none.
@@ -59,13 +36,13 @@ function viewCrawlRun(r){
   crawlRunId=null;
   crawlHistoryRun=r.id;
   setCrawlFormDisabled(true);  // read-only framing: the live form can't drive a past map
-  const badge=$('#crawl-pastbadge');badge.textContent='past crawl · '+r.id;badge.hidden=false;
+  const badge=$('#crawl-pastbadge');badge.textContent='past crawl · '+r.id+' ✕';badge.hidden=false;
   // Offer "continue exploring" (BE-0181) only when the run left untried operations — a completed
   // crawl has an empty frontier, so continuing it would find nothing. Reuses the live form's budget
   // inputs, so the user can raise Max screens / Max steps before continuing.
   const cont=$('#crawl-continue');
-  if(r.frontier>0){cont.hidden=false;cont.textContent='▸ continue exploring · '+r.frontier+' screen'+(r.frontier>1?'s':'')+' left';cont.onclick=()=>continuePastRun(r.id)}
-  else{cont.hidden=true;cont.onclick=null}
+  if(r.frontier>0){cont.hidden=false;cont.textContent='▸ continue exploring · '+r.frontier+' screen'+(r.frontier>1?'s':'')+' left';crawlContinueId=r.id}
+  else{cont.hidden=true;crawlContinueId=null}
   setStatus($('#crawl-status'),'','');
   const art=$('#crawl-artifacts');
   const html=crawlArtifactLinks(r.id,'crashes','crashes',r.crashFiles)+crawlArtifactLinks(r.id,'flows','flows',r.flowFiles);
@@ -78,12 +55,10 @@ function viewCrawlRun(r){
 // the deliberate un-lock: re-enable the form, drop the history-mode state, and arm crawlRunId — and
 // only when the user explicitly asks to explore. Switches to the Form sub-tab so Stop is reachable.
 function armPastRun(runId){
-  crawlHistoryRun=null;crawlLiveRun=null;crawlRunId=runId;
+  crawlHistoryRun=null;crawlLiveRun=null;crawlRunId=runId;crawlContinueId=null;
   setCrawlFormDisabled(false);
   $('#crawl-pastbadge').hidden=true;$('#crawl-continue').hidden=true;
   $('#crawl-artifacts').hidden=true;$('#crawl-artifacts').innerHTML='';
-  document.querySelectorAll('#view-crawl .tab').forEach(t=>t.classList.toggle('active',t.dataset.tab==='crawlform'));
-  $('#panel-crawl').hidden=false;$('#crawl-panel-history').hidden=true;
 }
 // Continue a past run's whole remaining frontier live: re-launch the crawl against the SAME run with
 // continue:true — the engine reconstructs every screen with untried ops from its saved map and keeps
@@ -109,20 +84,22 @@ async function continuePastRun(runId){
 // the same clean slate crawlDone leaves for the next run.
 function exitCrawlHistory(){
   if(crawlHistoryRun===null)return;
-  crawlHistoryRun=null;
+  crawlHistoryRun=null;crawlContinueId=null;
   crawlRunId=crawlLiveRun;crawlLiveRun=null;  // hand the graph back to the live crawl, if one was running
   setCrawlFormDisabled(false);
   $('#crawl-pastbadge').hidden=true;$('#crawl-continue').hidden=true;
   $('#crawl-artifacts').hidden=true;$('#crawl-artifacts').innerHTML='';
   $('#crawl-counts').textContent='';setStatus($('#crawl-status'),'','');
-  $('#crawl-graph').innerHTML='<div class="empty">Start a crawl to watch the screen map grow.</div>';
-  $('#crawl-plan').innerHTML='<div class="empty">The plan tree grows as the crawl explores.</div>';
+  $('#crawl-graph').innerHTML=component('empty-state').render('normal',{text:'Start a crawl to watch the screen map grow.'});
+  $('#crawl-plan').innerHTML=component('empty-state').render('normal',{text:'The plan tree grows as the crawl explores.'});
   $('#crawl-planpct').textContent='';$('#crawl-planfill').style.width='0';
 }
-function showCrawlTab(name){
-  document.querySelectorAll('#view-crawl .tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));
-  $('#panel-crawl').hidden=name!=='crawlform';$('#crawl-panel-history').hidden=name!=='crawlhistory';
-  if(name==='crawlform')exitCrawlHistory();else loadCrawlHistory();
+// The evidence library's way into a past crawl (BE-0554): its map opens here read-only, and
+// `continue` goes on to explore its remaining frontier with this form's target and budget.
+function openPastCrawl(r,{cont=false}={}){
+  showView('crawl');
+  viewCrawlRun(r);
+  if(cont&&r.frontier>0)continuePastRun(r.id);
 }
 
 async function crawlDone(j){
@@ -170,7 +147,7 @@ function shortLabel(n){const ids=n.ids||[];return ids.length?ids[0]+(ids.length>
 function renderPlan(data){
   const box=$('#crawl-plan');
   const nodes=data.nodes||[],edges=data.edges||[],plan=data.plan||{};
-  if(!nodes.length){box.innerHTML='<div class="empty">The plan tree grows as the crawl explores.</div>';return}
+  if(!nodes.length){box.innerHTML=component('empty-state').render('normal',{text:'The plan tree grows as the crawl explores.'});return};
   // Operations the engine pruned as duplicate global controls (a tab/nav explored once from its
   // owner screen), grouped by the screen where they were skipped — shown struck through, and tappable
   // to resume exploring that branch.
@@ -308,7 +285,7 @@ function renderGraph(data,runId){
   if(pf)pf.style.width=pct+'%';
   if(pp)pp.textContent=pct+'%';
   const box=$('#crawl-graph');
-  if(!nodes.length){box.innerHTML='<div class="empty">Reaching the first screen…</div>';return;}
+  if(!nodes.length){box.innerHTML=component('empty-state').render('normal',{text:'Reaching the first screen…'});return;}
   // Group same-screen states by UI, then resolve to laid-out units: a collapsed group is one unit; an
   // expanded group (or a lone screen) contributes one unit per state. unitOf maps each fingerprint to
   // its unit. Re-run every render so the graph re-optimizes as the plan grows.
@@ -570,14 +547,11 @@ function shotStep(dir){
 }
 function closeShot(){closeModal($('#shotmodal'),()=>{$('#shotimg').removeAttribute('src');$('#shothots').innerHTML='';shotFp=null;hideHi()})}
 
-// Wire every static listener for the panel, the graph interaction, and the lightbox. Called once by
-// the entry module's boot after all sections evaluate (so the shared helpers are defined).
-function initCrawl(){
-  $('#crawl-simrefresh').addEventListener('click',loadSims);
-  $('#crawl-go').addEventListener('click',async()=>{
+// The Start-crawl handler, named so initCrawl's delegated listener can dispatch to it.
+async function startCrawl(){
     // Crawl's own pane clearing (the shared start skeleton lives in startJob).
     $('#crawl-out').textContent='';$('#crawl-counts').textContent='';
-    $('#crawl-graph').innerHTML='<div class="empty">Launching the app and reaching the first screen…</div>';
+    $('#crawl-graph').innerHTML=component('empty-state').render('normal',{text:'Launching the app and reaching the first screen…'});
     crawlPoll=await startJob({
       prev:crawlPoll,btn:$('#crawl-go'),stop:$('#crawl-stop'),busyLabel:'Crawling…',status:$('#crawl-status'),
       url:'/api/crawl',body:{
@@ -591,40 +565,58 @@ function initCrawl(){
         appendLine($('#crawl-out'),line);
         if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
       },onArtifact:onCrawlArtifact,onDone:crawlDone});
+}
+// Wire the panel, the graph interaction, and the lightbox. Called once by the entry module's
+// boot after all sections evaluate (so the shared helpers are defined).
+function initCrawl(){
+  // One delegated listener per event type on each screen root (BE-0560 unit 3, rule 4): the
+  // Crawl view's static controls dispatch by id, and the lightbox — its own root, outside the
+  // view — dispatches its close / step / row / hotspot clicks the same way. Exceptions that
+  // stay per-element: the graph interaction (drag, resize, wheel-zoom, hover — rule 4's drag
+  // case, already one delegated listener per gesture type on the graph box), the plan tree's
+  // click (already one delegated listener on its root), the lightbox's hover highlight
+  // (mouseover/mouseout delegation on #shotnext), and the document keydown for the lightbox's
+  // arrow keys (a document listener).
+  const root=$('#view-crawl');
+  root.addEventListener('click',e=>{
+    if(e.target.closest('#crawl-simrefresh')){loadSims();return}
+    if(e.target.closest('#crawl-go')){startCrawl();return}
+    if(e.target.closest('#crawl-stop')){cancelJob(crawlJobId,$('#crawl-stop'));return}
+    if(e.target.closest('#crawl-continue')){if(crawlContinueId)continuePastRun(crawlContinueId);return}
+    // The past-crawl badge leaves the read-only view, back to the live form.
+    if(e.target.closest('#crawl-pastbadge')){exitCrawlHistory();return}
+    if(e.target.closest('#crawl-zoomin')){const r=$('#crawl-graph').getBoundingClientRect();zoomBy(1.2,r.left+r.width/2,r.top+r.height/2);return}
+    if(e.target.closest('#crawl-zoomout')){const r=$('#crawl-graph').getBoundingClientRect();zoomBy(1/1.2,r.left+r.width/2,r.top+r.height/2);return}
+    if(e.target.closest('#crawl-zoomreset')){resetView();return}
+    if(e.target.closest('#crawl-realign')){nodeOverrides.clear();redrawGraph();return}
   });
-  $('#crawl-stop').addEventListener('click',()=>cancelJob(crawlJobId,$('#crawl-stop')));
-  document.querySelectorAll('#view-crawl .tab').forEach(t=>t.addEventListener('click',()=>showCrawlTab(t.dataset.tab)));
-  $('#crawl-refresh').addEventListener('click',loadCrawlHistory);
-  // Crawl history row-open + delete + bulk-select (BE-0239), via the same shared wireHistoryList the
-  // Replay history list uses (initPanels).
-  crawlSel=wireHistoryList({
-    list:$('#crawl-history'), noun:'crawl', reload:loadCrawlHistory,
-    onOpen:li=>{const r=crawlHistRuns.find(x=>x.id===li.dataset.id);if(r)viewCrawlRun(r);},
-    allBox:$('#crawlbulk-all'),bar:$('#crawlbulk'),count:$('#crawlbulk-count'),
-    delBtn:$('#crawlbulk-del'),clearBtn:$('#crawlbulk-clear'),
+  // The past-crawl badge is a span with role="button", so the keyboard must reach it the same
+  // way (Enter / Space).
+  root.addEventListener('keydown',e=>{
+    if(e.target.closest('#crawl-pastbadge')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();exitCrawlHistory();}
+  });
+  // Toggle pruning of duplicate global ops in the plan tree, re-rendering it in place.
+  root.addEventListener('change',e=>{
+    if(e.target.closest('#crawl-prune')){prunePlan=e.target.checked;if(crawlGraphData)renderPlan(crawlGraphData)}
   });
   initGraphInteraction();
-  $('#crawl-zoomin').addEventListener('click',()=>{const r=$('#crawl-graph').getBoundingClientRect();zoomBy(1.2,r.left+r.width/2,r.top+r.height/2)});
-  $('#crawl-zoomout').addEventListener('click',()=>{const r=$('#crawl-graph').getBoundingClientRect();zoomBy(1/1.2,r.left+r.width/2,r.top+r.height/2)});
-  $('#crawl-zoomreset').addEventListener('click',resetView);
-  $('#crawl-realign').addEventListener('click',()=>{nodeOverrides.clear();redrawGraph()});
   // A screen row in the plan tree opens that screen's lightbox, same as a graph node.
   $('#crawl-plan').addEventListener('click',e=>{
     // A struck-through pruned op: resume exploring that branch (re-crawl from its screen).
     const pr=e.target.closest('.plrow.op.pruned');
     if(pr&&pr.dataset.src&&pr.dataset.key){resumePruned(pr.dataset.src,pr.dataset.key);return}
     const r=e.target.closest('.plrow.scr');if(r&&r.dataset.fp)openShot(r.dataset.fp)});
-  // Toggle pruning of duplicate global ops in the plan tree, re-rendering it in place.
-  const t=$('#crawl-prune');if(t)t.addEventListener('change',()=>{prunePlan=t.checked;if(crawlGraphData)renderPlan(crawlGraphData)});
-  $('#shotmodal').addEventListener('click',e=>{if(e.target===$('#shotmodal')||e.target===$('#shotclose'))closeShot()});
-  $('#shotnext').addEventListener('click',e=>{const b=e.target.closest('.nextrow');if(b&&b.dataset.fp)openShot(b.dataset.fp)});
-  // Click an actionable spot on the shot that has a known destination to step there.
-  $('#shothots').addEventListener('click',e=>{const h=e.target.closest('.hot.go');if(h&&h.dataset.dst)openShot(h.dataset.dst)});
+  $('#shotmodal').addEventListener('click',e=>{
+    if(e.target.closest('#shotprev')){shotStep('prev');return}
+    if(e.target.closest('#shotfwd')){shotStep('fwd');return}
+    // Click an actionable spot on the shot that has a known destination to step there.
+    const h=e.target.closest('.hot.go');if(h&&h.dataset.dst){openShot(h.dataset.dst);return}
+    const b=e.target.closest('.nextrow');if(b&&b.dataset.fp){openShot(b.dataset.fp);return}
+    if(e.target===$('#shotmodal')||e.target.closest('#shotclose'))closeShot();
+  });
   // Hovering a transition / planned row with a known tap location highlights it on the screenshot.
   $('#shotnext').addEventListener('mouseover',e=>{const r=e.target.closest('[data-rect]');if(r)showHi(r.dataset.rect)});
   $('#shotnext').addEventListener('mouseout',e=>{if(e.target.closest('[data-rect]'))hideHi()});
-  $('#shotprev').addEventListener('click',()=>shotStep('prev'));
-  $('#shotfwd').addEventListener('click',()=>shotStep('fwd'));
   // Arrow keys walk the transitions; Esc closes — only while the lightbox is open.
   document.addEventListener('keydown',e=>{
     if($('#shotmodal').hidden)return;
@@ -632,4 +624,6 @@ function initCrawl(){
   });
 }
 
-export {onCrawlSimChange, initCrawl};
+registerHooks({onCrawlSimChange, openPastCrawl, crawlArtifactLinks});
+
+export {onCrawlSimChange, initCrawl, openPastCrawl, crawlArtifactLinks};

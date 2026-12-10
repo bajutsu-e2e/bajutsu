@@ -20,6 +20,7 @@ from bajutsu.common.config import Config, load_config_file, resolve, unknown_tar
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
+from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
@@ -222,9 +223,12 @@ def runs_payload(
     target: str | None = None,
     label: str | None = None,
     ran_target: str | None = None,
+    app_version: str | None = None,
     machine_org: str | None = None,
 ) -> tuple[Any, int]:
     """The run history for the actor's org, newest first.
+
+    *app_version* keeps the runs where any web target exercised that deployed version (BE-0532).
 
     Two different target filters, deliberately named apart. *target* scopes to the runs whose
     scenarios belong to that target's suite — the Coverage picker's question, answered from the
@@ -257,7 +261,11 @@ def runs_payload(
         runs = [
             r.summary
             for r in state.repository.list_runs(
-                org_id=org, label=partition, target=ran_target, limit=limit
+                org_id=org,
+                label=partition,
+                target=ran_target,
+                app_version=app_version,
+                limit=limit,
             )
         ]
         if not runs and partition is not None:
@@ -265,7 +273,9 @@ def runs_payload(
             # page, the same fallback the artifact-store path applies.
             runs = [
                 r.summary
-                for r in state.repository.list_runs(org_id=org, target=ran_target, limit=limit)
+                for r in state.repository.list_runs(
+                    org_id=org, target=ran_target, app_version=app_version, limit=limit
+                )
             ]
     else:
         runs = apply_label_filter(state, state.artifacts.list_runs(), label, session, org)
@@ -273,6 +283,8 @@ def runs_payload(
             # The artifact-store listing carries the manifest's own `target` stamp, so the same
             # partition is a post-filter here — the local stand-in, as the label filter is.
             runs = [r for r in runs if r.get("target") == ran_target]
+        if app_version is not None:
+            runs = [r for r in runs if app_version in (r.get("appVersions") or {}).values()]
     # Scope the Author run picker to the loaded scenario (BE-0262): a chosen run's step ids only line
     # up with a scenario of the same name, so a run that never executed it can't feed the picker.
     # Scenario name is the step-id compatibility key the run-backed resolve already keys on (a run's
@@ -458,7 +470,7 @@ def _run_manifests(
             rows = [{"id": r.id} for r in state.repository.list_runs(org_id=org, limit=RUN_WINDOW)]
     else:
         rows = apply_label_filter(state, artifacts.list_runs(), label, session, org)[:RUN_WINDOW]
-    return run_set_manifests(artifacts, [r.get("id") for r in rows])
+    return [m for m in run_set_manifests(artifacts, [r.get("id") for r in rows]) if not is_rerun(m)]
 
 
 def run_set_manifests(store: ArtifactStore, run_ids: Iterable[Any]) -> list[dict[str, Any]]:
@@ -840,7 +852,7 @@ def _artifact_names(
     survives the step: the pre-step baseline records no tree at all (BE-0407), so only the post-step
     `elements` write is ever there for the picker to resolve against. The picker writes its resolved
     selector back into the same step, so a step that navigates offers the screen it reached rather
-    than the one it targets — `docs/web-ui.md` (Author → Edit) sends an author to a live session for
+    than the one it targets — `docs/guides/web-ui.md` (Author → Edit) sends an author to a live session for
     that case.
 
     A `StepView` reporting `paired=False` is why the caller withholds the image: the picker resolves
@@ -951,6 +963,7 @@ def job_view(
     if job is None or (machine_org is not None and job.org != machine_org):
         return {"error": "no such job"}, 404
     view = job.view(include_lines=include_lines)
+
     # A job that ended on this process's own `Job` (one failed at dispatch) has an authoritative
     # view. A job that ran on a worker leaves the control-plane Job "running"; fall back to the
     # bus's terminal status then (BE-0015 W2).
@@ -1079,6 +1092,12 @@ def cancel_job(
     if row is None:
         if job is None or not _may_act_on_job(state, job.org, actor=actor, machine_org=machine_org):
             return {"error": "no such job"}, 404
+        if state.withdraw(job):
+            # Held at the caps, it never reached the queue, so it ends here (BE-0170).
+            jobs.close_cancelled(state, [job_id])
+            with job.lock:
+                job.status = "done"
+            return {"cancelled": True}, 200
         in_process = jobs.cancel_job(job)
         # The job may be between registration and enqueue: its row can appear while this cancel
         # runs, after the dispatcher already checked `job.cancelled`. Re-reading closes that gap,

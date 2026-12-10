@@ -77,5 +77,5 @@
 
 ## 参考
 
-- [`bajutsu/record.py`](../../bajutsu/record.py) · [`bajutsu/enrich.py`](../../bajutsu/enrich.py)
+- [`bajutsu/record.py`](../../bajutsu/record) · `bajutsu/enrich.py`
 - [BE-0132](../BE-0132-dedupe-crawl-screenshot-helpers/BE-0132-dedupe-crawl-screenshot-helpers-ja.md)：同じファイルペアに対して本項目が完了させる、先行した統合

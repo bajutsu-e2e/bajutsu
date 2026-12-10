@@ -15,8 +15,16 @@ class DoctorConfig(_Model):
     ok >= fail.
     """
 
-    id_coverage_ok: float = Field(default=0.9, alias="idCoverageOk")
-    id_coverage_fail: float = Field(default=0.7, alias="idCoverageFail")
+    id_coverage_ok: float = Field(
+        default=0.9,
+        alias="idCoverageOk",
+        description="Minimum identifier coverage, from 0 to 1, to be graded Ready.",
+    )
+    id_coverage_fail: float = Field(
+        default=0.7,
+        alias="idCoverageFail",
+        description="Coverage below this, from 0 to 1, is graded Blocked; at most `idCoverageOk`.",
+    )
 
     @model_validator(mode="after")
     def _ok_above_fail(self) -> DoctorConfig:

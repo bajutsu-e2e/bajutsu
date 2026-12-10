@@ -5,6 +5,7 @@ scenario-file wrapper that ties them together.
 """
 
 from ._open_urls import _check_open_urls as _check_open_urls
+from ._stream_names import _check_stream_names as _check_stream_names
 from ._targets import _check_target_requirements as _check_target_requirements
 from ._targets import _expand_target_groups as _expand_target_groups
 from ._targets import _scenarios_declaring_targets as _scenarios_declaring_targets

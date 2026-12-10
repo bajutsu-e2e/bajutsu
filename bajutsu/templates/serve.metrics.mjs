@@ -2,7 +2,8 @@
 // imports its shared helpers from serve.core.mjs. Its body only defines — the one top-level listener
 // is wired by initMetrics(), which the entry module (serve.author.mjs) calls after every section has
 // evaluated.
-import {$, esc, getJSON, isFetchError, FETCH_ERROR} from './serve.core.mjs';
+import {$, esc, getJSON, isFetchError, FETCH_ERROR, registerHooks} from './serve.core.mjs';
+import {component} from './serve.components.mjs';
 
 // ---- Cross-target comparison (BE-0226 unit 3, repointed by BE-0404): the org's targets ranked ----
 // Client-rendered from the unit-2 /api/metrics/targets model (JSON, not a server-rendered report
@@ -39,8 +40,8 @@ const METRIC_COLS=[
 // view exists to present. A button keeps the table intact and brings Enter and Space with it,
 // natively.
 function metricOpen(m){
-  return `<button type="button" class="mopen" data-act="open" data-testid="metrics.open"`
-    +` title="Open this target’s run history">${esc(m.name)}</button>`;
+  // The catalog's link button, carrying the view's own .mopen class as its per-view extra.
+  return component('link-button').render('normal',{label:m.name,cls:'mopen',action:'open',testid:'metrics.open',title:'Open this target’s run history'});
 }
 
 function metricPct(v){return Math.round(v*100)+'%'}
@@ -64,9 +65,9 @@ async function loadMetrics(){
   // read" are different situations and want different copy — the first tells you to bind a config,
   // the second to retry. An empty fallback here reported a healthy config as an empty one.
   const rows=await getJSON('/api/metrics/targets',FETCH_ERROR);
-  if(isFetchError(rows)){host.innerHTML='<div class="mempty" data-testid="metrics.error">Couldn’t load the comparison. Refresh to retry.</div>';return}
+  if(isFetchError(rows)){host.innerHTML=component('empty-state').render('normal',{testid:'metrics.error',text:'Couldn’t load the comparison. Refresh to retry.'});return}
   metricsCache=Array.isArray(rows)?rows:[];
-  if(!metricsCache.length){host.innerHTML='<div class="mempty" data-testid="metrics.empty">No targets to compare — open a config that declares some.</div>';return}
+  if(!metricsCache.length){host.innerHTML=component('empty-state').render('normal',{testid:'metrics.empty',text:'No targets to compare — open a config that declares some.'});return}
   renderMetrics();
 }
 
@@ -98,20 +99,12 @@ function renderMetrics(){
   const head=METRIC_COLS.map(c=>{
     if(!c.sortable)return `<th>${c.label}</th>`;
     const active=c.key===key,arrow=active?(dir==='asc'?'▲':'▼'):'';
-    return `<th class="msort${active?' active':''}" data-key="${c.key}" data-testid="metrics.sort.${c.key}">${c.label}<span class="arrow">${arrow}</span></th>`;
-  }).join('');
+    return `<th class="msort${active?' active':''}" data-action="sort" data-key="${c.key}" data-testid="metrics.sort.${c.key}">${c.label}<span class="arrow">${arrow}</span></th>`;
+  });
   const body=sortedMetrics().map(m=>
     `<tr class="mrow" data-testid="metrics.row" data-name="${esc(m.name)}">`
-    +METRIC_COLS.map(c=>`<td>${c.cell(m)}</td>`).join('')+'</tr>').join('');
-  host.innerHTML=`<table class="mtable" data-testid="metrics.table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
-  host.querySelectorAll('th.msort').forEach(th=>th.addEventListener('click',()=>sortMetrics(th.dataset.key)));
-  host.querySelectorAll('button[data-act="open"]').forEach(b=>
-    b.addEventListener('click',()=>openMetricsDetail(b.closest('tr.mrow').dataset.name)));
-  // Clicking anywhere else on the row is the pointer convenience the view already had. It ignores an
-  // event one of the row's own buttons raised — one guard on the row instead of a stopPropagation
-  // each button could forget.
-  host.querySelectorAll('tr.mrow').forEach(tr=>
-    tr.addEventListener('click',e=>{if(!e.target.closest('button'))openMetricsDetail(tr.dataset.name)}));
+    +METRIC_COLS.map(c=>`<td>${c.cell(m)}</td>`).join('')+'</tr>');
+  host.innerHTML=component('table').render('normal',{cls:'mtable',testid:'metrics.table',head,rows:body});
 }
 
 // The read-only drill-down a row opens: that target's run history, newest first. Read from the
@@ -124,10 +117,9 @@ async function openMetricsDetail(name){
   const host=$('#metrics-host');
   metricsDetail=name;
   host.innerHTML=`<div class="mdetail" data-testid="metrics.detail">`
-    +`<div class="mdetailhead"><button type="button" class="cfgbtn" data-act="back" data-testid="metrics.detail-back">&#8592; Comparison</button>`
+    +`<div class="mdetailhead">${component('button-default').render('normal',{label:'← Comparison',action:'back',testid:'metrics.detail-back'})}`
     +`<span class="mname">${esc(name)}</span><span class="muted" style="font-size:.8em">read-only — opening this history changes nothing</span></div>`
     +`<ul class="fslist mruns" data-testid="metrics.detail-runs"><li class="muted">Loading run history…</li></ul></div>`;
-  host.querySelector('button[data-act="back"]').addEventListener('click',renderMetrics);
   const runs=await getJSON('/api/runs?label=*&ranTarget='+encodeURIComponent(name),FETCH_ERROR);
   // The reader may have gone back, or opened another target, while the fetch was in flight —
   // rendering into whatever is on screen now would attribute one target's runs to another.
@@ -141,9 +133,25 @@ async function openMetricsDetail(name){
     +`<span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios&&r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span></li>`).join('');
 }
 
-// Wire the one static listener. Called once by the entry module's boot after every section evaluates.
+// One delegated listener on the screen's root (BE-0560 unit 3, rule 4): the refresh button by
+// id, the rendered parts by their data-action, and a click anywhere else on a ranking row — the
+// pointer convenience the view already had — falls through to that row's drill-down. An event a
+// row's own button raised is claimed by its data-action first, so it never also opens the row.
 function initMetrics(){
-  $('#metrics-refresh').addEventListener('click',loadMetrics);
+  $('#view-metrics').addEventListener('click',e=>{
+    if(e.target.closest('#metrics-refresh')){loadMetrics();return}
+    const act=e.target.closest('[data-action]');
+    if(act){
+      if(act.dataset.action==='open')openMetricsDetail(act.closest('tr.mrow').dataset.name);
+      else if(act.dataset.action==='back')renderMetrics();
+      else if(act.dataset.action==='sort')sortMetrics(act.dataset.key);
+      return;
+    }
+    const tr=e.target.closest('tr.mrow');
+    if(tr)openMetricsDetail(tr.dataset.name);
+  });
 }
+
+registerHooks({loadMetrics});
 
 export {loadMetrics, initMetrics};

@@ -1,33 +1,31 @@
-**English** · [日本語](README.ja.md)
-
 # BajutsuAndroidUIAutomatorServer — resident UI Automator server
 
-BajutsuAndroidUIAutomatorServer is a self-contained UI Automator instrumentation. bajutsu installs it on
-the target device to answer screen reads over a local socket, and it keeps one `UiAutomation` session
-alive for the whole run.
+BajutsuAndroidUIAutomatorServer is a self-contained UI Automator instrumentation. bajutsu installs it
+on the target device. There it answers screen reads over a local socket. The server keeps one
+`UiAutomation` connection alive for the whole run.
 
-The server exists to remove the startup cost that `adb exec-out uiautomator dump` pays on every
-invocation (≈ 2.4 s each, independent of tree size). That cost makes the Android adb backend read an
-order of magnitude slower than iOS. See the roadmap item
+The server exists to remove a startup cost. `adb exec-out uiautomator dump` pays that cost on every
+invocation, about 2.4 s each at any tree size. It makes the Android adb backend read about ten times
+slower than iOS. See the roadmap item
 [BE-0245](../roadmaps/BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md).
 
 ## How it differs from BajutsuAndroid
 
-[`BajutsuAndroid`](../BajutsuAndroid/) is an **app-embedded** library, the Android peer of BajutsuKit.
-An app under test includes it by Gradle path. The library gives bajutsu an in-app foothold for
-capabilities the platform exposes only from the app process, such as the clipboard (BE-0233).
+[`BajutsuAndroid`](../BajutsuAndroid/) is an **app-embedded** library, the Android peer of
+BajutsuKit. An app under test includes it by Gradle path. Some capabilities, such as the clipboard
+(BE-0233), exist inside the app process alone. The library gives bajutsu access to them.
 
-This server is the opposite: an **app-independent** instrumentation that bajutsu installs and drives
-itself, the way Appium's UiAutomator2 server works. It has no UI, embeds into no app, and reads
+This server is the opposite, an **app-independent** instrumentation. bajutsu installs and drives it
+itself, the way Appium's UiAutomator2 server works. It has no UI and embeds into no app. It reads
 whatever app is on screen. For that reason it lives in its own Gradle project, not in an app's build.
 
 ## Shape
 
 - The server is an `androidTest` instrumentation. `am instrument -w` runs a single blocking `@Test`
-  (`ResidentServerTest.serve`) that never returns. The test opens a socket and serves until the
-  instrumentation is killed, which keeps the `UiAutomation` session warm.
-- The transport is a hand-rolled HTTP/1.1 over a raw `ServerSocket` bound to loopback (port 6790), with
-  no HTTP or JSON dependency. The server answers a small, fixed set of paths.
+  (`ResidentServerTest.serve`) that never returns. The test opens a socket and serves for as long as
+  the instrumentation runs. The `UiAutomation` connection thus stays warm.
+- The transport is a hand-rolled HTTP/1.1 over a raw `ServerSocket` bound to loopback (port 6790).
+  It has no HTTP or JSON dependency. The server answers a small, fixed set of paths.
 - `GET /source` returns the XML of `UiDevice.dumpWindowHierarchy()`. The XML uses the same
   `AccessibilityNodeInfoDumper` format that bajutsu's `parse_hierarchy` already parses.
 - `POST /keys` types text into the focused editable field as key events, a password field included.
@@ -39,29 +37,35 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
 
 ### Window difference reconciled in Python
 
-`dumpWindowHierarchy()` traverses every window. Its XML therefore also carries the SystemUI status bar
-(clock, wifi, battery, notification icons — 29 nodes), which the platform `uiautomator dump` omits by
-scoping to the active window. The app content is identical.
+`dumpWindowHierarchy()` traverses every window. Its XML thus also carries the SystemUI status bar.
+The bar adds 29 nodes of clock, Wi-Fi, battery, and notification icons. The platform `uiautomator dump` scopes
+to the active window and omits them. The app content is identical.
 
-`bajutsu.common.backend_cli.adb_resident.narrowed_root` drops the SystemUI decor windows, so both paths
-yield the same Elements. Unit 2 of the roadmap item requires this equivalence.
+`bajutsu.common.backend_cli.adb_resident.narrowed_root` drops each SystemUI decor window. Both paths
+then yield the same Elements. Unit 2 of the roadmap item requires this equivalence.
 
-Before dropping the SystemUI windows, `narrowed_root` reads a heads-up notification from them: its
-frame, title, and text. The adb driver uses that reading to swipe a banner away before a gesture it
-covers
+Before dropping a SystemUI window, `narrowed_root` reads a heads-up notification from it. It
+takes the frame, title, and text. The adb driver uses that reading to swipe a banner away before a
+gesture it covers
 ([BE-0496](../roadmaps/BE-0496-android-heads-up-notification-dismiss/BE-0496-android-heads-up-notification-dismiss.md)).
-The `uiautomator dump` fallback never carries these windows, so the banner guard needs this server.
+The `uiautomator dump` fallback never carries a SystemUI window. The banner guard needs this server.
 
 ### Python side
 
-The Python side reaches this socket through three pieces: `adb forward`, the `fetch_hierarchy` wiring,
-and a lifecycle tied to the device lease. That code lives in
-[`bajutsu/common/backend_cli/adb_resident.py`](../bajutsu/common/backend_cli/adb_resident.py), and
-`bajutsu/platform_lifecycle.py` wires it into the Android lease (BE-0245 PR-C).
+The Python side reaches this socket through three pieces:
 
-The feature is opt-in behind the `BAJUTSU_ADB_RESIDENT` environment variable until the Android e2e
-lane builds and installs the server. When the variable is unset, the adb backend reads via
-`uiautomator dump` exactly as before.
+- `adb forward`
+- the `fetch_hierarchy` wiring
+- a lifecycle tied to the device lease
+
+That code lives in
+[`bajutsu/common/backend_cli/adb_resident/`](../bajutsu/common/backend_cli/adb_resident/). The
+Android environment wires it into the device lease (BE-0245).
+
+The adb backend uses the server when it finds both Android Package Kit (APK) files. They come from
+the build in the checkout or from `driver.runner.apkDir`. With no APKs and no `apkDir`, it reads via
+`uiautomator dump`. A named `apkDir` that lacks either APK stops the run. Set
+`BAJUTSU_ADB_RESIDENT=0` to keep the server off.
 
 ## Build
 
@@ -70,14 +74,65 @@ make -C BajutsuAndroidUIAutomatorServer build   # host APK + instrumentation (an
 ```
 
 The build is not part of `make check`, because the Python gate builds no Kotlin. It goes through the
-committed `./gradlew`, so a fresh clone needs no system-installed Gradle, only the Android SDK.
+committed `./gradlew`. A fresh clone thus needs no system-installed Gradle. It needs the Android
+Software Development Kit (SDK) alone.
+
+## Download a prebuilt server
+
+A [runner release](https://github.com/bajutsu-e2e/bajutsu/releases) carries both APKs. With them,
+you need neither an Android SDK build nor a checkout of this directory. A runner release is a GitHub Release
+whose tag starts with `runner-`.
+
+Download the archive and its checksum file with the GitHub command-line tool, `gh`. First, find the
+newest `runner-` tag:
+
+```bash
+gh release list --repo bajutsu-e2e/bajutsu --limit 100
+```
+
+Then download both Android files into a `runners` directory beside your config file:
+
+```bash
+gh release download <tag> --repo bajutsu-e2e/bajutsu --pattern 'bajutsu-runner-android-*' --dir runners
+```
+
+You can also download the two files from the release page in a browser. Check the archive against
+its checksum. The output ends in `OK` when the archive is intact:
+
+```bash
+(cd runners && shasum -a 256 -c bajutsu-runner-android-<date>-<commit>.zip.sha256)
+```
+
+Unpack the archive, replacing any older copy:
+
+```bash
+unzip -o runners/bajutsu-runner-android-<date>-<commit>.zip -d runners
+```
+
+Name the unpacked directory in your target. A relative path resolves against the config file:
+
+```yaml
+targets:
+  my-app:
+    platform: android
+    subject: { id: com.example.app }
+    driver:
+      runner: { apkDir: runners/bajutsu-runner-android }
+```
+
+The server and your Bajutsu must speak the same
+[protocol number](../docs/internals/drivers.md). On a mismatch the run stops. Each
+release's notes state the protocol number of both runners. Pick a release whose number matches, or
+update Bajutsu. The
+[configuration reference](../docs/reference/config.md) describes `apkDir` in
+full.
 
 ## Measuring a slow read
 
-These steps measure one `GET /source` on a screen that never goes idle, and they show where its time
-went. The worst case is a screen that publishes accessibility events more often than every 500 ms,
-because `UiDevice.waitForIdle()` then waits for its full bound. Before the wait budget existed, one
-read on this screen took 120.9 seconds on an API 34 emulator.
+These steps measure one `GET /source` on a screen that never goes idle. They show where its time
+went. The worst case is a screen that publishes accessibility events less than half a second apart.
+There, `UiDevice.waitForIdle()` waits for its full bound. Before the wait budget existed, one read
+on this screen took 120.9 seconds. The emulator ran Application Programming Interface (API) level 34.
 
 You need a built server, its two APKs installed, and one booted emulator or device. Bajutsu installs
 the APKs itself during a run, so you can skip the install after any Android run.
@@ -97,8 +152,8 @@ the APKs itself during a run, so you can skip the install after any Android run.
    adb forward tcp:6790 tcp:6790
    ```
 
-4. Time one read. An answer of `200` in about 3.6 seconds shows the budget holding, under the
-   host's 5-second read timeout.
+4. Time one read. An answer of `200` in about 3.6 seconds shows the budget holding. The read
+   timeout on the computer side is 5 seconds.
 
    ```bash
    curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' 'http://127.0.0.1:6790/source?budgetMs=3500'
@@ -124,6 +179,6 @@ the APKs itself during a run, so you can skip the install after any Android run.
    adb shell am force-stop dev.bajutsu.android.server
    ```
 
-`tests/test_adb_resident_budgets.py` keeps these waits inside the host's timeouts on every `make check`,
-with no device. The numbers themselves live in
+`tests/test_adb_resident_budgets.py` keeps these waits inside the Python timeouts. It runs on every
+`make check`, with no device. The numbers themselves live in
 [`bajutsu/common/backend_cli/adb_resident/budgets.py`](../bajutsu/common/backend_cli/adb_resident/budgets.py).

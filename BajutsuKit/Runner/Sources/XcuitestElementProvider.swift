@@ -575,20 +575,15 @@ final class XcuitestElementProvider: ElementProviding {
         #endif
     }
 
-    /// Poll `target.state` for the bounded window the spike measured as generous —
-    /// Safari, Maps, and Contacts on Simulator each reached `.runningForeground` well inside it. A
-    /// condition wait, never a fixed sleep past the deadline: the loop returns the moment the state
-    /// is observed, and only the final iteration's `Thread.sleep` is ever wasted.
+    /// Wait for `target` to reach `.runningForeground`, within the bounded window the spike
+    /// measured as generous. XCTest's own wait rather than a `Thread.sleep` poll: this runs on the
+    /// main thread, and a sleeping main thread can keep the state change from ever reaching
+    /// `target.state`, so an app already in front is reported as not.
     private func waitForForeground(_ target: XCUIApplication) -> Bool {
-        for _ in 0..<Self.appForegroundPollAttempts {
-            if target.state == .runningForeground { return true }
-            Thread.sleep(forTimeInterval: Self.appForegroundPollInterval)
-        }
-        return target.state == .runningForeground
+        target.wait(for: .runningForeground, timeout: Self.appForegroundTimeout)
     }
 
-    private static let appForegroundPollAttempts = 20
-    private static let appForegroundPollInterval: TimeInterval = 0.5
+    private static let appForegroundTimeout: TimeInterval = 10
 
     // MARK: - Helpers
 

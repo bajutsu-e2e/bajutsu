@@ -38,7 +38,7 @@ The dashboard answers questions about items one at a time. Cards view groups ite
 
 The metadata holds concrete answers to those questions today, and no view shows them. The `Related` row of one item tells a reader its immediate neighbors. Reaching the cluster around the item means opening each neighbor in turn and holding the accumulated picture in memory. The roadmap has roughly 330 items, and about 200 of them stand in at least one relation. Traversing that by hand is impractical. It is also the traversal a contributor performs when scoping new work, because the first question about any proposal is what it touches.
 
-The dashboard is a static artifact of the documentation site, so this change stays clear of every prime directive ([`CLAUDE.md`](../../CLAUDE.md)):
+The dashboard is a static artifact of the documentation site, so this change stays clear of every prime directive ([`CLAUDE.md`](../../AGENTS.md)):
 
 - No large language model (LLM) sits anywhere near the page.
 - No `run` or continuous integration (CI) verdict path passes through the page.

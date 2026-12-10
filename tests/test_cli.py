@@ -7,6 +7,7 @@ an unknown backend explicitly rather than leaning on the host's toolchain.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -1161,6 +1162,7 @@ def test_run_rejects_extract_body_in_a_target_config_hook(tmp_path: Path) -> Non
     assert "extractBody was removed" in str(r.exception)
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_run_tag_filtering_away_a_multi_target_scenario_lets_the_rest_run(
     tmp_path: Path,
 ) -> None:
@@ -1249,6 +1251,7 @@ def _suite_dir_with_a_cross_target_file(tmp_path: Path) -> Path:
     return cfg
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_run_scenarios_dir_excluding_a_cross_target_file_runs_the_rest(tmp_path: Path) -> None:
     # The showcase lanes run the whole scenarios dir with `--exclude multi-target`; the
     # self-declaring check runs after that selection, so the excluded file no longer turns the
@@ -1361,6 +1364,33 @@ def test_codegen_rejects_a_multi_target_scenario(tmp_path: Path) -> None:
     assert r.exit_code == 2
     assert "cannot emit a multi-target scenario" in r.output
     assert "cross-target" in r.output
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["steps:\n  - tap: { id: ok, bogus: 1 }\n", "steps:\n  - tap: { id: ok\n"],
+    ids=["schema", "yaml-syntax"],
+)
+def test_codegen_reports_an_invalid_scenario_without_a_traceback(tmp_path: Path, text: str) -> None:
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        (
+            "targets:\n"
+            "  demo:\n"
+            "    platform: ios\n"
+            "    subject:\n"
+            "      id: com.example.demo\n"
+            "      idNamespaces: [home]\n"
+        ),
+        encoding="utf-8",
+    )
+    scn = tmp_path / "bad.yaml"
+    scn.write_text(text, encoding="utf-8")
+    r = invoke(runner, app, ["codegen", str(scn), "--target", "demo", "--config", str(cfg)])
+    assert r.exit_code == 2
+    assert "failed to load scenario" in r.output
+    assert "Traceback" not in r.output
+    assert r.exception is None or isinstance(r.exception, SystemExit)
 
 
 def _web_eff(browser: str) -> Effective:
@@ -1588,7 +1618,6 @@ def test_doctor_web_target_requires_base_url() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1613,7 +1642,6 @@ def test_doctor_non_web_target_on_playwright_exits_cleanly() -> None:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1637,7 +1665,6 @@ def test_doctor_xcuitest_uses_a_short_lived_runner_for_screen_query(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1703,7 +1730,6 @@ def test_xcuitest_runner_summary_reports_the_resolved_source(tmp_path: Path) -> 
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1790,7 +1816,6 @@ def test_xcuitest_runner_summary_warns_on_a_bundled_toolchain_mismatch(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1814,7 +1839,6 @@ def _bundled_tier_eff() -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -1823,7 +1847,7 @@ def _bundled_tier_eff() -> Effective:
 def test_xcuitest_runner_summary_warns_when_the_bundle_is_stale(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # docs/specs/xcuitest-bundled-runner-auto-refresh.md step 7: a dev checkout whose staged bundle
+    # A dev checkout whose staged bundle
     # no longer matches BajutsuKit's own source gets a note that it will rebuild on the next run —
     # without doctor rebuilding it itself.
     from bajutsu.cli.commands import doctor
@@ -2312,35 +2336,50 @@ def test_serve_ignores_an_allow_remote_build_env_that_read_as_off(
     assert r.exit_code == 0 and len(started) == 1
 
 
-def test_serve_themes_flag_and_default_theme(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # `--themes <dir>` must arrive at srv.serve as Path(themes), and read_default_theme must be
-    # called against the config that was resolved (including a materialized Git checkout) so that
-    # ui.default_theme is not silently dropped on Git-bound configs (BE-0191).
-    import bajutsu.serve as srv
+def test_serve_rejects_the_removed_themes_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Drop-in themes are gone, so `--themes` is an unknown option rather than a silent no-op.
+    started: list[object] = []
+    monkeypatch.setattr("bajutsu.serve.serve", lambda **kw: started.append(kw))
+    r = invoke(runner, app, ["serve", "--themes", "themes", "--config", "bajutsu.config.yaml"])
+    assert r.exit_code == 2
+    # The usage error styles the option name, so the escape codes can split `--themes` on a wide
+    # terminal; strip them before looking for it.
+    assert "--themes" in re.sub(r"\x1b\[[0-9;]*m", "", r.output)
+    assert started == []
 
-    themes = tmp_path / "themes"
-    themes.mkdir()
+
+def test_serve_warns_on_retired_ui_default_theme(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # `ui.default_theme` is no longer read: serve still starts, and a warning says why it is inert.
     cfg = tmp_path / "c.yaml"
     cfg.write_text("ui:\n  default_theme: daylight\n", encoding="utf-8")
     captured: dict[str, object] = {}
-    monkeypatch.setattr(srv, "serve", lambda **kw: captured.update(kw))
-    r = invoke(runner, app, ["serve", "--themes", str(themes), "--config", str(cfg)])
+    monkeypatch.setattr("bajutsu.serve.serve", lambda **kw: captured.update(kw))
+    with caplog.at_level("WARNING", logger="bajutsu.serve.cli.serve"):
+        r = invoke(runner, app, ["serve", "--config", str(cfg)])
     assert r.exit_code == 0
-    assert captured["themes_dir"] == themes
-    assert captured["default_theme"] == "daylight"
+    assert "default_theme" not in captured and "themes_dir" not in captured
+    assert any("ui.default_theme" in rec.getMessage() for rec in caplog.records)
 
 
-def test_serve_themes_flag_absent_passes_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    # When --themes is omitted, themes_dir must be None (only the built-in pair is offered).
-    import bajutsu.serve as srv
+@pytest.mark.parametrize(
+    "body",
+    ["targets: {}\n", "- not\n- a mapping\n", "ui: [default_theme]\n", "ui: {: : bad\n"],
+)
+def test_serve_default_theme_warning_tolerates_other_configs(
+    tmp_path: Path, body: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A config without the key, or one the YAML parser rejects, neither warns nor raises.
+    from bajutsu.serve.cli.serve import _warn_retired_default_theme
 
-    captured: dict[str, object] = {}
-    monkeypatch.setattr(srv, "serve", lambda **kw: captured.update(kw))
-    r = invoke(runner, app, ["serve", "--config", "bajutsu.config.yaml"])
-    assert r.exit_code == 0
-    assert captured.get("themes_dir") is None
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(body, encoding="utf-8")
+    with caplog.at_level("WARNING", logger="bajutsu.serve.cli.serve"):
+        _warn_retired_default_theme(cfg)
+        _warn_retired_default_theme(tmp_path / "missing.yaml")
+        _warn_retired_default_theme(None)
+    assert caplog.records == []
 
 
 def test_serve_loopback_detection() -> None:

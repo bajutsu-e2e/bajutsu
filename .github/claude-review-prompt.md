@@ -89,7 +89,7 @@ the seams the gate can't reach — design and coupling, semantic and data-flow v
 cross-file semantic drift, a type-checking-but-wrong `Protocol` body, injection-shaped bugs in the JS
 templates the gate only syntax-checks, and prose quality. Every lens below targets one of these seams.
 
-## The three prime directives ([`CLAUDE.md`](../CLAUDE.md#prime-directives-do-not-violate)) — highest priority
+## The three prime directives ([`AGENTS.md`](../AGENTS.md#prime-directives-do-not-violate)) — highest priority
 
 1. **AI authors and investigates, never judges.** Flag any LLM call that reaches the Tier-2
    `run` / CI verdict path. Pass/fail must come only from machine-checkable assertions. An LLM is
@@ -114,7 +114,7 @@ future maintenance cost concretely:
   in two places to stay correct.
 - **A leak in the backend-agnostic `Driver` abstraction** — the deterministic core taking on
   knowledge of a specific backend (XCUITest / Playwright / Android). This is the "platform is a backend"
-  seam from `CLAUDE.md`'s "What this is" section — distinct from prime directive 3, which covers
+  seam from `AGENTS.md`'s "What this is" section — distinct from prime directive 3, which covers
   per-app (not per-backend) agnosticism; a leak here makes every future backend harder to add.
 - **Premature abstraction** introduced before a second caller justifies it, and **duplicated logic**
   that will silently drift out of sync.
@@ -175,32 +175,49 @@ Prime directive 2 is "determinism first"; hold the *test suite* to it too, not o
 - **Flakiness.** Flag a test whose pass/fail depends on wall-clock time or another non-deterministic
   input, which can flake under a slow CI run.
 
+## Documentation — the rules `make lint-docs` cannot check
+
+[`docs/AGENTS.md`](../docs/AGENTS.md) binds every change to a `docs/` page, `README.md`, or
+`CONTRIBUTING.md`. The gate checks its mechanical rules. Flag the ones that need judgment, each
+with a concrete rewrite:
+
+- **A behavior change with no documentation change.** The pull request changes what a step, an
+  assertion, a config key, a command, or an output file does, and the page that states that
+  behavior still states the old one. Name the page and the stale sentence.
+- **An appended edit.** The change adds a note, a second explanation, or an "also" paragraph
+  beside text that states the same thing, when the rule is to rewrite the existing sentence.
+- **A duplicated fact.** The change restates a fact another page already owns, when the rule is to
+  link to that page.
+- **A statement the code contradicts.** A documented default, key name, limit, or behavior that
+  differs from the implementation in the same repository state.
+- **History, status, or a plan** worded so that the gate's pattern check does not catch it.
+
 ## Prose-quality conventions — the one non-functional lens kept
 
 Both lenses apply to a full pass only.
 
 Wording-only findings are otherwise out of scope (see the severity floor above): style, naming,
-docstring formatting, bilingual-doc sync, terminology consistency, and roadmap-link hygiene are
+docstring formatting, terminology consistency, and roadmap-link hygiene are
 house conventions with no functional consequence, so leave them to human review. The two lenses
 below are the sole exception, and they keep their own, already-strict floor rather than the blanket
 rule above, for two reasons: a concrete `suggestion` block already makes the fix a one-line apply on
 the same pull request, and this review is the only automated check on the `document-writing` prose
-norms [`CLAUDE.md`](../CLAUDE.md) already requires — textlint enforces mechanics, never wording
+norms [`AGENTS.md`](../AGENTS.md) already requires — textlint enforces mechanics, never wording
 quality itself. The author fixes such a finding on the same pull request,
 or declines it with a reason.
 
 - **Japanese prose quality — raise the floor higher than the other lenses.** Any Japanese the PR
-  adds or edits — `docs/ja/`, roadmap `*-ja.md`, or Japanese in comments — must follow the
+  adds or edits — roadmap `*-ja.md`, or Japanese in comments — must follow the
   [`japanese-document-writing`](../.apm/skills/japanese-document-writing/SKILL.md) skill (mandated by
-  [`CLAUDE.md`](../CLAUDE.md)). Flag only a **clear, nameable violation**: wrong register (常体
+  [`AGENTS.md`](../AGENTS.md)). Flag only a **clear, nameable violation**: wrong register (常体
   mixed into ですます調), a forced/unnatural translation of a term that should stay untranslated, a
   coined term, an omission, or a sentence a native reader would actually find confusing or
-  ambiguous. Attach a concrete rewrite. Do **not** flag a sentence that is already grammatical,
+  ambiguous. A plain-style (常体) bulleted or numbered list item is the norm, not register
+  mixing. Attach a concrete rewrite. Do **not** flag a sentence that is already grammatical,
   natural, and clear merely because you'd phrase it slightly differently — a same-quality
   alternative is not a finding.
 - **English documentation and roadmap prose quality — same elevated floor as the bullet above.**
-  Hold the English side to the same bar, since the bilingual-docs convention makes the two
-  languages one document. Any English prose the PR adds or edits in `docs/*.md` or a roadmap
+  Hold the English side to the same bar. Any English prose the PR adds or edits in `docs/*.md` or a roadmap
   `BE-NNNN-<slug>.md` must follow the
   [`document-writing`](../.apm/skills/document-writing/SKILL.md) and
   [`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) skills.
@@ -211,8 +228,8 @@ or declines it with a reason.
   confusing or ambiguous. Attach a concrete rewrite, never a general "this could read better." Do
   **not** flag a sentence that already reads clearly and correctly just because a different phrasing
   would be marginally smoother — that is taste, not a finding, so only spend a comment on a genuine
-  violation. This lens judges only *wording* within the prose itself — not bilingual sync,
-  terminology, or any other convention above.
+  violation. This lens judges only *wording* within the prose itself — not
+  terminology or any other convention above.
 
 Keep every comment short and grounded in the diff, and make every actionable finding **concrete**:
 name exactly what to change and why, and attach a GitHub `suggestion` block whenever the fix is

@@ -6,7 +6,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -18,6 +18,7 @@ from bajutsu.cli._shared import (
     _first_run_or_exit,
     _load_device_worker_or_exit,
     _load_effective,
+    _reject_url_udid,
     _with_worker_device,
     _worker_backends,
 )
@@ -406,6 +407,24 @@ def runs_summary(
     return lines
 
 
+def _check_mode_args(scenario: str, *, environment_only: bool, capabilities_only: bool) -> None:
+    """Exit 2 on a caller's own input error, before any config or worker check could mask it."""
+    if capabilities_only and (not scenario or environment_only):
+        typer.echo("--capabilities-only needs --scenario and excludes --environment-only")
+        raise typer.Exit(2)
+    if scenario and not Path(scenario).is_file():
+        typer.echo(f"scenario not found: {scenario}")
+        raise typer.Exit(2)
+
+
+def _exit_on_capabilities(cap_failed: bool, actuator: str, scenario: str) -> NoReturn:
+    """End the capability-only mode (BE-0330) on the preflight's verdict alone."""
+    if not cap_failed:
+        typer.echo("capability preflight:")
+        typer.echo(f"  ✓ {actuator} supports every construct in {scenario}")
+    raise typer.Exit(1 if cap_failed else 0)
+
+
 def doctor(
     target_name: str = typer.Option(..., "--target"),
     udid: str = typer.Option("booted"),
@@ -413,6 +432,7 @@ def doctor(
     config: str = typer.Option(DEFAULT_CONFIG),
     scenario: str = typer.Option("", "--scenario"),
     environment_only: bool = typer.Option(False, "--environment-only"),
+    capabilities_only: bool = typer.Option(False, "--capabilities-only"),
     worker_config: Annotated[
         Path | None, typer.Option("--worker-config", help=WORKER_CONFIG_HELP)
     ] = None,
@@ -424,20 +444,31 @@ def doctor(
     iOS it spins up a short-lived XCUITest runner), so a CI lane that only needs to verify the
     *environment* gate against a real host (BE-0304) skips that cost and its unrelated failure modes —
     the runner's own startup flakiness included.
+
+    ``--capabilities-only`` (with ``--scenario``) stops after the config gate and the capability
+    preflight, before any device is acquired: exit 0 when the backend supports every construct the
+    scenario uses, 1 otherwise. A scenario drafted with no device at hand (BE-0330) is checked this
+    way, where ``--environment-only`` would fail on the missing device instead.
     """
     # Argument validation first: a `--scenario` that names no file is the caller's own input error,
     # reported before the worker capability check could refuse the target on this host.
-    if scenario and not Path(scenario).is_file():
-        typer.echo(f"scenario not found: {scenario}")
-        raise typer.Exit(2)
+    _check_mode_args(
+        scenario, environment_only=environment_only, capabilities_only=capabilities_only
+    )
     eff = _load_effective(config, target_name)
     worker = _load_device_worker_or_exit(worker_config)
     eff = _with_worker_device(eff, worker)
     # The same capability check `run` makes against the worker's drivers and host (BE-0450).
     backends = _worker_backends(_backends(backend, eff.backend), worker)
     # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid
-    # an `appium` environment names (BE-0452).
-    udid = _device_udid_or_exit(eff, udid)
+    # an `appium` environment names (BE-0452). The capability-only mode never acquires one: a
+    # `leased` provider would borrow a device the mode does not use, so the raw spec stands in.
+    # That spec still reaches `capabilities_for_run`, where a URL would narrow the capability set,
+    # so the retired URL form is refused here too.
+    if capabilities_only:
+        _reject_url_udid(udid)
+    else:
+        udid = _device_udid_or_exit(eff, udid)
     try:
         actuator = select_actuator(backends)
     except RuntimeError as e:
@@ -461,6 +492,8 @@ def doctor(
         raise typer.Exit(2)
 
     cap_failed = _capability_preflight(scenario, actuator, eff, udid)
+    if capabilities_only:
+        _exit_on_capabilities(cap_failed, actuator, scenario)
     _print_disclosures(eff, backends, udid, actuator, scenario)
 
     # Runnability gate: the CLIs (+ a booted Simulator) the actuator needs. Fail fast here

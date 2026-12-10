@@ -10,6 +10,22 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class RequestFile(BaseModel):
+    """One fixture file an `http` step sent (BE-0535): what it was called and what it held, never the bytes.
+
+    The digest lets a reader tell which fixture a run sent without the evidence directory keeping a
+    copy. A fixture is content the scenario author wrote, so its digest is no guessing oracle in the
+    sense of BE-0524's hash rule.
+    """
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    filename: str
+    size: int
+    sha256: str
+    content_type: str = Field(alias="contentType")
+
+
 class NetworkExchange(BaseModel):
     """One request/response the app reported.
 
@@ -34,8 +50,13 @@ class NetworkExchange(BaseModel):
     source: str | None = None  # "step"; absent means the app's own traffic
     step_index: int | None = Field(default=None, alias="stepIndex")
     phase: str | None = None  # "setup" / "cleanup"; absent for the main steps
+    # Header names Bajutsu added to a web request (BE-0565); the page's own view never shows them.
+    # Absent means none, so an app's ordinary traffic keeps its shape under `exclude_none`.
+    injected_headers: list[str] | None = Field(default=None, alias="injectedHeaders")
     attempts: int | None = None  # set only when a `timeout` wait sent more than one request
     error: str | None = None  # why the request got no response; set only without a `status`
+    # The fixture files an `http` step sent (BE-0535), in the order they were sent.
+    request_files: list[RequestFile] | None = Field(default=None, alias="requestFiles")
     body_truncated: bool | None = Field(default=None, alias="bodyTruncated")
     response_body_bytes: int | None = Field(default=None, alias="responseBodyBytes")
     response_body_sha256: str | None = Field(default=None, alias="responseBodySha256")

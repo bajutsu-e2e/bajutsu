@@ -1,0 +1,20 @@
+# A Maestro flow run directly by `bajutsu run --maestro` against the web demo (BE-0567).
+url: http://127.0.0.1:8787/index.html
+name: sign in and count through a Maestro flow
+tags: [maestro]
+env:
+  EMAIL: a@b.com
+---
+- launchApp
+- runFlow: subflows/sign-in.yaml
+- assertVisible: {id: home.title}
+- repeat:
+    times: 3
+    commands:
+      - tapOn: Increment
+- runFlow:
+    when:
+      visible: {id: home.title}
+    commands:
+      - assertNotVisible: {id: auth.submit}
+- takeScreenshot: home

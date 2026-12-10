@@ -21,7 +21,11 @@ class AlertEvent:
     interruption time (BE-0416). Without it the two are indistinguishable in the report: a banner
     carries no button, so its `label` is the notification's own text rather than anything tapped,
     and a reader would have no way to tell that from an alert whose locator named no button. It
-    defaults to the alert case, so every dismissal that predates the banner path reads unchanged."""
+    defaults to the alert case, so every dismissal that predates the banner path reads unchanged.
+
+    `unconfirmed` marks an answer or a dismissal whose every touch the iOS Simulator dropped, so
+    the app never received it (BE-0462)."""
 
     label: str = ""
     kind: AlertEventKind = "alert"
+    unconfirmed: bool = False

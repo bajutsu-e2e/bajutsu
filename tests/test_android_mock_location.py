@@ -42,7 +42,6 @@ def _eff(
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -218,6 +217,7 @@ def test_the_next_lease_starts_without_the_previous_record() -> None:
     assert run.location_calls() == [adb.force_stop_cmd(_DEVICE, _PKG)]
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_relaunch_re_sends_the_location_after_the_launch() -> None:
     run = _Adb()
     env = AndroidEnvironment("adb", _DEVICE, adb_run=run)
@@ -229,6 +229,7 @@ def test_a_relaunch_re_sends_the_location_after_the_launch() -> None:
     assert run.calls[launch + 1 : launch + 3] == _set(_DEVICE)
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_crawl_reset_re_sends_the_location() -> None:
     run = _Adb()
     env = AndroidEnvironment("adb", _DEVICE, adb_run=run)
@@ -286,6 +287,7 @@ def test_a_member_start_re_sends_its_recorded_location(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_the_latest_location_is_the_one_re_sent() -> None:
     run = _Adb()
     env = AndroidEnvironment("adb", _DEVICE, adb_run=run)

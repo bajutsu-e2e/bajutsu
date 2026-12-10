@@ -71,7 +71,7 @@ survive the merge as a stale reference on `main`.
 
 ## Prime directives (unchanged — they bind Phase B exactly as they bind `implement-be`)
 
-Re-read [`AGENTS.md`](../../../AGENTS.md) and [`DESIGN.md`](../../../DESIGN.md) before you
+Re-read [`AGENTS.md`](../../../AGENTS.md) and [`docs/concepts.md`](../../../docs/concepts.md) before you
 touch code. Phase A is authoring-only (`ideation`'s rules); product code appears only in
 Phase B, under `implement-be`'s rules:
 
@@ -234,9 +234,9 @@ already-gated `implement-be` end state plus the id-confinement invariant above.
   only, never implements).
 - [`implement-be`](../implement-be/SKILL.md) — the skill this composes for Phase B (steps 3–9); the
   deterministic counterpart that ships a numbered item.
-- [`CLAUDE.md`](../../../CLAUDE.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives
+- [`AGENTS.md`](../../../AGENTS.md) · [`docs/concepts.md`](../../../docs/concepts.md) — the prime directives
   every change must honor.
-- [`docs/ai-development.md`](../../../docs/ai-development.md) — the parallel-work rules and the
+- [`docs/contributing/README.md`](../../../docs/contributing/README.md) — the parallel-work rules and the
   three-skill triangle (`ideation` / `implement-be` / `propose-and-build`) this fits into.
 - [BE-0089 — Merge-time BE-ID allocation on main](../../../roadmaps/BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)
   — the constraint that lets one PR work: the real id exists only after the PR merges, and the

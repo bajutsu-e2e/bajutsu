@@ -8,6 +8,7 @@ from ._functions import _check_regex as _check_regex
 from ._functions import bypass_hint
 from .back import Back
 from .background import Background
+from .choose_files import ChooseFiles
 from .clear import Clear
 from .clear_clipboard import ClearClipboard
 from .clear_keychain import ClearKeychain
@@ -25,7 +26,9 @@ from .foreground import Foreground
 from .generate import Generate
 from .handle_system_alert import _SYSTEM_ALERT_SEL_FIELDS as _SYSTEM_ALERT_SEL_FIELDS
 from .handle_system_alert import HandleSystemAlert
+from .http_condition import HttpCondition, HttpJsonCondition
 from .http_request import HttpRequest, MultipartPart
+from .http_stream import HttpStream
 from .install_app import InstallApp
 from .long_press import LongPress
 from .manual import Manual
@@ -60,13 +63,23 @@ from .tap_point import TapPoint
 from .totp import Totp
 from .type_text import TypeText
 from .var_target import VarTarget
+from .websocket import (
+    MAX_WEBSOCKET_TIMEOUT,
+    Websocket,
+    WebsocketJsonCondition,
+    WebsocketSend,
+    WebsocketText,
+    WebsocketUntil,
+)
 
 __all__ = [
     "MAX_SLEEP_SECONDS",
+    "MAX_WEBSOCKET_TIMEOUT",
     "PRESS_KEYS",
     "PRESS_MAX_COUNT",
     "Back",
     "Background",
+    "ChooseFiles",
     "Clear",
     "ClearClipboard",
     "ClearKeychain",
@@ -83,7 +96,10 @@ __all__ = [
     "Foreground",
     "Generate",
     "HandleSystemAlert",
+    "HttpCondition",
+    "HttpJsonCondition",
     "HttpRequest",
+    "HttpStream",
     "InstallApp",
     "LongPress",
     "Manual",
@@ -121,6 +137,11 @@ __all__ = [
     "Totp",
     "TypeText",
     "VarTarget",
+    "Websocket",
+    "WebsocketJsonCondition",
+    "WebsocketSend",
+    "WebsocketText",
+    "WebsocketUntil",
     "bypass_hint",
     "navigate_url_problem",
     "open_url_problem",

@@ -32,6 +32,7 @@ from bajutsu.common.scenario.models.steps import (
 from ._group_nesting import _check_no_nested_group
 from ._navigate_urls import _check_navigate_urls
 from ._open_urls import _check_open_urls
+from ._stream_names import _check_stream_names
 from ._targets import _check_target_requirements, _expand_target_groups
 from .preconditions import Preconditions
 from .scenario_hooks import ScenarioHooks
@@ -45,12 +46,21 @@ _PERMISSION_ACTIONS = ("grant", "revoke")
 class Scenario(_Model):
     """One scenario."""
 
-    name: str
-    description: str | None = None
+    name: str = Field(description="Name that identifies the scenario in reports and listings.")
+    description: str | None = Field(
+        default=None, description="Free-text note on what the scenario covers, shown in listings."
+    )
     # Provenance (BE-0044): the original natural-language goal `record` authored this scenario
     # from. Authoring metadata only — `run` never reads it. Kept None (pruned) when unset.
-    from_: str | None = Field(default=None, alias="from")
-    tags: list[str] = Field(default_factory=list)
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description="The natural-language goal `record` authored this scenario from; `run` never reads it.",
+    )
+    tags: list[str] = Field(
+        default_factory=list,
+        description="Labels that include or exclude scenarios in a run and that hook conditions can test.",
+    )
     # Every target this scenario drives (BE-0428): each entry names a `targets.<name>` config unit,
     # launched before the first step and torn down together with the rest after the last one. Empty
     # (the default) is today's single-target scenario, resolved entirely from the CLI's `--target` —
@@ -60,18 +70,28 @@ class Scenario(_Model):
     # `installs` lists launch before the first step; the others wait for an `installApp` step, so
     # the launch-everything rule above holds for a bare name alone. Code that needs the names alone
     # reads `target_names`, never this field, since an element may be a list.
-    targets: list[str | list[str]] = Field(default_factory=list)
+    targets: list[str | list[str]] = Field(
+        default_factory=list,
+        description="Names of the `targets.<name>` config units this scenario drives; an element may be a list of names that share one device, of which only the primary and the names `installs` lists launch before the first step, while a later member waits for an `installApp` step.",
+    )
     # The target a step or top-level `expect` entry runs against when it omits `target` under two
     # or more declared `targets` (BE-0436). Pinned to the first member of the first group, the entry
     # the runner already leases and resolves evidence for as the primary, so the file's "primary"
     # and the runner's can never diverge. Unset keeps BE-0428's rule: every step names its own
     # `target`.
-    primary_target: str | None = Field(default=None, alias="primaryTarget")
+    primary_target: str | None = Field(
+        default=None,
+        alias="primaryTarget",
+        description="The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets; it must name the first declared target.",
+    )
     # The members of a device group that install and launch before the first step besides the
     # primary, which always does (BE-0447). A member of a group of two or more left out of this list
     # is a later member: it comes alive only through an `installApp` step. Empty (the default)
     # prunes from a dump.
-    installs: list[str] = Field(default_factory=list)
+    installs: list[str] = Field(
+        default_factory=list,
+        description="Members of a device group, besides the primary, that install and launch before the first step.",
+    )
     # Per-scenario OS permission state (BE-0276), applied before the app process starts: grant or
     # revoke a permission up front so the runtime prompt never appears (iOS `simctl privacy`,
     # Android `pm grant`/`pm revoke`). Deterministic and ahead of the prompt, unlike a `systemAlert`
@@ -79,37 +99,77 @@ class Scenario(_Model):
     # plain `dict[str, str]` (validated below against the vocabulary) rather than a `Literal`-keyed
     # dict, so it stays assignable to the `Mapping[str, str]` the platform-lifecycle `start()` seam
     # expects.
-    permissions: dict[str, str] = Field(default_factory=dict)
+    permissions: dict[str, str] = Field(
+        default_factory=dict,
+        description="OS permissions applied before the app starts, keyed by service, each set to `grant` or `revoke`.",
+    )
     # What the run clears on its own when it surfaces mid-scenario (BE-0314, BE-0473): a screen in
     # the app's tree (`condition` + `steps`), checked opportunistically against trees the runner has
     # already fetched; an OS prompt (`systemAlert` + `choice`) for the reactive guard; or Apple's
     # TipKit popover (`tipKit`). Layered over the target's `hooks.interrupts`: screens concatenate
     # (target entries first), a prompt's entry here replaces the target's for that prompt, and a
     # `tipKit` entry here replaces the target's. Empty (the default) prunes from a dump.
-    interrupts: list[InterruptEntry] = Field(default_factory=list)
-    data: list[dict[str, str]] | None = None
-    data_file: str | None = Field(default=None, alias="dataFile")
-    preconditions: Preconditions = Field(default_factory=Preconditions)
+    interrupts: list[InterruptEntry] = Field(
+        default_factory=list,
+        description="Screens, system prompts, and the TipKit popover the run clears on its own when they appear mid-scenario, layered over the target's `hooks.interrupts`.",
+    )
+    data: list[dict[str, str]] | None = Field(
+        default=None,
+        description="Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; exclusive with `dataFile`.",
+    )
+    data_file: str | None = Field(
+        default=None,
+        alias="dataFile",
+        description="Path to a CSV file whose rows expand the scenario into one run per row; exclusive with `data`.",
+    )
+    preconditions: Preconditions = Field(
+        default_factory=Preconditions,
+        description="Environment setup for this scenario: overrides of the target's launch and install fields, and device state.",
+    )
     # Setup that runs as its own phase before `steps` (BE-0392): it gets its own report section, and
     # its failure aborts the scenario before `steps` runs rather than surfacing as an ordinary step
     # failure. Runs after the target config's own `hooks.setup`, the config-then-scenario order
     # `interrupts` follows. Named `before` until BE-0452, which gave the target and the scenario one
     # pair of words for the phases. Empty (the default) prunes from a dump.
-    setup: list[Step] = Field(default_factory=list)
-    steps: list[Step]
-    expect: list[Assertion] = Field(default_factory=list)
+    setup: list[Step] = Field(
+        default_factory=list,
+        description="Steps that run as their own phase before `steps`; a failure aborts the scenario before `steps` runs.",
+    )
+    steps: list[Step] = Field(description="The steps the scenario runs, in order.")
+    expect: list[Assertion] = Field(
+        default_factory=list,
+        description="Assertions checked after the steps; the scenario passes only when all hold.",
+    )
     # Teardown rules keyed to the run's own verdict (BE-0392), run after `steps`/`expect` on every
     # path out of them — including the one a failing step took, which trailing `steps` never reach.
     # Merged scenario-then-config, the reverse of `setup`: this scenario's own cleanup releases what
     # it created before the app-wide one tears down around it. Named `after` until BE-0452.
-    cleanup: list[CleanupRule] = Field(default_factory=list)
+    cleanup: list[CleanupRule] = Field(
+        default_factory=list,
+        description="Rules that run after `steps` and `expect` on every path out of them, each keyed to the scenario's own outcome.",
+    )
     # External commands that run around this scenario, outside the app session (BE-0501): what only
     # this scenario needs seeded, nested inside the target's own `beforeScenario` / `afterScenario`.
-    hooks: ScenarioHooks | None = None
-    capture_policy: list[CaptureRule] = Field(default_factory=list, alias="capturePolicy")
-    network: Network | None = None
-    mocks: list[Mock] = Field(default_factory=list)
-    redact: Redact | None = None
+    hooks: ScenarioHooks | None = Field(
+        default=None,
+        description="External commands that run around this scenario, outside the app session.",
+    )
+    capture_policy: list[CaptureRule] = Field(
+        default_factory=list,
+        alias="capturePolicy",
+        description="Rules that capture extra evidence when a trigger fires during a step.",
+    )
+    network: Network | None = Field(
+        default=None, description="Network evidence settings for this scenario."
+    )
+    mocks: list[Mock] = Field(
+        default_factory=list,
+        description="Deterministic network stubs the app under test calls instead of the real service.",
+    )
+    redact: Redact | None = Field(
+        default=None,
+        description="Redaction this scenario adds to the config's; it can only widen masking, so `patterns` and the `unmask*` keys are accepted in config only.",
+    )
     # Load-time provenance (BE-0417), set by a file loader after parsing. A `PrivateAttr` rather
     # than an ordinary field so it never leaks into `model_dump()` as part of the authored schema.
     _source_stem: str | None = PrivateAttr(default=None)
@@ -252,13 +312,24 @@ class Scenario(_Model):
         return self
 
     @model_validator(mode="after")
-    def _no_scenario_redact_patterns(self) -> Self:
-        # A scenario's `redact` reaches no `Redactor`, so a rule here would pass validation and mask
-        # nothing (BE-0539). The loader reports this error with the file's path.
-        if self.redact is not None and self.redact.patterns:
+    def _scenario_redact_only_widens(self) -> Self:
+        # A scenario's `redact` adds element labels, headers, and fields on top of the config's
+        # (`Redact.extended_by`). Shape `patterns` stay config-only (BE-0539), and an `unmask*`
+        # opt-out would lower the config's protection, so both are refused. The loader reports the
+        # error with the file's path.
+        r = self.redact
+        if r is None:
+            return self
+        if r.patterns:
             raise ValueError(
                 "redact.patterns is not allowed in a scenario; declare it under the config's "
                 "`evidence.redact.patterns`"
+            )
+        if r.unmask_headers or r.unmask_secure_fields or r.unmask_credential_names:
+            raise ValueError(
+                "redact.unmaskHeaders / unmaskSecureFields / unmaskCredentialNames are not allowed "
+                "in a scenario; a scenario can only add masking, so release a default under the "
+                "config's `evidence.redact`"
             )
         return self
 
@@ -292,4 +363,9 @@ class Scenario(_Model):
     @model_validator(mode="after")
     def _open_urls(self) -> Self:
         _check_open_urls(self)
+        return self
+
+    @model_validator(mode="after")
+    def _stream_names(self) -> Self:
+        _check_stream_names(self)
         return self

@@ -23,6 +23,7 @@ from bajutsu.serve.operations._common import (
     _device_args,
     _resolve_org_or_forbid,
 )
+from bajutsu.serve.operations.account import account_info, logout
 from bajutsu.serve.operations.api_keys import create_api_key, list_api_keys, revoke_api_key
 from bajutsu.serve.operations.audit import audit_scenario
 from bajutsu.serve.operations.author_edit import apply_enrichment_edit, apply_selector_edit
@@ -58,6 +59,7 @@ from bajutsu.serve.operations.config import (
     set_scenario_secret,
 )
 from bajutsu.serve.operations.coverage import coverage_html, coverage_view
+from bajutsu.serve.operations.design_tokens import get_design_tokens
 from bajutsu.serve.operations.dispatch import (
     _bool_flag,
     _boot_targets,
@@ -125,7 +127,6 @@ from bajutsu.serve.operations.sse import (
     job_sse,
 )
 from bajutsu.serve.operations.target_comparison import target_metrics_view
-from bajutsu.serve.operations.theme_editor import get_theme_contract, upload_theme
 from bajutsu.serve.operations.triage import start_triage
 from bajutsu.serve.operations.upload import (
     _safe_filename,
@@ -134,6 +135,7 @@ from bajutsu.serve.operations.upload import (
     bind_composition,
     bind_upload_config,
     compose_current,
+    list_stored_binaries,
     restore_org_config,
     restore_uploaded_config,
     store_artifact,
@@ -156,6 +158,7 @@ from bajutsu.serve.operations.worker_uploads import (
     worker_artifact_urls,
     worker_scenario_url,
 )
+from bajutsu.serve.operations.workers import list_workers_view
 
 __all__ = [
     "PROMETHEUS_CONTENT_TYPE",
@@ -175,6 +178,7 @@ __all__ = [
     "_terminal_payload",
     "_valid_key_env_name",
     "_valid_step_id",
+    "account_info",
     "active_key_env",
     "ant_login",
     "ant_login_status",
@@ -213,7 +217,7 @@ __all__ = [
     "format_sse",
     "generate_codegen",
     "generate_upload_urls",
-    "get_theme_contract",
+    "get_design_tokens",
     "git_credential_info",
     "import_run",
     "job_group_view",
@@ -225,8 +229,11 @@ __all__ = [
     "list_environments",
     "list_orgs_view",
     "list_scenarios",
+    "list_stored_binaries",
     "list_targets_payload",
+    "list_workers_view",
     "login",
+    "logout",
     "mark_capture",
     "oauth_callback",
     "oauth_login",
@@ -277,7 +284,6 @@ __all__ = [
     "trashed_runs_payload",
     "update_org_membership",
     "upload_scenarios",
-    "upload_theme",
     "usage_html",
     "worker_artifact",
     "worker_artifact_urls",

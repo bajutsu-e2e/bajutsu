@@ -8,7 +8,7 @@ booleans so `on:` stays a string key.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -39,6 +39,19 @@ _restrict_bool_to_true_false()
 
 def safe_load(text: str) -> Any:
     return yaml.load(text, Loader=_Loader)
+
+
+def compose_documents(text: str) -> list[tuple[yaml.Node, Any]]:
+    """Every document of *text* as its node tree (for line numbers) beside its constructed value."""
+    loader = _Loader(text)
+    try:
+        documents = []
+        while loader.check_node():
+            node = cast("yaml.Node", loader.get_node())  # `check_node` just said there is one
+            documents.append((node, loader.construct_document(node)))  # type: ignore[no-untyped-call]
+        return documents
+    finally:
+        loader.dispose()  # type: ignore[no-untyped-call]
 
 
 def safe_dump(data: Any) -> str:

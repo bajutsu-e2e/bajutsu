@@ -26,10 +26,13 @@ from bajutsu.common.drivers.dom import (
     parse_dom_with_attributes,
 )
 from bajutsu.common.evidence import intervals
+from bajutsu.common.scenario.models.web_context import WebContext
 
 from . import _full_page
+from ._bidi_headers import BidiHeaderInjector, free_port
 from ._frame_scope import _FrameScope
 from ._functions import (
+    _add_cookies,
     _device_context_kwargs,
     _id_args,
     _iframe_elements,
@@ -44,14 +47,17 @@ from ._functions import (
     _rotate_point,
     _size_context_kwargs,
     _start_browser,
+    _storage_state_kwargs,
     _wedge_guard,
     attribute_query_script,
     css_attribute_script,
     css_query_script,
+    file_input_script,
     query_script,
 )
 from ._hit_result import _HitResult
-from ._page import _Page
+from ._page import _HandlePage, _Page
+from ._request_headers import RequestHeaderInjector
 from ._shared import Starter
 
 if TYPE_CHECKING:
@@ -223,8 +229,25 @@ class PlaywrightDriver:
         page: _Page | None = None,
         starter: Starter | None = None,
         record_video_dir: Path | None = None,
+        web_context: WebContext | None = None,
     ) -> None:
         self._base_url = base_url
+        # The cookies and storage state every context starts from (BE-0529), kept so a reset or a
+        # relaunch re-applies them: a fresh context keeps the identity of the one it replaces.
+        self._web_context = web_context
+        # The scoped request headers (BE-0565): a CDP handler on the browser, re-attached to every
+        # browser this driver starts. None when the context carries no headers.
+        groups = web_context.header_groups() if web_context is not None else []
+        # Firefox has no CDP, so it takes a BiDi connection on a debugging port (BE-0568).
+        self._headers: RequestHeaderInjector | None
+        bidi_port: int | None = None
+        if not groups:
+            self._headers = None
+        elif browser == "firefox":
+            bidi_port = free_port()
+            self._headers = BidiHeaderInjector(groups, base_url, bidi_port)
+        else:
+            self._headers = RequestHeaderInjector(groups, base_url)
         # Kept so a wedged browser can be relaunched in place (BE-0077): the same starter + headless
         # mode build the replacement process. An explicit `starter` (the test seam) wins; otherwise
         # build one for the requested engine so relaunch() rebuilds the *same* engine (BE-0076) and
@@ -244,7 +267,9 @@ class PlaywrightDriver:
         self._starter = (
             starter
             if starter is not None
-            else _start_browser(browser, device_mode, viewport, device_scale_factor)
+            else _start_browser(
+                browser, device_mode, viewport, device_scale_factor, web_context, bidi_port
+            )
         )
         # When set, contexts are created with Playwright's record_video_dir so the whole scenario is
         # filmed (BE-0054); the `video` interval finalizes and collects it. None = no recording.
@@ -275,6 +300,7 @@ class PlaywrightDriver:
         self._page: _Page
         if page is None:  # not a test injection: start a real browser process
             self._pw, self._browser, self._context, page = self._starter(headless)
+            page = self._attach_headers(page)
             # The starter's context has no recording; if a video dir is configured, swap it for a
             # recording context so the very first scenario is filmed too.
             if self._record_video_dir is not None and self._browser is not None:
@@ -284,6 +310,46 @@ class PlaywrightDriver:
                 page = self._context.new_page()
                 self._video_true_start = time.monotonic()
         self._bind(page)
+
+    def _attach_headers(self, page: _Page) -> _Page:
+        """Connect the header handler to the browser just started, before its first page loads.
+
+        Returns the page to bind: the starter's own, or a new one when the handler needs the
+        scenario's context opened after it (Firefox).
+        """
+        if self._headers is None or self._browser is None:
+            return page
+        self._headers.attach(self._browser, page)
+        if not self._headers.replaces_context:
+            return page
+        with contextlib.suppress(*_playwright_error_types()):
+            self._context.close()
+        self._context = self._new_context()
+        return cast(_Page, self._context.new_page())
+
+    def _raise_header_failures(self) -> None:
+        """Fail the scenario for a request the header handler could not send with its headers."""
+        failed = self._headers.pop_failures() if self._headers is not None else []
+        if failed:
+            raise RuntimeError(f"could not add subject.context.headers to {failed[0]}")
+
+    def pumps_events(self) -> bool:
+        """Whether a pause must go through `idle`: a paused request waits on this thread's events."""
+        return self._headers is not None
+
+    @_wedge_guard
+    def idle(self, seconds: float) -> None:
+        """Wait *seconds* while still delivering browser events, so paused requests keep moving.
+
+        The synchronous Playwright API delivers events only inside one of its calls, so a plain
+        sleep would hold every request the header handler has paused for its whole length.
+        """
+        # Reached through `cast`: the `_Page` seam stays as narrow as the fakes that satisfy it.
+        cast(Any, self._page).wait_for_timeout(seconds * 1000.0)
+
+    def injected_header_names(self, method: str, url: str) -> list[str]:
+        """The header names Bajutsu added to the request, which the page's own view never shows."""
+        return self._headers.injected_names(method, url) if self._headers is not None else []
 
     def _new_context(self) -> Any:
         """Open a BrowserContext, recording video into `record_video_dir` when one is configured.
@@ -298,10 +364,13 @@ class PlaywrightDriver:
             "reduced_motion": "reduce",
             **self._resolved_device_kwargs(),
             **self._size_kwargs,
+            **_storage_state_kwargs(self._web_context),
         }
         if self._record_video_dir:
             kwargs["record_video_dir"] = str(self._record_video_dir)
-        return self._browser.new_context(**kwargs)
+        context = self._browser.new_context(**kwargs)
+        _add_cookies(context, self._web_context)
+        return context
 
     def _resolved_device_kwargs(self) -> dict[str, Any]:
         """The device descriptor for the current mode (BE-0228), resolved once against the live pw.
@@ -567,6 +636,7 @@ class PlaywrightDriver:
                     closer()
         self._pw = self._browser = self._context = None
         self._pw, self._browser, self._context, page = self._starter(self._headless)
+        page = self._attach_headers(page)
         self._bind(page)
 
     def close(self) -> None:
@@ -595,6 +665,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def query(self) -> list[base.Element]:
+        self._raise_header_failures()
         return [el for el, _ in self._scoped_query()]
 
     def _scoped_query(
@@ -801,7 +872,7 @@ class PlaywrightDriver:
         `elementFromPoint` returns `null` there regardless of occlusion (`query()`'s frames are
         viewport-relative, BE-0326, so a below-the-fold `el` is resolvable with a point past
         `window.innerHeight`), and treating that `null` as "covered" would make `tap` implicitly
-        scroll a below-the-fold target into view — exactly the behavior `docs/drivers.md` documents
+        scroll a below-the-fold target into view — exactly the behavior `docs/internals/drivers.md` documents
         as adb-only. So an off-viewport point is reported as hit here, leaving that case to the
         explicit `scroll` action rather than this occlusion check.
         """
@@ -1017,7 +1088,11 @@ class PlaywrightDriver:
         self._log_coordinate("longPress", (x, y), el, duration_s=duration, via_label=via_label)
         self._page.mouse.move(x, y)
         self._page.mouse.down()
-        time.sleep(duration)
+        # A press that triggers a request must not hold it paused for the whole press (BE-0565).
+        if self.pumps_events():
+            self.idle(duration)
+        else:
+            time.sleep(duration)
         self._page.mouse.up()
 
     @_wedge_guard
@@ -1325,6 +1400,80 @@ class PlaywrightDriver:
         if result == "no-option":
             raise base.ElementNotFound(f"selectOption: no option with value {option!r}: {sel!r}")
 
+    @_wedge_guard
+    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
+        # Resolves through a dedicated query over every `input[type=file]`, hidden ones included: a
+        # page often hides the input behind a styled button, and the ordinary tree skips an element
+        # with no box. No pointer input is sent, so the occlusion check does not apply. Uniqueness
+        # still does (prime directive 2), counted among the file inputs alone, so a selector that is
+        # ambiguous for `tap` can be unique here (BE-0535).
+        css = sel.get("css")
+        query = css if css is not None else "input[type=file]"
+        found = self._evaluate_across_navigation(file_input_script(query, self._id_attributes))
+        if not isinstance(found, dict):
+            raise simctl.DeviceError(
+                f"web browser fault: file input read returned {type(found).__name__}"
+            )
+        if "error" in found:
+            raise base.SelectorError(f"invalid css selector {css!r}: {found['error']}")
+        records = [r for r in found.get("inputs", []) if isinstance(r, dict)]
+        elements = parse_dom(records)
+        if css is not None:
+            if len(records) > 1:
+                raise base.AmbiguousSelector(
+                    f"{len(records)} {base.AMBIGUOUS_MATCH_MARKER} file inputs for css {css!r}"
+                )
+            if not records:
+                raise base.ElementNotFound(f"chooseFiles: css {css!r} matched no file input")
+            chosen = records[0]
+        else:
+            # `resolve_unique` collapses candidates with identical content, which suits a duplicated
+            # XCUITest registration but not here: two hidden inputs share an empty frame and value.
+            # The query never lists a node twice, so every extra match is a distinct input.
+            matches = base.find_all(elements, sel)
+            pick = sel.get("index")
+            if pick is None and len(matches) > 1:
+                raise base.AmbiguousSelector(
+                    f"{len(matches)} {base.AMBIGUOUS_MATCH_MARKER} file inputs for {sel!r}; "
+                    "add `index` to disambiguate"
+                )
+            if pick is None:
+                el = base.resolve_unique(elements, sel)
+            elif -len(matches) <= pick < len(matches):
+                el = matches[pick]
+            else:
+                raise base.ElementNotFound(
+                    f"chooseFiles: index {pick} is out of range for {len(matches)} file inputs"
+                )
+            # `el` is one of the snapshot's own dicts, so identity finds its record.
+            chosen = next(r for e, r in zip(elements, records, strict=True) if e is el)
+        if len(files) > 1 and not chosen.get("multiple"):
+            raise base.SelectorError(
+                f"chooseFiles: the file input {sel!r} has no `multiple` attribute, "
+                f"but {len(files)} files were given"
+            )
+        # The handle comes from the same `document.querySelectorAll` the record's index counts, so the
+        # two cannot disagree about shadow roots the way Playwright's own selector engine would.
+        index = chosen["index"]
+        if not isinstance(index, int):
+            raise base.ElementNotFound(f"chooseFiles: the file input moved while resolving {sel!r}")
+        js = cast(_HandlePage, self._page).evaluate_handle(
+            "([s, i]) => document.querySelectorAll(s)[i] ?? null", [query, index]
+        )
+        try:
+            handle = js.as_element()
+            if handle is None:
+                raise base.ElementNotFound(
+                    f"chooseFiles: the file input moved while resolving {sel!r}"
+                )
+            self._record_actuation(Actuation(gesture="chooseFiles", via="input", unit=_UNIT))
+            # Payloads, not paths: the page sees the authored ref's name and the mapped type.
+            handle.set_input_files(
+                [{"name": f.name, "mimeType": f.mime_type, "buffer": f.data} for f in files]
+            )
+        finally:
+            js.dispose()
+
     def set_picker_value(self, sel: base.Selector, value: str) -> None:  # noqa: ARG002  # Driver shape
         # The mirror of `select_option`'s iOS/Android refusal (BE-0356): a picker wheel is a native
         # iOS control with no DOM counterpart — a `<select>` is how the web expresses the same intent.
@@ -1373,6 +1522,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def wait_for(self, sel: base.Selector) -> bool:
+        self._raise_header_failures()
         # Single-shot by contract (BE-0118): delegates to the shared base.default_wait_for so the
         # four backends share one body; the deadline poll lives in base.wait_until, so the timeout
         # is honoured on Web exactly as on the other backends (BE-0251).
@@ -1380,6 +1530,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def screenshot(self, path: str) -> None:
+        self._raise_header_failures()
         self._shoot(path)
 
     def _shoot(
@@ -1497,18 +1648,17 @@ class PlaywrightDriver:
         """
         from bajutsu.common.drivers.web_network import WebNetworkCollector
 
-        return WebNetworkCollector(self._page, mocks)
+        return WebNetworkCollector(self._page, mocks, injected=self.injected_header_names)
 
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.
     HOST_OS: frozenset[str] | None = None
 
     # The browser kinds that keep `fullPageScreenshot` (BE-0536), read by `capabilities_for_run` and
     # `capabilities()`; the static `CAPABILITIES` carries the token for the route. An entry needs the relayout and
-    # lazy-load fixture (`tests/test_full_page_web.py`) to show neither on that engine, and only
-    # Chromium has been measured. `firefox` and `webkit` join once their run shows the same; `chrome`
-    # and `edge` never do: they run system builds that update outside Playwright, which nothing
-    # measures.
-    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset({"chromium"})
+    # lazy-load fixture (`tests/test_full_page_web.py`) to show neither on that engine. Chromium,
+    # WebKit, and Firefox have been measured; `chrome` and `edge` never join: they run system
+    # builds that update outside Playwright, which nothing measures.
+    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset({"chromium", "webkit", "firefox"})
 
     # Playwright has a genuine semantic click, native auto-waiting, native network observation +
     # stubbing, and (via CDP touch synthesis) two-finger gestures (BE-0054). Class constant so the
@@ -1523,6 +1673,7 @@ class PlaywrightDriver:
             base.Capability.NETWORK,
             base.Capability.MULTI_TOUCH,
             base.Capability.SELECT_OPTION,
+            base.Capability.CHOOSE_FILES,
             base.Capability.TEXT_SELECTION,
             base.Capability.URL_NAVIGATION,
             base.Capability.VIEWPORT_RESIZE,

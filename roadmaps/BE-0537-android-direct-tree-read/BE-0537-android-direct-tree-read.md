@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0537](BE-0537-android-direct-tree-read.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739) |
+| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) (unit 1, tooling), [#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) (units 1, 4–7) |
 | Topic | Platform support |
 | Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -188,13 +188,23 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — baseline by stage, including the zero-idle-timeout variant.
+- [x] Unit 1 — baseline by stage, including the zero-idle-timeout variant.
 - [x] Unit 2 — the traversal writer on both paths, with the opt-in and the equivalence test.
 - [x] Unit 3 — prefetch flags on API level 33 and later, the cache drop, and the added API levels.
-- [ ] Unit 4 — the read-mark gate on the `scroll` step.
-- [ ] Unit 5 — the idle waits dropped on the traversal path, behind the same gate.
-- [ ] Unit 6 — the default flip, with `read=dump` kept for one release.
-- [ ] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to BE-0407 and BE-0410.
+- [x] Unit 4 — the read-mark gate on the `scroll` step.
+- [x] ~~Unit 5 — the idle waits dropped on the traversal path, behind the same gate.~~
+  - Measured, then not landed, by a maintainer decision on 2026-12-07. The gate passed by its
+    rule, since the intervals of the step medians overlapped. The same runs showed no shorter tree
+    read, though, and some `wait` steps came out slower.
+- [x] ~~Unit 6 — the default flip, with `read=dump` kept for one release.~~
+  - Not done, by the same decision. This departs from the design, which flips once both gates pass.
+    The walk gave no reduction in read time beyond the noise. A flip would thus have missed the
+    outcome that Motivation names. The default stays the platform dump, and `read=traverse` stays
+    an opt-in.
+- [x] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to BE-0407 and BE-0410.
+  - One instruction of the unit went undone. It asks to mark the traversal half of the first unit of
+    BE-0410 as delivered here. Without the unit 6 flip, the walk is not the primary read. That half
+    stays open, and BE-0410 carries a note saying so.
 
 Log:
 
@@ -215,6 +225,31 @@ Log:
   The `conformance (adb)` job now covers API levels 34, 33, and 32 on separate emulators.
   The `read=traverse` rerun then reaches each branch of the writer.
   The writer builds in the Android end-to-end job alone, so that job's first run is its first build.
+
+- [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) — Unit 1, the tooling. The server takes `idle=0`, which
+  cuts each idle wait of a read to zero. The read still uses the platform dump. The driver sends the
+  parameter when `BAJUTSU_ADB_IDLE_WAIT` equals zero. `scripts/resident_laps.py` summarizes the
+  per-stage laps from a logcat dump. The measurement did not run. The machine's load average was near
+  200, and both leased emulators lost `system_server` as a result. The box stayed unticked until a
+  quiet machine could measure the three variants.
+
+- [#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) — Units 1 and 4 to 7. We measured them on an Android 14 Pixel 8 emulator.
+  The [`misc/`](misc/README.md) directory holds the setup and the reports. It also holds the script
+  that reruns them.
+  - Unit 1: the idle wait in front of a read cost 1 to 2 milliseconds. The waits inside the platform
+    dump slowed the act-reply tree by about 400 milliseconds. The read stage differed by screen. Its
+    medians, in milliseconds, were as follows. Three runs per variant give a rough first look, not a
+    confidence interval.
+    - `controls.yaml`: 69 on the dump and 150 on the walk.
+    - The animated screen: 324 on the dump and 288 on the walk.
+  - Unit 4: the gate passed. The `scroll` median was 5.530 s on the dump and 5.241 s on the
+    traversal. Their intervals overlapped, and the ratio put the traversal slightly ahead.
+  - Unit 5: the gate passed on both screens, since the intervals overlapped. The time in
+    `GET /source` did not fall on any step. It grew on the first two steps of `controls.yaml`. The
+    last `wait` of the animated screen went from a median of 1.1 s to 3.5 s.
+  - Unit 6 closed without the flip. `docs/architecture.md` and its mirror now describe the opt-in
+    read. BE-0407 and BE-0410 now link back to this item. The walk did not become the primary read.
+    The traversal half of the first unit of BE-0410 stays open in that item for that reason.
 
 ## References
 

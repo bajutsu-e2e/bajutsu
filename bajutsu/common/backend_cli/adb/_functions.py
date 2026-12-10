@@ -268,7 +268,7 @@ def logcat_cmd(serial: str) -> list[str]:
     `-b main,system,crash,events` widens past bare `logcat`'s default by adding `events`: an
     `ActivityManager` kill for memory pressure logs only there (`am_kill`/`am_low_memory`), never
     through `crash`, so omitting it would make that cause indistinguishable from a silent failure.
-    The kernel's own OOM/LMK path (`/proc/kmsg`) is left out here, not unreachable (docs/evidence.md).
+    The kernel's own OOM/LMK path (`/proc/kmsg`) is left out here, not unreachable (docs/guides/evidence.md).
     """
     return _adb(serial, "logcat", "-b", "main,system,crash,events", "-T", "1")
 
@@ -1427,7 +1427,7 @@ def parse_location_result(out: str) -> None:
 # --- device catalog / serial resolution ---
 
 
-def _parse_devices(text: str) -> list[str]:
+def parse_devices(text: str) -> list[str]:
     """Serials in the `device` state from `adb devices` output (offline/unauthorized excluded)."""
     serials: list[str] = []
     for raw in text.splitlines():
@@ -1443,7 +1443,7 @@ def _parse_devices(text: str) -> list[str]:
 def booted_serials(run: RunFn = real_run) -> list[str]:
     """Serials of the currently-attached, ready devices/emulators (empty on any failure)."""
     try:
-        return _parse_devices(run(devices_cmd()))
+        return parse_devices(run(devices_cmd()))
     except (subprocess.CalledProcessError, OSError):
         return []
 

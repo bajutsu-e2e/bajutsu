@@ -4,6 +4,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from bajutsu.common.scenario.models.web_context import WebContext
+
+
+@dataclass(frozen=True)
+class WebVersionSource:
+    """Where a web target's deployed version is read from (BE-0532): a URL or a `beforeRun` output."""
+
+    source: str
+    # `from: url`: the document's URL and the dotted paths into its JSON body.
+    url: str | None = None
+    json_path: str | None = None
+    commit_path: str | None = None
+    # `from: hook`: the entry's name and the output keys it writes.
+    hook: str | None = None
+    key: str | None = None
+    commit_key: str | None = None
+
 
 @dataclass(frozen=True)
 class WebConfig:
@@ -27,3 +44,7 @@ class WebConfig:
     device_scale_factor: float | None = None
     # The HTML attributes an element id is read from, in priority order (BE-0543).
     id_attributes: tuple[str, ...] = ("data-testid",)
+    # The cookies and storage-state file a context starts from (BE-0529); None starts blank.
+    context: WebContext | None = None
+    # Where the deployed version is read from for the provenance stamp; None reads nothing.
+    version_source: WebVersionSource | None = None

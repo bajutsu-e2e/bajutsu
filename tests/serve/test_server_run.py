@@ -94,11 +94,9 @@ def test_build_state_local_keeps_the_startup_cwd_and_provenance(tmp_path: Path) 
         token=None,
         cwd=cfg.parent,
         config_provenance={"repo": "acme/app", "sha": "abc"},
-        default_theme="light",
     )
     assert state.binding.cwd == cfg.parent
     assert state.binding.provenance == {"repo": "acme/app", "sha": "abc"}
-    assert state.default_theme == "light"
 
 
 def test_build_state_server_wires_the_hosted_seams(
@@ -743,7 +741,7 @@ def test_build_state_server_warns_on_a_malformed_admin_teams_entry(
     assert state.auth.oauth_admin_teams == ("acme-gh/ops other-gh/root",)
     err = capsys.readouterr().err
     assert "will never match" in err
-    # Pin the `check` discriminator, not just the message: it is the field docs/self-hosting.md and
+    # Pin the `check` discriminator, not just the message: it is the field docs/guides/self-hosting/server.md and
     # .env.example both tell an operator to alert on, and nothing else in the suite names it.
     assert any(c == "admin_teams_malformed" for c, _m in state.startup_warnings)
     # This single entry is the WHOLE list -- entirely malformed, the same total lockout

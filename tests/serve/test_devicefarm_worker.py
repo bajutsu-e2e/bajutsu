@@ -69,6 +69,7 @@ class _FakeClient:
 
     def __init__(self) -> None:
         self.schedule_calls = 0
+        self.selection: dict[str, Any] = {}
         self.upload_types: list[str] = []
         self.test_type: str | None = None
 
@@ -82,6 +83,7 @@ class _FakeClient:
     def schedule_run(self, **kwargs: Any) -> dict[str, Any]:
         self.schedule_calls += 1
         self.test_type = kwargs["test"]["type"]
+        self.selection = kwargs["deviceSelectionConfiguration"]
         return {"run": {"arn": f"arn:run/{self.schedule_calls}"}}
 
     def get_run(self, *, arn: str) -> dict[str, Any]:
@@ -126,9 +128,9 @@ def _source_tree(root: Path) -> Path:
     (root / "bajutsu").mkdir()
     (root / "bajutsu" / "__init__.py").write_text("", encoding="utf-8")
     (root / "pyproject.toml").write_text("[project]\nname='bajutsu'\n", encoding="utf-8")
-    for name in ("DESIGN.md", "LICENSE", "NOTICE"):
+    for name in ("README.md", "LICENSE", "NOTICE"):
         (root / name).write_text("", encoding="utf-8")
-    (root / "README.md").write_text("not packaged", encoding="utf-8")
+    (root / "CONTRIBUTING.md").write_text("not packaged", encoding="utf-8")
     return root
 
 
@@ -157,30 +159,33 @@ def _bundle(root: Path) -> Path:
     return root
 
 
-def _ios_bundle(root: Path, *, runner: str | None = "products/Runner.xctestrun") -> Path:
-    """An iOS job's bundle: a device target, its `.ipa`, and the runner build `testRunner` names."""
+def _ios_bundle(
+    root: Path, *, runner: str | None = "products/Runner.xctestrun", kind: str = "device"
+) -> Path:
+    """An iOS job's bundle: a target of *kind*, its `.ipa`, and the runner build `testRunner` names."""
+    sdk = "Debug-iphonesimulator" if kind == "simulator" else "Debug-iphoneos"
     (root / "scenarios").mkdir(parents=True)
     (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
     driver = f"    driver: {{ runner: {{ testRunner: {runner} }} }}\n" if runner else ""
     (root / "bajutsu.config.yaml").write_text(
         "targets:\n  demo:\n    platform: ios\n    subject: { id: com.example, path: app.ipa }\n"
-        f"    runsOn: {{ ios: {{ kind: device }} }}\n{driver}",
+        f"    runsOn: {{ ios: {{ kind: {kind} }} }}\n{driver}",
         encoding="utf-8",
     )
     (root / "app.ipa").write_bytes(b"IPA")
     products = root / "products"
-    runner_app = products / "Debug-iphoneos" / "Runner.app"
+    runner_app = products / sdk / "Runner.app"
     (runner_app / "PlugIns" / "UITests.xctest").mkdir(parents=True)
     (runner_app / "Runner").write_bytes(b"MACHO")
     (runner_app / "PlugIns" / "UITests.xctest" / "UITests").write_bytes(b"MACHO")
-    (products / "Debug-iphoneos" / "Host.app").mkdir()
-    (products / "Debug-iphoneos" / "Host.app" / "Host").write_bytes(b"MACHO")
+    (products / sdk / "Host.app").mkdir()
+    (products / sdk / "Host.app" / "Host").write_bytes(b"MACHO")
     (products / "Runner.xctestrun").write_bytes(
         plistlib.dumps(
             {
                 "UITests": {
-                    "TestHostPath": "__TESTROOT__/Debug-iphoneos/Runner.app",
-                    "UITargetAppPath": "__TESTROOT__/Debug-iphoneos/Host.app",
+                    "TestHostPath": f"__TESTROOT__/{sdk}/Runner.app",
+                    "UITargetAppPath": f"__TESTROOT__/{sdk}/Host.app",
                 },
                 "__xctestrun_metadata__": {"FormatVersion": 1},
             }
@@ -259,6 +264,8 @@ def test_a_device_farm_worker_advertises_its_providers_platforms_and_device_kind
         "kind:device",
         "platform:android",
         "platform:ios",
+        "route:android-device",
+        "route:ios-device",
     ]
 
 
@@ -272,7 +279,7 @@ def test_a_local_worker_defaults_to_ios(monkeypatch: pytest.MonkeyPatch) -> None
     # No Simulator inventory is probed, so the platform axis and the host alone are advertised.
     monkeypatch.setattr(simctl, "real_run", None)
     caps = worker_mod._advertised_capabilities("", "", _worker("local"), "darwin")
-    assert [c for c in caps if not is_route_token(c)] == [
+    assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
         "build:ios",
         "host:darwin",
         "job:run-intent",
@@ -333,7 +340,7 @@ def test_the_package_holds_the_source_parts_and_the_bundle(tmp_path: Path) -> No
     assert {"pyproject.toml", "tests/test_x.py", "bajutsu/__init__.py"} <= names
     assert {"bundle/bajutsu.config.yaml", "bundle/scenarios/one.yaml"} <= names
     # Nothing outside the three source parts, no earlier run, and no second copy of the binary.
-    assert "README.md" not in names
+    assert "CONTRIBUTING.md" not in names
     assert not any(n.startswith("bundle/runs/") for n in names)
     assert "bundle/app.apk" not in names
     # The binary went up as the app upload instead.
@@ -420,6 +427,29 @@ def test_an_ios_run_ships_its_runner_for_device_farm_to_re_sign(
     assert '"$HOME/bajutsu-work"/bundle/products/Runner.xctestrun' in pre_test
 
 
+@pytest.mark.parametrize(
+    ("kind", "device_type", "products"),
+    [("device", "PHYSICAL", "Debug-iphoneos"), ("simulator", "VIRTUAL", "Debug-iphonesimulator")],
+)
+def test_an_ios_run_reserves_the_device_type_its_kind_names(
+    tmp_path: Path, kind: str, device_type: str, products: str
+) -> None:
+    provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
+    work_dir = _ios_bundle(tmp_path / "bundle", kind=kind)
+    assert provider.submit(_ios_request(), work_dir=work_dir, dest=tmp_path / "dest").ok
+    assert {"attribute": "DEVICE_TYPE", "operator": "EQUALS", "values": [device_type]} in (
+        client.selection["filters"]
+    )
+    pre_test = " ".join(_spec_phases(transfer)["pre_test"]["commands"])
+    assert f'"$HOME/bajutsu-work"/bundle/products/{products}' in pre_test
+
+
+def test_an_android_run_reserves_by_platform_alone(tmp_path: Path) -> None:
+    provider, client, _ = _provider(_source_tree(tmp_path / "src"))
+    provider.submit(_request(), work_dir=_bundle(tmp_path / "bundle"), dest=tmp_path / "dest")
+    assert [f["attribute"] for f in client.selection["filters"]] == ["PLATFORM"]
+
+
 def test_an_ios_target_without_a_runner_build_fails_before_any_upload(tmp_path: Path) -> None:
     provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
     with pytest.raises(DeviceFarmError, match=r"driver\.runner\.testRunner"):
@@ -495,6 +525,7 @@ def _storage_state(
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             f"    subject: {{id: com.example.demo, path: {app_path}}}\n"
             f"    paths: {{scenarios: scenarios}}\n"
         ),
@@ -565,6 +596,7 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     assert [c for c in job.capabilities if not c.startswith(("cap:", "setting:"))] == [
         "job:run-intent",
         "platform:android",
+        "route:android-device",
     ]
     assert spec["batch_app"] == hashlib.sha256(b"APK").hexdigest()
     assert state.object_store is not None
@@ -1112,3 +1144,56 @@ def test_a_package_composed_from_the_source_tree_carries_every_file_its_build_ne
     arcnames = {arc for _, arc in provider._package_entries(root / "bundle")}
     assert needed <= arcnames
     assert all((root / name).is_file() for name in needed)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "tokens", "routes"),
+    [
+        ((), ["kind:device"], ["route:android-device", "route:ios-device"]),
+        (("simulator",), ["kind:simulator"], ["route:android-device", "route:ios-simulator"]),
+        (
+            ("device", "simulator"),
+            ["kind:device", "kind:simulator"],
+            ["route:android-device", "route:ios-device", "route:ios-simulator"],
+        ),
+    ],
+    ids=["default", "simulator-only", "both"],
+)
+def test_a_device_farm_worker_advertises_the_kinds_its_worker_yaml_opts_into(
+    kinds: tuple[str, ...], tokens: list[str], routes: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A Simulator fan-out reaches Device Farm only when the operator opts in (BE-0557).
+    monkeypatch.delenv("BAJUTSU_WORKER_CAPABILITIES", raising=False)
+    extra = {"kinds": kinds} if kinds else {}
+    cap = WorkerCapability.model_validate(
+        {"version": 1, "environment": "devicefarm", "drivers": ["xcuitest"], **extra}
+    )
+    caps = worker_mod._advertised_capabilities("", "", cap, "linux")
+    assert [c for c in caps if c.startswith("kind:")] == tokens
+    # Android devices are physical; an iOS route follows the kinds it opts into (BE-0518).
+    assert [c for c in caps if c.startswith("route:")] == routes
+
+
+def test_a_simulator_fan_out_routes_to_an_opted_in_device_farm_worker() -> None:
+    from bajutsu.serve.capabilities import can_serve
+
+    # The worker advertises no `cap:` token, so a fan-out's capability tokens do not gate it
+    # (BE-0467); its route token does (BE-0518).
+    job = [
+        "job:run-intent",
+        "platform:ios",
+        "kind:simulator",
+        "route:ios-simulator",
+        "cap:ios-simulator:query",
+    ]
+    opted = [
+        "environment:devicefarm",
+        "host:linux",
+        "job:run-intent",
+        "kind:device",
+        "kind:simulator",
+        "platform:ios",
+        "route:ios-simulator",
+    ]
+    assert can_serve(job, opted)
+    assert not can_serve(job, [t for t in opted if t != "kind:simulator"])

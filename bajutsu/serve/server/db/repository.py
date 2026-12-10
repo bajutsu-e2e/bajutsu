@@ -12,6 +12,7 @@ from .concurrency_caps import ConcurrencyCaps
 from .group_event_claim import GroupEventClaim
 from .job_metrics import JobMetrics
 from .leased_job import LeasedJob
+from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
 from .run_record import RunRecord
@@ -40,6 +41,7 @@ class Repository(Protocol):
         org_id: str,
         label: str | None = None,
         target: str | None = None,
+        app_version: str | None = None,
         limit: int | None = DEFAULT_RUN_LIMIT,
         include_deleted: bool = False,
     ) -> list[RunRecord]:
@@ -49,7 +51,8 @@ class Repository(Protocol):
 
         *label* and *target* narrow the result to that partition and that target when given
         (BE-0404 units 2 and 4); an unlabeled run matches every *label*, since it belongs to no
-        partition. Soft-deleted runs are excluded unless *include_deleted* (BE-0239).
+        partition. *app_version* keeps the runs where any web target exercised that deployed
+        version (BE-0532). Soft-deleted runs are excluded unless *include_deleted* (BE-0239).
         """
 
     def finish_import(self, run_id: str, *, org_id: str, reserved_at: datetime) -> bool:
@@ -391,6 +394,28 @@ class Repository(Protocol):
         """The advertised capability set of every live worker (BE-0467, the submission refusal).
 
         Live means seen within the lease timeout, as for `lacks_live_worker`.
+        """
+
+    @property
+    def lease_timeout_seconds(self) -> float:
+        """How long after its last poll a worker still counts as live."""
+
+    def list_live_workers(self) -> list[LiveWorker]:
+        """Every live worker with the ids of the jobs it holds, in no order (BE-0558).
+
+        Live means seen within the lease timeout, as for `lacks_live_worker`, so a row the sweep
+        has not deleted yet stays out. No job's `spec` or `result` is read.
+        """
+
+    def retire_stale_route_jobs(self) -> list[str]:
+        """Fail every queued job that waits on an Android route token no worker advertises (BE-0518).
+
+        An upgrade replaces the one `android` route with `android-emulator` and `android-device`, so
+        a job a server from before it queued holds tokens that match no upgraded worker. It would sit
+        in the queue with no error; this ends it with a message that names the upgrade.
+
+        Returns:
+            The ids it failed.
         """
 
     def live_environments(self) -> dict[str, int]:

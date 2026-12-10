@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 
 from .network_filter import NetworkFilter
@@ -13,4 +15,7 @@ class Network(_Model):
     `filter` scopes which observed requests are interleaved into the report's Steps timeline.
     """
 
-    filter: NetworkFilter | None = None
+    filter: NetworkFilter | None = Field(
+        default=None,
+        description="Scopes which observed requests appear in the report's Steps timeline.",
+    )

@@ -252,5 +252,5 @@ not remove either as redundancy.
   read/write unit 4 documents as a deliberate exception.
 - This proposal is behavior-preserving on the local `serve` backend (every read still resolves to
   the same bytes) and fixes hosted-backend correctness; serve is periphery to the deterministic
-  `run`/CI verdict path (prime directive 1, [CLAUDE.md](../../CLAUDE.md)), which this proposal does
+  `run`/CI verdict path (prime directive 1, [CLAUDE.md](../../AGENTS.md)), which this proposal does
   not touch.

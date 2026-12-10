@@ -51,7 +51,7 @@ The archive contains everything under `runs/<id>/`: `report.html`, `manifest.jso
 
 Entry names are **relative to the run dir and rooted under a single top-level `<id>/` folder**. Unzipping yields `<id>/report.html`, with the evidence laid out exactly as `serve` serves it. The report's relative links therefore resolve unchanged. That is the point of bundling the directory instead of the lone HTML.
 
-The directory walk is **sorted**, and file mtimes may be pinned to a fixed value. The same run dir then yields a reproducible zip. Byte-stability is a nicety here, not a contract, unlike evidence ([DESIGN §2](../../DESIGN.md)).
+The directory walk is **sorted**, and file mtimes may be pinned to a fixed value. The same run dir then yields a reproducible zip. Byte-stability is a nicety here, not a contract, unlike evidence ([DESIGN §2](../../docs/concepts.md)).
 
 ### CLI surface
 
@@ -72,7 +72,7 @@ In the UI, a **Download** button appears per run in the **History** list and on 
 
 ### Determinism, the gate, and secrets
 
-* **No LLM, no effect on the verdict.** The export is post-hoc packaging of artifacts that the deterministic `run` already produced. `run`'s pass/fail is computed before any zip, and independently of it. `--zip` only adds a packaging step after the verdict. Prime directives 1 and 2 ([CLAUDE.md](../../CLAUDE.md)) hold by construction.
+* **No LLM, no effect on the verdict.** The export is post-hoc packaging of artifacts that the deterministic `run` already produced. `run`'s pass/fail is computed before any zip, and independently of it. `--zip` only adds a packaging step after the verdict. Prime directives 1 and 2 ([CLAUDE.md](../../AGENTS.md)) hold by construction.
 * **Linux-testable.** Zipping a directory needs no Simulator. Unit tests exercise the archiver and the endpoint on the existing Linux gate, against a fixture run dir.
 * **Secrets stay scrubbed.** A run already redacts secret values from its artifacts ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)). The zip packages what is on disk, so it inherits that scrub and re-introduces nothing. The archiver must archive **strictly the run dir**. It never reaches out to `.env`, config, or anything above the run dir.
 
@@ -107,9 +107,9 @@ Tests that need no Simulator pin the archiver and the endpoint:
 
 ## References
 
-* [CLAUDE.md](../../CLAUDE.md) and [DESIGN §2](../../DESIGN.md): AI never judges, and determinism comes first. The archiver adds no LLM and runs after the verdict.
+* [CLAUDE.md](../../AGENTS.md) and [DESIGN §2](../../docs/concepts.md): AI never judges, and determinism comes first. The archiver adds no LLM and runs after the verdict.
 * [BE-0011 — Local web UI (`bajutsu serve`)](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md): the embedded report and the relative-link evidence serving that this item extends, and the place where the Download button lives.
 * [BE-0015 — Public hosting of the web UI](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) and [BE-0016 — Self-hosting of the web UI](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md): why a download endpoint matters when the browser has no access to the worker's file system.
 * [BE-0032 — Secret variables](../BE-0032-secret-variables/BE-0032-secret-variables.md): the existing artifact scrub that the zip inherits.
 * [BE-0018 — Return evidence as MCP resources](../BE-0018-evidence-as-mcp-resources/BE-0018-evidence-as-mcp-resources.md): the adjacent "expose run artifacts" surface (MCP). The zip is the human, file-download equivalent.
-* `bajutsu/report/` (`manifest.py`, `html.py`), `bajutsu/serve/artifacts.py`, [cli.md](../../docs/cli.md), and [evidence.md](../../docs/evidence.md): the report writers, the confined artifact store, and the run-output and evidence layout that this item packages.
+* `bajutsu/report/` (`manifest.py`, `html.py`), `bajutsu/serve/artifacts.py`, [cli.md](../../docs/reference/cli.md), and [evidence.md](../../docs/guides/evidence.md): the report writers, the confined artifact store, and the run-output and evidence layout that this item packages.

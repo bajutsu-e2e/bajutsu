@@ -24,6 +24,8 @@ from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.xcuitest.touch_monitor import TouchMonitor, stream_command
+from bajutsu.common.drivers.xcuitest.touch_monitor_error import TouchMonitorError
 from bajutsu.common.drivers.xcuitest.xcuitest_route_missing_error import XcuitestRouteMissingError
 from bajutsu.common.drivers.zorder import ZOrderResponder, ZOrderSource
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
@@ -31,7 +33,7 @@ from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import _products_digest
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
-from bajutsu.common.platform_lifecycle.protocols import CollectorHost
+from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.scenario import Relaunch, Scenario
 from bajutsu.crawl import Reset
 
@@ -146,9 +148,14 @@ class XcuitestEnvironment(_DeviceEnvironment):
         udid: str,
         env_run: simctl.RunFn = simctl.real_run,
         *,
+        provision: ProvisionProfile | None = None,
         respawn: bool = False,
     ) -> None:
         super().__init__(actuator, udid, env_run)
+        # A device provider that hands over a Simulator it booted and installed the app on (BE-0557)
+        # also owns that Simulator: the run skips that bring-up and never erases, reboots, or
+        # replaces it.
+        self._provision = provision or ProvisionProfile()
         # This *fresh* environment was built by the pool for a mid-run respawn — the pool already
         # cold-spawned this device once this run and had to build a new environment for it (the
         # failed-resume eviction path, `cached is None`). A cold start here gets the tighter respawn
@@ -248,6 +255,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # The in-app `nativeZ` responder client for the launch this environment last started
         # (BE-0355); None until a `start` sees a port in its launch env.
         self._zorder: ZOrderSource | None = None
+        # The log stream that judges the current Simulator runner's touches (BE-0462). One per
+        # runner, so a reboot between runners never leaves a dead stream behind.
+        self._touch_monitor: TouchMonitor | None = None
         # What the last observed mid-run crash captured, for the failed scenario's own evidence
         # directory (BE-0421): the runner log's tail, read eagerly at the moment of the crash, and the
         # criteria that identify the crashed process's macOS crash report, frozen at that same moment.
@@ -378,6 +388,10 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # clear the degradation, so preparing or reusing the degraded device first would only spend
         # the remedy the escalation exists to skip. The swap leaves the environment on a device that
         # has never run anything, which is a cold spawn by construction — no warm runner to reuse.
+        if replace_device and self._provision.boot_ready:
+            raise simctl.DeviceError(
+                f"Simulator {self._udid} is managed by its device provider; it cannot be replaced"
+            )
         if replace_device:
             # The discard's `terminate` is bounded now (BE-0363), and on *this* device the wedge it
             # would report is the reason the escalation exists — so raising here would consume the
@@ -422,7 +436,10 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # health probe so a spent runner skips straight to a cold spawn.
         if (
             not pre.erase
-            and self._pinned_locale == pre.resolved_locale(eff.locale)
+            # A provisioned Simulator is never pinned, so its locale cannot go stale under a runner.
+            and (
+                self._provision.boot_ready or self._pinned_locale == pre.resolved_locale(eff.locale)
+            )
             and self._warm_reuses < _max_warm_reuses()
             and (driver := self._healthy_resident_driver()) is not None
         ):
@@ -495,6 +512,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         spawned = _spawn_cold_with_retry(
             spawn, timeout=_runner_startup_timeout(), recover=_no_recovery, attempts=1
         )
+        self._await_touch_monitor()
         self._cold_spawned_before = True
         # Warm reuse terminates and relaunches the app, so an attached runner is never offered to it.
         self._reusable = False
@@ -579,8 +597,15 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # executable-name checks already narrow.
         self._app_launched_at = time.time()
         spawned = _spawn_cold_with_retry(
-            spawn, timeout=timeout, recover=_no_recovery if device_type == "device" else recover
+            spawn,
+            timeout=timeout,
+            # A provisioned Simulator is not this run's to reboot or replace, which is what the
+            # ladder's two repairing rungs do; the probe's own notes go with them (BE-0557).
+            recover=_no_recovery
+            if device_type == "device" or self._provision.boot_ready
+            else recover,
         )
+        self._await_touch_monitor()
         # A later cold spawn on this same instance is an in-place respawn, so tighten its ceiling too.
         self._cold_spawned_before = True
         # Only the Simulator runner is kept warm; a real-device runner is torn down per lease.
@@ -926,6 +951,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # The retry loop discards only an attempt that spawned; one that failed before then
             # would otherwise leave the bridge's listener and accept thread running.
             self._close_forwarder()
+            self._stop_touch_monitor()
             raise
 
     def _spawn_on_port(
@@ -955,6 +981,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # the marker (BE-0354).
         self._run_ended = _run_ended_probe(self._runner_log)
         bundle = self._result_bundle_path()
+        # Started before the runner, so the stream already listens when the runner announces itself.
+        self._start_touch_monitor(device_type)
         try:
             proc = subprocess.Popen(
                 [  # noqa: S607 — xcodebuild resolved on PATH; requires Xcode
@@ -1028,6 +1056,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             is_real_device=self._is_real_device,
             zorder=self._zorder,
             url_schemes=self._url_schemes,
+            touch_monitor=self._touch_monitor,
         )
         # `log_tail` / `discard` reach live environment state (`self._runner_log` / `self._runner_proc`);
         # they are valid only until the next `spawn()` overwrites it, which the strictly sequential
@@ -1042,6 +1071,43 @@ class XcuitestEnvironment(_DeviceEnvironment):
             discard=lambda: self._discard_runner(warn_on_crash=False, keep_log=True),
             run_ended=self._run_ended,
         )
+
+    def _start_touch_monitor(self, device_type: str) -> None:
+        """Stream the Simulator's log for the runner about to spawn (BE-0462).
+
+        A real device gets none: its unified log does not reach the host the same way.
+
+        Raises:
+            DeviceError: The stream could not be started.
+        """
+        self._stop_touch_monitor()
+        if device_type == "device":
+            return
+        monitor = TouchMonitor(stream_command(self._udid))
+        try:
+            monitor.start()
+        except TouchMonitorError as exc:
+            raise simctl.DeviceError(f"Simulator {self._udid}: {exc}") from exc
+        self._touch_monitor = monitor
+
+    def _await_touch_monitor(self) -> None:
+        """Fail a runner whose startup marker the monitor never saw, rather than run unprotected.
+
+        Raises:
+            DeviceError: The marker did not arrive; the runner is discarded first.
+        """
+        if self._touch_monitor is None:
+            return
+        try:
+            self._touch_monitor.await_serving()
+        except TouchMonitorError as exc:
+            self._discard_runner(warn_on_crash=False, keep_log=True)
+            raise simctl.DeviceError(f"Simulator {self._udid}: {exc}") from exc
+
+    def _stop_touch_monitor(self) -> None:
+        if self._touch_monitor is not None:
+            self._touch_monitor.stop()
+            self._touch_monitor = None
 
     def _runner_channel_port(self, device_type: str) -> int:
         """The port the runner binds and the driver dials, bridged to the device when it is real.
@@ -1130,29 +1196,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         e = simctl.Env(self._udid, run=self._run)
         try:
             if cold:
-                if pre.erase:
-                    e.shutdown()
-                    e.erase()
-                    # The device just lost every app it had; nothing tracked survives to compare
-                    # against (BE-0407 Unit 14).
-                    self._installed_app_digest = None
-                e.boot()
-                # Both the cold bring-up and the ladder's re-preparation pass through here, so this
-                # one wait covers every caller that boots and then installs onto the device.
-                self._await_boot()
-                # Remember what kind of device this is while it is still listed: a replacement is
-                # cloned from this type and runtime, and by the time one is needed the device is gone.
-                if self._device_type_id is None:
-                    resolved = simctl.device_type_of(self._udid, self._run)
-                    self._device_type_id, self._device_runtime_id = resolved or (None, None)
-                self._pin_system_locale(e, pre.resolved_locale(eff.locale))
-                # A merged `seedPhotos` requires an effective `reinstall: erase` (`check_preconditions`), so
-                # this reuses the same wipe that already guarantees a known-empty library — never runs on
-                # a warm resume (`cold` is False there) or seeds twice into the same device lease.
-                if pre.erase and pre.seed_photos:
-                    e.add_media(pre.seed_photos)
+                self._reset_simulator(e, eff, pre)
             clean_reinstall = pre.reinstall == "clean"
-            if ios.app_path:
+            if ios.app_path and not self._provision.app_preinstalled:
                 app_path = Path(ios.app_path)
                 if not app_path.exists():
                     raise simctl.DeviceError(
@@ -1172,6 +1218,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
                 if digest is None or digest != self._installed_app_digest:
                     e.install(ios.app_path)
                     self._installed_app_digest = digest
+            if clean_reinstall and self._provision.app_preinstalled:
+                self._reinstall_provisioned(e, ios.bundle_id)
             if clean_reinstall:
                 # Neither `uninstall` nor `install` touches TCC.db — verified on-device, only
                 # `erase` above does — so `clean` must reset permissions itself, the same way
@@ -1195,6 +1243,40 @@ class XcuitestEnvironment(_DeviceEnvironment):
             e.clear_location()
         except subprocess.CalledProcessError as exc:
             raise simctl.device_error(exc) from exc
+
+    def _reset_simulator(self, e: simctl.Env, eff: Effective, pre: ResolvedPreconditions) -> None:
+        """The cold half of `_prepare_simulator`: erase, boot, and pin the locale.
+
+        A provisioned Simulator gets none of it: its provider booted it, and it is not this run's to
+        erase (BE-0557).
+        """
+        if self._provision.boot_ready:
+            if pre.erase:
+                raise simctl.DeviceError(
+                    f"Simulator {self._udid} is managed by its device provider; it cannot be erased"
+                )
+            return
+        if pre.erase:
+            e.shutdown()
+            e.erase()
+            # The device just lost every app it had; nothing tracked survives to compare
+            # against (BE-0407 Unit 14).
+            self._installed_app_digest = None
+        e.boot()
+        # Both the cold bring-up and the ladder's re-preparation pass through here, so this
+        # one wait covers every caller that boots and then installs onto the device.
+        self._await_boot()
+        # Remember what kind of device this is while it is still listed: a replacement is
+        # cloned from this type and runtime, and by the time one is needed the device is gone.
+        if self._device_type_id is None:
+            resolved = simctl.device_type_of(self._udid, self._run)
+            self._device_type_id, self._device_runtime_id = resolved or (None, None)
+        self._pin_system_locale(e, pre.resolved_locale(eff.locale))
+        # A merged `seedPhotos` requires an effective `reinstall: erase` (`check_preconditions`), so
+        # this reuses the same wipe that already guarantees a known-empty library — never runs on
+        # a warm resume (which skips this method) or seeds twice into the same device lease.
+        if pre.erase and pre.seed_photos:
+            e.add_media(pre.seed_photos)
 
     def _pin_system_locale(self, e: simctl.Env, locale: str) -> None:
         """Force the Simulator's *system* language to `locale`, so SpringBoard renders it too (BE-0320).
@@ -1361,11 +1443,13 @@ class XcuitestEnvironment(_DeviceEnvironment):
 
         A dead process, or a live one that fails a bounded `/health` probe, returns None: the caller
         respawns cold. The known failure is the runner crashing after repeated `app.launch()` cycles
-        (docs/architecture.md), so this stays cheap and never waits the cold ceiling. The probed driver
+        (docs/internals/drivers.md), so this stays cheap and never waits the cold ceiling. The probed driver
         is returned (not rebuilt) so a warm resume reuses this same channel on the runner's port.
         """
         if self._runner_proc is None or self._runner_proc.poll() is not None:
             return None
+        if self._touch_monitor is not None and not self._touch_monitor.alive:
+            return None  # a runner nothing can judge is respawned with a fresh stream (BE-0462)
         from bajutsu.common.drivers.xcuitest import XcuitestChannelError
 
         driver = backends.make_driver(
@@ -1378,6 +1462,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             is_real_device=self._is_real_device,
             zorder=self._zorder,
             url_schemes=self._url_schemes,
+            touch_monitor=self._touch_monitor,
         )
         try:
             cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT)
@@ -1621,6 +1706,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # The `nativeZ` responder lives in the lease's own app, never in a member's.
             zorder=None,
             url_schemes=self._url_schemes,
+            touch_monitor=self._touch_monitor,
         )
         _bind_member(driver, ios.bundle_id, group)
         self._member_drivers[ios.bundle_id] = driver
@@ -1850,11 +1936,13 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # report store; a real device's reports never reach this host; a target configuring no
         # `appPath` gives no `Info.plist` to read the executable name from, and with no PID accessor
         # on `XCUIApplication` there is no fallback pattern to build instead.
-        if reports_dir is None or self._is_real_device or self._app_path is None:
+        # A provisioned target's `appPath` names a build the package left out, so the installed one wins.
+        app_path = self._provisioned_app_path() or self._app_path
+        if reports_dir is None or self._is_real_device or app_path is None:
             return []
         if self._app_launched_at is None:
             return []
-        executable = _bundle_executable(self._app_path)
+        executable = _bundle_executable(app_path)
         if executable is None:
             return []
         paths = _app_crash_reports(
@@ -1868,6 +1956,46 @@ class XcuitestEnvironment(_DeviceEnvironment):
             :_MAX_CRASH_REPORTS
         ]
         return reports or self._app_log_excerpt(executable)
+
+    def _reinstall_provisioned(self, e: simctl.Env, bundle_id: str) -> None:
+        """Clear a provisioned app's data by reinstalling the provider's own bundle (BE-0557).
+
+        simctl has no data-only reset, and the package carries no build of its own to install.
+
+        Raises:
+            DeviceError: if the installed bundle cannot be read, or cannot be copied or reinstalled.
+        """
+        installed = e.app_container(bundle_id)
+        if installed is None:
+            # Lenient on purpose: an absent app and a device that cannot answer both read as no path,
+            # and a retry after a failed reinstall below finds the app this run removed. So the fault
+            # is named without blaming the provider.
+            raise simctl.DeviceError(
+                f"could not read {bundle_id}'s installed bundle on Simulator {self._udid} "
+                "to reinstall it for `reinstall: clean`"
+            )
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / Path(installed).name
+            try:
+                shutil.copytree(installed, copy, symlinks=True)
+            except OSError as exc:
+                raise simctl.DeviceError(
+                    f"could not copy {bundle_id} to reinstall it: {exc}"
+                ) from exc
+            e.uninstall(bundle_id)
+            try:
+                e.install(str(copy))
+            except subprocess.CalledProcessError as exc:
+                # The uninstall above already ran, so the run, not the provider, removed the app.
+                raise simctl.DeviceError(
+                    f"{bundle_id} was uninstalled for `reinstall: clean` and did not reinstall"
+                ) from exc
+
+    def _provisioned_app_path(self) -> str | None:
+        """The bundle a device provider installed, which a target with no `appPath` cannot name."""
+        if not self._provision.app_preinstalled or self._bundle_id is None:
+            return None
+        return simctl.Env(self._udid, run=self._run).app_container(self._bundle_id)
 
     def _app_log_excerpt(self, executable: str) -> list[tuple[str, bytes]]:
         """The Simulator's own unified log for the crashed app, when no `.ips` report exists (BE-0424).
@@ -1969,6 +2097,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                 self._patched_runner = None
             self._reusable = False
             self._close_forwarder()
+            self._stop_touch_monitor()
 
     def _zorder_channel(
         self, client: ZOrderResponder | None, device_type: str

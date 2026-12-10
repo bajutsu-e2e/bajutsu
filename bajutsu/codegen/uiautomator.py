@@ -18,7 +18,7 @@ through the same BajutsuAndroid receiver `run` drives (BE-0233). Constructs a ge
 drive — the rest of the device-control family, multi-touch beyond pinch, and every network
 assertion — emit a labeled `// TODO` naming why, never a wrong guess, so the output is always
 reviewable. A runtime-only
-construct the shared walk cannot translate at all (`if` / `forEach` / `extract`) fails loudly with
+construct the shared walk cannot translate at all (`if` / `forEach` / `while` / `extract`) fails loudly with
 a `CodegenError` instead of a silent no-op stub (BE-0297).
 """
 
@@ -47,6 +47,7 @@ from bajutsu.codegen.common import (
     sleep_comment,
     sleep_ms,
     totp_todo,
+    websocket_todo,
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.backend_cli.adb import CLIPBOARD_ACTION, CLIPBOARD_RESULT_OK
@@ -417,8 +418,9 @@ def _device_control_todo(step: Step) -> str:
         return f"// TODO: manual step — {manual_todo(step.manual.label, step.manual.bypass)}"
     if (todo := device_group_todo(step)) is not None:
         return todo
-    # Work only the bajutsu runner does (BE-0472, BE-0516, BE-0522).
-    if (todo := eval_todo(step) or parse_json_todo(step) or parallel_todo(step)) is not None:
+    # Work only the bajutsu runner does (BE-0472, BE-0516, BE-0522, BE-0533).
+    runner_only = eval_todo(step) or parse_json_todo(step) or parallel_todo(step)
+    if (todo := runner_only or websocket_todo(step)) is not None:
         return todo
     web_only = _web_only_todo(step)
     if web_only is not None:
@@ -614,7 +616,7 @@ class _UiAutomatorGen:
             # Where the on-device failure evidence lands, inside the directory the Android Gradle
             # Plugin names with the `additionalTestOutputDir` instrumentation argument and copies off
             # the device after the run (build/outputs/connected_android_test_additional_output),
-            # whether the run passed or failed — so CI only has to upload it (android-e2e.yml).
+            # whether the run passed or failed — so CI only has to upload it (android-e2e-signals.yml).
             # Deliberately not the app's own external files directory: `adb` cannot read
             # /sdcard/Android/data/<package> from Android 11 on, so a dump written there is stranded.
             f"private const val DIAGNOSTICS_DIR = {_s(_DIAGNOSTICS_DIR)}",

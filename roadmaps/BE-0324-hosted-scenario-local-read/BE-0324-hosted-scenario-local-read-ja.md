@@ -177,7 +177,7 @@ app 固有の分岐は一切ありません。ローカルツリー読み取り�
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md): 決定性優先、app 非依存。
+- [CLAUDE.md](../../AGENTS.md): 決定性優先、app 非依存。
 - [BE-0063：Git リポジトリ + ref から config(とそのシナリオツリー)を読み込む](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md):
   その checkout ルートを基準に、ローカルバックエンドで `_scenarios_dir_for` がすでに解決している Git 束縛経路。
 - [BE-0073：config + シナリオ + アプリバイナリのバンドルを zip でアップロードする](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)、

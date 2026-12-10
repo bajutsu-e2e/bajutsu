@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
+from typing import Any
 
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
@@ -21,6 +22,10 @@ from bajutsu.common.orchestrator.actions.handlers.http import flag_saved_body, r
 from bajutsu.common.orchestrator.actions.handlers.parse_json import (
     record_parse_json,
     target_names,
+)
+from bajutsu.common.orchestrator.actions.handlers.websocket import (
+    is_secret_bearing,
+    record_websocket_secret,
 )
 from bajutsu.common.orchestrator.evidence_rules import _collect_captures, _kind_of, _run_extract
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
@@ -69,6 +74,7 @@ from ._functions import (
     _run_for_each,
     _run_if,
     _run_step_body,
+    _run_while,
     _settle_extract_read,
     _sweep_notification_banner,
     _tip_poll_hook,
@@ -142,6 +148,7 @@ _SCREEN_ACTIONS = frozenset(
         "paste",
         "press",
         "select_option",
+        "choose_files",
         "select_photos",
         "set_picker_value",
         "swipe",
@@ -424,7 +431,7 @@ class _StepRunner:
     def _run_one(self, step: Step, active_driver: base.Driver) -> str | None:
         """Prepare the step's outcome, then dispatch to the handler for its kind.
 
-        The `if` chain keeps the fall-through of the original loop: `if` / `forEach` / `web` have
+        The `if` chain keeps the fall-through of the original loop: `if` / `forEach` / `while` / `web` have
         dedicated handlers, and every other kind — the actuating steps, `wait`, `assert`, `email`,
         and any future kind — flows to `_handle_action`, so a new step kind needs no wiring here.
         """
@@ -453,6 +460,8 @@ class _StepRunner:
                 return self._handle_if(step, active_driver, idx, kind, outcome, start)
             if kind == "for_each":
                 return self._handle_for_each(step, active_driver, idx, kind, outcome, start)
+            if kind == "while_":
+                return self._handle_while(step, active_driver, idx, kind, outcome, start)
             if kind == "web":
                 return self._handle_web(step, active_driver, idx, kind, outcome, start)
             if kind == "app":
@@ -739,6 +748,31 @@ class _StepRunner:
         assert step.for_each is not None
         outcome.ok, outcome.reason = _run_for_each(
             active_driver, step.for_each, self.state.bindings, self.exec_steps
+        )
+        outcome.duration_s = self.cfg.clock.now() - start
+        self._drain_step_interruptions(active_driver, outcome)
+        self._finish_outcome(active_driver, outcome)
+        return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
+
+    def _handle_while(
+        self,
+        step: Step,
+        active_driver: base.Driver,
+        idx: int,
+        kind: str,
+        outcome: StepOutcome,
+        start: float,
+    ) -> str | None:
+        assert step.while_ is not None
+        outcome.while_checks = []
+        outcome.ok, outcome.reason, outcome.while_runs = _run_while(
+            active_driver,
+            step.while_,
+            self.cfg.network,
+            self.state.bindings,
+            self.exec_steps,
+            self._var_scope(),
+            outcome.while_checks,
         )
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
@@ -1217,6 +1251,14 @@ class _StepRunner:
         system_alert_taps: list[str] = []
         # Non-fatal notes the step's body left for the report, e.g. a `totp` wall-clock jump (BE-0474).
         step_warnings: list[str] = []
+        # Evidence writes the step body queued until its secrets are registered (BE-0524).
+        deferred_writes: list[Callable[[], None]] = []
+        # Every frame a `websocket` step sent or received, for the secret registration below.
+        websocket_log: list[dict[str, Any]] = []
+        # Decided before the body runs: a secret-bearing step bounds what it saves (BE-0524).
+        secret_bearing = step.websocket is not None and is_secret_bearing(
+            step.websocket, self.state.derived
+        )
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
         system_alert_title = self._system_alert_title(step)
@@ -1270,7 +1312,13 @@ class _StepRunner:
                     hide_markers=self.cfg.hide_markers,
                     resolving=resolving,
                     render_settle=self.cfg.render_settle,
+                    cycle_settle=self.cfg.cycle_settle,
                     actuation_mark=self._actuation_mark(),
+                    sink=self.cfg.sink,
+                    artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
+                    secret_bearing=secret_bearing,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1321,7 +1369,13 @@ class _StepRunner:
                     resolving=resolving,
                     exchanges=outcome.parallel_exchanges,
                     render_settle=self.cfg.render_settle,
+                    cycle_settle=self.cfg.cycle_settle,
                     actuation_mark=self._actuation_mark(),
+                    sink=self.cfg.sink,
+                    artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
+                    secret_bearing=secret_bearing,
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
@@ -1359,9 +1413,9 @@ class _StepRunner:
                     # discarding the verdicts of every scenario that already passed. Convert it to this
                     # step's failure, which is what a refused actuation means everywhere else.
                     tip_cleared = False
-                    # Neither retry below runs for `parallel`: a re-run would send every request a
-                    # second time (BE-0522).
-                    resendable = kind != "parallel"
+                    # Neither retry below runs for `parallel` or `websocket`: a re-run would send every
+                    # request, or every frame, a second time (BE-0522, BE-0533).
+                    resendable = kind not in ("parallel", "websocket")
                     if not ok and resendable:
                         try:
                             tip_cleared = _dismiss_blocking_tip(active_driver, self.cfg.scenario)
@@ -1566,12 +1620,21 @@ class _StepRunner:
             # `polls > 0` fires only after a `for`-wait ran (only that branch records the trace), so
             # the trigger is a structural fact, not the wording of the timeout message.
             # A `renderSettled` wait is recorded whatever its outcome, so a pass that spent the onset
-            # cap shows too (BE-0547). It reads no tree, so none is read for the record.
+            # cap shows too (BE-0547). It reads no tree, so none is read for the record. A `settled`
+            # wait never fails, so what marks it as worth recording is that holding still did not end
+            # it (BE-0562).
             render_wait = wait_trace is not None and wait_trace.render
-            if wait_trace is not None and (render_wait or not ok) and wait_trace.polls > 0:
+            settle_wait = wait_trace is not None and wait_trace.settle
+            if (
+                wait_trace is not None
+                and wait_trace.polls > 0
+                and (render_wait or (wait_trace.closed_by != "quiet" if settle_wait else not ok))
+            ):
                 try:
                     art = self.cfg.sink.wait_diagnostic(
-                        step_id, trace=wait_trace, elements=[] if render_wait else screen.get()
+                        step_id,
+                        trace=wait_trace,
+                        elements=[] if render_wait or settle_wait else screen.get(),
                     )
                 except (OSError, base.AppNotInFront) as exc:
                     # Best-effort evidence (another device-group member in front leaves no tree of
@@ -1624,6 +1687,19 @@ class _StepRunner:
                 )
             # Marked before the capture too: a token a secret-bearing request received must be
             # masked in this step's own evidence and the exchange the pipeline writes (BE-0524).
+            if step.websocket is not None:
+                record_websocket_secret(
+                    step.websocket,
+                    websocket_log,
+                    self.state.bindings,
+                    self.state.derived,
+                    completed=outcome.ok,
+                )
+            # The evidence file is written only now, so it is masked with the token just registered.
+            # A cancelled run unwinds past this and writes none, which fails closed.
+            for write in deferred_writes:
+                write()
+            deferred_writes.clear()
             if step.http is not None:
                 record_http_secret(
                     step.http,
@@ -1631,6 +1707,11 @@ class _StepRunner:
                     self.state.bindings,
                     self.state.derived,
                     completed=outcome.ok,
+                    events=(
+                        exchanges.latest_stream(self.cfg.phase, idx)
+                        if exchanges is not None
+                        else None
+                    ),
                 )
 
             # Evidence only, recorded whatever the verdict: `ok` and `reason` never see it, so a

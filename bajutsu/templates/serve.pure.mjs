@@ -1,0 +1,124 @@
+// serve.pure.mjs — the pure layer of the serve Web UI (BE-0560 unit 4, rule 8 of BE-0560).
+// Imports nothing, touches no DOM, no fetch, and no globals, so node can import it (and the
+// components above it) with no shim. Everything here is a plain data-in / data-out helper that
+// used to live in serve.core.mjs among the fetch and state code.
+
+// The failure value a caller passes as its `fallback` when it must tell "the request failed" apart
+// from "the result was legitimately empty" (#1716). Frozen and compared by identity, so no server
+// payload can ever be mistaken for one.
+const FETCH_ERROR=Object.freeze({fetchError:true});
+function isFetchError(v){return v===FETCH_ERROR}
+// The failure value for `fallback`. An `{error:'…'}` fallback marks a call site that renders
+// `d.error`, so a failing response carrying its own message hands that message through — the server's
+// specific reason beats a generic stand-in. Every other shape (an empty list, null, FETCH_ERROR)
+// passes straight back, so an error body can never reach a caller as data.
+function failedJSON(fallback,body){
+  return fallback&&typeof fallback.error==='string'&&body&&typeof body.error==='string'&&body.error
+    ?{...fallback,error:body.error}
+    :fallback;
+}
+
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+const GRADE_CLASS={Stable:'stable',Moderate:'moderate',Fragile:'fragile'};
+const GRADE_RANK={Stable:0,Moderate:1,Fragile:2};
+function gradeSummary(reports){
+  const grade=reports.reduce((w,r)=>GRADE_RANK[r.grade]>GRADE_RANK[w]?r.grade:w,'Stable');
+  const sel=reports.reduce((a,r)=>a+r.selectors,0);
+  const stable=reports.reduce((a,r)=>a+r.stable,0);
+  return {grade,text:grade+(sel?' · '+stable+'/'+sel+' id-based':'')};
+}
+
+const DR_GRADE_CLASS={Ready:'ready',Partial:'partial',Blocked:'blocked'};
+// The score's "what to fix" list: unnamed controls, off-namespace ids, and duplicate ids.
+function doctorFindings(score){
+  const out=[];
+  if(score.noActionable)out.push('no actionable elements — is the app on the expected screen and loaded?');
+  (score.missingId||[]).forEach(m=>out.push('missing id: '+(m.label||'(no label)')+' ['+(m.traits||[]).join(', ')+']'));
+  (score.offNamespace||[]).forEach(i=>out.push('off-namespace id: '+i));
+  (score.duplicates||[]).forEach(i=>out.push('duplicate id: '+i));
+  return out;
+}
+
+function cfgIsContainer(v){return v!==null&&typeof v==='object'}
+function cfgScalar(v){return v===null?'null':(typeof v==='string'?v:String(v))}
+function cfgScalarClass(v){return v===null?'nul':(typeof v==='boolean'?'bool':(typeof v==='number'?'num':'str'))}
+
+// A worker's routing tokens, sorted into what the Workers page draws (BE-0558). `cap:<route>:<name>`
+// and `setting:<route>:<name>` form a name-by-route matrix; every other token lists under the text
+// before its first colon, and one with no colon under `bare`. Maps, since a worker chooses the text.
+function parseCapabilities(tokens){
+  const axes=new Map(),bare=[],matrices={cap:new Map(),setting:new Map()};
+  for(const token of tokens){
+    const i=token.indexOf(':');
+    if(i<0){bare.push(token);continue;}
+    const axis=token.slice(0,i),rest=token.slice(i+1),j=rest.indexOf(':');
+    if(Object.hasOwn(matrices,axis)&&j>0){
+      const name=rest.slice(j+1);
+      if(!matrices[axis].has(name))matrices[axis].set(name,new Set());
+      matrices[axis].get(name).add(rest.slice(0,j));
+    }else{
+      if(!axes.has(axis))axes.set(axis,[]);
+      axes.get(axis).push(rest);
+    }
+  }
+  const table=names=>({
+    routes:[...new Set([...names.values()].flatMap(routes=>[...routes]))].sort(),
+    rows:[...names].map(([name,routes])=>({name,routes:[...routes].sort()})).sort((a,b)=>a.name.localeCompare(b.name,'en')),
+  });
+  return {axes:[...axes],bare,cap:table(matrices.cap),setting:table(matrices.setting)};
+}
+
+// The axes the detail panel names and explains. An axis missing here still shows, under "Other", so
+// a new routing axis needs no change on either side.
+const AXIS_SECTIONS=[
+  {title: 'Runs on', axes: [
+    ['platform', 'Platforms'],
+    ['route', 'Routes', 'The ways this worker drives a target.'],
+    ['kind', 'Device kinds'],
+    ['device', 'Connected devices', 'Real devices plugged into the machine.'],
+    ['', 'Device families', 'Simulator and device families it can offer.'],
+    ['environment', 'Environment'],
+  ]},
+  {title: 'Machine', axes: [
+    ['host', 'Host OS'],
+    ['machine', 'Machine id'],
+  ]},
+  {title: 'Execution', axes: [
+    ['build', 'Can build', 'Platforms whose app it can build from the target’s build setting.'],
+    ['runner', 'Test runner', 'resolve: it finds the XCUITest runner for a real iOS device itself.'],
+    ['job', 'Job types'],
+    ['command-execution', 'Shell commands from', 'Config sources whose command lines it may run.'],
+    ['named-execution', 'Named commands from', 'Config sources that may call its named commands.'],
+    ['named-command', 'Named commands'],
+    ['cap', 'Routing flags'],
+  ]},
+];
+
+// The matrix rows under their headings: names sharing a prefix before a dot (`deviceControl.push`)
+// sit under that prefix, and the rest come first under no heading.
+function capabilityRows(rows){
+  const groups=new Map([['',[]]]);
+  for(const {name,routes} of rows){
+    const dot=name.indexOf('.');
+    const head=dot<0?'':name.slice(0,dot);
+    if(!groups.has(head))groups.set(head,[]);
+    groups.get(head).push({label:dot<0?name:name.slice(dot+1),routes});
+  }
+  return [...groups].filter(([,members])=>members.length).map(([head,members])=>({head,members}));
+}
+
+// Which parsed axes each named section shows, and which are left over for "Other". The `''` entry
+// claims the tokens that carry no colon.
+function sectionAxes({axes,bare}){
+  const axis=new Map(axes);
+  if(bare.length)axis.set('',bare);
+  const known=new Set(),sections=[];
+  for(const {title,axes:named} of AXIS_SECTIONS){
+    const entries=named.filter(([key])=>axis.has(key)).map(([key,label,note])=>{known.add(key);return [label,axis.get(key),note];});
+    if(entries.length)sections.push({title,entries});
+  }
+  return {sections,other:[...axis].filter(([key])=>!known.has(key))};
+}
+
+export {capabilityRows, sectionAxes, parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};

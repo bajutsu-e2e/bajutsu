@@ -29,8 +29,14 @@ class Parallel(_Model):
     never says which request receives which status, because the server picks that.
     """
 
-    steps: list[Step] = Field(min_length=2, max_length=_MAX_PARALLEL)
-    status_counts: dict[_Status, _Count] | None = Field(default=None, alias="statusCounts")
+    steps: list[Step] = Field(
+        min_length=2, max_length=_MAX_PARALLEL, description="The `http` steps released together."
+    )
+    status_counts: dict[_Status, _Count] | None = Field(
+        default=None,
+        alias="statusCounts",
+        description="Expected statuses as a multiset, such as `{201: 1, 409: 1}`; it does not say which request gets which status.",
+    )
 
     @model_validator(mode="after")
     def _check_children(self) -> Parallel:
@@ -46,6 +52,14 @@ class Parallel(_Model):
                     raise ValueError(f"{where}: {alias} is not supported inside parallel")
             if http.timeout is not None:
                 raise ValueError(f"{where}: timeout is not supported inside parallel")
+            if http.stream is not None:
+                # The parallel handler sends its children itself and reads each body whole.
+                raise ValueError(f"{where}: stream is not supported inside parallel")
+            if http.request_timeout is not None:
+                raise ValueError(
+                    f"{where}: requestTimeout is not supported inside parallel; each child keeps "
+                    "the 30-second limit"
+                )
             if http.status is not None:
                 raise ValueError(
                     f"{where}: status is not supported inside parallel — the server picks which "

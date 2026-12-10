@@ -50,3 +50,4 @@ __all__ = [
     "is_host_fault",
     "recovers_by_respawn",
 ]
+from .render_probe import is_host_fault_on_wedged_render as is_host_fault_on_wedged_render

@@ -1,7 +1,5 @@
 # Dogfooding the serve Web UI with the Playwright backend
 
-[日本語](README.ja.md)
-
 This demo has Bajutsu test **its own** `serve` Web UI. The app under test is the serve single-page
 app, driven by the **Playwright** backend ([BE-0041](../../roadmaps/BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)).
 Like [demos/web](../web), it needs **no Mac and no Simulator** and runs on Linux inside the same
@@ -17,20 +15,20 @@ comes from machine assertions alone, never an LLM.
 | `fanout/scenarios/` | the two placeholder scenarios `zz-fanout-android` dispatches; they are never run |
 | `web-scenarios/` | a gitignored copy of `demos/web/scenarios` that `make web-scenarios` refreshes before each run; a fan-out zips this directory, and a `../web/scenarios` path cannot travel in it |
 | `fanout/placeholder.apk` | a stand-in for the app `zz-fanout-android` names; dispatch refuses a missing app file, so it has to exist |
-| `scenarios/shell-navigation.yaml` | the top tabs (Record / Replay / Crawl / Author / Stats / Coverage) swap the visible view |
-| `scenarios/theme.yaml` | the theme toggle follows the OS preference and flips on click |
+| `scenarios/shell-navigation.yaml` | the sidebar (Evidence / Run / Authoring / Insights / Trash) swaps the visible screen |
+| `scenarios/appearance.yaml` | the appearance menu follows the OS preference and switches between Light and Dark |
+| `scenarios/sidebar.yaml` | the sidebar defaults by screen, nests the Run modes, and keeps the toggle's choice |
 | `scenarios/crawl-form.yaml` | the Crawl form holds the bound target and the default exploration budget |
-| `scenarios/crawl-history.yaml` | a past crawl run reopens read-only (past-crawl badge), and one with a remaining frontier offers "continue exploring" — driven off the committed `fixtures/crawl-runs` run |
-| `scenarios/design.yaml` | the Settings → Design tab lists every token group (colors, status, type, spacing, shape, motion) of the design-token contract |
-| `scenarios/modals.yaml` | the config browser and Settings panel open/close; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
-| `scenarios/config-sources.yaml` | the config modal offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
+| `scenarios/crawl-history.yaml` | a past crawl in the evidence library shows its screen map and, with a remaining frontier, offers "Continue exploring"; opened in the Crawl tab it is read-only (past-crawl badge) — driven off the committed `fixtures/crawl-runs` run |
+| `scenarios/design.yaml` | the Admin → Design entry lists every token group (colors, status, type, spacing, shape, motion) of the design-token contract |
+| `scenarios/modals.yaml` | the config sources sit inline on Settings; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
+| `scenarios/config-sources.yaml` | the Config section offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
 | `scenarios/replay-contract.yaml` | a bound config reaches the Replay pickers (config → `/api/targets` → `/api/scenarios`) |
-| `scenarios/replay-tabs.yaml` | the Replay Run / History tabs swap the left panel |
 | `scenarios/replay-tools.yaml` | the selected scenario gets its determinism grade (BE-0145), codegen exports it as a Playwright test (BE-0137), and the readiness panel (BE-0148) is offered |
 | `scenarios/record-form.yaml` | Record's Save stays disabled until a scenario exists; the goal field takes input |
 | `scenarios/author-modes.yaml` | the Author Capture / Edit / Enrich mode switcher shows each mode's controls |
 | `scenarios/author-editor.yaml` | Edit-mode Load fills the YAML editor and grades it; invalid YAML surfaces the inline problems panel (BE-0138) |
-| `scenarios/evidence.yaml` | the Evidence tab opens a past failed run read-only: a download link, no run control, and no Triage (BE-0545) |
+| `scenarios/evidence.yaml` | the evidence library the Web UI opens on (BE-0554): a failed run's row names its failing step, its report opens read-only beside an action pane, only review mode offers Triage, a filter narrows the list, two runs of one scenario compare step by step, and a share URL opens a run or a comparison |
 | `scenarios/stats.yaml` | the Stats view loads the run dashboard (BE-0102) |
 | `scenarios/coverage.yaml` | Compute renders the target's coverage map (BE-0146) |
 | `scenarios/replay-fan-out.yaml` | Replay's fan-out toggle hides the fields a run-set ignores; an Android target fans its scenarios out to the run-set panel, whose Stop all cancels every row (BE-0465, BE-0484) |
@@ -67,7 +65,7 @@ accessibilityIdentifier, namespaced by view (`nav.*`, `view.*`, `record.*`, `rep
 
 The scenarios assert only what the deterministic core can check without an LLM or a device:
 
-- which `<main>` view and which modal are present (the SPA toggles them via the `hidden` attribute,
+- which `<main>` view and which sheet are present (the SPA toggles them via the `hidden` attribute,
   so the Playwright backend sees the active one and not the others),
 - whether a button is `enabled` / `disabled`,
 - the `value` a field or picker holds.
@@ -84,31 +82,31 @@ which is host state, so the scenarios assert its presence and never its enabled 
 
 ## Feature coverage map
 
-The feature list is [docs/web-ui.md](../../docs/web-ui.md), which documents every user-facing behavior
+The feature list is [docs/guides/web-ui.md](../../docs/guides/web-ui.md), which documents every user-facing behavior
 of the serve Web UI. The table below maps each behavior to its dogfood scenario. Features the
 dogfood cannot exercise are listed with the reason, so none is silently uncovered: the server side of
 every one has deterministic pytest coverage in `tests/` (the `make check` gate), and the AI-driven
 flows are excluded from any deterministic gate **by design** (prime directive 1).
 
-| Web-UI feature (docs/web-ui.md) | Scenario |
+| Web-UI feature (docs/guides/web-ui.md) | Scenario |
 |---|---|
-| Top tabs switch the six views | `shell-navigation.yaml` |
-| Theme toggle (OS-following default, flip and return) | `theme.yaml` |
+| The sidebar switches the screens | `shell-navigation.yaml` |
+| Appearance menu (OS-following default, switch and return) | `appearance.yaml` |
+| Sidebar (lists the parts of Evidence and Run, absent elsewhere) | `sidebar.yaml` |
 | Panel resize stays local to the dragged pair | `panel-resize.yaml` |
-| Config modal open/close | `modals.yaml` |
 | Config sources offered: file browser (lists `--root`), Git spec, upload zone | `config-sources.yaml` |
 | Settings: no default provider, Save refused, provider blocks hidden until a choice, model/effort overrides offered | `modals.yaml` |
 | Record form: Save and ▶ Run disabled until YAML exists, goal takes input | `record-form.yaml` |
 | Readiness (doctor) panel offered on Record and Replay | `replay-tools.yaml` |
 | Replay pickers filled from the bound config | `replay-contract.yaml` |
-| Replay Run / History tabs; report pane's empty state | `replay-tabs.yaml` |
+| Evidence library: failing-step rows, read-only report and action pane, review mode, filters, comparison, share URLs | `evidence.yaml` |
 | Determinism-audit badge on the selected scenario | `replay-tools.yaml` |
 | Codegen export (Playwright emit offered, spec + filename, close) | `replay-tools.yaml` |
 | Platform-aware controls (web hides iOS device UI, shows headed) | `platform-ui.yaml` |
 | Replay fan-out toggle: the fields a fan-out ignores hidden | `replay-fan-out.yaml` |
 | Run-set panel: one row per dispatched scenario, Stop all cancels each | `replay-fan-out.yaml` |
 | Crawl form: bound target, default budget (1 / 50 / 200), Start offered | `crawl-form.yaml` |
-| Crawl History: reopen a past run read-only (past-crawl badge), plan tree renders the stored map | `crawl-history.yaml` |
+| Past crawls: the library draws a stored map; opened in Crawl it is read-only (past-crawl badge) and the plan tree renders it | `crawl-history.yaml` |
 | Crawl continue exploring: a past run with a remaining frontier offers the continue control | `crawl-history.yaml` |
 | Author modes show each mode's controls | `author-modes.yaml` |
 | Author Edit: Load fills + grades the YAML; inline lint flags invalid YAML | `author-editor.yaml` |
@@ -121,12 +119,12 @@ flows are excluded from any deterministic gate **by design** (prime directive 1)
   **resume** (both launch a crawl), Enrich's proposals, and Triage with Claude. Every deterministic
   net excludes them by design, because an LLM must never sit on a gate's verdict path.
   `crawl-history.yaml` asserts the continue control is *offered* and never clicks it.
-- **Flows that need a prior run.** The embedded report's content, visual Approve, Triage (even
-  rule-based), Replay History entries, and Coverage's run fold-in. The Replay run history is host
-  state, so asserting its content would depend on the machine. Pytest covers the operations behind
-  these flows. The one exception is the **Crawl** History, now driven off a committed
-  `fixtures/crawl-runs` screen map (BE-0181), so its read-only reopen and the continue control are
-  asserted deterministically.
+- **Flows inside a stored run.** The embedded report's content, visual Approve, starting Triage
+  (even rule-based), and Coverage's run fold-in. The report renders into a shadow root the element
+  query does not pierce, and Approve or Triage would change the committed fixtures. Pytest covers
+  the operations behind these flows. The evidence library and the past crawls are asserted
+  deterministically, because they read the committed `fixtures/crawl-runs` runs rather than host
+  state.
 - **Run execution round-trips.** Replay's Run and Record's in-place ▶ Run start a nested
   `bajutsu run` (a browser inside the browser test). BE-0058 deferred them.
 - **Native `<select>` option switching.** The coordinate-tapping web backend cannot open a native

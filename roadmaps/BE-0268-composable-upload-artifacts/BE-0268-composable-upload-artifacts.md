@@ -155,7 +155,7 @@ The web (Playwright) backend has no app binary. Its analogue is a bundled static
 
 ### Out of scope
 
-- **Building the app from source.** As in BE-0073 and [DESIGN §1](../../DESIGN.md), Bajutsu receives a prebuilt artifact. The `binary` artifact carries the build product and does not build it.
+- **Building the app from source.** As in BE-0073 and [DESIGN §1](../../docs/concepts.md), Bajutsu receives a prebuilt artifact. The `binary` artifact carries the build product and does not build it.
 - **A versioned library or retention policy for artifacts.** Content-addressed storage dedupes and enables reuse. Cataloguing named artifact versions and their retention belongs to the Git source ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)) and to [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md). This item stores artifacts and composes triples, and adds no browsable version registry.
 - **Multi-tenant execution isolation.** Per-tenant Simulators and egress controls remain the territory of [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) and [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).
 
@@ -221,8 +221,8 @@ The web (Playwright) backend has no app binary. Its analogue is a bundled static
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md), [DESIGN §1](../../DESIGN.md) (Bajutsu receives a prebuilt app, does
-  not build it), [DESIGN §2](../../DESIGN.md) (AI never judges; determinism first; clean environment
+- [CLAUDE.md](../../AGENTS.md), [DESIGN §1](../../docs/concepts.md) (Bajutsu receives a prebuilt app, does
+  not build it), [DESIGN §2](../../docs/concepts.md) (AI never judges; determinism first; clean environment
   per test).
 - [BE-0073 — Upload a config + scenarios + app-binary bundle as a zip](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)
   — the combined bundle this decomposes; the relative-path invariant and the extraction/validation
@@ -244,5 +244,5 @@ The web (Playwright) backend has no app binary. Its analogue is a bundled static
   `find_bundle_config`), `bajutsu/serve/server/object_store.py` (`org_prefix` / `upload_prefix`),
   `bajutsu/serve/operations/worker_uploads.py` + `presign.py` (the `presigned_put_url` upload seam),
   `bajutsu/config.py` (`AppConfig.appPath` / `scenarios`) — the surfaces this touches.
-- [docs/configuration.md](../../docs/configuration.md), [docs/cli.md](../../docs/cli.md#serve),
-  [docs/architecture.md](../../docs/architecture.md).
+- [docs/configuration.md](../../docs/reference/config.md), [docs/cli.md](../../docs/reference/cli.md#serve),
+  [docs/architecture.md](../../docs/internals/architecture.md).

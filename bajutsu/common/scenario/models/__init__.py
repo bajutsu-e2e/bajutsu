@@ -23,6 +23,7 @@ from bajutsu.common.scenario.models._base import Point
 from bajutsu.common.scenario.models.actions import (
     PRESS_KEYS,
     Background,
+    ChooseFiles,
     ClearClipboard,
     ClearKeychain,
     ClearStatusBar,
@@ -36,7 +37,10 @@ from bajutsu.common.scenario.models.actions import (
     Foreground,
     Generate,
     HandleSystemAlert,
+    HttpCondition,
+    HttpJsonCondition,
     HttpRequest,
+    HttpStream,
     InstallApp,
     LongPress,
     Manual,
@@ -68,6 +72,11 @@ from bajutsu.common.scenario.models.actions import (
     Totp,
     TypeText,
     VarTarget,
+    Websocket,
+    WebsocketJsonCondition,
+    WebsocketSend,
+    WebsocketText,
+    WebsocketUntil,
 )
 from bajutsu.common.scenario.models.assertions import _ASSERTION_KINDS as ASSERTION_KINDS
 from bajutsu.common.scenario.models.assertions import (
@@ -84,6 +93,7 @@ from bajutsu.common.scenario.models.assertions import (
     RequestMatch,
     ResponseSchemaMatch,
     SelectorRegion,
+    StreamEventsMatch,
     TextMatch,
     VarJson,
     VarMatch,
@@ -91,6 +101,7 @@ from bajutsu.common.scenario.models.assertions import (
     Wait,
     WaitRequest,
 )
+from bajutsu.common.scenario.models.cycle_settle import CycleSettle
 from bajutsu.common.scenario.models.element_selector import ElementSelector, find_css
 from bajutsu.common.scenario.models.evidence import (
     CaptureRule,
@@ -115,6 +126,9 @@ from bajutsu.common.scenario.models.scenario import (
 )
 from bajutsu.common.scenario.models.scenario import (
     _check_open_urls as _check_open_urls,
+)
+from bajutsu.common.scenario.models.scenario import (
+    _check_stream_names as _check_stream_names,
 )
 from bajutsu.common.scenario.models.scenario import (
     _check_target_requirements as _check_target_requirements,
@@ -142,6 +156,7 @@ from bajutsu.common.scenario.models.steps import (
     TipKitInterrupt,
     Use,
     Web,
+    While,
     check_interrupt_entries,
     screen_entries,
     system_alert_entries,
@@ -158,6 +173,7 @@ __all__ = [
     "AttributeMatch",
     "Background",
     "CaptureRule",
+    "ChooseFiles",
     "CleanupRule",
     "ClearClipboard",
     "ClearKeychain",
@@ -166,6 +182,7 @@ __all__ = [
     "Component",
     "CountMatch",
     "CountOp",
+    "CycleSettle",
     "DatetimeValue",
     "Drag",
     "ElementSelector",
@@ -185,7 +202,10 @@ __all__ = [
     "Gone",
     "Group",
     "HandleSystemAlert",
+    "HttpCondition",
+    "HttpJsonCondition",
     "HttpRequest",
+    "HttpStream",
     "If",
     "InstallApp",
     "Interrupt",
@@ -234,6 +254,7 @@ __all__ = [
     "SetViewport",
     "Sleep",
     "Step",
+    "StreamEventsMatch",
     "Swipe",
     "SystemAlertInterrupt",
     "SystemAlertRule",
@@ -251,6 +272,12 @@ __all__ = [
     "Wait",
     "WaitRequest",
     "Web",
+    "Websocket",
+    "WebsocketJsonCondition",
+    "WebsocketSend",
+    "WebsocketText",
+    "WebsocketUntil",
+    "While",
     "check_interrupt_entries",
     "compile_redact_regex",
     "default_replacement",

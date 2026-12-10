@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0533](BE-0533-websocket-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0533") |
+| 実装 PR | [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780) |
 | トピック | 検証とカバレッジ |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction-ja.md), [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp-ja.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) |
 <!-- /BE-METADATA -->
@@ -233,12 +234,16 @@ Python の標準ライブラリには、WebSocket のクライアントがあり
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] ステップのモデルと読み込み時の検査
-- [ ] クライアント、待ち、失敗の理由
-- [ ] 証跡ファイルと保存する値
-- [ ] 任意の extra と実行前の検査
-- [ ] 両言語のドキュメント
-- [ ] ラベルつきのコード生成の注記
+- [x] ステップのモデルと読み込み時の検査
+- [x] クライアント、待ち、失敗の理由
+- [x] 証跡ファイルと保存する値
+- [x] 任意の extra と実行前の検査
+- [x] 両言語のドキュメント
+- [x] ラベルつきのコード生成の注記
+
+ログ：
+
+- [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780)、2026-12-06：`websocket` ステップを追加しました。モデルと読み込み時の検査は、`send: file` に BE-0535 のフィクスチャ解決（包含チェック、フックのステップ、フィンガープリントのダイジェスト）を再利用し、`until` は置換を通しても書いたままにします。ハンドラは `websockets` の同期クライアントを、run ループの時計とキャンセル源の上で使います。ハンドシェイクの拒否、相手の close、1,001 個目の不一致フレーム、サイズ超過のフレーム、期限切れのどれでも失敗します。`websocket-<n>.json` は、新しい `EvidenceSink.write_step_document` で書きます。この関数は切る前にマスクします。`saveMessages` と `saveMatched` は、`http` の `saveBody` と同じようにシークレット扱いにします。新しい `websocket` extra が `websockets` の指定を 1 か所に持ち、`android` と 2 つのワーカークロージャがそれを参照します。`bajutsu run` は、フックを動かす前にパッケージの有無を確かめます。どの codegen ターゲットもラベル付きの `// TODO` を出力し、文書は両言語で更新しました。
 
 ## 参考
 

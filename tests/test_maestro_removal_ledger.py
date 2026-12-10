@@ -14,6 +14,13 @@ from __future__ import annotations
 from pathlib import Path
 
 PACKAGE = Path("bajutsu/common/drivers/maestro")
+# The flow translator is a separate feature that names Maestro as its input, not an actuator.
+# `run/cli.py` is listed because its only Maestro lines are the translator's `--maestro*` flags.
+TRANSLATOR = (
+    Path("bajutsu/maestro"),
+    Path("bajutsu/run/maestro_source.py"),
+    Path("bajutsu/run/cli.py"),
+)
 
 # (path, stripped line). Line numbers are left out so an unrelated edit above a line keeps it.
 LEDGER: list[tuple[str, str]] = [
@@ -71,7 +78,12 @@ LEDGER: list[tuple[str, str]] = [
 def _references() -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     for path in sorted(Path("bajutsu").rglob("*")):
-        if not path.is_file() or path.is_relative_to(PACKAGE) or "__pycache__" in path.parts:
+        if (
+            not path.is_file()
+            or path.is_relative_to(PACKAGE)
+            or any(path.is_relative_to(part) for part in TRANSLATOR)
+            or "__pycache__" in path.parts
+        ):
             continue
         try:
             text = path.read_text(encoding="utf-8")

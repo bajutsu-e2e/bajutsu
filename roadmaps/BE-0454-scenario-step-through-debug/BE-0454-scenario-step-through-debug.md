@@ -18,7 +18,7 @@
 `bajutsu run` executes a scenario from its first step to its last. This item adds a debugging mode to
 it: `--step` stops before each step at a `step>` prompt, `--break` stops at a chosen step, and
 `--break-on-fail` stops on the step that fails. While the run is stopped, the operator reads the live app
-with the commands of [`repl`](../../docs/cli.md#repl), then lets the run continue or ends it with `quit`.
+with the commands of [`repl`](../../docs/reference/cli.md#repl), then lets the run continue or ends it with `quit`.
 The pause is deterministic bookkeeping over the run's own step indices and names, and the verdict still
 comes only from the scenario's assertions.
 
@@ -136,6 +136,6 @@ Log:
 
 ## References
 
-- [`docs/cli.md`](../../docs/cli.md#stepping-through-a-scenario): the user-facing reference.
+- [`docs/cli.md`](../../docs/reference/cli.md): the user-facing reference.
 - [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md): the `repl` command set this prompt reuses.
 - [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md): the cancellation path `quit` rides.

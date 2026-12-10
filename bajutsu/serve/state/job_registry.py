@@ -3,13 +3,24 @@
 from __future__ import annotations
 
 import threading
-from collections import Counter
-from collections.abc import Callable
+from collections import Counter, deque
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from bajutsu.serve.logbus import LogBus
 
 from .job import Job
+
+
+class HoldQueueFull(Exception):
+    """An org's queue of held jobs is at its bound, so one more is refused (BE-0170)."""
+
+    def __init__(self, org: str, limit: int, admitted: list[Job] | None = None) -> None:
+        super().__init__(f"org {org!r} already has {limit} jobs waiting for a slot")
+        self.org = org
+        self.limit = limit
+        # Jobs the refused call's drain admitted for other orgs: the caller must still dispatch them.
+        self.admitted = admitted or []
 
 
 @dataclass
@@ -20,7 +31,7 @@ class JobRegistry:
     prose on a docstring of the shared state. The registry is the sole owner of the id counter and of
     its own lock; ``logbus`` — the live-log channel wired onto each registered job (BE-0015) — is its
     only external dependency. The concurrency caps are configuration, not registry state, so
-    `try_register` receives them per call rather than holding them."""
+    `submit` and `drain` receive them per call rather than holding them."""
 
     logbus: LogBus
     # Which of the given job ids finished off this process, asked before every count so a cap check
@@ -31,6 +42,16 @@ class JobRegistry:
     # where no job runs off-process.
     leased_groups: Callable[[], dict[tuple[str, str | None], int]] | None = None
     jobs: dict[str, Job] = field(default_factory=dict)
+    # The jobs `submit` holds until the caps admit them, one FIFO per org (BE-0170). Insertion order
+    # is the order orgs first had work waiting, which breaks the weighted round-robin's ties.
+    _pending: dict[str, deque[Job]] = field(default_factory=dict)
+    # Each waiting org's smooth weighted round-robin credit (BE-0170, see `_pick`). Dropped when its
+    # queue empties, so an org returning later carries neither a debt nor a hoard.
+    _credit: dict[str, int] = field(default_factory=dict)
+    # When each org last took a turn, by admission count, kept after its queue empties: the credit
+    # forgets that an org just went, and a tie must not hand it the next turn as well.
+    _last_turn: dict[str, int] = field(default_factory=dict)
+    _turns: int = 0
     _seq: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -94,7 +115,7 @@ class JobRegistry:
         control plane's `Job` (BE-0015 W2), so its slot would be held until serve restarts.
 
         Run by the counting entry points themselves rather than asked of their callers, the way
-        `_freeze_binding` sits inside `register`/`try_register`: a count a caller had to remember to
+        `_freeze_binding` sits inside `register`/`submit`: a count a caller had to remember to
         precede with a sweep is a count a later caller answers stale — this bug rediscovered.
 
         The probe runs outside the lock: it is a database read, and holding the registry lock across
@@ -116,36 +137,157 @@ class JobRegistry:
         with self._lock:
             return self._register(job)
 
-    def try_register(
+    def submit(
         self,
         job: Job,
         *,
         max_concurrent: int = 0,
         max_concurrent_per_user: int = 0,
         max_concurrent_per_org: int = 0,
-    ) -> Job | None:
-        """Register *job* only if under the concurrency caps, counting and inserting atomically under
-        the lock so two concurrent dispatches can't both slip past a cap (BE-0051). Returns None at
-        the global cap, at the per-user cap for an identified ``job.actor`` (BE-0015 7c-3), or at the
-        per-org cap for ``job.org`` (BE-0016 Tier B pool fairness). Each cap ``<= 0`` is unlimited.
-        A Device Farm batch has no cap of its own here: the worker that reserves the device bounds
-        its jobs in flight with its ``maxJobConcurrency`` (BE-0448)."""
+        max_pending_per_org: int = 0,
+        weights: Mapping[str, int] | None = None,
+    ) -> list[Job]:
+        """Register *job* as ``queued`` in its org's pending queue, then admit what the caps allow.
+
+        A job over a cap is held rather than refused (BE-0170), and every job enters through the
+        queue, so a new arrival can never overtake one already waiting. Returns the jobs this call
+        admitted, which may include other orgs' held jobs and need not include *job*: the caller
+        dispatches each of them.
+
+        Raises:
+            HoldQueueFull: *job*'s org already has *max_pending_per_org* jobs held (``<= 0`` is
+                unlimited) after the drain, so a job still held beyond the bound is refused. The queue
+                holds each job's request text, so without a bound a caller looping submissions
+                would grow the server without limit. A job the caps start on the spot is never
+                refused. The refusal withdraws the job and its entry, and carries in `admitted`
+                the other jobs the drain started, which the caller must still dispatch.
+        """
+        with self._lock:
+            self._register(job)
+            job.status = "queued"
+            self._pending.setdefault(job.org, deque()).append(job)
+        admitted = self.drain(
+            max_concurrent=max_concurrent,
+            max_concurrent_per_user=max_concurrent_per_user,
+            max_concurrent_per_org=max_concurrent_per_org,
+            weights=weights,
+        )
+        # Bounded after the drain, so a job the caps start on the spot is never refused for the
+        # queue's sake: one user filling the queue cannot lock a colleague under their cap out.
+        if 0 < max_pending_per_org < len(self._pending.get(job.org, ())) and self.withdraw(job):
+            with self._lock:
+                self.jobs.pop(job.id, None)
+            job.id = ""
+            raise HoldQueueFull(job.org, max_pending_per_org, admitted)
+        return admitted
+
+    def drain(
+        self,
+        *,
+        max_concurrent: int = 0,
+        max_concurrent_per_user: int = 0,
+        max_concurrent_per_org: int = 0,
+        weights: Mapping[str, int] | None = None,
+    ) -> list[Job]:
+        """Admit held jobs while the caps leave room, choosing the org by weighted round-robin.
+
+        Each round considers the orgs holding a job no cap blocks, and an org at its cap sits the
+        round out. Within an org, jobs keep their submission order, except that a job held back by
+        its user's own cap lets a colleague's later job go first (BE-0170). Counting and
+        admitting share one hold of the lock, as `submit` does, so concurrent drains cannot
+        overshoot a cap. Returns the admitted jobs, now ``running``, in admission order.
+
+        Args:
+            weights: Each org's share of the rounds; an org not named, or named with a weight below
+                1, has weight 1.
+        """
+        with self._lock:
+            if not self._pending:
+                return []
         self._release_finished()
         leased = self._leased_groups()
+        admitted: list[Job] = []
         with self._lock:
-            running = [(j.org, j.actor) for j in self._running()]
-            holding = Counter(running) + Counter(leased)
-            if max_concurrent > 0 and holding.total() >= max_concurrent:
-                return None
-            if job.actor and max_concurrent_per_user > 0:
-                mine = sum(n for (_, actor), n in holding.items() if actor == job.actor)
-                if mine >= max_concurrent_per_user:
-                    return None
-            if max_concurrent_per_org > 0:
-                same_org = sum(n for (org, _), n in holding.items() if org == job.org)
-                if same_org >= max_concurrent_per_org:
-                    return None
-            return self._register(job)
+            holding = Counter((j.org, j.actor) for j in self._running()) + Counter(leased)
+            while not (max_concurrent > 0 and holding.total() >= max_concurrent):
+                # Each org offers its oldest job no cap blocks, so a user at their own cap does not
+                # keep a colleague's job behind it; FIFO holds among the jobs that can run.
+                offers = {
+                    org: job
+                    for org, queue in self._pending.items()
+                    if (
+                        job := next(
+                            (
+                                j
+                                for j in queue
+                                if not _blocked(
+                                    j,
+                                    holding,
+                                    per_user=max_concurrent_per_user,
+                                    per_org=max_concurrent_per_org,
+                                )
+                            ),
+                            None,
+                        )
+                    )
+                    is not None
+                }
+                if not offers:
+                    break
+                org = self._pick(list(offers), weights or {})
+                job = offers[org]
+                self._pending[org].remove(job)
+                self._forget_if_empty(org)
+                job.status = "running"
+                holding[job.org, job.actor] += 1
+                admitted.append(job)
+        return admitted
+
+    def withdraw(self, job: Job) -> bool:
+        """Take a held *job* out of its queue, or return False once it was admitted.
+
+        A cancel of a held job lands here: no row exists for it yet, so nothing but its removal
+        from the queue would stop a later drain from dispatching it. The caller ends the job.
+        """
+        with self._lock:
+            queue = self._pending.get(job.org)
+            if queue is None or job not in queue:
+                return False
+            queue.remove(job)
+            self._forget_if_empty(job.org)
+            return True
+
+    def pending_by_org(self) -> dict[str, int]:
+        """How many jobs each org has held, waiting for the caps to admit them (BE-0170)."""
+        with self._lock:
+            return {org: len(queue) for org, queue in self._pending.items()}
+
+    def _pick(self, ready: list[str], weights: Mapping[str, int]) -> str:
+        """The org whose turn it is among *ready*, by smooth weighted round-robin.
+
+        Every ready org earns its weight, the richest takes the turn and pays the round's total. An
+        org of weight 3 beside one of weight 1 thus goes three times in every four, interleaved
+        rather than in a burst, and equal weights alternate. Only a ready org earns, so an org
+        sitting out at its cap does not bank turns to spend all at once when a slot frees. Caller
+        must hold ``self._lock``.
+        """
+        total = 0
+        for org in ready:
+            weight = max(1, weights.get(org, 1))
+            self._credit[org] = self._credit.get(org, 0) + weight
+            total += weight
+        # A tie goes to the org whose last turn is oldest, then to the one that began waiting first.
+        chosen = max(ready, key=lambda org: (self._credit[org], -self._last_turn.get(org, -1)))
+        self._credit[chosen] -= total
+        self._turns += 1
+        self._last_turn[chosen] = self._turns
+        return chosen
+
+    def _forget_if_empty(self, org: str) -> None:
+        """Drop *org*'s queue and credit once it holds nothing. Caller must hold ``self._lock``."""
+        if not self._pending[org]:
+            del self._pending[org]
+            self._credit.pop(org, None)
 
     def reserve_ids(self, count: int) -> list[str]:
         """Draw *count* ids for jobs that enter later through `admit` (BE-0484).
@@ -185,3 +327,16 @@ class JobRegistry:
         job.materials = dict(job.materials)
         self.jobs[job.id] = job
         return job
+
+
+def _blocked(
+    job: Job, holding: Counter[tuple[str, str | None]], *, per_user: int, per_org: int
+) -> bool:
+    """Whether the per-user or per-org cap keeps *job* from a slot, given who holds slots now.
+
+    The per-user cap binds only a job with an actor (BE-0015 7c-3); each cap ``<= 0`` is unlimited.
+    """
+    mine = sum(n for (_, actor), n in holding.items() if actor == job.actor)
+    if job.actor and per_user > 0 and mine >= per_user:
+        return True
+    return per_org > 0 and sum(n for (org, _), n in holding.items() if org == job.org) >= per_org

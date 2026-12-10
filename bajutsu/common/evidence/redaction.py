@@ -29,10 +29,31 @@ from bajutsu.common.evidence.patterns import (
     mask_tree,
 )
 from bajutsu.common.scenario import Redact
+from bajutsu.common.scenario.models.evidence.redact import with_cookie_linkage
 
 _logger = logging.getLogger(__name__)
 
 PLACEHOLDER = "[REDACTED]"
+
+
+_PART_NAME = re.compile(r'Content-Disposition: form-data; name="([^"]*)"')
+_PART_FILENAME = re.compile(r'filename="[^"]*"')
+_PART_TYPE = re.compile(r"Content-Type: [^\r\n]*")
+_FILE_REF = re.compile(r"\[file:(\d+)\]")
+_BOUNDARY = re.compile(r"boundary=([^;\s]+)")
+
+
+def _multipart_boundary(headers: Any) -> str | None:
+    """The boundary of a recorded `multipart/form-data` request, or None for any other body."""
+    if not isinstance(headers, dict):
+        return None
+    for name, value in headers.items():
+        if str(name).lower() == "content-type" and isinstance(value, str):
+            if not value.lower().startswith("multipart/form-data"):
+                return None
+            m = _BOUNDARY.search(value)
+            return m.group(1) if m else None
+    return None
 
 
 def _encoded_variants(value: str) -> set[str]:
@@ -73,7 +94,6 @@ DEFAULT_SENSITIVE_HEADERS = frozenset(
 
 # `cookie` (client→server) and `set-cookie` (server→client) carry the same secret in
 # opposite directions, so naming — or unmasking — either covers both.
-_COOKIE_HEADERS = frozenset({"cookie", "set-cookie"})
 
 # BE-0331: an element whose identifier or label names a credential has its value masked with no
 # configuration, the second of the two defaults whose secrecy is knowable at capture time. Kept
@@ -186,10 +206,6 @@ def names_credential(*texts: str | None) -> bool:
     return any(_CREDENTIAL_NAME.search(t) for t in texts if t)
 
 
-def _with_cookie_linkage(names: set[str]) -> set[str]:
-    return names | _COOKIE_HEADERS if names & _COOKIE_HEADERS else names
-
-
 def _masked(m: re.Match[str]) -> str:
     """The key, then the placeholder — quoted whenever the pattern consumed a JSON value.
 
@@ -263,10 +279,10 @@ class Redactor:
         # The same configured names, matched against a *structure's* keys rather than serialized
         # text, so `redact_structure` can mask a value the key patterns must never be shown.
         self._key_names: set[str] = {k.lower() for k in self._keys}
-        masked = set(DEFAULT_SENSITIVE_HEADERS) | _with_cookie_linkage(
+        masked = set(DEFAULT_SENSITIVE_HEADERS) | with_cookie_linkage(
             {h.lower() for h in redact.headers}
         )
-        unmasked = _with_cookie_linkage({h.lower() for h in redact.unmask_headers})
+        unmasked = with_cookie_linkage({h.lower() for h in redact.unmask_headers})
         self._header_names: set[str] = masked - unmasked
         self._labels: set[str] = set(redact.labels)
         # BE-0331's two element defaults run unless explicitly released, so they hold on a run that
@@ -593,9 +609,57 @@ class Redactor:
                     else self.redact_text(str(v))
                     for k, v in headers.items()
                 }
+        masked_files: set[int] = set()
+        # From the unmasked headers: a masked `Content-Type` hides the boundary the body still holds.
+        boundary = _multipart_boundary(exchange.get("requestHeaders"))
+        if boundary is not None and isinstance(out.get("requestBody"), str):
+            out["requestBody"], masked_files = self._mask_multipart_parts(
+                out["requestBody"], boundary
+            )
         # `error` too: an `http` step's failure text can quote the url it sent (BE-0524).
         for key in ("url", "requestBody", "responseBody", "error"):
             value = out.get(key)
             if isinstance(value, str):
                 out[key] = self.redact_text(value)
+        files = out.get("requestFiles")
+        if isinstance(files, list):
+            out["requestFiles"] = [
+                self._redact_request_file(f, i in masked_files) for i, f in enumerate(files)
+            ]
+        return out
+
+    def _mask_multipart_parts(self, body: str, boundary: str) -> tuple[str, set[int]]:
+        """Blank each part of a recorded `multipart` body whose name is a `redact.fields` key (BE-0535).
+
+        The key patterns for a JSON or form body do not match the multipart encoding, so the part's
+        value, `filename` and `Content-Type` are masked here. Returns the body and the indexes of the
+        file parts it masked, which name the `requestFiles` entries to mask the same way.
+        """
+        if not self._key_names:
+            return body, set()
+        masked: set[int] = set()
+        pieces = body.split(f"--{boundary}")
+        for i, piece in enumerate(pieces):
+            m = _PART_NAME.search(piece)
+            if m is None or m.group(1).lower() not in self._key_names:
+                continue
+            head, sep, rest = piece.partition("\r\n\r\n")
+            if not sep:
+                continue
+            if (ref := _FILE_REF.fullmatch(rest.removesuffix("\r\n"))) is not None:
+                masked.add(int(ref.group(1)))
+            head = _PART_FILENAME.sub(f'filename="{PLACEHOLDER}"', head)
+            head = _PART_TYPE.sub(f"Content-Type: {PLACEHOLDER}", head)
+            pieces[i] = f"{head}{sep}{PLACEHOLDER}\r\n"
+        return f"--{boundary}".join(pieces), masked
+
+    def _redact_request_file(self, entry: Any, whole: bool) -> Any:
+        """Mask one `requestFiles` entry's name and type as free text, or whole for a masked part."""
+        if not isinstance(entry, dict):
+            return entry
+        out = dict(entry)
+        for key in ("filename", "contentType"):
+            value = out.get(key)
+            if isinstance(value, str):
+                out[key] = PLACEHOLDER if whole else self.redact_text(value)
         return out

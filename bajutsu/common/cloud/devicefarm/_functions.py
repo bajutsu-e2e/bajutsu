@@ -7,7 +7,6 @@ import json
 import logging
 import posixpath
 import shlex
-import shutil
 import stat
 import time
 import zipfile
@@ -16,6 +15,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+
+from bajutsu.common import packaging
 
 from ._platform_run import _PlatformRun
 from ._spec_layout import _SpecLayout
@@ -35,12 +36,6 @@ _HARD_CAP_SECONDS = 150 * 60
 # (gentle on the Device Farm API). `_POLL_INTERVAL_SECONDS` is that ceiling — the old fixed interval.
 _POLL_INITIAL_SECONDS = 3
 _POLL_INTERVAL_SECONDS = 30
-
-# Every package entry's timestamp, so the archive does not change with the files' own (BE-0530).
-_PINNED_TIME = (1980, 1, 1, 0, 0, 0)
-# One deflate level for every entry, so two builds of one tree compress alike.
-_COMPRESS_LEVEL = 6
-_COPY_CHUNK = 1024 * 1024
 
 
 Platform = Literal["android", "ios"]
@@ -63,6 +58,17 @@ TEST_UPLOAD_TYPES: dict[TestType, tuple[str, str]] = {
 # the deviceSelectionConfiguration the serve fan-out path schedules with (see `device_selection_for`).
 _DF_PLATFORM_ATTR: dict[Platform, str] = {"android": "ANDROID", "ios": "IOS"}
 
+IosKind = Literal["simulator", "device"]
+DeviceType = Literal["VIRTUAL", "PHYSICAL"]
+# Device Farm's DEVICE_TYPE for each `runsOn.ios.kind` (BE-0557). A pool or a run cannot mix the two.
+DEVICE_TYPE: dict[IosKind, DeviceType] = {"simulator": "VIRTUAL", "device": "PHYSICAL"}
+# Device Farm runs an iOS Simulator on this test host alone, and its guide says to name it (BE-0557).
+_SIMULATOR_TEST_HOST = "macos_tahoe"
+# A real device lets Device Farm pick the host from its iOS version: an omitted key falls back to a
+# legacy host that does not support iOS 26 and later (#2740).
+_DEVICE_TEST_HOST = "default"
+_SIMULATOR_PROBE = "xcrun simctl list devices booted"
+
 
 # Android resolves the single connected device through adb's `booted` alias; iOS has no such alias,
 # so the XCUITest backend takes the reserved device's UDID that Device Farm exposes as
@@ -83,48 +89,6 @@ def host_backend(platform: Platform) -> str:
     (BE-0448) asks about this driver, not the one the config names.
     """
     return _PLATFORM_RUN[platform].backend
-
-
-# Noise directories to keep out of the upload. `--package .=.` walks the whole checked-out
-# repo root, which already holds `.git/` and the `uv`-created `.venv/` plus build/test caches and
-# scratch output; zipping them would bloat (and could break) every upload. Matched on any path
-# component during the walk.
-_PACKAGE_EXCLUDES = frozenset(
-    {
-        ".git",
-        ".venv",
-        "__pycache__",
-        ".pytest_cache",
-        ".mypy_cache",
-        ".ruff_cache",
-        ".coverage",
-        "node_modules",
-        "runs",
-        "tmp",
-        ".DS_Store",
-        # A Bajutsu process's own state, which a bundle directory may hold when it is a project or a
-        # worker's workspace: the local start's keys and queue (`.bajutsu`), the worker's bundle,
-        # override, batch, group staging, and slot directories, and its owner and process-group files
-        # (BE-0448, BE-0484).
-        ".bajutsu",
-        ".bundles",
-        ".overrides",
-        ".batch",
-        ".batch-groups",
-        ".slots",
-        ".owner-pid",
-        ".job-pgid",
-        # A source checkout's Simulator runner build (BE-0292), useless on Device Farm's real devices,
-        # and its .app directories make an XCTEST_UI package fail Device Farm's single-.app check.
-        "_xcuitest_runner",
-    }
-)
-
-# Path component *strings* that must never enter the package even if they are not in _PACKAGE_EXCLUDES
-# (which is an exact-match set). Any component whose string starts with one of these prefixes is
-# excluded — e.g. `.env`, `.env.local`, and `.aws`. A `.env` at the checkout root holds live API
-# keys; `.aws` holds credentials. Neither belongs on a shared Device Farm host.
-_PACKAGE_EXCLUDE_PREFIXES = (".env", ".aws")
 
 
 # ---------------------------------------------------------------------------
@@ -157,18 +121,6 @@ def _next_poll_delay(previous: float) -> float:
     return min(previous * 2, _POLL_INTERVAL_SECONDS)
 
 
-def is_package_excluded(rel_parts: tuple[str, ...]) -> bool:
-    """Return True if *rel_parts* names a path that must not enter the package.
-
-    A component matches `_PACKAGE_EXCLUDES` exactly (e.g. `.git`) or starts with one of
-    `_PACKAGE_EXCLUDE_PREFIXES` (e.g. `.env`, `.env.local`, `.aws`).
-    """
-    return any(
-        part in _PACKAGE_EXCLUDES or part.startswith(_PACKAGE_EXCLUDE_PREFIXES)
-        for part in rel_parts
-    )
-
-
 def _python_bootstrap_commands(
     python_version: str, layout: _SpecLayout = _APPIUM_LAYOUT
 ) -> list[str]:
@@ -192,7 +144,14 @@ def _python_bootstrap_commands(
     ]
 
 
-def _xctest_layout(xctest_runner: str) -> _SpecLayout:
+def _ios_test_host(platform: Platform, *, simulator: bool) -> dict[str, str]:
+    """The spec's top-level `ios_test_host` entry, which Android has no counterpart of."""
+    if platform != "ios":
+        return {}
+    return {"ios_test_host": _SIMULATOR_TEST_HOST if simulator else _DEVICE_TEST_HOST}
+
+
+def _xctest_layout(xctest_runner: str, products_dir: str) -> _SpecLayout:
     """The layout of an XCTEST_UI run, whose package Device Farm unpacks beside its runner build.
 
     Device Farm does not unpack Bajutsu into $DEVICEFARM_TEST_PACKAGE_PATH for this test type, so
@@ -200,7 +159,7 @@ def _xctest_layout(xctest_runner: str) -> _SpecLayout:
     """
     # Device Farm writes the re-signed runner beside its own .xctestrun; both land where the
     # config's testRunner points, so the run needs no config of its own.
-    products = posixpath.join(posixpath.dirname(xctest_runner), "Debug-iphoneos")
+    products = posixpath.join(posixpath.dirname(xctest_runner), products_dir)
     return _SpecLayout(
         package=f'"{_WORK}"',
         stage=(
@@ -210,7 +169,7 @@ def _xctest_layout(xctest_runner: str) -> _SpecLayout:
             f' && rm -rf "{_WORK}" && cp -R "$PKG" "{_WORK}"',
         ),
         runner_setup=(
-            f'ditto "$(dirname "$DEVICEFARM_XCUITESTRUN_FILE")/Debug-iphoneos"'
+            f'ditto "$(dirname "$DEVICEFARM_XCUITESTRUN_FILE")/{products_dir}"'
             f' "{_WORK}"/{shlex.quote(products)}',
             f'cp "$DEVICEFARM_XCUITESTRUN_FILE" "{_WORK}"/{shlex.quote(xctest_runner)}',
         ),
@@ -229,6 +188,7 @@ def render_test_spec(
     pre_test_commands: Sequence[str] = (),
     worker_config: str | None = None,
     xctest_runner: str | None = None,
+    ios_kind: IosKind = "device",
 ) -> str:
     """Render a Device Farm custom-environment test spec that runs the given scenarios.
 
@@ -267,10 +227,13 @@ def render_test_spec(
             the config's `driver.runner.testRunner` names. The spec installs Bajutsu from that
             directory, and puts Device Farm's re-signed runner there before the run (BE-0465). None
             renders the APPIUM_PYTHON spec, which runs from the unpacked package itself.
+        ios_kind: The target's `runsOn.ios.kind`. A `simulator` run names the test host Device Farm
+            runs Simulators on and probes them through `simctl` (BE-0557). Any other iOS run names
+            the `default` test host, so Device Farm picks one for the reserved device's iOS version.
 
     Raises:
         ValueError: If `scenarios` is empty — a spec that runs nothing would silently "pass" — or if
-            `xctest_runner` is given for a platform other than iOS.
+            `xctest_runner` or a `simulator` kind is given for a platform other than iOS.
         TypeError: If `scenarios` or `pre_test_commands` is a bare `str`, which `Sequence[str]`
             matches but would splice one command per character.
     """
@@ -286,13 +249,20 @@ def render_test_spec(
         raise ValueError("cannot render a test spec with no scenario to run")
     if xctest_runner is not None and platform != "ios":
         raise ValueError("an XCTEST_UI runner applies to iOS alone")
+    simulator = ios_kind == "simulator"
+    if simulator and platform != "ios":
+        raise ValueError("a Simulator kind applies to iOS alone")
     run = _PLATFORM_RUN[platform]
     # `target`, `config`, and each scenario path trace back to workflow_dispatch text inputs, so
     # quote every splice: an unescaped space or shell metacharacter would otherwise break argument
     # parsing or inject a command onto the Device Farm host running under the OIDC-minted AWS role.
     # `run.backend` / `run.udid` are fixed, code-controlled tokens (not user input), so they are not
     # quoted — the iOS `udid` intentionally carries the shell reference the host must expand.
-    layout = _xctest_layout(xctest_runner) if xctest_runner is not None else _APPIUM_LAYOUT
+    layout = (
+        _xctest_layout(xctest_runner, "Debug-iphonesimulator" if simulator else "Debug-iphoneos")
+        if xctest_runner is not None
+        else _APPIUM_LAYOUT
+    )
     worker_arg = f" --worker-config {shlex.quote(worker_config)}" if worker_config else ""
     run_cmds = [
         f"{layout.cd}{_BAJUTSU} run"
@@ -302,12 +272,13 @@ def render_test_spec(
     ]
     spec: dict[str, Any] = {
         "version": 0.1,
+        **_ios_test_host(platform, simulator=simulator),
         "phases": {
             "install": {"commands": _python_bootstrap_commands(python_version, layout)},
             "pre_test": {
                 "commands": [
                     # Prove the reserved device is visible before running (the serial-resolution PoC).
-                    run.probe,
+                    _SIMULATOR_PROBE if simulator else run.probe,
                     *layout.runner_setup,
                     # Caller-supplied device-side setup runs after the probe (BE-0432); empty by default.
                     *pre_test_commands,
@@ -333,76 +304,18 @@ def build_package(
     extra_texts: Mapping[str, str] | None = None,
     exclude_arcnames: Collection[str] = (),
 ) -> Path:
-    """Bundle the Bajutsu payload into `out_zip` for upload, one `(source, arcname)` pair per entry.
-
-    A directory source is added recursively under its arcname; the arcname `.` packs the directory
-    *at the zip root* (no prefix). A file source is added at its arcname. Paths under a
-    `_PACKAGE_EXCLUDES` component (VCS/build/cache/scratch noise such as `.git` and `.venv`),
-    symlinks, and the output archive itself are skipped. `extra_texts` maps an arcname to text
-    content written verbatim into the archive — used to synthesize files Device Farm's validation
-    requires but the repo does not carry (a root `requirements.txt`). `exclude_arcnames` lists
-    arcnames to skip during the walk so `extra_texts` can overlay them without creating duplicate
-    zip entries. Returns `out_zip`.
+    """Bundle the Bajutsu payload into `out_zip` for upload (see `bajutsu.common.packaging`).
 
     Raises:
         DeviceFarmError: If any source path does not exist — an incomplete package would fail
             opaquely on the Device Farm host, so fail here instead.
     """
-    out_zip.parent.mkdir(parents=True, exist_ok=True)
-    # `--out` commonly lands inside a packaged source (its default sits in the repo root that
-    # `--package .=.` walks). Skip the archive by resolved path so it never zips itself —
-    # doing so reads back its own growing bytes and balloons the upload without bound.
-    out_resolved = out_zip.resolve()
-    excluded = set(exclude_arcnames)
-    files: dict[str, Path] = {}
-    for source, arcname in entries:
-        if not source.exists():
-            raise DeviceFarmError(f"package source not found: {source}")
-        if source.is_dir():
-            # `.` packs the directory at the zip root (no prefix); any other arcname nests
-            # under it. Device Farm's APPIUM_PYTHON_TEST_PACKAGE validation needs the repo's
-            # tests/ (and pyproject.toml for `pip install`) at the root, hence `--package .=.`.
-            prefix = "" if arcname == "." else f"{arcname}/"
-            for path in source.rglob("*"):
-                rel = path.relative_to(source)
-                # Skip noise dirs, credential files (`.env`, `.aws`), and symlinks — so
-                # `--package .=.` on the checkout root neither bloats the upload nor leaks a
-                # secret to the shared Device Farm host (mirrors `archive_run_dir`).
-                if is_package_excluded(rel.parts):
-                    continue
-                if path.resolve() == out_resolved:
-                    continue
-                if path.is_file() and not path.is_symlink():
-                    files[f"{prefix}{rel.as_posix()}"] = path
-        else:
-            files[arcname] = source
-    texts = dict(extra_texts or {})
-    # A bundle's sha256 is the key a pipeline probes before it uploads (BE-0530), and a run-set's
-    # compat key reads it (BE-0484), so the bytes depend on the content alone: one sorted order, and
-    # no file time, owner mode, or host-specific field.
-    with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=_COMPRESS_LEVEL) as zf:
-        for arc in sorted({*(a for a in files if a not in excluded), *texts}):
-            if arc in texts:
-                zf.writestr(_pinned_info(arc, 0o644), texts[arc])
-                continue
-            path = files[arc]
-            info = _pinned_info(arc, 0o755 if path.stat().st_mode & 0o111 else 0o644)
-            # Known up front, so whether the entry needs a zip64 field never depends on the stream.
-            info.file_size = path.stat().st_size
-            with path.open("rb") as src, zf.open(info, "w") as dst:
-                shutil.copyfileobj(src, dst, _COPY_CHUNK)
-    return out_zip
-
-
-def _pinned_info(arc: str, mode: int) -> zipfile.ZipInfo:
-    """A zip entry whose header carries nothing but *arc* and *mode* (see `build_package`)."""
-    info = zipfile.ZipInfo(arc, date_time=_PINNED_TIME)
-    # Unix, so the mode bits read the same whichever host built the archive.
-    info.create_system = 3
-    info.external_attr = (stat.S_IFREG | mode) << 16
-    info.compress_type = zipfile.ZIP_DEFLATED
-    info.compress_level = _COMPRESS_LEVEL
-    return info
+    try:
+        return packaging.build_package(
+            entries, out_zip, extra_texts=extra_texts, exclude_arcnames=exclude_arcnames
+        )
+    except packaging.MissingPackageSource as e:
+        raise DeviceFarmError(str(e)) from e
 
 
 # ---------------------------------------------------------------------------
@@ -530,22 +443,25 @@ def stop_run(client: DeviceFarmClient, run_arn: str) -> None:
         _logger.warning("could not stop Device Farm run %s", run_arn, exc_info=True)
 
 
-def device_selection_for(platform: Platform, *, max_devices: int = 1) -> dict[str, Any]:
+def device_selection_for(
+    platform: Platform, *, max_devices: int = 1, device_type: DeviceType | None = None
+) -> dict[str, Any]:
     """Build a ``deviceSelectionConfiguration`` that reserves `max_devices` of `platform` per run.
 
     ScheduleRun takes *either* a static ``devicePoolArn`` (which runs on every device in the pool) *or*
     a ``deviceSelectionConfiguration`` whose ``maxDevices`` bounds how many of the matching devices one
     run reserves — the two are mutually exclusive. BE-0336's serve fan-out needs one device per run so
     the Bajutsu-side budget `K` alone governs the device count, so it schedules with this selection
-    (``maxDevices`` defaulting to one) rather than a pool. The only filter in this version is the
-    platform; device-type filters (OS version, model) are deliberately out of scope.
+    (``maxDevices`` defaulting to one) rather than a pool. `device_type` adds a ``DEVICE_TYPE`` filter,
+    so an iOS target reserves a Simulator or a physical device as its kind says (BE-0557); the model
+    and the OS version stay Device Farm's choice.
     """
-    return {
-        "filters": [
-            {"attribute": "PLATFORM", "operator": "EQUALS", "values": [_DF_PLATFORM_ATTR[platform]]}
-        ],
-        "maxDevices": max_devices,
-    }
+    filters = [
+        {"attribute": "PLATFORM", "operator": "EQUALS", "values": [_DF_PLATFORM_ATTR[platform]]}
+    ]
+    if device_type is not None:
+        filters.append({"attribute": "DEVICE_TYPE", "operator": "EQUALS", "values": [device_type]})
+    return {"filters": filters, "maxDevices": max_devices}
 
 
 def submit_and_collect(

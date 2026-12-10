@@ -13,7 +13,7 @@ emitter makes). The only fixed timings emitted are gesture durations.
 
 A construct with no faithful Playwright form emits a `// TODO` line rather than failing, so the
 output is always reviewable; a runtime-only construct the shared walk cannot translate at all
-(`if` / `forEach` / `extract`) fails loudly with a `CodegenError` instead of a silent no-op stub
+(`if` / `forEach` / `while` / `extract`) fails loudly with a `CodegenError` instead of a silent no-op stub
 (BE-0297).
 """
 
@@ -41,6 +41,7 @@ from bajutsu.codegen.common import (
     sleep_comment,
     sleep_ms,
     totp_todo,
+    websocket_todo,
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.drivers import base
@@ -546,6 +547,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     if (todo := parse_json_todo(step)) is not None:
         return [todo]
     if (todo := parallel_todo(step)) is not None:
+        return [todo]
+    if (todo := websocket_todo(step)) is not None:
         return [todo]
     if (todo := totp_todo(step)) is not None:
         return [todo]

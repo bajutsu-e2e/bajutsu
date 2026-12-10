@@ -2,7 +2,7 @@
 name = "bajutsu"
 version = "0.0.0"
 description = "自然言語駆動の E2E テストツール"
-readme = "DESIGN.md"
+readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -33,11 +33,17 @@ ai = ["anthropic>=0.50"]
 # The web backend drives a headless browser via Playwright (BE-0041). Imported lazily, only when
 # a browser is actually started — never on the default path (the import guard locks this). The
 # Chromium binary is a separate `playwright install chromium` (see demos/web), not a pip dep.
-web = ["playwright>=1.49"]
+web = ["playwright>=1.49", "bajutsu[websocket]"]
+# The one place the `websockets` version is pinned. The `websocket` step speaks WebSocket from the
+# runner (BE-0533), which the standard library cannot; the Android WebView source needs it too
+# (below). Imported lazily, on the first step or `web:` block that uses it, and checked before a run
+# starts when a scenario holds a `websocket` step.
+websocket = ["websockets>=13"]
 # The Android WebView source reaches a WebView over the Chrome DevTools Protocol, which runs over
-# WebSocket — absent from the standard library (BE-0482). Imported on the first `web:` block of an
-# Android run, never earlier, so a base install that never drives an Android WebView skips it.
-android = ["websockets>=13"]
+# WebSocket (BE-0482). Imported on the first `web:` block of an Android run, never earlier, so a
+# base install that never drives an Android WebView skips it. The package pin lives in `websocket`,
+# so the two extras can never name different versions.
+android = ["bajutsu[websocket]"]
 visual = ["pillow>=10.0"]
 # Capped below 4: fastmcp 4 (and mcp 2 behind it) is a breaking API move for bajutsu/mcp, so a
 # lock refresh or a grouped Dependabot bump must not take it implicitly.
@@ -55,11 +61,12 @@ worker = []
 # backend extra alone under-installs and fails lazily at assertion time. Deliberately omits the
 # control plane (`server`/`db`/`oauth`), the cloud SDKs (`cloud` — unneeded since BE-0160 made the
 # worker credential-free), and the AI SDK (`ai`, opt-in only for the authoring/investigation paths).
-worker-web = ["bajutsu[web,visual,schema]"]
+worker-web = ["bajutsu[web,visual,schema,websocket]"]
 # The iOS (XCUITest) worker needs no backend pip extra — `xcodebuild` is a system tool — so its
 # closure is just the run-reached `visual` / `schema` extras (idb + its `fb-idb` client retired,
-# BE-0290).
-worker-ios = ["bajutsu[visual,schema]"]
+# BE-0290). Both closures carry `websocket` too: a run on any backend can reach the `websocket` step
+# (BE-0533), and a closure names everything a backend's run reaches (BE-0173).
+worker-ios = ["bajutsu[visual,schema,websocket]"]
 # The hosted control plane (`bajutsu serve` with a bucket). FastAPI and uvicorn moved to the base
 # dependencies (BE-0449), so this extra now adds only boto3 for an `s3://` BAJUTSU_SERVER_STORE. Kept
 # so an existing `pip install 'bajutsu[server]'` still resolves and still installs what it did.
@@ -96,8 +103,8 @@ cloud = ["bajutsu[s3,gcs]"]
 # unit-tested against an in-memory fake).
 aws = ["boto3>=1.34"]
 # The public website + docs portal and the generated API reference (BE-0093, BE-0065): MkDocs +
-# mkdocs-material render the landing page and the bilingual `docs/` tree; mkdocstrings renders the
-# Python surface from its docstrings + typed signatures; mkdocs-static-i18n drives the EN/JA switch.
+# mkdocs-material render the landing page and the `docs/` tree; mkdocstrings renders the
+# Python surface from its docstrings + typed signatures.
 # `make docs` only — a separate, heavier path kept out of the deterministic `make check` gate, like
 # on-device E2E. mkdocstrings reads signatures statically (via griffe), so it never imports the
 # lazy/optional backends. The `imaging` extra (Cairo/Pillow) backs Material's social cards, which are
@@ -106,7 +113,6 @@ aws = ["boto3>=1.34"]
 docs = [
     "mkdocs-material[imaging]>=9.5",
     "mkdocstrings[python]>=0.26",
-    "mkdocs-static-i18n>=1.2",
 ]
 
 [dependency-groups]
@@ -114,13 +120,14 @@ dev = [
     # The optional extras the gate imports and tests — referenced by name so each one's version is
     # declared once, in [project.optional-dependencies], and never duplicated here. The gate runs
     # with all of them installed: ai (the anthropic SDK for the AI paths, BE-0111), bedrock (its
-    # Bedrock variant + boto3), android (websockets for the CDP WebView source, BE-0482),
+    # Bedrock variant + boto3), android (the CDP WebView source, BE-0482), websocket (the `websockets` package both it and the
+    # `websocket` step use, BE-0533),
     # server (boto3), worker (empty since BE-0106),
     # db (psycopg), oauth (Authlib), mcp, visual (Pillow), schema (jsonschema),
     # cloud (boto3 + google-cloud-storage for BE-0110), and githubapp (cryptography for the BE-0224
     # App JWT). Keeping `ai` here means `make check`
     # still imports and tests the AI paths; the AI-free guarantee is scoped to the *base* install.
-    "bajutsu[ai,android,bedrock,server,worker,db,oauth,mcp,visual,schema,cloud,githubapp]",
+    "bajutsu[ai,android,websocket,bedrock,server,worker,db,oauth,mcp,visual,schema,cloud,githubapp]",
     # Test/lint tooling — not part of any runtime extra, so declared directly here.
     "httpx>=0.27",  # FastAPI TestClient + real-uvicorn checks
     "import-linter>=2.0",  # BE-0112: static core/contract/periphery layer-boundary contract
@@ -276,9 +283,13 @@ convention = "google"
 # Deselecting by marker (not just importorskip) means each stays out even when its extra happens to
 # be installed locally — so the gate is hermetic regardless of the venv's state, even when an
 # `ANTHROPIC_API_KEY` happens to be set.
+#
+# The work-stealing scheduler is chosen in tests/conftest.py (`pytest_xdist_make_scheduler`), not
+# by a `--dist` flag here: `-n0` overrides `-n auto` but not `--dist`, so a flag in `addopts` would
+# leak into every serial `-n0` lane.
 addopts = "-n auto -m 'not web and not ondevice and not live and not postgres and not mcp_wire and not roadmap_dates'"
 markers = [
-    "web: browser-driven test requiring the Playwright web extra + a Chromium binary (web CI only)",
+    "web: browser-driven test requiring the Playwright web extra + a browser binary: Chromium, plus WebKit for the full-page capture fixture (web CI only)",
     "ondevice: iOS Simulator test requiring a booted device + the showcase app (E2E workflow only)",
     "live: real-model smoke test firing a billable network model call (opt-in only, `-m live`)",
     "postgres: DB test run against a real Postgres service container (serve-db.yml lane only)",
@@ -348,7 +359,7 @@ ignore_missing_imports = true
 # (part of `make check`) fails when a deterministic-core module imports the periphery, keeping the
 # verdict/evidence path free of the serve, AI and codegen stacks. Static analysis on the import
 # graph — no model, nothing on the run/CI verdict path (prime directives #1 and #3 as a contract).
-# The three layers, and where a new module belongs, are documented in docs/architecture.md.
+# The three layers, and where a new module belongs, are documented in docs/internals/architecture.md.
 [tool.importlinter]
 root_package = "bajutsu"
 # Needed so a `forbidden` contract can name external packages (BE-0129 forbids the db/oauth extras
@@ -474,4 +485,19 @@ protected_modules = [
 ]
 allowed_importers = [
     "bajutsu.common.evidence.sink",
+]
+
+# A bundle's sha256 is the key a pipeline probes before it uploads (BE-0530), so the packager that
+# decides it, and the bundle code built on it, never follow one provider's module. Serve's dispatch
+# stays out: it reaches Device Farm through its job routing, not through the packager.
+[[tool.importlinter.contracts]]
+name = "Bundle packaging stays provider-neutral"
+type = "forbidden"
+source_modules = [
+    "bajutsu.common.packaging",
+    "bajutsu.common.project_bundle",
+    "bajutsu.cli.commands.bundle",
+]
+forbidden_modules = [
+    "bajutsu.common.cloud",
 ]

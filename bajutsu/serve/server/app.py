@@ -87,6 +87,7 @@ _STREAM_DONE: Any = object()
 # Route-path constants reused as FastAPI decorators below. The open-endpoint list itself lives in
 # `gate.is_open`, shared with the stdlib backend (BE-0253).
 _LOGIN_PATH = "/api/login"
+_LOGOUT_PATH = "/api/logout"
 _OAUTH_LOGIN = "/api/oauth/login"
 _OAUTH_CALLBACK = "/api/oauth/callback"
 
@@ -516,8 +517,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     @app.get("/", response_class=HTMLResponse)
     @app.get("/index.html", response_class=HTMLResponse)
     async def index() -> HTMLResponse:
-        # Lockstep with the stdlib handler: forward the drop-in themes dir + default (BE-0191).
-        return HTMLResponse(_index_html(state.themes_dir, state.default_theme))
+        return HTMLResponse(_index_html())
 
     @app.get("/serve.{name}.mjs")
     async def frontend_module(name: str) -> Response:
@@ -606,6 +606,17 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         resp = JSONResponse(payload, status_code=status)
         if sid is not None:
             resp.set_cookie(_SESSION_COOKIE, sid, httponly=True, samesite="strict", path="/")
+        return resp
+
+    @app.post(_LOGOUT_PATH)
+    async def logout(request: Request) -> Response:
+        # Mirror of the stdlib handler's `_post_logout` (BE-0571).
+        payload, status = ops.logout(
+            state, request.cookies.get(_SESSION_COOKIE), actor=_actor(request)
+        )
+        resp = JSONResponse(payload, status_code=status)
+        if status == 200:
+            resp.delete_cookie(_SESSION_COOKIE, path="/", httponly=True, samesite="strict")
         return resp
 
     @app.post(gate.OIDC_EXCHANGE_PATH)

@@ -12,6 +12,7 @@ import math
 import re
 import subprocess
 import threading
+import time as real_time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ import bajutsu.common.drivers.adb as adb_driver_mod
 import bajutsu.common.drivers.adb.adb_driver as adb_driver_impl
 from bajutsu.common import stall_diagnostics
 from bajutsu.common.backend_cli import adb
-from bajutsu.common.drivers import base
+from bajutsu.common.drivers import base, coordinate_tree
 from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.drivers.adb import (
     AdbActUncertain,
@@ -2006,6 +2007,25 @@ class _Clock:
 
     def sleep(self, seconds: float) -> None:
         self.t += seconds
+
+    def __getattr__(self, name: str) -> Any:
+        # Everything but the two members above (`time()` / `perf_counter()` for trace records)
+        # stays the real clock.
+        return getattr(real_time, name)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every settle, catch-up, and not-found wait in this file on a fake clock.
+
+    The driver bounds those waits by wall clock (`_SETTLE_DEADLINE_S`, `_READ_LAG_S`,
+    `_RESOLVE_TIMEOUT_S`), so a test whose scripted tree never settles would otherwise sleep the
+    whole budget for real. The loops still run to the same deadline; only the sleeping is
+    skipped. A test that reads the clock installs its own `_Clock` over this one.
+    """
+    clock = _Clock()
+    monkeypatch.setattr(adb_driver_impl, "time", clock)
+    monkeypatch.setattr(coordinate_tree, "time", clock)
 
 
 def test_settle_polls_until_frames_stabilize() -> None:

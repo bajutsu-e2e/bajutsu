@@ -38,13 +38,31 @@ class HookComponent(_Model):
     command's `cmd`, the values of its `env`, and the steps.
     """
 
-    params: list[str] = Field(default_factory=list)
-    before_run: list[HookCommand] = Field(default_factory=list, alias="beforeRun")
-    after_run: list[HookCommand] = Field(default_factory=list, alias="afterRun")
-    before_scenario: list[HookCommand] = Field(default_factory=list, alias="beforeScenario")
-    after_scenario: list[HookCommand] = Field(default_factory=list, alias="afterScenario")
-    setup: list[Step] = Field(default_factory=list)
-    cleanup: list[CleanupRule] = Field(default_factory=list)
+    params: list[str] = Field(
+        default_factory=list, description="Names a caller must supply through `with`."
+    )
+    before_run: list[HookCommand] = Field(
+        default_factory=list, alias="beforeRun", description="Commands added to `beforeRun`."
+    )
+    after_run: list[HookCommand] = Field(
+        default_factory=list, alias="afterRun", description="Commands added to `afterRun`."
+    )
+    before_scenario: list[HookCommand] = Field(
+        default_factory=list,
+        alias="beforeScenario",
+        description="Commands added to `beforeScenario`.",
+    )
+    after_scenario: list[HookCommand] = Field(
+        default_factory=list,
+        alias="afterScenario",
+        description="Commands added to `afterScenario`.",
+    )
+    setup: list[Step] = Field(
+        default_factory=list, description="Steps added to the scenario's `setup`."
+    )
+    cleanup: list[CleanupRule] = Field(
+        default_factory=list, description="Rules added to the scenario's `cleanup`."
+    )
 
     @property
     def command_lists(self) -> dict[str, list[HookCommand]]:
@@ -95,16 +113,28 @@ class HookComponent(_Model):
 class HookUse(_Model):
     """One entry of a `hooks.use` list: which component to apply, and how."""
 
-    # The component file, resolved from the file that holds this entry.
-    hook: str
-    with_: dict[str, str] = Field(default_factory=dict, alias="with")
+    hook: str = Field(
+        description="Component file to apply, resolved from the file that holds the entry."
+    )
+    with_: dict[str, str] = Field(
+        default_factory=dict,
+        alias="with",
+        description="Values for the component's params, keyed by param name.",
+    )
     # Tells two applications of one component apart: outside the component its names read as
     # `<as>.<name>`. With `hook`, it is also what identifies an application when the `use` lists of
     # `defaults`, templates, and the target join.
-    as_: str | None = Field(default=None, alias="as")
+    as_: str | None = Field(
+        default=None,
+        alias="as",
+        description="Alias that tells two applications of one component apart, read as `<as>.<name>`.",
+    )
     # Runs every command and step the component adds only where the condition holds; a command
     # entry's own `when` must hold as well.
-    when: HookWhen | None = None
+    when: HookWhen | None = Field(
+        default=None,
+        description="Applies every command and step the component adds only where the condition holds.",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> Self:

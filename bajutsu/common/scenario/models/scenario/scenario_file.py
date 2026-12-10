@@ -29,13 +29,22 @@ class ScenarioFile(_Model):
     # Named `schema` on disk (aliased to avoid shadowing BaseModel.schema). A file omitting it is
     # implicitly version 1; the version gate in load_scenario_file runs before this field validates
     # (BE-0119).
-    schema_version: int = Field(default=SCHEMA_VERSION, alias="schema")
-    description: str | None = None
+    schema_version: int = Field(
+        default=SCHEMA_VERSION,
+        alias="schema",
+        description="Scenario file schema version, written as `schema`; a file that omits it is version 1.",
+    )
+    description: str | None = Field(
+        default=None, description="Note on what the file as a whole covers."
+    )
     # File-scoped components (BE-0422): a `use: { component: <bare name> }` in this file resolves
     # here instead of opening a second file. The map never merges across a suite, so a name declared
     # here is invisible to every other file; cross-file reuse stays BE-0030's path-ref job.
-    components: dict[str, Component] = Field(default_factory=dict)
-    scenarios: list[Scenario]
+    components: dict[str, Component] = Field(
+        default_factory=dict,
+        description="File-scoped components, referenced from this file by bare name in `use: { component: <name> }`.",
+    )
+    scenarios: list[Scenario] = Field(description="The scenarios the file defines.")
 
     @field_validator("components")
     @classmethod

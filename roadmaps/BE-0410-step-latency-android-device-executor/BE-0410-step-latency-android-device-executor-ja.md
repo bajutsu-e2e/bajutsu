@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0410") |
 | トピック | Platform support |
-| 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)、[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md) |
+| 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)、[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -49,7 +49,7 @@
 3. **タップとパンを `UiAutomation.injectInputEvent` で注入する。** 公開の確認には、注入が生じさせるイベント種別を使います。固定の待ちや後続の読み取りは使いません。
 4. **スクリーンショットを `UiAutomation.takeScreenshot()` で取得する。** ステップの結果と一緒に返します。独立した `adb exec-out screencap` の subprocess 呼び出しは使いません。
 
-セレクタの解決は、ホスト側の `resolve_unique` ロジック（[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py)）を Kotlin に移植します。移植には、Android 固有の derived-label フォールバック（[`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb.py)）を含めます。BE-0408 が定めるセレクタ意味論の共有契約に沿った移植です。driver conformance suite（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が、iOS 実行機の移植と同じ方法で、この移植を検証します。
+セレクタの解決は、ホスト側の `resolve_unique` ロジック（[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)）を Kotlin に移植します。移植には、Android 固有の derived-label フォールバック（[`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb)）を含めます。BE-0408 が定めるセレクタ意味論の共有契約に沿った移植です。driver conformance suite（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が、iOS 実行機の移植と同じ方法で、この移植を検証します。
 
 ## 検討した代替案
 
@@ -73,6 +73,7 @@
   で検証する。
 - [ ] XML の木読み取りを、主たる読み取り経路としての `AccessibilityNodeInfo` の
   直接走査に置き換える。
+  - [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md) が、オプトインの `read=traverse` の裏に走査を作り、計測した。走査はノイズを超える読み取り時間の短縮を示さず、デフォルトはプラットフォームのダンプのままになった。走査を主たる読み取りにする作業は、この単位に残る
 - [ ] `wait` と `settled` を、2 回のダンプ比較ではなくアクセシビリティイベント
   ストリームから評価する。
 - [ ] タップとパンを `UiAutomation.injectInputEvent` で注入し、イベント種別で
@@ -90,6 +91,6 @@
 [BE-0114 — backend 非依存の挙動を検査する driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
 [BE-0210 — Android 実機アクチュエーションの忠実度](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)、
 [BE-0234 — adb のシナリオ実行を高速化する](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)、
-[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py)、
-[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb.py)、
+[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)、
+[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb)、
 [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)

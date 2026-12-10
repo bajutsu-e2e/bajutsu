@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from bajutsu.common.backend_cli import adb
 from bajutsu.common.backend_cli.adb_resident import ResidentChannel
 from bajutsu.common.config import AndroidConfig, Effective, ResolvedPreconditions
 from bajutsu.common.drivers.adb import ActOutcome, AdbDriver, HierarchyRead
+from bajutsu.common.evidence.intervals import _functions as intervals_functions
 from bajutsu.common.platform_lifecycle import AndroidEnvironment, ProvisionProfile, environment_for
 from bajutsu.common.platform_lifecycle.readiness import await_boot
 from bajutsu.common.scenario import Redact
@@ -267,7 +269,7 @@ def test_deeplink_cmd_is_scoped_to_the_package() -> None:
 
 def test_parse_devices_keeps_only_ready_devices() -> None:
     out = "List of devices attached\nemulator-5554\tdevice\nemulator-5556\toffline\n"
-    assert adb._parse_devices(out) == ["emulator-5554"]
+    assert adb.parse_devices(out) == ["emulator-5554"]
 
 
 def test_resolve_serial_picks_first_ready_device() -> None:
@@ -314,6 +316,7 @@ def _eff(
     app_path: str | None = None,
     grant_permissions: list[str] | None = None,
     device_kind: str = "device",
+    resident_apk_dir: str | None = None,
 ) -> Effective:
     # The Android platform sub-config (BE-0126) carries package / app_path / grant_permissions.
     return Effective(
@@ -324,13 +327,13 @@ def _eff(
             grant_permissions=grant_permissions or [],
             # Most tests drive a bare serial, which reads as a physical device (BE-0518).
             device_kind=device_kind,
+            resident_apk_dir=resident_apk_dir,
         ),
         backend=["android"],
         locale="en_US",
         launch_env={"SHOWCASE_UITEST": "1"},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )
@@ -376,7 +379,11 @@ def test_android_environment_start_runs_the_adb_sequence() -> None:
     assert any("action.VIEW -d showcasecompose://permissions" in j for j in joined)
 
 
-def test_android_environment_starts_screenrecord_before_launching_the_app(tmp_path: Path) -> None:
+def test_android_environment_starts_screenrecord_before_launching_the_app(
+    tmp_path: Path, virtual_time: Callable[..., object]
+) -> None:
+    # Nothing here ever grows the recording, so the growth check would wait its whole five seconds.
+    virtual_time(intervals_functions)
     # The video must begin before `am start` so the app's cold start is recorded; the running
     # screenrecord is exposed for the sink to adopt rather than started on demand after launch.
     events: list[str] = []
@@ -423,7 +430,11 @@ def test_android_environment_starts_screenrecord_before_launching_the_app(tmp_pa
     assert started[0].true_start is not None
 
 
-def test_android_environment_stops_the_prestarted_video_when_launch_fails(tmp_path: Path) -> None:
+def test_android_environment_stops_the_prestarted_video_when_launch_fails(
+    tmp_path: Path, virtual_time: Callable[..., object]
+) -> None:
+    # Nothing here ever grows the recording, so the growth check would wait its whole five seconds.
+    virtual_time(intervals_functions)
     # A launch failure after the recording started must finalize it, not leak the local `adb shell`
     # client and the device-side `screenrecord` (which would otherwise run to its ~180s cap).
     stopped: list[int] = []
@@ -462,6 +473,54 @@ def test_android_environment_stops_the_prestarted_video_when_launch_fails(tmp_pa
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
     with pytest.raises(adb.DeviceError):
         env.start(_eff(device_kind="emulator"), ResolvedPreconditions(), record_video_dir=tmp_path)
+
+    assert stopped  # the screenrecord was stopped, not left running
+    assert env.prestarted_intervals() == []
+
+
+def test_android_environment_stops_the_prestarted_video_when_the_runner_is_refused(
+    tmp_path: Path, virtual_time: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Nothing here ever grows the recording, so the growth check would wait its whole five seconds.
+    virtual_time(intervals_functions)
+    # BE-0563: a named `apkDir` with no APKs fails the lease after the recording started, so the
+    # recording has to be finalized here too.
+    monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
+    stopped: list[int] = []
+    spawned = False
+
+    def run(args: list[str]) -> str:
+        if "sys.boot_completed" in args:
+            return "1\n"
+        if "resolve-activity" in args:
+            return "com.bajutsu.showcase.android.compose/.MainActivity\n"
+        if "pgrep" in " ".join(args):
+            # Confirms on the first poll (a new pid, absent from the pre-spawn baseline) so this
+            # test's failing launch is reached without burning the real confirm-started timeout,
+            # then reports the process gone once stop() has signalled it, so the pull's
+            # `_await_screenrecord_stopped` doesn't burn `_VIDEO_FINALIZE_TIMEOUT` (120s) instead.
+            return "1234\n" if spawned and not stopped else ""
+        return ""
+
+    class _Proc:
+        def stop(self, sig: int, timeout: float) -> None:
+            stopped.append(sig)
+
+        def await_stderr(self, needle: str, timeout: float) -> float | None:
+            return None
+
+        def await_stdout(self, timeout: float) -> float | None:
+            return None
+
+    def spawn(argv: list[str], out: object) -> _Proc:
+        nonlocal spawned
+        spawned = True
+        return _Proc()
+
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
+    eff = _eff(device_kind="emulator", resident_apk_dir=str(tmp_path / "absent"))
+    with pytest.raises(adb.DeviceError, match=r"server-debug\.apk not found"):
+        env.start(eff, ResolvedPreconditions(), record_video_dir=tmp_path)
 
     assert stopped  # the screenrecord was stopped, not left running
     assert env.prestarted_intervals() == []
@@ -1009,6 +1068,7 @@ def test_await_boot_gives_up_at_the_deadline_rather_than_spinning(
     assert all("getprop sys.boot_completed" in " ".join(argv) for argv in polls)
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_relauncher_invalidates_the_driver_settled_cache() -> None:
     # relaunch() replaces the screen via force_stop + launch on adb.Env directly, never through the
     # driver's own actuators — the one door AdbDriver._settled_key needs closed that `_act` cannot
@@ -1024,6 +1084,7 @@ def test_relauncher_invalidates_the_driver_settled_cache() -> None:
     assert driver._settled_key is None
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_crawl_reset_invalidates_the_driver_settled_cache() -> None:
     # Same gap as relauncher above, on the crawl entry point.
     env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run([]))
@@ -1043,3 +1104,47 @@ def test_webview_source_is_a_cdp_source_for_the_package_with_no_port() -> None:
     assert isinstance(source, CdpDomSource)
     assert device_port is None
     release()  # nothing was opened, so nothing to close
+
+
+# --- driver.runner.apkDir (BE-0563) ---
+
+
+def _apk_dir(tmp_path: Path, *names: str) -> str:
+    for name in names:
+        (tmp_path / name).write_bytes(b"apk")
+    return str(tmp_path)
+
+
+_APK_PAIR = ("server-debug.apk", "server-debug-androidTest.apk")
+
+
+def test_a_named_apk_dir_is_installed_even_with_nothing_built(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
+    monkeypatch.setattr(
+        "bajutsu.common.backend_cli.adb_resident.server_apks_built", lambda *a: False
+    )
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    server = env._make_resident(apk_dir=_apk_dir(tmp_path, *_APK_PAIR))
+    assert server._server_apk == tmp_path / "server-debug.apk"  # type: ignore[union-attr]
+    assert server._test_apk == tmp_path / "server-debug-androidTest.apk"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(("present", "missing"), [_APK_PAIR, _APK_PAIR[::-1]])
+def test_a_named_apk_dir_missing_a_file_stops_the_run_naming_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, present: str, missing: str
+) -> None:
+    # No `uiautomator dump` fallback: the user asked for this runner by name.
+    monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    with pytest.raises(adb.DeviceError, match=missing):
+        env._begin_resident(apk_dir=_apk_dir(tmp_path, present))
+
+
+def test_the_opt_out_wins_over_a_named_apk_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "0")
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    assert env._make_resident(apk_dir=str(tmp_path / "absent")) is None

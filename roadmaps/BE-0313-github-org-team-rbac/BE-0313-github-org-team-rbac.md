@@ -86,7 +86,7 @@ projects (`ProjectRecord.org_id`, one-to-many).
 A project carries no RBAC of its own today. Every request resolves a role from the Bajutsu org of the
 actor alone. Only one project is active per Bajutsu org at a time. Switching which project is active
 is gated at admin (`activate_project`,
-[`bajutsu/serve/operations/projects.py`](../../bajutsu/serve/operations/projects.py)).
+`bajutsu/serve/operations/projects.py`).
 
 This item attaches `editorTeam` (below) to the Bajutsu org, not to the project. A deployment where
 every project under one Bajutsu org shares the same set of maintainers fits this directly.
@@ -167,7 +167,7 @@ only *which* org to persist for an already-accepted login, and never whether to 
 
 Sign-in itself now depends on a live call to GitHub's `/user/orgs` for any login that is not an
 explicit `members` entry (`_fetch_orgs`,
-[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)). That dependency does not
+[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)). That dependency does not
 exist today, because `BAJUTSU_OAUTH_ALLOWED_USERS` alone decides sign-in and needs no GitHub API call
 to succeed.
 
@@ -211,7 +211,7 @@ check flat by construction. It matches the decision to leave nested-Team resolut
 cut of this item.
 
 The lookup follows the same `Link`-header pagination that `_fetch_orgs` already uses for org
-membership ([`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)). A login whose
+membership ([`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)). A login whose
 target Team sits on a later page of a large Team list still resolves correctly.
 
 An unsuccessful call — a non-200 response, a network failure, or an unparseable body — is treated the same as a genuine non-match. The login resolves to viewer and does not fail sign-in.
@@ -275,7 +275,7 @@ from.
 Three independent things currently answer to `BAJUTSU_SERVE_TOKEN`, not two:
 
 - A worker authenticates to the five `/api/worker/*` routes (`lease`, `heartbeat`, `result`,
-  `artifact-urls`, `scenario-url`; [`bajutsu/serve/routes.py`](../../bajutsu/serve/routes.py)) with
+  `artifact-urls`, `scenario-url`; [`bajutsu/serve/routes.py`](../../bajutsu/serve/routes)) with
   the token as a bearer token. The worker use is unrelated to any human, and this item leaves it
   unaffected either way.
 - A human browser can exchange the token for a session cookie through `POST /api/login` (`login()` in
@@ -408,7 +408,7 @@ it with less than it started with.
   the self-hosted deployment shape whose OAuth-less path this item leaves unchanged.
 - [BE-0051 — Serve hardening for hosting](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) —
   the shared token this item narrows to worker traffic once OAuth is configured.
-- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py) — the GitHub OAuth client
+- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth) — the GitHub OAuth client
   (`Identity`, org-membership fetch) this item extends to also fetch Team membership.
 - [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py) — the RBAC role resolution and admin-gated
   `GET` exceptions this item changes the role source for.

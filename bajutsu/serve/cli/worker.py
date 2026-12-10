@@ -31,6 +31,7 @@ import typer
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.backends import PLATFORMS
+from bajutsu.common.capability.settings_support import Route
 from bajutsu.common.capability.worker_capability import (
     APPIUM,
     BATCH_PROVIDER_PLATFORMS,
@@ -39,6 +40,7 @@ from bajutsu.common.capability.worker_capability import (
     LEASED,
     LOCAL,
     RESERVED_ROUTING_REASON,
+    RUNNER_RESOLVE_TOKEN,
     WorkerCapability,
 )
 from bajutsu.common.cloud.devicefarm import RunInterrupted
@@ -243,7 +245,11 @@ def _advertised_capabilities(
     """
     from bajutsu.common.backends import current_host_os
     from bajutsu.common.capability.capability_preflight import filter_actuators
-    from bajutsu.common.capability.route_tokens import advertised_route_tokens, worker_routes
+    from bajutsu.common.capability.route_tokens import (
+        advertised_route_tokens,
+        environment_route_token,
+        worker_routes,
+    )
     from bajutsu.common.capability.worker_capability import load_worker_capability
     from bajutsu.common.deprecations import warn_worker_capabilities
 
@@ -286,15 +292,22 @@ def _advertised_capabilities(
                 "it takes no --platform; the phone belongs to the provider's host",
                 param_hint="--platform",
             )
-        # Its provider's platforms, on physical devices alone, take a `run-set` job (BE-0484). No
-        # family token: the provider selects devices by platform alone.
+        # Its provider's platforms take a `run-set` job (BE-0484), on the device kinds its worker.yaml
+        # opts into (BE-0557). No family token: the provider selects devices by platform alone.
         return sorted(
             {
                 environment_capability(cap.environment),
                 RUN_INTENT_CAPABILITY,
                 host_token,
-                kind_capability("device"),
+                *map(kind_capability, cap.device_kinds),
                 *map(platform_capability, BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())),
+                # The route of each kind of device it reserves, which a fan-out job names (BE-0518).
+                *map(
+                    environment_route_token,
+                    _provider_routes(
+                        BATCH_PROVIDER_PLATFORMS.get(cap.environment, ()), cap.device_kinds
+                    ),
+                ),
                 *parse_capabilities(override),
             }
         )
@@ -323,7 +336,11 @@ def _advertised_capabilities(
             run=simctl.real_run if "ios" in platforms else None,
             # One token set per route the kept drivers drive (BE-0467), the real-device route too
             # when worker.yaml says this Mac drives attached iPhones.
-            routes=worker_routes(drivable, real_devices=cap.real_devices),
+            routes=worker_routes(
+                drivable,
+                real_devices=cap.real_devices,
+                android_kinds=cap.android_kinds,
+            ),
         )
         | {host_token, RUN_INTENT_CAPABILITY}
         # The platforms it runs whose app this machine also builds, so a forced build routes here.
@@ -397,6 +414,97 @@ def _device_reader(
     return _DeviceTokens()
 
 
+def _device_gated_tokens(routes: Iterable[Route]) -> set[str]:
+    """Every token of *routes*, the routes a worker reaches only while a device is connected."""
+    from bajutsu.common.capability.route_tokens import route_tokens
+
+    return {t for route in routes for t in route_tokens(route)}
+
+
+_ANDROID_ROUTES: dict[str, Route] = {"emulator": "android-emulator", "device": "android-device"}
+
+
+def _provider_routes(platforms: Iterable[str], kinds: Iterable[str]) -> list[Route]:
+    """The routes a device cloud's worker drives: Android devices are physical, iOS follows *kinds*."""
+    routes: list[Route] = []
+    if "android" in platforms:
+        routes.append("android-device")
+    if "ios" in platforms:
+        routes += [r for k, r in _IOS_PROVIDER_ROUTES.items() if k in kinds]
+    return routes
+
+
+_IOS_PROVIDER_ROUTES: dict[str, Route] = {"device": "ios-device", "simulator": "ios-simulator"}
+
+
+def _gated_routes(
+    devices: Callable[[], set[str]] | None, cap: WorkerCapability, host: str
+) -> list[Route]:
+    """The routes `_route_reader` gates on a connected device; the one place that decides.
+
+    The real-device route rides on the `devicectl` read, so it is gated only when *devices*
+    exists. A device cloud, an `appium` grid and a leased worker keep their file-stated routes.
+    """
+    if not cap.is_local or cap.environment == LEASED:
+        return []
+    drivable = _drivable(cap, host)
+    routes: list[Route] = []
+    if devices is not None and cap.real_devices is not False and "xcuitest" in drivable:
+        routes.append("ios-device")
+    if "adb" in drivable:
+        allowed = ("emulator", "device") if cap.android_kinds is None else cap.android_kinds
+        routes += [_ANDROID_ROUTES[k] for k in allowed]
+    return routes
+
+
+def _route_reader(
+    devices: Callable[[], set[str]] | None, worker_capability: WorkerCapability, host: str
+) -> Callable[[], set[str]] | None:
+    """What reads this worker's device tokens and device-gated routes before each lease (BE-0518).
+
+    The real-device route follows the same `devicectl` read as the `device:` tokens: it is
+    advertised while that read finds an iPhone or iPad. An Android route is advertised while adb
+    lists a device of that kind and `androidKinds` allows it. A device cloud, an `appium` grid and
+    a leased worker keep their routes as the file states them, so they get *devices* back as is.
+    """
+    from bajutsu.common.capability.route_tokens import route_tokens
+    from bajutsu.common.devices.facts import DeviceReadError, android_device_kinds
+
+    gated = _gated_routes(devices, worker_capability, host)
+    if not gated:
+        return devices
+    ios = "ios-device" in gated
+    android_routes = [r for r in gated if r != "ios-device"]
+    android: _DeviceTokens | None = None
+    if android_routes:
+
+        def read_android(*, on_error: Callable[[str], None]) -> set[str]:
+            try:
+                found = android_device_kinds()
+            except DeviceReadError as e:
+                on_error(str(e))
+                return set()
+            tokens: set[str] = set()
+            for kind, route in _ANDROID_ROUTES.items():
+                if route in android_routes and kind in found:
+                    tokens |= route_tokens(route)
+            return tokens
+
+        android = _DeviceTokens(read_android, label="Android device")
+
+    def read() -> set[str]:
+        tokens = set(devices()) if devices is not None else set()
+        if ios and kind_capability("device") in tokens:
+            # A local worker that drives a real iPhone resolves the XCUITest runner itself, which a
+            # job whose target pins none relies on (BE-0518).
+            tokens |= route_tokens("ios-device") | {RUNNER_RESOLVE_TOKEN}
+        if android is not None:
+            tokens |= android()
+        return tokens
+
+    return read
+
+
 class _DeviceRead(Protocol):
     """A real-device token reader that reports a failed read through *on_error*."""
 
@@ -423,8 +531,10 @@ class _DeviceTokens:
         *,
         interval: float = _DEVICE_REREAD_S,
         clock: Callable[[], float] = time.monotonic,
+        label: str = "real device",
     ) -> None:
         self._read = read or devicectl_capabilities
+        self._label = label
         self._interval = interval
         self._clock = clock
         self._last: tuple[frozenset[str], str | None] | None = None
@@ -441,9 +551,11 @@ class _DeviceTokens:
         state = (frozenset(tokens), errors[0] if errors else None)
         if state != self._last:
             if state[1] is not None:
-                _logger.warning("real-device read failed: %s; advertising no real device", state[1])
+                _logger.warning(
+                    "%s read failed: %s; advertising no %s", self._label, state[1], self._label
+                )
             elif self._last is not None:
-                _logger.info("real devices now: %s", ", ".join(sorted(tokens)) or "(none)")
+                _logger.info("%ss now: %s", self._label, ", ".join(sorted(tokens)) or "(none)")
         self._last = state
         return tokens
 
@@ -600,7 +712,13 @@ def worker(
     caps = sorted({*caps, *_command_policy_tokens_or_exit(capability)})
     if machine := _machine_token(machine_id, server_state_dir, capability):
         caps = sorted({*caps, machine})
-    devices = _device_reader(caps, capability)
+    from bajutsu.common.backends import current_host_os
+
+    base = _device_reader(caps, capability)
+    host = current_host_os()
+    devices = _route_reader(base, capability, host)
+    # The reader adds these routes back while a device of their kind answers (BE-0518).
+    caps = sorted(set(caps) - _device_gated_tokens(_gated_routes(base, capability, host)))
     # After the flags are checked, so a typo'd flag is reported before any AWS client is built.
     _register_environment_or_exit(capability.environment)
 
@@ -1409,7 +1527,11 @@ def _route_tokens_now(worker_file: Path | None) -> set[str] | None:
     if not cap.is_local:
         return None
     return advertised_route_tokens(
-        worker_routes(_drivable(cap, current_host_os()), real_devices=cap.real_devices)
+        worker_routes(
+            _drivable(cap, current_host_os()),
+            real_devices=cap.real_devices,
+            android_kinds=cap.android_kinds,
+        )
     )
 
 

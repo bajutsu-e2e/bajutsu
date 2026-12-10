@@ -11,6 +11,7 @@
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
 | 実装 PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730)（単位 1〜3）、[#2737](https://github.com/bajutsu-e2e/bajutsu/pull/2737)（単位 4〜7） |
 | トピック | オーサリング体験 |
+| 関連 | [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -122,4 +123,4 @@ Web UI は、全部品を全状態で並べた参照ページを配信します�
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout-ja.md)：部品が適合すべきタイル分割。
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)：カタログが維持するレスポンシブレイアウト。
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md)：共有トークンが対象に含めるべき、`report.html` の最近の変更。
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md)：Web インタフェースの現在のタブ。
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md)：Web インタフェースの現在のタブ。

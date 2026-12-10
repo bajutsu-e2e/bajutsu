@@ -88,7 +88,7 @@ The work breaks down into six independent pieces:
 
    Three skills split differently. `document-writing`, `english-document-writing`, and
    `japanese-document-writing` are norm sets, not step sequences, and
-   [`CLAUDE.md`](../../CLAUDE.md) mandates applying them in full. Each thus keeps its complete norm
+   [`CLAUDE.md`](../../AGENTS.md) mandates applying them in full. Each thus keeps its complete norm
    set in `SKILL.md`. Where a norm set exceeds the budget, its `SKILL.md` opens by telling the host
    to load every `references/` file before drafting.
 
@@ -146,10 +146,10 @@ The work breaks down into six independent pieces:
    so `apm install` reads the pre-merge tree. `make lint-skills` fails the gate until a
    `make skills` after the resolution refreshes the lockfile, exactly as `uv lock --check` backs
    the `uv.lock` driver.
-6. **Documentation.** The *Agent skill layout* section of [`CLAUDE.md`](../../CLAUDE.md) is
+6. **Documentation.** The *Agent skill layout* section of [`CLAUDE.md`](../../AGENTS.md) is
    rewritten around the single source. These files move their skill links to the new paths:
    - [`AGENTS.md`](../../AGENTS.md);
-   - [`docs/ai-development.md`](../../docs/ai-development.md) and its Japanese mirror;
+   - [`docs/ai-development.md`](../../docs/contributing/README.md) and its Japanese mirror;
    - `docs/contributor-workflow-tutorial.md` and its Japanese mirror;
    - [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md).
 

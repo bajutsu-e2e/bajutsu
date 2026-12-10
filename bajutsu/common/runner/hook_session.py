@@ -31,8 +31,10 @@ from bajutsu.common.runner.hook_commands import (
     component_of,
     duplicate_hook_name,
     raw_root,
+    record_scratch,
     run_phase,
 )
+from bajutsu.common.runner.hook_scratch import ScratchArea, remove_scratch
 from bajutsu.common.runner.sandbox import (
     SandboxError,
     SandboxRuntime,
@@ -98,6 +100,9 @@ class HookSession:
     # fixed when the session starts, so `afterRun` decides from what `beforeRun` saw.
     conditions: ConditionContext = field(default_factory=lambda: ConditionContext({}, {}))
 
+    # The run's scratch directories (BE-0529), from before `beforeRun` to after `afterRun`.
+    scratch: ScratchArea | None = None
+
     def context(self, target: str, **extra: object) -> HookContext:
         """The context a command of *target* receives, with any scenario-level facts added.
 
@@ -108,6 +113,7 @@ class HookSession:
             "scenario_tags": self.tags.get(target, ()),
             "judged_targets": self.conditions.judged([target]),
             "process_env": self.conditions.env or {},
+            "scratch_dir": self.scratch.run_dir if self.scratch is not None else None,
         }
         return HookContext(
             run_id=self.run_id,
@@ -124,6 +130,8 @@ class HookSession:
         """
         for target, runtime in self.sandboxes.items():
             try:
+                if self.scratch is not None:
+                    grant_container_access(self.scratch.root, root=self.scratch.root)
                 grant_container_access(runtime.raw_dir, root=runtime.raw_dir)
                 runtime.start()
             except SandboxError as e:
@@ -175,6 +183,8 @@ class HookSession:
             _logger.warning("afterRun: copying the hook logs into the run directory failed (%s)", e)
         finally:
             self.runner.cleanup()
+            if self.scratch is not None:
+                remove_scratch(self.scratch.root)
         return result
 
 
@@ -192,6 +202,7 @@ def start_session(
     component_targets: Collection[str] = (),
     tags: Mapping[str, Sequence[Sequence[str]]] | None = None,
     conditions: ConditionContext | None = None,
+    masked_names: Collection[str] = (),
 ) -> HookSession | None:
     """The hook session for this run, or None when neither a target nor a scenario declares one.
 
@@ -200,6 +211,9 @@ def start_session(
     those among them that run a command a `hooks` component added (BE-0512). *conditions* are
     the facts a `when` reads (BE-0513); None builds them from the targets' own config and this
     process's environment, for a command with no `--backend` or `--udid` override.
+
+    *masked_names* are the entries a web context block reads, masked as if they set `mask: true`
+    (BE-0529).
 
     Returns None rather than an empty session, so every call site can tell at a glance that a run
     without hooks does no hook work at all.
@@ -220,7 +234,20 @@ def start_session(
         gate=gate,
         writer=writer,
         named_commands=named_commands,
+        masked_names=masked_names,
     )
+    sandboxes = _sandboxes(
+        phases,
+        gate=gate,
+        raw_dir=raw,
+        base_dir=base_dir,
+        scenario_targets=scenario_targets,
+        component_targets=component_targets,
+    )
+    scratch = ScratchArea.create()
+    record_scratch(raw, scratch.root)
+    for runtime in sandboxes.values():
+        runtime.scratch_dir = scratch.root
     return HookSession(
         runner=runner,
         phases=phases,
@@ -231,14 +258,8 @@ def start_session(
         outputs=HookOutputs(),
         tags=tags or {},
         conditions=conditions if conditions is not None else condition_context(effs),
-        sandboxes=_sandboxes(
-            phases,
-            gate=gate,
-            raw_dir=raw,
-            base_dir=base_dir,
-            scenario_targets=scenario_targets,
-            component_targets=component_targets,
-        ),
+        sandboxes=sandboxes,
+        scratch=scratch,
     )
 
 

@@ -34,13 +34,13 @@ BE-0238 は、XCUITest バックエンドに実機を駆動させました。Dev
 
 - **Device Farm はデバイスビルドをインストールし、デバイスビルドは署名を要します。** Device Farm はバッチサービスです。アップロードされたアプリを予約デバイスにインストールし、そのデバイスの udid に対して `bajutsu run --backend xcuitest` を実行します。アップロードは、デバイス `.ipa` でなければなりません。既存の `swiftui-build` ターゲットが出力するのは、未署名の `iphonesimulator` 向け `.app` です。`xcodebuild archive` は、署名識別子なしにはデバイス `.ipa` を生成しません。
 - **成果物は 2 つあり、署名のされ方が異なります。** アプリは `.ipa` としてインストールされ、Device Farm が自前のプロビジョニングプロファイルで再署名します。そのため、development エクスポートで十分です。一方、XCUITest ランナーは、Python テストパッケージの**内側**に、デバイスビルド済みの `.xctestrun` として同梱されます。Device Farm は、これを再署名しません。したがって、ランナーは、パッケージ化の時点で、デバイスに有効な署名をすでに帯びている必要があります。
-- **署名の認証情報はリポジトリに置きません。** [`CLAUDE.md`](../../CLAUDE.md) は認証情報のハードコードを禁じているため、ビルドは Team ID を環境から読み取ります。Simulator 用のレーンと決定的な `make check` ゲートは、未署名のままとします。そうすれば、Apple Developer アカウントのない任意のマシン（Linux を含む）で、ゲートが引き続き動きます。
+- **署名の認証情報はリポジトリに置きません。** [`CLAUDE.md`](../../AGENTS.md) は認証情報のハードコードを禁じているため、ビルドは Team ID を環境から読み取ります。Simulator 用のレーンと決定的な `make check` ゲートは、未署名のままとします。そうすれば、Apple Developer アカウントのない任意のマシン（Linux を含む）で、ゲートが引き続き動きます。
 
 ## 詳細設計
 
 作業は、ビルド導線の 4 ユニットと、手動の検証ユニット 1 つに分かれます。ユニット 1〜4 は自己完結し、クラウドアカウントを必要としません。ユニット 5 は実機での実証で、意図的にゲートの外に置きます。
 
-1. **Device Farm 用 iOS 設定。** `demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml` は、ローカルの `showcase-swiftui` [ターゲット](../../docs/ja/glossary.md#target-app-device)を写します。`xcuitest.deviceType: device` を持ち、`appPath` と `build` は持ちません。Device Farm がアップロードした `.ipa` をインストールするため、実行はインストール済みのビルドを駆動します。設定の `testRunner` は、アップロードパッケージ内のデバイスランナーを指します。この設定は、すでに出荷済みの Android 用 Device Farm 設定を写したものです。[`docs/ja/ios-device-cloud.md`](../../docs/ja/ios-device-cloud.md) に記載されたライブ経路のパターンにも従います。
+1. **Device Farm 用 iOS 設定。** `demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml` は、ローカルの `showcase-swiftui` [ターゲット](../../docs/reference/glossary.md)を写します。`xcuitest.deviceType: device` を持ち、`appPath` と `build` は持ちません。Device Farm がアップロードした `.ipa` をインストールするため、実行はインストール済みのビルドを駆動します。設定の `testRunner` は、アップロードパッケージ内のデバイスランナーを指します。この設定は、すでに出荷済みの Android 用 Device Farm 設定を写したものです。[`docs/ja/ios-device-cloud.md`](../../docs/guides/device-cloud.md) に記載されたライブ経路のパターンにも従います。
 2. **署名済みデバイスアプリビルド。** `demos/showcase/Makefile` の 2 つのターゲットで、アプリをビルドします。`swiftui-archive-device`（`generic/platform=iOS` に対する `xcodebuild archive`）と、`swiftui-ipa-device`（`xcodebuild -exportArchive`）です。署名は、ここでだけ有効化します。コマンドラインのビルド設定（`CODE_SIGN_STYLE=Automatic`、`DEVELOPMENT_TEAM=…`）と `-allowProvisioningUpdates` を使います。これらのターゲットの上にある Simulator 用レシピは、無変更のままです。
 3. **署名済みデバイスランナービルド。** `runner-build-device` は、`generic/platform=iOS` に対して `xcodebuild build-for-testing` を実行します。`CODE_SIGNING_ALLOWED=YES` により、ランナープロジェクトにある Simulator 専用の既定値 `NO` を、コマンドラインで上書きします。`project.yml` は変更しません。専用の `derivedData` パスにより、デバイス `.xctestrun` が、コピー用の glob の下で Simulator 用のものと衝突しないようにします。
 4. **認証情報の衛生。** 3 つの仕組みで、認証情報をツリーの外に置きます。
@@ -76,7 +76,7 @@ BE-0238 は、XCUITest バックエンドに実機を駆動させました。Dev
   - それらを取り巻く認証情報の衛生。`__DEVELOPMENT_TEAM__` の `ExportOptions.plist` テンプレートと、`require_team` ガードです。
   - 署名はデバイス向けのコマンドラインでだけ有効化するため、Simulator 用のレシピと `make check` は未署名のまま変わりません。
   - ユニット 5（実機での Device Farm 投入）は残します。Apple Developer と AWS のアカウントを要するため、ゲートの外の手動の実証として据え置きます。
-- 2026-07-20 — ユニット 5 の手動手順書を、[AWS Device Farm](../../docs/devicefarm.md) のページと日本語ミラーに記載しました（[#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)）。
+- 2026-07-20 — ユニット 5 の手動手順書を、[AWS Device Farm](../../docs/guides/device-cloud.md) のページと日本語ミラーに記載しました（[#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)）。
   - 新しい節「iOS のデバイス署名の実証（手動）」が、プロジェクトとデバイスプールの作成、署名済みデバイス成果物 2 つのビルド、`--platform ios` でのシナリオ 1 件の投入までを、順に案内します。
   - ユニット 5 のチェックは、未完のままです。実機での経験的な実証には、依然として Apple Developer と AWS のアカウントが必要です。実施する担当者のための手順書は、そろいました。
 
@@ -85,4 +85,4 @@ BE-0238 は、XCUITest バックエンドに実機を駆動させました。Dev
 - [BE-0238 — iOS device-cloud execution](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) — この署名軸を先送りした項目。
 - [BE-0235 — AWS Device Farm submitter](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter-ja.md) — これらの成果物を供給するバッチサブミッター。
 - [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) — ここで実機向けにビルドする汎用ランナー。
-- [iOS を実機とデバイスクラウドで動かす](../../docs/ja/ios-device-cloud.md) · [AWS Device Farm](../../docs/ja/devicefarm.md)。
+- [iOS を実機とデバイスクラウドで動かす](../../docs/guides/device-cloud.md) · [AWS Device Farm](../../docs/guides/device-cloud.md)。

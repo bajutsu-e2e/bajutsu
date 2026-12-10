@@ -149,5 +149,5 @@ check is deterministic and has no bearing on pass/fail.
   [BE-0108 — Hosted config source
   restriction](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md)
   — the untrusted-config surfaces that make this matter.
-* [CLAUDE.md](../../CLAUDE.md), [DESIGN.md](../../DESIGN.md) — determinism-first (a bad ref
+* [CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../docs/concepts.md) — determinism-first (a bad ref
   fails loudly, never guesses) and the app-agnostic boundary the check preserves.

@@ -1,8 +1,9 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
-        lock-check lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
-        lint-coverage-floors coverage-floors \
+        lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
+        lint-docs lint-prose docs-reference \
+        lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
         check new-roadmap-item \
-        roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source
+        roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
 
 # One-command bootstrap for a fresh clone (cross-platform; the dev gate needs no
 # Simulator). Installs the Python toolchain, wires the tracked git hooks, and best-effort
@@ -10,9 +11,11 @@
 # worktree is protected from the moment development starts, not from a separate step a session
 # can forget to run under time pressure. `|| true`: this edits the caller's shell rc, a file
 # `setup` doesn't otherwise touch, so a failure here (unwritable rc, unrecognized $SHELL) must
-# never block the toolchain install that follows it.
+# never block the toolchain install that follows it. The same holds for the lint-tools install
+# above it: enforcement lives in `check`, so a failed install here must not skip the guard.
 setup: hooks
 	uv sync --group dev
+	@./scripts/install-lint-tools.sh || true
 	@./scripts/install-no-verify-guard.sh || true
 
 # Wire per-clone local git settings that clone/pull never carry over, so this self-heals
@@ -44,7 +47,7 @@ hooks:
 # let a config alias override an existing subcommand name — a personal `git()` shell function is
 # the only thing left that can see the flag before git acts on it. Scoped to repos carrying
 # .githooks/no-verify-guard-marker, so it never fires outside this one. See scripts/install-no-
-# verify-guard.sh and docs/ai-development.md#never-push-red for the full reasoning and limits.
+# verify-guard.sh and docs/contributing/gate-and-ci.md for the full reasoning and limits.
 git-guard-install:
 	@./scripts/install-no-verify-guard.sh
 
@@ -82,7 +85,7 @@ serve:
 	@./scripts/serve.sh $(ARGS)
 
 # Create an isolated worktree + branch for a focused session, off the latest origin/main, and
-# bootstrap it (the docs/ai-development.md "worktree" recipe as one command, BE-0069 C). The
+# bootstrap it (the docs/contributing/git-workflow.md worktree recipe as one command, BE-0069 C). The
 # `git fetch origin` is baked in so the "branched off a stale origin/main" foot-gun can't happen.
 # Branch prefix defaults to `claude`; override for a human, e.g. PREFIX=<user>. Usage:
 #   make worktree TOPIC=<topic> [PREFIX=<user>]
@@ -97,12 +100,20 @@ preflight:
 
 # Shell scripts the gate lints. pre-push/pre-commit/prepare-commit-msg have no .sh suffix, so
 # they're listed explicitly.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
 # allowlist (not an ignore list) so an unmigrated module never accidentally falls under the gate.
 DOCSTRING_PATHS := bajutsu/common/ai bajutsu/common/drivers/base bajutsu/common/drivers/actuation bajutsu/common/drivers/coordinate_tree.py bajutsu/common/drivers/fake bajutsu/common/drivers/xcuitest bajutsu/common/drivers/adb bajutsu/common/drivers/playwright bajutsu/common/drivers/xcuitest_live bajutsu/common/assertions bajutsu/common/evidence/network bajutsu/common/runner bajutsu/common/scenario bajutsu/mcp bajutsu/cli bajutsu/common/doctor bajutsu/analysis/audit bajutsu/analysis/coverage bajutsu/analysis/stats bajutsu/analysis/trace.py bajutsu/triage/heuristic bajutsu/common/report bajutsu/common/evidence/core bajutsu/common/evidence/intervals bajutsu/common/evidence/redaction.py bajutsu/common/config bajutsu/common/config_source bajutsu/codegen/xcuitest.py bajutsu/codegen/common bajutsu/codegen/playwright.py bajutsu/common/backends.py bajutsu/common/capability/capability_preflight.py bajutsu/common/provisioning/requirements bajutsu/common/provisioning/provision bajutsu/crawl/core bajutsu/crawl/serialize.py bajutsu/crawl/guide bajutsu/crawl/tabs bajutsu/common/agents/protocols bajutsu/common/agents/factory.py bajutsu/common/agents/claude bajutsu/common/agents/claude_backed.py bajutsu/common/agents/claude_triage bajutsu/common/agents/alerts bajutsu/common/agents/ai_config.py bajutsu/common/agents/anthropic_client.py bajutsu/record/loop.py bajutsu/common/screenshots.py bajutsu/common/evidence/visual.py bajutsu/common/drivers/web_network.py bajutsu/common/report/from_grouping.py
+
+# An environment that exports PYTHONDONTWRITEBYTECODE=1 (some agent harnesses do) leaves no `.pyc`
+# behind, so every xdist worker re-runs pytest's assertion rewriter over all of `tests/` and
+# recompiles `bajutsu/` on each run: ~20-30s of pure overhead, and the 10 workers each pay it. CI and
+# a plain terminal already cache bytecode; this makes the gate behave the same everywhere.
+# Dropping the variable here is safe: caches are validated by source mtime and size, and
+# `__pycache__/` is gitignored.
+unexport PYTHONDONTWRITEBYTECODE
 
 # Run the suite with a coverage floor — a regression that quietly drops coverage fails the gate.
 # The floor itself is `fail_under` in pyproject.toml's [tool.coverage.report], not a flag here
@@ -201,11 +212,15 @@ lint-sh:
 	uv run shellcheck $(SHELL_SCRIPTS)
 
 # actionlint is a standalone Go binary (not pip/uv installable), so it needs a separate install —
-# as does gitleaks (lint-secrets). CI always installs and runs it; locally we lint
-# the workflows if it's present and skip with a notice otherwise, so `check` still runs
-# anywhere. Install locally: https://github.com/rhysd/actionlint/blob/main/docs/install.md
+# as does gitleaks (lint-secrets). Neither step skips when its tool is absent: a gate that passes by
+# not running proves nothing, and a cloud session or fresh worktree is exactly where the tool is
+# missing. Run `make lint-tools` (scripts/install-lint-tools.sh) once to install both.
+lint-tools:
+	@./scripts/install-lint-tools.sh
+
 lint-actions:
-	@command -v actionlint >/dev/null 2>&1 && actionlint -color || echo "lint-actions: actionlint not installed — skipping (CI enforces it)"
+	@command -v actionlint >/dev/null 2>&1 || { echo "lint-actions: actionlint not installed — run 'make lint-tools'" >&2; exit 1; }
+	actionlint -color
 
 # BE-0129: a proportionate guardrail for the serve Web UI's vanilla JS. Since BE-0247 the section
 # files bajutsu/templates/serve.*.mjs (~3.2k lines total, no build step) are native ES modules —
@@ -222,7 +237,7 @@ lint-actions:
 # fallback — the glob never touched it), so it goes unchecked — CI always has uv, so the gate is
 # unaffected. The flat-config eslint (eslint.config.mjs) adds a few structural checks and runs only
 # when eslint is already resolvable, so the gate never downloads it. Node absence skips with a notice
-# — the same pattern lint-actions uses for actionlint — so `check` runs anywhere.
+# — so `check` runs on a host without Node, unlike the actionlint and gitleaks steps, which fail.
 lint-js:
 	@set -e; \
 	if ! command -v node >/dev/null 2>&1; then \
@@ -250,14 +265,41 @@ lint-js:
 lint-roadmap:
 	uv run python scripts/lint_roadmap.py $(ARGS)
 
-# Check docs/architecture.md's hand-written module table against the bajutsu/ package: no row may
-# name a module that does not exist, and no subpackage or top-level module may go unmentioned.
-# The role prose in each row is not generated — only the row *set* is compared — so the map cannot
-# quietly fall behind the tree the way it already had when this check landed (only 15 of the 43
-# top-level modules were named; the 27 non-dunder gaps are grandfathered, and a new module fails
-# until its row lands).
-lint-module-map:
-	uv run python scripts/lint_module_map.py
+# Enforce the mechanical documentation rules of docs/AGENTS.md: no roadmap ids or history wording,
+# the per-page line budget, a title and summary, existing paths and link targets, nav registration,
+# and generated reference files that match the code. Offline and deterministic.
+lint-docs:
+	uv run python scripts/build_reference_docs.py --check
+	uv run python scripts/lint_docs.py
+
+# Run textlint over every hand-written documentation page, README.md and CONTRIBUTING.md. The bar is
+# zero findings (docs/AGENTS.md). The generated reference pages are machine-written and skipped.
+# Installs the pinned textlint runtime on first use; skips only when node is absent.
+lint-prose:
+	@if ! command -v npm >/dev/null 2>&1; then \
+		echo "lint-prose: node not installed — skipping"; exit 0; \
+	fi; \
+	if [ ! -d tools/textlint/node_modules/.bin ]; then \
+		npm --prefix tools/textlint ci --ignore-scripts --no-audit --no-fund >/dev/null || exit 1; \
+	fi; \
+	files=$$(find docs -name '*.md' -not -path 'docs/reference/generated/*' -not -path 'docs/api/*' \
+		-not -name AGENTS.md | sort); \
+	npx --prefix tools/textlint textlint --config tools/textlint/.textlintrc.json \
+		$$files README.md CONTRIBUTING.md
+
+# Regenerate docs/reference/generated/ from the scenario and config models, the CLI commands, and
+# the drivers' declared capabilities. Run it after changing any of those; `lint-docs` fails on drift.
+docs-reference:
+	uv run python scripts/build_reference_docs.py
+
+# The Maestro compatibility ratchet (BE-0567): translate the command-form corpus and fail when fewer
+# forms translate than maestro-compat-floors.json records. `make maestro-compat` prints the scores;
+# `make maestro-compat ARGS=--write` records new floors after the count rises.
+maestro-compat:
+	uv run python scripts/maestro_compat.py $(ARGS)
+
+lint-maestro-compat:
+	uv run python scripts/maestro_compat.py
 
 # Scaffold a new roadmap (BE) item — both language files in the canonical format, with the literal
 # BE-XXXX placeholder (CI allocates the real id). The error-prone item-authoring recipe as one
@@ -277,19 +319,15 @@ lint-pr:
 	uv run python scripts/lint_pr.py
 	uv run python scripts/coverage_drift.py
 
-# Re-scan every tracked file for a committed secret with gitleaks: defense-in-depth alongside the
-# pre-commit hook, which a `--no-verify` commit or a clone that skipped `make setup` never runs.
-# Config is the tracked .gitleaks.toml — no per-clone registration step needed. Skips with a
-# notice, like `lint-actions`/`lint-js`, when gitleaks isn't on PATH (CI always installs it, a
-# pinned release of https://github.com/gitleaks/gitleaks) — an if/else, not `cmd && ... || echo
-# ...`: the latter would also print (and mask a real failure behind) the "not installed" notice
-# whenever `gitleaks dir` itself found a match and exited non-zero.
+# Re-scan for a committed secret with gitleaks: defense-in-depth alongside the pre-commit hook,
+# which a `--no-verify` commit or a clone that skipped `make setup` never runs. CI sweeps every
+# tracked file; a local run scans the diff of each commit in origin/main..HEAD, so ignored build
+# trees and sibling worktrees are never read (scripts/lint_secrets.sh has the scope rules and why).
+# Config is the tracked .gitleaks.toml. Fails when gitleaks isn't on PATH (CI installs a pinned
+# release of https://github.com/gitleaks/gitleaks; locally `make lint-tools` does) rather than
+# skipping, so the scan cannot pass by not running.
 lint-secrets:
-	@if command -v gitleaks >/dev/null 2>&1; then \
-		gitleaks dir . --no-banner --redact; \
-	else \
-		echo "lint-secrets: gitleaks not installed — skipping (CI enforces it); see docs/ai-development.md"; \
-	fi
+	@scripts/lint_secrets.sh
 
 # Deploy the agent skills: APM reads apm.yml, copies each .apm/skills/<name>/ source tree to
 # .claude/skills/<name>/, and records a SHA-256 per deployed file in apm.lock.yaml (BE-0390).
@@ -304,10 +342,9 @@ skills:
 
 # Fail when a deployed skill file no longer matches its source. `apm audit --ci` replays the
 # install and compares against the lockfile's hashes, so it catches drift in both directions: a
-# deployed file edited by hand, and a source edit whose `make skills` was forgotten. Unlike
-# lint-actions and lint-secrets there is no skip branch: apm-cli is a `dev` dependency
-# (pyproject.toml), so uv resolves the pinned version on any clone and this step cannot pass by not
-# running. The audit goes through scripts/audit_skills.py, which first mirrors the paths APM reads
+# deployed file edited by hand, and a source edit whose `make skills` was forgotten. apm-cli is a
+# `dev` dependency (pyproject.toml), so uv resolves the pinned version on any clone with no
+# separate install, and this step cannot pass by not running. The audit goes through scripts/audit_skills.py, which first mirrors the paths APM reads
 # into a scratch tree holding only git-visible files: the `claude` target's governed prefix is
 # `.claude/` whole, which would otherwise pull every concurrent session's `.claude/worktrees/`
 # checkout — and its vendored `.venv` and `node_modules` — into the content scan, reddening the
@@ -341,13 +378,12 @@ roadmap-find:
 step-bench:
 	uv run python scripts/step_bench.py $(ARGS)
 
-# BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items and `docs/ja/` pages, by
+# BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items, by
 # file and line. A review aid, not a gate — it always exits 0 and stays out of `check`, because the
 # corpus still carries thousands of candidates. `uv run <script>` (no `python`) is what reads the
 # script's PEP 723 block and installs the morphological analyzer for this one invocation, keeping it
 # out of pyproject and uv.lock. No ARGS scans the whole ja corpus.
 #   make ja-register-check ARGS="roadmaps/BE-0089-merge-time-be-id-allocation/"
-#   make ja-register-check ARGS="--summary docs/ja"
 ja-register-check:
 	uv run scripts/ja_register_check.py $(ARGS)
 
@@ -358,7 +394,7 @@ ja-register-check:
 # so `python3 scripts/repo_map.py --docs` runs on any 3.11+ interpreter, with no virtualenv built.
 #   make repo-map ARGS="--docs"
 #   make repo-map ARGS="--code --grep driver"
-#   make repo-map ARGS="--headings docs/cli.md"
+#   make repo-map ARGS="--headings docs/reference/cli.md"
 repo-map:
 	uv run python scripts/repo_map.py $(ARGS)
 
@@ -383,9 +419,9 @@ coverage-floors: test
 
 # The full gate. CI (.github/workflows/ci.yml) mirrors these steps so "green locally"
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
-# are the exceptions — CI installs each one, and the step skips with a notice when it is absent
-# (see lint-actions / lint-secrets above).
-check: hooks format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-module-map lint-secrets lock-check typecheck test lint-coverage-floors
+# are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
+# when the tool is absent (see lint-actions / lint-secrets above).
+check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the
@@ -439,6 +475,37 @@ runner-bundle:
 runner-source:
 	rm -rf bajutsu/_runner_source
 	uv run python -c 'from pathlib import Path; from bajutsu.common.platform_lifecycle.environments.device_runner.staging import WHEEL_SOURCE_DIR, copy_runner_sources; copy_runner_sources(Path.cwd(), WHEEL_SOURCE_DIR)'
+
+# One downloadable archive per runner, with its checksum (BE-0563), as the runner release publishes
+# them. Outputs land in $(RUNNER_DIST)/<platform>/. The iOS one starts from clean build products, so
+# no slice or bundle of an earlier build ships, and builds for Apple silicon alone. `ditto` keeps the
+# products' symbolic links and executable bits.
+RUNNER_DIST := build/runner-release
+
+runner-archive-ios:
+	rm -rf BajutsuKit/Runner/build/dd/Build/Products $(RUNNER_DIST)/ios
+	$(MAKE) runner-bundle RUNNER_BUILD_FLAGS=ARCHS=arm64
+	mkdir -p $(RUNNER_DIST)/ios/stage
+	ditto bajutsu/_xcuitest_runner $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator
+	# Xcode also leaves the macOS-host build tools in Products; nothing in the .xctestrun names them.
+	rm -rf $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator/Debug \
+		$(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator/PluginExecutables
+	name=$$(uv run python scripts/runner_release.py archive-name --platform ios) && \
+		ditto -c -k --norsrc --noextattr --keepParent $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator $(RUNNER_DIST)/ios/$$name && \
+		cd $(RUNNER_DIST)/ios && shasum -a 256 $$name > $$name.sha256
+	rm -rf $(RUNNER_DIST)/ios/stage
+
+runner-archive-android:
+	rm -rf $(RUNNER_DIST)/android
+	$(MAKE) -C BajutsuAndroidUIAutomatorServer build
+	mkdir -p $(RUNNER_DIST)/android/stage/bajutsu-runner-android
+	cp BajutsuAndroidUIAutomatorServer/server/build/outputs/apk/debug/server-debug.apk \
+		BajutsuAndroidUIAutomatorServer/server/build/outputs/apk/androidTest/debug/server-debug-androidTest.apk \
+		$(RUNNER_DIST)/android/stage/bajutsu-runner-android/
+	name=$$(uv run python scripts/runner_release.py archive-name --platform android) && \
+		(cd $(RUNNER_DIST)/android/stage && zip -qr ../$$name bajutsu-runner-android) && \
+		cd $(RUNNER_DIST)/android && shasum -a 256 $$name > $$name.sha256
+	rm -rf $(RUNNER_DIST)/android/stage
 
 # Showcase build / on-device targets live with the fixture (demos/showcase/, the single iOS app):
 #   make -C demos/showcase swiftui-build|uikit-build|run-swiftui|doctor|record|ui-test|vrt

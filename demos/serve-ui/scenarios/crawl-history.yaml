@@ -1,28 +1,29 @@
-# Crawl history + continuation — reopening a past crawl run (BE-0180) and continuing it (BE-0181).
-# The inner serve is pointed at demos/serve-ui/fixtures/crawl-runs (see dogfood.config.yaml), a
-# committed screen map that stopped on a budget with one screen still in its `plan` — a non-empty
-# frontier and one pruned global control. Deterministic: selecting the run reopens its stored map
-# read-only (the SPA nulls crawlRunId and shows the past-crawl badge) and, because a frontier
-# remains, reveals the "continue exploring" control; the reopened plan tree renders the frontier op
-# and the pruned branch. Nothing is started — continuing/resuming would launch an AI crawl (a run,
-# out of scope for this deterministic net), so only the controls' presence and the rendered map are
-# asserted, never a crawl.
+# Crawl history + continuation — reopening a past crawl run (BE-0180) and continuing it (BE-0181),
+# from the evidence library's Crawls list (BE-0554). The inner serve is pointed at
+# demos/serve-ui/fixtures/crawl-runs (see dogfood.config.yaml), whose committed screen map stopped on
+# a budget with one screen still in its `plan` — a non-empty frontier and one pruned global control.
+# Deterministic: picking the crawl draws its static map and offers "Continue exploring"; "Open in
+# Crawl" reopens the stored map read-only in the Crawl tab (the past-crawl badge), where the plan tree
+# renders the frontier op and the pruned branch. Nothing is started — continuing would launch an AI
+# crawl, out of scope for this deterministic net — so only the controls and the map are asserted.
 description: >-
-  Crawl history — a past crawl run reopens read-only with the past-crawl badge, and because it
-  stopped with a remaining frontier it offers "continue exploring"; the reopened plan tree shows the
-  frontier op and the pruned branch.
+  Crawl history — a past crawl listed in the evidence library shows its screen map and, because it
+  stopped with a remaining frontier, offers "Continue exploring"; opened in the Crawl tab it is
+  read-only with the past-crawl badge, and its plan tree shows the frontier op and the pruned branch.
 scenarios:
   - name: a past crawl run reopens read-only and offers continue exploring
-    description: On the Crawl History tab, select the fixture past run; its map reopens read-only (past-crawl badge), the continue-exploring control appears, and the plan tree renders the frontier op and pruned branch.
+    description: In the library's Crawls list, pick the fixture crawl, check its map and actions, then open it in the Crawl tab.
     steps:
-      - tap: { id: nav.crawl }
-      - tap: { id: crawl.tab-history }
-      # The list fills from /api/crawl/runs; poll until the fixture run id reaches it, then select it
-      # (the label check retries natively when this scenario is exported as a Playwright test).
-      - wait: { for: { id: crawl.history, labelMatches: "20260101" }, timeout: 10 }
-      - tap: { id: crawl.history-item }
-      # Selecting a past run reveals the read-only badge and the continue control (both start hidden,
-      # so the SPA toggles them into the tree via the `hidden` attribute — the backend sees them once shown).
+      - tap: { id: evidence.kind-crawls }
+      # The list fills from /api/crawl/runs; poll until the fixture crawl reaches it, then pick it.
+      - wait: { for: { id: evidence.crawls, labelMatches: "20260101" }, timeout: 10 }
+      - tap: { id: evidence.crawl-item }
+      - wait: { for: { id: evidence.crawl-map }, timeout: 10 }
+      - assert:
+          - label: { sel: { id: evidence.crawl-map }, contains: "2 screens" }
+          - exists: { id: evidence.crawl-continue }
+      - tap: { id: evidence.crawl-open }
+      # The badge and the continue control start hidden; the backend sees them once the SPA shows them.
       - wait: { for: { id: crawl.past-badge }, timeout: 10 }
       - assert:
           - label: { sel: { id: crawl.past-badge }, contains: "20260101" }

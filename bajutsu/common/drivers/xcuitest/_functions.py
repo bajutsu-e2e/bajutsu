@@ -12,6 +12,7 @@ import urllib.parse
 from collections.abc import Callable, Mapping
 from typing import Any, Literal
 
+from bajutsu.common.devices.runner_protocol import IOS_RUNNER_PROTOCOL, mismatch_message
 from bajutsu.common.drivers import base
 
 from ._conn_state import _ConnState
@@ -20,6 +21,7 @@ from ._reply import _Reply
 from ._shared import _OK, _TIPKIT_DISMISS_REGION, TransportFn
 from ._transport_failure import _TransportFailure
 from .xcuitest_channel_error import XcuitestChannelError
+from .xcuitest_protocol_error import XcuitestProtocolError
 from .xcuitest_runner_crash_error import XcuitestRunnerCrashError
 
 # Socket timeout for a single runner *read* request (GET). BE-0105 replaced the per-attribute
@@ -38,7 +40,7 @@ _SOCKET_TIMEOUT_SECONDS = 15
 _ACTUATION_TIMEOUT_SECONDS = 30
 
 # Socket timeout for an app switch (`/app/enter`, `/app/leave`). The runner calls XCTest's
-# `activate()`, which does not return until the app has launched and gone idle, then polls up to 10 s
+# `activate()`, which does not return until the app has launched and gone idle, then waits up to 10 s
 # for the foreground. A cold launch on a loaded CI Simulator outlived the 30-second write window, and
 # the host read the slow switch as a mid-run crash. It then respawned the runner while `activate()`
 # was still launching the app, and that respawn's own device calls wedged CoreSimulator in the
@@ -183,12 +185,16 @@ def _decode(path: str, status_code: int, body: bytes) -> _Reply:
     # `POST /app/state` (BE-0424) carries the target app's process state; absent everywhere else.
     app_state = data.get("state")
     reason = data.get("reason")
+    # `type(...) is int`, so a `true` is not read as protocol 1.
+    protocol = data.get("protocol")
     return _Reply(
         status=str(status),
         elements=elements,
         size=size,
         app_state=str(app_state) if app_state is not None else None,
         reason=str(reason) if reason is not None else None,
+        protocol=protocol if type(protocol) is int else None,
+        synthesis_id=str(sid) if (sid := data.get("synthesisId")) else None,
         raw=body,
     )
 
@@ -244,7 +250,14 @@ def _drain_fold(body: dict[str, Any]) -> base.DrainedInterruptions:
             else []
         ),
         gave_up=_gave_up_list(body.get("gaveUp")),
+        tapped_synthesis_ids=_id_groups(body.get("tappedSynthesisIds")),
+        banner_synthesis_ids=_id_groups(body.get("bannerSynthesisIds")),
     )
+
+
+def _id_groups(value: object) -> list[list[str]]:
+    """A reply's per-record synthesis id lists (BE-0462), empty from a runner predating them."""
+    return [_string_list(group) for group in value] if isinstance(value, list) else []
 
 
 def _surface(value: str) -> Literal["native", "inTree"]:
@@ -471,6 +484,9 @@ def _await_health(
     the same poll where its capture first shows the marker still counts as recovered: a runner that is
     serving is serving, whatever its log says. Absent (the startup caller, whose spawn retry owns its
     own liveness check), the wait is exactly what it was.
+
+    Raises:
+        XcuitestProtocolError: the runner is ready but its protocol number is not this Bajutsu's.
     """
     start = clock()
     deadline = start + timeout
@@ -479,7 +495,14 @@ def _await_health(
     next_liveness = start + liveness_poll
     while True:
         try:
-            if transport("GET", "/health", None).status == "ready":
+            reply = transport("GET", "/health", None)
+            if reply.status == "ready":
+                if reply.protocol != IOS_RUNNER_PROTOCOL:
+                    raise XcuitestProtocolError(
+                        mismatch_message(
+                            "XCUITest runner", expected=IOS_RUNNER_PROTOCOL, found=reply.protocol
+                        )
+                    )
                 return _HealthWait.READY
         except (XcuitestChannelError, _TransportFailure):
             pass  # runner not accepting connections yet; keep probing until the deadline

@@ -686,3 +686,168 @@ def test_a_shared_pool_reads_one_listing_whatever_target_comes_first(
     assert read == [True]  # the mixed listing, read once
     sim_cells = [c.devices for c in matrix.cells if "sim" in c.devices]
     assert sim_cells == [{"sim": ("sim",)}]  # the Simulator-only target never takes the real device
+
+
+def test_plan_forms_only_the_runs_a_rerun_allows_for_a_scenario() -> None:
+    lanes = {"app": TargetLanes("app", _eff("{ios: {os: '>=17'}}"), "xcuitest", tuple(POOL))}
+    both = plan(
+        [_scenario("{}")],
+        lanes,
+        "app",
+        engine_flag=False,
+        read_facts=lambda lane: [POOL[u] for u in lane.udids],
+        read_browser=lambda engine: DeviceFacts("w", "web", engine, "1"),
+    )
+    labels = [r.combination.label for r in both.records]
+    assert len(labels) > 1
+
+    only = plan(
+        [_scenario("{}"), _scenario("{name: other}")],
+        lanes,
+        "app",
+        engine_flag=False,
+        read_facts=lambda lane: [POOL[u] for u in lane.udids],
+        read_browser=lambda engine: DeviceFacts("w", "web", engine, "1"),
+        allow={"s": {labels[0]}},
+    )
+
+    # `s` keeps its one allowed run, and `other`, which the list does not name, keeps every run.
+    assert [(r.scenario, r.combination.label) for r in only.records if r.scenario == 0] == [
+        (0, labels[0])
+    ]
+    assert len([r for r in only.records if r.scenario == 1]) == len(labels)
+
+
+def test_a_browsers_rerun_runs_each_engine_only_its_own_failures(
+    tmp_path: Path, harness: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("bajutsu.cli._shared.select_actuator", lambda backends: "playwright")
+    monkeypatch.setattr("bajutsu.cli._shared.ensure_web_runtime", lambda *a: None)
+    monkeypatch.setattr("bajutsu.run.cli.ensure_web_runtime", lambda _b, _e: None)
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n  site:\n    platform: web\n    subject: {url: 'http://localhost:1/'}\n"
+        "    runsOn: {browser: {kind: [chromium, firefox]}}\n",
+        encoding="utf-8",
+    )
+    worker = tmp_path / "worker.yaml"
+    worker.write_text("version: 1\ndrivers: [playwright]\n", encoding="utf-8")
+    file = tmp_path / "s.yaml"
+    file.write_text("- name: a\n  steps: []\n- name: b\n  steps: []\n", encoding="utf-8")
+    earlier = tmp_path / "runs" / "20260101-000000"
+    earlier.mkdir(parents=True)
+    cells = [("a", True, "chromium"), ("b", False, "chromium"), ("a", False, "firefox")]
+    (earlier / "manifest.json").write_text(
+        json.dumps(
+            {
+                "runId": "20260101-000000",
+                "target": "site",
+                "scenarios": [
+                    {"scenario": n, "ok": ok, "engine": engine} for n, ok, engine in cells
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = invoke(
+        runner,
+        app,
+        [
+            *("run", "--rerun-failed", "20260101-000000", "--scenario", str(file)),
+            *("--worker-config", str(worker), "--config", str(cfg)),
+            *("--runs-dir", str(tmp_path / "runs")),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    # Each engine's pass ran only what did not pass on it.
+    assert harness["runs"] == [["b"], ["a"]]
+    (path,) = (p for p in (tmp_path / "runs").glob("*/manifest.json") if p.parent != earlier)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    assert [(s["scenario"], s["engine"]) for s in manifest["scenarios"]] == [
+        ("b", "chromium"),
+        ("a", "firefox"),
+    ]
+    assert manifest["matrix"]["engines"] == ["chromium", "firefox"]
+    assert manifest["rerunOf"] == "20260101-000000"
+
+
+def test_a_rerun_replays_only_the_cells_that_did_not_pass(
+    tmp_path: Path, harness: dict[str, Any]
+) -> None:
+    earlier = tmp_path / "runs" / "20260101-000000"
+    earlier.mkdir(parents=True)
+    failed = f"{IPAD} / iOS 17"
+    (earlier / "manifest.json").write_text(
+        json.dumps(
+            {
+                "runId": "20260101-000000",
+                "target": "app",
+                "scenarios": [
+                    {"scenario": "login", "ok": True, "coordinates": f"{SE} / iOS 17"},
+                    {"scenario": "login", "ok": True, "coordinates": f"{SE} / iOS 18"},
+                    {"scenario": "login", "ok": False, "coordinates": failed},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = invoke(
+        runner,
+        app,
+        _args(
+            tmp_path,
+            f"{{ios: {{model: ['{SE}', '{IPAD}'], os: '>=17 <19'}}}}",
+            "- name: login\n  steps: []\n",
+            "--rerun-failed",
+            "20260101-000000",
+        ),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert harness["pools"] == [(["ipad17"], "run-01")]
+    (path,) = (p for p in (tmp_path / "runs").glob("*/manifest.json") if p.parent != earlier)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    assert [(s["scenario"], s["coordinates"]) for s in manifest["scenarios"]] == [("login", failed)]
+    assert manifest["rerunOf"] == "20260101-000000"
+
+
+def test_a_cell_the_device_pool_no_longer_forms_is_not_found(
+    tmp_path: Path, harness: dict[str, Any]
+) -> None:
+    earlier = tmp_path / "runs" / "20260101-000000"
+    earlier.mkdir(parents=True)
+    (earlier / "manifest.json").write_text(
+        json.dumps(
+            {
+                "runId": "20260101-000000",
+                "target": "app",
+                "scenarios": [
+                    {"scenario": "login", "ok": False, "coordinates": f"{SE} / iOS 17"},
+                    {"scenario": "login", "ok": False, "coordinates": "retired phone / iOS 12"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = invoke(
+        runner,
+        app,
+        _args(
+            tmp_path,
+            f"{{ios: {{model: ['{SE}'], os: '>=17 <18'}}}}",
+            "- name: login\n  steps: []\n",
+            "--rerun-failed",
+            "20260101-000000",
+        ),
+    )
+
+    assert result.exit_code == 1, result.output
+    (path,) = (p for p in (tmp_path / "runs").glob("*/manifest.json") if p.parent != earlier)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    assert manifest["ok"] is False
+    assert manifest["notFound"] == [{"scenario": "login", "coordinates": "retired phone / iOS 12"}]
+    assert [s["ok"] for s in manifest["scenarios"]] == [True]

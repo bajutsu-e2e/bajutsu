@@ -17,11 +17,13 @@ import yaml
 from bajutsu.common.capability.worker_capability import DEVICEFARM_HOST
 from bajutsu.common.cloud.devicefarm import (
     APP_UPLOAD_TYPE,
+    DEVICE_TYPE,
     REQUIREMENTS_TXT,
     TEST_UPLOAD_TYPES,
     DeviceFarmClient,
     DeviceFarmError,
     Interrupt,
+    IosKind,
     Platform,
     Transfer,
     Verdict,
@@ -32,6 +34,7 @@ from bajutsu.common.cloud.devicefarm import (
     schedule_run,
     upload,
 )
+from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.config.schema._merge import merge_defaults
 from bajutsu.common.config.schema._templates import expand_extends
 from bajutsu.common.config.schema.platform import PLATFORM_SCHEMAS
@@ -55,7 +58,7 @@ BUNDLE_ARCNAME = "bundle"
 # The parts of the source tree a package needs: what the test spec `pip install`s (hatchling refuses
 # to build without the readme and license files pyproject.toml names), and the `tests/` Device Farm's
 # APPIUM_PYTHON_TEST_PACKAGE validation looks for at the root.
-_SOURCE_ENTRIES = ("pyproject.toml", "DESIGN.md", "LICENSE", "NOTICE", "tests", "bajutsu")
+_SOURCE_ENTRIES = ("pyproject.toml", "README.md", "LICENSE", "NOTICE", "tests", "bajutsu")
 # The worker file every run in a package takes (BE-0465). Device Farm installs the app upload before
 # the test spec starts, so a `devicefarm-host` environment has the run launch that build instead of
 # installing `subject.path`, on either platform. Its one driver is the backend the test spec runs.
@@ -100,6 +103,15 @@ def _check_launch_env_collisions(
                     f"({scenario_path.name}). The scenario value wins on-device, "
                     f"silently overriding the injected one."
                 )
+
+
+def _ios_kind(config_path: Path, target: str, *, root: Path) -> IosKind:
+    """*target*'s `runsOn.ios.kind` as the run on the device will load it (BE-0557).
+
+    `_check_no_conditions` has already refused a list or `any`, so the kind is a single one.
+    """
+    kinds = resolve(load_config_file(config_path, root=root), target).kind_set
+    return "device" if kinds[:1] == ("device",) else "simulator"
 
 
 def _check_no_conditions(config_path: Path, target: str, *, root: Path | None = None) -> None:
@@ -242,6 +254,11 @@ class DeviceFarmBatchProvider:
                 )
             else:
                 _check_no_conditions(work_dir / request.config, request.target, root=work_dir)
+                ios_kind = (
+                    _ios_kind(work_dir / request.config, request.target, root=work_dir)
+                    if request.platform == "ios"
+                    else None
+                )
                 for hook in self._hooks:
                     hook.before_submit(ctx)
 
@@ -286,6 +303,7 @@ class DeviceFarmBatchProvider:
                     platform=request.platform,
                     worker_config=_HOST_WORKER_ARCNAME,
                     xctest_runner=layout.xctest_runner,
+                    ios_kind=ios_kind or "device",
                 )
                 with tempfile.TemporaryDirectory() as staging_name, ExitStack() as held:
                     staging = Path(staging_name)
@@ -324,7 +342,10 @@ class DeviceFarmBatchProvider:
                         schedule_run,
                         self._client,
                         project_arn=self._project_arn,
-                        device_selection=device_selection_for(request.platform),
+                        device_selection=device_selection_for(
+                            request.platform,
+                            device_type=DEVICE_TYPE[ios_kind] if ios_kind is not None else None,
+                        ),
                         test_type=layout.test_type,
                         run_name=job_id or "bajutsu",
                         on_scheduled=(checkpoint.save if checkpoint is not None else None),

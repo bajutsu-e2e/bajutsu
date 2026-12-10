@@ -33,6 +33,8 @@ EVENTS: frozenset[str] = frozenset(
         "run.imported",
         "run.import_purged",
         "oauth.login",
+        # A user ended their own session from the Account page (BE-0571).
+        "oauth.logout",
         "oauth.denied",
         # The OIDC exchange (BE-0414): a CI job traded its token for a machine session, or was
         # refused. The refusal is the one that matters operationally — every cause answers the
@@ -69,6 +71,11 @@ EVENTS: frozenset[str] = frozenset(
         # reconstructing which tenant an actor was acting as needs the moves as well as the sign-ins.
         "org.switch",
         "server.startup_warning",
+        # A job over a concurrency cap waits in its org's queue (BE-0170). It replaced
+        # `quota.rejected` when over-cap jobs stopped being refused; `run.dispatched` marks the
+        # held job's admission later.
+        "quota.held",
+        # An org's queue of held jobs was full, so a job was refused with 429 (BE-0170).
         "quota.rejected",
         "worker.job.started",
         "worker.job.finished",

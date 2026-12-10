@@ -55,7 +55,13 @@ HookPlatform = Literal["ios", "android", "web", "fake"]
 # environment. Spelled here because the scenario models may not import `capability`, whose
 # `settings_support.Route` lists the same names; a test keeps the two in step.
 HookRoute = Literal[
-    "ios-simulator", "ios-device", "ios-live", "android-emulator", "android-device", "web"
+    "ios-simulator",
+    "ios-managed-simulator",
+    "ios-device",
+    "ios-live",
+    "android-emulator",
+    "android-device",
+    "web",
 ]
 HOOK_ROUTES: tuple[str, ...] = get_args(HookRoute)
 
@@ -74,7 +80,7 @@ def route_names(routes: Iterable[str]) -> set[str]:
 # The routes each platform can run on, which the load check on a target's own condition reads to
 # refuse a `routes` that names none of its owner's. `fake` has no route at all.
 PLATFORM_ROUTES: dict[HookPlatform, tuple[HookRoute, ...]] = {
-    "ios": ("ios-simulator", "ios-device", "ios-live"),
+    "ios": ("ios-simulator", "ios-managed-simulator", "ios-device", "ios-live"),
     "android": ("android-emulator", "android-device"),
     "web": ("web",),
     "fake": (),
@@ -127,16 +133,35 @@ class HookWhen(_Model):
     for an unset variable. Every field is a plain comparison of strings, never a probe or a model.
     """
 
-    tags: list[str] = Field(default_factory=list)
-    exclude: list[str] = Field(default_factory=list)
-    targets: list[str] = Field(default_factory=list)
-    platforms: list[HookPlatform] = Field(default_factory=list)
-    routes: list[HookRoute | Literal["android"]] = Field(default_factory=list)
-    env: dict[str, str | None] = Field(default_factory=dict)
+    tags: list[str] = Field(
+        default_factory=list, description="Scenario tags to run for; any one matches."
+    )
+    exclude: list[str] = Field(
+        default_factory=list, description="Scenario tags that skip the entry; any one matches."
+    )
+    targets: list[str] = Field(
+        default_factory=list, description="Names of the judged target; any one matches."
+    )
+    platforms: list[HookPlatform] = Field(
+        default_factory=list,
+        description="Platforms of the judged target: `ios`, `android`, `web`, or `fake`.",
+    )
+    routes: list[HookRoute | Literal["android"]] = Field(
+        default_factory=list,
+        description="Routes of the judged target, known only once the run has worked it out; `android` stands for both Android routes.",
+    )
+    env: dict[str, str | None] = Field(
+        default_factory=dict,
+        description="Process environment variables that must hold, each by exact value; a null asks for an unset variable.",
+    )
     # The `when` of the `hooks` component application that added this condition's entry (BE-0512),
     # which must hold too. Written by the expansion, never by an author: two `tags` lists can only
     # be read as "both", and one condition has no way to spell that.
-    also: Annotated[list[HookWhen], SkipJsonSchema()] = Field(default_factory=list, alias="_also")
+    also: Annotated[list[HookWhen], SkipJsonSchema()] = Field(
+        default_factory=list,
+        alias="_also",
+        description="The `when` of the `hooks` component application that added the entry; written by expansion, never by an author.",
+    )
 
     @field_validator("env", mode="before")
     @classmethod
@@ -291,12 +316,17 @@ class HookOrigin(_Model):
     data-driven scenario that is dumped and loaded again per row keeps it.
     """
 
-    component: str
-    alias: str | None = None
+    component: str = Field(description="The `hooks` component file that added the entry.")
+    alias: str | None = Field(
+        default=None, description="The alias the component was applied under."
+    )
     # Whether the application also prepares, through `setup` or `beforeScenario`: its teardown then
     # reads what that preparation made, so a scenario that skips the target's preparation
     # (`preconditions.inheritSetup: false`) skips this teardown too.
-    prepares: bool = False
+    prepares: bool = Field(
+        default=False,
+        description="Whether the application also prepares through `setup` or `beforeScenario`, so its teardown reads what that made.",
+    )
 
     @model_validator(mode="after")
     def _alias_is_a_name(self) -> Self:
@@ -317,31 +347,58 @@ class HookCommand(_Model):
     once the server answers, picking whatever check that server needs.
     """
 
-    cmd: str | None = None
+    cmd: str | None = Field(default=None, description="Command line to run; exclusive with `use`.")
     # The name of a command the worker lists in `namedCommands` (BE-0492), whose script the operator
     # vouches for; `env` may then set only the variables that entry lists, and `cwd` is ignored.
-    use: str | None = None
+    use: str | None = Field(
+        default=None,
+        description="Name of a script the worker lists in `namedCommands`; exclusive with `cmd`.",
+    )
     # Required on an entry whose outputs a scenario or a later command reads, and unique across the
     # four lists of every target a run drives, so a `${hooks.<name>.<key>}` token is unambiguous.
-    name: str | None = None
-    cwd: str | None = None
-    env: dict[str, str] = Field(default_factory=dict)
-    timeout: float = 300.0
+    name: str | None = Field(
+        default=None,
+        description="Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run.",
+    )
+    cwd: str | None = Field(
+        default=None, description="Working directory of the command; a `use` entry ignores it."
+    )
+    env: dict[str, str] = Field(
+        default_factory=dict,
+        description="Environment variables set for the command; a `use` entry may set only the variables its `namedCommands` entry lists.",
+    )
+    timeout: float = Field(
+        default=300.0, description="Seconds the command may run before it fails."
+    )
     # Only an `after` list reads this; `Hooks` rejects it on a `before` list, where no verdict exists
     # yet to answer.
-    on: HookOutcome = "always"
+    on: HookOutcome = Field(
+        default="always",
+        description="Which verdict an `after` entry runs for, the scenario's on `afterScenario` and the run's on `afterRun`: `always`, `success`, or `failure`.",
+    )
     # Masks this entry's output values in evidence, as a `${secrets.*}` value already is.
-    mask: bool = False
-    # Runs the entry only where the condition holds (BE-0497, BE-0513); absent, it always runs.
-    when: HookWhen | None = None
+    mask: bool = Field(default=False, description="Masks the entry's output values in evidence.")
+    when: HookWhen | None = Field(
+        default=None,
+        description="Runs the entry only where the condition holds; always when omitted.",
+    )
     # The name the report's annotation panel shows (BE-0546). An entry that carries it reviews the
     # run from outside the verdict: its exit code and its timeout fail nothing. `after` lists only.
-    annotate: str | None = None
-    # Files the command wrote, copied into the run directory and linked beside the annotation.
-    files: list[str] = Field(default_factory=list)
+    annotate: str | None = Field(
+        default=None,
+        description="Name the report's annotation panel shows; an entry that carries it reviews the run without failing it, and only `after` lists accept it.",
+    )
+    files: list[str] = Field(
+        default_factory=list,
+        description="Files the command wrote, copied into the run directory and linked beside the annotation.",
+    )
     # Set by `hooks` component expansion (BE-0512): a component's names are scoped to its target, and
     # an alias qualifies them.
-    origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(default=None, alias="_origin")
+    origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(
+        default=None,
+        alias="_origin",
+        description="Set by `hooks` component expansion on an entry a component added.",
+    )
 
     @model_validator(mode="after")
     def _one_command(self) -> Self:

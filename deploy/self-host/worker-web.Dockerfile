@@ -1,7 +1,7 @@
 # Slim Linux web-worker image for the web (Playwright) backend (BE-0173). Unlike the Mac idb worker
 # — which stays bare metal because it needs the Aqua GUI session for the iOS Simulator — the web
 # backend runs headless on Linux, so the web worker is a container. It carries only the worker's true
-# runtime closure (`bajutsu[worker-web]` = web + visual + schema) and deliberately omits the control
+# runtime closure (`bajutsu[worker-web]` = web + visual + schema + websocket) and deliberately omits the control
 # plane (server/db/oauth), the cloud SDKs (worker is credential-free since BE-0160), and the AI SDK.
 # Build context is the repo root (see docker-compose.yml: context ../..).
 

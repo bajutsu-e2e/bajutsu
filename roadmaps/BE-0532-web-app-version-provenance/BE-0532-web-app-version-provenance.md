@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0532](BE-0532-web-app-version-provenance.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0532") |
+| Implementing PR | [#2781](https://github.com/bajutsu-e2e/bajutsu/pull/2781) |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -104,7 +105,7 @@ Readers treat a run without these keys as an older run, as they do for BE-0506. 
 
 ### Why the version URL shares the origin of the site
 
-A request from the runner to a configured URL is not new. The [`http` step](../../docs/scenarios.md#http-request-for-test-data-setup) already sends requests from the runner. The browser already visits `subject.url`.
+A request from the runner to a configured URL is not new. The [`http` step](../../docs/reference/scenario/README.md) already sends requests from the runner. The browser already visits `subject.url`.
 
 The same-origin rule guarantees that `from: url` adds no reach that the run does not already have. The browser already loads the origin of `subject.url`. The run already records that content as evidence. A version fetched from the same origin exposes nothing new.
 
@@ -161,11 +162,24 @@ A cross-origin fetch would serve a version hosted elsewhere. It would also give 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Add the `subject.version` block and its load-time checks
-- [ ] Add the reader for the `url` and `hook` forms
-- [ ] Stamp each web target once per run and raise `schemaVersion`
-- [ ] Show the version in `ctrf.json`, `report.html`, and the serve history
-- [ ] Update the bilingual docs, `DESIGN.md`, and `docs/architecture.md`
+- [x] Add the `subject.version` block and its load-time checks
+- [x] Add the reader for the `url` and `hook` forms
+- [x] Stamp each web target once per run and raise `schemaVersion`
+- [x] Show the version in `ctrf.json`, `report.html`, and the serve history
+- [x] Update the bilingual docs, `DESIGN.md`, and `docs/architecture.md`
+
+Log:
+
+- 2026-12-06 — [#2781](https://github.com/bajutsu-e2e/bajutsu/pull/2781): all five units landed together. These points go beyond the design above.
+  - The platform check needed no validator of its own: the iOS and Android `subject` models already
+    refuse an unknown key, so `subject.version` on either fails at load, and a test pins that.
+  - A URL carrying credentials is refused at load, since the read sends none.
+  - The runner passes the `beforeRun` outputs to the identity read. An entry a `hooks` component
+    brought is looked up under its target's scope first (BE-0512).
+  - The history filter is the `appVersion` query parameter of `GET /api/runs`, with no control in
+    the UI. The database path asks the child table; the artifact-store path reads `appVersions` from
+    the run summary.
+  - `DESIGN.md` does not describe the build identity, so it needed no change.
 
 ## References
 

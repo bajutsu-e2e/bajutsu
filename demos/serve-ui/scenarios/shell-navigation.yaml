@@ -1,29 +1,37 @@
-# Shell navigation — the top tabs swap the main view. Deterministic without any AI or
+# Shell navigation — the sidebar swaps the main view. Deterministic without any AI or
 # Simulator: the SPA toggles each <main> via the `hidden` attribute (display:none), which the
 # Playwright backend reads as "not in the element tree", so the active view exists and the others
 # do not. Byte-for-byte the same step/expect schema as the iOS demos — only the backend differs.
 description: >-
-  Shell navigation — the top tabs (Record / Replay / Crawl / Author / Stats / Coverage) swap the
-  visible view. Asserts the active view's container is present and the inactive ones are gone.
+  Shell navigation — the sidebar (Evidence / Run / Authoring / Insights) and their sections
+  swap the visible view. Asserts the active view's container is present and the inactive ones are
+  gone, starting from the evidence library the Web UI opens on (BE-0554).
 scenarios:
   - name: the top tabs switch the main view
-    description: From the default Record view, switch to Replay, then Crawl, then back to Record.
+    description: From the evidence library the Web UI opens on, switch to Record, Replay, then Crawl, then back to Record.
     steps:
-      - wait: { for: { id: view.record }, timeout: 10 }
+      - wait: { for: { id: view.evidence }, timeout: 10 }
       - assert:
-          - exists: { id: view.record }
+          - exists: { id: view.record, negate: true }
           - exists: { id: view.replay, negate: true }
-          - exists: { id: view.crawl, negate: true }
+      - tap: { id: nav.run }
+      - tap: { id: nav.record }
+      - wait: { for: { id: view.record }, timeout: 5 }
+      - assert:
+          - exists: { id: view.evidence, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: view.replay }, timeout: 5 }
       - assert:
           - exists: { id: view.replay }
           - exists: { id: view.record, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.crawl }
       - wait: { for: { id: view.crawl }, timeout: 5 }
       - assert:
           - exists: { id: view.crawl }
           - exists: { id: view.replay, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.record }
       - wait: { for: { id: view.record }, timeout: 5 }
     expect:
@@ -31,19 +39,21 @@ scenarios:
       - exists: { id: view.crawl, negate: true }
 
   - name: the authoring and analytics tabs switch the view too
-    description: Switch to Author, then Stats, then Coverage — the newer views toggle the same way.
+    description: Switch to Authoring, then pick Stats and Coverage from the Insights list — the views toggle the same way.
     steps:
-      - wait: { for: { id: view.record }, timeout: 10 }
-      - tap: { id: nav.author }
-      - wait: { for: { id: view.author }, timeout: 5 }
+      - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.authoring }
+      - wait: { for: { id: view.authoring }, timeout: 5 }
       - assert:
-          - exists: { id: view.author }
-          - exists: { id: view.record, negate: true }
+          - exists: { id: view.authoring }
+          - exists: { id: view.evidence, negate: true }
+      - tap: { id: nav.insights }
       - tap: { id: nav.stats }
       - wait: { for: { id: view.stats }, timeout: 5 }
       - assert:
           - exists: { id: view.stats }
-          - exists: { id: view.author, negate: true }
+          - exists: { id: view.authoring, negate: true }
+      - tap: { id: nav.insights }
       - tap: { id: nav.coverage }
       - wait: { for: { id: view.coverage }, timeout: 5 }
     expect:

@@ -229,7 +229,7 @@ BE-0089の一部を変換した試みは、一貫して常体だった文書を�
 
 ## 参考
 
-- [`CLAUDE.md`](../../CLAUDE.md)：`*-ja.md`と`docs/ja/`に敬体を求める規範の出典です。
+- [`CLAUDE.md`](../../AGENTS.md)：`*-ja.md`と`docs/ja/`に敬体を求める規範の出典です。
 - [`japanese-document-writing`](../../.apm/skills/japanese-document-writing/SKILL.md)：本項目が
   改訂するスキルです。
 - [GitHub Issue #1842](https://github.com/bajutsu-e2e/bajutsu/issues/1842)：コーパスの計測結果、

@@ -76,7 +76,7 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
    [BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering-ja.md)が定めた
    モデルの使い分けに影響はありません。ただし、3つのスキルは分割の仕方が異なります。
    `document-writing`、`english-document-writing`、`japanese-document-writing`は手順の並びではなく、
-   [`CLAUDE.md`](../../CLAUDE.md)が全体の適用を義務づける規範の集合です。そこで、この3つは規範の
+   [`CLAUDE.md`](../../AGENTS.md)が全体の適用を義務づける規範の集合です。そこで、この3つは規範の
    全体を`SKILL.md`に残します。分量が規約を超える場合は、執筆の前に`references/`のすべてを読むよう
    `SKILL.md`の冒頭で指示します。この例外が排除するのは部分的な読み込みです。規範を必要とする
    「手順」は存在しないため、必要に応じた読み込みに任せると、一部だけを適用しながらスキルに従ったと
@@ -131,9 +131,9 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
    再生成したロックファイルは暫定的なものです。Gitはマージ結果を書き出す前にドライバを走らせるため、
    `apm install`はマージ前のツリーを読むからです。`uv lock --check`が`uv.lock`のドライバを支えるのと
    同じく、解決後の`make skills`で更新するまでは`make lint-skills`がゲートを落とします。
-6. **ドキュメント**：[`CLAUDE.md`](../../CLAUDE.md)の*Agent skill layout*節を、単一ソースの構成に
+6. **ドキュメント**：[`CLAUDE.md`](../../AGENTS.md)の*Agent skill layout*節を、単一ソースの構成に
    書き換えます。[`AGENTS.md`](../../AGENTS.md)、
-   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md)と英語版、
+   [`docs/ja/ai-development.md`](../../docs/contributing/README.md)と英語版、
    `docs/contributor-workflow-tutorial.md`と日本語版、
    [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)のスキルへのリンクは、
    新しいパスへ移します。

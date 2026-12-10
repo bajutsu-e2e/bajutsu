@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0529](BE-0529-web-browser-context-auth-injection.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
+| Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring), [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) (evidence, demo, docs), [#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818) (scratch directories, token check) |
 | Topic | Platform support |
 | Related | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks.md), [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
@@ -331,19 +332,44 @@ one line. The default thus favors the safe side.
 > *Detailed design* (one box per unit of work). The log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Spike (go/no-go gate) on Chromium, Firefox, and WebKit.
-  Confirm that a fulfilled redirect re-enters the route handler.
-  Confirm that `Set-Cookie` on a fetched and fulfilled response reaches the context's Cookie jar.
-  Confirm that streaming and long-lived matching responses still work.
-  Measure Web Workers and Service Workers.
-  Check whether a Web Worker's request reaches the network collector.
-- [ ] Schema, merge rules, and static token checks for `subject.context`
-- [ ] Context wiring for the two scratch directories, `storage_state`, and `add_cookies`.
-  Re-apply the block on `reset_context` and `relaunch`.
-- [ ] Scoped header handler with manual redirect following, and the mock handler's switch to
-  `fallback()`
-- [ ] Evidence: manifest names, `injectedHeaders`, and default masking
-- [ ] Tests, a real-backend scenario with no login step, and the docs in both languages
+- [x] Spike (go/no-go gate). It ran on Chromium alone. The cloud proxy blocked the Firefox and WebKit downloads, so both stay unmeasured.
+  On Chromium, a fulfilled redirect does not re-enter the route handler. The scoped header handler thus cannot hold its scope across a redirect.
+  An endless Server-Sent Events stream breaks, because `route.fetch` buffers until its timeout.
+  `Set-Cookie` on a fetched and fulfilled response reaches the Cookie jar.
+  Long-poll, chunked, and 20 MiB responses work, and each arrives whole.
+  A Web Worker's request passes the handler and reaches the network collector.
+  A Service Worker's request passes the handler but never reaches the collector.
+- [x] Schema and merge rules for `subject.context` (`cookies` and `storageState`).
+  The runner substitutes its tokens before the lease.
+  A later slice added the static `${hooks.*}` check and the scratch directories.
+- [x] Context wiring: `storage_state` and `add_cookies`, applied again on `reset_context` and `relaunch`.
+  A literal `storageState` path stays inside the suite root. A `${hooks.*}`-built one stays inside a scratch directory.
+- [x] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
+  `fallback()`~~
+  - In the spike, a fulfilled redirect skipped the handler. A streaming response broke.
+    The header half moves to a follow-up item. That item is *Send scoped
+    request headers from the web browser on Chromium*. This item keeps Cookies and storage state.
+    That item supersedes the `headers` parts of *Detailed design* above. They include
+    *Scoping the headers*, *Redirects*, and the `headers` rows of the block. The header sentences of
+    *Merging the two levels* and *Evidence and masking* count too. This item no longer plans any of them.
+- [x] Evidence: manifest names and default masking. The manifest, the HTML report, JUnit, and CTRF
+  name the injected Cookies and say whether a state file seeded the context. A hook that a `context`
+  value reads is masked as if it set `mask: true`. The `injectedHeaders` list belonged to the header
+  half and did not ship.
+- [x] Tests, a real-backend scenario with no login step, and the docs in both languages
+
+Log:
+
+- [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) — Ran the spike on Chromium. A fulfilled redirect skips the route handler, and a streaming response breaks. The header unit thus returns to design. This PR ships `subject.context` with Cookies and storage state.
+  It adds the schema and merge rules.
+  It substitutes tokens before the lease on the single- and multi-target paths.
+  The driver applies the block on every context it builds.
+- [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — adds the evidence unit, the `demos/web` scenario `signed_in.yaml`, and the docs. Two
+  parts of the design did not ship: a `storageState` path built from a `${hooks.*}` token (with its
+  scratch directories), and the load-time check of the block's `${hooks.*}` tokens.
+  [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) tracks both.
+- [#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818) — A `storageState` path can come from a `${hooks.*}` token. Commands receive
+  `BAJUTSU_SCRATCH_DIR`, and the load checks the tokens of each merged block.
 
 ## References
 

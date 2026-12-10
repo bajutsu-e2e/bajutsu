@@ -224,6 +224,7 @@ def test_a_refused_scenario_command_fails_before_any_device_is_reserved(
     assert entry["decision"] == "refused"
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_run_whose_only_commands_sit_in_a_scenario_runs_them_beside_it(tmp_path: Path) -> None:
     seen = tmp_path / "seen.txt"
     script = tmp_path / "seed.sh"
@@ -261,6 +262,7 @@ def test_an_unknown_scenario_source_is_a_usage_error(tmp_path: Path) -> None:
     assert "--scenario-source 'elsewhere'" in (tmp_path / "output.txt").read_text()
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_config_component_among_uploaded_scenarios_answers_to_their_source(
     tmp_path: Path,
 ) -> None:
@@ -296,6 +298,7 @@ def test_a_config_component_among_uploaded_scenarios_answers_to_their_source(
     )
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_component_at_the_common_root_of_two_uploaded_scenarios_is_theirs(
     tmp_path: Path,
 ) -> None:
@@ -329,3 +332,37 @@ def test_a_component_at_the_common_root_of_two_uploaded_scenarios_is_theirs(
     result = invoke(runner, app, argv)
     assert result.exit_code == 2, result.output
     assert "uploaded: deny" in result.output
+
+
+def test_a_refused_rerun_still_records_what_it_reruns(tmp_path: Path) -> None:
+    cfg, scenario, worker = _project(tmp_path, "{uploaded: deny}")
+    earlier = tmp_path / "runs" / "20260101-000000"
+    earlier.mkdir(parents=True)
+    (earlier / "manifest.json").write_text(
+        json.dumps(
+            {
+                "runId": "20260101-000000",
+                "target": "site",
+                "scenarios": [{"scenario": "smoke", "coordinates": "iPhone-15", "ok": False}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = invoke(
+        runner,
+        app,
+        [
+            *("run", "--rerun-failed", "20260101-000000", "--scenario", str(scenario)),
+            *("--backend", "fake", "--config", str(cfg), "--worker-config", str(worker)),
+            *("--config-source", "uploaded", "--runs-dir", str(tmp_path / "runs")),
+        ],
+    )
+
+    assert result.exit_code == 2, result.output
+    [manifest] = [m for m in (tmp_path / "runs").glob("*/manifest.json") if m.parent != earlier]
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    # Without `rerunOf` the history views would count this run as an ordinary one.
+    assert data["rerunOf"] == "20260101-000000"
+    assert data["ok"] is False
+    # No matrix was planned, so a cell with coordinates is not reported as missing from the suite.
+    assert "notFound" not in data

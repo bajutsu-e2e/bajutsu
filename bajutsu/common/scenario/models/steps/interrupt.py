@@ -36,9 +36,16 @@ class Interrupt(_Model):
     that names a target, on that step's target.
     """
 
-    condition: Assertion
-    steps: list[Step] = Field(default_factory=list)
-    target: str | None = None
+    condition: Assertion = Field(
+        description="Assertion, checked against trees the runner already fetched, that detects the screen."
+    )
+    steps: list[Step] = Field(
+        default_factory=list, description="Steps that clear the screen when the condition matches."
+    )
+    target: str | None = Field(
+        default=None,
+        description="Which declared target the entry watches; omitted means the primary target.",
+    )
 
 
 class SystemAlertInterrupt(_Model):
@@ -52,16 +59,28 @@ class SystemAlertInterrupt(_Model):
     button.
     """
 
-    system_alert: SystemAlertPrompt = Field(alias="systemAlert")
-    choice: Literal["grant", "deny", "leave"]
+    system_alert: SystemAlertPrompt = Field(
+        alias="systemAlert", description="Name of the OS prompt this entry answers."
+    )
+    choice: Literal["grant", "deny", "leave"] = Field(
+        description="The answer: `grant`, `deny`, or `leave` to answer nothing and turn off the target's answer."
+    )
     # How often (seconds) the guard checks SpringBoard while a wait is pending. The guard has one
     # cadence per scenario, so the layer that sets it wins and, within a layer, the smallest value —
     # a shorter interval satisfies every entry that asked for a longer one (BE-0473).
-    poll_interval: float | None = Field(default=None, alias="pollInterval")
+    poll_interval: float | None = Field(
+        default=None,
+        alias="pollInterval",
+        description="Seconds between the guard's SpringBoard checks while a wait is pending.",
+    )
     # How long (seconds) a guarded wait tolerates a frozen screen before it stops, for a prompt raised
     # into the app's own tree (`savePassword`); 0 turns the stop off. It describes the app, so a
     # scenario entry for the same prompt that omits it inherits the target's value.
-    frozen_screen_timeout: float | None = Field(default=None, alias="frozenScreenTimeout")
+    frozen_screen_timeout: float | None = Field(
+        default=None,
+        alias="frozenScreenTimeout",
+        description="Seconds a guarded wait tolerates a frozen screen for a prompt raised into the app's own tree; 0 turns the stop off.",
+    )
 
     @field_validator("poll_interval")
     @classmethod
@@ -99,7 +118,10 @@ class TipKitInterrupt(_Model):
     asserts on; a scenario writes ``leave`` to turn off its target's ``dismiss``.
     """
 
-    tip_kit: Literal["dismiss", "leave"] = Field(alias="tipKit")
+    tip_kit: Literal["dismiss", "leave"] = Field(
+        alias="tipKit",
+        description="`dismiss` clears a blocking TipKit popover, `leave` keeps it (iOS only).",
+    )
 
 
 # The key that decides each form, in the order an error lists them.

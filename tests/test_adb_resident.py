@@ -22,6 +22,7 @@ import pytest
 
 from bajutsu.common.backend_cli import adb, adb_resident
 from bajutsu.common.backend_cli.adb_resident import Keepalive
+from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb import (
     ActOutcome,
@@ -245,7 +246,9 @@ def _serve_once(status: int = 200, mark: str | None = None) -> tuple[int, http.s
         None  # opt in per test; a leaked value would confirm a publish here
     )
     server = http.server.HTTPServer(("127.0.0.1", 0), _SourceHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     return server.server_port, server
 
 
@@ -290,7 +293,9 @@ def _serve_act_tree(
     _ActTreeHandler.act_body = body
     _ActTreeHandler.act_mark = mark
     server = http.server.HTTPServer(("127.0.0.1", 0), _ActTreeHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     return server.server_port, server
 
 
@@ -372,6 +377,7 @@ def test_a_device_that_cannot_be_asked_about_its_packages_reinstalls(tmp_path: P
         run=run,
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_APP_ONLY),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
         installed=installed,
@@ -417,6 +423,39 @@ def test_fetch_source_asks_for_the_direct_tree_read_only_when_opted_in(
         server.shutdown()
 
 
+def test_fetch_source_cuts_the_idle_waits_only_for_the_exact_diagnostic_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BE-0537 unit 1: `idle=0` is a stage-baseline diagnostic. Anything but `0` leaves the bare path.
+    port, server = _serve_once()
+    try:
+        monkeypatch.delenv(adb_resident.IDLE_WAIT_ENV, raising=False)
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500"
+        monkeypatch.setenv(adb_resident.IDLE_WAIT_ENV, "1")
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500"
+        monkeypatch.setenv(adb_resident.IDLE_WAIT_ENV, "0")
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500&idle=0"
+    finally:
+        server.shutdown()
+
+
+def test_act_forwards_the_idle_diagnostic_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    port, server = _serve_once()
+    _SourceHandler.act_status = 200
+    try:
+        monkeypatch.delenv(adb_resident.IDLE_WAIT_ENV, raising=False)
+        adb_resident.act(port, _act_request())
+        assert "idle=" not in (_SourceHandler.last_act_path or "")
+        monkeypatch.setenv(adb_resident.IDLE_WAIT_ENV, "0")
+        adb_resident.act(port, _act_request())
+        assert "idle=0" in (_SourceHandler.last_act_path or "")
+    finally:
+        server.shutdown()
+
+
 def test_act_asks_for_the_direct_tree_read_only_when_opted_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -451,7 +490,9 @@ def test_set_picker_value_forwards_the_direct_tree_read_when_opted_in(
             pass
 
     server = http.server.HTTPServer(("127.0.0.1", 0), _Picker)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     try:
         monkeypatch.delenv(adb_resident.TREE_READ_ENV, raising=False)
         adb_resident.set_picker_value(server.server_port, _act_request(), "opt")
@@ -479,7 +520,9 @@ def _serve_keepalive() -> tuple[int, http.server.HTTPServer]:
     _SourceHandler.mark = None
     _SourceHandler.act_publish = None
     server = http.server.HTTPServer(("127.0.0.1", 0), _KeepaliveHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     return server.server_port, server
 
 
@@ -706,7 +749,7 @@ def test_fetch_source_raises_on_unreachable_channel() -> None:
     port, server = _serve_once()
     server.shutdown()  # nothing is listening now
     with pytest.raises(AdbResidentError):
-        adb_resident.fetch_source(port)
+        adb_resident.fetch_source(port, timeout=0.2)
 
 
 def test_fetch_source_raises_on_non_200() -> None:
@@ -733,7 +776,7 @@ def test_fetch_clock_returns_none_on_fault_rather_than_raising() -> None:
     # None (barrier falls back to the budget) rather than raising and failing a gesture.
     port, server = _serve_once()
     server.shutdown()  # nothing is listening now
-    assert adb_resident.fetch_clock(port) is None
+    assert adb_resident.fetch_clock(port, timeout=0.2) is None
 
 
 def test_fetch_clock_returns_none_on_non_200() -> None:
@@ -765,7 +808,9 @@ def test_fetch_source_raises_on_a_truncated_response() -> None:
     # http.client.IncompleteRead; fetch_source must normalize it to AdbResidentError (not let it
     # escape past the driver's AdbResidentError-only catch) so the driver falls back to the dump.
     server = http.server.HTTPServer(("127.0.0.1", 0), _TruncatedHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     try:
         with pytest.raises(AdbResidentError):
             adb_resident.fetch_source(server.server_port)
@@ -832,6 +877,7 @@ def _install_server(
         run=run,
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_APP_ONLY),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
         installed=installed,
@@ -900,6 +946,7 @@ def test_one_missing_package_is_enough_to_reinstall(tmp_path: Path) -> None:
         run=run,
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_APP_ONLY),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
         installed=installed,
@@ -926,6 +973,7 @@ def test_a_pm_path_answer_that_is_not_a_package_line_reinstalls(tmp_path: Path) 
         run=run,
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_APP_ONLY),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
         installed=installed,
@@ -992,6 +1040,7 @@ def test_start_installs_forwards_and_returns_a_working_fetch(tmp_path: Path) -> 
         run=run,
         spawn=lambda argv: proc,
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1023,6 +1072,7 @@ def test_start_returned_fetch_carries_the_pre_narrow_body_when_narrowing_changed
         run=lambda args: "41000\n" if "forward" in args and "--remove" not in args else "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1044,6 +1094,7 @@ def test_start_returned_fetch_carries_no_raw_body_when_narrowing_is_a_no_op(
         run=lambda args: "41000\n" if "forward" in args and "--remove" not in args else "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_APP_ONLY),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1092,6 +1143,7 @@ def test_the_targets_native_z_choice_binds_to_the_leases_act_calls(
             run=lambda args: "41000\n" if "forward" in args and "--remove" not in args else "",
             spawn=lambda argv: _FakeProc(),
             fetch=lambda port, _since: HierarchyRead(_APP_ONLY),
+            protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
             server_apk=server_apk,
             test_apk=test_apk,
             native_z=native_z,
@@ -1127,6 +1179,7 @@ def test_fetch_fault_stops_the_server_before_it_propagates(tmp_path: Path) -> No
         run=run,
         spawn=lambda argv: proc,
         fetch=fetch,
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1152,6 +1205,7 @@ def test_start_returns_a_channel_whose_clock_probe_reads_the_device(tmp_path: Pa
         run=run,
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW, mark=float(port)),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         clock=lambda port: float(port) + 1,
         server_apk=server_apk,
         test_apk=test_apk,
@@ -1177,6 +1231,7 @@ def test_stop_removes_the_forward_and_kills_the_instrumentation(tmp_path: Path) 
         run=run,
         spawn=lambda argv: proc,
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1197,6 +1252,7 @@ def test_start_raises_when_the_apks_are_not_built(tmp_path: Path) -> None:
         run=lambda args: "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=tmp_path / "missing.apk",
         test_apk=tmp_path / "missing-test.apk",
     )
@@ -1219,6 +1275,7 @@ def test_start_raises_when_the_instrumentation_exits_before_serving(tmp_path: Pa
         run=lambda args: "41000\n" if "forward" in args else "",
         spawn=lambda argv: proc,
         fetch=fetch,
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1245,6 +1302,7 @@ def test_start_tears_down_when_the_forward_port_cannot_be_parsed(tmp_path: Path)
         run=run,
         spawn=lambda argv: proc,
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1273,6 +1331,7 @@ def test_start_fails_when_the_server_never_answers(
         run=lambda args: "41000\n" if "forward" in args else "",
         spawn=lambda argv: proc,
         fetch=fetch,
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1296,6 +1355,7 @@ def test_stop_escalates_to_kill_when_terminate_does_not_reap(tmp_path: Path) -> 
         run=lambda args: "41000\n" if "forward" in args and "--remove" not in args else "",
         spawn=lambda argv: proc,
         fetch=lambda port, _since: HierarchyRead(_MULTI_WINDOW),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1409,6 +1469,7 @@ def test_the_lease_channel_hands_text_to_the_type_probe(tmp_path: Path) -> None:
         run=lambda argv: "4321\n" if "forward" in argv else "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, since: HierarchyRead("<hierarchy/>"),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         type_probe=lambda port, text, since: typed.append((port, text, since)),
         server_apk=server_apk,
         test_apk=test_apk,
@@ -1486,6 +1547,7 @@ def test_the_lease_channel_hands_a_gesture_to_the_gesture_probe(tmp_path: Path) 
         run=lambda argv: "4321\n" if "forward" in argv else "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, since: HierarchyRead("<hierarchy/>"),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         gesture_probe=lambda port, start, end: sent.append((port, start, end)),
         server_apk=server_apk,
         test_apk=test_apk,
@@ -1627,6 +1689,7 @@ def test_start_returned_fetch_carries_the_heads_up_banner(tmp_path: Path) -> Non
         run=lambda args: "41000\n" if "forward" in args and "--remove" not in args else "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, _since: HierarchyRead(_HEADS_UP),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         server_apk=server_apk,
         test_apk=test_apk,
     )
@@ -1715,6 +1778,7 @@ def test_the_lease_channel_hands_keys_to_the_keys_probe(tmp_path: Path) -> None:
         run=lambda argv: "4321\n" if "forward" in argv else "",
         spawn=lambda argv: _FakeProc(),
         fetch=lambda port, since: HierarchyRead("<hierarchy/>"),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         keys_probe=_probe,
         server_apk=server_apk,
         test_apk=test_apk,

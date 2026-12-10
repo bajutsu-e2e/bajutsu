@@ -19,8 +19,12 @@ class EvalTarget(_Model):
     fails the step at run time, since a name left unset would surface later as an unrelated mismatch.
     """
 
-    var: str | None = None
-    vars: list[str] | None = None
+    var: str | None = Field(
+        default=None, description="Variable that receives the result, read as `vars.<var>`."
+    )
+    vars: list[str] | None = Field(
+        default=None, description="Variables that receive the elements of a list result, in order."
+    )
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
@@ -47,11 +51,13 @@ class Eval(_Model):
     deterministic — no model, no network.
     """
 
-    from_: str = Field(alias="from")
+    from_: str = Field(alias="from", description="The string the operations start from.")
     # Raw rather than one model per operation: an argument may hold a `${...}` token whose value only
     # the run knows, so the parsed form is rebuilt from this list after substitution (`parse_ops`).
-    ops: list[str | dict[str, Any]]
-    into: EvalTarget
+    ops: list[str | dict[str, Any]] = Field(
+        description="Operations applied in order, drawn from a fixed vocabulary."
+    )
+    into: EvalTarget = Field(description="Where the result is stored.")
 
     @model_validator(mode="after")
     def _ops_type_check(self) -> Self:

@@ -11,6 +11,7 @@
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
 | Implementing PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) (units 1–3), [#2737](https://github.com/bajutsu-e2e/bajutsu/pull/2737) (units 4–7) |
 | Topic | Authoring experience |
+| Related | [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -121,4 +122,4 @@ Log:
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout the components must fit.
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md): the responsive layout the catalog keeps.
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand.md): a recent change to `report.html` that the shared tokens must cover.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current tabs of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current tabs of the web interface.

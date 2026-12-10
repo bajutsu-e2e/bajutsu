@@ -17,6 +17,7 @@ from ._functions import _READ_MARK_HEADER as _READ_MARK_HEADER
 from ._functions import _SETTLED_HEADER as _SETTLED_HEADER
 from ._functions import _STALE_STATUS as _STALE_STATUS
 from ._functions import _SYSTEM_DECOR_PACKAGES as _SYSTEM_DECOR_PACKAGES
+from ._functions import IDLE_WAIT_ENV as IDLE_WAIT_ENV
 from ._functions import TREE_READ_ENV as TREE_READ_ENV
 from ._functions import _act_read as _act_read
 from ._functions import _apk_digest as _apk_digest
@@ -31,6 +32,7 @@ from ._functions import _warned as _warned
 from ._functions import (
     act,
     fetch_clock,
+    fetch_protocol,
     fetch_render_grid,
     fetch_source,
     gesture,
@@ -44,7 +46,7 @@ from ._process import _Process as _Process
 from ._shared import _REPO_ROOT as _REPO_ROOT
 from ._shared import _SERVER_APK as _SERVER_APK
 from ._shared import _TEST_APK as _TEST_APK
-from ._shared import logger
+from ._shared import SERVER_APK_NAME, TEST_APK_NAME, logger
 from .keepalive import _KEEPALIVE_IDLE_RECONNECT_S as _KEEPALIVE_IDLE_RECONNECT_S
 from .keepalive import Keepalive
 from .resident_channel import ResidentChannel
@@ -55,6 +57,7 @@ from .resident_server import (
     GestureProbe,
     KeysProbe,
     PickerProbe,
+    ProtocolProbe,
     RenderGridProbe,
     ResidentServer,
     Spawn,
@@ -62,6 +65,8 @@ from .resident_server import (
 )
 
 __all__ = [
+    "SERVER_APK_NAME",
+    "TEST_APK_NAME",
     "ActProbe",
     "ClockProbe",
     "Fetch",
@@ -69,6 +74,7 @@ __all__ = [
     "Keepalive",
     "KeysProbe",
     "PickerProbe",
+    "ProtocolProbe",
     "RenderGridProbe",
     "ResidentChannel",
     "ResidentServer",
@@ -76,6 +82,7 @@ __all__ = [
     "TypeProbe",
     "act",
     "fetch_clock",
+    "fetch_protocol",
     "fetch_render_grid",
     "fetch_source",
     "gesture",

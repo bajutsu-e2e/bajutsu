@@ -21,7 +21,7 @@ affect. A developer can then review and update exactly the steps at risk. A cont
 (CI) pipeline can run the affected steps first.
 
 The report is derived deterministically. The report cross-references two sets of
-[stable ids](../../docs/glossary.md#scenario-authoring): the ids that each scenario step references,
+[stable ids](../../docs/reference/glossary.md): the ids that each scenario step references,
 and the ids that a change touches. No large language model (LLM) sits in the path, and the report has
 no bearing on the pass/fail verdict of any run.
 
@@ -170,7 +170,7 @@ never touch a device, never call an LLM, and never gate CI.
 - [x] Reverse index — invert BE-0050's static scenario analysis into `id / screen / endpoint → [(scenario, step)]` (`bajutsu/analysis/impact.py:reverse_index`, reusing the shared `audit.step_matchable_ids` / `coverage.step_requests` per-step walks).
 - [x] Change extraction — scan a `git` diff's changed lines for referenced stable ids; produce the touched set and the unattributable-change signal (`parse_diff` + `impact`; a changed file matching no referenced literal marks the report incomplete).
 - [x] Output — join to affected `(scenario, step)` pairs; emit JSON and a human-readable list, each step carrying the implicating id (`bajutsu impact --json` / text via `render`).
-- [x] CI integration — a consumable selection artifact (`--json` with a `complete` signal) plus documentation of the safe policy (conservative fallback, full-suite cadence, additive default) in [cli.md](../../docs/cli.md#impact) and [ci.md](../../docs/ci.md).
+- [x] CI integration — a consumable selection artifact (`--json` with a `complete` signal) plus documentation of the safe policy (conservative fallback, full-suite cadence, additive default) in [cli.md](../../docs/reference/cli.md#impact) and [ci.md](../../docs/contributing/gate-and-ci.md).
 
 **Log**
 
@@ -181,5 +181,5 @@ never touch a device, never call an LLM, and never gate CI.
 - [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md): the forward coverage map that this item inverts.
 - [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md): the investigator-side positioning of AI.
 - [BE-0257](../BE-0257-layer-package-topology/BE-0257-layer-package-topology.md): the read-only analysis package that this item joins.
-- [cli.md](../../docs/cli.md): where the `bajutsu impact` command will be documented on implementation.
-- [DESIGN §2 / §7](../../DESIGN.md)
+- [cli.md](../../docs/reference/cli.md): where the `bajutsu impact` command will be documented on implementation.
+- [DESIGN §2 / §7](../../docs/concepts.md)
