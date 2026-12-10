@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -44,7 +45,12 @@ from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX as _HANDOFF_REQUEST_PREFIX
 from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary, stamped_app_versions
-from bajutsu.common.run_identity.executor import EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY, Executor
+from bajutsu.common.run_identity.executor import (
+    EXECUTOR_KEY,
+    ORIGINAL_EXECUTOR_KEY,
+    UPLOADER_KEY,
+    Executor,
+)
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR, RunArtifactReader
 from bajutsu.run import PARENT_FD_ENV
 from bajutsu.serve.helpers import unsafe_env_name, valid_run_id, warn_unsafe_env_name
@@ -721,6 +727,7 @@ def record_run_row(
     status: str = "done",
     uploaded_via_key: str | None = None,
     executor: dict[str, str] | None = None,
+    manifest_vetted: bool = False,
 ) -> bool:
     """Write one run row from its parsed manifest, returning whether a row was written.
 
@@ -734,6 +741,9 @@ def record_run_row(
         uploaded_via_key: The API key an import arrived with, recorded whoever it acted for.
         executor: The executor serve resolved from the caller (BE-0576). It wins over the
             manifest's own claim, which a run subprocess or a worker wrote.
+        manifest_vetted: Whether serve already checked the manifest's executor blocks, as the run
+            import does. Otherwise the manifest is a claim: its trust reads as `declared`, and a
+            worker's `originalExecutor` and `uploader` are ignored when serve resolved an executor.
     """
     # Lazy import: only a server backend has a repository, where SQLAlchemy is already loaded, so
     # the default serve path never pulls server.db in (the import guard stays green).
@@ -752,8 +762,12 @@ def record_run_row(
     target = _run_str(manifest, "target")
     # Serve's own resolution wins over the manifest's claim, and the summary the list reads must agree
     # with the columns the `executor=` filter reads.
-    executor_block = executor or _manifest_executor(manifest, EXECUTOR_KEY)
-    original_block = _manifest_executor(manifest, ORIGINAL_EXECUTOR_KEY)
+    executor_block = executor or _manifest_executor(manifest, EXECUTOR_KEY, vetted=manifest_vetted)
+    original_block = (
+        None
+        if executor and not manifest_vetted
+        else _manifest_executor(manifest, ORIGINAL_EXECUTOR_KEY, vetted=manifest_vetted)
+    )
     record = RunRecord(
         id=run_id,
         org_id=org,
@@ -768,6 +782,7 @@ def record_run_row(
             _run_summary(run_id, manifest, ok=ok, label=label, target=target),
             executor_block,
             original_block,
+            keep_uploader=manifest_vetted,
         ),
         scenario_hash=scenario_hash,
         tool_version=tool_version,
@@ -892,9 +907,18 @@ def read_run_manifest(state: ServeState, run_id: str, org: str) -> dict[str, Any
 
 
 def _summary_with_executor(
-    summary: dict[str, Any], executor: dict[str, str] | None, original: dict[str, str] | None
+    summary: dict[str, Any],
+    executor: dict[str, str] | None,
+    original: dict[str, str] | None,
+    *,
+    keep_uploader: bool,
 ) -> dict[str, Any]:
-    """*summary* with the executor blocks the row records, replacing whatever the manifest showed."""
+    """*summary* with the executor blocks the row records, replacing whatever the manifest showed.
+
+    `uploader` is the server's own record of an import, so a manifest that no import vetted never
+    supplies one."""
+    if not keep_uploader:
+        summary.pop(UPLOADER_KEY, None)
     for key, block in ((EXECUTOR_KEY, executor), (ORIGINAL_EXECUTOR_KEY, original)):
         if block is not None:
             summary[key] = block
@@ -903,11 +927,19 @@ def _summary_with_executor(
     return summary
 
 
-def _manifest_executor(manifest: dict[str, Any] | None, key: str) -> dict[str, str] | None:
-    """A well-formed executor block of the manifest's provenance, or None (read as unknown)."""
+def _manifest_executor(
+    manifest: dict[str, Any] | None, key: str, *, vetted: bool
+) -> dict[str, str] | None:
+    """A well-formed executor block of the manifest's provenance, or None (read as unknown).
+
+    A manifest nothing vetted is only a claim, whoever wrote it: a worker, or a zip someone
+    unpacked into the runs tree. Its trust reads as `declared` and its signature fields are dropped.
+    """
     prov = manifest.get("provenance") if manifest is not None else None
     parsed = Executor.parse(prov.get(key)) if isinstance(prov, dict) else None
-    return parsed.to_dict() if parsed is not None else None
+    if parsed is None:
+        return None
+    return parsed.to_dict() if vetted else replace(parsed.unsigned(), trust="declared").to_dict()
 
 
 def _run_provenance(manifest: dict[str, Any] | None) -> tuple[str | None, str | None, str | None]:

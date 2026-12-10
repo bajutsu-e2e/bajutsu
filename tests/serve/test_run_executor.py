@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from _shared import fake_popen, project
-from sqlalchemy import Engine
+from sqlalchemy import Engine, create_engine
 
 from bajutsu import serve as srv
 from bajutsu.serve.executors import executor_for
@@ -162,3 +162,83 @@ def test_the_executor_is_resolved_from_the_principal(tmp_path: Path) -> None:
         "label": "acme/app#42",
         "trust": "authenticated",
     }
+
+
+def test_a_worker_cannot_name_an_executor_original_executor_or_uploader(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    repo = _repo(serve_engine)
+    state = _state(tmp_path, repo, "r6")
+    forged = {"kind": "user", "id": "mallory", "label": "mallory", "trust": "verified"}
+    _write_manifest(
+        state.base_cwd / state.runs_dir,
+        "r6",
+        {"executor": forged, "originalExecutor": forged, "uploader": forged},
+    )
+    srv.run_job(state, state.register(srv.Job(cmd=["x"], actor="alice", executor=_ALICE)))
+
+    rec = repo.get_run("r6")
+    assert rec is not None
+    assert rec.executor == _ALICE
+    assert rec.original_executor is None
+    assert "originalExecutor" not in rec.summary
+    assert "uploader" not in rec.summary
+
+
+def test_a_claim_nothing_vetted_never_reads_as_more_than_declared(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    # No authenticated caller (a shared token or a local request), so the manifest is all there is,
+    # and a worker or an unpacked zip may have written anything into it.
+    repo = _repo(serve_engine)
+    state = _state(tmp_path, repo, "r7")
+    forged = {
+        "kind": "apiKey",
+        "id": "k1",
+        "label": "ci key",
+        "trust": "verified",
+        "keyId": "k1",
+        "signature": "00",
+    }
+    _write_manifest(
+        state.base_cwd / state.runs_dir,
+        "r7",
+        {"executor": forged, "originalExecutor": {**_ALICE}, "uploader": _ALICE},
+    )
+    srv.run_job(state, state.register(srv.Job(cmd=["x"])))
+
+    rec = repo.get_run("r7")
+    assert rec is not None
+    assert rec.executor == {"kind": "apiKey", "id": "k1", "label": "ci key", "trust": "declared"}
+    assert rec.original_executor == {**_ALICE, "trust": "declared"}
+    assert "uploader" not in rec.summary
+    assert rec.summary["executor"]["trust"] == "declared"
+
+
+def test_an_api_key_named_like_an_address_is_labelled_by_its_id(tmp_path: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from bajutsu.serve.server.db.api_key_record import ApiKeyRecord
+    from bajutsu.serve.sessions import api_key_identity
+
+    scn_dir, cfg, runs = project(tmp_path)
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("default", slug="default", name="Default")
+    repo.create_api_key(
+        ApiKeyRecord(
+            id="0123456789abcdef",
+            org_id="default",
+            name="ann@example.com",
+            role="editor",
+            secret_hash="h",
+            expires_at=datetime.now(UTC) + timedelta(days=1),
+        )
+    )
+    state = srv.ServeState(
+        scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path, repository=repo
+    )
+    block = executor_for(state, api_key_identity("0123456789abcdef"))
+    assert block is not None
+    assert block["label"] == "0123456789abcdef"

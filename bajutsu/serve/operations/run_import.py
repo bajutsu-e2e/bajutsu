@@ -317,6 +317,7 @@ def _store_run(
             created_at=reserved_at,
             if_absent=True,
             status=IMPORTING_STATUS,
+            manifest_vetted=True,
         ):
             return _TAKEN
     try:

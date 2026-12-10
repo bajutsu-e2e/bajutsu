@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from _run_import import RUN_ID, real_run, run_zip
+from _run_import import RUN_ID, SCENARIO_YAML, manifest, real_run, run_zip
 from _shared import FakeObjectStore
 from sqlalchemy import Engine
 
@@ -279,3 +279,56 @@ def test_the_signed_archive_unzips_to_the_signed_manifest(tmp_path: Path) -> Non
     with zipfile.ZipFile(io.BytesIO(path.read_bytes())) as zf:
         manifest = json.loads(zf.read(f"{RUN_ID}/manifest.json"))
     assert manifest["provenance"]["executor"]["keyId"] == key[0]
+
+
+def test_a_stored_signed_run_downloads_and_imports_again(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    """What serve rewrites on import (trust, source, uploader, dropped active files) is not signed."""
+    first, repo = _hosted(serve_engine, tmp_path / "a")
+    key = _issue(repo)
+    # A run with no file the import drops, which could not be imported twice whoever signed it.
+    run_dir = tmp_path / "laptop" / RUN_ID
+    run_dir.mkdir(parents=True)
+    (run_dir / "manifest.json").write_text(manifest(), encoding="utf-8")
+    (run_dir / "scenario.yaml").write_text(SCENARIO_YAML, encoding="utf-8")
+    (run_dir / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    (run_dir / "hierarchy.xml").write_text("<hierarchy/>", encoding="utf-8")  # dropped on import
+    signed = sign_run(run_dir, key_id=key[0], seed=key[1])
+    first_zip = tmp_path / "first.zip"
+    first_zip.write_bytes(
+        archive_run_dir(run_dir, replace={"manifest.json": json.dumps(signed).encode()})
+    )
+    assert ops.import_run(first, first_zip, actor="editor")[1] == 200
+    artifact = first.artifacts.archive(RUN_ID)
+    assert artifact is not None
+    assert artifact.body is not None
+    again = tmp_path / "again.zip"
+    again.write_bytes(artifact.body)
+
+    # Another server of the same organization: it holds the key's public half and nothing else.
+    second, other = _hosted(serve_engine, tmp_path / "b")
+    record = repo.get_api_key(key[0])
+    assert record is not None
+    other.create_api_key(record)
+
+    body, status = ops.import_run(second, again, actor="editor")
+
+    assert status == 200, body
+    row = other.get_run(RUN_ID)
+    assert row is not None
+    assert row.executor is not None
+    assert row.executor["trust"] == "verified"
+
+
+def test_a_signed_manifest_that_cannot_be_canonicalized_is_a_refusal_not_a_crash(
+    tmp_path: Path,
+) -> None:
+    run_dir = real_run(tmp_path / "laptop")
+    pair = api_keys.new_key()
+    parsed = parse_signing_key(pair.signing_key) or ("", "")
+    manifest = sign_run(run_dir, key_id=parsed[0], seed=parsed[1])
+    manifest["provenance"]["note"] = "\ud800"  # a lone surrogate does not encode
+    assert check_signature(manifest, run_dir, pair.public_key) == (
+        "the run's signature does not verify"
+    )

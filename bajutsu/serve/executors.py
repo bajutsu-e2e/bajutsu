@@ -39,7 +39,9 @@ def _resolve(state: ServeState, actor: str, ci_job: dict[str, str] | None) -> Ex
     key_id = api_key_id(actor)
     if key_id is not None:
         key = state.repository.get_api_key(key_id) if state.repository is not None else None
-        return api_key_executor(key_id, key.name if key is not None else key_id)
+        name = key.name if key is not None else key_id
+        # A key's name is free text, and the label leaves in a zip export: an address never does.
+        return api_key_executor(key_id, key_id if "@" in name else name)
     if "@" in actor:
         # An address never goes into a manifest that leaves in a zip export, so the id becomes a
         # stable digest of it and the label a generic word.

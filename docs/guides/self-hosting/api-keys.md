@@ -55,7 +55,7 @@ Each new key has a signing key, `bajutsusign1_<id>_<seed>`, returned beside the 
 
 2. Import the zip with `curl`. `scripts/upload_run.py` zips the run itself and does not sign.
 
-The export moves the run's identity into `originalExecutor` and names the key as `executor`. It then signs the manifest and a digest of every other file. The import checks both.
+The export moves the run's identity into `originalExecutor` and names the key as `executor`. It then signs the manifest and a digest of every file the import keeps. The import checks both.
 
 | Upload | Stored trust |
 |---|---|

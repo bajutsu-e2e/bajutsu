@@ -26,7 +26,7 @@ import yaml
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.report.load import load_run, rebake, rerender_html
-from bajutsu.common.run_identity.run_signature import REGENERATED
+from bajutsu.common.run_identity.run_signature import PASSIVE_SUFFIXES, REGENERATED
 from bajutsu.common.run_meta.files import RUN_TOMBSTONE
 from bajutsu.serve.helpers import valid_run_id
 
@@ -45,10 +45,7 @@ MAX_EMBEDDED_BYTES = 512 * 1024 * 1024
 _LINKED_ONLY_KINDS = frozenset({"screenshot", "video"})
 
 # The file types that can be served from serve's origin without running anything.
-_PASSIVE_SUFFIXES = frozenset(
-    {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".json", ".txt", ".log"}
-    | {".yaml", ".yml"}
-)
+_PASSIVE_SUFFIXES = PASSIVE_SUFFIXES
 # Written by every run, and always replaced by the server's own rendering.
 _REGENERATED = REGENERATED
 
