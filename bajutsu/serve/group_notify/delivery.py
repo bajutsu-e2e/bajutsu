@@ -161,14 +161,19 @@ def start_delivery_loop(
     sinks: Mapping[str, GroupSink],
     adapters: Mapping[str, Adapter],
     snapshot_for: SnapshotFor,
+    stop: threading.Event | None = None,
 ) -> threading.Thread | None:
-    """Run `deliver_once` every few seconds on a daemon thread; None when no sink is defined."""
+    """Run `deliver_once` every few seconds on a daemon thread; None when no sink is defined.
+
+    Args:
+        stop: Set to end the loop; a test needs it so no thread outlives the repository it polls.
+    """
     if not sinks:
         return None
+    halt = stop if stop is not None else threading.Event()
 
     def loop() -> None:
-        stop = threading.Event()
-        while not stop.wait(POLL_SECONDS):
+        while not halt.wait(POLL_SECONDS):
             try:
                 deliver_once(repository, sinks, adapters, snapshot_for)
             except Exception as e:  # a store blip ends one pass, not the loop
