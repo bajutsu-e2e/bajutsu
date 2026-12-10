@@ -229,7 +229,7 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 - **End the tree-diff `settled` wait on two agreeing reads instead of three.** Rejected. [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md)
   recorded a frame that stayed wrong across two reads in a row. A shorter proof would accept it.
 - **Read the tree before the quiet window closes.** This applies to `wait until: settled` on
-  iOS. There the signal of [[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md)][be-0310] sets a
+  iOS. There the signal of [BE-0310][be-0310] sets a
   quiet window. The window follows a screen transition. The adb backend has no such signal.
   The idea has no Android counterpart. Rejected. The read would describe a moment inside the
   window. The iOS executor

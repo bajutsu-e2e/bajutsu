@@ -15,7 +15,7 @@
 
 ## はじめに
 
-このBE項目は、push前のローカルレビュー工程を、1つの役割から2つの役割に分割します。この工程は、「Claude review」のGitHub Actionsワークフローの契約（[[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)][]）をすでに模倣しています。
+このBE項目は、push前のローカルレビュー工程を、1つの役割から2つの役割に分割します。この工程は、「Claude review」のGitHub Actionsワークフローの契約（[BE-0203][]）をすでに模倣しています。
 
 - **Fable**が担うレビュー・計画役は、[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)に基づいて指摘を分類し、修正指示を書き出します。
 - **SonnetまたはOpus**が担う実装役は、その指示をそのまま適用します。
@@ -121,7 +121,7 @@
   フロー。
 - [`docs/ai-development.md`](../../docs/contributing/README.md)
   ── この項目のモデル選択が従うタスクと能力の対応表。
-- [[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)][] ── この項目のローカル工程が再利用するCIレビュアーの契約。
+- [BE-0203][] ── この項目のローカル工程が再利用するCIレビュアーの契約。
 - [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr-ja.md) ── 同じ契約が出す文章表現
   のみの指摘を、コンパニオンPRに適用するもう1つの利用先。
 

@@ -10,7 +10,7 @@ What counts as a reference is an id in running prose or in a heading. These stay
 
 - fenced code blocks, and inline code that is not the id of an existing item (a command, a literal,
   or an illustrative id);
-- the target and text of an existing link, which is already a link;
+- the target and text of an existing link (inline or reference style), which is already a link;
 - an item's own id inside its own files, because the item is the subject there;
 - the ``BE-XXXX`` and ``BE-NNNN`` placeholders, which are not four digits.
 
@@ -41,11 +41,12 @@ SKIP_PREFIXES = ("docs/", ".claude/skills/")
 
 _ID_RE = re.compile(r"\bBE-(\d{4})\b")
 _FENCED_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
-_REF_DEF_RE = re.compile(r"^[ \t]*\[[^\]\n]+\]:[^\n]*$", re.MULTILINE)
+_REF_DEF_RE = re.compile(r"^[ \t]*\[(?P<label>[^\]\n]+)\]:[^\n]*$", re.MULTILINE)
+_SHORTCUT_RE = re.compile(r"\[(?P<label>[^\[\]\n]+)\](?![(\[:])")
 # One token at a time: an existing link, an inline code span, or a bare id. Links come first so an
 # id inside a link's text or target is consumed whole and never re-examined.
 _TOKEN_RE = re.compile(
-    r"(?P<link>\[(?:[^\]\n]|\n(?!\s*\n))*\]\([^)\n]*\))"
+    r"(?P<link>\[(?:[^\]\n]|\n(?!\s*\n))*\](?:\([^)\n]*\)|\[[^\]\n]*\]))"
     r"|(?P<code>(?P<ticks>`+)(?P<body>.+?)(?P=ticks))"
     r"|(?P<id>\bBE-(?P<num>\d{4})\b)"
 )
@@ -116,6 +117,11 @@ def scan_text(
     blocked = [m.span() for m in _AUTOLINK_RE.finditer(text)]
     blocked += [m.span() for m in _FENCED_RE.finditer(text)]
     blocked += [m.span() for m in _REF_DEF_RE.finditer(text)]
+    labels = {m.group("label").lower() for m in _REF_DEF_RE.finditer(text)}
+    # `[label]` is a link when the page defines `[label]: target`, so its id is already linked.
+    blocked += [
+        m.span() for m in _SHORTCUT_RE.finditer(text) if m.group("label").lower() in labels
+    ]
     own = own_id(path)
     edits: list[tuple[int, int, str]] = []
     for match in _TOKEN_RE.finditer(text):

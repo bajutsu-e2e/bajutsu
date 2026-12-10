@@ -76,3 +76,15 @@ def test_item_may_name_itself_and_docs_are_skipped(tmp_path: Path) -> None:
     }
     found = lb.run(_repo(tmp_path, files), fix=False)
     assert [(f.path.name, f.ref) for f in found] == [("NOTE.md", "BE-0002")]
+
+
+def test_reference_style_links_are_left_alone(tmp_path: Path) -> None:
+    text = (
+        "Full [BE-0001][first], collapsed [BE-0002][], shortcut [BE-0001].\n\n"
+        "[first]: roadmaps/BE-0001-first/BE-0001-first.md\n"
+        "[BE-0002]: roadmaps/BE-0002-second/BE-0002-second.md\n"
+        "[BE-0001]: roadmaps/BE-0001-first/BE-0001-first.md\n"
+    )
+    repo = _repo(tmp_path, {"README.md": text})
+    assert lb.run(repo, fix=True) == []
+    assert (repo / "README.md").read_text(encoding="utf-8") == text

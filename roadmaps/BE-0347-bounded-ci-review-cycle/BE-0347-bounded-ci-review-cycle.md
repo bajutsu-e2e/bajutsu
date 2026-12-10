@@ -16,7 +16,7 @@
 ## Introduction
 
 This item splits the local, pre-push review pass into two roles instead of one. The pass already
-mirrors the "Claude review" GitHub Actions contract ([[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)][]).
+mirrors the "Claude review" GitHub Actions contract ([BE-0203][]).
 
 - A **Fable**-run reviewer and planner classifies findings against
   [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) and writes fix
@@ -227,7 +227,7 @@ something adjacent after each push.
   item narrows.
 - [`docs/ai-development.md`](../../docs/contributing/README.md)
   — the task-to-capability matrix this item's model choices follow.
-- [[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)][] — the CI reviewer whose contract this item's local pass reuses.
+- [BE-0203][] — the CI reviewer whose contract this item's local pass reuses.
 - [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) — the other consumer of
   this contract's findings, applying wording-only ones to a companion PR.
 
