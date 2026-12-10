@@ -1,14 +1,14 @@
-[English](BE-XXXX-web-tag-selector.md) · **日本語**
+[English](BE-0577-web-tag-selector.md) · **日本語**
 
-# BE-XXXX — HTML のタグ名で web の要素を選ぶ tag セレクタフィールドを足す
+# BE-0577 — HTML のタグ名で web の要素を選ぶ tag セレクタフィールドを足す
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-web-tag-selector-ja.md) |
+| 提案 | [BE-0577](BE-0577-web-tag-selector-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0577") |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
