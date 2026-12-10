@@ -2830,6 +2830,23 @@ def _require_extras_or_exit(scenarios: Sequence[Scenario], effs: Mapping[str, Ef
         raise typer.Exit(2)
 
 
+def _single_worker_for_webcam(scenarios: Sequence[Scenario], eff: Effective, workers: int) -> int:
+    """Run one scenario at a time when a webcam is requested, saying so on stderr (BE-0572).
+
+    Every worker would open the same camera, and a second concurrent avfoundation client is not
+    guaranteed to get frames. Capping rather than refusing follows `--workers` being a throughput
+    knob: the suite still runs, one scenario at a time.
+    """
+    if workers > 1 and webcam_preflight.requested(scenarios, eff):
+        typer.echo(
+            f"note: a webcam is requested, so the run uses 1 worker instead of {workers}: "
+            "one camera records one scenario at a time",
+            err=True,
+        )
+        return 1
+    return workers
+
+
 def _require_webcam_or_exit(
     scenarios: Sequence[Scenario], effs: Mapping[str, Effective], primary: str
 ) -> None:
@@ -4341,7 +4358,9 @@ def run_body(
             step_gate=step_gate,
             allow=rerun_run.allow(),
         )
-        workers = _resolve_multi_target_workers(scenarios, setups, primary.workers)
+        workers = _single_worker_for_webcam(
+            scenarios, eff, _resolve_multi_target_workers(scenarios, setups, primary.workers)
+        )
         alert_guard_for = _alert_guard_factory(
             eff,
             enabled=resolve_system_alert_handling_flag(system_alert_handling),

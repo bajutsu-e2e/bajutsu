@@ -165,8 +165,8 @@ Log:
   when the host is not macOS, `ffmpeg` is missing, the camera name matches none or several, or no
   frame arrives. `bajutsu doctor` and the installer plan cover the same ground. A real recording
   on a Mac's built-in camera, over the web demo with one worker, wrote a clip for every scenario
-  with a measured anchor, and one click on a step sought both players. Several workers sharing one
-  camera were not exercised.
+  with a measured anchor, and one click on a step sought both players. A run that requests
+  `webcam` uses one worker, since one camera records one scenario at a time.
 
 ## References
 

@@ -82,6 +82,8 @@ The run stops before it starts in four cases. The machine is not a Mac. `ffmpeg`
 
 `report.html` shows the clip in its own panel under the screen recording. A click on a step seeks both players. One set of controls plays them together. The clip keeps its own start instant (`webcam_anchor_s` in the manifest). If neither the clip's duration nor a confirmed first frame places that start, the panel says so.
 
+One camera records one scenario at a time. A run that requests `webcam` uses one worker whatever `--workers` says, and prints a note saying so.
+
 A clip that never confirmed its start adds a note to a result that did not pass. A clip lost while finalizing appears as a skipped capture.
 
 ## What a run always captures

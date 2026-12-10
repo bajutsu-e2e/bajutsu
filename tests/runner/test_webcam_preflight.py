@@ -130,3 +130,13 @@ def test_doctor_adds_the_checks_only_for_a_config_that_requests_a_webcam(
     assert wp.doctor_checks(_eff()) == []
     names = [c.name for c in wp.doctor_checks(_eff(capture=["screenshot.after", "webcam"]))]
     assert names == ["platform", "ffmpeg", "webcam device", "camera permission"]
+
+
+def test_a_requested_webcam_runs_one_scenario_at_a_time(capsys: Any) -> None:
+    cap = _eff(capture=["webcam"])
+    assert run_cli._single_worker_for_webcam([_scenario()], cap, 4) == 1
+    assert "1 worker instead of 4" in capsys.readouterr().err
+    # One worker already, or no webcam asked for: nothing is capped and nothing is said.
+    assert run_cli._single_worker_for_webcam([_scenario()], cap, 1) == 1
+    assert run_cli._single_worker_for_webcam([_scenario()], _eff(), 4) == 4
+    assert capsys.readouterr().err == ""
