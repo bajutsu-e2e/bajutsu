@@ -105,7 +105,13 @@ def test_a_full_page_capture_neither_relays_out_nor_starts_a_lazy_load(
     assert page.evaluate("window.__lazyLoaded") is False
     d.capture_full_page(str(tmp_path / "p.png"), max_pixels=10**9)
     # A relayout would append a new height; give the observer a frame to report one before checking.
-    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    # `evaluate` has no timeout, so flag the second frame and wait on it: a stuck frame then fails
+    # at the default timeout instead of hanging the suite.
+    page.evaluate(
+        "window.__f = 0;"
+        "requestAnimationFrame(() => requestAnimationFrame(() => { window.__f = 1; }))"
+    )
+    page.wait_for_function("window.__f === 1")
     # `100vh` stays the viewport's height, and the lazy image stays unloaded.
     assert set(page.evaluate("window.__vh")) == {400}
     assert page.evaluate("window.__lazyLoaded") is False
