@@ -138,6 +138,7 @@ ROUTES: tuple[Route, ...] = (
             label=ctx.query("label"),
             ran_target=ctx.query("ranTarget"),
             app_version=ctx.query("appVersion"),
+            executor=ctx.query("executor"),
             machine_org=ctx.machine_org(),
         ),
     ),

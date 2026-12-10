@@ -16,7 +16,7 @@ import os
 import re
 import zipfile
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -26,6 +26,7 @@ import yaml
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.report.load import load_run, rebake, rerender_html
+from bajutsu.common.run_identity.run_signature import REGENERATED
 from bajutsu.common.run_meta.files import RUN_TOMBSTONE
 from bajutsu.serve.helpers import valid_run_id
 
@@ -49,7 +50,7 @@ _PASSIVE_SUFFIXES = frozenset(
     | {".yaml", ".yml"}
 )
 # Written by every run, and always replaced by the server's own rendering.
-_REGENERATED = ("report.html", "junit.xml", "ctrf.json")
+_REGENERATED = REGENERATED
 
 # Errors that say the server failed, not the upload.
 _SERVER_ERRNOS = frozenset(
@@ -70,12 +71,23 @@ class ImportedRun:
     dropped: list[str]
 
 
-def unpack_run(zip_path: Path, staging: Path) -> ImportedRun:
+def unpack_run(
+    zip_path: Path,
+    staging: Path,
+    *,
+    vet: Callable[[Path, dict[str, Any]], dict[str, Any]] | None = None,
+) -> ImportedRun:
     """Validate the run zip at *zip_path*, extract it under *staging*, and re-render its reports.
 
     The stored manifest gains ``provenance.source: import``, so a reader can tell that the client,
     not a worker, asserted the verdict. *staging* must exist and be empty; the caller removes it,
     on failure and on success alike.
+
+    Args:
+        vet: Called once the run is extracted and checked, before any file is dropped or
+            regenerated, so a signature sees the files as the client sent them (BE-0576). It
+            returns the provenance fields to set (a `None` value removes one), and may raise
+            `BundleError` to refuse the run.
 
     Raises:
         BundleError: The zip or the run in it breaks a rule; the message is safe to show the client.
@@ -93,8 +105,9 @@ def unpack_run(zip_path: Path, staging: Path) -> ImportedRun:
         raise BundleError("the run has no scenario.yaml")
     _refuse_yaml_aliases(run_dir / "scenario.yaml")
     _check_all_artifact_paths(run_dir, manifest, files)
+    provenance = vet(run_dir, manifest) if vet is not None else {}
     dropped = _drop_active_files(run_dir)
-    _mark_imported(run_dir, manifest)
+    _mark_imported(run_dir, manifest, provenance)
     try:
         _check_render_size(run_dir, manifest)
         rebake(run_dir)
@@ -339,12 +352,10 @@ def _drop_active_files(run_dir: Path) -> list[str]:
     return sorted(dropped)
 
 
-def _mark_imported(run_dir: Path, manifest: dict[str, Any]) -> None:
+def _mark_imported(run_dir: Path, manifest: dict[str, Any], updates: dict[str, Any]) -> None:
     existing = manifest.get("provenance")
-    manifest["provenance"] = {
-        **(existing if isinstance(existing, dict) else {}),
-        "source": "import",
-    }
+    merged = {**(existing if isinstance(existing, dict) else {}), **updates, "source": "import"}
+    manifest["provenance"] = {k: v for k, v in merged.items() if v is not None}
     # The producing machine redacted its text as it wrote it (BE-0331), and serve holds none of the
     # run's secret values, so only the sink's pattern backstop applies here.
     RunArtifactWriter(run_dir, Redactor(None)).write_json("manifest.json", manifest)

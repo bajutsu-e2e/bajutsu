@@ -22,3 +22,6 @@ class ApiKeyRecord:
     created_at: datetime | None = None
     last_used_at: datetime | None = None
     revoked_at: datetime | None = None
+    # Hex of the Ed25519 public key a run's signature is checked against (BE-0576). None for a key
+    # issued before signing existed: it admits a bearer and cannot sign.
+    public_key: str | None = None

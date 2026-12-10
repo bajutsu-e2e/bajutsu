@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0576](BE-0576-run-executor-provenance-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys-ja.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md) |
@@ -94,12 +94,12 @@ run ディレクトリへの署名ステップは、まず実行時の身元を 
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] ユニット 1 — 実行者の値とマニフェストへの刻印
-- [ ] ユニット 2 — run の行に保存する
-- [ ] ユニット 3 — serve が投入した run に、認証済みのプリンシパルを刻む
-- [ ] ユニット 4 — 署名用のキー
-- [ ] ユニット 5 — エクスポート時に署名し、取り込み時に検証する
-- [ ] ユニット 6 — 表示と絞り込み
+- [x] ユニット 1 — 実行者の値とマニフェストへの刻印
+- [x] ユニット 2 — run の行に保存する
+- [x] ユニット 3 — serve が投入した run に、認証済みのプリンシパルを刻む
+- [x] ユニット 4 — 署名用のキー
+- [x] ユニット 5 — エクスポート時に署名し、取り込み時に検証する
+- [x] ユニット 6 — 表示と絞り込み
 
 ## 参考
 

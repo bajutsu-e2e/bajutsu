@@ -68,6 +68,11 @@ _USER_CANCEL = "user"
 _FAIL_FAST_CANCEL = "failFast"
 
 
+def _executor_id(block: dict[str, Any] | None) -> str | None:
+    ident = block.get("id") if block else None
+    return ident if isinstance(ident, str) else None
+
+
 def _run_fields(run: RunRecord) -> dict[str, Any]:
     """The `Run` row's columns for *run*; `created_at` is left to the server default unless given."""
     fields: dict[str, Any] = {
@@ -86,6 +91,10 @@ def _run_fields(run: RunRecord) -> dict[str, Any]:
         "run_coordinates": run.run_coordinates,
         "rerun_of": run.rerun_of,
         "uploaded_via_key": run.uploaded_via_key,
+        "executor": run.executor,
+        "original_executor": run.original_executor,
+        "executor_id": _executor_id(run.executor),
+        "original_executor_id": _executor_id(run.original_executor),
     }
     if run.created_at is not None:
         fields["created_at"] = run.created_at
@@ -220,6 +229,7 @@ class SqlRepository:
         label: str | None = None,
         target: str | None = None,
         app_version: str | None = None,
+        executor: str | None = None,
         limit: int | None = DEFAULT_RUN_LIMIT,
         include_deleted: bool = False,
     ) -> list[RunRecord]:
@@ -242,6 +252,11 @@ class SqlRepository:
             stmt = stmt.where((Run.label == label) | Run.label.is_(None))
         if target is not None:
             stmt = stmt.where(Run.target == target)
+        if executor is not None:
+            # Either identity, so "the runs this key started" also finds the runs it signed (BE-0576).
+            stmt = stmt.where(
+                (Run.executor_id == executor) | (Run.original_executor_id == executor)
+            )
         if not include_deleted:
             stmt = stmt.where(
                 Run.deleted_at.is_(None)
@@ -759,6 +774,7 @@ class SqlRepository:
             "created_by": key.created_by,
             "user_id": key.user_id,
             "expires_at": key.expires_at,
+            "public_key": key.public_key,
         }
         if key.created_at is not None:
             fields["created_at"] = key.created_at

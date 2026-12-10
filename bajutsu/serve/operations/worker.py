@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS
 from bajutsu.common.evidence.redaction import mask_credential_shapes
 from bajutsu.common.handoff import DEFAULT_TIMEOUT_SECONDS, REQUEST_LINE_PREFIX, request_from_json
+from bajutsu.common.run_identity.executor import Executor
 from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
@@ -679,6 +680,8 @@ def _persist_worker_run(
     spec = spec if isinstance(spec, dict) else {}
     actor = spec.get("actor")
     label = spec.get("label")
+    # From the spec the control plane wrote at enqueue, never from the worker's payload (BE-0576).
+    executor = Executor.parse(spec.get("executor"))
     persist_run(
         state,
         run_id=run_id,
@@ -686,4 +689,5 @@ def _persist_worker_run(
         actor=actor if isinstance(actor, str) else None,
         label=label if isinstance(label, str) else None,
         ok=ok,
+        executor=executor.to_dict() if executor is not None else None,
     )

@@ -544,3 +544,63 @@ def test_0032_adds_a_null_rerun_of_that_older_runs_keep(migration_db_url: str) -
         assert "rerun_of" not in {c["name"] for c in inspect(engine).get_columns("runs")}
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0034_adds_null_executor_columns_that_older_runs_keep(migration_db_url: str) -> None:
+    """0034 adds four nullable columns; a run recorded before it reads as an unknown executor (BE-0576)."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0033")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO orgs (id, slug, name) VALUES ('o', 'o', 'O')"))
+            conn.execute(
+                text(
+                    "INSERT INTO runs (id, org_id, status, summary) VALUES ('r1', 'o', 'done', '{}')"
+                )
+            )
+        command.upgrade(cfg, "0034")
+        with engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    "SELECT executor, original_executor, executor_id, original_executor_id FROM runs"
+                )
+            ).one()
+            assert tuple(row) == (None, None, None, None)
+        assert {"ix_runs_executor_id", "ix_runs_original_executor_id"} <= {
+            i["name"] for i in inspect(engine).get_indexes("runs")
+        }
+        command.downgrade(cfg, "0033")
+        cols = {c["name"] for c in inspect(engine).get_columns("runs")}
+        assert not cols & {"executor", "original_executor", "executor_id", "original_executor_id"}
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0035_adds_a_null_public_key_that_older_keys_keep(migration_db_url: str) -> None:
+    """0035 adds one nullable column; a key issued before it admits a bearer and cannot sign (BE-0576)."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0034")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO orgs (id, slug, name) VALUES ('o', 'o', 'O')"))
+            conn.execute(
+                text(
+                    "INSERT INTO api_keys (id, org_id, name, role, secret_hash, expires_at) "
+                    "VALUES ('k', 'o', 'n', 'viewer', 'h', '2030-01-01 00:00:00')"
+                )
+            )
+        command.upgrade(cfg, "0035")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT public_key FROM api_keys")).scalar_one() is None
+        command.downgrade(cfg, "0034")
+        assert "public_key" not in {c["name"] for c in inspect(engine).get_columns("api_keys")}
+    finally:
+        engine.dispose()

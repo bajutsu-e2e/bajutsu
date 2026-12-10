@@ -90,6 +90,7 @@ from bajutsu.common.report import (
     scenario_source_meta,
     write_report,
 )
+from bajutsu.common.run_identity.executor import local_executor
 from bajutsu.common.run_identity.stamp import RunIdentity
 from bajutsu.common.runner.conditions import (
     ConditionContext,
@@ -3313,6 +3314,8 @@ def _assemble_report(
         identity=identity,
         # The originals, not `snapshot`: its round-trip through the model drops the resolved paths.
         fixtures=fixture_digests(scenarios),
+        # A CLI run claims itself; a serving host overwrites it with the principal it authenticated.
+        executor=local_executor(),
     )
     # Every command the config declared that the run met, with its source, the worker's mode, the
     # decision, and a hash (BE-0492), so "what did this run execute, and what did the policy refuse?"

@@ -214,6 +214,15 @@ def apply_label_filter(
     return matching or runs
 
 
+def _executor_ids(summary: dict[str, Any]) -> set[Any]:
+    """The ids of a run summary's executor and original executor, the two the filter matches."""
+    return {
+        block.get("id")
+        for key in ("executor", "originalExecutor")
+        if isinstance(block := summary.get(key), dict)
+    }
+
+
 def runs_payload(
     state: ServeState,
     *,
@@ -224,11 +233,13 @@ def runs_payload(
     label: str | None = None,
     ran_target: str | None = None,
     app_version: str | None = None,
+    executor: str | None = None,
     machine_org: str | None = None,
 ) -> tuple[Any, int]:
     """The run history for the actor's org, newest first.
 
     *app_version* keeps the runs where any web target exercised that deployed version (BE-0532).
+    *executor* keeps the runs whose executor or original executor has that id (BE-0576).
 
     Two different target filters, deliberately named apart. *target* scopes to the runs whose
     scenarios belong to that target's suite — the Coverage picker's question, answered from the
@@ -265,6 +276,7 @@ def runs_payload(
                 label=partition,
                 target=ran_target,
                 app_version=app_version,
+                executor=executor,
                 limit=limit,
             )
         ]
@@ -274,7 +286,11 @@ def runs_payload(
             runs = [
                 r.summary
                 for r in state.repository.list_runs(
-                    org_id=org, target=ran_target, app_version=app_version, limit=limit
+                    org_id=org,
+                    target=ran_target,
+                    app_version=app_version,
+                    executor=executor,
+                    limit=limit,
                 )
             ]
     else:
@@ -285,6 +301,8 @@ def runs_payload(
             runs = [r for r in runs if r.get("target") == ran_target]
         if app_version is not None:
             runs = [r for r in runs if app_version in (r.get("appVersions") or {}).values()]
+        if executor is not None:
+            runs = [r for r in runs if executor in _executor_ids(r)]
     # Scope the Author run picker to the loaded scenario (BE-0262): a chosen run's step ids only line
     # up with a scenario of the same name, so a run that never executed it can't feed the picker.
     # Scenario name is the step-id compatibility key the run-backed resolve already keys on (a run's

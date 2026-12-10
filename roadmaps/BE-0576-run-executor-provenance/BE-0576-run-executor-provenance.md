@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0576](BE-0576-run-executor-provenance.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
 | Topic | Hosting the web UI |
 | Related | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md) |
@@ -163,12 +163,12 @@ display name or a key name, never an email address.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — The executor value and the manifest stamp
-- [ ] Unit 2 — Store it on the run row
-- [ ] Unit 3 — Stamp a server-dispatched run from the authenticated principal
-- [ ] Unit 4 — Signing keys
-- [ ] Unit 5 — Sign on export and verify on import
-- [ ] Unit 6 — Show it and filter by it
+- [x] Unit 1 — The executor value and the manifest stamp
+- [x] Unit 2 — Store it on the run row
+- [x] Unit 3 — Stamp a server-dispatched run from the authenticated principal
+- [x] Unit 4 — Signing keys
+- [x] Unit 5 — Sign on export and verify on import
+- [x] Unit 6 — Show it and filter by it
 
 ## References
 

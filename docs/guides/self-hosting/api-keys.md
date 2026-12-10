@@ -1,10 +1,10 @@
 # API keys
 
-An API key lets a script import a finished run without a browser login ([`api_keys.py`](../../../bajutsu/serve/api_keys.py)). A key is an org's or a person's. The server records a run uploaded with either as uploaded by API key. An org key's run belongs to no user.
+An API key lets a script import a finished run without a browser login ([`api_keys.py`](../../../bajutsu/serve/api_keys.py)). A key is an org's or a person's. A key can also sign a run's executor claim. The server records a run uploaded with either as uploaded by API key. An org key's run belongs to no user.
 
 ## Org keys
 
-1. As an admin, create it. The reply holds the key once.
+1. As an admin, create it. The reply holds the key and its signing key once.
 
    ```sh
    curl -b cookies.txt -X POST https://<host>/api/orgs/acme/keys \
@@ -41,3 +41,27 @@ curl -b cookies.txt -X POST https://<host>/api/account/keys \
 You can also manage them in the web UI: open **Account** and use the API keys section. It issues keys for the org selected in the header and shows each key once.
 
 List your keys with `GET /api/account/keys`. Revoke one with `DELETE /api/account/keys/{key_id}`. An org admin can also revoke it from the org's list. A key cannot reach these routes.
+
+## Sign a run
+
+Each new key has a signing key, `bajutsusign1_<id>_<seed>`, returned beside the key as `signingKey`. The server stores the public half. The issue reply shows the seed once, and no request carries it. A key issued without a signing key admits a bearer but cannot sign.
+
+1. Export the run with the signing key in the environment. The command never takes it as an argument.
+
+   ```sh
+   export BAJUTSU_SIGNING_KEY=bajutsusign1_...
+   bajutsu export runs/<runId> --sign -o run.zip
+   ```
+
+2. Import the zip with `curl`. `scripts/upload_run.py` zips the run itself and does not sign.
+
+The export moves the run's identity into `originalExecutor` and names the key as `executor`. It then signs the manifest and a digest of every other file. The import checks both.
+
+| Upload | Stored trust |
+|---|---|
+| Signed by a key of the caller's org | `verified` |
+| Not signed | `declared`, whatever trust the zip wrote |
+| The signature fails, a file changed, or the executor is not the signing key | Refused with 400 |
+| The key is unknown, of another org, revoked, expired, or cannot sign | Refused with 400 |
+
+The server audits each refusal as `run.import.refused`. `verified` means a key of the org vouches for the manifest and its files. The key's holder wrote `originalExecutor`, so the signature does not prove it. See [`run_signature.py`](../../../bajutsu/common/run_identity/run_signature.py).
