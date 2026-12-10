@@ -30,7 +30,7 @@ entrance that matches what you want to do.
 | Section | Holds |
 |---|---|
 | [Start](start/README.md) | Tutorials from install to a first passing scenario |
-| [Guides](guides/README.md) | Task-oriented steps for authoring, reporting, CI, and hosting |
+| [Guides](guides/README.md) | Task-oriented steps for authoring, reporting, and CI, plus advanced usage: multiple targets, device clouds, hardware, and self-hosting |
 | [Reference](reference/README.md) | Exact behavior of the scenario language, CLI, config, and outputs |
 | [Internals](internals/README.md) | How the layers, run pipeline, drivers, and server are built |
 | [Contributing](contributing/README.md) | The path from idea to merged change |
