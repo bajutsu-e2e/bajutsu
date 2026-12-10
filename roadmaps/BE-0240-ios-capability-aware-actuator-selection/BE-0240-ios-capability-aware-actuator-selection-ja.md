@@ -16,7 +16,7 @@
 
 ## はじめに
 
-iOS には、idb と XCUITest という 2 つの actuator があります。`bajutsu/backends.py` は、すでにこれらを順序付きの梯子として宣言しています（`PLATFORMS["ios"] = ("xcuitest", "idb")`、BE-0019）。理屈のうえでは、シナリオ作者は `platform: ios`（あるいは `backend: [ios]`）とだけ書けば、actuator を意識せずに済むはずです。
+iOS には、idb と XCUITest という 2 つの actuator があります。`bajutsu/backends.py` は、すでにこれらを順序付きの梯子として宣言しています（`PLATFORMS["ios"] = ("xcuitest", "idb")`、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）。理屈のうえでは、シナリオ作者は `platform: ios`（あるいは `backend: [ios]`）とだけ書けば、actuator を意識せずに済むはずです。
 
 ところが実際には、すべての実設定が `backend: [idb]` を固定しています。XCUITest の豊かな能力を必要とするごく一部のシナリオを振り分けるためだけに、もう 1 つのシナリオディレクトリ（`demos/showcase/ios/scenarios-xcuitest/`）が丸ごと存在します。
 
@@ -26,7 +26,7 @@ iOS には、idb と XCUITest という 2 つの actuator があります。`baj
 
 ### 設計された梯子と、実際の使われ方の乖離
 
-BE-0019 は `select_actuator` を作りました。プラットフォームトークンを安定度順の actuator 列へ展開し、最初に利用可能なものを選ぶ関数です。したがって `--backend ios` は本来、XCUITest を優先し、そのツールチェイン（`xcodebuild`）が使えないときだけ idb にフォールバックするはずでした。ところが `demos/showcase/showcase.config.yaml` は、どの実ターゲットについても、このデフォルトの解決を使っていません。
+[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) は `select_actuator` を作りました。プラットフォームトークンを安定度順の actuator 列へ展開し、最初に利用可能なものを選ぶ関数です。したがって `--backend ios` は本来、XCUITest を優先し、そのツールチェイン（`xcodebuild`）が使えないときだけ idb にフォールバックするはずでした。ところが `demos/showcase/showcase.config.yaml` は、どの実ターゲットについても、このデフォルトの解決を使っていません。
 
 ```yaml
 defaults:
@@ -40,7 +40,7 @@ defaults:
     # reaches elements idb's tree can't (e.g. a TabView's tabs) by label, where idb needs vision.
 ```
 
-すべてのターゲットが、`backend: [idb]` を明示的に固定しています。2 つの `-noax` ターゲットは、さらに別の `scenarios` ディレクトリを抱えています。その唯一の存在理由は、idb の `describe-all` の限界です。`describe-all` は、`UITabBarController` / `TabView` を、子を持たない 1 つの不透明な "Tab Bar" グループへ潰します（BE-0107 と、BE-0019 のオンデバイス調査記録に記載済み）。そのため、タブの切り替えには `--backend xcuitest` と、XCUITest の要素到達方式に沿って書かれたシナリオが要ります。
+すべてのターゲットが、`backend: [idb]` を明示的に固定しています。2 つの `-noax` ターゲットは、さらに別の `scenarios` ディレクトリを抱えています。その唯一の存在理由は、idb の `describe-all` の限界です。`describe-all` は、`UITabBarController` / `TabView` を、子を持たない 1 つの不透明な "Tab Bar" グループへ潰します（[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md) と、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) のオンデバイス調査記録に記載済み）。そのため、タブの切り替えには `--backend xcuitest` と、XCUITest の要素到達方式に沿って書かれたシナリオが要ります。
 
 現状では、シナリオ作者または config の作者が、次の 3 つをしなければなりません。
 
@@ -62,7 +62,7 @@ CAPABILITIES = frozenset({QUERY, ELEMENTS, SCREENSHOT}) | DEVICE_CONTROL_ALL
 CAPABILITIES = frozenset({QUERY, ELEMENTS, SCREENSHOT, SEMANTIC_TAP, CONDITION_WAIT, MULTI_TOUCH}) | DEVICE_CONTROL_ALL
 ```
 
-xcuitest の能力集合は、idb の完全な上位集合です。idb が支えるデバイス制御操作は、xcuitest もすべて支えます。操作は `setLocation`、クリップボード、`push`、keychain クリア、バックグラウンド・フォアグラウンド化、ステータスバーです。xcuitest も、同じ `simctl` 駆動の Simulator ライフサイクルを共有するからです（BE-0128 / BE-0212）。したがって、idb が対応していて xcuitest が対応していない構文は存在しません。**idb でなければならないシナリオはありません**。
+xcuitest の能力集合は、idb の完全な上位集合です。idb が支えるデバイス制御操作は、xcuitest もすべて支えます。操作は `setLocation`、クリップボード、`push`、keychain クリア、バックグラウンド・フォアグラウンド化、ステータスバーです。xcuitest も、同じ `simctl` 駆動の Simulator ライフサイクルを共有するからです（[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md) / [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)）。したがって、idb が対応していて xcuitest が対応していない構文は存在しません。**idb でなければならないシナリオはありません**。
 
 idb の強みは、能力ではなくコストにあります。
 
@@ -71,11 +71,11 @@ idb の強みは、能力ではなくコストにあります。
 - リースしたデバイスごとの常駐プロセスも要りません。
 - 長年の実運用による枯れ具合があります（週次の `idb-monitor.yml` 互換性監視）。
 
-BE-0019 の能力優先の梯子は、利用可能なら XCUITest を優先し、使えないときだけ idb にフォールバックします。この梯子は、能力を最適化して、コストの差を無視しています。だから、すべての実設定が idb 固定へ差し戻しているのです。あるべきデフォルトは逆の優先順位です。安い actuator を優先し、そのシナリオ自身のステップが本当に必要とするときにだけ、豊かな actuator へ昇格させます。
+[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) の能力優先の梯子は、利用可能なら XCUITest を優先し、使えないときだけ idb にフォールバックします。この梯子は、能力を最適化して、コストの差を無視しています。だから、すべての実設定が idb 固定へ差し戻しているのです。あるべきデフォルトは逆の優先順位です。安い actuator を優先し、そのシナリオ自身のステップが本当に必要とするときにだけ、豊かな actuator へ昇格させます。
 
 ### preflight の仕組みはすでに必要なものを計算済みで、今は棄却にしか使っていません
 
-`bajutsu/capability_preflight.py`（BE-0082）は、すでにシナリオのステップツリー全体を歩いています。`if` / `forEach` の中も再帰します。`(シナリオ, 能力集合)` の純粋関数として、その集合に欠けた能力を必要とする構文を、すべて導出します。
+`bajutsu/capability_preflight.py`（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）は、すでにシナリオのステップツリー全体を歩いています。`if` / `forEach` の中も再帰します。`(シナリオ, 能力集合)` の純粋関数として、その集合に欠けた能力を必要とする構文を、すべて導出します。
 
 - `pinch` / `rotate` は、`multiTouch` を必要とします。
 - `visual` アサーションは、`screenshot` を必要とします。
@@ -91,7 +91,7 @@ BE-0019 の能力優先の梯子は、利用可能なら XCUITest を優先し�
 
 解決関数を足します。名前は仮に `select_actuator_for_scenario` とします。プラットフォームの actuator 候補とシナリオを受け取ります。**コスト順**（安いものから）で、利用可能かつ十分な最初の候補を返します。十分とは、`capability_preflight.unsupported(scenario, capabilities_for(candidate)) == []` が成り立つことです。安い候補が preflight を通らないときだけ、より豊かな次の候補へ昇格します。
 
-iOS のコスト順は `("idb", "xcuitest")` です。BE-0019 が持つ既存の能力優先の安定度順 `("xcuitest", "idb")` とは、逆になります。2 つの順序は、別々の問いに答えます。どちらがより能力豊かか、どちらが安く動かせるか、という問いです。actuator が 3 つ以上ある将来のプラットフォームでは、常に単純な逆順になるとは限りません。そのため、コスト順は独立した順序として明示します。`PLATFORMS` と並ぶ並行のテーブル（たとえば `COST_ORDER`）にします。安定度の梯子を暗黙に `reversed()` することはしません。
+iOS のコスト順は `("idb", "xcuitest")` です。[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) が持つ既存の能力優先の安定度順 `("xcuitest", "idb")` とは、逆になります。2 つの順序は、別々の問いに答えます。どちらがより能力豊かか、どちらが安く動かせるか、という問いです。actuator が 3 つ以上ある将来のプラットフォームでは、常に単純な逆順になるとは限りません。そのため、コスト順は独立した順序として明示します。`PLATFORMS` と並ぶ並行のテーブル（たとえば `COST_ORDER`）にします。安定度の梯子を暗黙に `reversed()` することはしません。
 
 `select_actuator`（シナリオを見ない、利用可能性だけの選択）はそのままにします。まだシナリオを手にしていないすべての呼び出し元を、今までどおり支えます。呼び出し元は、`doctor`、pool の事前セットアップ、actuator を 1 つに明示指定した場合です。
 
@@ -105,9 +105,9 @@ actuator を 1 つに明示指定したリクエストは、フォールバッ�
 
 解決器の呼び出しを、`device_pool()` の一度きりのセットアップから、`lease()` の中へ動かします。シナリオがすでに手元にあるその場所で、actuator を解決します。これで、単一 actuator という不変条件は、今日と同じ厳格さのまま保たれます。
 
-BE-0019 / BE-0020 の「actuator は 1 度確定し、run の間じゅう固定される」は、「実行全体の間じゅう」ではなく「そのシナリオの間じゅう」を意味するようになります。規則の単位を狭めるだけで、規則を緩めるものではありません。どの瞬間を切り取っても、リースしたデバイスを操作する actuator は、依然としてただ 1 つです。
+[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) / [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) の「actuator は 1 度確定し、run の間じゅう固定される」は、「実行全体の間じゅう」ではなく「そのシナリオの間じゅう」を意味するようになります。規則の単位を狭めるだけで、規則を緩めるものではありません。どの瞬間を切り取っても、リースしたデバイスを操作する actuator は、依然としてただ 1 つです。
 
-この移動に伴って、動かす必要があるものもあります。次の 3 つは、今日は `lease()` の外側で、pool 全体の 1 つの actuator から一度だけ計算されています。`pool_env` / `environment_for(actuator, ...)`、証跡 provider の解決（BE-0020）、デバイスカタログです。idb と xcuitest のあいだで意味のある違いが出る部分は、`lease()` の中へ動かし、シナリオごとに解決します。主な違いは、actuator が常駐ランナーの起動・後始末を必要とするかどうかです。これは、BE-0019 がすでに lease ごとのスコープにしています。
+この移動に伴って、動かす必要があるものもあります。次の 3 つは、今日は `lease()` の外側で、pool 全体の 1 つの actuator から一度だけ計算されています。`pool_env` / `environment_for(actuator, ...)`、証跡 provider の解決（[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md)）、デバイスカタログです。idb と xcuitest のあいだで意味のある違いが出る部分は、`lease()` の中へ動かし、シナリオごとに解決します。主な違いは、actuator が常駐ランナーの起動・後始末を必要とするかどうかです。これは、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) がすでに lease ごとのスコープにしています。
 
 これは、新しい下位システムではありません。`pool.py` の内側で行う、範囲の定まった実質的な手術です。lease ごとの環境、lease ごとの driver、lease ごとの証跡接続という形は、まさにこのためにすでに存在しています。
 
@@ -140,10 +140,10 @@ BE-0019 / BE-0020 の「actuator は 1 度確定し、run の間じゅう固定�
 - **既存の能力優先の梯子をそのまま使い、上書きをやめる（利用可能なら常に XCUITest を優先する）。** 不採用です。能力を最適化してコストを無視しており、それこそが、今日すべての実設定が idb を固定している理由です。必要とする一部のシナリオだけでなく、すべてのシナリオで、軽いデフォルトを重いものへ差し替えることになります。
 - **1 回のシナリオ実行の内側で、ステップ単位に actuator を受け渡す。** 「1 ファイル単位ではなく、やり取りごとに bajutsu に選ばせる」という、もっとも文字どおりの読み方であり、正面から検討しました。不採用です。理由は 2 つあります。
   - idb の能力集合は、xcuitest の完全な部分集合です（*動機* を参照）。idb にしかできないステップと、xcuitest にしかできないステップが混在するシナリオは、そもそも存在しません。混在したシナリオが必要とするものは、シナリオ全体を xcuitest で動かせば満たせます。実行時の受け渡しには、シナリオ途中で生きた driver を入れ替えながらの状態継承と、厳密に排他的な逐次アクセスが要ります。能力面の利益がゼロのまま、実質的な決定性のリスクを持ち込みます。
-  - すでに明示的に 2 度下された判断を、覆すことになります。BE-0019 の検討した代替案は、「idb を actuator のままにして特定のジェスチャだけを XCUITest へ回す」を退けています。「単一 actuator の規則（DESIGN §3.3/§5）が防ごうとしている非決定性を再導入する」からです。BE-0020 の検討した代替案も、「あるステップで『より良い』フォールバック backend に操作させる」を、同じ理由で退けています。
+  - すでに明示的に 2 度下された判断を、覆すことになります。[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) の検討した代替案は、「idb を actuator のままにして特定のジェスチャだけを XCUITest へ回す」を退けています。「単一 actuator の規則（DESIGN §3.3/§5）が防ごうとしている非決定性を再導入する」からです。[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) の検討した代替案も、「あるステップで『より良い』フォールバック backend に操作させる」を、同じ理由で退けています。
 
   本提案は、この規則をそのまま保ちます。規則が適用される*単位*を、1 回の CLI 実行全体から、1 本のシナリオの実行へ狭めるだけです。2 つの actuator が同時に 1 台のデバイスを操作することは、一度も許しません。
-- **idb 自身のタブバーへの視えなさを直接直す（BE-0223 の Android 方式を iOS に適用する）。** 実在する、補完的な選択肢です。BE-0223 は、backend を切り替えるのではなく、adb という単一の actuator に共有のタブバーセレクタを解決させました。ただし、idb のタブバーの穴は `describe-all` のツリー自体の限界です。adb の修正が扱ったようなパース側の穴ではありません。idb の multi-touch の穴も、アーキテクチャ上のものです（そもそも単一タッチしか扱えません）。昇格が必要な範囲を狭めることは、価値ある follow-up です。しかし、それでも残る穴に対して、能力に応じた自動選択が要る点は変わりません。何よりまず `multiTouch` が残ります。idb 側の修正では、決して埋まりません。
+- **idb 自身のタブバーへの視えなさを直接直す（[BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md) の Android 方式を iOS に適用する）。** 実在する、補完的な選択肢です。[BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md) は、backend を切り替えるのではなく、adb という単一の actuator に共有のタブバーセレクタを解決させました。ただし、idb のタブバーの穴は `describe-all` のツリー自体の限界です。adb の修正が扱ったようなパース側の穴ではありません。idb の multi-touch の穴も、アーキテクチャ上のものです（そもそも単一タッチしか扱えません）。昇格が必要な範囲を狭めることは、価値ある follow-up です。しかし、それでも残る穴に対して、能力に応じた自動選択が要る点は変わりません。何よりまず `multiTouch` が残ります。idb 側の修正では、決して埋まりません。
 - **ステップから導くのではなく、シナリオ側で `requires: [multiTouch]` のように宣言する。** 二重の真実の源になるため、不採用です。`capability_preflight.py` は、すでにステップそのものから同じ集合を導出しています。別に宣言を持たせれば、シナリオが実際にしていることとずれかねません。使っている以上を宣言する場合も、以下しか宣言しない場合もあります。ずれても、それを捕まえるものが何もありません。
 
 ## 進捗
@@ -156,7 +156,7 @@ BE-0019 / BE-0020 の「actuator は 1 度確定し、run の間じゅう固定�
 - [x] シナリオごとの解決を `runner/pool.py` の `lease()` に配線しました(`device_pool()` の一度きりのセットアップから移動)。単一 actuator という不変条件を「シナリオの実行ごと」へ狭め、決して緩めていません。パイプラインの preflight(`runner/pipeline.py`)も同じ純粋関数をシナリオごとに解決するので、どの利用可能な actuator でも走らせられないシナリオは、デバイスに触れる前に速く失敗します。
 - [x] actuator に依存する pool レベルの状態を、pool につき一度ではなく lease ごとに解決するようにしました。`environment_for` と証跡 provider の解決を `lease()` の内側へ移し、`launch_driver` に `environment` 引数を足して、lease を**起動した**インスタンスがそれを**片付ける**インスタンスと同一になるようにしました。これは、シナリオごとの XCUITest 選択が常用パスになると顕在化する、XCUITest の常駐ランナーのライフサイクルの潜在バグ(env インスタンスが 2 つに分かれていた)を直すものです。
 - [x] `doctor --target` に、シナリオごとの actuator 解決の開示を足しました(情報提供であり、新しいゲートではありません)。
-- [x] `demos/showcase/showcase.config.yaml` の移行は **アクセシビリティ ON のターゲットのみ**。`showcase-swiftui` / `showcase-uikit` を `backend: [ios]` にし、共有の `gestures_multitouch.yaml`(multiTouch)がシナリオごとの昇格を実地に示す例になります。`-noax` ターゲットは意図的に**移行せず**、`ios/scenarios-xcuitest/` も畳み戻していません。これらが XCUITest を必要とする理由はアプリ側の性質(アクセシビリティ id が無い、idb の `describe-all` がタブバーを潰す)であって、能力モデルが表現できるものではありません。`[ios]` のラダーは、これらの(能力の面では clean な)タブ越えシナリオを idb へ誤ルーティングしてしまいます。この隙間は BE-0223 型の actuator 強化の領分で、本提案の *検討した代替案* もそこへ割り当てています。理由は config のコメントに記録しました。
+- [x] `demos/showcase/showcase.config.yaml` の移行は **アクセシビリティ ON のターゲットのみ**。`showcase-swiftui` / `showcase-uikit` を `backend: [ios]` にし、共有の `gestures_multitouch.yaml`(multiTouch)がシナリオごとの昇格を実地に示す例になります。`-noax` ターゲットは意図的に**移行せず**、`ios/scenarios-xcuitest/` も畳み戻していません。これらが XCUITest を必要とする理由はアプリ側の性質(アクセシビリティ id が無い、idb の `describe-all` がタブバーを潰す)であって、能力モデルが表現できるものではありません。`[ios]` のラダーは、これらの(能力の面では clean な)タブ越えシナリオを idb へ誤ルーティングしてしまいます。この隙間は [BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md) 型の actuator 強化の領分で、本提案の *検討した代替案* もそこへ割り当てています。理由は config のコメントに記録しました。
 - [ ] オンデバイス検証(後続作業。Simulator とビルド済みの XCUITest runner が要るため、速いゲートの外)。移行後の `make -C demos/showcase run-swiftui` が、1 つの manifest の中で通常のシナリオには `idb` を、`gestures_multitouch` には `xcuitest` を記録することを、`run` の経路全体を通して確かめます。
 
 ## 参考

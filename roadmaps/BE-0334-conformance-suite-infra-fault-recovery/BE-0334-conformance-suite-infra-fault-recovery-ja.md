@@ -16,7 +16,7 @@
 
 ## はじめに
 
-`bajutsu run` は Simulator のインフラ障害から復旧します。シナリオ実行中の `base.BackendCrashError` は、verdict ではなくインフラの問題として扱います。パイプラインは死んだ lease を破棄し、コールド再起動で新しいデバイスを lease して、シナリオを再実行します。再試行の上限は `crash_retries` です（BE-0323）。コールド起動そのものも、診断可能かつ自己修復するようになっています（BE-0319）。
+`bajutsu run` は Simulator のインフラ障害から復旧します。シナリオ実行中の `base.BackendCrashError` は、verdict ではなくインフラの問題として扱います。パイプラインは死んだ lease を破棄し、コールド再起動で新しいデバイスを lease して、シナリオを再実行します。再試行の上限は `crash_retries` です（[BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md)）。コールド起動そのものも、診断可能かつ自己修復するようになっています（[BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience-ja.md)）。
 
 実機のドライバ conformance スイートは、この復旧を1つも受け継いでいません。**マージを止める** iOS ジョブのうち、Bajutsu のドライバでデバイスを駆動しながらパイプラインの復旧を経ないのは、このスイートだけです。ほかの2つのジョブは事情が異なります。
 
@@ -42,7 +42,7 @@ FAILED tests/test_driver_conformance_ondevice.py::TestXcuitestDriverConformance:
 コードを変えずにジョブを再実行すると合格しました。同じ時間帯に `golden (xcuitest)` が
 `xcuitest runner did not come up: health never ready` で落ちています。無関係な別ブランチの
 `actuation (xcuitest)` も、同じ readiness の signature で落ちました。Simulator レーンの既知の
-フレーキー（BE-0218）が、混雑したホストを引いたジョブに現れているということです。
+フレーキー（[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md)）が、混雑したホストを引いたジョブに現れているということです。
 
 conformance ジョブは、この障害が落ちる先として最も悪い場所です。理由は2つあります。1つめは、
 **マージを止める**ことです。集約チェックの `needs:` から意図的に外されている `golden` や `visual` と
@@ -105,7 +105,7 @@ lease を module スコープのままにするかを決めます。module ス�
   ハーネスであり、構造は Android と web のレーンの conformance ジョブと共通です。そして assertion は
   シナリオ水準ではなくドライバ水準です。復旧を受け継ぐためにシナリオへ作り替えると、配管に合わせて契約を
   歪めてしまいます。
-- **代わりに readiness の上限を引き上げる。** それだけでは足りません。BE-0319 がすでにコールド起動を
+- **代わりに readiness の上限を引き上げる。** それだけでは足りません。[BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience-ja.md) がすでにコールド起動を
   診断可能かつ自己修復にしたうえで、`health never ready` の失敗は今も起きています。したがって予算を広げても
   閾値が動くだけで、スイート実行中に起きるクラッシュには手が届きません。
 

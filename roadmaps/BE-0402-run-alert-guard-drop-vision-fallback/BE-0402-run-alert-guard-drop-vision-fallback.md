@@ -59,7 +59,7 @@ outcome.
 
 `run --system-alert-handling` is also, today, the one path inside the deterministic gate that reaches
 an LLM at all. `bajutsu/capabilities.py` already records `--system-alert-handling` as the flag that
-flips `run` off the Claude-free classification (BE-0101). The module docstring of
+flips `run` off the Claude-free classification ([BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md)). The module docstring of
 `bajutsu/ai/__init__.py` names the same guard as the seam's one broadly reachable entry point from
 inside `run`. Removing the fallback closes that one remaining path, so `run`'s "Claude-free by
 construction" claim holds with no flag-dependent exception.
@@ -113,7 +113,7 @@ a backend without the native capability, the free-text form is, before this chan
 steering the fallback.
 
 Removing the fallback would make the free-text form inert everywhere rather than on iOS alone. That is
-the same class of silent wrong-answer outcome that BE-0382's own Motivation section spent its length
+the same class of silent wrong-answer outcome that [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md)'s own Motivation section spent its length
 ruling out for `rules`.
 
 Rejecting a free-text `instruction` at `run` time, before any scenario's device work begins, keeps the
@@ -164,7 +164,7 @@ close.
 
 ### 2. `_AlertGuardGate` reports an unhandled alert instead of calling vision
 
-`_AlertGuardGate` (`bajutsu/orchestrator/waits.py:189`) is the mid-wait trigger that BE-0269 added.
+`_AlertGuardGate` (`bajutsu/orchestrator/waits.py:189`) is the mid-wait trigger that [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md) added.
 `observe` feeds it each poll's tree. On a native-capable backend, it prefers the native probe
 (`_observe_native`). Otherwise it watches the collapsed-tree proxy (`_observe_vision`, `shows_app_ui`)
 for a screen that looks blocked.
@@ -329,17 +329,17 @@ leaving an implementer to reach for the nearer precedent.
   own Alternatives considered section already rejected a fixed-offset tap, for the same reason this
   proposal does. A guessed answer is the class of nondeterminism prime directive 2 rules out for an
   ambiguous selector, not a property to reintroduce one layer down.
-- **`iosTipKitHandling` (BE-0389) is untouched.** It shares the alert guard's end-of-step retry
+- **`iosTipKitHandling` ([BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md)) is untouched.** It shares the alert guard's end-of-step retry
   shape, but it never called a model to begin with, so it sits outside this proposal's concern.
 
 ## Alternatives considered
 
 | Option | Summary | Why not adopted |
 |---|---|---|
-| Keep the status quo: `ai: { provider: none }` as the only opt-out (BE-0394) | Leave the fallback in place, on by default, switchable off per project | A project that never sets `ai.provider` still ships a suite whose alert recovery is, for the cases native cannot name, an AI-vision call; the reason to remove it — a model call inside the deterministic gate — does not depend on any one project's configuration |
-| Add a heuristic, model-free stand-in for the unresolved case (a fixed offset, the top-most alert-shaped element) | Keep some automatic recovery for a prompt no rule or label names | Rejected for the same reason BE-0315 rejected a fixed-offset tap: a guessed answer is the same nondeterminism prime directive 2 rules out elsewhere for an ambiguous selector |
+| Keep the status quo: `ai: { provider: none }` as the only opt-out ([BE-0394](../BE-0394-ai-provider-none-kill-switch/BE-0394-ai-provider-none-kill-switch.md)) | Leave the fallback in place, on by default, switchable off per project | A project that never sets `ai.provider` still ships a suite whose alert recovery is, for the cases native cannot name, an AI-vision call; the reason to remove it — a model call inside the deterministic gate — does not depend on any one project's configuration |
+| Add a heuristic, model-free stand-in for the unresolved case (a fixed offset, the top-most alert-shaped element) | Keep some automatic recovery for a prompt no rule or label names | Rejected for the same reason [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) rejected a fixed-offset tap: a guessed answer is the same nondeterminism prime directive 2 rules out elsewhere for an ambiguous selector |
 | Remove the vision guard everywhere, including `record` and `crawl` | One smaller module (`agents/alerts.py` deleted outright), one class of behavior to reason about | Rejected in this proposal's walkthrough: `record` and `crawl` are already Tier-1, AI-driven paths outside prime directive 1's deterministic-gate concern, and removing their guard would regress a real authoring convenience for no gain in determinism |
-| Silently ignore a free-text `instruction` on `run` (treat it as the built-in dismissive default) | Backward-compatible: an existing scenario written in the legacy form keeps running, minus the answer it named | Rejected: a scenario that wrote `instruction: "tap Allow"` to grant a permission would silently deny it instead — the exact silent-wrong-answer outcome BE-0382's own Motivation section catalogued for the same field |
+| Silently ignore a free-text `instruction` on `run` (treat it as the built-in dismissive default) | Backward-compatible: an existing scenario written in the legacy form keeps running, minus the answer it named | Rejected: a scenario that wrote `instruction: "tap Allow"` to grant a permission would silently deny it instead — the exact silent-wrong-answer outcome [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md)'s own Motivation section catalogued for the same field |
 
 ## Progress
 
@@ -352,7 +352,7 @@ leaving an implementer to reach for the nearer precedent.
       is retired (`serve`'s CLI mirror follows). `run` also drops the AI usage ledger it installed
       only to attribute the guard's tokens, since nothing in it can spend any.
 - [x] Unit 5 — a `visionInstruction` from a scenario or a target config stops the whole `run`
-      invocation before any scenario's device work begins. BE-0401 landed between this proposal and
+      invocation before any scenario's device work begins. [BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation.md) landed between this proposal and
       its implementation and split the old free-text `instruction` into `labels` (native) and
       `visionInstruction` (vision-only), so the check names the latter rather than a string form.
       `serve`'s HTTP body rejects `alertVisionInstruction` with a 400 on the same reasoning, so no

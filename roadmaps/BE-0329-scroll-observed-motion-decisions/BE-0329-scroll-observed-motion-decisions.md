@@ -64,9 +64,9 @@ The obvious fix for each defect makes the other defect worse.
 
 Both fixes also read the same thing: what two consecutive trees have in common. Deciding the two defects separately would mean building the same comparison twice, under two designs that pull in opposite directions.
 
-### Why a new item rather than reopening BE-0326
+### Why a new item rather than reopening [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)
 
-[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) is `Implemented`. Every unit in the work breakdown of BE-0326 is complete, and its delivering pull request is recorded. This item changes what the loop may conclude from a pair of trees. That change is a new decision, not an unfinished unit of the original action. Moving a finished item back to `In progress` would also make it unclear which change delivered which behavior.
+[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) is `Implemented`. Every unit in the work breakdown of [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) is complete, and its delivering pull request is recorded. This item changes what the loop may conclude from a pair of trees. That change is a new decision, not an unfinished unit of the original action. Moving a finished item back to `In progress` would also make it unclear which change delivered which behavior.
 
 ## Detailed design
 
@@ -220,7 +220,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 ## Alternatives considered
 
-- **Extend BE-0326 instead of adding an item.**
+- **Extend [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) instead of adding an item.**
 
   Rejected. [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) is `Implemented`, with every unit ticked and its delivering pull request recorded. Moving a finished item back to `In progress` would obscure the scope that the item delivered. The design here is a new decision about what the loop may conclude, not an unfinished part of the action. The two items link to each other.
 

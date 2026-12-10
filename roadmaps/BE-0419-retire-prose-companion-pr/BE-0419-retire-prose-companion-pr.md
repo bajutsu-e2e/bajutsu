@@ -16,10 +16,10 @@
 
 ## Introduction
 
-Bajutsu's advisory pull-request reviewer (BE-0203) runs two wording-only lenses. One judges Japanese
+Bajutsu's advisory pull-request reviewer ([BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)) runs two wording-only lenses. One judges Japanese
 prose quality. Its counterpart judges English prose in `docs/*.md` and in roadmap items.
 
-BE-0343 gave each finding from those two lenses a `(non-blocking, prose)` decoration. It also added a
+[BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) gave each finding from those two lenses a `(non-blocking, prose)` decoration. It also added a
 dedicated `prose-companion` job. The job mechanically applied the `suggestion` block of the finding to
 a `prose-fix/pr-<N>` branch. It then opened a small pull request against the contributor's own
 branch, so a wording fix never re-ran the contributor's full continuous integration (CI) matrix.
@@ -34,7 +34,7 @@ contributor already answers any other review comment.
 
 ## Motivation
 
-BE-0343 existed to solve one problem. Pushing a fix for a pure-wording finding to the same pull
+[BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) existed to solve one problem. Pushing a fix for a pure-wording finding to the same pull
 request re-ran the entire CI matrix of that pull request, for a change with no behavioral risk. A
 companion pull request avoided that cost by shipping the fix on its own small branch. A reviewer
 could read it while the source pull request stayed open.
@@ -78,7 +78,7 @@ request.
     And these two lenses are the only automated check the review runs on the `document-writing` prose
     norms that [`CLAUDE.md`](../../AGENTS.md) already requires.
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml) drops the
-  `prose-companion` job entirely. The `review` job stays unchanged. BE-0203 introduced it, and
+  `prose-companion` job entirely. The `review` job stays unchanged. [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) introduced it, and
   [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) narrowed it to
   open, reopen, and `@claude review`.
 - This item deletes `scripts/prose_companion_pr.py` and `tests/test_prose_companion_pr.py`.
@@ -92,14 +92,14 @@ request.
   companion PR".
 - [`docs/ai-development.md`](../../docs/contributing/README.md) and its
   [`docs/ja/ai-development.md`](../../docs/contributing/README.md) mirror drop the section "The
-  companion PR for wording-only findings (BE-0343)". A short paragraph replaces it, next to the
+  companion PR for wording-only findings ([BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md))". A short paragraph replaces it, next to the
   description of the advisory reviewer. The paragraph says that a wording-only finding is fixed like
   any other, with a normal push to the same pull request.
 
 ### What does not change
 
 - The judging scope and severity floor of both prose lenses in `.github/claude-review-prompt.md`.
-- The `review` job itself, and everything BE-0347 governs about when it runs.
+- The `review` job itself, and everything [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) governs about when it runs.
 - The `Implemented` status of `roadmaps/BE-0343-prose-companion-pr/`. The status was, and remains, an
   accurate record of what shipped. The item now also carries a `Superseded by` link to this item.
 
@@ -115,7 +115,7 @@ No new companion pull request opens once this item merges.
 ## Alternatives considered
 
 - **Keep the mechanism, but gate it further (for example, an on-demand `@claude prose-pr`
-  comment).** The original proposal of BE-0343 already rejected an on-demand trigger, because it
+  comment).** The original proposal of [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) already rejected an on-demand trigger, because it
   reintroduces a manual step. Narrowing the automatic trigger the same way here would still leave
   every piece of standing machinery in place. It would remove none of the cost this item exists to
   retire.

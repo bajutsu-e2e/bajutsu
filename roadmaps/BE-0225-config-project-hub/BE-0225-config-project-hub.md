@@ -57,7 +57,7 @@ grow. The local `serve` has no notion of a project at all.
 So one feature has two half-built halves: a hosted schema with no local producer, and a local
 launcher with no multi-config surface. This item fills the local half and **reuses the hosted schema
 rather than inventing a second one**. The local hub and the future hosted project picker are then
-the same concept. The local registry resolves to the single `default` org that BE-0015 already falls
+the same concept. The local registry resolves to the single `default` org that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) already falls
 back to, exactly as the DB-backed run listing does.
 
 **A hub, not a scheduler.** "Continuously run tests against a config" is deliberately scoped to
@@ -82,9 +82,9 @@ nothing about a particular app.
 The work is MECE across five units: the registry model, its persistence, the API, the UI, and the
 CLI/trigger surface.
 
-### 1. The project model (reuse BE-0015's schema)
+### 1. The project model (reuse [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s schema)
 
-A **project** is a named binding to a config source. It reuses the `projects` row that BE-0015
+A **project** is a named binding to a config source. It reuses the `projects` row that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)
 already defined: `name` (unique within the org), `org_id` (the single `default` org locally), and
 `created_at`. It extends the row with the **config source** it binds.
 
@@ -97,11 +97,11 @@ The config source is one of the same three sources `serve` accepts today:
 The row stores it as a small discriminated record (`kind` plus its locator) rather than a raw path.
 The hosted backend can then resolve the same record through its own `ScenarioStore` without a schema
 change. A run started for a project stamps `runs.project_id`, which finally exercises the foreign
-key BE-0015 left dangling.
+key [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) left dangling.
 
 ### 2. Persistence (local first, storage-seam-aligned)
 
-The registry persists through the same seam boundary BE-0015 established.
+The registry persists through the same seam boundary [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) established.
 
 - With a database wired (`BAJUTSU_DATABASE_URL`), projects and their runs live in the `projects` and
   `runs` tables.
@@ -155,7 +155,7 @@ also gets a **projects list** view. Each row shows the project name, its config 
 run verdict, and a **Run** button.
 
 Selecting a project rebinds the UI's active project without restarting the process. Every existing
-tab (run, record, crawl, and the BE-0102 dashboard) then operates against the selected project's
+tab (run, record, crawl, and the [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) dashboard) then operates against the selected project's
 config and history. This surface makes `serve` a hub rather than a single-config launcher.
 
 ### 5. CLI / trigger surface
@@ -170,7 +170,7 @@ A thin CLI mirror lets CI and cron drive the hub headlessly, without the Web UI:
 
 ## Alternatives considered
 
-- **Invent a fresh local-only project schema.** Rejected. BE-0015 already defines `projects` and
+- **Invent a fresh local-only project schema.** Rejected. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) already defines `projects` and
   `runs.project_id`. A second, incompatible local model would guarantee a painful reconciliation
   when the hosted picker lands. Reusing the schema keeps the local hub and the hosted picker one
   concept. Locally, it falls back to the `default` org, as the DB-backed run listing already does.
@@ -183,8 +183,8 @@ A thin CLI mirror lets CI and cron drive the hub headlessly, without the Web UI:
   CI/cron. It pairs with
   [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications.md) for the
   notification half.
-- **Fold this into BE-0015.** Rejected. BE-0015 is the hosted, multi-tenant topology (OAuth, worker
-  pool, Orka). This item is the *local* hub that first exercises BE-0015's project schema, and it is
+- **Fold this into [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md).** Rejected. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) is the hosted, multi-tenant topology (OAuth, worker
+  pool, Orka). This item is the *local* hub that first exercises [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s project schema, and it is
   useful with no cloud at all. Keeping it separate lets it ship on the local gate without waiting on
   the hosted stack. The two items are linked as `Related`.
 
@@ -194,7 +194,7 @@ A thin CLI mirror lets CI and cron drive the hub headlessly, without the Web UI:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [x] 1 — The project model: extend BE-0015's `projects` row with a config-source record; stamp `runs.project_id`.
+- [x] 1 — The project model: extend [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s `projects` row with a config-source record; stamp `runs.project_id`.
 - [x] 2 — Persistence: the `ProjectRegistry` seam (DB-backed when a repository is present, on-disk JSON otherwise), run history partitioned by project on both paths (the `project_id` column with a DB, a project→run-ids index without); auto-register the launch config as the active project.
 - [x] 3 — API: the five `/api/projects…` endpoints, org-scoped, additive to the existing single-config ones. All three unit-2 #921 review carry-overs land here: the resolved `project_id` travels through `job_spec` so a remote worker's `_persist_run` stamps it; auto-activation is org-aware (the first project registered in an org with no active one becomes active, via `POST /api/projects`); and an explicit `name` disambiguates two configs from the same Git repo.
 - [x] 4 — UI: the project switcher + projects list, rebinding the active project without a restart.
@@ -202,7 +202,7 @@ A thin CLI mirror lets CI and cron drive the hub headlessly, without the Web UI:
 
 ### Log
 
-- 2026-07-11 — Units 1+2, DB path (#909): extended BE-0015's `projects` row with a nullable
+- 2026-07-11 — Units 1+2, DB path (#909): extended [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s `projects` row with a nullable
   `source` column (the discriminated config-source record `kind` + `locator`) via alembic migration
   `0009`, added the `ProjectRecord` boundary type, and gave the `Repository` seam its project
   methods (`create_project` / `get_project` / `list_projects` / `delete_project`, org-scoped;
@@ -230,7 +230,7 @@ A thin CLI mirror lets CI and cron drive the hub headlessly, without the Web UI:
   is wired. Unit 2 done; units 3 (API), 4 (UI), 5 (CLI) remain.
 - 2026-07-11 — Unit 3, the API (#923): added `bajutsu/serve/operations/projects.py` with the
   five endpoints — `GET /api/projects` (list, each with its source, whether active, and its latest run
-  summary), `POST /api/projects` (register/rebind, screened against the BE-0108 config-source allowlist
+  summary), `POST /api/projects` (register/rebind, screened against the [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md) config-source allowlist
   so a hosted server refuses a filesystem source), `DELETE /api/projects/<name>` (deregister, runs
   retained), `POST /api/projects/<name>/run` (the external trigger), and `GET /api/projects/<name>/runs`
   (the per-project slice). Wired into both transports — the stdlib handler (a new `do_DELETE`, with the

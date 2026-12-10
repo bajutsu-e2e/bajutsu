@@ -39,14 +39,14 @@ Web UI のスタックを選定しました。あわせて、それを実現す�
 - 本番の認証とシークレットを配線します。
 - インターネットに公開された稼働環境に対して、セキュリティハードニング項目を閉じます。
 
-BE-0015 が*設計とソフトウェア*であり、本項目は*デプロイ*です。切り出すことで、BE-0015 は
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が*設計とソフトウェア*であり、本項目は*デプロイ*です。切り出すことで、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) は
 Implemented として閉じられます。ソフトウェアが完成しているためです。運用作業は独自のライフサイクルを
 持ち、有料かつ macOS 限定のキャパシティに依存するので、単独で追跡します。
 
 この切り出しは、[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md)
 （post-completion worker モデル）と
 [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md)
-（ホスト時の config source 制限）が、すでに BE-0015 というアンブレラから独立した採番項目として
+（ホスト時の config source 制限）が、すでに [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) というアンブレラから独立した採番項目として
 切り出されたのと同じやり方です。
 
 関連：[architecture](../../docs/internals/architecture.md)、[ci](../../docs/contributing/gate-and-ci.md)、セルフホスト版の対
@@ -54,13 +54,13 @@ Implemented として閉じられます。ソフトウェアが完成してい�
 
 ## 動機
 
-BE-0015 のソフトウェア基盤は、どこかで動くまでは休眠状態です。ログイン済みのユーザは、共有インフラの
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のソフトウェア基盤は、どこかで動くまでは休眠状態です。ログイン済みのユーザは、共有インフラの
 上でプロジェクトを選び、Run を押し、ライブログを眺め、レポートを見ることが、まだできません。共有
 インフラが存在しないからです。control plane、データベース、オブジェクトストレージは、まだ
 プロビジョニングされていません。macOS の worker プールも同じです。worker プールは run を実際に実行するので、
 とりわけ重要です。
 
-このデプロイは、BE-0015 が出荷したすべてとは種類の違う作業です。
+このデプロイは、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が出荷したすべてとは種類の違う作業です。
 
 - seam の背後の Python ではなく、Infrastructure as Code と運用です。
 - 多くがリポジトリの外にあります（クラウドアカウント、DNS（Domain Name System）のレコード、
@@ -68,18 +68,18 @@ BE-0015 のソフトウェア基盤は、どこかで動くまでは休眠状態
 - コストの判断に左右されます。**macOS の worker が費用の大半を占め**、きれいにゼロへスケールしません
   （MacStadium Orka ノードや EC2 Mac の最小割り当て）。
 
-これを BE-0015 の内側に留めると、次のどちらかになります。有料キャパシティのプロビジョニングを待って、
+これを [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の内側に留めると、次のどちらかになります。有料キャパシティのプロビジョニングを待って、
 項目が無期限に開いたままになります。あるいは、何もホストされていないのに Implemented にしてしまいます。
-別項目にすれば、両方が正直になります。BE-0015 は「ソフトウェアは完成した」を表し、本項目は「サービスは
+別項目にすれば、両方が正直になります。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) は「ソフトウェアは完成した」を表し、本項目は「サービスは
 稼働している」を表します。
 
-決定論的なコア（`bajutsu run` とレポート）とセキュリティ姿勢は、本作業では変わりません。BE-0015 の
+決定論的なコア（`bajutsu run` とレポート）とセキュリティ姿勢は、本作業では変わりません。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の
 *Migration* 節が枠づけたとおり、変わるのは*呼び出しと配線*がクラウドへ移る点だけです。
 
 ## 詳細設計
 
-スコープは、BE-0015 の **Deployment plan (phased)** と、その **Security hardening** 節のうち稼働環境に
-かかわる部分です。本項目は、この両方を作業分解としてそのまま採ります。スタックの選定は **BE-0015 ですでに
+スコープは、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の **Deployment plan (phased)** と、その **Security hardening** 節のうち稼働環境に
+かかわる部分です。本項目は、この両方を作業分解としてそのまま採ります。スタックの選定は **[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) ですでに
 決定済み**です。
 
 - FastAPI
@@ -139,14 +139,14 @@ BE-0015 のソフトウェア基盤は、どこかで動くまでは休眠状態
 
 ## 検討した代替案
 
-- **残作業を BE-0015 の内側に留める。** 却下します。有料キャパシティのプロビジョニングを待って
-  BE-0015 が無期限に開いたままになるか、何もホストされていないのに Implemented にしてしまいます。
-  切り出しは既存の前例に沿います。BE-0106 と BE-0108 は、同じアンブレラから切り出されました。
+- **残作業を [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の内側に留める。** 却下します。有料キャパシティのプロビジョニングを待って
+  [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が無期限に開いたままになるか、何もホストされていないのに Implemented にしてしまいます。
+  切り出しは既存の前例に沿います。[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) と [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md) は、同じアンブレラから切り出されました。
 - **デプロイをセルフホスト項目
   [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) に畳み込む。** 却下します。
-  BE-0016 は*自分の* Mac でスタックを動かす話です。本項目は、BE-0015 が選定した*マネージドで
+  [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) は*自分の* Mac でスタックを動かす話です。本項目は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が選定した*マネージドで
   マルチテナントの公開*デプロイです。対象読者もインフラもコストモデルも異なります。
-- **スタックを選び直す。** スコープ外です。スタックは BE-0015 の *Detailed design* と
+- **スタックを選び直す。** スコープ外です。スタックは [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の *Detailed design* と
   *Alternatives considered* で決定済みです。本項目はその選択をプロビジョニングするだけで、
   蒸し返しません。
 

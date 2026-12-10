@@ -309,7 +309,7 @@ Each unit ends in a testable state, in this order:
 
 The last row marks one open boundary. The `request` kind could gain `responseBodyContains` and
 `responseJson` for a page's own traffic. The response body is already captured there. That follow-up
-would reuse the condition names of this item. Its JSON paths would use the nested maps of BE-0463.
+would reuse the condition names of this item. Its JSON paths would use the nested maps of [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md).
 Decide it once the `http` step's exchange reaches
 the evidence.
 

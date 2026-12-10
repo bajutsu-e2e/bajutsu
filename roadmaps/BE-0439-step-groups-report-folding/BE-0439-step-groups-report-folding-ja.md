@@ -127,7 +127,7 @@ report_group_id: int | None = Field(default=None, alias="_reportGroupId")
 
 `exclude_defaults=True` は、設定済みのフィールドをどちらのダンプからも落としません。`None` 以外を
 拒否するバリデータを足すと、この内部の往復そのものを拒否してしまいます。`serialize.py` の
-`redact_totp_secrets` のdocstringに、同じ形の問題の記録があります。BE-0401 が
+`redact_totp_secrets` のdocstringに、同じ形の問題の記録があります。[BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation-ja.md) が
 `systemAlertHandling.labels` で踏んだのと同じ形です。
 
 著者が `_reportGroup` を手で書いて偽のfoldを作れる余地は残ります。ただし、著者がその項目を見つける

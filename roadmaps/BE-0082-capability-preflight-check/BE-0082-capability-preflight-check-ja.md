@@ -40,7 +40,7 @@ capability トークンの集合で、`query`、`semanticTap`、`conditionWait`�
 - **不一致は、デバイスに触れる前に分かる。** シナリオのステップとアサーションは最初からすべて分かっているし、backend の capability 集合も分かっています。検査にデバイスの状態は要らないので、純粋なプリフライトとして実行できます。この種の検査は、run の最中ではなく前に失敗すべきです。
 - **これは backend ごとの問題で、backend の組み合わせは増えていく。** iOS（idb）、Web（Playwright）があり、Android も計画されています（[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)）。backend 間の capability の差は、一度きりの話ではなく、構造的で繰り返し現れる事実です。ある backend
   に向けて書いたシナリオを別の backend で走らせるとき、「この backend では未対応」という明確なメッセージが効いてきます。
-  BE-0009 のプラットフォームごとの表は、すでに `capabilities()` を backend の契約の中心に据えています。
+  [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) のプラットフォームごとの表は、すでに `capabilities()` を backend の契約の中心に据えています。
 - **いまの capability の扱いはモデル化が足りない。** 実際に検査されているのは `multiTouch`
   だけです。「シナリオの構文 → 必要な capability」の対応は暗黙で、不完全でもあります。`request` /
   `event` / `requestSequence` のアサーションは `network` を必要とし、条件待ちは `conditionWait` を欲しがるかもしれません。

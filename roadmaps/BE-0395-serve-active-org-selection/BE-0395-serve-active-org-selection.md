@@ -28,7 +28,7 @@ A single-org deployment sees no change. One eligible org renders the badge as it
 
 ## Motivation
 
-Bajutsu's multi-tenant `serve` grew one axis at a time. BE-0015 introduced the org and gave each user a column naming theirs.
+Bajutsu's multi-tenant `serve` grew one axis at a time. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) introduced the org and gave each user a column naming theirs.
 
 [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) widened the ways a login can belong to an org:
 
@@ -40,7 +40,7 @@ Bajutsu's multi-tenant `serve` grew one axis at a time. BE-0015 introduced the o
 
 Overlap is not a corner case in the deployment shape those items describe. A consultancy runs one Bajutsu deployment for several client tenants and staffs an engineer on two of them. A platform team keeps an org of its own alongside the product org whose GitHub organization it also belongs to. In both cases the person is a legitimate member of two orgs, yet can work only in the one that sorts first.
 
-BE-0375 says so in its own text and names the blocker: the real answer is to let a login that belongs to several orgs choose between them, which needs `users.org_id` to stop being a single column.
+[BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management.md) says so in its own text and names the blocker: the real answer is to let a login that belongs to several orgs choose between them, which needs `users.org_id` to stop being a single column.
 
 The silence around the restriction is worse than the restriction. The header badge shows one org and gives no hint that a second exists. A user whose runs land in the wrong tenant cannot tell a misconfigured deployment from a tie-break that chose a different tenant. The two look identical from the browser, and the second is not a defect at all.
 
@@ -70,7 +70,7 @@ The set must outlive the OAuth callback. That callback is the only place where a
 
 A new `user_orgs` table records the set. It holds one row per `(user_id, org_id)` pair, carrying the `role` that pair resolves to. The role belongs on the row, not on the user, because a role is per-org by construction: `editorTeams` promotes a member to `editor` within one org and says nothing about another.
 
-Every sign-in replaces that user's rows wholesale. Recomputing instead of merging makes leaving a GitHub organization take effect on the next sign-in. BE-0313 gave the role the same self-healing property.
+Every sign-in replaces that user's rows wholesale. Recomputing instead of merging makes leaving a GitHub organization take effect on the next sign-in. [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) gave the role the same self-healing property.
 
 ### 2. The active org is a choice that the next sign-in honors
 
@@ -98,7 +98,7 @@ On success the endpoint writes both `users.org_id` and `users.role` from the row
 
 The switch is an ordinary authenticated action, not an admin one. It moves the caller between orgs that already admit the caller, and grants nothing that the last sign-in did not already establish.
 
-The switch inherits that sign-in's latency in both directions. A membership revoked since then keeps admitting a switch until the login next signs in, exactly as it keeps admitting the org the login already acts as. Every membership change in `serve` has this next-sign-in latency: BE-0313 recomputes the placement and the role on each login, and `update_org_membership` says so of its own writes.
+The switch inherits that sign-in's latency in both directions. A membership revoked since then keeps admitting a switch until the login next signs in, exactly as it keeps admitting the org the login already acts as. Every membership change in `serve` has this next-sign-in latency: [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) recomputes the placement and the role on each login, and `update_org_membership` says so of its own writes.
 
 The switch is still recorded like every other operationally significant act in `serve`:
 
@@ -139,7 +139,7 @@ One pre-existing behavior becomes easier to reach, and we record it here so nobo
 
 A switcher neither creates nor changes that behavior. It lets one actor reach the behavior without logging out. Fixing it means giving each org a configuration of its own, which is what [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md) proposes. This item stops at recording the interaction.
 
-The two items are independent. An active-org selector works whether or not the binding is per-org. BE-0393's per-org memory is worth having whether or not a login can switch.
+The two items are independent. An active-org selector works whether or not the binding is per-org. [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md)'s per-org memory is worth having whether or not a login can switch.
 
 ## Alternatives considered
 

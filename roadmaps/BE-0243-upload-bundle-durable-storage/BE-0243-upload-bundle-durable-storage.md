@@ -23,56 +23,56 @@ The upload produces an `upload`-kind config-source record, `{kind: "upload", fil
 
 [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) (**Implemented**) builds
 directly on that record. A registered *project* can bind to an `upload`-kind source exactly as it
-binds to `git` or `file`. BE-0225 durably persists the `{kind, filename, sha256, size}` record itself,
+binds to `git` or `file`. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) durably persists the `{kind, filename, sha256, size}` record itself,
 in a `projects` database row when hosted and in a local JSON store otherwise.
 
 Neither item persists the *bytes* that the `sha256` names. `POST /api/upload` extracts the zip only
 into a serve-owned directory under `state.uploads_dir`. That location is ephemeral, per-process, and on
-local disk. BE-0073's own *Out of scope* section says so explicitly: "uploads are ephemeral;
+local disk. [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s own *Out of scope* section says so explicitly: "uploads are ephemeral;
 persisting and versioning them is the Git source's job, not this one."
 
-BE-0225 already runs into the resulting wall in shipped code. `activate_project`
+[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already runs into the resulting wall in shipped code. `activate_project`
 (`bajutsu/serve/operations/projects.py`) refuses to reactivate an `upload`-kind project. It returns a
 `409` ("cannot switch to the uploaded-bundle project ...; re-upload its config to bind it"). Nothing is
 left to re-extract once the replica that received the upload is gone.
 
-The gap does not matter for the single-Mac Tier-A `serve` that BE-0073 targets: one process, one local
+The gap does not matter for the single-Mac Tier-A `serve` that [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) targets: one process, one local
 disk, and no restart mid-session. It matters on the hosted, multi-tenant `server` backend
 ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)). That backend is
-explicitly built to run as **stateless, autoscaled replicas** behind a load balancer. BE-0015 moved
+explicitly built to run as **stateless, autoscaled replicas** behind a load balancer. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) moved
 sessions and jobs to Postgres for this reason ("sessions survive restarts and span replicas"). An
 uploaded bundle's *content*, however, still lives only on the local disk of whichever replica handled
 the upload.
 
 This item closes that gap. It makes the bytes behind an `upload`-kind source's `sha256` durable and
-fetchable from any replica. BE-0063's Git source content is already durable and fetchable by commit
-SHA in the same way. A BE-0225 project bound to an upload then survives a replica recycling, instead of hitting
+fetchable from any replica. [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s Git source content is already durable and fetchable by commit
+SHA in the same way. A [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) project bound to an upload then survives a replica recycling, instead of hitting
 the `409`.
 
 ## Motivation
 
-Two deployment facts push on BE-0073's "ephemeral by design" choice from different angles.
+Two deployment facts push on [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s "ephemeral by design" choice from different angles.
 
 1. **Autoscaling and pod recreation.**
    - On the `server` backend, a replica can be recycled by a redeploy, a crash, or a scale-down.
      A request can also land on a different replica than the one that served the upload. That is the
-     whole point of BE-0015 moving sessions and jobs to the database.
+     whole point of [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) moving sessions and jobs to the database.
    - Today, the extracted bundle exists only under `state.uploads_dir` on the replica that extracted
      it. That directory is a `ServeState` field, in-process, on local disk.
    - A run request that reaches a different replica, or the same replica after a restart, finds
      nothing to materialize from.
-2. **BE-0225 already hits this wall in shipped code.**
-   - BE-0225's `ProjectRegistry` (`bajutsu/serve/project_registry.py`) durably persists a project's
+2. **[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already hits this wall in shipped code.**
+   - [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s `ProjectRegistry` (`bajutsu/serve/project_registry.py`) durably persists a project's
      config-source record. For an `upload`-kind project, that is `{kind: "upload", filename, sha256,
      size}`, held in a `projects` database row (hosted) or a local JSON store (no database).
    - Reopening a Git-bound project later re-clones from its stored commit SHA on whatever replica
      needs it. Reopening an upload-bound project has nothing to re-materialize from. So
      `activate_project` refuses it outright: `kind == "upload"` always returns a `409`.
-   - The `sha256` that BE-0225 already stores durably is the right content-addressed key for
+   - The `sha256` that [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already stores durably is the right content-addressed key for
      retrieving the bytes it names. Nothing about the record needs to change. But nothing today writes
      those bytes anywhere durable for that key to resolve against.
 
-An operational note now bears on this item directly, not just on BE-0063. The Git source's cache-root
+An operational note now bears on this item directly, not just on [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md). The Git source's cache-root
 resolution (`_default_cache_root()` in `bajutsu/config_source.py`) resolves under `XDG_CACHE_HOME`.
 It falls back to `Path.home() / ".cache"`. That fallback raises at runtime in a container that runs
 under an externally supplied user ID (UID) with no matching `/etc/passwd` entry and no `HOME` set.
@@ -81,8 +81,8 @@ on demand (`mkdir(parents=True, exist_ok=True)`), so it need not already exist. 
 that enables the Git source already has to set `HOME` explicitly for this reason.
 
 Unit 2, below, moves this item's own local materialization directory onto that same cache root. The
-new directory is a sibling of BE-0063's `gitsrc` cache under `.../bajutsu/`. Today it is the
-`--runs`-relative `state.uploads_dir` default that BE-0073 shipped. The move means the upload cache now
+new directory is a sibling of [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s `gitsrc` cache under `.../bajutsu/`. Today it is the
+`--runs`-relative `state.uploads_dir` default that [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) shipped. The move means the upload cache now
 inherits the same precondition rather than avoiding it.
 
 That is a deliberate trade, not an oversight. A hosted `server` deployment commonly runs with a small,
@@ -93,8 +93,8 @@ and upload extracts alike, keeps the allow-list as small as possible. The altern
 
 The fix follows a shape the codebase already uses twice, so it adds no new mechanism.
 
-- **Content addressing.** BE-0073 already computes the zip's sha256 for provenance, recorded into
-  `manifest.json`. BE-0225 already persists it as part of the `upload`-kind source record. The hash is
+- **Content addressing.** [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) already computes the zip's sha256 for provenance, recorded into
+  `manifest.json`. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already persists it as part of the `upload`-kind source record. The hash is
   already the right durable, collision-resistant key. It plays the role that a resolved commit SHA
   plays for the Git source.
 - **The object-store seam.**
@@ -122,7 +122,7 @@ The work is MECE across three units:
    `upload`-kind projects.
 3. Graceful degradation with no object store configured.
 
-No new config-source shape is needed. BE-0225 already stores `{kind: "upload", filename, sha256, size}`
+No new config-source shape is needed. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already stores `{kind: "upload", filename, sha256, size}`
 durably. This item only makes the bytes behind that `sha256` resolvable.
 
 ### 1. Persist the raw zip at upload time, content-addressed and org-scoped
@@ -151,7 +151,7 @@ Writing the raw zip, not the extracted tree, has three benefits.
 - The zip-slip and zip-bomb validation stays a step that a replica runs at least once for any `sha256`
   it has never seen locally (unit 2, below). It is not something trusted once, by whichever replica
   happened to extract the bundle, and reused verbatim everywhere else.
-- It mirrors the shape that BE-0060's export already gives a run bundle: a single zip artifact.
+- It mirrors the shape that [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)'s export already gives a run bundle: a single zip artifact.
 
 Content addressing makes a repeat upload of an identical bundle a no-op at both layers.
 
@@ -177,7 +177,7 @@ The two never come apart.
 This is deliberately unlike the best-effort failure handling of the post-run evidence upload
 (`upload_tree` in `bajutsu/object_store.py`). There, a finished run's already-final verdict must not
 depend on an artifact upload succeeding. Here nothing is final yet. A best-effort write would let a
-caller register a BE-0225 project. The project's already-durable `{kind: "upload", sha256, ...}`
+caller register a [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) project. The project's already-durable `{kind: "upload", sha256, ...}`
 record would point at a key that nothing ever wrote. That would reintroduce, for that one bundle, the cross-replica gap
 this item exists to close, with no warning. A clear upload failure is safer than a durable project
 record that lies about durability, or an active config that outruns one.
@@ -190,7 +190,7 @@ This unit also relocates the local materialization cache.
 For the `local` backend, the default is `runs_dir.parent / "uploads"`. For `server`, it is an
 accidental bare `Path("uploads")`, since `_build_server_state` never overrides it.
 
-This item changes that default to a sibling of BE-0063's Git checkout cache. Both sit under the same
+This item changes that default to a sibling of [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s Git checkout cache. Both sit under the same
 `bajutsu` cache namespace: `<XDG_CACHE_HOME or ~/.cache>/bajutsu/uploads/`.
 
 `_default_cache_root()` (`bajutsu/config_source.py`) does not expose that resolution as a reusable
@@ -209,7 +209,7 @@ Reusing `_default_cache_root()` unmodified gives the wrong path. Duplicating it 
 rules that could drift.
 
 `state.uploads_dir` keeps its name and its role: a serve-owned directory distinct from `--root`,
-BE-0051's confinement boundary. Only its default location moves. Nothing about that boundary depends on
+[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)'s confinement boundary. Only its default location moves. Nothing about that boundary depends on
 which writable path the directory happens to occupy.
 
 `activate_project` (`bajutsu/serve/operations/projects.py`) gains a second resolution path for
@@ -310,7 +310,7 @@ the replica's own last restart.
 A local `serve` with no `BAJUTSU_SERVER_STORE` sees no functional behavior change. That setup is the
 default, and it covers every non-hosted Tier-A and self-hosted deployment.
 
-- Uploads stay exactly as ephemeral as BE-0073 and BE-0225 ship them today.
+- Uploads stay exactly as ephemeral as [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) and [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) ship them today.
 - `activate_project` keeps refusing an `upload`-kind project with the same `409`.
 
 This matches the zero-config precedent already established for optional stores
@@ -340,12 +340,12 @@ No new retention or garbage-collection code is introduced, locally or in the obj
 ## Alternatives considered
 
 - **Store the zip, or its extracted tree, as a BLOB in Postgres.** Rejected.
-  - BE-0015's schema already keeps large binary payloads out of the database. Artifacts, scenarios, and
-    baselines all went to the object store under BE-0204, not to a table.
+  - [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s schema already keeps large binary payloads out of the database. Artifacts, scenarios, and
+    baselines all went to the object store under [BE-0204](../BE-0204-server-storage-gcs-support/BE-0204-server-storage-gcs-support.md), not to a table.
   - A multi-megabyte app binary is the payload shape Postgres is the wrong tool for.
   - Consistency with the existing storage seam matters more than avoiding a second infrastructure
     dependency that the deployment already has.
-- **Keep the local upload cache `--runs`-relative, matching BE-0073's shipped `state.uploads_dir`
+- **Keep the local upload cache `--runs`-relative, matching [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s shipped `state.uploads_dir`
   default.** Rejected.
   - A hosted `server` deployment commonly runs with a small, explicitly allow-listed set of writable
     paths for security reasons.
@@ -360,23 +360,23 @@ No new retention or garbage-collection code is introduced, locally or in the obj
   small keys instead of one. It would also let a future materialization skip the zip-slip and zip-bomb
   checks, which run only at extraction time. Re-extracting from the raw zip on every materialization
   keeps that validation live rather than trusted once.
-- **Route persistent scenario storage exclusively through the Git source, as BE-0073 originally
+- **Route persistent scenario storage exclusively through the Git source, as [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) originally
   intended.**
   - This remains the right answer for a team that wants a *reusable, versioned* suite. Nothing here
     changes that recommendation.
-  - It does not help the case that BE-0225 already registers: a project bound to a one-off uploaded
+  - It does not help the case that [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already registers: a project bound to a one-off uploaded
     bundle, with no Git repository behind it, that still needs to survive a replica restart.
   - The two sources solve different problems and stay complementary.
 - **Introduce a separate `zip` config-source kind, distinct from the shipped `upload` kind.**
-  Rejected. BE-0225's `_KIND_TO_SOURCE` and the frontend (`serve.core.js`, `source.kind === 'upload'`)
+  Rejected. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s `_KIND_TO_SOURCE` and the frontend (`serve.core.js`, `source.kind === 'upload'`)
   already treat `upload` as the sole discriminator for this shape of source. It is wired end to end
   through the allowlist, the UI, and the registry. Forking a second name for the same shape of data
   would fragment that one already-wired path for no benefit.
-- **Make this item responsible for BE-0225's project-registry persistence too.** Rejected as scope
-  creep. BE-0225 already owns *which project points at which source record* and *where that record is
+- **Make this item responsible for [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s project-registry persistence too.** Rejected as scope
+  creep. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already owns *which project points at which source record* and *where that record is
   stored* (database row vs. local JSON). This item's job is narrower: making the bytes behind an
   already-durable `sha256` resolvable from any replica. Bundling the two would couple an
-  object-storage concern to a registry concern that BE-0225 already implements independently.
+  object-storage concern to a registry concern that [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already implements independently.
 
 ## Progress
 
@@ -385,7 +385,7 @@ No new retention or garbage-collection code is introduced, locally or in the obj
 > (oldest first), linking the PRs.
 
 - [x] 1 — Persist the raw uploaded zip to the object store, keyed by its sha256 under the project's org prefix, *before* `bind_upload_config` flips the active config, when `BAJUTSU_SERVER_STORE` is configured; on a write failure, remove the extracted local directory and fail the request without ever having bound it, rather than binding first and rolling back.
-- [x] 2 — Move `state.uploads_dir`'s default from a `--runs`-relative directory to a sibling of BE-0063's Git checkout cache under `.../bajutsu/` (`<XDG_CACHE_HOME or ~/.cache>/bajutsu/uploads/`), factoring the `XDG_CACHE_HOME`/`Path.home()` prefix out of `_default_cache_root()` into a shared `_bajutsu_cache_root()` helper both the Git (`gitsrc`) and upload (`uploads`) cache roots build on, rather than reusing `_default_cache_root()` unmodified (which bakes in the `gitsrc` leaf) or duplicating its fallback rule. `activate_project` gains a fetch-and-extract-from-object-store fallback for `kind == "upload"`, tried before the existing `409`. Both this fallback and `bind_upload_config`'s own local extraction resolve to a `sha256`-keyed directory under that root and skip extraction (and re-validation) on a cache hit, mirroring `materialize()`'s `if not root.exists(): _extract_into(...)` — both extract into a sibling temp dir and rename into place first, mirroring `_extract_into`'s atomicity, so two concurrent misses on the same `sha256` never race directly into the keyed path. `release_upload` stops deleting that directory on every switch-away, and `serve()`'s startup sweep (`bajutsu/serve/__init__.py`) stops wiping it on every launch, so the cache actually persists across binds and restarts.
+- [x] 2 — Move `state.uploads_dir`'s default from a `--runs`-relative directory to a sibling of [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s Git checkout cache under `.../bajutsu/` (`<XDG_CACHE_HOME or ~/.cache>/bajutsu/uploads/`), factoring the `XDG_CACHE_HOME`/`Path.home()` prefix out of `_default_cache_root()` into a shared `_bajutsu_cache_root()` helper both the Git (`gitsrc`) and upload (`uploads`) cache roots build on, rather than reusing `_default_cache_root()` unmodified (which bakes in the `gitsrc` leaf) or duplicating its fallback rule. `activate_project` gains a fetch-and-extract-from-object-store fallback for `kind == "upload"`, tried before the existing `409`. Both this fallback and `bind_upload_config`'s own local extraction resolve to a `sha256`-keyed directory under that root and skip extraction (and re-validation) on a cache hit, mirroring `materialize()`'s `if not root.exists(): _extract_into(...)` — both extract into a sibling temp dir and rename into place first, mirroring `_extract_into`'s atomicity, so two concurrent misses on the same `sha256` never race directly into the keyed path. `release_upload` stops deleting that directory on every switch-away, and `serve()`'s startup sweep (`bajutsu/serve/__init__.py`) stops wiping it on every launch, so the cache actually persists across binds and restarts.
 - [x] 3 — Confirm zero-config behavior (and the existing `409`) is unchanged with no `BAJUTSU_SERVER_STORE` configured.
 
 ### Log
@@ -397,7 +397,7 @@ No new retention or garbage-collection code is introduced, locally or in the obj
   `org_prefix`. Without the org segment, `activate_project`'s fetch-and-extract fallback would
   cache-hit into *any* org's already-extracted tree for a `sha256` a caller merely claims in a
   registered project's source record (never validated as something that org actually uploaded),
-  bypassing the object store's own org scoping — a BE-0015 multi-tenant isolation gap. The fix
+  bypassing the object store's own org scoping — a [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) multi-tenant isolation gap. The fix
   reuses the same `org_prefix` helper for the local path (`state.uploads_dir / org_prefix("", org)
   / sha256`), which is a no-op for the single-tenant `default` org (local serve is unaffected).
 
@@ -416,12 +416,12 @@ No new retention or garbage-collection code is introduced, locally or in the obj
      the store-write-failure cleanup was dropped.
   2. **`activate_uploaded_project`'s `sha256` is untrusted input, not just an opaque cache key.** It
      comes from a project's stored `source` record, which a client shapes via `register_project`
-     (BE-0225) — `_validate_source` only checks `kind`, never the shape of `sha256`. Neither the
+     ([BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)) — `_validate_source` only checks `kind`, never the shape of `sha256`. Neither the
      Detailed design nor the original implementation validated it before turning it into
      `uploads_dir / sha256` (a filesystem path) and an object-store key suffix. A `sha256` containing
      `../` would let a registered project record walk `materialize_bundle` outside the uploads cache
-     entirely — e.g. onto BE-0063's sibling Git-checkout cache under the same `.../bajutsu/` root
-     (unit 2) — and bind whatever `bajutsu.config.yaml` it finds there, bypassing BE-0051/BE-0108
+     entirely — e.g. onto [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s sibling Git-checkout cache under the same `.../bajutsu/` root
+     (unit 2) — and bind whatever `bajutsu.config.yaml` it finds there, bypassing [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)/[BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md)
      confinement with no error and no log. Fixed by requiring a full lowercase hex digest
      (`^[0-9a-f]{64}$`) before `sha256` ever reaches a path or key, mirroring the Git source's own
      `_FULL_SHA_RE` guard on a resolved commit SHA (`bajutsu/config_source.py`) — a malformed value

@@ -120,7 +120,7 @@ emits the `swipeX()` / `swipe(Direction, …)` that a directional swipe emits.
 **codegen parity.** `_emit_swipe_direction` in `bajutsu/codegen_playwright.py` is updated to emit the
 matching wheel scroll (for example `page.mouse.wheel(...)`) for the directional form. A generated
 Playwright test then scrolls exactly as `run` does. This keeps the structural `scenario → test`
-mapping faithful, the same principle BE-0025 and BE-0085 hold for the other emitters.
+mapping faithful, the same principle [BE-0025](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation.md) and [BE-0085](../BE-0085-shrink-web-codegen-syntax/BE-0085-shrink-web-codegen-syntax.md) hold for the other emitters.
 
 Work breakdown (MECE):
 

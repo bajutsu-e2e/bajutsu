@@ -82,9 +82,9 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
    「手順」は存在しないため、必要に応じた読み込みに任せると、一部だけを適用しながらスキルに従ったと
    見なす事態が起こります。
 3. **旧ツリーの撤去**：`.agent-workflows/`と`.agent-hosts/`、`.agents`シンボリックリンクを
-   削除します。両ツリーを説明する2つの`README.md`も削除します。BE-0366、BE-0379、BE-0380、
-   BE-0383、BE-0384の5件は、両言語あわせて約80箇所で`.agent-workflows/`へリンクしています。
-   各リンクは、同じ変更で新しい`.apm/skills/<name>/SKILL.md`のパスへ書き換えます。BE-0384
+   削除します。両ツリーを説明する2つの`README.md`も削除します。[BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status-ja.md)、[BE-0379](../BE-0379-be-progress-tracker/BE-0379-be-progress-tracker-ja.md)、[BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill-ja.md)、
+   [BE-0383](../BE-0383-motivation-verifiable-outcome/BE-0383-motivation-verifiable-outcome-ja.md)、BE-0384の5件は、両言語あわせて約80箇所で`.agent-workflows/`へリンクしています。
+   各リンクは、同じ変更で新しい`.apm/skills/<name>/SKILL.md`のパスへ書き換えます。[BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill-ja.md)
    （`record-issue`）は、リンクの書き換えだけでは足りません。状態が`提案`のままであり、*詳細設計*と
    *進捗*のチェックリストが3ファイル構成を指示しているためです。この設計の記述も、単一ソースの構成へ
    書き換えます。放置すると、後から実装する人が、本項目で削除したツリーを作り直すことになります。

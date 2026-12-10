@@ -35,11 +35,11 @@ snapshots the runner takes.
 
 The behavioral change is confined to the `SnapshotStore` of the runner. The Python channel and the
 HTTP router of the runner keep their logic, because a handle stays an opaque string to every
-consumer. Only their doc comments realign (BE-0113).
+consumer. Only their doc comments realign ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 ## Motivation
 
-The flake reproduces on the handle-based actuation path even after BE-0289 shipped. A `tap` by `id`
+The flake reproduces on the handle-based actuation path even after [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) shipped. A `tap` by `id`
 fails with `element vanished (stale handle)` immediately after a large screen transition, such as a
 full-screen modal presenting. The target element is present the whole time. Four observations locate
 the cause on the runner side and not in a screen change:
@@ -68,7 +68,7 @@ actuation. A redundant `GET /elements` moves it.
 
 The redundant read comes from the transport-retry seam. `_is_retry_eligible` in
 [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) returns true for every `GET`
-(`return not delivered or method == "GET"`). A read is idempotent, and BE-0207 added the seam to
+(`return not delivered or method == "GET"`). A read is idempotent, and [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) added the seam to
 smooth a sub-second transport blip. When a `GET /elements` looks like it timed out on the client,
 `_with_retry` re-sends it.
 
@@ -86,20 +86,20 @@ handle:
    returns `stale`, and the backend raises the vanished-element error for a button that never left
    the screen.
 
-The re-resolution retry of BE-0289 cannot recover this case, and the reason motivates a different
+The re-resolution retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) cannot recover this case, and the reason motivates a different
 fix. The retry re-queries and re-actuates while the selector still resolves uniquely. That approach
 assumes that a screen change caused the stale handle and that a fresh query will reflect the change.
 
 Here the screen did not change. The runner is merely busy, and every re-query that the retry issues
 is itself a `GET /elements`, exposed to the same re-send-and-interleave race. While the runner stays
-busy, in the window right after a transition, all three bounded attempts of BE-0289 can stale for the
+busy, in the window right after a transition, all three bounded attempts of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) can stale for the
 same non-reason. The step then fails.
 
-The two items address different layers. BE-0289 tolerates a genuine snapshot-version race on the
+The two items address different layers. [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) tolerates a genuine snapshot-version race on the
 client. This item removes the version from the handle, so an unchanged element never receives a new
 handle in the first place.
 
-The flake is expensive in the same three ways that BE-0289 documents:
+The flake is expensive in the same three ways that [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) documents:
 
 - A required on-device gate that fails at random erodes trust in the gate. It invites either a
   reflexive re-run or a wasted investigation.
@@ -111,7 +111,7 @@ The flake is expensive in the same three ways that BE-0289 documents:
 ## Detailed design
 
 The work splits into four units. Unit 1 changes how a handle is derived. Unit 2 preserves the
-`stale`-versus-`notFound` distinction on which the retry of BE-0289 depends. Unit 3 proves the change
+`stale`-versus-`notFound` distinction on which the retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) depends. Unit 3 proves the change
 off-device. Unit 4 keeps the documentation in step. The units are ordered by dependency and can land
 as separate pull requests.
 
@@ -159,7 +159,7 @@ Two on-screen elements can share an identical identity, for example two buttons 
 *within a single snapshot* in query order. The first occurrence keeps the bare identity handle, and
 later occurrences take a suffixed variant.
 
-**Unit 2 — Preserve the `stale`-versus-`notFound` distinction.** The retry of BE-0289 branches on the
+**Unit 2 — Preserve the `stale`-versus-`notFound` distinction.** The retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) branches on the
 reply of the runner. A `stale` reply triggers a re-resolution. A `not-found` reply fails immediately.
 The two replies must stay distinguishable after the handle scheme changes.
 
@@ -175,7 +175,7 @@ handles that it has ever issued, and `lookup` returns one of three results:
 - `.notFound`, when the handle was never issued, such as a malformed or fabricated string.
 
 The HTTP router of the runner keeps its existing three-way branch over the result. The driver-side
-retry of BE-0289 keeps working unchanged. A real disappearance maps a once-issued handle to `.stale`
+retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) keeps working unchanged. A real disappearance maps a once-issued handle to `.stale`
 as before. The retry re-resolves, finds that the selector no longer resolves, and fails loudly.
 
 **Unit 3 — Prove the change off-device.** Cover `SnapshotStore` with Swift unit tests in
@@ -200,13 +200,13 @@ on them:
 The identity derivation therefore neither breaks the `.stale` / `.notFound` contract that Unit 2
 preserves nor reintroduces a data race.
 
-**Unit 4 — Keep the documentation in step (BE-0113).** The `SnapshotStore` class comment states
+**Unit 4 — Keep the documentation in step ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).** The `SnapshotStore` class comment states
 today that "Each `refreshSnapshot` replaces the previous snapshot: all prior handles become stale".
 This item changes exactly that behavior. Rewrite the comment to describe identity-derived handles and
 the condition under which a handle is still stale: its element left the screen or changed identity.
 
 The Python side of the same channel narrates the old model too, and it must move with the code.
-Cross-file drift is what BE-0113 forbids:
+Cross-file drift is what [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) forbids:
 
 - The module docstring of [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) calls
   the handle a "per-snapshot handle" that "can go stale when the screen re-snapshots between resolve
@@ -234,18 +234,18 @@ Two follow-ups are known, and the item deliberately leaves them out of scope:
 ## Alternatives considered
 
 **Make `GET /elements` non-retry-eligible so no redundant read is sent.** Removing the read from the
-transport-retry seam of BE-0207 would delete the specific trigger in *Motivation*. But it would
-reopen the transient-blip flake that BE-0207 shipped to close: a genuine sub-second transport blip on
+transport-retry seam of [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) would delete the specific trigger in *Motivation*. But it would
+reopen the transient-blip flake that [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) shipped to close: a genuine sub-second transport blip on
 a read would again fail the step outright.
 
 The retry is also not the only conceivable source of an extra snapshot. Any future runner behavior
 that re-snapshots would reintroduce the flake. Removing the retry treats one symptom and not the
 cause. Identity-derived handles make a redundant snapshot harmless, wherever the snapshot comes from.
 
-**Rely on BE-0289's re-resolution retry alone.** *Motivation* shows why the retry cannot recover this
+**Rely on [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)'s re-resolution retry alone.** *Motivation* shows why the retry cannot recover this
 case. The retry presumes a screen change that a fresh query will reflect. Here the screen is
 unchanged, and every re-query is itself exposed to the same re-send race, so all bounded attempts can
-stale for the same non-reason. The two items are complementary and not substitutes. BE-0289
+stale for the same non-reason. The two items are complementary and not substitutes. [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)
 tolerates a real race on the client, and this item removes the manufactured race at the source.
 
 **Keep a bounded window of recent generations valid instead of the latest generation alone.**
@@ -265,7 +265,7 @@ redundant read then strands the handle again, in the window that the item target
 The occurrence-index tiebreak already distinguishes identity-identical elements within a snapshot.
 Neither field buys actuation precision, because the runner acts through the `backingElement` and not
 through the stored `value` or `frame`. Both fields earn nothing that the design needs, at the cost
-that the design exists to avoid. The `attributesMatch` of the package (BE-0287) already excludes both
+that the design exists to avoid. The `attributesMatch` of the package ([BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)) already excludes both
 for the same reason.
 
 ## Progress
@@ -275,23 +275,23 @@ for the same reason.
 > (oldest first), linking the PRs.
 
 - [x] Unit 1 — Identity-derived handle in `SnapshotStore` (`identifier` / `label` / `traits`;
-      `backingElement`, `value`, and `frame` all excluded, matching `attributesMatch` / BE-0287),
+      `backingElement`, `value`, and `frame` all excluded, matching `attributesMatch` / [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)),
       `currentElements` still rebuilt each refresh, with an in-snapshot occurrence-index tiebreak for
       identity-identical elements.
 - [x] Unit 2 — `stale`-versus-`notFound` distinction preserved via an ever-issued-handle set, so the
-      runner's three-way router branch and BE-0289's driver retry keep working.
+      runner's three-way router branch and [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)'s driver retry keep working.
 - [x] Unit 3 — Off-device Swift unit tests: the regression case (unchanged re-refresh keeps the first
       handle `.found`) plus a companion for the in-snapshot tiebreak (identity-identical elements get
       distinct handles); the existing tests (`.stale` on a real change, `.notFound`, `h-` prefix,
       concurrency) kept and still passing.
-- [x] Unit 4 — Documentation aligned (BE-0113): the `SnapshotStore` comment, the `xcuitest.py` and
+- [x] Unit 4 — Documentation aligned ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)): the `SnapshotStore` comment, the `xcuitest.py` and
       `xcuitest_live.py` "per-snapshot handle" docstrings, and `DESIGN.md` / `docs/architecture.md`
       where either describes handle staleness.
 
 ## References
 
 - [BE-0289 — Make the XCUITest channel re-resolve a stale actuation handle before failing](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md):
-  the client-side stale-handle retry this item complements — BE-0289 tolerates a genuine snapshot
+  the client-side stale-handle retry this item complements — [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) tolerates a genuine snapshot
   race, whereas this item removes the manufactured race the retry cannot recover.
 - [BE-0207 — Make the XCUITest runner channel robust to transient timeouts](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md):
   the transport-retry seam whose idempotent-`GET` re-send is the redundant read that strands a

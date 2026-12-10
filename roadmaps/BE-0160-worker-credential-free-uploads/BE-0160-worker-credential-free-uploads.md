@@ -32,14 +32,14 @@ HTTP client and no cloud SDK or credentials.
 
 ## Motivation
 
-BE-0110 established the security win that *the worker never needs cloud credentials*, but for the
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) established the security win that *the worker never needs cloud credentials*, but for the
 new **evidence** destination alone. For the existing artifact, baseline, and scenario surface, the
 worker still constructs an object-store client from `object_store_from_env()` (`BAJUTSU_S3_BUCKET` +
 `AWS_ACCESS_KEY_ID` / …). An ephemeral Mac worker still carries the object store's
 secrets.
 
 That is the larger exposure. Workers are the numerous, disposable, GUI-session machines in the
-fleet. Distributing long-lived bucket credentials to each one is what BE-0110's presigned design
+fleet. Distributing long-lived bucket credentials to each one is what [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s presigned design
 set out to avoid.
 
 Concretely, `bajutsu/serve/server/worker_job.py` and `bajutsu/cli/commands/worker.py` use the
@@ -63,16 +63,16 @@ The control plane already holds the credentials. It also owns the `ObjectStore` 
 (`ServeState.org_stores` / `for_org`). Each worker-to-store interaction changes in the same way:
 the worker asks the control plane for signed URLs, then talks to object storage over plain HTTP.
 
-All key-building and validation stays server-side, as in BE-0110's `generate_upload_urls`. A worker
+All key-building and validation stays server-side, as in [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s `generate_upload_urls`. A worker
 can never escape its org's prefix.
 
 ### 1. Artifact upload via presigned PUT
 
 After a run, the worker enumerates `runs/<id>/**` and requests presigned PUT URLs for those keys
 **under the org's artifact prefix** (`artifact_prefix(org_prefix(prefix, org))`). It then PUTs each
-file, in the same shape as BE-0110's worker uploader for evidence.
+file, in the same shape as [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s worker uploader for evidence.
 
-This generalizes BE-0110's `POST /api/runs/<run_id>/upload-urls`. Either the endpoint gains a notion
+This generalizes [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s `POST /api/runs/<run_id>/upload-urls`. Either the endpoint gains a notion
 of *which* destination it signs for (artifact vs evidence), or a sibling endpoint signs the artifact
 prefix. The server derives the org from the request's auth/job, never from the worker.
 
@@ -104,7 +104,7 @@ HTTP client. The **control plane** keeps the `server` extra (boto3 / GCS) as tod
 
 ### 5. Endpoint + key-building generalization
 
-Factor BE-0110's server-side key-builder and validator (`generate_upload_urls`) to serve multiple
+Factor [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)'s server-side key-builder and validator (`generate_upload_urls`) to serve multiple
 destinations (evidence, artifacts, scenarios), rather than duplicating it. Each destination fixes
 its own base prefix server-side. The worker supplies relative keys alone, and the server
 re-validates them (`valid_relative_key`) so the org/prefix boundary holds. The presigned GET for
@@ -141,7 +141,7 @@ worker trivially credential-free. It also doubles bandwidth and load on the cont
 defeats direct-to-storage upload, because every run's video and screenshots would transit the
 control plane.
 
-BE-0110 rejected the analogous "direct-write sink" for the same reason. Brokering signed URLs keeps
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) rejected the analogous "direct-write sink" for the same reason. Brokering signed URLs keeps
 the bytes flowing from worker to storage directly.
 
 ## Progress
@@ -180,5 +180,5 @@ the bytes flowing from worker to storage directly.
 - [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md) — Post-completion worker model (the worker↔control-plane HTTP loop this extends)
 - [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) — Public hosting (the multi-tenant server topology and per-org object-store prefixes)
 - `bajutsu/serve/server/worker_job.py` — `_upload_runs` / `_materialize_baselines` / `_save_authored` (the three credentialed worker↔store paths this removes)
-- `bajutsu/cli/commands/worker.py` — `_object_store()` (the worker's cloud client to drop) and the presigned uploader BE-0110 added
+- `bajutsu/cli/commands/worker.py` — `_object_store()` (the worker's cloud client to drop) and the presigned uploader [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) added
 - `bajutsu/object_store.py` — the `ObjectStore` protocol with `presigned_url` (GET) and `presigned_put_url` (PUT)

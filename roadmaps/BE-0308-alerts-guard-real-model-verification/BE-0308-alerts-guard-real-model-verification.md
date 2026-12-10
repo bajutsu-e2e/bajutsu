@@ -97,14 +97,14 @@ Proposal altitude. The work is MECE along the units below.
 - `tests/test_alert_fixtures_ondevice.py` captures the fixtures. It reads each button's frame from the
   device rather than measuring pixels by eye.
   - The three OS prompts come from the same accessibility query that `handleSystemAlert` resolves
-    against (BE-0316).
+    against ([BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)).
   - The app-owned dialog comes from the app's own element tree.
   - The capture refuses to write a fixture whose expected button the device did not report. An OS or
     locale change then fails the capture instead of quietly relabelling the ground truth.
   - The capture is a manual, local step that no CI job runs.
 - Added the key-gated live test (`tests/test_real_model_alerts.py`). It is wired into
   [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) as a second non-gating job, `accuracy
-  (system-alert guard)`, following the BE-0282 precedent.
+  (system-alert guard)`, following the [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md) precedent.
   - The job draws the same boundary as the existing job: `workflow_dispatch` only, and the
     `ai-smoke` Environment. A fork-triggered run therefore never sees the credential.
   - The live test needs no Simulator. The dialogs are committed captures, so only the model call is
@@ -120,7 +120,7 @@ Proposal altitude. The work is MECE along the units below.
     own arithmetic. The verification then measures the product rather than itself.
   - No credential-free layer can catch a capture whose recorded dismiss control names the wrong button.
     Only looking at the screenshot settles that, which is the live layer's job.
-- Ran the live layer against a real model through the `claude-code` provider (BE-0176). The locator
+- Ran the live layer against a real model through the `claude-code` provider ([BE-0176](../BE-0176-claude-code-ai-backend/BE-0176-claude-code-ai-backend.md)). The locator
   answered every capture correctly.
   - Notification prompt: it returned (126.6, 517.8) against a `Don’t Allow` centre of (127, 518),
     inside half a point.
@@ -136,11 +136,11 @@ Proposal altitude. The work is MECE along the units below.
   outside this item's subject. Each is recorded here and left for its own item rather than fixed under
   this one.
   - **Screen-size mapping.** `SystemAlertGuard.dismiss` maps the model's normalized answer through
-    `screen_size_from_elements(driver.query())`. BE-0326 already established that this overshoots the
+    `screen_size_from_elements(driver.query())`. [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) already established that this overshoots the
     screen whenever a lazy list keeps buffered off-screen rows in the tree. Measured against the
     showcase app, it reports (418, 2456) where the real screen is (402, 874). A perfectly correct
     answer for the notification prompt's `Don’t Allow` button then moves from (127, 518) to
-    (132, 1456), off the bottom of the screen. `Driver.viewport()` is the source BE-0326 introduced for
+    (132, 1456), off the bottom of the screen. `Driver.viewport()` is the source [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) introduced for
     exactly this, and the guard does not use it.
   - **SpringBoard tap.** Independently, an app-scoped XCUITest coordinate tap cannot press a SpringBoard
     prompt's button at all. A tap at (5, 5), nowhere near either button, cleared the notification
@@ -149,7 +149,7 @@ Proposal altitude. The work is MECE along the units below.
   - Whenever the vision guard fires against a SpringBoard prompt on this toolchain, the outcome is
     therefore the prompt's default button. That is the opposite of the guard's documented
     least-destructive default, and the report still records the button the model chose. The
-    deterministic native path (BE-0315 / BE-0316) is unaffected.
+    deterministic native path ([BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) / [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)) is unaffected.
 
 ## References
 

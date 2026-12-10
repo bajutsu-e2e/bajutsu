@@ -16,7 +16,7 @@
 
 ## Introduction
 
-This item extends the `visual` assertion (BE-0029) in two ways. A comparison can be **scoped to a
+This item extends the `visual` assertion ([BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md)) in two ways. A comparison can be **scoped to a
 single element** instead of the whole screen. **Exclude regions can reference a selector** instead
 of a raw pixel rectangle.
 
@@ -25,7 +25,7 @@ no model in the loop.
 
 ## Motivation
 
-BE-0029 shipped a deterministic `visual` assertion. It compares the **entire screen**, and it masks
+[BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md) shipped a deterministic `visual` assertion. It compares the **entire screen**, and it masks
 dynamic content only with hardcoded pixel rectangles (`{ x, y, w, h }`). Two limitations follow.
 Both are what the element-level visual testing in MagicPod and mabl exists to solve:
 
@@ -44,7 +44,7 @@ Both are what the element-level visual testing in MagicPod and mabl exists to so
 Both additions fit Bajutsu's prime directives without strain. Resolving an element to its bounding
 box, then cropping or masking before a pixel diff, is a pure, deterministic machine operation. No AI
 enters the `run`/CI gate, and the same screen produces the same verdict every time. The same
-reasoning let BE-0029 be accepted rather than shelved as "too fuzzy".
+reasoning let [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md) be accepted rather than shelved as "too fuzzy".
 
 ## Detailed design
 
@@ -88,7 +88,7 @@ directive 2.
 ### Work breakdown (MECE)
 
 - **Schema** — add `element: Selector | None` to `VisualMatch`. Turn `ExcludeRegion` into a union of
-  the pixel rectangle and a `{ selector: Selector }` form. Keep both optional so BE-0029 scenarios
+  the pixel rectangle and a `{ selector: Selector }` form. Keep both optional so [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md) scenarios
   are unchanged.
 - **Frame resolution** — add a small helper that resolves a `Selector` to a screenshot-pixel frame
   via the driver's element tree. The helper reuses the existing unique-resolution path (ambiguous →

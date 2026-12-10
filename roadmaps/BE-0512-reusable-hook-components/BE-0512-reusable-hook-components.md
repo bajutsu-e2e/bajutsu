@@ -399,7 +399,7 @@ Log:
   - A command applied under an alias reads its own application's outputs by their local names. The application is matched by its component file and alias together, since two components may share one alias.
   - The load also refuses a token that names a target scope by hand, and a component token in an interrupt entry that names no target in a multi-target scenario.
 - 2026-11-27 — Unit 4 landed ([#2601](https://github.com/bajutsu-e2e/bajutsu/pull/2601)).
-  - The application's `when` is decided where a command entry's is, by the conditions BE-0513 added, not filtered at load. `when` now reads targets, platforms, routes, and the environment as well as tags, and only the run knows the last two.
+  - The application's `when` is decided where a command entry's is, by the conditions [BE-0513](../BE-0513-declarative-hook-conditions/BE-0513-declarative-hook-conditions.md) added, not filtered at load. `when` now reads targets, platforms, routes, and the environment as well as tags, and only the run knows the last two.
   - A command entry and a cleanup rule hold the application's condition beside their own. Each run of plain `setup` steps becomes one conditional block. A block the component wrote joins the application's condition to its own.
   - Every tag part of a joined condition must match one and the same scenario, so a run-level entry does not run when no scenario carries both tags.
   - The load refuses a component's setup block that names `target` when the application's `when` reads the target, since the block's condition would judge that target instead of the target applying the component.

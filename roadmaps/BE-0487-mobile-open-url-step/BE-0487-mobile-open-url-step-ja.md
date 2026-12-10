@@ -34,7 +34,7 @@
 
 この項目で求めるステップは、web バックエンドにはすでにあります。
 [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md) が追加した `navigate` は、シナリオの途中で
-ブラウザに URL を読み込みます。BE-0464 は、iOS の deeplink と Android の intent を意図して対象外にしました。
+ブラウザに URL を読み込みます。[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md) は、iOS の deeplink と Android の intent を意図して対象外にしました。
 そのうえで、そうしたステップが決めるべき3つの論点を挙げています。URL のスキームをどのアプリが解決するか、iOS の
 確認ダイアログ、呼び出しを載せる受け口の3つです。この項目は、モバイルのバックエンドについて3つの論点を決めます。
 
@@ -288,7 +288,7 @@ preflight からは分かりません。
 - 提案しました。
 - [#2470](https://github.com/bajutsu-e2e/bajutsu/pull/2470)：単位 1、2、4、7 をすべて実装し、単位 3、5、6 もコードとテストまで実装しました。単位 3、5、6 は、実機での実行が完了の条件を満たすまで未完了のままにします。手元では Android のエミュレーターを確保できませんでした。確保した iOS の Simulator は、`bajutsu run` が届かないデバイスセットにありました。新しい showcase のシナリオは CI の実機レーンで実行します（`ios-e2e.yml` のゲートとなる XCUITest のジョブで `open_url.yaml`、Android の Compose のレーンで `open_url_android.yaml`）。設計の記述と異なる点が 4 つあります。
   - `real_run` は引き続き stdout だけを返します。adb のコマンドは、`shlex` でクォートし `2>&1` で終わる 1 行の `adb shell` にしました。そのため端末側の `Error` 行は stdout に届き、adb 自身の通信障害はホストの stderr に残って `DeviceError` のままです。終了ステータスが 0 以外でも `am start` の出力があれば、0 のときと同じように読みます。
-  - 読み込み時の検査は、BE-0464 と同じ理由で、モデルではなく `Scenario` のバリデーター（`_open_urls.py`）で行います。`web:` の中に置けない規則は入れ子のステップをすべてたどり、`${...}` を含む値も例外にしません。`expand_components` はコンポーネントを展開した後にこの規則をもう一度適用するので、`web:` の中の `use:` から `openUrl` がすり抜けることはありません。
+  - 読み込み時の検査は、[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md) と同じ理由で、モデルではなく `Scenario` のバリデーター（`_open_urls.py`）で行います。`web:` の中に置けない規則は入れ子のステップをすべてたどり、`${...}` を含む値も例外にしません。`expand_components` はコンポーネントを展開した後にこの規則をもう一度適用するので、`web:` の中の `use:` から `openUrl` がすり抜けることはありません。
   - `XCUIApplication.open(_:)` が XCTest の issue として記録した失敗は、`continueAfterFailure` のもとでは通常どおり戻ります。そこで `RunnerUITest.record(_:)` から受け取る収集器（`RecordedIssues`）で捕まえ、`ActuationReply` にメッセージを運ぶ `reason` フィールドを加えました。
   - codegen は、XCUITest では `#available(iOS 16.4, *)` で囲んだ `app.open(URL(string:)!)` を、UI Automator と Playwright ではラベル付きの `// TODO` を出力します。この点は設計で扱っていませんでした。
 - [#2511](https://github.com/bajutsu-e2e/bajutsu/pull/2511)：端末での結果にもとづいて単位 3、5、6 を完了し、単位 5 にスキームの照合を加えました。

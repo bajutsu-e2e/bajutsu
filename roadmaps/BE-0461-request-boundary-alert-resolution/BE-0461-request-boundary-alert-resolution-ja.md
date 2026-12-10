@@ -35,20 +35,20 @@ runner はまず方針が名指しするアラートに答え、そのあとで�
 
 - **ネイティブの SpringBoard プローブ**：`poll_interval`（デフォルトは 1 秒）ごとに間引かれます。
 - **ツリー内の消去**：アプリ自身が出すアラート向けです。50 ms ごとのポーリングで走りますが、直前の
-  プローブが SpringBoard のアラートなしと答えたポーリングに限ります（BE-0399）。
+  プローブが SpringBoard のアラートなしと答えたポーリングに限ります（[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md)）。
 - **折りたたみツリーの代理指標**：毎ポーリング標本を取り、画面が塞がれている理由をあとから説明します。
 
-3 つの検知器はそれぞれラッチと注記を持ち、他の検知器が作る競合に合わせて調整されてきました。BE-0418 の
+3 つの検知器はそれぞれラッチと注記を持ち、他の検知器が作る競合に合わせて調整されてきました。[BE-0418](../BE-0418-ios-alert-guard-one-shot-retry/BE-0418-ios-alert-guard-one-shot-retry-ja.md) の
 リトライのような変更は、3 つすべてに照らして考えなければなりません。
 
 この構造は、検知がどこで走るかから来ています。XCUITest には「アラートが出た」ことを知らせるコール
-バックがありません。唯一の入口は、BE-0399 が runner に入れた割り込み監視
+バックがありません。唯一の入口は、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) が runner に入れた割り込み監視
 （`BajutsuKit/Runner/Sources/RunnerUITest.swift`）です。XCUITest が割り込み監視を呼ぶのは、操作を評価
 するときと、アプリに対する一部の問い合わせのときです。アプリ自身のプロセスに出るアラートは、割り込み
 監視に届きません。
 
 そのためオーケストレータは、Hypertext Transfer Protocol（HTTP）の往復をはさんで外から問い合わせています。
-runner のメインスレッドは 1 本で、この制約も問い合わせの頻度を低く保たせました（BE-0315）。プロセスの
+runner のメインスレッドは 1 本で、この制約も問い合わせの頻度を低く保たせました（[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)）。プロセスの
 境界は、1 つの判断を 2 つの言語に分けてもいます。SpringBoard のボタンは runner が渡された方針で押し、
 アプリ側のボタンは Python が同じ方針を解決し直してタップします。
 
@@ -73,7 +73,7 @@ runner のメインスレッドは 1 本で、この制約も問い合わせの�
 - ゲートのファイルから、ネイティブのプローブとツリー内の消去がなくなっています。
 - 通知の許可要求と「パスワードを保存」シートに続けて答える showcase のシナリオ
   （`demos/showcase/scenarios/save_password_browser.yaml`）が、iOS 18.6、26.3、26.4、26.5 で成功し続け
-  ます。この 4 つは BE-0399 が実測したバージョンです。
+  ます。この 4 つは [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) が実測したバージョンです。
 
 ## 詳細設計
 
@@ -98,7 +98,7 @@ Unit 1 はプロダクトのコードを足しません。使い捨ての runner
 2. **SpringBoard の確認にかかる時間**：`springboard.alerts.firstMatch.exists` を 1 回呼ぶ時間を測り
    ます。50 パーセンタイル値（p50）と 95 パーセンタイル値（p95）を記録します。この値で確認の間引き間隔を
    決めます。
-3. **ボタンを押すときの `/elements` の所要時間**：BE-0399 の活動ログでは、1 回の押下に約 1.6 秒かかって
+3. **ボタンを押すときの `/elements` の所要時間**：[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) の活動ログでは、1 回の押下に約 1.6 秒かかって
    います。観測した最長の `/elements` を、片付ける読み取りに与える 30 秒の操作の時間枠と比べます
    （Unit 2、`bajutsu/common/drivers/xcuitest/_functions.py` の `_ACTUATION_TIMEOUT_SECONDS`）。
 4. **ステップあたりのコスト**：バージョンごとに同じホストで、showcase のスイートを基準の runner で 10 回、
@@ -161,7 +161,7 @@ iPhone 16 Pro です。このビルドでは、`GET /elements` に 2 つのモ�
    押下を伴わない読み取りが 1 回、24.7 秒かかりました。iOS 26.5 の `save_password_browser.yaml` の実行中
    です。このうち SpringBoard の確認は 154 ms で、残りの 24.6 秒は SafariViewService の読み取りを含む
    スナップショットでした。フラグのない `/elements` も同じスナップショットを取ります。それでも、30 秒の
-   操作の時間枠の余裕は、押下の所要時間から想像するより小さいとわかります。片付けの読み取りは、BE-0207
+   操作の時間枠の余裕は、押下の所要時間から想像するより小さいとわかります。片付けの読み取りは、[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)
    のリトライの代わりにこの時間枠を受け取ります。
 4. **対応するステップのコストは約 1％にとどまり、候補の 1 回で runner が失われました**。バージョンごと
    に、showcase のスイートを runner ごとに 10 回、基準と候補を交互に走らせました。スイートは
@@ -187,7 +187,7 @@ iPhone 16 Pro です。このビルドでは、`GET /elements` に 2 つのモ�
 
    runner の喪失は、「runner を落とした実行が 1 回でもあれば不合格」という基準に反します。iOS 26.5 で、
    `swipe` の最中に通知バナーが割り込みました。XCUITest の割り込み処理がバナーのスナップショットに失敗し
-   （「Automation type mismatch」）、テストケースが終了しました。この経路は BE-0416 のバナー処理で、基準の
+   （「Automation type mismatch」）、テストケースが終了しました。この経路は [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) のバナー処理で、基準の
    runner も同じものを持っています。喪失の直前に候補が返した `/elements` は正常でした。40 回ずつの実行で、
    基準は runner を一度も失わず、候補は 1 回失いました。この 1 回が Unit 2 を止めるかどうかは、レビューで
    判断します。私たちは、片付けのコストではなく、計測で表に出た既存のバナーの不具合と読んでいます。
@@ -256,7 +256,7 @@ runner の直列の操作キュー `APIHandler.operations` の上で、次の 4 
    - タップしたあとは、スナップショットを取り直します。ツリー内のタップは、タップした時点で *answered* を
      記録します。これは、runner がこのボタンを押したという意味です。
 4. **応答を返します**：応答には、ツリーと、このリクエストで drain した記録が載ります。`/tap` もすでに
-   同じ形で、drain した記録を応答に載せています（BE-0407 の Unit 6、`APIHandler.swift`）。応答には、
+   同じ形で、drain した記録を応答に載せています（[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) の Unit 6、`APIHandler.swift`）。応答には、
    何も起きなかったときも空の記録の欄を必ず載せます。応答には、さらに 2 つの事実を載せます。
    - `springboardChecked`：この応答自身の手順 1 が SpringBoard を調べてアラートを見つけず、手順 3 の
      確認し直しを行った場合はそこでも見つけなかったときに、`true` になります。
@@ -342,15 +342,15 @@ XCUITest でタップすると、割り込み監視がそのアラートへ先�
   照合します。手順 3 のツリー内の照合は `inTree` のルールだけを使い、`exclude` を守ります。
 - 除外の組を持つルールを拒む処理は、ネイティブに届くルールに対しては残します。そうしたルールは割り込み
   監視の部分一致に届き、そこで除外が捨てられてしまうからです。
-- 前面に出る通知バナーは、BE-0416 のスワイプの経路のままです。
+- 前面に出る通知バナーは、[BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) のスワイプの経路のままです。
 
 **送り直しの可否**：`resolveAlerts` を付けた読み取りはボタンを押すことがあるので、冪等ではありません。
-BE-0207 では、配信後に応答が時間切れになった読み取りを、ドライバが送り直せます。`resolveAlerts` を付けた
+[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) では、配信後に応答が時間切れになった読み取りを、ドライバが送り直せます。`resolveAlerts` を付けた
 読み取りは、ドライバが書き込みと同じに扱います。配信されなかったリクエストは送り直し、配信後の時間切れは
 送り直さずに失敗として報告します。
 
 - 変更先は `_is_retry_eligible`（`bajutsu/common/drivers/xcuitest/_functions.py`）です。この関数は今、
-  `GET` をすべて冪等とみなしています。BE-0287 のクラッシュ復旧での再送も同じ関数で判定するので、
+  `GET` をすべて冪等とみなしています。[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) のクラッシュ復旧での再送も同じ関数で判定するので、
   1 か所の変更で両方に効きます。
 - 同じ理由で、`_timeout_for` は `resolveAlerts` を付けた読み取りに、書き込みと同じ 30 秒の操作の時間枠
   （`_ACTUATION_TIMEOUT_SECONDS`）を与えます。今は、送り直しに頼れることを前提に `GET` すべてへ 15 秒の
@@ -367,7 +367,7 @@ BE-0207 では、配信後に応答が時間切れになった読み取りを、
 同じく、ゲートにも届きます。
 
 `_policy_answered_alert` はこの分岐に残り、`resolve_system_alert` のあとに走ります。そのため、監視が
-ポーリングの合間に答えたステップ自身のアラートは、これまでどおりステップを先へ進ませます（BE-0406 の
+ポーリングの合間に答えたステップ自身のアラートは、これまでどおりステップを先へ進ませます（[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md) の
 Unit 2b）。セレクタの照合が数えるのは、ネイティブの答えだけです。ツリー内の *answered* の記録は、
 drain を通ってもルールの種類を保ちます。そのため、ステップのラベルと同じラベルを持つアプリ側のボタンは、
 無関係なアラートとして報告され、ステップを通すことはありません。
@@ -375,11 +375,11 @@ drain を通ってもルールの種類を保ちます。そのため、ステ�
 ステップは自前の `/systemAlert/query` のポーリングを続けますが、これは何も片付けません。ガードが効いて
 いる状態では、ボタンをラベルで指定するステップは、`query_resolving(inTree)` を通してツリーの読み取りも
 行います。次の `resolve_system_alert` を呼ぶのは、この種類のステップだけです。位置で答えるステップ
-（BE-0445）とガードを切ったステップは、ツリーの読み取りも `/systemAlert/resolve` も送りません。今も
+（[BE-0445](../BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer-ja.md)）とガードを切ったステップは、ツリーの読み取りも `/systemAlert/resolve` も送りません。今も
 ゲートなしで待つからです。
 
 `inTree` のモードは、Unit 2 の手順 2 から 4 を実行し、手順 1 の SpringBoard の確認を飛ばします。そのため、
-Save Password のシートのようなアプリ側のアラートは、ステップが待つあいだも片付きます（BE-0406）。
+Save Password のシートのようなアプリ側のアラートは、ステップが待つあいだも片付きます（[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md)）。
 手順 3 の SpringBoard の確認し直しはステップ自身のアラートを見つけ、ツリー内のタップを見送ります。
 今の `probe_native` の `"reserved"` という答えと同じ動きです。
 
@@ -390,11 +390,11 @@ Save Password のシートのようなアプリ側のアラートは、ステッ
 - Python がこの呼び出しを行うのは、`systemAlertHandling.pollInterval` に 1 回までです。これは
   `probe_native` が今も保っている頻度です。呼び出しのたびに SpringBoard への問い合わせが起きるので、
   0.2 秒ごとの `/systemAlert/query` のポーリングのたびに呼ぶと、ステップが待っていないアラートが画面を
-  占めるあいだ、ステップの問い合わせ頻度が倍になります（BE-0315）。
+  占めるあいだ、ステップの問い合わせ頻度が倍になります（[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)）。
 - 呼び出しを飛ばしたポーリングでも、`_policy_answered_alert` は今までどおり走ります。
 - ステップが自分のアラートを確保する扱いは、リクエストごとの選択になります。今の方針の受け渡しのほかに、
   runner が持つ状態は増えません。
-- `handleSystemAlert` ステップが `_reserve_declared_alert`（`loop/_step_runner.py`、BE-0406 の Unit 2b）で
+- `handleSystemAlert` ステップが `_reserve_declared_alert`（`loop/_step_runner.py`、[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md) の Unit 2b）で
   行う方針の受け渡しと、ステップのあとの復元は、`RESOLVE_ALERTS` のもとでも変わりません。
 - セレクタの照合は Python に残るので、Swift への移植は要りません。
 
@@ -466,7 +466,7 @@ Save Password のシートのようなアプリ側のアラートは、ステッ
 
 どちらの記録から作ったノートも、折りたたまれたツリーの代理判定が作るラベルのないノートより優先します。
 代理判定がそのノートを消すことはなく、今の `_native_unhandled` と `_tree_gave_up` のラッチもこれを保証して
-います（BE-0402）。
+います（[BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback-ja.md)）。
 
 - *unidentified* のノートは、応答の `springboardChecked` が true になるまで残ります。
   `handleSystemAlert` の待機中は、ステップ自身の `/systemAlert/query` がノートの挙げるボタンをもう読めなく
@@ -501,7 +501,7 @@ Save Password のシートのようなアプリ側のアラートは、ステッ
 - `_reserve_declared_alert` の、受け渡しの前の drain
 - 同じステップの `finally` で、復元の受け渡しの前に行う drain（どちらも `loop/_step_runner.py`）
 
-ステップ終了時の drain は、辞退された記録のあるステップを名指しで失敗させます（BE-0406）。今と同じです。
+ステップ終了時の drain は、辞退された記録のあるステップを名指しで失敗させます（[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md)）。今と同じです。
 *unidentified* の記録はブロックされた画面のノートに回り、ステップを動かし続けます。そのため、あとの
 `handleSystemAlert` ステップでプロンプトに答えるシナリオは、動き続けます。
 
@@ -553,7 +553,7 @@ SpringBoard の間引きを飛ばす、片付ける `/elements` です。その�
 落ち着いたあと、ステップは下で述べるステップ終了時の位置で、本体をもう一度実行します。本体を再実行する
 かどうかにかかわらず、応答の記録がブロックされた画面のノートを供給します。そのため、名前のないアラートの
 下で拒まれたタップは、素の `not-hittable` ではなく、そのノート付きで失敗します。結果が不明な書き込みの
-あとには、この立て直しを行いません。2 回目の配信が二重の操作になりうるからです（BE-0207）。
+あとには、この立て直しを行いません。2 回目の配信が二重の操作になりうるからです（[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)）。
 
 **失敗した判定のあとの立て直し**：失敗した判定にも、同じ種類の 1 回きりの立て直しを残します。`assert`
 ステップ、`expect` フェーズ、`extract`、`if` は `Driver.query` を通した読み取りを続けるので、判定の
@@ -578,7 +578,7 @@ SpringBoard の間引きを飛ばす、片付ける `/elements` です。その�
 はありません。
 
 **走らなくなる経路**：この機能のもとでは、ほかの 2 つの経路も止めたままにします。`AlertGuardConfig.__call__`
-のステップ終了時のリトライ（BE-0418）と、`expect` の経路が行う `__call__` 自身の呼び出し
+のステップ終了時のリトライ（[BE-0418](../BE-0418-ios-alert-guard-one-shot-retry/BE-0418-ios-alert-guard-one-shot-retry-ja.md)）と、`expect` の経路が行う `__call__` 自身の呼び出し
 （`bajutsu/common/orchestrator/loop/_functions.py`）です。
 
 - 拒まれた操作と失敗した `assert` の立て直しは、今 `__call__` が占めるステップ終了時の位置で、TipKit の
@@ -587,7 +587,7 @@ SpringBoard の間引きを飛ばす、片付ける `/elements` です。その�
   立て直しを使うことはありません。そのため、拒まれた操作に続くか失敗した判定に続くかにかかわらず、
   1 ステップのアラートのリトライは最大 1 回です。
 - `_dismiss_blocking_tip`（`loop/_step_runner.py`）のあとの TipKit のリトライは変わりません。
-- 位置で答える `handleSystemAlert` ステップ（BE-0445）はゲートなしで待ちます。今、失敗したそのステップが
+- 位置で答える `handleSystemAlert` ステップ（[BE-0445](../BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer-ja.md)）はゲートなしで待ちます。今、失敗したそのステップが
   何が画面を塞いだかを知るのは、ステップ終了時の位置の `__call__` だけです。ガードが効いている状態では、
   このステップが同じ位置で同じ立て直しを行います。`query_resolving(true, force_check=True)` を 1 回送り、
   その記録がブロックされた画面のノートを供給します。答えか `withheld` があれば、
@@ -605,7 +605,7 @@ SpringBoard の間引きを飛ばす、片付ける `/elements` です。その�
 - **パスワードの自動入力**：Simulator の「パスワードを自動入力」の設定を切る、オプトインの
   `simulator.autofillPasswords: off` を試作します。4 つの iOS バージョンのすべてで設定が効いた場合に
   限って出荷します。
-- **通知と App Tracking Transparency（ATT）**：どちらも反応型のままにします。BE-0276 によれば、
+- **通知と App Tracking Transparency（ATT）**：どちらも反応型のままにします。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) によれば、
   通知の認可は Transparency, Consent, and Control（TCC）のサービスではありません。`simctl privacy`
   に ATT のサービスもないと考えていますが、これは試作で確かめます。
 
@@ -629,7 +629,7 @@ SpringBoard の間引きを飛ばす、片付ける `/elements` です。その�
 です。
 
 capability のない backend は、今のゲートを使い続けます。明示的な `handleSystemAlert` ステップは、
-`/systemAlert/query` と `/systemAlert/tap` を使い続けます（BE-0316）。
+`/systemAlert/query` と `/systemAlert/tap` を使い続けます（[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md)）。
 
 ### Unit 8：検証
 
@@ -689,7 +689,7 @@ capability のない backend は、今のゲートを使い続けます。明示
   - 失敗した `assert` や `expect` の判定が、`query_resolving(true, force_check=True)` を 1 回送ること。
     応答済みがあれば `settle_after_alert_dismiss` で待って 1 回だけやり直し、注記をその応答から作ります。
   - 失敗した `extract` が立て直しの読み取りを送らず、ステップの本体もやり直さないこと。
-  - 失敗した、位置で答える `handleSystemAlert` ステップ（BE-0445）が、ステップ終了時の位置で
+  - 失敗した、位置で答える `handleSystemAlert` ステップ（[BE-0445](../BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer-ja.md)）が、ステップ終了時の位置で
     `query_resolving(true, force_check=True)` を 1 回送り、その応答から注記を作ること。ラベルで名指しする
     ステップは何も送りません。
   - TipKit のリトライとアラートによるリトライのやり直しが、ガード付きの待機で `query_resolving(true)` を
@@ -700,7 +700,7 @@ capability のない backend は、今のゲートを使い続けます。明示
     を呼ばないこと。
   - `HANDLE_SYSTEM_ALERT` を持たない backend が、`__call__` の両方の半分を削除したあとも、ツリー内の
     プロンプトをタップしないこと。
-  - 配信済みの `resolveAlerts` の読み取りを、BE-0207 のリトライでも BE-0287 の復旧での再送でも、
+  - 配信済みの `resolveAlerts` の読み取りを、[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) のリトライでも [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) の復旧での再送でも、
     `_is_retry_eligible` が送り直させないこと。
   - 記録の欄がない `resolveAlerts` の応答で、`XcuitestChannelError` が送出されること。
   - `resolveAlerts` を付けた読み取りに、`_timeout_for` が操作の時間枠を与えること。
@@ -711,13 +711,13 @@ capability のない backend は、今のゲートを使い続けます。明示
     `handleSystemAlert` ステップが先へ進むこと。
 - **実機**：Unit 7 を適用した状態で、3 つの showcase シナリオが 4 つの iOS バージョンで成功します。
   - `demos/showcase/scenarios/permission.yaml`
-  - `demos/showcase/scenarios/save_password_browser.yaml`（BE-0399 の 2 つのプロンプトのシナリオ）
+  - `demos/showcase/scenarios/save_password_browser.yaml`（[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) の 2 つのプロンプトのシナリオ）
   - `demos/showcase/scenarios/save_password_interrupts_step.yaml`
 
 ### Unit 9：文書
 
 `DESIGN.md`、`docs/architecture.md`、その `docs/ja/` の対訳は、ガードを Python の検知器として説明して
-います。検知器を削除する変更で、これらの文書も更新します（BE-0113）。
+います。検知器を削除する変更で、これらの文書も更新します（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
 
 ## 検討した代替案
 
@@ -728,7 +728,7 @@ capability のない backend は、今のゲートを使い続けます。明示
 | 予防だけに頼る | プロンプトが出ないように Simulator とアプリを設定します。 | 予防は通知、ATT、バナーに届きません。プロンプトそのものを試すシナリオにも使えません。Unit 6 では補完として残します。 |
 | 明示的なステップだけにし、名指しで失敗させる | プロンプトごとに `handleSystemAlert` ステップを要求し、予期しないプロンプトはステップを名指しで失敗させます。 | もっとも決定的な案です。ただ、プロンプトとバナーは非同期に届くので、タイミングの負担がシナリオの作者に移ります。あとでオプトインの厳格モードとして加える余地はあります。 |
 | オーケストレータへのサーバープッシュ | runner が Server-Sent Events（SSE）か WebSocket でアラートのイベントを流します。 | runner が自分でアラートに答えるので、2 本目の経路からオーケストレータが得る新しい情報はありません。 |
-| アラートの文面から Swift でボタンを決める | runner が、渡された方針なしにボタンを決めます。 | BE-0399 が退けた案です。候補、プロンプトごとのルール、ロケールの表は Python にあり、方針は Python に残します。 |
+| アラートの文面から Swift でボタンを決める | runner が、渡された方針なしにボタンを決めます。 | [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) が退けた案です。候補、プロンプトごとのルール、ロケールの表は Python にあり、方針は Python に残します。 |
 
 ## 進捗
 
@@ -752,14 +752,14 @@ capability のない backend は、今のゲートを使い続けます。明示
   ビルドで、iOS 18.6、26.3、26.4、26.5 について 4 点を測りました。数値は「Unit 1 の結果」にあります。
 
   `app.snapshot()` は割り込み監視を一度も呼ばないので、Unit 2 の SpringBoard の確認は残します。1 秒の
-  間引き間隔もそのままにします。候補の 1 回で、BE-0416 のバナーの経路により runner が失われました。
+  間引き間隔もそのままにします。候補の 1 回で、[BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) のバナーの経路により runner が失われました。
   この扱いは、Unit 2 に入る前にレビューで判断します。
 
-  この PR は、BE-0428 で入った不具合（回帰）も直しました。`--exclude` で自己宣言型のシナリオファイルを
+  この PR は、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) で入った不具合（回帰）も直しました。`--exclude` で自己宣言型のシナリオファイルを
   除いたあとも、`bajutsu run` がシナリオディレクトリ全体を拒んでいました。この拒否のため、計測で
   `make run-swiftui` をそのまま使えませんでした。
 - [#2155](https://github.com/bajutsu-e2e/bajutsu/pull/2155) — Unit 2 です。着手の前に、Unit 1 で
-  runner が失われた件をメンテナーが判断しました。アラートを片付けるコストではなく、BE-0416 のバナーの
+  runner が失われた件をメンテナーが判断しました。アラートを片付けるコストではなく、[BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) のバナーの
   経路にもともとある不具合と見て、Unit 2 を進めることにしました。
 
   `GET /elements` に `resolveAlerts`（`true` または `inTree`）と `forceCheck` を足しました。片付ける
@@ -772,7 +772,7 @@ capability のない backend は、今のゲートを使い続けます。明示
   `push_interruption_policy` は、ツリー内のルールを `tree_dedup_rules` の順に送り、ガードの間合いの値と
   `scenarioStart` の印を添えます。両方の表示面を名乗るルールには `ValueError` を出します。
 
-  ドライバは、BE-0207 の再送、BE-0287 の再発行、タイムアウトの長さについて、片付ける読み取りを書き込みと
+  ドライバは、[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の再送、[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) の再発行、タイムアウトの長さについて、片付ける読み取りを書き込みと
   同じに扱います。記録のない返信には `XcuitestChannelError` を出し、記録は `_drain_carry` に最新のものと
   して畳み込みます。片付ける読み取りを送る箇所はまだありません。`query_resolving` と `RESOLVE_ALERTS` の
   トークンは Unit 4 で足します。

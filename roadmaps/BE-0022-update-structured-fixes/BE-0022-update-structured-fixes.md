@@ -21,7 +21,7 @@ A broken scenario is updated with a minimal diff, not re-recorded whole. Triage 
 
 A small UI change can break a scenario without invalidating it. Examples are a renamed identifier, a newly duplicated control, and a screen that loads a little slower. Re-recording the whole scenario to fix one line is wasteful. Worse, it throws away the hand edits that a human has made to the YAML since.
 
-The goal is the smallest diff that makes the scenario deterministic again, presented for review like any other code change. The triage of BE-0021 already names the root cause. This proposal turns that diagnosis into a mechanically applicable edit. The fix loop then ends in a reviewable patch, not a fresh recording.
+The goal is the smallest diff that makes the scenario deterministic again, presented for review like any other code change. The triage of [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md) already names the root cause. This proposal turns that diagnosis into a mechanically applicable edit. The fix loop then ends in a reviewable patch, not a fresh recording.
 
 ## Detailed design
 
@@ -42,7 +42,7 @@ Nothing here touches pass or fail. The fix is an edit to the scenario source tha
 ## Alternatives considered
 
 * **Re-record the whole scenario on breakage.** This was the original M4 fallback. It discards human edits and produces a large, noisy diff for a one-line cause. Minimal structured fixes keep the patch small and reviewable.
-* **Auto-apply the fix during the run.** Some competitors do this (see BE-0039). Rejected: silently editing the scenario mid-run can relax constraints without anyone seeing it. Here every fix is a dry-run diff first, and it is written only on an explicit `--write` (the guards are BE-0023).
+* **Auto-apply the fix during the run.** Some competitors do this (see [BE-0039](../BE-0039-self-healing-propose-optin/BE-0039-self-healing-propose-optin.md)). Rejected: silently editing the scenario mid-run can relax constraints without anyone seeing it. Here every fix is a dry-run diff first, and it is written only on an explicit `--write` (the guards are [BE-0023](../BE-0023-self-healing-guards/BE-0023-self-healing-guards.md)).
 * **Free-form text patches from the model.** Arbitrary edits would let the model rewrite anything. Fixes are constrained to three exact `find`/`replace` kinds, and `find` must be a substring of the source. A fix therefore either applies cleanly or is a visible no-op, never a silent, broad rewrite.
 
 ## Progress

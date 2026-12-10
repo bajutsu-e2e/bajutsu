@@ -34,7 +34,7 @@ build-and-configure cost for an artifact that never differs between them.
 
 [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) established that the XCUITest
 runner is a single app-agnostic XCTest target. One built `.xctestrun` drives whatever bundle id the
-run targets, so the runner is identical across every app and every target. BE-0019 left its delivery
+run targets, so the runner is identical across every app and every target. [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) left its delivery
 to two per-target knobs. `xcuitest.testRunner` names a prebuilt `.xctestrun`, and `xcuitest.build` is
 a shell command that produces one on demand. Both put an app-agnostic artifact behind per-target
 configuration.
@@ -168,7 +168,7 @@ to a clear message rather than an opaque `xcodebuild` failure.
 
 ### Validation
 
-The split follows the fast-gate / on-device boundary that BE-0019 already draws.
+The split follows the fast-gate / on-device boundary that [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) already draws.
 
 - **Fast gate (no device).** Resolution is unit-tested with an injected fake bundled-runner directory.
   The tests check five behaviors:

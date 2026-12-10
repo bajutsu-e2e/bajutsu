@@ -167,7 +167,7 @@ token. A job on
 the fake driver drives no device, so it needs no route token.
 
 The server never drops the route token. Today the server drops `cap:` and `setting:` needs for a worker from
-before BE-0467. That drop keeps an upgrade from stranding a queue. The new token gets no such exception. A worker
+before [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md). That drop keeps an upgrade from stranding a queue. The new token gets no such exception. A worker
 without the token takes no iOS or Android job. The worker checks the token again when it claims a
 job. The `route:` prefix also joins the reserved prefixes, so `--capabilities` cannot claim it.
 

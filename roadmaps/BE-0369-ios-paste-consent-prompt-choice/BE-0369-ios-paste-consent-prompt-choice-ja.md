@@ -16,43 +16,43 @@
 
 ## はじめに
 
-この項目は、ロケールに依存しない `prompt` / `choice` の対応表に、3つ目のプロンプト `paste` を追加します。この対応表は、`handleSystemAlert`([BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md))向けに BE-0320 が用意したものです。
+この項目は、ロケールに依存しない `prompt` / `choice` の対応表に、3つ目のプロンプト `paste` を追加します。この対応表は、`handleSystemAlert`([BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md))向けに [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が用意したものです。
 
 ペースト許諾プロンプトは、`UIPasteboard.general` の内容を別プロセスから読み取る際に iOS が表示するシステムアラートです。読み取りを許可するか拒否するかを、その場で尋ねます。
 
-BE-0320 は、この対応表の対象を意図的に2つのプロンプトに絞りました。通知許可と App Tracking Transparency (ATT) です。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) の事前権限設定が、どちらも事前に答えられないプロンプトだったからです。
+[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) は、この対応表の対象を意図的に2つのプロンプトに絞りました。通知許可と App Tracking Transparency (ATT) です。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) の事前権限設定が、どちらも事前に答えられないプロンプトだったからです。
 
 ペースト許諾プロンプトも、同じ系列に属します。`simctl privacy` はこのプロンプトに届きません。ほかの事前設定で答えられることも、知られていません。「他のアプリからのペースト」というアプリごとの設定を、アプリの外から事前に設定できるかどうかは、ユニット3で確かめる未解決の問いです。そのため、許可または拒否したい作成者は今のところ、ロケールに依存する文字通りの `sel: { label: "Allow Paste" }` しか使えません。
 
 この項目の貢献は2つあります。
 
-1. BE-0320 が最初の2つのプロンプトについて埋めたのと同じやり方で、このラベル対応表の欠落を埋めます。
+1. [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が最初の2つのプロンプトについて埋めたのと同じやり方で、このラベル対応表の欠落を埋めます。
 2. 実際に別プロセスを経由するペーストを検証する、最初の showcase フィクスチャを追加します。アプリの外からペーストボードへ書き込み、内側で読み戻すケースです。Bajutsu 自身の Permissions タブは今のところ、まさにこのケースを避けて通っています。
 
 ## 動機
 
-実際のペーストの流れでは、テスト対象アプリの外側にある何かが書き込んだ内容を読み取ります。Notes からコピーしたクーポンコードや、Safari から共有したリンクがその例です。bajutsu のシナリオの中では、BE-0052 の `setClipboard` が同じケースを作ります。`setClipboard` は、アプリのプロセスの外から Simulator のペーストボードへ書き込む仕組みです。
+実際のペーストの流れでは、テスト対象アプリの外側にある何かが書き込んだ内容を読み取ります。Notes からコピーしたクーポンコードや、Safari から共有したリンクがその例です。bajutsu のシナリオの中では、[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) の `setClipboard` が同じケースを作ります。`setClipboard` は、アプリのプロセスの外から Simulator のペーストボードへ書き込む仕組みです。
 
 iOS は、このケースにシステムアラートで応じます。iOS 16 以降、直前に別のプロセスが書き込んだペーストボードの内容を読み取ろうとすると、確認ダイアログが表示されます。ダイアログは、読み取りを許可するか拒否するかを尋ねます。ただし、書き込み元が同一のアプリである場合を除きます。アプリの外からペーストボードへ書き込み、テスト対象アプリの内側でそれを読み戻すシナリオは、そのままこのペースト許諾プロンプトに突き当たります。
 
-このプロンプトへ先回りして答える手段は、知られていません。BE-0276 の権限プリセットは、アプリのプロセスが起動する前に、`simctl privacy` を通じて Transparency, Consent, and Control (TCC) の状態を書き込みます。しかし、ペースト許諾プロンプトは `simctl privacy` の手が届きません。ほかに、届かないプロンプトが2つあります。
+このプロンプトへ先回りして答える手段は、知られていません。[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) の権限プリセットは、アプリのプロセスが起動する前に、`simctl privacy` を通じて Transparency, Consent, and Control (TCC) の状態を書き込みます。しかし、ペースト許諾プロンプトは `simctl privacy` の手が届きません。ほかに、届かないプロンプトが2つあります。
 
 - 通知許可は、そもそも TCC のサービスではありません。
 - ATT は `kTCCServiceUserTracking` として TCC に属しますが、`simctl` のトグルがありません。
 
 [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) は、まさにこの2つを `simctl privacy` が届かないプロンプトとして挙げています。ペースト許諾プロンプトも、同じ分類に属します。
 
-したがって、唯一知られている決定論的な仕組みは、BE-0315 と BE-0316 がすでにこの2つのために用意した仕組みです。SpringBoard アラートへのネイティブなタップです。ほかのすべての selector と同じ `resolve_unique` の規律で解決します。
+したがって、唯一知られている決定論的な仕組みは、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) と [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) がすでにこの2つのために用意した仕組みです。SpringBoard アラートへのネイティブなタップです。ほかのすべての selector と同じ `resolve_unique` の規律で解決します。
 
-この仕組みは、BE-0316 が出荷された時点から、ペースト許諾プロンプトを一般的に解消できる状態にありました。`bajutsu/agents/alerts.py` は、ビジョンガードが認識する例として、すでに "Allow Paste" を挙げています。シナリオは今日でも、`handleSystemAlert: { sel: { label: "Allow Paste" } }` や `systemAlertHandling: { instruction: ["Allow Paste"] }` と書けます。
+この仕組みは、[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) が出荷された時点から、ペースト許諾プロンプトを一般的に解消できる状態にありました。`bajutsu/agents/alerts.py` は、ビジョンガードが認識する例として、すでに "Allow Paste" を挙げています。シナリオは今日でも、`handleSystemAlert: { sel: { label: "Allow Paste" } }` や `systemAlertHandling: { instruction: ["Allow Paste"] }` と書けます。
 
-BE-0320 が Simulator のシステム言語を固定しているのは、`handleSystemAlert` のラベル一致が文字通りの一致だからです。英語の文字列は、英語ロケールの Simulator でしか解決しません。BE-0320 は、この脆さを通知許可と ATT について埋めました。`grant` と `deny` を、手で書き写した文字列ではなく、Simulator 自身が出荷する文字列から解決したのです。ペースト許諾プロンプトは今のところ、この脆さをそのまま受け継いでいます。
+[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が Simulator のシステム言語を固定しているのは、`handleSystemAlert` のラベル一致が文字通りの一致だからです。英語の文字列は、英語ロケールの Simulator でしか解決しません。[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) は、この脆さを通知許可と ATT について埋めました。`grant` と `deny` を、手で書き写した文字列ではなく、Simulator 自身が出荷する文字列から解決したのです。ペースト許諾プロンプトは今のところ、この脆さをそのまま受け継いでいます。
 
 しかも、その文字通りの経路すら、まだ一度も検証されていません。[`demos/showcase/ios/swiftui/Sources/PermissionsView.swift`](../../demos/showcase/ios/swiftui/Sources/PermissionsView.swift) 自身のコメントは、別プロセスが書き込んだペーストボードを読み取るとこのプロンプトが表示される、と明言しています。
 
 そのうえで、showcase の System セクションは、このプロンプトを意図的に避けています。`Copy` ボタンと `Paste` ボタンは、同じアプリの中で書き込みと読み取りを完結させます。そのため、往復はこのプロンプトを一切表面化させません。ソースコード自身のコメントの言葉を借りれば、値が「静かに読み戻される」だけです。
 
-実際に別プロセスを経由するペーストを確かめたい作成者には、今日のところ手本になるシナリオが1つもありません。それは、まさに BE-0052 の `setClipboard` が存在する理由になっているケースです。
+実際に別プロセスを経由するペーストを確かめたい作成者には、今日のところ手本になるシナリオが1つもありません。それは、まさに [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) の `setClipboard` が存在する理由になっているケースです。
 
 ## 詳細設計
 
@@ -64,7 +64,7 @@ BE-0320 が Simulator のシステム言語を固定しているのは、`handle
 4. 検証後のドキュメントの更新。
 5. 新しい項目を高速なテストスイートで押さえること。
 
-検証は、最初から独立したユニットとして扱います。BE-0052 の `setClipboard` が、実際のアプリ間ペーストと同じようにこのプロンプトを引き起こすかどうかを、この提案自身ではまだ確認していないからです。
+検証は、最初から独立したユニットとして扱います。[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) の `setClipboard` が、実際のアプリ間ペーストと同じようにこのプロンプトを引き起こすかどうかを、この提案自身ではまだ確認していないからです。
 
 1. **`bajutsu/scenario/system_alerts.py` のプロンプト対応表に3つ目の項目を追加します。**
    - `SystemAlertPrompt` という `Literal` 型に、今日の `"notifications"` と `"tracking"` に加えて `"paste"` を追加します。
@@ -99,14 +99,14 @@ BE-0320 が Simulator のシステム言語を固定しているのは、`handle
        - value: { sel: { id: [sys.paste.value, sys_paste_value] }, equals: "bajutsu-cross-clip" }
    ```
 
-   [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) の前例にならい、このシナリオは既存の `system.yaml` や `permission.yaml` に加えず、専用のファイルにとどめます。BE-0316 自身が作った `systemalert` タグを再利用します。
+   [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) の前例にならい、このシナリオは既存の `system.yaml` や `permission.yaml` に加えず、専用のファイルにとどめます。[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) 自身が作った `systemalert` タグを再利用します。
 
    - Android の `smoke (adb)` ジョブは固定されたシナリオの一覧を実行するため、このファイルを名指ししない限り実行対象になりません。
    - 同じタグは、シナリオ単位の権限状態をリセットしないローカルの一括実行(`run-swiftui` / `run-uikit`)からも、すでにこのフィクスチャを除外しています。
 
    CI へは、ジョブの `scenarios:` の一覧に新しいファイルを名指しして組み込みます。CI のジョブはどれもシナリオファイルを明示的に名指ししており、タグを付けるだけでは何も実行対象に加わらないからです。
 
-   最初に置くのは、ゲートではない `actuation (xcuitest)` ジョブです。このジョブは、まだ gating の `run` ジョブに入る資格を得ていない実機カバレッジの着地場所です(BE-0218)。`setClipboard` を使う `device.yaml` も、ここで動いています。`run` の一覧へは、ユニット3がプロンプトの表示を実証してから昇格させます。デバイスの状態を乱さないよう、権限系のシナリオの後ろに置きます。
+   最初に置くのは、ゲートではない `actuation (xcuitest)` ジョブです。このジョブは、まだ gating の `run` ジョブに入る資格を得ていない実機カバレッジの着地場所です([BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md))。`setClipboard` を使う `device.yaml` も、ここで動いています。`run` の一覧へは、ユニット3がプロンプトの表示を実証してから昇格させます。デバイスの状態を乱さないよう、権限系のシナリオの後ろに置きます。
 
    いきなり `run` に置けば、この項目自身が未検証と認めている機構に、必須の `E2E` ゲートを預けることになります。プロンプトが出なければ、`handleSystemAlert` ステップがタイムアウトし、無関係なすべての PR で必須チェックを赤くしてしまいます。
 
@@ -137,10 +137,10 @@ BE-0320 が Simulator のシステム言語を固定しているのは、`handle
 
 ## 検討した代替案
 
-- **名指ししたプロンプトを1つずつ広げるのではなく、任意の SpringBoard アラートまで対応表を広げる案。** 不採用です。BE-0316 自身が、「権限プロンプトだけでなく、あらゆる SpringBoard アラートを扱う」という広げ方を退けた理由と同じです。際限のない翻訳表は、Apple が出荷する正確な文言を、あらゆるアラート、あらゆるロケールについて追い続ける必要が生じます。BE-0320 が自分自身の2つのプロンプトについて退けたのと同じ保守負担です。名前を付けたプロンプトを1つずつ、実機で独立して検証できる形で追加するほうが、信じ込まずに済みます。
-- **汎用の `sel: { label: "Allow Paste" }` という文字通りの指定だけに頼る案(今日の現状)。** 唯一の答えとしては不採用です。この案は、BE-0320 が通知許可と ATT について埋めたのとまったく同じ脆さを、そのまま受け継ぎます。英語の文字列は、英語ロケールの Simulator でしか解決しません。実際のシナリオが許可したくなるプロンプトについて、この脆さが残ります。
+- **名指ししたプロンプトを1つずつ広げるのではなく、任意の SpringBoard アラートまで対応表を広げる案。** 不採用です。[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) 自身が、「権限プロンプトだけでなく、あらゆる SpringBoard アラートを扱う」という広げ方を退けた理由と同じです。際限のない翻訳表は、Apple が出荷する正確な文言を、あらゆるアラート、あらゆるロケールについて追い続ける必要が生じます。[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が自分自身の2つのプロンプトについて退けたのと同じ保守負担です。名前を付けたプロンプトを1つずつ、実機で独立して検証できる形で追加するほうが、信じ込まずに済みます。
+- **汎用の `sel: { label: "Allow Paste" }` という文字通りの指定だけに頼る案(今日の現状)。** 唯一の答えとしては不採用です。この案は、[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が通知許可と ATT について埋めたのとまったく同じ脆さを、そのまま受け継ぎます。英語の文字列は、英語ロケールの Simulator でしか解決しません。実際のシナリオが許可したくなるプロンプトについて、この脆さが残ります。
 - **`setClipboard` の代わりに、専用の2アプリ構成のフィクスチャを組む案。** 2つ目の demo ターゲットが、本当に別プロセスとしてペーストボードへ書き込みます。そうすれば、ユニット3の未解決の問いを避けられます。その問いとは、`simctl pbcopy` が「別プロセス」として十分に扱われ、プロンプトを引き起こすかどうかです。最初から採用するのではなく、ユニット3がすでに名指ししている代替案として保留します。より重いフィクスチャであり、`setClipboard` がもし機能するなら新しい demo ターゲットは要らないため、まず試す価値があります。
-- **BE-0276 が TCC に基づく権限プロンプトを防いでいるのと同じように、このプロンプトそのものを防ぐ案。** 不採用です。BE-0315 が通知許可と ATT について同じ案を退けた理由と同じです。iOS 16.1 以降、設定アプリはアプリごとに「他のアプリからのペースト」という設定を用意しています。確認する、許可する、許可しないの3つから選べ、まさにこのアラートを制御しています。ただし、この設定を Simulator 上でアプリの外から事前に設定できるかどうかは、わかっていません。BE-0320 が `AppleLanguages` を事前に設定しているのと同じ意味での事前設定です。それが確かめられるまでは、リアクティブなタップが今のところ唯一機能するとわかっている仕組みです。事前設定が可能だとわかれば、そのときはあらためて別の項目で防ぐ手段を扱えます。
+- **[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) が TCC に基づく権限プロンプトを防いでいるのと同じように、このプロンプトそのものを防ぐ案。** 不採用です。[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) が通知許可と ATT について同じ案を退けた理由と同じです。iOS 16.1 以降、設定アプリはアプリごとに「他のアプリからのペースト」という設定を用意しています。確認する、許可する、許可しないの3つから選べ、まさにこのアラートを制御しています。ただし、この設定を Simulator 上でアプリの外から事前に設定できるかどうかは、わかっていません。[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が `AppleLanguages` を事前に設定しているのと同じ意味での事前設定です。それが確かめられるまでは、リアクティブなタップが今のところ唯一機能するとわかっている仕組みです。事前設定が可能だとわかれば、そのときはあらためて別の項目で防ぐ手段を扱えます。
 
 ## 進捗
 
@@ -152,10 +152,10 @@ BE-0320 が Simulator のシステム言語を固定しているのは、`handle
       `_Prompts` / `_LABELS`、`HandleSystemAlert` の型を広げる)。あわせて「2つのプロンプト」と書いている
       モジュールの docstring、`SystemAlertPrompt` の上のコメント、`HandleSystemAlert` の docstring も書き換えました。
 - [x] ユニット2 — `demos/showcase/scenarios/paste_system_alert.yaml` を追加しました。`setClipboard` で
-      ペーストボードを書き込み、既存の Permissions タブを通じて読み戻します。BE-0316 のフィクスチャと同じく
+      ペーストボードを書き込み、既存の Permissions タブを通じて読み戻します。[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) のフィクスチャと同じく
       `systemalert` タグを付け、ゲート対象外の `actuation (xcuitest)` ジョブに置いています。gating の `run` への
       昇格は意図的に後続の作業へ回しました。このレーンで初めてプロセスをまたぐペーストなので、必須チェックが
-      これに依存する前に、CI 自身のホストで安定性を確かめるためです(BE-0218)。フィクスチャには設計が見通して
+      これに依存する前に、CI 自身のホストで安定性を確かめるためです([BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md))。フィクスチャには設計が見通して
       いなかった変更が1つ必要でした。ユニット3を参照してください。
       その後の作業でフィクスチャを4本に広げました。対象の locale のもとでの `grant` と `deny`、続けて
       `locale: ja_JP` のもとでの同じ2本です。許可する1本だけでは、英語の拒否側のラベルと、日本語の

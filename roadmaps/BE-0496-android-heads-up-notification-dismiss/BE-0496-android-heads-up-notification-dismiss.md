@@ -78,7 +78,7 @@ result in this item. Unit 2 keys on the result, so the measurement comes first. 
 - the cost of one hierarchy read on the resident channel; and
 - the time from the dismissing swipe until the banner is gone, including one read.
 
-BE-0416's Unit 1 did the same for iOS, and its measurements shaped every later unit. A guessed
+[BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)'s Unit 1 did the same for iOS, and its measurements shaped every later unit. A guessed
 identifier would make Unit 2 match the wrong node or none.
 
 #### Unit 1 result
@@ -147,7 +147,7 @@ sweep and its sweep before a `visual` capture then run on Android with no Androi
 ### Unit 4 — a swipe distance in the device's own unit
 
 `notification_banner_swipe_points` in `bajutsu/common/drivers/base/_functions.py` ends the swipe
-20 units above the banner's top edge and never closer than 8 units to the screen's top. BE-0416
+20 units above the banner's top edge and never closer than 8 units to the screen's top. [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)
 measured both distances in iOS points. The adb driver works in raw display pixels, where 20 pixels on
 a high-density screen is too short a flick to dismiss anything.
 
@@ -155,7 +155,7 @@ The function gains a `scale` argument, the number of device units per point, whi
 A new narrow protocol in `bajutsu/common/drivers/base/`, following the shape of `ViewportProvider`,
 lets a backend report that scale. The adb driver reports `wm density` divided by 160, the number of
 pixels per density-independent pixel (dp). It caches the value for the run, as it caches `wm size`.
-An iOS point and an Android dp describe nearly the same physical length, so the distances BE-0416
+An iOS point and an Android dp describe nearly the same physical length, so the distances [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)
 measured carry over. The orchestrator passes the reported scale, or `1.0` for a backend without the
 protocol, and iOS behaves exactly as before.
 
@@ -323,12 +323,12 @@ describe the banner guard.
 | A dedicated resident endpoint that reads the heads-up window through `UiAutomation.getWindows()` | It mirrors iOS's `/notificationBanner/query`, but it adds Kotlin code, server tests, and one round trip per check. The read the driver already takes carries the same window. The fallback path would stay blind either way. |
 | Detect the banner through `dumpsys` (the `HeadsUpManager` state) and assume a fixed region at the top of the screen | It works on both read paths, but the frame becomes a guess instead of a measurement, against prime directive 2. |
 | Drop `handleNotificationBanner` from the capabilities while the driver reads through the fallback path | The declaration would match reality, but it would change in the middle of a lease. The static parity table and its test assume a fixed declaration. |
-| Let each driver compute its own swipe points | Each platform could tune its distances, but the `Driver` interface would grow and the iOS driver would change. Scaling one function by density reuses distances that BE-0416 already measured. |
+| Let each driver compute its own swipe points | Each platform could tune its distances, but the `Driver` interface would grow and the iOS driver would change. Scaling one function by density reuses distances that [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md) already measured. |
 | Rely on the orchestrator's per-step sweep alone | The change is smallest, but the sweep runs after each step's gesture. A banner that appears after the previous step's sweep still takes this step's tap. |
 | Clear any banner before every gesture, covering or not | The rule is simpler, but every gesture pays a swipe and a condition wait for banners that block nothing. The adopted design covers every gesture whose point the banner covers, literal points included. |
 | Implement `InterruptionPolicyTarget` on the adb driver to report dismissals | No new type is needed, but `set_interruption_policy` would become an empty method. The protocol assumes that only XCUITest needs it, and the orchestrator branches on it. |
 | Record the dismissal as a plain swipe in the actuation log | The change is smallest, but the report would show an unexplained swipe. A reader could not tell that a banner had appeared. The orchestrator's sweep records exactly that today, which Unit 5 changes. |
-| Prove the banner's appearance with an app-side signal and assert on the tap alone | BE-0416's iOS scenario does this, and no host change is needed. The signal proves the app posted a notification, not that SystemUI showed it or that Bajutsu cleared it. |
+| Prove the banner's appearance with an app-side signal and assert on the tap alone | [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)'s iOS scenario does this, and no host change is needed. The signal proves the app posted a notification, not that SystemUI showed it or that Bajutsu cleared it. |
 | Add a scenario assertion kind that reads the run's `AlertEvent`s | The proof would live in the scenario, but the scenario schema would grow for a fact that only this test harness needs. A scenario cannot observe a banner, so no scenario author needs the assertion. |
 | Disable heads-up notifications on the test device (`settings put global heads_up_notifications_enabled 0`) | Simpler, but it hides a behavior real users see instead of handling it. |
 

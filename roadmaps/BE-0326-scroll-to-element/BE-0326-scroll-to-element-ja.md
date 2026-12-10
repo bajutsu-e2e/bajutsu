@@ -272,7 +272,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
    慣性なしでバックエンド横断の契約を証明します。
    FakeDriver、Playwright、XCUITest、adb で成り立ちます。
    参照は [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) です。
-   共有仕様で、BE-0210 の非対称を解消します。
+   共有仕様で、[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md) の非対称を解消します。
 
 7. **ドキュメントとフィクスチャ。**
 
@@ -340,7 +340,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
 
 - **scroll-into-view を全アクションで暗黙にする。**
 
-  BE-0210 を全バックエンドへ広げる形です。
+  [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md) を全バックエンドへ広げる形です。
   主案としては却下します。
   暗黙の自動スクロールは、意図を隠します。
   シナリオは、スクロールしたと述べません。

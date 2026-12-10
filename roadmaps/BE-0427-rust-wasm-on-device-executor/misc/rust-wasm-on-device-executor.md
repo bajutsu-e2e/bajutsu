@@ -13,7 +13,7 @@
 シナリオの決定論的な解釈を、1つのRustクレートとして書きます。解釈の対象は、セレクタ解決、待機とアサーションの評価、制御フローです。
 ホスト側のPythonはPyO3経由で、デバイス上のランナー(iOSとAndroid)はWebAssembly(WASM)経由で、同じバイナリの判定ロジックを呼びます。
 この構成によって、ステップ実行におけるホストとデバイスの間の往復をなくします。
-BE-0408〜0410が提案する段階的ロールアウトの代替案であり、どちらを採るかを比べるための材料として並記します。
+[BE-0408](../../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)〜0410が提案する段階的ロールアウトの代替案であり、どちらを採るかを比べるための材料として並記します。
 
 ## 1. なにをつくるのか
 
@@ -238,8 +238,8 @@ CLIのライブ出力とWeb UIのReplayタブの見え方は変えません。
 
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| BE-0408〜0410のとおり、SwiftとKotlinへ個別に移植する | セレクタ解決と判定ロジックを各言語へ手作業で移植し、BE-0114の適合スイートで検証します | 実装の初期コストは小さいです。しかし、3つの独立実装(ホストのPython、iOSのSwift、AndroidのKotlin)が同じ判定を返し続ける保証を、将来のあらゆる変更のたびにテストで確認し続けるコストを払います。本提案はRust/WASMという別種のツールチェイン導入コストを1回払う代わりに、このコストを構造的に減らします |
-| PythonそのものをWASM化する(Pyodideなど) | CPythonをWASMにコンパイルしたランタイムを、ランナーとサーバーへ埋め込みます | 却下します。CPythonのWASMランタイムは数十MB級であり、XCTestランナーやAndroidインストゥルメンテーションのプロセスに埋め込むには重すぎます。CPythonのグローバルインタプリタロックとスレッドモデルも、`APIHandler`がすべての操作をメインスレッドへ直列化する設計(BE-0323)と相性が悪いです |
+| [BE-0408](../../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)〜0410のとおり、SwiftとKotlinへ個別に移植する | セレクタ解決と判定ロジックを各言語へ手作業で移植し、BE-0114の適合スイートで検証します | 実装の初期コストは小さいです。しかし、3つの独立実装(ホストのPython、iOSのSwift、AndroidのKotlin)が同じ判定を返し続ける保証を、将来のあらゆる変更のたびにテストで確認し続けるコストを払います。本提案はRust/WASMという別種のツールチェイン導入コストを1回払う代わりに、このコストを構造的に減らします |
+| PythonそのものをWASM化する(Pyodideなど) | CPythonをWASMにコンパイルしたランタイムを、ランナーとサーバーへ埋め込みます | 却下します。CPythonのWASMランタイムは数十MB級であり、XCTestランナーやAndroidインストゥルメンテーションのプロセスに埋め込むには重すぎます。CPythonのグローバルインタプリタロックとスレッドモデルも、`APIHandler`がすべての操作をメインスレッドへ直列化する設計([BE-0323](../../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md))と相性が悪いです |
 | 宣言的な仕様(中間表現やドメイン固有言語(DSL))からSwiftとKotlinのコードを生成する | 判定ロジックを1つの記述から書き、ビルド時にネイティブコードへ変換します | 却下します。ランタイム依存を増やさない利点はあります。しかし生成後のコードは、結局2つの独立したネイティブコードとして存在します。実行時の一致は「生成器が正しく変換したことを信頼する」形にとどまり、本提案が狙う、両ターゲットをCIで継続的に突き合わせる検証にはなりません。しかも生成器自体の保守コストが、WASMランタイムの組み込みコストと同程度かかります |
 | Rustコアで`loop.py`全体を置き換え、PlaywrightとFakeDriverも含めて統一する | ホスト側の実行経路も、Rustコア経由に一本化します | 今回のスコープでは却下します。対象範囲が、検証したい問い(iOSとAndroidの往復削減)を越えて広がります。既存の全バックエンドのテスト資産も巻き込みます。まずiOSとAndroidのオンデバイス経路だけで実証します。置き換え範囲の拡大は、実証結果を見てから別途判断します |
 
@@ -257,8 +257,8 @@ CLIのライブ出力とWeb UIのReplayタブの見え方は変えません。
 | 8 | `POST /scenario/cancel`を、`operations`の直列キューを迂回する形で追加し、`SIGTERM`とWeb UIの停止ボタンからのキャンセルが、オンデバイス実行中のシナリオに対しても`RunResult(ok=False, failure="cancelled")`を返すことを確認します | `BajutsuKit/Sources/BajutsuRunner/APIHandler.swift`、`bajutsu/common/orchestrator/control_channel.py` | BE-0370の既存キャンセルテストと同等のテストを、オンデバイス経路に対しても追加し、通します | 6 |
 | 9 | Android向けにWASMランタイムの実現可能性を検証します(候補: Chicoryなど純JVM実装)。1つの単純なシナリオをWASM経由で最後まで実行できることを確認します | `BajutsuAndroidUIAutomatorServer/` | Android実機かエミュレータ上で、選んだランタイムがinstrumentationテストターゲットにビルドでき、クレートの1関数呼び出しが成功します | なし(他のどの手順よりも先に着手します) |
 | 10 | Androidのresident UI Automatorサーバーに、手順6〜8と同じ範囲の作業(`POST /scenario`の追加、進捗ストリーミング、`POST /scenario/cancel`)を行います | `BajutsuAndroidUIAutomatorServer/` | Android実機かエミュレータ上で、iOSと同じ`smoke`シナリオがオンデバイス経路で合格します | 4、9 |
-| 11 | `controls.yaml`(BE-0407、BE-0409、BE-0410が使う実機計測の物差し)を新しい経路で計測し、BE-0409とBE-0410が見積もる1タップあたりの目標値(iOS 200〜350ミリ秒、Android 150〜300ミリ秒)と比較できる数値を記録します | `roadmaps/`配下の本項目のディレクトリ | 実機トレースの結果を本仕様書またはBE番号を割り当てた後の項目のProgressに記録します | 6、10 |
-| 12 | この比較結果を踏まえ、BE-0408〜0410とどちらを採るかの判断材料として、英語と日本語の両方のドキュメント(`docs/drivers.md`と`docs/run-loop.md`とその日本語版)へ反映します | `docs/drivers.md`、`docs/run-loop.md`、`docs/ja/`配下 | 両言語の該当ページが、本提案とBE-0408〜0410のどちらが採用されたかを反映します | 11 |
+| 11 | `controls.yaml`([BE-0407](../../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)、[BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)、BE-0410が使う実機計測の物差し)を新しい経路で計測し、BE-0409とBE-0410が見積もる1タップあたりの目標値(iOS 200〜350ミリ秒、Android 150〜300ミリ秒)と比較できる数値を記録します | `roadmaps/`配下の本項目のディレクトリ | 実機トレースの結果を本仕様書またはBE番号を割り当てた後の項目のProgressに記録します | 6、10 |
+| 12 | この比較結果を踏まえ、[BE-0408](../../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)〜0410とどちらを採るかの判断材料として、英語と日本語の両方のドキュメント(`docs/drivers.md`と`docs/run-loop.md`とその日本語版)へ反映します | `docs/drivers.md`、`docs/run-loop.md`、`docs/ja/`配下 | 両言語の該当ページが、本提案とBE-0408〜0410のどちらが採用されたかを反映します | 11 |
 | 13 | CIと`make check`のゲートにRust/WASMのビルドを組み込む方法(`maturin`をuvのビルドフローにどう統合するか、`wasm32-unknown-unknown`ターゲットのビルドをどのジョブで行うか)を決めます | `Makefile`、`.github/workflows/` | 新しいクレートに対する`cargo test`と型検査が、既存の`make check`と同じくフルクローンから再現できる形でCIに載ります | 1 |
 
 詰め切れていない箇所は2つあります。

@@ -40,7 +40,7 @@ sensitive data that Bajutsu deliberately protects elsewhere:
 
 Severity is medium. Reading the run directory requires another local account on the same host. A
 shared CI runner is exactly the environment where that adjacency shows up, though, and it is the
-same threat model that BE-0032's secret masking already defends against for logs.
+same threat model that [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)'s secret masking already defends against for logs.
 
 ## Detailed design
 

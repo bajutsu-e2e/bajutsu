@@ -47,7 +47,7 @@ Rustのエンジンを1つ共有すれば、エンジンの数は独立した3�
 
 ## 詳細設計
 
-**実装順序。** 本項目は、BE-0407→BE-0408→BE-0409→BE-0410という4項目の並びを拡張します。BE-0408は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（[#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)）です。本項目が置き換える手順は、コードとしてではなく、文章としてすでに出荷済みです。それは、[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)に新設された「端末側リゾルバの移植契約」節です。
+**実装順序。** 本項目は、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)→[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)→[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)→BE-0410という4項目の並びを拡張します。BE-0408は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（[#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)）です。本項目が置き換える手順は、コードとしてではなく、文章としてすでに出荷済みです。それは、[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)に新設された「端末側リゾルバの移植契約」節です。
 
 この節は、フィールドレベルのセレクタ契約を、2つの独立したSwiftとKotlinの実装が一致できるだけ精密に述べています。契約の対象は、`within`、`idMatches`、traitの導出、重複排除のキーです。動機の節が挙げたフィクスチャ一式が、この契約を裏づけています。
 
@@ -267,14 +267,14 @@ BE-0409とBE-0410が実装されたあとは、同じ一式を3回目として�
   [日本語版](../../docs/reference/scenario/selectors.md)）を更新し、`find_all`・`resolve_unique`・
   `_collapse_identical_duplicates`が手書きのSwift・Kotlin移植ではなくこのクレートに由来すると述べます。
   「守るべきであり閉じてはならない2つの相違」節はそのまま残します。この2つの相違が説明しているのは
-  `resolvableMatchingIndex`であり、本項目はこれに触れないためです。BE-0409・BE-0410の「Swift／Kotlin
+  `resolvableMatchingIndex`であり、本項目はこれに触れないためです。[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・BE-0410の「Swift／Kotlin
   へ移植する」手順を、コンパイル済みバインディングを呼ぶ形に更新します。BE-0410の派生ラベル移植は、
   `_derived_label`が共有コアより手前で正規化を行うため、独立したステップとして残します。あわせて、
   iOS側移植を先に行うという順序付けを、BE-0409の詳細設計と、BE-0410の実装順序・「順序ステータス」の
   両方から取り除きます。BE-0409の「順序ステータス」はBE-0408ではなく本項目を指すよう、BE-0410の
   「順序ステータス」はBE-0409ではなく本項目を指すよう、それぞれ付け替えます。どちらも、互いの完了順
   ではなく本項目のクレートに依存するためです。
-- [ ] `roadmap-id`ワークフローがmain上で本項目のIDを割り当てたら、BE-0408・BE-0409・BE-0410へ相互の
+- [ ] `roadmap-id`ワークフローがmain上で本項目のIDを割り当てたら、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)・[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・BE-0410へ相互の
   「関連」リンクを反映します。
 
 ## 参考

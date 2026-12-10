@@ -33,13 +33,13 @@
 
 本当の重なり順を知るには、bajutsu の外に出るしかありません。プラットフォームのデバッガをつなぐか、アプリ自身のソースを読むかのいずれかです。取得済みの証跡だけでは、調査者をどちらへも導けません。
 
-BE-0349 は、actuation（実際の操作）にとってのこの欠落を、正しさの観点ではすでに解消しています。iOS のネイティブな `isHittable` と Android の `topmost_at_point` は、いずれもタップする際に十分な精度で「解決した要素は到達可能か」を判定します。同項目自身の「検討した代替案」は、この問題のより難しい半分を、将来の提案に明示的に委ねています。実ビュー階層に踏み込んで実際の Z 値を読む、本格的な Android の同一ウィンドウ機構です。同項目は、これを「タップ可否チェックより明らかに大きいスコープ」と述べています。本提案は、その委ねられた機構であり、対称性のため iOS にも拡張したものです。
+[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) は、actuation（実際の操作）にとってのこの欠落を、正しさの観点ではすでに解消しています。iOS のネイティブな `isHittable` と Android の `topmost_at_point` は、いずれもタップする際に十分な精度で「解決した要素は到達可能か」を判定します。同項目自身の「検討した代替案」は、この問題のより難しい半分を、将来の提案に明示的に委ねています。実ビュー階層に踏み込んで実際の Z 値を読む、本格的な Android の同一ウィンドウ機構です。同項目は、これを「タップ可否チェックより明らかに大きいスコープ」と述べています。本提案は、その委ねられた機構であり、対称性のため iOS にも拡張したものです。
 
-本提案はまた、BE-0349 が別の理由で却下したもう 1 つの代替案も再検討します。全バックエンド共通で `Element` に `z_index` フィールドを追加する案です。BE-0349 がこれを却下したのは、文書順から導出した値が、実際の描画順と文書順が食い違う箇所で誤っているにもかかわらず、権威ある値のように見えてしまうからです。実証されたケースは、Android の `View.elevation` です。
+本提案はまた、[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) が別の理由で却下したもう 1 つの代替案も再検討します。全バックエンド共通で `Element` に `z_index` フィールドを追加する案です。[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) がこれを却下したのは、文書順から導出した値が、実際の描画順と文書順が食い違う箇所で誤っているにもかかわらず、権威ある値のように見えてしまうからです。実証されたケースは、Android の `View.elevation` です。
 
 `nativeZ` は、その構造自体によってこの問題を避けます。すでにあるツリーから導出することは一切なく、アプリ自身が計測し、明示的な協力を通じて報告した値だけが入ります。協力しないバックエンドやアプリは、`None` を返します。これは誤った推測ではなく、正直な「値なし」です。
 
-本提案は、`nativeZ` を診断用途に限定し、実行時の判断は一切変えません。`is_tappable`、`topmost_at_point`、iOS の `isHittable` ガードは、いずれも現在の挙動のままです。シナリオのアサーションやセレクタも、新フィールドを読みません。BE-0349 がすでに出荷している遮蔽判定のヒューリスティックを、この提案で置き換えるところまで広げず、この境界に留める理由は 2 つあります。
+本提案は、`nativeZ` を診断用途に限定し、実行時の判断は一切変えません。`is_tappable`、`topmost_at_point`、iOS の `isHittable` ガードは、いずれも現在の挙動のままです。シナリオのアサーションやセレクタも、新フィールドを読みません。[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) がすでに出荷している遮蔽判定のヒューリスティックを、この提案で置き換えるところまで広げず、この境界に留める理由は 2 つあります。
 
 1. Jetpack Compose のアクセシビリティノード生成が、Android 側の機構（後述）が依存する追加データを実際に転送するかどうかが、まだ確認できていません。未検証の機構に、すでに動いている正しさのチェックを賭けるのは早計です。
 2. 2 つの問題を分けておくことで、将来の提案が `topmost_at_point` の判定に `nativeZ` を組み込むかどうかにかかわらず、本提案を独立して出荷できます。
@@ -98,15 +98,15 @@ listener であるこのレスポンダには、送り出すだけの collector 
 
 このレスポンダが計算するのは、単純な `CALayer.zPosition` ではありません。Apple の [`zPosition` 公式ドキュメント](https://developer.apple.com/documentation/quartzcore/calayer/1410884-zposition)は、このプロパティを「兄弟レイヤーの順序を指定するために使うべきではない」と明記しています。3D 変換のない通常の場合は、sublayer 配列自身の順序が、兄弟の順序を決めます。
 
-`zPosition` の値をそのまま渡すと、あたかも権威ある値のように見えます。しかし、平坦なレイアウトでは全要素が 0 になりがちです。これは、本提案の動機が BE-0349 の却下した `z_index` 代替案を批判した、まさにその失敗の形です。
+`zPosition` の値をそのまま渡すと、あたかも権威ある値のように見えます。しかし、平坦なレイアウトでは全要素が 0 になりがちです。これは、本提案の動機が [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) の却下した `z_index` 代替案を批判した、まさにその失敗の形です。
 
 レスポンダは代わりに、実際のレイヤーツリーを辿ります。各 `CALayer` の `sublayers` の順序に、0 でない `zPosition` だけを反映させます。要素ごとの確定した前後インデックスを報告し、キーは、`xcuitest.py` の `_query_with_handles`（`bajutsu/drivers/xcuitest.py:533`）がすでに解決しているのと同じ識別子です。
 
-この計算で `UIView` と `CALayer` のどちらを辿る必要があるか、あるいは両方を辿る必要があるかは、Unit 0 が実機で確認しました。UIKit ほど直接的にレイアウトツリーを外部に出さない SwiftUI のビュー階層についても、実際に画面へ合成される結果と一致するかを含めて確認しました。BE-0349 が、ドキュメントだけを信じずに `isHittable` の挙動を実機で確認したのと、同じやり方です。
+この計算で `UIView` と `CALayer` のどちらを辿る必要があるか、あるいは両方を辿る必要があるかは、Unit 0 が実機で確認しました。UIKit ほど直接的にレイアウトツリーを外部に出さない SwiftUI のビュー階層についても、実際に画面へ合成される結果と一致するかを含めて確認しました。[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) が、ドキュメントだけを信じずに `isHittable` の挙動を実機で確認したのと、同じやり方です。
 
 **Unit 0 の結果**（起動済みの Simulator 上で、showcase の UIKit アプリと SwiftUI アプリに対して計測）。
 
-- **レスポンダは、結局のところ新しい能力ではありませんでした。** `BajutsuWebView`（[`BajutsuKit/Sources/BajutsuKit/BajutsuWebView.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuWebView.swift)、BE-0037）が、ホストの割り当てたエフェメラルポートを使うループバックのソケットサーバを、テスト対象のアプリの中ですでに動かしています。今回のレスポンダは、新たに考案するのではなくこの形を踏襲します。既存のブリッジが持っていないトークン検査を、加えました。
+- **レスポンダは、結局のところ新しい能力ではありませんでした。** `BajutsuWebView`（[`BajutsuKit/Sources/BajutsuKit/BajutsuWebView.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuWebView.swift)、[BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)）が、ホストの割り当てたエフェメラルポートを使うループバックのソケットサーバを、テスト対象のアプリの中ですでに動かしています。今回のレスポンダは、新たに考案するのではなくこの形を踏襲します。既存のブリッジが持っていないトークン検査を、加えました。
 - **ポートは調整済みで、シークレットは専用に持ちます。** `BAJUTSU_ZORDER_PORT` と `BAJUTSU_ZORDER_TOKEN` は、WebView ブリッジ自身のポートと並べて、lease ごとに割り当てます。並列するデバイス同士が競合せず、固定の既知のポートを探知される余地もありません。シークレットは、本提案が当初想定した `BAJUTSU_COLLECTOR_TOKEN` の再利用ではなく、このレスポンダ専用に生成します。その token は、シナリオが network collector を動かすときにしか存在しません。認証のないリクエストを必ず拒否しなければならないレスポンダが、しばしば存在しないシークレットに依存するわけにはいかないからです。
 - **UIKit では `UIView` のツリー走査で値が取れます。** 各ビューの前後の序数は、`subviews` の配列順から求めます。アプリが `zPosition` を設定した箇所だけが、その順序を上書きします。キーは `accessibilityIdentifier` です。
 - **SwiftUI では何も報告できず、私有 API を使わない経路では変えられません。** SwiftUI の showcase のビューツリーを全走査しても、`accessibilityIdentifier` はどこにもなく、外部に出されたアクセシビリティ要素もありませんでした。葉は `CGDrawingView` と `_UIShapeHitTestingView` です。SwiftUI がアクセシビリティ要素を実体化するのは、支援技術がプロセスへ接続したときだけです。自分自身を覗いているアプリは、これにあたりません。ナビゲーションバーとタブバーの項目も、どちらのツールキットでも対象外です。ビューではなく、`UIBarButtonItem` と `UITabBarItem` だからです。したがって Unit 2 は UIKit のみの最初の一段とし、Unit 3 の `View` のみの一段と対称になります。
@@ -128,7 +128,7 @@ Android のアクセシビリティフレームワークは、`AccessibilityNode
 
 これは、プラットフォーム自身の `EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY` が、オンデマンドのテキスト境界のために使っているのと同じ機構です。本提案の Android 側 SDK は、小さなヘルパーで済みます。アプリは、`View` のサブクラスまたは `ViewCompat` 拡張から、このヘルパーを呼びます。ヘルパーは `view.getZ()` を、Bajutsu 専用の追加データキーの下に報告します。
 
-`getZ()` は、elevation と Z 軸方向の移動を合わせた値です。iOS の `zPosition` とは違い、Android 自身の実際の描画順を並べ替える値です。このことは、BE-0349 自身のスパイクが、`View.elevation` についてすでに実証しています。
+`getZ()` は、elevation と Z 軸方向の移動を合わせた値です。iOS の `zPosition` とは違い、Android 自身の実際の描画順を並べ替える値です。このことは、[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) 自身のスパイクが、`View.elevation` についてすでに実証しています。
 
 `dumpWindowHierarchy` の `XML` 形式には、プラットフォーム自身が定義していない値を入れる属性の枠がありません。そのため `respondSource` は、`nativeZ` を新しい `XML` 属性として直接追加できません。代わりに、各ノードの値を小さな側方構造として返します。この構造は、`XML` 本体の `<node>` の並びとインデックスを揃えます。文書順の位置で紐づけるのであり、ノードの識別情報では紐づけません。
 
@@ -175,7 +175,7 @@ Unit 0 自身のコスト計測（前述）は、この走査を、常駐チャ�
    - Android では、`refreshWithExtraData` の呼び出しに必要な `UiAutomation.getRootInActiveWindow()` のノード集合が、`dumpWindowHierarchy` の広い、複数ウィンドウにわたるノード集合と、どう突き合わさるかを確認します。上記の詳細設計にある、文書順で紐づけた側方構造が、実際に付随する `XML` 本体と噛み合うことを、前提のままにしないためです。
    - 両 OS で、showcase 相当の大きさのツリーに対する、要素ごとの往復コストを測定します。
 
-   すべての結果を、Unit 2 と Unit 3 が着手する前に、上記の詳細設計へ記録します（動く、回避策が必要、対応不可のいずれか）。BE-0349 自身のログの記録の仕方と同じです。Unit 0 は、Unit 2 と Unit 3 をブロックします。
+   すべての結果を、Unit 2 と Unit 3 が着手する前に、上記の詳細設計へ記録します（動く、回避策が必要、対応不可のいずれか）。[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) 自身のログの記録の仕方と同じです。Unit 0 は、Unit 2 と Unit 3 をブロックします。
 1. **`nativeZ` フィールド。** `Element`（`bajutsu/drivers/base.py`）に追加します。`Element` は `total=False` を持ちません。そのため、既存のすべての dict リテラル構築箇所で、`nativeZ` も設定しなければなりません。対象は、adb、XCUITest、実機 XCUITest クライアント、web の Document Object Model（`DOM`）パーサー、`record_capture.py` のキャプチャ拒否時プレースホルダーを含みます。さもないと `mypy --strict`（`make check` の一部）がビルドを止めます。この検査自体が見落としを防ぐ安全網なので、この Unit で箇所を手作業で列挙する必要はありません。まだ何もこれに実際の値を計算しないため、挙動は変わりません。
 2. **iOS 側の報告。** 新しい BajutsuKit の in-app レスポンダと、`xcuitest.py` によるその読み取りを `nativeZ` へつなぎます。Unit 0 の結果でスコープが決まります。
 3. **Android 側の報告。** app 側の追加データヘルパー。`ResidentServerTest.kt` の `respondSource` が行う、opt-in なノードごとの `refreshWithExtraData` 呼び出しと、それが `XML` 本体と並べて返す側方構造。そして `adb.py` による、その構造から `nativeZ` への読み取りです。Unit 0 の結果でスコープが決まり、Compose がキーを転送しないとわかった場合は、`View` 系のみの最初の一段とします。
@@ -194,8 +194,8 @@ Unit 0 自身のコスト計測（前述）は、この走査を、常駐チャ�
 
 - **`nativeZ` を今すぐ `topmost_at_point` / `is_tappable` に組み込み、診断専用のままにしないこと。** 実際の値があれば、Android の遮蔽判定が `View.elevation` を誤判定しなくなるため、検討しました。本提案の最初の一段では却下します。Compose の追加データ対応がまだ確認できておらず、未検証の機構に、すでに動いている正しさのチェックを賭けるのは早計だからです。Unit 0 でこの機構が動くと確認できた後の、自然な後続作業として残します。
 - **`rawTree` と並ぶ新しい opt-in の capture キーとし、`Element` の常時フィールドにしないこと。** `rawTree` の opt-in の形との対称性から、検討しました。却下します。`rawTree` はパース前の生の応答のスナップショットであり、意図的に `Element` 自体からは外されています（[docs/evidence.md](../../docs/guides/evidence.md) 参照）。一方 `nativeZ` は、`frame` や `traits` と同種の、要素ごとの属性です。読み手が `elements.json` と識別子で突き合わせなければならない第 2 の成果物に持たせるより、`Element` 自身に持たせるべきです。これは、`rawTree` のために `capture()` 自身の kind 順序付けルール（`bajutsu/evidence/core.py:218`）がすでに避けている、まさにその整合性の問題です。
-- **文書順とツールキットごとのヒューリスティックから一律に導出する、計測しない z フィールド。** これは、BE-0349 が却下した `z_index` 代替案そのものの言い換えです。ここでも成り立たない理由は、動機の節に述べたとおりです。
-- **画面全体を覆うシステムダイアログやトーストといった、ウィンドウ間の遮蔽。** BE-0349 自身の見送りのまま対象外とします。`AccessibilityWindowInfo.getLayer()` は、そこでもっとも多い 2 つのケースには不十分だとわかっており、本提案はその問いを再び開きません。
+- **文書順とツールキットごとのヒューリスティックから一律に導出する、計測しない z フィールド。** これは、[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) が却下した `z_index` 代替案そのものの言い換えです。ここでも成り立たない理由は、動機の節に述べたとおりです。
+- **画面全体を覆うシステムダイアログやトーストといった、ウィンドウ間の遮蔽。** [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) 自身の見送りのまま対象外とします。`AccessibilityWindowInfo.getLayer()` は、そこでもっとも多い 2 つのケースには不十分だとわかっており、本提案はその問いを再び開きません。
 
 ## 進捗
 

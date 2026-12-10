@@ -15,7 +15,7 @@
 
 ## Introduction
 
-This item lets a crawl (BE-0038) be picked back up later from the Web UI, against the run it produced.
+This item lets a crawl ([BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)) be picked back up later from the Web UI, against the run it produced.
 Today a crawl can be extended within the live browser tab that started it, and nowhere else.
 
 Two things are missing.
@@ -74,7 +74,7 @@ single worker. The existing multi-worker pool
 
 ### Reconstructing the frontier without new persisted state
 
-`ScreenMap` already persists everything a full-frontier resume needs. BE-0038 designed it that way
+`ScreenMap` already persists everything a full-frontier resume needs. [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) designed it that way
 for the report and the live-graph view:
 
 - `paths: dict[fingerprint, tuple[Action, ...]]` — the canonical replayable path to every
@@ -172,7 +172,7 @@ continuation the single-branch resume never supported.
 - [x] Engine: allow `extra_workers` for a full-frontier continuation (parallel resume).
 - [x] CLI: `--continue` flag on `bajutsu crawl`, mutually exclusive with `--resume-src`/`--resume-key`.
 - [x] Web UI: reopen a past run's `screenmap.json` into the Crawl tab and resume a pruned branch on
-      it (BE-0180 shipped the read-only run picker; this adds the explicit un-lock to explore it).
+      it ([BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) shipped the read-only run picker; this adds the explicit un-lock to explore it).
 - [x] Web UI: "continue exploring" control wired through `dispatch.py`'s `start_crawl`.
 
 Log:
@@ -182,12 +182,12 @@ Log:
   (mutually exclusive with `--resume-src`/`--resume-key`) in
   `cli/commands/crawl.py`; the `continue` branch through
   [`dispatch.py`](../../bajutsu/serve/operations/dispatch.py) / `crawl_command`; and a Web UI
-  "continue exploring" control plus pruned-branch resume that consciously leave BE-0180's read-only
+  "continue exploring" control plus pruned-branch resume that consciously leave [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md)'s read-only
   history view (`serve.js`). Reconciles with
   [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md), which had already
   added the Crawl-tab run picker (deliberately read-only), so gap #1 became an explicit un-lock
   rather than arming the picker on selection.
-- Added deterministic Web-UI e2e coverage (BE-0189 serve-UI dogfood): a committed crawl-history
+- Added deterministic Web-UI e2e coverage ([BE-0189](../BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate.md) serve-UI dogfood): a committed crawl-history
   fixture (`demos/serve-ui/fixtures/crawl-runs`) the inner serve's `--runs` points at, and
   `demos/serve-ui/scenarios/crawl-history.yaml` asserting a past run reopens read-only (past-crawl
   badge) and, with a remaining frontier, offers the *continue exploring* control — the AI-driven

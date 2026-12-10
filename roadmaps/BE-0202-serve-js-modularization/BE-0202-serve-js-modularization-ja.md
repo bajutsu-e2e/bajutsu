@@ -25,7 +25,7 @@ settings、record、replay、triage、stats、coverage、約 400 行のグラフ
 ## 動機
 
 このファイルは一貫性を保っているものの、テストのない 1 ファイルが支えられる規模を超えています。
-ESLint のガードレール（BE-0129）は約 1,500 行の時点の規模に合わせて調整されたもので、その後
+ESLint のガードレール（[BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary-ja.md)）は約 1,500 行の時点の規模に合わせて調整されたもので、その後
 ファイルは約 65% 成長しました。状態は機能領域ごとのモジュールレベル `let` グローバルで、DOM が真実の
 所在です。セクション単位では成り立っていますが、2,500 行を横断して読むのは困難です。
 
@@ -47,7 +47,7 @@ crawl（`#crawl-go`）のジョブ開始ハンドラは同一の骨格を共有�
    ままで、読み込み順はテンプレートが固定します。
 2. `startJob(…)` ヘルパを追加し、run、record、crawl の開始ハンドラを移行します。
 3. `eslint.config.mjs` の `files` リストを新しいファイル群に広げます（ルールは同一）。
-4. 分割をまたぐ挙動の固定は serve UI の dogfood ゲート（BE-0189）に任せ、隙間が見つかった
+4. 分割をまたぐ挙動の固定は serve UI の dogfood ゲート（[BE-0189](../BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate-ja.md)）に任せ、隙間が見つかった
    場合に限り dogfood シナリオを拡張します。
 
 ## 検討した代替案

@@ -158,7 +158,7 @@ backend:
 - `AdbDriver`
 - `PlaywrightDriver`
 - [`XcuitestLiveDriver`](../../bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py), a
-  fourth backend that BE-0238 added. It drives a real iOS device over W3C WebDriver.
+  fourth backend that [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) added. It drives a real iOS device over W3C WebDriver.
 
 The repository also has narrower wrappers that intentionally implement only part of `Driver`'s
 surface. One example is
@@ -167,7 +167,7 @@ the run loop swaps in for a `web` block.
 
 Adding a required member to `Driver` would force every one of those to grow a stub. That includes `WebContextDriver`, for a check this item never intends to run inside a `web` block. `AppCrashSignal` avoids
 all of that. Only `XcuitestDriver` and `AdbDriver` implement it. The call site below asks for it
-with `isinstance`, the same way BE-0406 already asks for `InterruptionPolicyTarget`.
+with `isinstance`, the same way [BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md) already asks for `InterruptionPolicyTarget`.
 
 `TracingDriver`
 ([`bajutsu/common/drivers/tracing.py`](../../bajutsu/common/drivers/tracing.py)) is the
@@ -231,7 +231,7 @@ separate from the main steps' own loop and builds its own fresh `StepLoopState`
 
 The `after` phase does not go through `_run_recovery`
 ([`_step_runner.py:70`](../../bajutsu/common/orchestrator/loop/_step_runner.py)). `_run_recovery` is
-BE-0314's own re-entrant path for an *interrupt's* recovery steps. It sets
+[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s own re-entrant path for an *interrupt's* recovery steps. It sets
 `self.state.running_recovery = True` around the same `exec_steps` (`_interrupt_guard.py:70`).
 
 `_run_recovery` is a third, distinct probe multiplier, and this design has to account for it on its
@@ -396,7 +396,7 @@ confirmed app crash.
 One scenario step does deliberately terminate the app on either device type: `relaunch`. Its iOS
 path is `device_relauncher`'s `e.terminate(bundle_id)` then `e.launch(...)`
 ([`relaunchers.py:64`, `:78`](../../bajutsu/common/platform_lifecycle/relaunchers.py)). It is not
-`_resume_warm`'s identical-looking pair at `xcuitest_environment.py:855-856`, which is BE-0291's
+`_resume_warm`'s identical-looking pair at `xcuitest_environment.py:855-856`, which is [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s
 *cross-lease* warm-reuse path.
 
 `XcuitestEnvironment.relauncher()` does override `_DeviceEnvironment`'s implementation. The reason is unrelated: it re-stamps `app_launched_at` (see *iOS: matching the `.ips` report*). That
@@ -517,7 +517,7 @@ A `notRunning` answer anywhere else means that the app is not running now, thoug
 
 A new route joins
 [`BajutsuKit/Sources/BajutsuRunner/openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml).
-The route mirrors `/systemAlert/query`'s shape (BE-0316): a request body, and a JSON reply carrying
+The route mirrors `/systemAlert/query`'s shape ([BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)): a request body, and a JSON reply carrying
 the state. The generated `APIHandler`
 ([`BajutsuKit/Sources/BajutsuRunner/APIHandler.swift`](../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift))
 gains the matching method. Its provider implementation asks the runner's own `XCUIApplication` for
@@ -531,7 +531,7 @@ answers nothing in a real run. An earlier draft of this item specified a route a
 `XcuitestDriver`
 ([`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py))
 gains an `is_real_device: bool = False` constructor argument. `make_driver` threads it the same way
-it already threads `device_os` (BE-0358). `app_crash_signal()` checks it first. When it is `True`,
+it already threads `device_os` ([BE-0358](../BE-0358-device-os-as-a-first-class-fact/BE-0358-device-os-as-a-first-class-fact.md)). `app_crash_signal()` checks it first. When it is `True`,
 the method answers `None` immediately, before calling the route at all. That is the Simulator-only
 scope decided above.
 
@@ -544,7 +544,7 @@ straight into the recovery path that already owns it. A route failing right afte
 selector failure is ordinary contention. It is not evidence that the channel is unrelated to this
 step.
 
-### iOS: matching the `.ips` report, reusing BE-0421's landed sweep
+### iOS: matching the `.ips` report, reusing [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s landed sweep
 
 [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)
 is `Implemented` (PR [#1999](https://github.com/bajutsu-e2e/bajutsu/pull/1999)). It already finds
@@ -560,7 +560,7 @@ A third function, `_reported_pid()`, narrows the match further when a report's h
 
 This item reuses `_reports_since` directly for the app under test's own binary. It does not write a second sweep over the same directory. With two sweeps, a fix to one match rule would silently leave the other wrong. Examples are a new `.ips` header format or a `DiagnosticReports` relocation.
 
-Narrowing by process ID (PID) is not available here the way it is for BE-0421's own report. XCTest's
+Narrowing by process ID (PID) is not available here the way it is for [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s own report. XCTest's
 public `XCUIApplication` surface has no PID accessor, and nothing in `BajutsuKit/` reads one today.
 This item narrows by the Simulator's unique device identifier (UDID) instead.
 
@@ -578,7 +578,7 @@ It names the specific Simulator that the crashed process ran on.
 
 `Lease` ([`bajutsu/common/runner/types.py`](../../bajutsu/common/runner/types.py)) already records
 the leased device's own `udid`. A new `_app_crash_reports(pattern, launched_at, udid)`
-does the narrowing. It is a sibling of BE-0421's own `XcuitestEnvironment._crash_reports(spawned_at, pid)`. That method needs no `pattern` argument, because it hardcodes `"xcodebuild-*.ips"` for its own known process.
+does the narrowing. It is a sibling of [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s own `XcuitestEnvironment._crash_reports(spawned_at, pid)`. That method needs no `pattern` argument, because it hardcodes `"xcodebuild-*.ips"` for its own known process.
 
 `_app_crash_reports` reads each candidate that `_reports_since` returns. The function answers
 `list[Path]`, and a report's own filename carries no udid. It accepts a candidate only when the *executable* path in the report's own payload names that same `udid`. This replaces `_reported_pid`'s check.
@@ -591,7 +591,7 @@ A CI host running two lanes in parallel (`--workers 2`) can produce that case. T
 PID at all.
 
 `_reports_since(reports_dir, pattern, since)` still matches by filename, though. A `.ips` report's
-filename names the process that crashed (`Showcase-2026-…ips`), never the bundle id. BE-0421 passes
+filename names the process that crashed (`Showcase-2026-…ips`), never the bundle id. [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md) passes
 the literal `"xcodebuild-*.ips"` for its own known process.
 
 `XcuitestEnvironment` holds `ios.bundle_id` (`self._bundle_id`, `com.example.Showcase`). That value
@@ -677,11 +677,11 @@ it returns ([`cli.py:300`](../../bajutsu/crawl/cli.py)). The override wraps that
 ([`android_environment.py:410`](../../bajutsu/common/platform_lifecycle/environments/android/android_environment.py))
 is the third of the three sites that Unit 5 already names.
 
-`_resume_warm` is BE-0291's *cross-lease* warm-reuse launch
+`_resume_warm` is [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s *cross-lease* warm-reuse launch
 ([`xcuitest_environment.py:855-856`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)).
 It is a fourth iOS launch site, on the same long-lived `XcuitestEnvironment` instance across leases.
 `start()` returns through it whenever the runner is reusable (`:297`). `XcuitestEnvironment`
-overrides `has_reusable_resident()`, so BE-0291 keeps that environment across leases rather than
+overrides `has_reusable_resident()`, so [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md) keeps that environment across leases rather than
 tearing it down. Nothing on this path re-stamps `app_launched_at` either.
 
 Left alone, the same staleness that the other two overrides close reopens here. It is worse here, because both disambiguators fail together. Here is the sequence:
@@ -878,7 +878,7 @@ levels deep inside `if` / `forEach`. Every failing `after` step is another (per 
 same shape as its existing `_act_warned` / `_act_unavailable` latches. It is set the first time a
 bounded poll ends without a matching entry.
 
-A driver instance never outlives one scenario on `run`. `AndroidEnvironment.has_reusable_resident()` answers `False` unconditionally. BE-0291's cross-lease warm reuse is XCUITest-only (see *iOS: matching the `.ips` report* above). A fresh `AdbDriver` is constructed per lease there.
+A driver instance never outlives one scenario on `run`. `AndroidEnvironment.has_reusable_resident()` answers `False` unconditionally. [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s cross-lease warm reuse is XCUITest-only (see *iOS: matching the `.ips` report* above). A fresh `AdbDriver` is constructed per lease there.
 
 `crawl` differs. It builds one `AdbDriver` for the *entire* walk. `_build_lane` calls `launch_driver`
 once, and `crawl()` never rebuilds it ([`crawl/cli.py:283-300`](../../bajutsu/crawl/cli.py)).
@@ -1030,7 +1030,7 @@ wrapped, so that a failure in one never drops the other:
      forward` mapping. `instrument_cmd`'s `-w` is what "keeps the instrumentation attached … holding
      the `UiAutomation` session warm"
      ([`adb/_functions.py:604-616`](../../bajutsu/common/backend_cli/adb/_functions.py)).
-   - It drops BE-0283's network-collector `adb reverse` tunnel (`android_environment.py:298-306`) the
+   - It drops [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture.md)'s network-collector `adb reverse` tunnel (`android_environment.py:298-306`) the
      same way.
 
    Re-forwarding a port onto a session that no longer exists would not recover it. Restarting the
@@ -1151,7 +1151,7 @@ scenario fails once, the same way any other terminal step failure already does. 
 needed to keep it from retrying.
 
 The evidence *capture* stays in-band, inside `_finish_outcome` (see *Detecting the event*). The
-evidence *copy* to disk stays outside it, for the same reason that BE-0421's own copy does.
+evidence *copy* to disk stays outside it, for the same reason that [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s own copy does.
 `_step_runner`'s sink
 ([`bajutsu/common/orchestrator/loop/_loop_config.py`](../../bajutsu/common/orchestrator/loop/_loop_config.py))
 is an `EvidenceSink`. Its whole surface is `capture`, `wait_diagnostic`, and the interval start/finish
@@ -1194,7 +1194,7 @@ returns. It still holds the same lease it leased, before its own `finally` ever 
   (`_functions.py:732-740` skips the main steps in that case).
 
 When the scan finds one, a new `_write_app_crash_artifacts(lz, outcome, s, sid)` does the write. It
-mirrors `_write_crash_artifacts` (BE-0421, `pipeline.py:803`) almost exactly. It takes one extra parameter that its sibling does not need. The sibling reads every artifact off `lz.crash_artifacts()` directly.
+mirrors `_write_crash_artifacts` ([BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md), `pipeline.py:803`) almost exactly. It takes one extra parameter that its sibling does not need. The sibling reads every artifact off `lz.crash_artifacts()` directly.
 The new function starts from the found `outcome`'s own `app_crash_artifacts`. Confirmation time already captured them, so they are not re-swept here. The scan's own found outcome has
 to reach it as an argument, not stay implicit.
 
@@ -1214,13 +1214,13 @@ appended after. It is empty on iOS, web, and fake, since their `app_crash_tombst
 
 - Each `(name, content)` pair is written through
   `writer.write_text(f"{sid}/app-crash/{name}", content.decode(errors="replace"))`. This is the
-  redacting text path, not `write_bytes`. BE-0421's own copy uses it for the same reason: a crash
+  redacting text path, not `write_bytes`. [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s own copy uses it for the same reason: a crash
   report is text that a crashing app can echo a secret into.
 - A trailer naming the directory is appended to `result.failure`. This is the same shape that
   `_write_crash_artifacts` returns for `pipeline.py` to append.
 
 A write problem, or a failure inside `app_crash_tombstone()` itself, is logged and never raised. This
-matches the same posture as BE-0421's copy. A diagnostic capture must never turn an already-decided
+matches the same posture as [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s copy. A diagnostic capture must never turn an already-decided
 failure into a different one. A lost tombstone must never cost the `logcat` layer already on the
 outcome.
 
@@ -1287,7 +1287,7 @@ A single `CrawlEnvironment` is in scope in [`bajutsu/crawl/cli.py`](../../bajuts
 wire the health seams above. It is not the device that the crash actually happened on.
 
 A crawl instead runs one environment per lane. `_build_lane` builds it alongside that lane's own
-`driver` / `reset`, one per `--udid` (BE-0064). Reaching for `plan.environment` from a multi-lane
+`driver` / `reset`, one per `--udid` ([BE-0064](../BE-0064-parallel-crawl/BE-0064-parallel-crawl.md)). Reaching for `plan.environment` from a multi-lane
 crawl would capture the wrong device's diagnostics, or none.
 
 The capture is threaded the same way that `driver` and `reset` already are. `_build_lane`
@@ -1411,7 +1411,7 @@ affordance. A launch-env flag gates it, not a debug build.
   [`ConformanceView.swift`](../../demos/showcase/ios/swiftui/Sources/ConformanceView.swift). It is
   itself reached only when the `SHOWCASE_CONFORMANCE` launch env is set
   ([`AppModel.swift:92`](../../demos/showcase/ios/swiftui/Sources/AppModel.swift),
-  [`RootView.swift:7`](../../demos/showcase/ios/swiftui/Sources/RootView.swift)). It is BE-0114's
+  [`RootView.swift:7`](../../demos/showcase/ios/swiftui/Sources/RootView.swift)). It is [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)'s
   driver-conformance screen, not on-device diagnostics.
 
 Gating behind a build configuration instead would put the affordance's very existence at the mercy of one thing. That thing is the configuration that the iOS lane's own `build (app + runner)` job compiles. A Release build would
@@ -1457,15 +1457,15 @@ inherits the same no-op from `_DeviceEnvironment`. The fake test driver behaves 
 
 | Alternative | Why not |
 |---|---|
-| Retry through the existing `BackendCrashError` recovery loop | Rejected during scoping: this event is a likely defect in the app itself, not a transient infrastructure blip. Respawning and retrying would spend the crash-recovery budget on a scenario likely to fail again, and risks absorbing a real regression as flakiness (BE-0049) instead of failing loudly. |
+| Retry through the existing `BackendCrashError` recovery loop | Rejected during scoping: this event is a likely defect in the app itself, not a transient infrastructure blip. Respawning and retrying would spend the crash-recovery budget on a scenario likely to fail again, and risks absorbing a real regression as flakiness ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)) instead of failing loudly. |
 | Poll `app.state` / process liveness proactively, before every step | Rejected during scoping: it adds one driver round-trip to every step of every scenario, green runs included, to catch a failure mode that is rare by construction. The reactive design still catches the event at the exact step it happened, since that step's own action or query is already failing. |
 | Raise `AppCrashedError` out of `run_scenario`, with a dedicated `except` branch in `pipeline.py` mirroring `BackendCrashError`'s | Rejected on review. An app crash leaves the driver, the backend process, and the running video recording all intact, unlike a backend crash — only the app is gone. A side-channel exception would build its own terminal `RunResult` from scratch, discarding the steps, artifacts, and `after: on: error` dispatch `run_scenario` already produces for every other terminal failure. |
 | Add `app_crash_signal()` as a required member of the `Driver` protocol | Rejected on review. `Driver` is `@runtime_checkable`, so every implementer would need a stub: `XcuitestDriver`, `AdbDriver`, `PlaywrightDriver`, `XcuitestLiveDriver`, the fake backend, and narrower wrappers like `WebContextDriver`, including backends this item never intends to check. A narrow, opt-in capability protocol, the shape this codebase already uses for `InterruptionPolicyTarget` and `SettledReadProvider`, reaches only the two backends that need it. |
 | Android: `logcat`'s crash buffer only, no tombstone pull | Rejected: it loses the native (NDK) crash's full backtrace, keeping only the abridged summary `logcat` itself prints. Kept as the always-available baseline; the tombstone pull layers richer detail on top where the device allows it, rather than replacing it. |
 | Android: a rooted tombstone pull only, no `logcat` fallback | Rejected: a real device, a user build, or an emulator image that refuses `adb root` would then capture nothing at all. `logcat`'s crash buffer needs no elevated access and already carries a complete stack trace for the common managed-code case. |
 | A new scenario assertion (for example, `assert: appCrashed: false`) | Rejected: the event already ends the scenario through the step's own action/query failure. There is no later point in the scenario where an assertion could still run to check for it. The showcase's own test scenario instead asserts the failure's *shape* from outside the run, the way `fault-injection (xcuitest)` already does. |
-| Gate the capture behind an opt-in `capturePolicy` rule, matching `video` / `deviceLog` | Rejected for the reason BE-0421 gave for its own artifact: the capture runs once, only on a scenario already ending in failure. Its cost is one bounded sweep or log read, not a standing per-step overhead worth gating behind an explicit ask. |
-| Freeze the match criteria and defer the sweep with a `take_crash_snapshot()`-style thunk, the way BE-0421 defers a backend crash's own capture | Rejected: BE-0421's thunk exists to survive a concurrent worker reusing the same warm, pooled environment before the pool releases the lease. This item's own race is narrower and same-scenario — a teardown `relaunch` in the same scenario's `after` phase can re-stamp `app_launched_at` before `run_scenario` returns — and closing it needs the opposite move: calling `app_crash_artifacts()` *earlier*, synchronously inside `_finish_outcome` at confirmation, not deferring it past a point the marker could already have moved. |
+| Gate the capture behind an opt-in `capturePolicy` rule, matching `video` / `deviceLog` | Rejected for the reason [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md) gave for its own artifact: the capture runs once, only on a scenario already ending in failure. Its cost is one bounded sweep or log read, not a standing per-step overhead worth gating behind an explicit ask. |
+| Freeze the match criteria and defer the sweep with a `take_crash_snapshot()`-style thunk, the way [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md) defers a backend crash's own capture | Rejected: [BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)'s thunk exists to survive a concurrent worker reusing the same warm, pooled environment before the pool releases the lease. This item's own race is narrower and same-scenario — a teardown `relaunch` in the same scenario's `after` phase can re-stamp `app_launched_at` before `run_scenario` returns — and closing it needs the opposite move: calling `app_crash_artifacts()` *earlier*, synchronously inside `_finish_outcome` at confirmation, not deferring it past a point the marker could already have moved. |
 | Android: capture the tombstone layer at confirmation time too, the same call as `logcat`, instead of splitting it into a second `app_crash_tombstone()` method | Rejected: an earlier draft of this item did exactly this, and it regresses the very race the confirmation-time move above exists to close. `adb root` restarts `adbd`, killing the resident server's `am instrument -w` session mid-scenario; any wrapping `if`/`forEach` outcome, `expect`, or `after` rule still to come in that same scenario then raises `BackendCrashError` against a dead channel, which `run_scenario` deliberately re-raises rather than folds into a failure — discarding the whole `RunResult`, `app_crashed` and the `logcat` layer already captured included. The tombstone pull's own risk is asymmetric in a way `logcat`'s is not: a teardown `relaunch` only moves `app_launched_at` *forward*, so reading it from `pipeline.py`'s genuine post-return scan risks a miss, never the wrong-attribution risk that drove `logcat`/`.ips` earlier in the first place — so only the tombstone layer benefits from staying on the original post-return timing. |
 
 ## Progress
@@ -1500,7 +1500,7 @@ inherits the same no-op from `_DeviceEnvironment`. The fake test driver behaves 
       `XcuitestEnvironment.crawl_reset()` override recording it a third time *before* `crawl`'s own
       per-frontier-revisit relaunch, the one other call site `_DeviceEnvironment`'s inherited
       `crawl_reset()` also has no environment in scope to update; a fourth record inside
-      `_resume_warm` itself (BE-0291's cross-lease warm-reuse launch,
+      `_resume_warm` itself ([BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s cross-lease warm-reuse launch,
       `xcuitest_environment.py:855-856`, on the same long-lived `XcuitestEnvironment` `start()`
       returns through) immediately *before* its own `e.launch`, since a warm-reused lease's crash would otherwise
       match whichever earlier lease's `.ips` report happened to share the marker's stale timestamp;
@@ -1550,7 +1550,7 @@ inherits the same no-op from `_DeviceEnvironment`. The fake test driver behaves 
       without a match, makes every later probe read the history once and answer
       immediately rather than re-polling. `run` gets this reset for free — a fresh `AdbDriver` is built
       per lease there, since `AndroidEnvironment.has_reusable_resident()` answers `False`
-      unconditionally (BE-0291's cross-lease reuse is XCUITest-only) — but `crawl` builds one
+      unconditionally ([BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s cross-lease reuse is XCUITest-only) — but `crawl` builds one
       `AdbDriver` for the whole walk (`crawl/cli.py:283-300`), so this needs its own reset, not a fold
       into `invalidate_settled_cache()`: that method's contract is "the screen changed", and `AdbDriver`
       already calls it from every ordinary actuator (`_act`, `_device_act`, `type_text`), so folding
@@ -1590,7 +1590,7 @@ inherits the same no-op from `_DeviceEnvironment`. The fake test driver behaves 
       same short, bounded way rather than trusted on a single `-d` snapshot, since `crash_dump` writes
       a native block after the death `pidof` already reported;
       a separate `app_crash_tombstone()` method for the best-effort, root-gated tombstone pull,
-      accepting that `adb root` kills the resident server's `am instrument -w` session and BE-0283's
+      accepting that `adb root` kills the resident server's `am instrument -w` session and [BE-0283](../BE-0283-android-network-capture/BE-0283-android-network-capture.md)'s
       `adb reverse` tunnel outright — not re-establishing either, since nothing later in this lease
       needs them and the pool rebuilds both fresh on the next lease regardless — kept out of
       `app_crash_artifacts()` and off the `_finish_outcome` call site entirely, since firing `adb root`
@@ -1680,7 +1680,7 @@ inherits the same no-op from `_DeviceEnvironment`. The fake test driver behaves 
       `(*result.before_outcomes, *result.steps, *result.after_outcomes)` for an `app_crashed`
       outcome right after `run_scenario` returns, still holding the same lease, before its own
       `finally` releases it; the new `_write_app_crash_artifacts(lz, outcome, s, sid)` mirroring
-      `_write_crash_artifacts` (BE-0421,
+      `_write_crash_artifacts` ([BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md),
       `pipeline.py:803`), starting from the found outcome's own `app_crash_artifacts` (captured at
       confirmation time by Unit 7, not re-swept here) and unconditionally extending it with
       `lz.app_crash_tombstone()` — called here, genuinely post-return, for the first time, empty on
@@ -1771,7 +1771,7 @@ inherits the same no-op from `_DeviceEnvironment`. The fake test driver behaves 
       `NNN` the skipped repro would have carried; a failing `relaunch` step never probing
       `app_crash_signal()`, and neither does its wrapping `if`/`forEach` outcome nor a dispatched
       `after: on: error` step that also fails against the terminated app; an interrupt recovery step
-      (BE-0314's `_run_recovery`, distinct from the `after` phase) that also fails against a
+      ([BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s `_run_recovery`, distinct from the `after` phase) that also fails against a
       terminated app probing once per recovery step, neither latch bounding it either; an ordinary
       (non-`relaunch`, non-crash) failure three levels deep still probing once per settling outcome,
       pinning that the latch does not bound this case; the iOS `.ips` sweep and the Android `logcat`/tombstone capture
@@ -1877,7 +1877,7 @@ Log:
   scenario-scoped mutable object into a freshly built `StepLoopState` each phase
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) — `_run_on_lease`,
   scanning `result`'s `before_outcomes` / `steps` / `after_outcomes` for `app_crashed` while still
-  holding the lease, and `_write_crash_artifacts` (BE-0421), the sibling the new
+  holding the lease, and `_write_crash_artifacts` ([BE-0421](../BE-0421-xcuitest-crash-report-scenario-artifact/BE-0421-xcuitest-crash-report-scenario-artifact.md)), the sibling the new
   `_write_app_crash_artifacts` mirrors
 - [`bajutsu/common/runner/types.py`](../../bajutsu/common/runner/types.py) — `Lease.crash_artifacts`,
   the precedent `Lease.app_crash_artifacts` follows
@@ -1897,7 +1897,7 @@ Log:
   `_DeviceEnvironment.crawl_reset()`, the third iOS launch site `XcuitestEnvironment` overrides to
   keep `app_launched_at` current, alongside `relauncher()`
 - [`bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py) —
-  `_resume_warm`, BE-0291's fourth iOS launch site, on the same long-lived environment across leases,
+  `_resume_warm`, [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s fourth iOS launch site, on the same long-lived environment across leases,
   and the one this item records `app_launched_at` in too
 - [`bajutsu/crawl/core/_functions.py`](../../bajutsu/crawl/core/_functions.py) — `record_crash`'s
   off-lock crash check, the join point for this item's crawl-side capture call

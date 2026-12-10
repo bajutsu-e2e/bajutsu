@@ -28,7 +28,7 @@
   明確に誤っています。
 
 本項目は、モジュールを既存の区切りに沿ってパッケージへ分割します。あわせて、CLI に不足している
-`Environment` への問い合わせを 2 つ追加します。これで、actuator の素性が BE-0197 でそろえた seam の外へ
+`Environment` への問い合わせを 2 つ追加します。これで、actuator の素性が [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) でそろえた seam の外へ
 漏れ出さなくなります。
 
 ## 動機
@@ -48,7 +48,7 @@
 およそ 95 行あります。
 
 これは god module です。「iOS のデバイスカタログのロジックはどこにあるのか」「プラットフォームを追加する
-とどこに手が入るのか」という問いに、本来より答えにくくなっています。BE-0197 自身の動機も、Protocol の
+とどこに手が入るのか」という問いに、本来より答えにくくなっています。[BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) 自身の動機も、Protocol の
 形について同じ「たどりにくさ」を挙げていました。本項目は、同じ懸念を 1 つ外側の層、つまり型の境界では
 なくモジュールの境界で扱います。
 
@@ -69,7 +69,7 @@
 います。プライムディレクティブ 3 は、この状態を禁じています。ツールは app-agnostic であり、
 プラットフォームごとの違いは seam の背後に置きます。ツール側に散らばらせません。
 
-この漏れは、BE-0197 が Protocol の水準で塞いだ漏れの、一回り小さな形です。BE-0197 は、「プラット
+この漏れは、[BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) が Protocol の水準で塞いだ漏れの、一回り小さな形です。[BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) は、「プラット
 フォームが何を実装しなければならないか」という**形**をあいまいでなくしました。本項目は、その形の
 **利用側**が、actuator の文字列を直接調べて seam を迂回するのをやめさせます。
 
@@ -84,7 +84,7 @@ Android）についても、挙動を変えません。各項目は、独立し�
 - **`platform_lifecycle.py` を `platform_lifecycle/` パッケージへ分割します。** 分割は、モジュールが
   既に持っている内部の区切りに沿って行い、挙動は変えません。想定するレイアウトは次のとおりです。
   - `protocols.py`：`ReadinessResult` データクラスと 3 つの Protocol（`RunEnvironment`、
-    `CrawlEnvironment`、`Environment`）です。BE-0197 が書いた「メソッドの断り方」と「プラットフォームの
+    `CrawlEnvironment`、`Environment`）です。[BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) が書いた「メソッドの断り方」と「プラットフォームの
     追加のしかた」のドキュメントも、これらの型のそばに置きます。
   - `readiness.py`：`_await_ready` と `_await_boot` です。この 2 つは、モジュールが手作りしている、
     デッドラインつきのポーリングループです。隣り合わせに移すことが、次の項目で述べる `base.wait_until`
@@ -122,7 +122,7 @@ Android）についても、挙動を変えません。各項目は、独立し�
     `driver.wait_for(sel)` をポーリングし、素の `bool` を返します。
   - `_await_ready` は `driver.query()` をポーリングします。セレクタが与えられないときは、`ready_sel`、
     `id_namespaces`、素の件数ヒューリスティックの順にフォールバックします。指数的にバックオフし
-    （`poll_init` から `poll_max`）、`ReadinessResult`（シグナルと経過時間）を返します。BE-0231 の
+    （`poll_init` から `poll_max`）、`ReadinessResult`（シグナルと経過時間）を返します。[BE-0231](../BE-0231-smoke-idb-first-wait-settling/BE-0231-smoke-idb-first-wait-settling-ja.md) の
     タイムアウト診断は、この `ReadinessResult` に依存します。
 
   そこで方針は、単調デッドラインと指数バックオフの*ループの骨組み*を、1 つのプリミティブへ抽出する
@@ -188,9 +188,9 @@ Android）についても、挙動を変えません。各項目は、独立し�
   （モジュールレベルの `resolve_device(actuator, udid)` ディスパッチ関数）として実装する。** 却下
   しました。actuator の文字列をキーにしたフリー関数は、本項目がなくそうとしているまさにその形です。
   `actuator == "adb"` という分岐を、4 箇所の呼び出し元から 1 つの新しい関数へ移すだけで、削除にはなり
-  ません。`Environment` のメソッドにすれば、プラットフォームごとの判断を、BE-0009 と BE-0197 が
+  ません。`Environment` のメソッドにすれば、プラットフォームごとの判断を、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) と [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) が
   すでに置いている場所にそろえられます。
-- **Android 自身の environment 作業がこの分割を必要とするまで先送りする。** BE-0197 が「Android の
+- **Android 自身の environment 作業がこの分割を必要とするまで先送りする。** [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape-ja.md) が「Android の
   作業まで先送りする」案を却下した理由と同じ理由で、却下しました。このモジュールは、デバイス型と web
   という 2 つのプラットフォーム系統だけで、すでに大きくなっています。Android は 3 つめの系統で、
   `AndroidEnvironment` としてすでに相当量のコードがこのファイルに入っています。4 つめのプラット

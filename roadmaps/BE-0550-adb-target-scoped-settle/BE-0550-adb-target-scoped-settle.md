@@ -61,7 +61,7 @@ read anyway. The scenario passes, yet each gesture on that screen spends eight s
 nothing.
 
 The device side met the same kind of screen and fixed it on its own side. A status bar clock or a spinner once forced each `/act` through its full re-read budget. Since the
-BE-0332 follow-up, `/act` releases once the target's own bounds stop moving. The Python-side settle
+[BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md) follow-up, `/act` releases once the target's own bounds stop moving. The Python-side settle
 runs right before `/act`, and it kept the whole-screen comparison.
 
 The whole-screen comparison guards more than a coordinate. A narrower rule must keep those guards.
@@ -176,7 +176,7 @@ The narrower exit changes when the wait may stop. It changes no rule a verdict d
 
 The scroll toward a missing target comes from
 [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md).
-BE-0351 reserves `_settled_key` for a whole-screen proof of rest. The narrower test gives no such
+[BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md) reserves `_settled_key` for a whole-screen proof of rest. The narrower test gives no such
 proof. A later settle cannot skip its poll on the strength of a scoped exit. An older proven key
 left in place would let one later read skip the poll through a chance match.
 
@@ -226,16 +226,16 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 - **Scope an authored `wait until: settled` to the next target.** Rejected. The author asked for a
   still screen. A narrower wait would change what the step checks without saying so. An author who
   needs the target alone writes `wait for` on it.
-- **End the tree-diff `settled` wait on two agreeing reads instead of three.** Rejected. BE-0351
+- **End the tree-diff `settled` wait on two agreeing reads instead of three.** Rejected. [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md)
   recorded a frame that stayed wrong across two reads in a row. A shorter proof would accept it.
 - **Read the tree before the quiet window closes.** This applies to `wait until: settled` on
-  iOS. There the signal of [BE-0310][be-0310] sets a
+  iOS. There the signal of [[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md)][be-0310] sets a
   quiet window. The window follows a screen transition. The adb backend has no such signal.
   The idea has no Android counterpart. Rejected. The read would describe a moment inside the
   window. The iOS executor
   ([BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md))
   moves that wait onto the device. A read there costs tens of milliseconds.
-- **Skip the device's second read when no event fired.** BE-0407 tried and reverted it. Unit 17
+- **Skip the device's second read when no event fired.** [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) tried and reverted it. Unit 17
   there records the measurement. The second read also keeps the read mark moving.
 - **Drop the Python-side settle on the `/act` path.** Rejected. The Python side still decides
   ambiguity, identity, and occlusion from its own tree.
@@ -243,7 +243,7 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
   target. A duplicate could also appear while the target held still.
 - **Wait for the Android executor in
   [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md).**
-  Not a substitute. BE-0410 changes how a settle decides the screen is still. It does not change
+  Not a substitute. [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) changes how a settle decides the screen is still. It does not change
   which nodes the settle must watch. The scoped agreement test carries over to that executor.
 
 ## Progress
@@ -283,7 +283,7 @@ Log:
   No run logged the scoped exit's "target and its neighbors at rest" line.
   Every tap still logged `the tree was still changing after 5 reads`.
   By reading the code, the cause is the *device reported both reads as settled* precondition.
-  The device settles on two agreeing whole-tree dumps (BE-0505).
+  The device settles on two agreeing whole-tree dumps ([BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md)).
   A screen with perpetual motion never gives such a pair.
   The exit cannot apply to the case that motivated it.
   Unit 4 stayed unticked at the time, and a stronger device-side settled judgment is separate work.

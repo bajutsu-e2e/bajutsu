@@ -11,7 +11,7 @@
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0044") |
 | Implementing PR | [#235](https://github.com/bajutsu-e2e/bajutsu/pull/235) (schema, record, lint), [#264](https://github.com/bajutsu-e2e/bajutsu/pull/264) (trace + report display) |
 | Topic | Authoring experience |
-| Origin | BE-0002 follow-up (provenance was deferred there as "remaining light") |
+| Origin | [BE-0002](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence.md) follow-up (provenance was deferred there as "remaining light") |
 <!-- /BE-METADATA -->
 
 ## Introduction

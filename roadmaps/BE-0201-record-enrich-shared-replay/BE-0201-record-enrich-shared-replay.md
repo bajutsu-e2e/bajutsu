@@ -36,7 +36,7 @@ Each pair is the same logic maintained twice.
   return value.
 
 Independently maintained copies drift. The screenshot helpers had exactly this history until
-BE-0132 consolidated them onto `record._screenshot_bytes`, which `enrich.py` already imports.
+[BE-0132](../BE-0132-dedupe-crawl-screenshot-helpers/BE-0132-dedupe-crawl-screenshot-helpers.md) consolidated them onto `record._screenshot_bytes`, which `enrich.py` already imports.
 This item finishes the same consolidation for the two remaining pairs in the same two files.
 
 ## Detailed design
@@ -52,11 +52,11 @@ This item finishes the same consolidation for the two remaining pairs in the sam
 
 ## Alternatives considered
 
-- **Leave the copies.** The known drift pattern (BE-0132's motivation) repeats: a fix to the
+- **Leave the copies.** The known drift pattern ([BE-0132](../BE-0132-dedupe-crawl-screenshot-helpers/BE-0132-dedupe-crawl-screenshot-helpers.md)'s motivation) repeats: a fix to the
   alert-clearing loop or the dispatch lands on one side only.
 - **Move the shared helpers into `orchestrator`.** This is the wrong layer. The helpers exist for
   the AI authoring and enrichment paths (Tier 1), and the deterministic core must not grow
-  periphery-serving hooks (BE-0112 keeps the direction core ← periphery).
+  periphery-serving hooks ([BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) keeps the direction core ← periphery).
 
 ## Progress
 

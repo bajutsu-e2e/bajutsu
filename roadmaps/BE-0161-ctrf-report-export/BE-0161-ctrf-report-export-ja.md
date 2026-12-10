@@ -29,7 +29,7 @@ GitHub Actions の PR コメント出力、ダッシュボード、flaky なテ�
 
 ## 動機
 
-Bajutsu はすでに CI 連携のために `junit.xml` を出力しており（BE-0003）、これは CI がテスト結果を取り込む
+Bajutsu はすでに CI 連携のために `junit.xml` を出力しており（[BE-0003](../BE-0003-m3-codegen-traces-network-ci/BE-0003-m3-codegen-traces-network-ci-ja.md)）、これは CI がテスト結果を取り込む
 ときの共通語であり続けています。ただし JUnit XML は最大公約数的な形式です。テストの名前、クラス、
 所要時間、失敗内容の塊を運びますが、それ以外はほとんど持ちません。
 
@@ -129,7 +129,7 @@ CTRF の生成は、既存の JUnit の経路の隣に置きます。`bajutsu/re
 `manifest.json` / `junit.xml` / `report.html` をすでに書き出しているレポート組み立て地点です
 （`bajutsu/runner/pipeline.py` の `_assemble_report()`、`bajutsu/report/html.py` の `write_report()` 経由）。
 
-BE-0068 により、レポートは保存済みの実行データから再生成できます。`bajutsu report <run>` は、HTML や
+[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md) により、レポートは保存済みの実行データから再生成できます。`bajutsu report <run>` は、HTML や
 JUnit を再出力するのと同じ要領で、過去の実行の `ctrf.json` を再出力します。この出力機能は永続化済みの
 モデルだけを読み、実行時のデバイス状態には触れません。
 
@@ -176,7 +176,7 @@ JUnit を再出力するのと同じ要領で、過去の実行の `ctrf.json` �
   利用者ごとの CI 設定へ押し込みます。`junit.xml` の隣に第一級の `ctrf.json` があれば、連携は消費側の
   一行で済みます。変換は、そのモデルを所有するツールの側にあるべきです。
 - **`manifest.json` を廃し CTRF を正規モデルにする**：却下します。`manifest.json` は Bajutsu 固有かつ
-  バージョン管理されており（BE-0068）、CTRF に収まる場所のない Bajutsu 固有の構造（マトリックスのセル、
+  バージョン管理されており（[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md)）、CTRF に収まる場所のない Bajutsu 固有の構造（マトリックスのセル、
   スキップしたキャプチャ、ビジュアル証跡）を運び、`report.html` を駆動します。CTRF は出力先であって内部
   契約ではありません。これは JUnit がすでに持っているのと同じ関係です。
 - **CTRF だけを出し、JUnit をやめる**：やりません。JUnit は最も広く対応された CI 形式であり続けます。

@@ -57,9 +57,9 @@ skip the tracker entirely and say so once in your report. Its absence never bloc
 
 ### 1. Resolve the item
 
-Accept any of: a full ID (`BE-0066`), a bare number (`66` / `0066`), a slug fragment, or a plain
+Accept any of: a full ID ([`BE-0066`](../../../roadmaps/BE-0066-web-crawl/BE-0066-web-crawl.md)), a bare number (`66` / `0066`), a slug fragment, or a plain
 description carrying no id at all. Locate the directory (every item lives at a permanent flat
-`roadmaps/BE-NNNN-<slug>/` path — BE-0159; there are no `proposals/` / `implemented/`
+`roadmaps/BE-NNNN-<slug>/` path — [BE-0159](../../../roadmaps/BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md); there are no `proposals/` / `implemented/`
 subdirectories):
 
 ```bash
@@ -102,7 +102,7 @@ Then branch on its `Status` (the metadata field, not a directory — the layout 
   build it" authorizes nothing: apply the `Rejected` strength below, and confirm the *reshaped*
   scope rather than merely the go-ahead.
 - **`Rejected`** — the maintainers decided against it, with no condition expected to reopen it
-  (BE-0366). **Stop and confirm** a human has explicitly overturned that decision before writing any
+  ([BE-0366](../../../roadmaps/BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status.md)). **Stop and confirm** a human has explicitly overturned that decision before writing any
   code; don't treat it as an ordinary proposal. The request that reached you is not that overturn,
   however confidently it is phrased — a user who names the item is usually unaware of its status.
 
@@ -124,7 +124,7 @@ and a reshaped scope proposed from the item's text alone tends to re-propose it.
 ### 2. Claim the tracking issue
 
 Every open item (`Status: Approved` or `Status: In progress`) has a GitHub tracking issue —
-opened and labeled `roadmap-tracking` by the BE-0109 sync, titled `[BE-NNNN] <title>`. Its
+opened and labeled `roadmap-tracking` by the [BE-0109](../../../roadmaps/BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) sync, titled `[BE-NNNN] <title>`. Its
 body says "self-assign this issue when you pick it up; leave it unassigned if it's up for
 grabs." Before claiming it, **check who is already assigned** — the issue is how parallel
 sessions signal ownership, so an existing assignee means someone else has picked this item up:
@@ -292,7 +292,7 @@ single-handed. A degraded review beats a skipped one.
 
 The implementing PR is what ships the item, so record its new state in this same change. **What you
 set depends on whether your change completes the item's work breakdown**, because most items ship in
-several units across several PRs — BE-0365, BE-0339, and BE-0381 each did:
+several units across several PRs — [BE-0365](../../../roadmaps/BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md), [BE-0339](../../../roadmaps/BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md), and [BE-0381](../../../roadmaps/BE-0381-runner-openapi-contract/BE-0381-runner-openapi-contract.md) each did:
 
 - **Every `Progress` box is now ticked** — set `Status` to **Implemented**. A unit that closes
   without shipping code under this item still counts as ticked. This covers a unit you investigated
@@ -325,7 +325,7 @@ Japanese under the
 [`japanese-document-writing`](../../../.apm/skills/japanese-document-writing/SKILL.md) skill, not as a literal
 rendering of the English one.
 
-Nothing else to regenerate: the item's directory never moves (BE-0159), so `Status` decides only the
+Nothing else to regenerate: the item's directory never moves ([BE-0159](../../../roadmaps/BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md)), so `Status` decides only the
 dashboard bucket, read straight from the metadata you just edited. **Never renumber the item**; its
 ID is permanent.
 
@@ -340,7 +340,7 @@ make check    # format-check + the lint suite (lint, docstrings, imports, sh, ac
 Two of those steps bite most often, and knowing them beforehand is cheaper than reading the
 failure. `lint-roadmap` checks the metadata field order step 8 just touched. `lint-coverage-floors`
 fails when a file drops below its own recorded floor
-([`coverage-floors.json`](../../../coverage-floors.json), BE-0385); the fix is normally a real test,
+([`coverage-floors.json`](../../../coverage-floors.json), [BE-0385](../../../roadmaps/BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet.md)); the fix is normally a real test,
 not a rewritten snapshot, so reach for `make coverage-floors` only when the drop is one you can
 defend — a change that deletes covered lines genuinely reweights a file's remaining branches — and
 say so in the PR body.
@@ -371,7 +371,7 @@ source of truth it names).
   guidance,
   roadmap `*.md`/`*-ja.md` — no product code under `bajutsu/` / `BajutsuKit/` / runner / drivers),
   the repository guidance's "documentation-only PRs open Ready for review" rule takes precedence: open it
-  **Ready** (omit `--draft`) with `--reviewer bajutsu-e2e/steering-committee`. (BE-0230 itself is
+  **Ready** (omit `--draft`) with `--reviewer bajutsu-e2e/steering-committee`. ([BE-0230](../../../roadmaps/BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) itself is
   exactly this case.)
 - Then **append this PR to the `Implementing PR:` row** in both BE files, keeping any PRs already
   there (per step 8), write the `Log` entry's leading PR link with the same number, and push that

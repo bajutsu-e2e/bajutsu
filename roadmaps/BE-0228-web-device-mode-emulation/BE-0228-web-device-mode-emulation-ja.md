@@ -51,7 +51,7 @@ viewport、`device_scale_factor`、`is_mobile`、`has_touch`、`user_agent` を�
 WebKit）で、モバイルの viewport とタッチ入力を用いるエミュレーションです。Chrome DevTools のデバイス
 ツールバーが行うのと同じものです。実機のモバイルブラウザやデバイスクラウドでは**ありません**。それらは
 [DESIGN §1](../../docs/concepts.md) とロードマップの「クラウドデバイスファーム」の非対象方針のとおり、スコープの
-外にとどまります。本物のモバイル OS が必要な場合の経路は、Android バックエンド（BE-0007）です。本項目は
+外にとどまります。本物のモバイル OS が必要な場合の経路は、Android バックエンド（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）です。本項目は
 あくまで、web ターゲットのレンダリングと入力のモードに関するものです。
 
 ## 詳細設計
@@ -74,8 +74,8 @@ web ターゲットの設定に**デバイスモード**を追加し、Playwrigh
 
 **コンテキスト生成。** `PlaywrightDriver._new_context` とスターターの初回コンテキストが、解決したデバイス
 記述子を、既存の `reduced_motion="reduce"` と並べて `new_context(**kwargs)` の呼び出しにマージします。
-リローンチ（BE-0077）と `reset_context`（クロールのクリーンな起点）は、同じ記述子を組み直します。そのため、
-モードはブラウザのライフサイクル全体を通して安定します。`reduced_motion` と選択したエンジン（BE-0076）が
+リローンチ（[BE-0077](../BE-0077-parallel-web-crawl/BE-0077-parallel-web-crawl-ja.md)）と `reset_context`（クロールのクリーンな起点）は、同じ記述子を組み直します。そのため、
+モードはブラウザのライフサイクル全体を通して安定します。`reduced_motion` と選択したエンジン（[BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)）が
 すでに守っているのと同じ不変条件です。
 
 **入力との関係。** コンテキストが `has_touch` を true にして生成されれば、web-swipe-scroll-fidelity の
@@ -83,7 +83,7 @@ web ターゲットの設定に**デバイスモード**を追加し、Playwrigh
 さらなる変更は要りません。本項目の責務は、正しく設定されたコンテキストを生み出すところまでです。その
 コンテキストの中でジェスチャーをどう実現するかは、対になる項目のものです。
 
-**ケイパビリティとプリフライト。** バックエンドのケイパビリティ集合とプリフライト（BE-0082）を見直し、
+**ケイパビリティとプリフライト。** バックエンドのケイパビリティ集合とプリフライト（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）を見直し、
 モバイルコンテキストが実際にできることを表明するようにします。`run`／CI の判定経路は変わりません。
 
 作業分解（MECE）：

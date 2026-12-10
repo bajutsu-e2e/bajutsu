@@ -23,7 +23,7 @@ a standalone wrapper script. Before starting `bajutsu run`, the script monkey-pa
 classes, the transport functions, and `subprocess.run`. It then writes every timed call to one JSON
 file. That file covers the whole invocation.
 
-The script answered the question of BE-0407, but it has two limits:
+The script answered the question of [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), but it has two limits:
 
 - It exists only as a script that someone has to remember to run in place of `bajutsu run` itself.
 - Its output is not scoped to a scenario. A multi-scenario run interleaves every scenario's calls
@@ -40,8 +40,8 @@ scenario's other evidence. It records every Python↔driver call with the follow
 - The step during which the call happened.
 
 Unlike `trace_run.py`, this feature monkey-patches nothing. It composes at dependency-injection points
-that the orchestrator already has. Most of those points were built for testing (BE-0143) or for
-BE-0407's own drain-tracking wrapper. The feature adds one small thread-local trace context for step
+that the orchestrator already has. Most of those points were built for testing ([BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md)) or for
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)'s own drain-tracking wrapper. The feature adds one small thread-local trace context for step
 correlation.
 
 ### Not doing
@@ -66,12 +66,12 @@ correlation.
 
 ## Motivation
 
-BE-0407 already cut a meaningful share of step latency. Its own numbers are 0.3–0.6 s per iOS tap
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) already cut a meaningful share of step latency. Its own numbers are 0.3–0.6 s per iOS tap
 step and 0.6–1.2 s per Android tap step. Both still fall short of the 250–500 ms target. Closing the
 rest needs a larger, device-side executor change, tracked separately
 ([BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)–[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)).
 
-Whoever picks up that work needs the same per-call breakdown that BE-0407's investigation used. So
+Whoever picks up that work needs the same per-call breakdown that [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)'s investigation used. So
 does whoever investigates the next scenario that regresses in wall time. Today that breakdown costs
 three pieces of friction:
 
@@ -81,7 +81,7 @@ three pieces of friction:
 
 A permanent CLI flag removes every one of them.
 
-The cost of leaving the measurement as a one-off script is not hypothetical. BE-0407 is not the last
+The cost of leaving the measurement as a one-off script is not hypothetical. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) is not the last
 word on driver-internal latency, as its own Introduction says. Any future investigation starts from
 zero without this item. A regression that a contributor notices in CI is one example. A new
 backend's first performance pass is another.
@@ -144,7 +144,7 @@ structured outcome described above. A GET (a read) never carries it.
 `trace_run.py` has to monkey-patch, because it is an external script that cannot edit `bajutsu`'s own
 source. This item can edit that source. The orchestrator already exposes the seams that a permanent
 version of the same measurement needs. None of the seams is new. All were added for testability or
-by BE-0407 itself:
+by [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) itself:
 
 1. **`TracingDriver`** (new) is a `base.Driver`-conforming delegating proxy that implements
    **only** `__getattr__`. It declares no protocol methods of its own.
@@ -178,7 +178,7 @@ by BE-0407 itself:
 3. **`transport` on iOS.**
    [`XcuitestDriver.__init__`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)
    already wraps its own `self._transport` in a delegating closure, `_tracking_transport`. The
-   closure folds in the drain-tracking of BE-0407 Unit 6.
+   closure folds in the drain-tracking of [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) Unit 6.
    - This item adds one more optional constructor argument, for example
      `on_transport_call: Callable[[str, float, float, str | None], None] | None`. The last argument
      is `_Reply.status` on a POST and `None` on a GET.
@@ -208,7 +208,7 @@ by BE-0407 itself:
    scenario's driver does **not** come from the injectable `make_driver` argument of `device_pool`
    (`Callable[..., base.Driver] = _make_driver`).
    - That parameter is read once, at [`pool.py:387`](../../bajutsu/common/runner/pool.py).
-     It serves the read-only network-evidence provider (BE-0020). A run falls back to that provider
+     It serves the read-only network-evidence provider ([BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md)). A run falls back to that provider
      when its own actuator does not observe network via the driver. The parameter never builds the
      driver that a scenario's steps run against.
    - The step driver comes from `launch_driver(...)`
@@ -239,7 +239,7 @@ by BE-0407 itself:
    - In its `finally`, `run_one` flushes the accumulated records to `f"{sid}/driver_trace.json"`.
      The write goes through `self._artifacts()`
      ([`RunArtifactWriter.write_json`](../../bajutsu/common/evidence/sink.py)).
-   - That call is the run's single write boundary (BE-0331), so secret-scrubbing runs over the
+   - That call is the run's single write boundary ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)), so secret-scrubbing runs over the
      file for free, even though no record carries scenario-authored text today.
    - `_StepRunner._run_one` pushes and pops the current step's key onto the same thread-local
      context. The file is

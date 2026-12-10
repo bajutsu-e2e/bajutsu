@@ -19,7 +19,7 @@
 > **Rejected — superseded by [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md).**
 > Skipping a *step* on some environments makes one scenario's result depend on where it ran. A
 > real-device run could then pass because it checked less, and its result would read the same as a
-> Simulator run that checked everything. BE-0467 keeps every step mandatory instead. It confines
+> Simulator run that checked everything. [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md) keeps every step mandatory instead. It confines
 > what differs per environment to settings declared in the target config, and checks them at lint
 > and at worker dispatch. No condition would make a per-step skip safe to add later, so the item is
 > rejected rather than deferred. The first implementation attempt,
@@ -48,8 +48,8 @@ the scenario, so Bajutsu ignores it on a real device with a notice.
 A Simulator-only step surfaces late on a real device. The run-time narrowing already exists.
 `capabilities_for_run` (`bajutsu/common/backends.py:194`) drops the `simctl`-backed capabilities. It
 does so for a target with `xcuitest.deviceType: device`. The dropped set is `DEVICE_CONTROL_ALL`, the
-iOS permission grants, and `DEVICE_GROUP`. The capability preflight of BE-0082 then turns the whole
-scenario away before any device work. BE-0238 relies on that preflight verdict.
+iOS permission grants, and `DEVICE_GROUP`. The capability preflight of [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) then turns the whole
+scenario away before any device work. [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) relies on that preflight verdict.
 
 That preflight runs on the `doctor` and `run` paths alone. `bajutsu lint`
 (`bajutsu/cli/commands/lint.py:10`) takes a scenario file and nothing else. It checks the grammar, never
@@ -91,7 +91,7 @@ is a real-device target is a lint error. No opt-out covers it, because the run c
 the device group either.
 
 The table that maps a step to its capability already exists. `_REQUIREMENTS` in
-`bajutsu/common/capability/capability_preflight.py` pairs each device-control step with its BE-0212
+`bajutsu/common/capability/capability_preflight.py` pairs each device-control step with its [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md)
 token. The same table already maps each `permissions` service to its token, at the location
 `scenario.permissions`. The lint calls a structured variant of `capability_preflight.unsupported` (see
 *The lint*). It keeps the findings whose capability is in `real_device_dropped_capabilities()`.
@@ -113,7 +113,7 @@ skip_on_real_device: str | None = Field(default=None, alias="skipOnRealDevice")
 | Value | A non-blank reason string, validated like `Sleep.reason`; an empty or blank value fails at load |
 | Exactly-one-action check | `_MODIFIERS` in `steps/_shared.py` gains the field, so the check does not count it as an action |
 | On `if`, `forEach`, `web`, or `app` | Covers every nested step |
-| On `use` or `group` | `expand.py` stamps the modifier onto each expanded step that carries none of its own, accepts an identical reason, and refuses one naming a different reason — the rule `_merge_target` (`expand.py:79`) already applies to `target`; `_no_modifiers_on_use` gains it as a second exception beside `target` (BE-0446) |
+| On `use` or `group` | `expand.py` stamps the modifier onto each expanded step that carries none of its own, accepts an identical reason, and refuses one naming a different reason — the rule `_merge_target` (`expand.py:79`) already applies to `target`; `_no_modifiers_on_use` gains it as a second exception beside `target` ([BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md)) |
 | On a target group (`steps:` with `target`) | `_target_group` accepts it; `_expand_target_groups` (`models/scenario/_targets.py`) and the component path in `expand.py` stamp it onto each nested step under the same `_merge_target` rule |
 | On `manual` or `setPrimaryTarget` | Rejected at load |
 | On an `if`, `forEach`, `web`, or `app` block holding a `manual` step | Rejected at load; on `use` or `group`, the copied modifier reaches the nested `manual` at expansion and is rejected there |
@@ -294,7 +294,7 @@ written to the manifest as `skippedPreconditions` and mapping each name to its r
 JUnit, and CTRF render the field the same way as skipped steps, never as a change to the verdict.
 
 The `appPath` install needs no opt-out. The scenario cannot name it, since it lives in the target
-config. A real-device target in BE-0238 already expects the app to be installed in advance.
+config. A real-device target in [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) already expects the app to be installed in advance.
 
 `erase_precondition_supported` (`backends.py:247`) keeps returning `False` on a real device. That
 function decides whether a crash retry may force an `erase`, which is a separate question.
@@ -303,7 +303,7 @@ function decides whether a crash retry may force an `erase`, which is a separate
 
 - **Android real devices.** The Android target config has no field that tells an emulator from a
   real device. The lint thus has nothing to key on. A later item can add the field and reuse this design.
-- **The live WebDriver route of BE-0238.** `xcuitest_live.py:87` rejects `erase` for its own reason.
+- **The live WebDriver route of [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md).** `xcuitest_live.py:87` rejects `erase` for its own reason.
   This item changes the local `deviceType: device` route alone.
 - **A real-device alternative branch.** Running a different step on a real device would extend `if`.
   That extension is broader than an opt-out and belongs in its own item.

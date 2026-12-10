@@ -132,7 +132,7 @@ Two other suspects were ruled out first: the generation-based handle scheme and 
 
 Log:
 
-- [#1200](https://github.com/bajutsu-e2e/bajutsu/pull/1200) — Units 3 & 4: add `XcuitestRunnerCrashError` and a `_with_crash_recovery` seam over the BE-0207 retry.
+- [#1200](https://github.com/bajutsu-e2e/bajutsu/pull/1200) — Units 3 & 4: add `XcuitestRunnerCrashError` and a `_with_crash_recovery` seam over the [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) retry.
   - A mid-run crash now waits out the runner. It then re-issues an idempotent read, or a write that never reached the runner.
   - A delivered write fails loudly with a distinct crash diagnostic.
   - The driver logs every crash and recovery.

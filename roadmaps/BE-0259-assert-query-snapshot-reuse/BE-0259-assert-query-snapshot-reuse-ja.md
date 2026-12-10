@@ -18,7 +18,7 @@
 
 ステップループ（`bajutsu/orchestrator/loop.py`）は、画面を変化させない[ステップ](../../docs/reference/glossary.md)が必要とする回数を超えて、アクセシビリティツリーを取得することがありました。取得には `driver.query()` を使います。
 
-BE-0234（Implemented、#987）は、この隙間の大半をすでに解消しています。ループのステップ後の読み取りは遅延実行になりました。`screenChanged` キャプチャ、付随する `extract`、wait タイムアウトの診断のいずれかがツリーを必要とするときだけ、読み取りが走ります。ループは前のステップの `after` を次のステップの `before` としても使い回します（`loop.py` の `BE-0234 Unit 2` コメント）。これらが付随しない素の `assert` は、二重に query しません。
+[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)（Implemented、#987）は、この隙間の大半をすでに解消しています。ループのステップ後の読み取りは遅延実行になりました。`screenChanged` キャプチャ、付随する `extract`、wait タイムアウトの診断のいずれかがツリーを必要とするときだけ、読み取りが走ります。ループは前のステップの `after` を次のステップの `before` としても使い回します（`loop.py` の `BE-0234 Unit 2` コメント）。これらが付随しない素の `assert` は、二重に query しません。
 
 残る隙間は、より狭いものです。画面を変化させないステップ（`assert`、またはそれに付随する `extract`）は、ステップ後の読み取りを発火させることがあります。その時点で `_run_step_body` は、ステップを評価するためにツリーを解決して query 済みで、その後に画面は変化していません。それでもステップ後の読み取りは、ツリーをもう一度取得します。
 
@@ -45,7 +45,7 @@ BE-0234（Implemented、#987）は、この隙間の大半をすでに解消し�
 
 - **画面を変化させないステップについて、`_run_step_body` の query 結果をループの `after` スナップショットとして使い回します。**
   - `_run_step_body` を変更します（`bajutsu/orchestrator/loop.py`。関数は 141 行目から、`assert_` の query は 172 行目です）。既存の `(ok, reason, assertion_results)` に加えて、`assert_` で query した要素一覧を返します。`wait` が query するなら、その要素一覧も返します。
-  - `exec_steps` では、ステップの種類が画面を変化させえないものであるとき、返されたスナップショットを `after` として使います。BE-0234 で遅延化されたステップ後の読み取りは、2 回目の `query()` を呼ばなくなります。
+  - `exec_steps` では、ステップの種類が画面を変化させえないものであるとき、返されたスナップショットを `after` として使います。[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) で遅延化されたステップ後の読み取りは、2 回目の `query()` を呼ばなくなります。
   - `tap`、`type`、`swipe` などのアクションステップは、実行後に画面が実際に変わっている可能性があるため、引き続き実行後に新しく query します。本単位が取り除くのは、「前」と「後」が同一の query であると証明できるステップの、余分な 2 回目の query だけです。
   - `extract` 修飾子（`bajutsu/scenario/models/steps.py:134`）は、追加の作業なしにこの変更の恩恵を受けます。画面を変化させないステップに付く場合は、使い回されたスナップショットを読みます。画面を変化させるステップに付く場合は、これまでどおり実行後の新しい query を読みます。
 
@@ -82,7 +82,7 @@ BE-0234（Implemented、#987）は、この隙間の大半をすでに解消し�
 ### ログ
 
 - **Unit 1 — 完了。** `_run_step_body` は、画面を変化させないステップについて、query した確定済みのツリーを返すようになりました。対象は `assert_` と、`_wait` と `_wait_settled` が最後にポーリングしたツリーを返す `wait` です。ステップループは、そのツリーで `_ScreenRead` を種として初期化します。`screenChanged`、`extract`、wait 診断、キャプチャの各利用側は、同じ query をもう一度発行せず、スナップショットを使い回します。画面を変化させるステップやツリーを読まないステップ（`tap`・`type` など、`email`、`wait until: request`）は `None` を返します。そのため、ステップ後の読み取りは新しい query のままで、挙動は保存されます。（`bajutsu/orchestrator/loop.py`、`bajutsu/orchestrator/waits.py`。）
-- **Unit 2 — すでに満たされており、変更は不要でした。** 本単位が対象としていた tap 時の重複した query は、もう存在しません。`_center`（idb）と `_resolve_frame_and_screen`（adb）は、`_settle()` が生成したツリーを `_resolve(..., initial_tree=tree)` に渡しています。tap は確定したツリー上で解決され、通常の経路では 2 回目の query が発生しません。idb は BE-0087（`settle before actuation`）以降これを行っており、adb の同等の対応は BE-0210 で入りました。`adb._scroll_into_view` に残るスクロールごとの `_settle()` は、画面が動いたあとの本来必要な再読み取りで、重複ではありません。そのため、そのまま残しています。
+- **Unit 2 — すでに満たされており、変更は不要でした。** 本単位が対象としていた tap 時の重複した query は、もう存在しません。`_center`（idb）と `_resolve_frame_and_screen`（adb）は、`_settle()` が生成したツリーを `_resolve(..., initial_tree=tree)` に渡しています。tap は確定したツリー上で解決され、通常の経路では 2 回目の query が発生しません。idb は [BE-0087](../BE-0087-idb-action-settle/BE-0087-idb-action-settle-ja.md)（`settle before actuation`）以降これを行っており、adb の同等の対応は [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md) で入りました。`adb._scroll_into_view` に残るスクロールごとの `_settle()` は、画面が動いたあとの本来必要な再読み取りで、重複ではありません。そのため、そのまま残しています。
 - **Unit 3 — 完了。** `tests/orchestrator/test_read_count.py` に BE-0259 のケースを追加しました。
   - `assert`+extract のステップは、`query()` をちょうど 1 回だけ発行します（従来の 2 回から減少）。
   - `screenChanged` ポリシー下の `assert` は、2 回で済みます（従来の 3 回から減少）。
@@ -94,7 +94,7 @@ BE-0234（Implemented、#987）は、この隙間の大半をすでに解消し�
 - [BE-0172 — run 経路のステップループとシナリオ実行関数の分解](../BE-0172-run-loop-step-decomposition/BE-0172-run-loop-step-decomposition-ja.md)
   （本項目が最適化する run 経路のステップループ。すでに名前付きヘルパへ分解済み）
 - `bajutsu/orchestrator/loop.py` — `_run_step_body`（141 行目）、`assert_` の query（172 行目）、
-  `exec_steps`、および遅延化されたステップ後の `after` 読み取り（BE-0234 Unit 2）
+  `exec_steps`、および遅延化されたステップ後の `after` 読み取り（[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) Unit 2）
 - `bajutsu/orchestrator/waits.py:64`（idb の describe-all が 1 回あたり約 100〜300ms であることを
   記した箇所）
 - `bajutsu/drivers/idb.py:297`（`_settle`）、`:376`（`_resolve`）、`:397`（`_center`）

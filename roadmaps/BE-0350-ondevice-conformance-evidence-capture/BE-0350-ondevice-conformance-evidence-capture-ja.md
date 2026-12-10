@@ -124,7 +124,7 @@ fault-injectionスイートでは、これが仮の話ではありません。�
 つく失敗そのものです。
 
 判定は、代わりに`pytest_runtest_makereport`フックへ委ねます。`tests/backend_crash_recovery.py`が、
-オンデバイスconformanceスイート向けにレポートを分類するために（BE-0334）すでに使っている仕組みと
+オンデバイスconformanceスイート向けにレポートを分類するために（[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)）すでに使っている仕組みと
 同じものです。委ねる先は、このフックの「teardown」呼び出しです。試行全体を実際に見終えている、最初の
 時点だからです。
 
@@ -153,7 +153,7 @@ functionスコープのどのフィクスチャよりも前に、moduleスコー
 
 どちらの場合も、pytestはその起動フィクスチャでmoduleのセットアップを打ち切ります。`_evidence`は
 一度も実行されず、`runs/<lane>/<test-id>/`も作られません。moduleの全ケースが、動画もデバイスログも
-欠けたままエラーになります。`backend_crash_recovery`（BE-0334）の再試行も、同じmoduleスコープの起動を
+欠けたままエラーになります。`backend_crash_recovery`（[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)）の再試行も、同じmoduleスコープの起動を
 `_evidence`より前にやり直します。復旧を使い切るまでクラッシュし続ける起動失敗には、やはり何も
 残りません。
 
@@ -162,7 +162,7 @@ functionスコープのどのフィクスチャよりも前に、moduleスコー
 
 フックが追う試行ごとの結果は、「setup」レポートごとにリセットし、それ以降は積算するだけにする
 必要があります。真になったら保持し続ける方式にはしません。iOS側conformanceスイート自身が持つ
-`backend_crash_recovery`マーカー（BE-0334）は、インフラ障害からの再試行のたびに、このフィクスチャを含む
+`backend_crash_recovery`マーカー（[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)）は、インフラ障害からの再試行のたびに、このフィクスチャを含む
 項目1件全体を`_initrequest()`で再実行します。再実行は同じ`pytest.Item`、つまり同じstashを、試行の
 あいだ使い続けます。立てたら保持するだけのタグでは、後で復旧して成功した試行でも「失敗」と読めて
 しまいます。すると、成功したテストには要らないエビデンスを誤って残すことになります。しかもその時点では、

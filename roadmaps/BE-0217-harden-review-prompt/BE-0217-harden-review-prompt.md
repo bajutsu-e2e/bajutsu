@@ -32,13 +32,13 @@ This item hardens the same contract with two kinds of evidence, gathered directl
 guessed:
 
 1. The pattern of what **GitHub Copilot** has actually flagged across the recent pull requests of this
-   repository. This project runs Copilot in parallel with Claude Code during the migration of BE-0203.
+   repository. This project runs Copilot in parallel with Claude Code during the migration of [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md).
 2. Established, citable code-review standards: Google's Engineering Practices, the Python PEPs, Bandit's rule
    catalogue, OWASP's secure-code-review guidance, and the Conventional Comments specification.
 
 The item changes only the review *contract* (`.github/claude-review-prompt.md`). Where the comment
 format changes, it also changes the identification prefix of the workflow. It does not touch the
-advisory, non-blocking guarantees that BE-0203 established. The same prime-directive-1 boundary binds
+advisory, non-blocking guarantees that [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) established. The same prime-directive-1 boundary binds
 this item.
 
 ## Motivation
@@ -123,7 +123,7 @@ this item.
 ## Detailed design
 
 The work stays entirely inside the existing review contract and its identification prefix. No
-workflow permission, trigger, or gate semantics from BE-0203 change.
+workflow permission, trigger, or gate semantics from [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) change.
 
 1. **A leading "review what the gate can't" principle.** Add a short paragraph near the top of
    `.github/claude-review-prompt.md`, before the lens sections. The paragraph states two rules.
@@ -179,7 +179,7 @@ workflow permission, trigger, or gate semantics from BE-0203 change.
    guide](https://developers.google.com/style) and [documentation best
    practices](https://google.github.io/styleguide/docguide/best_practices.html). It is also grounded
    in the stale `Implementing PR` field that the review of `#811` caught.
-9. **Verification.** The shape is the same as item 9 of BE-0203. `actionlint` (already in `make
+9. **Verification.** The shape is the same as item 9 of [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md). `actionlint` (already in `make
    check`) validates that no workflow YAML changes are needed.
    This item touches only the prompt markdown. The review *behavior* needs a live PR, so verification is manual. Open a test PR
    that reproduces one instance of each new lens:
@@ -201,7 +201,7 @@ workflow permission, trigger, or gate semantics from BE-0203 change.
   replaces a checklist import with a scoping rule.
 - **Make findings severity-weighted and treat `issue`-labeled comments as blocking.** Rejected
   outright. It would put an LLM judgment on the merge path, which violates prime directive 1 the same
-  way that a required status check would. BE-0203 already ruled out that check. Every Conventional
+  way that a required status check would. [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) already ruled out that check. Every Conventional
   Comments label that this item adds carries `(non-blocking)`. Labeling serves human scannability,
   not gating.
 - **Leave comments as free-form prose, without Conventional Comments labels.** Considered as the lower-effort option.
@@ -210,13 +210,13 @@ workflow permission, trigger, or gate semantics from BE-0203 change.
   The reinforcement is visible, and it is a second one. The addition costs little, because the format is a citable,
   pre-existing standard. It is not a bespoke vocabulary that this item would need to invent and
   document from scratch.
-- **Fold this into BE-0203 instead of a new item.** Considered. Every prior change to
+- **Fold this into [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) instead of a new item.** Considered. Every prior change to
   `.github/claude-review-prompt.md` (workflow hardening, mechanism fixes, wording corrections) landed
   as a `(BE-0203)`-tagged commit against the own `Progress` log of that item, even after its `Status`
   became `Implemented`. This item is scoped differently. It is a substantial, externally researched
-  policy rewrite of the review lenses themselves, not an operational fix to the workflow that BE-0203
+  policy rewrite of the review lenses themselves, not an operational fix to the workflow that [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)
   shipped. It is therefore proposed as its own item, cross-linked via `Related` rather than folded
-  into the log of BE-0203.
+  into the log of [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md).
 
 ## Progress
 

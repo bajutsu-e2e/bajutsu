@@ -109,7 +109,7 @@ APNs counts encoded bytes.
 The limit also keeps the broadcast's `adb shell` argument well inside the shell's length limit.
 
 A `${vars.*}` or `${secrets.*}` token can grow the payload after load. The runner re-validates a
-substituted step. Here `_interp_step` follows the `eval` precedent (BE-0472). It lives in
+substituted step. Here `_interp_step` follows the `eval` precedent ([BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md)). It lives in
 `bajutsu/common/orchestrator/substitution.py`. That code hands `Step.model_validate` the authored
 `eval`, not the substituted one. A `ValidationError` would carry `input_value=` with the substituted
 text, which may be secret.
@@ -244,7 +244,7 @@ This section covers `bajutsu/common/backend_cli/adb/`.
   `adb.Env(serial, run=…)` sites in `bajutsu/` and `tests/` changes. None of them can reach a real
   device by leaving `push_run` out. A unit test fakes `subprocess.run` under the bounded runner to
   cover the timeout error.
-- The clipboard (BE-0233) and location (BE-0481) broadcasts stay on the unbounded `real_run`. Their
+- The clipboard ([BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md)) and location ([BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md)) broadcasts stay on the unbounded `real_run`. Their
   errors keep the `device_error()` shape. Push alone needs the bound, because its receiver calls the app's
   handler. A handler runs arbitrary app code and can block. The other two receivers run library code
   that answers at once. One bounded runner for all three would give one error shape. It would also
@@ -299,7 +299,7 @@ The conversion does not live in `_do_push`. The orchestrator is backend-agnostic
 (`orchestrator/types/device_control.py`). It imports neither `backend_cli` nor `devices.errors`.
 A catch of the base `DeviceError` there would change iOS.
 Every `simctl` push error would fail its step, including `simctl.DeviceTimeout`.
-BE-0363 lets that one propagate. So `_do_push` gains no catch, and iOS keeps its behavior.
+[BE-0363](../BE-0363-simctl-subprocess-timeout/BE-0363-simctl-subprocess-timeout.md) lets that one propagate. So `_do_push` gains no catch, and iOS keeps its behavior.
 The size check in `_do_push` keeps raising `base.SelectorError` for every backend.
 
 `AdbDriver.CAPABILITIES` in `bajutsu/common/drivers/adb/adb_driver.py` gains `deviceControl.push`.
@@ -321,7 +321,7 @@ shows it in an element with the id `perm.push.received`. The Views twin names it
 because an Android resource id allows no dot. The `perm.` prefix places it in the Permissions
 namespace, beside `perm.location.reading`.
 
-Each twin places that element on the Permissions tab, the screen BE-0481 used for
+Each twin places that element on the Permissions tab, the screen [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) used for
 `perm.location.reading`. No visual baseline or golden covers that tab. `visual_android.yaml`
 compares `stable.png`, and `golden.yaml` checks `goldens_android/lists.json`. Both cover the Stable
 tab, so the element stays off it. The element exists before any push, with an empty value. The
@@ -353,14 +353,14 @@ scenario waits on that value to change. The id is the contract.
     is the run command and stays.
   - `demos/showcase/android/Makefile` (line 86, "half lives in push.yaml") limits the push half to iOS.
   - `.github/workflows/ios-e2e.yml` (lines 621-624) counts the `actuation` job's scenarios.
-    The comment says "push.yaml holds two since BE-0416". `push.yaml` no longer holds two.
+    The comment says "push.yaml holds two since [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)". `push.yaml` no longer holds two.
     The total stays at twenty-three scenario runs, because the banner scenario moves between files.
     The file count goes from eleven to twelve.
     "eleven files" becomes "twelve files", and the "push.yaml holds two" clause goes.
   - `.github/workflows/ios-e2e.yml` (lines 680-681, `push.yaml (BE-0281)`) limits `push.yaml` to iOS.
     Unit 5 rewords this bullet.
     It adds a `push_banner.yaml (BE-0416)` bullet to the per-file comment list (lines 670-700).
-  - `.github/workflows/ios-e2e.yml` (lines 612-614) lists the scenarios that trigger the BE-0322
+  - `.github/workflows/ios-e2e.yml` (lines 612-614) lists the scenarios that trigger the [BE-0322](../BE-0322-e2e-scenario-scoped-filter/BE-0322-e2e-scenario-scoped-filter.md)
     `actuation` job. The list gains `push_banner`.
   - `demos/showcase/ios/scenarios-noax/push.yaml` (lines 1-4) and
     `demos/showcase/ios/scenarios-noax/device.yaml` (line 5) say `push` has no Android counterpart.
@@ -368,12 +368,12 @@ scenario waits on that value to change. The id is the contract.
     It says `push.yaml`'s "first scenario" would raise a banner with the delegate on for every mode.
     That scenario is the basic one. After the split, `push.yaml` holds one scenario.
     The comment now says `push.yaml`'s scenario.
-  - `demos/showcase/scenarios/push.yaml` (line 24) has a BE-0416 comment.
+  - `demos/showcase/scenarios/push.yaml` (line 24) has a [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md) comment.
     It moves with the banner scenario.
     It says the first scenario above never raises a banner.
     No scenario sits above it in the new file.
     The comment names the scenario in `push.yaml` instead.
-  - `tests/test_android_device_control.py` (lines 406-407) has a BE-0416 comment.
+  - `tests/test_android_device_control.py` (lines 406-407) has a [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md) comment.
     It says `push.yaml` carries a second scenario. After the split the file holds one.
     The sentence goes, and the test keeps its lookup by name.
 
@@ -398,7 +398,7 @@ records all three results in this item's Progress log.
 
 Each documentation change lands in the unit whose code makes the old text false. Between two PRs, a
 page would otherwise contradict the code it describes. The same-change rule in `CLAUDE.md`
-(BE-0113) exists to prevent that.
+([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)) exists to prevent that.
 
 Unit 2 adds the payload rules, so it updates the pages that state the payload's shape:
 
@@ -430,7 +430,7 @@ Unit 3 makes `push` work on Android. Every page that says otherwise changes in t
     `simctl push` on iOS and the in-app BajutsuAndroid receiver on Android.
   - The `### setLocation / push (device control)` section gains the Android mapping. It also gains
     the permission rule. On iOS both steps drive the Simulator through `simctl`. On Android,
-    `setLocation` uses the emulator console or the in-app receiver (BE-0481). `push` uses the
+    `setLocation` uses the emulator console or the in-app receiver ([BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md)). `push` uses the
     BajutsuAndroid push receiver.
 - `docs/codegen.md` (line 712) and `docs/ja/codegen.md` (line 693) claim `push` has no adb route.
   They now say it works under `run`. Generated UI Automator code leaves it to `bajutsu run`.

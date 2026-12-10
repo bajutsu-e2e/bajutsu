@@ -157,7 +157,7 @@ serveは、workerを介さずにその一覧を読めます。`bind_artifact`が
 
 探索を安全にする閉じ込めは、変わりません。クライアントの文字列はbasenameへ縮められ、信頼できる一覧に
 対して`valid_scenario_ref`で検査されます。クライアントの決めた値がパスになることはありません
-（BE-0051）。
+（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）。
 
 ここから、2つの帰結が続きます。どちらも細部ではなく設計です。
 
@@ -208,7 +208,7 @@ dispatchゲートは、名指されたレッグごとに、この3状態の結�
 
 #### アクティブなバインディングからの独立
 
-この参照は、`Job.bundle`とは独立した新しい`Job`のフィールドとして運ばれます。`Job.bundle`は、BE-0413
+この参照は、`Job.bundle`とは独立した新しい`Job`のフィールドとして運ばれます。`Job.bundle`は、[BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery-ja.md)
 が作った「`Upload`バインディングが解決するツリー」のままであり続けます。`state.binding_for`、
 `bind_upload_config`、`remember_org_config_source`のいずれも変わりません。
 
@@ -265,8 +265,8 @@ OAuthのデプロイでCIのジョブに固有の身元を与えることは、�
 
 #### 署名と取得
 
-リース時に、`worker_lease`は、名指された上書きごとにpresigned GETへ署名します。`bundle_urls`（BE-0413）
-や`baseline_urls`（BE-0160）にすでに行っているのと、同じ方法です。リースは、署名したurlを`binary_url`と
+リース時に、`worker_lease`は、名指された上書きごとにpresigned GETへ署名します。`bundle_urls`（[BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery-ja.md)）
+や`baseline_urls`（[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md)）にすでに行っているのと、同じ方法です。リースは、署名したurlを`binary_url`と
 `scenarios_url`という2つのキーで、追加で返します。
 
 ジョブが運ぶ各sha256は、ストレージキーへ変換する前に、完全な16進ダイジェストとして再検証されます。
@@ -545,7 +545,7 @@ runのマニフェストには、上書きした各sha256を、BE-0073がすで�
   リースは `binary_url` / `scenarios_url` に署名します。worker は上書きごとにキー付けしたツリーを作り、
   `place_overrides` で上書きを配置します。上の本文からは、現在のコードに合わせて次の3点を変えました。
   - `job_spec` はこれまで `provenance` を運んでおらず、worker で走った job のマニフェストには何も
-    記録されていませんでした。spec で運ぶようにしたので、bundle の job（BE-0073）の欠落も解消します。
+    記録されていませんでした。spec で運ぶようにしたので、bundle の job（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)）の欠落も解消します。
   - シナリオの探索では、アーティファクトを `_fetch_artifact`（ローカルキャッシュ、次にオブジェクト
     ストア）で読みます。アップロードを受けたのと別のレプリカには、ローカルのコピーがないためです。
   - worker のツリーのキーには target も含めます。バイナリはその target の `appPath` だけに置くので、

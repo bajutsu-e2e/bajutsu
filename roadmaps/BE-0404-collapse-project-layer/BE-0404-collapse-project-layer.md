@@ -180,7 +180,7 @@ provides.
 
 This is the mechanism
 [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md) proposes for per-org
-configuration memory, arrived at from the opposite direction. BE-0393 reaches for the `projects`
+configuration memory, arrived at from the opposite direction. [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md) reaches for the `projects`
 table because that table is the durable per-org store that exists. Under this item, the requirement
 collapses to a single column, and the named-project layer around it is what goes away.
 
@@ -307,10 +307,10 @@ one.
   Rejected: the foreign key is what forces a label to name a registered project, and the value of a
   free-text label is that it needs no registration. Keeping the table to hold rows that exist only to
   satisfy the foreign key preserves the maintenance cost and discards the benefit.
-- **Fold this into BE-0393.** BE-0393's per-org configuration memory is unit 1 of this item. The two
-  overlap on exactly one unit, and the rest of this item is outside BE-0393's scope: the label, the
+- **Fold this into [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md).** [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md)'s per-org configuration memory is unit 1 of this item. The two
+  overlap on exactly one unit, and the rest of this item is outside [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md)'s scope: the label, the
   target stamp, the reading surfaces, and the removal. How the two are filed is a decision for
-  BE-0393's author. The technical ordering holds either way, since the org column must exist before
+  [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md)'s author. The technical ordering holds either way, since the org column must exist before
   the project table is dropped.
 
 ## Progress

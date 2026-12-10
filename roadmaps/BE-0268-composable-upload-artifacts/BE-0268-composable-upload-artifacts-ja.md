@@ -32,7 +32,7 @@
 
 この 2 つの利点は、組織上の 3 つ目の利点も可能にします。3 つのアップロードは、誰が何を持つかにきれいに対応します。CI ジョブはビルドしたばかりのバイナリを push し、テスト作成者は自分のブランチからシナリオツリーを push し、運用者は config を固定します。アップロードを分離すると、各担当がそれぞれのタイミングで、それぞれの資格情報を通じて、一枚岩の再 zip を協調させずに push できます。
 
-[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の「検討した代替案」は、「config の YAML だけをアップロードしツリーは上げない」案を正しく却下しています。`scenarios` と `appPath` は相対パスであり、ツリーもバイナリも伴わない config は実行できないからです。本提案はこの却下を蒸し返さず、解決します。3 つの部分は run 時にはすべて存在します。別々に到着して別々に格納され、run の前に 1 つのツリーへ合成し戻されるだけです。BE-0073 が守る相対パスの不変条件は、合成のステップが保ちます（「詳細設計」を参照）。
+[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の「検討した代替案」は、「config の YAML だけをアップロードしツリーは上げない」案を正しく却下しています。`scenarios` と `appPath` は相対パスであり、ツリーもバイナリも伴わない config は実行できないからです。本提案はこの却下を蒸し返さず、解決します。3 つの部分は run 時にはすべて存在します。別々に到着して別々に格納され、run の前に 1 つのツリーへ合成し戻されるだけです。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) が守る相対パスの不変条件は、合成のステップが保ちます（「詳細設計」を参照）。
 
 本提案は prime directive の内側にとどまります。
 
@@ -50,29 +50,29 @@
 
 - **`config`**：単一の `bajutsu.config.yaml`（そのバイト列。小さい）。
 - **`scenarios`**：シナリオのサブツリー。YAML ツリー（`scenarios/…`、config が参照する場合は `baselines/` や `setup/` も）を `.zip` として運びます（テキストで小さい）。
-- **`binary`**：ビルド済みアプリ成果物（`.app.zip` または `.ipa`。大きい）。BE-0073 のバンドルが運んでいたものそのもので、今回は単体で格納します。
+- **`binary`**：ビルド済みアプリ成果物（`.app.zip` または `.ipa`。大きい）。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) のバンドルが運んでいたものそのもので、今回は単体で格納します。
 
-content-addressing により、「変わったものだけをアップロードする」ことと「変わっていないバイナリでは no-op」であることが、追加の仕組みなしに得られます。ストアはすでにキーで重複排除しています。`ObjectStore.exists(key)` で、クライアント（や UI）は sha が格納済みかどうかを確かめ、格納済みならアップロードを省けます。BE-0243 と worker アップロード経路（`bajutsu/serve/operations/worker_uploads.py`、`presign.py`）も、同じ `exists` / `put_bytes` / `presigned_put_url` の seam にすでに頼っています。
+content-addressing により、「変わったものだけをアップロードする」ことと「変わっていないバイナリでは no-op」であることが、追加の仕組みなしに得られます。ストアはすでにキーで重複排除しています。`ObjectStore.exists(key)` で、クライアント（や UI）は sha が格納済みかどうかを確かめ、格納済みならアップロードを省けます。[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) と worker アップロード経路（`bajutsu/serve/operations/worker_uploads.py`、`presign.py`）も、同じ `exists` / `put_bytes` / `presigned_put_url` の seam にすでに頼っています。
 
 ### 2. 3 つの成果物を 1 つのツリーへ合成する
 
 [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) と [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) は、どちらも同じ不変条件を守っており、本項目もそれを保ちます。ランナーには **単一の自己完結したツリー** が必要で、config の相対パス `scenarios`、`appPath`、`baselines`、`setup` はそのツリーに対して解決されます（`bajutsu/serve/operations/upload.py` の `_validate_bundle_config` と `Effective.rebased`）。
 
-そこで **合成** は、成果物 sha の三つ組 `(config_sha, scenarios_sha, binary_sha)` とします。新しい `materialize_composition` ステップが、この三つ組を fresh で serve 所有の confined なディレクトリへ組み立てます。BE-0073 の `materialize_bundle` の兄弟にあたり、次の 3 段階で進みます。
+そこで **合成** は、成果物 sha の三つ組 `(config_sha, scenarios_sha, binary_sha)` とします。新しい `materialize_composition` ステップが、この三つ組を fresh で serve 所有の confined なディレクトリへ組み立てます。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の `materialize_bundle` の兄弟にあたり、次の 3 段階で進みます。
 
 1. `config` 成果物のバイト列を、ツリーのルートに `bajutsu.config.yaml` として書き出します。config がレイアウトの唯一の真実です。config 自身の相対的な `scenarios` と `appPath` が、他の 2 成果物の置き場所を名指しします。
-2. `scenarios` の zip を、config の `scenarios` パスが解決されるように展開します（例：`./scenarios`）。展開には、BE-0073 が課すのと同じ zip-slip と zip-bomb の上限を課します。
+2. `scenarios` の zip を、config の `scenarios` パスが解決されるように展開します（例：`./scenarios`）。展開には、[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) が課すのと同じ zip-slip と zip-bomb の上限を課します。
 3. `binary` 成果物を config の `appPath` に置きます（`.app.zip` からの `.app` ディレクトリ、または `.ipa` をそのまま）。`appPath` は、「バイナリはどこか」にすでに答えている唯一のフィールドです。
 
-そのうえで、組み立てたルートに対して BE-0073 の既存の `_validate_bundle_config` を走らせます。各ターゲットのパスフィールドは、ツリー内に confined でなければなりません。本設計はここに整合性チェックを 1 つ加えます。config の `appPath` と `scenarios` が、**供給された成果物によって実際に埋まっている** ことです。config が名指す `appPath` をどのバイナリ成果物も埋めない場合、あるいは `scenarios` をどのシナリオ成果物も埋めない場合、その三つ組は bind 時に具体的なエラーで拒否します。半分だけ材料化されたツリーに対して run を始めることはありません（directive 2）。
+そのうえで、組み立てたルートに対して [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の既存の `_validate_bundle_config` を走らせます。各ターゲットのパスフィールドは、ツリー内に confined でなければなりません。本設計はここに整合性チェックを 1 つ加えます。config の `appPath` と `scenarios` が、**供給された成果物によって実際に埋まっている** ことです。config が名指す `appPath` をどのバイナリ成果物も埋めない場合、あるいは `scenarios` をどのシナリオ成果物も埋めない場合、その三つ組は bind 時に具体的なエラーで拒否します。半分だけ材料化されたツリーに対して run を始めることはありません（directive 2）。
 
-組み立てより下流は変わりません。`resolve()`、ランナー、ドライバ、アサーション評価器、レポートは、すべて従来のままです。合成された run は、BE-0073 のバンドルやローカルの `--config` run とバイト単位で同じ経路を通ります。
+組み立てより下流は変わりません。`resolve()`、ランナー、ドライバ、アサーション評価器、レポートは、すべて従来のままです。合成された run は、[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) のバンドルやローカルの `--config` run とバイト単位で同じ経路を通ります。
 
-**来歴（provenance）。** run の `manifest.json` には、3 つの sha の三つ組と、各成果物の表示用ファイル名を記録します。BE-0073 の単一 zip sha の来歴を拡張するものです。「この run は何を実行したか」に、3 つの部分それぞれのバイト列まで答えられるようになります。合体 zip が与えた保証より強く、組み合わせマトリクスを監査するときの起点になります。
+**来歴（provenance）。** run の `manifest.json` には、3 つの sha の三つ組と、各成果物の表示用ファイル名を記録します。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の単一 zip sha の来歴を拡張するものです。「この run は何を実行したか」に、3 つの部分それぞれのバイト列まで答えられるようになります。合体 zip が与えた保証より強く、組み合わせマトリクスを監査するときの起点になります。
 
 ### 3. 種別ごとの追加的なアップロード API と、糖衣として残す合体 zip
 
-認証付きの 3 つのアップロード経路が、生のボディをメモリ上限付きで一時ファイルへストリームし（BE-0073 のパターン）、格納した **sha256** を返します。
+認証付きの 3 つのアップロード経路が、生のボディをメモリ上限付きで一時ファイルへストリームし（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) のパターン）、格納した **sha256** を返します。
 
 - `POST /api/artifacts/config`：ボディは YAML のバイト列です。
 - `POST /api/artifacts/scenarios`：ボディはシナリオツリーの zip です。
@@ -84,7 +84,7 @@ content-addressing により、「変わったものだけをアップロード�
 
 既存の合体 `POST /api/upload` は **残し**、糖衣として読み替えます。サーバ側で zip を同じ 3 つの content-addressed な成果物へ分解し、合成を組みます。1 回のドロップのフローはそのまま動き、合体でも分割でも、すべてのアップロードが 1 つの内部表現に着地します。
 
-### 4. BE-0225 の `upload` ソースレコードを広げるプロジェクトの束ね方
+### 4. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の `upload` ソースレコードを広げるプロジェクトの束ね方
 
 [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) は、プロジェクトを判別可能な config-source レコード（`kind` とロケータ）に束ねます。`upload` 種別は今日、単一のバンドル sha を指しています。`activate_uploaded_project` が、その 1 本の zip を fetch して展開します（`bajutsu/serve/operations/upload.py`）。
 
@@ -108,13 +108,13 @@ run は引き続き同じジョブ機構（`bajutsu/serve/jobs.py`）を流れ�
 
 ### バックエンドのスコープ
 
-主役は **iOS** です。`binary` 成果物は `.app.zip` または `.ipa` で、run が config の `appPath` に置き、Simulator にインストールします。BE-0073 とちょうど同じです。
+主役は **iOS** です。`binary` 成果物は `.app.zip` または `.ipa` で、run が config の `appPath` に置き、Simulator にインストールします。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) とちょうど同じです。
 
-web（Playwright）バックエンドには、アプリバイナリがありません。その対応物は、[BE-0059](../BE-0059-launch-target-server/BE-0059-launch-target-server-ja.md) 経由で配信する、束ねた静的サイトです。BE-0073 がすでに先送りした後続と同じものです。3 成果物への分割は、形としてバックエンド中立です。「部分に分けて届ける config ツリー」であることに変わりはないからです。したがって、仕組みは iOS を決め打ちしません。web の変種（`binary` の代わりに `site` 成果物）は、後のスライスです。
+web（Playwright）バックエンドには、アプリバイナリがありません。その対応物は、[BE-0059](../BE-0059-launch-target-server/BE-0059-launch-target-server-ja.md) 経由で配信する、束ねた静的サイトです。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) がすでに先送りした後続と同じものです。3 成果物への分割は、形としてバックエンド中立です。「部分に分けて届ける config ツリー」であることに変わりはないからです。したがって、仕組みは iOS を決め打ちしません。web の変種（`binary` の代わりに `site` 成果物）は、後のスライスです。
 
 ### スコープ外
 
-- **ソースからのアプリのビルド。** BE-0073 と [DESIGN §1](../../docs/concepts.md) のとおり、Bajutsu はビルド済み成果物を受け取ります。`binary` 成果物はビルドの成果物を運ぶだけで、ビルドはしません。
+- **ソースからのアプリのビルド。** [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) と [DESIGN §1](../../docs/concepts.md) のとおり、Bajutsu はビルド済み成果物を受け取ります。`binary` 成果物はビルドの成果物を運ぶだけで、ビルドはしません。
 - **成果物のバージョン管理ライブラリや保持ポリシー。** content-addressed な格納は、重複排除と再利用を可能にします。名前つき成果物バージョンのカタログ化とその保持は、Git ソース（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）と [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の領分です。本項目は成果物を格納して三つ組を合成するだけで、閲覧できるバージョンレジストリは足しません。
 - **マルチテナントの実行分離。** テナントごとの Simulator や egress 制御は、引き続き [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) と [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の領分です。
 
@@ -122,9 +122,9 @@ web（Playwright）バックエンドには、アプリバイナリがありま�
 
 - **単一の合体 zip を維持する（現状、[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)）。** 唯一の選択肢としては却下します。変更頻度がまったく異なる 3 成果物を 1 回のアップロードへ結合し、1 行のシナリオ編集に大きなバイナリの再送を強い、バイナリとシナリオの組み合わせマトリクスのマスごとに個別のフルアップロードを要求します。合体 zip は、3 成果物へ分解する糖衣として残しますが、唯一の形ではなくなります。
 - **バンドル zip のクライアント側差分やパッチ。** 前回のバンドルに対する差分をアップロードする案です。却下します。理由は 3 つあります。バイナリの差分は壊れやすく、形式に依存します。差分は、独立したライフサイクルを持つ 3 つではなく、依然 1 つの不透明な成果物をモデル化します。差分は 1 つのベースに対する相対なので、三つ組の自由な選択に至るきれいな道がありません。content-addressed な成果物まるごとのほうが単純で、重複排除も追加の仕組みなしで効きます。
-- **config だけをアップロードし、ツリーは上げない**（BE-0073 の元の却下）。蒸し返しません。本設計は、3 つの部分を run 時にすべて存在させて合成します。BE-0073 の相対パスの異論は、退けるのではなく満たします。
-- **レイアウトを記述する独自のマルチパート manifest 形式。** BE-0073 が独自形式を却下したのと同じ理由で却下します。config がそのままレイアウトの記述です。`scenarios` と `appPath` が、すでに各成果物の配置先を言っています。config を合成の権威とし、[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) のオブジェクトストアの上で再利用すれば、新しい形式は要りません。
-- **BE-0073 か BE-0243 に畳み込む。** 却下します。BE-0073 は合体バンドルの取得で、BE-0243 はそのバンドルの durable な格納です。どちらも実装済みで安定しています。分解と run 時合成は、独自の API、プロジェクトレコードの形、UI を持つ別個の機能です。閉じた項目の後追い編集にはせず、`関連` として両項目とつなぎます。
+- **config だけをアップロードし、ツリーは上げない**（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の元の却下）。蒸し返しません。本設計は、3 つの部分を run 時にすべて存在させて合成します。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の相対パスの異論は、退けるのではなく満たします。
+- **レイアウトを記述する独自のマルチパート manifest 形式。** [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) が独自形式を却下したのと同じ理由で却下します。config がそのままレイアウトの記述です。`scenarios` と `appPath` が、すでに各成果物の配置先を言っています。config を合成の権威とし、[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) のオブジェクトストアの上で再利用すれば、新しい形式は要りません。
+- **[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) か [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) に畳み込む。** 却下します。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) は合体バンドルの取得で、[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) はそのバンドルの durable な格納です。どちらも実装済みで安定しています。分解と run 時合成は、独自の API、プロジェクトレコードの形、UI を持つ別個の機能です。閉じた項目の後追い編集にはせず、`関連` として両項目とつなぎます。
 
 ## 進捗
 
@@ -132,10 +132,10 @@ web（Playwright）バックエンドには、アプリバイナリがありま�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [x] 1 — 成果物ごとのモデル：BE-0243 のオブジェクトストア上の 3 つの content-addressed な種別（`config` / `scenarios` / `binary`）、種別ごとの prefix、`exists` ベースの重複排除チェック。
-- [x] 2 — 合成：config をレイアウトの権威として三つ組を confined なツリーへ組み立てる `materialize_composition`。BE-0073 の zip-slip/zip-bomb の上限と `validate_bundle_config` を再利用し、整合性チェック（`appPath`/`scenarios` が供給された成果物で埋まること）を加える。`manifest.json` の三つ組 sha の来歴。
+- [x] 1 — 成果物ごとのモデル：[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md) のオブジェクトストア上の 3 つの content-addressed な種別（`config` / `scenarios` / `binary`）、種別ごとの prefix、`exists` ベースの重複排除チェック。
+- [x] 2 — 合成：config をレイアウトの権威として三つ組を confined なツリーへ組み立てる `materialize_composition`。[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の zip-slip/zip-bomb の上限と `validate_bundle_config` を再利用し、整合性チェック（`appPath`/`scenarios` が供給された成果物で埋まること）を加える。`manifest.json` の三つ組 sha の来歴。
 - [x] 3（一部）— アップロード API：sha を返す `POST /api/artifacts/{config,scenarios,binary}` と、重複排除のための `GET /api/artifacts/exists` を実装しました。合体 `POST /api/upload` を 3 分解の糖衣として読み替える部分は今回のPRに**含みません**。すでにリリース済みでテストも充実したコードへの純粋な内部表現の変更であり、新しい利用者向けの機能を追加しないため、後続のPRへ切り出しています。
-- [x] 4 — プロジェクトの束ね方：BE-0225 の `upload` ソースレコードを単一 sha から三つ組（`{"artifacts": {"config", "scenarios", "binary"}}`。従来の単一 `sha256` 形式とは判別可能）へ広げ、従来のレコードもそのまま解決できるようにしました。一脚ごとの取得・キャッシュに対応しています。
+- [x] 4 — プロジェクトの束ね方：[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の `upload` ソースレコードを単一 sha から三つ組（`{"artifacts": {"config", "scenarios", "binary"}}`。従来の単一 `sha256` 形式とは判別可能）へ広げ、従来のレコードもそのまま解決できるようにしました。一脚ごとの取得・キャッシュに対応しています。
 - [x] 5 — UI：再利用・省略の表示とクライアント側の content-addressed 重複排除省略つきの 3 ドロップゾーン（config / scenarios / binary。ブラウザでハッシュ→`GET /api/artifacts/exists`→未在庫のときだけアップロード）と、格納済みの三つ組をアクティブな config へ組み立てる新しい `POST /api/compose`（`bind_composition`）に支えられた **Compose & load** 合成ピッカー。組み合わせマトリクスを数クリックで、変わっていない部品の再アップロードなしに実現します。
 
 ### ログ

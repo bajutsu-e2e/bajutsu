@@ -1,8 +1,8 @@
 # Android visual baselines (committed)
 
 This folder holds the baseline PNGs for the Android visual regression checks:
-`stable.png` for the Stable catalog (`../visual_android.yaml`, BE-0208 unit 4) and `status_bar.png`
-for the status-bar strip the System UI demo mode freezes (`../status_bar_android.yaml`, BE-0478).
+`stable.png` for the Stable catalog (`../visual_android.yaml`, [BE-0208](../../../../../roadmaps/BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) unit 4) and `status_bar.png`
+for the status-bar strip the System UI demo mode freezes (`../status_bar_android.yaml`, [BE-0478](../../../../../roadmaps/BE-0478-android-device-control-parity/BE-0478-android-device-control-parity.md)).
 
 The iOS VRT demo (`../../visual.yaml`) keeps baselines that are device-specific and **gitignored**
 (regenerated locally). These Android baselines are instead **committed**, and the `e2e-visual`

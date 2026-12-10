@@ -17,7 +17,7 @@
 
 This item builds the signed iOS device artifacts that the AWS Device Farm batch route needs. It closes the one gap that [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) left open.
 
-BE-0238 made the XCUITest backend drive a real device. It also taught the Device Farm submitter to emit an iOS submission. It stopped short of producing the build that the submission uploads. An unsigned Simulator `.app` cannot install on a physical device, so the batch route had neither an app `.ipa` nor a test runner `.xctestrun` to send.
+[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) made the XCUITest backend drive a real device. It also taught the Device Farm submitter to emit an iOS submission. It stopped short of producing the build that the submission uploads. An unsigned Simulator `.app` cannot install on a physical device, so the batch route had neither an app `.ipa` nor a test runner `.xctestrun` to send.
 
 The contribution is the build tooling that produces both artifacts:
 

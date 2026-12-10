@@ -139,11 +139,11 @@ L59-60 のコメント中にある
 `<!-- BE-METADATA -->` フェンス対を例示コードブロックに含んでおり、そこに
 `| Status | **Proposal** |` という行があります。「フェンスの内側かどうか」だけで絞ると、この
 2つ目のフェンス対も一致してしまいます。「ファイル先頭の最初のフェンス対」に絞ることで、これを
-除外できます。BE-0074 の例示行は、当時のテンプレートをそのまま示すものであり、書き換えの対象に
+除外できます。[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) の例示行は、当時のテンプレートをそのまま示すものであり、書き換えの対象に
 しません。これは
 `roadmap-proposal-approvals.yml:86-87`
 の `sed` が読み取る範囲とは異なります。あちらはファイル中のすべてのフェンス対を対象にしますが、
-CI ゲートが見るのは1項目につき2ファイルの差分だけなので、それで安全です。BE-0074 も対象に含む
+CI ゲートが見るのは1項目につき2ファイルの差分だけなので、それで安全です。[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) も対象に含む
 リポジトリ全体の移行では、同じ範囲では安全ではありません。日本語版のメタデータブロックには、
 項目自身のファイルへのリンクを持つ
 `| 提案 | ... |` という別の行もあります。`状態` の値としての「提案」と、フィールド名としての「提案」が同じ文字列に
@@ -191,13 +191,13 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
 本項目のスコープを丸ごと使ってしまいます。本項目は、同じ種類の改称で
 [BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status-ja.md) がすでに
 引いた線をそのまま踏襲します。過去の記録は、当時を正確に伝える記録としてそのまま残します
-（上の BE-0074 のテンプレート例示行と同じ扱いです）。改称するのは、出荷済みの項目の本文が
+（上の [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) のテンプレート例示行と同じ扱いです）。改称するのは、出荷済みの項目の本文が
 **いまも動いている仕組み**を現在形で説明しており、本項目のマージ直後から内容が古くなって
 しまう場合だけです。この基準に当てはまるのは2件です。
 [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)
 （トラッキング Issue のライフサイクル。「オープンな項目……`状態` が `Proposal`……」）と、
 [BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill-ja.md)
-（`roadmap-filter` スキル自身が挙げる有効な `状態` の値）です。同じ理由で BE-0366 が改称した
+（`roadmap-filter` スキル自身が挙げる有効な `状態` の値）です。同じ理由で [BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status-ja.md) が改称した
 のと同じ2件です。どちらも（英語・日本語とも）本 PR の同じ変更のなかで `Proposal` を `Approved`
 に改称します。
 
@@ -231,7 +231,7 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
 （コードのマージ後も未完了の状態に残る項目）です。これらの言及は `承認済み` に改めました。
 本項目の最後の `進捗` チェック項目にあるリポジトリ全体のグレップは、次の4種類の
 `Proposal` を見つけても、それは指摘ではありません。メタデータのフィールド名、`class Proposal`
-エージェントデータクラスとそのドキュメント言及、BE-0074 のテンプレート例示行、そして他のすべての
+エージェントデータクラスとそのドキュメント言及、[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) のテンプレート例示行、そして他のすべての
 出荷済み項目にあるこの種の過去の記録です。
 
 ### APM スキルソース
@@ -321,10 +321,10 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
 - [x] `roadmap-proposal-approvals.yml` と `roadmap-tracking-issues.yml` のリテラル比較部分と
       コメントを改称し、ジョブ名と免除ラベルは変更しない。
 - [x] 既存のロードマップ項目すべての `<!-- BE-METADATA -->` 内 `状態` 行を `承認済み` に移行する
-      （BE-0074 本文中の例示行は対象外）。
+      （[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) 本文中の例示行は対象外）。
 - [x] *詳細設計* に挙げたドキュメントページを更新する（`docs/roadmap-workflow.md` の図の再生成を
-      含む）。加えて、いまも動いている仕組みを説明している BE-0109 と BE-0162 自身の本文
-      （英語・日本語とも）のリテラルを改称する。BE-0069 と BE-0216 の `make new-roadmap-item` /
+      含む）。加えて、いまも動いている仕組みを説明している [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) と [BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill-ja.md) 自身の本文
+      （英語・日本語とも）のリテラルを改称する。[BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md) と [BE-0216](../BE-0216-propose-and-build-parallel-skill/BE-0216-propose-and-build-parallel-skill-ja.md) の `make new-roadmap-item` /
       `Status:` のコマンド例も改称する。放置すると、単に古くなるだけでなく実際に壊れた例に
       なってしまうためです。
 - [x] 6件の APM スキルソースを改称し、`make skills` を実行する。
@@ -337,13 +337,13 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
   landing しました。`make roadmap-status STATUS="Proposal"`
   は「unknown status」で失敗するようになり、`make roadmap-status STATUS="Approved"` は移行済みの
   18項目を返します（本項目自身は `実装済み` なので含みません）。2ラウンドのコールドセルフ
-  レビュー（BE-0347）により、計画になかった2点の修正が加わり、本項目の本文にも反映しています。
+  レビュー（[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md)）により、計画になかった2点の修正が加わり、本項目の本文にも反映しています。
   1点目は、審査のゲートに関する記述を `single-approver proposal` の免除ラベルを考慮したものに
   直し、すべてのマージが2人承認を経たとは限らない点を正確にしました。2点目は、新規に
   スキャフォールドした項目が持つ `Approved` という既定値について、レビュー前には見えないという
   誤った主張ではなく、無害であるという説明に改めました（`roadmap-filter` はローカルの `BE-0443`
   プレースホルダーを番号付きの項目と同じに読みます。「動機」と、却下したレビュー前専用値の
-  代替案を参照）。レビューではさらに、BE-0109、BE-0162、BE-0069、BE-0216 が、この改称によって
+  代替案を参照）。レビューではさらに、[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)、[BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill-ja.md)、[BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)、[BE-0216](../BE-0216-propose-and-build-parallel-skill/BE-0216-propose-and-build-parallel-skill-ja.md) が、この改称によって
   古くなる、あるいは実際に壊れてしまうリテラルを本文に持つことも指摘されたため、BE-0366の前例と
   「実際に壊れる例」という基準に沿って、この4件も同じ PR で改称しました。他のすでに `実装済み`
   の項目にある `Proposal` への言及は、当時を正確に伝える記録としてそのまま残しています。
@@ -351,8 +351,8 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
   レビュー）では、ワークフローの移行漏れ（改称前の `main` から分岐したままの提案 PR のために、
   2人承認ゲートが旧リテラルも受理する必要があった点）と、いくつかの言い回しの誤りをさらに
   見つけ、このログに反映しています。
-- [#2079](https://github.com/bajutsu-e2e/bajutsu/pull/2079) で、現在も有効なライフサイクルの規則を述べている BE-0100、BE-0139、BE-0156、
-  BE-0222 の状態の表記を改称し、*詳細設計* で過去の記録として残す項目の列挙もそれに合わせて
+- [#2079](https://github.com/bajutsu-e2e/bajutsu/pull/2079) で、現在も有効なライフサイクルの規則を述べている [BE-0100](../BE-0100-roadmap-progress-tracking-template/BE-0100-roadmap-progress-tracking-template-ja.md)、[BE-0139](../BE-0139-roadmap-dashboard-issue-links/BE-0139-roadmap-dashboard-issue-links-ja.md)、[BE-0156](../BE-0156-roadmap-topic-label-sync/BE-0156-roadmap-topic-label-sync-ja.md)、
+  [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr-ja.md) の状態の表記を改称し、*詳細設計* で過去の記録として残す項目の列挙もそれに合わせて
   絞りました。
 
 ## 参考

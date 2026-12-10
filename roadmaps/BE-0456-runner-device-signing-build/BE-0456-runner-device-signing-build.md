@@ -228,7 +228,7 @@ fails with a message that points at the signing file. Only the runner path chang
 - Device registration beyond what Xcode's `-allowProvisioningUpdates` does.
 - Creating certificates or profiles, or managing the Keychain.
 - Building signed artifacts in CI, which waits on an Apple Developer account wired into CI as
-  described in BE-0288.
+  described in [BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build.md).
 - Android, the Simulator runner, and Device Farm's own re-signing of the uploaded app.
 
 ### Verification
@@ -253,7 +253,7 @@ fails with a message that points at the signing file. Only the runner path chang
 | A signing file inside the project (`bajutsu.signing.yaml`) | A per-user file inside the repository can be committed by mistake and needs `.gitignore` and secret-scanner exceptions. A global file with an explicit override avoids both. |
 | `xcodebuild PRODUCT_BUNDLE_IDENTIFIER=…` on the command line | One value overrides both targets, so the host and the test bundle collide. |
 | `${VAR}` placeholders in the committed `project.yml` | The Simulator build and the unit tests would then depend on those variables being set or defaulted, and the committed spec would encode a per-user concern. |
-| `sed` over `project.yml`, as BE-0288 does for `ExportOptions.plist` | Text substitution on a structured file breaks silently when the layout changes. Loading and overriding the parsed spec fails loudly. |
+| `sed` over `project.yml`, as [BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build.md) does for `ExportOptions.plist` | Text substitution on a structured file breaks silently when the layout changes. Loading and overriding the parsed spec fails loudly. |
 | Build implicitly when the cache is empty | A signing build can prompt for the Keychain and touch Apple's servers mid-run. A pooled run would hide that behind a slow first scenario. |
 | Ship only prebuilt device runners | A prebuilt runner carries one team's signature and cannot install under another. |
 | Source checkout only, no wheel sources | Rejected during design review: a wheel-only user could not build a device runner at all. Revisit if the shipped sources prove too large or hard to keep in step. |

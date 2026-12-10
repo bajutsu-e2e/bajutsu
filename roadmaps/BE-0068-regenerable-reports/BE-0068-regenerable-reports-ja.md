@@ -116,7 +116,7 @@ Simulator を要しないテストが、4 つの性質を固定します。
 - **`manifest.json` を格上げせず、別に `report.json` を設ける。** `manifest.json` を軽い要約のまま保てます。一方で、ほぼ重複する 2 つめの成果物が増え、両者がずれる余地も生まれます。本項目は、単一の版付きの源として `manifest.json` を再利用するほうを採ります。別ファイルは、manifest を要約のまま保つ必要がある場合の次善策です。いずれにせよ、モデルは完全に保存され、`schemaVersion` を持ちます。
 - **生の JSON とクライアント側の JS アプリを配り、ブラウザで描画する。** レポートは、ダブルクリックで開け、zip にもきれいに収まるよう、インライン資産と相対リンクを備えた自己完結の静的 HTML として作っています（[BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)、[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)）。JSON と SPA は、その可搬性を壊します。描画はサーバ側とオフラインに留め、自己完結した HTML を出し続けます。
 - **テンプレートの版が食い違ったら、自動で焼き直す。** 魅力的ですが、読み取りのたびに過去の run の成果物を黙って書き換えるのは、意外性が大きく、run を記録として扱う姿勢と相容れません。明示的な `bajutsu report` コマンドと、serve の閲覧時描画があれば、利用者の知らないうちに過去の run を変えることなく、必要を満たせます。オプトインの自動更新は、あとで再検討できます。
-- **「レポート」専用のロードマップトピックを新設する。** 見送ります。[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) と並べて「オーサリング体験」の下に置きます。BE-0060 自身が示した先例（兄弟が増えるまでは 1 つのトピックに置く）に従います。本項目と BE-0060 は、レポートサブシステムの最初の 2 つの提案です。さらに増えたら、そのとき「レポート」トピックを切り出せます。
+- **「レポート」専用のロードマップトピックを新設する。** 見送ります。[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) と並べて「オーサリング体験」の下に置きます。[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) 自身が示した先例（兄弟が増えるまでは 1 つのトピックに置く）に従います。本項目と [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) は、レポートサブシステムの最初の 2 つの提案です。さらに増えたら、そのとき「レポート」トピックを切り出せます。
 
 ## 進捗
 
@@ -128,5 +128,5 @@ Simulator を要しないテストが、4 つの性質を固定します。
 - [DESIGN §9](../../docs/concepts.md)：`manifest.json` をレポートと CI の単一の真実とすること。本提案は、それを文字どおり描画の入力にします。
 - [DESIGN §10](../../docs/concepts.md)：省いた証跡や欠けている証跡を明示すること。上の正直な境界が手本とする考え方です。
 - [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)：本項目が閲覧時描画にする、埋め込みレポート。出し続けるべき、相対リンクの自己完結したレポート。
-- [BE-0060 — run の実行レポートの zip ダウンロードとエクスポート](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)：相補的な項目。BE-0060 は run ディレクトリを梱包し、再生成はその中のレポートを新しく保ちます。版付きモデルを同梱すれば、エクスポートした zip も後から再描画できます。
+- [BE-0060 — run の実行レポートの zip ダウンロードとエクスポート](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)：相補的な項目。[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) は run ディレクトリを梱包し、再生成はその中のレポートを新しく保ちます。版付きモデルを同梱すれば、エクスポートした zip も後から再描画できます。
 - `bajutsu/report/`（`html.py`、`manifest.py`、`panels.py`、`templates/report.html.j2`）、`bajutsu/runner/pipeline.py`、`bajutsu/serve/`、[reporting.md](../../docs/reference/outputs.md)：描画器、manifest の書き出し、レポートを焼き込む run パイプライン、そして本項目が再描画を通す serve の提供面。

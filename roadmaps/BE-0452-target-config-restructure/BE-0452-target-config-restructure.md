@@ -89,12 +89,12 @@ Once this item ships, a reader can check three outcomes:
 This item starts after [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md)
 and [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) have landed. Landed
 means every unit of those items has merged except two final removals, which stay deprecated but
-accepted: unit 5 of BE-0448 removing `cloudBatchBudget` and the server-side budget machinery
-(`deviceBudget`, `max_concurrent_batch`, and `try_register(device_budget=…)`), and BE-0450 removing
+accepted: unit 5 of [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) removing `cloudBatchBudget` and the server-side budget machinery
+(`deviceBudget`, `max_concurrent_batch`, and `try_register(device_budget=…)`), and [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) removing
 `requires`. Unit 4 of this item removes them all, which ends the deprecation window of `deviceBudget`
-on the fan-out request at the switch-over, earlier than BE-0448 alone would.
+on the fan-out request at the switch-over, earlier than [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) alone would.
 
-BE-0448 and BE-0450 provide the worker capability file, `worker.yaml`, and the `environment:<name>`
+[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) and [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) provide the worker capability file, `worker.yaml`, and the `environment:<name>`
 routing that the keys leaving the target move onto (see *Where a run happens*). Starting earlier
 would leave `deviceProvider` and `cloudBatch` with no destination at the atomic schema switch-over.
 
@@ -441,7 +441,7 @@ The check is per target. In a scenario that mixes a grid target with a local tar
 looks only at the grid target's effective `runsOn`, and the local target's conditions are matched
 as usual.
 
-For a remote environment, the check runs where the job is dispatched. The worker of BE-0448 fails
+For a remote environment, the check runs where the job is dispatched. The worker of [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) fails
 such a scenario before it submits anything, so the plain `bajutsu run` on the Device Farm host never
 needs to know where it runs. `locale` and `seedPhotos` are device state rather than conditions, so
 they stay allowed there.
@@ -575,7 +575,7 @@ When every record is not applicable and no run executes, the invocation exits wi
 failed invocation does, with "no run executed", so an empty invocation never reports green.
 
 Failures, including preflight and capability failures, already exit non-zero: 1, or 2 when the
-capability check of BE-0450 leaves no scenario runnable. A filter that selects no scenario keeps
+capability check of [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) leaves no scenario runnable. A filter that selects no scenario keeps
 today's behavior.
 
 A serve job whose every run is not applicable reports a failed job for the same reason.
@@ -618,27 +618,27 @@ it keeps `worker.yaml` out of `bajutsu.config.yaml`. Four of today's keys leave 
 | Old key | Where it goes | Why |
 |---|---|---|
 | `cloudBatchBudget` | `maxJobConcurrency` in `worker.yaml` | [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) replaces it, because the worker that reserves the device counts the budget |
-| `cloudBatch` | an `environment` on the serve fan-out request (`run-set`) | BE-0448 runs the same target locally or on Device Farm, so the destination is a choice per run, not a property of the target |
+| `cloudBatch` | an `environment` on the serve fan-out request (`run-set`) | [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) runs the same target locally or on Device Farm, so the destination is a choice per run, not a property of the target |
 | `deviceProvider` | an `appium` environment in `worker.yaml`, carrying the grid's `endpoint` | Which grid serves the devices is infrastructure, like a device cloud |
-| `requires` | removed | BE-0450 replaces free-form routing tokens with what a worker's inventory has |
+| `requires` | removed | [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) replaces free-form routing tokens with what a worker's inventory has |
 
 Three changes outside this item's schema follow, and unit 4 lands them with the switch-over, in
-coordination with BE-0448 and BE-0450.
+coordination with [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) and [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md).
 
 First, two serve endpoints take an `environment`, which feeds the `environment:<name>` routing of
-BE-0448. The fan-out request (`run-set`) keeps today's role: it accepts a batch-provider kind alone,
+[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md). The fan-out request (`run-set`) keeps today's role: it accepts a batch-provider kind alone,
 and rejects `appium` or a missing value with a 400 response, since it packages the app for a device
 cloud. The plain run request gains an optional `environment` that accepts `appium` alone. A job
 made from it requires `environment:appium`, and a request without it stays local, as today. No
 command-line command dispatches Device Farm today, so no CLI option is added. Any other value is
 rejected with a 400 response.
 
-Second, `worker.yaml` accepts `appium` as an environment with an `endpoint`, which widens BE-0450's
+Second, `worker.yaml` accepts `appium` as an environment with an `endpoint`, which widens [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md)'s
 environment vocabulary beyond batch providers. The `appium` environment names the platform its grid
 serves (`platform: ios`, the one value today). Targets of that platform go to the grid, and other
 targets of the same scenario stay local. In `worker.yaml` the `appium` environment behaves like a
 device-cloud one. `maxJobConcurrency` may exceed one, `drivers` lists the drivers its local targets
-need along with the grid's driver, and the host rule of BE-0450 applies to the local targets alone.
+need along with the grid's driver, and the host rule of [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) applies to the local targets alone.
 The endpoint counts as one device, as the URL udid does today, so a scenario with more than one grid
 target is rejected at load. Defining how many sessions one endpoint can hold is left to a later
 item.
@@ -648,18 +648,18 @@ and the Model Context Protocol (MCP) server at startup, accepts `--worker-config
 environment, so each can still reach a grid as the URL udid lets it today. `triage --rerun` forwards
 `--worker-config` to the `run` it starts, as it forwards `--udid` today. Commands other than `run`
 turn `Effective.device_provider` into the udid spec through the same `acquire_device` that `run`
-uses, and run BE-0450's capability check on drivers and host, as `run` does. This item rejects every
+uses, and run [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md)'s capability check on drivers and host, as `run` does. This item rejects every
 other non-local environment for these commands.
 
 A hosted job routes by `environment:appium` alone, so a scenario that mixes a grid target with a
 local target is refused at dispatch. Such a scenario runs through `--worker-config` on a machine
 that has both. An `appium` worker advertises `environment:appium` alone, and a job that requires it
 carries no `platform:*` or `host:*` token, since the grid owns the device and its host, as for a
-Device Farm job. The worker runs such a job through the slot model of BE-0448, but a slot starts a
+Device Farm job. The worker runs such a job through the slot model of [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md), but a slot starts a
 local `bajutsu run` with `--worker-config` instead of submitting to Device Farm, and reports the
 result through the same route.
 
-Removing `requires` has a cost that this item accepts. BE-0450 keeps `requires` until a later item
+Removing `requires` has a cost that this item accepts. [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) keeps `requires` until a later item
 derives the iOS runtime and device-class requirement for routing. This item removes it with the new
 schema, so until the derivation lands, a hosted job cannot ask for an iOS runtime or a device class.
 The derivation reads each scenario's effective `runsOn`, the merge of the target's and the
@@ -779,7 +779,7 @@ directly. Unit 4 updates them.
   observed OS instead.
 - Picking a browser version outside what Playwright launched.
 - The top-level `orgs` and `ui` blocks, which this item leaves unchanged.
-- Declaring the host OS in the target. BE-0450 reads the host from the machine, lets each driver
+- Declaring the host OS in the target. [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) reads the host from the machine, lets each driver
   state which hosts it runs on, and routes on `host:<os>`, so a target-side declaration would be a
   second source for the same fact.
 - Matching a physical iPhone or a remote environment by `runsOn` conditions.
@@ -908,8 +908,8 @@ directly. Unit 4 updates them.
 | A `driver: { kind: xcuitest \| adb \| playwright }` union | Each platform has one actuator today, so a second layer buys nothing. Revisit if a platform gains a second actuator |
 | A closed union of platform models in the core | Every new backend would edit the core schema, which contradicts the backend-agnostic design |
 | One shared `runsOn` shape for all platforms | Leaves fields no platform can use — a browser on iOS, an AVD on the web — which recreates the flat-list problem |
-| Keep `deviceProvider` and `cloudBatch` in the target | Duplicates what BE-0448 and BE-0450 move onto the worker and the run request, and makes the target team decide where a run happens |
-| Start before BE-0448 and BE-0450, with an interim home for the removed keys | Avoids the wait, at the cost of a temporary schema that every config would migrate through twice |
+| Keep `deviceProvider` and `cloudBatch` in the target | Duplicates what [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) and [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) move onto the worker and the run request, and makes the target team decide where a run happens |
+| Start before [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) and [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md), with an interim home for the removed keys | Avoids the wait, at the cost of a temporary schema that every config would migrate through twice |
 | Rename the target's hooks alone | The scenario would keep `before` and `after` for the same phases, so one concept would carry two names |
 | Keep both a prelude key and `setup` | Preserves today's splicing, at the cost of two keys serving one purpose |
 | Keep a target-level reference to a default prelude file | Keeps the per-scenario override without component resolution in config, yet leaves the duplication with `setup` |
@@ -1046,7 +1046,7 @@ directly. Unit 4 updates them.
     - A component file's path refs resolve against the calling scenario's directory, as for any
       component. A prelude rewritten as a component therefore loses its own directory as a base.
       Unit 2 found no prelude outside the tests, so no config changes.
-    - `serve --backend` keeps its meaning; BE-0449 already deprecated it.
+    - `serve --backend` keeps its meaning; [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) already deprecated it.
 - [#2194](https://github.com/bajutsu-e2e/bajutsu/pull/2194) (Unit 5) — a scenario's phases take the words a target's hooks use: `setup` and
   `cleanup`. The failed outcome is `failure` everywhere.
   - The scenario's `before` and `after` became `setup` and `cleanup`. A cleanup rule's `on` and a

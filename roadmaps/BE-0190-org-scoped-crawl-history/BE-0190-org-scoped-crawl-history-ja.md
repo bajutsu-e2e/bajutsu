@@ -18,10 +18,10 @@
 ## はじめに
 
 Crawl タブの履歴リスト（[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md)）
-を、ローカルと同じように**サーバーバックエンド**でも動くようにします。BE-0180 は、各 run の
+を、ローカルと同じように**サーバーバックエンド**でも動くようにします。[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) は、各 run の
 `screenmap.json` を手がかりにした読み取り専用の crawl 履歴ビューアを出荷しましたが、ビューアの一覧は
 ローカルの `runs_dir` を直接走査します。サーバーバックエンドでは、run の成果物はローカルファイルシステムではなく org
-スコープ付きのオブジェクトストアに置かれるため、BE-0180 はそこでは意図的に空リストを返しています
+スコープ付きのオブジェクトストアに置かれるため、[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) はそこでは意図的に空リストを返しています
 （[`crawl_runs_payload`](../../bajutsu/serve/operations/reads.py) が `state.repository` で分岐します）。
 本項目は、crawl 履歴の一覧を、すでに `/api/runs` や `/runs/<id>/...` を支えている
 org スコープ付きの `ArtifactStore` の接続点へ移して、この隔たりを埋めます。ホスティング環境でも、
@@ -34,7 +34,7 @@ org スコープ付きの `ArtifactStore` の接続点へ移して、この隔�
 は `state.for_org(state.org_of(actor)).artifacts` を通じてバイト列を配信します。crawl 履歴だけが、この
 パターンに従っていません。ローカルパスである `state.runs_dir` を走査しているからです。
 
-この走査により、ホスティングされたバックエンドでは、BE-0180 のレビューで指摘された二つの問題が残ります。
+この走査により、ホスティングされたバックエンドでは、[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) のレビューで指摘された二つの問題が残ります。
 
 1. **機能しない**。crawl run の成果物（`screenmap.json`、`crashes/*.yaml`、`flows/*.yaml`）はオブジェクト
    ストアに書き込まれ、`runs_dir` には置かれません。そのためローカル走査は何も見つけられず、ホスティング
@@ -43,7 +43,7 @@ org スコープ付きの `ArtifactStore` の接続点へ移して、この隔�
    org の境界を越えて run の ID を露出させます。org スコープ付きのストアは、このテナント越えの漏洩を
    防ぐために存在しています。
 
-BE-0180 は安全な暫定策を選びました。漏洩や誤解を招くよりも、repository が接続されているときは
+[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) は安全な暫定策を選びました。漏洩や誤解を招くよりも、repository が接続されているときは
 エンドポイントを無効化して空を返す、というものです。本項目は、ストア自身に crawl 一覧の機能を持たせることで、この
 制約を取り除きます。これにより、履歴は特別扱いなしにどのバックエンドでも動くようになります。
 
@@ -51,14 +51,14 @@ BE-0180 は安全な暫定策を選びました。漏洩や誤解を招くより
 
 **1. `ArtifactStore` の接続点に crawl 一覧を追加する**。[`ArtifactStore`](../../bajutsu/serve/artifacts)
 の Protocol に `list_crawl_runs()` を追加します。既存の `list_runs()` に倣いつつ、手がかりを
-`manifest.json` ではなく `screenmap.json` にします。返す要約の形は、BE-0180 のヘルパーがすでに生成している
+`manifest.json` ではなく `screenmap.json` にします。返す要約の形は、[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) のヘルパーがすでに生成している
 `id`・`screens`・`transitions`・`crashes`・`crashFiles`・`flowFiles` と同じです。そのため
 `/api/crawl/runs` のペイロードも Crawl タブの JavaScript も変わりません。
 
 **2. 両方のストアに実装する**。
 
 - [`LocalArtifactStore`](../../bajutsu/serve/artifacts) は既存の `list_crawl_runs(runs_dir)` ヘルパー
-  （BE-0180）へ委譲します。ローカルパスは変わらず、すでにテスト済みです。
+  （[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md)）へ委譲します。ローカルパスは変わらず、すでにテスト済みです。
 - [`ObjectStorageArtifactStore`](../../bajutsu/serve/server/artifacts.py) は、`<runId>/screenmap.json`
   というオブジェクトを含む run の prefix を列挙し、各マップを一度読んで件数を求め、
   `<runId>/crashes/*.yaml` と `<runId>/flows/*.yaml` のオブジェクトキーからファイル名を一覧します。この
@@ -79,15 +79,15 @@ BE-0180 は安全な暫定策を選びました。漏洩や誤解を招くより
 代替に対して、`ObjectStorageArtifactStore.list_crawl_runs()` の単体テストを書きます（二つの org の prefix
 に screenmap を置き、各ストアが自分の分だけを見ることを確かめます）。また
 `test_runs_payload_lists_from_the_repository_scoped_to_the_org` に倣い、`crawl_runs_payload` がある org の
-crawl を一覧し、別の org の分を除外することを確かめる operations テストを書きます。ローカルパスは BE-0180
+crawl を一覧し、別の org の分を除外することを確かめる operations テストを書きます。ローカルパスは [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md)
 の既存テストで引き続きカバーされます。
 
 一覧は最初から最後まで読み取り専用で、AI を含みません。保存済みの成果物を列挙して要約するだけで、`run` や
-CI の判定パスには触れないため、BE-0180 と同じくプライムディレクティブ 1 を満たします。
+CI の判定パスには触れないため、[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) と同じくプライムディレクティブ 1 を満たします。
 
 ## 検討した代替案
 
-- **サーバーバックエンドではエンドポイントを無効のままにする（BE-0180 の暫定策）**。最終形としては却下
+- **サーバーバックエンドではエンドポイントを無効のままにする（[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) の暫定策）**。最終形としては却下
   します。ホスティング環境の利用者が自分の crawl 履歴を決して見られず、マルチテナント
   の Web UI に恒久的な隔たりが残るためです。暫定策としてのみ許容できます。
 - **完了した replay run と同じように、crawl run を system of record（データベース）に記録する**。却下し
@@ -105,7 +105,7 @@ CI の判定パスには触れないため、BE-0180 と同じくプライムデ
 > ともに記録します。
 
 - [x] `ArtifactStore` Protocol への `list_crawl_runs()`
-- [x] `LocalArtifactStore.list_crawl_runs()`（BE-0180 のヘルパーへ委譲）
+- [x] `LocalArtifactStore.list_crawl_runs()`（[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) のヘルパーへ委譲）
 - [x] `ObjectStorageArtifactStore.list_crawl_runs()`（`<runId>/screenmap.json` で走査し、crash/flow キーを一覧）
 - [x] `state.for_org(org).artifacts` を介して `crawl_runs_payload` を org スコープ化
 - [x] stdlib ハンドラと FastAPI アプリの route に actor を通す
@@ -114,7 +114,7 @@ CI の判定パスには触れないため、BE-0180 と同じくプライムデ
 ログ:
 
 - [#781](https://github.com/bajutsu-e2e/bajutsu/pull/781)：org スコープ付きの crawl 一覧を実装しました。`ArtifactStore` の接続点に `list_crawl_runs()`
-  を追加し（ローカルは BE-0180 のヘルパーへ委譲、オブジェクトストアは `<runId>/screenmap.json` を 1 回の走査で
+  を追加し（ローカルは [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) のヘルパーへ委譲、オブジェクトストアは `<runId>/screenmap.json` を 1 回の走査で
   拾い、各 run 直下の `crashes/*.yaml`・`flows/*.yaml` キーを索引化）、両バックエンドが同一の要約を返すよう
   共通ヘルパー `helpers.crawl_run_summary` を切り出しました。`crawl_runs_payload` を
   `state.for_org(state.org_of(actor)).artifacts` へ載せ替え、actor を両トランスポートに通しています。

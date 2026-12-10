@@ -76,7 +76,7 @@ The operation assembles a JSON view of the running server's resolved configurati
 - the soft-delete retention window
 - the concurrency caps (total, per-user, per-org)
 - the running version string, which is the open value that `server_version` already returns for
-  BE-0272's header badge
+  [BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md)'s header badge
 
 The authz posture of the endpoint matches `config_info`: the endpoint is open to any viewer. The
 endpoint must therefore expose purely what that posture already permits. The admin-gated
@@ -114,7 +114,7 @@ from there. The re-export keeps the operations layer off the private submodule.
 
 Together the facts answer "will an iOS Simulator run that names no runner find one, and what was the
 runner built against?" without starting a run. The bundled runner is app-agnostic by design
-(BE-0292), so the information stays server-wide, not per-app.
+([BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md)), so the information stays server-wide, not per-app.
 
 iOS earns a dedicated block now because the iOS runner is the one server-wide readiness fact whose
 absence silently blocks a whole backend. The same shape generalizes to a per-backend readiness map
@@ -143,11 +143,11 @@ no Simulator is needed, and the core gate still runs on Linux.
 
 ## Alternatives considered
 
-- **Fold the view into the doctor panel (BE-0148).** Rejected. Doctor answers a *per-target*
+- **Fold the view into the doctor panel ([BE-0148](../BE-0148-serve-doctor/BE-0148-serve-doctor.md)).** Rejected. Doctor answers a *per-target*
   question: is this target runnable, and is its screen addressable? Doctor needs a booted device and
   a live screen query. The server-settings view is *server-wide*, static, and device-free. The two
   views ask different questions with different inputs. Co-locating them would blur both.
-- **Extend the version badge (BE-0272).** Rejected. The badge is a single header affordance for the
+- **Extend the version badge ([BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md)).** Rejected. The badge is a single header affordance for the
   running commit. A multi-value read-only settings surface belongs in the Settings modal beside the
   other operator concerns, not crammed into the header.
 - **A new top-level view instead of a Settings tab.** Rejected. The view shows operator

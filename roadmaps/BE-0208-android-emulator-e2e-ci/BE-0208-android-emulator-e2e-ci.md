@@ -31,7 +31,7 @@ device-control items authored in this same batch) manifests only against a real 
 Linux gate cannot cover it. Without a CI emulator lane, those behaviors are validated once by hand
 and can regress unnoticed on any later change. iOS and the web both already have an e2e lane. An
 Android lane restores that safety net for the third backend and makes the on-device slices
-verifiable in CI rather than only locally. BE-0007's own phasing note already anticipated this:
+verifiable in CI rather than only locally. [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)'s own phasing note already anticipated this:
 "the emulator runs on Linux CI via KVM (the `android-emulator-runner` action)".
 
 ## Detailed design
@@ -59,7 +59,7 @@ The workflow therefore stays within the prime directives.
 ## Alternatives considered
 
 - **A self-hosted macOS runner.** Rejected. The Android emulator runs on Linux via KVM, which is
-  cheaper and matches BE-0007's phasing choice (Android exercises the lean end on Linux CI). The idb
+  cheaper and matches [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)'s phasing choice (Android exercises the lean end on Linux CI). The idb
   lane alone needs a macOS runner.
 - **Fold the emulator run into `make check`.** Rejected. Booting an emulator is far too heavy for
   the fast gate, which must run anywhere, including Linux without a device. The e2e lane is
@@ -95,14 +95,14 @@ The workflow therefore stays within the prime directives.
   `search`, `data_driven`, `relaunch`, `system`) and rejoin once their on-device timing is tuned
   (folded into unit 5). Units 4 (visual/golden baseline parity) and 5 (grow the scenario set) stay
   open: the baseline dimensions need a first on-device capture, and the extra scenarios need their
-  BE-0007 follow-up slices (and the modal-timing tuning above) to land first. Item stays **In
+  [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) follow-up slices (and the modal-timing tuning above) to land first. Item stays **In
   progress**.
-- 2026-07-10 — Unit 5 (Stable-tab slice): a concurrent change, BE-0107, retired the `SHOWCASE_TAB`
+- 2026-07-10 — Unit 5 (Stable-tab slice): a concurrent change, [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md), retired the `SHOWCASE_TAB`
   launch shortcut, so the shared scenarios now reach a tab by tapping the native tab bar. adb cannot
   drive the tab bar (only the XCUITest backend can), so the non-Stable-tab scenarios — `search`,
   `data_driven`, `relaunch`, `system`, and the Log/Notices flows `components`, `modals`, `gestures`,
   `controls`, `notices` — left the adb lane (it shrank to `smoke`, `firstlook`) and now wait on adb
-  tab-bar navigation, a BE-0007 driver follow-up. This supersedes the earlier plan to rejoin
+  tab-bar navigation, a [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) driver follow-up. This supersedes the earlier plan to rejoin
   `components` / `modals` by modal-timing tuning alone: reaching the Log tab, not modal latency, is
   now the blocker. Within that constraint the lane grows by adding `navigation`
   (`demos/showcase/android/Makefile` `E2E_SCENARIOS`): it never leaves the Stable tab the app
@@ -134,8 +134,8 @@ The workflow therefore stays within the prime directives.
   `search`, `data_driven`, `relaunch`, and `system` rejoined `E2E_SCENARIOS`, all verified on a local
   arm64 emulator. The remaining held-out scenarios stay out for reasons unrelated to the tab bar:
   `components` / `modals` pass locally but their 5s sheet-open waits risk the CI x86_64 software
-  renderer, and `gestures` (multi-touch, BE-0210) / `controls` (segmented-control value) / `notices`
-  (deep scroll) need their own BE-0007 follow-up slices. The **visual** dimension of unit 4 still
+  renderer, and `gestures` (multi-touch, [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)) / `controls` (segmented-control value) / `notices`
+  (deep scroll) need their own [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) follow-up slices. The **visual** dimension of unit 4 still
   needs a CI-captured baseline. Item stays **In progress**.
 - 2026-07-11 — Unit 5 (sheet/cover flows): `components` and `modals` rejoin `E2E_SCENARIOS`. They
   pass on the local arm64 emulator, but their shared 5s sheet-open waits risked timing out on the CI
@@ -146,8 +146,8 @@ The workflow therefore stays within the prime directives.
   15s). A condition wait returns the instant it is satisfied, so the larger ceiling is a safe upper
   bound, not a fixed delay (prime directive 2 holds — still a condition wait, never a fixed sleep),
   and no other backend is affected. Documented in `docs/ci.md` (+ ja). The remaining held-out
-  scenarios stay out for reasons unrelated to timing: `gestures` (multi-touch, BE-0210), `controls`
-  (segmented-control value), `notices` (deep scroll) — each a BE-0007 follow-up. The **visual**
+  scenarios stay out for reasons unrelated to timing: `gestures` (multi-touch, [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)), `controls`
+  (segmented-control value), `notices` (deep scroll) — each a [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) follow-up. The **visual**
   dimension of unit 4 still needs a CI-captured baseline. Item stays **In progress**.
 - 2026-07-11 — Unit 5 (deep-scroll flows): `controls` and `notices` rejoin `E2E_SCENARIOS`. Both
   scroll a far target into view — `controls` the segmented-control value node below the buttons,
@@ -218,7 +218,7 @@ The workflow therefore stays within the prime directives.
   short-circuit to granted without ever raising the dialog, so the flow reaches `authorized` with no
   alert guard and no fixed sleep (prime directives 1 and 2 hold). The new scenario
   `demos/showcase/scenarios/permission_android.yaml` reaches the Permissions tab through the native
-  tab bar (BE-0223) and mirrors `permission.yaml`'s notDetermined → authorized assertions; the app
+  tab bar ([BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation.md)) and mirrors `permission.yaml`'s notDetermined → authorized assertions; the app
   model still starts notDetermined regardless of the OS grant, so only the grant mechanism differs.
   Documented in `docs/ci.md` (+ ja). Verified on a local arm64 emulator (the full lane, now 13
   scenarios, passes) and the Python gate (`make check`) is green. The last held-out scenario
@@ -230,7 +230,7 @@ The workflow therefore stays within the prime directives.
   (`demos/showcase/scenarios/device_android.yaml`). Only `setLocation` of the device-control family
   runs: the clipboard half was cut after on-device validation showed `cmd clipboard
   set/get-primary-clip` is unimplemented on the google_apis API 34 emulator image (it returns "No
-  shell command implementation"), so the read-back came back empty. BE-0211's clipboard round-trip
+  shell command implementation"), so the read-back came back empty. [BE-0211](../BE-0211-android-device-control/BE-0211-android-device-control.md)'s clipboard round-trip
   had only ever run against a fake injected runner, never a device, which masked the gap. adb still
   advertises `DC_CLIPBOARD`, so making it functional on-device (or narrowing the capability) is
   carved out to its own roadmap item. Documented in `docs/ci.md` (+ ja). Verified on a local arm64

@@ -34,7 +34,7 @@ The change is a **behavior-preserving** internal refactor of an internal, determ
 path. Codegen is Tier-1 authoring output and never sits on the deterministic `run`/CI verdict path.
 The refactor moves code without changing what it emits. The exception is where duplication has
 already let the targets drift (see Motivation). The refactor reconciles those spots onto the more correct
-behavior, in the "unify, do not just relocate" spirit of BE-0083.
+behavior, in the "unify, do not just relocate" spirit of [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md).
 
 ## Motivation
 
@@ -77,7 +77,7 @@ hypothetical fourth target all sanitize a scenario name the same way. Independen
 duplication cost with no compensating benefit. They have already let one target's fix (the
 digit-prefix guard) diverge from the others.
 
-BE-0083 already established `codegen_common.py` as the shared, target-agnostic home for codegen
+[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md) already established `codegen_common.py` as the shared, target-agnostic home for codegen
 logic. Centralizing the helpers there removes the drift risk. The per-target modules shrink to the
 genuinely target-specific part, the line syntax.
 
@@ -120,7 +120,7 @@ duplication, and one explicit non-goal closes the list.
      not part of this duplication, and it stays untouched.
 6. **Leave the per-target `_emit_step` dispatch shape alone.** Each target has a chain of `if`
    branches that maps a `Step` variant to its target-specific lines. That chain is inherent to
-   per-target code emission, since BE-0083 already unified everything above that layer. Collapsing
+   per-target code emission, since [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md) already unified everything above that layer. Collapsing
    the chain further is out of scope here (see Alternatives considered).
 
 Each step is independently landable and behavior-preserving, except where called out. The one
@@ -163,7 +163,7 @@ than designing an abstraction ahead of its second concrete need.
       *Alternatives considered*, not silently dropped).
 
 > **Note (path drift):** since this proposal was written, the flat `bajutsu/codegen*.py` modules
-> became the `bajutsu/codegen/` package (BE-0257), so the moves above target `codegen/common.py`,
+> became the `bajutsu/codegen/` package ([BE-0257](../BE-0257-layer-package-topology/BE-0257-layer-package-topology.md)), so the moves above target `codegen/common.py`,
 > `codegen/xcuitest.py`, `codegen/uiautomator.py`, and `codegen/playwright.py` — the same helpers,
 > the same seam.
 

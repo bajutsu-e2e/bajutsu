@@ -80,7 +80,7 @@ destination key fails for a `fake` target. A `platform: ios` target with `runsOn
 too, and the error names the destinations that `ios` allows. A later proposal can widen a
 platform's destinations without reshaping `runsOn`.
 
-Team defaults stay under `defaults.platforms.<platform>.runsOn`, where BE-0452 put them. Each
+Team defaults stay under `defaults.platforms.<platform>.runsOn`, where [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) put them. Each
 default now holds that platform's destination block.
 
 [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) rejected the
@@ -117,7 +117,7 @@ targets' runs.
 
 ### Migration of existing configs and scenarios
 
-An old spelling fails the load and names where the key went, as BE-0452 did for its own moves. The
+An old spelling fails the load and names where the key went, as [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) did for its own moves. The
 loader never accepts both spellings, so a config has one way to say each thing.
 
 | Old key | New key |

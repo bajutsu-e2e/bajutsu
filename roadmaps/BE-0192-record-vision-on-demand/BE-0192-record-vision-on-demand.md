@@ -55,7 +55,7 @@ the element list alone. The screenshot earns its cost only in a few situations:
 Sending the image on every turn pays for vision the agent is not using.
 
 This item is complementary to, and independent of,
-[BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md). BE-0178 cuts
+[BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md). [BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md) cuts
 the *number* of model turns by batching intra-screen actions, and this item cuts the *per-turn payload*
 by not re-sending an image the agent does not need. The two compose: fewer turns, and each remaining
 turn lighter. This item is also complementary to the sibling `record-screenshot-downscale` proposal (which
@@ -125,7 +125,7 @@ against a turn that may be text-only.
 ### 4. Timing / settle and redaction behavior is unchanged
 
 No fixed `sleep` is introduced, and the loop's settle behavior and per-action live resolution are
-untouched. Redaction (BE-0047) already masks secrets in the element text and cannot mask an image.
+untouched. Redaction ([BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)) already masks secrets in the element text and cannot mask an image.
 By sending *fewer* images, this item strictly reduces (and never increases) the unredactable image
 surface, a small privacy side-benefit rather than a regression.
 
@@ -174,7 +174,7 @@ capture; the `need_screenshot` escalation on both backends; the system-prompt gu
 
 - reducing the *size* of an attached image (the sibling `record-screenshot-downscale` proposal)
 - leaning the element-tree text (the sibling `record-turn-payload-diet` proposal)
-- reducing the *number* of turns (BE-0178)
+- reducing the *number* of turns ([BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md))
 - the `crawl` explorer loop (`bajutsu/crawl.py`), whose per-screen vision needs differ
 - changing the scenario schema or any `run`/replay behavior
 

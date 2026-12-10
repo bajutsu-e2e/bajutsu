@@ -45,6 +45,6 @@ is stable across runs.
 ## What the no-a11y variant should show instead
 
 Run against `showcase-swiftui-noax`, the crawl must fall back to the structural fingerprint
-(`(traits, frame-bucket)` — BE-0038) because there are no identifiers. The map should come out
+(`(traits, frame-bucket)` — [BE-0038](../../../roadmaps/BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)) because there are no identifiers. The map should come out
 coarser and flagged as low-confidence. This is the same accessibility-debt signal `doctor` reports,
 seen from the exploration side.

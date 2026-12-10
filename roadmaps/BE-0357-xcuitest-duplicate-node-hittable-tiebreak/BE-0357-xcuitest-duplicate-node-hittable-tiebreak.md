@@ -34,11 +34,11 @@ is the native XCUITest signal that the backend already uses to tell a covered el
 real actuation failure, for an element whose frame center is on screen (off-screen is deliberately
 left to `scroll`, not this signal). The runner then drops the other twin before either reaches the
 handle assignment of
-[`SnapshotStore`](../../BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift) (BE-0312). Only one
+[`SnapshotStore`](../../BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift) ([BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md)). Only one
 candidate is left to resolve or to bind a handle to.
 
 `SnapshotStore` itself is unchanged. The fix is confined to the query step that hands it its input,
-and to the `/elements` query for the in-app tree. The SpringBoard system-alert query that BE-0316
+and to the `/elements` query for the in-app tree. The SpringBoard system-alert query that [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)
 added stays untouched (see *Detailed design*).
 
 ## Motivation
@@ -61,7 +61,7 @@ Neither side has a reason to prefer one physical node over the other. The order 
 the accessibility-tree walk of XCUITest happened to list the pair on that query. The collapse's own
 docstring reports that order as unstable: "swaps between runs."
 
-A `UIAlertController` button pair does not swap positions mid-run once it settles. Every one of the three re-resolution attempts of BE-0289 within a single step therefore re-derives the same first-listed twin.
+A `UIAlertController` button pair does not swap positions mid-run once it settles. Every one of the three re-resolution attempts of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) within a single step therefore re-derives the same first-listed twin.
 Each attempt repeats the same outcome.
 
 - Suppose that twin is the one that the native tap of XCUITest can resolve and hit-test.
@@ -77,8 +77,8 @@ The step then passes every time it runs against that duplicate order.
 The result is a scenario that is flaky across runs and deterministic within one. The outcome of the tap step hinges on an ordering that the tree walk of XCUITest decides.
 Neither the scenario nor the retry has any lever over that ordering.
 
-This is the second flake class that BE-0312 named and deferred rather than fixed. The "Detailed
-design" section of BE-0312 states the assumption directly: "The occurrence-index tiebreak for
+This is the second flake class that [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md) named and deferred rather than fixed. The "Detailed
+design" section of [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md) states the assumption directly: "The occurrence-index tiebreak for
 identity-identical elements assumes the query order of identical elements is stable across
 snapshots; a screen that reorders visually identical elements between snapshots could still reassign
 their handles, but such a screen is rare and its elements are indistinguishable to a selector
@@ -88,7 +88,7 @@ A `UIAlertController` confirmation dialog reachable from ordinary in-app navigat
 scenario. Its buttons double-register on every presentation, and a scenario author has every reason
 to `tap` one. Once that screen is in a suite, the failure that this item fixes is no rare edge case.
 
-Leaving it unfixed carries the cost that BE-0289 and BE-0312 both measure for this failure class. A
+Leaving it unfixed carries the cost that [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) and [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md) both measure for this failure class. A
 required on-device gate that fails at random on an element that was never missing erodes trust in
 the gate. Every re-run also burns metered macOS-runner minutes on investigating a step that did
 nothing wrong.
@@ -108,13 +108,13 @@ itself needs, since it is a native XCUITest call. The filter belongs inside that
 before the result reaches `elementsResponse`.
 
 This item is scoped to `handleElements` and `/elements` alone. It does not cover
-`handleSystemAlertQuery` or the SpringBoard `/systemAlert/query` that BE-0316 added.
+`handleSystemAlertQuery` or the SpringBoard `/systemAlert/query` that [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) added.
 
 - `isHittable` resolves a backing reference through the in-app position-path walk (`liveElement(for:)`
   in [`XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)).
 - It returns `.notFound` immediately for anything that is not that kind of reference. That includes
   the ordinal-addressed `SystemAlertButtonBacking` that `querySystemAlertButtons()` produces. The
-  design of BE-0316 uses that form because the out-of-process alert has no snapshot position path to
+  design of [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) uses that form because the out-of-process alert has no snapshot position path to
   record.
 - Probing a SpringBoard duplicate would therefore always land in the "no member reports `.ok`" case below.
 It would never filter anything, and it would waste one call per member.
@@ -178,7 +178,7 @@ No member reports `.ok`, so the group is left untouched.
 
 The on-device tests of this item pin both values for the same screen. An assertion polled across
 that transition can change without the identity of the tree changing. Unlike a tap, it has no
-`stale` reply for the retry of BE-0289 to absorb. *Progress* records this alongside the deferred
+`stale` reply for the retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) to absorb. *Progress* records this alongside the deferred
 limitation below.
 
 Whether the filter can narrow a group at all also depends on the twins sharing a frame by
@@ -192,7 +192,7 @@ The pair must be on screen, with exactly one twin actually coverable. That is th
 It is not guaranteed for every content-identical pair that a scenario might encounter.
 
 One case remains that this item does not close. The own occurrence-index tiebreak of `SnapshotStore` keys on a different, coarser identity than the five-field group above.
-The coarser key holds `identifier`, `label`, and `traits`, and nothing else. It deliberately excludes `value` and `frame` (the reasoning of BE-0312 for a screen
+The coarser key holds `identifier`, `label`, and `traits`, and nothing else. It deliberately excludes `value` and `frame` (the reasoning of [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md) for a screen
 that is settling). A five-field duplicate match trivially implies a match on that coarser,
 three-field key. A duplicate pair's two members therefore already collide with *each other* on the hash of `SnapshotStore`.
 No third element is needed for the collision to exist.
@@ -201,7 +201,7 @@ That matters across a drop decision that flips between queries. Suppose a query 
 Suppose it hands the bare, unsuffixed handle to the twin that this item will drop at a later query. A caller holds onto that handle. The query that drops the twin leaves the survivor alone in the group.
 The survivor lands on that same bare handle, because the coarser hash is the same and now has one occupant. `SnapshotStore.lookup` returns `.found` for that handle against
 the survivor, not `.stale`. A handle minted for one physical node silently resolves to a different one.
-It never passes through the `.stale` state that the retry of BE-0289 depends on to notice.
+It never passes through the `.stale` state that the retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) depends on to notice.
 
 Whether a twin is dropped depends on a live probe result, and that result can itself change between
 two queries of an unchanged screen. The `isHittable` outcome during a settling transition is not
@@ -220,7 +220,7 @@ The eventual tap still fails through the paths that already exist and already re
     `ElementNotTappable`. This case cannot arise from a member being off screen, since `isHittable`
     reports that as `.ok`, not `.notHittable` (see *Detailed design*).
   - A native resolution failure for a node that XCUITest cannot act on at all. Today it surfaces as
-    `stale`, which the retry of BE-0289 can still legitimately absorb if the underlying condition
+    `stale`, which the retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) can still legitimately absorb if the underlying condition
     clears.
 
   Neither this item nor `SnapshotStore` changes what either outcome means.
@@ -258,7 +258,7 @@ all. That outcome would need a different design, and would not be a defect in th
 the filter.
 
 **Tests.** The grouping and the drop-or-leave decision are Router logic, not a native behavior, so
-they are coverable off-device. Unlike Unit 3 of BE-0312, they are not covered in
+they are coverable off-device. Unlike Unit 3 of [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md), they are not covered in
 `SnapshotStoreTests.swift`, because `SnapshotStore` itself is untouched. They are covered in
 `RouterTests.swift`, driving `GET /elements` end to end against `FakeElementProvider`.
 
@@ -296,7 +296,7 @@ that the survivor is truly the sole candidate, not merely reordered.
 
 **Reorder the group instead of dropping the non-hittable twin.** An earlier version of this design
 moved the hittable twin to the front of the group and left both in the tree. That matches the shape
-of the existing occurrence-index tiebreak of BE-0312, rather than changing it. Reordering fixes the
+of the existing occurrence-index tiebreak of [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md), rather than changing it. Reordering fixes the
 failure that *Motivation* describes, because the survivor at position zero always gets the bare,
 unsuffixed handle. But it does so only for the case where exactly one twin is hittable. When both twins are hittable, a reorder-only design still has to fall back to query order.
 Query order decides which twin lands at the front, so that case stays as non-deterministic as today. Dropping the non-hittable
@@ -315,7 +315,7 @@ Reordering would have left the reported shape untouched.
 `ElementSnapshot` values, each already reduced to identity, value, frame, and an opaque
 `backingElement` reference. Nothing in that signature carries a live hittability outcome.
 Computing one requires the same native, main-thread `isHittable` call that this item already proposes. Moving the filter inside `SnapshotStore` would have to give the store that native
-capability directly. That would couple a class that BE-0312 kept deliberately device-agnostic and
+capability directly. That would couple a class that [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md) kept deliberately device-agnostic and
 off-device-testable to a live XCUITest call. It is worse on both counts than filtering the list one
 layer up, before it reaches the store.
 
@@ -336,7 +336,7 @@ such process (adb, Playwright, the WebView bridge, the Appium-driven live route)
 to move this fix into at all, so the same rejection does not transfer to a duplicate reported by one
 of them.
 
-**Retry more, or add a scroll/dismiss-and-reopen recovery above the driver.** The retry of BE-0289
+**Retry more, or add a scroll/dismiss-and-reopen recovery above the driver.** The retry of [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)
 already re-resolves and re-actuates on a `stale` reply, and *Motivation* shows why it cannot recover
 this failure: the duplicate order is stable within a run, so every attempt re-derives the same twin
 and repeats the same outcome. Widening the retry budget spends more time reproducing an outcome that
@@ -388,7 +388,7 @@ keeps the added cost proportional to how often the artifact that this item targe
       silently resolve to a different physical node, or an occurrence index shift, between queries.
       Update the conditional language in `_collapse_identical_duplicates`'s docstring
       (`bajutsu/drivers/base.py`), which this item's own Introduction quotes as the residual cost being
-      removed, and `DESIGN.md` / `docs/architecture.md` if either describes this behavior (BE-0113).
+      removed, and `DESIGN.md` / `docs/architecture.md` if either describes this behavior ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 Log:
 

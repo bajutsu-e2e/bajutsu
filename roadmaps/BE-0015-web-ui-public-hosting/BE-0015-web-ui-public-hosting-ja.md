@@ -234,7 +234,7 @@ DB から返します（後述の 7c-4）。配線していないときは、オ
 （サーバ側ストアで検証）です。**GitHub username の許可リスト**（`BAJUTSU_OAUTH_ALLOWED_USERS`）がサインインを
 制限し、ログインした login をセッションの identity として紐付けます。
 
-OAuth は共有トークン（BE-0051）と共存します。トークンはオペレータの認証で、full access を持ち、たとえば CI で
+OAuth は共有トークン（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）と共存します。トークンはオペレータの認証で、full access を持ち、たとえば CI で
 使います。OAuth は、ユーザごとのブラウザログインです。（**[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) で置き換え：**
 サインインは、この username 許可リストではなく GitHub organization のメンバーシップに従うようになりました。
 OAuth を構成した後は、共有トークンが worker の通信だけに狭まり、それ以外の endpoint に対するオペレータ資格
@@ -338,4 +338,4 @@ worker に `db` extra と `BAJUTSU_DATABASE_URL` を与えれば、完了した 
 `bajutsu/serve/`、[ci](../../docs/contributing/gate-and-ci.md)、[architecture](../../docs/internals/architecture.md)、
 [reporting](../../docs/reference/outputs.md)、[cli](../../docs/reference/cli.md#serve)、セルフホスト版の対
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)、そして
-[BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md)。BE-0055 は、上記「構造化 JSON ログ」の可観測性行を実体化する運用ログを設計します。
+[BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md)。[BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md) は、上記「構造化 JSON ログ」の可観測性行を実体化する運用ログを設計します。

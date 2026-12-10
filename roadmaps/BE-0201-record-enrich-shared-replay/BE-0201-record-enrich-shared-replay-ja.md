@@ -35,7 +35,7 @@
   報告する）で、`enrich.py` 側は guard の戻り値を捨てる簡略版の複製です。
 
 独立に保守される複製は、時間とともに互いにずれていきます。スクリーンショットのヘルパが
-まさに同じ経緯をたどり、BE-0132 が `record._screenshot_bytes` への統合で解消しました。
+まさに同じ経緯をたどり、[BE-0132](../BE-0132-dedupe-crawl-screenshot-helpers/BE-0132-dedupe-crawl-screenshot-helpers-ja.md) が `record._screenshot_bytes` への統合で解消しました。
 `enrich.py` はすでに `record._screenshot_bytes` を import しています。本項目は、同じ 2 つのファイルに
 残る 2 組のヘルパについて、同じ統合を完了させるものです。
 
@@ -52,11 +52,11 @@
 
 ## 検討した代替案
 
-- **複製のまま残す。** 既知のずれのパターン（BE-0132 の動機）が繰り返されます。アラート除去の
+- **複製のまま残す。** 既知のずれのパターン（[BE-0132](../BE-0132-dedupe-crawl-screenshot-helpers/BE-0132-dedupe-crawl-screenshot-helpers-ja.md) の動機）が繰り返されます。アラート除去の
   ループやディスパッチへの修正が、片側だけに着地します。
 - **共有ヘルパを `orchestrator` に移す。** レイヤが誤りです。これらのヘルパは AI による
   オーサリングと enrich の経路（Tier 1）のためのものです。決定的コアに周縁向けのフックを
-  生やすわけにはいきません（BE-0112 は「コア ← 周縁」の方向を守ります）。
+  生やすわけにはいきません（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) は「コア ← 周縁」の方向を守ります）。
 
 ## 進捗
 

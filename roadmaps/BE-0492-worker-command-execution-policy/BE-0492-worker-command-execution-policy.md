@@ -57,7 +57,7 @@ bound it ([BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host
 passes `--allow-remote-build`, yet it runs the same config's server command on the bare host. An
 operator who wants to know what such a config may run has to read two options and two documents.
 
-Finally, only an uploaded bundle's server command leaves a record today: BE-0090 stamps its decision
+Finally, only an uploaded bundle's server command leaves a record today: [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md) stamps its decision
 into the manifest's `uploadExec` provenance, without a hash of what ran. A command from a Git or
 local config leaves none. An unintended command, such as a changed script in a repository, thus
 leaves no trace in the run's evidence.
@@ -89,7 +89,7 @@ Each key names a config source, and each value is a mode:
 | Mode | What happens to a command from that source |
 |---|---|
 | `allow` | The command runs on the worker's host. |
-| `sandbox` | The command runs in a throwaway Docker container on the worker's host, as BE-0090's `sandbox` mode does today. |
+| `sandbox` | The command runs in a throwaway Docker container on the worker's host, as [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md)'s `sandbox` mode does today. |
 | `named` | Only a named command that the worker lists in `namedCommands` runs, on the worker's host. A command line the config spells out never runs, and both builds are skipped. |
 | `deny` | No command from that source runs. The worker takes no job whose config from that source declares a command that *Routing* below adds a requirement for, and it skips both builds at run time. |
 
@@ -162,8 +162,8 @@ no config can name a command, so the `use` row applies once the sibling proposal
 
 | Source | The config came from |
 |---|---|
-| `uploaded` | a bundle a browser user uploaded (BE-0073) |
-| `remote` | a Git repository and ref that a Web UI user bound after `serve` started (BE-0063, BE-0121) |
+| `uploaded` | a bundle a browser user uploaded ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)) |
+| `remote` | a Git repository and ref that a Web UI user bound after `serve` started ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md), [BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist.md)) |
 | `operator` | the operator's own choice: the config `serve` started with, local or Git, or the config a terminal or CI run names |
 
 The label travels in the job's intent, in place of today's `upload_exec` field. The config itself
@@ -262,7 +262,7 @@ readiness URL.
 - `bajutsu/serve/operations/dispatch.py` drops its `_build_trusted` decision, which the worker's
   policy now makes. `Job.withhold_runner_build` goes away with the environment variable that
   carries it to the run.
-- `docs/self-hosting.md` (including its "Remote-config command execution (BE-0121)" section),
+- `docs/self-hosting.md` (including its "Remote-config command execution ([BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist.md))" section),
   `docs/cli.md`, `docs/drivers.md`, `DESIGN.md`, and `docs/architecture.md` change with the
   behavior, each with its Japanese mirror.
 
@@ -304,7 +304,7 @@ readiness URL.
 - [x] Named commands: the `named` mode, the `namedCommands` block and its validation, and running a named command.
   - The `named` mode, the block, its validation, and the resolution a runner calls before it runs one (`resolve_named_command`) shipped here. No config can name a command until [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) adds the `use` field of a hook entry, so its hook runner is what executes the resolved script.
 - [x] Routing: advertise `command-execution:<source>`, `named-execution:<source>`, and `named-command:<name>` tokens and add the requirements to jobs that declare commands.
-  - The worker advertises all three token kinds, and a job whose config declares `services.server.cmd` requires `command-execution:<source>`. The `named-execution:` / `named-command:` requirements on a job wait for BE-0491's `use` field, since no config names a command before it. A worker advertises `command-execution:<source>` only for a source whose mode runs a spelled-out command line (`allow`, or `sandbox` with Docker present), not for `named`, so it never leases a job it would refuse.
+  - The worker advertises all three token kinds, and a job whose config declares `services.server.cmd` requires `command-execution:<source>`. The `named-execution:` / `named-command:` requirements on a job wait for [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s `use` field, since no config names a command before it. A worker advertises `command-execution:<source>` only for a source whose mode runs a spelled-out command line (`allow`, or `sandbox` with Docker present), not for `named`, so it never leases a job it would refuse.
 - [x] Run-time check: refuse a command the mode does not run (a spelled-out command line under `named` or `deny`, a `use` entry under `deny`), and skip builds the mode does not run, before device work.
 - [x] Command record: the `commandExecutions` list in `manifest.json` and its place in the report.
 - [x] Remove `serve --upload-exec`, `$BAJUTSU_UPLOAD_EXEC`, `serve --allow-remote-build`, `$BAJUTSU_ALLOW_REMOTE_BUILD`, and the `--upload-exec` option of `run`, `record`, and `crawl`.

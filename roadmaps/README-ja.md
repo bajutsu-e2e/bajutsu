@@ -78,7 +78,7 @@
 `adb connect` で接続します
 （[BE-0236](BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md)）。
 設計案の1つでは、ドライバーが読み取りのたびに `Accept-Encoding: gzip` を送ります。サーバーは、一定の
-サイズを超える `GET /source` の本文を圧縮します。確認済みの `POST /act` の応答が運ぶツリー（BE-0407 のユニット 19）も、
+サイズを超える `GET /source` の本文を圧縮します。確認済みの `POST /act` の応答が運ぶツリー（[BE-0407](BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) のユニット 19）も、
 同じ規則で圧縮します。展開後の XML は非圧縮の応答とバイト単位で一致するため、
 決定性は損なわれません。リモートのリースは、まだ誰も測定していません。ステップの `after.png` の
 スクリーンキャプチャも、同じ回線を通ります。リモートのリースでツリー転送がクリティカルパスに乗っていると

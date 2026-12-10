@@ -145,7 +145,7 @@ unaffected.
 
 - Deciding whether to send an image (the `record-vision-on-demand` proposal).
 - Resizing the image (the `record-screenshot-downscale` proposal).
-- Reducing turn count (BE-0178).
+- Reducing turn count ([BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md)).
 - Dropping addressable elements, or summarizing the tree with an LLM. Either would risk accuracy, and
   summarizing with an LLM would also put a model on the authoring critical path unnecessarily.
 - The `crawl` explorer's rendering (out of scope here).

@@ -18,7 +18,7 @@
 
 This item covers triggering the **shake** gesture. Shake was one of the device-state primitives that
 [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)
-proposed. BE-0052's implementation triage found no reliable, deterministic, headless actuator for
+proposed. [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)'s implementation triage found no reliable, deterministic, headless actuator for
 it. The gesture moves here as its own deferred item. The timezone primitive has a different
 blocker and is tracked in its own item. This item waits on a verified mechanism.
 
@@ -26,7 +26,7 @@ blocker and is tracked in its own item. This item waits on a verified mechanism.
 
 Some apps bind "undo" or a debug menu to the shake gesture, and there is no way to trigger it today.
 Closing this gap would remove an easy "Maestro can, Bajutsu can't" objection. Maestro ships a broad
-device-control vocabulary, and Bajutsu already matches it for most of BE-0035's primitives.
+device-control vocabulary, and Bajutsu already matches it for most of [BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md)'s primitives.
 
 Authoring effort is not what blocks this item. The block is the absence of a deterministic actuator
 that runs headlessly. A primitive that only works with a GUI window open and a manually granted
@@ -37,7 +37,7 @@ decision on the GUI-dependent path today.
 
 ## Detailed design
 
-The proposed surface is unchanged from BE-0052:
+The proposed surface is unchanged from [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md):
 
 ```yaml
 - shake: {}                                   # the shake gesture

@@ -60,7 +60,7 @@ noted in the field rules below.
 
 Field rules, all mandatory:
 
-- **`{ID}`** — the BE id (`BE-0123`) or the `BE-XXXX` placeholder, verbatim, always plain text in
+- **`{ID}`** — the BE id ([`BE-0123`](../../../roadmaps/BE-0123-composite-action-input-indirection/BE-0123-composite-action-input-indirection.md)) or the `BE-XXXX` placeholder, verbatim, always plain text in
   the `<h1>`. **`{Title}`** — the roadmap item's own title once it exists, else the calling
   workflow's current working title.
 - **Escape every placeholder's text as HTML** before it goes into the template — `&` → `&amp;`,

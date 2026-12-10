@@ -208,7 +208,7 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 1つのターゲット名を1つの`Effective`設定に解決する処理は、すでに名前の付いた手順です。この手順は、`resolve(config, target)`が`config.targets[target]`を参照するだけの処理([`bajutsu/common/config/resolve.py:138-160`](../../bajutsu/common/config/resolve.py))以上のことをします。
 
-この手順に到達する呼び出し元`_load_effective_with_source`([`bajutsu/cli/_shared.py:217-285`](../../bajutsu/cli/_shared.py))は、最後に結果をリベースします。ローカル設定なら`eff.rebased(cfg_path.resolve().parent, confine=False)`、それ以外は`eff.rebased(root)`です([`bajutsu/cli/_shared.py:279-285`](../../bajutsu/cli/_shared.py))。リベースにより、`app_path`/`scenarios`/`baselines`/`schemas`/`goldens`は、呼び出し元の作業ディレクトリではなく、設定ファイル自身のディレクトリを基準に解決されます([`bajutsu/common/config/effective/effective.py:98-108`](../../bajutsu/common/config/effective/effective.py)、BE-0242)。
+この手順に到達する呼び出し元`_load_effective_with_source`([`bajutsu/cli/_shared.py:217-285`](../../bajutsu/cli/_shared.py))は、最後に結果をリベースします。ローカル設定なら`eff.rebased(cfg_path.resolve().parent, confine=False)`、それ以外は`eff.rebased(root)`です([`bajutsu/cli/_shared.py:279-285`](../../bajutsu/cli/_shared.py))。リベースにより、`app_path`/`scenarios`/`baselines`/`schemas`/`goldens`は、呼び出し元の作業ディレクトリではなく、設定ファイル自身のディレクトリを基準に解決されます([`bajutsu/common/config/effective/effective.py:98-108`](../../bajutsu/common/config/effective/effective.py)、[BE-0242](../BE-0242-config-relative-path-resolution/BE-0242-config-relative-path-resolution-ja.md))。
 
 2つ目に宣言したターゲットを、単なる参照だけで解決すると、その相対パスは誤ったディレクトリを基準に、静かに解決されてしまいます。そこで、本項目のターゲット名ごとの解決は、`_load_effective_with_source`の経路をまるごと再利用します。経路を`scenario.targets`の名前ごとに1回呼び、単なる`resolve()`だけは呼びません。CLIの`_resolve_config_and_engines`([`bajutsu/run/cli.py:264-307`](../../bajutsu/run/cli.py))も、単一の`--target`に対して、すでにこの経路を呼んでいます。
 
@@ -220,7 +220,7 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 両方の関数は、自分自身の戻り値に読み込み済みの`Config`を加えます。`Config`は、そこから`run_and_report`([`bajutsu/common/runner/pipeline.py:1176-1178`](../../bajutsu/common/runner/pipeline.py))と`run_all`([`bajutsu/common/runner/pipeline.py:986-987`](../../bajutsu/common/runner/pipeline.py))を経由して配線します。この2つは、今日、CLIの単一の`eff: Effective`しか受け取っていません。`Config`があれば、`_run_one_impl`は、経路を`scenario.targets`の名前ごとに1回呼び、自分のローカルな`dict[str, Effective]`を組み立てられます。
 
-プールが存在するより前に、実行につき1つの`DeviceLease`が、すでに取得されています。これは、本項目がここまで一般化してきた、シナリオごとの`pool.lease()`/`Lease`とは別の、その手前にある概念です。`acquire_device(eff, udid)`([`bajutsu/run/cli.py:1514`](../../bajutsu/run/cli.py))は、ターゲット自身の`eff.device_provider`([`bajutsu/common/config/schema/target_config.py:72`](../../bajutsu/common/config/schema/target_config.py)、`targets.<name>.deviceProvider`、BE-0236)を呼び出します。プロバイダは、未設定なら組み込みの`local`プロバイダ、そうでなければ実際のデバイスクラウドプロバイダです。この呼び出しは、`make_pool`を含む後続のすべての手順がデバイスを解決する元になる、`udid_spec`とプロビジョニングデータを返します。
+プールが存在するより前に、実行につき1つの`DeviceLease`が、すでに取得されています。これは、本項目がここまで一般化してきた、シナリオごとの`pool.lease()`/`Lease`とは別の、その手前にある概念です。`acquire_device(eff, udid)`([`bajutsu/run/cli.py:1514`](../../bajutsu/run/cli.py))は、ターゲット自身の`eff.device_provider`([`bajutsu/common/config/schema/target_config.py:72`](../../bajutsu/common/config/schema/target_config.py)、`targets.<name>.deviceProvider`、[BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md))を呼び出します。プロバイダは、未設定なら組み込みの`local`プロバイダ、そうでなければ実際のデバイスクラウドプロバイダです。この呼び出しは、`make_pool`を含む後続のすべての手順がデバイスを解決する元になる、`udid_spec`とプロビジョニングデータを返します。
 
 この呼び出しは、今日、どの実行でも無条件に行われ、1つのターゲットの`eff`を読みます。`deviceProvider`はターゲットごとの設定です。そこで本項目は、プールを構築する前に、宣言した各ターゲットにつき1回、`acquire_device`を呼びます。後片付けの際には、ドライバとプールに並べて、各ターゲット自身の`DeviceLease`を解放します。
 
@@ -263,7 +263,7 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 ランレベルのままにするのは、`redactor`だけです。`redactor`は、どのターゲットの証跡をredactionする場合にも、宣言した各ターゲット自身の`secrets`の和集合を適用します。あるターゲットの設定が秘密として指定した値は、そのターゲット自身の証跡だけからではなく、どこからでも取り除かれます。redactionの対象を広げることは、狭めることより厳密に安全です。この点は、あるターゲット自身の値を共有すると別のターゲットに対して誤った答えを生む`caps`や`mailbox`とは異なります。
 
-`with_lifecycle_phases`([`bajutsu/common/runner/pipeline.py:959-983`](../../bajutsu/common/runner/pipeline.py))は、実行が始まる前に、ターゲットの設定レベルのフックをシナリオへ折り込みます。`before`は設定、シナリオの順に折り込み、`after`はシナリオ、設定の順に折り込みます。今日は、CLIの単一の`eff`から、実行につき1回だけ呼ばれます(BE-0392)。本項目は、宣言したターゲットごとに、そのターゲット自身の`eff`で1回ずつ呼びます。これにより、宣言した各ターゲット自身の`targets.<name>.before`/`after`フックが、主ターゲットのものだけでなく、それぞれに対して折り込まれます。
+`with_lifecycle_phases`([`bajutsu/common/runner/pipeline.py:959-983`](../../bajutsu/common/runner/pipeline.py))は、実行が始まる前に、ターゲットの設定レベルのフックをシナリオへ折り込みます。`before`は設定、シナリオの順に折り込み、`after`はシナリオ、設定の順に折り込みます。今日は、CLIの単一の`eff`から、実行につき1回だけ呼ばれます([BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks-ja.md))。本項目は、宣言したターゲットごとに、そのターゲット自身の`eff`で1回ずつ呼びます。これにより、宣言した各ターゲット自身の`targets.<name>.before`/`after`フックが、主ターゲットのものだけでなく、それぞれに対して折り込まれます。
 
 複数のターゲットのフックを、シナリオの単一の`before`/`after`リストへまとめるには、明示的な順序が必要です。本項目は、次の順序を加えます。
 
@@ -333,9 +333,9 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 - `_ScenarioRunner`の`run_dir`は、`runs_dir / run_id`から導かれます([`bajutsu/common/runner/pipeline.py:1223`](../../bajutsu/common/runner/pipeline.py))。どのターゲットの`Effective`からも導かれたことのない、ラン全体のアーティファクトディレクトリです。したがって、ターゲットごとの一般化は必要ありません。
 - `udid_spec`、`actuator`、`baselines_dir`、`schemas_dir`、`golden_context`は、上の「宣言したターゲットをまとめて起動し、まとめて後片付けする」が、`caps`や`mailbox`と並んで、宣言したターゲットごとに解決しているフィールドそのものです。
-- 任意のシナリオごとの`resolve_actuator`コールバック(BE-0240、[`bajutsu/common/runner/pipeline.py:190`](../../bajutsu/common/runner/pipeline.py))は、黙って先送りするのではなく、明示的にスコープ外とします。これを渡す呼び出し元は、本項目が一般化するプールベースのアクチュエータ選択から、すでに外れています。シナリオ全体で1つのアクチュエータを返す代わりに、宣言したターゲットごとに1つのアクチュエータを解決できるようにする拡張は、`resolve_actuator`と複数ターゲットのシナリオを両方必要とする、将来の項目に委ねます。
+- 任意のシナリオごとの`resolve_actuator`コールバック([BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection-ja.md)、[`bajutsu/common/runner/pipeline.py:190`](../../bajutsu/common/runner/pipeline.py))は、黙って先送りするのではなく、明示的にスコープ外とします。これを渡す呼び出し元は、本項目が一般化するプールベースのアクチュエータ選択から、すでに外れています。シナリオ全体で1つのアクチュエータを返す代わりに、宣言したターゲットごとに1つのアクチュエータを解決できるようにする拡張は、`resolve_actuator`と複数ターゲットのシナリオを両方必要とする、将来の項目に委ねます。
 
-未決の問いが1つだけ残ります。`gc_with_screen`([`bajutsu/common/runner/pipeline.py:875-884`](../../bajutsu/common/runner/pipeline.py))は、`golden`のフレーム健全性チェック(BE-0006)のために、1つのドライバの画面サイズを調べます。iOSターゲットとWebターゲットは、一般に画面のジオメトリが異なります。しかも、今日は1つの`GoldenContext`しか`run_scenario`に届きません。したがって、2つ目に宣言したターゲットに対する`golden`アサーションの挙動は、未決です。本提案が見出した形は、2つあります。ターゲットごとの`GoldenContext`を持つか、`golden`を1つの宣言したターゲットに限定するかです。どちらを選ぶかは、推測せずに先送りします。
+未決の問いが1つだけ残ります。`gc_with_screen`([`bajutsu/common/runner/pipeline.py:875-884`](../../bajutsu/common/runner/pipeline.py))は、`golden`のフレーム健全性チェック([BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md))のために、1つのドライバの画面サイズを調べます。iOSターゲットとWebターゲットは、一般に画面のジオメトリが異なります。しかも、今日は1つの`GoldenContext`しか`run_scenario`に届きません。したがって、2つ目に宣言したターゲットに対する`golden`アサーションの挙動は、未決です。本提案が見出した形は、2つあります。ターゲットごとの`GoldenContext`を持つか、`golden`を1つの宣言したターゲットに限定するかです。どちらを選ぶかは、推測せずに先送りします。
 
 ### 作業分解(MECE)
 

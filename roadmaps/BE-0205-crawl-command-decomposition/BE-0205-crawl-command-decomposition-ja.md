@@ -16,7 +16,7 @@
 ## はじめに
 
 `bajutsu/cli/commands/crawl.py` の `crawl` 関数は、オプション宣言を除いて約 250 行あります。
-同じ問題を `run` コマンドについては BE-0143 がすでに解決し、出荷しています。frozen な
+同じ問題を `run` コマンドについては [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) がすでに解決し、出荷しています。frozen な
 プランレコードと小さな `_resolve_*` ヘルパ群によって、本体を薄く読める列に変えた形です。本項目は、
 確立済みのこの型を `crawl` にも適用します。挙動は変えません。
 
@@ -30,8 +30,8 @@
 - **レーン計画**（約 234〜247 行目）、**進捗と永続化のコールバック**（約 295〜310 行目）、
   **alert guard の配線**（約 327〜339 行目）：それぞれ名前が自然に付く小さな単位です。
 
-BE-0143 後の `run.py` は、目指す形と制約の両方を示しています。約 135 行の typer オプション
-シグネチャはインラインのまま残します。serve が BE-0134 のフラグミラーで typer のメタデータを
+[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) 後の `run.py` は、目指す形と制約の両方を示しています。約 135 行の typer オプション
+シグネチャはインラインのまま残します。serve が [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md) のフラグミラーで typer のメタデータを
 そのまま参照するためです（`serve/helpers.py` の `crawl_command` は run と同じ方法で
 `python -m bajutsu crawl …` の argv を組み立てます）。一方、本体はプランレコードとヘルパの列に
 なります。`crawl` にも同じ制約と同じ解法が当てはまるので、分解の大部分は再設計ではなく命名と移動の
@@ -45,13 +45,13 @@ BE-0143 後の `run.py` は、目指す形と制約の両方を示していま�
 3. レーン計画、コールバック、guard 配線のヘルパを 1 つずつ切り出します（入出力は素朴な
    データ）。
 4. `crawl` はオプションとヘルパの薄い列になります。typer のシグネチャには触れません
-   （BE-0134 のミラー制約）。
+   （[BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md) のミラー制約）。
 5. 切り出したヘルパにユニットテストを付けます（素朴なデータを取るので Simulator は不要）。
    合成後のコマンドは既存の CLI テストが引き続き覆います。
 
 ## 検討した代替案
 
-- **現状のまま。** 約 250 行の本体には、BE-0143 が run について記録したのと同じコストがあります。
+- **現状のまま。** 約 250 行の本体には、[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が run について記録したのと同じコストがあります。
   最初から最後まで読み通すのが難しく、コマンド全体の粒度でしかテストできません。また、どの 1 行の
   編集も何百行も前に積み上げた状態に触れうるため、変更のリスクが高くなります。
 - **`run.py` とプランの機構を共有する。** 2 つのプランに共通のフィールドはほとんどなく、共有
@@ -73,9 +73,9 @@ BE-0143 後の `run.py` は、目指す形と制約の両方を示していま�
 
 - [#866](https://github.com/bajutsu-e2e/bajutsu/pull/866)：`crawl` 本体を frozen な `_CrawlPlan`
   レコードと `_resolve_warm_start` / `_plan_lanes` / `_make_callbacks` / `_wire_health` の各ヘルパ、
-  そして `_execute` の列に分解しました。BE-0143 が `run` に与えた形に揃えています。切り出した
+  そして `_execute` の列に分解しました。[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) が `run` に与えた形に揃えています。切り出した
   ヘルパ向けに `tests/test_crawl_lanes.py` を追加しました。挙動は変えておらず、typer シグネチャは
-  インラインのままです（BE-0134 のミラー制約）。
+  インラインのままです（[BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md) のミラー制約）。
 
 ## 参考
 

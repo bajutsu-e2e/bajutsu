@@ -135,7 +135,7 @@ nor the cancel source. For that reason the run loop dispatches `sleep` and `emai
   `bindings` is `None`, matching the handler's own early return.
 - The function sleeps in `_SLEEP_SLICE` slices through `clock.sleep`, and checks `cancelled()` before
   each slice. On cancellation, it raises `RunCancelled`, as `_do_sleep` does, rather than returning. A
-  cancelled run leaves within one slice, as it does for `sleep` (BE-0370).
+  cancelled run leaves within one slice, as it does for `sleep` ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)).
 - `_run_step_body` returns a tuple with no slot for a warning. The loop appends the returned text to a
   new out-parameter, `warnings: list[str] | None`, in the style of the existing `alerts` and
   `system_alert_taps` parameters. The step runner passes the list in and copies it onto

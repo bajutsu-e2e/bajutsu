@@ -111,7 +111,7 @@ XCUITest backendは、テスト対象アプリ1つを指すハンドルを軸に
 
 ブロックを抜けるとき、ドライバは、ブロックに入る前にアクティブだったアプリへactivateし直します。
 抜けるのは、最後のステップが完了したときと、中のステップが失敗したときです。これは
-[`web: { within, steps }`](../../docs/reference/scenario/README.md)（BE-0037）が持つ、入って抜けるという契約を
+[`web: { within, steps }`](../../docs/reference/scenario/README.md)（[BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)）が持つ、入って抜けるという契約を
 そのまま踏襲したもので、別の契約を新しく発明してはいません。
 
 `app:`ブロックを入れ子にした場合も、スパイクが手作業でなぞったのと同じスタック規律に従います
@@ -201,7 +201,7 @@ Pythonのシナリオモデル（`bajutsu/common/scenario/models/`）に、`App`
 再利用キャッシュ`prev_after`です。ブロックが読むのは別のアプリのツリーなので、ブロック直後の
 ネイティブなステップが、ブロック自身の最後のステップが撮ったスクリーンショットを再利用してはなりません。
 `_handle_web`も、自分自身のコンテキスト切り替えの前後で、同じ理由からすでにこのキャッシュをリセット
-しています（BE-0234 Unit 2）。
+しています（[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) Unit 2）。
 
 ### Unit 5 — showcaseのフィクスチャとシナリオ
 

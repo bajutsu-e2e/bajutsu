@@ -43,7 +43,7 @@ on what the app did with the value.
 No step an Android scenario can use today sets a wheel to an exact value. The platform parity table
 in `docs/platform-parity.md` lists `pickerWheel` as a gap on Android, and a scenario that uses
 `setPickerValue` fails preflight on the adb backend before any device work starts. The remaining
-steps cannot stand in for it, for the reason BE-0356 gives on iOS. `swipe`, `drag`, and `scroll`
+steps cannot stand in for it, for the reason [BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust.md) gives on iOS. `swipe`, `drag`, and `scroll`
 are coordinate drags: they spin a wheel toward a value, but nothing makes the wheel stop on that
 value. A `tap` on the neighbouring row moves the wheel by one row. Repeating it needs one gesture and
 one wait per row. Each of those taps also travels the coordinate path that the resident server's
@@ -68,7 +68,7 @@ spinner-mode `DatePicker` and `TimePicker`, and a Jetpack Compose screen that ho
 `NumberPicker` through `AndroidView`. A wheel drawn by Compose itself is out of scope. Compose ships
 no standard wheel, so each app's custom wheel exposes a different accessibility shape. Supporting
 those wheels would need a per-app convention, which prime directive 3 keeps out of the driver. The
-scenario schema, the `Step` model, the runtime handler, and the `FakeDriver` that BE-0356 added stay
+scenario schema, the `Step` model, the runtime handler, and the `FakeDriver` that [BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust.md) added stay
 unchanged. This item changes only the adb backend, the resident server, the Android showcase apps,
 and the documents that describe them.
 
@@ -77,10 +77,10 @@ trait from its widget class, so a `NumberPicker` node carries `numberPicker` tod
 gains one rule: a node whose class is `android.widget.NumberPicker` also carries `pickerWheel`.
 The token becomes a new `Trait.PICKER_WHEEL` in `bajutsu/common/drivers/base/trait.py`, so the shared
 name has one definition for every backend to map onto and for the conformance suite to pin. The
-`Trait.SECURE_TEXT_FIELD` member is the precedent (BE-0331). The class-derived `numberPicker` stays, so an existing selector keeps resolving. The shared token means a
+`Trait.SECURE_TEXT_FIELD` member is the precedent ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)). The class-derived `numberPicker` stays, so an existing selector keeps resolving. The shared token means a
 scenario addresses a wheel with the same selector on both platforms. A spinner-mode `DatePicker`
 dumps as a container that holds its `NumberPicker` children. `within` scopes by frame containment,
-and `traits` and `index` pick one wheel among them, which is the addressing BE-0356 already uses on
+and `traits` and `index` pick one wheel among them, which is the addressing [BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust.md) already uses on
 iOS. The component order follows the locale, as it does on iOS: under `en_US` it is month, day, year.
 
 **The resident server endpoint.** The resident server in
@@ -141,7 +141,7 @@ element's identity and ordinal. It handles each reply status as follows:
 | `200` | Records the actuation and seeds the next read from the returned tree, as `_device_act` does for a tap. |
 | stale | Re-resolves and retries with the same bounded loop `_device_act` already runs for a stale `/act` reply. When the loop runs out of attempts, or the resolved element has no recorded identity to send or outlived the read its ordinal was counted from, raises `ElementNotFound` naming the selector, because there is no coordinate path to fall back to. |
 | not-a-picker-wheel | Raises `ElementNotFound`, naming the selector and stating that the element is not a `NumberPicker`. |
-| picker-value-absent | Raises `ElementNotFound`, naming the value that never appeared. BE-0356 maps the same case on iOS this way. |
+| picker-value-absent | Raises `ElementNotFound`, naming the value that never appeared. [BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust.md) maps the same case on iOS this way. |
 | picker-walk-exhausted | Raises `ElementNotFound`, stating that the walk hit its row cap or deadline before the value appeared. The message differs from the absent-value one, so a budget that needs retuning never reads as a missing row. |
 | `404` from an older server | Raises `UnsupportedAction`, stating that the deployed resident server predates `/setPickerValue` and needs a rebuild. The driver latches the absence of `/setPickerValue` alone for the lease, in its own flag, the way `AdbActUnsupported` already handles a missing `/act`. The `/act` path keeps serving taps. |
 | reply lost after sending | Raises `ElementNotFound`, stating that the server may have moved the wheel but did not confirm the row. A tap's `_device_act` continues as if landed in this case; this step cannot, because a half-walked wheel shows the wrong value. |
@@ -179,7 +179,7 @@ proves the Compose path that *Scope* names. The Compose screen uses the identifi
 `form_school`, because an Android resource name cannot hold a dot. Each app mirrors a
 picked value into its `.value` element's `content-desc`, which the adb backend reads as `value`.
 Each `id` in `picker_wheel.yaml` lists both forms, as every scenario on the Views lane does since
-BE-0221 (`id: [form.school, form_school]`). Its `swiftui` tag keeps the UIKit and Flutter iOS lanes
+[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md) (`id: [form.school, form_school]`). Its `swiftui` tag keeps the UIKit and Flutter iOS lanes
 out. `picker_wheel` joins `E2E_SCENARIOS` and `E2E_VIEWS_SCENARIOS` in
 `demos/showcase/android/Makefile`, the lists the `android-e2e.yml` smoke job runs. The file's header
 comment drops its iOS-only claim and narrows its SwiftUI-only one to the iOS lanes, which keep
@@ -233,7 +233,7 @@ job is not part of `make check`.
 | Tap the neighbouring row from the host | Use the existing `tap` on the row above or below the selected one, once per row, until the value matches. No server change. | Each row costs a full gesture round trip and an animation wait, which makes it the slowest option. Each tap also lands through a coordinate, the path the resident `/act` endpoint was built to retire. |
 | Always walk both directions with no direction hint | Walk forward to an edge, then backward, whatever the values are. Simplest server logic. | A spinner `DatePicker`'s year wheel spans about 200 rows by default. Setting an earlier year walks forward to the last year and back, which can take over a minute. The direction hint makes a non-wrapping numeric wheel walk the shortest way, and the two-pass walk remains the fallback for text rows. |
 | Include Compose-drawn wheels | Define an accessibility convention a Compose wheel can follow, and drive any wheel that follows it. | Compose has no standard wheel, so the convention would be Bajutsu's own invention, which the app must adopt. That is a separate design with its own trade-offs, larger than closing the `NumberPicker` gap. |
-| A separate step name for Android | Add `setNumberPickerValue` and leave `setPickerValue` iOS-only. | The intent is the same on both platforms: move a wheel to a named row. A second name would split shared scenarios for no gain in expressiveness. BE-0356 picked one step name per distinct control for the same reason. |
+| A separate step name for Android | Add `setNumberPickerValue` and leave `setPickerValue` iOS-only. | The intent is the same on both platforms: move a wheel to a named row. A second name would split shared scenarios for no gain in expressiveness. [BE-0356](../BE-0356-xcuitest-picker-wheel-adjust/BE-0356-xcuitest-picker-wheel-adjust.md) picked one step name per distinct control for the same reason. |
 
 ## Progress
 

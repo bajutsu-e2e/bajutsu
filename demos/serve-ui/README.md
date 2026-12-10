@@ -11,7 +11,7 @@ comes from machine assertions alone, never an LLM.
 | Path | Purpose |
 |---|---|
 | `dogfood.config.yaml` | `targets.webui` with `platform: web` + `subject.url` (the running serve) + `hooks.beforeRun` / `hooks.afterRun` (no `subject.id`) |
-| `inner.config.yaml` | the config the inner serve loads: the web demo's `web` target, plus `zz-fanout-android`, an Android target that exists only to be fanned out (BE-0465) |
+| `inner.config.yaml` | the config the inner serve loads: the web demo's `web` target, plus `zz-fanout-android`, an Android target that exists only to be fanned out ([BE-0465](../../roadmaps/BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md)) |
 | `fanout/scenarios/` | the two placeholder scenarios `zz-fanout-android` dispatches; they are never run |
 | `web-scenarios/` | a gitignored copy of `demos/web/scenarios` that `make web-scenarios` refreshes before each run; a fan-out zips this directory, and a `../web/scenarios` path cannot travel in it |
 | `fanout/placeholder.apk` | a stand-in for the app `zz-fanout-android` names; dispatch refuses a missing app file, so it has to exist |
@@ -24,14 +24,14 @@ comes from machine assertions alone, never an LLM.
 | `scenarios/modals.yaml` | the config sources sit inline on Settings; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
 | `scenarios/config-sources.yaml` | the Config section offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
 | `scenarios/replay-contract.yaml` | a bound config reaches the Replay pickers (config → `/api/targets` → `/api/scenarios`) |
-| `scenarios/replay-tools.yaml` | the selected scenario gets its determinism grade (BE-0145), codegen exports it as a Playwright test (BE-0137), and the readiness panel (BE-0148) is offered |
+| `scenarios/replay-tools.yaml` | the selected scenario gets its determinism grade ([BE-0145](../../roadmaps/BE-0145-serve-audit/BE-0145-serve-audit.md)), codegen exports it as a Playwright test ([BE-0137](../../roadmaps/BE-0137-serve-codegen/BE-0137-serve-codegen.md)), and the readiness panel ([BE-0148](../../roadmaps/BE-0148-serve-doctor/BE-0148-serve-doctor.md)) is offered |
 | `scenarios/record-form.yaml` | Record's Save stays disabled until a scenario exists; the goal field takes input |
 | `scenarios/author-modes.yaml` | the Author Capture / Edit / Enrich mode switcher shows each mode's controls |
-| `scenarios/author-editor.yaml` | Edit-mode Load fills the YAML editor and grades it; invalid YAML surfaces the inline problems panel (BE-0138) |
-| `scenarios/evidence.yaml` | the evidence library the Web UI opens on (BE-0554): a failed run's row names its failing step, its report opens read-only beside an action pane, only review mode offers Triage, a filter narrows the list, two runs of one scenario compare step by step, and a share URL opens a run or a comparison |
-| `scenarios/stats.yaml` | the Stats view loads the run dashboard (BE-0102) |
-| `scenarios/coverage.yaml` | Compute renders the target's coverage map (BE-0146) |
-| `scenarios/replay-fan-out.yaml` | Replay's fan-out toggle hides the fields a run-set ignores; an Android target fans its scenarios out to the run-set panel, whose Stop all cancels every row (BE-0465, BE-0484) |
+| `scenarios/author-editor.yaml` | Edit-mode Load fills the YAML editor and grades it; invalid YAML surfaces the inline problems panel ([BE-0138](../../roadmaps/BE-0138-serve-lint/BE-0138-serve-lint.md)) |
+| `scenarios/evidence.yaml` | the evidence library the Web UI opens on ([BE-0554](../../roadmaps/BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md)): a failed run's row names its failing step, its report opens read-only beside an action pane, only review mode offers Triage, a filter narrows the list, two runs of one scenario compare step by step, and a share URL opens a run or a comparison |
+| `scenarios/stats.yaml` | the Stats view loads the run dashboard ([BE-0102](../../roadmaps/BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)) |
+| `scenarios/coverage.yaml` | Compute renders the target's coverage map ([BE-0146](../../roadmaps/BE-0146-serve-coverage/BE-0146-serve-coverage.md)) |
+| `scenarios/replay-fan-out.yaml` | Replay's fan-out toggle hides the fields a run-set ignores; an Android target fans its scenarios out to the run-set panel, whose Stop all cancels every row ([BE-0465](../../roadmaps/BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md), [BE-0484](../../roadmaps/BE-0484-job-group-lease/BE-0484-job-group-lease.md)) |
 | `scenarios/platform-ui.yaml` | each panel shows only the selected target's platform controls — a web target shows the headed toggle instead of the iOS device UI (simulators, workers, erase) |
 | `scenarios/panel-resize.yaml` | dragging one tiling divider redistributes only its pair, never a third panel |
 | `Makefile` | `web-deps` / `serve-ui` / `e2e` |
@@ -53,7 +53,7 @@ To poke the Web UI by hand, run `make -C demos/serve-ui serve-ui` and open <http
 
 CI gates every PR that touches the serve UI on this demo. The `dogfood (serve UI)` job in
 [`.github/workflows/web-e2e.yml`](../../.github/workflows/web-e2e.yml) runs
-`make -C demos/serve-ui e2e` on Linux (BE-0189).
+`make -C demos/serve-ui e2e` on Linux ([BE-0189](../../roadmaps/BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate.md)).
 
 ## How it maps to the core
 
@@ -77,7 +77,7 @@ gate.
 Two states are asserted indirectly, by design. Report-like panes (Stats, Coverage, run reports)
 render into a **shadow root**, which the element query does not pierce. Their scenarios
 assert that the light-DOM placeholder (`stats.empty` / `coverage.empty`) *leaves* the tree, which is
-exactly "the render path ran". Record's Generate button is gated on Claude reachability (BE-0101),
+exactly "the render path ran". Record's Generate button is gated on Claude reachability ([BE-0101](../../roadmaps/BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md)),
 which is host state, so the scenarios assert its presence and never its enabled state.
 
 ## Feature coverage map
@@ -126,7 +126,7 @@ flows are excluded from any deterministic gate **by design** (prime directive 1)
   deterministically, because they read the committed `fixtures/crawl-runs` runs rather than host
   state.
 - **Run execution round-trips.** Replay's Run and Record's in-place ▶ Run start a nested
-  `bajutsu run` (a browser inside the browser test). BE-0058 deferred them.
+  `bajutsu run` (a browser inside the browser test). [BE-0058](../../roadmaps/BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) deferred them.
 - **Native `<select>` option switching.** The coordinate-tapping web backend cannot open a native
   dropdown, so anything behind "pick a provider / change the target" (API-key save, Bedrock
   fields, provider-specific flows) asserts only the pre-choice state. The one exception is

@@ -41,9 +41,9 @@ SpringBoard は Bajutsu が起動しない別プロセスなので、この起�
 
 [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) は、`simctl privacy` で権限状態を事前設定します。対象は、Transparency, Consent, and Control（TCC）データベースが管理するプロンプトです。通知許可は TCC サービスではなく、ATT には `simctl` のトグルがそもそもありません。この 2 つのプロンプトは、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) がリアクティブな解消手段を提案する具体的な動機です。この項目のラベル対応表が最初に対象とするプロンプトでもあります。
 
-`dismissAlerts.instruction` は、今のところビジョンの locator が解釈する自由記述の文字列です。ビジョン経路の他の部分と同じく、ローカライズされたボタンにもすでに対応できています。ところが BE-0315 自身は、この同じフィールドを、作成者が渡す候補ラベルの、決定論的な順序つきリストへ発展させることを提案しています。それが実現すれば、渡されたラベルが SpringBoard の実際の表示と一致するという、この項目と同じ前提を抱え込みます。リストは、この項目の欠落を解決せず、引き継ぐことになります。
+`dismissAlerts.instruction` は、今のところビジョンの locator が解釈する自由記述の文字列です。ビジョン経路の他の部分と同じく、ローカライズされたボタンにもすでに対応できています。ところが [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) 自身は、この同じフィールドを、作成者が渡す候補ラベルの、決定論的な順序つきリストへ発展させることを提案しています。それが実現すれば、渡されたラベルが SpringBoard の実際の表示と一致するという、この項目と同じ前提を抱え込みます。リストは、この項目の欠落を解決せず、引き継ぐことになります。
 
-SpringBoard の言語という層で直せば、`handleSystemAlert` に今すぐ効きます。BE-0315 が提案するネイティブ経路にも、経路が実現した時点で同じように効きます。どちらの機能も、同じ問題を二重に解決する必要はありません。
+SpringBoard の言語という層で直せば、`handleSystemAlert` に今すぐ効きます。[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) が提案するネイティブ経路にも、経路が実現した時点で同じように効きます。どちらの機能も、同じ問題を二重に解決する必要はありません。
 
 ## 詳細設計
 
@@ -96,7 +96,7 @@ SpringBoard の言語という層で直せば、`handleSystemAlert` に今すぐ
 
 - [x] ユニット1 — コールドスタートのたびに Simulator のシステム言語を決定論的に解決する(書き込み+再起動で SpringBoard に実際に反映させる)。解決したロケールがすでに固定されている値と一致する場合だけウォームレジュームを許し、`XcuitestEnvironment.start` の既存の `pre.erase` コールドリスポーン条件に倣う。デバイスが解決済みのロケールをすでに返す場合は書き込みを省く。通常の費用は 2 回目の起動ではなく 1 回の読み取りで済む。
 - [x] ユニット2 — `docs/configuration.md` と `handleSystemAlert` 自身のドキュメントに、その結果として得られる `label`/`labelMatches` の契約を明文化する。
-- [x] ユニット3 — 通知許可と ATT(BE-0276 が届かない2つのプロンプト)について、`label`/`labelMatches`/`index` に追加する形でロケール別ラベル対応表を追加する(置き換えではない)。`sel` の代わりに `prompt` と `choice` で指定する。対応表が扱わない言語では、推測したボタンをタップせず明示的に失敗させる。
+- [x] ユニット3 — 通知許可と ATT([BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md) が届かない2つのプロンプト)について、`label`/`labelMatches`/`index` に追加する形でロケール別ラベル対応表を追加する(置き換えではない)。`sel` の代わりに `prompt` と `choice` で指定する。対応表が扱わない言語では、推測したボタンをタップせず明示的に失敗させる。
 - [x] ユニット4 — 実機検証: 異なる `locale` の値を固定した2台の Simulator が、ユニット1の再起動を経たあとに同じ `handleSystemAlert` シナリオを決定論的に閉じること、そして途中のロケールオーバーライドが古い言語のままのウォームレジュームではなくコールドリスポーンを強制することを確認する。
 
 実機の Simulator（iOS 26.5、Xcode 26）で確認した内容は、次のとおりです。
@@ -109,7 +109,7 @@ SpringBoard の言語という層で直せば、`handleSystemAlert` に今すぐ
 
 この項目には、残した制限が 2 つあります。どちらも [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) に記載してあります。どちらも、この項目を広げるのではなく、後続の項目で扱うのが妥当です。
 
-- **言語の固定は Simulator 専用です。** `simctl` は、実機の設定を書き換えられません。そのため、`xcuitest.deviceType: device` の target（BE-0238）には固定が効きません。`prompt` / `choice` の形は、画面に出ている保証のない label を解決してしまいます。きちんと塞ぐには、どの環境が言語を固定するかをランナーに伝える必要があります。そうすれば、ランナーは locale を渡さず、その理由でステップを失敗させられます。この変更は platform-lifecycle のプロトコルにまたがり、この項目の担当範囲より広くなります。
+- **言語の固定は Simulator 専用です。** `simctl` は、実機の設定を書き換えられません。そのため、`xcuitest.deviceType: device` の target（[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)）には固定が効きません。`prompt` / `choice` の形は、画面に出ている保証のない label を解決してしまいます。きちんと塞ぐには、どの環境が言語を固定するかをランナーに伝える必要があります。そうすれば、ランナーは locale を渡さず、その理由でステップを失敗させられます。この変更は platform-lifecycle のプロトコルにまたがり、この項目の担当範囲より広くなります。
 - **`systemAlertHandling` の拒否ラベルの初期値は、英語の文字列です。** 英語以外の `locale` を固定すると、`DEFAULT_DISMISSIVE_LABELS` が一致しなくなります。リアクティブなガードのネイティブ経路は `unhandled` を返し、これまでネイティブにタップしていた場面で、視覚ガードへフォールバックします。この初期値を、この項目のロケール別対応表へ通すのが自然な修正です。修正は、この項目ではなく [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) の担当範囲に属します。
 
 ## 参考

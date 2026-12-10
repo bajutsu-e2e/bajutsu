@@ -39,13 +39,13 @@ A later reader can confirm the estimate the way [BE-0407](../BE-0407-step-latenc
 **Implementation order.** This item is the third of four related items, and the order is strict:
 
 1. the driver-internal-tuning item ([BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md))
-2. the device-side protocol (BE-0408)
+2. the device-side protocol ([BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md))
 3. this item
 4. the Android executor ([BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md))
 
-**Work on this item must not begin until BE-0408 is complete.** This item implements the protocol and the selector-semantics contract of BE-0408. Starting against a design that is still changing would force rework each time the design changed.
+**Work on this item must not begin until [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) is complete.** This item implements the protocol and the selector-semantics contract of [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md). Starting against a design that is still changing would force rework each time the design changed.
 
-BE-0410 likewise must not begin until this item is complete. Sequencing the two platform executors lets the selector-semantics port happen once, in this item, before it is repeated for the other platform. The port moves `resolve_unique` to Swift here and to Kotlin there. A gap that this port surfaces then does not need to be rediscovered independently by both platforms at once.
+[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) likewise must not begin until this item is complete. Sequencing the two platform executors lets the selector-semantics port happen once, in this item, before it is repeated for the other platform. The port moves `resolve_unique` to Swift here and to Kotlin there. A gap that this port surfaces then does not need to be rediscovered independently by both platforms at once.
 
 ### Why the runner process, not BajutsuKit
 
@@ -57,10 +57,10 @@ The executor runs inside the XCTest runner process, not the in-app SDK (BajutsuK
 
 ### The executor
 
-The executor is an addition to the existing `APIHandler` HTTP server. It adds a `POST /scenario` endpoint that takes a step sequence (per BE-0408's stage 4). The executor does four things natively:
+The executor is an addition to the existing `APIHandler` HTTP server. It adds a `POST /scenario` endpoint that takes a step sequence (per [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)'s stage 4). The executor does four things natively:
 
 1. **Resolve selectors from a single `app.snapshot()`.** The host's `resolve_unique` selector logic (`bajutsu/common/drivers/base.py`) is ported to Swift and runs inside the runner. It works against the same snapshot, not a fresh per-attribute read.
-2. **Tap by coordinate at the resolved element's frame center.** The executor re-reads the element's attributes when staleness is suspected, and at no other time. BE-0407 takes the same posture for the same technique, and this item generalizes it to every tap the executor performs. The coordinate-tap approach itself is not new: [BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md) already takes it for Safari content. This unit needs review before landing, for the reason BE-0407 flags. A coordinate tap trades one kind of correctness risk (a moved element) for latency, so the staleness fallback has to be right. See the Alternatives considered section below.
+2. **Tap by coordinate at the resolved element's frame center.** The executor re-reads the element's attributes when staleness is suspected, and at no other time. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) takes the same posture for the same technique, and this item generalizes it to every tap the executor performs. The coordinate-tap approach itself is not new: [BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md) already takes it for Safari content. This unit needs review before landing, for the reason [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) flags. A coordinate tap trades one kind of correctness risk (a moved element) for latency, so the staleness fallback has to be right. See the Alternatives considered section below.
 3. **Evaluate condition waits with a `snapshot()` loop at a 30–40 millisecond cadence**, entirely inside the runner. Today, BajutsuKit's screen-transition signal ([BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md)) reaches the Python-side collector alone. Extending it to reach the runner directly lets `settled` use the signal as its condition, in place of a tree-diff poll.
 4. **Return the screenshot and the element tree asynchronously**, alongside the step's result, over chunked transfer, one step at a time. Evidence capture stays off the critical path, which the step's own completion is measured against.
 
@@ -72,7 +72,7 @@ This change lives inside the test bundle, so it does not touch the application u
 
 ## Alternatives considered
 
-- **Keep resolving element attributes per-read instead of moving to a single-snapshot resolution inside the runner.** Rejected. This is exactly the redundant-read pattern that BE-0407 already targets at the host level. A new executor that reproduced the same pattern on-device would forfeit most of this item's own motivation.
+- **Keep resolving element attributes per-read instead of moving to a single-snapshot resolution inside the runner.** Rejected. This is exactly the redundant-read pattern that [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) already targets at the host level. A new executor that reproduced the same pattern on-device would forfeit most of this item's own motivation.
 - **Route the executor's selector resolution through the host instead of porting it to Swift.** Rejected. Routing back to the host for selector resolution reintroduces the exact round trip this item exists to remove. It would leave no latency win over today's driver.
 - **Disable XCUITest quiescence waiting from the start, rather than treating it as a fallback.** Rejected as a starting point. It depends on an undocumented private API. The measured impact of the wait is also unknown until the rest of this item's design is built and traced. Keeping it as a fallback, gated on the measured floor, avoids taking on that fragility before it is shown to be worth it.
 - **Always re-verify identity after a coordinate tap, rather than when staleness is suspected.** Considered, not rejected outright. Always re-verifying is the safer default, and the place to start. It reintroduces a second attribute-read round trip after every tap, which gives back part of what unit 2 saves. A staleness heuristic keeps the saving on the common path. One example skips re-verification when nothing actuated the device between resolution and injection, matching what the executor already knows about its own timing. Which heuristic is safe enough to use by default needs review before this unit lands. The Progress checklist below tracks it as an open question, not a decided design.
@@ -83,7 +83,7 @@ This change lives inside the test bundle, so it does not touch the application u
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-**Sequence status: blocked on BE-0408's completion** (see *Implementation
+**Sequence status: blocked on [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)'s completion** (see *Implementation
 order* in *Detailed design*). Do not start the checklist below before then.
 
 - [ ] Port `resolve_unique` selector semantics to Swift, verified against the driver conformance suite
@@ -93,7 +93,7 @@ order* in *Detailed design*). Do not start the checklist below before then.
 - [ ] Decide and document the staleness heuristic that gates identity re-verification after a
   coordinate tap (see Alternatives considered), before implementing the tap itself.
 - [ ] Implement coordinate-based tap against the resolved frame center, with that heuristic wired in.
-- [ ] Extend the BE-0310 screen-transition signal to reach the runner process directly, and use it as
+- [ ] Extend the [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) screen-transition signal to reach the runner process directly, and use it as
   the `settled` condition.
 - [ ] Move screenshot and tree capture off the critical path, returned asynchronously with the step
   result.
@@ -102,7 +102,7 @@ order* in *Detailed design*). Do not start the checklist below before then.
 - [ ] If the tap-synthesis floor remains material after the above, evaluate disabling
   `waitForQuiescenceIncludingAnimationsIdle:` as a follow-up.
 - [x] Once the `roadmap-id` workflow allocates the four ids on `main`, backfill a reciprocal
-  `Related` link with BE-0407, BE-0408, and BE-0410 (see the same box on BE-0407).
+  `Related` link with [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) (see the same box on [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)).
 
 ## References
 

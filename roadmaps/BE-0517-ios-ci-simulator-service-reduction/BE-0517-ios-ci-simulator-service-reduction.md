@@ -67,7 +67,7 @@ Other jobs showed these signals in both experiments. The numbers carry three lim
 proposed a similar reduction. Its experiment showed no speedup, and the item ended as Rejected.
 Two of its three stock `run` passes took 404 and 426 seconds. The third took 2,423 seconds. The
 first two are much faster than ordinary CI, and we do not know why. Boot order leaves part of the
-gap unexplained. Variance between runners may explain it. BE-0494 asked a new proposal to address
+gap unexplained. Variance between runners may explain it. [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md) asked a new proposal to address
 three points:
 
 | Request | Answer |
@@ -76,7 +76,7 @@ three points:
 | Explain free memory | Not explained. See the paragraph below. |
 | Use a larger sample with a fixed threshold | Unit 4 sets both. |
 
-BE-0494 read free memory once, after the app install. Its slimmed runs read less free memory than
+[BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md) read free memory once, after the app install. Its slimmed runs read less free memory than
 its stock runs. Our figure is the lowest reading over a whole job. It rose from 25–72 to 52–83 percent.
 The two readings are not comparable, so the earlier result stays unexplained.
 
@@ -106,7 +106,7 @@ The first choice writes the entries before the first boot. The job then still bo
 also keeps overlapping the downloads
 ([BE-0088](../BE-0088-overlap-simulator-boot/BE-0088-overlap-simulator-boot.md)). `launchctl`
 cannot run against a shut-down device. This route writes the undocumented launchd store of the
-Simulator. BE-0494 counted that private interface as a cost. It has not had a trial yet.
+Simulator. [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md) counted that private interface as a cost. It has not had a trial yet.
 
 The fallback runs `launchctl disable` through `simctl spawn` after boot, then reboots. It adds no
 private interface. In the experiments that reboot took 73 to 253 seconds.
@@ -164,7 +164,7 @@ item would design how to apply the list again from configuration.
 
 ## Alternatives considered
 
-- **A third-party slimming tool**, as in BE-0494. The fallback route needs `simctl` and `launchctl`
+- **A third-party slimming tool**, as in [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md). The fallback route needs `simctl` and `launchctl`
   alone. The offline route shares the private-interface cost of such a tool.
 - **A different boot order.** It helps the setup steps, not the load during tests.
 - **A larger runner.** It adds capacity at a higher cost. Nobody has measured it.

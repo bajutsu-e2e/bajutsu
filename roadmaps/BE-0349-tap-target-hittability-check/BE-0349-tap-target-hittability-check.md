@@ -64,7 +64,7 @@ Its own "Alternatives considered" rejected making that scroll-into-view implicit
 primary idiom, reasoning that implicit auto-scroll hides intent. That reasoning does not transfer
 whole to this proposal.
 
-BE-0326 rejected implicit scrolling as a replacement for an author writing `scroll` when the author
+[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) rejected implicit scrolling as a replacement for an author writing `scroll` when the author
 already knows a target starts off-screen. This proposal does not substitute for that: an author who
 knows a target sits below the fold should still write `scroll`. This proposal is a correctness check
 on an element the selector already resolved. Its safety-net recovery is narrow: a small
@@ -253,7 +253,7 @@ inside the viewport, which is why it is occluded rather than off-screen. Called 
 the function returns at once, without a single scroll step.
 
 The fix generalizes `scroll_to_target` at its one hard-coded stop check, rather than duplicating its
-several hundred lines of BE-0329 motion and end-of-content bookkeeping. Its loop body
+several hundred lines of [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md) motion and end-of-content bookkeeping. Its loop body
 (`scroll.py:474`–`537`) takes its stop predicate as a parameter instead of hard-coding
 `_center_in_viewport`. `scroll_to_target` keeps its existing signature and behavior, supplying
 `_center_in_viewport` as the default. A new function,
@@ -564,7 +564,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   `resolve_unique`, `_contains`, `frame_center`, and the `SelectorError` / `ElementNotFound` /
   `AmbiguousSelector` hierarchy this proposal adds `ElementNotTappable` beside
 - [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) —
-  `scroll_to_target`, the BE-0326/BE-0329 non-inertial stepping and end-of-content machinery this
+  `scroll_to_target`, the [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)/[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md) non-inertial stepping and end-of-content machinery this
   proposal generalizes rather than reimplements
 - [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) —
   `_do_tap` / `_do_double_tap` / `_do_long_press` and the focus-tap call sites the recovery wrapper

@@ -30,8 +30,8 @@ the crawl budget, that a model is disproportionately expensive for the value it 
 switching a command's provider would cut cost without hurting results. A raw log answers none of those
 questions at a glance, and a dashboard does.
 
-Bajutsu already has the pattern. BE-0102 shipped a read-only run-stats dashboard in serve (aggregate
-pass/fail over test-run history), and BE-0169 added a `/metrics` observability endpoint. An AI-usage
+Bajutsu already has the pattern. [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) shipped a read-only run-stats dashboard in serve (aggregate
+pass/fail over test-run history), and [BE-0169](../BE-0169-serve-metrics-observability/BE-0169-serve-metrics-observability.md) added a `/metrics` observability endpoint. An AI-usage
 dashboard applies the same shape to a new data source. It is also the one AI-usage surface that does
 not exist at all: `bajutsu/usage.py` prints only to CLI stdout, and `serve.js` shows nothing about
 tokens or cost.
@@ -47,7 +47,7 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
    returns totals and aggregates grouped by the ledger's dimensions (provider, model, command,
    scenario) over a requested time range. Aggregation happens server-side, so the browser receives
    compact summaries instead of the raw event stream. The endpoint follows the existing serve API
-   conventions used by the run-stats dashboard (BE-0102).
+   conventions used by the run-stats dashboard ([BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)).
 
 2. **A usage dashboard view.** A new view in `bajutsu/templates/serve.js` renders into a retained pane,
    consistent with the desktop tiler's layout rules. It shows:
@@ -76,10 +76,10 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
 
 ## Alternatives considered
 
-- **Reuse BE-0102's run-stats dashboard instead of a new view.** Rejected: run-stats aggregates test
+- **Reuse [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s run-stats dashboard instead of a new view.** Rejected: run-stats aggregates test
   pass/fail history, a different data source that answers a different question. Folding AI cost into it
   would overload one page, whereas a sibling view under the same serve dashboard pattern is cleaner.
-- **Expose usage only through BE-0169's `/metrics` and let users bring their own Grafana.** This is
+- **Expose usage only through [BE-0169](../BE-0169-serve-metrics-observability/BE-0169-serve-metrics-observability.md)'s `/metrics` and let users bring their own Grafana.** This is
   reasonable for teams already running Prometheus, and worth doing as a small follow-up. Rejected as
   the primary surface, because it requires external tooling. It also gives up the built-in, zero-setup
   "open serve and see your AI spend" experience that the run-stats dashboard set the precedent for. The
@@ -104,7 +104,7 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
 
 - [#786](https://github.com/bajutsu-e2e/bajutsu/pull/786) — Add the AI usage/cost dashboard: `usage_stats.aggregate_usage` + `usage.html.j2`
   render the ledger server-side; a `/usage` endpoint (both serve backends) and a new **Usage** tab
-  in `serve.js` display it, mirroring the run-stats dashboard (BE-0102). Following the existing
+  in `serve.js` display it, mirroring the run-stats dashboard ([BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)). Following the existing
   dashboard convention, `/usage` returns a self-contained HTML page rather than the `GET /api/usage`
   JSON the proposal sketched.
 

@@ -62,7 +62,7 @@ a scenario's verdict to change it, and none of them involves a language model. T
 are fixed threshold rules over measured numbers, and a reader treats them as hints.
 
 The design also keeps CI fast. The per-job step re-reads files the job has already written and makes
-no device call and no network call. The heavy collection stays where BE-0361 and BE-0367 put it, on
+no device call and no network call. The heavy collection stays where [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) and [BE-0367](../BE-0367-android-ci-emulator-diagnostics/BE-0367-android-ci-emulator-diagnostics.md) put it, on
 failure alone.
 
 ### Unit 1: one telemetry record per job
@@ -78,7 +78,7 @@ The record, `ci-telemetry.json`, holds these fields:
 - **Join keys:** the workflow, job, run id, attempt, commit, event, and runner name from the
   GitHub-provided environment, plus the runner image name and version.
 - **Host key:** the OS version, hardware model, central processing unit (CPU) count, memory, and Xcode version. On iOS these
-  come from the `host-environment.txt` that BE-0361 writes. On Android they come from the Linux host.
+  come from the `host-environment.txt` that [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) writes. On Android they come from the Linux host.
 - **Host load:** the maximum one-minute load average, the minimum CPU idle, I/O wait, hypervisor
   steal, minimum free memory, and the largest disk-traffic burst. The script parses all of them from
   the existing sampler log.

@@ -38,21 +38,21 @@ in a way a secrets manager should never be:
   (local `serve`), the role gate is a no-op.
 - **Reading** the key back in plaintext (`GET /api/apikey?reveal=1`) requires *no role at all*,
   however the caller authenticated. `required_role` (`authz.py:147`) returns `None` for every `GET`. An
-  OAuth session with the read-only `viewer` role (BE-0015 7c-2) can therefore retrieve the live
+  OAuth session with the read-only `viewer` role ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) 7c-2) can therefore retrieve the live
   credential that a higher-privileged admin configured. The mutating side of the same endpoint would
   refuse that session.
 - **Storage** is `os.environ[var] = value` (`set_api_key`). The value lives in the `serve` process's
   memory alone. It does not survive a restart, it is not shared across the control-plane replicas that
-  BE-0015 §4 ("Control-plane scale-out") plans, and it cannot be scoped per org.
+  [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §4 ("Control-plane scale-out") plans, and it cannot be scoped per org.
 
 GitHub Actions Secrets get this right. An org owner can set or overwrite a secret, but no UI or API
 call, including the owner's own, ever discloses the value again. An operator credential in `serve` needs
 that write-once, non-retrievable shape. The roadmap already names the gap without solving it:
 
-- BE-0015's Secrets row calls for **"per-org BYO `ANTHROPIC_API_KEY`"** as security hardening before
+- [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s Secrets row calls for **"per-org BYO `ANTHROPIC_API_KEY`"** as security hardening before
   public exposure. Its multi-tenancy section admits: *"secrets are a single server-level API key today,
   not per-org injected secrets."*
-- BE-0016's self-hosting menu marks **Secrets** as "Shipped today: `.env`". That is unmanaged, with no
+- [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s self-hosting menu marks **Secrets** as "Shipped today: `.env`". That is unmanaged, with no
   actual secrets layer behind the compose stack.
 
 Both point at the same missing piece: a real secrets seam. The current design is a single mutable
@@ -76,13 +76,13 @@ case sees no behavior change. The value merely moves behind the seam, so `api_ke
 **3. Hosted implementation: encrypted at rest, per org.** On the `server` backend
 (`bajutsu/serve/server/db.py`), add a `secrets` table with the columns `org_id`, `name`, `ciphertext`,
 `updated_at`, and `updated_by`. The table is scoped by `org_id` exactly like the existing `projects` and
-`runs` tables, the same column that lets BE-0015 §8's per-org storage resolve today.
+`runs` tables, the same column that lets [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §8's per-org storage resolve today.
 
 Values are encrypted with authenticated encryption: the `cryptography` package's `Fernet`, added as a
 new dependency behind the existing `db` extra. The key is an operator-provided master key,
 `BAJUTSU_SECRETS_KEY`. It is analogous to `BAJUTSU_DATABASE_URL`: a deployment secret provisioned
 outside the database, for example through the platform's own secret store. This directly resolves
-BE-0015's "per-org BYO API key" gap. The table and seam that hold today's single Claude key generalize
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s "per-org BYO API key" gap. The table and seam that hold today's single Claude key generalize
 to a `name`-scoped secret per org.
 
 **4. Reveal is gone, not gated.** `GET /api/apikey` drops the `reveal` parameter entirely. It always
@@ -123,16 +123,16 @@ that nothing here can affect pass/fail.
   admin session, can still exercise. GitHub Actions Secrets disclose to *no one* after they are set,
   including the account that set them. Matching that bar is what makes this a secrets manager rather
   than a slightly better guarded config field.
-- **A cloud secret manager (Doppler, AWS Secrets Manager, or Vault), as BE-0015's Secrets row originally
+- **A cloud secret manager (Doppler, AWS Secrets Manager, or Vault), as [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s Secrets row originally
   suggested.** Not rejected outright. It remains the right choice for a large, multi-cloud deployment.
   But it adds an external dependency and account before any secret can be set. That is a poor fit for
-  the self-hosted single-node case ([`deploy/self-host/`](../../deploy/self-host/)) that BE-0016 already
+  the self-hosted single-node case ([`deploy/self-host/`](../../deploy/self-host/)) that [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) already
   ships. An in-database encrypted store needs a master key that the operator already manages alongside
   `BAJUTSU_DATABASE_URL`. It also does not preclude swapping in Doppler or Vault later behind the same
   `SecretStore` seam.
 - **Leave the value in `os.environ` for the hosted backend too (today's shape, merely gated by RBAC).**
   Rejected. The value does not survive a restart, cannot be shared across the control-plane replicas
-  that BE-0015 §4 plans, and has no per-org scoping. The encrypted per-org table closes all three gaps
+  that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §4 plans, and has no per-org scoping. The encrypted per-org table closes all three gaps
   at once.
 - **Encrypt with a key derived from the session token or a per-request secret instead of a standalone
   master key.** Rejected. A secret would become unreadable the moment the token rotates or a session
@@ -159,7 +159,7 @@ that nothing here can affect pass/fail.
 **Out of scope (follow-up).** Wiring the hosted worker to *consume* a stored secret is not part of this
 item and remains as-is. A worker runs in its own process and reads the credential from its own
 deployment environment. This item stores the value set through the UI write-once and encrypted per org.
-Per-org injection into a worker's spawned job belongs to BE-0015's per-org key work.
+Per-org injection into a worker's spawned job belongs to [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s per-org key work.
 
 ### Log
 

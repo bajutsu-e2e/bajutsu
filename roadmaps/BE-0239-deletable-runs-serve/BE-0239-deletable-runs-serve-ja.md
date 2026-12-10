@@ -15,9 +15,9 @@
 
 ## はじめに
 
-`serve` の Web UI から、run とそのレポートを一件ずつ削除できるようにします。対象は、ローカル実行（stdlib ハンドラ、ファイルシステム保存）と、ホスト型 serve（FastAPI、データベースとオブジェクトストレージ、BE-0015）の両方です。
+`serve` の Web UI から、run とそのレポートを一件ずつ削除できるようにします。対象は、ローカル実行（stdlib ハンドラ、ファイルシステム保存）と、ホスト型 serve（FastAPI、データベースとオブジェクトストレージ、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)）の両方です。
 
-削除は、即座の完全消去にはしません。ソフトデリートとゴミ箱の猶予期間を挟みます。本当に消し去る完全削除（purge）には、監査ログを残します。crawl run（BE-0190）にも、同じ個別削除を提供します。
+削除は、即座の完全消去にはしません。ソフトデリートとゴミ箱の猶予期間を挟みます。本当に消し去る完全削除（purge）には、監査ログを残します。crawl run（[BE-0190](../BE-0190-org-scoped-crawl-history/BE-0190-org-scoped-crawl-history-ja.md)）にも、同じ個別削除を提供します。
 
 現状の `serve` には、run を削除する手段が一切ありません。API 上の唯一の `DELETE` エンドポイントは、プロジェクトの登録解除（[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)）です。`runs/<id>/` 配下のツリー（`report.html`、`manifest.json`、スクリーンショット、動画、ネットワークキャプチャ）を消すには、ホストにシェルで入って `rm -rf` するしかありません。ホスト型 serve では、run がオブジェクトストレージとデータベースの行（`bajutsu/serve/server/db.py`）に保存されています。ユーザーが触れられるファイルシステムがないため、この手段は使えません。
 
@@ -25,9 +25,9 @@
 
 run は放っておくと、際限なく積み上がります。`serve` には、`runs/` ツリーやホスト側オブジェクトストレージの org プレフィックスを縮める仕組みが何もありません。デモ用途の小さなプロジェクトなら問題になりませんが、次の四点で実害につながります。
 
-1. **問題のある run に対して、何もできません。** 誤ったターゲットに記録した run、1 回きりの flaky な run、記録後に不適切な内容を含むと分かった証跡があります。証跡の例は、画面録画や、BE-0151・BE-0152 が扱う漏えいに近い事例です。これらを削除できるのは、ファイルシステムやバケットに直接触れる運用担当者だけです。その run が不要だと一番よく分かっている viewer や editor は、Web UI 上で何もできません。
-2. **ホスト型 serve では、無制限の増加がそのままコストに直結します。** BE-0110 が証跡をオブジェクトストレージへ移し、BE-0204 が Google Cloud Storage（GCS）対応を加えたのは、run の証跡（動画、スクリーンショット、ネットワークキャプチャ）が小さくないからです。残す run が増えるほど、課金対象のバイト数も増え続けます。それを減らすレバーが、製品側にありません。
-3. **一覧画面は、run が増えるほど見づらくなります。** `GET /api/runs` と `/api/crawl/runs`（`bajutsu/serve/server/app.py`）は、flaky 判定（BE-0220）とメトリクス表示（`project_metrics_view`）のために、すでに履歴をページングして扱っています。1 年間、継続的インテグレーション（CI）を回したプロジェクトでは、数千件が溜まります。不要な run を間引く手段はなく、より多く表示する手段しかありません。
+1. **問題のある run に対して、何もできません。** 誤ったターゲットに記録した run、1 回きりの flaky な run、記録後に不適切な内容を含むと分かった証跡があります。証跡の例は、画面録画や、[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md)・[BE-0152](../BE-0152-totp-seed-artifact-leak/BE-0152-totp-seed-artifact-leak-ja.md) が扱う漏えいに近い事例です。これらを削除できるのは、ファイルシステムやバケットに直接触れる運用担当者だけです。その run が不要だと一番よく分かっている viewer や editor は、Web UI 上で何もできません。
+2. **ホスト型 serve では、無制限の増加がそのままコストに直結します。** [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) が証跡をオブジェクトストレージへ移し、[BE-0204](../BE-0204-server-storage-gcs-support/BE-0204-server-storage-gcs-support-ja.md) が Google Cloud Storage（GCS）対応を加えたのは、run の証跡（動画、スクリーンショット、ネットワークキャプチャ）が小さくないからです。残す run が増えるほど、課金対象のバイト数も増え続けます。それを減らすレバーが、製品側にありません。
+3. **一覧画面は、run が増えるほど見づらくなります。** `GET /api/runs` と `/api/crawl/runs`（`bajutsu/serve/server/app.py`）は、flaky 判定（[BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix-ja.md)）とメトリクス表示（`project_metrics_view`）のために、すでに履歴をページングして扱っています。1 年間、継続的インテグレーション（CI）を回したプロジェクトでは、数千件が溜まります。不要な run を間引く手段はなく、より多く表示する手段しかありません。
 4. **削除は、このプロジェクトが慎重さを求める操作の典型です。しかし、その慎重さを受け止める場所が、今の serve にはありません。** ロールベースアクセス制御（RBAC）の階層（`bajutsu/serve/authz.py` の `viewer < editor < admin`）と、監査ログ（`state.repository.record_audit`）は、すでに存在します。監査ログは、OAuth ログインなど既存の変更操作で使われています。削除と完全削除の機能は、その自然な次の利用先であり、新しい仕組みを一から作る話ではありません。
 
 この機能は、記録済みのデータに対するライフサイクル管理に徹します。run の実行方法にも、`assertions` や `network` が下す判定にも、[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md) のレポートデータ契約にも触れません。削除、復元、完全削除のどの経路にも LLM は関与しません。したがって、Tier-2 の run/CI ゲートの完全に外側にあります（prime directive 1）。純粋に serve モード側の配線であり、構造上決定的です。
@@ -54,11 +54,11 @@ run は放っておくと、際限なく積み上がります。`serve` には�
    - `serve` には現状、定期実行するジョブランナーがありません。この項目でも、新しいデーモンは導入しません。完全削除は、次回の `list_runs` やログインの呼び出し時に日和見的に確認する**遅延掃除**として実装します。
    - 先例は、`bajutsu/serve/server/sessions.py` の `SqlSessionStore` が読み取り時に有効期限を確認する方式です。`valid` と `identity` が `expires_at` を現在時刻と比べます（docstring に「Expiry is enforced on read」とあります）。固定間隔のバックグラウンドスレッドは使いません。
 4. **API 面。** 既存の `DELETE /api/projects/{name}`（`bajutsu/serve/server/app.py:418`）と、その stdlib ハンドラ側（`handler.py:426` の `do_DELETE`）に並べて追加します。
-   - `DELETE /api/runs/{run_id}` と `DELETE /api/crawl/runs/{run_id}`：ソフトデリートです。どちらも、`/runs/{rel:path}` の読み取りがすでに使っている `state.for_org(state.org_of(_actor(request)))` と同じパターンで、org スコープを効かせます。別 org のプレフィックスにある run は、読み取りと同様に 404 になります。BE-0015 のマルチテナンシーは、削除にもそのまま及びます。
+   - `DELETE /api/runs/{run_id}` と `DELETE /api/crawl/runs/{run_id}`：ソフトデリートです。どちらも、`/runs/{rel:path}` の読み取りがすでに使っている `state.for_org(state.org_of(_actor(request)))` と同じパターンで、org スコープを効かせます。別 org のプレフィックスにある run は、読み取りと同様に 404 になります。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のマルチテナンシーは、削除にもそのまま及びます。
    - `POST /api/runs/{run_id}/restore`（crawl run 側にも同様のもの）：保持期間内であれば、ソフトデリートを取り消せます。
    - `DELETE /api/runs/{run_id}?purge=true`（admin 限定）：ゴミ箱の猶予期間を飛ばして、即座に完全削除します。
    - `POST /api/runs/bulk-delete`：id のリストを渡す一括削除です。「一括削除」の要望に応え、1 件ずつではなく、まとめて消せるようにします。
-   - これらのルートはすべて、`POST`／`DELETE` にすでに適用されている無条件の CSRF Origin チェックと Host 許可リストを通ります（`app.py` の `request.method in ("POST", "DELETE")` のゲート、BE-0121）。削除操作は、隣にあるプロジェクト登録解除の `DELETE` と同じだけ、CSRF に敏感な操作だからです。
+   - これらのルートはすべて、`POST`／`DELETE` にすでに適用されている無条件の CSRF Origin チェックと Host 許可リストを通ります（`app.py` の `request.method in ("POST", "DELETE")` のゲート、[BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist-ja.md)）。削除操作は、隣にあるプロジェクト登録解除の `DELETE` と同じだけ、CSRF に敏感な操作だからです。
    - RBAC（`bajutsu/serve/authz.py` の `required_role`）では、ソフトデリートと復元を **editor** 権限のアクションとし、run の実行と同じ扱いにします。完全削除は **admin** 権限のアクションとします。プロジェクトの登録解除も、同様に取り消せない操作として admin 限定になっています。それと揃えた扱いです。
 5. **Web UI。** Web UI（`bajutsu/templates/serve.*.js`）に、次の 4 つを加えます。
    - run 履歴と crawl 履歴の一覧の各行に置く、削除の導線。
@@ -70,13 +70,13 @@ run は放っておくと、際限なく積み上がります。`serve` には�
 6. **監査と可観測性。**
    - ソフトデリート、復元、完全削除はすべて、他の変更操作ですでに使われている `record_audit`・`_record_audit` の経路を通します（`bajutsu/serve/authz.py:100`、`bajutsu/serve/server/db.py:148`）。誰が、どの run に対して、いつ行ったかを記録します。
    - あわせて、`oplog` の構造化イベントを出します（`bajutsu/serve/oplog.py` の `EVENTS`）。例は `run.soft_deleted`・`run.restored`・`run.purged` です。
-   - これにより、サイト信頼性エンジニア（SRE）は、取り消せない完全削除を grep やアラートで追跡できます。BE-0055 が他の運用イベントで可能にしているのと同じです。
+   - これにより、サイト信頼性エンジニア（SRE）は、取り消せない完全削除を grep やアラートで追跡できます。[BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md) が他の運用イベントで可能にしているのと同じです。
 
 ## 検討した代替案
 
 - **ゴミ箱を設けず、常に即座に完全削除する案。**
   - コードパスが 1 本で済み、保持期間の設定も復元エンドポイントも不要になる分、シンプルです。
-  - ただし、CI 履歴の何時間分もの証跡を表しうるデータに、取り消せない削除ボタンを置くことになります。それは、このプロジェクト自身のツールが従う「明示的な許可を要する」という方針が避けるものです。プロジェクト登録解除（BE-0225）の先例も同じ方向を指します。
+  - ただし、CI 履歴の何時間分もの証跡を表しうるデータに、取り消せない削除ボタンを置くことになります。それは、このプロジェクト自身のツールが従う「明示的な許可を要する」という方針が避けるものです。プロジェクト登録解除（[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)）の先例も同じ方向を指します。
   - そのため、既定はソフトデリートとし、完全削除は別途 admin 権限で明示的に切り分ける設計を採用しました。
 - **両バックエンドを DB の墓標行だけで統一する案。** ファイルシステム側の `.trash/` への移動を省き、ローカル・ループバック側でも、ソフトデリートの状態を DB の行だけで管理する案です。却下しました。理由は 3 つあります。
   - ローカルの stdlib パスには、そもそもデータベースがありません（ホスト型以外では `ServeState.repository` が `None` です）。

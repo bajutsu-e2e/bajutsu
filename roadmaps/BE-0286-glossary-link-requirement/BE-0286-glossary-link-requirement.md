@@ -24,7 +24,7 @@ The proposal adds the rule to `CLAUDE.md` and to the *Documentation style* secti
 
 ## Motivation
 
-BE-0213 built the glossary. Its Detailed design wrote: "existing pages should link a term's first mention to its glossary entry instead of re-explaining it inline."
+[BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md) built the glossary. Its Detailed design wrote: "existing pages should link a term's first mention to its glossary entry instead of re-explaining it inline."
 
 That sentence described a one-time editorial choice for the PR that introduced the page. It lived in the design section of one item. It did not live in `CLAUDE.md` or `docs/ai-development.md`, where the working conventions of this project live. Future contributors had no rule to find and follow.
 
@@ -41,13 +41,13 @@ The resulting gap is close to total. It is not a handful of missed spots. The ev
 
 None of these pages points back to the page that defines those words. Four more pages show the same gap: `architecture.md`, `vision.md`, `getting-started/index.md`, and `getting-started/ios.md`. The `docs/ja/` mirror shows the gap term for term.
 
-**The roadmap corpus.** The roadmap corpus is worse. It holds 277 BE items in each language. Only BE-0213, the item that created the glossary, references the glossary.
+**The roadmap corpus.** The roadmap corpus is worse. It holds 277 BE items in each language. Only [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md), the item that created the glossary, references the glossary.
 
 Other items use terms from the driver, backend, actuator, and platform cluster. They give no link to the definitions. The same holds for the target, app, and device cluster, for `trace` and `triage`, and for `capturePolicy`.
 
 One page already gets this right. [`getting-started/web.md`](../../docs/start/quickstart.md) links `glossary.md` on the first mention of its vocabulary. This proposal wants every other page to read the same way. The page shows that the convention is straightforward to follow once a rule states it.
 
-Left alone, the same gap recurs. BE-0213 began from a concrete drift, found by inventorying the docs side by side. `getting-started.md` called a scenario a "test". `scenarios.md` called the same thing "a scenario". No glossary caught that mismatch before it shipped.
+Left alone, the same gap recurs. [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md) began from a concrete drift, found by inventorying the docs side by side. `getting-started.md` called a scenario a "test". `scenarios.md` called the same thing "a scenario". No glossary caught that mismatch before it shipped.
 
 The public docs site ([BE-0093](../BE-0093-public-docs-site/BE-0093-public-docs-site.md)) already publishes these pages. More pages and roadmap items keep arriving. A new page may re-explain `capturePolicy`, or the driver, backend, actuator, and platform cluster, in its own words. Such a page gives the explanation a fresh chance to drift from the canonical one. A page that links the settled explanation in the glossary gives no such chance.
 
@@ -62,7 +62,7 @@ The work consists of two independent units.
    - Add it to the *Documentation style (every document, both languages)* section of `docs/ai-development.md`.
    - Add the Japanese mirror to the corresponding section of `docs/ja/ai-development.md` (「ドキュメントの書き方（全ドキュメント、両言語に適用）」).
    - In `CLAUDE.md`, place the convention next to the existing bilingual-docs and DESIGN.md-alignment ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)) bullets. These bullets already sit adjacent there.
-   - In `docs/ai-development.md`, place it alongside the existing rules of that section: natural prose, no coined terms, spelling out acronyms, and 敬体. The section does not carry the bilingual-docs and BE-0113 adjacency. That pairing lives in `CLAUDE.md` alone.
+   - In `docs/ai-development.md`, place it alongside the existing rules of that section: natural prose, no coined terms, spelling out acronyms, and 敬体. The section does not carry the bilingual-docs and [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) adjacency. That pairing lives in `CLAUDE.md` alone.
    - Use this wording: "When prose in a BE roadmap item or a `docs/` page uses a term defined in `docs/glossary.md` in its Bajutsu-specific sense, its first substantive mention links to the term's glossary entry (`glossary.md#anchor` or `docs/ja/glossary.md#anchor`) rather than re-explaining the term inline."
    - State plainly that this is a review-time norm, not a CI gate. The reason matches the two neighboring norms in `CLAUDE.md`. An ordinary English word such as "step" or "target" may or may not invoke its Bajutsu-specific sense. Deciding which sense applies needs human judgment. Prime directive 1 keeps semantic judgment off the `run` / CI gate.
 2. **Backfill the `docs/` pages that the inventory above identifies**, in both languages.
@@ -83,7 +83,7 @@ An item that someone edits for other reasons is a natural place to apply the con
 
 - **Enforce the rule with a lint script, folded into `make check`.** Rejected for now. Most glossary terms (`step`, `target`, `app`, `platform`) are also ordinary English words. A mechanical matcher would misfire constantly on prose that does not invoke the Bajutsu-specific sense. That noise would cost a reviewer more than the check would save. Try the norm first. If the norm proves too easy to forget, a lint check becomes a separately scoped follow-up.
 - **Sweep all 277 existing roadmap items now, in both languages.** Rejected. Most of the corpus is closed historical record. Better cross-references inside those items do not justify a diff of that size. New and actively edited items get the convention. The rest stay as they are.
-- **Fold this into BE-0213 as an addendum instead of drafting a new item.** Rejected. BE-0213 is `Implemented`. Its *Progress* checklist is complete for a finished, five-unit scope. A convention that applies to every future document reads better as its own item. A late addition to a proposal with a closed checklist reads worse.
+- **Fold this into [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md) as an addendum instead of drafting a new item.** Rejected. [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure.md) is `Implemented`. Its *Progress* checklist is complete for a finished, five-unit scope. A convention that applies to every future document reads better as its own item. A late addition to a proposal with a closed checklist reads worse.
 
 ## Progress
 
@@ -98,7 +98,7 @@ An item that someone edits for other reasons is a natural place to apply the con
 **Log**
 
 - 2026-07-17: both units landed.
-  - Unit 1 adds the convention as a review-time norm to the *Conventions* list of `CLAUDE.md`, next to the bilingual-docs and BE-0113 norms.
+  - Unit 1 adds the convention as a review-time norm to the *Conventions* list of `CLAUDE.md`, next to the bilingual-docs and [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) norms.
   - Unit 1 also adds the convention to the *Documentation style* section of `docs/ai-development.md` and its `docs/ja/ai-development.md` mirror.
   - Unit 2 backfills a glossary link on the first substantive mention in each identified page.
   - The identified pages are `drivers.md`, `cli.md`, `scenarios.md`, `evidence.md`, `recording.md`, `selectors.md`, `architecture.md`, `vision.md`, `getting-started/index.md`, and `getting-started/ios.md`.

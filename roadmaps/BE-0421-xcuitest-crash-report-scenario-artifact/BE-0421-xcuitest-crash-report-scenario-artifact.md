@@ -54,7 +54,7 @@ That collection still leaves two gaps, which this item closes.
    crash report belongs to which failing scenario, if more than one crashed.
 2. **It is CI-only shell code with no counterpart in `bajutsu` itself.** A developer who reproduces a
    crash with a local `bajutsu run` gets nothing at all. The developer does not even get the pointer
-   that the runner-log capture of BE-0319 already writes to a log file. That pointer never reaches
+   that the runner-log capture of [BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience.md) already writes to a log file. That pointer never reaches
    the failure message or the report of the scenario. It reaches only a warning-level log line
    ([`_runner_log_hint`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)),
    which a failed run may never have surfaced.
@@ -87,7 +87,7 @@ at all.
 ([`bajutsu/common/platform_lifecycle/protocols/run_environment.py`](../../bajutsu/common/platform_lifecycle/protocols/run_environment.py))
 is a structural `Protocol`. No concrete environment subclasses it, so a method body there binds to
 nobody. Every "no-op by default" method on the protocol is written out separately in each concrete
-class. That includes `request_device_replacement` and `replaced_device` (BE-0354). The concrete
+class. That includes `request_device_replacement` and `replaced_device` ([BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)). The concrete
 classes are:
 
 - `_DeviceEnvironment` ([`ios.py`](../../bajutsu/common/platform_lifecycle/environments/ios.py)),
@@ -160,7 +160,7 @@ own, mid-retry-loop. Two places perform such a discard: `_spawn_cold_with_retry`
 One crash shape stays out of reach. This design declares it rather than papering over it. A channel
 can stop answering while `xcodebuild` runs on and writes no run-ended marker. That raises a
 `BackendCrashError` that neither liveness signal sees. It is the wedged-Simulator degradation that
-BE-0354 escalates to a replacement device. The stall probe of BE-0361 already captures it on its own
+[BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md) escalates to a replacement device. The stall probe of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) already captures it on its own
 trigger. This item leaves the shape to those two items. Covering it here would pay a bounded log read
 on every lease, green ones included.
 
@@ -212,7 +212,7 @@ against the frozen pid narrows the choice further on a multi-worker host, where 
 processes run concurrently. A report whose header cannot be parsed is still taken on the
 name-and-time match alone.
 
-The listing is capped at the first few matches, mirroring the per-capture caps of BE-0361. A
+The listing is capped at the first few matches, mirroring the per-capture caps of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md). A
 runner that keeps crash-looping cannot make the evidence write of one scenario unbounded.
 
 Both entries stay best-effort throughout. `_result_bundle_path` and `_capture_stall` take the same
@@ -231,7 +231,7 @@ leases that device next, and that scenario can destroy it. Under `workers > 1`, 
   its retry loop read the snapshot.
 - A merely *healthy* intervening lease would be enough to strand the snapshot. The loop of a
   scenario can spend minutes not reading, for example when a forced-erase prep hit a `DeviceTimeout`
-  (BE-0374).
+  ([BE-0374](../BE-0374-device-timeout-crash-retry-policy/BE-0374-device-timeout-crash-retry-policy.md)).
 
 So the evidence does not stay on the environment at all. **Ownership moves to the releasing lease.**
 `take_crash_snapshot()` hands back a thunk and clears what it handed over. The `release()` of
@@ -254,7 +254,7 @@ the environment of the crashed attempt through the `Lease` that the attempt ran 
 `lz` for this, because that variable is reset to `None` at the top of every attempt. Two kinds of
 loop would find `lz` empty while an *earlier* attempt's environment still holds the evidence that this
 scenario failed for: a loop that ends on a lease-time crash, and a loop that ends on a forced-erase
-prep that timed out (BE-0374).
+prep that timed out ([BE-0374](../BE-0374-device-timeout-crash-retry-policy/BE-0374-device-timeout-crash-retry-policy.md)).
 
 The loop therefore keeps the crashed lease in a variable of its own, `crashed_lz`. The
 `except BackendCrashError` handler assigns it.
@@ -296,7 +296,7 @@ For each `(name, content)` pair, the pipeline writes through
 same per-scenario write shape that
 [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md)
 already uses for `driver_trace.json`. The pipeline uses `write_text` rather than `write_bytes`, so
-the free-text scrub (BE-0331) still runs over content that this item did not author.
+the free-text scrub ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)) still runs over content that this item did not author.
 
 The pipeline also appends the path of the subdirectory to `failure` itself. The failure string that a
 contributor actually reads then points at the new evidence directly, which closes the gap that
@@ -308,7 +308,7 @@ one.
 
 ### Why once, not per attempt
 
-The stall probe of BE-0361 fires at every crash. It investigates whether the *retry itself* is worth
+The stall probe of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) fires at every crash. It investigates whether the *retry itself* is worth
 trying. This item fires once, and only when the retry loop has already given up.
 
 The evidence of this item is the crash of the runner. That crash names the same fact on every
@@ -327,10 +327,10 @@ all. Nothing in this item changes what a non-macOS run captures.
 
 | Alternative | Why not |
 |---|---|
-| Gate the capture behind an environment variable, matching `BAJUTSU_XCUITEST_RESULT_BUNDLES` / `BAJUTSU_STALL_DIAGNOSTICS` of BE-0361 | The gap of this item is the opposite of the gap of layer 1 in BE-0361. CI already gathers a crash report unconditionally (layers 2–3). What is missing is a local-run counterpart and per-scenario attribution, and an opt-in CI variable serves neither. The capture also runs only once a scenario is already ending in failure. Its cost is one bounded directory listing and one file copy, not a standing overhead worth gating. |
-| Also copy the `.xcresult` result bundle that unit 1 of BE-0361 can produce | That bundle is already the opt-in artifact of BE-0361, behind `BAJUTSU_XCUITEST_RESULT_BUNDLES`. It is not bounded the way a `.ips` report is. Making it default-on here would add an unbounded artifact for content that the `.ips` report and the runner's own log already summarize. A future item can add it if the evidence of this item proves insufficient. |
+| Gate the capture behind an environment variable, matching `BAJUTSU_XCUITEST_RESULT_BUNDLES` / `BAJUTSU_STALL_DIAGNOSTICS` of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) | The gap of this item is the opposite of the gap of layer 1 in [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md). CI already gathers a crash report unconditionally (layers 2–3). What is missing is a local-run counterpart and per-scenario attribution, and an opt-in CI variable serves neither. The capture also runs only once a scenario is already ending in failure. Its cost is one bounded directory listing and one file copy, not a standing overhead worth gating. |
+| Also copy the `.xcresult` result bundle that unit 1 of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) can produce | That bundle is already the opt-in artifact of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md), behind `BAJUTSU_XCUITEST_RESULT_BUNDLES`. It is not bounded the way a `.ips` report is. Making it default-on here would add an unbounded artifact for content that the `.ips` report and the runner's own log already summarize. A future item can add it if the evidence of this item proves insufficient. |
 | Capture at every crash-recovery attempt, not only the one that exhausts the budget | Rejected in *Why once, not per attempt* above. It duplicates evidence for a scenario that eventually recovers. The crash-exhausted `RunResult` of the scenario is the one place this evidence explains, and it exists only once, at the end of the loop. |
-| A full `xcrun simctl diagnose`, `log collect`, or `sysdiagnose` sweep on crash | Rejected for the reason that *Alternatives considered* in BE-0361 already gave and measured. `simctl diagnose` alone runs to 22–78 MB and about 15 seconds per booted device. A `.logarchive` of the whole window of a job runs to hundreds of megabytes. The `.ips` report of the process already names the terminating signal and, for system frames, a symbolicated stack trace. It costs a few kilobytes. |
+| A full `xcrun simctl diagnose`, `log collect`, or `sysdiagnose` sweep on crash | Rejected for the reason that *Alternatives considered* in [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) already gave and measured. `simctl diagnose` alone runs to 22–78 MB and about 15 seconds per booted device. A `.logarchive` of the whole window of a job runs to hundreds of megabytes. The `.ips` report of the process already names the terminating signal and, for system frames, a symbolicated stack trace. It costs a few kilobytes. |
 
 ## Progress
 
@@ -348,7 +348,7 @@ Log:
   its ended test run. Ownership of the snapshot moves to the releasing lease
   (`take_crash_snapshot`), because the environment is kept warm per device and evidence left on it is
   both readable and erasable by the next scenario to lease that device. The wedged-but-alive crash
-  shape is left to BE-0354 / BE-0361 and declared as such in `docs/ci.md` rather than implied covered.
+  shape is left to [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md) / [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) and declared as such in `docs/ci.md` rather than implied covered.
 
 - [x] Unit 1 — `take_crash_snapshot()` on the `RunEnvironment` protocol shape and, returning a thunk
       that answers `[]`, on `_DeviceEnvironment` (ios.py), `WebEnvironment`, and `AndroidEnvironment`.
@@ -372,7 +372,7 @@ Log:
       `crashed_lz` the retry loop remembered rather than the per-attempt `lz`, writing each artifact
       through `RunArtifactWriter.write_text` under `f"{sid}/crash-diagnostics/"` and appending that
       path to the `failure` string, with a write failure logged rather than raised.
-- [x] Unit 5 — Docs: the CI diagnostics section BE-0361 added to `docs/ci.md` (and its `docs/ja/`
+- [x] Unit 5 — Docs: the CI diagnostics section [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) added to `docs/ci.md` (and its `docs/ja/`
       mirror) gains a note on this default-on, per-scenario counterpart.
 - [x] Unit 6 — Tests: `XcuitestEnvironment`'s crash snapshot against a stubbed `DiagnosticReports`
       directory (the name-and-time match, the pid refinement, the cap, the missing-log and
@@ -408,7 +408,7 @@ Log:
   the protocol `crash_artifacts()` joins, next to `request_device_replacement` and
   `replaced_device`
 - [`bajutsu/common/evidence/sink.py`](../../bajutsu/common/evidence/sink.py) — `RunArtifactWriter`,
-  the single write boundary (BE-0331) this item's artifacts cross
+  the single write boundary ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)) this item's artifacts cross
 - [`.github/actions/collect-ios-diagnostics/action.yml`](../../.github/actions/collect-ios-diagnostics/action.yml) —
-  BE-0361's already-unconditional `DiagnosticReports` sweep, whose job-wide scope Motivation
+  [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s already-unconditional `DiagnosticReports` sweep, whose job-wide scope Motivation
   contrasts with this item's per-scenario one

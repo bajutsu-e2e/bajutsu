@@ -26,7 +26,7 @@ A **heterogeneous** pool breaks this. A job whose target needs iOS 18 must not l
 has only iOS 17 installed. An iPad-only scenario must not land on an iPhone-only worker.
 
 This proposal adds **capability-routed queues**, so that only a worker that can run a job ever
-leases it. The item is carved out of the "growing one node into a pool" work of BE-0016.
+leases it. The item is carved out of the "growing one node into a pool" work of [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).
 
 ## Motivation
 
@@ -107,7 +107,7 @@ fleet drains each capability's work onto the right machines.
 - [x] Control plane routes a job to the queue matching its target's required capability.
 - [x] Capability-aware `lease` filter so a worker only leases jobs it can run.
 - [x] Unroutable jobs stay queued and are surfaced, never leased by an incompatible worker.
-- [x] `backend` (idb vs web) as a capability axis so web jobs route only to web workers (BE-0173).
+- [x] `backend` (idb vs web) as a capability axis so web jobs route only to web workers ([BE-0173](../BE-0173-slim-web-worker-image/BE-0173-slim-web-worker-image.md)).
 
 Log:
 

@@ -32,7 +32,7 @@ from live state. The deterministic runner, the scenario schema, and the gate rem
 
 ## Motivation
 
-BE-0268 solved the wire cost of unchanged bytes: an artifact whose sha256 is already stored is not
+[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) solved the wire cost of unchanged bytes: an artifact whose sha256 is already stored is not
 re-uploaded. It did not solve the **selection cost**. The Open config UI still asks the operator to
 assemble a complete triple in one modal session. Two workflows suffer.
 
@@ -44,7 +44,7 @@ assemble a complete triple in one modal session. Two workflows suffer.
    content-addressed store still holds every artifact. But the picker no longer knows which triple is
    live, so the operator reconstructs the selection from memory.
 
-The fix must not weaken BE-0268's determinism. Suppose composition "guessed" omitted legs from server
+The fix must not weaken [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)'s determinism. Suppose composition "guessed" omitted legs from server
 state. The same POST body would then mean different trees, depending on who last bound what. That is
 the opposite of directive 2.
 
@@ -92,7 +92,7 @@ The endpoint follows four rules.
 - **Empty when not a composed bind.** No config, a Git or filesystem bind, or a legacy zip bind
   returns `{"artifacts": {}}` with HTTP 200, never a 404. The UI can then treat "nothing to inherit"
   as a normal empty seed.
-- **Org-scoped.** The bind must belong to the caller's org, under the same tenancy that BE-0243
+- **Org-scoped.** The bind must belong to the caller's org, under the same tenancy that [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md)
   already applies to upload caches. Another org's active composition is invisible, and the response
   is empty.
 - **Admin-gated like `/api/artifacts/exists`.** The response discloses stored sha256 digests and
@@ -138,12 +138,12 @@ discover the incremental workflow without reading this item.
 ### Out of scope
 
 - **File-level merge inside a scenarios tree.** Dropping one YAML still replaces the scenarios
-  artifact as a whole (BE-0268's contract). Merging individual files into an existing tree is a
+  artifact as a whole ([BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)'s contract). Merging individual files into an existing tree is a
   separate feature.
 - **Browsing a catalog of past artifacts.** This item seeds from the *active* composition alone. A
-  versioned artifact library remains out of scope, as in BE-0268.
+  versioned artifact library remains out of scope, as in [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md).
 - **Reinterpreting `POST /api/upload` as decompose-to-three sugar.** This stays deferred from
-  BE-0268.
+  [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md).
 
 ## Alternatives considered
 
@@ -159,7 +159,7 @@ discover the incremental workflow without reading this item.
   path-and-source summary that every tab polls. Stuffing per-leg sha256 into it would widen every
   client's disclosure surface. A dedicated admin GET matches `/api/artifacts/exists` and keeps the
   hot path lean.
-- **Fold into BE-0268 as a Progress edit.** Rejected: BE-0268 is Implemented and stable. Incremental
+- **Fold into [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) as a Progress edit.** Rejected: [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) is Implemented and stable. Incremental
   resume is a distinct UX contract with its own API and tests. The item stays cleanly `Related`
   instead of retro-editing a closed item.
 

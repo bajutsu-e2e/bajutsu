@@ -53,7 +53,7 @@ Pre-launch `permissions` cannot cover this case, because the request fires only 
 it, mid-scenario. The vision guard, `dismissAlerts: { instruction: "tap Allow" }`, is the one tool
 left for that moment.
 
-BE-0276 itself pointed at mid-flow permission work as a future direction. The step that BE-0276
+[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) itself pointed at mid-flow permission work as a future direction. The step that [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md)
 deferred is a different mechanism, though. The deferred step is an imperative `setPermissions` step.
 The step would set or revoke Transparency, Consent, and Control (TCC) state mid-scenario through
 `simctl privacy`, to revoke a permission and re-exercise a denied path. The step never taps a prompt.
@@ -63,7 +63,7 @@ permission state programmatically. The step taps the visible SpringBoard prompt 
 raises.
 
 The author already knows which prompt appears and which button the scenario needs at that point.
-The reasoning that BE-0276 used to move a known, pre-launch permission off the vision guard
+The reasoning that [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) used to move a known, pre-launch permission off the vision guard
 therefore applies again. A known, mid-flow prompt has no reason to route through an AI call. A native
 accessibility query resolves the same button deterministically, at less cost, and with a
 machine-checkable result. The step either taps one unambiguous button or fails clearly. The step
@@ -131,7 +131,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
   dropping the value.
 
   Android and web codegen emit a labeled `// TODO`. The precedent is
-  [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0276,
+  [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md),
   for a field that neither backend's native test framework can express. The `permissions` field
   differs: bajutsu itself applies that field before launch on every backend. `handleSystemAlert` is a
   mid-flow step, and only the iOS (XCUITest) framework can express the native idiom for it. This
@@ -247,7 +247,7 @@ CI job exercises the on-device Swift path.
 ## References
 
 - [BE-0276: Declarative per-scenario permission state](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md).
-  The pre-launch, deterministic complement to the reactive guard. BE-0276 deferred an imperative
+  The pre-launch, deterministic complement to the reactive guard. [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) deferred an imperative
   mid-flow state-setting step (`simctl privacy`), a different mechanism from this item's prompt
   tapping.
 - [BE-0128: Preflight-gate device-control steps](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md).

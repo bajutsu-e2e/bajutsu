@@ -113,7 +113,7 @@ It does not use Playwright's locator engine.
 The browser refuses Playwright extensions such as `:has-text`, `text=`, and `>>`.
 The error message names the string and the syntax error.
 The method catches that error inside the page and raises a selector error.
-A typo then fails the step, the same way a bad `navigate` address does (BE-0464).
+A typo then fails the step, the same way a bad `navigate` address does ([BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)).
 It never reaches the browser-fault path, which would end the run as a device fault.
 This item adds no CSS parser to the tool.
 
@@ -127,7 +127,7 @@ An assertion evaluator receives the polled elements and no driver.
 Hence it never calls the driver during evaluation.
 The runner instead resolves the `css` selectors of a block in one call.
 That call runs beside every tree the runner polls.
-The runner hands the matches to the evaluator, the way BE-0466 passes an `attribute` read.
+The runner hands the matches to the evaluator, the way [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md) passes an `attribute` read.
 Every `css` assertion other than `attribute` in one block then judges one page state.
 Conditions of `if` and `interrupts` get their matches the same way.
 
@@ -148,7 +148,7 @@ Seven places need a rule of their own.
 - `wait` with `until: gone` calls the method on every poll and passes once nothing matches.
 - A `SelectorRegion` mask in the `exclude` of `visual` resolves with the block's other matches.
   No match masks nothing, one match masks its frame, and two or more fail the assertion.
-- For the `attribute` assertion, `read_attributes` resolves `css` in the page call that reads (BE-0466).
+- For the `attribute` assertion, `read_attributes` resolves `css` in the page call that reads ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)).
   It needs one match.
 
 The config key `subject.startWhen` also takes a selector.
@@ -156,7 +156,7 @@ Today the readiness wait ignores a key it does not know and falls back to counti
 On web, the wait resolves `css` through the driver method and passes once something matches.
 On any other platform, config load refuses `css` there.
 Config load also refuses `css` in the `hooks.interrupts` of a target on such a platform.
-The preflight reads the scenario alone, and BE-0466 refuses `attribute` there for the same reason.
+The preflight reads the scenario alone, and [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md) refuses `attribute` there for the same reason.
 
 Tests cover steps, `wait`, and assertions.
 They also cover `if` and `interrupts` conditions and the seven places.
@@ -175,7 +175,7 @@ The walk grows to cover `setup`, `cleanup`, and the conditions and recovery step
 It also covers the text editing steps, `selectOption`, and `web:` and `app:` blocks.
 `visual.element` and the `exclude` masks of `visual` join the walk too.
 The wider walk feeds the `css-selector` finding alone.
-Grades of other selectors, the stability score, and the coverage map (BE-0050) stay as today.
+Grades of other selectors, the stability score, and the coverage map ([BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md)) stay as today.
 The audit reads no config, so a `css` in `subject.startWhen` stays outside the count.
 The audit report and its summary count the finding, so a team can track the number across runs.
 The docs describe `css` as a last resort and point to `id`.
@@ -203,7 +203,7 @@ The following are out of scope:
 - `css` inside `within`
 - `css` on iOS or Android
 
-A WebView context (BE-0037) keeps its own selector grammar.
+A WebView context ([BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md)) keeps its own selector grammar.
 
 ## Alternatives considered
 
@@ -243,10 +243,10 @@ A WebView context (BE-0037) keeps its own selector grammar.
 Log:
 
 - Proposed.
-- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721), 2026-12-02: Shipped units 1–3. The change departs from the design text in three places, to fit the tree after BE-0525:
-  - `ElementSelector` carries `css`, and BE-0525's `PointSelector` keeps only `timeout`. The plain `Selector` still refuses `css`, so a position takes it by declaring the type.
-  - Point actions keep BE-0525's `timeout` and hit-checked poll. A `css` text target or `selectOption` / `pinch` / `rotate` reuses that poll.
-  - "Visible" requires a width and a height above zero, which is BE-0525's rule and stricter than the element query's.
+- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721), 2026-12-02: Shipped units 1–3. The change departs from the design text in three places, to fit the tree after [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md):
+  - `ElementSelector` carries `css`, and [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md)'s `PointSelector` keeps only `timeout`. The plain `Selector` still refuses `css`, so a position takes it by declaring the type.
+  - Point actions keep [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md)'s `timeout` and hit-checked poll. A `css` text target or `selectOption` / `pinch` / `rotate` reuses that poll.
+  - "Visible" requires a width and a height above zero, which is [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md)'s rule and stricter than the element query's.
 - [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734), 2026-12-03: Shipped units 4–8, which completes the item. The change departs from the design text in four places:
   - `clear` also accepts `css`, since it is a text target like `delete`. `visual.element`, `setPickerValue`, `handleSystemAlert`, and the `web:` block `within` stay plain `Selector`.
   - `CssSelectorUnsupported` is a `RuntimeError`, outside `SelectorError` and `ValueError`.

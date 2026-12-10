@@ -276,7 +276,7 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 
 ### Simulator 用の runner を Appium のパッケージで運ぶ
 
-パッケージは、BE-0465 以前の iOS ルートと同じく、runner の成果物を bundle の下に収めます。
+パッケージは、[BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out-ja.md) 以前の iOS ルートと同じく、runner の成果物を bundle の下に収めます。
 テストタイプは `APPIUM_PYTHON` になります。この方式ではコピーの手順が要りません。ただし、iOS の
 パッケージのコードが2つの構成に分かれます。概念実証で、Simulator での `XCTEST_UI` の run が独自の spec に
 従うとわかったので、ルートは `XCTEST_UI` を使い続けます。

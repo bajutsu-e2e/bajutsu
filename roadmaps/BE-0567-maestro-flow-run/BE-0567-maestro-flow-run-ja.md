@@ -201,7 +201,7 @@ Linuxのマシンで、変換と実行をまとめて検証できます。
   - **`waitForAnimationToEnd`** は `renderSettled` ではなく `settled` に対応づけました。Maestro は
     タイムアウトしても先へ進みますが、`renderSettled` は失敗するためです。
   - **`env`** は変換時に値を埋め込みます。シナリオにはファイル単位の定数がないためです。
-  - **`while` を持つ `repeat`** は拒否します。BE-0566 が未実装のためです。
+  - **`while` を持つ `repeat`** は拒否します。[BE-0566](../BE-0566-bounded-while-step/BE-0566-bounded-while-step-ja.md) が未実装のためです。
   - **ランナーへの受け渡し。** ランナーは、変換後の YAML をフローファイル自身のパスで読み込みます。
     そのため、ベースライン画像と参照ファイルはフローの隣を基準に解決します。
   - **Web のコーパス。** Playwright で実行するフローは、必須チェックの `E2E (web)` で動きます。

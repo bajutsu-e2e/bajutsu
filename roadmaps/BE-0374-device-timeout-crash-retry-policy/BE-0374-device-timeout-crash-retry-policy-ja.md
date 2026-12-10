@@ -307,7 +307,7 @@ Android のバックエンドにも、同じ形が控えています。`bajutsu/
       と並ぶ第2の基底としてその中立な型を与える。既存の処理と `bajutsu/adb.py` は変えない。
 - [x] 単位2：`run_one` で erase を強制した準備を捕まえる処理を分ける。`device_errors.DeviceTimeout`
       は降格せず、名前のついた失敗と専用の進捗の文面でシナリオを終わらせ、それ以外のデバイス障害は
-      今日どおり降格させる。同じ処理に届く BE-0354 の交換用デバイスのリースも対象に含める。
+      今日どおり降格させる。同じ処理に届く [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md) の交換用デバイスのリースも対象に含める。
 - [x] 単位3：その分岐から `mark_given_up()` で実行に印を立てる。印に原因を持たせ、未設定の予算を
       整形して `TypeError` を投げる代わりに、印の立った実行のシナリオがタイムアウトを報告するように
       する。
@@ -316,13 +316,13 @@ Android のバックエンドにも、同じ形が控えています。`bajutsu/
 
 - [#1910](https://github.com/bajutsu-e2e/bajutsu/pull/1910)：3つの作業単位を1つの変更で実装しました。
   - `device_errors.DeviceTimeout` を加え、`simctl.DeviceTimeout` に第2の基底としてその中立な型を与え
-    ました。BE-0363 が個別に検討した処理はすべてそのまま一致し続け、
+    ました。[BE-0363](../BE-0363-simctl-subprocess-timeout/BE-0363-simctl-subprocess-timeout-ja.md) が個別に検討した処理はすべてそのまま一致し続け、
     `bajutsu/common/backend_cli/adb.py` は変えていません。`recovery` の `is_host_fault` は中立な型を
     名指すようになりました。その docstring 自身が、本項目でそうすると約束していたものです。
   - `run_one` で erase を強制した準備を捕まえる処理を分け、タイムアウトは再試行ループを抜けてシナリオを
     失敗させるようにしました。復旧時間を計上する同じ `finally` を通るので、計上は変わりません。失敗の
     文面には、例外が持つコマンドと期限が入り、進捗の表示にも専用の文面を用意しました。それ以外の
-    デバイス障害は今日どおり降格します。BE-0354 の交換用デバイスのリースも同じ分岐が扱い、専用の
+    デバイス障害は今日どおり降格します。[BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md) の交換用デバイスのリースも同じ分岐が扱い、専用の
     テストで固定しました。
   - 実行全体の印には原因を持たせ、`given_up()` という真偽値の述語を `mark_given_up(cause)` と
     `given_up_cause()` に置き換えました。これにより、印の立った実行のシナリオが未設定の予算を整形して

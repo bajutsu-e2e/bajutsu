@@ -59,7 +59,7 @@ Work breaks down by module. A final floor-raise follows once all test additions 
   - an unreadable file (mock `Path.read_text` to raise `OSError`, exit 1);
   - a scenario with lint errors (exit 1, errors echoed);
   - a clean scenario with no `from:` provenance advisory;
-  - a clean scenario that does produce the advisory (BE-0044's `provenance_coverage`).
+  - a clean scenario that does produce the advisory ([BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance.md)'s `provenance_coverage`).
 - **`worker.py`**: unit-test the three isolated helpers directly.
   - `_post_json`: a 200 response and a non-2xx `HTTPError` response, each with and without a body.
   - `_object_store`: the `ImportError` branch returns `None`, and the success branch returns the

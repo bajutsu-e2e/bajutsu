@@ -45,12 +45,12 @@ changes nothing there.
 [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) replaced a set of
 environment-variable login lists with GitHub's own organization and Team membership. A login list
 duplicates a roster that GitHub already maintains, and it drifts from that roster on every hire,
-leave, or transfer. BE-0313 left one roster in place: the `orgs:` block itself. The block decides
+leave, or transfer. [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) left one roster in place: the `orgs:` block itself. The block decides
 which GitHub organization or GitHub Team maps to which Bajutsu org, and who its editors are.
 
 Nothing in GitHub corresponds to a Bajutsu org. An org is a boundary this deployment defines, and
 this item could not read it off GitHub instead. Keeping the org as data is not the
-roster-drift problem that BE-0313 solved. The gap is where the data lives. Today it lives in a file
+roster-drift problem that [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) solved. The gap is where the data lives. Today it lives in a file
 that a deploy operator edits by hand and ships through a redeploy or a `POST /api/config` rebind.
 That is the same mechanism used to change which application `serve` tests. It was not built to
 change which customers or teams `serve` serves.
@@ -145,7 +145,7 @@ calls. Only the configuration-sourced dictionary carries that ownership. Unit 4 
 resolution has to become.
 
 Routing membership through a second producer of the same dictionary shape applies a principle from
-[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md). BE-0313 invoked it when
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md). [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) invoked it when
 it swapped a login list for GitHub Team membership. The policy is recomputed from its source on
 every sign-in. Changing the source needs no data migration for the resolution logic itself.
 
@@ -310,7 +310,7 @@ The real answer is to let a login that belongs to several orgs choose between th
 `users.org_id` to stop being a single column, which is a separate item.
 
 Making the *identity* `(org, target)` first keeps that later step from having to re-decide who owns
-a name. BE-0225's project registry already uses the same key for a project: its `add` and `get` are
+a name. [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s project registry already uses the same key for a project: its `add` and `get` are
 keyed by `(org_id, name)`
 (`bajutsu/serve/project_registry.py`).
 
@@ -348,7 +348,7 @@ motivate them.
 ### 5. Admin API and UI: create, delete, and edit membership
 
 Four endpoints exist, all admin-only. An org's membership decides who else can sign in and write,
-the same sensitivity level that BE-0225 already gives registering or repointing a project. Each
+the same sensitivity level that [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) already gives registering or repointing a project. Each
 mutation is recorded through the existing `Repository.record_audit` (`org.create` / `org.delete` /
 `org.membership.update`, with the org's slug as `target`).
 
@@ -392,7 +392,7 @@ mutation is recorded through the existing `Repository.record_audit` (`org.create
     and `/api/provider`.
 - `DELETE /api/orgs/<slug>` — delete an org. The endpoint refuses with 409 while the org still owns
   any project (`list_projects` non-empty). An admin must deregister the org's projects first
-  (BE-0225's deregister, which retains their run history).
+  ([BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s deregister, which retains their run history).
 
 The delete endpoint also has these rules:
 
@@ -604,7 +604,7 @@ placed.
 
 The one Team comparison behind the gate, the editor role, and the admin Team is now
 `orgs.in_teams`. It lowercases both sides, as GitHub itself resolves an org login and a Team slug.
-BE-0313 left the `editorTeam` check exact, because a mismatch cost the editor role alone. Once that
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) left the `editorTeam` check exact, because a mismatch cost the editor role alone. Once that
 field admits, the same mismatch costs sign-in.
 
 The comparison uses `str.lower` and not `str.casefold`. Full folding equates names that GitHub keeps
@@ -617,7 +617,7 @@ omit it is how the gate and the placement would come to check different axes aga
 type-check clean while denying or misplacing a Team-admitted login.
 
 `org_for_user` is retired here, for the reason that unit 1 retired `org_for_target`. `_match_org`
-scans `members` itself, so the helper kept only its pre-BE-0313 semantics and had no caller.
+scans `members` itself, so the helper kept only its pre-[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) semantics and had no caller.
 
 The database side follows units 1 and 5 unchanged. A nullable `orgs.github_teams` JSON column
 (migration `0016`, adding a column and seeding nothing, like `0015`) is carried through `OrgRecord`,
@@ -654,11 +654,11 @@ same conclusion for the server-wide admin Team. It widened `BAJUTSU_OAUTH_ADMIN_
 `BAJUTSU_OAUTH_ADMIN_TEAMS`, so one deployment could name an admin Team per GitHub organization.
 
 `OrgConfig` folds a retired singular `editorTeam` key into `editor_teams` and does not refuse it.
-This is where the rename departs from BE-0352's. BE-0352 could retire an environment variable
+This is where the rename departs from [BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass.md)'s. [BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass.md) could retire an environment variable
 outright, because an unread variable still leaves a configuration that loads. `OrgConfig` is
 `extra="forbid"`, so an un-renamed key raises out of `parse_orgs`. `load_serve_config_file` answers
 a parse failure with no org model at all, which turns away every login under "user not allowed". A
-deployment that missed one key would lock itself out silently. That is the failure BE-0352's
+deployment that missed one key would lock itself out silently. That is the failure [BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass.md)'s
 retired-name warning exists to prevent.
 
 The folding has two edge rules:
@@ -727,16 +727,16 @@ from the state that this unit makes reachable.
   and `state.config` is a single path today. That is a change to config binding, not to the org
   model, and it belongs with the item that makes it.
 - **Cascade-delete an org's projects, runs, and audit-log entries when the org itself is deleted.**
-  Rejected. The cascade would mirror BE-0225's own choice to retain a project's run history when the
+  Rejected. The cascade would mirror [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s own choice to retain a project's run history when the
   project is deregistered. An audit log exists precisely so that an admin action is never itself the
   reason a record disappears.
   [BE-0170](../BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch.md)'s future
   per-org dispatch fairness work will also want historical data to stay queryable, whether or not
   the org that produced it still exists.
 - **Consult configuration and the database together at every sign-in (a per-request fallback)
-  instead of a one-time backfill followed by a hard cutover.** Rejected. BE-0313 and BE-0352 both
+  instead of a one-time backfill followed by a hard cutover.** Rejected. [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) and [BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass.md) both
   already rejected keeping two independent sources for the same sign-in-deciding data. They did so
-  for the roster-drift reason that BE-0313's own motivation states. This item keeps that precedent
+  for the roster-drift reason that [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s own motivation states. This item keeps that precedent
   and does not reopen it for org membership specifically.
 
 ## Progress

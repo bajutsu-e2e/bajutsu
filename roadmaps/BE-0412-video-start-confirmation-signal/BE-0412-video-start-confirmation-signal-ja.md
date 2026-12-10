@@ -73,7 +73,7 @@ CI でも同じです。`ios-golden-run` の成果物を見ます。最初のス
 
 - 3 値をとる `Interval.start_confirmed`
 - シナリオ開始前の `on_video_start_stall` の報告
-- その報告を読む BE-0354 の置換デバイスの段
+- その報告を読む [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md) の置換デバイスの段
 
 変わるのは、信号が本物になることだけです。
 

@@ -48,8 +48,8 @@ docstring が「クエリと検証のヘルパ」と説明するファイルの�
 
 ## 詳細設計
 
-どちらの移動も `bajutsu.serve` の内側で完結するため、import 境界の契約（BE-0112）には影響しません。
-移行には、BE-0127 が確立した再エクスポートのファサードパターンを使います。旧モジュールが
+どちらの移動も `bajutsu.serve` の内側で完結するため、import 境界の契約（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md)）には影響しません。
+移行には、[BE-0127](../BE-0127-split-serve-operations-module/BE-0127-split-serve-operations-module-ja.md) が確立した再エクスポートのファサードパターンを使います。旧モジュールが
 再エクスポートを保持したまま利用側を移行し、最後にシムを取り除きます。
 
 1. `bajutsu/serve/state.py` を新設し、`Job`、`StoreBundle`、`CaptureSession`、`ServeState`、
@@ -70,7 +70,7 @@ docstring が「クエリと検証のヘルパ」と説明するファイルの�
 - **現状維持。** 状態しか使わない利用側が、プロセス起動や Simulator まわりの機構と名目上結合した
   ままになり、2 箇所の lazy import 回避策も構造を支え続けます。hosted モードの状態フィールドと
   実行系の機能は独立に増えるので、ファイルは両方の軸で育ち続けます。
-- **serve パッケージ全体の再レイヤリング。** トランスポート間で共有される操作本体は BE-0127 が
+- **serve パッケージ全体の再レイヤリング。** トランスポート間で共有される操作本体は [BE-0127](../BE-0127-split-serve-operations-module/BE-0127-split-serve-operations-module-ja.md) が
   すでに分割済みで、この 1 つの継ぎ目のためにパッケージ配置全体を再検討するのは、根拠に対して
   過剰な変更です。
 - **`ServeState` を `serve/__init__.py` に移す。** そこには合成ルート（`_build_server_state`）が

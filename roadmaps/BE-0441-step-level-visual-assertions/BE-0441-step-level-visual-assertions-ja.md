@@ -16,14 +16,14 @@
 
 ## はじめに
 
-既存の`visual`アサーション(BE-0029)を拡張します。シナリオ末尾の`expect:`ブロックだけでなく、
+既存の`visual`アサーション([BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md))を拡張します。シナリオ末尾の`expect:`ブロックだけでなく、
 ステップ内の中間検証`assert:`ブロックでも動作させます。比較は引き続き決定的なピクセル差分です。
 baseline画像と照合し、`run`/CIのゲートにAIは介在しません。
 
 ## 動機
 
-Bajutsuは決定的な`visual`アサーション種別(BE-0029)をすでに実装しています。比較エンジンを選択
-できる機能(BE-0165)と、要素単位のスコープ指定(BE-0171)も備えています。しかし現状は、シナリオ
+Bajutsuは決定的な`visual`アサーション種別([BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md))をすでに実装しています。比較エンジンを選択
+できる機能([BE-0165](../BE-0165-visual-compare-engines/BE-0165-visual-compare-engines-ja.md))と、要素単位のスコープ指定([BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions-ja.md))も備えています。しかし現状は、シナリオ
 末尾の`expect:`ブロックでしか動作しません。この`expect:`ブロックの直前で、`_capture_visual_actual`
 がスクリーンショットを1回だけ撮影します。
 
@@ -31,7 +31,7 @@ Bajutsuは決定的な`visual`アサーション種別(BE-0029)をすでに実�
 そのため`assert: [{ visual: { baseline: "modal.png" } }]`とステップ内に書いても、YAMLの
 バリデーションは通ります。しかし`bajutsu/common/orchestrator/loop/_functions.py`のステップ
 レベル`assert_`分岐は、評価のたびにvisualコンテキストを落とします。この挙動は
-`tests/orchestrator/test_loop.py`が意図的な非対称性として固定しています(BE-0250 Unit 2)。
+`tests/orchestrator/test_loop.py`が意図的な非対称性として固定しています([BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context-ja.md) Unit 2)。
 結果として、比較は画面の実際の内容にかかわらず、常に「no visual context provided」と報告します。
 
 この非対称性は、著者に2つの代償を強います。1つ目は、シナリオ途中の画面を検証できないことです。
@@ -49,7 +49,7 @@ Bajutsuは決定的な`visual`アサーション種別(BE-0029)をすでに実�
 
 ## 詳細設計
 
-BE-0029、BE-0165、BE-0171がすでに用意した`VisualMatch`スキーマ、`compare_images`によるピクセル
+[BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0165](../BE-0165-visual-compare-engines/BE-0165-visual-compare-engines-ja.md)、BE-0171がすでに用意した`VisualMatch`スキーマ、`compare_images`によるピクセル
 差分エンジン、各バックエンドの`driver.screenshot()`をそのまま再利用します。新しいアサーション
 種別も、新しい`Driver`メソッドも必要ありません。
 
@@ -61,12 +61,12 @@ BE-0029、BE-0165、BE-0171がすでに用意した`VisualMatch`スキーマ、`
     1つ持っていることです。この条件は、`_capture_visual_actual`が`expect`側で適用する
     `ctx.visual is not None`と同じゲートです。
   - 固定の実行レベルコンテキストではなく`cfg.ctx`から導くことで、第二のターゲットを指すステップも、
-    そのターゲット自身のbaselineと比較できます(BE-0428)。
+    そのターゲット自身のbaselineと比較できます([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md))。
   - `bajutsu/common/orchestrator/loop/_step_runner.py`の`_StepRunner._handle_action`は、すでに
     ステップのエビデンスprefix(`step_id`)を計算している唯一の場所です。3か所ある呼び出し箇所の
     それぞれで、このprefixとステップの`StepOutcome.index`を`_run_step_body`へ渡す必要があります。
   - `_poll_asserts`の変更は不要です。撮影は`_poll_asserts`の実行より前に済んでいるからです。
-  - `SchemaContext`は同じ分岐で引き続き落とします。BE-0250 Unit 2がここで落としたのは
+  - `SchemaContext`は同じ分岐で引き続き落とします。[BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context-ja.md) Unit 2がここで落としたのは
     リファクタリング前の挙動を保つためでした。ステップレベルのassertに、`responseSchema`の読む
     ネットワーク交信がないからではありません。この扱いを見直すのは別の変更であり、
     本提案の対象外とします。
@@ -106,7 +106,7 @@ BE-0029、BE-0165、BE-0171がすでに用意した`VisualMatch`スキーマ、`
   クリアは別の呼び出しです。`_evaluate_expect`がその直前に呼ぶ
   `_clear_notification_banner_before_visual_capture`が行います。
   - ステップレベルのキャプチャにも、`expect`とまったく同じく両方が必要です。バナーのクリアを
-    省くと、BE-0416 Unit 8が防ごうとしているのとまったく同じ画像破損を再現してしまいます。
+    省くと、[BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md) Unit 8が防ごうとしているのとまったく同じ画像破損を再現してしまいます。
   - ただし、このラッパーではなく素の`_clear_notification_banner`を再利用します。ラッパーは
     スワイプをexpectフェーズのアクチュエーション一覧へ排出してしまうためです。ステップは
     すでに独自の末尾処理`drain_actuations`(`_StepRunner._handle_action`)を持っており、driver
@@ -145,7 +145,7 @@ BE-0029、BE-0165、BE-0171がすでに用意した`VisualMatch`スキーマ、`
   - それまでは、マーカーを描画するシナリオと`app:`にネストした`visual`検証の組み合わせを避けて
     ください。
 - **旧挙動を固定しているテストを更新します。** `tests/orchestrator/test_loop.py`の
-  `test_step_level_assert_drops_visual_context`(BE-0250 Unit 2で追加)を、新しい挙動を検証する
+  `test_step_level_assert_drops_visual_context`([BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context-ja.md) Unit 2で追加)を、新しい挙動を検証する
   内容に更新します。ステップレベルの`visual`アサーションが実際に比較すること、
   `responseSchema`は引き続き落とされることの両方をテストします。
 - **変更内容と、それが残す既知のギャップの両方をドキュメント化します。** `docs/scenarios.md`の

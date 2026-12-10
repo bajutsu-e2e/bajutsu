@@ -113,8 +113,8 @@
   pytest マーカー**を用います。このマーカーは既定で高速スイートから除外されます（`addopts` の
   `not live`）。contributor が `ANTHROPIC_API_KEY` を export していても、`make check` は構造として密閉の
   ままです。
-  - 兄弟項目の BE-0295（[#1344](https://github.com/bajutsu-e2e/bajutsu/pull/1344)）が先にマージされました。
-    BE-0295 は自身の実モデルスモークのために、同じ `live` マーカーと `addopts` 行を追加しています。
+  - 兄弟項目の [BE-0295](../BE-0295-record-crawl-real-model-verification/BE-0295-record-crawl-real-model-verification-ja.md)（[#1344](https://github.com/bajutsu-e2e/bajutsu/pull/1344)）が先にマージされました。
+    [BE-0295](../BE-0295-record-crawl-real-model-verification/BE-0295-record-crawl-real-model-verification-ja.md) は自身の実モデルスモークのために、同じ `live` マーカーと `addopts` 行を追加しています。
     そのため `main` には、すでにこれらが入っています。
   - 本項目は、そのマーカーを定義し直さず再利用します。実行は `-m live` で opt-in します。
 - `.github/workflows/ai-smoke.yml` は、**直接 Anthropic API** のレーンだけを配線します。

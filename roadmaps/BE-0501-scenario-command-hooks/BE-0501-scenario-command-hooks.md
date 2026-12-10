@@ -23,14 +23,14 @@ commands, `beforeScenario` and `afterScenario`, and the commands run around that
 around every scenario of a target, from `targets.<name>.hooks`. A scenario that needs its own
 preparation, such as seeding one particular account, has no place for it there. This item gives the
 scenario that place, with the same entry fields, the same output file, and the same failure rules as
-BE-0491.
+[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md).
 
 The scenario-level lists run inside the target-level lists. Before the scenario, the target's
 entries run first. After the scenario, the scenario's entries run first.
 
 ## Motivation
 
-BE-0491 settles how a target prepares data for all of its scenarios. It leaves one case open: data
+[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) settles how a target prepares data for all of its scenarios. It leaves one case open: data
 that only one scenario needs. Three workarounds exist today, and none of them fits.
 
 - **A second target.** The target carries the scenario's preparation, so a one-off seed turns into
@@ -50,7 +50,7 @@ data declares it in its own `hooks.beforeScenario` and reads the result through
 `${hooks.<name>.<key>}`. The target that scenario runs against carries no entry that exists merely
 for that one scenario.
 
-### Why this does not reopen BE-0036
+### Why this does not reopen [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)
 
 [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) rejected a `shell` / `exec` step
 because a scenario that can run any command stops being portable and reviewable. A command in
@@ -96,13 +96,13 @@ or `interrupts` under `hooks` fails to load too. At the scenario level those thr
 fields, as [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)
 named them, and the error names the top-level field to use.
 
-An entry has the fields that BE-0491 defines for its scenario-level lists.
+An entry has the fields that [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) defines for its scenario-level lists.
 
 | Field | Meaning |
 |---|---|
 | `cmd` | The command, split like a shell would and run without a shell. |
 | `use` | The name of a command the worker lists in `namedCommands`, in place of `cmd`. An entry sets exactly one of the two. |
-| `name` | An identifier that follows BE-0491's pattern. Required on an entry whose outputs are read. |
+| `name` | An identifier that follows [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s pattern. Required on an entry whose outputs are read. |
 | `cwd`, `env` | The working directory and extra environment. `cwd` resolves against the scenario file's directory. |
 | `timeout` | Seconds the command may take. Default 300. |
 | `on` | `afterScenario` only: `always`, `success`, or `failure`. Default `always`. |
@@ -115,14 +115,14 @@ One scenario runs in this order:
 1. The target's `beforeScenario` entries, in declaration order.
 2. The scenario's `beforeScenario` entries, in declaration order.
 3. The device lease and the app launch.
-4. The scenario's `setup` steps, its `steps`, its `expect`, and its `cleanup` rules. BE-0392
-   introduced the two phases as `before` and `after`, and BE-0452 renamed them.
+4. The scenario's `setup` steps, its `steps`, its `expect`, and its `cleanup` rules. [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks.md)
+   introduced the two phases as `before` and `after`, and [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) renamed them.
 5. The scenario's `afterScenario` rules whose `on` matches the verdict, in declaration order.
 6. The target's `afterScenario` rules whose `on` matches the verdict, in declaration order.
 
 The two levels nest like function calls. What the scenario prepares sits inside what the target
 prepares, so the scenario's teardown runs first and never finds the target's data already gone.
-When a scenario drives several targets, BE-0491's multi-target order applies to the target-level
+When a scenario drives several targets, [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s multi-target order applies to the target-level
 part of this sequence, and the scenario's own entries sit at the center.
 
 The scenario's `setup` steps and `cleanup` rules keep their place inside the app session. The commands in
@@ -130,12 +130,12 @@ The scenario's `setup` steps and `cleanup` rules keep their place inside the app
 overlap, because a command can seed data before the app starts, which a step cannot.
 
 A scenario that sets `preconditions.inheritSetup: false` skips the target's `beforeScenario` and
-`afterScenario` lists, as BE-0491 specifies. It does not skip its own `hooks`. The flag opts a
+`afterScenario` lists, as [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) specifies. It does not skip its own `hooks`. The flag opts a
 scenario out of what the target shares, and the scenario's own entries are not shared.
 
 ### Names, outputs, and tokens
 
-The value-passing rules of BE-0491 apply unchanged. A command writes `key=value` lines to
+The value-passing rules of [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) apply unchanged. A command writes `key=value` lines to
 `$BAJUTSU_OUTPUT`, and later commands see them as `BAJUTSU_HOOK__<name>__<key>`. The scenario reads
 them as `${hooks.<name>.<key>}`.
 
@@ -144,7 +144,7 @@ the targets it drives. Two different scenarios may reuse a name, because each sc
 stay inside that scenario. The loader checks each token statically. A token that names no visible
 `beforeRun` or `beforeScenario` entry is a load error. A target's entries are not visible to a
 scenario that sets `preconditions.inheritSetup: false`. A token naming one therefore stays the load
-error BE-0491 defines, and the name of one never collides with the scenario's own.
+error [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) defines, and the name of one never collides with the scenario's own.
 
 A token belongs in the scenario's steps. A command reads a value from its environment, so an entry
 whose `cmd` or `env` holds a `${hooks.<name>.<key>}` token is a load error that names the variable
@@ -152,7 +152,7 @@ to read.
 
 ### Failures and the verdict
 
-The failure table of BE-0491 holds, with one addition.
+The failure table of [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) holds, with one addition.
 
 | Failure in | Effect |
 |---|---|
@@ -160,7 +160,7 @@ The failure table of BE-0491 holds, with one addition.
 | A scenario `afterScenario` entry | The failure becomes the verdict on a passing scenario, and is appended behind an existing failure. Later rules still run. |
 
 A target-level `beforeScenario` failure skips the scenario's own `beforeScenario` entries, and it
-skips the scenario's own `afterScenario` rules with them. BE-0491 treats the two lists as a pair in
+skips the scenario's own `afterScenario` rules with them. [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) treats the two lists as a pair in
 the same way under `inheritSetup: false`. A teardown then never acts on outputs that were never
 written.
 
@@ -186,26 +186,26 @@ the config's own tree keeps the config's source.
 Under a `named` mode, a `cmd` entry in a scenario is refused like a `cmd` entry in a target, and a
 `use` entry runs. Such a worker therefore accepts a scenario that names an installed script and
 rejects a scenario that spells out a command line. This item adds no policy axis: a scenario's
-source picks among the modes BE-0492 defines.
+source picks among the modes [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) defines.
 
-The item does add one input to BE-0492's routing. `serve` derives `command-execution:<source>`,
+The item does add one input to [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md)'s routing. `serve` derives `command-execution:<source>`,
 `named-execution:<source>`, and `named-command:<name>` from a job's scenario files as well as from
 its config. A job whose only commands sit in a scenario therefore still reaches a worker that
 accepts its source and holds the named scripts.
 
 Under the `sandbox` mode, the scenario's entries run in the container of the scenario's first
-declared target, which BE-0491's `hooks.sandbox` block defines.
+declared target, which [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s `hooks.sandbox` block defines.
 
 ### Where the commands run, and evidence
 
-Placement follows BE-0491. The commands run in the `bajutsu run` process on the machine that runs
+Placement follows [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md). The commands run in the `bajutsu run` process on the machine that runs
 it, which for a Web UI job is the worker that leased the job. `run` and `audit` run the scenario
 lists. `record`, `crawl`, and `repl` run no scenario file, so they run no scenario-level list. The
-target's `beforeRun` and `afterRun` still run for them, as BE-0491 specifies.
+target's `beforeRun` and `afterRun` still run for them, as [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) specifies.
 
 A scenario's command output goes to `hooks/<list>/_scenario/<scenario-index>/<name-or-index>.log`
-under the run directory. In BE-0491's paths that position holds a target's name. The loader
-therefore refuses a target named `_scenario`, so the logs of the two levels never share a path. Masking and the raw-area boundary are the ones BE-0491 specifies. The report shows the
+under the run directory. In [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s paths that position holds a target's name. The loader
+therefore refuses a target named `_scenario`, so the logs of the two levels never share a path. Masking and the raw-area boundary are the ones [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) specifies. The report shows the
 scenario's hook phases as their own blocks, labeled with the level they came from.
 
 ### Prime directives
@@ -217,10 +217,10 @@ scenario's hook phases as their own blocks, labeled with the level they came fro
 - **App-agnostic.** The scenario names no platform-specific mechanism. The commands are opaque to
   the runner, and the worker's policy decides whether they run.
 
-### Dependency on BE-0491
+### Dependency on [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)
 
 This item builds on the hook runner, the output file, the log copy, and the report block that
-BE-0491 introduces. It lands after BE-0491 and adds the scenario-side schema, the load-time token
+[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) introduces. It lands after [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) and adds the scenario-side schema, the load-time token
 check, and the two-level ordering.
 
 ## Alternatives considered
@@ -229,13 +229,13 @@ check, and the two-level ordering.
   then cannot be read alone, since the command's definition sits in another file. The decision
   here was to accept that cost for the sake of locality. The tradeoff reverses if a worker runs
   mostly in `named` mode, where `use` already supplies this indirection.
-- **A `cmd` entry in the scenario's `steps`.** Rejected for the reason BE-0036 gives. It also runs
+- **A `cmd` entry in the scenario's `steps`.** Rejected for the reason [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) gives. It also runs
   after the app launch, so it cannot seed data the app reads at startup.
 - **Extend the scenario's `setup` / `cleanup` to accept commands.** Rejected: those phases run inside the
   app session, after the launch. A seed command must run before the launch.
 - **A scenario's lists replace the target's lists.** Rejected: a scenario that adds one entry would
   silently drop every shared one, and forgetting to repeat a shared seed fails far from the cause.
-- **Name the lists `beforeRun` and `afterRun`.** Rejected: BE-0491 uses those names for commands
+- **Name the lists `beforeRun` and `afterRun`.** Rejected: [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) uses those names for commands
   that run once per run. Reusing them for a per-scenario meaning would give one word two scopes.
 - **A path to a script file in place of `cmd`.** Rejected: running a named file is still running an
   arbitrary program, so the policy question stays the same, and `cmd` already covers it.
@@ -249,14 +249,14 @@ check, and the two-level ordering.
 - [x] Schema: the scenario's top-level `hooks` block, its entry model, and the load error for `beforeRun` / `afterRun`.
 - [x] Token check: resolve `${hooks.<name>.<key>}` against the entries one scenario can see, including name uniqueness.
 - [x] Ordering: nest the scenario's entries inside the target's, including `inheritSetup: false`, multi-target runs, and failure paths.
-- [x] Policy: route the scenario's entries through BE-0492's modes, its `manifest.json` record, and its routing tokens, including `use` and the sandbox container.
+- [x] Policy: route the scenario's entries through [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md)'s modes, its `manifest.json` record, and its routing tokens, including `use` and the sandbox container.
 - [x] Evidence: the scenario-level log paths and the labeled report blocks.
 - [x] Tests, plus the docs and `DESIGN.md` updates in both languages.
 
 Log:
 
 - 2026-11-24 — All six units landed together ([#2513](https://github.com/bajutsu-e2e/bajutsu/pull/2513)).
-  - The scenario's lists run as the innermost entry of the phases BE-0491 walks, so one order rule serves both levels.
+  - The scenario's lists run as the innermost entry of the phases [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) walks, so one order rule serves both levels.
   - The scenario gained a source of its own, which the proposal did not foresee: `serve` can run a scenario a client wrote against a config the operator bound.
   - A token inside an entry's `cmd` or `env` became a load error, because a command reads its values from the environment.
   - The worker's handling of `--config-source` and `--worker-config` in a job's command line keeps another option's value, which a client could otherwise use to name a different config.

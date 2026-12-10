@@ -64,7 +64,7 @@ alert escalation, dashboards) still belongs to the receiving layer, and Bajutsu 
 event.
 
 Two facts make the transport cheap and safe to build. First, the run's canonical model already
-exists as `manifest.json` (BE-0068), so the payload is a projection of existing data, not new
+exists as `manifest.json` ([BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md)), so the payload is a projection of existing data, not new
 bookkeeping. Second, the delivery is a pure post-verdict side effect, so the delivery sits entirely
 outside the determinism-first contract by construction.
 

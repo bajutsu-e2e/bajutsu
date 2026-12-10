@@ -30,7 +30,7 @@ jobs queued, and the panel's no-worker notice names that case.
 
 ## Motivation
 
-BE-0336 set out to let the serve web UI dispatch Device Farm runs directly. The work shipped the
+[BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out.md) set out to let the serve web UI dispatch Device Farm runs directly. The work shipped the
 server half: the `POST /api/run-set` route, the per-scenario fan-out, and the device-cloud worker of
 [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) that submits
 each job. No page of the web UI calls the route. The Replay tab's Run button posts a single scenario
@@ -260,7 +260,7 @@ Log:
   languages.
 - [#2215](https://github.com/bajutsu-e2e/bajutsu/pull/2215) (dispatch fix) — A manual run against a
   local `make serve` left every fan-out job queued. Such a job named the config's directory on the
-  server's disk. The queue therefore pinned the job with `machine:<id>` (BE-0449), and a Device Farm worker
+  server's disk. The queue therefore pinned the job with `machine:<id>` ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)), and a Device Farm worker
   refuses that pin.
   The server now zips that directory into its object store. The archive leaves
   out what a Device Farm package leaves out. Each job carries the archive as its bundle.
@@ -269,13 +269,13 @@ Log:
   a config path the archive cannot carry.
 - [#2215](https://github.com/bajutsu-e2e/bajutsu/pull/2215) (packaging fix) — A worker-built package
   ran on real Device Farm devices for the first time, and Bajutsu did not install there.
-  The package took `pyproject.toml`, `tests/`, and `bajutsu/` from the source tree (BE-0448).
+  The package took `pyproject.toml`, `tests/`, and `bajutsu/` from the source tree ([BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md)).
   Hatchling refuses to build without the readme and license files `pyproject.toml` names.
   The package now carries `DESIGN.md`, `LICENSE`, and `NOTICE` too.
 - [#2215](https://github.com/bajutsu-e2e/bajutsu/pull/2215) (application fix) — With Bajutsu
   installed, the on-device run stopped at `app.path not found`. The run installs the binary that
   `app.path` names, as a local run does. The worker had left that binary out of the package, since the binary
-  also goes up as the app upload (BE-0448).
+  also goes up as the app upload ([BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md)).
   Device Farm installs that upload before the run starts, so the package now carries a `devicefarm-host` worker file.
   Every run takes the file as `--worker-config`. Its device provider reports the device booted with the app installed.
   The run launches that build and installs nothing, on Android and iOS alike.

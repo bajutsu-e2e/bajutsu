@@ -40,7 +40,7 @@ The observable outcome has four parts.
 
 ### What the stamp records
 
-The runner adds a `targets` mapping to `provenance`, keyed by target name. It also adds a run-level `toolSource`. A run with one target has one entry. A multi-target run (BE-0428) has one entry per declared target. Each entry comes from that target's own binary and source repository.
+The runner adds a `targets` mapping to `provenance`, keyed by target name. It also adds a run-level `toolSource`. A run with one target has one entry. A multi-target run ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)) has one entry per declared target. Each entry comes from that target's own binary and source repository.
 
 The hash is a 256-bit Secure Hash Algorithm (SHA) digest. A single file, such as an Android package, has the kind "file". A directory, such as an iOS app bundle, has the kind "tree".
 
@@ -178,7 +178,7 @@ Log:
 
 - 2026-11-26 — [#2559](https://github.com/bajutsu-e2e/bajutsu/pull/2559): all six units landed together. These points go beyond the design above.
   - The target key is `subject.sourceRoot`, beside `subject.path`. The group `app` carries the name
-    `subject` since BE-0470.
+    `subject` since [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md).
   - A target whose app arrives some other way records no `app` group. A device provider and a real
     iOS device are the two cases. The file at `subject.path` is not known to be the binary under test.
   - The read follows the `beforeRun` entries, which may write an app.

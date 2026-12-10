@@ -123,7 +123,7 @@ Androidのresident UI Automatorサーバーには、Java仮想マシン(JVM)上�
 ## 検討した代替案
 
 - **BE-0408からBE-0410がすでに提案しているとおり、SwiftとKotlinへ個別に移植する。** 最初の実装コストが小さいことは事実です。Rustのツールチェインや、どちらかのプラットフォームでのWASMランタイムを、最初に立ち上げる必要がありません。本項目がこの案を採らないのは、その場で避けたコストが、恒常的な税として戻ってくるためです。セレクタ解決の意味論に対する将来のあらゆる変更を、SwiftとKotlinの両方へ移植しなければなりません。ホスト実装を読むだけでは、どちらの移植の誤りも見つかりません。見つかるのは、適合スイートを実行したときだけです。本項目は、その恒常的なコストを消すために、一度きりのツールチェイン導入コストを払います。
-- **新しいRustコアを書く代わりに、CPythonそのものをWASM化する(Pyodideなど)。** 却下します。CPythonのWASMランタイムは数十メガバイトの規模になり、XCTestランナープロセスやAndroidのinstrumentationサーバーに埋め込むには重すぎます。CPythonのグローバルインタプリタロックとスレッドモデルも、`APIHandler`がすでに持つメインスレッドへの直列化(BE-0323)と衝突します。
+- **新しいRustコアを書く代わりに、CPythonそのものをWASM化する(Pyodideなど)。** 却下します。CPythonのWASMランタイムは数十メガバイトの規模になり、XCTestランナープロセスやAndroidのinstrumentationサーバーに埋め込むには重すぎます。CPythonのグローバルインタプリタロックとスレッドモデルも、`APIHandler`がすでに持つメインスレッドへの直列化([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md))と衝突します。
 - **コンパイル済みのバイナリを共有する代わりに、1つの宣言的な仕様からSwiftとKotlinの移植を生成する。** 却下します。コード生成はWASMランタイムの追加を避けられますが、生成されたSwiftとKotlinは、実行時には2つの独立したネイティブ成果物のままです。等価性は、同じバイナリロジックを動かすことではなく、生成器を信頼することの上に立ちます。生成器自体も、保守すべき3つ目の成果物になります。そのコストは、本項目がWASMランタイムの組み込みに払うコストと、おおむね同じです。
 - **PlaywrightやFakeDriverも含め、あらゆるバックエンドの`run_scenario`を共有コアへ置き換える。** 本項目のスコープとしては却下します。あらゆるバックエンドの実行経路を統一すると、既存の全バックエンドのテスト資産を巻き込みます。しかも、本項目自身の問いに実機で答えが出る前にです。その問いとは、オンデバイスの往復削減が成立するかどうかです。本項目のiOS・Androidの結果が出てから、後の項目が置き換えの範囲を広げられます。
 
@@ -155,13 +155,13 @@ Androidのresident UI Automatorサーバーには、Java仮想マシン(JVM)上�
   [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)
   の既存のキャンセル挙動に対して検証します。
 - [ ] Androidのresident UI Automatorサーバーに対して、同じWASM統合を繰り返します。
-- [ ] `controls.yaml`(BE-0407・BE-0409・BE-0410が使う物差しと同じもの)を両プラットフォーム
-  の新しい経路で計測し、BE-0409・BE-0410自身が掲げる1タップあたりの目標(iOS 200〜350ミリ秒、
+- [ ] `controls.yaml`([BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)・[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・BE-0410が使う物差しと同じもの)を両プラットフォーム
+  の新しい経路で計測し、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・BE-0410自身が掲げる1タップあたりの目標(iOS 200〜350ミリ秒、
   Android 150〜300ミリ秒)に対する結果を記録します。
 - [ ] 計測結果から、本項目の方式とBE-0408からBE-0410の方式のどちらを採用するかを決め、
   両方の項目の`Status`をそれに応じて更新します。
-- [ ] `roadmap-id`ワークフローが本項目の実際の`BE-NNNN`を`main`上で採番したら、BE-0407、
-  BE-0408、BE-0409、BE-0410との間で`関連`の相互リンクを補います。
+- [ ] `roadmap-id`ワークフローが本項目の実際の`BE-NNNN`を`main`上で採番したら、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、
+  [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、BE-0410との間で`関連`の相互リンクを補います。
 
 ## 参考
 

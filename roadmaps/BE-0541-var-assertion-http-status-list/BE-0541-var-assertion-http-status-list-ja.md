@@ -166,7 +166,7 @@ var item: json owner.id expected "42", found "17"
 | `value` が変数も読めるようにする | 1 つの種類が 2 つの読み取り元を持ち、UI 要素の語感が誤解を招く |
 | `request` に応答側の条件をここで足す | `http` ステップの交換が、`request` の読む証跡に入らない |
 
-最後の行は、まだ決めていない範囲を示します。`request` の種類に `responseBodyContains` と `responseJson` を足せば、ページ自身の通信の応答本文を検査できます。その応答本文は、すでに取得されています。この後続の対応は、本項目の条件の名前を再利用し、JSON のパスには BE-0463 の入れ子のマップを使います。`http` ステップの交換が証跡に入った時点で決めます。
+最後の行は、まだ決めていない範囲を示します。`request` の種類に `responseBodyContains` と `responseJson` を足せば、ページ自身の通信の応答本文を検査できます。その応答本文は、すでに取得されています。この後続の対応は、本項目の条件の名前を再利用し、JSON のパスには [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers-ja.md) の入れ子のマップを使います。`http` ステップの交換が証跡に入った時点で決めます。
 
 ## 進捗
 

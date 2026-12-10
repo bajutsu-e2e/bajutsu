@@ -36,19 +36,19 @@ interleaves three detectors that answer overlapping questions:
 
 - **The native SpringBoard probe**, rate-limited to `poll_interval` (one second by default).
 - **The in-tree dismissal** for alerts the application raises itself. It runs on the 50 ms poll,
-  but only on a poll whose probe has reported no SpringBoard alert (BE-0399).
+  but only on a poll whose probe has reported no SpringBoard alert ([BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)).
 - **The collapsed-tree proxy**, which samples every poll and explains a blocked screen afterward.
 
 Each detector keeps its own latches and notes. We tuned each one against a race the others create.
-A change to one, such as BE-0418's retry, must account for all three.
+A change to one, such as [BE-0418](../BE-0418-ios-alert-guard-one-shot-retry/BE-0418-ios-alert-guard-one-shot-retry.md)'s retry, must account for all three.
 
 The structure follows from where detection runs. XCUITest has no callback for "an alert appeared".
-Its sole entry point is the interruption monitor that BE-0399 installed in the runner
+Its sole entry point is the interruption monitor that [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) installed in the runner
 (`BajutsuKit/Runner/Sources/RunnerUITest.swift`). XCUITest calls that monitor when it evaluates an
 interaction, and during some application-level queries. An alert the application raises in its own
 process never reaches the monitor. The orchestrator polls from outside instead, across a
 Hypertext Transfer Protocol (HTTP) round trip. The runner's single main thread kept that polling
-sparse (BE-0315). The process boundary also splits one decision across two languages. The runner
+sparse ([BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)). The process boundary also splits one decision across two languages. The runner
 presses a SpringBoard button by pushed policy, while Python taps an application-owned button by the
 same policy resolved a second time.
 
@@ -70,7 +70,7 @@ A later reader can tell the change arrived by three observations:
   request log shows both.
 - The gate file no longer contains the native probe or the in-tree dismissal.
 - The showcase scenario that answers the notification request and the "Save Password" sheet together
-  (`demos/showcase/scenarios/save_password_browser.yaml`) stays green on iOS 18.6, 26.3, 26.4, and 26.5. BE-0399 measured those four versions.
+  (`demos/showcase/scenarios/save_password_browser.yaml`) stays green on iOS 18.6, 26.3, 26.4, and 26.5. [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) measured those four versions.
 
 ## Detailed design
 
@@ -96,7 +96,7 @@ and 26.5:
 2. **The cost of a SpringBoard check.** The spike records the 50th-percentile (p50) and
    95th-percentile (p95) time of one `springboard.alerts.firstMatch.exists` call. That number sets
    the check's rate limit.
-3. **The time `/elements` takes when it presses a button.** BE-0399's activity log shows one
+3. **The time `/elements` takes when it presses a button.** [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s activity log shows one
    press at about 1.6 seconds. The spike compares the longest observed `/elements` against the 30-second actuation window that a resolving read gets. Unit 2 defines the window as `_ACTUATION_TIMEOUT_SECONDS` in `bajutsu/common/drivers/xcuitest/_functions.py`.
 4. **The cost per step.** Per version and on one host, the showcase suite runs ten
    times on the baseline runner and ten times on the candidate. The candidate passes when its median
@@ -161,7 +161,7 @@ Both modes ran three scenarios on all four versions:
    iOS 26.5. The SpringBoard check took 154 ms of it. The snapshot took the other 24.6 seconds,
    SafariViewService read included. A plain `/elements` takes the snapshot too. The stall still shows
    a thinner margin in the 30-second actuation window than the press latency suggests. A resolving
-   read gets that window in place of BE-0207's retry.
+   read gets that window in place of [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md)'s retry.
 4. **Matched-step cost stays near 1 percent, and one candidate run lost its runner**. Each
    version ran the showcase suite ten times per runner, alternating baseline and candidate.
    The suite used the tag selection of `make run-swiftui`, minus `select_photos.yaml`. On iOS 18.6,
@@ -186,7 +186,7 @@ Both modes ran three scenarios on all four versions:
 
    The lost runner breaks the criterion that no run may take the runner down. On iOS 26.5, a
    notification banner interrupted a `swipe`. XCUITest's interruption handling then could not
-   snapshot the banner ("Automation type mismatch"). The test case ended. That path is BE-0416's
+   snapshot the banner ("Automation type mismatch"). The test case ended. That path is [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)'s
    banner handling, which the baseline runner shares. The candidate's last `/elements` before the
    loss returned as usual. In 40 runs each, the baseline lost none and the candidate lost
    one. Review decides whether that single loss holds Unit 2 back. We read it as an existing banner
@@ -256,7 +256,7 @@ or `inTree`. A plain read stays a pure read. With `true`, the handler runs four 
    - After the tap, the handler takes a fresh snapshot. The in-tree tap records *answered* at the
      tap, meaning the runner pressed this button.
 4. **Reply.** The reply returns the tree with the records this request drained. `/tap` already folds
-   its drained records into its reply in the same way (BE-0407 Unit 6, `APIHandler.swift`). The
+   its drained records into its reply in the same way ([BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) Unit 6, `APIHandler.swift`). The
    reply always carries the records field, empty when nothing happened. It also carries two facts:
    - `springboardChecked` is `true` when this reply's own step 1 queried SpringBoard and found no
      alert, and step 3's re-check, when it ran, found none either.
@@ -341,15 +341,15 @@ rule's surface (`native` or `inTree`, from `ResolvedAlertRule`). At the policy l
   honors `exclude`.
 - The refusal of an exclusion set stays for a native-reachable rule. Such a rule reaches the
   monitor's subset match, which would discard the exclusion.
-- Foreground notification banners keep BE-0416's swipe path.
+- Foreground notification banners keep [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)'s swipe path.
 
 **Retry eligibility.** A `resolveAlerts` read is not idempotent, because it may press a button.
-BE-0207 lets the driver re-send a read whose response timed out after delivery. The driver treats a
+[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) lets the driver re-send a read whose response timed out after delivery. The driver treats a
 `resolveAlerts` read like a write instead: it retries a request that was never delivered and fails
 loudly after delivery.
 
 - The change goes in `_is_retry_eligible` (`bajutsu/common/drivers/xcuitest/_functions.py`), which
-  today treats every `GET` as idempotent. BE-0287's crash-recovery re-issue uses the same predicate,
+  today treats every `GET` as idempotent. [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)'s crash-recovery re-issue uses the same predicate,
   so one change covers both.
 - For the same reason, `_timeout_for` gives a `resolveAlerts` read the 30-second actuation window
   (`_ACTUATION_TIMEOUT_SECONDS`) that a write gets. Today it gives every `GET` the 15-second read
@@ -365,17 +365,17 @@ into `_drain_carry`, so the drain that consumes it reports the answer once. That
 `_policy_answered_alert` during the step's wait. The reply's records also reach the gate, as
 `query_resolving`'s do (Unit 4).
 
-`_policy_answered_alert` stays in that branch and runs after `resolve_system_alert`. An alert of the step's own that the monitor answered between polls therefore still lets the step proceed (BE-0406 Unit 2b).
+`_policy_answered_alert` stays in that branch and runs after `resolve_system_alert`. An alert of the step's own that the monitor answered between polls therefore still lets the step proceed ([BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md) Unit 2b).
 
 The step's selector match counts native answers alone. An in-tree *answered* record carries its surface through the drain. An application-owned button that shares the step's label is therefore reported as an unrelated alert, and it never passes the step.
 
 The step keeps its own `/systemAlert/query` polls, which never resolve anything. Under a governing
 guard, a step that names its button by label also makes its tree reads through
 `query_resolving(inTree)`. Only that kind of step calls `resolve_system_alert` below. A step
-answering by position (BE-0445) and a step with the guard off make no tree reads and send no
+answering by position ([BE-0445](../BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer.md)) and a step with the guard off make no tree reads and send no
 `/systemAlert/resolve`, because their waits run without the gate today.
 
-The `inTree` mode runs Unit 2's steps 2 to 4 and skips the SpringBoard check in step 1. An application-owned alert such as the Save Password sheet is therefore still cleared while the step waits (BE-0406).
+The `inTree` mode runs Unit 2's steps 2 to 4 and skips the SpringBoard check in step 1. An application-owned alert such as the Save Password sheet is therefore still cleared while the step waits ([BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md)).
 
 Step 3's SpringBoard re-check finds the step's own alert and withholds the in-tree tap. This matches `probe_native`'s `"reserved"` answer today.
 
@@ -386,12 +386,12 @@ When the alert the step sees does not match the step's selector, Python decides 
 - Python makes that call at most once per `systemAlertHandling.pollInterval`, the cadence
   `probe_native` keeps today. Each call makes its own SpringBoard query. Calling it on every
   0.2-second `/systemAlert/query` poll would double the step's query rate for as long as an alert
-  the step is not waiting for holds the screen (BE-0315).
+  the step is not waiting for holds the screen ([BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)).
 - On a poll that skips the call, `_policy_answered_alert` still runs, as today.
 - The step's claim on its own alert becomes a choice made per request, with no runner state beyond
   today's policy push.
 - The policy push that a `handleSystemAlert` step makes through `_reserve_declared_alert`
-  (`loop/_step_runner.py`, BE-0406 Unit 2b), and the restore after the step, stay unchanged under
+  (`loop/_step_runner.py`, [BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md) Unit 2b), and the restore after the step, stay unchanged under
   `RESOLVE_ALERTS`.
 - Selector matching stays in Python, so no Swift port of it is needed.
 
@@ -464,7 +464,7 @@ from two kinds of record:
   clear.
 
 A note built from either record outranks the collapsed-tree proxy's label-less note. The proxy never
-clears it, as the `_native_unhandled` and `_tree_gave_up` latches ensure today (BE-0402).
+clears it, as the `_native_unhandled` and `_tree_gave_up` latches ensure today ([BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md)).
 
 - An *unidentified* note holds until a reply's `springboardChecked` is true. During a
   `handleSystemAlert` wait, it also ends when the step's own `/systemAlert/query` no longer reads the
@@ -498,7 +498,7 @@ reporter, except for four drains that keep their role today:
 - `_reserve_declared_alert`'s drain before its push
 - the drain before the restore push in the same step's `finally` (both in `loop/_step_runner.py`)
 
-The end-of-step drain fails the step by name on a declined record (BE-0406), as today. An
+The end-of-step drain fails the step by name on a declined record ([BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md)), as today. An
 *unidentified* record feeds the blocked-screen note and leaves the step running, so a scenario that
 answers the prompt in a later `handleSystemAlert` step keeps working.
 
@@ -551,7 +551,7 @@ After the settle, the step runs the body once more, at the end-of-step site desc
 or not the body runs again, the reply's records supply the blocked-screen note. A refused tap under
 an unnamed alert therefore still fails with that note rather than a bare `not-hittable`. The
 recovery never follows a write whose outcome is unknown, because a second delivery could double-actuate
-(BE-0207).
+([BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md)).
 
 **Recovery after a failed check.** A failed check keeps a one-time recovery of the same kind. The
 `assert` step, the `expect` phase, `extract`, and `if` keep reading through `Driver.query`, so a read
@@ -576,7 +576,7 @@ scenario. They never wait in `_drain_carry`, which no policy push clears, for th
 first drain.
 
 **Paths that no longer run.** Under the capability, two other paths stay off: the end-of-step retry
-in `AlertGuardConfig.__call__` (BE-0418), and the `expect` path's own call to `__call__`
+in `AlertGuardConfig.__call__` ([BE-0418](../BE-0418-ios-alert-guard-one-shot-retry/BE-0418-ios-alert-guard-one-shot-retry.md)), and the `expect` path's own call to `__call__`
 (`bajutsu/common/orchestrator/loop/_functions.py`).
 
 - The recovery for a refused actuation and for a failed `assert` runs at the end-of-step site that
@@ -585,7 +585,7 @@ in `AlertGuardConfig.__call__` (BE-0418), and the `expect` path's own call to `_
   second one. A step therefore makes at most one alert retry, whether it follows a refused actuation
   or a failed check.
 - The TipKit retry after `_dismiss_blocking_tip` (`loop/_step_runner.py`) is unchanged.
-- A `handleSystemAlert` step that answers by position (BE-0445) waits without the gate. Today
+- A `handleSystemAlert` step that answers by position ([BE-0445](../BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer.md)) waits without the gate. Today
   `__call__` at the end-of-step site is the only place where such a step that failed learns what
   blocked the screen. Under a governing guard, the step takes the same recovery at that site. It
   sends one `query_resolving(true, force_check=True)`, whose records supply the blocked-screen note.
@@ -603,7 +603,7 @@ Prevention makes the reactive path rarer, but it cannot remove that path. Unit 6
 - **AutoFill Passwords.** A spike tries an opt-in `simulator.autofillPasswords: off`, which turns
   off the Simulator's AutoFill Passwords setting. It ships if the setting holds on all four iOS
   versions.
-- **Notifications and App Tracking Transparency (ATT) stay reactive.** BE-0276 records that
+- **Notifications and App Tracking Transparency (ATT) stay reactive.** [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) records that
   notification authorization is not a Transparency, Consent, and Control (TCC) service. We believe
   `simctl privacy` has no ATT service either. The spike confirms that belief.
 
@@ -627,7 +627,7 @@ No flag restores the deleted path, because a second switch would be a second voc
 behavior.
 
 A backend without the capability keeps today's gate. The explicit `handleSystemAlert` step keeps
-`/systemAlert/query` and `/systemAlert/tap` (BE-0316).
+`/systemAlert/query` and `/systemAlert/tap` ([BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)).
 
 ### Unit 8 — Verification
 
@@ -687,7 +687,7 @@ A backend without the capability keeps today's gate. The explicit `handleSystemA
     answer, it settles through `settle_after_alert_dismiss`, re-runs once, and takes its note from
     that reply.
   - A failed `extract` sending no recovery read and never re-running the step body.
-  - A failed position-rule `handleSystemAlert` step (BE-0445) sending one
+  - A failed position-rule `handleSystemAlert` step ([BE-0445](../BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer.md)) sending one
     `query_resolving(true, force_check=True)` at the end-of-step site and taking its blocked-screen
     note from that reply, while a failed label-named one sends none.
   - A TipKit retry or alert retry re-run sending `query_resolving(true)` for its guarded waits.
@@ -697,8 +697,8 @@ A backend without the capability keeps today's gate. The explicit `handleSystemA
     the `expect` path.
   - A backend without `HANDLE_SYSTEM_ALERT` still tapping no in-tree prompt once `__call__`'s halves
     are gone.
-  - `_is_retry_eligible` refusing to re-send a delivered `resolveAlerts` read, in both the BE-0207
-    retry and the BE-0287 recovery re-issue.
+  - `_is_retry_eligible` refusing to re-send a delivered `resolveAlerts` read, in both the [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md)
+    retry and the [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) recovery re-issue.
   - `XcuitestChannelError` on a `resolveAlerts` reply that lacks the records field.
   - `_timeout_for` giving a `resolveAlerts` read the actuation window.
   - The collapsed-tree proxy stopping a wait early only on a reply whose `springboardChecked` is true.
@@ -708,13 +708,13 @@ A backend without the capability keeps today's gate. The explicit `handleSystemA
     step proceed under the capability.
 - **On device.** Three showcase scenarios run green on the four iOS versions with Unit 7 applied:
   - `demos/showcase/scenarios/permission.yaml`
-  - `demos/showcase/scenarios/save_password_browser.yaml` (BE-0399's two-prompt scenario)
+  - `demos/showcase/scenarios/save_password_browser.yaml` ([BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s two-prompt scenario)
   - `demos/showcase/scenarios/save_password_interrupts_step.yaml`
 
 ### Unit 9 — Documentation
 
 `DESIGN.md`, `docs/architecture.md`, and their `docs/ja/` mirrors describe the guard as a Python
-detector. The change that deletes the detector updates them as well (BE-0113).
+detector. The change that deletes the detector updates them as well ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 ## Alternatives considered
 
@@ -725,7 +725,7 @@ detector. The change that deletes the detector updates them as well (BE-0113).
 | Prevention alone | Configure the Simulator and the application so no prompt appears. | Prevention cannot reach notifications, ATT, or banners. It cannot serve a scenario that tests the prompt itself either. Unit 6 keeps it as a complement. |
 | Explicit steps alone, with fail-by-name | Every prompt needs a `handleSystemAlert` step, and an unexpected prompt fails the step by name. | The most deterministic option. Prompts and banners arrive asynchronously, though, which pushes timing onto scenario authors. It could become an opt-in strict mode later. |
 | Server push to the orchestrator | The runner streams alert events over Server-Sent Events (SSE) or a WebSocket. | The runner answers the alert itself, so the orchestrator gains no new information from a second channel. |
-| Resolve the button in Swift from the alert's text | The runner decides the button without a pushed policy. | BE-0399 rejected this, because the candidates, per-prompt rules, and locale table live in Python. The policy stays there. |
+| Resolve the button in Swift from the alert's text | The runner decides the button without a pushed policy. | [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) rejected this, because the candidates, per-prompt rules, and locale table live in Python. The policy stays there. |
 
 ## Progress
 
@@ -749,14 +749,14 @@ Log:
   build measured the four facts on iOS 18.6, 26.3, 26.4, and 26.5. *Unit 1 results* holds the numbers.
 
   `app.snapshot()` never reaches the interruption handler, so Unit 2 keeps its SpringBoard check. The
-  one-second rate limit stays too. One candidate run lost its runner to the BE-0416 banner path.
+  one-second rate limit stays too. One candidate run lost its runner to the [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md) banner path.
   Review weighs that loss before Unit 2 starts.
 
-  The PR also fixes a BE-0428 regression. `bajutsu run` refused a whole scenarios dir even after
+  The PR also fixes a [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) regression. `bajutsu run` refused a whole scenarios dir even after
   `--exclude` had removed its self-declaring files. That refusal kept `make run-swiftui` from running
   as is during the measurement.
 - [#2155](https://github.com/bajutsu-e2e/bajutsu/pull/2155) — Unit 2. Before it started, the
-  maintainer judged the Unit 1 runner loss to be an existing defect in the BE-0416 banner path, not
+  maintainer judged the Unit 1 runner loss to be an existing defect in the [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md) banner path, not
   a cost of resolving, and let Unit 2 proceed.
 
   `GET /elements` gains `resolveAlerts` (`true` or `inTree`) and `forceCheck`. A resolving read
@@ -770,7 +770,7 @@ Log:
   guard's pacing and a `scenarioStart` mark. It raises `ValueError` on a rule that claims both
   surfaces.
 
-  The driver treats a resolving read as a write for the BE-0207 retry, the BE-0287 re-issue, and the
+  The driver treats a resolving read as a write for the [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) retry, the [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) re-issue, and the
   timeout window. It raises `XcuitestChannelError` on a reply without records, and folds the records
   into `_drain_carry` as current. Nothing sends a resolving read yet: Unit 4 adds `query_resolving`
   and the `RESOLVE_ALERTS` token.

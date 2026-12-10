@@ -27,9 +27,9 @@
 
 非対称は2か所に現れます。`_ScenarioRunner._run_on_lease` のターゲットごとのループ（`bajutsu/common/runner/pipeline.py`）は、primary 以外のターゲットの録画とネットワークキャプチャを、すでに `<sid>/<name>/` の下に書き込んでいます。しかし primary の録画とネットワークキャプチャは、`manifest.json` や `junit.xml` など実行レベルの他のファイルと並んで、今も `<sid>/` 直下に置かれたままです。各ターゲットのシナリオ全体の録画を開始・終了する実行ループのコード（`bajutsu/common/orchestrator/loop/_functions.py`）にも、同じ非対称があります。追加ターゲットの `scenario.mp4` はそのターゲットの名前の下に置きますが、primary のものは平坦なままにしています。
 
-ステップごとの証跡には、そもそも同じ慣習が一度も適用されていません。各ステップの `before.png`、`after.png`、`elements.json` は、ステップの id だけから名付けられます（`bajutsu/common/orchestrator/loop/_step_runner.py` の `step_id = f"{self.cfg.sid}/{prefix}{step.name or f'step{idx}'}"`。`prefix` は `before`・`after` フックのフェーズラベルです。BE-0392）。名前にターゲットを表すセグメントはありません。ステップの実行順を通した連番のおかげで、異なるターゲットのステップフォルダが偶然衝突することはありません。しかし、`<sid>/<stepId>/` というフォルダがどのターゲットに属するかは、ディレクトリの構造からは読み取れません。読者は `manifest.json` を開き、そのステップが記録した `target` フィールド（`StepOutcome.target`、BE-0428）と突き合わせる必要があります。
+ステップごとの証跡には、そもそも同じ慣習が一度も適用されていません。各ステップの `before.png`、`after.png`、`elements.json` は、ステップの id だけから名付けられます（`bajutsu/common/orchestrator/loop/_step_runner.py` の `step_id = f"{self.cfg.sid}/{prefix}{step.name or f'step{idx}'}"`。`prefix` は `before`・`after` フックのフェーズラベルです。[BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks-ja.md)）。名前にターゲットを表すセグメントはありません。ステップの実行順を通した連番のおかげで、異なるターゲットのステップフォルダが偶然衝突することはありません。しかし、`<sid>/<stepId>/` というフォルダがどのターゲットに属するかは、ディレクトリの構造からは読み取れません。読者は `manifest.json` を開き、そのステップが記録した `target` フィールド（`StepOutcome.target`、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)）と突き合わせる必要があります。
 
-失敗したクロスターゲットシナリオを調査するチームは、まさに BE-0428 が支えようとしている場面で、このグループ分けをマニフェストからステップ1つずつ手作業で組み立て直すことになります。失敗しているステップを持つターゲットのフォルダを、そのまま開けるほうが簡単です。
+失敗したクロスターゲットシナリオを調査するチームは、まさに [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) が支えようとしている場面で、このグループ分けをマニフェストからステップ1つずつ手作業で組み立て直すことになります。失敗しているステップを持つターゲットのフォルダを、そのまま開けるほうが簡単です。
 
 本項目は、2つのギャップを一度に取り除きます。primary を含む宣言済みのすべてのターゲットの証跡を、シナリオレベルだけでなくステップレベルでも、そのターゲットの名前を冠した1つのフォルダにまとめます。実装が終われば、`targets: [showcase-app, web]` を宣言したシナリオは `runs/<runId>/<sid>/showcase-app/` と `runs/<runId>/<sid>/web/` を作ります。それぞれのフォルダには、そのターゲットの `scenario.mp4`、`network.json`、そのターゲットのステップが書いた `<stepId>/` フォルダがすべて収まります。読者はどちらか一方のフォルダを開くだけで、そのターゲットの録画、ログ、ステップごとのスクリーンショットだけを見られます。もう一方のターゲットの証跡が混ざることも、両者を見分けるためにマニフェストを経由する必要もありません。
 
@@ -75,7 +75,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
   残します)。宣言済みターゲット数は`len(self.by_target)`から得ます。`_run_steps`が、宣言済み
   ターゲットごとに1エントリずつ(primaryも含め、BE-0428自身のコメントの通り)このマップを
   すでに組み立てています。セグメントの名前は`self.target`(`_StepRunner`ごとにすでに追跡済み、
-  BE-0428・BE-0438)から取ります。`web:`ブロックの中に入れ子になったステップは、今も自分自身の
+  [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)・[BE-0438](../BE-0438-multi-target-interrupts/BE-0438-multi-target-interrupts-ja.md))から取ります。`web:`ブロックの中に入れ子になったステップは、今も自分自身の
   ターゲットを持たず、外側のブロックのランナーを引き継ぎます。そのため、このランナーを共有する
   他のすべてのステップと同じく、そのランナー自身のターゲットフォルダの下に置かれます。
 
@@ -102,7 +102,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
   ます。記録済みの証跡名からidを読み戻すのではなく、このキーで記録済みの証跡を検索します。
   シナリオ自身の`targets`フィールドが2つ以上のエントリを挙げているときは、書き込み側と同じ
   ターゲットセグメントを受け取ります。セグメントは、ステップ自身の`resolved_target`プロパティ
-  (`Step`、BE-0436)から読み取ります。書き込み側自身は、生きている`_StepRunner`の
+  (`Step`、[BE-0436](../BE-0436-primary-target-default/BE-0436-primary-target-default-ja.md))から読み取ります。書き込み側自身は、生きている`_StepRunner`の
   `self.target`からセグメントを取ります。この静的で実行前提のない読み取り側には、その代わりが
   ないので、`resolved_target`を使います。
 
@@ -111,7 +111,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
   書き込み側は複数ターゲットの実行に対して平坦なidを二度と生成しないので、この2つのキーが
   同時に別々の実ステップを指すことはなく、フォールバックは安全です。同じ関数が用意する、
   実行前提のないPlay/Replay用のステップ一覧は平坦なままで、この変更の影響を受けません
-  (BE-0262)。
+  ([BE-0262](../BE-0262-serve-author-live-step-picker/BE-0262-serve-author-live-step-picker-ja.md))。
 - `bajutsu/analysis/coverage/_functions.py`の`_evidence_files()`と
   `bajutsu/analysis/cli/coverage.py`の`_element_lists()`(`bajutsu coverage`コマンド)は、
   実行セット自身のディレクトリの下にある`network.json`・`elements.json`を探すために、固定の
@@ -187,7 +187,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
 |---|---|
 | 1つしか宣言していないシナリオも含め、すべてのターゲットをフォルダ分けする | 採用しませんでした。ターゲットを1つしか宣言していなければ、区別すべき相手がいません。パスセグメントを増やしても、読者にとっての利点がないまま、既存の自己宣言シナリオすべての証跡パスを長くするだけです。このアイテムの動機が関わらないシナリオのレイアウトまで変えてしまいます。 |
 | primaryは平坦なままにし、非primaryのターゲットだけステップごとのフォルダにターゲットセグメントを持たせる | 採用しませんでした。同じシナリオの証跡ツリーの中に、`<sid>/<stepId>/…`のprimaryと`<sid>/<target>/<stepId>/…`の非primaryという、2つの慣習が並んで残ります。これは、このアイテムが取り除こうとしている非対称そのものです。1つの慣習を一様に適用するほうを選びました。 |
-| 平坦なレイアウトのまま変えず、`manifest.json`がすでに記録している`StepOutcome.target`・`RunResult.target_devices`(BE-0428)だけを頼りに、読者がターゲットごとに証跡をグループ分けし直す | 採用しませんでした。読者(あるいはスクリプト)は、ステップ1つごとにマニフェストと実行ディレクトリを手作業で突き合わせる必要が残ります。これはまさに*動機*の節で述べた不便さです。読者がそのまま開けるフォルダのほうが、自分で調べ直す手間より安く済みます。 |
+| 平坦なレイアウトのまま変えず、`manifest.json`がすでに記録している`StepOutcome.target`・`RunResult.target_devices`([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md))だけを頼りに、読者がターゲットごとに証跡をグループ分けし直す | 採用しませんでした。読者(あるいはスクリプト)は、ステップ1つごとにマニフェストと実行ディレクトリを手作業で突き合わせる必要が残ります。これはまさに*動機*の節で述べた不便さです。読者がそのまま開けるフォルダのほうが、自分で調べ直す手間より安く済みます。 |
 | すでに完了している実行のディレクトリを、新しいレイアウトへディスクの上で移行する | 採用しませんでした。完了済みの実行は、`manifest.json`にすべての証跡を記録済みのパスで持っているので、書き込まれた当時のレイアウトのまま、正しくレンダリングされ、正しくリンクされ続けます。過去の実行ディレクトリをディスク上で書き換えることは、調査がまだ頼っている実行を壊すリスクを負うだけで、見た目を揃える以上の利益がありません。 |
 
 ## 進捗

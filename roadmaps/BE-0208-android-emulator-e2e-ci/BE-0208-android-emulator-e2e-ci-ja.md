@@ -31,7 +31,7 @@ Android の実機アクチュエーションとデバイス制御の作業（こ
 fast ゲートでは覆えません。CI にエミュレータのレーンがないと、これらの挙動は一度手で検証される
 だけで、その後のどの変更でも気付かれずに退行しかねません。iOS も web もすでに e2e レーンを
 持っています。Android のレーンを追加すれば、3 つ目のバックエンドについてもその安全網が戻り、実機の
-スライスをローカルだけでなく CI で検証できるようになります。BE-0007 の phasing のノートも、これを
+スライスをローカルだけでなく CI で検証できるようになります。[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の phasing のノートも、これを
 すでに見込んでいました。「エミュレータは KVM 経由の Linux CI（`android-emulator-runner`
 アクション）で動く」と書かれています。
 
@@ -60,7 +60,7 @@ directive の枠内にとどまります。
 ## 検討した代替案
 
 - **self-hosted の macOS ランナー**。却下しました。Android エミュレータは KVM 経由の Linux で
-  動き、そのほうが安価で、BE-0007 の phasing の選択（Android は Linux CI で lean な側を担う）に
+  動き、そのほうが安価で、[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の phasing の選択（Android は Linux CI で lean な側を担う）に
   合います。macOS ランナーが要るのは idb レーンだけです。
 - **エミュレータの実行を `make check` に畳み込む**。却下しました。エミュレータの起動は fast
   ゲートには重すぎます。fast ゲートは実機なしで Linux を含むどこでも走らなければなりません。e2e
@@ -96,14 +96,14 @@ directive の枠内にとどまります。
   レーンの初期集合（`smoke`・`firstlook`・`search`・`data_driven`・`relaunch`・`system`）から外し、
   実機タイミングの調整後に戻します（ユニット 5 に畳み込み）。ユニット 4（visual／golden ベースラインの
   同等性）と 5（シナリオ集合の拡張）は残します。ベースラインの次元は実機での初回採取が前提で、追加
-  シナリオは先に BE-0007 の後続スライス（と上記の modal タイミング調整）が着地する必要があるためです。
+  シナリオは先に [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の後続スライス（と上記の modal タイミング調整）が着地する必要があるためです。
   項目は**実装中**のままです。
-- 2026-07-10 — ユニット 5（Stable タブのスライス）。並行して入った BE-0107 が `SHOWCASE_TAB` 起動
+- 2026-07-10 — ユニット 5（Stable タブのスライス）。並行して入った [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md) が `SHOWCASE_TAB` 起動
   ショートカットを廃止したため、共有シナリオはネイティブのタブバーをタップしてタブへ到達するように
   なりました。adb はタブバーを駆動できません（駆動できるのは XCUITest バックエンドだけです）。そのため
   Stable タブ以外のシナリオ、すなわち `search`、`data_driven`、`relaunch`、`system` と、Log／Notices
   タブのフローである `components`、`modals`、`gestures`、`controls`、`notices` は adb レーンから外れ
-  （レーンは `smoke` と `firstlook` に縮小しました）、adb のタブバー移動（BE-0007 のドライバー側の後続
+  （レーンは `smoke` と `firstlook` に縮小しました）、adb のタブバー移動（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) のドライバー側の後続
   作業）を待つ状態になりました。これは、modal のタイミング調整だけで `components`／`modals` を戻すという
   当初の計画に取って代わります。ブロッカーは modal の遅さではなく、Log タブへ到達できないことだからです。
   この制約のもとで、`navigation` を加えてレーンを広げます（`demos/showcase/android/Makefile` の
@@ -135,8 +135,8 @@ directive の枠内にとどまります。
   操作できるようになったことで、`search`・`data_driven`・`relaunch`・`system` が `E2E_SCENARIOS` へ戻り、
   いずれもローカルの arm64 エミュレータで確認しました。残りの除外シナリオは、タブバーとは無関係の理由で
   除外したままです。`components` と `modals` はローカルでは通りますが、5 秒のシート表示待ちが CI の
-  x86_64 ソフトウェアレンダリングで超過する恐れがあり、`gestures`（マルチタッチ、BE-0210）・`controls`
-  （segmented control の value）・`notices`（深いスクロール）はそれぞれ BE-0007 のフォローアップのスライスを
+  x86_64 ソフトウェアレンダリングで超過する恐れがあり、`gestures`（マルチタッチ、[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)）・`controls`
+  （segmented control の value）・`notices`（深いスクロール）はそれぞれ [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) のフォローアップのスライスを
   待ちます。ユニット 4 の visual の次元は、CI で採取したベースラインが引き続き必要です。項目は**実装中**の
   ままです。
 - 2026-07-11 — ユニット 5（シート/カバーのフロー）。`components` と `modals` が `E2E_SCENARIOS` へ
@@ -149,7 +149,7 @@ directive の枠内にとどまります。
   待ち時間にはならず安全な上限にとどまります（プライムディレクティブ 2 は保たれます。依然として条件待ちで
   あり、固定の sleep ではありません）。ほかのバックエンドには影響しません。`docs/ci.md`（と ja）に記載
   しました。残りの除外シナリオは、待ち時間とは無関係の理由で除外したままです。`gestures`（マルチタッチ、
-  BE-0210）、`controls`（segmented control の value）、`notices`（深いスクロール）はそれぞれ BE-0007 の
+  [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)）、`controls`（segmented control の value）、`notices`（深いスクロール）はそれぞれ [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の
   フォローアップです。ユニット 4 の visual の次元は、CI で採取したベースラインが引き続き必要です。項目は
   **実装中**のままです。
 - 2026-07-11 — ユニット 5（深いスクロールのフロー）。`controls` と `notices` が `E2E_SCENARIOS` へ
@@ -221,7 +221,7 @@ directive の枠内にとどまります。
   で権限を付与します。事前に付与しておくと Android の `RequestPermission` コントラクトがダイアログを
   出さずに付与済みとして短絡するので、アラートガードも固定の待ち時間もなしに `authorized` へ到達します
   （プライムディレクティブ 1 と 2 は保たれます）。新しいシナリオ
-  `demos/showcase/scenarios/permission_android.yaml` は、ネイティブのタブバー（BE-0223）から Permissions
+  `demos/showcase/scenarios/permission_android.yaml` は、ネイティブのタブバー（[BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md)）から Permissions
   タブへ到達し、`permission.yaml` の notDetermined → authorized のアサーションをそのままなぞります。アプリの
   モデルは OS の付与にかかわらず notDetermined から始まるので、違うのは付与の仕組みだけです。`docs/ci.md`
   （および ja）に記載しました。ローカルの arm64 エミュレータで検証し（13 本になったレーン全体が通ります）、
@@ -233,7 +233,7 @@ directive の枠内にとどまります。
   （`demos/showcase/scenarios/device_android.yaml`）。デバイス制御ファミリのうち動かしているのは
   `setLocation` だけです。クリップボードの側は、実機検証で `cmd clipboard set/get-primary-clip` が
   google_apis API 34 のエミュレータイメージでは未実装だと分かった（`No shell command implementation` を
-  返します）ため落としました。読み戻しが空で返ってきたのです。BE-0211 のクリップボード往復は、注入した
+  返します）ため落としました。読み戻しが空で返ってきたのです。[BE-0211](../BE-0211-android-device-control/BE-0211-android-device-control-ja.md) のクリップボード往復は、注入した
   fake のランナーに対してしか実行しておらず実機を叩いていなかったので、このギャップが見えていませんでした。
   adb は引き続き `DC_CLIPBOARD` を宣言しているので、これを実機で機能させること（あるいは capability を
   狭めること）は独自のロードマップ項目として切り出します。`docs/ci.md`（および ja）に記載しました。

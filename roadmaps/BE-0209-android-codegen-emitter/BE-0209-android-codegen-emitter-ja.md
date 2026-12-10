@@ -29,7 +29,7 @@ iOS 向けの XCUITest と web 向けの Playwright です。
 
 [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) は、
 共通のシナリオ walk をすでに抽出しています。新しいエミッタは、ターゲット固有の行構文だけを供給
-すれば済みます。BE-0083 は、動機となる 3 つ目のエミッタとして「Android codegen ターゲットの追加」
+すれば済みます。[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) は、動機となる 3 つ目のエミッタとして「Android codegen ターゲットの追加」
 を名指ししていました。統合の作業は済んでいます。本項目は、小さく構造的な残りです。新しい走査では
 なく、既存の walk の上に載る行単位のエミッタを作ります。
 
@@ -54,7 +54,7 @@ UI Automator は、adb ドライバの座標／id モデルに、より直接的
 
 1. **方言を選ぶ**（UI Automator か Espresso か）。根拠を記録します。
 2. **行単位のエミッタ**（`bajutsu/codegen_espresso.py`、あるいは UI Automator にちなんだ名前の
-   モジュール）を、BE-0083 の共通 walk の上に作ります。起動行、各ステップ（`tap`／`type`／
+   モジュール）を、[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) の共通 walk の上に作ります。起動行、各ステップ（`tap`／`type`／
    `swipe`／system back／deeplink）、`expect` ブロックを、選んだ Kotlin の方言で出力します。
 3. **セレクタのマッピング**を、`resource-id`／`text`／`content-desc` に対応させます。adb ドライバ
    自身のマッピングをなぞるので、生成されたテストはドライバと同じ方法で要素を解決します。
@@ -67,7 +67,7 @@ UI Automator は、adb ドライバの座標／id モデルに、より直接的
 
 - **Espresso か UI Automator か**は、上記のとおり方言の判断として扱い、別項目としては切り出し
   ません。
-- **Appium クライアントの codegen ターゲット（Python／Java）**は、先送りします。BE-0007 が同じく
+- **Appium クライアントの codegen ターゲット（Python／Java）**は、先送りします。[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) が同じく
   先送りしている Appium アクチュエータの代替案と、対になるからです。
   最初の Android エミッタは、出荷済みの adb バックエンドのモデルに合わせます。
   そのため、UI Automator／Espresso が自然な最初のターゲットです。
@@ -79,7 +79,7 @@ UI Automator は、adb ドライバの座標／id モデルに、より直接的
 > ともに記録します。
 
 - [x] 方言を選ぶ（UI Automator か Espresso か）。根拠つき。
-- [x] BE-0083 の共通 walk の上に載る行単位のエミッタ（`bajutsu/codegen_uiautomator.py`）。
+- [x] [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) の共通 walk の上に載る行単位のエミッタ（`bajutsu/codegen_uiautomator.py`）。
 - [x] `resource-id`／`text`／`content-desc` へのセレクタのマッピング。
 - [x] `EMIT_TARGETS`／`codegen_emit` へのターゲット登録。Android ターゲットに限定。
 - [x] 検証：シナリオに対する生成出力テスト（XCUITest と Playwright のエミッタと同じ部分文字列の
@@ -92,7 +92,7 @@ UI Automator のエミッタは、ドライバがすでに行っていること�
 `onView(withId(R.id.…))` は、文字列キーのシナリオが持たない `R` 参照を要するので、出荷済みの
 バックエンドの双子としては劣ります。
 
-- 2026-07-09: UI Automator エミッタ（`bajutsu/codegen_uiautomator.py`）を BE-0083 の共通 walk の上に
+- 2026-07-09: UI Automator エミッタ（`bajutsu/codegen_uiautomator.py`）を [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) の共通 walk の上に
   出荷し、`uiautomator` を `EMIT_TARGETS`／`generate_test` に登録（Android の `package` に限定）、
   `codegen` CLI の `--emit` ヘルプとターゲットヒントを更新し、serve Web UI が Android ターゲットで
   `uiautomator` を提示するようにし、`docs/codegen.md`（と ja）にターゲットを記載しました。

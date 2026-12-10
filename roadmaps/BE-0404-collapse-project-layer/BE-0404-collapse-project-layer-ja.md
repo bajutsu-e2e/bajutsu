@@ -142,7 +142,7 @@ bundle を名前で扱いたい org は、artifact として保持して必要�
 すでに用意している seam です。
 
 これは [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) が org ごとの
-config 記憶のために提案している機構に、逆方向からたどり着いたものです。BE-0393 が `projects` テーブルを
+config 記憶のために提案している機構に、逆方向からたどり着いたものです。[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) が `projects` テーブルを
 使おうとするのは、それが既存の org ごとの永続ストアだからです。本項目のもとでは、その要件はカラム1つに
 収束します。周囲の名前付き project 階層のほうが消えます。2つの項目は、別々ではなく1つの設計として
 着地するのが筋です。順序は動きません。テーブルを落とす前に、カラムが存在している必要があります。
@@ -250,9 +250,9 @@ active project をカラムに永続化し、web UI から project を作れる�
 必要としない点にあります。外部キーを満たすためだけに存在する行を保持するためにテーブルを残すのは、保守
 の費用を残したまま利点を捨てることです。
 
-**BE-0393 に統合する。** BE-0393 の org ごとの config 記憶は本項目の単位1にあたるため、2つの項目が重なる
-のはちょうど1単位です。残りの単位、すなわち label、target の打刻、読み取り側の画面、削除は、BE-0393 の
-範囲の外にあります。どう起票するかは BE-0393 の著者の判断です。技術的な順序は、どちらの形でも変わり
+**[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) に統合する。** [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) の org ごとの config 記憶は本項目の単位1にあたるため、2つの項目が重なる
+のはちょうど1単位です。残りの単位、すなわち label、target の打刻、読み取り側の画面、削除は、[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) の
+範囲の外にあります。どう起票するかは [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) の著者の判断です。技術的な順序は、どちらの形でも変わり
 ません。project テーブルを落とす前に、org のカラムが存在している必要があります。
 
 ## 進捗

@@ -39,7 +39,7 @@ an alert that interrupts one of its interactions *before* it synthesizes that in
 something always answers it. A monitor that declines hands the alert to XCUITest's own default
 handler. That handler taps the alert's *default* button and clears it, exactly as happened before
 the monitor existed. Declining is the only safe response to an alert no rule identifies. Claiming an
-interruption without clearing it gets the monitor re-invoked on every following interaction. BE-0399
+interruption without clearing it gets the monitor re-invoked on every following interaction. [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)
 measured that looping until the runner died.
 
 Nothing in this proposal can stop that tap from landing. The proposal changes whether the tap
@@ -94,7 +94,7 @@ The second half of the problem is what a scenario may declare. `systemAlertHandl
 consulted for whatever no rule identifies. A label names a button, not a prompt. So `labels` lets
 the guard tap a button on an alert no scenario ever described.
 
-BE-0399 recorded the danger directly: "Cancel" and "Close" are ordinary application vocabulary that
+[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) recorded the danger directly: "Cancel" and "Close" are ordinary application vocabulary that
 a real screen can legitimately show. It therefore gated the in-tree dismissal on a scenario having
 declared `labels` of its own, and kept that dismissal off the built-in defaults. The gate treats a
 scenario's `labels` as a proxy for author intent. A proxy is all it is: the declaration says which
@@ -119,7 +119,7 @@ this document opens with, for any alert `rules` does not name.
 candidates today. It narrows how often an alert reaches that grant, by answering conservatively for
 any alert that offers one of its words. It does not close the gap. An alert offering none of those
 words is declined exactly as before. Unit 2 traces why that decline is unavoidable and, since
-BE-0399, deliberately safe.
+[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md), deliberately safe.
 
 A later reader can tell whether this proposal arrived from three observable differences:
 
@@ -171,7 +171,7 @@ their own, independent rates, unchanged from what each already pays today:
   it. The step's response to its own target prompt is no slower than today.
 - `gate.observe()`'s cross-process SpringBoard probe keeps its existing, separate throttle.
   `_observe_native` already rate-limits itself to `guard.poll_interval` regardless of how often
-  `observe()` is called (`_last_native`, unchanged by this proposal). BE-0315 already accepts that
+  `observe()` is called (`_last_native`, unchanged by this proposal). [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) already accepts that
   load for every `wait` step a guard covers.
 
 An earlier draft of this unit coupled the two reads to one shared cadence. That was the error. It
@@ -190,7 +190,7 @@ the cross-poll state work. The re-tap delay, the decline give-up, and the per-la
 all fields on the gate, carried between polls. A free function extracted from the gate would have
 nowhere to keep them. Re-creating the gate per poll would reset them every time.
 
-Reusing the gate also gives the step the ordering BE-0399 established, unchanged and unrestated.
+Reusing the gate also gives the step the ordering [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) established, unchanged and unrestated.
 `_observe_native` probes SpringBoard first and answers a rule-identified alert there. It issues an
 in-tree tap only on a poll whose own probe just reported no SpringBoard alert.
 
@@ -223,14 +223,14 @@ the scenario was missing.
 
 `labels` is removed from `SystemAlertHandling` in `bajutsu/scenario/models/scenario.py`. The
 `--alert-labels` option is removed from `run`, so `_flag_alert_policy` in
-`bajutsu/cli/commands/run.py` keeps only `--alert-poll-interval`. BE-0402 already retired
+`bajutsu/cli/commands/run.py` keeps only `--alert-poll-interval`. [BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md) already retired
 `--alert-vision-instruction` from `run` with the fallback it steered.
 
-No flag replaces `rules`. An entry pairs a prompt with a choice, and BE-0401 already recorded that
+No flag replaces `rules`. An entry pairs a prompt with a choice, and [BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation.md) already recorded that
 pairing as the reason no flag carries it legibly. A per-prompt declaration therefore stays a
 scenario-file and target-config declaration.
 
-`AlertGuardConfig` loses its `labels` field, and the layering table BE-0401 established loses one
+`AlertGuardConfig` loses its `labels` field, and the layering table [BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation.md) established loses one
 row. `rules` stays a list key concatenated innermost layer first. `pollInterval` stays the sole
 scalar, resolved by the innermost layer that supplies one. The on/off boolean is unchanged.
 
@@ -253,7 +253,7 @@ Everything else about those two paths is untouched:
 - the re-tap delay;
 - the decline give-up;
 - the per-label tap ceiling;
-- BE-0399's rule that an in-tree tap is issued only on a poll whose own probe reported no
+- [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s rule that an in-tree tap is issued only on a poll whose own probe reported no
   SpringBoard alert.
 
 What changes is only the question they ask of the tree. They now ask which declared alert is showing,
@@ -287,7 +287,7 @@ It is not a matching site. `_warn_target_rules_reach` in `bajutsu/cli/commands/r
 `any(layer.labels for layer in inner_layers)` to decide whether a scenario answers for itself. The
 predicate is re-keyed to `any(layer.rules for layer in inner_layers)`.
 
-No vision-fallback instruction needs re-keying alongside it. BE-0402 already deleted
+No vision-fallback instruction needs re-keying alongside it. [BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md) already deleted
 `_vision_instruction` with `run`'s fallback. A scenario's `labels` has not steered anything there
 since that landed.
 
@@ -295,7 +295,7 @@ since that landed.
 language. The message is rewritten to name the remaining two remedies: add the language to
 `bajutsu/scenario/system_alerts.py`, or pin a locale the table covers.
 
-A scenario that still writes `labels` fails to load with an error naming `rules`. BE-0401 removed
+A scenario that still writes `labels` fails to load with an error naming `rules`. [BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation.md) removed
 `enabled` and two deprecated spellings the same way, and stated plainly that compatibility was not
 preserved. This proposal follows that precedent rather than carrying an alias.
 
@@ -310,7 +310,7 @@ The reason is that declining is already documented as the *safe* answer at this 
 the least bad one:
 
 - `docs/architecture.md:708-709` records that a prompt the policy names no button on "is left to
-  XCUITest's own default handler, unchanged (BE-0399)".
+  XCUITest's own default handler, unchanged ([BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md))".
 - `docs/scenarios.md:168-169` records that it "is left to XCUITest, which is what happened before
   this existed."
 - `RunnerUITest.swift`'s own comment calls declining "the only safe fallback… what happened before
@@ -417,7 +417,7 @@ three jobs, the last two of which Unit 2a describes:
 **It renders three sets of buttons.** The labels below are transcribed from
 `WebUI.framework/<lang>.lproj/Localizable.strings`. That file lives in the Simulator runtime's
 cryptex at `System/Cryptexes/OS/System/Library/PrivateFrameworks/`. Two properties of that location
-matter for anyone re-checking the table under a new runtime, as BE-0320 asks:
+matter for anyone re-checking the table under a new runtime, as [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) asks:
 
 - The three prompts already in the table come from frameworks under
   `System/Library/PrivateFrameworks` in the runtime root, outside the cryptex.
@@ -469,7 +469,7 @@ pairs ("Save Password", "Never for This Website") are specific enough that a coi
 elsewhere on screen is unlikely.
 
 The 26.5 pair is a weaker case. We state it plainly rather than leaving a later reader to find it.
-"Save" and "Not Now" are ordinary application vocabulary, the same category BE-0399 flagged "Cancel"
+"Save" and "Not Now" are ordinary application vocabulary, the same category [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) flagged "Cancel"
 and "Close" as. The flat-tree match this shape shares with every other in-tree rule carries two
 risks, and the exclusion closes only one of them:
 
@@ -552,11 +552,11 @@ through `AlertGuardConfig` is deterministic now. `run` rejects a layer that stil
 `visionInstruction` outright (`_reject_vision_instruction`) rather than reading it. So `labels`
 leaving the schema removes no input that the fallback still consumed.
 
-BE-0402 also gave the `"unhandled"` value that `probe_native` returns a use this proposal builds on
+[BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md) also gave the `"unhandled"` value that `probe_native` returns a use this proposal builds on
 rather than duplicates. That use is `blocked_note`, appended to a blocked step's or `wait`'s own
 failure reason so it names the buttons it saw, rather than reading as a bare "element not found."
 
-Unit 2b applies the same idea to the surface BE-0402 could not reach: an *interrupting* alert, which
+Unit 2b applies the same idea to the surface [BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md) could not reach: an *interrupting* alert, which
 XCUITest resolves before synthesizing the interaction it interrupted. The earlier case is an alert
 merely *blocking* a step from completing.
 
@@ -570,9 +570,9 @@ Unit 2b closes that gap to bring the two surfaces to the same standard.
 | Option | Outline | Why not adopted |
 |---|---|---|
 | Pass a poll callback into the driver | Give `handle_system_alert` an `on_poll` parameter and let the driver's existing loop call back into the orchestrator's guard each iteration | The loop keeps its place, but the change lands on the `Driver` interface, so every backend, the fake driver, and the conformance suite move with it. The wait is orchestration, not actuation, and the orchestrator already owns every other condition wait |
-| Return application-owned alerts from the SpringBoard query | Extend `querySystemAlertButtons` to read `app.alerts` alongside `springboard.alerts` | Would let a `handleSystemAlert` step name `savePassword` directly, which Unit 3 otherwise has to forbid. It erases the boundary BE-0399 measured and relies on, and the reactive guard loses the `probed_absent` signal that licenses its in-tree tap — the signal that orders the two prompts correctly |
+| Return application-owned alerts from the SpringBoard query | Extend `querySystemAlertButtons` to read `app.alerts` alongside `springboard.alerts` | Would let a `handleSystemAlert` step name `savePassword` directly, which Unit 3 otherwise has to forbid. It erases the boundary [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) measured and relies on, and the reactive guard loses the `probed_absent` signal that licenses its in-tree tap — the signal that orders the two prompts correctly |
 | Delete the label matching instead of re-keying it | Remove `labels` and let the in-tree dismissal go with it, so the guard acts only through the native SpringBoard path | The simplest reading of "declare prompts, not buttons", and wrong: the in-tree dismissal is the only path that can clear an application-owned alert, so removing it would make `savePassword` undeclarable in practice and leave the motivating timeout unfixed |
-| Keep `DEFAULT_DISMISSIVE_LABELS` as a conservative guess | Leave the interruption monitor answering an alert offering one of its words, rather than reporting and failing on every unmatched one | The first draft of this proposal did exactly this, on the mistaken belief that declining was itself unsafe (it is not — BE-0399, `docs/architecture.md`, `docs/scenarios.md`, and `RunnerUITest.swift`'s own comment all record declining as the safe fallback). Once decline is known to be safe, guessing an answer for an undeclared alert is the same silent auto-decision this proposal removes from the native probe and the in-tree dismissal, kept at the one surface that could not resist it either way |
+| Keep `DEFAULT_DISMISSIVE_LABELS` as a conservative guess | Leave the interruption monitor answering an alert offering one of its words, rather than reporting and failing on every unmatched one | The first draft of this proposal did exactly this, on the mistaken belief that declining was itself unsafe (it is not — [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md), `docs/architecture.md`, `docs/scenarios.md`, and `RunnerUITest.swift`'s own comment all record declining as the safe fallback). Once decline is known to be safe, guessing an answer for an undeclared alert is the same silent auto-decision this proposal removes from the native probe and the in-tree dismissal, kept at the one surface that could not resist it either way |
 | Attach unmatched interruptions to failures only, never on their own | Report the alert's buttons alongside a step's own failure reason, but never turn a step that otherwise passed into a failure by itself | Leaves an unintended grant that happened to not break anything downstream without consequence, which is the exact appearance of success this whole proposal argues a scenario should not get to keep. An interrupting alert no rule named is evidence a scenario's assumptions were wrong regardless of what the step checked afterward |
 | Match a shape on the alert's exact button set | Separate the 26.5 in-app save sheet from the credit-card update sheet by requiring the shape's labels to equal the alert's whole button set, instead of excluding a label | Reads as the cleanest disambiguation and is not computable where it would be needed. A `savePassword` rule is only ever matched by the in-tree paths, which see every identifier-less labelled button in the poll's whole tree rather than one alert's buttons, so a set equality would fail against any application that carries another such button anywhere on screen |
 | Document the workaround | Record in `docs/scenarios.md` that a `wait` step belongs before `handleSystemAlert` where an interruption is possible | Costs no implementation, and remains available if this proposal is deferred. It asks an author to predict the operating system's timing, and it cannot be written when that timing is unknown, which is the case the showcase scenarios' comments already describe |
@@ -698,7 +698,7 @@ Log:
     restores the rules once the step returns, fails, or the wait raises. This covers the case the
     item's own motivating scenario describes. A `sel`-form step has no identifying label set to
     reserve, so it keeps today's behavior.
-  - **Verification.** A self-reviewed diff (BE-0347's two-role procedure, three rounds, the review's
+  - **Verification.** A self-reviewed diff ([BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)'s two-role procedure, three rounds, the review's
     own cap) found and fixed every finding above. `swift build` and
     `swift test --filter BajutsuRunnerTests` (172 tests, including new direct coverage of
     `InterruptionPolicy.label(for:)`) both pass. The full Python suite (7,177 tests) is green.
@@ -723,7 +723,7 @@ Log:
   - It also filled a pre-existing gap that the new scenario surfaced in
     `tests/test_showcase_fixtures.py`'s exclusion-tag guard, which had never covered `browser.yaml`,
     `tabs.yaml`, or either save-password demo.
-  - Self-review (BE-0347's two-role procedure) found and fixed a timing margin too tight against the
+  - Self-review ([BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)'s two-role procedure) found and fixed a timing margin too tight against the
     pre-step page load and typing. It also fixed three stale comments. The scenarios were
     re-verified on a real iOS Simulator afterward, with both save-password scenarios passing against
     a freshly erased device. `make check` (7,214 tests) is green, closing the item.

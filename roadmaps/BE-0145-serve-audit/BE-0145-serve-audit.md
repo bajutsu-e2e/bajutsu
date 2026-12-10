@@ -60,8 +60,8 @@ The feature is Tier-1 and read-only. The UI shells out to the existing audit.
   off-ladder selectors).
 - **Read-only, deterministic, AI-free.** The audit is static analysis over the scenario. It never
   runs a device, never calls a model, and never gates. Exactly like the CLI, it is informational.
-- **The static score first.** This item surfaces the static half of BE-0049, the cheapest figure,
-  whose inputs are all on disk. BE-0049's dynamic repeat-and-diff half is a heavier, device-bound
+- **The static score first.** This item surfaces the static half of [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md), the cheapest figure,
+  whose inputs are all on disk. [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)'s dynamic repeat-and-diff half is a heavier, device-bound
   job. If the dynamic half is surfaced later, it reuses the run job and stream machinery. The static
   score stands alone and ships first.
 - **App-agnostic.** The scenario and its target resolve from config (`targets.<name>`). The
@@ -73,10 +73,10 @@ The feature is Tier-1 and read-only. The UI shells out to the existing audit.
   CLI, so the score cannot shape the scenario as the author writes it. Showing the score inline is
   what changes behavior.
 * **Fold this into the GUI editor
-  ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)).** BE-0013 integrates
+  ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)).** [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) integrates
   the `doctor` convention score into structured editing. The audit score is a sibling signal that
   could land there. But it is a separable read-only panel that works on the current textarea today,
-  so it stands as its own item and complements BE-0013.
+  so it stands as its own item and complements [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md).
 * **Surface the dynamic repeat-and-diff audit first.** Rejected for the first cut. The dynamic audit
   needs a device and `K` runs. The static score is instant and on disk, so it is the right first
   slice.

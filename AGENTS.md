@@ -126,6 +126,9 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
 - Comments explain why, never what, and never the change that produced the code. When the
   reasoning lives in a roadmap item or a `docs/` page, cite it instead of repeating it. Full rule:
   [`docs/contributing/writing.md`](docs/contributing/writing.md).
+- **Link every roadmap item you mention in Markdown.** Write `[BE-NNNN](<relative path>)`, never a
+  bare `BE-NNNN`. `make lint-be-refs ARGS="--fix"` links the bare ones, and `make check` fails on any
+  left. The rule excludes `docs/`, which cites no ids. Code comments cite `(BE-NNNN)` as plain text.
 - The public API uses Google-style docstrings in English: a one-line summary, then `Args:` /
   `Returns:` / `Raises:` only where they add meaning. Never restate types. Internal helpers get one
   line of why. Full rule: [`docs/contributing/writing.md`](docs/contributing/writing.md).

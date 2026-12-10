@@ -45,7 +45,7 @@ proposed a Firebase adapter for the same need. Three facts changed after that pr
   Developer Device Platform replaces it.
 - Device Streaming continues as a feature of Developer Device Platform. Android now ships a Command Line
   Interface (CLI) for it. `android device remote` reserves a device without Android Studio.
-- Bajutsu gained the `leased` provider (BE-0511). It owns borrowing and releasing. A new
+- Bajutsu gained the `leased` provider ([BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker.md)). It owns borrowing and releasing. A new
   provider kind would duplicate that life cycle.
 
 We will know the change works from one run. The operator names `bajutsu ddp-lease` in `worker.yaml`.
@@ -120,13 +120,13 @@ orphaned reservation then expires soon.
 The code runs `android` and `adb` as subprocesses. It adds no Python dependency and no optional
 extra.
 
-BE-0511 states that the repository ships no lease broker. This item narrows that statement. The
+[BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker.md) states that the repository ships no lease broker. This item narrows that statement. The
 lease contract stays neutral. `ddp-lease` is one cloud adapter that implements the contract. The
 repository already carries an adapter for Amazon Web Services (AWS) Device Farm.
 
 ### The borrow budget of a worker
 
-A worker today allows 90 seconds in all to borrow the devices of one job (BE-0511). Every device of
+A worker today allows 90 seconds in all to borrow the devices of one job ([BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker.md)). Every device of
 the job shares that time. Reserving a hosted device may take longer. A job that needs two devices
 could then decline the second one every time. Each retry would bill a new reservation.
 
@@ -203,7 +203,7 @@ command.
 
 | Alternative | Why not |
 |---|---|
-| A `ddp-streaming` provider kind, like the Firebase kind of BE-0237 | Duplicates the life cycle that `leased` owns, and widens the `worker.yaml` schema |
+| A `ddp-streaming` provider kind, like the Firebase kind of [BE-0237](../BE-0237-firebase-device-streaming-adapter/BE-0237-firebase-device-streaming-adapter.md) | Duplicates the life cycle that `leased` owns, and widens the `worker.yaml` schema |
 | A sample script outside the package | Each operator would maintain a copy, and the gate could not test for leaked reservations |
 | Batch runs through Device Run | It accepts instrumentation, on-device executables, and XCTest, and documents no machine that runs a Python runner. It was in Preview at the time of writing |
 | Calling the Device Streaming Application Programming Interface (API) directly | It reserves a device but documents no way to connect `adb` |

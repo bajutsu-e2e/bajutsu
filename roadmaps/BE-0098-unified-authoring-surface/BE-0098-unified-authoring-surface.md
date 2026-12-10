@@ -20,9 +20,9 @@ Unify the three authoring surfaces (Capture, Editor, and Enrichment) as switchab
 
 ## Motivation
 
-BE-0014 established the demarcation among the authoring surfaces and shipped the enrichment loop. Today, Capture (BE-0012), the Editor (BE-0013), and Enrichment (BE-0014) are separate tabs in `serve`, each with its own target/scenario selection and independent state. The author must pick a tab up front and must re-select the scenario after switching tabs.
+[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation.md) established the demarcation among the authoring surfaces and shipped the enrichment loop. Today, Capture ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)), the Editor ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)), and Enrichment ([BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation.md)) are separate tabs in `serve`, each with its own target/scenario selection and independent state. The author must pick a tab up front and must re-select the scenario after switching tabs.
 
-BE-0014's design anticipated a single view. The author opens one scenario in that view and switches authoring mode over it, without choosing a tool up front: demonstrate to add steps, pick to fix a selector, propose to add assertions.
+[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation.md)'s design anticipated a single view. The author opens one scenario in that view and switches authoring mode over it, without choosing a tool up front: demonstrate to add steps, pick to fix a selector, propose to add assertions.
 
 The concrete cost of separate tabs is workflow friction. A common flow is "capture a flow, fix a selector in the editor, then enrich with assertions." Today that flow requires three tab switches with three Load actions on the same scenario. A unified surface eliminates that overhead and makes the surfaces composable in practice, not just in the file format.
 

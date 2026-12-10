@@ -96,8 +96,8 @@ target が provider を指名しないときの既定は、現在の **local** p
 
 ### registry と任意の adapter（この repo の作法）
 
-個々の provider は、`kind` キーで登録し、registry を通じて解決します。この repo は、backend（BE-0042）、
-mailbox の transport（BE-0186）、証跡ストアの URI スキーム（BE-0110）、AI provider で、すでに同じやり方を
+個々の provider は、`kind` キーで登録し、registry を通じて解決します。この repo は、backend（[BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md)）、
+mailbox の transport（[BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry-ja.md)）、証跡ストアの URI スキーム（[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md)）、AI provider で、すでに同じやり方を
 採っています。未知の `kind` は、明快な `ValueError` で fail-closed にします。
 
 個々の provider は、provider の CLI や SDK を包む**任意の extra**（たとえば
@@ -136,7 +136,7 @@ targets:
   インストールを省きます。そうでない場合は、既存の `adb install` の経路をそのまま走らせます。
 - **device control の縮退。** クラウドのデバイスは、emulator 限定の device control プリミティブに対応
   しないことがあります。位置情報の設定、clipboard、ステータスバーです。provider が縮小した capability を
-  宣言します。すると、既存の preflight（BE-0082）が、非対応のアクションを実行の*前に*明快に切り落とし
+  宣言します。すると、既存の preflight（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）が、非対応のアクションを実行の*前に*明快に切り落とし
   ます。実行の途中で失敗させません。
 
 ### スコープ文の更新
@@ -144,7 +144,7 @@ targets:
 この変更は、明文化されたスコープを変えます。そのため、同じ変更で [DESIGN §1](../../docs/concepts.md) と README の
 「Not adopting」の記述を更新します。更新後は、デバイスクラウドでの実行が、非対象ではなく、（任意の
 adapter の裏で）対応する方向であることを示します。DESIGN とロードマップを挙動に合わせて保つためです
-（BE-0113）。立場を切り替えるのはこの項目で、兄弟の adapter と submitter の項目は新しい立場の上に築きます。
+（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。立場を切り替えるのはこの項目で、兄弟の adapter と submitter の項目は新しい立場の上に築きます。
 
 ### 作業分解（MECE）
 
@@ -153,7 +153,7 @@ adapter の裏で）対応する方向であることを示します。DESIGN �
 2. **local provider（既定）。** 現在のローカルなデバイス取得を継ぎ目の裏へ移します。既存 target の挙動は
    変えません。
 3. **provider の registry。** `kind` キーで登録し、解決します。未知の `kind` では fail-closed にします
-   （BE-0042 / BE-0186 に倣う）。
+   （[BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md) / [BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry-ja.md) に倣う）。
 4. **config の表面。** `targets.<name>` 上に `deviceProvider` を置きます。config 読み込みがクラウドの
    SDK を import しないよう、遅延解決にします。未知の kind は明快なエラーにします。
 5. **`RunEnvironment` のクラウド用フック。** 起動待ちの省略、任意のアプリインストール、device control の
@@ -197,7 +197,7 @@ adapter の裏で）対応する方向であることを示します。DESIGN �
 
 - [x] `DeviceProvider` / `DeviceLease` の protocol（`bajutsu/runner/device_provider.py`）
 - [x] local provider（既定、挙動不変）— `--udid` の文字列をそのまま通します
-- [x] provider の registry（`kind` キー、fail-closed）— mailbox の registry（BE-0186）に倣います
+- [x] provider の registry（`kind` キー、fail-closed）— mailbox の registry（[BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry-ja.md)）に倣います
 - [x] config の表面（`targets.<name>` 上の `deviceProvider`、遅延解決。未知の kind は実行時にエラー）
 - [x] `RunEnvironment` のクラウド用フック — 起動待ち省略と任意インストールを、lease が持つ
   `ProvisionProfile` を `run` → pool → `environment_for` → `AndroidEnvironment.start` へ渡して実現します
@@ -209,10 +209,10 @@ adapter の裏で）対応する方向であることを示します。DESIGN �
 > （provider が縮小した device-control の capability 集合を宣言し、preflight が未対応アクションを
 > 事前に切り落とす）は、この seam の PR では意図的に配線していません。出荷したのは `local` provider
 > だけで、縮小した集合を生む経路が存在しないため、いま field を追加してもテストのない投機的な表面に
-> なってしまい、「seam と参照アダプタ 1 つを出す」という方針（BE-0186）に反します。この部分は最初の
+> なってしまい、「seam と参照アダプタ 1 つを出す」という方針（[BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry-ja.md)）に反します。この部分は最初の
 > クラウドアダプタ（**firebase-device-streaming-adapter**）と一緒に入れます。そこには preflight の
 > 切り落としを実際に動かしテストできる縮小 capability 集合があります。seam 側の準備は整っています。
-> `ProvisionProfile` が自然な受け皿で、preflight（BE-0082）はすでに capability 集合を消費します。
+> `ProvisionProfile` が自然な受け皿で、preflight（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）はすでに capability 集合を消費します。
 
 > **スコープ — `run` のみ。** `acquire_device` を配線したのは `bajutsu run` です。`record`・
 > `crawl`・`audit --repeat` は従来どおりの方法でデバイスを解決します。そのため、これらのコマンドが

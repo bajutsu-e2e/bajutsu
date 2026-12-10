@@ -21,7 +21,7 @@ describes what one iteration does; this file holds the rules that decide when th
    an away reviewer isn't paged on every poll.
 3. **Two consecutive quiet polls** — no new review comments across two polls in a row (one empty
    poll can race a reviewer mid-comment; the second confirms quiescence). The bot half of "quiet"
-   needs a finished review of the current head. The live reviewer runs on every push (BE-0347).
+   needs a finished review of the current head. The live reviewer runs on every push ([BE-0347](../../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)).
    Read the review's status comment, because a run from any event may have reviewed the head:
 
    ```bash

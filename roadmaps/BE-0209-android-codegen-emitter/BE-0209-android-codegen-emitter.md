@@ -52,7 +52,7 @@ The dialect choice is the one design decision. It is made when the emitter lands
 
 1. **Choose the dialect** (UI Automator vs Espresso) and record the rationale.
 2. **Per-line emitter** (`bajutsu/codegen_espresso.py`, or a UI-Automator-named module) built on
-   BE-0083's shared walk. It emits the launch line, each step (`tap` / `type` / `swipe` / system
+   [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md)'s shared walk. It emits the launch line, each step (`tap` / `type` / `swipe` / system
    back / deeplink), and the `expect` block, in the chosen Kotlin dialect.
 3. **Selector mapping** to `resource-id` / `text` / `content-desc`. It mirrors the adb driver's own
    mapping, so the generated test resolves elements the same way the driver does.
@@ -65,7 +65,7 @@ The dialect choice is the one design decision. It is made when the emitter lands
 
 - **Espresso vs UI Automator** is captured above as the dialect decision, not a separate landing.
 - **An Appium client codegen target (Python/Java).** Deferred: it pairs with the Appium actuator
-  alternative that BE-0007 also defers. The first Android emitter matches the shipped adb backend's
+  alternative that [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) also defers. The first Android emitter matches the shipped adb backend's
   model, so UI Automator / Espresso is the natural first target.
 
 ## Progress
@@ -75,7 +75,7 @@ The dialect choice is the one design decision. It is made when the emitter lands
 > (oldest first), linking the PRs.
 
 - [x] Choose the dialect (UI Automator vs Espresso) with rationale.
-- [x] Per-line emitter on BE-0083's shared walk (`bajutsu/codegen_uiautomator.py`).
+- [x] Per-line emitter on [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md)'s shared walk (`bajutsu/codegen_uiautomator.py`).
 - [x] Selector mapping to `resource-id` / `text` / `content-desc`.
 - [x] Register the target in `EMIT_TARGETS` / `codegen_emit`, guarded to an Android target.
 - [x] Validation — generated-output tests over scenario cases (the substring style the XCUITest and
@@ -87,7 +87,7 @@ is the faithful *reverse* of what the driver already does — `By.res` / `By.tex
 `UiDevice` / `UiObject2`. Espresso's `onView(withId(R.id.…))` would need `R` references the
 string-keyed scenario does not carry, so it is the poorer twin of the shipped backend.
 
-- 2026-07-09: Shipped the UI Automator emitter (`bajutsu/codegen_uiautomator.py`) on BE-0083's
+- 2026-07-09: Shipped the UI Automator emitter (`bajutsu/codegen_uiautomator.py`) on [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md)'s
   shared walk, registered `uiautomator` in `EMIT_TARGETS` / `generate_test` (guarded to an Android
   `package`), updated the `codegen` CLI `--emit` help and target hint, taught the serve Web UI to
   offer `uiautomator` for an Android target, and documented the target in `docs/codegen.md` (+ ja).

@@ -72,7 +72,7 @@ then stays under a safe length, whatever produced it.
 ## Motivation
 
 [BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming.md)
-already closes the failure this item was first reported against. Before BE-0417 landed, every
+already closes the failure this item was first reported against. Before [BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming.md) landed, every
 CSV-expanded row of a [data-driven scenario](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md)
 carried its own `key=value` parameter text in `name`. A long or many-columned row could then turn
 the output of `scenario_slug(s.name)` into an oversized `sid`.
@@ -178,7 +178,7 @@ It writes its evidence directory. So does a scenario with no source file and a l
   beside the existing `runId` / `sid` / `stepId` line. The paragraph names the shared cap and why
   it counts characters rather than bytes. It also records that `Scenario.name` itself stays
   untruncated.
-- [x] Unit 6 — Seven unit tests in `tests/runner/test_pipeline.py`, beside the BE-0417 slug
+- [x] Unit 6 — Seven unit tests in `tests/runner/test_pipeline.py`, beside the [BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming.md) slug
   tests. The count is two more than the design's five. The dangling-separator case became its
   own test, not a second assertion on the overlong-name one. A regression then names the broken
   property. A self-review pass found unit 3's one unpinned claim, and the seventh test covers it.

@@ -57,7 +57,7 @@ named **tests**」と表現しています。
   [`docs/cli.md`](../../docs/reference/cli.md) を最初に読むときに混同しやすい組み合わせです。
 - **`target`／`app`／`device`**：`target` は config の `targets.<name>` エントリです。`app` は検証
   対象のアプリそのもので、`device` は target を駆動する Simulator の実体です。初めて読む人には同じ
-  概念に見えます。BE-0057 が config 上の呼び名を `app` から `target` へ改めたのは、アプリそのもの
+  概念に見えます。[BE-0057](../BE-0057-rename-apps-to-targets/BE-0057-rename-apps-to-targets-ja.md) が config 上の呼び名を `app` から `target` へ改めたのは、アプリそのもの
   と区別するためでした。
 - **`capturePolicy` の「ルール」**：[`docs/evidence.md`](../../docs/guides/evidence.md) 全体を通じて、
   `capturePolicy` の各エントリは「ルール」と呼ばれています。スキーマ側にも `CaptureRule` という型が

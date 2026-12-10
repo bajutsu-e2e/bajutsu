@@ -36,7 +36,7 @@ what a machine needs, and never to a human role.
 
 ## Motivation
 
-BE-0313 replaced serve's login allowlist with GitHub's own organization and Team membership. In the
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) replaced serve's login allowlist with GitHub's own organization and Team membership. In the
 same change, it narrowed the shared token to worker traffic. That was the right move for people:
 an identity that the role gate can check beats a secret that grants everything. But it left machines
 with no replacement. `docs/self-hosting.md` records the consequence plainly: a deployment that
@@ -388,7 +388,7 @@ so the form is `repo:<owner>/<repo>`. It is not a `users.id` (see the audit entr
 - Org retirement itself needs widening for the same reason. `delete_org` revokes the roster that
   `list_org_user_ids` returns, which reads the `users` table. A machine has no row there.
 - Retiring an org must therefore also revoke the machine sessions bound to it. Otherwise they keep
-  acting as the retired tenant until they expire, the exact leak that BE-0375 added that revocation
+  acting as the retired tenant until they expire, the exact leak that [BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management.md) added that revocation
   to close.
 
 Run reads are **org**-scoped, not per-actor. The read paths take an `org_id` and never filter on
@@ -415,7 +415,7 @@ fail-open behavior. No machine principal can exist on a database-less deployment
 because Unit 1's exchange refuses one. The unconditional rule is therefore belt-and-braces, not a
 live path.
 
-The shared policy that both backends enforce lives in `bajutsu/serve/gate.py` (BE-0253), not in
+The shared policy that both backends enforce lives in `bajutsu/serve/gate.py` ([BE-0253](../BE-0253-serve-route-registry-unification/BE-0253-serve-route-registry-unification.md)), not in
 `_gate` in `handler.py` alone. That placement keeps the stdlib handler and the FastAPI app from
 diverging on security posture. The docstring of `gate.py` calls the prior duplication "a latent path
 to a security-relevant divergence with nothing checking for it". `bajutsu/serve/server/app.py`
@@ -451,7 +451,7 @@ A machine session also resolves its configuration by calling `binding_for` with 
 takes a per-session binding slot. That is the sessionless path that `binding_for` already documents
 for a CI request. The path reads the deployment's fallback and restores nothing.
 
-BE-0393 unit 2 sized the slot map for members (`MAX_SESSION_BINDINGS`, "thousands of concurrent
+[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md) unit 2 sized the slot map for members (`MAX_SESSION_BINDINGS`, "thousands of concurrent
 members"). Its restore is a Git or bundle fetch, paid once per session. One session per job would pay
 that fetch per job and would evict members' slots.
 
@@ -562,11 +562,11 @@ serve configuration.
 |---|---|
 | Verify the OIDC token on every request instead of exchanging it once | The target pipeline calls several endpoints in sequence, so a single-use `jti` would refuse every call after the first. Dropping single-use to allow reuse leaves an age ceiling as the only bound. Per-request verification also keeps the JWKS fetch and JWT parsing reachable pre-authentication on every route, not one. And it cannot revoke a credential that serve did not mint. |
 | Issue a long-lived per-org CI token from the settings panel | It is simpler, but it reintroduces the secret this item exists to avoid. Every pipeline would store a token, rotate it by hand, and risk leaking it from a log. The token also cannot say which repository acted. The identity gap is the point, not just the storage. |
-| Reuse the shared token for CI, reopening what BE-0313 narrowed | It reverses a deliberate decision. The shared token is identity-less and full-access. Restoring it for non-worker endpoints hands every pipeline the ability to rebind a config and read secrets. |
+| Reuse the shared token for CI, reopening what [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) narrowed | It reverses a deliberate decision. The shared token is identity-less and full-access. Restoring it for non-worker endpoints hands every pipeline the ability to rebind a config and read secrets. |
 | Give a CI identity the admin role | Four of the five endpoints CI needs are admin today, so the rank looks like a fit. But it carries config rebinding, `GET /api/config/content`, and the operator-secret endpoints with it. A pipeline needs none of those, and it would then hold all of them. |
 | Authorize on the `sub` claim | The format has already changed for new repositories under an immutable-id rollout, and each repository can customize it. Its shape is not serve's to assume. A prefix match on it also admits a repository whose name merely extends a listed one. The discrete claims say the same thing without either problem. |
 | Authorize on the immutable numeric claims (`repository_id` / `repository_owner_id`) instead of `repository` | Those claims are immutable and unaffected by subject customization, which closes the name-recycling exposure outright. The cost is a configuration that nobody can read or write from the repository name alone. Adding an entry needs a lookup, and auditing the config gives no hint which repository an entry means. The named form stays for that legibility, with the operator duty above as its price. |
-| Use a GitHub App installation token instead of OIDC | Bajutsu already signs App JWTs for the private-repo config source (BE-0224), so the machinery is familiar. But the approach needs an App registered and a private key distributed to the deployment. The resulting token authenticates the App rather than the pipeline. That is a return to a shared secret with a coarser identity. |
+| Use a GitHub App installation token instead of OIDC | Bajutsu already signs App JWTs for the private-repo config source ([BE-0224](../BE-0224-github-private-repo-config-auth/BE-0224-github-private-repo-config-auth.md)), so the machinery is familiar. But the approach needs an App registered and a private key distributed to the deployment. The resulting token authenticates the App rather than the pipeline. That is a return to a shared secret with a coarser identity. |
 | Accept OIDC from any issuer out of the gate | GitLab, Buildkite, and CircleCI all issue OIDC tokens, and per-org issuer configuration would generalize this item. The claim names differ per provider, so a general mapping is a larger design than the case in hand. Scoping to GitHub Actions first leaves the issuer configurable and defers the mapping. |
 
 ## Progress

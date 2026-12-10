@@ -137,7 +137,7 @@ CLI フラグ、種別ごとのトークン使用量の報告。
 
 - 画像を送るかどうかの判断（姉妹提案 `record-vision-on-demand`）。
 - 画像のリサイズ（姉妹提案 `record-screenshot-downscale`）。
-- ターン数を減らすこと（BE-0178）。
+- ターン数を減らすこと（[BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn-ja.md)）。
 - 特定可能な要素を落とすことと、LLM でツリーを要約すること。どちらも精度を危険にさらし、LLM による要約は
   作成のクリティカルパスに不必要にモデルを載せます。
 - `crawl` 探索器の描画（ここでは対象外）。

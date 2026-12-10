@@ -107,7 +107,7 @@ The file declares no routing tokens. The runtime and device-class tokens that th
 
 Two settings let an operator put a free-form token into routing today. A server worker accepts `--capabilities` or `$BAJUTSU_WORKER_CAPABILITIES`, for example `ios18,ipad`, and adds the tokens verbatim to what it advertises ([`serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py)). A target, or the `defaults` block, lists `requires` tokens that become part of a job's required set ([`serve/helpers.py`](../../bajutsu/serve/helpers.py)). The two settings are the two ends of one mechanism, and this item abolishes both.
 
-The worker capability covers the advertising side of what they were for. The runtime and device-class tokens come from the Simulator inventory without any flag. The environment and the target limit come from `worker.yaml`. What `--capabilities` could do beyond that is advertise a token the machine does not have, and that is a defect to remove: a worker that claims `ios18` without the runtime attracts jobs it cannot run, which is the misrouting BE-0166 exists to prevent. With the flag gone, a `requires` token that no inventory can produce could never be advertised, so the job would wait forever. The setting goes with the flag.
+The worker capability covers the advertising side of what they were for. The runtime and device-class tokens come from the Simulator inventory without any flag. The environment and the target limit come from `worker.yaml`. What `--capabilities` could do beyond that is advertise a token the machine does not have, and that is a defect to remove: a worker that claims `ios18` without the runtime attracts jobs it cannot run, which is the misrouting [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md) exists to prevent. With the flag gone, a `requires` token that no inventory can produce could never be advertised, so the job would wait forever. The setting goes with the flag.
 
 A job's required set then becomes `platform:<p>`, plus `host:<os>` for a driver that runs on one host operating system only. The `requires` key made it possible to require an iOS runtime or a device class, and that requirement needs a new source once `requires` is gone. Deriving the requirement from the target's `device` field is a separate item, and until then a job cannot require an iOS runtime or a device class.
 
@@ -124,7 +124,7 @@ While the three remain honored, a token with the reserved prefix `environment:` 
 A scenario's requirement is computed, never authored. It is a pure function of the scenario and the effective target configuration:
 
 - The drivers it needs: the actuator resolved for each declared target, or for the single resolved target, after the host and `drivers` filter below.
-- The target count: the number of declared targets, or one. BE-0428 counts per pool, but this count is the sum over every pool, so one Simulator target and one browser target count two.
+- The target count: the number of declared targets, or one. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) counts per pool, but this count is the sum over every pool, so one Simulator target and one browser target count two.
 
 No new scenario field is added. Prime directive 3 holds: per-application differences stay in `targets.<name>`, and the worker facts stay in `worker.yaml`.
 
@@ -136,7 +136,7 @@ A new pure function, `worker_capability_unsupported()`, sits beside `unsupported
 2. The driver appears in the worker's `drivers`.
 3. The scenario's target count is at most `maxTargetsPerJob`.
 
-The check reports a violation per scenario as a preflight reason string that begins with the fixed prefix `worker-capability-unsupported:`, so a reader and a test can tell it from a capability reason without a schema change. The message names the driver and the unmet requirement. Only the offending scenarios fail; the rest run, as in BE-0082. The check is a pure function with no device access and no clock, so it stays on the deterministic path (prime directive 1) and needs no Simulator to test.
+The check reports a violation per scenario as a preflight reason string that begins with the fixed prefix `worker-capability-unsupported:`, so a reader and a test can tell it from a capability reason without a schema change. The message names the driver and the unmet requirement. Only the offending scenarios fail; the rest run, as in [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md). The check is a pure function with no device access and no clock, so it stays on the deterministic path (prime directive 1) and needs no Simulator to test.
 
 The check lands at two points, both on the worker, since the worker alone holds the file.
 
@@ -149,7 +149,7 @@ The check lands at two points, both on the worker, since the worker alone holds 
   - The code splits `_acquire_targets` so that every declared target's actuator is selected and checked before the first `acquire_device` call.
 - **A leased job, or `bajutsu worker --once`.** For a job that carries a cloud request (one scenario per job), the worker runs the function before it submits anything and fails the job through the existing result route with the named reason. For a local job, the check runs per scenario inside the `run` path above, so only the offending scenarios fail. The worker passes its `--worker-config` path, resolved to an absolute path, to the internal run entry point it spawns, so the check in that process reads the same file.
 
-The server keeps to routing. A driver that runs on a single host operating system adds the matching `host:<os>` token to the job's required set, and the routing test is an all-of subset check ([`serve/capabilities.py`](../../bajutsu/serve/capabilities.py)), so a driver that runs on several hosts adds no `host:` requirement. A worker that advertises an `environment:*` token serves only jobs that require it; the Device Farm dispatch item adds that rule to `can_serve`, and it also builds the cloud job's required set. A job that carries a cloud request (`Job.batch`) is the exception: it requires exactly `environment:<name>`, with no `platform:*` and no `host:*` token, since the device and its host belong to the provider. A job without a cloud request, even from a target that sets `cloudBatch`, keeps its local requirement. A job that no connected worker matches keeps waiting as in BE-0166, because the worker fleet changes over time and a refusal against the current fleet would reject valid jobs during start-up.
+The server keeps to routing. A driver that runs on a single host operating system adds the matching `host:<os>` token to the job's required set, and the routing test is an all-of subset check ([`serve/capabilities.py`](../../bajutsu/serve/capabilities.py)), so a driver that runs on several hosts adds no `host:` requirement. A worker that advertises an `environment:*` token serves only jobs that require it; the Device Farm dispatch item adds that rule to `can_serve`, and it also builds the cloud job's required set. A job that carries a cloud request (`Job.batch`) is the exception: it requires exactly `environment:<name>`, with no `platform:*` and no `host:*` token, since the device and its host belong to the provider. A job without a cloud request, even from a target that sets `cloudBatch`, keeps its local requirement. A job that no connected worker matches keeps waiting as in [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md), because the worker fleet changes over time and a refusal against the current fleet would reject valid jobs during start-up.
 
 ### Interaction with the target-config restructure item
 
@@ -253,11 +253,11 @@ Log:
   through the pipeline without leasing a device for it, and selects every target's actuator before
   the first device is acquired. `bajutsu worker --worker-config` validates the file at startup and
   hands its absolute path to every leased `run`. Two parts of unit 4 wait on other items: the
-  `bajutsu worker --once` path and the internal run entry point do not exist yet (BE-0449), and
+  `bajutsu worker --once` path and the internal run entry point do not exist yet ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)), and
   the check before a cloud request is submitted waits for the worker-side Device Farm dispatch
-  (BE-0448), so `bajutsu worker` refuses a non-`local` environment until then. The documentation
+  ([BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md)), so `bajutsu worker` refuses a non-`local` environment until then. The documentation
   for the shipped behavior lands here; unit 6 stays open for unit 5's pages.
-- BE-0449 unit 3 ([#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)) added `bajutsu worker --once` and the internal run entry point.
+- [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) unit 3 ([#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)) added `bajutsu worker --once` and the internal run entry point.
   `--once` passes the resolved `--worker-config` path to the run it spawns, which closes the first
   of the two waits recorded above. This change leaves the units here as they were.
 - [#2190](https://github.com/bajutsu-e2e/bajutsu/pull/2190) (Units 5–6) — every worker now advertises `host:<os>` for its machine. A job requires
@@ -270,7 +270,7 @@ Log:
   a platform out of the worker it starts, so on Linux the worker serves `web` and `android` while an
   iOS run waits with the no-worker notice. `--capabilities`, `$BAJUTSU_WORKER_CAPABILITIES`, and
   `requires` log a one-time notice and are still honored. A config whose `requires` carries an
-  `environment:` token now fails at load, as the worker's override already did since BE-0448. The
+  `environment:` token now fails at load, as the worker's override already did since [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md). The
   required set is the target's, not each scenario's: a multi-target scenario whose other target
   needs another host still reaches a worker by its job's target, and the worker's own check fails
   it. Deriving the set from every declared target would need dispatch to load the scenarios. The

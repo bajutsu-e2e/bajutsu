@@ -19,7 +19,7 @@
 This item covers pinning the Simulator's **timezone**. Timezone was one of the device-state
 primitives that
 [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)
-proposed. BE-0052's implementation triage found no reliable, deterministic actuator for it. The
+proposed. [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)'s implementation triage found no reliable, deterministic actuator for it. The
 primitive moves here as its own deferred item. The shake gesture has a different blocker and is
 tracked in its own item. This item waits on a verified mechanism.
 
@@ -30,7 +30,7 @@ includes a "Today" header, a countdown, and a scheduling screen. Without pinning
 CI happens to run. The same scenario can pass on one machine and fail on another purely because of
 the host's local time. Pinning the zone deterministically would also close an easy "Maestro can,
 Bajutsu can't" objection. Maestro ships a broad device-control vocabulary, and Bajutsu already
-matches it for most of BE-0035's primitives.
+matches it for most of [BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md)'s primitives.
 
 Authoring effort is not what blocks this item. The block is the absence of a deterministic,
 per-device actuator. A primitive that appears to run but leaves the UI reading the wrong zone is
@@ -39,7 +39,7 @@ determinism-first (prime directive #2) forbids.
 
 ## Detailed design
 
-The proposed surface is unchanged from BE-0052:
+The proposed surface is unchanged from [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md):
 
 ```yaml
 - setTimezone: { id: "Asia/Tokyo" }          # pin the device timezone

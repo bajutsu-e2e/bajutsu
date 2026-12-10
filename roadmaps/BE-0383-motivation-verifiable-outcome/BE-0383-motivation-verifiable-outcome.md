@@ -33,7 +33,7 @@ A BE item is argued prose. Motivation makes the case for a change, and `document
 requires that case to state its contribution before its detail. The norm does not require a way to
 tell, once the change ships, whether the contribution actually arrived.
 
-[BE-0347][] shows the gap. It argues that splitting a review pass into two roles "should let each
+[[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)][] shows the gap. It argues that splitting a review pass into two roles "should let each
 round close a finding instead of deferring it". It also argues that the split "should cut down how
 often the live bot's own re-review cycle even starts". Both claims are plausible. Neither Motivation
 nor the *Progress* checklist of the item states what a reader could check, after the fact, to confirm
@@ -63,7 +63,7 @@ instead of the bare say-so of the prose. The later readers are:
 
 This item states its own verifiable outcome, to meet the norm it proposes. A reader of any
 later-merged item can hold the Motivation of that item against the shipped change and say whether the
-predicted effect arrived. The two predictions of BE-0347 above leave a reader nothing to hold them
+predicted effect arrived. The two predictions of [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) above leave a reader nothing to hold them
 against.
 
 ## Detailed design
@@ -97,7 +97,7 @@ against.
 No change reaches [`propose-and-build`][propose-and-build] or
 [`.github/claude-review-prompt.md`][claude-review-prompt].
 
-- `propose-and-build` Phase A already invokes `document-writing` by reference (per [BE-0278][]). It
+- `propose-and-build` Phase A already invokes `document-writing` by reference (per [[BE-0278](../BE-0278-tech-writing-skill/BE-0278-tech-writing-skill.md)][]). It
   inherits unit 1 with no separate edit.
 - The severity floor of the review contract is deliberately functional-impact-only (see *Alternatives
   considered*). This item leaves the contract untouched.
@@ -113,7 +113,7 @@ No change reaches [`propose-and-build`][propose-and-build] or
   neither of the two prose lenses that the contract keeps. "Japanese prose quality" and "English
   documentation and roadmap prose quality" both judge how something is phrased, not what claim it
   makes.
-- Widening the contract to catch this would reopen the exact churn that [BE-0347][] narrowed the
+- Widening the contract to catch this would reopen the exact churn that [[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)][] narrowed the
   contract to avoid. This item can instead enforce the norm for free, in the same authoring pass that
   already invokes `document-writing`.
 
@@ -154,8 +154,8 @@ No change reaches [`propose-and-build`][propose-and-build] or
   — the source of the measurable-success-criterion practice this item imports one piece of.
 - [`document-writing`][document-writing] — the norm this item adds a bullet to.
 - [`ideation`][ideation] — the skill whose steps 2 and 4 this item updates.
-- [BE-0278][] — the item that created the unified writing norm this one extends.
-- [BE-0347][] — the item whose own Motivation this item's *Motivation* section uses as a worked
+- [[BE-0278](../BE-0278-tech-writing-skill/BE-0278-tech-writing-skill.md)][] — the item that created the unified writing norm this one extends.
+- [[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)][] — the item whose own Motivation this item's *Motivation* section uses as a worked
   example of an unverified claim.
 
 [document-writing]: ../../.apm/skills/document-writing/SKILL.md

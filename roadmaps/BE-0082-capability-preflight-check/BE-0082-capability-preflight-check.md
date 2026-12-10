@@ -50,7 +50,7 @@ than do partial work and surface the problem late.
   ([BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md)).
   Capability gaps between backends are therefore a structural, recurring fact, not a one-off. A
   scenario authored against one backend and run on another is where a clear "unsupported on this
-  backend" message earns its keep. BE-0009's per-platform table already centers `capabilities()` as
+  backend" message earns its keep. [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md)'s per-platform table already centers `capabilities()` as
   the backend contract.
 - **The current capability surface is under-modeled.** Only `multiTouch` is actually checked. The
   mapping from "scenario construct → required capability" is implicit and incomplete. A `request` /

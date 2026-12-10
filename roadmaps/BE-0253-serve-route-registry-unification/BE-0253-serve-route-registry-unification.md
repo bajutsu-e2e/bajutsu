@@ -195,6 +195,6 @@ declaration. The work has five MECE parts.
 - `bajutsu/serve/server/app.py:69-118` (the `gate` middleware and `_hardened` helper), `:122-490`
   (the FastAPI route declarations)
 - `bajutsu/serve/operations/` — the `ops.*` functions both backends dispatch to
-- Related: BE-0134 (eliminated the serve-to-CLI flag-mirror drift the same way — deriving a
+- Related: [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift.md) (eliminated the serve-to-CLI flag-mirror drift the same way — deriving a
   hand-duplicated surface from a single source of truth instead of policing it with a test)
 - Originates from a codebase-analysis pass over `bajutsu/serve` (technical debt).

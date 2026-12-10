@@ -16,7 +16,7 @@
 ## はじめに
 
 [PR #568](https://github.com/bajutsu-e2e/bajutsu/pull/568)は、**BE-0137**と**BE-0138**を修復するものでした。
-両項目は、BE-0078／BE-0100より前のテンプレートのままマージされていました。廃止済みの`Track`メタデータ
+両項目は、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)／BE-0100より前のテンプレートのままマージされていました。廃止済みの`Track`メタデータ
 フィールドが残り、`Progress`セクションがありません。そのため`main`は、`tests/test_roadmap_format.py`の検査に
 落ちていました。
 
@@ -47,7 +47,7 @@ Feasibility節は、まさにこの性質に頼っています。`BE-0149`のま
 
 ### 実際に起きたこと
 
-BE-0137（[PR #530](https://github.com/bajutsu-e2e/bajutsu/pull/530)）とBE-0138
+[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)（[PR #530](https://github.com/bajutsu-e2e/bajutsu/pull/530)）とBE-0138
 （[PR #536](https://github.com/bajutsu-e2e/bajutsu/pull/536)）は、次の2つの変更が`main`に着地するより前に
 着手されました。
 
@@ -58,7 +58,7 @@ BE-0137（[PR #530](https://github.com/bajutsu-e2e/bajutsu/pull/530)）とBE-013
 PRで終始 green のままでした。プレースホルダー除外のせいで、検査すべき対象がそもそも存在しなかったからです。
 両方とも2026-07-03に、旧いテンプレートのままマージされました。
 
-その後、採番ワークフローが`BE-0149`を`BE-0137`と`BE-0138`にリネームし、インデックスを再構築しました。
+その後、採番ワークフローが`BE-0149`を[`BE-0137`](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)と[`BE-0138`](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)にリネームし、インデックスを再構築しました。
 採番ワークフローは、[`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)が実行する
 [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)です。リネームは純粋に機械的で、
 フォーマット検証を含みません。BE-0089自身の設計にも、リネームコミットが再トリガーする`roadmap-id`の実行は
@@ -122,7 +122,7 @@ scaffold、レビュー、テンプレートの変化に取り残されるドリ
 ### 2. open な roadmap PR を、main の変化に合わせて再検査し、修正 PR を開く
 
 対策1だけでは、以後 push が来ないPRを救えません。今回まさにそれが起きました。BE-0078とBE-0100はどちらも、
-BE-0137／BE-0138がレビュー中のまま放置されている間に着地しました。両者のCIを再トリガーするものは、何も
+[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)／BE-0138がレビュー中のまま放置されている間に着地しました。両者のCIを再トリガーするものは、何も
 なかったのです。
 
 そこで、ワークフローを1つ追加します。共通の id 形状の述語や BE テンプレートの検査に関わるコミットが
@@ -168,7 +168,7 @@ push されると、branch protectionの「stale approvalの取り消し」が�
 
 `.github/workflows/roadmap-id.yml`は、採番コミットと push の間に、ガードを1つすでに実行しています。
 [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py)です。このガードは、コミットの
-影響範囲を`roadmaps/**`に限定します（BE-0089）。
+影響範囲を`roadmaps/**`に限定します（[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）。
 
 並行して2つ目のガードを追加するのではなく、この既存のガードを拡張します。`check_renumber_diff.py`の
 直後、`git push`の直前に、対策1で導入する共通の述語／検査を、リネーム後の項目に対しても呼び出します。
@@ -198,7 +198,7 @@ push されると、branch protectionの「stale approvalの取り消し」が�
 - **フォーマット検査の拡張と採番ゲート（対策1・3）だけで済ませ、定期的な再検査（対策2）を省く。**
   対策1と対策3だけで、不適合な項目が検知されずに`main`に到達しないという中核の安全性は、すでに保証されて
   います。対策3は、ブランチがどれだけ古くても、マージ時点で無条件に検証するからです。この代替案が手放すのは
-  フィードバックの速さです。対策2がなければ、BE-0137／BE-0138のようなブランチは、対策3がマージ時点で
+  フィードバックの速さです。対策2がなければ、[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)／BE-0138のようなブランチは、対策3がマージ時点で
   捕まえるまで、形が崩れたまま何日も静かに放置されえます。対策2は、「穴を塞ぐために必須」ではなく、それとは
   別に価値のある改善として位置づけます。
 - **プレースホルダー除外そのものをやめ、どこでも4桁の番号の形を要求する。** 却下します。これはまさに

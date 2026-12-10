@@ -26,7 +26,7 @@
 
 ## 動機
 
-「はじめに」のルールが機能してこなかった理由は、ルールが書かれていた場所にあります。BE-0213 は用語集を作った際に、詳細設計でこう書いていました。「既存のページは、用語が最初に登場する箇所を用語集の該当項目にリンクし、その場で説明を繰り返さないようにします」。この一文は、用語集を作った PR 1 回限りの編集判断を述べたものでした。以後の投稿者が従うべきルールとしては、書かれていませんでした。
+「はじめに」のルールが機能してこなかった理由は、ルールが書かれていた場所にあります。[BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md) は用語集を作った際に、詳細設計でこう書いていました。「既存のページは、用語が最初に登場する箇所を用語集の該当項目にリンクし、その場で説明を繰り返さないようにします」。この一文は、用語集を作った PR 1 回限りの編集判断を述べたものでした。以後の投稿者が従うべきルールとしては、書かれていませんでした。
 
 このプロジェクトが実際に運用する規約は、`CLAUDE.md` と `docs/ai-development.md` に集まっています。この一文はどちらにもなく、1 つの項目の詳細設計の中に置かれていました。そのため、将来の投稿者には、見つけて従えるルールがありませんでした。
 
@@ -43,11 +43,11 @@
 
 いずれのページも、それらの語を定義するページを指していません。`architecture.md`、`vision.md`、`getting-started/index.md`、`getting-started/ios.md` も同様です。`docs/ja/` 側も、用語ごとに同じ欠落を映しています。
 
-**ロードマップ側。** ロードマップ側の欠落は、さらに徹底しています。BE 項目は英語と日本語それぞれ 277 件あります。用語集を作った BE-0213 自身を除いて、どの項目も用語集を参照していません。driver、backend、actuator、platform のまとまりの用語を使っている項目は、定義へのリンクなしで書かれています。target、app、device のまとまり、`trace` と `triage`、`capturePolicy` についても同様です。
+**ロードマップ側。** ロードマップ側の欠落は、さらに徹底しています。BE 項目は英語と日本語それぞれ 277 件あります。用語集を作った [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md) 自身を除いて、どの項目も用語集を参照していません。driver、backend、actuator、platform のまとまりの用語を使っている項目は、定義へのリンクなしで書かれています。target、app、device のまとまり、`trace` と `triage`、`capturePolicy` についても同様です。
 
 この規約をすでに実践しているページが、1 つだけあります。[`getting-started/web.md`](../../docs/start/quickstart.md) は、語彙の初出で `glossary.md` にリンクしています。本提案が、ほかのすべてのページに求める書き方そのものです。ルールさえ明文化されていれば、従うのは難しくないことを、このページが示しています。
 
-放置すれば、同じ種類のずれが繰り返されます。BE-0213 自身も、ページを横並びで棚卸しして見つけた、具体的なずれから始まりました。`getting-started.md` はシナリオを「test」と呼び、`scenarios.md` は同じものを「scenario」と呼んでいました。この食い違いを、公開前に止める用語集は、まだありませんでした。
+放置すれば、同じ種類のずれが繰り返されます。[BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md) 自身も、ページを横並びで棚卸しして見つけた、具体的なずれから始まりました。`getting-started.md` はシナリオを「test」と呼び、`scenarios.md` は同じものを「scenario」と呼んでいました。この食い違いを、公開前に止める用語集は、まだありませんでした。
 
 公開ドキュメントサイト（[BE-0093](../BE-0093-public-docs-site/BE-0093-public-docs-site.md)）は、これらのページをすでに公開しています。ページやロードマップ項目は、今後も増え続けます。新しいページが `capturePolicy` や、driver、backend、actuator、platform のまとまりを、自分の言葉で説明し直すとします。そのページは、用語集がすでに定めた説明から、説明がずれる機会を新たに作ります。用語集の説明にリンクするページは、その機会を作りません。
 
@@ -59,7 +59,7 @@
 
 1. **`CLAUDE.md` と `docs/ai-development.md` への規約追加。** 規約は、`CLAUDE.md` の「Conventions」一覧と、`docs/ai-development.md` の「Documentation style (every document, both languages)」節に追加します。日本語版は、`docs/ja/ai-development.md` の対応節「ドキュメントの書き方（全ドキュメント、両言語に適用）」に追加します。
    - `CLAUDE.md` 側では、すでに隣接して並んでいる、バイリンガル文書の規約と [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) の DESIGN.md 整合性の規約のすぐ隣に置きます。
-   - `docs/ai-development.md` 側では、その節がすでに持つ規則と並べて追加します。自然な文章、独自の造語の禁止、略語の展開、敬体という規則です。この節自体には、バイリンガル文書の規約と BE-0113 の隣接関係がありません。その隣接は `CLAUDE.md` 側だけのものです。
+   - `docs/ai-development.md` 側では、その節がすでに持つ規則と並べて追加します。自然な文章、独自の造語の禁止、略語の展開、敬体という規則です。この節自体には、バイリンガル文書の規約と [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) の隣接関係がありません。その隣接は `CLAUDE.md` 側だけのものです。
    - 文言は、次の趣旨とします。「BE ロードマップ項目や `docs/` 配下のページの文章が `docs/glossary.md` で定義された用語を Bajutsu 固有の意味で使うときは、そのページで最初に実質的に言及する箇所を、用語をその場で説明し直すのではなく、用語集の該当項目（`glossary.md#アンカー` または `docs/ja/glossary.md#アンカー`）へのリンクにします」。
    - あわせて、これが CI のゲートではなく、レビュー時の規約であることを明記します。理由は、`CLAUDE.md` で隣接する 2 つの規約と同じです。「step」や「target」のような普通の英単語が、Bajutsu 固有の意味を指しているかどうかの判断には、人間の判断が必要です。prime directive 1 は、意味的な判断を `run` と CI のゲートから遠ざけています。
 2. **上記の棚卸しで特定した `docs/` ページの埋め戻し**（両言語）。対象は、`drivers.md`、`cli.md`、`scenarios.md`、`evidence.md`、`recording.md`、`selectors.md`、`architecture.md`、`vision.md`、`getting-started/index.md`、`getting-started/ios.md` と、その `docs/ja/` 対訳版です。
@@ -78,7 +78,7 @@
 
 - **`make check` に組み込んだ lint スクリプトで、このルールを機械的に強制する。** 見送りました。`step`、`target`、`app`、`platform` のように、用語集の語の多くは普通の英単語でもあります。機械的な文字列照合は、Bajutsu 固有の意味で使われていない文章にも、次々と誤検知します。そのノイズがレビュアから奪う手間は、チェックが節約する手間を上回ります。まず規約だけで試します。規約だけでは実際に忘れられがちだとわかった段階で、lint 化をそれ自体として独立した提案にスコープすればよいと考えます。
 - **既存のロードマップ項目 277 件を、両言語ともいま一斉に修正する。** 見送りました。コーパスのほとんどは、完了済みの過去記録です。そうした項目の中で相互参照が明確になっても、それだけの規模の差分は正当化されません。新規項目と、ほかの理由ですでに編集中の項目には規約を適用し、それ以外はそのままにします。
-- **新しい項目を起こさず、この内容を BE-0213 への追記として扱う。** 見送りました。BE-0213 は `Implemented` で、5 つの作業単位からなる完了済みの進捗チェックリストを持っています。今後のすべての文書に恒常的に適用される規約は、チェックリストがすでに閉じている提案への後付けの追記より、独立した項目のほうが、読み手にとって明確です。
+- **新しい項目を起こさず、この内容を [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md) への追記として扱う。** 見送りました。[BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md) は `Implemented` で、5 つの作業単位からなる完了済みの進捗チェックリストを持っています。今後のすべての文書に恒常的に適用される規約は、チェックリストがすでに閉じている提案への後付けの追記より、独立した項目のほうが、読み手にとって明確です。
 
 ## 進捗
 
@@ -93,7 +93,7 @@
 **ログ**
 
 - 2026-07-17: 2 つの単位をともに実装しました。
-  - 単位 1 では、この規約をレビュー時の規約として、`CLAUDE.md` の *Conventions* 一覧に追加しました。バイリンガル文書の規約と BE-0113 の規約の隣です。`docs/ai-development.md` と、対訳の `docs/ja/ai-development.md` の *Documentation style* 節にも追加しました。
+  - 単位 1 では、この規約をレビュー時の規約として、`CLAUDE.md` の *Conventions* 一覧に追加しました。バイリンガル文書の規約と [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) の規約の隣です。`docs/ai-development.md` と、対訳の `docs/ja/ai-development.md` の *Documentation style* 節にも追加しました。
   - 単位 2 では、`drivers.md`、`cli.md`、`scenarios.md`、`evidence.md`、`recording.md`、`selectors.md`、`architecture.md`、`vision.md`、`getting-started/index.md`、`getting-started/ios.md` と、そのすべての `docs/ja/` 対訳版に、初出箇所の用語集リンクを埋め戻しました。
 
 ## 参考

@@ -25,7 +25,7 @@ checks below.
   into its docstring.
 - **Put the contract in the docstring.**
 - A leading `#` block that says what a function does is a docstring in the wrong syntax.
-- **Cite a roadmap item by its plain id**, `(BE-NNNN)`. Never a bare "unit 1" or "phase 5". Cite a
+- **Cite a roadmap item by its plain id**, `(BE-NNNN)`, in a code comment. Never a bare "unit 1" or "phase 5". Cite a
   PR (`PR #NNNN`) when no item covers the fact.
 - **No commented-out code.** Delete it.
 - **Match the surrounding density.** Do not comment code you did not change. Carry existing

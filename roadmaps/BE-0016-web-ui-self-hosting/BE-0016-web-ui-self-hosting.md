@@ -19,7 +19,7 @@
 This proposal describes how to **stand up and operate** the web UI on **your own Mac(s)**. It is the self-hosted counterpart to the managed, multi-tenant public stack in [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md). It documents two tiers:
 
 - **Tier A — today-ready.** Tier A runs *today* on the existing stdlib `bajutsu serve` (`bajutsu/serve/`). That server shipped as [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md), and the hardening in [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) (token auth and input validation) made it safe to expose. Tier A adds operational configuration: a LaunchAgent, auto-login, and Tailscale. The one small piece of code it adds is `serve --emit-launchagent`, which prints the LaunchAgent plist. The step-by-step operator guide is [docs/self-hosting.md](../../docs/guides/self-hosting/server.md).
-- **Tier B — the server backend with a Mac worker pool.** Tier B is a self-hosted version of the server backend from [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), with every managed service replaced by self-hosted open-source software (OSS). Its single-node form, **including multi-org isolation**, has shipped and is runnable today ([`deploy/self-host/`](../../deploy/self-host/)). What remains is growing that node into a fault-tolerant, org-fair *pool*. The fully managed public cloud stays with BE-0015.
+- **Tier B — the server backend with a Mac worker pool.** Tier B is a self-hosted version of the server backend from [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), with every managed service replaced by self-hosted open-source software (OSS). Its single-node form, **including multi-org isolation**, has shipped and is runnable today ([`deploy/self-host/`](../../deploy/self-host/)). What remains is growing that node into a fault-tolerant, org-fair *pool*. The fully managed public cloud stays with [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md).
 
 This item now records the **shipped self-hosting baselines**: Tier A and the single-node Tier B. Tier B includes multi-org isolation, the per-org concurrency cap, and worker-liveness re-queue.
 
@@ -87,7 +87,7 @@ The command prints a `com.bajutsu.serve.plist` that runs `python -m bajutsu serv
 **2) Keep the session alive.** Enable auto-login in System Settings, and disable sleep
 (`sudo pmset -a sleep 0 disablesleep 1`).
 
-**3) Expose it with Tailscale (recommended).** BE-0051 gives serve token auth on every request. It
+**3) Expose it with Tailscale (recommended).** [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) gives serve token auth on every request. It
 also confines `/api/run` and `/api/record` to the app's scenarios dir, so exposure is no longer
 unauthenticated. Even so, the safe default is a **private tailnet**, not `0.0.0.0` on the public
 internet. A tailnet gives identity-based access and automatic TLS, with no public surface:
@@ -103,7 +103,7 @@ A team can use Tier A **today**.
 
 ### Tier B — self-hosted control plane with a Mac worker pool
 
-Tier B runs the **server backend** of BE-0015: a FastAPI control plane on a Linux node, with a pool
+Tier B runs the **server backend** of [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md): a FastAPI control plane on a Linux node, with a pool
 of Mac workers that lease jobs over a Tailscale tailnet. Much of Tier B has **already shipped**, so
 this section has two parts:
 
@@ -279,7 +279,7 @@ observability, and each part is a separate roadmap item that names this one as i
 - **`LaunchDaemon` instead of `LaunchAgent`.** Rejected. A daemon has no GUI/Aqua session, and the
   Simulator will not run without one. The per-user `LaunchAgent` (plus auto-login and caffeinate)
   is mandatory, not a preference.
-- **Binding `0.0.0.0` to the public internet.** Rejected. Even with BE-0051's token auth, a public
+- **Binding `0.0.0.0` to the public internet.** Rejected. Even with [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)'s token auth, a public
   bind widens the attack surface needlessly. Use a private tailnet (Tailscale). Only for an internal
   hostname, use Caddy + basic auth. `serve` already refuses a non-loopback `--host` without a
   token.
@@ -316,7 +316,7 @@ into a pool — tracked separately*), each of which carries its own `Progress`.
 
 The single node is runnable now ([#103](https://github.com/bajutsu-e2e/bajutsu/pull/103), [#154](https://github.com/bajutsu-e2e/bajutsu/pull/154), [#365](https://github.com/bajutsu-e2e/bajutsu/pull/365), [#367](https://github.com/bajutsu-e2e/bajutsu/pull/367)); the pool-growth work now lives in the split-out items.
 
-- Worker liveness & job re-queue — heartbeat (`POST /api/worker/heartbeat`) that renews a lease, `reclaim_expired_leases` (swept on `lease_job`) that re-queues a dead worker's lease and fails a job past its attempt cap, and a worker-side heartbeat loop; also re-grounded this item's Tier B stack, diagrams, and remaining-work items on BE-0106's Redis-free HTTP worker model ([#507](https://github.com/bajutsu-e2e/bajutsu/pull/507)).
+- Worker liveness & job re-queue — heartbeat (`POST /api/worker/heartbeat`) that renews a lease, `reclaim_expired_leases` (swept on `lease_job`) that re-queues a dead worker's lease and fails a job past its attempt cap, and a worker-side heartbeat loop; also re-grounded this item's Tier B stack, diagrams, and remaining-work items on [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md)'s Redis-free HTTP worker model ([#507](https://github.com/bajutsu-e2e/bajutsu/pull/507)).
 - Split the remaining pool work into five focused roadmap items (weighted-fair dispatch, capability-routed queues, control-plane scale-out, high availability, observability) and flipped this umbrella to Implemented, recording the shipped self-hosting baselines ([#674](https://github.com/bajutsu-e2e/bajutsu/pull/674)).
 
 ## References

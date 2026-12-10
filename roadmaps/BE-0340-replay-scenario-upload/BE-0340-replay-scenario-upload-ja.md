@@ -49,9 +49,9 @@ Replay のシナリオ一覧は、常に `GET /api/scenarios` から届きます
 config がすでに開いているとします。そこへ、手で書いたシナリオファイルや他所から持ち込んだシナリオフ
 ァイルを、1 つか数個だけ足す、あるいは差し替える場面です。
 
-compose 経路（BE-0268）は、config を束縛し直す意図がなくても `config` アーティファクトを求め続けます。
+compose 経路（[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)）は、config を束縛し直す意図がなくても `config` アーティファクトを求め続けます。
 `bind_composition` は、それを持たないリクエストを受け付けません（`bajutsu/serve/operations/upload.py`）。
-旧来の bundle アップロード（BE-0073）は、稼働中の設定をまるごと捨てます。どちらの経路も、「開いてい
+旧来の bundle アップロード（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)）は、稼働中の設定をまるごと捨てます。どちらの経路も、「開いてい
 るものにシナリオを足す」操作ではなく、「別のプロジェクトを開く」操作です。
 
 このギャップは、ホスト型デプロイで最も大きくなります。オペレータがサーバのファイルシステムに触れられ
@@ -65,7 +65,7 @@ compose 経路（BE-0268）は、config を束縛し直す意図がなくても 
 どちらのアップロード経路も、既存の `ScenarioScope`／`ScenarioStore` の seam（`bajutsu/serve/scenarios.py`）
 を通ります。`save_scenario`、`start_run`、`start_record` は、すでにこの seam を共有しています。その
 ため、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) の
-パス閉じ込めと BE-0015 の org スコープは、そのまま効き続けます。
+パス閉じ込めと [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の org スコープは、そのまま効き続けます。
 
 どちらの経路も、新しい信頼境界を開きません。すでに束縛済みの config が開いた scope へ、新しい配置手
 段を足すだけです。どちらも `state.config` が束縛済みで、有効な `target` があることを必要とします。
@@ -73,7 +73,7 @@ scope の解決に失敗したとき、単体ファイルの経路は `save_scen
 ラーの文言は `"path must be a *.yaml under the scenarios dir"` です。新しい zip エンドポイントも、同
 じ場面で自前の同等なエラーを返します。この提案は、config を束縛・差し替える手段を増やしません。
 
-ロールベースアクセス制御（RBAC、BE-0015 7c-2）は、`ScenarioScope` の seam とは別の仕組みです。RBACに
+ロールベースアクセス制御（RBAC、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) 7c-2）は、`ScenarioScope` の seam とは別の仕組みです。RBACに
 は、それ自体の更新が要ります。`bajutsu/serve/authz.py` は、状態を変える `POST` を明示的な許可リスト
 （`_ADMIN_PATHS`／`_EDITOR_PATHS`）で守っています。どちらにも載っていないパスは、ゲートなしで通りま
 す。
@@ -116,7 +116,7 @@ scope の解決に失敗したとき、単体ファイルの経路は `save_scen
   ません。`list_scenarios` が平坦に `glob("*.yaml")` するのと揃えています。
 
   抽出中は、2 つの封じ込めを効かせます。1 つは、シナリオのテキストに見合った資源の上限です。エントリ
-  数、エントリごとのサイズ、合計サイズの 3 つを制限します。いずれも、アプリバイナリ向けの BE-0073 の
+  数、エントリごとのサイズ、合計サイズの 3 つを制限します。いずれも、アプリバイナリ向けの [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md) の
   bundle の上限よりはるかに小さくします。もう 1 つは、`bajutsu/serve/uploads.py` が bundle にすでに
   適用している zip-slip の封じ込めです。
 
@@ -157,7 +157,7 @@ scope の解決に失敗したとき、単体ファイルの経路は `save_scen
   ます。この項目は、シナリオの実行に必要なものを変えません。変えるのは、シナリオファイルがその情報を
   すでに持つ scope へ届く経路だけです。
 
-- **BE-0268 の compose／アーティファクトアップロードの経路を、この用途にも使い回す。**
+- **[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の compose／アーティファクトアップロードの経路を、この用途にも使い回す。**
   `POST /api/artifacts/scenarios` は、アップロードした `.zip`／`.yaml` をコンテンツハッシュでキャッ
   シュ済みです。しかし `bind_composition` は、オペレータに config を束縛し直す意図がなくても、
   `config` アーティファクトを求め続けます。それを持たないリクエストは、受け付けません。

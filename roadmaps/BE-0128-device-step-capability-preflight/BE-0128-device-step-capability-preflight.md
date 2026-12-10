@@ -17,7 +17,7 @@
 
 Device-control steps (`push`, `clearKeychain`, `setLocation`, and their siblings) carry simctl
 semantics into the shared scenario vocabulary. On a backend without a real device environment, they
-still fail only at runtime. This is the "late failure" problem BE-0082 already fixed for gestures
+still fail only at runtime. This is the "late failure" problem [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) already fixed for gestures
 and visual assertions.
 
 This proposal extends the same preflight check to gate device-control steps by capability. An
@@ -36,10 +36,10 @@ Every device-control step handler in `bajutsu/orchestrator/actions/handlers/devi
 `_need_control(control, "<name>")` (`bajutsu/orchestrator/actions/_registry.py:72-78`). That call
 raises `base.UnsupportedAction`, but only when the step actually executes.
 
-BE-0082 (the capability preflight check) was built to eliminate exactly this failure mode for
+[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) (the capability preflight check) was built to eliminate exactly this failure mode for
 gestures and visual assertions. The check's own description states it: "a scenario whose last step
 needed an unsupported capability ran every earlier step on a device first, then failed late"
-(`bajutsu/capability_preflight.py:1-9`). BE-0082's `unsupported()` gates `pinch`/`rotate` on
+(`bajutsu/capability_preflight.py:1-9`). [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)'s `unsupported()` gates `pinch`/`rotate` on
 `MULTI_TOUCH` and a `visual` assertion on `SCREENSHOT`. Each driver class declares both tokens in
 its `CAPABILITIES`.
 
@@ -48,14 +48,14 @@ at runtime gates them. The preflight is a pure function of `scenario` and the dr
 `capabilities()` (`bajutsu/capability_preflight.py:109-122`), so it cannot see that wiring.
 
 Today the gap is latent. idb always provides a real `DeviceControl`, and Playwright-backed scenarios
-rarely use device-control steps. The gap turns into a forcing function once Android (BE-0007) or a
+rarely use device-control steps. The gap turns into a forcing function once Android ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)) or a
 wider Web surface lands. A scenario authored against one target that uses `push` or `setLocation`
 would run every prior step on the new backend. Only then would it discover, mid-run, that the
 construct has no equivalent there.
 
 Severity is Medium. The two shipped backends show no active failure. The failure is predictable,
 though, and it compounds with each new backend. It also directly regresses prime directive 2 ("fail
-loudly"), the very concern BE-0082 was written to close.
+loudly"), the very concern [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) was written to close.
 
 ## Detailed design
 
@@ -101,7 +101,7 @@ device-control operations the Android backend does or does not implement, with z
 ## Alternatives considered
 
 - **Leave the gap and rely on `_need_control`'s runtime failure.** This option is the cheapest. It
-  reproduces the exact "ran every earlier step, then failed late" problem BE-0082 already eliminated
+  reproduces the exact "ran every earlier step, then failed late" problem [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) already eliminated
   for gestures. Inconsistent coverage of the same failure class is worse than no preflight at all,
   because it teaches users that the preflight is unreliable.
 - **Fold device-control capability into the existing `MULTI_TOUCH`/`SCREENSHOT`-style ad hoc
@@ -139,11 +139,11 @@ device-control operations the Android backend does or does not implement, with z
   operations
 - `bajutsu/orchestrator/actions/_registry.py:72-78` — `_need_control`, today's only (runtime) gate
 - `bajutsu/orchestrator/actions/handlers/device.py` — the device-control step handlers
-- `bajutsu/capability_preflight.py:1-9,109-122` — BE-0082's preflight check and its `unsupported()`
+- `bajutsu/capability_preflight.py:1-9,109-122` — [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)'s preflight check and its `unsupported()`
   entry point, which this proposal extends
 - `bajutsu/drivers/base.py` — `Capability`, where the new token is added
 - `bajutsu/drivers/idb.py:326-328`, `bajutsu/drivers/playwright.py:566-576` — the backends'
   `CAPABILITIES` declarations
-- Related: BE-0082 (capability preflight check), BE-0035 (device control primitives), BE-0007
+- Related: [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) (capability preflight check), [BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md) (device control primitives), [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)
   (Android backend)
 - Originates from the 2026-07-02 codebase-analysis report (design).

@@ -30,7 +30,7 @@ The two halves are one item because neither works alone. Correcting the travel w
 
 Each step asks to advance a fixed fraction of the viewport: `_STEP_FRACTION = 0.6` in [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py). That constant is the only step size the action has. No field on the `scroll` scenario step reaches it.
 
-BE-0326 states the contract that the fraction is meant to honor: each step "advances a fixed screen-relative distance and leaves no momentum", so that "one step never flings the target past the viewport."
+[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) states the contract that the fraction is meant to honor: each step "advances a fixed screen-relative distance and leaves no momentum", so that "one step never flings the target past the viewport."
 
 ### The measurement
 
@@ -56,7 +56,7 @@ The figures are exact, not estimated. In every one of the hundred measurements, 
 
 **Two consequences follow, and both matter more than the raw error.**
 
-The first is that BE-0326's contract holds at the default alone. A 0.6 step realizes 657 points against an 874-point viewport, so it stays inside one screen and the target cannot be flung past. A 0.125 step realizes 279 points against a request of 109. The shortfall in overlap is what the contract exists to prevent.
+The first is that [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)'s contract holds at the default alone. A 0.6 step realizes 657 points against an 874-point viewport, so it stays inside one screen and the target cannot be flung past. A 0.125 step realizes 279 points against a request of 109. The shortfall in overlap is what the contract exists to prevent.
 
 The second concerns the recovery in [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md). When a step is found to have skipped the target, the loop halves the fraction toward a floor of 0.125, on the reasoning that a smaller fraction observes the content more finely. The halving does still shrink realized travel, from 657 points to about 279.
 
@@ -96,9 +96,9 @@ A plausible remaining explanation for the overshoot is that `withVelocity: .defa
 
 `amount` is optional and sets the fraction of the viewport one step travels, replacing `_STEP_FRACTION` as the loop's starting step. The range is `0 < amount ≤ 1`, the same range and the same unit that `swipe` and `drag` already validate for their own `amount` field. When `amount` is omitted, the loop keeps its current default of 0.6.
 
-`amount` sets where the loop starts and nothing else. BE-0329's recovery is unchanged: on a detected overshoot, the loop still halves the current step toward the 0.125 floor, wherever it started. An `amount` at or below that floor leaves the recovery no room to shrink further, so the first overshoot the loop detects fails the call outright, naming the overshoot. An author who sets `amount` that low is choosing a step small enough that the loop should not need to recover.
+`amount` sets where the loop starts and nothing else. [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md)'s recovery is unchanged: on a detected overshoot, the loop still halves the current step toward the 0.125 floor, wherever it started. An `amount` at or below that floor leaves the recovery no room to shrink further, so the first overshoot the loop detects fails the call outright, naming the overshoot. An author who sets `amount` that low is choosing a step small enough that the loop should not need to recover.
 
-The range deliberately does not stop at the 0.6 default. [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)'s own *Alternatives considered* deferred this knob over the risk that a large step reintroduces overshoot. BE-0329 closed that gap for every step size, not for the default alone. The loop detects a step that shares nothing with the read before it and reacts, whatever fraction produced that step.
+The range deliberately does not stop at the 0.6 default. [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)'s own *Alternatives considered* deferred this knob over the risk that a large step reintroduces overshoot. [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md) closed that gap for every step size, not for the default alone. The loop detects a step that shares nothing with the read before it and reacts, whatever fraction produced that step.
 
 That detection also sets a practical ceiling that the range itself does not, and unit 8 must document it. `_overshot` fires when nothing that was in view before a step is on screen after it. A step travelling a full viewport satisfies that condition by construction, on a *faithful* backend as much as on a flinging one. The ceiling therefore tightens once unit 2 lands.
 
@@ -112,7 +112,7 @@ The correction belongs behind `Driver.scroll`, so the handler keeps asking for a
 
 - **Tune the gesture's parameters.** If the fixed traversal velocity is the cause, varying it with the drag length, or holding differently before lift, may remove the excess at its source. This is the preferred shape, because it corrects the gesture instead of compensating for it.
 - **Apply a per-backend calibration.** A measured relationship between request and realized travel could be inverted, so the driver asks for whatever produces the wanted distance. This risks encoding one device's numbers into the tool, which unit 5's conformance check would then police across backends.
-- **Close the loop.** The handler could measure a step's realized travel from the trees it already reads and adjust the next request. This stays deterministic, because it reads frames, not a model. It does change step sizes mid-scroll, which interacts with BE-0329's halving, so the interaction would need to be spelled out.
+- **Close the loop.** The handler could measure a step's realized travel from the trees it already reads and adjust the next request. This stays deterministic, because it reads frames, not a model. It does change step sizes mid-scroll, which interacts with [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md)'s halving, so the interaction would need to be spelled out.
 
 Whichever lands, no fixed `sleep` may enter the path, and no per-application branch may appear.
 
@@ -142,7 +142,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 5. **A conformance check on realized travel.**
 
-   Add a case to [`tests/driver_conformance.py`](../../tests/driver_conformance.py) that requests a step, measures the region's displacement from the trees before and after, and asserts that the displacement falls within a stated tolerance of the request. State the tolerance and the reasoning for it in the test, as BE-0329's overlap check does for its own property. This case keeps the correction from decaying, and it holds every backend to the same contract ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)).
+   Add a case to [`tests/driver_conformance.py`](../../tests/driver_conformance.py) that requests a step, measures the region's displacement from the trees before and after, and asserts that the displacement falls within a stated tolerance of the request. State the tolerance and the reasoning for it in the test, as [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md)'s overlap check does for its own property. This case keeps the correction from decaying, and it holds every backend to the same contract ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)).
 
 6. **Guard the settle property that already holds.**
 
@@ -188,7 +188,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 - **Correct the travel and do not expose `amount`.**
 
-  Rejected. Correcting the gesture would make BE-0329's halving reach the distances it names, which is worth having on its own. But it leaves the original gap untouched. An author who knows a screen needs a finer step still cannot request one, and must wait for the loop to overshoot and recover, spending `maxScrolls` budget to arrive where the author could have started.
+  Rejected. Correcting the gesture would make [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md)'s halving reach the distances it names, which is worth having on its own. But it leaves the original gap untouched. An author who knows a screen needs a finer step still cannot request one, and must wait for the loop to overshoot and recover, spending `maxScrolls` budget to arrive where the author could have started.
 
 - **Let `amount` also set the recovery floor.**
 
@@ -198,9 +198,9 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
   Rejected for the reason `swipe` and `drag` already reject it. An absolute distance means something different on a phone, a tablet, and a desktop browser window, so a scenario tuned on one device would overshoot or undershoot on another. A viewport fraction reads the same on every screen size, keeping the action portable across targets.
 
-- **Cap `amount` below 1 to avoid the overshoot risk BE-0326 deferred over.**
+- **Cap `amount` below 1 to avoid the overshoot risk [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) deferred over.**
 
-  Rejected, though not for the reason it first appears. BE-0329's detection and recovery does bound the risk for every step, not for the default step alone. What it cannot do is deliver a step near a full viewport. Such a step trips `_overshot` by construction, so the recovery answers the request by halving and reversing instead of granting it.
+  Rejected, though not for the reason it first appears. [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md)'s detection and recovery does bound the risk for every step, not for the default step alone. What it cannot do is deliver a step near a full viewport. Such a step trips `_overshot` by construction, so the recovery answers the request by halving and reversing instead of granting it.
 
   The range keeps its 1.0 top anyway, because a fixed cap is the wrong instrument: where the ceiling sits depends on the screen's content, which the schema cannot know. *The `amount` field* records the ceiling, and unit 8 carries it into the documentation. The constraint then reaches an author as guidance, not as a number guessed on the author's behalf.
 
@@ -284,7 +284,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   `tests/test_driver_conformance_ondevice.py` rather than a file of its own: the
   `conformance (xcuitest)` job then runs it with no wiring change to a required check and no second
   cold lease on a metered runner. It sits outside `DriverConformanceContract` because Android
-  reaches the same guarantee through a different mechanism (BE-0332's marked read), so stating it as
+  reaches the same guarantee through a different mechanism ([BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md)'s marked read), so stating it as
   a shared contract would assert one backend's timing of another's.
 
 ## References

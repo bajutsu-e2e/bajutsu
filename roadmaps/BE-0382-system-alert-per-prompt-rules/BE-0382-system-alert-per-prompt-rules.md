@@ -47,7 +47,7 @@ appears. The pieces work as follows:
 - `AlertGuardConfig.probe_native` (`bajutsu/orchestrator/types.py`) reads the buttons of the alert
   through the `system_alert_labels()` read that
   [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)
-  added over the SpringBoard query of BE-0316.
+  added over the SpringBoard query of [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md).
 - `pick_alert_label` returns the first candidate present on the alert exactly once.
 - The guard then taps that label.
 
@@ -261,7 +261,7 @@ documented trick also stays correct only while today's label sets hold.
 **A general matcher over literal button labels.** An entry would pair the labels to look for with the
 label to tap. Such a matcher would cover alerts outside the table, including a third-party software
 development kit's own dialog. It would hand the author back the locale-specific transcription
-that BE-0320 removed. It would also give the schema two ways to say what one prompt-named rule says.
+that [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) removed. It would also give the schema two ways to say what one prompt-named rule says.
 The existing `instruction` already covers a literal-label catch-all, so the gap this alternative fills
 is narrower than it appears.
 
@@ -278,7 +278,7 @@ predict. A step cannot be placed in exactly those cases.
 
 **Widen `instruction` into a mapping keyed by prompt.** A mapping would read compactly.
 [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)
-did widen this very field instead of adding one beside it. But BE-0315 warned against a second field of
+did widen this very field instead of adding one beside it. But [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) warned against a second field of
 *button labels*, which would duplicate the vocabulary that `instruction` already carried. It asked an
 implementer to converge on one grammar instead of growing another.
 

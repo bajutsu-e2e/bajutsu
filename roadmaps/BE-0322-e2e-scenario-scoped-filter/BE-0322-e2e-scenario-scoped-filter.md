@@ -134,8 +134,8 @@ per-app scenario files stay the only place where per-app knowledge lives (prime 
 
 - **Relationship to app-source step selection.** A companion proposal,
   [BE-0321](../BE-0321-test-impact-analysis/BE-0321-test-impact-analysis.md), selects affected
-  scenario *steps* from a change to the *application under test*. BE-0321 matches the stable
-  identifiers that a diff touches against the identifiers that each step references. BE-0321 operates
+  scenario *steps* from a change to the *application under test*. [BE-0321](../BE-0321-test-impact-analysis/BE-0321-test-impact-analysis.md) matches the stable
+  identifiers that a diff touches against the identifiers that each step references. [BE-0321](../BE-0321-test-impact-analysis/BE-0321-test-impact-analysis.md) operates
   on the application's own source and reports which steps a developer should review.
 
   This item operates on the CI inputs of Bajutsu: the scenario files that each job declares, and the

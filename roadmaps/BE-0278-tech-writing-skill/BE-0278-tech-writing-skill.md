@@ -64,8 +64,8 @@ BE items are the concrete beneficiary. Each item is a bilingual, argued document
 must state a contribution up front. Its Motivation must move from the known problem to the new
 result. Its Detailed design must read cleanly in both languages.
 
-A shared norm raises the floor for every future item. It gives review one place to point to. BE-0065
-gave docstrings that role, and BE-0074 gave the item template the same role.
+A shared norm raises the floor for every future item. It gives review one place to point to. [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)
+gave docstrings that role, and [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) gave the item template the same role.
 
 ## Detailed design
 
@@ -138,12 +138,12 @@ The work breaks down into four independent units.
    `roadmaps/BE-*/*.md` and `*-ja.md`. It also applies to every document under `docs/` and its
    `docs/ja/` mirror. That reach is consistent with the existing scope of the *Documentation style*
    section ("including roadmap items"). The norm does not extend to code docstrings, which keep their
-   own separate standard (BE-0065).
+   own separate standard ([BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)).
 
 **Enforcement stays a review-time norm, not a CI gate.** Judging whether prose reads clearly, leads
 with its contribution, or has cut its filler needs semantic judgment. Putting that judgment on the
 gate would put an LLM on the `run` / CI verdict path, which prime directive 1 forbids. The norm
-holds the way the bilingual-docs rule and the DESIGN.md-realignment rule (BE-0113) hold. It is a
+holds the way the bilingual-docs rule and the DESIGN.md-realignment rule ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)) hold. It is a
 contributor and reviewer expectation, checked by people, and not a machine-checkable assertion.
 
 ## Alternatives considered

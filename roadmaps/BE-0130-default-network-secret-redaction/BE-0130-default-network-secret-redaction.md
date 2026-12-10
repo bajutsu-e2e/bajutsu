@@ -34,7 +34,7 @@ the author remembered to opt in.
 
 This is a silent default-open posture in a tool whose evidence is routinely shared. A run's report is
 designed to be inspected and attached to a bug report. It can also be sent through
-`record`/`enrich`/`triage` to the configured AI provider (see BE-0047, AI data sovereignty). A
+`record`/`enrich`/`triage` to the configured AI provider (see [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), AI data sovereignty). A
 reviewer reading `network.json` after a failed run should not be handed a live bearer token by
 default.
 

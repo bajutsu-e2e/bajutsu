@@ -124,7 +124,7 @@ not recover within 60s
    層は死んだポートをポーリングせず、識別しやすい診断とともに即座に失敗します。ユニット 1 のパイプライン復旧が、
    新しいデバイスを lease して scenario を再実行します。
 
-   述語がない場合（テストのフェイク）や、プロセスの生存を報告する場合の挙動は、BE-0287 と寸分違いません。
+   述語がない場合（テストのフェイク）や、プロセスの生存を報告する場合の挙動は、[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) と寸分違いません。
    ユニット 2 は、すでに詰んでいる待ちを*短くする*だけで、復旧可能な瞬断を失敗に変えることはありません。
 
 3. **両シームのオフデバイステスト。** ユニット 1 と 2 は、フェイクの注入で Simulator なしに検証できます。
@@ -136,11 +136,11 @@ not recover within 60s
 
    ユニット 2 のテスト（`tests/test_xcuitest.py`）は、liveness 述語がプロセスの**消滅**を報告するクラッシュが、
    復旧予算をポーリングせず即座に失敗することを確認します。**生存**を報告するクラッシュが予算を待ち続け、
-   BE-0287 の挙動を保つことも確認します。述語がないデフォルトの挙動が不変であることも確認します。
+   [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) の挙動を保つことも確認します。述語がないデフォルトの挙動が不変であることも確認します。
 
 4. **runner の XCUITest 操作を直列化して再入クラッシュを取り除く（根本原因）。** 常駐 runner の HTTP サーバ
    （`BajutsuRunner`）は、接続を並行に捌きます。意図的な並行で、長いジェスチャ中も `/health` ポーリングに応答できる
-   ようにするためです（BE-0287）。
+   ようにするためです（[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md)）。
 
    あらゆる XCUITest 呼び出しは、`DispatchQueue.main.sync` で main スレッドへ marshal されます。ところが
    `app.snapshot()`、`app.screenshot()`、操作は、app を待つあいだ main の run loop を回します。その spin が main の
@@ -175,7 +175,7 @@ not recover within 60s
   「バックエンドがクラッシュした」の周りに 2 本目の並行した境界を引きます。lease をパイプラインの既存の `try` の
   内側へ移せば、bring-up のクラッシュと step のクラッシュの両方に、1 つの復旧を再利用できます。単一のシームを採り、
   却下します。
-- **60 秒の復旧予算を全体的に短くする。** 予算を短くすれば、このケースは速く失敗します。しかし、本物の BE-0287 の
+- **60 秒の復旧予算を全体的に短くする。** 予算を短くすれば、このケースは速く失敗します。しかし、本物の [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) の
   復旧（約 30 秒到達できないが*戻ってくる* runner）も早々に打ち切ってしまい、予算が乗り切るために存在する flaky さを
   ぶり返します。ユニット 2 は、速い経路の鍵を時計の短縮ではなく*プロセス*の消滅に置くので、復旧可能なケースは
   予算をまるごと保ちます。却下します。
@@ -197,7 +197,7 @@ not recover within 60s
 - [x] ユニット 1 — lease をパイプラインの crash リトライの `try` の内側に置き、bring-up（launch・
   readiness）のクラッシュを step 時のクラッシュと同様に回復させる。
 - [x] ユニット 2 — runner プロセスが終了していたら crash-recovery で即座に失敗させる（環境から
-  liveness 述語を渡す。BE-0287 のプロセス生存ケースは不変）。
+  liveness 述語を渡す。[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) のプロセス生存ケースは不変）。
 - [x] ユニット 3 — パイプラインとチャネルのシームのオフデバイステスト。
 - [x] ユニット 4 — runner の XCUITest 操作を直列化（`Router.actuationLock`）し、XCTest ホストを abort
   させる並行スナップショット再入を取り除く。`conformance` ゲートにも届く。

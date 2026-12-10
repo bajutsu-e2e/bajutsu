@@ -67,10 +67,10 @@ be:
   half (`start`, `relauncher`, `controller`, `teardown`, `hook_collector`, the video and network
   predicates) serves the `run` lease. With both in one Protocol, every implementer must answer crawl
   questions even when the reader cares only about `run`. A future consumer that needs only the run
-  lease still depends on the whole surface. BE-0009 slices 2 and 3 folded the two concerns into one
+  lease still depends on the whole surface. [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) slices 2 and 3 folded the two concerns into one
   Protocol incrementally, and nothing about the concerns requires them to share one.
 
-None of this is a bug, because the seam behaves correctly today. But BE-0009 explicitly frames Android
+None of this is a bug, because the seam behaves correctly today. But [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) explicitly frames Android
 as "slots in the same way" ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)), and the
 current shape leaves "the same way" ambiguous. An Android author has to read `WebEnvironment` and
 `_DeviceEnvironment` side by side and infer three things:
@@ -93,7 +93,7 @@ valuable even if a later one is deferred.
 
 - **Give "not applicable" one canonical form, and document the contract in the Protocol.** For each
   method, decide the single idiom a non-participating platform uses, and state it in the Protocol
-  method's docstring (the API-surface docstring rule, BE-0065):
+  method's docstring (the API-surface docstring rule, [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)):
   - For methods the runner calls *only when* a predicate is true (`hook_collector`, gated by
     `observes_network_via_driver`), keep `raise NotImplementedError`, and make the gating contract
     explicit in the docstring ("callers must check `observes_network_via_driver()` first; a platform
@@ -132,10 +132,10 @@ valuable even if a later one is deferred.
 - **Write down the "add a platform" checklist the seam now implies.** Once the shape is even, a short
   section (in the module docstring or `docs/architecture.md`) enumerates three things: what a new
   `Environment` must implement, which methods it may leave to the gated-raise idiom, and which crawl
-  methods a run-first cut may defer. This is the concrete answer to BE-0009's "slots in the same way",
+  methods a run-first cut may defer. This is the concrete answer to [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md)'s "slots in the same way",
   so the Android author ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)) reads the
   answer instead of inferring it. The section also keeps `docs/architecture.md` in step with the seam
-  (BE-0113).
+  ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 The determinism guarantees are untouched: this item moves no lifecycle logic and adds no `sleep` or
 selector semantics. It is app-agnostic by construction, because evening out the Protocol serves the
@@ -158,15 +158,15 @@ app-agnostic seam. No LLM enters any path (the seam is deterministic-core code).
   run/crawl split shows that the finer-grained direction reads well. This item takes the one clear
   split (run vs. crawl) and documents the rest.
 - **Defer all of this until Android is actually being built**
-  ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)). Rejected on the logic BE-0009
+  ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)). Rejected on the logic [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md)
   used to justify doing Phase 0 before any second platform: the ambiguity is cheapest to remove while
   only two implementer families need reconciling. Doing it during the Android work would force the
   Android author to both learn the ambiguous shape and fix it. That would couple a cleanup to a feature
   and make the Android PR larger and harder to review.
-- **Fold this into BE-0009.** Rejected, because BE-0009 is Implemented: its Phase 0 job (creating the
+- **Fold this into [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md).** Rejected, because [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) is Implemented: its Phase 0 job (creating the
   seam) is done and its PRs are merged. Reopening a shipped item to add follow-on shape work would blur
-  what "Implemented" means. This item is a distinct, later refinement of the seam BE-0009 created, so
-  it stands alone and references BE-0009 instead of editing it.
+  what "Implemented" means. This item is a distinct, later refinement of the seam [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) created, so
+  it stands alone and references [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) instead of editing it.
 
 ## Progress
 
@@ -208,4 +208,4 @@ Log:
   whose v1 shortcut this shape descends from) and
   [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) (the XCUITest environment on the
   device-style base)
-- [docs/architecture.md](../../docs/internals/architecture.md) (kept in step with the seam per BE-0113)
+- [docs/architecture.md](../../docs/internals/architecture.md) (kept in step with the seam per [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md))

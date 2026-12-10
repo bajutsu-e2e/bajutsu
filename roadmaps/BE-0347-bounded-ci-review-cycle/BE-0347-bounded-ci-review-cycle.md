@@ -16,7 +16,7 @@
 ## Introduction
 
 This item splits the local, pre-push review pass into two roles instead of one. The pass already
-mirrors the "Claude review" GitHub Actions contract ([BE-0203][]).
+mirrors the "Claude review" GitHub Actions contract ([[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)][]).
 
 - A **Fable**-run reviewer and planner classifies findings against
   [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) and writes fix
@@ -145,7 +145,7 @@ indefinitely.
    from the `pull_request` trigger's `types`, keeping `opened` and `reopened`.
    - Extend the `prose-companion` job's `github.event_name == 'pull_request'` condition to the
      on-demand comment events in the same change. Otherwise a wording-only finding raised after
-     the open event has no job left to apply it, and BE-0343 stops working for every later review.
+     the open event has no job left to apply it, and [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) stops working for every later review.
    - Request every later check on demand, through the workflow's existing `@claude review` comment
      path (already gated to `OWNER`/`MEMBER`/`COLLABORATOR`), typically issued by unit 3.
    - Update the file's own top-of-file comment block to describe this model. It should also state
@@ -227,7 +227,7 @@ something adjacent after each push.
   item narrows.
 - [`docs/ai-development.md`](../../docs/contributing/README.md)
   — the task-to-capability matrix this item's model choices follow.
-- [BE-0203][] — the CI reviewer whose contract this item's local pass reuses.
+- [[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)][] — the CI reviewer whose contract this item's local pass reuses.
 - [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr.md) — the other consumer of
   this contract's findings, applying wording-only ones to a companion PR.
 

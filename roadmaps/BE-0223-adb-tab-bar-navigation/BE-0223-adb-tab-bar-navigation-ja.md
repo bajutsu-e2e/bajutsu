@@ -32,11 +32,11 @@ iOS はこのセレクタを XCUITest バックエンドで満たします。XCU
 シナリオだけに縮小されました。
 
 この項目は、iOS と同じセレクタで tab bar を操作してすべてのタブへ到達する能力を、adb ドライバーに与えます。
-共有シナリオの Android への移植性を回復し、BE-0208 のシナリオ拡張のブロックを解消します。
+共有シナリオの Android への移植性を回復し、[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) のシナリオ拡張のブロックを解消します。
 
 ## 動機
 
-BE-0107 が `SHOWCASE_TAB` を廃止したことで、Stable 以外のタブへの到達は、どのバックエンドでも
+[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md) が `SHOWCASE_TAB` を廃止したことで、Stable 以外のタブへの到達は、どのバックエンドでも
 `{ label, traits: [button] }` による tab bar のタップになりました。adb バックエンドでは、タップの機構自体は
 動きます。ドライバーはセレクタを要素の frame に解決し、その中心をタップします。しかし、解決のほうが失敗します。
 
@@ -49,7 +49,7 @@ BE-0107 が `SHOWCASE_TAB` を廃止したことで、Stable 以外のタブへ�
 棄却されます。決定性の原則のとおり、中途半端に一致しただけの要素をタップするのではなく、run が失敗します。
 この見込みの当否は、修正の設計に入る前に、作業項目 1 で実機の `uiautomator dump` を使って確認します。
 
-その代償は具体的です。BE-0208 の Android e2e レーンは、`search`、`data_driven`、`relaunch`、`system`、および
+その代償は具体的です。[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の Android e2e レーンは、`search`、`data_driven`、`relaunch`、`system`、および
 Log/Notices タブのフロー（`components`、`modals`、`gestures`、`controls`、`notices`）を除外しています。
 これらは共有集合の大半にあたります。Android 実機のカバレッジは、`smoke`、`firstlook`、`navigation`
 （いずれも Stable タブ）にとどまります。除外されたシナリオはどれも冒頭でタブを切り替えるので、tab bar を操作
@@ -90,7 +90,7 @@ LLM を追加しません。
 4. **ブロックされていたシナリオを e2e レーンへ戻す。** tab bar を操作できるようになったら、除外していた共有
    シナリオを、[`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile) の `E2E_SCENARIOS` へ、
    実機で通るものから順に戻します。まず `search`、`data_driven`、`relaunch`、`system` です。続いて Log/Notices の
-   フローを、CI エミュレータのソフトウェア描画のタイミング次第で戻します。この作業が BE-0208 の Unit 5 を
+   フローを、CI エミュレータのソフトウェア描画のタイミング次第で戻します。この作業が [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) の Unit 5 を
    解消します。
 5. **ドライバー適合スイートにタブ移動を追加する。** ドライバー適合の契約
    （[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）に、tab bar 移動の
@@ -98,7 +98,7 @@ LLM を追加しません。
 
 ## 検討した代替案
 
-- **Android だけ起動時のタブショートカットを残す。** 却下します。理由は 2 つあります。1 つ目は、BE-0107 が
+- **Android だけ起動時のタブショートカットを残す。** 却下します。理由は 2 つあります。1 つ目は、[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md) が
   取り除いたフィクスチャの忠実性の欠落を、そのまま復活させることです。Log タブへ直接起動し、ユーザーが行う
   タブ切り替えを一切試さない Log タブ用シナリオになります。2 つ目は、共有集合で Android を iOS から分岐させる
   ことです。これはアプリ/バックエンド固有の例外であり、プライムディレクティブ 3 が禁じます。
@@ -118,8 +118,8 @@ LLM を追加しません。
 - [x] 実機で Compose / Views の tab bar ツリーを `uiautomator dump` で診断する。
 - [x] adb ドライバーで `{ label, traits: [button] }` をタブ項目に解決する（曖昧さは fail-fast）。
 - [x] 両ツールキットをカバーする（Views の素の `android.widget.Button` が既に解決することを確認し、Compose 向け修正が Views を退行させないことを検証する）。
-- [x] 除外していた共有シナリオを Android e2e レーンへ戻す（BE-0208 Unit 5）。
-- [x] ドライバー適合スイートにタブ移動のケースを追加する（BE-0114）。
+- [x] 除外していた共有シナリオを Android e2e レーンへ戻す（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) Unit 5）。
+- [x] ドライバー適合スイートにタブ移動のケースを追加する（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）。
 
 ### ログ
 
@@ -135,13 +135,13 @@ LLM を追加しません。
   Compose のタブは iOS と同じ形で `{ label, traits: [button] }` に解決し、Views は影響を受けず、
   非インタラクティブなコンテナは label を持たないままです。曖昧さは fail-fast のままです（子の
   `TextView` は label を共有しますが button trait を持たないため、一致は一意です）。**シナリオ**
-  （unit 4、BE-0208 Unit 5）：`search`・`data_driven`・`relaunch`・`system` を
+  （unit 4、[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) Unit 5）：`search`・`data_driven`・`relaunch`・`system` を
   `demos/showcase/android/Makefile` の `E2E_SCENARIOS` へ戻し、いずれも実機で確認しました。`components`
   と `modals` はローカルのハードウェアエミュレータでは通りますが、5 秒のシート表示待ちが CI の x86_64
   ソフトウェアレンダリングで超過する恐れがあり（共有シナリオはバックエンドごとに調整できません）、
-  `gestures`（マルチタッチ、BE-0210）・`controls`（segmented control の value）・`notices`（深い
-  スクロール）は tab bar とは無関係の理由で失敗するため、いずれも BE-0007 のフォローアップとして保留
-  します。**適合スイート**（unit 5、BE-0114）：`test_label_and_trait_selector_resolves_a_button` を
+  `gestures`（マルチタッチ、[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)）・`controls`（segmented control の value）・`notices`（深い
+  スクロール）は tab bar とは無関係の理由で失敗するため、いずれも [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) のフォローアップとして保留
+  します。**適合スイート**（unit 5、[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）：`test_label_and_trait_selector_resolves_a_button` を
   追加し、`{ label, traits: [button] }` の解決をバックエンド横断の契約不変条件として固定しました（web
   ハーネスは button trait を持つシードを `<button>` として描画するようにしました）。Android の golden
   baseline（`lists_android.json`）は再録しました。`stable.refresh` はアクセシブルネーム「Refresh」と

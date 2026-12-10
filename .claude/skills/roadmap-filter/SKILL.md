@@ -41,7 +41,7 @@ An unknown status prints the valid values and exits non-zero, rather than an emp
 | `--status` | the item's `Status`, case-insensitively, against the five values above |
 | `--grep` | a word, case-insensitively, against the id, title, `Topic`, and `## Introduction` excerpt |
 | `--topic` | a substring of the item's `Topic`, case-insensitively |
-| `--id` | one item, written as `BE-0349`, `0349`, `349`, or `BE-XXXX` for an in-flight proposal |
+| `--id` | one item, written as [`BE-0349`](../../../roadmaps/BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md), `0349`, `349`, or `BE-XXXX` for an in-flight proposal |
 
 The filters compose, so `--status Approved --topic driver` returns the intersection. Give at least
 one filter. An unfiltered dump of every item is the cost the query exists to avoid.

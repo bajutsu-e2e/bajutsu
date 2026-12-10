@@ -163,7 +163,7 @@ The body's round trips vary by kind:
 | `type` (with `into`) | tap 1, type_text 1 | |
 | `wait for` | A query every 50 ms until the condition is met | A guard adds `system_alert_labels` every second |
 | `wait until: settled` (tree diff) | query 3 | 100 ms floor |
-| `wait until: settled` (BE-0310 transition signal) | A query every 50 ms during the 0.3-second post-transition quiet period | The read serves only the guard ([`waits.py:1042-1061`](../../../../bajutsu/common/orchestrator/waits)) |
+| `wait until: settled` ([BE-0310](../../../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) transition signal) | A query every 50 ms during the 0.3-second post-transition quiet period | The read serves only the guard ([`waits.py:1042-1061`](../../../../bajutsu/common/orchestrator/waits)) |
 | `assert` | query 1 | |
 
 Evidence is written synchronously. `elements.json` is written twice, before and after, to the same
@@ -180,7 +180,7 @@ example) was not observed directly and stays an estimate (est) drawn from readin
 | Phase | Measured or estimated | Cause | Location |
 |---|---|---|---|
 | `before.png` | 90 ms (measured, `GET /screenshot` mean, 17 calls) | Sends `app.screenshot().pngRepresentation` as a full-resolution PNG, occupying the runner's serial queue | `XcuitestElementProvider.swift:330`, `APIHandler.swift:27-51` |
-| `/elements` | 63 ms (measured, `GET /elements` mean, 18 calls) | `app.snapshot()` at roughly 34 ms (measured in BE-0105), plus a `safariViewService.state` cross-process call (XPC) every time, and — for a BajutsuKit-linked app — a second round trip for `/zorder` | `XcuitestElementProvider.swift:49-50`, `drivers/zorder.py:36-106` |
+| `/elements` | 63 ms (measured, `GET /elements` mean, 18 calls) | `app.snapshot()` at roughly 34 ms (measured in [BE-0105](../../../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md)), plus a `safariViewService.state` cross-process call (XPC) every time, and — for a BajutsuKit-linked app — a second round trip for `/zorder` | `XcuitestElementProvider.swift:49-50`, `drivers/zorder.py:36-106` |
 | Tap itself | 690 ms (measured, `POST /tap` mean, 3 calls) | After resolving a live element from its position path, reads its attributes one at a time — `exists`, identifier, label, type, enabled, selected, frame ×2, isHittable, roughly 11 XCUI resolutions (this breakdown is est) — then synthesizes the tap | `XcuitestElementProvider.swift:127-151, 410-430` |
 | `drain_interruptions` | 1.2 ms (measured, 9 calls) | A fresh TCP connection every time | `xcuitest.py:591, 1170` |
 | `after.png` | 90 ms (measured, same call as `before.png`) | Same as above | |
@@ -257,7 +257,7 @@ restarted after that (`adb_resident.py:383-399`). The measured figure was 1.5 se
 reinstall onto an emulator that was already booted with the package already present — the fixed cost
 of an emulator cold boot or a first-time package install stays at an estimated 6–12 seconds (est).
 
-The `uiautomator dump` path is 2.3–2.5 seconds per read (measured in BE-0234). If the server APK is
+The `uiautomator dump` path is 2.3–2.5 seconds per read (measured in [BE-0234](../../../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md)). If the server APK is
 not built, or the channel fails, the driver silently falls back to this path.
 
 ## 4. Bottleneck Ranking and Countermeasures
@@ -276,7 +276,7 @@ Unless noted otherwise, the iOS and Android expected values rest on the measured
 | 2 | Move `after.png` off the critical path. Capture on an async thread and write asynchronously too; consider JPEG or a smaller size | iOS 90 ms, Android 103 ms | No effect | `loop.py:1601`, `evidence/core.py:174-186` |
 | 3 | Write `elements.json` once, after the step. Issue the post-step query only when a policy actually requires it | iOS 63 ms, Android 45–670 ms (measured, a wide spread — see Section 3.3) | No effect | `loop.py:1712-1727`, `evidence_rules.py:190-194` |
 | 4 | Remove the hidden query inside the sink on the first step | One read per scenario | No effect | `evidence/core.py:170` |
-| 5 | Stop the read during the settle wait on the BE-0310 transition-signal path. Read only when a guard or an interrupt is present | iOS 200–300 ms (est, per settle) | No effect. The judgment stays the signal | `waits.py:1042-1061` |
+| 5 | Stop the read during the settle wait on the [BE-0310](../../../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) transition-signal path. Read only when a guard or an interrupt is present | iOS 200–300 ms (est, per settle) | No effect. The judgment stays the signal | `waits.py:1042-1061` |
 | 6 | Carry `drain_interruptions` on the `/tap` or `/elements` response instead of its own round trip | iOS 1.2 ms | No effect | `xcuitest.py:1170`, `APIHandler.swift` |
 
 ### 4.2 iOS (Stage B)
@@ -361,7 +361,7 @@ current `APIHandler`. The executor does four things natively:
    Python-side `resolve_unique` to Swift.
 2. Taps by `app.coordinate`, at the resolved element's frame center. It does not re-read attributes.
 3. Evaluates condition waits with a snapshot loop (a 30–40 ms cadence). BajutsuKit's screen-transition
-   signal (BE-0310) currently reaches only the Python-side collector; extending it to reach the runner
+   signal ([BE-0310](../../../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md)) currently reaches only the Python-side collector; extending it to reach the runner
    too lets `settled` use it as its condition directly.
 4. Returns screenshots and the element tree asynchronously alongside the step's result (sent per step
    over chunked transfer).
@@ -407,7 +407,7 @@ land on its own:
 `find_all` and `resolve_unique` in `bajutsu/common/drivers/base.py` define selector semantics today.
 What needs porting is `within`, `idMatches`, `labelMatches`, and the trait derivations, plus Android's
 `_derived_label` (`drivers/adb.py:251-282`). Port them to Swift and Kotlin, and check equivalence
-against the existing driver conformance suite (BE-0114). An ambiguous selector should fail with the
+against the existing driver conformance suite ([BE-0114](../../../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)). An ambiguous selector should fail with the
 same wording on the device side too.
 
 ### 5.5 Why Not an In-App Executor

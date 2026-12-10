@@ -33,9 +33,9 @@ A cancelled job names no cause. No scenario reported a verdict and no error was 
 
 The gap is already recorded as a known follow-up rather than a discovery. [BE-0353](../BE-0353-xcuitest-adb-crash-retry-device-recovery/BE-0353-xcuitest-adb-crash-retry-device-recovery.md) made a crash-triggered retry force the `erase` precondition. That sends the retry through `shutdown`, `erase`, and `boot`.
 
-BE-0353's detailed design names the consequence and defers it. Those calls carry no timeout, so the sequence "can still hang rather than raise". Bounding it needs a deliberately chosen timeout value and failure mode, shared with the other `simctl` calls. A local fix to one retry loop would not do. This item is that follow-up.
+[BE-0353](../BE-0353-xcuitest-adb-crash-retry-device-recovery/BE-0353-xcuitest-adb-crash-retry-device-recovery.md)'s detailed design names the consequence and defers it. Those calls carry no timeout, so the sequence "can still hang rather than raise". Bounding it needs a deliberately chosen timeout value and failure mode, shared with the other `simctl` calls. A local fix to one retry loop would not do. This item is that follow-up.
 
-Deferring was right, and it also enlarged the exposure. Before BE-0353, the `shutdown` → `erase` → `boot` sequence ran only for a scenario that asked for it. Now every crash-triggered retry runs it. The three longest-running unbounded calls therefore sit on the path taken right after the failure that a retry exists to absorb.
+Deferring was right, and it also enlarged the exposure. Before [BE-0353](../BE-0353-xcuitest-adb-crash-retry-device-recovery/BE-0353-xcuitest-adb-crash-retry-device-recovery.md), the `shutdown` → `erase` → `boot` sequence ran only for a scenario that asked for it. Now every crash-triggered retry runs it. The three longest-running unbounded calls therefore sit on the path taken right after the failure that a retry exists to absorb.
 
 The recovery ladder from [BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery.md) has the same property and says so. Its recovery budget is checked only *between* rungs, because each rung's `simctl` steps are blocking calls with no subprocess-level timeout of their own. A genuinely wedged CoreSimulator is caught only by the run's outer timeout.
 

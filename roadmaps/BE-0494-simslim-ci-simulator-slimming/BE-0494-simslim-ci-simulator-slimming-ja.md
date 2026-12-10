@@ -118,7 +118,7 @@ simslim は、1台のシミュレータの launchd ストアに `launchctl disab
 安定の主張は証明されていません。通常版の3回目は、起動に168秒、実行に40分かかりました。正常な実行の
 約6倍です。このランナーは、アプリのインストール後に空きメモリ54%を示しました。他の通常版は約80%でした。この値は
 遅い起動のあとに測ったもので、原因であると同時に症状でもありえます。この遅い実行は、
-BE-0218、BE-0344、BE-0354 が扱うホストの資源不足と同じ種類に見えます。それでも、6回中1回の遅い実行では、
+[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md)、[BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery-ja.md)、[BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md) が扱うホストの資源不足と同じ種類に見えます。それでも、6回中1回の遅い実行では、
 軽量化の効果とランナーの当たり外れを区別できません。しかも既存の復旧の仕組みによって、通常版の3回目も
 最終的に成功しています。
 

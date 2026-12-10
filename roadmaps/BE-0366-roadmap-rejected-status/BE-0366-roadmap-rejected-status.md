@@ -45,25 +45,25 @@ Six roadmap items carry `Proposal (deferred)` today:
 [BE-0157](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive.md), and
 [BE-0158](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive.md).
 
-Five of the six are parked. BE-0027 is parked only on balance (see *Migrating today's roadmap*).
-Each of the five names a concrete blocker or a future need that would revive it. BE-0157 and
-BE-0158 wait on a headless actuator for the shake and timezone primitives. For
-BE-0040, it is a design that would let an AI-authored assertion lower to a deterministic check before
+Five of the six are parked. [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) is parked only on balance (see *Migrating today's roadmap*).
+Each of the five names a concrete blocker or a future need that would revive it. [BE-0157](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive.md) and
+[BE-0158](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive.md) wait on a headless actuator for the shake and timezone primitives. For
+[BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md), it is a design that would let an AI-authored assertion lower to a deterministic check before
 `run` ever sees it.
 
-The sixth, BE-0154, proposes running `roadmap-promote` from a base SHA. Its filled
-`Superseded by` field already names BE-0159 as its successor. BE-0159 flattened the per-status folders
-that BE-0154's entire premise depended on. It deleted the promote workflow outright. The workflow
-BE-0154 would have hardened no longer exists. Nothing about BE-0154 waits on a blocker, and its
+The sixth, [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md), proposes running `roadmap-promote` from a base SHA. Its filled
+`Superseded by` field already names [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md) as its successor. [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md) flattened the per-status folders
+that [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)'s entire premise depended on. It deleted the promote workflow outright. The workflow
+[BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md) would have hardened no longer exists. Nothing about [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md) waits on a blocker, and its
 proposal is dead.
 
-Yet BE-0154's `Status` reads the same `Proposal (deferred)` as the five items that stay open
+Yet [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)'s `Status` reads the same `Proposal (deferred)` as the five items that stay open
 questions. A reader scanning the dashboard's Deferred bucket cannot tell which of the six
 deserve a second look without opening every file.
 
-BE-0078 already solved a problem one level above this one. Before BE-0078, a live proposal and one
+[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) already solved a problem one level above this one. Before [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md), a live proposal and one
 accepted for active work shared one `proposals/` folder. A reader could not tell them
-apart without opening each file. BE-0078 split that bucket by giving in-progress items their own
+apart without opening each file. [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) split that bucket by giving in-progress items their own
 folder and index bucket, and renamed `Accepted, in progress` to the bare `In progress` along the way.
 The same argument now applies to a `Deferred` bucket that quietly mixes "still worth revisiting" with
 "already answered by another BE".
@@ -73,7 +73,7 @@ The distinction is not limited to a previously deferred item that a later BE inv
 have nothing to do with a successor BE:
 
 - Review can find that the only literal implementation puts a non-deterministic judgment on the
-  `run`/CI gate. BE-0040 comes close to this tension before its own text carves out an
+  `run`/CI gate. [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md) comes close to this tension before its own text carves out an
   authoring-side design that stays inside the boundary.
 - The maintainers can decide, after weighing the idea, that it does not belong.
 
@@ -95,7 +95,7 @@ superseded case that surfaced the gap.
 
 `Deferred` renames `Proposal (deferred)` / `提案（保留）`. `Rejected` / `却下` is new.
 
-Dropping the `Proposal (…)` wrapper from `Deferred` matches the naming BE-0078 applied when it
+Dropping the `Proposal (…)` wrapper from `Deferred` matches the naming [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) applied when it
 flattened `Accepted, in progress` to `In progress`. The status word, the dashboard heading, and the
 badge text should all read alike. A value that is no longer a live proposal should not keep reading
 as one.
@@ -106,7 +106,7 @@ as one.
 would revive it. The condition is either a capability that does not exist yet or a concrete future
 need that the item spells out:
 
-- BE-0157 and BE-0158 name a capability: "no reliable, deterministic actuator".
+- [BE-0157](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive.md) and [BE-0158](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive.md) name a capability: "no reliable, deterministic actuator".
 - [BE-0070](../BE-0070-live-run-artifacts-across-split/BE-0070-live-run-artifacts-across-split.md)
   names a need: "If a future design introduces a genuinely live artifact during distributed
   execution, this proposal can be revisited".
@@ -128,7 +128,7 @@ reopen it. Two triggers land an item here.
 
 `Rejected` applies to a `Proposal` or an `In progress` item as readily as to a previously `Deferred`
 one. It never applies to `Implemented`. An item whose code shipped and mattered at the time keeps
-`Status: Implemented` even after a later BE replaces it (the same BE-0125 / BE-0005 precedent).
+`Status: Implemented` even after a later BE replaces it (the same [BE-0125](../BE-0125-authoring-agent-tool-restriction/BE-0125-authoring-agent-tool-restriction.md) / [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) precedent).
 Rejecting it after the fact would misstate what happened.
 
 ### Schema and generator changes
@@ -211,17 +211,17 @@ Rejecting it after the fact would misstate what happened.
 The schema change above is inert until the currently `Proposal (deferred)` items are reclassified
 under it. The reclassification happens in the same implementing PR.
 
-- BE-0154 moves to `Rejected`. Its `Superseded by` field already names BE-0159 as the successor.
+- [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md) moves to `Rejected`. Its `Superseded by` field already names [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md) as the successor.
   Nothing else needs to change beyond the `Status` value itself.
-- BE-0157, BE-0158, BE-0070, and BE-0040 keep `Deferred`. Each names the concrete blocker or need that
+- [BE-0157](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive.md), [BE-0158](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive.md), [BE-0070](../BE-0070-live-run-artifacts-across-split/BE-0070-live-run-artifacts-across-split.md), and [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md) keep `Deferred`. Each names the concrete blocker or need that
   would revive it, so none of them fits the `Rejected` test "no named condition would reopen this".
-- BE-0027 is the one genuinely mixed case.
+- [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) is the one genuinely mixed case.
   - Its own Introduction says in-protocol `mocks` have superseded it.
   - It also names a concrete revival condition: a stateful or protocol-heavy backend that outgrows
     the in-protocol stub language.
   - It carries no filled `Superseded by` field.
 
-  This item recommends leaving BE-0027 `Deferred` by default and flagging it for a maintainer's
+  This item recommends leaving [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) `Deferred` by default and flagging it for a maintainer's
   judgment call at implementation time. The schema change should not silently decide a borderline
   case.
 - [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md)
@@ -267,7 +267,7 @@ Not adopted. It would leave one of two inconsistent outcomes:
 - `Deferred` becomes the bare word while `Rejected` stays wrapped, which gives two shapes the same
   job.
 
-BE-0078 already chose the bare `In progress` over the wrapped `Accepted, in progress` for the same
+[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) already chose the bare `In progress` over the wrapped `Accepted, in progress` for the same
 reason. The bare `Deferred` / `Rejected` pair extends that choice rather than reopening it.
 
 **Derive `Rejected` automatically from a filled `Superseded by` field, instead of a hand-set `Status`
@@ -277,11 +277,11 @@ that cannot respect a prime directive.
 
 Keeping `Status` hand-set matches the existing practice. The only automated `Status` changes are the
 forward flips that the roadmap-refresh job performs from merged-PR evidence (`Proposal` →
-`In progress` → `Implemented`, BE-0222). That job already treats deferral as a deliberate human
+`In progress` → `Implemented`, [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md)). That job already treats deferral as a deliberate human
 decision it never overrides. `Rejected` extends the same rule.
 
 **Leave the existing `Proposal (deferred)` items unmigrated, adding `Rejected` only for future
-items.** Rejected. BE-0154, the concrete case that motivated this item, would sit exactly where it
+items.** Rejected. [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md), the concrete case that motivated this item, would sit exactly where it
 started and mislead a reader the same way it does today. Migrating today's roadmap in the same PR
 closes the actual gap.
 
@@ -304,7 +304,7 @@ closes the actual gap.
       `docs/ai-development.md` (+ ja), and `roadmaps/README.md` (+ ja), adding `Rejected` to every
       valid-value list.
 - [x] Update the gate tests that pin the literal, and cover the new value.
-- [x] Migrate today's deferred items: BE-0154 to `Rejected`, the other six to `Deferred`.
+- [x] Migrate today's deferred items: [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md) to `Rejected`, the other six to `Deferred`.
 
 Log:
 
@@ -318,16 +318,16 @@ Log:
     the topic has no outstanding work.
   - **The literal was renamed in three shipped items' prose**, beyond the surfaces *Detailed design*
     enumerates. Five shipped items named `Proposal (deferred)`. Three of them describe a
-    still-operating mechanism, so they were renamed: BE-0109's tracking-issue lifecycle, BE-0162's
-    status filter, and BE-0368's account of where it left BE-0357. A grep for the retired value now
-    comes back empty everywhere the value is still live. BE-0074 and BE-0078 were left verbatim. Both
+    still-operating mechanism, so they were renamed: [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s tracking-issue lifecycle, [BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md)'s
+    status filter, and [BE-0368](../BE-0368-xcuitest-duplicate-identity-resolution/BE-0368-xcuitest-duplicate-identity-resolution.md)'s account of where it left [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md). A grep for the retired value now
+    comes back empty everywhere the value is still live. [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) were left verbatim. Both
     specify the vocabulary *as it stood at the time*, alongside the equally retired
     `Accepted, in progress` and `Track` field. Modernizing one name and not its neighbour would
     misstate the record rather than tidy it.
-- BE-0027 took the default `Deferred`. The maintainer's judgment call that *Migrating today's
+- [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) took the default `Deferred`. The maintainer's judgment call that *Migrating today's
   roadmap* asks for is still open. The migration did not decide the borderline case. It only declined
   to let the schema change settle it.
-- A follow-up review pass found that the rename of BE-0109 and BE-0162 above stopped one value short.
+- A follow-up review pass found that the rename of [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) and [BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md) above stopped one value short.
   Both renamed `Proposal (deferred)` to `Deferred` but never added `Rejected` to their own enumerated
   value lists. Each still understated the vocabulary of the "still-operating mechanism" it describes.
   Both items (and their `-ja.md` mirrors) now list all five values.
@@ -340,10 +340,10 @@ Log:
 
 - [BE-0078 — Status-driven roadmap folders](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md)
   introduced the four-bucket `Status` vocabulary and the invariant that the bucket is derived from
-  `Status`. This item extends the vocabulary to five. BE-0078 also set the precedent for flattening
+  `Status`. This item extends the vocabulary to five. [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) also set the precedent for flattening
   a wrapped status name to a bare one.
 - [BE-0159 — Flatten roadmap status folders](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md)
-  made `Status` directory-independent. BE-0154's `Superseded by` field names it as the successor,
+  made `Status` directory-independent. [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)'s `Superseded by` field names it as the successor,
   and that supersession motivated this item.
 - [BE-0154 — Run roadmap-promote from the base SHA](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)
   is the deferred item that this item's migration reclassifies to `Rejected`.

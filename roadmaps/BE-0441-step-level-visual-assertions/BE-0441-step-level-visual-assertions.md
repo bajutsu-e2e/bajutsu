@@ -16,15 +16,15 @@
 
 ## Introduction
 
-Extend the existing `visual` assertion (BE-0029) to a new evaluation site. Today it runs only at a
+Extend the existing `visual` assertion ([BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md)) to a new evaluation site. Today it runs only at a
 scenario's trailing `expect:` block. This proposal adds a step's own `assert:` block as a second
 site. The comparison stays a deterministic pixel diff against a stored baseline image. No AI enters
 the `run`/CI gate.
 
 ## Motivation
 
-Bajutsu already ships a deterministic `visual` assertion kind (BE-0029). It offers selectable
-compare engines (BE-0165) and element scoping (BE-0171). Today, though, it runs at a single site: a
+Bajutsu already ships a deterministic `visual` assertion kind ([BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md)). It offers selectable
+compare engines ([BE-0165](../BE-0165-visual-compare-engines/BE-0165-visual-compare-engines.md)) and element scoping ([BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions.md)). Today, though, it runs at a single site: a
 scenario's trailing `expect:` block. `_capture_visual_actual` takes one screenshot there, right
 before the run evaluates that block.
 
@@ -32,7 +32,7 @@ A step's own `assert:` block accepts the same `Assertion` schema `expect` does. 
 `assert: [{ visual: { baseline: "modal.png" } }]` inside a step. The scenario then passes schema
 validation. But the step-level `assert_` branch in `bajutsu/common/orchestrator/loop/_functions.py`
 drops the visual context before every evaluation. `tests/orchestrator/test_loop.py` locks that drop
-in as an intentional asymmetry (BE-0250 Unit 2). The comparison then always reports "no visual
+in as an intentional asymmetry ([BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context.md) Unit 2). The comparison then always reports "no visual
 context provided", whatever the screen actually shows.
 
 That asymmetry has two costs for the author. First, a scenario cannot verify an intermediate screen.
@@ -51,7 +51,7 @@ comparison, in place of always failing with "no visual context provided".
 ## Detailed design
 
 This design reuses the `VisualMatch` schema, the `compare_images` pixel-diff engine, and
-`driver.screenshot()` on every backend, all built by BE-0029, BE-0165, and BE-0171. It needs no new
+`driver.screenshot()` on every backend, all built by [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md), [BE-0165](../BE-0165-visual-compare-engines/BE-0165-visual-compare-engines.md), and [BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions.md). It needs no new
 assertion kind and no new `Driver` method.
 
 - **Stop forcing `visual=None` in the step-level `assert_` branch.** Build a per-step
@@ -61,12 +61,12 @@ assertion kind and no new `Driver` method.
     condition is the same `ctx.visual is not None` gate `_capture_visual_actual` applies at
     `expect`.
   - Derive the context from `cfg.ctx`, not from a fixed run-level context. A step that names a
-    second target then compares against that target's own baselines (BE-0428).
+    second target then compares against that target's own baselines ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)).
   - `_StepRunner._handle_action`, in `bajutsu/common/orchestrator/loop/_step_runner.py`, is the one
     place that already computes a step's evidence prefix (`step_id`). It must pass that prefix, and
     the step's `StepOutcome.index`, down to `_run_step_body` at each of its three call sites.
   - `_poll_asserts` needs no change, because the capture below happens before it runs.
-  - `SchemaContext` keeps being dropped at the same branch. BE-0250 Unit 2 dropped it there purely to
+  - `SchemaContext` keeps being dropped at the same branch. [BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context.md) Unit 2 dropped it there purely to
     preserve pre-refactor behavior. A step-level assert does not lack the network exchange
     `responseSchema` reads. Lifting that drop is a separate change, and this proposal leaves it out
     of scope.
@@ -102,7 +102,7 @@ assertion kind and no new `Driver` method.
   clear is the separate call `_evaluate_expect` makes right before it,
   `_clear_notification_banner_before_visual_capture`.
   - A step-level capture needs both, precisely as `expect`'s does. Dropping the banner clear
-    reproduces the exact corruption BE-0416 Unit 8 exists to prevent.
+    reproduces the exact corruption [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md) Unit 8 exists to prevent.
   - The step-level capture reuses the plain `_clear_notification_banner` instead of that wrapper.
     The wrapper drains its swipe into the expect-phase actuations list. A step already has its own
     end-of-body `drain_actuations` (`_StepRunner._handle_action`). That drain picks the swipe up
@@ -139,7 +139,7 @@ assertion kind and no new `Driver` method.
     there. That fix is a separate, device-verified change.
   - Until then, avoid pairing marker-drawing scenarios with an `app:`-nested `visual` check.
 - **Update the test that locks the old behavior.** `tests/orchestrator/test_loop.py` carries
-  `test_step_level_assert_drops_visual_context`, added under BE-0250 Unit 2. Update it to assert the
+  `test_step_level_assert_drops_visual_context`, added under [BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context.md) Unit 2. Update it to assert the
   new behavior. A step-level `visual` assert now runs a real comparison. `responseSchema` still
   gets dropped there, unchanged.
 - **Document the change, and the one known gap it leaves.** Update `docs/scenarios.md`'s `assert`

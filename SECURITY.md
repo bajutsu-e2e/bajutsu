@@ -32,7 +32,7 @@ a few project-specific points in mind:
   Treat these checks as a backstop, not a reason to paste a secret in.
 - **`setClipboard` writes to a device-wide clipboard.** The `setClipboard` scenario step (used
   for paste flows) seeds the target's clipboard. On the iOS Simulator it uses `simctl pbcopy`. On Android it sends
-  an ordered `am broadcast` to the app's in-app receiver (BajutsuAndroid, BE-0233), which then
+  an ordered `am broadcast` to the app's in-app receiver (BajutsuAndroid, [BE-0233](roadmaps/BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md)), which then
   writes the OS clipboard, so the step depends on the app under test embedding that receiver. Any
   other process with access to the same Simulator or device can read that clipboard. Avoid seeding
   a secret or one-time passcode this way.

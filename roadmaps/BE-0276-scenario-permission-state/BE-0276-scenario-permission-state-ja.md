@@ -122,7 +122,7 @@ scenario:
    適用します。固定 sleep は入れません。効果はコマンドの終了と同期します。
 6. **codegen**：アプリレベルの XCUITest / Espresso に相当物がないため、codegen はフィールド名を記した
    `// TODO` を出します。
-   [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) や BE-0052 と同じ扱いです。
+   [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) や [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) と同じ扱いです。
 7. **ドキュメントとフィクスチャ**：[`docs/scenarios.md`](../../docs/reference/scenario/README.md) と日本語ミラー、DSL 文法に
    フィールドを記載し、Permissions タブが本来プロンプトを出す権限を事前付与する showcase シナリオを追加します。
 8. **テスト**：スキーマの parse と検証、部分対応の backend に対する preflight（対応する権限項目は通り、
@@ -149,7 +149,7 @@ scenario:
   反応できず、revoke も、起動前の既知状態の確立もできません。却下します。本項目が LLM を経路から外そうと
   しているのに、それを経路に残してしまうからです。
 - **アプリごとの launch env やデバッグ用 deeplink。** アプリの内側から状態を近似すると、その負担が対象アプリ
-  すべてに乗り、アプリ非依存性を壊します。BE-0052 がこれを却下したのと同じ理由です。launch env は真にアプリ
+  すべてに乗り、アプリ非依存性を壊します。[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) がこれを却下したのと同じ理由です。launch env は真にアプリ
   固有のセットアップ向けに残ります。
 - **iOS 専用のプリミティブ。** 検討しましたが、device-control の層はもともと backend 非依存に設計されており、
   Android には `pm grant` の下地がすでにあります。単一のクロスプラットフォームフィールドのほうが、二つに
