@@ -74,7 +74,7 @@ holding the identity the run had when it ran (see Unit 5). The scenario hash exc
 
 A run row gains an `executor` JSON column, an `original_executor` JSON column, and indexed
 `executor_id` and `original_executor_id` columns for the filter.
-`created_by` stays, because user-scoped queries still use its foreign key. A migration adds both new
+`created_by` stays, because user-scoped queries still use its foreign key. A migration adds all four new
 columns as plain columns, because the SQLite gate cannot ALTER-ADD a foreign key. A row recorded
 before this item reads as `unknown`.
 

@@ -48,7 +48,7 @@
 
 ### ユニット 2 — run の行に保存する
 
-run の行に、JSON の `executor` 列と `original_executor` 列、および絞り込み用の索引付き `executor_id` 列と `original_executor_id` 列を追加します。ユーザー単位のクエリが `created_by` の外部キーを使い続けるため、`created_by` は残します。SQLite のゲートは外部キーを ALTER で追加できないため、マイグレーションでは新しい 2 列を外部キーなしの通常の列として追加します。この項目より前に記録された行は `unknown` として読みます。
+run の行に、JSON の `executor` 列と `original_executor` 列、および絞り込み用の索引付き `executor_id` 列と `original_executor_id` 列を追加します。ユーザー単位のクエリが `created_by` の外部キーを使い続けるため、`created_by` は残します。SQLite のゲートは外部キーを ALTER で追加できないため、マイグレーションでは新しい 4 列を外部キーなしの通常の列として追加します。この項目より前に記録された行は `unknown` として読みます。
 
 ### ユニット 3 — serve が投入した run に、認証済みのプリンシパルを刻む
 
