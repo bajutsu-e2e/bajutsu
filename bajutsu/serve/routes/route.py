@@ -27,7 +27,7 @@ class Route:
     """One endpoint's declaration, shared by both backends (BE-0253).
 
     Attributes:
-        method: HTTP method — "GET", "POST", or "DELETE".
+        method: HTTP method — "GET", "POST", "PATCH", or "DELETE".
         path: FastAPI-style path template (e.g. "/api/orgs/{slug}/membership").
         handle: The uniform `(state, ctx) -> (payload, status)` adapter, or None for an
             `off_loop` route each backend handles bespoke.

@@ -46,11 +46,11 @@ def match_route(
     return None
 
 
-def json_body_cap(routes: Sequence[Route], path: str) -> int:
-    """The most bytes a JSON POST to *path* may carry: its route's `max_body`, else the global cap.
+def json_body_cap(routes: Sequence[Route], path: str, method: str = "POST") -> int:
+    """The most bytes a JSON POST (or PATCH) to *path* may carry: its route's `max_body`, else the global cap.
 
     A path no uniform route declares (login, the OIDC exchange, a 404) gets the global cap, so every
     JSON POST is bounded before either backend buffers it.
     """
-    matched = match_route(routes, "POST", path)
+    matched = match_route(routes, method, path)
     return matched[0].max_body if matched is not None else MAX_JSON_BODY_BYTES

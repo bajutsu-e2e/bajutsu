@@ -747,7 +747,15 @@
     "bajutsu/triage/heuristic/cross_run_triage_context.py": 100.0,
     "bajutsu/triage/heuristic/heuristic_triage_agent.py": 93.02,
     "bajutsu/triage/heuristic/run_evidence.py": 100.0,
-    "bajutsu/triage/heuristic/triage_context.py": 100.0
+    "bajutsu/triage/heuristic/triage_context.py": 100.0,
+    "bajutsu/serve/collections/_functions.py": 89.65,
+    "bajutsu/serve/collections/archive.py": 98.24,
+    "bajutsu/serve/collections/local_collection_store.py": 90.56,
+    "bajutsu/serve/collections/resolve.py": 94.97,
+    "bajutsu/serve/operations/collections.py": 82.97,
+    "bajutsu/serve/server/collection_store.py": 100.0,
+    "bajutsu/serve/server/migrations/versions/0034_collections.py": 100.0,
+    "bajutsu/serve/server/models/collection_row.py": 100.0
   },
   "min_statements": 10
 }

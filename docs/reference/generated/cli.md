@@ -139,16 +139,17 @@ Check the environment is runnable, then score the app's current screen.
 
 ## bajutsu export
 
-Archive an existing run into a single `.zip` for sharing / CI / offline viewing.
+Archive an existing run, or with `--collection` a whole evidence collection, into one `.zip` for sharing / CI / offline viewing.
 
 ✅ required.
 
 | Argument | Type | Required |
 |---|---|---|
-| `RUN` | text | ✅ |
+| `RUN` | text |  |
 
 | Option | Type | Default | Description |
 |---|---|---|---|
+| `--collection` | text | `""` | export this evidence collection (its slug) instead of one run |
 | `-o`, `--output` | text | `""` | output zip path (default: <id>.zip beside the run dir) |
 | `--force` | flag | `false` | overwrite the output file if it exists |
 | `--runs` | text | `"runs"` | runs root (used when <run> is an id, not a path) |

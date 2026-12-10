@@ -544,3 +544,18 @@ def test_0032_adds_a_null_rerun_of_that_older_runs_keep(migration_db_url: str) -
         assert "rerun_of" not in {c["name"] for c in inspect(engine).get_columns("runs")}
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0034_adds_the_collections_table_and_drops_it_again(migration_db_url: str) -> None:
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0034")
+    engine = create_engine(migration_db_url)
+    try:
+        assert "collections" in inspect(engine).get_table_names()
+        command.downgrade(cfg, "0033")
+        assert "collections" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()

@@ -817,3 +817,19 @@ def test_not_applicable_runs_are_stated(tmp_path: Path) -> None:
     assert "run failed: 0 passed, 0 failed" in body
     assert "1 run(s) were not applicable" in body
     assert "No scenario failed" in body
+
+
+def test_a_members_share_url_may_carry_its_collection() -> None:
+    url = SHARE + "&collection=release-1"
+    assert pru.check_run_url(url, RUN_ID) == url
+
+
+@pytest.mark.parametrize("slug", ["Rel", "a/b", "-x"])
+def test_a_collection_that_is_not_a_slug_is_refused(slug: str) -> None:
+    with pytest.raises(pru.UsageError, match="the query may hold only"):
+        pru.check_run_url(SHARE + f"&collection={slug}", RUN_ID)
+
+
+def test_a_collection_address_alone_still_needs_a_run() -> None:
+    with pytest.raises(pru.UsageError):
+        pru.check_run_url("https://s.example/?tab=evidence&collection=rel", RUN_ID)

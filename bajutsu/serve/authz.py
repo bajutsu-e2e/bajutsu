@@ -618,6 +618,10 @@ def required_role(method: str, path: str) -> str | None:
     # a GET and the delete a DELETE, both of which that guard would otherwise let through ungated.
     if path == "/api/orgs" or path.startswith("/api/orgs/"):
         return "admin"
+    # Evidence collections (BE-0574): anyone reads, an editor writes. Ahead of the POST-only guard
+    # below, which would let a PATCH or DELETE through ungated.
+    if path == "/api/collections" or path.startswith("/api/collections/"):
+        return None if method == "GET" else "editor"
     # Run lifecycle (BE-0239): soft-delete (DELETE /api/runs/{id} or /api/crawl/runs/{id}), restore
     # (POST .../restore), and bulk-delete (POST /api/runs/bulk-delete) are editor actions, like
     # triggering a run. Permanent purge (``?purge=true``) is admin, but the query string isn't in the
