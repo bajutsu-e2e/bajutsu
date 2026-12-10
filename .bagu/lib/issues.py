@@ -267,12 +267,15 @@ def issue_body(layout: Layout, info: Info) -> str:
     return "\n".join(lines)
 
 
-def topic_label(layout: Layout, prefix: str, topic: str) -> str | None:
+def topic_label(layout: Layout, prefix: str | None, topic: str) -> str | None:
+    # A None prefix means the project turned topic labels off (`proposals.topic_labels`).
+    if prefix is None:
+        return None
     return f"{prefix}{topic}" if topic and topic in layout.topics else None
 
 
 def plan_tracking(
-    layout: Layout, infos: list[Info], issues: list[dict[str, Any]], topic_prefix: str
+    layout: Layout, infos: list[Info], issues: list[dict[str, Any]], topic_prefix: str | None
 ) -> list[Action]:
     """The actions that make GitHub's tracking issues match the proposals. Pure."""
     by_id = index_issues(layout, issues)
@@ -302,7 +305,7 @@ def plan_tracking(
         if not MARKER_RE.search(body):
             # Found by title alone: stamp the marker so a later retitle cannot lose the issue.
             actions.append(Action("adopt", info.id, number, {"body": f"{body.rstrip()}\n\n{marker(info.id)}".lstrip()}))
-        if layout.topics:
+        if layout.topics and topic_prefix is not None:
             names = {label["name"] if isinstance(label, dict) else label for label in issue.get("labels", [])}
             current = {n for n in names if n.startswith(topic_prefix)}
             desired = {wanted_topic} if wanted_topic else set()
@@ -343,7 +346,7 @@ def apply(client: Client, actions: list[Action]) -> None:
             raise ProposalError(f"unknown action {a.kind}")
 
 
-def sync(client: Client, layout: Layout, topic_prefix: str, *, dry_run: bool = False) -> list[Action]:
+def sync(client: Client, layout: Layout, topic_prefix: str | None, *, dry_run: bool = False) -> list[Action]:
     """Reconcile tracking issues and their topic labels; return the actions taken (or planned)."""
     actions = plan_tracking(layout, scan(layout), client.list_issues(layout.tracking_label), topic_prefix)
     needed: set[str] = set()
@@ -351,7 +354,7 @@ def sync(client: Client, layout: Layout, topic_prefix: str, *, dry_run: bool = F
         needed.add(layout.tracking_label)
     for a in actions:
         if a.kind in {"create", "add-labels"}:
-            needed |= {n for n in a.payload["labels"] if n.startswith(topic_prefix)}
+            needed |= {n for n in a.payload["labels"] if topic_prefix and n.startswith(topic_prefix)}
     for a in actions:
         print(("would " if dry_run else "") + a.describe())
     if not dry_run:
@@ -475,7 +478,8 @@ def main(argv: list[str] | None = None, client: Client | None = None) -> int:
         if not config.has_pack("proposals"):
             raise ProposalError("the `proposals` pack is not enabled in .bagu/config.toml")
         layout = Layout.from_config(root, config)
-        prefix = config.data["proposals"]["topic_label_prefix"]
+        labels_on = config.data["proposals"]["topic_labels"]
+        prefix = config.data["proposals"]["topic_label_prefix"] if labels_on else None
         if client is None:
             token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
             if not token and not args.dry_run:
@@ -485,8 +489,8 @@ def main(argv: list[str] | None = None, client: Client | None = None) -> int:
             sync(client, layout, prefix, dry_run=args.dry_run)
             return 0
         if args.cmd == "pr-labels":
-            if not layout.topics:
-                print("proposals.topics is empty; no topic labels to manage.")
+            if not layout.topics or prefix is None:
+                print("proposals.topics is empty or proposals.topic_labels is off; no topic labels to manage.")
                 return 0
             current = set(client.issue_labels(args.pr))
             pr_labels(client, layout, prefix, args.pr, args.base, args.head, current, dry_run=args.dry_run)

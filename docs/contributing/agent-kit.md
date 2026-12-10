@@ -129,7 +129,7 @@ The `bagu.exclude` setting names each id below, so the kit leaves the Bajutsu fi
 | Manifest id | Bajutsu file | Why the generated file does not fit |
 |---|---|---|
 | `workflow:bagu` | `make lint-bagu` | `make check` in [`ci.yml`](../../.github/workflows/ci.yml) runs the same checks |
-| `workflow:proposal-check` | `make lint-proposals` in `ci.yml`; [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | Its label job would strip the path labels of [`sync_roadmap_topic_labels.py`](../../scripts/sync_roadmap_topic_labels.py) |
+| `workflow:proposal-check` | `make lint-proposals` in `ci.yml`; [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | With `topic_labels = false` it would only repeat the format check that `ci.yml` already runs with `--base` |
 
 Bajutsu also keeps the roadmap tools the kit has no counterpart for:
 

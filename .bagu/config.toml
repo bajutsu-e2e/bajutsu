@@ -62,6 +62,8 @@ closed_statuses = ["Implemented", "Deferred", "Rejected"]
 tracking_label = "roadmap-tracking"
 metadata_marker = "BE-METADATA"
 topic_label_prefix = "topic:"
+# Bajutsu labels by its own topic keys (roadmap-topic-labels.yml); bagu must leave labels alone.
+topic_labels = false
 allow_manual = false
 # The order of scripts/build_roadmap_index.py TOPICS, which the dashboard and the PR topic labeler
 # key on.

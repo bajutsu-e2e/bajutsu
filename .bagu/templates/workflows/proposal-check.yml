@@ -1,5 +1,5 @@
 # Check every proposal's format on each pull request.
-# @@if proposals.topics@@
+# @@if proposals.manage_topic_labels@@
 # The second job labels the pull request with the `@@proposals.topic_label_prefix@@<topic>` of every proposal it adds or
 # re-topics, so reviewers can filter the pull request list by area.
 # @@endif@@
@@ -33,7 +33,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 @@bagu.kit_dir@@/lib/proposals.py check --base "$BASE_SHA"
-# @@if proposals.topics@@
+# @@if proposals.manage_topic_labels@@
 
   topic-labels:
     name: sync topic labels

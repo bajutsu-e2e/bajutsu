@@ -90,6 +90,7 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "placeholder": (str, "XXXX"),
         "tracking_label": (str, "proposal-tracking"),
         "topic_label_prefix": (str, "topic:"),
+        "topic_labels": (bool, True),
         "statuses": (list, DEFAULT_STATUSES),
         "closed_statuses": (list, DEFAULT_CLOSED_STATUSES),
         "topics": (list, []),
@@ -210,6 +211,7 @@ def derived(data: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return {
         "docs.lint_effective": data["docs"]["lint_command"] or f"{kit}/lib/lint_docs.py",
         "commit.msg_lint_effective": data["commit"]["msg_lint_command"] or f"{kit}/lib/pr_lint.py --commit-msg",
+        "proposals.manage_topic_labels": bool(p["topics"]) and p["topic_labels"],
         "proposals.open_statuses": [s for s in p["statuses"] if s.casefold() not in closed],
         "proposals.id_example": f"{prefix}-{1:0{digits}d}",
         "proposals.id_placeholder": f"{prefix}-{p['placeholder']}",
