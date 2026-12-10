@@ -71,7 +71,7 @@ ARM_SERIAL_PORT=/dev/cu.usbserial-110 \
   bajutsu run --config arm.config.yaml --target arm-rig --scenario scenarios/arm-move.yaml
 ```
 
-To keep the bridge up between runs, start it once under a service manager. The start script exits at once when `/health` already answers. The stop script ends a bridge that the start script launched, and no other.
+To keep the bridge up between runs, start `arm_bridge.py` once under a service manager. The `beforeScenario` script then exits at once, because `/health` already answers, and the `afterScenario` script ends only a bridge it launched itself: it kills the process id it wrote under `BAJUTSU_SCRATCH_DIR`, and a resident bridge leaves no such file.
 
 A physical arm serves one scenario at a time. Run these scenarios without `--workers`, because each scenario starts and stops the bridge.
 
