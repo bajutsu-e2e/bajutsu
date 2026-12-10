@@ -352,6 +352,7 @@ def test_a_malformed_order_is_a_400_and_a_hand_edited_file_never_blocks_a_delete
     call("POST", "/api/collections", {"slug": "rel", "members": [{"run": "r1"}]})
     assert call("PATCH", "/api/collections/rel", {"order": [{"x": 1}]})[0] == 400
     (state.runs_dir.parent / "collections" / "bad.json").write_text('{"members": 3}')
+    (state.runs_dir.parent / "collections" / "binary.json").write_bytes(b"\xff\xfe{")
 
     status, payload = call("DELETE", "/api/runs/r1")
 
@@ -409,3 +410,15 @@ def test_a_failure_in_setup_or_cleanup_names_its_phase_and_a_not_applicable_cell
     assert cells["s"]["failingStep"]["phase"] == "setup"
     assert cells["c"]["failingStep"]["phase"] == "cleanup"
     assert cells["n"]["outcome"] == "notApplicable"
+
+
+def test_a_step_recorded_by_any_matrix_cell_of_the_scenario_is_present(tmp_path: Path) -> None:
+    run = tmp_path / "r1"
+    run.mkdir()
+    short = {"scenario": "a", "ok": False, "engine": "x", "steps": [{"index": 0}]}
+    long = {"scenario": "a", "ok": True, "engine": "y", "steps": [{"index": i} for i in range(6)]}
+    (run / "manifest.json").write_text(json.dumps({"scenarios": [short, long]}))
+
+    view = resolve(_doc({"run": "r1", "scenario": "a", "step": "main-4"}), _reader(tmp_path))
+
+    assert view["members"][0]["missing"] is False
