@@ -502,6 +502,6 @@ def test_a_bulk_delete_without_a_collection_store_still_deletes(tmp_path: Path) 
         scenarios_dir=tmp_path / "s", config=tmp_path / "c.yaml", runs_dir=runs, cwd=tmp_path
     )
 
-    payload, status = bulk_delete_runs(state, {"ids": ["r1"]})
+    payload, status = bulk_delete_runs(state, {"ids": ["r1", "../x"]})
 
-    assert (status, payload["collections"]) == (200, [])
+    assert (status, payload["collections"], payload["notFound"]) == (200, [], ["../x"])
