@@ -1618,6 +1618,7 @@ main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-
 .evactions .triagepanel{border:1px solid var(--line);border-radius:var(--radius-md);max-height:none}
 
 /* A viewer never sees a control that changes stored state (BE-0554); the server refuses them too. */
+#view-evidence.noedit .editor-only,#view-evidence.noedit .evcoladd,#view-evidence.noedit .colmove,
 #view-evidence.noedit .rowdel,#view-evidence.noedit #ev-bulk-del,#view-evidence.noedit .evcontinue,
 #view-evidence.noedit #ev-crawls .rowck,#view-evidence.noedit.crawls #ev-bulk{display:none}
 
@@ -1665,3 +1666,24 @@ div:is([class*=head],.planhd),header:is([class*=head],.planhd),.evlib .hhead{ali
 
 /* Fields that take typed text keep their rounded corners wherever they sit. */
 .tile-root .tile-leaf :is(textarea,input:not([type=checkbox],[type=radio])){border-radius:var(--radius-md)}
+
+/* Evidence collections (BE-0575): the list above the runs, the page in the middle, the Add menu. */
+.evcols{display:flex;flex-direction:column;gap:var(--sp-2);padding-bottom:var(--sp-3);border-bottom:1px solid var(--line)}
+.evcols .evlist{max-height:11rem;overflow:auto}
+.evcolrow{cursor:pointer}
+.evcollection{padding:.7rem;display:flex;flex-direction:column;gap:.7rem}
+.evcollection h2{margin:0;display:flex;align-items:center;gap:var(--sp-2)}
+.colchain{display:flex;flex-direction:column;gap:var(--sp-2)}
+.colcells{width:100%;border-collapse:collapse}
+.colcells td{padding:var(--sp-2);border-top:1px solid var(--line);vertical-align:top}
+.colhist{margin-top:var(--sp-1);font-size:var(--fs-xs);color:var(--mut)}
+.colmismatch{border:1px solid var(--ng);border-radius:var(--radius-md);padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-2)}
+.colhash{font-size:var(--fs-xs);color:var(--mut)}
+.colnote{display:flex;flex-direction:column;gap:var(--sp-2)}
+.colmembers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
+.colmembers li{display:flex;align-items:center;gap:var(--sp-2)}
+.colmove{margin-left:auto;display:flex;gap:var(--sp-1)}
+.colcmd{display:block;overflow-wrap:anywhere}
+.coladd{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0 / .35);z-index:50}
+.coladd[hidden]{display:none}
+.coladd-card{display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-4);min-width:min(24rem,90vw)}

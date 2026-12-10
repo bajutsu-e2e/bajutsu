@@ -53,6 +53,7 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 | Tab | Purpose | CLI equivalent |
 |---|---|---|
 | Evidence, Runs | List stored runs. Open a report, filter, compare two runs, delete. | `bajutsu report`, `bajutsu trace`, `bajutsu export` |
+| Evidence, Collections | Group runs, scenarios, and steps into a named collection. Read its latest outcomes, share it, download it. Adding and editing need the editor role. | `bajutsu export --collection` |
 | Evidence, Crawls | List stored crawl maps. | `bajutsu crawl` output |
 | Evidence, review mode | Triage a run that did not pass. Approve screenshots as visual baselines. Editor role. | `bajutsu triage`, `bajutsu approve` |
 | Run, Replay | Run scenarios and stream the log. Fan-out sends each scenario as its own job. | `bajutsu run` |
@@ -103,6 +104,17 @@ The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. 
 - A `groupKey` makes a retried request idempotent. The same key with a different request answers 409.
 - `notify` names a sink from `--group-notify-config` ([`group_notify/`](../../bajutsu/serve/group_notify/)). See [server operations](self-hosting/operations.md).
 
+## Evidence collections
+
+The Collections list sits above the run list in the Evidence library. Its filter box matches a slug or a title. Choosing a collection narrows the run list to its members' runs, as a run-set link does. The collection's own page opens in the middle pane, and its share and export actions sit on the right.
+
+1. Tick runs in the list and choose **Add to collection**. With a run open, the action pane adds the run, its selected scenario, or its selected step. Pick a collection or name a new one. Leave **Include reruns** on to bring in each added run's reruns.
+2. Read the page. A run and its reruns form one chain. Each row is one scenario cell. It shows the latest outcome, the run it came from, the failing step, and the earlier outcomes. A chain header counts the cells that pass in their latest run.
+3. Check the badge. `mismatch` means two members recorded different app or scenario hashes. Its panel lists each hash and the members that carry it. Grouping and export still work. The page shows the server's `consistency` field and computes nothing.
+4. Share it. **Copy link** copies the collection address. **Download .zip** returns every member's evidence. The pane also shows the matching `bajutsu export --collection` command.
+
+A member in the Trash or deleted shows as `missing`. It returns when the run is restored. Trashing a run that a collection holds names the collections in the confirmation. Every role reads collections. The editor role alone sees the controls that add, reorder, rename, or delete. The server checks the role on each call. The collection API and archive are in [Group runs into a collection](evidence.md#group-runs-into-a-collection).
+
 ## Share by URL
 
 The address bar always holds a link that reopens the same view ([`serve.share.mjs`](../../bajutsu/templates/serve.share.mjs)).
@@ -110,6 +122,7 @@ The address bar always holds a link that reopens the same view ([`serve.share.mj
 | Link | Opens |
 |---|---|
 | `?tab=evidence&run=<id>` | A run's report. Add `&scenario=<name>` and `&step=<n>` for one step, and `&compare=<id>` for a second run. |
+| `?tab=evidence&collection=<slug>` | A collection's page. A member's address may carry `&collection=<slug>`, which adds a link back to the collection. |
 | `?tab=history&group=<id>` | A run-set group. |
 | `?tab=run&section=crawl` | A view. Also `insights`, `authoring`, and `trash`. |
 | `?tab=settings&section=ai` | A Settings or Admin section. |
@@ -143,6 +156,7 @@ The server stores secrets encrypted per organization ([`secrets/`](../../bajutsu
 
 ## References
 
+- [`bajutsu/templates/serve.collections.mjs`](../../bajutsu/templates/serve.collections.mjs)
 - [`bajutsu/serve/`](../../bajutsu/serve/)
 - [`bajutsu/templates/`](../../bajutsu/templates/)
 - [`scripts/serve.sh`](../../scripts/serve.sh)

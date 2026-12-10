@@ -5,6 +5,8 @@
 // only ever compared with the report's own attributes, where a bad value simply matches nothing.
 const RUN_ID=/^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const RETURN_KEY='bajutsu.returnQuery';
+// A collection slug (BE-0574) goes into a request path too, so it is checked the way the server does.
+const SLUG=/^[a-z0-9][a-z0-9-]{0,62}$/;
 
 // The link a query string names, or null when it names no run in the Evidence tab.
 function parseShareQuery(search){
@@ -15,9 +17,26 @@ function parseShareQuery(search){
   // A step is numbered within one scenario, so it names nothing on its own. `compare` names a second
   // run to align with `run` step by step (BE-0554), checked like a run id since it is fetched too.
   const compare=q.get('compare')||'';
+  // `collection` names the group a member's address links back to (BE-0574); it opens nothing itself.
+  const collection=q.get('collection')||'';
   return {run,scenario,step:scenario&&q.get('step')||null,org:q.get('org')||null,
-    compare:RUN_ID.test(compare)?compare:null};
+    compare:RUN_ID.test(compare)?compare:null,collection:SLUG.test(collection)?collection:null};
 }
+
+// The collection an address names (?tab=evidence&collection=…), or null. An address that also names a
+// run is a member's, which parseShareQuery reads, so the collection page opens only without one.
+function parseCollectionQuery(search){
+  const q=new URLSearchParams(search);
+  const slug=q.get('collection')||'';
+  if(q.get('tab')!=='evidence'||!SLUG.test(slug)||RUN_ID.test(q.get('run')||''))return null;
+  return {slug,org:q.get('org')||null};
+}
+function collectionQuery({slug,org}){
+  const q=new URLSearchParams({tab:'evidence',collection:slug});
+  if(org)q.set('org',org);
+  return '?'+q.toString();
+}
+function collectionUrl(origin,link){return origin+'/'+collectionQuery(link)}
 
 // The group a run-set link (?tab=history&group=…) names, or null. Checked like a run id, since the
 // id goes into the request path of the group read.
@@ -75,11 +94,12 @@ function viewQuery(view,{mode}={}){
   return '?'+q.toString();
 }
 
-function shareQuery({run,scenario,step,org,compare}){
+function shareQuery({run,scenario,step,org,compare,collection}){
   const q=new URLSearchParams({tab:'evidence',run});
   if(scenario)q.set('scenario',scenario);
   if(scenario&&step)q.set('step',step);
   if(compare)q.set('compare',compare);
+  if(collection)q.set('collection',collection);
   if(org)q.set('org',org);
   return '?'+q.toString();
 }
@@ -103,4 +123,4 @@ function takeReturnQuery(storage,{pathname,search}){
   return stored&&stored.startsWith('?')&&pathname==='/'&&!search?stored:null;
 }
 
-export {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, viewQuery, screenQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};
+export {parseCollectionQuery, collectionQuery, collectionUrl, parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, viewQuery, screenQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};

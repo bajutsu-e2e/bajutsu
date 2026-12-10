@@ -372,8 +372,17 @@
         <label class="bulksel"><input type="checkbox" id="ev-bulk-all" data-testid="evidence.bulk-all"> select all</label>
         <span class="bulkcount" id="ev-bulk-count"></span>
         <button type="button" class="bj-btn bj-btn-default" id="ev-compare" data-testid="evidence.compare" disabled title="Tick two runs of one scenario to compare them">Compare</button>
+        <button type="button" class="bj-btn bj-btn-default editor-only" id="ev-col-add" data-testid="evidence.add-to-collection" title="Add the ticked runs to a collection">Add to collection</button>
         <button type="button" class="bj-btn bj-btn-danger" id="ev-bulk-del" data-testid="evidence.bulk-delete" disabled>Delete selected</button>
         <button type="button" class="bj-link" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
+      </div>
+      <!-- Evidence collections (BE-0575): named groups of runs, scenarios, and steps. -->
+      <div class="evcols" id="ev-collections" data-testid="collections.section">
+        <div class="hhead"><span class="evtitle">Collections</span>
+          <span class="evhead-ctl"><button type="button" class="bj-btn bj-btn-ghost editor-only" id="ev-col-new" data-testid="collections.new">+ New</button>
+          <button class="bj-iconbtn" id="ev-col-refresh" data-testid="collections.refresh" title="refresh collections">&#8635;</button></span></div>
+        <input class="bj-input evsearch" id="ev-col-search" data-testid="collections.search" type="search" placeholder="Search collections" aria-label="Search collections">
+        <ul class="history evlist" id="ev-col-list" data-testid="collections.list"><li class="muted">Loading…</li></ul>
       </div>
       <div class="panel">
         <ul class="history evlist" id="ev-list" data-testid="evidence.history"><li class="muted">Loading…</li></ul>
@@ -382,9 +391,28 @@
     </div>
   </div>
   <div class="gutter" data-var="--ev-left" data-min="260" data-max="640"></div>
-  <div class="report evcenter" data-pane="report"><div class="evbody" id="ev-report" data-testid="evidence.report"><div class="empty">Pick a run to read its report here.</div></div></div>
+  <div class="report evcenter" data-pane="report"><div class="evbody" id="ev-report" data-testid="evidence.report"><div class="empty">Pick a run to read its report here.</div></div>
+    <div class="evbody" id="ev-collection" data-testid="collections.view" hidden></div></div>
   <aside class="card evactions" data-testid="evidence.actions" data-pane="actions"><div class="evact-body" id="ev-actions"><div class="empty muted">Pick a run, then a step in its report.</div></div></aside>
 </main>
+<!-- The Add-to-collection menu (BE-0575) sits outside the tiled main, whose layout owns its children. -->
+<div class="coladd" id="col-addmenu" data-testid="collections.add-menu" role="dialog" aria-label="Add to collection" hidden>
+  <div class="card coladd-card">
+    <div class="evact-head">Add to collection</div>
+    <div class="subhint" id="col-add-what"></div>
+    <select class="bj-input" id="col-add-select" data-testid="collections.add-select" aria-label="Collection"></select>
+    <div id="col-add-new">
+      <input class="bj-input" id="col-add-slug" data-testid="collections.add-slug" placeholder="slug (lowercase, digits, hyphens)" aria-label="New collection slug">
+      <input class="bj-input" id="col-add-title" data-testid="collections.add-title" placeholder="title" aria-label="New collection title">
+    </div>
+    <label class="bj-check" id="col-add-reruns-wrap"><input type="checkbox" id="col-add-reruns" data-testid="collections.add-reruns" checked> Include reruns</label>
+    <div class="status" id="col-add-status" data-testid="collections.add-status" role="status"></div>
+    <div class="evact-btns">
+      <button type="button" class="bj-btn bj-btn-primary" id="col-add-ok" data-testid="collections.add-ok">Add</button>
+      <button type="button" class="bj-btn bj-btn-default" id="col-add-cancel" data-testid="collections.add-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <!-- ===== Crawl: explore the app breadth-first and map its screens live ===== -->
 <main id="view-crawl" data-testid="view.crawl" data-pane="form" hidden>

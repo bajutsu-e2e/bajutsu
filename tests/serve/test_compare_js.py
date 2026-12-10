@@ -141,3 +141,25 @@ def test_a_run_id_is_read_as_utc_whatever_the_viewers_time_zone(tz: str) -> None
     got = _node(f"m.filterRuns(d.runs, {{since: '24h'}}, {_NOW}).length", tz=tz, runs=runs)
     assert got == 1
     assert _node("m.runTime('20261202-200000')", tz=tz) == _node("Date.UTC(2026, 11, 2, 20)")
+
+
+def test_the_collection_list_filters_on_slug_and_title() -> None:
+    rows = [
+        {"slug": "release-1", "title": "Release sign-off"},
+        {"slug": "bug-42", "title": "Checkout crash"},
+        {"slug": "x"},
+    ]
+    assert [c["slug"] for c in _node("m.filterCollections(d.rows, 'CHECKOUT')", rows=rows)] == [
+        "bug-42"
+    ]
+    assert [c["slug"] for c in _node("m.filterCollections(d.rows, 'release')", rows=rows)] == [
+        "release-1"
+    ]
+    assert len(_node("m.filterCollections(d.rows, '  ')", rows=rows)) == 3
+
+
+def test_the_trash_note_names_the_collections_that_hold_the_runs() -> None:
+    assert _node("m.heldNote([])") == ""
+    one = _node("m.heldNote(['rel'])")
+    assert "collection rel" in one and "missing" in one
+    assert "collections a, b" in _node("m.heldNote(['a', 'b'])")

@@ -23,7 +23,8 @@ import {initWorkersView} from './serve.workers.mjs';
 import {initAccountView} from './serve.account.mjs';
 import {initRunSet} from './serve.runset.mjs';
 import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind} from './serve.evidence.mjs';
-import {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
+import {initCollections, followCollectionLink} from './serve.collections.mjs';
+import {parseCollectionQuery, parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // reached by core's showView / loadShared / loadConfig through sectionHooks; declared here as
@@ -46,6 +47,7 @@ initWorkersView();
 initAccountView();
 initRunSet();
 initEvidence();
+initCollections();
 
 // Device UI is platform-specific: iOS controls (simulators, device pickers, erase, alert-dismiss)
 // show only for an iOS backend, web controls (the headed/show-browser toggle) only for web. The
@@ -1222,6 +1224,7 @@ const _returnQuery=takeReturnQuery(()=>sessionStorage,location);
 if(_returnQuery)history.replaceState(null,'','/'+_returnQuery);
 const _bootSearch=location.search;  // read below, after showView('evidence') has written its own address
 const _shared=parseShareQuery(location.search);
+const _collection=parseCollectionQuery(location.search);
 if(_shared)holdShareAddress(location.search);
 // Stats drilldown (BE-0241) and run-set links (BE-0465) still arrive as /?tab=history&runs=…&label=…
 // or &group=…, the address the Replay History list answered before the library absorbed it. They now
@@ -1260,6 +1263,7 @@ else if(!_shared){
 const _booted=loadConfig({skipOpenFs:true});
 // Following waits for the boot read, which says what org this session acts as.
 if(_shared)_booted.then(()=>followShareLink(_shared));
+else if(_collection)_booted.then(()=>followCollectionLink(_collection));
 loadVersion();
 loadLabels();
 // The orgs probe is no longer booted here: it needs the capability block to know whether this
