@@ -377,13 +377,14 @@
         <button type="button" class="bj-link" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
       </div>
       <!-- Evidence collections (BE-0575): named groups of runs, scenarios, and steps. -->
-      <div class="evcols" id="ev-collections" data-testid="collections.section">
-        <div class="hhead"><span class="evtitle">Collections</span>
-          <span class="evhead-ctl"><button type="button" class="bj-btn bj-btn-ghost editor-only" id="ev-col-new" data-testid="collections.new">+ New</button>
+      <!-- Folded by default so the run list keeps its place on a short screen; it opens with a collection. -->
+      <details class="evcols" id="ev-collections" data-testid="collections.section">
+        <summary class="evtitle">Collections <span class="muted" id="ev-col-count" data-testid="collections.count"></span></summary>
+        <div class="hhead"><span class="evhead-ctl"><button type="button" class="bj-btn bj-btn-ghost editor-only" id="ev-col-new" data-testid="collections.new">+ New</button>
           <button class="bj-iconbtn" id="ev-col-refresh" data-testid="collections.refresh" title="refresh collections">&#8635;</button></span></div>
         <input class="bj-input evsearch" id="ev-col-search" data-testid="collections.search" type="search" placeholder="Search collections" aria-label="Search collections">
         <ul class="history evlist" id="ev-col-list" data-testid="collections.list"><li class="muted">Loading…</li></ul>
-      </div>
+      </details>
       <div class="panel">
         <ul class="history evlist" id="ev-list" data-testid="evidence.history"><li class="muted">Loading…</li></ul>
         <ul class="history evlist" id="ev-crawls" data-testid="evidence.crawls" hidden></ul>

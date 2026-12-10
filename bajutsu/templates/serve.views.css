@@ -1670,6 +1670,7 @@ div:is([class*=head],.planhd),header:is([class*=head],.planhd),.evlib .hhead{ali
 /* Evidence collections (BE-0575): the list above the runs, the page in the middle, the Add menu. */
 .evcols{display:flex;flex-direction:column;gap:var(--sp-2);padding-bottom:var(--sp-3);border-bottom:1px solid var(--line)}
 .evcols .evlist{max-height:11rem;overflow:auto}
+.evcols>summary{cursor:pointer}
 .evcolrow{cursor:pointer}
 .evcollection{padding:.7rem;display:flex;flex-direction:column;gap:.7rem}
 .evcollection h2{margin:0;display:flex;align-items:center;gap:var(--sp-2)}

@@ -49,6 +49,7 @@ function collectionRow(c){
 }
 function renderList(){
   const ul=$('#ev-col-list');
+  $('#ev-col-count').textContent=col.loaded?`(${col.list.length})`:'';
   if(!col.loaded){ul.innerHTML='<li class="muted">Loading…</li>';return}
   const shown=filterCollections(col.list,col.q);
   ul.innerHTML=!col.list.length?'<li class="muted" data-testid="collections.empty">no collections yet</li>'
@@ -145,6 +146,7 @@ function renderPageActions(){
   pane.dataset.run='';
 }
 async function openCollection(slug,{narrow=true}={}){
+  $('#ev-collections').open=true;
   const d=await getJSON(url(slug),FETCH_ERROR);
   if(isFetchError(d)||!d||!d.chains){
     col.slug=null;col.view=null;
