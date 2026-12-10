@@ -9,6 +9,7 @@
 | 提案者 | [@handle](https://github.com/handle) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0575") |
+| 実装 PR | [#2922](https://github.com/bajutsu-e2e/bajutsu/pull/2922) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -132,7 +133,7 @@ run が失われたメンバーは **欠落** と表示します。
 
 ログ：
 
-- PR TBD — 全単位：コレクションの一覧と絞り込み、run 一覧とアクションペインからの「コレクションに追加」、チェイン・最新の結果・履歴・一貫性バッジ・不一致パネルを持つコレクションページ、リンクのコピーと zip のダウンロード、`collection` アドレスの読み込みとメンバーのアドレスの戻りリンク。
+- [#2922](https://github.com/bajutsu-e2e/bajutsu/pull/2922) — 全単位：コレクションの一覧と絞り込み、run 一覧とアクションペインからの「コレクションに追加」、チェイン・最新の結果・履歴・一貫性バッジ・不一致パネルを持つコレクションページ、リンクのコピーと zip のダウンロード、`collection` アドレスの読み込みとメンバーのアドレスの戻りリンク。
 
 ## 参考
 

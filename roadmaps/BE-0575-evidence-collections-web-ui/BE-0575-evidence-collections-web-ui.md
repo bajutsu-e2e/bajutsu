@@ -9,6 +9,7 @@
 | Author | [@handle](https://github.com/handle) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0575") |
+| Implementing PR | [#2922](https://github.com/bajutsu-e2e/bajutsu/pull/2922) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -145,7 +146,7 @@ It computes no verdict and adds no per-app setting.
 
 Log:
 
-- PR TBD — all units: the Collections list and filter, Add to collection from the run list and the action pane, the collection page with chains, latest outcomes, history, and the consistency badge and mismatch panel, Copy link and Download zip, and the `collection` address reader with the back link on a member address.
+- [#2922](https://github.com/bajutsu-e2e/bajutsu/pull/2922) — all units: the Collections list and filter, Add to collection from the run list and the action pane, the collection page with chains, latest outcomes, history, and the consistency badge and mismatch panel, Copy link and Download zip, and the `collection` address reader with the back link on a member address.
 
 ## References
 
