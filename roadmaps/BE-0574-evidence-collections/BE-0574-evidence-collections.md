@@ -9,6 +9,7 @@
 | Author | [@handle](https://github.com/handle) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
+| Implementing PR | [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -215,7 +216,7 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 
 Log:
 
-- PR TBD — all units: the collection model with local-file and database stores (migration `0033`), the `/api/collections` routes (PATCH now served by both transports), the resolved view with rerun chains and latest outcomes, the app-hash and scenario-hash consistency check, missing members and the Trash warning, the `collection` share parameter, and the zip export through the API and `bajutsu export --collection`.
+- [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) — all units: the collection model with local-file and database stores (migration `0033`), the `/api/collections` routes (PATCH now served by both transports), the resolved view with rerun chains and latest outcomes, the app-hash and scenario-hash consistency check, missing members and the Trash warning, the `collection` share parameter, and the zip export through the API and `bajutsu export --collection`.
 
 ## References
 
