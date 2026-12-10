@@ -109,7 +109,7 @@ The `-ja.md` file translates the metadata field names. `make test` checks their 
 - **Link every item you mention.** Never write a bare id outside `docs/`.
   - A `-ja.md` page links the `-ja.md` file.
   - An item may name its own id in its own files.
-  - Code blocks and `BE-XXXX` stay plain. So does inline code, unless the span is exactly an existing item's id.
+  - Code blocks and `BE-XXXX` stay plain. Inline code stays plain unless the span is an existing item's id alone.
   - `make lint-be-refs ARGS="--fix"` links the bare ids.
 
 ## Tracking issues
