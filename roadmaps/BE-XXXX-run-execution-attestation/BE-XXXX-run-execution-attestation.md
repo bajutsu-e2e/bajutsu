@@ -25,9 +25,9 @@ environment". It also lets serve detect a run cut short while it ran. It builds 
 starts after that item lands. It adds three mechanisms.
 
 - An executor-held key. The worker or CI runner that executed the run signs the manifest with a key
-  the org registered for that environment alone.
+  the org registered only for that environment.
 - A CI OIDC attestation. Serve binds the run to the verified job that uploaded it, and grants the
-  top level to workflows the org registered alone.
+  `bound` level only to workflows the org registered.
 - A step hash chain. Each step record carries a hash that covers the record before it. The runner
   reports each hash to serve while the run executes, so serve holds a head the signer cannot rewrite
   afterward.
@@ -52,10 +52,12 @@ for the manifest and the files". Three gaps remain between that statement and "t
   shorter run. Nothing outside the signer's hands records how long the run was.
 
 The outcome a reader can check is the run list and the run detail page. A run uploaded from a CI job
-shows a new trust mark, "attested", with the repository, workflow, commit, and job id that serve
-verified. A run whose final manifest disagrees with the step hashes the runner reported while it ran shows a
-refusal at import, with the index of the first step that does not match. A run signed by an org key but never attested keeps the `verified` mark and
-shows no attestation, so a reader sees which of the two guarantees a run carries.
+shows a new trust mark, "bound", with the repository, workflow, commit, and job id that serve
+verified. A run that carries an executor key signature shows "attested". A run signed by an org key
+alone keeps the `verified` mark and shows no attestation. A reader sees which guarantee a run carries.
+
+Serve also refuses the import of a run whose final manifest disagrees with the step hashes the runner
+reported while it ran. The refusal names the index of the first step that does not match.
 
 The change touches no verdict. Attestation and the chain are metadata about a finished run. They
 never enter the scenario hash, a step, or an assertion, so determinism and the rule that AI never
@@ -63,13 +65,15 @@ judges stay as they are.
 
 ## Detailed design
 
-The design adds one trust level and three producers of evidence for it. A reader gets the strongest
-level the run can prove.
+The design adds two trust levels and three producers of evidence for them. The two levels anchor
+different things, so the table orders them by what each proves. A reader gets the strongest level the
+run can prove.
 
 | Trust | Meaning |
 |---|---|
-| `attested` | A registered executor key or a registered CI workflow vouches for the manifest |
+| `attested` | A registered executor key signed the manifest and the content digest |
 | `verified` | An API key of the org signed the manifest and files ([BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md)) |
+| `bound` | A registered CI workflow uploaded the run over a session serve verified. No signature covers the content |
 | `authenticated` | Serve dispatched the run and recorded the caller it authenticated |
 | `declared` | The run states its own executor, unsigned |
 | `unknown` | A run recorded before executor provenance |
@@ -85,8 +89,9 @@ never appears in an API key. Revoking an executor stops serve accepting its sign
 
 `bajutsu run` on such a machine signs the finished manifest and the content digest with the executor
 key. The digest is the one [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) defines. The signed manifest leaves out the `executor`,
-`originalExecutor`, and `uploader` blocks, which serve and the export step rewrite after the run.
-The signature lives in its own `provenance.attestation` block, apart from the [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) signature.
+`originalExecutor`, and `uploader` blocks, which serve and the export step rewrite after the run,
+and the `signature` field the signing step adds last. The block's other fields, the executor id, the
+org id, and the deployment, stay signed. The signature lives in its own `provenance.attestation` block, apart from the [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) signature.
 The block names the executor id, the org id, and the deployment. Serve checks it against the
 registered public key on import. A signature from an unregistered, revoked, or other-org executor is
 refused.
@@ -99,10 +104,10 @@ reference, commit, and check run id ([BE-0460](../BE-0460-ci-job-audit-provenanc
 the run's `ciJob` claim, wherever the claim sits after export, and the commit with the source commit
 [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) records. A mismatch refuses the import.
 
-An org admin registers the workflows that may reach `attested`: a repository, a workflow reference,
+An org admin registers the workflows that may reach `bound`: a repository, a workflow reference,
 and a ref or environment. A job outside the list keeps the lower level, because a token proves who
 uploaded and nothing about the content. A collaborator who pushes a new workflow cannot reach
-`attested` by that alone. Serve stores the verified claims next to the run as the attestation, so a
+`bound` by that alone. Serve stores the verified claims next to the run as the attestation, so a
 reader sees them without trusting the manifest.
 
 ### Unit 3 — The step hash chain
@@ -128,9 +133,9 @@ clock, and cannot change a step's result.
 
 ### Unit 4 — Show and verify
 
-The run list and detail page show `attested` with its source: the executor's name, or the verified
-repository, workflow, commit, and job. A run whose chain serve compared with reported hashes says
-so. The list filters by trust level. An offline command,
+The run list and detail page show `attested` or `bound` with its source: the executor's name, or the verified
+repository, workflow, commit, and job. The page also says whether serve compared the run's chain
+with the hashes it received. The list filters by trust level. An offline command,
 `bajutsu verify <run-dir>`, checks the signature, the chain, and the digest without serve, using a
 public key or a pinned issuer the caller supplies.
 
@@ -179,7 +184,7 @@ attestation never stores the identity token.
 - [ ] Unit 1 — Executor-held keys: register, sign on run, verify on import
 - [ ] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
-- [ ] Unit 4 — Show the `attested` level, filter by it, and add `bajutsu verify`
+- [ ] Unit 4 — Show the `attested` and `bound` levels, filter by it, and add `bajutsu verify`
 - [ ] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 
 ## References
