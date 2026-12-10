@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
+| Implementing PR | [#2924](https://github.com/bajutsu-e2e/bajutsu/pull/2924) |
 | Topic | Hosting the web UI |
 | Related | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md) |
 <!-- /BE-METADATA -->
@@ -170,6 +171,15 @@ display name or a key name, never an email address.
 - [x] Unit 4 — Signing keys
 - [x] Unit 5 — Sign on export and verify on import
 - [x] Unit 6 — Show it and filter by it
+
+Log:
+
+- [#2924](https://github.com/bajutsu-e2e/bajutsu/pull/2924): the six units landed in one change. The signing seed is a second token
+  (`bajutsusign1_<id>_<seed>`, returned as `signingKey`) rather than part of the bearer string, so the
+  bearer parses as before. The digest covers only the files an import keeps, and the canonical form
+  also leaves out `provenance.source` and the original executor's `trust`, so a stored signed run
+  exports and imports again. An API key cannot call `/api/run`, so an `apiKey` executor reaches a run
+  only through a signed import. The detail pane reads the list row, and `report.html` is unchanged.
 
 ## References
 

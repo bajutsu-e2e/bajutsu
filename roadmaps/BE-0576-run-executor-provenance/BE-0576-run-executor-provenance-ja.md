@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
+| 実装 PR | [#2924](https://github.com/bajutsu-e2e/bajutsu/pull/2924) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys-ja.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md) |
 <!-- /BE-METADATA -->
@@ -100,6 +101,10 @@ run ディレクトリへの署名ステップは、まず実行時の身元を 
 - [x] ユニット 4 — 署名用のキー
 - [x] ユニット 5 — エクスポート時に署名し、取り込み時に検証する
 - [x] ユニット 6 — 表示と絞り込み
+
+ログ：
+
+- [#2924](https://github.com/bajutsu-e2e/bajutsu/pull/2924)：6 つのユニットを 1 つの変更で実装しました。署名用のシードはベアラー文字列の一部にせず、別のトークン（`bajutsusign1_<id>_<seed>`、`signingKey` として返却）にしたため、ベアラーの解析は変わりません。ダイジェストは取り込みが残すファイルだけを対象にし、正規化では `provenance.source` と元の実行者の `trust` も除外します。これにより、保存済みの署名付き run を再エクスポートして取り込み直せます。API キーは `/api/run` を呼べないため、`apiKey` の実行者が run に付くのは署名付きの取り込みだけです。詳細ペインは一覧の行を読み、`report.html` は変えていません。
 
 ## 参考
 
