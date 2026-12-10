@@ -37,7 +37,8 @@ class LinkError(Exception):
 class Link(Protocol):
     """One text line out, the reply text back."""
 
-    def command(self, line: str, until: str = "", timeout: float = 5.0) -> str: ...
+    def command(self, line: str, until: str = "", timeout: float = 5.0) -> str:
+        """Send `line`, then return the reply once `until` matches or `timeout` passes."""
 
 
 class SerialLink:
