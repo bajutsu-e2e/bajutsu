@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0573](BE-0573-adb-unsettled-region-report-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0573") |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md) |
@@ -140,10 +140,32 @@ Bajutsu のプロセスである常駐サーバーが、動いたノードの矩
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 常駐サーバーから動いた矩形を送る。
-- [ ] ホストでヘッダーを解析する。
-- [ ] 狭い条件に新しい規則を適用する。
-- [ ] 同じ画面で計測し直し、数値を記録する。
+- [x] 常駐サーバーから動いた矩形を送る。
+- [x] ホストでヘッダーを解析する。
+- [x] 狭い条件に新しい規則を適用する。
+- [x] 同じ画面で計測し直し、数値を記録する。
+
+ログ：
+
+- 2026-12-11 — PR_LINK が 4 つの単位をすべて実装しました。
+  常駐サーバーは、静止していない判定（`false`）に `X-Bajutsu-Unsettled-Frames` を添えます。
+  このヘッダーは `UnsettledFrames` が作り、JVM の単体テスト
+  （`make -C BajutsuAndroidUIAutomatorServer unit-test`）で確かめます。
+  `HierarchyRead` は解析した矩形を持ちます。`AdbDriver._settle()` の狭い条件は、
+  報告された矩形が対象に触れない、静止していない読み取りを受け入れます。
+  計測には `scripts/step_bench.py` を使い、Pixel 8（API 34）のエミュレーター 1 台で
+  `tap_with_motion_android.yaml` を実行しました。ウォームアップ 1 回のあと、各変種を 6 回ずつです。
+  新しいビルドのデバッグ実行では、タップのたびに
+  `settled for {'id': 'motion.target'} after 2 reads in 0.64s (target and its neighbors at rest)`
+  が出て、`the tree was still changing` の警告は出ませんでした。
+  この画面で狭い条件が働くようになりました。
+  ただし、タップのステップは速くなりませんでした。タップ 2〜4 の所要時間の中央値の比
+  （後 / 前）は 0.98〜1.11 で、どの信頼区間も 1 をまたぎます。
+  最後の 2 回のタップの中央値は、どちらの変種も 5〜10 秒でした。
+  原因はこの項目の範囲の外にあります。デバイスは木をなお静止していないと報告するため、
+  `query()` が最大 4 回読み直します。タップ応答の木も「静止していない」として捨てられ、
+  読み直されます。これらの経路は、この項目では今の規則のままです。
+  追う場合は、後続の項目で扱えます。
 
 ## 参考
 

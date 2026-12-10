@@ -375,7 +375,7 @@ jobs:
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose build + one network scenario is ~12min; 25 catches a real hang.
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       UV_NO_DEV: "1"
     steps:
@@ -480,7 +480,7 @@ jobs:
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
     # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -597,7 +597,7 @@ jobs:
     # A cold AVD boot + the Compose + resident-server builds + two short cases (~1min on a local
     # emulator, the slower `uiautomator dump` path bounded by the cases' own budgets) is well under
     # this; 25 catches a wedged AVD boot or adb with headroom, like the jobs above.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 

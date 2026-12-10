@@ -225,7 +225,7 @@ def test_an_unsettled_read_moving_only_away_from_the_target_ends_the_wait_after_
         pytest.param(((50.0, 150.0, 10.0, 10.0),), id="inside-the-target"),
         pytest.param(((0.0, 0.0, 1080.0, 2400.0),), id="an-ancestor-covering-it"),
         pytest.param(
-            _TICKER_REGION + ((199.0, 199.0, 5.0, 5.0),), id="one-of-several-at-its-corner"
+            (*_TICKER_REGION, (199.0, 199.0, 5.0, 5.0)), id="one-of-several-at-its-corner"
         ),
     ],
 )
@@ -257,7 +257,7 @@ def test_a_settled_read_then_an_unsettled_one_away_from_the_target_ends_the_wait
         channel.settled = channel.count == 0  # read 1 settled, read 2 onward unsettled
         return real_fetch(since)
 
-    channel.fetch = fetch  # type: ignore[method-assign]
+    channel.fetch = fetch  # type: ignore[method-assign,assignment]
     driver = _driver(channel)
     driver._settle(SEL)
     assert channel.count == 2
