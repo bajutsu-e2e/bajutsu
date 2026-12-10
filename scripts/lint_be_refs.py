@@ -119,9 +119,7 @@ def scan_text(
     blocked += [m.span() for m in _REF_DEF_RE.finditer(text)]
     labels = {m.group("label").lower() for m in _REF_DEF_RE.finditer(text)}
     # `[label]` is a link when the page defines `[label]: target`, so its id is already linked.
-    blocked += [
-        m.span() for m in _SHORTCUT_RE.finditer(text) if m.group("label").lower() in labels
-    ]
+    blocked += [m.span() for m in _SHORTCUT_RE.finditer(text) if m.group("label").lower() in labels]
     own = own_id(path)
     edits: list[tuple[int, int, str]] = []
     for match in _TOKEN_RE.finditer(text):
