@@ -1225,7 +1225,7 @@ if(_returnQuery)history.replaceState(null,'','/'+_returnQuery);
 const _bootSearch=location.search;  // read below, after showView('evidence') has written its own address
 const _shared=parseShareQuery(location.search);
 const _collection=parseCollectionQuery(location.search);
-if(_shared)holdShareAddress(location.search);
+if(_shared||_collection)holdShareAddress(location.search);
 // Stats drilldown (BE-0241) and run-set links (BE-0465) still arrive as /?tab=history&runs=…&label=…
 // or &group=…, the address the Replay History list answered before the library absorbed it. They now
 // narrow the library to the linked runs. getAll (not get().split(',')): each id is its own runs=

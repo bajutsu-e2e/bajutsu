@@ -106,7 +106,7 @@ The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. 
 
 ## Evidence collections
 
-The Collections list sits above the run list in the Evidence library. It stays folded until you open it, so the run list keeps its place, and it opens by itself when you open a collection. Its filter box matches a slug or a title. Choosing a collection narrows the run list to its members' runs, like a run-set link. The collection's own page opens in the middle pane. Its share and export actions sit on the right.
+The Collections list sits above the run list in the Evidence library. It stays folded until you open it, so the run list keeps its place. It opens by itself with a collection. Its filter box matches a slug or a title. Choosing a collection narrows the run list to its members' runs, like a run-set link. The collection's own page opens in the middle pane. Its share and export actions sit on the right.
 
 1. Tick runs in the list and choose **Add to collection**. With a run open, the action pane adds the run, its selected scenario, or its selected step. Pick a collection or name a new one. Leave **Include reruns** on to bring in each added run's reruns.
 2. Read the page. A run and its reruns form one chain. Each row is one scenario cell. It shows the latest outcome, the run it came from, the failing step, and the earlier outcomes. A chain header counts the cells that pass in their latest run.
