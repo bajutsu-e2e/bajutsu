@@ -134,6 +134,8 @@ and writes `relevant=true|false`.
   - driver and environment
   - app and scenarios
   - workflow
+- A Markdown file outside `bajutsu/` triggers no lane, even in a folder a lane claims.
+  Markdown under `bajutsu/` is package data, so the rules above still apply to it.
 - A manual dispatch has no base commit and always counts as relevant.
 - The signal tier runs every signal job on a schedule or a dispatch, or with the `e2e-signals` label.
   Without those, it runs the signal jobs whose own scenarios the PR touched.
