@@ -30,7 +30,7 @@ GitHub ホステッドランナーの macOS ジョブは、開始前にキャン
 
 ### 1. キャンセルされたジョブを分類する
 
-新しいスクリプト `scripts/ci_capacity_cancel.py` は、実行 ID と、`cancelled` を報告したゲートの `needs` ジョブ名を受け取ります。Actions API（`GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs`）で、その実行のジョブを一覧します。渡された各ジョブについては、チェック実行の注釈（`GET /repos/{owner}/{repo}/check-runs/{id}/annotations`）を読みます。
+新しいスクリプト `scripts/ci_capacity_cancel.py` は、実行 ID と、`cancelled` を報告したゲートの `needs` ジョブの表示名を受け取ります。表示名とは、`codegen` ではなく `codegen (xcuitest)` のような名前です。Jobs API が報告するのはジョブの `name:` であり、ワークフローのキーではないからです。ゲートのステップは、各 `needs` の ID をワークフローが与える `name:` に対応づけます。Actions API（`GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs`）で、その実行のジョブを一覧します。渡された各ジョブについては、チェック実行の注釈（`GET /repos/{owner}/{repo}/check-runs/{id}/annotations`）を読みます。
 
 次の2つが成り立つジョブを、容量不足によるキャンセルとみなします。
 

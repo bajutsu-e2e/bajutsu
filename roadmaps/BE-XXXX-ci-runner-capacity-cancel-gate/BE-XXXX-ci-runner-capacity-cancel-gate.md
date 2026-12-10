@@ -42,8 +42,11 @@ cause. A job cancelled for another reason keeps the plain message.
 
 ### 1. Classify each cancelled job
 
-A new script, `scripts/ci_capacity_cancel.py`, takes the run id. It also takes the names of the
-gate's `needs` jobs that reported `cancelled`. The script lists the run's jobs through the Actions
+A new script, `scripts/ci_capacity_cancel.py`, takes the run id. It also takes the display names of
+the gate's `needs` jobs that reported `cancelled`. An example is the name
+`codegen (xcuitest)`, where the key `codegen` would not match. The
+jobs API reports each job's `name:` and never its workflow key. The gate's step maps every `needs` id
+to the `name:` the workflow gives it. The script lists the run's jobs through the Actions
 API:
 
 - jobs: `GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs`
