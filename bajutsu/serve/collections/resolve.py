@@ -92,12 +92,17 @@ def _has_step(manifest: Mapping[str, Any], scenario: str, step: str) -> bool:
     phase, _, index = step.partition("-")
     key = {"setup": "before_outcomes", "main": "steps", "cleanup": "after_outcomes"}[phase]
     # A matrix run records the scenario once per engine or coordinates, so any entry may hold it.
-    return any(
-        isinstance(o, dict) and str(o.get("index")) == index
-        for entry in manifest.get("scenarios") or ()
-        if isinstance(entry, dict) and entry.get("scenario") == scenario
-        for o in (entry.get(key) if isinstance(entry.get(key), list) else ())
-    )
+    scenarios = manifest.get("scenarios")
+    for entry in scenarios if isinstance(scenarios, list) else ():
+        outcomes = entry.get(key) if isinstance(entry, dict) else None
+        if (
+            isinstance(entry, dict)
+            and entry.get("scenario") == scenario
+            and isinstance(outcomes, list)
+            and any(isinstance(o, dict) and str(o.get("index")) == index for o in outcomes)
+        ):
+            return True
+    return False
 
 
 def _chains(manifests: Mapping[str, dict[str, Any]]) -> list[list[str]]:
