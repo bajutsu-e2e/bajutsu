@@ -18,7 +18,7 @@ from sqlalchemy import Engine, text
 
 from bajutsu.common.report.archive import archive_run_dir
 from bajutsu.common.run_identity.executor import Executor
-from bajutsu.common.run_identity.run_signature import check_signature, sign_run
+from bajutsu.common.run_identity.run_signature import DIGEST_SUFFIXES, check_signature, sign_run
 from bajutsu.common.run_identity.signing import parse_signing_key
 from bajutsu.serve import api_keys
 from bajutsu.serve import operations as ops
@@ -27,6 +27,7 @@ from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.db.api_key_record import ApiKeyRecord
 from bajutsu.serve.server.models import Base
 from bajutsu.serve.state import ServeState
+from bajutsu.serve.uploads import run_bundle
 
 _REFUSED_KEY = "the run's signing key is not valid for this organization"
 
@@ -286,6 +287,11 @@ def test_signing_leaves_the_run_on_disk_as_it_ran(tmp_path: Path) -> None:
     assert (run_dir / "manifest.json").read_bytes() == before
 
 
+def test_the_import_keeps_every_file_type_a_signed_digest_covers() -> None:
+    """Widening what serve keeps must never change what an already made signature covers."""
+    assert DIGEST_SUFFIXES <= run_bundle._PASSIVE_SUFFIXES
+
+
 def test_the_signed_archive_unzips_to_the_signed_manifest(tmp_path: Path) -> None:
     key = parse_signing_key(api_keys.new_key().signing_key) or ("", "")
     path = _signed_zip(tmp_path, key)
@@ -300,7 +306,8 @@ def test_a_stored_signed_run_downloads_and_imports_again(
     """What serve rewrites on import (trust, source, uploader, dropped active files) is not signed."""
     first, repo = _hosted(serve_engine, tmp_path / "a")
     key = _issue(repo)
-    # A run with no file the import drops, which could not be imported twice whoever signed it.
+    # A hand-built tree that holds one file the import drops, so this exercises a digest that must
+    # ignore it for the stored run to verify a second time.
     run_dir = tmp_path / "laptop" / RUN_ID
     run_dir.mkdir(parents=True)
     (run_dir / "manifest.json").write_text(manifest(), encoding="utf-8")
