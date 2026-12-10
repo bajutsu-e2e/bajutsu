@@ -71,8 +71,10 @@ def test_view_carries_no_run_control(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     view = _view(index)
     assert 'class="run"' not in view
-    # No target or scenario picker: the one select is the Add-to-collection menu's collection chooser.
-    assert view.count("<select") == 1 and 'id="col-add-select"' in view
+    # No target or scenario picker in the view: the one select on the page is the
+    # Add-to-collection menu's collection chooser, which sits beside the tiled view.
+    assert "<select" not in view
+    assert index.count('id="col-add-select"') == 1
 
 
 def test_module_is_served_and_lists_runs_read_only(tmp_path: Path) -> None:
@@ -233,10 +235,12 @@ def test_the_collection_screens_are_wired_into_the_library(tmp_path: Path) -> No
         "collections.list",
         "collections.search",
         "collections.view",
-        "collections.add-menu",
         "evidence.add-to-collection",
     ):
         assert f'data-testid="{testid}"' in view
+    # The menu sits outside the tiled view, whose layout owns its children.
+    assert 'data-testid="collections.add-menu"' in index
+    assert 'data-testid="collections.add-menu"' not in view
     # The list sits above the run list, in the same left pane.
     assert view.index('id="ev-col-list"') < view.index('id="ev-list"')
     # The page-load code reads a collection address and follows it once the boot read knows the org.
