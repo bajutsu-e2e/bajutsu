@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0577") |
+| Implementing PR | [#2925](https://github.com/bajutsu-e2e/bajutsu/pull/2925) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -274,7 +275,7 @@ Running `make docs-reference` regenerates the output under `docs/reference/gener
 Log:
 
 - Proposed.
-- 2026-12-10: Shipped all nine units in one change. The change departs from the design text in four places:
+- 2026-12-10: [#2925](https://github.com/bajutsu-e2e/bajutsu/pull/2925) Shipped all nine units in one change. The change departs from the design text in four places:
   - The runner reads the tagged layer for the whole run once any selector the scenario, its `interrupts`, or a target's `interrupts` holds names a `tag`, instead of per step. A selector without `tag` never sees the layer, so no other match changes, and one typed walk replaces a per-position rule that a new position could miss. The mode is set explicitly each way at the start of every run, so a reused driver never carries the last run's mode.
   - A tagged snapshot is a `TaggedElements`, a `list` subclass, and `find_all` raises `TagSnapshotMissing` (a `RuntimeError`, outside `SelectorError` and `ValueError`) for a `tag` selector against any other list. The check sits in `find_all`, which every evaluator reaches, and not in a per-evaluator record.
   - The web driver reads the page records and the tagged records in one page call, and iframes the same way, so both layers describe one instant. A `tag` selector in a tap resolves against the tagged layer whatever the driver's mode.

@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0577") |
+| 実装 PR | [#2925](https://github.com/bajutsu-e2e/bajutsu/pull/2925) |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -147,7 +148,7 @@ WebView のコンテキスト（[BE-0037](../BE-0037-webview-hybrid-support/BE-0
 ログ：
 
 - 提案。
-- 2026-12-10：9 つの単位をすべて 1 回の変更で出荷しました。設計の文面から 4 点を変えています。
+- 2026-12-10：[#2925](https://github.com/bajutsu-e2e/bajutsu/pull/2925) 9 つの単位をすべて 1 回の変更で出荷しました。設計の文面から 4 点を変えています。
   - タグ付きの層は、ステップごとではなく、シナリオ、そのシナリオの `interrupts`、対象の `interrupts` のどこかに `tag` を持つセレクタがあれば、その実行の間ずっと読みます。`tag` のないセレクタはこの層を見ないので、ほかの一致は変わりません。位置ごとの規則では新しい位置が漏れるおそれがあるため、型付きの走査 1 回で決めます。モードは実行の開始時に毎回明示的に設定するので、使い回したドライバが前の実行のモードを持ち越すことはありません。
   - タグ付きスナップショットは `list` のサブクラス `TaggedElements` です。`tag` のセレクタがそれ以外のリストに当たると、`find_all` が `TagSnapshotMissing`（`RuntimeError` で、`SelectorError` にも `ValueError` にも属しません）を投げます。検査は、評価側ごとの記録ではなく、すべての評価が通る `find_all` に置きました。
   - web ドライバは、ページクエリの記録とタグ付き層の記録を 1 回のページ呼び出しで読み、iframe も同じように読みます。2 つの層は同じ瞬間のページを表します。タップに書いた `tag` のセレクタは、ドライバのモードによらずタグ付き層で解決します。
