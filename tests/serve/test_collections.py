@@ -453,3 +453,55 @@ def test_a_step_recorded_by_any_matrix_cell_of_the_scenario_is_present(tmp_path:
     view = resolve(_doc({"run": "r1", "scenario": "a", "step": "main-4"}), _reader(tmp_path))
 
     assert view["members"][0]["missing"] is False
+
+
+def _patch_raw(port: int, path: str, data: bytes) -> tuple[int, Any]:
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=data,
+        method="PATCH",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_the_stdlib_server_rejects_a_bad_patch_body_and_survives_a_failing_operation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.serve import operations as ops
+
+    state = srv.ServeState(
+        scenarios_dir=tmp_path / "s",
+        config=tmp_path / "c.yaml",
+        runs_dir=tmp_path / "r",
+        cwd=tmp_path,
+    )
+    server, port = _serve(state)
+    try:
+        assert _patch_raw(port, "/api/collections/rel", b"{not json")[0] == 400
+
+        def boom(*_a: object, **_k: object) -> object:
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(ops, "update_collection", boom)
+        assert _patch_raw(port, "/api/collections/rel", b"{}")[0] == 500
+    finally:
+        server.shutdown()
+
+
+def test_a_bulk_delete_without_a_collection_store_still_deletes(tmp_path: Path) -> None:
+    from bajutsu.serve.operations import bulk_delete_runs
+
+    runs = tmp_path / "runs"
+    _write_run(runs, "r1", {"a": True})
+    state = srv.ServeState(
+        scenarios_dir=tmp_path / "s", config=tmp_path / "c.yaml", runs_dir=runs, cwd=tmp_path
+    )
+
+    payload, status = bulk_delete_runs(state, {"ids": ["r1"]})
+
+    assert (status, payload["collections"]) == (200, [])
