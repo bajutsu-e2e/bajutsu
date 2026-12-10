@@ -1659,7 +1659,8 @@ class PlaywrightDriver:
         pre = _full_page.read_state(page)
         frames_pre = _full_page.read_frames(page)
         skipped: list[None] = []
-        scoped = self._scoped_query(on_skip=lambda: skipped.append(None))
+        tagged = self._tagged_reads
+        scoped = self._scoped_query(on_skip=lambda: skipped.append(None), tagged=tagged)
         if skipped:
             raise _full_page.Refused("an iframe detached or navigated while the tree was read")
         before = _full_page.read_state(page)
@@ -1700,6 +1701,7 @@ class PlaywrightDriver:
             device_pixel_ratio=dpr,
             document_overflow=max(0.0, float(before["sh"] - before["ch"])),
             scrollers=_full_page.hidden_scrollers(before, frames_before, sx, sy, dpr),
+            tagged=tagged,
         )
 
     def network_collector(self, mocks: list[Mock] | None = None) -> WebNetworkCollector:

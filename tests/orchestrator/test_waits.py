@@ -953,3 +953,33 @@ def test_run_scenario_streams_what_the_wait_awaits() -> None:
 
 
 # --- if / forEach control flow ---
+
+
+def _moving_tagged_layer(driver: FakeDriver) -> FakeClock:
+    """Tagged reads on, with a `tagOnly` record that moves on every poll while the page holds still."""
+    driver.set_tagged_reads(True)
+
+    def on_sleep(t: float) -> None:
+        marked = el(None, None, frame=(t, 0.0, 10.0, 10.0))
+        marked["tag"], marked["tagOnly"] = "div", True
+        driver.tagged_layer = [marked]
+
+    on_sleep(0.0)
+    return FakeClock(on_sleep)
+
+
+def test_wait_screen_changed_ignores_a_moving_tagged_layer() -> None:
+    driver = FakeDriver([el("a", "A", ["button"])])
+    clock = _moving_tagged_layer(driver)
+    w = Wait.model_validate({"until": "screenChanged", "timeout": 0.2})
+    ok, reason, _tree = _wait(driver, w, clock)
+    assert not ok and "timeout: screenChanged" in reason
+
+
+def test_wait_settled_settles_under_a_moving_tagged_layer() -> None:
+    driver = FakeDriver([el("a", "A", ["button"])])
+    clock = _moving_tagged_layer(driver)
+    w = Wait.model_validate({"until": "settled", "timeout": 2.0})
+    ok, reason, _tree = _wait(driver, w, clock)
+    assert ok and reason == ""
+    assert clock.now() < 2.0

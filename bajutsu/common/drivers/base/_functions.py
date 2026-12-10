@@ -170,6 +170,15 @@ def selector_has_tag(sel: Selector) -> bool:
     return "tag" in sel or ("within" in sel and selector_has_tag(sel["within"]))
 
 
+def page_layer(elements: list[Element]) -> list[Element]:
+    """The page query's records alone, for whole-snapshot comparisons (BE-0577).
+
+    A tagged run's snapshot also carries `tagOnly` records that mirror page elements; comparing them
+    would let a change no untagged selector can see count as a screen change.
+    """
+    return [el for el in elements if not el.get("tagOnly")]
+
+
 def _id_index(elements: list[Element]) -> dict[str | None, list[Element]]:
     """Build (or return cached) identifier -> elements index for a given list.
 

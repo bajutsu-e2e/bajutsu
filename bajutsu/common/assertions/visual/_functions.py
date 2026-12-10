@@ -386,10 +386,12 @@ def _full_page_view(
             f"the page is {eh} pixels tall but the image is {ih}: the capture was truncated at the "
             "browser's size limit"
         )
-    elements = [
+    elements: list[base.Element] = [
         cast(base.Element, {**ie.element, "frame": ie.frame, "unmappable": ie.unmappable})
         for ie in cap.elements
     ]
+    if cap.tagged:
+        elements = base.TaggedElements(elements)
     for r in a.exclude or []:
         if isinstance(r, SelectorRegion) and "css" in r.selector.as_selector():
             return fail(

@@ -50,7 +50,7 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 - A selector without `tag` reads the page query's shorter list. A `tag` elsewhere changes none of its matches.
 - Each selector in a `within` chain reads its own list.
 - Two matches still fail the step. Add `index` or another field to pick one.
-- Visible means not `display: none`, not `visibility: hidden`, and a non-empty box ([`TAGGED_QUERY_JS`](../../../bajutsu/common/drivers/dom.py)).
+- Visible means not `display: none` and not `visibility: hidden`. It also needs a box that is not zero in both width and height ([`TAGGED_QUERY_JS`](../../../bajutsu/common/drivers/dom.py)).
 - A value that is not an element name fails to load.
 - A platform without the capability refuses a `tag` before any device work. That covers the scenario, `subject.startWhen`, and `hooks.interrupts`.
 

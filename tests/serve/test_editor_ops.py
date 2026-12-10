@@ -117,6 +117,32 @@ def test_resolve_pick_label_fallback(tmp_path: Path) -> None:
     assert payload["rung"] == "label"
 
 
+def test_resolve_pick_ignores_a_tagged_runs_tag_only_records(tmp_path: Path) -> None:
+    """A tagged run's elements.json mirrors page elements as `tagOnly` records (BE-0577)."""
+    state, runs = _state(tmp_path)
+    page = {
+        "identifier": None,
+        "label": "Continue",
+        "traits": ["button"],
+        "value": None,
+        "frame": [50.0, 50.0, 100.0, 44.0],
+        "nativeZ": None,
+    }
+    body = {"target": "demo", "runId": "run1", "point": [0.8, 0.7]}
+    picks = []
+    for step, elements in (
+        ("00-s/plain", [page]),
+        ("00-s/tagged", [page, {**page, "tag": "button", "tagOnly": True}]),
+    ):
+        step_dir = runs / "run1" / step
+        step_dir.mkdir(parents=True)
+        (step_dir / "elements.json").write_text(json.dumps(elements), encoding="utf-8")
+        picks.append(ops.resolve_scenario_pick(state, {**body, "stepId": step}))
+
+    assert picks[0] == picks[1]
+    assert picks[1][0]["selector"] == {"label": "Continue"}
+
+
 @pytest.mark.parametrize(
     ("body", "status", "needle"),
     [

@@ -42,7 +42,7 @@ def _tree_signature(elements: list[base.Element]) -> tuple[object, ...]:
     still animating. Value is deliberately out: a field mirroring a live counter would keep the tree
     "moving" forever on a screen that is otherwise still.
     """
-    return tuple((el["identifier"], el["label"], el["frame"]) for el in elements)
+    return tuple((el["identifier"], el["label"], el["frame"]) for el in base.page_layer(elements))
 
 
 def await_boot(env: adb.Env, timeout: float = 60.0, poll: float = 0.5) -> None:
@@ -145,6 +145,9 @@ def await_ready(
                 return ReadinessResult(True, "screenChanged", time.monotonic() - start, settled)
             try:
                 elements = driver.query()
+                # The heuristics judge the app's own screen; a tagged run's extra records would let
+                # a lone page element pass the count check.
+                page = base.page_layer(elements)
                 if match_sel is not None:
                     ready = (
                         _css_ready(driver, match_sel["css"])
@@ -154,10 +157,10 @@ def await_ready(
                 elif declared:
                     ready = any(
                         el["identifier"] is not None and namespace_of(el["identifier"]) in declared
-                        for el in elements
+                        for el in page
                     )
                 else:
-                    ready = len(elements) >= 2
+                    ready = len(page) >= 2
                 if ready:
                     # The signal fired against `elements`, so that sample is the settle's own first one —
                     # re-querying for it would compare two post-signal screens and miss a transition that

@@ -728,7 +728,7 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
     while True:
         t0 = clock.now()
         current = driver.query()
-        if current != before:
+        if base.page_layer(current) != base.page_layer(before):
             return True, "", current
         if gate is not None:
             gate.observe(current)
@@ -792,7 +792,7 @@ class _TreeCycle:
         if self._tracker is None or not any(el["identifier"] for el in tree):
             return False
         at_ms = int(self._clock.now() * 1000)
-        self._tracker.observe(tree, at_ms)
+        self._tracker.observe(base.page_layer(tree), at_ms)
         return self._tracker.holds(at_ms)
 
     def record(self, closed_by: str | None) -> None:
@@ -894,7 +894,9 @@ def _wait_settled(
         if seen.observe(current):
             seen.record("cycle")
             return True, "", current
-        if current == previous and any(el["identifier"] for el in current):
+        if base.page_layer(current) == base.page_layer(previous) and any(
+            el["identifier"] for el in current
+        ):
             stable += 1
         else:
             stable, previous = 0, current

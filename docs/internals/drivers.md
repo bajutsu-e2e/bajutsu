@@ -171,8 +171,9 @@ Inside a web block these actions raise `UnsupportedAction`:
 - `rotate`, `delete`, `select`, `copy`
 - `paste`, `press`, `screenshot`
 - `selectOption`, `chooseFiles`, `attribute`, `css`
-- `tag`
 - `setPickerValue`, `selectPhotos`, `handleSystemAlert`, `app`
+
+Preflight refuses a `tag` selector inside a web block before the run starts.
 
 ## Adding a backend
 

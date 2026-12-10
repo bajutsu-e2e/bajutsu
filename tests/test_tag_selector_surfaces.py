@@ -16,6 +16,7 @@ from bajutsu.common.capability import capability_preflight
 from bajutsu.common.config import load_config, resolve
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake.fake_driver import FakeDriver
+from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.platform_lifecycle.readiness import await_ready
 from bajutsu.common.scenario import Scenario, Step
 
@@ -127,6 +128,43 @@ def test_start_when_tag_times_out_when_no_element_has_it() -> None:
     d = FakeDriver([el("a"), el("b")])
     result = await_ready(d, timeout=0.2, poll_init=0.01, poll_max=0.02, ready_sel={"tag": "nav"})
     assert not result.ready and result.signal == "timeout"
+
+
+def test_the_count_fallback_reads_the_page_layer_alone() -> None:
+    d = FakeDriver([el("a")])  # one page element: not ready by the count check
+    marked = el(None, None)
+    marked["tag"], marked["tagOnly"] = "div", True
+    d.tagged_layer = [marked]
+    d.set_tagged_reads(True)
+    result = await_ready(d, timeout=0.2, poll_init=0.01, poll_max=0.02)
+    assert not result.ready and result.signal == "timeout"
+
+
+# --- a tag inside an extract ---
+
+_EXTRACT_TAG = {"tap": {"id": "a"}, "extract": {"title": {"sel": {"tag": "h2"}, "prop": "label"}}}
+
+
+def test_a_tag_inside_an_extract_turns_the_tagged_mode_on() -> None:
+    d = FakeDriver([el("a", "A")])
+    marked = el(None, "Title")
+    marked["tag"], marked["tagOnly"] = "h2", True
+    d.tagged_layer = [marked]
+    result = run_scenario(d, _scenario([_EXTRACT_TAG]))
+    assert result.ok, result.steps[-1].reason
+    assert d.set_tagged_reads(False) is True
+
+
+def test_preflight_rejects_a_tag_inside_an_extract_off_the_web() -> None:
+    sc = _scenario([_EXTRACT_TAG])
+    assert capability_preflight._tag_selector_locations(sc)
+    caps = {base.Capability.QUERY, base.Capability.ELEMENTS}
+    assert any("tagSelector" in r for r in capability_preflight.unsupported(sc, caps))
+
+
+def test_xcuitest_codegen_writes_a_web_only_todo_on_a_tag_inside_an_extract() -> None:
+    [line] = xc_codegen._emit_step(_step(_EXTRACT_TAG))
+    assert '// TODO: tag(name: "h2") — web-only; not generated' in line
 
 
 # --- audit ---

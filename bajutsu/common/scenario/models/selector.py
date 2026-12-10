@@ -149,4 +149,6 @@ def find_tag(node: object, *, skip: frozenset[str] = frozenset()) -> str | None:
         )
     if isinstance(node, list):
         return next((t for v in node if (t := find_tag(v, skip=skip)) is not None), None)
+    if isinstance(node, dict):
+        return next((t for v in node.values() if (t := find_tag(v, skip=skip)) is not None), None)
     return None
