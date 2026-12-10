@@ -109,6 +109,7 @@ def test_without_a_signed_in_user_there_are_no_personal_keys(tmp_path: Path) -> 
             ops.create_user_api_key(state, {"name": "n", "role": "editor"}, actor=actor)[1] == 409
         )
         assert ops.list_user_api_keys(state, actor=actor)[1] == 409
+        assert ops.revoke_user_api_key(state, "deadbeef", actor=actor)[1] == 409
 
 
 def test_a_personal_key_upload_is_that_users_run_via_the_key(
