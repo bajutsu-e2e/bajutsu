@@ -306,8 +306,12 @@ def _reset_handler_state() -> None:
     # with test order (issue #2894). Restore every knob before each test instead of trusting each to.
     for name, value in _SOURCE_HANDLER_DEFAULTS.items():
         setattr(_SourceHandler, name, value)
-    for name in set(_knobs(_ActTreeHandler)) - _ACT_TREE_HANDLER_DEFAULTS.keys():
-        delattr(_ActTreeHandler, name)  # a `last_*` the subclass wrote, shadowing the base class's
+    # A request served by a subclass records its knobs through `type(self)`, leaving a subclass
+    # attribute that shadows the base one reset above — drop it so the default applies again.
+    for subclass in _SourceHandler.__subclasses__():
+        for name in _SOURCE_HANDLER_DEFAULTS:
+            if name in vars(subclass):
+                delattr(subclass, name)
     for name, value in _ACT_TREE_HANDLER_DEFAULTS.items():
         setattr(_ActTreeHandler, name, value)
 
