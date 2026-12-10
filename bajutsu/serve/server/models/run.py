@@ -57,6 +57,9 @@ class Run(Base):
     # so the flakiness view can skip a deliberate rerun from the DB. Null for an ordinary run and
     # for every row recorded before the column existed.
     rerun_of: Mapped[str | None] = mapped_column(default=None)
+    # The API key this run was uploaded with (`/api/runs/import`). Set beside `created_by` for a
+    # personal key (that user, via a key) and alone for an organization key (nobody, via a key).
+    uploaded_via_key: Mapped[str | None] = mapped_column(default=None)
     # Soft-delete (BE-0239): a run with `deleted_at` set is trashed — hidden from `list_runs` but
     # restorable within the retention window; `deleted_by` records the user id who did it, for the
     # audit reach. Null for a live run. `deleted_by` is a plain column, not an FK to users.id like

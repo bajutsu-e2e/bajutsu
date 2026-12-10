@@ -73,6 +73,25 @@ ROUTES: tuple[Route, ...] = (
             state, actor=ctx.actor(), machine_org=ctx.machine_org()
         ),
     ),
+    # The caller's own API keys. No role gate: a key is capped by its holder's role, and the
+    # machine / API-key allowlists leave these closed, so a key cannot mint another.
+    Route(
+        "GET",
+        "/api/account/keys",
+        lambda state, ctx: ops.list_user_api_keys(state, actor=ctx.actor()),
+    ),
+    Route(
+        "POST",
+        "/api/account/keys",
+        lambda state, ctx: ops.create_user_api_key(state, ctx.body(), actor=ctx.actor()),
+    ),
+    Route(
+        "DELETE",
+        "/api/account/keys/{key_id}",
+        lambda state, ctx: ops.revoke_user_api_key(
+            state, ctx.path_param("key_id"), actor=ctx.actor()
+        ),
+    ),
     Route(
         "GET",
         "/api/config/content",

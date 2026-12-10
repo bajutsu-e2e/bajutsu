@@ -18,9 +18,10 @@ from typing import Any, Protocol
 
 from bajutsu.common.run_meta.object_store import ObjectStore, upload_tree
 from bajutsu.serve import oplog
-from bajutsu.serve.authz import _record_audit
+from bajutsu.serve.authz import _record_audit, api_key_user
 from bajutsu.serve.jobs import record_run_row
 from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.sessions import api_key_id
 from bajutsu.serve.state import ServeState
 from bajutsu.serve.uploads import BundleError
 from bajutsu.serve.uploads.run_bundle import ImportedRun, unpack_run
@@ -196,6 +197,10 @@ def _store_run(
     state: ServeState, run: ImportedRun, *, org: str, actor: str | None
 ) -> tuple[Any, int]:
     run_id = run.run_id
+    # A run uploaded with a key is recorded as such. A personal key adds the user it acts for as the
+    # run's owner; an org key adds nobody, so the run reads as the org's own upload by key.
+    via_key = api_key_id(actor)
+    owner = api_key_user(state, actor) or actor
     ok = bool(run.manifest["ok"])
     repo = state.repository
     placement = _placement(state, org)
@@ -212,8 +217,9 @@ def _store_run(
             repo,
             run_id=run_id,
             org=org,
-            actor=actor,
+            actor=owner,
             label=None,
+            uploaded_via_key=via_key,
             ok=ok,
             manifest=run.manifest,
             created_at=reserved_at,

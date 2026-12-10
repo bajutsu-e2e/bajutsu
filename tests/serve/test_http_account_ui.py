@@ -67,3 +67,19 @@ def test_signing_out_does_not_bounce_back_through_the_sign_in_provider(tmp_path:
     # A refused or offline sign-out re-enables the button instead of leaving it dead.
     assert "r.ok || r.status === 401" in module  # the only branch that keeps it disabled
     assert module.index("location.assign('/')") < module.index("btn.disabled = false")
+
+
+def test_the_personal_key_section_ships_hidden_and_the_module_drives_its_routes(
+    tmp_path: Path,
+) -> None:
+    index, module = _fetch(tmp_path, "/", "/serve.account.mjs")
+    for testid in ("account.keys", "account.key-name", "account.key-issue", "account.key-list"):
+        assert f'data-testid="{testid}"' in index
+    # Hidden until the module has read the caller: only a GitHub session on a database has keys.
+    tag = re.search(r'<div[^>]*\bid="account-keys"[^>]*>', index)
+    assert tag and "hidden" in tag.group(0)
+    assert "a.kind === 'github' && a.roleGated" in module
+    assert "'/api/account/keys'" in module
+    assert "method: 'DELETE'" in module
+    # Names come from the user and the secret from the server; both are escaped into the page.
+    assert "esc(k.name)" in module and "esc(d.key)" in module

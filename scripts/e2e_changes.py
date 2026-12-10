@@ -399,6 +399,12 @@ _LANE_PATHS: dict[str, str] = {
     ),
 }
 
+# A Markdown file outside `bajutsu/` is documentation: no lane builds, installs, or runs it, so it
+# fires nothing even where a directory prefix (`demos/`, `BajutsuKit/`, `BajutsuAndroid/`) claims
+# the folder it sits in. `bajutsu/` is the exception because the package ships Markdown as data
+# (the scenario-author skill bundle), which a run reads.
+_PROSE_PREFIX = r"(?!(?!bajutsu/).*\.md$)"
+
 # The parallel-run surface the concurrent-device `pool` job guards (BE-0298) — narrower than any
 # lane's own fragment above, because that job boots two devices where every other job boots one. It
 # holds the code that decides how a run splits across devices and where each worker's evidence lands:
@@ -426,7 +432,7 @@ _POOL_PATHS = (
     r"|demos/showcase/android/Makefile$"
 )
 
-_POOL_RE = re.compile(r"^(?:" + _POOL_PATHS + r")")
+_POOL_RE = re.compile(r"^" + _PROSE_PREFIX + r"(?:" + _POOL_PATHS + r")")
 
 # The adb read and actuation core whose behavior branches on the device's API level: the traversal
 # writer in the resident server differs below 33, at 33, and from 34 (BE-0537). The gate runs the
@@ -442,7 +448,7 @@ _ADB_CORE_PATHS = (
     r"|tests/test_driver_conformance_ondevice_android\.py$"
 )
 
-_ADB_CORE_RE = re.compile(r"^(?:" + _ADB_CORE_PATHS + r")")
+_ADB_CORE_RE = re.compile(r"^" + _PROSE_PREFIX + r"(?:" + _ADB_CORE_PATHS + r")")
 
 # Each on-device lane splits into a gate workflow and a signal workflow (BE-0561). The signal file
 # belongs to the signals tier alone: naming it in the shared lane fragment would make a signal-only
@@ -458,10 +464,12 @@ SIGNALS_TIER = "signals"
 # One path is enough to trigger; anchored at the start of each path. Compiled once per lane and tier
 # so the positive-list reads as a single source of truth.
 _LANE_RE: dict[tuple[str, str], re.Pattern[str]] = {
-    (lane, GATE_TIER): re.compile(r"^(?:" + _RUN_PATH + extra + r")")
+    (lane, GATE_TIER): re.compile(r"^" + _PROSE_PREFIX + r"(?:" + _RUN_PATH + extra + r")")
     for lane, extra in _LANE_PATHS.items()
 } | {
-    (lane, SIGNALS_TIER): re.compile(r"^(?:" + _RUN_PATH + _LANE_PATHS[lane] + extra + r")")
+    (lane, SIGNALS_TIER): re.compile(
+        r"^" + _PROSE_PREFIX + r"(?:" + _RUN_PATH + _LANE_PATHS[lane] + extra + r")"
+    )
     for lane, extra in _LANE_SIGNAL_PATHS.items()
 }
 

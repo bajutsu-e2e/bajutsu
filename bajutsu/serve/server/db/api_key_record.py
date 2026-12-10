@@ -17,6 +17,8 @@ class ApiKeyRecord:
     secret_hash: str
     expires_at: datetime
     created_by: str | None = None
+    # The user a personal key acts for; None for an organization key.
+    user_id: str | None = None
     created_at: datetime | None = None
     last_used_at: datetime | None = None
     revoked_at: datetime | None = None
