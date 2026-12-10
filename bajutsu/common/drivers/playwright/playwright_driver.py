@@ -209,6 +209,20 @@ _CSS_POLL_MAX_S = 0.5
 _VIEWPORT_IS_JS = "([w, h]) => window.innerWidth === w && window.innerHeight === h"
 
 
+def _as_tagged_inputs(elements: list[base.Element], sel: base.Selector) -> list[base.Element]:
+    """The file-input records as their own tagged mirrors when `sel` names a `tag` (BE-0577).
+
+    Every record is an `<input>`, so the same dicts serve as the page layer and the tagged one, and
+    the caller's identity lookup back to the record still holds.
+    """
+    if "tag" not in sel:
+        return elements
+    for e in elements:
+        e["tag"] = "input"
+        e["tagOnly"] = True
+    return base.TaggedElements(elements)
+
+
 class PlaywrightDriver:
     """Driver implementation for the web via Playwright."""
 
@@ -1480,6 +1494,7 @@ class PlaywrightDriver:
             raise base.SelectorError(f"invalid css selector {css!r}: {found['error']}")
         records = [r for r in found.get("inputs", []) if isinstance(r, dict)]
         elements = parse_dom(records)
+        elements = _as_tagged_inputs(elements, sel)
         if css is not None:
             if len(records) > 1:
                 raise base.AmbiguousSelector(

@@ -274,6 +274,7 @@ TAGGED_QUERY_JS = (
 )
 assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in TAGGED_QUERY_JS
 assert TAGGED_QUERY_JS.count(_FRAME_FIELD) == 1
+assert TAGGED_QUERY_JS.startswith(_QUERY_HEAD)
 # `TAGGED_QUERY_JS` reading the named attributes per record, as `ATTRIBUTE_QUERY_JS` does for the page
 # query, so an `attribute` assertion on a `tag` selector reads from the same instant.
 TAGGED_ATTRIBUTE_QUERY_JS = TAGGED_QUERY_JS.replace(

@@ -247,10 +247,13 @@ _IFRAME_CONTENT_BOX_JS = """
 # A child frame's records, plus whether it is cross-origin to the top page. Reaching into
 # `window.top.document` throws across an origin boundary, which also tells two opaque origins apart
 # (a `data:` iframe in an `about:blank` page): both report `location.origin` as the string "null".
+# The one probe every frame script shares, so the tagged variant cannot drift from the untagged ones.
+_CROSS_ORIGIN_PROBE = """  let crossOrigin = false;
+  try { void window.top.document; } catch (e) { crossOrigin = true; }"""
+
 _FRAME_QUERY_JS = f"""
 (idAttrs) => {{
-  let crossOrigin = false;
-  try {{ void window.top.document; }} catch (e) {{ crossOrigin = true; }}
+{_CROSS_ORIGIN_PROBE}
   return {{crossOrigin, records: ({QUERY_JS})(idAttrs)}};
 }}
 """
@@ -258,8 +261,7 @@ _FRAME_QUERY_JS = f"""
 # `_FRAME_QUERY_JS` reading the named attributes per record (BE-0466), for `_iframe_records`.
 _FRAME_ATTRIBUTE_QUERY_JS = f"""
 (attrs, idAttrs) => {{
-  let crossOrigin = false;
-  try {{ void window.top.document; }} catch (e) {{ crossOrigin = true; }}
+{_CROSS_ORIGIN_PROBE}
   return {{crossOrigin, records: ({ATTRIBUTE_QUERY_JS})(attrs, idAttrs)}};
 }}
 """
@@ -286,8 +288,7 @@ def _frame_script(attributes: list[str] | None, tagged: bool, id_attributes: Seq
     args = ", ".join(json.dumps(a) for a in (*(() if attributes is None else (attributes,)), *ids))
     tagged_part = f", tagged: ({tagged_fn})({args})"
     return f"""() => {{
-  let crossOrigin = false;
-  try {{ void window.top.document; }} catch (e) {{ crossOrigin = true; }}
+{_CROSS_ORIGIN_PROBE}
   return {{crossOrigin, records: ({page_fn})({args}){tagged_part}}};
 }}"""
 

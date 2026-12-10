@@ -401,3 +401,15 @@ def test_index_picks_among_identical_hidden_inputs() -> None:
     assert page.handles[1].files is not None and page.handles[0].files is None
     with pytest.raises(base.ElementNotFound, match="out of range"):
         drv.choose_files({"id": "dup", "index": 2}, _FILES)
+
+
+def test_a_tag_selector_resolves_against_the_file_inputs() -> None:
+    drv, page = _upload_driver(_input("one", index=0))
+    drv.choose_files({"tag": "INPUT", "id": "one"}, _FILES)
+    assert page.handles[0].files is not None
+
+
+def test_a_tag_that_names_no_file_input_is_a_clean_selector_failure() -> None:
+    drv, _ = _upload_driver(_input("one"))
+    with pytest.raises(base.ElementNotFound):
+        drv.choose_files({"tag": "dialog"}, _FILES)

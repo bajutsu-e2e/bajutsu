@@ -46,7 +46,7 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 
 - It combines with every other field, `index` and `within` included. A `within` selector takes its own `tag`.
 - It never stands beside `css`.
-- It reads every visible element of the page and its iframes, custom and vector elements included.
+- It reads every visible element of the page and its iframes, custom and vector elements included. It does not reach inside a shadow root.
 - A selector without `tag` reads the page query's shorter list. A `tag` elsewhere changes none of its matches.
 - Each selector in a `within` chain reads its own list.
 - Two matches still fail the step. Add `index` or another field to pick one.
