@@ -119,17 +119,15 @@ class _StubSdk:
     hang = threading.Event()
 
     def __init__(self, port: str) -> None:
-        self.calls = []
-        _StubSdk.calls = self.calls
-        self.calls.append(("open", (port,)))
+        _StubSdk.calls.append(("open", (port,)))
 
     def go_zero(self) -> None:
-        self.calls.append(("go_zero", ()))
+        _StubSdk.calls.append(("go_zero", ()))
         if _StubSdk.hang.is_set():
             threading.Event().wait(5)
 
     def set_coords(self, coords: list[float], speed: int) -> None:
-        self.calls.append(("set_coords", (coords, speed)))
+        _StubSdk.calls.append(("set_coords", (coords, speed)))
         if speed == 7:
             raise _SdkData("Speed out of range")
 
@@ -140,7 +138,7 @@ class _StubSdk:
         return _StubSdk.coords
 
     def set_jog_stop(self) -> None:
-        self.calls.append(("set_jog_stop", ()))
+        _StubSdk.calls.append(("set_jog_stop", ()))
 
 
 @pytest.fixture
@@ -153,6 +151,7 @@ def sdk_arm(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setitem(sys.modules, "pymycobot.error", errors)
     _StubSdk.moving_end, _StubSdk.coords = 1, (1.0, 2.0, 3.0, 0.0)
     _StubSdk.hang.clear()
+    _StubSdk.calls.clear()
     return arm.SdkArm("/dev/ttyUSB0", timeout=0.3, home_timeout=0.3)
 
 
