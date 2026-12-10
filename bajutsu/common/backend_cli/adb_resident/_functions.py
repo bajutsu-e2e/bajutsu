@@ -65,6 +65,10 @@ _NATIVE_Z_HEADER = "X-Bajutsu-Native-Z"
 # `true` or `false`, on `GET /source` and on a confirmed `POST /act`. An older server sends none.
 _SETTLED_HEADER = "X-Bajutsu-Settled"
 
+# Beside a `false` settle header, where that unsettled tree moved (BE-0573): `l,t,r,b` rectangles in
+# device pixels, joined by `;`. The server omits it whenever the list could be incomplete.
+_UNSETTLED_FRAMES_HEADER = "X-Bajutsu-Unsettled-Frames"
+
 # The response header `POST /act` stamps when an accessibility event postdated the injection it just
 # made (BE-0339 Unit 5), carrying that event's device-clock time. Absent when the device saw none
 # within its budget — and absent from an older server that never waited at all — so its presence, and
@@ -294,11 +298,18 @@ def fetch_source(
             mark = _parse_mark(resp.getheader(_READ_MARK_HEADER))
             measured_z = _parse_native_z(resp.getheader(_NATIVE_Z_HEADER))
             settled = _parse_settled(resp.getheader(_SETTLED_HEADER))
+            moved = _parse_unsettled_frames(resp.getheader(_UNSETTLED_FRAMES_HEADER), settled)
             # A truncated/garbled body (a mid-write device server) must degrade to the dump fallback,
             # not escape past the driver's AdbResidentError-only catch — whether it surfaces as a
             # UnicodeDecodeError (garbled bytes) or an http.client.HTTPException (IncompleteRead from
             # a short body, BadStatusLine/UnknownProtocol from a malformed status line).
-            return HierarchyRead(body.decode("utf-8"), mark, native_z=measured_z, settled=settled)
+            return HierarchyRead(
+                body.decode("utf-8"),
+                mark,
+                native_z=measured_z,
+                settled=settled,
+                unsettled_frames=moved,
+            )
     except TimeoutError as exc:
         raise AdbResidentTimeout(f"resident channel timed out on port {host_port}: {exc}") from exc
     except (OSError, UnicodeDecodeError, http.client.HTTPException) as exc:
@@ -679,13 +690,15 @@ def _act_read(resp: http.client.HTTPResponse, raw: bytes) -> HierarchyRead | Non
     if root is None:
         _warn_once("resident actuation returned an unparseable tree; reading again instead")
         return None
+    settled = _parse_settled(resp.getheader(_SETTLED_HEADER))
     return HierarchyRead(
         text,
         mark,
         root=root,
         narrowed=narrowed,
         heads_up=banner,
-        settled=_parse_settled(resp.getheader(_SETTLED_HEADER)),
+        settled=settled,
+        unsettled_frames=_parse_unsettled_frames(resp.getheader(_UNSETTLED_FRAMES_HEADER), settled),
     )
 
 
@@ -698,6 +711,28 @@ def _warn_once(message: str) -> None:
 def _parse_settled(raw: str | None) -> bool | None:
     """The settle header as a bool; None when absent or unrecognized, so an older server reads as before."""
     return {"true": True, "false": False}.get(raw) if raw is not None else None
+
+
+def _parse_unsettled_frames(
+    raw: str | None, settled: bool | None
+) -> tuple[tuple[float, float, float, float], ...] | None:
+    """Where an unsettled tree moved, as `(x, y, width, height)` frames (BE-0573).
+
+    None unless the tree is unsettled and every rectangle parses: the driver narrows its settle on this
+    list, so a header it cannot read in full must count as absent, never as a shorter list.
+    """
+    if settled is not False or not raw:
+        return None
+    frames: list[tuple[float, float, float, float]] = []
+    for part in raw.split(";"):
+        try:
+            left, top, right, bottom = (int(n) for n in part.split(","))
+        except ValueError:
+            return None
+        if right < left or bottom < top:
+            return None
+        frames.append((float(left), float(top), float(right - left), float(bottom - top)))
+    return tuple(frames)
 
 
 def _parse_mark(raw: str | None) -> float | None:

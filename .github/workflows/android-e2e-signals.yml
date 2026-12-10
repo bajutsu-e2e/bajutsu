@@ -87,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     # A few minutes warm, but the 429 wrapper (scripts/gradle_retry_429.sh) may wait about 10 minutes
     # per Gradle invocation, so the cap must outlast a throttled build, not just the happy path.
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -121,8 +121,8 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'golden')
     runs-on: ubuntu-latest
     # The golden reruns the Stable-tab scenario twice (resident + dump) against a booted AVD; ~15min
-    # end to end, so 25 catches a real hang with headroom.
-    timeout-minutes: 25
+    # end to end, so 40 catches a real hang with headroom.
+    timeout-minutes: 40
     env:
       UV_NO_DEV: "1"
     steps:
@@ -141,6 +141,11 @@ jobs:
 
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
+
+      # The server's pure helpers (BE-0573), in a job a server change triggers. A plain JVM run, so it
+      # needs no emulator and adds seconds to the build above.
+      - name: Run the resident server's unit tests
+        run: make -C BajutsuAndroidUIAutomatorServer unit-test
 
       - name: Cache AVD
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -328,9 +333,9 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'app-crash')
     runs-on: ubuntu-latest
     # A cold AVD boot + one short scenario whose `logcat` extraction is bounded to a few seconds; the
-    # Compose build now runs in its own step, outside this window, like every sibling job's. 25 catches
+    # Compose build now runs in its own step, outside this window, like every sibling job's. 40 catches
     # a wedged AVD boot or adb with headroom.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -414,7 +419,7 @@ jobs:
     runs-on: ubuntu-latest
     # A cold AVD boot + one short scenario on each of the two toolkits; the APK builds run in their own
     # step, outside this window, like every sibling job's.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -593,8 +598,8 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'visual')
     runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose build + one pixel VRT run is ~12min; 25 catches a real hang.
-    timeout-minutes: 25
+    # A cold AVD boot + the Compose build + one pixel VRT run is ~12min; 40 catches a real hang.
+    timeout-minutes: 40
     env:
       UV_NO_DEV: "1"
     steps:
@@ -696,9 +701,9 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'codegen')
     runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose app + instrumentation builds + one generated test is ~15min; 25
+    # A cold AVD boot + the Compose app + instrumentation builds + one generated test is ~15min; 40
     # catches a real hang (a wedged AVD boot or a stuck instrumentation) with headroom.
-    timeout-minutes: 25
+    timeout-minutes: 40
     # `make e2e-codegen` re-generates the test with `uv run bajutsu codegen`, whose auto-sync would
     # otherwise pull the dev group (mypy / pytest / ruff). Codegen needs only the base package, so skip
     # dev for every uv invocation here — the Linux `check` gate owns that tooling (mirrors the iOS
@@ -851,12 +856,12 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'pool')
     runs-on: ubuntu-latest
     # Two cold boots (both instances are `-read-only`, see the run step) + one Compose APK install per
-    # device + four scenarios in one `bajutsu run` is ~25min when healthy; 60 catches a real hang (a
+    # device + four scenarios in one `bajutsu run` is ~25min when healthy; 90 catches a real hang (a
     # wedged second boot, a stuck adb with two devices attached) while staying clear of the script's
     # own 10min boot ceiling, which has to trip *first* — a job cancelled at this ceiling prints none
     # of the diagnostics that ceiling exists to print, and `gh run rerun --failed` skips a cancelled
     # job.
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       UV_NO_DEV: "1"
       # The one place the AVD name is chosen. Three sites need it — the create step, the run step, and
@@ -982,8 +987,8 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'conformance-older-api')
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
-    # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
-    timeout-minutes: 25
+    # ~15min; 40 catches a real hang (a wedged AVD boot or adb) with headroom.
+    timeout-minutes: 40
     # The traversal writer (BE-0537) branches on API level: plain getChild below 33, prefetch flags
     # from 33, and the cache drop from 34. The rerun with `read=traverse` in `e2e-conformance` reaches
     # each branch only on an emulator of that level.

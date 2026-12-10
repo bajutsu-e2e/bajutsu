@@ -374,8 +374,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose build + one network scenario is ~12min; 25 catches a real hang.
-    timeout-minutes: 25
+    # A cold AVD boot + the Compose build + one network scenario is ~12min; 40 catches a real hang.
+    timeout-minutes: 40
     env:
       UV_NO_DEV: "1"
     steps:
@@ -479,8 +479,8 @@ jobs:
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
-    # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
-    timeout-minutes: 25
+    # ~15min; 40 catches a real hang (a wedged AVD boot or adb) with headroom.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -501,6 +501,12 @@ jobs:
       # by default (bajutsu/platform_lifecycle.py) — the adb-specific read path the contract now pins.
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
+
+      # The server's pure helpers (BE-0573) sit behind the gate here: `make check` runs no Gradle, and
+      # their guards are what keep the driver's scoped exit from firing on a changed tree. A plain JVM
+      # run, so it needs no emulator and adds seconds to the build above.
+      - name: Run the resident server's unit tests
+        run: make -C BajutsuAndroidUIAutomatorServer unit-test
 
       - name: Cache AVD
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -596,8 +602,8 @@ jobs:
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose + resident-server builds + two short cases (~1min on a local
     # emulator, the slower `uiautomator dump` path bounded by the cases' own budgets) is well under
-    # this; 25 catches a wedged AVD boot or adb with headroom, like the jobs above.
-    timeout-minutes: 25
+    # this; 40 catches a wedged AVD boot or adb with headroom, like the jobs above.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 

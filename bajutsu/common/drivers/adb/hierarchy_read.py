@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
 from .heads_up_banner import HeadsUpBanner
+
+if TYPE_CHECKING:
+    from bajutsu.common.drivers.base import Frame
 
 
 # A resident UI Automator server (BE-0245) returns the hierarchy over an already-open channel,
@@ -47,6 +51,12 @@ class HierarchyRead:
     `settled` is whether the device's own settle closed on two agreeing dumps (BE-0505). False means
     the server gave up on a tree that may be part old and part new. None on the dump fallback and on a
     server that sends no such header, where the driver takes the tree as it always has.
+
+    `unsettled_frames` names where an unsettled tree moved, as `(x, y, width, height)` frames in the
+    same device pixels element frames use (BE-0573): every node outside them held still across the
+    device's last two dumps. None whenever the device named no such list — a settled tree, an older
+    server, a malformed header, or a change the device could not describe completely — and the driver
+    then treats the whole tree as unsettled.
     """
 
     text: str
@@ -56,3 +66,4 @@ class HierarchyRead:
     narrowed: bool = False
     heads_up: HeadsUpBanner | None = None
     settled: bool | None = None
+    unsettled_frames: tuple[Frame, ...] | None = None

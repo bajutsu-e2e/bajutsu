@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0573](BE-0573-adb-unsettled-region-report.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0573") |
+| Implementing PR | [#2928](https://github.com/bajutsu-e2e/bajutsu/pull/2928) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) |
 <!-- /BE-METADATA -->
@@ -51,9 +52,9 @@ The refusal has a reason. A dump taken while Android republishes node bounds can
 bounds. We call that dump torn. The single `false` flag cannot say which part is torn, so the driver
 distrusts the whole tree, including a target that never moved.
 
-A later reader can check the result on the same fixture. A tap step should log
-`target and its neighbors at rest`. Its median duration should fall below that of the [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)
-build.
+The *Progress* log records the result on the same fixture. A tap step logs
+`target and its neighbors at rest`, so the narrower exit applies. Its median duration did not fall,
+because the `query()` re-reads and the discarded tap-reply tree still dominate the step.
 
 ## Detailed design
 
@@ -145,10 +146,30 @@ or a ticker also keeps producing new states, which that rule does not accept.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Send the moving rectangles from the resident server.
-- [ ] Parse the header on the driver side.
-- [ ] Apply the new rule in the scoped test.
-- [ ] Repeat the fixture measurement and record the figures.
+- [x] Send the moving rectangles from the resident server.
+- [x] Parse the header on the driver side.
+- [x] Apply the new rule in the scoped test.
+- [x] Repeat the fixture measurement and record the figures.
+
+Log:
+
+- 2026-12-11 — [#2928](https://github.com/bajutsu-e2e/bajutsu/pull/2928) landed all four units.
+  The resident server adds `X-Bajutsu-Unsettled-Frames` beside a `false` settle verdict, built by
+  `UnsettledFrames` with JVM unit tests (`make -C BajutsuAndroidUIAutomatorServer unit-test`).
+  `HierarchyRead` carries the parsed frames. The scoped test in `AdbDriver._settle()` now accepts
+  an unsettled read whose named rectangles miss the target.
+  The measurement used `scripts/step_bench.py` on one Pixel 8 (API 34) emulator, six runs per
+  variant after one warm-up, with `tap_with_motion_android.yaml`.
+  A debug run of the new build logged `settled for {'id': 'motion.target'} after 2 reads in
+  0.64s (target and its neighbors at rest)` for each tap, and no `the tree was still changing`
+  warning. The scoped exit now applies on the fixture.
+  The tap steps did not get faster, though. The after-to-before ratios of the median step
+  duration were 0.98 to 1.11 for taps 2 to 4, and every confidence interval spans 1.
+  The medians of the last two taps were 5 to 10 s in both variants.
+  The cause is outside this item's scope. The device still reports the tree as unsettled, so
+  `query()` re-reads it up to four more times, and the tap reply's tree is discarded
+  ("never settled; reading again"). Those paths keep their current rules here.
+  A follow-up item can take them on.
 
 ## References
 

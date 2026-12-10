@@ -51,17 +51,25 @@ class _Channel:
     """A resident channel whose n-th read is `make(n)`, each costing time on the driver's clock."""
 
     def __init__(
-        self, make: Callable[[int], str], clock: _Clock, *, settled: bool | None = True
+        self,
+        make: Callable[[int], str],
+        clock: _Clock,
+        *,
+        settled: bool | None = True,
+        moved: tuple[base.Frame, ...] | None = None,
     ) -> None:
         self.make = make
         self.clock = clock
         self.settled = settled
+        self.moved = moved  # where an unsettled read moved, as the device names it (BE-0573)
         self.count = 0
 
     def fetch(self, _since: float | None) -> HierarchyRead:
         self.count += 1
         self.clock.t += _READ_COST_S
-        return HierarchyRead(self.make(self.count), 1000.0, settled=self.settled)
+        return HierarchyRead(
+            self.make(self.count), 1000.0, settled=self.settled, unsettled_frames=self.moved
+        )
 
 
 @pytest.fixture
@@ -192,6 +200,101 @@ def test_a_read_the_device_reports_unsettled_takes_no_scoped_exit(clock: _Clock)
     driver._settle(SEL)
     assert not driver._scoped_exit
     assert channel.count > 2
+
+
+# The ticker's column (x 300-400), where `_ticking` moves it: away from the target at x 0-200.
+_TICKER_REGION: tuple[base.Frame, ...] = ((300.0, 0.0, 100.0, 2400.0),)
+
+
+def test_an_unsettled_read_moving_only_away_from_the_target_ends_the_wait_after_two_reads(
+    clock: _Clock, caplog: pytest.LogCaptureFixture
+) -> None:
+    # BE-0573: the device names where it moved, and none of it touches the target.
+    channel = _Channel(_ticking, clock, settled=False, moved=_TICKER_REGION)
+    driver = _driver(channel)
+    with caplog.at_level(logging.WARNING):
+        driver._settle(SEL)
+    assert channel.count == 2
+    assert driver._scoped_exit
+    assert "still changing" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "moved",
+    [
+        pytest.param(((50.0, 150.0, 10.0, 10.0),), id="inside-the-target"),
+        pytest.param(((0.0, 0.0, 1080.0, 2400.0),), id="an-ancestor-covering-it"),
+        pytest.param(
+            (*_TICKER_REGION, (199.0, 199.0, 5.0, 5.0)), id="one-of-several-at-its-corner"
+        ),
+    ],
+)
+def test_an_unsettled_read_moving_over_the_target_takes_no_scoped_exit(
+    clock: _Clock, moved: tuple[base.Frame, ...]
+) -> None:
+    channel = _Channel(_ticking, clock, settled=False, moved=moved)
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert not driver._scoped_exit
+    assert channel.count > 2
+
+
+def test_a_moved_region_only_touching_the_target_edge_does_not_overlap_it(clock: _Clock) -> None:
+    # The target spans x 0-200; a rectangle starting at x 200 shares an edge and covers none of it.
+    channel = _Channel(_ticking, clock, settled=False, moved=((200.0, 0.0, 100.0, 2400.0),))
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert driver._scoped_exit
+
+
+def test_a_settled_read_then_an_unsettled_one_away_from_the_target_ends_the_wait(
+    clock: _Clock,
+) -> None:
+    channel = _Channel(_ticking, clock, settled=True, moved=_TICKER_REGION)
+    real_fetch = channel.fetch
+
+    def fetch(since: float | None) -> HierarchyRead:
+        channel.settled = channel.count == 0  # read 1 settled, read 2 onward unsettled
+        return real_fetch(since)
+
+    channel.fetch = fetch  # type: ignore[method-assign,assignment]
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert channel.count == 2
+    assert driver._scoped_exit
+
+
+def test_unchanged_frames_on_an_unsettled_read_away_from_the_target_end_the_wait(
+    clock: _Clock,
+) -> None:
+    # A description elsewhere changing in place: every frame agrees, yet the device cannot settle.
+    channel = _Channel(lambda _n: _tree(), clock, settled=False, moved=_TICKER_REGION)
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert channel.count == 2
+    assert driver._scoped_exit
+
+
+def test_unchanged_frames_on_an_unsettled_read_without_regions_keep_waiting(
+    clock: _Clock,
+) -> None:
+    channel = _Channel(lambda _n: _tree(), clock, settled=False)
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert not driver._scoped_exit
+    assert channel.count > 2
+
+
+def test_unchanged_frames_on_settled_reads_end_through_the_whole_screen_test(
+    clock: _Clock,
+) -> None:
+    # That test records the proof of rest the scoped exit does not, so it keeps this case.
+    channel = _Channel(lambda _n: _tree(), clock)
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert channel.count == 2
+    assert not driver._scoped_exit
+    assert driver._settled_key is not None
 
 
 def test_without_a_clock_probe_there_is_no_scoped_exit(clock: _Clock) -> None:

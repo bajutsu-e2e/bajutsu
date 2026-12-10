@@ -171,6 +171,44 @@ def _scoped_agree(a: list[base.Element], b: list[base.Element], sel: base.Select
     return neighborhood(a) == neighborhood(b)
 
 
+# One settle-poll read as the scoped exit weighs it: the tree, the device's verdict on it, and where
+# the device said an unsettled one moved.
+_DeviceRead = tuple[list[base.Element], bool | None, tuple[base.Frame, ...] | None]
+
+
+def _held_still_at(read: _DeviceRead, frame: base.Frame) -> bool:
+    """Whether the device proved nothing at `frame` moved across its own two dumps for `read`.
+
+    A settled read proves it for the whole screen. An unsettled one proves it only where the device
+    named every moved rectangle and none overlaps `frame` (BE-0573): a node outside them held still,
+    and a changed node covering the target, an ancestor included, names a rectangle that overlaps it.
+    """
+    _tree, settled, moved = read
+    if settled is True:
+        return True
+    return (
+        settled is False and moved is not None and not any(_frames_overlap(r, frame) for r in moved)
+    )
+
+
+def _scoped_rest(
+    prev: _DeviceRead, cur: _DeviceRead, sel: base.Selector, *, frames_moved: bool
+) -> bool:
+    """Whether the settle may end on the target-scoped agreement (BE-0550, widened by BE-0573).
+
+    Both reads must agree per `_scoped_agree` and each must have held still at the target on the
+    device. Where every frame agreed, the exit is taken only for a read the device marked unsettled:
+    any other such pair ends through the whole-screen test, which records a proof of rest this exit
+    does not.
+    """
+    if not frames_moved and cur[1] is not False:
+        return False
+    if not _scoped_agree(prev[0], cur[0], sel):
+        return False
+    frame = base.resolve_unique(cur[0], sel)["frame"]
+    return _held_still_at(prev, frame) and _held_still_at(cur, frame)
+
+
 def _has_cell(state: PickerState, *, index: int) -> bool:
     """Whether the picker's grid currently shows cell `index`."""
     return len(state.cells) > index
@@ -617,6 +655,8 @@ class AdbDriver(CoordinateTreeDriver):
         # Whether the device's settle closed on the most recent read (BE-0505). None on the dump path
         # and on an older server, which say nothing; only an explicit False marks a tree unfit.
         self._device_settled: bool | None = None
+        # Where the device said that unsettled read moved (BE-0573), or None when it named nothing.
+        self._device_moved: tuple[base.Frame, ...] | None = None
         # Each opted-in view's own measured position from the last resident read (BE-0355). Empty on
         # the dump fallback, which carries no such reading.
         self._native_z: dict[str, float] = {}
@@ -826,6 +866,7 @@ class AdbDriver(CoordinateTreeDriver):
             return
         self._read_mark = read.mark
         self._device_settled = read.settled
+        self._device_moved = read.unsettled_frames
         self._native_z = read.native_z
         self._raw_reply = read.text
         self._parsed_root = read.root if read.narrowed else None
@@ -919,6 +960,7 @@ class AdbDriver(CoordinateTreeDriver):
                 read = self._fetch_hierarchy(since)
                 self._read_mark = read.mark
                 self._device_settled = read.settled
+                self._device_moved = read.unsettled_frames
                 self._native_z = read.native_z
                 logger.debug(
                     "resident read in %.2fs: mark %s, blocked on %s",
@@ -984,6 +1026,7 @@ class AdbDriver(CoordinateTreeDriver):
         # and no measured position either, so every element reports the honest absence.
         self._read_mark = None
         self._device_settled = None
+        self._device_moved = None
         self._native_z = {}
         self._heads_up = None
         self._note_banner_guard_off()
@@ -1270,9 +1313,10 @@ class AdbDriver(CoordinateTreeDriver):
 
         With `sel` (BE-0550), a gesture the device-side channel will re-resolve may also end the wait
         on `_scoped_agree`: two reads that agree on the target and what overlaps it, whatever moves
-        elsewhere. Only where the device re-reads the target's bounds itself, both reads were settled
-        on the device, and the clock probe can still supply the barrier's mark. Such an exit proves no
-        whole-screen rest, so it clears `_settled_key` instead of setting it.
+        elsewhere. Only where the device re-reads the target's bounds itself, each read held still at
+        the target on the device (settled, or unsettled only away from it — BE-0573, `_scoped_rest`),
+        and the clock probe can still supply the barrier's mark. Such an exit proves no whole-screen
+        rest, so it clears `_settled_key` instead of setting it.
         """
         self._await_catchup()
         self._scoped_exit = False
@@ -1298,19 +1342,17 @@ class AdbDriver(CoordinateTreeDriver):
         deadline = time.monotonic() + self._SETTLE_DEADLINE_S
         reads = 1
         agreed = False  # whether the last two reads' frames agreed, whatever the device said
-        prev_tree, prev_settled = tree, self._device_settled
+        prev: _DeviceRead = (tree, self._device_settled, self._device_moved)
         while time.monotonic() < deadline or reads - 1 < self._MIN_DEVICE_WAITS:
             time.sleep(self._SETTLE_POLL_S)
             tree = self._read_once()
             reads += 1
             new_key = self._last_stable_key
+            cur: _DeviceRead = (tree, self._device_settled, self._device_moved)
             if (
                 scoped
                 and sel is not None
-                and prev_settled is True
-                and self._device_settled is True
-                and new_key != key
-                and _scoped_agree(prev_tree, tree, sel)
+                and _scoped_rest(prev, cur, sel, frames_moved=new_key != key)
             ):
                 self._settled_key = None
                 self._scoped_exit = True
@@ -1321,7 +1363,7 @@ class AdbDriver(CoordinateTreeDriver):
                     time.monotonic() - t0,
                 )
                 return tree
-            prev_tree, prev_settled = tree, self._device_settled
+            prev = cur
             # A tree the device could not settle proves nothing, even when its frames agree.
             agreed = new_key == key
             if agreed and self._device_settled is not False:
