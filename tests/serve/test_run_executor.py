@@ -77,6 +77,24 @@ def test_serve_overwrites_the_runs_own_claim_with_the_authenticated_caller(
     assert rec.original_executor is None
 
 
+def test_a_forged_ran_as_and_uploaded_by_are_not_kept_beside_the_resolved_executor(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    repo = _repo(serve_engine)
+    state = _state(tmp_path, repo, "r3")
+    run_dir = _write_manifest(
+        state.base_cwd / state.runs_dir,
+        "r3",
+        {"executor": _LOCAL, "originalExecutor": _LOCAL, "uploader": _LOCAL},
+    )
+    srv.run_job(state, state.register(srv.Job(cmd=["x"], actor="alice", executor=_ALICE)))
+
+    prov = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))["provenance"]
+    assert prov["executor"] == _ALICE
+    assert "originalExecutor" not in prov
+    assert "uploader" not in prov
+
+
 def test_a_run_with_no_authenticated_caller_keeps_the_manifests_claim(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:

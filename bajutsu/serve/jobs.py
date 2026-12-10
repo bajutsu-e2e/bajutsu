@@ -639,8 +639,11 @@ def _record_provenance(state: ServeState, job: Job) -> None:
             ]
         if job.executor is not None:
             # Over the run's own claim, never beside it: the subprocess stamps itself `local`, and
-            # only serve knows who it authenticated (BE-0576).
+            # only serve knows who it authenticated (BE-0576). The other two blocks are serve's own
+            # records, so a claim to them is dropped rather than stored next to that executor.
             merged[EXECUTOR_KEY] = dict(job.executor)
+            merged.pop(ORIGINAL_EXECUTOR_KEY, None)
+            merged.pop(UPLOADER_KEY, None)
         data["provenance"] = merged
         RunArtifactWriter(run_dir, Redactor(None)).write_json("manifest.json", data)
     except (OSError, ValueError):
@@ -779,7 +782,9 @@ def record_run_row(
         # history list reads the summary, so a disagreement would hide a run from the very label
         # filter its column says it belongs to (BE-0404 unit 4).
         summary=_summary_with_executor(
-            _run_summary(run_id, manifest, ok=ok, label=label, target=target),
+            _run_summary(
+                run_id, manifest, ok=ok, label=label, target=target, vetted=manifest_vetted
+            ),
             executor_block,
             original_block,
             keep_uploader=manifest_vetted,
@@ -977,6 +982,7 @@ def _run_summary(
     ok: bool,
     label: str | None = None,
     target: str | None = None,
+    vetted: bool = False,
 ) -> dict[str, Any]:
     """The run's history-list summary, from just this run's parsed `manifest.json` (not a full
     `list_runs()` scan, which re-reads every run's manifest from object storage). `write_report`
@@ -996,7 +1002,7 @@ def _run_summary(
         "id": run_id,
         "ok": bool(manifest.get("ok")),
         "report": True,
-        **history_summary(manifest),
+        **history_summary(manifest, vetted=vetted),
         # The failing step, evidence kinds, and thumbnail the evidence library row shows (BE-0554).
         **library_summary(manifest),
         # Mirrored so the DB-backed history list and the local artifact-store one carry the same

@@ -6,7 +6,7 @@ import hashlib
 import json
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
@@ -451,8 +451,10 @@ def stamped_app_versions(manifest: Mapping[str, object]) -> dict[str, str]:
     return out
 
 
-def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
+def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> dict[str, object]:
     """The names and counts a run-history row shows, read from a stored manifest.
+
+    *vetted* says serve checked the manifest's executor blocks (`executor_summary`).
 
     `scenarios` holds the names the run executed, which the serve UI also scopes its pickers by, so
     they stay bare. One scenario's runs formed by `runsOn` conditions (BE-0452) name it once, while
@@ -478,24 +480,29 @@ def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
         summary["notFound"] = len(missing)
     if versions := stamped_app_versions(manifest):
         summary["appVersions"] = versions
-    summary.update(executor_summary(manifest))
+    summary.update(executor_summary(manifest, vetted=vetted))
     return summary
 
 
-def executor_summary(manifest: Mapping[str, object]) -> dict[str, object]:
+def executor_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> dict[str, object]:
     """The executor blocks a history row shows (BE-0576), each only when well formed.
 
     A run recorded before the stamp has none, which a reader treats as an unknown executor.
-    `uploader` is set only on an import, by the server that authenticated the uploader.
+    `uploader` is set only on an import, by the server that authenticated the uploader. A manifest
+    no import vetted is only a claim, so its blocks read as `declared` and carry no signature or
+    uploader, as the stored row does.
     """
     prov = manifest.get("provenance")
     if not isinstance(prov, Mapping):
         return {}
     shown: dict[str, object] = {}
     for key in (EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY, UPLOADER_KEY):
+        if key == UPLOADER_KEY and not vetted:
+            continue
         block = Executor.parse(prov.get(key))
-        if block is not None:
-            shown[key] = block.to_dict()
+        if block is None:
+            continue
+        shown[key] = (block if vetted else replace(block.unsigned(), trust="declared")).to_dict()
     return shown
 
 

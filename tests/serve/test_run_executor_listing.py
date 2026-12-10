@@ -103,7 +103,34 @@ def test_the_local_listing_filters_by_the_manifest_stamp(tmp_path: Path) -> None
     body, _ = runs_payload(state, executor="k1")
 
     assert [r["id"] for r in body] == ["20260101-1"]
-    assert body[0]["executor"] == _KEY
+    # No server checked this manifest, so the trust it claims reads as declared.
+    assert body[0]["executor"] == {**_KEY, "trust": "declared"}
+
+
+def test_a_local_listing_shows_no_uploader_and_no_signature_a_manifest_claims(
+    tmp_path: Path,
+) -> None:
+    scn_dir, cfg, runs = project(tmp_path)
+    run_dir = runs / "20260101-1"
+    run_dir.mkdir(parents=True)
+    signed = {**_KEY, "keyId": "k1", "contentDigest": "a" * 64, "signature": "b" * 128}
+    (run_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "ok": True,
+                "scenarios": [],
+                "provenance": {"executor": signed, "uploader": _PERSON},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (run_dir / "report.html").write_text("<html></html>", encoding="utf-8")
+    state = srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
+
+    body, _ = runs_payload(state)
+
+    assert "uploader" not in body[0]
+    assert body[0]["executor"] == {**_KEY, "trust": "declared"}
 
 
 def test_the_http_list_takes_an_executor_query(tmp_path: Path) -> None:
@@ -137,7 +164,8 @@ def test_a_summary_shows_only_well_formed_blocks() -> None:
             "uploader": _PERSON,
         },
     }
-    assert executor_summary(manifest) == {"executor": _KEY, "uploader": _PERSON}
+    assert executor_summary(manifest, vetted=True) == {"executor": _KEY, "uploader": _PERSON}
+    assert executor_summary(manifest) == {"executor": {**_KEY, "trust": "declared"}}
     assert executor_summary({"scenarios": []}) == {}
     assert "executor" not in history_summary({"scenarios": [], "provenance": {}})
 

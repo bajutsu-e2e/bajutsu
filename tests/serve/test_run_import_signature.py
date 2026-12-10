@@ -170,6 +170,19 @@ def test_a_run_without_an_executor_stays_unknown(
     assert row.executor is None
 
 
+def test_signing_a_run_with_no_executor_invents_no_ran_as_identity(tmp_path: Path) -> None:
+    run_dir = real_run(tmp_path / "laptop")
+    path = run_dir / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest.get("provenance", {}).pop("executor", None)
+    path.write_text(json.dumps(manifest))
+    key = parse_signing_key(api_keys.new_key().signing_key) or ("", "")
+
+    signed = sign_run(run_dir, key_id=key[0], seed=key[1])
+
+    assert "originalExecutor" not in signed["provenance"]
+
+
 @pytest.mark.parametrize(
     ("what", "edit"),
     [

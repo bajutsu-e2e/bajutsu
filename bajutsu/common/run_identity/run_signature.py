@@ -23,7 +23,6 @@ from bajutsu.common.run_identity.executor import (
     ORIGINAL_EXECUTOR_KEY,
     UPLOADER_KEY,
     Executor,
-    unknown_executor,
 )
 from bajutsu.common.run_identity.signing import sign, verify
 from bajutsu.common.run_meta.files import RunArtifactReader
@@ -101,8 +100,8 @@ def sign_run(run_dir: Path, *, key_id: str, seed: str) -> dict[str, Any]:
         raise ValueError(f"{run_dir}/{MANIFEST} is not a JSON object")  # noqa: TRY004 - one error for callers
     existing = manifest.get("provenance")
     prov: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
-    if Executor.parse(prov.get(ORIGINAL_EXECUTOR_KEY)) is None:
-        ran_as = Executor.parse(prov.get(EXECUTOR_KEY)) or unknown_executor()
+    ran_as = Executor.parse(prov.get(EXECUTOR_KEY))
+    if ran_as is not None and Executor.parse(prov.get(ORIGINAL_EXECUTOR_KEY)) is None:
         prov[ORIGINAL_EXECUTOR_KEY] = ran_as.unsigned().to_dict()
     prov[EXECUTOR_KEY] = Executor(
         "apiKey",
