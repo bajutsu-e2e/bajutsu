@@ -106,14 +106,14 @@ The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. 
 
 ## Evidence collections
 
-The Collections list sits above the run list in the Evidence library. Its filter box matches a slug or a title. Choosing a collection narrows the run list to its members' runs, as a run-set link does. The collection's own page opens in the middle pane, and its share and export actions sit on the right.
+The Collections list sits above the run list in the Evidence library. Its filter box matches a slug or a title. Choosing a collection narrows the run list to its members' runs, like a run-set link. The collection's own page opens in the middle pane, and its share and export actions sit on the right.
 
 1. Tick runs in the list and choose **Add to collection**. With a run open, the action pane adds the run, its selected scenario, or its selected step. Pick a collection or name a new one. Leave **Include reruns** on to bring in each added run's reruns.
 2. Read the page. A run and its reruns form one chain. Each row is one scenario cell. It shows the latest outcome, the run it came from, the failing step, and the earlier outcomes. A chain header counts the cells that pass in their latest run.
 3. Check the badge. `mismatch` means two members recorded different app or scenario hashes. Its panel lists each hash and the members that carry it. Grouping and export still work. The page shows the server's `consistency` field and computes nothing.
 4. Share it. **Copy link** copies the collection address. **Download .zip** returns every member's evidence. The pane also shows the matching `bajutsu export --collection` command.
 
-A member in the Trash or deleted shows as `missing`. It returns when the run is restored. Trashing a run that a collection holds names the collections in the confirmation. Every role reads collections. The editor role alone sees the controls that add, reorder, rename, or delete. The server checks the role on each call. The collection API and archive are in [Group runs into a collection](evidence.md#group-runs-into-a-collection).
+A member in the Trash or deleted shows as `missing`. The run's return from the Trash clears the mark. Trashing a run that a collection holds names the collections in the confirmation. Every role reads collections. The editor role alone sees the controls that add, reorder, rename, or delete. The server checks the role on each call. The collection API and archive are in [Group runs into a collection](evidence.md#group-runs-into-a-collection).
 
 ## Share by URL
 
