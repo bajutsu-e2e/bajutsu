@@ -67,7 +67,7 @@ def test_markdown_outside_the_package_fires_no_lane(lane: str) -> None:
         "demos/showcase/README.md",
         "demos/showcase/android/README.md",
     ]
-    for tier in ("gate", "signals") if lane != "web" else ("gate",):
+    for tier in ("gate", "signals") if lane in _LANE_SIGNAL_PATHS else ("gate",):
         assert is_relevant(paths, lane, tier) is False
     assert classify_change(paths, lane) == "none"
 
