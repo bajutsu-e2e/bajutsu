@@ -368,6 +368,9 @@ def test_a_damaged_collection_file_never_hides_the_other_collections(
     store = state.runs_dir.parent / "collections"
     (store / "bad.json").write_text('{"members": 3}')
     (store / "nokey.json").write_text('{"members": [{"kind": "run"}, 7]}')
+    (store / "badstep.json").write_text(
+        '{"slug": "badstep", "members": [{"kind": "step", "run": "r1", "scenario": "a", "step": "zzz"}]}'
+    )
 
     status, payload = call("GET", "/api/collections")
 

@@ -90,7 +90,9 @@ def _cells(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
 def _has_step(manifest: Mapping[str, Any], scenario: str, step: str) -> bool:
     """Whether the run recorded *scenario*'s step *step* (``main-3``: phase and index)."""
     phase, _, index = step.partition("-")
-    key = {"setup": "before_outcomes", "main": "steps", "cleanup": "after_outcomes"}[phase]
+    key = {"setup": "before_outcomes", "main": "steps", "cleanup": "after_outcomes"}.get(phase)
+    if key is None:  # a hand-edited member names no phase; it reads as absent, not as an error
+        return False
     # A matrix run records the scenario once per engine or coordinates, so any entry may hold it.
     scenarios = manifest.get("scenarios")
     for entry in scenarios if isinstance(scenarios, list) else ():
