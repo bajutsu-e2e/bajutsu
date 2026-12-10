@@ -41,17 +41,20 @@ The design has six units. Units 1 to 4 build the recording and the report panel.
 
 ### 1. Configuration
 
-The camera belongs to the machine that runs Bajutsu, not to the app under test. Its settings sit under `defaults.evidence`, next to the other capture settings. A target's own `evidence` may override them.
+The camera is a physical device on one machine, and its name differs from machine to machine. The settings sit on a dedicated target for the rig, under `targets.<name>.evidence`. They do not sit under `defaults.evidence`, which the whole team shares.
 
 ```yaml
-defaults:
-  evidence:
-    capture: [screenshot.after, elements, actionLog, video, webcam]
-    webcam:
-      device: "FaceTime HD Camera"
-      size: 1280x720
-      fps: 30
+targets:
+  robot-arm:
+    evidence:
+      capture: [screenshot.after, elements, actionLog, video, webcam]
+      webcam:
+        device: "FaceTime HD Camera"
+        size: 1280x720
+        fps: 30
 ```
+
+A scenario that runs against another target never requests `webcam`. A machine without the camera, such as a laptop or a CI runner, still runs those scenarios. A run against the rig's target alone needs the camera.
 
 | Key | Meaning |
 |---|---|
@@ -105,7 +108,7 @@ A start that never confirms also earns the note that BE-0520 defines for a red r
 
 ### 6. Documentation and privacy
 
-The change updates [`docs/guides/evidence.md`](../../docs/guides/evidence.md) with the new kind and its platform. The `evidence.webcam` key, type, and default rows come from the config model. They land in the generated [config reference](../../docs/reference/generated/config.md), which `make docs-reference` regenerates. The hand-written [config page](../../docs/reference/config.md) gains what those tables cannot state. The camera belongs to the machine that runs Bajutsu, not to a target's app.
+The change updates [`docs/guides/evidence.md`](../../docs/guides/evidence.md) with the new kind and its platform. The `evidence.webcam` key, type, and default rows come from the config model. They land in the generated [config reference](../../docs/reference/generated/config.md), which `make docs-reference` regenerates. The hand-written [config page](../../docs/reference/config.md) gains what those tables cannot state. It also states that the rig's target carries `webcam`. The device name belongs to one machine.
 
 The webcam may film people and rooms as well as equipment. Masking cannot reach pixels, as the evidence guide states for screenshots and video. The guide gains a matching sentence for `webcam`. The warning of [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) also names the new kind.
 

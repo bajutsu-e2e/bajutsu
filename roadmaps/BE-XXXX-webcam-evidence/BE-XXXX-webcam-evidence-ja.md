@@ -41,17 +41,20 @@ Webカメラが映すのは、アプリの画面には出ない現実の世界�
 
 ### 1. 設定
 
-カメラは、テスト対象のアプリではなく、Bajutsu を実行するマシンに属します。設定は、ほかの取得設定の隣にある `defaults.evidence` の下に置きます。ターゲット自身の `evidence` で上書きもできます。
+カメラは1台のマシンにつながる物理的な機器で、名前はマシンごとに異なります。そのため設定は、チーム全体で共有する `defaults.evidence` ではなく、装置用の専用ターゲットの `targets.<name>.evidence` に置きます。
 
 ```yaml
-defaults:
-  evidence:
-    capture: [screenshot.after, elements, actionLog, video, webcam]
-    webcam:
-      device: "FaceTime HD Camera"
-      size: 1280x720
-      fps: 30
+targets:
+  robot-arm:
+    evidence:
+      capture: [screenshot.after, elements, actionLog, video, webcam]
+      webcam:
+        device: "FaceTime HD Camera"
+        size: 1280x720
+        fps: 30
 ```
+
+別のターゲットで走るシナリオは、`webcam` を要求しません。カメラのないマシン（同僚のノート PC や CI のランナー）でも、そのシナリオは走ります。カメラが要るのは、装置のターゲットに対する run だけです。
 
 | キー | 意味 |
 |---|---|
@@ -105,7 +108,7 @@ BE-0428 は、シナリオ全体にわたる複数の録画を、すでに歩調
 
 ### 6. ドキュメントとプライバシー
 
-[`docs/guides/evidence.md`](../../docs/guides/evidence.md) に新しい種別と対応プラットフォームを書き足します。`evidence.webcam` のキー、型、デフォルト値の行は、設定モデルから [`docs/reference/generated/config.md`](../../docs/reference/generated/config.md) に入ります。このページは `make docs-reference` が再生成します。[`docs/reference/config.md`](../../docs/reference/config.md) に足すのは、表では述べられないことだけです。カメラは、ターゲットのアプリではなく、Bajutsu を実行するマシンに属します。
+[`docs/guides/evidence.md`](../../docs/guides/evidence.md) に新しい種別と対応プラットフォームを書き足します。`evidence.webcam` のキー、型、デフォルト値の行は、設定モデルから [`docs/reference/generated/config.md`](../../docs/reference/generated/config.md) に入ります。このページは `make docs-reference` が再生成します。[`docs/reference/config.md`](../../docs/reference/config.md) に足すのは、表では述べられないことだけです。装置のターゲットに `webcam` を置くことも述べます。デバイス名が1台のマシンに固有だからです。
 
 Webカメラは、機器に加えて、人や部屋を映すことがあります。証跡のガイドがスクリーンショットと動画について述べているとおり、マスキングは映像のピクセルには及びません。ガイドに `webcam` についての同じ文を加えます。[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md) の警告にも、新しい種別を加えます。
 
