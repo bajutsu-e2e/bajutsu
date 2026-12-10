@@ -21,3 +21,6 @@ class AuditReport:
     findings: list[Finding]
     # How many selectors use the BE-0525 `css` escape hatch, so a team can track and retire them.
     css: int = 0
+    # How many selectors address an element by `tag` (BE-0577), graded moderate beside `traits`, so a
+    # team can count them across runs and move each to an id as the app gains one.
+    tag: int = 0

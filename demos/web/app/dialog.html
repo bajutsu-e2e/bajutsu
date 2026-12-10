@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bajutsu Web Demo — Dialog</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 28rem; }
+      h1 { font-size: 1.4rem; }
+      nav, dialog { margin: 1rem 0; }
+      dialog { width: 16rem; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A confirmation dialog built from plain structural elements: no data-testid and no id on the
+      <nav>, the <dialog>, or its heading. The toolbar repeats the dialog's "Discard" label, so the
+      label alone is ambiguous. The element name is what separates them (BE-0577,
+      scenarios/tag_selector.yaml).
+    -->
+    <h1 data-testid="dialog.title">Dialog</h1>
+    <nav>
+      <button>Discard</button>
+    </nav>
+    <dialog open>
+      <h2>Confirm</h2>
+      <p>Throw away this draft?</p>
+      <button>Discard</button>
+      <button>Keep</button>
+    </dialog>
+    <p data-testid="dialog.result">pending</p>
+    <script>
+      const result = document.querySelector("[data-testid='dialog.result']");
+      const dialog = document.querySelector("dialog");
+      dialog.querySelectorAll("button").forEach((button) => {
+        button.addEventListener("click", () => {
+          result.textContent = button.textContent.toLowerCase();
+          dialog.close();
+        });
+      });
+    </script>
+  </body>
+</html>

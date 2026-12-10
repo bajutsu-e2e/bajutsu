@@ -14,6 +14,7 @@ from bajutsu.common.scenario import (
     Interrupt,
     RenderSettle,
     find_css,
+    find_tag,
     tip_kit_entry,
 )
 from bajutsu.common.scenario.step_walk import nested_steps
@@ -233,6 +234,31 @@ class TargetConfig(_Model):
             raise ValueError(
                 f"{where}: a `css` selector is web-only (capability `cssSelector`); "
                 f"platform {self.platform!r} cannot resolve one (BE-0542)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _tag_needs_web(self) -> TargetConfig:
+        # As `_css_needs_web`: the readiness condition and a config-declared interrupt are read by
+        # no scenario-side preflight (BE-0577).
+        if schema_for(self.platform).tag_selector:
+            return self
+        where = None
+        if isinstance(self.subject, AppCommon) and find_tag(self.subject.start_when) is not None:
+            where = "subject.startWhen"
+        else:
+            where = next(
+                (
+                    f"hooks.interrupts[{i}]"
+                    for i, entry in enumerate(self.hooks.interrupts)
+                    if isinstance(entry, Interrupt) and find_tag(entry) is not None
+                ),
+                None,
+            )
+        if where is not None:
+            raise ValueError(
+                f"{where}: a `tag` selector is web-only (capability `tagSelector`); "
+                f"platform {self.platform!r} cannot resolve one (BE-0577)"
             )
         return self
 

@@ -41,6 +41,9 @@ class PlatformSchema:
     # `hooks.interrupts`, which the scenario-side capability preflight never reads. Only the web
     # resolves one; a test pins it to each backend's `CAPABILITIES`.
     css_selector: bool = False
+    # Likewise for `tagSelector` (BE-0577): a `tag` selector in `subject.startWhen` or
+    # `hooks.interrupts`.
+    tag_selector: bool = False
 
     def model(self, group: Group) -> type[_Model]:
         """The model registered for `group`."""
@@ -63,6 +66,7 @@ PLATFORM_SCHEMAS: Mapping[str, PlatformSchema] = types.MappingProxyType(
             driver=WebDriver,
             element_attribute=True,
             css_selector=True,
+            tag_selector=True,
         ),
         "fake": PlatformSchema(
             subject=FakeApp,

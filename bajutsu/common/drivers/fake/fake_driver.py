@@ -34,6 +34,10 @@ class FakeDriver:
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         self.screen: list[base.Element] = list(screen) if screen is not None else []
+        # The web backend's tagged layer (BE-0577): records marked `tagOnly`, appended to the screen
+        # while tagged reads are on, or for a selector that names a `tag`. Seeded after construction.
+        self.tagged_layer: list[base.Element] = []
+        self._tagged_reads = False
         # A minimal scrollable-viewport model (BE-0326): given a `viewport`, `screen` holds elements
         # in content coordinates, `scroll` pans a clamped offset, and `query()` reports frames
         # translated by it — off-screen elements stay in the tree (web-like) with out-of-viewport
@@ -110,12 +114,22 @@ class FakeDriver:
 
     # --- Driver Protocol ---
 
+    def set_tagged_reads(self, on: bool) -> bool:
+        previous, self._tagged_reads = self._tagged_reads, on
+        return previous
+
+    def _view(self, sel: base.Selector | None = None) -> list[base.Element]:
+        """The screen, with the tagged layer when reads are tagged or `sel` names a `tag`."""
+        if self._tagged_reads or (sel is not None and base.selector_has_tag(sel)):
+            return base.TaggedElements([*self.screen, *self.tagged_layer])
+        return self.screen
+
     def query(self) -> list[base.Element]:
         # Whatever `screen` was seeded with is reported back unchanged apart from the scroll
         # translation below — including `nativeZ` (BE-0355), which the fake never invents and never
         # drops, so a test can script a stacking order the fast gate can exercise with no device.
         if self._viewport is None:
-            return list(self.screen)
+            return self._view() if self._tagged_reads else list(self.screen)
         # Scrollable mode: report every element with its frame translated by the scroll offset, so a
         # scrolled-away element keeps its tree entry but reports an out-of-viewport center.
         ox, oy = self._scroll_offset
@@ -136,7 +150,7 @@ class FakeDriver:
         orchestrator's `_tap_with_recovery` loop would have nothing to recover from against this
         driver, since only `is_tappable` would ever report the occlusion.
         """
-        target = base.resolve_unique(self.screen, sel)
+        target = base.resolve_unique(self._view(sel), sel)
         base.raise_if_covered(self.screen, target, sel)
         return target
 
@@ -155,7 +169,7 @@ class FakeDriver:
         # `self.screen` — the same tree `tap` itself resolves against — so the orchestrator's
         # scroll-recovery loop is exercisable on the fast gate without a real device or emulator.
         try:
-            target = base.resolve_unique(self.screen, sel)
+            target = base.resolve_unique(self._view(sel), sel)
         except base.ElementNotFound:
             return False
         return (
@@ -472,7 +486,7 @@ class FakeDriver:
         )
 
     def wait_for(self, sel: base.Selector) -> bool:
-        return len(base.find_all(self.screen, sel)) >= 1
+        return len(base.find_all(self._view(sel), sel)) >= 1
 
     def screenshot(self, path: str) -> None:
         self.actions.append(("screenshot", path))

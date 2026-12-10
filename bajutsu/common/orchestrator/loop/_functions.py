@@ -102,6 +102,7 @@ from bajutsu.common.scenario import (
     Scenario,
     Step,
     While,
+    find_tag,
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
@@ -1032,6 +1033,25 @@ def _uses_render_settled(
     )
 
 
+def _uses_tag_selector(
+    scenario: Scenario,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    interrupts: list[Interrupt] | None,
+) -> bool:
+    """Whether a `tag` selector sits anywhere this run can evaluate one (BE-0577).
+
+    The scenario's own phases, `expect`, and interrupts, plus the interrupts a target's config and
+    the runner pass in: one walk over the typed models, so no position that takes a selector is
+    left to a per-place rule that a new position could miss.
+    """
+    declared = [
+        scenario,
+        *(interrupts or []),
+        *(entry for rt in (target_runtimes or {}).values() for entry in rt.interrupts),
+    ]
+    return find_tag(declared) is not None
+
+
 def run_scenario(  # noqa: C901, PLR0912, PLR0915
     driver: base.Driver,
     scenario: Scenario,
@@ -1234,6 +1254,13 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         name: next((r for r in recs if r.kind == "video"), None)
         for name, recs in extra_recordings.items()
     }
+    # The tagged snapshot layer is read for the whole run when any selector in it names a `tag`
+    # (BE-0577). Set explicitly each way, so a driver a pool reuses never carries the last
+    # scenario's mode. A selector without `tag` never sees the layer, so one mode serves every step.
+    tagged = _uses_tag_selector(scenario, target_runtimes, interrupts)
+    for tagged_driver in (driver, *(rt.driver for rt in (target_runtimes or {}).values())):
+        if isinstance(tagged_driver, base.TaggedReadProvider):
+            tagged_driver.set_tagged_reads(tagged)
     # Mutable bindings: extract steps populate vars.* during the run; scenario-level
     # expect sees the accumulated values.
     live_bindings: dict[str, str] = dict(bindings or {})

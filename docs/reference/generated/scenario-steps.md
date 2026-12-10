@@ -94,6 +94,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 | `value` | string |  |  | Exact element value. |
 | `within` | [Selector](scenario-assertions.md#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
 | `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `tag` | string |  |  | HTML element name such as `dialog`, `nav`, or `h2`, matched ignoring case; matches any visible element and needs a backend with tag selectors (web). |
 | `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
 | `timeout` | number |  |  | Seconds to wait for exactly one visible, uncovered match; legal only beside `css`. |
 

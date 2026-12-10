@@ -35,13 +35,14 @@ The `Driver` Protocol is the single seam between the deterministic runner and a 
 | `frame` | Tuple `(x, y, w, h)` in the backend's point space. |
 | `nativeZ` | Backend paint order, used only to break overlap ties. |
 | `crossOriginFrame` | Optional. Set on an element inside a cross-origin frame. |
+| `tag`, `tagOnly` | Optional. Set on the web backend's tagged layer: the lowercase element name, and the mark that hides the record from a selector without `tag`. |
 
 `Selector` ([`base/selector.py`](../../bajutsu/common/drivers/base/selector.py)) holds these fields:
 
 - `id` and `idMatches` (a string or an OR list)
 - `label` and `labelMatches`
 - `traits`, `value`, and `within`
-- `index` and `css`
+- `index`, `tag`, and `css`
 
 Its meaning is in the [scenario selectors reference](../reference/scenario/selectors.md).
 
@@ -52,7 +53,7 @@ A backend implements a provider protocol when it has the capability. The runner 
 | Group | Protocols |
 |---|---|
 | Evidence and capture | `EvidenceProvider`, `BackgroundScreenshotProvider`, `FullPageCaptureProvider`, `RawSourceProvider`, `RenderGridProvider`, `DisplayScaleProvider`, `ViewportProvider` |
-| Read timing | `SettledReadProvider`, `SettledCacheInvalidator`, `ReadLagProvider`, `ReadOrderProvider`, `Queryable` |
+| Read timing | `SettledReadProvider`, `SettledCacheInvalidator`, `ReadLagProvider`, `ReadOrderProvider`, `Queryable`, `TaggedReadProvider` |
 | Interruptions | `AlertResolvingTarget`, `InterruptionPolicyTarget`, `BannerDismissalReporter` |
 | Health and abnormal exit | `BackendLifecycle`, `AppCrashPollResettable`, `AppCrashSignal`, `ChannelHealthReporter` |
 
@@ -143,6 +144,10 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 - **Tree.** A DOM walk (`QUERY_JS` in [`drivers/dom.py`](../../bajutsu/common/drivers/dom.py)) emits elements. `data-testid` is the id attribute. Clicks go to coordinates that the shared `resolve_unique` chose.
 - **Browsers.** `runsOn.browser.kind` is `chromium`, `chrome`, or `edge`. It can also be `firefox` or `webkit`. The list lives in [`bajutsu/common/devices/browsers.py`](../../bajutsu/common/devices/browsers.py).
 - **Extras.** Methods exclusive to web work here. They are `select_option`, `choose_files`, `read_attributes`, and `query_css`.
+- **Tagged layer.** A `tag` selector makes the runner call `set_tagged_reads(True)` ([`TaggedReadProvider`](../../bajutsu/common/drivers/base/tagged_read_provider.py)).
+  - `query` then returns a `TaggedElements`. It holds the page records and every visible element.
+  - A separate script (`TAGGED_QUERY_JS`) reads the second set in the same page call.
+  - The hit check also compares the element name.
 
 ### fake (tests)
 
@@ -166,6 +171,7 @@ Inside a web block these actions raise `UnsupportedAction`:
 - `rotate`, `delete`, `select`, `copy`
 - `paste`, `press`, `screenshot`
 - `selectOption`, `chooseFiles`, `attribute`, `css`
+- `tag`
 - `setPickerValue`, `selectPhotos`, `handleSystemAlert`, `app`
 
 ## Adding a backend

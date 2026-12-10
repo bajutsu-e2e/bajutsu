@@ -139,7 +139,7 @@ from bajutsu.common.scenario.models.scenario import (
 from bajutsu.common.scenario.models.scenario import (
     _scenarios_declaring_targets as _scenarios_declaring_targets,
 )
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.selector import Selector, find_tag
 from bajutsu.common.scenario.models.steps import _STEP_ACTIONS as STEP_ACTIONS
 from bajutsu.common.scenario.models.steps import (
     App,
@@ -282,6 +282,7 @@ __all__ = [
     "compile_redact_regex",
     "default_replacement",
     "find_css",
+    "find_tag",
     "screen_entries",
     "system_alert_entries",
     "tip_kit_entry",

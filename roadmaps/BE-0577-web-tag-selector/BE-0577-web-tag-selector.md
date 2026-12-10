@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0577](BE-0577-web-tag-selector.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0577") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
@@ -261,15 +261,24 @@ Running `make docs-reference` regenerates the output under `docs/reference/gener
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] `tag` field, its validation, and the exclusivity with `css`
-- [ ] `tagSelector` capability, preflight check, and the separate tagged query script on the web backend
-- [ ] The `tag` and `tagOnly` element fields, and the matching rule
-- [ ] Routing the tagged snapshot through every place that takes a selector
-- [ ] Config refusal for `subject.startWhen` and `hooks.interrupts` off the web
-- [ ] The `tag` comparison in the tap-time hit check
-- [ ] Audit grade and the `tag-selector` finding, counted by a typed walk
-- [ ] Codegen: Playwright locator, and a labeled `// TODO` in the other emitters
-- [ ] Docs, tests, and a demo scenario with a negative check
+- [x] `tag` field, its validation, and the exclusivity with `css`
+- [x] `tagSelector` capability, preflight check, and the separate tagged query script on the web backend
+- [x] The `tag` and `tagOnly` element fields, and the matching rule
+- [x] Routing the tagged snapshot through every place that takes a selector
+- [x] Config refusal for `subject.startWhen` and `hooks.interrupts` off the web
+- [x] The `tag` comparison in the tap-time hit check
+- [x] Audit grade and the `tag-selector` finding, counted by a typed walk
+- [x] Codegen: Playwright locator, and a labeled `// TODO` in the other emitters
+- [x] Docs, tests, and a demo scenario with a negative check
+
+Log:
+
+- Proposed.
+- 2026-12-10: Shipped all nine units in one change. The change departs from the design text in four places:
+  - The runner reads the tagged layer for the whole run once any selector the scenario, its `interrupts`, or a target's `interrupts` holds names a `tag`, instead of per step. A selector without `tag` never sees the layer, so no other match changes, and one typed walk replaces a per-position rule that a new position could miss. The mode is set explicitly each way at the start of every run, so a reused driver never carries the last run's mode.
+  - A tagged snapshot is a `TaggedElements`, a `list` subclass, and `find_all` raises `TagSnapshotMissing` (a `RuntimeError`, outside `SelectorError` and `ValueError`) for a `tag` selector against any other list. The check sits in `find_all`, which every evaluator reaches, and not in a per-evaluator record.
+  - The web driver reads the page records and the tagged records in one page call, and iframes the same way, so both layers describe one instant. A `tag` selector in a tap resolves against the tagged layer whatever the driver's mode.
+  - The readiness wait turns the mode on for itself when `startWhen` holds a `tag`, and restores the mode it found, since a relaunch re-enters the wait while the run's own mode is on.
 
 ## References
 

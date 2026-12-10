@@ -237,6 +237,49 @@ CSS_QUERY_JS = (
 )
 assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in CSS_QUERY_JS
 
+# Every visible element of the document, for the `tag` selector (BE-0577). A separate script from
+# `QUERY_JS`, which stays the string the BajutsuKit WebView bridge mirrors: widening that walk to
+# collect every element would edit it and the copy, and the sync test pins the two. It applies no
+# collection filter, so a `<dialog>`, a `<nav>`, or a bare `<div>` the tree never lists can match.
+# Visible is `display` / `visibility` and a box that is not zero in both width and height, as
+# `QUERY_JS` reads it. Each record carries the lowercase element name and `tagOnly`, which keeps it
+# out of every selector without `tag`. One `frame:` line, so the attribute variant derives from it.
+TAGGED_QUERY_JS = (
+    "(idAttrs) => {\n"
+    "  if (!idAttrs) idAttrs = ['data-testid'];\n"
+    f"  {ID_OF_JS}\n{VALUE_OF_JS}{NAME_OF_JS}{NATIVE_ROLE_JS}"
+    "  const out = [];\n"
+    "  for (const el of document.querySelectorAll('*')) {\n"
+    "    const style = getComputedStyle(el);\n"
+    "    if (style.display === 'none' || style.visibility === 'hidden') continue;\n"
+    "    const r = el.getBoundingClientRect();\n"
+    "    if (r.width === 0 && r.height === 0) continue;\n"
+    "    out.push({\n"
+    "      identifier: idOf(el),\n"
+    "      role: el.getAttribute('role') || nativeRole(el),\n"
+    "      label: nameOf(el),\n"
+    "      value: valueOf(el),\n"
+    "      secure: el.type === 'password',\n"
+    "      disabled: el.disabled === true || el.getAttribute('aria-disabled') === 'true',\n"
+    "      selected: el.getAttribute('aria-selected') === 'true'\n"
+    "                || el.getAttribute('aria-checked') === 'true'\n"
+    "                || el.checked === true,\n"
+    f"      {_FRAME_FIELD}\n"
+    "      tag: el.tagName.toLowerCase(),\n"
+    "      tagOnly: true,\n"
+    "    });\n"
+    "  }\n"
+    "  return out;\n"
+    "}"
+)
+assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in TAGGED_QUERY_JS
+assert TAGGED_QUERY_JS.count(_FRAME_FIELD) == 1
+# `TAGGED_QUERY_JS` reading the named attributes per record, as `ATTRIBUTE_QUERY_JS` does for the page
+# query, so an `attribute` assertion on a `tag` selector reads from the same instant.
+TAGGED_ATTRIBUTE_QUERY_JS = TAGGED_QUERY_JS.replace(
+    _QUERY_HEAD, "(attrs, idAttrs) => {", 1
+).replace(_FRAME_FIELD, f"{_FRAME_FIELD} attributes: attrs.map((a) => el.getAttribute(a)),")
+
 # Every `<input type=file>` the page's own `querySelectorAll` matches (BE-0535), hidden ones included:
 # a page often hides the input behind a styled button, and the ordinary tree skips an element with no
 # box. `index` is the node's position in that same `querySelectorAll` result, which the driver reads
@@ -334,7 +377,7 @@ def _to_element(rec: dict[str, Any]) -> base.Element:
     if rec.get("selected"):
         traits.append(base.Trait.SELECTED)
     f = rec.get("frame") or [0, 0, 0, 0]
-    return {
+    el: base.Element = {
         "identifier": _str_or_none(rec.get("identifier")),
         "label": _str_or_none(rec.get("label")),
         "value": _str_or_none(rec.get("value")),
@@ -342,6 +385,10 @@ def _to_element(rec: dict[str, Any]) -> base.Element:
         "frame": (float(f[0]), float(f[1]), float(f[2]), float(f[3])),
         "nativeZ": None,
     }
+    if rec.get("tagOnly"):
+        el["tag"] = str(rec["tag"]).lower()
+        el["tagOnly"] = True
+    return el
 
 
 def parse_dom(records: list[dict[str, Any]]) -> list[base.Element]:

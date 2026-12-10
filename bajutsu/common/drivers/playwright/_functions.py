@@ -18,6 +18,8 @@ from bajutsu.common.drivers.dom import (
     DEFAULT_ID_ATTRIBUTES,
     FILE_INPUT_QUERY_JS,
     QUERY_JS,
+    TAGGED_ATTRIBUTE_QUERY_JS,
+    TAGGED_QUERY_JS,
     parse_dom_with_attributes,
 )
 from bajutsu.common.scenario.models.web_context import WebContext
@@ -263,6 +265,33 @@ _FRAME_ATTRIBUTE_QUERY_JS = f"""
 """
 
 
+def _frame_script(attributes: list[str] | None, tagged: bool, id_attributes: Sequence[str]) -> str:
+    """The script that reads one child frame: its records, and whether it is cross-origin.
+
+    Reaching into `window.top.document` throws across an origin boundary, which also tells two opaque
+    origins apart (a `data:` iframe in an `about:blank` page): both report `location.origin` as the
+    string "null". `attributes` reads each record's named attributes too (BE-0466), and `tagged` adds
+    the tagged layer's records under `tagged` (BE-0577).
+    """
+    ids = _id_args(id_attributes)
+    if not tagged:
+        if attributes is None:
+            return _call_script(_FRAME_QUERY_JS, *ids) if ids else _FRAME_QUERY_JS
+        return _call_script(_FRAME_ATTRIBUTE_QUERY_JS, attributes, *ids)
+    page_fn, tagged_fn = (
+        (QUERY_JS, TAGGED_QUERY_JS)
+        if attributes is None
+        else (ATTRIBUTE_QUERY_JS, TAGGED_ATTRIBUTE_QUERY_JS)
+    )
+    args = ", ".join(json.dumps(a) for a in (*(() if attributes is None else (attributes,)), *ids))
+    tagged_part = f", tagged: ({tagged_fn})({args})"
+    return f"""() => {{
+  let crossOrigin = false;
+  try {{ void window.top.document; }} catch (e) {{ crossOrigin = true; }}
+  return {{crossOrigin, records: ({page_fn})({args}){tagged_part}}};
+}}"""
+
+
 def _call_script(fn: str, *args: Any) -> str:
     """`fn`, a function expression, as a script that calls it with `args` (JSON-encoded)."""
     return f"() => ({fn})({', '.join(json.dumps(a) for a in args)})"
@@ -283,6 +312,21 @@ def query_script(id_attributes: Sequence[str]) -> str:
     return _call_script(QUERY_JS, *extra) if extra else QUERY_JS
 
 
+def tagged_query_script(id_attributes: Sequence[str]) -> str:
+    """The expression that reads the main document's page records and its tagged layer at once (BE-0577)."""
+    args = ", ".join(json.dumps(a) for a in _id_args(id_attributes))
+    return f"() => ({{records: ({QUERY_JS})({args}), tagged: ({TAGGED_QUERY_JS})({args})}})"
+
+
+def tagged_attribute_script(names: list[str], id_attributes: Sequence[str]) -> str:
+    """`tagged_query_script` reading each of `names` per record, from one instant (BE-0577)."""
+    args = ", ".join(json.dumps(a) for a in (names, *_id_args(id_attributes)))
+    return (
+        f"() => ({{records: ({ATTRIBUTE_QUERY_JS})({args}),"
+        f" tagged: ({TAGGED_ATTRIBUTE_QUERY_JS})({args})}})"
+    )
+
+
 def attribute_query_script(names: list[str], id_attributes: Sequence[str]) -> str:
     """The expression that reads the main document's elements with each of `names` (BE-0466)."""
     return _call_script(ATTRIBUTE_QUERY_JS, names, *_id_args(id_attributes))
@@ -298,20 +342,28 @@ def file_input_script(selector: str, id_attributes: Sequence[str]) -> str:
     return _call_script(FILE_INPUT_QUERY_JS, selector, *_id_args(id_attributes))
 
 
-def css_attribute_script(names: list[str], css: Sequence[str], id_attributes: Sequence[str]) -> str:
+def css_attribute_script(
+    names: list[str], css: Sequence[str], id_attributes: Sequence[str], tagged: bool = False
+) -> str:
     """One expression that reads the tree's attributes and each `css` match's, from one instant (BE-0542).
 
     An `attribute` assertion resolves a `css` selector in the very page call that reads the
     attribute, so no navigation or re-render can fall between finding the element and reading it.
     The id attributes are always passed explicitly here: the css script takes `attrs` after them.
+    `tagged` adds the tagged layer's records under `tagged`, for a block that mixes a `tag` selector
+    with a `css` one (BE-0577).
     """
     ids = list(id_attributes)
+    row_args = ", ".join(json.dumps(a) for a in (names, *_id_args(id_attributes)))
+    tagged_part = f", tagged: ({TAGGED_ATTRIBUTE_QUERY_JS})({row_args})" if tagged else ""
     return (
         "() => ({rows: ("
         + ATTRIBUTE_QUERY_JS
         + ")("
-        + ", ".join(json.dumps(a) for a in (names, *_id_args(id_attributes)))
-        + "), css: ("
+        + row_args
+        + ")"
+        + tagged_part
+        + ", css: ("
         + CSS_QUERY_JS
         + ")("
         + ", ".join(json.dumps(a) for a in (list(css), ids, names))
@@ -338,9 +390,12 @@ def _iframe_elements(
     page: _Page,
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     on_skip: Callable[[], None] | None = None,
+    tagged: bool = False,
 ) -> list[tuple[base.Element, _FrameScope]]:
     """Every iframe's elements (nested ones included), framed in main-page CSS pixels."""
-    return [(el, scope) for el, scope, _ in _iframe_records(page, None, id_attributes, on_skip)]
+    return [
+        (el, scope) for el, scope, _ in _iframe_records(page, None, id_attributes, on_skip, tagged)
+    ]
 
 
 def _iframe_records(
@@ -348,10 +403,12 @@ def _iframe_records(
     attributes: list[str] | None = None,
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     on_skip: Callable[[], None] | None = None,
+    tagged: bool = False,
 ) -> list[tuple[base.Element, _FrameScope, list[str | None]]]:
     """Every iframe's elements, each with its frame and the `attributes` read for it (BE-0466).
 
-    `attributes` None reads none, and every third member is empty.
+    `attributes` None reads none, and every third member is empty. `tagged` adds each frame's tagged
+    layer after its page records (BE-0577), clipped and framed the same way.
 
     Walks Playwright's frame tree rather than `contentDocument` from page JS, so a cross-origin
     iframe — out of reach of the parent's script — is read too, its elements marked
@@ -367,11 +424,7 @@ def _iframe_records(
     if main is None:
         return []
     out: list[tuple[base.Element, _FrameScope, list[str | None]]] = []
-    ids = _id_args(id_attributes)
-    if attributes is None:
-        script = _call_script(_FRAME_QUERY_JS, *ids) if ids else _FRAME_QUERY_JS
-    else:
-        script = _call_script(_FRAME_ATTRIBUTE_QUERY_JS, attributes, *ids)
+    script = _frame_script(attributes, tagged, id_attributes)
 
     def walk(
         frame: Any,
@@ -402,9 +455,12 @@ def _iframe_records(
             scope = _FrameScope(child, child_origin, (*hosts, (child, origin)))
             records = result.get("records") if isinstance(result, dict) else None
             cross_origin = isinstance(result, dict) and result.get("crossOrigin") is True
-            for el, value in parse_dom_with_attributes(
-                records if isinstance(records, list) else []
-            ):
+            tagged_records = result.get("tagged") if isinstance(result, dict) else None
+            both = [
+                *(records if isinstance(records, list) else []),
+                *(tagged_records if isinstance(tagged_records, list) else []),
+            ]
+            for el, value in parse_dom_with_attributes(both):
                 x, y, w, h = el["frame"]
                 shifted = (x + child_origin[0], y + child_origin[1], w, h)
                 if _intersect(shifted, child_clip) is None:

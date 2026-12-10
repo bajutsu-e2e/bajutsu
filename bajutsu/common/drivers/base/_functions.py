@@ -15,6 +15,7 @@ from .css_selector_unsupported import CssSelectorUnsupported
 from .element_not_found import ElementNotFound
 from .element_not_tappable import ElementNotTappable
 from .selector import Selector
+from .tagged_elements import TaggedElements, TagSnapshotMissing
 from .trait import Trait
 
 if TYPE_CHECKING:
@@ -151,6 +152,8 @@ def matches(el: Element, sel: Selector) -> bool:
         and any(fnmatch.fnmatchcase(ident, p) for p in id_candidates(sel["idMatches"]))
     ):
         return False
+    if "tag" in sel and el.get("tag") != sel["tag"].lower():
+        return False
     if "label" in sel and el["label"] != sel["label"]:
         return False
     if "labelMatches" in sel and not (
@@ -160,6 +163,11 @@ def matches(el: Element, sel: Selector) -> bool:
     if "traits" in sel and not set(sel["traits"]).issubset(el["traits"]):
         return False
     return not ("value" in sel and el["value"] != sel["value"])
+
+
+def selector_has_tag(sel: Selector) -> bool:
+    """Whether `sel`, or a selector it nests under `within`, carries a `tag` field (BE-0577)."""
+    return "tag" in sel or ("within" in sel and selector_has_tag(sel["within"]))
 
 
 def _id_index(elements: list[Element]) -> dict[str | None, list[Element]]:
@@ -200,6 +208,14 @@ def find_all(elements: list[Element], sel: Selector) -> list[Element]:
         The matching elements, in `elements` order.
     """
     base_sel = cast(Selector, {k: v for k, v in sel.items() if k != "within"})
+    # Each selector reads its own layer (BE-0577): with `tag` the tagged records alone, without it
+    # the page query's alone. The filter lives here and not in `matches`, because the id fast path
+    # below never calls the matcher, and `{id: save}` would otherwise see both layers.
+    wants_tag = "tag" in base_sel
+    if wants_tag and not isinstance(elements, TaggedElements):
+        raise TagSnapshotMissing(
+            f"a tag selector reached a snapshot the tagged query did not run for: {sel!r}"
+        )
     # Fast path: an id-only selector that resolves to a *single* id (a bare string or a one-element
     # candidate list) uses the cached index for O(1) lookup. A multi-candidate list (BE-0221) takes
     # the general scan, which matches in `elements` order across all candidates.
@@ -209,9 +225,11 @@ def find_all(elements: list[Element], sel: Selector) -> list[Element]:
         else None
     )
     if single_id is not None:
-        found = list(_id_index(elements).get(single_id, []))
+        found = [el for el in _id_index(elements).get(single_id, []) if not el.get("tagOnly")]
     else:
-        found = [el for el in elements if matches(el, base_sel)]
+        found = [
+            el for el in elements if bool(el.get("tagOnly")) == wants_tag and matches(el, base_sel)
+        ]
     if "within" in sel:
         scopes = [parent["frame"] for parent in find_all(elements, sel["within"])]
         found = [el for el in found if any(contains(scope, el["frame"]) for scope in scopes)]

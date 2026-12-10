@@ -27,6 +27,7 @@ from ._functions import (
     raise_if_covered,
     redirect_candidates,
     resolve_unique,
+    selector_has_tag,
     topmost_at_point,
     validate_id_candidates,
     wait_until,
@@ -100,6 +101,8 @@ from .selector import Selector
 from .selector_error import SelectorError
 from .settled_cache_invalidator import SettledCacheInvalidator
 from .settled_read_provider import SettledReadProvider
+from .tagged_elements import TaggedElements, TagSnapshotMissing
+from .tagged_read_provider import TaggedReadProvider, tagged_reads
 from .touch_not_delivered import TouchNotDelivered
 from .trait import Trait
 from .unsupported_action import UnsupportedAction
@@ -168,6 +171,9 @@ __all__ = [
     "SettledReadProvider",
     "SystemAlertResolution",
     "SystemAlertResolutionStatus",
+    "TagSnapshotMissing",
+    "TaggedElements",
+    "TaggedReadProvider",
     "TouchNotDelivered",
     "Trait",
     "UnsupportedAction",
@@ -191,6 +197,8 @@ __all__ = [
     "raise_if_covered",
     "redirect_candidates",
     "resolve_unique",
+    "selector_has_tag",
+    "tagged_reads",
     "topmost_at_point",
     "validate_id_candidates",
     "wait_until",
