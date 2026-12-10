@@ -16,7 +16,8 @@
 
 This item adds a `tag` field to the selector for web scenarios.
 The field takes a HyperText Markup Language (HTML) element name, such as `nav`, `dialog`, or `h2`.
-Any element in the Mozilla Developer Network (MDN) element reference can serve as a target.
+Any visible element in the Mozilla Developer Network (MDN) element reference can serve as a target.
+A custom element can serve too.
 An example is `assert: { exists: { tag: h2, within: { tag: dialog }, label: Confirm } }`.
 
 The field combines with every other selector field.
@@ -38,7 +39,8 @@ Most pages give the elements that carry their structure none of these.
 Examples are a `<dialog>`, a `<nav>`, a `<table>`, or a heading.
 The page query lists a fixed set of elements.
 The set holds elements with a test id, a role, or text of their own, plus form controls.
-Hence a bare `<dialog>` or `<table>` is absent from the snapshot, and no selector reaches it.
+Hence a bare `<dialog>` or `<table>` is absent from the snapshot.
+No `id`, `label`, or `traits` selector reaches it.
 
 The existing `css` selector reaches such an element, yet it falls short for two reasons.
 It stands alone, so it cannot take a `label`, a `within`, or an `index` beside it.
@@ -104,8 +106,7 @@ Zero matches, or two or more, stop the step with an error that names the selecto
 
 ### Every place a selector appears
 
-The runner asks the driver for the tagged snapshot in one case.
-The case is any of the following that holds a `tag` selector:
+The runner asks the driver for the tagged snapshot when any of these holds a `tag` selector:
 
 - a step
 - an assertion block
@@ -113,24 +114,35 @@ The case is any of the following that holds a `tag` selector:
 - a condition
 
 The selector may sit anywhere in it, inside a `within` field too.
-It asks beside every tree it polls.
+The runner fetches it with every tree it polls.
 The evaluators receive the result like any other snapshot.
 Every assertion in one block then judges one page state.
 The same rule covers these:
 
 - the conditions of `if` and `interrupts`
-- `forEach`, `extract`, and `wait`
+- `forEach` and `extract`
 - `scroll`, `drag`, and `swipe`
-The seven places that BE-0542 lists for `css` need no extra rule here.
-`tag` resolves on a snapshot, so each place already reads a snapshot.
+
+Six of the seven places that BE-0542 lists for `css` read the polled snapshot.
+They take the tagged one with no extra rule.
+The `attribute` assertion is the exception, because `read_attributes` walks the page itself (BE-0466).
+When the read's selector holds `tag`, that walk derives from the tagged query.
+The read then sees the same elements and `tag` fields.
+
+A place that the routing misses would match nothing.
+It would then pass `negate`, `count: 0`, and `until: gone` in silence.
+Hence the shared `matches` raises a programming error when a `tag` selector meets an untagged element.
+The error stays outside `SelectorError` and `ValueError`, as BE-0542 does for `css`.
 
 `forEach` still needs an identifier on each match, because the `as` variable holds it.
 A `tag` selector there narrows elements that carry one, and a match without one stops the step.
 The `visual` assertion's `element` field and its `exclude` masks accept `tag`.
 They resolve against the same snapshot as the block's other selectors.
 
-The key `subject.startWhen` and `hooks.interrupts` take a selector too.
+The keys `subject.startWhen` and `hooks.interrupts` take a selector too.
 Config load refuses `tag` there on a platform without the capability.
+On web, the readiness wait polls the tagged snapshot when `startWhen` holds `tag`.
+The wait counts `tag` as a per-element condition, so it never falls back to counting elements.
 
 ### Capability and preflight
 
@@ -172,12 +184,14 @@ A WebView context (BE-0037) keeps its own selector grammar.
 
 ### Documentation and tests
 
-The selectors page under `docs/reference/scenario/` and its mirror under `docs/ja/` describe the field.
+The selectors page under `docs/reference/scenario/` describes the field.
+Its copy under `bajutsu/scenario_author_skill/references/` changes with it.
+A test fails when the two drift apart.
 They state that a `tag` match covers every visible element.
 Unit tests cover the grammar, the matching rule, and the `tagOnly` filter.
 They also cover each place that takes a selector.
 A negative test shows that a selector without `tag` ignores a `tagOnly` element.
-Running `make docs-reference` regenerates the output under `docs/generated/`.
+Running `make docs-reference` regenerates the output under `docs/reference/generated/`.
 
 ## Alternatives considered
 
@@ -186,10 +200,11 @@ Running `make docs-reference` regenerates the output under `docs/generated/`.
   The audit also grades it as fragile.
   `css` stays the last resort for what a tag cannot name.
 - **Grow `traits` to cover tag names.**
-  A trait is a role-like state such as `button` or `selected`.
-  Every backend maps its own types onto traits.
-  A tag name has no counterpart on iOS or Android.
-  Mixing the two would also make `<nav>` and `role=navigation` collide.
+  The web backend already reports an unmapped tag as a trait.
+  It does so for an element the page query lists, when the element has no `role` attribute.
+  The mapping also renames some tags, such as `a` to `link`.
+  Widening traits would change what existing `traits` selectors match on every web element.
+  A tag name also has no counterpart on iOS or Android.
 - **Extend the page query for every step.**
   Listing every element each time slows every web run.
   It also changes which elements a `label` selector sees.
@@ -212,7 +227,7 @@ Running `make docs-reference` regenerates the output under `docs/generated/`.
 - [ ] Config refusal for `subject.startWhen` and `hooks.interrupts` off the web
 - [ ] Audit grade and the `tag-selector` finding
 - [ ] Codegen: Playwright locator, and a labeled `// TODO` in the other emitters
-- [ ] Docs in both languages, tests, and a demo scenario with a negative check
+- [ ] Docs, tests, and a demo scenario with a negative check
 
 ## References
 
