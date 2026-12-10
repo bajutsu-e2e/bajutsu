@@ -1450,6 +1450,9 @@ button.run,button.stop,.tab,.vstab,.modetab{min-height:44px}
    hidden instantly, so two sibling views never overlap in the flex column). */
 main.is-entering{animation:var(--motion-view-enter) var(--motion-view) var(--motion-ease) both}
 
+/* An Insights section switch animates the section panel; the list beside it stays still. */
+.insightpanel.is-entering{animation:var(--motion-view-enter) var(--motion-view) var(--motion-ease) both}
+
 /* Tiler pane reconstruction (BE-0072): the double-buffered rebuild appends the new .tile-root and
    holds the old one absolute over the view to animate it out, then drops it (see initTiling). */
 .tile-root.is-entering{animation:var(--motion-view-enter) var(--motion-pane) var(--motion-ease) both}
@@ -1476,7 +1479,7 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
    handles transitions (e.g. .planfill); the !important animation reset handles the enter/leave
    states. */
 @media (prefers-reduced-motion: reduce){
-main.is-entering,.tile-root.is-entering,.tile-root.is-leaving,main.pane-switching [data-pane],
+main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-leaving,main.pane-switching [data-pane],
   .modal.is-entering,.modal.is-leaving,.modal .fsbox,.modal .shotbox{animation:none!important}
 }
 
