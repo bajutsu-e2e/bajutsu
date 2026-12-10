@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-ci-capacity-auto-rerun-ja.md)
+**English** · [日本語](BE-0580-ci-capacity-auto-rerun-ja.md)
 
-# BE-XXXX — Re-run a job that never started for runner capacity
+# BE-0580 — Re-run a job that never started for runner capacity
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-ci-capacity-auto-rerun.md) |
+| Proposal | [BE-0580](BE-0580-ci-capacity-auto-rerun.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0580") |
 | Implementing PR | [#2927](https://github.com/bajutsu-e2e/bajutsu/pull/2927) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->

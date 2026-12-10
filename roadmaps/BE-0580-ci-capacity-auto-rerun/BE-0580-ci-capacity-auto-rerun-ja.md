@@ -1,14 +1,14 @@
-[English](BE-XXXX-ci-capacity-auto-rerun.md) · **日本語**
+[English](BE-0580-ci-capacity-auto-rerun.md) · **日本語**
 
-# BE-XXXX — ランナー容量不足で開始されなかったジョブを自動で再実行する
+# BE-0580 — ランナー容量不足で開始されなかったジョブを自動で再実行する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-ci-capacity-auto-rerun-ja.md) |
+| 提案 | [BE-0580](BE-0580-ci-capacity-auto-rerun-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0580") |
 | 実装 PR | [#2927](https://github.com/bajutsu-e2e/bajutsu/pull/2927) |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
