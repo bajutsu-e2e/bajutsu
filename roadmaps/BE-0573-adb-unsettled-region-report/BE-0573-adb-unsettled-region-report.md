@@ -52,9 +52,9 @@ The refusal has a reason. A dump taken while Android republishes node bounds can
 bounds. We call that dump torn. The single `false` flag cannot say which part is torn, so the driver
 distrusts the whole tree, including a target that never moved.
 
-A later reader can check the result on the same fixture. A tap step should log
-`target and its neighbors at rest`. Its median duration should fall below that of the [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)
-build.
+The *Progress* log records the result on the same fixture. A tap step logs
+`target and its neighbors at rest`, so the narrower exit applies. Its median duration did not fall,
+because the `query()` re-reads and the discarded tap-reply tree still dominate the step.
 
 ## Detailed design
 

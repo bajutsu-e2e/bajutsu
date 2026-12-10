@@ -333,7 +333,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'app-crash')
     runs-on: ubuntu-latest
     # A cold AVD boot + one short scenario whose `logcat` extraction is bounded to a few seconds; the
-    # Compose build now runs in its own step, outside this window, like every sibling job's. 25 catches
+    # Compose build now runs in its own step, outside this window, like every sibling job's. 40 catches
     # a wedged AVD boot or adb with headroom.
     timeout-minutes: 40
     steps:
@@ -598,7 +598,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'visual')
     runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose build + one pixel VRT run is ~12min; 25 catches a real hang.
+    # A cold AVD boot + the Compose build + one pixel VRT run is ~12min; 40 catches a real hang.
     timeout-minutes: 40
     env:
       UV_NO_DEV: "1"
@@ -701,7 +701,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'codegen')
     runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose app + instrumentation builds + one generated test is ~15min; 25
+    # A cold AVD boot + the Compose app + instrumentation builds + one generated test is ~15min; 40
     # catches a real hang (a wedged AVD boot or a stuck instrumentation) with headroom.
     timeout-minutes: 40
     # `make e2e-codegen` re-generates the test with `uv run bajutsu codegen`, whose auto-sync would
@@ -987,7 +987,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'conformance-older-api')
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
-    # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
+    # ~15min; 40 catches a real hang (a wedged AVD boot or adb) with headroom.
     timeout-minutes: 40
     # The traversal writer (BE-0537) branches on API level: plain getChild below 33, prefetch flags
     # from 33, and the cache drop from 34. The rerun with `read=traverse` in `e2e-conformance` reaches
