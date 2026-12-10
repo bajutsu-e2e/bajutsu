@@ -122,7 +122,8 @@ It never sees one element twice.
 A selector with one sees the tagged query's records alone.
 The layer filter runs in `find_all`, not inside the matcher `matches`.
 `find_all` applies it to the selector it receives, and again to each `within` selector it recurses on.
-A nested `tag` then reads the tagged layer, while the enclosing fields keep reading the page layer.
+Each selector in the chain reads its own layer, independent of the others.
+A nested `tag` then reads the tagged layer whether the enclosing fields read the page layer or the tagged one.
 `find_all` resolves a single-id selector through its identifier index and never calls the matcher.
 A filter inside the matcher would let `{ id: save }` see both layers.
 A `count` assertion would then report two elements.
