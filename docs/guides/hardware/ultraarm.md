@@ -15,7 +15,7 @@ Every path below starts from this page's folder; the files sit in its `ultraarm-
 
 | File | Role |
 |---|---|
-| [`ultraarm-bridge/arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It speaks G-code to the arm and HTTP to the scenario. `--fake` emulates the arm. |
+| [`ultraarm-bridge/arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It calls the vendor's SDK and answers the scenario over HTTP. `--fake` emulates the arm. |
 | [`ultraarm-bridge/arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
 | [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
 
@@ -136,7 +136,7 @@ cleanup:
 | `POST /home` | `go_zero` | ✅ | 200 after homing |
 | `POST /move` with `x`, `y`, `z`, optional `speed` | `set_coords` | ❌ | 202 `{"queued": true}` |
 | `GET /status` | `is_moving_end`, `get_coords_info` | ❌ | 200 `{"state": "idle" or "moving", "pose": [x, y, z]}` |
-| `POST /stop` | `set_jog_stop` | ✅ | 200 |
+| `POST /stop` | `M15` written to the SDK's port | ✅ | 200 |
 
 - `x`, `y`, and `z` are millimetres. `speed` is 1 to 200 mm/s and defaults to 50.
 - A coordinate outside `LIMITS`, or a malformed body, answers 400 with the reason.
@@ -153,14 +153,16 @@ The bridge calls the vendor's `ultraArmP340` class in `pymycobot`. The SDK talks
 | Move | `set_coords([x, y, z], speed)` | Returns once the arm has the command. |
 | Position | `get_coords_info()` | A list of coordinates, or nothing. |
 | Move ended | `is_moving_end()` | `1` after the arm stops, `0` while it moves. |
-| Stop jog | `set_jog_stop()` | Returns once the arm has the command. |
+| Stop jog | `M15` written to the SDK's port | Returns once the line is written. |
 
 `set_coords` returns when the arm takes the command, not when it stops. The bridge polls `is_moving_end`, and the scenario waits on `/status`.
 
 ## Behavior to know
 
-- The SDK has no timeout, so a silent arm would block a call for ever. The bridge runs each SDK call on one worker thread under a deadline: 5 seconds, and 60 for `/home`. A call that misses it answers 504 and stays blocked, so restart the bridge after a 504.
-- One call talks to the arm at a time. A `/stop` waits behind a `/home` that is still running.
+- The SDK has no timeout, so a silent arm would block a call for ever. The bridge runs each SDK call on one worker thread under a deadline: 5 seconds, and 60 for `/home`.
+- A call that misses its deadline answers 504 and stays blocked. Every later call answers 504 until you restart the bridge.
+- `/stop` skips the SDK. It writes the stop line to the SDK's port. The line reaches the arm after a 504 and during a long `/home`. Send it before you restart the bridge. A restart does not halt a moving arm.
+- One SDK call talks to the arm at a time.
 - The `beforeScenario` script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
 - The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
 - The runner starts each `hooks` command in its own process group and sends output to files. A bridge left running does not hold the run open.

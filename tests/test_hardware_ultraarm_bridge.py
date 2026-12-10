@@ -141,6 +141,25 @@ class _StubSdk:
         _StubSdk.calls.append(("set_jog_stop", ()))
 
 
+class _StubPort:
+    """Stands in for the serial port the SDK holds."""
+
+    def __init__(self) -> None:
+        self.written: list[bytes] = []
+
+    def write(self, data: bytes) -> None:
+        self.written.append(data)
+
+    def flush(self) -> None:
+        pass
+
+
+class _StubSdkWithPort(_StubSdk):
+    def __init__(self, port: str) -> None:
+        super().__init__(port)
+        self._serial_port = _StubPort()
+
+
 @pytest.fixture
 def sdk_arm(monkeypatch: pytest.MonkeyPatch) -> Any:
     package = types.ModuleType("pymycobot")
@@ -158,13 +177,26 @@ def sdk_arm(monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_the_sdk_arm_maps_each_bridge_call_to_one_sdk_call(sdk_arm: Any) -> None:
     sdk_arm.home()
     sdk_arm.move(150.0, 0.0, 60.0, 80)
-    sdk_arm.stop()
+    sdk_arm.stop()  # the stub exposes no serial port, so stop goes through the SDK
     assert _StubSdk.calls == [
         ("open", ("/dev/ttyUSB0",)),
         ("go_zero", ()),
         ("set_coords", ([150.0, 0.0, 60.0], 80)),
         ("set_jog_stop", ()),
     ]
+
+
+def test_stop_writes_the_stop_line_to_the_port_past_a_stuck_sdk_call(
+    sdk_arm: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys.modules["pymycobot"], "ultraArmP340", _StubSdkWithPort)
+    stuck = arm.SdkArm("/dev/ttyUSB0", timeout=0.2, home_timeout=0.2)
+    _StubSdk.hang.set()
+    with pytest.raises(arm.ArmError):
+        stuck.home()
+    stuck.stop()
+    assert stuck._arm._serial_port.written == [b"M15\r"]
+    assert ("set_jog_stop", ()) not in _StubSdk.calls
 
 
 def test_the_sdk_arm_reads_state_and_pose(sdk_arm: Any) -> None:
