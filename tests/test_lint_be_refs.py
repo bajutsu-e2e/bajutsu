@@ -107,3 +107,11 @@ def test_ids_touching_cjk_text_and_following_a_url_are_found(tmp_path: Path) -> 
 def test_id_inside_a_longer_slug_or_number_is_not_an_id(tmp_path: Path) -> None:
     text = "See BE-0001-first, XBE-0001, and BE-00012.\n"
     assert lb.run(_repo(tmp_path, {"README.md": text}), fix=False) == []
+
+
+def test_japanese_punctuation_ends_a_bare_url(tmp_path: Path) -> None:
+    text = (
+        "詳細は https://example.com/docs。BE-0001を参照。\n「https://example.com/x」BE-0002も。\n"
+    )
+    found = lb.run(_repo(tmp_path, {"README.md": text}), fix=False)
+    assert [(f.line, f.ref) for f in found] == [(1, "BE-0001"), (2, "BE-0002")]

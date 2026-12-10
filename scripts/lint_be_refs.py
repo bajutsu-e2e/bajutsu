@@ -52,7 +52,9 @@ _TOKEN_RE = re.compile(
     r"|(?P<code>(?P<ticks>`+)(?P<body>.+?)(?P=ticks))"
     r"|(?P<id>(?<![0-9A-Za-z-])BE-(?P<num>\d{4})(?![0-9A-Za-z-]))"
 )
-_AUTOLINK_RE = re.compile(r"<https?://[^>\s]*>|https?://[^\s<>()\[\]]+")
+# A bare URL ends at the first byte RFC 3986 forbids, so Japanese punctuation (`。`, `）`) and ASCII
+# `,` `"` `)` all end it, and an id right after it still counts.
+_AUTOLINK_RE = re.compile(r"<https?://[^>\s]*>|https?://[A-Za-z0-9._~:/?#@!$&'*+;=%-]+")
 _OWN_ID_RE = re.compile(r"^BE-(\d{4})-")
 
 
