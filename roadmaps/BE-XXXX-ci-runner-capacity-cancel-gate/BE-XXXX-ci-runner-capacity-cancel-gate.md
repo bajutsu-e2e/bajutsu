@@ -34,9 +34,8 @@ job and a cancelled job alike. The value `needs.<job>.result` carries nothing fi
 may mean a newer push superseded the run. It may mean `timeout-minutes` stopped the job. It may mean
 the runner pool had no free slot.
 
-After this change ships, a red `E2E (iOS)` check says so in its own log when capacity is the cause.
-The message names each job that never started. A reader sees a hint to re-run the jobs
-that did not start. The reader no longer sees a bare `E2E failed`, and opens no macOS job to learn the
+After this change ships, a red `E2E (iOS)` check says so when capacity is the cause. It says so in its
+own log and annotations. The message names each job that never started. A reader sees a hint to use GitHub's re-run action on the run. The reader no longer sees a bare `E2E failed`, and opens no macOS job to learn the
 cause. A job cancelled for another reason keeps the plain message.
 
 ## Detailed design
@@ -58,14 +57,19 @@ A job counts as cancelled for capacity when both facts hold:
 - an annotation carries the "not acquired by Runner" text
 
 The annotation text is GitHub's wording, so the script keeps it in one named constant. An API error
-makes the script classify the job as an ordinary cancellation. A job that matches neither fact gets
+makes the script classify the job as an ordinary cancellation. A job that fails either fact gets
 the same classification.
 
 ### 2. Report the cause in the gate
 
 The `E2E (iOS)` job in `.github/workflows/ios-e2e.yml` calls the script when a result is `cancelled`.
-The script prints one error line per job that never started. The line names the job and the cause,
-and it asks for a re-run of that job. The script also appends the same list to the step summary.
+The script prints one `::error::` line per job that never started. An example line follows.
+
+```text
+::error::codegen (xcuitest) never started: hosted-runner capacity. Re-run the failed jobs.
+```
+
+The script also appends the same list to the step summary.
 
 In every case, the gate keeps its non-zero exit. A required check that went green with a job unrun would be a
 mistake. BE-0561's status-job rules exist to prevent that mistake. This change adds a cause to the red
@@ -86,7 +90,8 @@ every job in its `needs:` list. Neither test calls a language model, so the gate
 ### 4. Documentation
 
 The page `docs/contributing/gate-and-ci.md` gains a short entry. The entry explains the capacity
-message. It tells a contributor to re-run the jobs that did not start.
+message. It tells a contributor to use GitHub's re-run action after
+a capacity cancellation.
 
 ## Alternatives considered
 
