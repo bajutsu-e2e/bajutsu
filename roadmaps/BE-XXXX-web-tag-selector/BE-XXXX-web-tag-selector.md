@@ -95,7 +95,12 @@ It walks the same documents that the page query walks.
 Each record from the tagged query carries a `tag` field with the lowercase element name.
 It also carries `tagOnly: true`.
 The tap-time hit check (`_point_hits`) compares `tag` beside the rect and the accessible name.
-A wrapper and the child it wraps then no longer match each other in the `elementFromPoint` chain.
+A wrapper and the child it wraps then no longer match each other when their tag names differ.
+A `<div>` nested in a `<div>` shares the tag, the rect, and the name.
+Hence `tag` alone does not separate that pair.
+A `tagOnly` record carries no identifier.
+A record with no accessible name matches by rect alone.
+The check then reports a cover, not a hit.
 Both fields are `NotRequired` in the `Element` TypedDict, like `crossOriginFrame`.
 Other backends leave them unset.
 The snapshot of such a step holds the page query's records plus the tagged query's records.
@@ -186,9 +191,10 @@ On a backend without the capability, preflight stops the scenario and names the 
 A selector that also holds `id` keeps the stronger grade.
 One that holds `index` keeps the fragile grade.
 The report adds a `tag-selector` finding kind, so a team can count the uses across runs.
-A typed walk of its own counts the kind, as it does for `css-selector`.
-The graded walk skips a selector that carries `tag`, so each occurrence appears once.
-The separate walk also counts a selector that holds `id` too, which grades stable.
+A typed walk of its own emits the finding, as it does for `css-selector`.
+The graded walk still grades a selector that carries `tag` and counts it on the ladder.
+It hands the finding to the typed walk, so each occurrence appears once.
+The typed walk also emits it for a selector that holds `id` too, which grades stable.
 The docs name `id` as the preferred field.
 They describe `tag` as a way to narrow an element, or to reach one with no id.
 
