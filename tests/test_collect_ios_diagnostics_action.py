@@ -135,7 +135,7 @@ def _run(
 
 
 def _spawn(
-    phase: str, tmp_path: Path, bin_dir: Path, env: dict[str, str], *, short_limits: bool = True
+    phase: str, tmp_path: Path, bin_dir: Path, env: dict[str, str], *, short_limits: bool
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [*_ACTIONS_SHELL, "-c", _script(phase, short_limits=short_limits)],
@@ -271,8 +271,8 @@ def test_the_start_phase_launches_the_synthesis_stream_recorder_once(tmp_path: P
     dest = tmp_path / "runs" / "diagnostics"
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        first = _spawn("start", tmp_path, bin_dir, {})
-        second = _spawn("start", tmp_path, bin_dir, {})
+        first = _spawn("start", tmp_path, bin_dir, {}, short_limits=True)
+        second = _spawn("start", tmp_path, bin_dir, {}, short_limits=True)
     finally:
         _reap_sampler(dest)
     assert first.returncode == 0, first.stderr
@@ -286,9 +286,9 @@ def test_the_collect_phase_stops_the_recorder_and_counts_its_events(tmp_path: Pa
     dest = tmp_path / "runs" / "diagnostics"
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        _spawn("start", tmp_path, bin_dir, {})
+        _spawn("start", tmp_path, bin_dir, {}, short_limits=True)
         pid = int((dest / "synthesis-stream.pid").read_text().strip())
-        done = _spawn("collect", tmp_path, bin_dir, {})
+        done = _spawn("collect", tmp_path, bin_dir, {}, short_limits=True)
     finally:
         _reap_sampler(dest)
     assert done.returncode == 0, done.stderr
