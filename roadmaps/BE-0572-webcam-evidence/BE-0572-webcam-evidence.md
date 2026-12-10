@@ -164,7 +164,9 @@ Log:
   group, and the expanded view shows it beside the screen recording. `run` stops before any hook
   when the host is not macOS, `ffmpeg` is missing, the camera name matches none or several, or no
   frame arrives. `bajutsu doctor` and the installer plan cover the same ground. A real recording
-  on a camera was not exercised: the camera permission belongs to the app hosting the session.
+  on a Mac's built-in camera, over the web demo with one worker, wrote a clip for every scenario
+  with a measured anchor, and one click on a step sought both players. Several workers sharing one
+  camera were not exercised.
 
 ## References
 
