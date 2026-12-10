@@ -20,7 +20,11 @@ class Run(Base):
     # with the run's device OS (BE-0358), at the run level, as documented in
     # bajutsu/serve/flakiness.py — the coarser counterpart to audit --history's
     # per-(fingerprint, scenario, OS) grouping.
-    __table_args__ = (Index("ix_runs_scenario_hash", "scenario_hash"),)
+    __table_args__ = (
+        Index("ix_runs_scenario_hash", "scenario_hash"),
+        Index("ix_runs_executor_id", "executor_id"),
+        Index("ix_runs_original_executor_id", "original_executor_id"),
+    )
 
     id: Mapped[str] = mapped_column(primary_key=True)
     org_id: Mapped[str] = mapped_column(ForeignKey("orgs.id"))
@@ -60,6 +64,15 @@ class Run(Base):
     # The API key this run was uploaded with (`/api/runs/import`). Set beside `created_by` for a
     # personal key (that user, via a key) and alone for an organization key (nobody, via a key).
     uploaded_via_key: Mapped[str | None] = mapped_column(default=None)
+    # Who executed the run and, for a signed export, who ran it before the signing key took over
+    # (BE-0576): the manifest's `executor` / `originalExecutor` blocks, plus their ids as indexed
+    # columns for the `executor=` filter. Plain columns, not FKs like `created_by`: an executor can be
+    # an API key or a CI job, and the SQLite gate cannot ALTER-ADD an FK. Null for a run recorded
+    # before the columns existed, which a reader treats as an unknown executor.
+    executor: Mapped[dict[str, Any] | None] = mapped_column(_JSON, default=None)
+    original_executor: Mapped[dict[str, Any] | None] = mapped_column(_JSON, default=None)
+    executor_id: Mapped[str | None] = mapped_column(default=None)
+    original_executor_id: Mapped[str | None] = mapped_column(default=None)
     # Soft-delete (BE-0239): a run with `deleted_at` set is trashed — hidden from `list_runs` but
     # restorable within the retention window; `deleted_by` records the user id who did it, for the
     # audit reach. Null for a live run. `deleted_by` is a plain column, not an FK to users.id like

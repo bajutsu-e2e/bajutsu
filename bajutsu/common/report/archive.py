@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from bajutsu.common.run_meta.files import RunArtifactReader
@@ -42,13 +42,22 @@ def zip_tree(files: Iterable[tuple[str, bytes]]) -> bytes:
     return buffer.getvalue()
 
 
-def archive_run_dir(run_dir: Path) -> bytes:
+def archive_run_dir(run_dir: Path, *, replace: Mapping[str, bytes] | None = None) -> bytes:
     """Zip a run directory's whole tree, rooted under its `<id>/` folder.
 
     Reads through the run's read accessor, which walks strictly inside `run_dir` (never above it,
     and never through a symlink), so a sibling `.env` or another run is never pulled in. Entry names
     are `<run id>/<artifact name>`, preserving the layout `report.html`'s relative links depend on.
+
+    Args:
+        run_dir: The run's directory.
+        replace: Content to pack in place of a file's own, by artifact name, so a signed export
+            carries its signed manifest while the run on disk stays as it ran (BE-0576).
     """
     reader = RunArtifactReader(run_dir)
     root = reader.run_id
-    return zip_tree((f"{root}/{name}", reader.read_bytes(name)) for name in reader.names("**/*"))
+    swap = replace or {}
+    return zip_tree(
+        (f"{root}/{name}", swap[name] if name in swap else reader.read_bytes(name))
+        for name in reader.names("**/*")
+    )

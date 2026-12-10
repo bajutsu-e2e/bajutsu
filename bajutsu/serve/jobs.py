@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -44,6 +45,12 @@ from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX as _HANDOFF_REQUEST_PREFIX
 from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary, stamped_app_versions
+from bajutsu.common.run_identity.executor import (
+    EXECUTOR_KEY,
+    ORIGINAL_EXECUTOR_KEY,
+    UPLOADER_KEY,
+    Executor,
+)
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR, RunArtifactReader
 from bajutsu.run import PARENT_FD_ENV
 from bajutsu.serve.helpers import unsafe_env_name, valid_run_id, warn_unsafe_env_name
@@ -602,7 +609,7 @@ def _record_provenance(state: ServeState, job: Job) -> None:
     record of a build the worker ran before the run joins it too (BE-0492). A no-op for a run with
     neither, or one that produced no run id (a build/boot failure). Best-effort: a failure here is logged, never raised — it must not strand job
     finalization (this runs in run_job's `finally`)."""
-    if (job.provenance is None and not job.command_records) or (
+    if (job.provenance is None and not job.command_records and job.executor is None) or (
         job.run_id is None or not valid_run_id(job.run_id)
     ):
         return
@@ -630,6 +637,13 @@ def _record_provenance(state: ServeState, job: Job) -> None:
                 *job.command_records,
                 *(ran if isinstance(ran, list) else []),
             ]
+        if job.executor is not None:
+            # Over the run's own claim, never beside it: the subprocess stamps itself `local`, and
+            # only serve knows who it authenticated (BE-0576). The other two blocks are serve's own
+            # records, so a claim to them is dropped rather than stored next to that executor.
+            merged[EXECUTOR_KEY] = dict(job.executor)
+            merged.pop(ORIGINAL_EXECUTOR_KEY, None)
+            merged.pop(UPLOADER_KEY, None)
         data["provenance"] = merged
         RunArtifactWriter(run_dir, Redactor(None)).write_json("manifest.json", data)
     except (OSError, ValueError):
@@ -649,11 +663,19 @@ def _persist_run(state: ServeState, job: Job) -> None:
         actor=job.actor,
         label=job.label,
         ok=job.exit_code == 0 and not job.cancelled,
+        executor=job.executor,
     )
 
 
 def persist_run(
-    state: ServeState, *, run_id: str, org: str, actor: str | None, label: str | None, ok: bool
+    state: ServeState,
+    *,
+    run_id: str,
+    org: str,
+    actor: str | None,
+    label: str | None,
+    ok: bool,
+    executor: dict[str, str] | None = None,
 ) -> None:
     """Record a finished `run` into the system of record so the history list survives independently
     of the artifact store and is org-scoped (BE-0015), stamped with the run-history label the job
@@ -688,6 +710,7 @@ def persist_run(
             label=label,
             ok=ok,
             manifest=manifest,
+            executor=executor,
         )
     except Exception:
         logger.warning("failed to persist run %s to the system of record", run_id, exc_info=True)
@@ -706,6 +729,8 @@ def record_run_row(
     if_absent: bool = False,
     status: str = "done",
     uploaded_via_key: str | None = None,
+    executor: dict[str, str] | None = None,
+    manifest_vetted: bool = False,
 ) -> bool:
     """Write one run row from its parsed manifest, returning whether a row was written.
 
@@ -717,6 +742,11 @@ def record_run_row(
         if_absent: Insert only, never overwriting a row.
         status: The row's status; an import reserves its id with ``importing``.
         uploaded_via_key: The API key an import arrived with, recorded whoever it acted for.
+        executor: The executor serve resolved from the caller (BE-0576). It wins over the
+            manifest's own claim, which a run subprocess or a worker wrote.
+        manifest_vetted: Whether serve already checked the manifest's executor blocks, as the run
+            import does. Otherwise the manifest is a claim: its trust reads as `declared`, and a
+            worker's `originalExecutor` and `uploader` are ignored when serve resolved an executor.
     """
     # Lazy import: only a server backend has a repository, where SQLAlchemy is already loaded, so
     # the default serve path never pulls server.db in (the import guard stays green).
@@ -733,6 +763,14 @@ def record_run_row(
     # the enqueue path.
     label = label or _run_str(manifest, "label")
     target = _run_str(manifest, "target")
+    # Serve's own resolution wins over the manifest's claim, and the summary the list reads must agree
+    # with the columns the `executor=` filter reads.
+    executor_block = executor or _manifest_executor(manifest, EXECUTOR_KEY, vetted=manifest_vetted)
+    original_block = (
+        None
+        if executor and not manifest_vetted
+        else _manifest_executor(manifest, ORIGINAL_EXECUTOR_KEY, vetted=manifest_vetted)
+    )
     record = RunRecord(
         id=run_id,
         org_id=org,
@@ -743,7 +781,14 @@ def record_run_row(
         # The summary carries the same two values as the columns beside it: the DB-backed
         # history list reads the summary, so a disagreement would hide a run from the very label
         # filter its column says it belongs to (BE-0404 unit 4).
-        summary=_run_summary(run_id, manifest, ok=ok, label=label, target=target),
+        summary=_summary_with_executor(
+            _run_summary(
+                run_id, manifest, ok=ok, label=label, target=target, vetted=manifest_vetted
+            ),
+            executor_block,
+            original_block,
+            keep_uploader=manifest_vetted,
+        ),
         scenario_hash=scenario_hash,
         tool_version=tool_version,
         git_revision=git_revision,
@@ -754,6 +799,8 @@ def record_run_row(
         label=label,
         target=target,
         uploaded_via_key=uploaded_via_key,
+        executor=executor_block,
+        original_executor=original_block,
     )
     if if_absent:
         return repo.record_run_if_absent(record)
@@ -864,6 +911,42 @@ def read_run_manifest(state: ServeState, run_id: str, org: str) -> dict[str, Any
     return manifest if isinstance(manifest, dict) else None
 
 
+def _summary_with_executor(
+    summary: dict[str, Any],
+    executor: dict[str, str] | None,
+    original: dict[str, str] | None,
+    *,
+    keep_uploader: bool,
+) -> dict[str, Any]:
+    """*summary* with the executor blocks the row records, replacing whatever the manifest showed.
+
+    `uploader` is the server's own record of an import, so a manifest that no import vetted never
+    supplies one."""
+    if not keep_uploader:
+        summary.pop(UPLOADER_KEY, None)
+    for key, block in ((EXECUTOR_KEY, executor), (ORIGINAL_EXECUTOR_KEY, original)):
+        if block is not None:
+            summary[key] = block
+        else:
+            summary.pop(key, None)
+    return summary
+
+
+def _manifest_executor(
+    manifest: dict[str, Any] | None, key: str, *, vetted: bool
+) -> dict[str, str] | None:
+    """A well-formed executor block of the manifest's provenance, or None (read as unknown).
+
+    A manifest nothing vetted is only a claim, whoever wrote it: a worker, or a zip someone
+    unpacked into the runs tree. Its trust reads as `declared` and its signature fields are dropped.
+    """
+    prov = manifest.get("provenance") if manifest is not None else None
+    parsed = Executor.parse(prov.get(key)) if isinstance(prov, dict) else None
+    if parsed is None:
+        return None
+    return parsed.to_dict() if vetted else replace(parsed.unsigned(), trust="declared").to_dict()
+
+
 def _run_provenance(manifest: dict[str, Any] | None) -> tuple[str | None, str | None, str | None]:
     """The run's identity stamp — (scenarioHash, toolVersion, gitRevision) — from its `manifest.json`
     provenance block (BE-0049), mirrored onto the DB record so cross-run flakiness groups by scenario
@@ -899,6 +982,7 @@ def _run_summary(
     ok: bool,
     label: str | None = None,
     target: str | None = None,
+    vetted: bool = False,
 ) -> dict[str, Any]:
     """The run's history-list summary, from just this run's parsed `manifest.json` (not a full
     `list_runs()` scan, which re-reads every run's manifest from object storage). `write_report`
@@ -918,7 +1002,7 @@ def _run_summary(
         "id": run_id,
         "ok": bool(manifest.get("ok")),
         "report": True,
-        **history_summary(manifest),
+        **history_summary(manifest, vetted=vetted),
         # The failing step, evidence kinds, and thumbnail the evidence library row shows (BE-0554).
         **library_summary(manifest),
         # Mirrored so the DB-backed history list and the local artifact-store one carry the same

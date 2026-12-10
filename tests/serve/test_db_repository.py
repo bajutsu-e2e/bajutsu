@@ -203,6 +203,35 @@ def test_record_run_is_idempotent_by_id(serve_engine: Callable[..., Engine]) -> 
     assert len(repo.list_runs(org_id="o1")) == 1
 
 
+def test_a_run_keeps_its_executor_blocks_and_ids(serve_engine: Callable[..., Engine]) -> None:
+    """The blocks round-trip, and the filter ids come from them (BE-0576)."""
+    from sqlalchemy import text
+
+    repo = _repo(serve_engine)
+    _seed_orgs(repo, "o1")
+    executor = {"kind": "apiKey", "id": "k1", "label": "ci key", "trust": "verified"}
+    original = {"kind": "ciJob", "id": "acme/app#42", "label": "acme/app#42", "trust": "declared"}
+    repo.record_run(
+        RunRecord(
+            id="r1", org_id="o1", status="done", executor=executor, original_executor=original
+        )
+    )
+    repo.record_run(RunRecord(id="r2", org_id="o1", status="done"))
+    got = repo.get_run("r1")
+    assert got is not None
+    assert got.executor == executor
+    assert got.original_executor == original
+    bare = repo.get_run("r2")
+    assert bare is not None
+    assert bare.executor is None
+    assert bare.original_executor is None
+    with repo._engine.connect() as conn:
+        ids = conn.execute(
+            text("SELECT executor_id, original_executor_id FROM runs WHERE id = 'r1'")
+        ).one()
+    assert tuple(ids) == ("k1", "acme/app#42")
+
+
 def test_engine_from_url_builds_a_usable_engine() -> None:
     engine = engine_from_url("sqlite://")
     Base.metadata.create_all(engine)

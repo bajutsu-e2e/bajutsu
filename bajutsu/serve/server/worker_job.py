@@ -31,6 +31,7 @@ from bajutsu.common.capability.command_policy import (
 )
 from bajutsu.common.capability.route_tokens import WORKER_ENVIRONMENT_KEY
 from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS, LEASED
+from bajutsu.common.run_identity.executor import Executor
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.run import INTERNAL_MODULE as _INTERNAL_RUN_MODULE
 from bajutsu.serve import oplog
@@ -141,6 +142,12 @@ class CancelRelay:
             _kill(proc)
 
 
+def spec_executor(spec: dict[str, Any]) -> dict[str, str] | None:
+    """The executor block a job spec carries, or None when absent or malformed (an older control plane)."""
+    parsed = Executor.parse(spec.get("executor"))
+    return parsed.to_dict() if parsed is not None else None
+
+
 def job_spec(job: Job) -> dict[str, Any]:
     """The JSON-serializable description a worker needs to reconstruct and run *job*.
 
@@ -183,6 +190,9 @@ def job_spec(job: Job) -> dict[str, Any]:
         "org": job.org,
         # Who started the run, so the worker can attribute the recorded run to the user (BE-0015).
         "actor": job.actor,
+        # The executor the control plane resolved from the caller (BE-0576); the worker stamps it on
+        # the manifest it writes, and the control plane records the row from the spec, not the result.
+        "executor": job.executor,
         # Per-run evidence-upload prefix (BE-0110): the worker relays it when requesting presigned
         # PUT URLs, so the run's evidence lands under the lifecycle path CI chose.
         "evidence_prefix": job.evidence_prefix,
@@ -625,6 +635,7 @@ def execute_job_spec(
         # Carry org + actor so the recorded run is attributed correctly (BE-0015).
         org=org,
         actor=spec.get("actor"),
+        executor=spec_executor(spec),
         # Carry the label the control plane resolved at enqueue, so `_persist_run` stamps
         # `runs.label` here where the run actually executes (BE-0404 unit 2).
         label=spec.get("label"),

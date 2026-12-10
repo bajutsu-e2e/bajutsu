@@ -41,6 +41,7 @@ from bajutsu.serve.capabilities import (
     route_refusal,
 )
 from bajutsu.serve.commands import _float, _int, crawl_command, record_command, run_command
+from bajutsu.serve.executors import executor_for
 from bajutsu.serve.helpers import (
     applies_hooks_component,
     group_capabilities,
@@ -838,6 +839,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
             provenance=_provenance(binding, overrides),
             overrides=overrides,
             actor=actor,
+            executor=executor_for(state, actor, ci_job),
             org=org,
             evidence_prefix=evidence_prefix,
             capabilities=capabilities,
@@ -1566,6 +1568,7 @@ def _start_run_set(  # noqa: C901, PLR0911, PLR0912
             provenance=_provenance(binding, overrides),
             overrides=overrides,
             actor=actor,
+            executor=executor_for(state, actor, ci_job),
             org=org,
             label=label,
             capabilities=capabilities,

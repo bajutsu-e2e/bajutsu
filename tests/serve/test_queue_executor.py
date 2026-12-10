@@ -76,6 +76,7 @@ def test_dispatch_enqueues_a_serializable_job_spec(tmp_path: Path) -> None:
         "bundle": None,  # no uploaded bundle bound, so nothing for a worker to fetch
         "org": "default",  # single-tenant default org (BE-0015 multi-tenancy)
         "actor": None,  # no OAuth identity for this locally-built job
+        "executor": None,  # serve authenticated nobody, so the run keeps its own claim (BE-0576)
         "evidence_prefix": "",  # no per-run evidence prefix requested (BE-0110)
         "label": None,  # no config bound for this locally-built job to derive one from (BE-0404)
         "env_overlay": {},  # no AI provider selected for this org, so no overlay (BE-0229)

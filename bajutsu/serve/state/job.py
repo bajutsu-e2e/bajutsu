@@ -107,6 +107,10 @@ class Job:
     out_path: str | None = None  # the scenario a `record` job authored (so the UI can load it)
     cancelled: bool = False  # a /cancel request stopped this job (vs. a real pass/fail)
     actor: str | None = None  # the GitHub login that started it, for per-user quota (BE-0015 7c-3)
+    # Who the run is attributed to (BE-0576), resolved from the authenticated caller at enqueue and
+    # carried in the job spec. Serve writes it over the manifest's own claim, so a worker cannot name
+    # another executor. None when serve authenticated nobody.
+    executor: dict[str, str] | None = None
     # The org the run belongs to (BE-0015 multi-tenancy). Travels in the job spec so a remote worker
     # reads/writes this org's object-store prefix. The single `default` org for local / single-tenant.
     org: str = _DEFAULT_ORG

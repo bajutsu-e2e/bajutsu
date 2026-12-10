@@ -83,3 +83,4 @@ def test_the_personal_key_section_ships_hidden_and_the_module_drives_its_routes(
     assert "method: 'DELETE'" in module
     # Names come from the user and the secret from the server; both are escaped into the page.
     assert "esc(k.name)" in module and "esc(d.key)" in module
+    assert "esc(d.signingKey)" in module and "account.signing-key-value" in module

@@ -12,13 +12,24 @@ import errno
 import logging
 import shutil
 import tempfile
+from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
+from bajutsu.common.run_identity.executor import (
+    EXECUTOR_KEY,
+    ORIGINAL_EXECUTOR_KEY,
+    UPLOADER_KEY,
+    Executor,
+)
+from bajutsu.common.run_identity.run_signature import check_signature, signature_key_id
+from bajutsu.common.run_identity.signing import valid_key_id
 from bajutsu.common.run_meta.object_store import ObjectStore, upload_tree
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, api_key_user
+from bajutsu.serve.executors import executor_for
 from bajutsu.serve.jobs import record_run_row
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.sessions import api_key_id
@@ -182,7 +193,9 @@ def import_run(
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root, ignore_cleanup_errors=True) as staging:
             try:
-                run = unpack_run(zip_path, Path(staging))
+                run = unpack_run(
+                    zip_path, Path(staging), vet=_executor_vetting(state, org=org, actor=actor)
+                )
             except BundleError as e:
                 return {"error": str(e)}, 400
             return _store_run(state, run, org=org, actor=actor)
@@ -191,6 +204,94 @@ def import_run(
         # does not.
         _logger.warning("failed to stage an imported run under %s", root, exc_info=True)
         return _NOT_STORED
+
+
+def _executor_vetting(
+    state: ServeState, *, org: str, actor: str | None
+) -> Callable[[Path, dict[str, Any]], dict[str, Any]]:
+    """The provenance an import stores for the run's executor (BE-0576), and the refusal of a run
+    whose signature cannot be checked.
+
+    A signature that holds from a key of the caller's org stores `verified`. Without one the claim is
+    stored as `declared`, whatever trust the upload wrote. The uploader is always the authenticated
+    caller, never what the zip says, and is kept beside an executor it differs from.
+    """
+
+    def vet(run_dir: Path, manifest: dict[str, Any]) -> dict[str, Any]:
+        raw = manifest.get("provenance")
+        prov = raw if isinstance(raw, dict) else {}
+        executor = Executor.parse(prov.get(EXECUTOR_KEY))
+        original = Executor.parse(prov.get(ORIGINAL_EXECUTOR_KEY))
+        # Every field is replaced, so a value the upload carried is never kept by default.
+        updates: dict[str, Any] = {
+            EXECUTOR_KEY: None,
+            ORIGINAL_EXECUTOR_KEY: None,
+            UPLOADER_KEY: None,
+        }
+        if executor is not None and executor.signature is not None:
+            reason = _signature_refusal(state, org, manifest, run_dir)
+            if reason is not None:
+                _audit_refusal(state, org, actor, manifest, reason)
+                raise BundleError(reason)
+            updates[EXECUTOR_KEY] = replace(executor, trust="verified").to_dict()
+        elif executor is not None:
+            updates[EXECUTOR_KEY] = replace(executor.unsigned(), trust="declared").to_dict()
+        if original is not None:
+            # The key's holder wrote it, so it is a claim even on a run the key signed.
+            updates[ORIGINAL_EXECUTOR_KEY] = replace(
+                original.unsigned(), trust="declared"
+            ).to_dict()
+        uploader = executor_for(state, actor)
+        if uploader is not None and (executor is None or uploader["id"] != executor.id):
+            updates[UPLOADER_KEY] = uploader
+        return updates
+
+    return vet
+
+
+def _signature_refusal(
+    state: ServeState, org: str, manifest: dict[str, Any], run_dir: Path
+) -> str | None:
+    """Why a signed run is refused, or None when a key of *org* vouches for it.
+
+    An unknown key, another organization's, a revoked one, and an expired one share one answer, so
+    the reply does not tell a caller which keys exist.
+    """
+    repo = state.repository
+    if repo is None:
+        return "this server keeps no API keys, so it cannot check a signed run"
+    key_id = signature_key_id(manifest)
+    # A claimed id that is no key's shape never reaches the lookup, which cannot take every string.
+    key = repo.get_api_key(key_id) if valid_key_id(key_id) and key_id is not None else None
+    if (
+        key is None
+        or key.org_id != org
+        or key.revoked_at is not None
+        or key.expires_at <= datetime.now(UTC)
+        or key.public_key is None
+    ):
+        return "the run's signing key is not valid for this organization"
+    problem = check_signature(manifest, run_dir, key.public_key)
+    if problem is not None:
+        return problem
+    # The zip's directory name is the stored run id and is not signed, so a signed run must name its
+    # id in the manifest, which is: otherwise one signed zip imports under any id.
+    if manifest.get("runId") != run_dir.name:
+        return "a signed run must name its own run id in manifest.json"
+    return None
+
+
+def _audit_refusal(
+    state: ServeState, org: str, actor: str | None, manifest: dict[str, Any], reason: str
+) -> None:
+    run_id = manifest.get("runId")
+    try:
+        _record_audit(
+            state, actor, org, "run.import.refused", str(run_id or ""), {"reason": reason}
+        )
+    except Exception:
+        # The refusal stands whether or not the entry is written.
+        _logger.error("refused a signed import but could not audit it", exc_info=True)
 
 
 def _store_run(
@@ -225,6 +326,7 @@ def _store_run(
             created_at=reserved_at,
             if_absent=True,
             status=IMPORTING_STATUS,
+            manifest_vetted=True,
         ):
             return _TAKEN
     try:

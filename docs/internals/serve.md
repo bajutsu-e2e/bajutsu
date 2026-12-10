@@ -126,6 +126,7 @@ Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.
   - `admit` caps a personal key by the role in `user_orgs`. Each sign-in rewrites that table. A key whose row has vanished gets 401.
   - A run imported by key sets `runs.uploaded_via_key`.
   - A personal key also sets `runs.created_by` to its holder. Its audit entries name the holder as `actor_id`.
+  - Every run row records `executor` and `original_executor` with their ids. Serve resolves the executor from the authenticated caller when it dispatches a run. It writes the value over the manifest's claim ([`executors.py`](../../bajutsu/serve/executors.py)). A login shaped like an address never reaches a manifest. No hash of it would stay hidden from a guesser. Serve stamps nothing for it, so the run keeps its own claim. An import stores `verified` for a valid signature from a key of the org. `GET /api/runs?executor=<id>` matches either id, whatever the trust, so read the trust mark beside it. A manifest that no import vetted, such as a worker's, reads as `declared`.
 - `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*` configure OIDC and OAuth ([`oidc.py`](../../bajutsu/serve/oidc.py)).
 
 ## How a worker runs a job

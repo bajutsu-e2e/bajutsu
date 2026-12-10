@@ -6,12 +6,18 @@ import hashlib
 import json
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
 from bajutsu.common.assertions import AssertionResult
 from bajutsu.common.orchestrator import RunResult, StepOutcome, scenario_slug
+from bajutsu.common.run_identity.executor import (
+    EXECUTOR_KEY,
+    ORIGINAL_EXECUTOR_KEY,
+    UPLOADER_KEY,
+    Executor,
+)
 from bajutsu.common.run_identity.stamp import RunIdentity
 
 # A run-history label longer than this is rejected at the boundary rather than truncated (BE-0404
@@ -154,7 +160,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # first frame (0.0 when it recorded none), and "webcam_anchor_approximate", true when neither the
 # clip's duration nor a confirmed first frame placed it. Both are absent on an older run, which a
 # reader treats as no webcam clip.
-SCHEMA_VERSION = 30
+# v31 (BE-0576): provenance carries "executor", who the run is attributed to and how far that claim
+# can be believed, and a signed run also "originalExecutor". Neither enters the scenario hash. Absent
+# on every older run, which a reader treats as an unknown executor.
+SCHEMA_VERSION = 31
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -272,6 +281,7 @@ def run_provenance(
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
     fixtures: Sequence[tuple[str, str]] = (),
+    executor: Executor | None = None,
 ) -> dict[str, object]:
     """Stamp identifying the executed scenario and the tooling, for the longitudinal flakiness view.
 
@@ -296,6 +306,7 @@ def run_provenance(
         fixtures: Each fixture file the scenario sends, as (authored ref, digest) in step order
             (BE-0535). Folded into the hash, so a changed fixture starts a new history while a
             moved checkout does not; none leaves the hash as the snapshot's alone.
+        executor: Who the run is attributed to (BE-0576). Stored beside the hash, never inside it.
     """
     hashed = scenario_yaml + "".join(f"\nfixture {ref} {digest}" for ref, digest in fixtures)
     prov: dict[str, object] = {
@@ -311,6 +322,8 @@ def run_provenance(
             prov["targets"] = {name: dict(stamp) for name, stamp in identity.targets.items()}
         if identity.tool_source is not None:
             prov["toolSource"] = dict(identity.tool_source)
+    if executor is not None:
+        prov[EXECUTOR_KEY] = executor.to_dict()
     return prov
 
 
@@ -442,8 +455,10 @@ def stamped_app_versions(manifest: Mapping[str, object]) -> dict[str, str]:
     return out
 
 
-def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
+def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> dict[str, object]:
     """The names and counts a run-history row shows, read from a stored manifest.
+
+    *vetted* says serve checked the manifest's executor blocks (`executor_summary`).
 
     `scenarios` holds the names the run executed, which the serve UI also scopes its pickers by, so
     they stay bare. One scenario's runs formed by `runsOn` conditions (BE-0452) name it once, while
@@ -469,7 +484,30 @@ def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
         summary["notFound"] = len(missing)
     if versions := stamped_app_versions(manifest):
         summary["appVersions"] = versions
+    summary.update(executor_summary(manifest, vetted=vetted))
     return summary
+
+
+def executor_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> dict[str, object]:
+    """The executor blocks a history row shows (BE-0576), each only when well formed.
+
+    A run recorded before the stamp has none, which a reader treats as an unknown executor.
+    `uploader` is set only on an import, by the server that authenticated the uploader. A manifest
+    no import vetted is only a claim, so its blocks read as `declared` and carry no signature or
+    uploader, as the stored row does.
+    """
+    prov = manifest.get("provenance")
+    if not isinstance(prov, Mapping):
+        return {}
+    shown: dict[str, object] = {}
+    for key in (EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY, UPLOADER_KEY):
+        if key == UPLOADER_KEY and not vetted:
+            continue
+        block = Executor.parse(prov.get(key))
+        if block is None:
+            continue
+        shown[key] = (block if vetted else replace(block.unsigned(), trust="declared")).to_dict()
+    return shown
 
 
 def result_test_name(r: RunResult) -> str:

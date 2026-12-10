@@ -53,6 +53,7 @@ def _to_api_key(row: ApiKey) -> ApiKeyRecord:
         created_at=_as_utc(row.created_at),
         last_used_at=_as_utc(row.last_used_at) if row.last_used_at is not None else None,
         revoked_at=_as_utc(row.revoked_at) if row.revoked_at is not None else None,
+        public_key=row.public_key,
     )
 
 
@@ -74,6 +75,10 @@ def _to_record(row: Run) -> RunRecord:
         run_coordinates=row.run_coordinates,
         rerun_of=row.rerun_of,
         uploaded_via_key=row.uploaded_via_key,
+        executor=dict(row.executor) if row.executor is not None else None,
+        original_executor=(
+            dict(row.original_executor) if row.original_executor is not None else None
+        ),
         deleted_at=row.deleted_at,
         deleted_by=row.deleted_by,
     )

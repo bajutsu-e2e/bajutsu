@@ -103,6 +103,11 @@ const BADGE={video:'video',network:'network',deviceLog:'log',crash:'crash'};
 function thumbURL(id,path){
   return '/runs/'+encodeURIComponent(id)+'/'+String(path).split('/').map(encodeURIComponent).join('/');
 }
+// How far an executor claim can be believed (BE-0576): ✓ a key of the org signed it, ● serve
+// authenticated the caller, ~ the run or an uploader only claims it, – the run predates the stamp.
+const TRUST={verified:['✓','signed by a key of this organization'],authenticated:['●','recorded by serve from the caller it authenticated'],declared:['~','a claim, not checked'],unknown:['–','recorded before executors were stamped']};
+function execMark(b){const t=TRUST[b&&b.trust]||TRUST.unknown;return `<span class="evtrust" title="${esc(t[1])}">${t[0]}</span>`;}
+function execText(b){return b?`${b.label} (${b.kind}) ${(TRUST[b.trust]||TRUST.unknown)[0]}`:'';}
 function runRow(r){
   const fs=r.failingStep;
   const thumb=r.thumbnail?`<img loading="lazy" alt="" src="${esc(thumbURL(r.id,r.thumbnail))}">`:'';
@@ -112,7 +117,8 @@ function runRow(r){
     +`<input type="checkbox" class="rowck" aria-label="select run" data-testid="evidence.history-select" value="${esc(r.id)}">`
     +`<span class="bj-thumb evthumb">${thumb}</span>`
     +`<span class="evmain"><span class="evline"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span>`
-    +(r.platform?`<span class="evplat">${esc(r.platform)}</span>`:'')+`</span>`
+    +(r.platform?`<span class="evplat">${esc(r.platform)}</span>`:'')
+    +`<span class="evexec" data-testid="evidence.executor">${r.executor?esc(r.executor.label)+' ':''}${execMark(r.executor)}</span></span>`
     +`<span class="hsum">${sum}</span>`
     +(fs?`<span class="evfail" data-testid="evidence.failing-step" title="${esc(fs.reason||'')}">✗ ${esc(fs.scenario)} · ${esc(fs.step)} ${esc(fs.action)}${fs.reason?' — '+esc(fs.reason):''}</span>`:'')
     +(badges?`<span class="evbadges">${badges}</span>`:'')
@@ -311,6 +317,10 @@ function renderActions(){
   let h=`<div class="evact-head">Run</div>`+kv([
     ['run',lib.selected],['verdict',r?(r.ok?'passed':'failed'):''],['platform',r&&r.platform],
     ['label',r&&r.label],['target',r&&r.target],['time',fmtTime(lib.selected)],
+    ['executor',r&&r.executor?execText(r.executor):'unknown'],
+    // The key's holder wrote this one, so it is shown as their claim even on a signed run.
+    ['ran as (claimed)',r&&r.originalExecutor?execText(r.originalExecutor):''],
+    ['uploaded by',r&&r.uploader?execText(r.uploader):''],
   ]);
   if(lib.compare){
     h+=`<div class="evact-head">Comparing</div>`+kv([['with',lib.compare]])
