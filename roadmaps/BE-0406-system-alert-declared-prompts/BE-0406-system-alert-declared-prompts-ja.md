@@ -26,7 +26,7 @@
 
 1 つの面は、同じやり方で付け替えられません。理由を先に述べます。XCUITest は、自分の操作に割り込んだアラートを、その操作を合成する前に解決します。その解決には常に何かが答えます。辞退した監視は、アラートを XCUITest 自身のデフォルトハンドラへ渡します。ハンドラはアラートの**デフォルト**ボタンをタップして片付けます。これは、その監視が存在する前に起きていたことと同じです。
 
-どのルールも同定しないアラートに対して、辞退が唯一の安全な答えです。割り込みを主張しながら片付けずにいると、次のインタラクションのたびに監視が呼び直されます。BE-0399 は、これが runner を落とすまでループすることを実測しています。
+どのルールも同定しないアラートに対して、辞退が唯一の安全な答えです。割り込みを主張しながら片付けずにいると、次のインタラクションのたびに監視が呼び直されます。[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) は、これが runner を落とすまでループすることを実測しています。
 
 本提案は、このタップが起きること自体を止められません。変えるのは、タップが黙って起きるかどうかです。割り込み監視は、辞退したアラートのボタンを報告するようになります。そのアラートを見た step または `expect` は、シナリオに代わって誰かが答えたかのようにランを続けません。ボタンを名指しして失敗します。
 
@@ -48,13 +48,13 @@ runner の `querySystemAlertButtons` が読むのは、`springboard.alerts.butto
 
 問題のもう半分は、シナリオが何を宣言できるかにあります。`systemAlertHandling` は 2 つのキーを取ります。プロンプトと選択を名指しする `rules` と、どのルールも同定しなかったものに対して参照される候補ボタンラベルの順序付きリスト `labels` です。ラベルが名指しするのは、プロンプトではなくボタンです。そのため `labels` は、シナリオが一度も説明していないアラートのボタンを、ガードがタップすることを許します。
 
-BE-0399 は、この危険を直接記録しています。「Cancel」と「Close」は、実在の画面が正当に表示しうる普通のアプリの語彙です。そこで BE-0399 は、シナリオ自身が `labels` を宣言していることをツリー内消去の条件にし、組み込みのデフォルト値からはその消去を外しました。この条件は、シナリオの `labels` を作者の意図の代理として扱っています。しかし代理でしかありません。宣言が述べているのは、受け入れるボタンの文字列であって、どのアラートを予期しているかではないからです。
+[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) は、この危険を直接記録しています。「Cancel」と「Close」は、実在の画面が正当に表示しうる普通のアプリの語彙です。そこで [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) は、シナリオ自身が `labels` を宣言していることをツリー内消去の条件にし、組み込みのデフォルト値からはその消去を外しました。この条件は、シナリオの `labels` を作者の意図の代理として扱っています。しかし代理でしかありません。宣言が述べているのは、受け入れるボタンの文字列であって、どのアラートを予期しているかではないからです。
 
 プロンプトを名指しする形へ移すのは、整理のためだけではありません。宣言がもっとも働く場所は、ツリー内消去です。`AlertGuardConfig.dismiss_from_tree_once` は、`pick_alert_label(self.labels, …)` で照合します。`_AlertGuardGate._dismiss_from_tree` も同じです。照合の対象は、poll 自身のツリーにある識別子のないラベル付きボタンです。この 2 つは、`springboard.alerts` から見えないアラートを片付けられる、このコードベースで唯一の機構です。この 2 つを `rules` へ付け替えると、シナリオは「どのアラートをガードに片付けてほしいのか」を言えるようになります。「どの語ならタップされてよいか」を言う必要はなくなります。
 
 答えの経路がもう 1 つあります。こちらは、未対応のアラートをそのまま放っておけません。しかも今日は、失敗にもせず、許可してしまいます。XCUITest は、割り込んだ相手のインタラクションを合成する前に、そのアラートを解決します。runner の割り込み監視は、その解決に 2 通りのどちらかで答えます。1 つは、ルールに一致してタップすることです。もう 1 つは、辞退して XCUITest 自身のデフォルトハンドラへ渡すことです。ハンドラは、そのアラートがデフォルトと呼ぶボタンをタップします。後者は、本書の冒頭で述べたのと同じサイレントな許可を、`rules` が名指ししないあらゆるアラートについて起こします。
 
-`bajutsu/orchestrator/types.py` の `DEFAULT_DISMISSIVE_LABELS` は、今日、監視のフォールバック候補として push されています。組み込みの語のどれかを提供するアラートには控えめに答えるので、アラートがその許可へ届く頻度は狭まります。しかし穴は閉じません。その語のどれも提供しないアラートは、今日と同じように辞退されます。その辞退がなぜ避けられず、BE-0399 以来はっきり安全とされているのかは、単位 2 でたどります。
+`bajutsu/orchestrator/types.py` の `DEFAULT_DISMISSIVE_LABELS` は、今日、監視のフォールバック候補として push されています。組み込みの語のどれかを提供するアラートには控えめに答えるので、アラートがその許可へ届く頻度は狭まります。しかし穴は閉じません。その語のどれも提供しないアラートは、今日と同じように辞退されます。その辞退がなぜ避けられず、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) 以来はっきり安全とされているのかは、単位 2 でたどります。
 
 本提案が届いたかどうかは、あとから読む人にも 3 つの観測可能な差で判別できます。
 
@@ -83,7 +83,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 ステップ自身の `system_alert_labels()` の読み取りは、内部で `_SYSTEM_ALERT_POLL_SECONDS`（0.2 秒）に絞られます。この単位が移す前に、ドライバ自身の poll ループが払っていたのと同じ間隔です。ステップが自分の目的のプロンプトに答える速さは、今日より遅くなりません。
 
-`gate.observe()` のクロスプロセスな SpringBoard の probe は、既存の別の絞り込みを保ちます。`_observe_native` は、自分自身を `guard.poll_interval` へ絞っています（`_last_native`。本提案では変えません）。`observe()` がどれだけ頻繁に呼ばれるかとは無関係です。これは、ガードが覆うすべての `wait` ステップに対して BE-0315 がすでに受け入れている負荷と同じです。
+`gate.observe()` のクロスプロセスな SpringBoard の probe は、既存の別の絞り込みを保ちます。`_observe_native` は、自分自身を `guard.poll_interval` へ絞っています（`_last_native`。本提案では変えません）。`observe()` がどれだけ頻繁に呼ばれるかとは無関係です。これは、ガードが覆うすべての `wait` ステップに対して [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) がすでに受け入れている負荷と同じです。
 
 この 2 つを 1 つの共有した間隔に結びつけることは、本単位の初期の草稿がまさにそうしていましたが、誤りでした。`save_password_browser.yaml` は `pollInterval: 5` を意図的に広く取っています。2 つの重なったプロンプトを probe をまたいで出したままにするための設定です。結びつければ、この設定がステップ自身の応答性にまで及びます。
 
@@ -91,7 +91,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 `_dismiss_from_tree` をゲートから切り出さずに、ゲートごと再利用します。この選択が、poll をまたぐ状態を成り立たせます。再タップの間隔、拒否されたときの断念、ラベルごとのタップ上限は、いずれもゲートのフィールドとして poll のあいだ持ち越されます。切り出した関数には、それを置く場所がありません。poll ごとにゲートを作り直せば、毎回すべてが初期化されてしまいます。
 
-ゲートの再利用は、BE-0399 が確立した順序も、書き直すことなくそのまま与えます。`_observe_native` は SpringBoard を先に probe し、ルールが同定したアラートにそこで答えます。ツリー内タップを発行するのは、自分自身の probe が SpringBoard のアラートなしを報告した poll だけです。
+ゲートの再利用は、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) が確立した順序も、書き直すことなくそのまま与えます。`_observe_native` は SpringBoard を先に probe し、ルールが同定したアラートにそこで答えます。ツリー内タップを発行するのは、自分自身の probe が SpringBoard のアラートなしを報告した poll だけです。
 
 ステップ自身のセレクタをゲートより先に照合するのは、両者が同じプロンプトを取り合わないようにするためです。シナリオは、ステップが答えるために置かれたプロンプトに対する反応的なルールを、逆の選択で持ち得ます。たとえば `rules: [{ prompt: notifications, choice: deny }]` と、`choice: grant` を名指しするステップが同居する場合です。先にアラートを読んだ側が、そのまま決めてしまいます。
 
@@ -103,11 +103,11 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 ### 単位 2a — アラートをプロンプトで宣言し、ラベルを照合していた経路を付け替える
 
-`labels` を [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario) の `SystemAlertHandling` から削除します。`run` からは `--alert-labels` オプションを削除します。`_flag_alert_policy` に残すのは `--alert-poll-interval` だけです。`--alert-vision-instruction` は、BE-0402 がそのフラグの誘導していたフォールバックごと、すでに `run` から退けています。このオプションは `bajutsu/cli/commands/run.py` にあります。
+`labels` を [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario) の `SystemAlertHandling` から削除します。`run` からは `--alert-labels` オプションを削除します。`_flag_alert_policy` に残すのは `--alert-poll-interval` だけです。`--alert-vision-instruction` は、[BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback-ja.md) がそのフラグの誘導していたフォールバックごと、すでに `run` から退けています。このオプションは `bajutsu/cli/commands/run.py` にあります。
 
-`rules` の代わりのフラグは設けません。ルールはプロンプトと選択の組であり、それを読みやすく運べるフラグはないと BE-0401 がすでに記録しています。プロンプトごとの宣言は、シナリオファイルとターゲット設定の宣言のままにします。
+`rules` の代わりのフラグは設けません。ルールはプロンプトと選択の組であり、それを読みやすく運べるフラグはないと [BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation-ja.md) がすでに記録しています。プロンプトごとの宣言は、シナリオファイルとターゲット設定の宣言のままにします。
 
-`AlertGuardConfig` は `labels` フィールドを失います。BE-0401 が確立した層合成の表は、行を 1 つ失います。`rules` は、内側の層から順に連結されるリストのキーのままです。`pollInterval` は、値を与えるもっとも内側の層が勝つ唯一のスカラーのままです。有効と無効の真偽値も変わりません。
+`AlertGuardConfig` は `labels` フィールドを失います。[BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation-ja.md) が確立した層合成の表は、行を 1 つ失います。`rules` は、内側の層から順に連結されるリストのキーのままです。`pollInterval` は、値を与えるもっとも内側の層が勝つ唯一のスカラーのままです。有効と無効の真偽値も変わりません。
 
 `labels` に対して照合していた呼び出し元は 3 つあり、いずれも削除ではなく付け替えます。
 
@@ -119,7 +119,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 荷重を担うのは、ツリー内の 2 行です。この 2 つは、poll 自身のツリーにある識別子のないラベル付きボタンに対して照合します。`springboard.alerts` から見えないアラートを片付けられる唯一の機構で、「パスワードを保存」のアラートもそこに含まれます。付け替えずに照合ごと削除すると、`rules: [{ prompt: savePassword, choice: deny }]` に対して働ける経路が 1 つも残りません。
 
-この 2 つの経路のほかの部分は、いずれも変えません。タップ前の一意性の事前確認、再タップの間隔、拒否されたときの断念、ラベルごとのタップ上限は、そのままです。ツリー内タップは、自分自身の probe が SpringBoard のアラートなしを報告した poll でしか発行しません。この BE-0399 の規則も、そのままです。
+この 2 つの経路のほかの部分は、いずれも変えません。タップ前の一意性の事前確認、再タップの間隔、拒否されたときの断念、ラベルごとのタップ上限は、そのままです。ツリー内タップは、自分自身の probe が SpringBoard のアラートなしを報告した poll でしか発行しません。この [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) の規則も、そのままです。
 
 変わるのは、ツリーへ問う内容だけです。問うのは、どの宣言済みのアラートが出ているかであり、どの許容語がボタンに載っているかではありません。この 3 つの呼び出し元は `pick_alert_label` の唯一の Python 側の呼び出し元なので、この関数は `labels` とともに削除します。
 
@@ -133,11 +133,11 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 `labels` を読む場所は、いま削除した `push_interruption_policy` の候補のフォールバックを除くと、あと 1 つです。ここも照合の場所ではありません。`bajutsu/cli/commands/run.py` の `_warn_target_rules_reach` は、シナリオが自分で答えているかどうかを判定します。そのために `any(layer.labels for layer in inner_layers)` を読みます。判定は `any(layer.rules for layer in inner_layers)` へ付け替えます。
 
-これと並べて付け替えるビジョンのフォールバック向けの指示は、もうありません。BE-0402 が、`run` のフォールバックごと `_vision_instruction` を削除しました。シナリオの `labels` がそこを誘導していたのは、その変更が着地するまでのことです。
+これと並べて付け替えるビジョンのフォールバック向けの指示は、もうありません。[BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback-ja.md) が、`run` のフォールバックごと `_vision_instruction` を削除しました。シナリオの `labels` がそこを誘導していたのは、その変更が着地するまでのことです。
 
 `_resolve_rules` は、覆っていない言語に対して `UncoveredSystemAlertLocale` を送出し、その救済として `labels` を案内しています。このメッセージを、残る 2 つの救済を名指しする形に書き直します。言語を [`bajutsu/scenario/system_alerts.py`](../../bajutsu/common/scenario/system_alerts) に加えるか、表が覆うロケールを固定するかです。
 
-`labels` を書いたままのシナリオは、読み込みに失敗し、`rules` を名指しするエラーになります。BE-0401 は `enabled` と 2 つの非推奨の綴りを同じやり方で削除し、後方互換を保たないことを明言しました。本提案は別名を持ち回るのではなく、その先例に従います。
+`labels` を書いたままのシナリオは、読み込みに失敗し、`rules` を名指しするエラーになります。[BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation-ja.md) は `enabled` と 2 つの非推奨の綴りを同じやり方で削除し、後方互換を保たないことを明言しました。本提案は別名を持ち回るのではなく、その先例に従います。
 
 ### 単位 2b — 割り込み監視が辞退したアラートを報告する
 
@@ -145,7 +145,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 この面での辞退は、「まだ安全とは言えない」ではなく「安全」であり、すでに文書化されています。
 
-`docs/architecture.md:708-709` は、方針がボタンを名指ししないプロンプトを記録しています。記録は「XCUITest 自身のデフォルトハンドラへ委ねる、変わらず（BE-0399）」です。`docs/scenarios.md:168-169` の記録は、「この監視が存在する前と同じく XCUITest へ委ねる」です。`RunnerUITest.swift` 自身のコメントも、辞退を「唯一の安全なフォールバック…この監視が存在する前に起きていたことであり、実際にそれを片付ける」と呼びます。
+`docs/architecture.md:708-709` は、方針がボタンを名指ししないプロンプトを記録しています。記録は「XCUITest 自身のデフォルトハンドラへ委ねる、変わらず（[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md)）」です。`docs/scenarios.md:168-169` の記録は、「この監視が存在する前と同じく XCUITest へ委ねる」です。`RunnerUITest.swift` 自身のコメントも、辞退を「唯一の安全なフォールバック…この監視が存在する前に起きていたことであり、実際にそれを片付ける」と呼びます。
 
 常駐 runner を丸ごと落としうるループが起きるのは、割り込みを**主張**しながら片付けない監視からです。アラートを引き渡す監視からは起きません。`rules` が名指ししないアラートに対して、監視が答えを推測する必要はどこにもありません。組み込みの候補が果たしていたのは、その記録されない許可へアラートが届く頻度を狭めることだけでした。許可を閉じることはありませんでした。
 
@@ -197,7 +197,7 @@ XCUITest の実装は、`bajutsu/drivers/xcuitest.py:1105-1114` のポーリン�
 
 宣言の面が分かれるのは、このプロンプトが最初です。そこで表は、プロンプトがどの面に届くかの記録を、プロンプトごとに持ちます。面は 3 つあります。`handleSystemAlert` ステップ、ガードのネイティブな SpringBoard の probe、ガードのツリー内消去です。この記録は、3 つの仕事をします。ステップでの `savePassword` を拒否すること。どのルールがツリー内の経路を武装させるかを決めること。ツリー内でしか出ないルールを、割り込み監視へ push する方針から外すことです。あとの 2 つは、単位 2 が述べたとおりです。
 
-**ボタンの組を 3 通り描画します。** 以下のラベルは、`WebUI.framework/<lang>.lproj/Localizable.strings` から転記しました。このファイルは、Simulator ランタイムの cryptex の `System/Cryptexes/OS/System/Library/PrivateFrameworks/` の下にあります。BE-0320 が求めるとおり、新しいランタイムで表を検査し直す人にとって、この置き場所には 2 つ意味があります。
+**ボタンの組を 3 通り描画します。** 以下のラベルは、`WebUI.framework/<lang>.lproj/Localizable.strings` から転記しました。このファイルは、Simulator ランタイムの cryptex の `System/Cryptexes/OS/System/Library/PrivateFrameworks/` の下にあります。[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) が求めるとおり、新しいランタイムで表を検査し直す人にとって、この置き場所には 2 つ意味があります。
 
 1 つは、表にすでにある 3 つのプロンプトが、ランタイムルートの `System/Library/PrivateFrameworks` にある、cryptex の外のフレームワークに由来することです。もう 1 つは、`.strings` がいずれも Apple binary property list であり、中身が平文検索ではなく `plutil` に対して開くことです。
 
@@ -223,7 +223,7 @@ Web フォームの形に除外は要りません。3 つのボタンを同時�
 
 除外は、同定用のラベルがすでに問われているのと同じ平坦な一覧に対する問いです。そのため、同定用のラベルが成り立つところなら成り立ちます。Web フォームの形と 18.6 のアプリ内の形が、これに当たります。同定用の組（「Save Password」「Never for This Website」）が具体的で、画面のどこかで偶然一致することは考えにくいからです。
 
-26.5 の組は、それより弱いケースです。あとから読む人まかせにせず、はっきり述べておきます。「Save」と「Not Now」は、BE-0399 が「Cancel」や「Close」と同じ範疇に挙げた、普通のアプリの語彙です。ほかのすべてのツリー内ルールと共有するこの平坦なツリーでの照合は、両方向の危険を抱えています。除外が閉じるのは、そのうち一方向だけです。
+26.5 の組は、それより弱いケースです。あとから読む人まかせにせず、はっきり述べておきます。「Save」と「Not Now」は、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) が「Cancel」や「Close」と同じ範疇に挙げた、普通のアプリの語彙です。ほかのすべてのツリー内ルールと共有するこの平坦なツリーでの照合は、両方向の危険を抱えています。除外が閉じるのは、そのうち一方向だけです。
 
 1 つめの危険は、誤った一致です。識別子のない「Save」と「Not Now」をたまたま表示していて、保存シートは出ていないアプリの画面が、この組を満たしてタップされます。除外の集合は、クレジットカードのシートを除外するだけなので、ここでは何の役にも立ちません。
 
@@ -265,9 +265,9 @@ Web フォームの形に除外は要りません。3 つのボタンを同時�
 
 `AlertGuardConfig` を通るすべての経路は、今では決定的です。`run` は、`visionInstruction` をまだ渡す層を、読むのではなく、はっきり拒否します（`_reject_vision_instruction`）。そのため `labels` がスキーマから消えても、そのフォールバックが今も汲んでいる入力は 1 つも失われません。
 
-BE-0402 は `probe_native` が返す `"unhandled"` にも用途を与えました。本提案は、それを重ねて作るのではなく、積み上げます。その用途が `blocked_note` です。塞がれた step または `wait` 自身の失敗理由に、見えたボタンを添えます。「element not found」という素っ気ない読み方にはしません。
+[BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback-ja.md) は `probe_native` が返す `"unhandled"` にも用途を与えました。本提案は、それを重ねて作るのではなく、積み上げます。その用途が `blocked_note` です。塞がれた step または `wait` 自身の失敗理由に、見えたボタンを添えます。「element not found」という素っ気ない読み方にはしません。
 
-単位 2b は、同じ発想を BE-0402 が届かなかった面に適用したものです。その面とは、**割り込む**アラートです。XCUITest が、割り込んだインタラクションを合成する前に解決してしまうアラートを指します。単に step を**塞ぐ**だけのアラートとは違います。
+単位 2b は、同じ発想を [BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback-ja.md) が届かなかった面に適用したものです。その面とは、**割り込む**アラートです。XCUITest が、割り込んだインタラクションを合成する前に解決してしまうアラートを指します。単に step を**塞ぐ**だけのアラートとは違います。
 
 何にも片付けられないまま step を塞ぐアラートは、その step 自身の条件待機のタイムアウトを通じて、すでに失敗します。`blocked_note` が、止めたものを名指しします。一方、割り込むアラートは XCUITest 自身の解決を完了させ、インタラクションはまるで何も起きなかったかのように進みます。失敗はなく、注記も一切ありませんでした。単位 2b が閉じるのは、この隙間です。2 つの面を同じ基準にそろえます。
 
@@ -276,9 +276,9 @@ BE-0402 は `probe_native` が返す `"unhandled"` にも用途を与えまし�
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
 | ドライバに poll のコールバックを渡す | `handle_system_alert` に `on_poll` 引数を足し、ドライバの既存のループから orchestrator のガードを毎回呼び戻す | ループは居場所を変えずに済みます。ただし変更が `Driver` インタフェースに乗るので、すべてのバックエンド、fake ドライバ、適合性スイートが一緒に動きます。待機は操作ではなく統制であり、他のあらゆる条件待機はすでに orchestrator が持っています |
-| アプリ所有のアラートを SpringBoard の問い合わせから返す | `querySystemAlertButtons` を拡張し、`springboard.alerts` と並べて `app.alerts` も読む | `handleSystemAlert` ステップが `savePassword` を直接名指しできるようになり、単位 3 がそれを禁じる必要もなくなります。ただし、BE-0399 が実測して依拠している境界が消えます。反応的なガードも、ツリー内タップを許可する `probed_absent` の信号を失います。2 つのプロンプトの順序を正しく決めているのは、その信号です |
+| アプリ所有のアラートを SpringBoard の問い合わせから返す | `querySystemAlertButtons` を拡張し、`springboard.alerts` と並べて `app.alerts` も読む | `handleSystemAlert` ステップが `savePassword` を直接名指しできるようになり、単位 3 がそれを禁じる必要もなくなります。ただし、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) が実測して依拠している境界が消えます。反応的なガードも、ツリー内タップを許可する `probed_absent` の信号を失います。2 つのプロンプトの順序を正しく決めているのは、その信号です |
 | 付け替えではなくラベルの照合を削除する | `labels` を削り、ツリー内消去も一緒に落として、ガードはネイティブの SpringBoard 経路だけで動くようにする | 「ボタンではなくプロンプトを宣言する」のもっとも素直な読み方ですが、誤りです。ツリー内消去はアプリ所有のアラートを片付けられる唯一の経路なので、削ると `savePassword` は事実上宣言できなくなり、動機としたタイムアウトも直りません |
-| `DEFAULT_DISMISSIVE_LABELS` を控えめな推測として残す | 割り込み監視を、組み込みの語のどれかを提供するアラートに答えさせたままにし、一致しないものすべてを報告して失敗させることはしない | 本提案の最初の草稿はまさにこれを行っていました。辞退そのものが安全でないという誤った理解に基づいていました。実際には安全です。BE-0399、`docs/architecture.md`、`docs/scenarios.md`、そして `RunnerUITest.swift` 自身のコメントが、そろって辞退を安全なフォールバックとして記録しています。辞退が安全だとわかった以上、宣言されていないアラートに答えを推測させることは、native probe とツリー内消去から取り除いたのと同じサイレントな自動判断を、1 つの面にだけ残すことになります。その面は、どちらのやり方でも避けられませんでした |
+| `DEFAULT_DISMISSIVE_LABELS` を控えめな推測として残す | 割り込み監視を、組み込みの語のどれかを提供するアラートに答えさせたままにし、一致しないものすべてを報告して失敗させることはしない | 本提案の最初の草稿はまさにこれを行っていました。辞退そのものが安全でないという誤った理解に基づいていました。実際には安全です。[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md)、`docs/architecture.md`、`docs/scenarios.md`、そして `RunnerUITest.swift` 自身のコメントが、そろって辞退を安全なフォールバックとして記録しています。辞退が安全だとわかった以上、宣言されていないアラートに答えを推測させることは、native probe とツリー内消去から取り除いたのと同じサイレントな自動判断を、1 つの面にだけ残すことになります。その面は、どちらのやり方でも避けられませんでした |
 | 未対応の割り込みを失敗の理由に添えるだけにし、単独では失敗させない | アラートのボタンを、すでに失敗していた step の理由には報告するが、通っていた step を単独で覆しはしない | 下流の何かを壊さなかっただけの、意図しない許可を、代償なしのままにします。これはまさに、本提案全体がシナリオに持たせないよう主張している「成功したように見える」状態です。どのルールも名指ししていないアラートが割り込んだこと自体が、その後の step の検査がどうであれ、シナリオの前提が誤っていた証拠です |
 | 形をアラートのボタン集合そのもので照合する | 除外ラベルではなく、形のラベルがアラートのボタン集合と等しいことを要求して、26.5 のアプリ内の保存シートをクレジットカードのアップデートのシートから切り分ける | もっとも素直な切り分けに読めますが、必要な場所では計算できません。`savePassword` のルールを照合するのはツリー内の経路だけです。この経路が見るのは、1 つのアラートのボタンではなく、poll のツリー全体にある識別子のないラベル付きボタンです。ほかにそうしたボタンを画面のどこかに持つアプリでは、集合の一致が必ず外れます |
 | 迂回策を文書化する | 割り込みがありうる箇所では `handleSystemAlert` の前に `wait` ステップを置く、と `docs/scenarios.md` に記録する | 実装の費用はかからず、本提案を見送る場合の選択肢としては残ります。ただし、OS のタイミングを作者が予測することを要求し、そのタイミングが不明なときは書けません。書けない状況は、showcase のシナリオのコメントがすでに記述しています |
@@ -337,7 +337,7 @@ BE-0402 は `probe_native` が返す `"unhandled"` にも用途を与えまし�
 **Swift 側。** `InterruptionPolicy` から `candidates` と `isEmpty` を削り、`governs` を加えました。`InterruptionPolicyStore` は、監視が辞退する前に追記する 2 本目のドレインリストを持ちます。ただし、アラートのボタン一覧のラベルがすべて空文字列のときは追記しません。これは、数行下で `button.exists` がすでにガードしている、アラートが自分で閉じてしまう競走と同じ徴候です。`openapi.yaml`、生成される `APIHandler`、レガシーの `Router` は、いずれも新しい `governs` と `unmatched` の配線形状を運びます。レガシー経路もいまは、`governs` が欠けているか型違いのときに `false` へ既定せず、そのまま拒否します。
 **3 巡目のレビュー。** `if`、`forEach`、`web` の各ステップハンドラが、drain を取りこぼす 3 件目のパターンだと見つかりました。どれもネストしたステップへ入る前にドライバへ問い合わせており、`_handle_action` 自身の早期リターンと同じ形です。そこで 4 か所とも、1 つの `_drain_step_interruptions` ヘルパーを共有するようにしました。同じ巡では、空ラベルによる競走のガードも見直しました。`buttons.count` が 0 でなくても、個々の `.label` はすでに空文字列に解決していることがあるからです。一覧そのものが空かどうかではなく、中身をすべて点検するようにしました。
 **diff を読み返すだけでは見つからなかった設計上の欠落。** `handleSystemAlert` ステップ自身が使うプロンプトは、シナリオの `systemAlertHandling.rules` に含まれるとは限りません。宣言しない選択を認めるために、ステップという形があるからです。そのため、先行する操作の割り込みが同じプロンプトと先に出会い、一致する規則がなく、このステップが答えようとしていたアラートのせいで無関係なステップが失敗することがありえました。`_reserve_declared_alert` がこれを閉じます。`prompt` と `choice` 形のステップが待っている間だけ、シナリオ自身の規則に加えて、そのステップの対象を 1 つ追加で送ります。ステップが答え終わる、失敗する、あるいは待機自体が例外で終わるいずれの場合も、元へ戻します。これは、この項目自身が動機として挙げているシナリオそのものです。ただし `sel` 形のステップには予約すべき識別ラベルの集合がないため、今日の振る舞いのままです。
-**検証。** セルフレビュー（BE-0347 の二役の作法、3 巡。レビュー自身の上限です）が、ここまでの内容をすべて見つけて直しました。`swift build` と `swift test --filter BajutsuRunnerTests`（172 件。`InterruptionPolicy.label(for:)` への直接のテストを新たに含みます）が通ります。Python 側のテスト一式（7,177 件）もすべて通ります。
+**検証。** セルフレビュー（[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md) の二役の作法、3 巡。レビュー自身の上限です）が、ここまでの内容をすべて見つけて直しました。`swift build` と `swift test --filter BajutsuRunnerTests`（172 件。`InterruptionPolicy.label(for:)` への直接のテストを新たに含みます）が通ります。Python 側のテスト一式（7,177 件）もすべて通ります。
 **ドキュメント。** `docs/architecture.md` と `docs/scenarios.md`（両方の `docs/ja/` の写しを含む）から、割り込み監視の説明にあった組み込みの dismiss 候補一覧が消えました。方針が有効な状態での辞退は、それに遭遇したステップまたは `expect` を失敗させると記録しています。予約の仕組みも記録しています。単位 5 に残っていたのはこの作業だけだったので、単位 5 も完了します。
 
 [#1908](https://github.com/bajutsu-e2e/bajutsu/pull/1908) は、最後の単位 4 を実装しました。
@@ -345,7 +345,7 @@ BE-0402 は `probe_native` が返す `"unhandled"` にも用途を与えまし�
 この項目の動機となった回帰シナリオ `save_password_interrupts_step.yaml` も追加しました。割り込みを覆う `wait` ステップを置かずに、通知プロンプト向けの `handleSystemAlert` ステップを置きます。パスワード保存アラートが、画面を単独で占有している状況を作ります。
 単位の原文からの逸脱が 1 つあります。新シナリオが加わる先を、`ios-e2e` の CI レーンではなく、`make -C demos/showcase e2e-savepassword` にしたことです。「パスワードを保存」の 2 つのデモは、そもそもそのレーンに乗ったことがありません。レーンは明示的なパスでシナリオを選び、ブラウザのフィクスチャも用意しません。原文のレーンに関する記述は、この単位が着地する時点で古びていました。この `make` ターゲットは、いまや 2 本の「パスワードを保存」シナリオを、それぞれ端末を消去したうえで順に走らせます。
 加えて、新シナリオの追加が明らかにした `tests/test_showcase_fixtures.py` の除外タグ保証の抜けも埋めました。`browser.yaml`、`tabs.yaml`、2 本の「パスワードを保存」デモが、もともと漏れていました。
-自己レビュー（BE-0347 の二役の手順）では、ステップ前のページ読み込みと入力に対してタイミングの余裕が狭すぎる点と、古びたコメント 3 箇所を見つけて直しました。その後、実機の iOS Simulator で再検証し、消去し直した端末に対して 2 本の「パスワードを保存」シナリオがどちらも通ることを確認しました。`make check`（7,214 件のテスト）も通り、この項目を完了させます。
+自己レビュー（[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md) の二役の手順）では、ステップ前のページ読み込みと入力に対してタイミングの余裕が狭すぎる点と、古びたコメント 3 箇所を見つけて直しました。その後、実機の iOS Simulator で再検証し、消去し直した端末に対して 2 本の「パスワードを保存」シナリオがどちらも通ることを確認しました。`make check`（7,214 件のテスト）も通り、この項目を完了させます。
 
 ## 参考
 

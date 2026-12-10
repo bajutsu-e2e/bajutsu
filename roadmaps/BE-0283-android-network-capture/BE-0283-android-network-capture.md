@@ -107,7 +107,7 @@ The five units are mutually exclusive and collectively exhaustive (MECE).
    - The same reasoning covers adb once units 1 and 2 land. Nothing changes in
      `AdbDriver.CAPABILITIES` (`bajutsu/drivers/adb.py:542-554`).
    - Nothing changes in `KIND_CAPABILITY` / `resolve_evidence_providers`
-     (`bajutsu/backends.py:339-409`) either. They implement the BE-0020 same-platform fallback,
+     (`bajutsu/backends.py:339-409`) either. They implement the [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md) same-platform fallback,
      which stays irrelevant here because Android has no sibling actuator to fall back to.
 
    This unit is verification and not implementation. Recording the reasoning here keeps a future
@@ -125,7 +125,7 @@ The five units are mutually exclusive and collectively exhaustive (MECE).
 5. **Reconcile the showcase.** Embed `BajutsuNet`'s interceptor in the showcase Android app (debug
    builds only, matching the clipboard receiver's precedent). Extend an Android e2e scenario with a
    `request` assertion, so the feature has a running, checked example. The clipboard read-back in
-   `device_android.yaml` plays the same role for BE-0233.
+   `device_android.yaml` plays the same role for [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md).
 
 ### Coverage bound
 
@@ -152,12 +152,12 @@ On iOS, `WKWebView` likewise needed its own follow-up
 - **A fixed emulator-only alias (`10.0.2.2`) instead of `adb reverse`.** Rejected. `10.0.2.2` is an
   emulator-only convention, and a physical device has no counterpart. The alias would fork the
   transport by target type. It would also duplicate work that `adb reverse` already does uniformly,
-  as `forward_cmd` already does for the resident UI Automator server (BE-0245).
+  as `forward_cmd` already does for the resident UI Automator server ([BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md)).
 - **Ship `mocks` (deterministic stub responses) in this same item**, matching the full iOS
   `BajutsuMocks` parity in one pass. Deferred to a follow-up item. Serving a stub response needs the
   interceptor to *replace* an exchange, and observing alone does not. That is a materially different
   piece of design. Including it would widen this item's review surface for no gain to the
-  observation half. BE-0003 itself shipped its own hardening (BE-0115, BE-0130) as separate, later
+  observation half. [BE-0003](../BE-0003-m3-codegen-traces-network-ci/BE-0003-m3-codegen-traces-network-ci.md) itself shipped its own hardening ([BE-0115](../BE-0115-inprocess-collector-auth/BE-0115-inprocess-collector-auth.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md)) as separate, later
   items and not in one pass.
 
 ## Progress

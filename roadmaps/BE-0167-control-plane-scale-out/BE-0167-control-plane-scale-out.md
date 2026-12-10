@@ -31,7 +31,7 @@ work is cheap HTTP, so it can scale horizontally.
 
 This proposal specifies running **N app replicas behind a load balancer**. The control plane then
 survives a replica failure and handles more concurrent users, without changing the pull-based job
-distribution. The item is carved out of the "growing one node into a pool" work of BE-0016.
+distribution. The item is carved out of the "growing one node into a pool" work of [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).
 
 ## Motivation
 
@@ -46,7 +46,7 @@ that the topology needs.
 
 ## Detailed design
 
-The design rests on two facts already true of the stack. Sessions live in **Postgres** (BE-0106
+The design rests on two facts already true of the stack. Sessions live in **Postgres** ([BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md)
 folded the session store into the database). The worker model is **post-completion**, so no mid-run
 log stream has to be fanned out across replicas. The work breakdown:
 

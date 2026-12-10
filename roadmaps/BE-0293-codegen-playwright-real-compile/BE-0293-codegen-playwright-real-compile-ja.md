@@ -107,7 +107,7 @@ XCUITest 向け codegen は、すでにこの型を実証済みです。`demos/s
   `needs` とその失敗判定ループに `web-codegen` を追加し、codegen の実コンパイル失敗がマージを
   ブロックするようにしました。`ios-e2e.yml` のすでに必須である `xcuitest (codegen)` の web 版に
   当たります。着地以降の `web-e2e` の全実行で安定していたため、`network (playwright)` がたどった
-  signal → 必須の経路（BE-0282）に倣いました。これで本項目は完了します。
+  signal → 必須の経路（[BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)）に倣いました。これで本項目は完了します。
 
 ## 参考
 

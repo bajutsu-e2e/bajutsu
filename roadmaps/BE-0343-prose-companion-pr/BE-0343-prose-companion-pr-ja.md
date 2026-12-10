@@ -32,12 +32,12 @@ branch へ機械的に適用します。そして、そのブランチを対象�
 反映されます。修正自体は、安価な条件でレビューされます。元の pull request がまだ開いている間に使える
 ので、マージ後を待つ必要はありません。
 
-この仕組みは、自前の LLM 呼び出しを持ちません。修正は、レビュー時点で BE-0203 がすでに起草しています。
+この仕組みは、自前の LLM 呼び出しを持ちません。修正は、レビュー時点で [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) がすでに起草しています。
 本項目が自動化するのは、それを適用して届けることだけです。
 
 ## 動機
 
-BE-0203 は、pull request の全差分を push ごとに読み直し、インラインの指摘を投稿します。レンズの 1 つ
+[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) は、pull request の全差分を push ごとに読み直し、インラインの指摘を投稿します。レンズの 1 つ
 が、日本語の文章品質です。バイリンガルなドキュメントという house convention のもとでは、英語の
 `docs/*.md` とロードマップの英語本文にも、同じ言い回し品質の基準が課されるべきです。しかし、現在のレ
 ビュアーには、対になるレンズがありません。本項目は、すでにある日本語のレンズに並べて、英語のレンズを
@@ -86,7 +86,7 @@ request が、これを実現します。
 ロードマップ本文を、`document-writing` / `english-document-writing` の各スキルに照らして審査させます。
 既存の項は、日本語の文章を `japanese-document-writing` に照らして審査しています。
 
-レビュアーは、すべてのインライン指摘に、`(non-blocking)` という飾りを付けています（BE-0203）。本項目
+レビュアーは、すべてのインライン指摘に、`(non-blocking)` という飾りを付けています（[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)）。本項目
 は、もう 1 つの飾り、たとえば `(non-blocking, prose)` を追加します。付けるのは、2 つの言い回し品質レ
 ンズから出た指摘だけです。コードに対する設計、セキュリティ、正しさの `suggestion` には、付けません。
 この印があることで、後述の companion PR ジョブは、指摘の内容を判断せずに、言い回しだけの指摘かどうか
@@ -155,13 +155,13 @@ companion pull request は、main へ自動的に retarget されます。この
 
 ### プライムディレクティブとの整合
 
-この仕組みは、自前の LLM 呼び出しを持ちません。言い回しの修正は、レビュー時点で BE-0203 が、
+この仕組みは、自前の LLM 呼び出しを持ちません。言い回しの修正は、レビュー時点で [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) が、
 `suggestion` ブロックとして起草済みです。本項目のジョブは、その文章がまだ一致するときに、そのまま適
 用します。一致しなければ、推測せずにスキップします。投稿済みのコメントを読み、ブランチを書き、pull
 request を開くことは、判断ではありません。
 
-そのため、この仕組みは `run`/CI の合否経路から、BE-0203 自身のレビューより遠い位置にあります。
-BE-0203 のレビューは、指摘を見つけるために LLM を呼びます。AI が起草する
+そのため、この仕組みは `run`/CI の合否経路から、[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) 自身のレビューより遠い位置にあります。
+[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) のレビューは、指摘を見つけるために LLM を呼びます。AI が起草する
 [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr-ja.md) のリフレッシュ群と
 比べても、遠い位置にあります。`run` や必須のステータスチェックに、LLM 呼び出しは一切足しません。元の
 pull request と companion pull request の、どちらも、レビューとマージを行うのは人間だけです。

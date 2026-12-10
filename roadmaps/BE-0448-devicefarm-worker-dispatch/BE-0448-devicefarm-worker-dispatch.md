@@ -132,9 +132,9 @@ A lost lease stops the scheduled run only when the ARN was never stored, because
 
 A worker that stops between scheduling a run and saving its ARN leaves that run unowned: the re-leased job submits again, and the first run holds its device until Device Farm ends it. The worker names each run after its job id, so an operator can find and stop it. Looking a run up by that name to resume it instead of submitting again needs a `list_runs` call on the Device Farm client and is left to a later item.
 
-A cancel flag on the heartbeat response stops the scheduled Device Farm run through `stop_run`, and the worker then posts the result as cancelled. A stop signal does the same. That covers SIGINT or SIGTERM under `bajutsu worker --once`. It also covers a stop signal to the looped `bajutsu worker`: since BE-0449, that worker cancels the job it holds on such a signal. The shutdown policy above, which lets leases lapse, belongs to the slot model of unit 4, for a worker that stops without a cancel. A re-leased job resumes polling the same run, and nothing about how the verdict is read changes.
+A cancel flag on the heartbeat response stops the scheduled Device Farm run through `stop_run`, and the worker then posts the result as cancelled. A stop signal does the same. That covers SIGINT or SIGTERM under `bajutsu worker --once`. It also covers a stop signal to the looped `bajutsu worker`: since [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md), that worker cancels the job it holds on such a signal. The shutdown policy above, which lets leases lapse, belongs to the slot model of unit 4, for a worker that stops without a cancel. A re-leased job resumes polling the same run, and nothing about how the verdict is read changes.
 
-Requiring a database connection on every worker would work too, but it would give the worker a second credential of the kind BE-0160 removes.
+Requiring a database connection on every worker would work too, but it would give the worker a second credential of the kind [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md) removes.
 
 ### Result and run landing
 
@@ -172,7 +172,7 @@ applies: the destination becomes a per-run choice.
 ### Boundaries
 
 - **Removed:** the in-process dispatch of the server (`_run_batch_job` and the server's call to `register_batch_providers`). This is the `run-set` step of the item that stops the server from executing jobs.
-- **Left refused:** the artifact overrides of BE-0431 on `run-set`. Mapping each override onto a Device Farm request is separate work.
+- **Left refused:** the artifact overrides of [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) on `run-set`. Mapping each override onto a Device Farm request is separate work.
 - **Unchanged:** the Device Farm host, the test spec, and how the verdict is read from `manifest.json`. The command keeps its name, `bajutsu serve`; this item calls the concept the server.
 
 ### Prime-directive compliance
@@ -196,7 +196,7 @@ applies: the destination becomes a per-run choice.
 
 | Option | Summary | Why not |
 |---|---|---|
-| Keep the dispatch in the server | The status quo of BE-0336. | The AWS role stays in the process that faces users, long polls occupy server threads, and the split topology stays unsupported. |
+| Keep the dispatch in the server | The status quo of [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out.md). | The AWS role stays in the process that faces users, long polls occupy server threads, and the split topology stays unsupported. |
 | A worker without credentials that asks the server to call AWS | The server keeps the credential and acts as a broker. | It leaves the role in the server and adds a new internal interface for a call the worker can make itself. |
 | Keep the budget in the server's job registry | The worker executes, and the server counts. | The worker cannot tell whether a lease is allowed, and the count is taken away from the reservation it guards. |
 | A separate `--batch-budget` option | The budget is a command-line option on the worker. | The worker capability file already states the worker's limits, and a second place for the same kind of number would let the two disagree. |
@@ -251,7 +251,7 @@ Log:
   included. A job naming a host directory, and `--once`, may name any local path. Unit 3 stays
   open on one gap. The binary reaches the worker inside an uploaded bundle or the config's
   directory, but a job whose scenarios travel as materials gets no presigned binary URL in its
-  lease (BE-0413), so its relative `appPath` is missing on a remote worker. Until unit 6, a
+  lease ([BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md)), so its relative `appPath` is missing on a remote worker. Until unit 6, a
   SIGINT to `--once` does not stop a scheduled Device Farm run. A worker that reaches the server
   over HTTP alone stores no ARN, so a job it re-leases submits again.
 - [#2185](https://github.com/bajutsu-e2e/bajutsu/pull/2185) (Units 3, 6–7) — This change closes the three gaps of the #2184 entry. First, a
@@ -279,7 +279,7 @@ Log:
   scheduled run. A stop signal to `bajutsu worker` or `--once` does the same. The worker then posts
   the job as cancelled. A cancel during the uploads schedules nothing. The poll asks before every
   status request. It thus reacts within one poll interval, at most 30 seconds. A stop signal to
-  `bajutsu worker` cancels the job it holds, as it has since BE-0449. Unit 4's shutdown policy, which
+  `bajutsu worker` cancels the job it holds, as it has since [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md). Unit 4's shutdown policy, which
   lets leases lapse, will apply to the slot model alone. Unit 7 needed one more piece. The worker
   already landed, posted, and uploaded the run through the ordinary worker path. A batch job that
   fails before any verdict now also posts its reason as the result's `error`. The jobs row then names
@@ -296,7 +296,7 @@ Log:
   waits for its slots, and a second SIGINT ends the wait. If SIGKILL ends a worker, the window before
   the server stores the ARN stays open. A worker whose `maxJobConcurrency` is one keeps
   today's single-slot loop. Its graceful cancel, `.job-pgid` file, and workspace sweep stay
-  unchanged. Before it submits, the worker runs the BE-0450 check on each leased scenario. The check
+  unchanged. Before it submits, the worker runs the [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md) check on each leased scenario. The check
   judges every target on the driver that Device Farm runs: `adb` or `xcuitest`. It compares that
   driver with `drivers`, and the target count with `maxTargetsPerJob`. A scenario that fails the
   check, or that the worker cannot read, fails its job. The job's error starts with

@@ -20,9 +20,9 @@
 
 ## 動機
 
-BE-0014 はオーサリングサーフェス間の棲み分けを定義し、enrichment ループを出荷しました。現状では Capture（BE-0012）、Editor（BE-0013）、Enrichment（BE-0014）はそれぞれ独立したタブとして `serve` に存在し、タブごとに target やシナリオの選択を個別に管理しています。著者は最初にタブを選ぶ必要があり、タブを切り替えるたびにシナリオを再選択しなければなりません。
+[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md) はオーサリングサーフェス間の棲み分けを定義し、enrichment ループを出荷しました。現状では Capture（[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)）、Editor（[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md)）、Enrichment（[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md)）はそれぞれ独立したタブとして `serve` に存在し、タブごとに target やシナリオの選択を個別に管理しています。著者は最初にタブを選ぶ必要があり、タブを切り替えるたびにシナリオを再選択しなければなりません。
 
-BE-0014 の設計書は、1 つのビューを想定していました。著者が 1 つのシナリオを開き、最初にツールを選ばずに、そのままモードを切り替えます。ステップを追加するには demonstrate モードへ、セレクタを修正するには pick モードへ、アサーションを提案するには propose モードへ切り替えるという形です。
+[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md) の設計書は、1 つのビューを想定していました。著者が 1 つのシナリオを開き、最初にツールを選ばずに、そのままモードを切り替えます。ステップを追加するには demonstrate モードへ、セレクタを修正するには pick モードへ、アサーションを提案するには propose モードへ切り替えるという形です。
 
 タブを分けるコストは、ワークフローの摩擦として現れます。典型的なフローは「Capture でフローを記録し、Editor でセレクタを修正し、Enrich でアサーションを追加する」というものです。現状では、このフローに 3 回のタブ切り替えと、同じシナリオに対する 3 回の Load 操作が必要です。統合サーフェスはこのオーバーヘッドを解消し、サーフェス間の合成可能性をファイル形式だけでなく UI 上でも実現します。
 

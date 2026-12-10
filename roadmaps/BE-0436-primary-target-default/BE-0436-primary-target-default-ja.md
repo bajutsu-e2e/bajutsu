@@ -50,15 +50,15 @@
 
 ## 動機
 
-BE-0428 自身のバリデータ `_check_target_requirements`
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) 自身のバリデータ `_check_target_requirements`
 ([`bajutsu/common/scenario/models/scenario/_targets.py:80-143`](../../bajutsu/common/scenario/models/scenario/_targets.py))
 は、シナリオが2つ以上のターゲットを宣言すると、すべてのステップとすべての `expect` エントリに
-`target` を要求します。このルールは意図的なものです。BE-0428 自身の「検討した代替案」は、
+`target` を要求します。このルールは意図的なものです。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) 自身の「検討した代替案」は、
 ステップの行き先を暗黙のルールから決める案を退けています。読者に暗黙のルールを覚えさせないためです。
 
 このルールは、ターゲットを何度も切り替え続けるシナリオにはよく合います。一方で、1つのターゲット
 自身の流れを軸に組み立てられ、もう1つのターゲットに対して一度だけ確認するシナリオには、あまり
-合いません。BE-0428 自身のワーク例が、まさにこの形を示しています。`showcase-app` に対する `tap`
+合いません。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) 自身のワーク例が、まさにこの形を示しています。`showcase-app` に対する `tap`
 が1つあり、その `tap` が届いたことを確かめる `wait` と `value` の検証が、`showcase-web` に対して
 1つずつあります([`docs/scenarios.md:1193-1206`](../../docs/reference/scenario/README.md))。この例では、1個の
 `tap` ステップに `target: showcase-app` と書くことに、実際の情報があります。読者には、そのステップが
@@ -70,7 +70,7 @@ BE-0428 自身のバリデータ `_check_target_requirements`
 かったことを告げます。そのステップは、10個の同じ隣人に囲まれていても、1個だけの隣人に囲まれて
 いても、同じくらいはっきり目立ちます。
 
-`primaryTarget` が答える問いは、BE-0428 自身のバリデータが答える問いより狭いものです。
+`primaryTarget` が答える問いは、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) 自身のバリデータが答える問いより狭いものです。
 「どのターゲットでステップを実行するか」ではなく、「どのターゲットなら書かなくてよいか」に答えます。
 シナリオがその答えを宣言すれば、ステップは自分の `target` を、答えと異なる場合にだけ書けば
 済みます。単一ターゲットのシナリオは、`target` を一度も書かないことで、すでに同じ経済性を得ています。
@@ -143,7 +143,7 @@ alias="primaryTarget")` を追加します。既存の `targets: list[str]`
 (前述の「`primaryTarget` の宣言」を参照)。`Assertion.target` には、これ以上の変更は要りません。
 `_check_target` で省略を合法にすることが、修正のすべてです。
 
-ステップ自身の `target` には、もう1つ手当てが要ります。`_route` のディスパッチと BE-0082 の
+ステップ自身の `target` には、もう1つ手当てが要ります。`_route` のディスパッチと [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の
 能力プリフライトが、どちらも `step.target` を直接読んでいて、そのようなフォールバックを持たない
 からです。
 
@@ -169,7 +169,7 @@ alias="primaryTarget")` を追加します。既存の `targets: list[str]`
 
 代わりに `Step` に `_resolved_target: str | None = PrivateAttr(default=None)` を追加します。あわせて、
 `self.target or self._resolved_target` を返す読み取り専用プロパティ `resolved_target` を追加します。
-これは `Scenario` 自身の `_source_stem` / `source_stem`(BE-0417、
+これは `Scenario` 自身の `_source_stem` / `source_stem`([BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming-ja.md)、
 [`scenario.py:115-120`](../../bajutsu/common/scenario/models/scenario/scenario.py))と同じ手法です。
 「検証済みモデルに載せて運ぶ読み込み時の状態を、`model_dump()` へ漏らさない」ための前例にあたります。
 
@@ -224,7 +224,7 @@ attribute にも、載っているモデルのインスタンスと運命をと�
 自分自身の `target` を持ち、プリフライトはいずれにせよそこへ入っていくからだ」という説明です
 ([`pipeline.py:1266-1269`](../../bajutsu/common/runner/pipeline.py))。
 
-BE-0428 は、ネストしたステップが自分を囲むラッパーとは異なるターゲットを名指しすることを、すでに
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) は、ネストしたステップが自分を囲むラッパーとは異なるターゲットを名指しすることを、すでに
 許しています。そのため、プリフライトの絞り込み結果に残ったラッパーが運んできたネストしたステップの
 ターゲットが、ラッパーのターゲットと異なる場合、そのステップは今日すでに誤ったバックエンドの能力に
 照らして検証されます。著者は、この提案とは無関係に、食い違いを明示的に書くだけで、今日でもこの状態に
@@ -233,7 +233,7 @@ BE-0428 は、ネストしたステップが自分を囲むラッパーとは異
 この提案が、この隙間を作るわけではありません。ただし、`target` を省略しただけのネストしたステップが
 黙って primary に解決されるようになる分だけ、著者が気づかないまま同じ構図に行き着きやすくなります。
 `_steps_for_target` 自身のトップレベル限定の絞り込みを閉じることは、この提案の役目ではありません。
-この隙間はこの提案より前からあり、BE-0428 もそれを閉じていないからです。
+この隙間はこの提案より前からあり、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) もそれを閉じていないからです。
 
 後述の作業手順には、この形に到達するテストを1つ加えます。primary へ解決されたステップが、primary
 以外へルーティングされたラッパーの内側にネストしている状態です。このテストは、隙間を黙って通過
@@ -258,12 +258,12 @@ BE-0428 は、ネストしたステップが自分を囲むラッパーとは異
 デフォルトになるか、のどちらかです。
 
 `use:` ステップと、空でない `interrupts` リストは、シナリオが2つ以上のターゲットを宣言すると、
-引き続き無条件で拒否されます。BE-0428 が残したままの状態です。それぞれの理由は、
+引き続き無条件で拒否されます。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) が残したままの状態です。それぞれの理由は、
 [`_targets.py:58-67, 128-137`](../../bajutsu/common/scenario/models/scenario/_targets.py)にあります。
 コンポーネント展開は、`use:` ステップ自身の `target` を捨ててしまいます。`interrupts` エントリの
 `condition` には、そもそも `target` を固定してくれる囲みステップがありません。
 
-どちらも BE-0428 が当て推量せずに保留した未決事項であり、`primaryTarget` はどちらにも答えません。
+どちらも [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) が当て推量せずに保留した未決事項であり、`primaryTarget` はどちらにも答えません。
 コンポーネント自身のステップが `target` をどう解決すべきか、`interrupts` の `condition` がどの
 ターゲットを監視すべきかは、今後の別の提案が自由に決められます。
 
@@ -312,10 +312,10 @@ BE-0428 は、ネストしたステップが自分を囲むラッパーとは異
 
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| 位置による primary | 新しいフィールドをまったく追加せず、`targets` の先頭の要素を primary とみなします。 | BE-0428 自身の「検討した代替案」が、`Step.target` 自体についてこの形をすでに却下しています。理由はここでもそのまま当てはまります。`targets` の並び替えが、省略されたステップの実行先を黙って変えてしまい、並び順に意味があることをどこにも記録しません。この提案の `primaryTarget` も結局は `targets[0]` に解決されます(「`primaryTarget` の宣言」を参照)が、著者が明示し、ローダーがリストと突き合わせて検証する名前としてです。`targets` を編集して意図した primary が先頭から外れると、黙った挙動の変化ではなく、食い違いを名指しする読み込みエラーになります。 |
+| 位置による primary | 新しいフィールドをまったく追加せず、`targets` の先頭の要素を primary とみなします。 | [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) 自身の「検討した代替案」が、`Step.target` 自体についてこの形をすでに却下しています。理由はここでもそのまま当てはまります。`targets` の並び替えが、省略されたステップの実行先を黙って変えてしまい、並び順に意味があることをどこにも記録しません。この提案の `primaryTarget` も結局は `targets[0]` に解決されます(「`primaryTarget` の宣言」を参照)が、著者が明示し、ローダーがリストと突き合わせて検証する名前としてです。`targets` を編集して意図した primary が先頭から外れると、黙った挙動の変化ではなく、食い違いを名指しする読み込みエラーになります。 |
 | `primaryTarget` をランナーへ通し、どの宣言済みターゲットも許す | `primaryTarget` を `targets[0]` に制約する代わりに、`_lease_set`・`_target_runtimes`・`_runtime_for` の評価コンテキスト解決(`pipeline.py:930-1060`)を拡張し、今日 `targets[0]` を直書きしている箇所すべてで `scenario.primary_target` を読ませます。 | より柔軟な選択肢であり、著者は宣言順によらずどのターゲットでも primary に選べます。この提案では採りません。スキーマだけの変更を、リース、クラッシュリカバリのリース判定、評価コンテキスト解決に触れるランナーの変更へ変えてしまうからです。得られる利点(宣言順とは無関係に primary を選べること)は、著者が `targets` 自体の並び順を選ぶだけですでにただで手に入ります。primary と先頭宣言とを実際に食い違わせたいシナリオが現れたときのために、今後の提案として残しておきます。 |
 | マッピング形式の `targets` | 独立したフィールドの代わりに、`targets` を `{name, primary}` の形のエントリ(`targets: [{name: showcase-app, primary: true}, {name: showcase-web}]`)に拡張します。 | `targets` は、スキーマのほかの箇所ではすべて単純な `list[str]` です。`tags` や `capturePolicy` のトークンなど、シナリオレベルのリストはすべてこの形を共有しています。マッピング形式は、ありふれたケース(primary 以外のエントリも含め、すべて)で YAML(YAML Ain't Markup Language)の分量を2倍にし、独立した `primaryTarget: <name>` がより素直に言えることを、何も付け加えません。 |
-| `primaryTarget` を `targets` 2個以上で必須にする | `target` を全ステップに明示していて省略に頼らないシナリオも含め、複数ターゲットのシナリオすべてに primary の宣言を強制します。 | BE-0428 のもとですでにコミットされている複数ターゲットのシナリオは、どれもすでに全ステップへ `target` を明示しています。`primaryTarget` を無条件に必須にすると、一度も使わないフィールドのためだけに、そのすべてへ編集を強いることになります。任意にすれば、関心のないシナリオには何のコストもかかりません。`primaryTarget` を未設定のままにしたときの読み込み時ルールは、今日から変わりません。 |
+| `primaryTarget` を `targets` 2個以上で必須にする | `target` を全ステップに明示していて省略に頼らないシナリオも含め、複数ターゲットのシナリオすべてに primary の宣言を強制します。 | [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) のもとですでにコミットされている複数ターゲットのシナリオは、どれもすでに全ステップへ `target` を明示しています。`primaryTarget` を無条件に必須にすると、一度も使わないフィールドのためだけに、そのすべてへ編集を強いることになります。任意にすれば、関心のないシナリオには何のコストもかかりません。`primaryTarget` を未設定のままにしたときの読み込み時ルールは、今日から変わりません。 |
 | リーフのアクションステップだけで省略を許す | 単純なアクションステップ(`tap`、`type`、`wait` など)には `target` の省略を許す一方、`expect` エントリと `if` / `forEach` / `web` / `app` のラッパーには引き続き明示を要求します。これらはどのターゲットで確認するかを決めたり検証したりする役割を持つためです。 | この提案が加えるルールは、すでに一文で言い切れます。省略された `target` は `primaryTarget` を意味します。`target` が許される場所ならどこでも同じです。これを「ここでは省略可、あそこでは必須」に分割すると、読者が覚えておくべきルールが1つ増えます。リーフのステップとラッパーや `expect` という区別は、シナリオがすでに primary を宣言して同意している以上、扱いを分ける理由になりません。 |
 
 ## 進捗

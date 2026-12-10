@@ -15,7 +15,7 @@
 
 ## Introduction
 
-`ServeState.artifacts` (`bajutsu/serve/state.py:346-348`) is the seam that BE-0015 built. It lets
+`ServeState.artifacts` (`bajutsu/serve/state.py:346-348`) is the seam that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) built. It lets
 run artifacts be read back the same way from either backend:
 
 - `LocalArtifactStore` (`bajutsu/serve/artifacts.py`) reads files confined to `runs_dir`.
@@ -56,7 +56,7 @@ On the hosted backend, `state.hosted` is `True`. `state.artifacts` is an `Object
 and no local `runs_dir` tree exists to read from.
 
 This proposal routes those reads through the seam, the way `_read_manifest` already does. The
-abstraction that BE-0015 built then holds for every step-artifact read path, including the paths
+abstraction that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) built then holds for every step-artifact read path, including the paths
 added since.
 
 ## Motivation
@@ -159,7 +159,7 @@ internal layout across the seam. It derives the step ids to probe from data the 
 
 This path is not a stored *run* artifact at all. A capture session is a live, in-process object
 (`state.capture: CaptureSession | None`). Its driver and HTTP handler run in the same process for
-the lifetime of the session. A `run` or `record` job differs: BE-0015 already lets such a job
+the lifetime of the session. A `run` or `record` job differs: [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) already lets such a job
 execute on a separate worker.
 
 Routing this path through `state.artifacts` would need one of two larger changes:

@@ -37,9 +37,9 @@
 
 シナリオの作者は、これが起きたことを見る手立てを持ちません。ランは、タップが遮蔽物へ静かに着弾するために何も起こらないか、セレクタ自体は解決しているのに `ElementNotFound` を返して作者を誤導します。
 
-[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) は、関連しながらも別の問題を、明示的な `scroll` アクションですでに解決しています。その問題とは、要素がいまのビューポートに存在しない状態です。BE-0326 の「検討した代替案」は、この scroll-into-view を `tap` の内部で暗黙に行う案を主案として却下し、暗黙の自動スクロールは意図を隠すと述べました。その理由は、この提案へそのまま持ち越せません。
+[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) は、関連しながらも別の問題を、明示的な `scroll` アクションですでに解決しています。その問題とは、要素がいまのビューポートに存在しない状態です。[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) の「検討した代替案」は、この scroll-into-view を `tap` の内部で暗黙に行う案を主案として却下し、暗黙の自動スクロールは意図を隠すと述べました。その理由は、この提案へそのまま持ち越せません。
 
-BE-0326 が却下したのは、対象が最初から画面外にあると作者がすでに知っている場面で、明示的な `scroll` を書く代わりに暗黙のスクロールへ置き換える案です。この提案はその置き換えではありません。対象が fold より下にあるとすでに知っている作者は、そのままでも `scroll` を書くべきです。この提案は、セレクタがすでに解決した要素に対する、正しさの確認です。回復手段は、あえて狭く作ります。ステップ数の上限は小さく、2方向（まず `down`、次に、`down` だけでは取り除けない上端固定の遮蔽向けに、広い上限の `up`）を試し、新設の遮蔽シグナルによってのみ起動します。この形は、adb 自身の not-found フォールバックがすでに持つ形と同じです。それを遮蔽のケースへ一般化し、全バックエンドへ広げます。
+[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) が却下したのは、対象が最初から画面外にあると作者がすでに知っている場面で、明示的な `scroll` を書く代わりに暗黙のスクロールへ置き換える案です。この提案はその置き換えではありません。対象が fold より下にあるとすでに知っている作者は、そのままでも `scroll` を書くべきです。この提案は、セレクタがすでに解決した要素に対する、正しさの確認です。回復手段は、あえて狭く作ります。ステップ数の上限は小さく、2方向（まず `down`、次に、`down` だけでは取り除けない上端固定の遮蔽向けに、広い上限の `up`）を試し、新設の遮蔽シグナルによってのみ起動します。この形は、adb 自身の not-found フォールバックがすでに持つ形と同じです。それを遮蔽のケースへ一般化し、全バックエンドへ広げます。
 
 ## 詳細設計
 
@@ -140,7 +140,7 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 
 `is_tappable` が失敗するたびに、既存の `scroll_to_target(driver, sel, "down", None, max_scrolls)`（`bajutsu/orchestrator/actions/handlers/scroll.py:442`）を呼ぶのは、一見自然な選択に見えます。しかし、実際には何もしないバグです。`scroll_to_target` の停止条件は、「`to` が解決し、その frame の中心がビューポート内にある」（`_center_in_viewport`、`scroll.py:123`）ことです。遮蔽された要素の中心は、すでにビューポート内にあります。画面外ではなく遮蔽されているのは、まさにそのためです。手を加えずに呼ぶと、1回もスクロールせずにただちに戻ってしまいます。
 
-この修正は、`scroll_to_target` の唯一のハードコードされた停止確認の部分を一般化します。BE-0329 の動きと末尾検出の管理という数百行を複製するわけではありません。そのループ本体（`scroll.py:474`–`537`）は、`_center_in_viewport` をハードコードする代わりに、停止述語を引数として受け取ります。`scroll_to_target` は既存のシグネチャと挙動を保ち、デフォルトとして `_center_in_viewport` を渡します。新しい関数 `scroll_until_tappable(driver, sel, direction, within, max_scrolls)` は、代わりに `lambda frame, viewport: _center_in_viewport(frame, viewport) and driver.is_tappable(sel)` を渡します。それ以外の行は、すべて共有されたまま変わりません。末尾検出による早期失敗、行き過ぎの検出、read-lag の再読み取り予算、ビューポートの契約です。
+この修正は、`scroll_to_target` の唯一のハードコードされた停止確認の部分を一般化します。[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md) の動きと末尾検出の管理という数百行を複製するわけではありません。そのループ本体（`scroll.py:474`–`537`）は、`_center_in_viewport` をハードコードする代わりに、停止述語を引数として受け取ります。`scroll_to_target` は既存のシグネチャと挙動を保ち、デフォルトとして `_center_in_viewport` を渡します。新しい関数 `scroll_until_tappable(driver, sel, direction, within, max_scrolls)` は、代わりに `lambda frame, viewport: _center_in_viewport(frame, viewport) and driver.is_tappable(sel)` を渡します。それ以外の行は、すべて共有されたまま変わりません。末尾検出による早期失敗、行き過ぎの検出、read-lag の再読み取り予算、ビューポートの契約です。
 
 この停止述語が両方の確認を論理積で結び、どちらか一方だけに緩めていないのは、この提案が保とうとする不変条件が両方向に効くからです。
 
@@ -366,7 +366,7 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 ## 参考
 
 - [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `Element`、`Driver` プロトコル、`resolve_unique`、`_contains`、`frame_center`、そして本提案が `ElementNotTappable` を隣に加える `SelectorError` / `ElementNotFound` / `AmbiguousSelector` の階層
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) — `scroll_to_target`。本提案が再実装ではなく一般化する、BE-0326 / BE-0329 の慣性なしのステップと末尾検出の仕組み
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) — `scroll_to_target`。本提案が再実装ではなく一般化する、[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) / [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md) の慣性なしのステップと末尾検出の仕組み
 - [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) — `_do_tap` / `_do_double_tap` / `_do_long_press` と、回復ラッパーが配線されるフォーカスタップの呼び出し箇所
 - [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) — `ElementNotTappable` が加わるステップ実行の catch タプル
 - `bajutsu/drivers/xcuitest.py`、`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`、`BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift` / `Router.swift` — iOS の `isHittable` 配線

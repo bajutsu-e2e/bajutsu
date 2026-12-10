@@ -33,8 +33,8 @@ device, `pinch` and `rotate` fail with `UnsupportedAction`. No production phone 
 few devices in a device cloud do. The driver still declares `multiTouch`. Preflight therefore admits
 a scenario that then fails at its first two-finger step.
 
-BE-0232 saw the way out and set it aside. Its alternatives named on-device UI Automator
-instrumentation as "a documented future option for lifting the root precondition". BE-0232
+[BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures.md) saw the way out and set it aside. Its alternatives named on-device UI Automator
+instrumentation as "a documented future option for lifting the root precondition". [BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures.md)
 rejected that option because it needed a device-side test Android package (APK) to build and
 install. The resident
 UI Automator server
@@ -81,7 +81,7 @@ hands the four contact points to the device, in the same tree-space pixels it al
 6. **On-device proof.** The Android `e2e` target runs `gestures_multitouch` once more after
    `adb unroot`, so CI proves the unrooted route on every run.
 7. **Docs.** `docs/platform-parity.md` drops its `pinch` and `rotate` row, and `docs/drivers.md`
-   describes both routes. Both changes land in English and Japanese. BE-0232 records that its
+   describes both routes. Both changes land in English and Japanese. [BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures.md) records that its
    future option has landed.
 
 ### Out of scope
@@ -112,7 +112,7 @@ serves a double tap without root, so that path is no longer the common case.
 - [x] Actuation log records the route (`resident` or `coordinate`).
 - [x] Unit tests for the client mapping and the routing order.
 - [x] Unrooted `gestures_multitouch` run in the Android `e2e` target.
-- [x] Docs (en + ja) and the BE-0232 note.
+- [x] Docs (en + ja) and the [BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures.md) note.
 
 ## References
 

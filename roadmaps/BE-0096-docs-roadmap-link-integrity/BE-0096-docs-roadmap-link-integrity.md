@@ -34,9 +34,9 @@ stops at the `roadmaps/` boundary, and the gate's `test_roadmap_format` checks m
 a roadmap item.
 
 The consequence is silent rot. A doc that links `docs/drivers.md → roadmaps/in-progress/BE-0041-…`
-keeps that path verbatim after BE-0041 is promoted to `implemented/`. The link 404s. Nothing
+keeps that path verbatim after [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) is promoted to `implemented/`. The link 404s. Nothing
 in `make check` notices. The problem is not hypothetical: a single sweep found dead `docs/` links to
-**BE-0041, BE-0010, BE-0050, BE-0063, BE-0065, BE-0068, and BE-0051**. All seven items had shipped
+**[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement.md), [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md), [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md), [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md), [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md), and [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)**. All seven items had shipped
 and moved folder, and the links had to be repaired by hand. As more items ship, the rot only grows.
 The fix should be the kind the project already trusts for the `roadmaps/` side: a deterministic,
 AI-free guard that runs on the Linux gate.

@@ -31,7 +31,7 @@ once, at render time, from those absolute values.
 
 Two related problems motivate this item.
 
-**1. A confirmation-timeout regression re-opens the exact drift BE-0346 fixed.**
+**1. A confirmation-timeout regression re-opens the exact drift [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) fixed.**
 `_await_video_file_growing` / `_await_screenrecord_started` (`bajutsu/evidence/intervals.py`)
 confirm `true_start` by polling to a fixed `_VIDEO_START_TIMEOUT = 5.0` deadline. That deadline is a
 hardcoded constant. Its four sibling CI-sensitive timeouts in
@@ -48,7 +48,7 @@ within 5.0s; step/network timestamps stay uncorrected for this scenario's video
 When the poll times out, `true_start` stays `None`. By design, `_resolve_video_start_offset`
 (`bajutsu/orchestrator/loop.py`) then falls back to `0.0` rather than guess. That scenario's report
 timestamps then regress, with no warning in the report, to the naive `step_start - run_start` drift
-that BE-0346 exists to prevent. `_VIDEO_START_TIMEOUT` is the one timeout in this family that never
+that [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) exists to prevent. `_VIDEO_START_TIMEOUT` is the one timeout in this family that never
 received the env-var-override-plus-CI-tuning treatment its siblings already have.
 
 **2. `RunResult.video_anchor_s` is deliberately unrecoverable once the process exits.** The field is
@@ -166,7 +166,7 @@ Work breakdown (mirrored in *Progress*):
   actual gap is that no raw, cross-process-meaningful timing data survives the run at all. Fixing
   what the manifest excludes does not address that gap.
 - **Extract frame-level timecodes from the finished recording (for example, via `ffprobe`) instead
-  of a wall-clock anchor.** Rejected for the same reason BE-0346's own *Alternatives considered*
+  of a wall-clock anchor.** Rejected for the same reason [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md)'s own *Alternatives considered*
   rejects a post-hoc duration estimate. A video's exact timing is not knowable until `stop()`
   finalizes it, well after every step's timestamp needs to exist. This approach would have to buffer
   and retroactively rewrite every step's `started_at`, instead of resolving a value once, early, and

@@ -209,7 +209,7 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
 `XcuitestDriver`（`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`）は打ち直しを行います。
 対象は `dropped` と判定された離散的なリクエスト（1 回のタップか長押しの `/tap` と、`/systemAlert/tap`）です。
 打ち直しは最大 2 回です。打ち直しは元のリクエストと同じ経路を通ります。
-`stale` の応答で起きるハンドルの再解決（BE-0289）も、この経路に含まれます。3 回目も `dropped` なら、
+`stale` の応答で起きるハンドルの再解決（[BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve-ja.md)）も、この経路に含まれます。3 回目も `dropped` なら、
 新しい `TouchNotDelivered` エラーを送出します。エラーの理由には、セレクターではなく Simulator の競合を書きます。
 要素が見つからなかった失敗と取り違えないためです。判定が `dropped` の連続的なジェスチャーは、ユニット 1 が
 許さない限り、打ち直さずに、同じエラーをすぐに送出します。取りこぼされたダブルタップも、対象範囲の節で
@@ -222,7 +222,7 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
 
 - **AI は判定しない。** 判定は決まったログメッセージと時刻から下し、大規模言語モデル（LLM）は使いません。
 - **決定性を優先する。** モニターは終了マーカーという条件を、上限付きで待ちます。上限付きの打ち直しは、
-  BE-0289 の古いハンドルに対する上限付きの再試行と同じ形です。
+  [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve-ja.md) の古いハンドルに対する上限付きの再試行と同じ形です。
 - **アプリに依存しない。** シグナルは `backboardd` と runner から得ます。テスト対象のアプリからは何も得ません。
 
 ### 作業分割

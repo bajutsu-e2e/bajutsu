@@ -73,5 +73,5 @@ def wait_for(self, sel: base.Selector, timeout: float) -> bool:
 - `bajutsu/drivers/idb.py:306-319` — idb のポーリング実装（現時点での事実上の契約）
 - `bajutsu/drivers/playwright.py:546-547` — `timeout` を無視する単発チェックの実装
 - `bajutsu/golden.py:190` — Web 上で偽の `TimeoutError` を送出しうる直接の呼び出し元
-- 関連: BE-0041（web Playwright バックエンド）、BE-0049（決定性・フレーキネス監査）
+- 関連: [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)（web Playwright バックエンド）、[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)（決定性・フレーキネス監査）
 - 2026-07-02 のコードベース分析レポート（設計）に由来します。

@@ -44,11 +44,11 @@ The observable difference has two parts:
 - It carries no query and no fragment.
 - `serve` drops a trailing slash.
 
-`serve` checks the address at startup when the sink file defines a `github-check` sink. An address that breaks the rules stops `serve` with exit code 2, as a malformed sink file does. With the variable unset, the check carries no links. Its output then matches what BE-0500 writes.
+`serve` checks the address at startup when the sink file defines a `github-check` sink. An address that breaks the rules stops `serve` with exit code 2, as a malformed sink file does. With the variable unset, the check carries no links. Its output then matches what [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md) writes.
 
 ### The snapshot
 
-The `completed` snapshot of BE-0500 holds one row per scenario that did not pass. This item adds a row for each passing scenario too. A passing row has the outcome `passed` and no reason.
+The `completed` snapshot of [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md) holds one row per scenario that did not pass. This item adds a row for each passing scenario too. A passing row has the outcome `passed` and no reason.
 
 Every row also gains the run id of its job, when the job produced a run. A job may end with no run. A user may cancel it, `failFast` may skip it, or its worker may go away.
 
@@ -64,11 +64,11 @@ With a public address set, the check's summary opens with a link to the run-set 
 
 The link carries the group's org. A signed-in member of more than one org then gets the offer to switch to that org. The link leaves out the scenario parameter of the share link. Each run of a group holds one scenario, so the run alone names the scenario.
 
-The table lists the scenarios that did not pass first, in the order BE-0500 uses. The passing scenarios follow. GitHub caps the summary at 65,535 characters. A row with a link takes about 200 characters, so a group of about 300 scenarios fits whole.
+The table lists the scenarios that did not pass first, in the order [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md) uses. The passing scenarios follow. GitHub caps the summary at 65,535 characters. A row with a link takes about 200 characters, so a group of about 300 scenarios fits whole.
 
 A larger group hits the cap. The existing cut drops rows from the bottom, so passing rows go first. The last row counts the rows left out and links to the run-set list. A reviewer can reach every run, whatever the size of the group.
 
-Without a public address, the table keeps the form BE-0500 writes. It has no Evidence column, no passing rows, and no list link.
+Without a public address, the table keeps the form [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md) writes. It has no Evidence column, no passing rows, and no list link.
 
 ### The Details link
 
@@ -84,7 +84,7 @@ The run-set list is the History tab filtered to the runs of one group:
 <public address>/?tab=history&group=<group id>
 ```
 
-The page reads the group with `GET /api/run-set/<group id>`. That endpoint already scopes the read to the orgs of the caller. The page then filters the history to the run ids of the group's jobs. The filter reuses the BE-0241 mechanism, and **clear** drops it as it does today.
+The page reads the group with `GET /api/run-set/<group id>`. That endpoint already scopes the read to the orgs of the caller. The page then filters the history to the run ids of the group's jobs. The filter reuses the [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown.md) mechanism, and **clear** drops it as it does today.
 
 The group id goes into a request path. The page checks it first against the character set that the share link checks for a run id. A group read that does not succeed shows an error in the list. A broken link thus never looks like a group with no runs.
 
@@ -95,7 +95,7 @@ The History tab lists the latest 200 runs of the active org. The run-set list th
 - A group whose runs fell out of that window shows fewer rows than it has runs.
 - A member whose active org differs from the group's org sees no rows until switching org.
 
-The BE-0241 deep link already has both limits. This item does not widen the history read.
+The [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown.md) deep link already has both limits. This item does not widen the history read.
 
 ### Why the address is configured, not read from a request
 
@@ -126,7 +126,7 @@ The trust row matters most. Today every value from a caller reaches the check as
 - Read the address from the registering request. The table above gives the three reasons against it.
 - Derive the address from `BAJUTSU_OAUTH_GITHUB_REDIRECT_URI`. A deployment with a token alone has no such variable. Its path names the OAuth callback, not the app.
 - Put the address on the sink. A `serveUrl` field on each `github-check` sink would limit the setting to this feature. The address belongs to `serve`, not to one destination. Two sinks would also repeat it.
-- List the run ids in the run-set link. The BE-0241 form `?tab=history&runs=…` needs no change to the page. That link grows by about 30 characters per run, though. For a group of 500 scenarios, the link reaches about 15 KB. Some proxies refuse a link that long. The group id keeps the link short at any size.
+- List the run ids in the run-set link. The [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown.md) form `?tab=history&runs=…` needs no change to the page. That link grows by about 30 characters per run, though. For a group of 500 scenarios, the link reaches about 15 KB. Some proxies refuse a link that long. The group id keeps the link short at any size.
 - Link the failing scenarios alone. That form fits any group under the summary cap. It still hides the passing evidence that reviewers want to reach. Cutting passing rows first gives the same result for a large group. It keeps the passing rows for a small one.
 
 ## Progress

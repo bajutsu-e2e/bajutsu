@@ -24,7 +24,7 @@
 
 本提案は、成功しなかったすべてのシナリオの結果に、停止の合図を記録します。この記録は証跡であり、判定ではありません。何も再実行せず、成否の答えも変えません。
 
-本項目は [BE-0376](../BE-0376-degraded-device-quarantine-on-ordinary-failure/BE-0376-degraded-device-quarantine-on-ordinary-failure-ja.md) から切り出したものです。BE-0376 は、そうした結果のあとでデバイスを隔離し、交換用のデバイスを要求することも提案していました。隔離の部分は却下となり、理由は「検討した代替案」に書きます。
+本項目は [BE-0376](../BE-0376-degraded-device-quarantine-on-ordinary-failure/BE-0376-degraded-device-quarantine-on-ordinary-failure-ja.md) から切り出したものです。[BE-0376](../BE-0376-degraded-device-quarantine-on-ordinary-failure/BE-0376-degraded-device-quarantine-on-ordinary-failure-ja.md) は、そうした結果のあとでデバイスを隔離し、交換用のデバイスを要求することも提案していました。隔離の部分は却下となり、理由は「検討した代替案」に書きます。
 
 ## 動機
 
@@ -78,7 +78,7 @@ recordVideo produced no new bytes in runs/.../scenario.mp4 within 20.0s
 
 どちらを選んでも、マニフェストとレポートは注記を運びます。レポートは、注記を赤いステップの隣に表示します。
 
-BE-0361 の停止診断は、`BAJUTSU_STALL_DIAGNOSTICS` が指すディレクトリに、同じ停止のキャプチャを残していることがあります。診断が有効なときに注記がそのディレクトリを指すかどうかは、実装の変更で検討します。理由ごとの上限があるので、診断が有効でもキャプチャがないことはあります。
+[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) の停止診断は、`BAJUTSU_STALL_DIAGNOSTICS` が指すディレクトリに、同じ停止のキャプチャを残していることがあります。診断が有効なときに注記がそのディレクトリを指すかどうかは、実装の変更で検討します。理由ごとの上限があるので、診断が有効でもキャプチャがないことはあります。
 
 ### 遵守する原則
 
@@ -103,7 +103,7 @@ BE-0361 の停止診断は、`BAJUTSU_STALL_DIAGNOSTICS` が指すディレク�
 | 合図のない赤いシナリオ | 注記なし |
 | 注記の有無による違い | `ok` と `failure` は同一 |
 
-**作業 3、ドキュメント。** [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) とその `docs/ja/` 側を更新します。このページは現在、停止の合図を respawn による再試行の入力としてだけ書いています。更新では、赤い結果への注記を加えます。BE-0113 の規範に従い、作業 1 と同じ変更で入れます。
+**作業 3、ドキュメント。** [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) とその `docs/ja/` 側を更新します。このページは現在、停止の合図を respawn による再試行の入力としてだけ書いています。更新では、赤い結果への注記を加えます。[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) の規範に従い、作業 1 と同じ変更で入れます。
 
 ## 検討した代替案
 
@@ -147,7 +147,7 @@ CI で効かせる方法の問いは、開いたままです。レーンを固�
 レポートは、最初に成功しなかったステップの下に注記を表示します。赤いステップの行がない場合は、
 ステップの表の上に表示します。
 
-注記から BE-0361 の停止キャプチャへの案内は付けません。理由ごとの回数の上限により、キャプチャは
+注記から [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) の停止キャプチャへの案内は付けません。理由ごとの回数の上限により、キャプチャは
 残らないことがあります。案内を付けると、存在しないファイルを指しかねないからです。
 
 ## 参考

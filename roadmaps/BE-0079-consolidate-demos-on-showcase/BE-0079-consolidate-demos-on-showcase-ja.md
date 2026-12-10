@@ -24,7 +24,7 @@
 
 [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) は、**showcase** 群を
 Bajutsu の次世代 dogfood 対象として出荷しました。showcase 群は、同じアプリを UIKit と SwiftUI で書き、各々を
-アクセシビリティ有／無の変種で出すものです（2 コードベースで 4 プロダクト）。BE-0045 は移行そのものを
+アクセシビリティ有／無の変種で出すものです（2 コードベースで 4 プロダクト）。[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) は移行そのものを
 意図的にスコープから外しており、設計ノートは旧来の `sample` フィクスチャについて「showcase がオンデバイス CI と
 Web UI ツアーをカバーするまで残す。置き換えは後続作業であって本アイテムの一部ではない」と述べています。
 本アイテムがその後続作業です。
@@ -61,7 +61,7 @@ showcase の README と `SPEC.md` は、すでに `sample` を置き換えるも
 **3. フィクスチャが 1 本なら、練習対象となる契約も 1 つで済む。** アプリ固有の差分はすべて config に寄せてある
 （[DESIGN §8](../../docs/concepts.md)）ため、フィクスチャが 1 群あれば、今後のあらゆる機能（visual 回帰のベースライン、
 データ駆動の run、crawl の画面マップ、`doctor` のアプリ全体カバレッジ）が、そのつど使い捨てアプリを作ることなく、
-すぐ使える代表的な対象を 1 つ持てます（BE-0045 の動機 4 を、代替肢を取り除くことで実現します）。
+すぐ使える代表的な対象を 1 つ持てます（[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) の動機 4 を、代替肢を取り除くことで実現します）。
 
 **4. すべてのプライム指令を尊重する**（[CLAUDE.md](../../AGENTS.md)）。変更はテスト**対象**＋ config ＋シナリオ＋
 CI 配線＋ドキュメントのみです。どのゲートにも LLM 呼び出しを足さず、ツール／ドライバ／実行系は不変です。showcase は
@@ -190,7 +190,7 @@ B／C が入り、オンデバイス経路が showcase で緑になった後に�
   保てます。
 - **完全パリティに到達させず、冗長な `sample` シナリオを捨てる。** 却下。完全パリティは、`webui` ツアーと codegen の CI
   ジョブが依存する証跡、操作のカバレッジを保ちます。間引けば、オンデバイスのリグレッション網を密かに弱めてしまいます。
-- **本件を BE-0045 に畳み込む。** 却下。BE-0045 は出荷済みで、移行を明示的にスコープ外としており、BE ID は恒久です。
+- **本件を [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) に畳み込む。** 却下。[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) は出荷済みで、移行を明示的にスコープ外としており、BE ID は恒久です。
   移行は独立して追跡できる別の作業です。
 
 ## 進捗
@@ -198,9 +198,9 @@ B／C が入り、オンデバイス経路が showcase で緑になった後に�
 - [x] showcase 上の codegen → XCUITest と視覚回帰の経路。`UITests` ターゲット（`demos/showcase/swiftui/UITests/`）と VRT のシナリオ・基準画像（[#371](https://github.com/bajutsu-e2e/bajutsu/pull/371)）。
 - [x] showcase の実機 CI。`e2e.yml` が sample と並んで showcase の smoke・xcuitest ジョブを実行します（[#371](https://github.com/bajutsu-e2e/bajutsu/pull/371)）。
 - [x] 残るパリティ（E.1）。ボタン式のセグメントコントロール（`log.segment.*`）とアプリ内で完結するペーストボードの往復（`sys.*`）を両ツールキットに追加し、証跡の一巡と最初の一見のシナリオ（`controls` / `system` / `network_live` / `evidence` / `relaunch` / `firstlook`）も加えました。いずれも `showcase-swiftui` と `showcase-uikit` の両方に対する `run` で PASS します。ジェスチャーは [#371](https://github.com/bajutsu-e2e/bajutsu/pull/371) で導入済みで、外部クリップボードと background カウンタのミラーは AI なしでは非決定的になるため見送りました（iOS のペースト許可プロンプト、および CI のツールチェーンで `simctl ui home` が有効なステップでないこと）。
-- [x] 切り替え（E.2）。デモメニュー（`demos/Makefile`、`demos/demo.config.yaml`）と実機 CI は既に showcase を向いていました。BE-0006 の golden を showcase に移植（`scenarios/golden.yaml` ＋実機録りの `goldens/`）し `idb-monitor.yml` を向け直し、showcase に無かったシナリオエンジンの機能デモ（`data_driven.yaml`、`device.yaml`、FakeDriver の `run_demo.py` / `run_tree_report.py`、オフライン record の `generate_from_nl.py`）を移植しました。
+- [x] 切り替え（E.2）。デモメニュー（`demos/Makefile`、`demos/demo.config.yaml`）と実機 CI は既に showcase を向いていました。[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md) の golden を showcase に移植（`scenarios/golden.yaml` ＋実機録りの `goldens/`）し `idb-monitor.yml` を向け直し、showcase に無かったシナリオエンジンの機能デモ（`data_driven.yaml`、`device.yaml`、FakeDriver の `run_demo.py` / `run_tree_report.py`、オフライン record の `generate_from_nl.py`）を移植しました。
 - [x] 退役（E.3）。レガシーの `demos/app/`・`demos/features/app/`・`demos/record/app/` と、孤立した設定・ハーネス・冗長シナリオ（`demos/features/`・`demos/record/` トップレベル）を削除し、`tests/test_sample_fixtures.py` を showcase 版に置き換え、退役を二言語のドキュメント（DESIGN、docs/*、README、CONTRIBUTING、CLAUDE、demos/README）へ反映しました。sample-app ページは `docs/showcase.md` になりました。
-- [x] 部分的な「画面・状態へ起動時に直行する近道を持たない」。`SHOWCASE_SEED`（カタログは固定）と deeplink の詳細画面 push（詳細は行タップでのみ到達）を両ツールキットで廃止。`SHOWCASE_TAB` は残しました。idb はネイティブのタブバーをタップできず、タップでのタブ切り替えには XCUITest backend が要るためで、[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md)（showcase の各タブへナビゲーションで到達し `SHOWCASE_TAB` を退役、BE-0019 の成熟が前提）へ先送りしました。
+- [x] 部分的な「画面・状態へ起動時に直行する近道を持たない」。`SHOWCASE_SEED`（カタログは固定）と deeplink の詳細画面 push（詳細は行タップでのみ到達）を両ツールキットで廃止。`SHOWCASE_TAB` は残しました。idb はネイティブのタブバーをタップできず、タップでのタブ切り替えには XCUITest backend が要るためで、[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md)（showcase の各タブへナビゲーションで到達し `SHOWCASE_TAB` を退役、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) の成熟が前提）へ先送りしました。
 
 ## 参考
 

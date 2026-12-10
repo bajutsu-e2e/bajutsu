@@ -210,7 +210,7 @@ Give the database-backed registry a durable active project per org, so a restart
 The file-backed local registry already persists the active project in its JSON store. The
 database-backed one holds it in a process-local dictionary.
 
-Follow the shape that BE-0229 uses for provider settings, whose `provider_settings` table is keyed by
+Follow the shape that [BE-0229](../BE-0229-per-org-provider-settings-resolution/BE-0229-per-org-provider-settings-resolution.md) uses for provider settings, whose `provider_settings` table is keyed by
 `org_id` for exactly this reason. An `active_project_id` column on the `orgs` row keeps "one active
 project per org" true by construction, rather than by a uniqueness rule over a wider table.
 
@@ -228,7 +228,7 @@ single-node `serve`, is thus the one that cannot restore a bundle it still has o
 
 The content-hash validation that guards the cache path stays exactly as it is. The hash comes from a
 stored project record that a client can shape, so it is checked before it becomes a path component
-(BE-0243). This unit reorders the fallbacks without relaxing that check.
+([BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md)). This unit reorders the fallbacks without relaxing that check.
 
 ### 6. Restoring lazily, on first use
 

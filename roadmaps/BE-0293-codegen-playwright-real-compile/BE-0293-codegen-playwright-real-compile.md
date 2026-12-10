@@ -107,7 +107,7 @@ Log:
   `E2E (web)` aggregator's `needs` and its failure-check loop, so a codegen real-compile failure now
   blocks a merge — the web twin of `ios-e2e.yml`'s already-gating `xcuitest (codegen)`. It had proven
   stable across every `web-e2e` run since it landed, following the same signal-then-required path
-  `network (playwright)` took (BE-0282). This closes the item.
+  `network (playwright)` took ([BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)). This closes the item.
 
 ## References
 

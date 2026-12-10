@@ -84,7 +84,7 @@ URL の解決は標準の参照解決（`urllib.parse.urljoin`）に従い、基
 
 ドライバーのメソッド名を `goto` にするのは、`BackendLifecycle.navigate()` がすでに「`baseUrl` を開く」を意味し、引数を取らないからです（`bajutsu/common/drivers/base/backend_lifecycle.py:25`）。1 つのドライバーに意味の違う `navigate` が 2 つあると、読み手が混乱します。
 
-`navigate` はセレクターを解決しないので、デバイスグループでは前面にいるメンバーに当たってしまいます。そのため `back` と同じく、セレクターを解決しない集合に入れます（BE-0447）。
+`navigate` はセレクターを解決しないので、デバイスグループでは前面にいるメンバーに当たってしまいます。そのため `back` と同じく、セレクターを解決しない集合に入れます（[BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step-ja.md)）。
 
 ### コード生成、記述支援、文書の面
 

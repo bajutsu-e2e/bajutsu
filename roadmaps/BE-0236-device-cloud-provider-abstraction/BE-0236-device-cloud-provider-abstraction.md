@@ -100,8 +100,8 @@ unchanged for every existing target.
 ### Registry + optional adapters (the house pattern)
 
 Concrete providers register under a `kind` key. A registry resolves them. The codebase already does
-the same for backends (BE-0042), mailbox transports (BE-0186), the evidence store URI scheme
-(BE-0110), and AI providers. An unknown `kind` fails closed with a clear `ValueError`.
+the same for backends ([BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md)), mailbox transports ([BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md)), the evidence store URI scheme
+([BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)), and AI providers. An unknown `kind` fails closed with a clear `ValueError`.
 
 Each concrete provider ships as an **optional extra** (e.g. `pip install "bajutsu[firebase]"`) that
 wraps the provider's CLI/SDK. Firebase Device Streaming is the first one, and commercial clouds may
@@ -140,7 +140,7 @@ unchanged:
   skipped. Otherwise the existing `adb install` path runs unchanged.
 - **Device control degradation.** Cloud devices may not support the emulator-only device-control
   primitives: set location, clipboard, and status bar. The provider declares reduced capabilities.
-  The existing preflight (BE-0082) then cuts unsupported actions loudly *before* the run, instead of
+  The existing preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) then cuts unsupported actions loudly *before* the run, instead of
   failing mid-run.
 
 ### Scope statement update
@@ -148,7 +148,7 @@ unchanged:
 This change alters documented scope. The same change therefore updates [DESIGN §1](../../docs/concepts.md)
 and the README "Not adopting" entry. Both then state that device-cloud execution is a supported
 direction (behind optional adapters), not a non-goal. DESIGN and the roadmap stay in step with
-behaviour (BE-0113). This item flips the stance, and the sibling adapter and submitter items build
+behaviour ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)). This item flips the stance, and the sibling adapter and submitter items build
 on the new stance.
 
 ### Work breakdown (MECE)
@@ -158,7 +158,7 @@ on the new stance.
 2. **Local provider (default).** Refactor today's local device acquisition to sit behind the seam,
    with no behaviour change for existing targets.
 3. **Provider registry.** Register and resolve providers by `kind`. Fail closed on an unknown
-   `kind` (following BE-0042 / BE-0186).
+   `kind` (following [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md) / [BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md)).
 4. **Config surface.** Add `deviceProvider` on `targets.<name>`. Resolve it lazily, so that config
    load never imports a cloud SDK. An unknown kind raises a loud error.
 5. **`RunEnvironment` cloud hooks.** Add a skippable boot-wait, an optional app-install, and
@@ -205,7 +205,7 @@ on the new stance.
 
 - [x] `DeviceProvider` / `DeviceLease` protocol (`bajutsu/runner/device_provider.py`)
 - [x] Local provider (default, no behaviour change) — the `--udid` string passes through unchanged
-- [x] Provider registry (`kind`-keyed, fail-closed) — mirrors the mailbox registry (BE-0186)
+- [x] Provider registry (`kind`-keyed, fail-closed) — mirrors the mailbox registry ([BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md))
 - [x] Config surface (`deviceProvider` on `targets.<name>`, lazy resolution; unknown kind → runtime error)
 - [x] `RunEnvironment` cloud hooks — boot-wait skip + optional install, via a `ProvisionProfile` on
   the lease threaded `run` → pool → `environment_for` → `AndroidEnvironment.start` (actual path
@@ -217,10 +217,10 @@ on the new stance.
 > bullet (a provider declaring a reduced device-control capability set so preflight cuts unsupported
 > actions) is intentionally **not** wired in this seam PR. With only the `local` provider shipped,
 > no code path produces a reduced set, so adding the field now would be untested speculative surface
-> — against the house grain of shipping the seam plus one reference adapter (BE-0186). It lands with
+> — against the house grain of shipping the seam plus one reference adapter ([BE-0186](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md)). It lands with
 > the first cloud adapter (**firebase-device-streaming-adapter**), where a real reduced capability
 > set exists to drive and test the preflight cut. The seam is ready for it: `ProvisionProfile` is the
-> natural carrier, and preflight (BE-0082) already consumes a capability set.
+> natural carrier, and preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) already consumes a capability set.
 
 > **Scope — `run` only.** `acquire_device` is wired into `bajutsu run`; `record`, `crawl`, and
 > `audit --repeat` still resolve devices the old way. A cloud `kind` on a target those commands

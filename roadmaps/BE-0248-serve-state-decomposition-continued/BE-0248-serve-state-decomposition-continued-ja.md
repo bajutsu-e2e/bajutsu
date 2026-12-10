@@ -18,9 +18,9 @@
 `ServeState`（`bajutsu/serve/state.py:287`〜`627`）は、`serve` の中心にある、およそ40個のフィールドを持つ
 dataclass です。この分解は、すでに2つの項目で始まっています。
 
-- BE-0198 は、最も自己完結した部分であるジョブレジストリ（`jobs`、id の連番、両者を守るロック）を切り出し、
+- [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) は、最も自己完結した部分であるジョブレジストリ（`jobs`、id の連番、両者を守るロック）を切り出し、
   独立した `JobRegistry` 型にしました。`ServeState` は現在この型を保持し、処理を委譲しています。
-- BE-0206 は、状態コンテナ自体を `bajutsu/serve/state.py` という専用モジュールに移し、ジョブ実行エンジンから
+- [BE-0206](../BE-0206-serve-state-module-split/BE-0206-serve-state-module-split-ja.md) は、状態コンテナ自体を `bajutsu/serve/state.py` という専用モジュールに移し、ジョブ実行エンジンから
   切り離しました。
 
 本項目は、同じ分解を継続します。対象は、いまも `ServeState` に直接残っている、次にまとまりの強い2つの
@@ -38,7 +38,7 @@ config の結びつけ、認証、組織ごとの AI 設定、4 つのストレ�
 悪くなっています。「リクエストはどう認証されるのか」や「プロバイダーの選択はどう永続化されるのか」を追う
 読み手は、まずそれ以外のすべてを頭の中で除外しなければなりません。
 
-BE-0198 の `JobRegistry` 切り出しが示したのは、必要なのは書き直しではないということです。必要なのは、
+[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) の `JobRegistry` 切り出しが示したのは、必要なのは書き直しではないということです。必要なのは、
 自己完結したフィールドとメソッドのまとまりを見つけて、境界を与えることです。そのようなまとまりが、
 2つ残っています。
 
@@ -57,7 +57,7 @@ BE-0198 の `JobRegistry` 切り出しが示したのは、必要なのは書き
    - メソッド `org_provider_settings`、`put_org_provider_settings`、`set_org_provider_choice`
      （`state.py:540`〜`584`）
 
-   これらは合わせて、組織ごとの AI プロバイダー選択（BE-0229）のインメモリ側を構成します。
+   これらは合わせて、組織ごとの AI プロバイダー選択（[BE-0229](../BE-0229-per-org-provider-settings-resolution/BE-0229-per-org-provider-settings-resolution-ja.md)）のインメモリ側を構成します。
 
    永続化側にあたる `_persist_provider_settings`（`bajutsu/serve/operations/config.py:631`）は、すでに
    `state.py` の外にあります。ただし `ServeState` の内部に手を伸ばして両方のロックを取得し、
@@ -66,12 +66,12 @@ BE-0198 の `JobRegistry` 切り出しが示したのは、必要なのは書き
    与えられます。呼び出し元は、dataclass の内部へ手を伸ばす必要がなくなります。
 
 この2つのクラスターは、`ServeState` に残るロックのうち2つ（`_provider_lock` と `_persist_lock`）を抱えます。
-ジョブレジストリ自身のロックは、すでに BE-0198 で移動済みです。3つ目の `ant_login_lock`（`state.py:428`）は、
+ジョブレジストリ自身のロックは、すでに [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) で移動済みです。3つ目の `ant_login_lock`（`state.py:428`）は、
 無関係な `ant login` サブプロセスを守るもので、ここでは対象外です。`sessions` クラスターは、`ServeState` では
 なく `InMemorySessionStore`（`sessions.py:37`）の内部に、独自のロックを持ちます。
 
 この2つのクラスターは、およそ十数個のフィールドも抱えています。レジストリに次ぐ規模のまとまりです。
-BE-0198 は、自らの**詳細設計**でこの機会を「あり得る後続作業」と名指ししました。その PR をレビュー可能な
+[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) は、自らの**詳細設計**でこの機会を「あり得る後続作業」と名指ししました。その PR をレビュー可能な
 大きさに保つために、あえて対象外としました。本項目は、残るまとまりのうち2つについての、その後続作業です。
 ストレージのシームのまとまりは、それ自体が独立した大きなクラスターなので、別の項目に残します。該当するのは、
 `artifacts`、`scenarios`、`baselines`、`secrets`、`executor`、`repository`、`org_stores`/`StoreBundle` です。
@@ -80,7 +80,7 @@ BE-0198 は、自らの**詳細設計**でこの機会を「あり得る後続�
 
 このリファクタリングは、全体を通じて振る舞いを保存します。すべての `serve` エンドポイント、operations 層の
 関数、テストは、今日と同じ認証の判定、セッションの寿命、プロバイダー設定の読み書きを観測します。作業は、
-BE-0198 が定めたパターンをなぞる形で、互いに排他的な2つの単位に分かれます。続く手順は、その支えとなる作業です。
+[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) が定めたパターンをなぞる形で、互いに排他的な2つの単位に分かれます。続く手順は、その支えとなる作業です。
 
 - **1つ目のクラスターについて、認証、セッションの型を切り出します。** `token`、`sessions`、`oauth`、
   `oauth_allowed_users`、`oauth_admins`、`oauth_viewers` を所有する型を導入します。形は2通り考えられます。
@@ -93,7 +93,7 @@ BE-0198 が定めたパターンをなぞる形で、互いに排他的な2つ�
   `check_token`、`issue_session`、`valid_session` を薄い委譲メソッドとして転送する方法です。これは、
   `job_registry` に対して `register`、`try_register` がすでに使っているパターンです。2つ目は、型自体を公開し、
   少数の呼び出し元（`serve/handler.py`、`serve/authz.py`）をそれ経由の読み取りに更新する方法です。
-  BE-0198 がそうしたように、どちらか一方を選び、一貫して適用します。
+  [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) がそうしたように、どちらか一方を選び、一貫して適用します。
 - **2つ目のクラスターについて、`ProviderSettingsManager` を切り出します。** マネージャは、
   `provider_settings`、`provider_settings_store`、`_provider_lock`、`_persist_lock` を所有します。
   `org_provider_settings`、`put_org_provider_settings`、`set_org_provider_choice` を公開し、既存の読み取り時
@@ -124,7 +124,7 @@ BE-0198 が定めたパターンをなぞる形で、互いに排他的な2つ�
 
   新しいロックは導入せず、既存のどのロックの範囲も変えません。
 - **テストとモジュール一覧のドキュメントを更新します。** 切り出した各型について、単体で構築した状態での
-  単体テストを追加します。BE-0198 のレジストリのテストと同じく、完全な `ServeState` を組み立てず、モックも
+  単体テストを追加します。[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) のレジストリのテストと同じく、完全な `ServeState` を組み立てず、モックも
   使いません。`serve` のモジュール一覧が、`state.py` の責務をこの分割の影響を受ける形で表しているなら、
   `docs/architecture.md` と `docs/ja/architecture.md` を更新します。
 
@@ -144,19 +144,19 @@ BE-0198 が定めたパターンをなぞる形で、互いに排他的な2つ�
 - **残るすべてのまとまりを一度に切り出す。** 対象は、認証、プロバイダー設定、ストレージのシーム、run の
   入出力先、アップロードのサンドボックス状態、evidence と object store の設定です。本項目では見送りました。
   `ServeState` は operations 層全体から参照されています。残るまとまりすべてに触れる1つの PR は大きくなりすぎ、
-  1回で見通せません。BE-0198 も、同じ理由でジョブレジストリだけを先に切り出しました。認証とプロバイダー設定の
+  1回で見通せません。[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) も、同じ理由でジョブレジストリだけを先に切り出しました。認証とプロバイダー設定の
   2つのクラスターは、次に自己完結度の高いまとまりです。それぞれ、すでに専用のロックと、小さく名前の付いた
   メソッド群を持っています。この2つをまとめて切り出すことを、1回でレビュー可能な単位とします。ストレージの
   シームなどの残るまとまりの切り出しは、別項目として後続できます。
 - **`ServeState` を1つの dataclass のまま残し、フィールドのまとまりを説明する既存のコメントに頼る。**
-  見送りました。コメントは、認証とプロバイダー設定のまとまりを正確に描写しています。BE-0198 も、切り出し前の
+  見送りました。コメントは、認証とプロバイダー設定のまとまりを正確に描写しています。[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) も、切り出し前の
   ジョブレジストリについて、動機で同じことを述べました。しかし、まとまり自体は暗黙のままです。
   `provider_settings` の dict がエイリアスされないようにする読み取り時コピー、書き込み時コピーの規律は、
   3つのメソッドにまたがる慣習だけで守られています。新しい呼び出し元が容易に迂回できない型の境界で守る
   ほうが、確実です。
 - **メソッドを移さず、フィールドだけを単なる入れ子の dataclass に移す。** 見送りました。メソッドを持たない
   フィールドの塊は、ロックの規律という不変条件を、今日と同じく `ServeState` 自身のメソッド本体に散らばらせた
-  ままにします。責務を動かさず、データだけを動かすことになります。BE-0198 も、共有 dict に対する自由関数に
+  ままにします。責務を動かさず、データだけを動かすことになります。[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md) も、共有 dict に対する自由関数に
   対して、同じ異議を述べました。
 
 ## 進捗
@@ -194,7 +194,7 @@ BE-0198 が定めたパターンをなぞる形で、互いに排他的な2つ�
   両方のロックへ直接手を伸ばしている唯一の呼び出し元）
 - `bajutsu/serve/authz.py`（`oauth_allowed_users`、`oauth_admins`、`oauth_viewers` を読み取る RBAC
   の判定）
-- BE-0198（`roadmaps/BE-0198-serve-state-job-registry-split/`）。本項目が継続する `JobRegistry` の
+- [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md)（`roadmaps/BE-0198-serve-state-job-registry-split/`）。本項目が継続する `JobRegistry` の
   切り出しで、その**詳細設計**が完全な分解を「後続項目」に委ねると述べていた点も含みます
-- BE-0206（`roadmaps/BE-0206-serve-state-module-split/`）。状態コンテナを `bajutsu/serve/state.py`
+- [BE-0206](../BE-0206-serve-state-module-split/BE-0206-serve-state-module-split-ja.md)（`roadmaps/BE-0206-serve-state-module-split/`）。状態コンテナを `bajutsu/serve/state.py`
   に移した項目で、本項目の切り出しはそのモジュールに対して行われます

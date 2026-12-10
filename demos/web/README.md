@@ -51,7 +51,7 @@ it with `make -C demos/web e2e E2E_WAIT_FLOOR=<seconds>`.
 To poke the app by hand (or point the Web UI at it), run `make -C demos/web app-serve` and open
 <http://127.0.0.1:8787/index.html>.
 
-## Network smoke (BE-0282)
+## Network smoke ([BE-0282](../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md))
 
 The default `e2e` above runs with `--no-network`, so it never exercises the real network path. The
 network smoke does the opposite. It drives page.route interception, `requestfinished` capture, the
@@ -81,14 +81,14 @@ would pass. No LLM appears anywhere: the verdict is the assertion plus that chec
 
 This lane is the web half of [BE-0282](../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md).
 It runs in CI as the `network (playwright)` job, which landed as signal first. Having proven
-stable in CI, the job is now promoted into the required `E2E (web)` gate (BE-0282). **Android now has a
+stable in CI, the job is now promoted into the required `E2E (web)` gate ([BE-0282](../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)). **Android now has a
 counterpart** ([BE-0283](../../roadmaps/BE-0283-android-network-capture/BE-0283-android-network-capture.md)):
 `network (adb)` in `android-e2e.yml` captures real emulator traffic through BajutsuAndroid's app-side
 interceptor, which reports to a host collector over `adb reverse`. That transport differs from
 Playwright's in-browser interception here, but the verdict comes from the same `request` assertion,
 and the Android job gates just as this job now does.
 
-## Codegen real-compile gate (BE-0293)
+## Codegen real-compile gate ([BE-0293](../../roadmaps/BE-0293-codegen-playwright-real-compile/BE-0293-codegen-playwright-real-compile.md))
 
 `e2e` above drives the app through Bajutsu's *own* Playwright backend at runtime and never touches
 codegen output. `bajutsu codegen --emit playwright` is a separate path. It turns a scenario into a
@@ -140,7 +140,7 @@ make -C demos/web record-offline                                   # the default
 uv run python demos/web/record/record_offline.py "get started, increment twice, check the counter shows 2"
 ```
 
-## Human-in-the-loop handoff (BE-0179)
+## Human-in-the-loop handoff ([BE-0179](../../roadmaps/BE-0179-record-human-handoff/BE-0179-record-human-handoff.md))
 
 Some steps are gated by something the AI cannot supply, such as a one-time verification code that
 arrives out-of-band. `record` pauses on such a step, hands off to a human, takes the human's response,

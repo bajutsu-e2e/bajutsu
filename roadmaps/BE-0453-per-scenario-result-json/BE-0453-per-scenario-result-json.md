@@ -94,7 +94,7 @@ configuration.
 |---|---|
 | Append one line per scenario to a run-level `results.jsonl` | Parallel workers would share one file and need a lock; a per-scenario file sits beside that scenario's evidence |
 | Regenerate `manifest.json`, `junit.xml`, and `report.html` after each scenario | Rebuilds every report once per scenario, and a reader could mistake a partial manifest for a finished run |
-| Rely on graceful cancellation (BE-0370) alone | Covers a requested cancel, not a process stopped without warning |
+| Rely on graceful cancellation ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)) alone | Covers a requested cancel, not a process stopped without warning |
 
 ## Progress
 

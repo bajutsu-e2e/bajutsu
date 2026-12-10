@@ -55,13 +55,13 @@ bullet lists. The rule has been in force for three months.
 The corpus grew past the rule anyway. `main` carries 425 roadmap `*-ja.md` files today, and about
 347 of them were written after `c34ed6110`, under a rule that already named 敬体 as the required
 register. Issue #1842 measured the result: 2,193 lines across 363 files end a sentence without a
-敬体 marker, excluding code fences, tables, headings, and block quotes. BE-0089's Japanese side,
+敬体 marker, excluding code fences, tables, headings, and block quotes. [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)'s Japanese side,
 written three days after the conversion commit, reports 94% 常体 and reads as internally consistent
 throughout. The gap is not old debt that a late rule did not cover. It is new prose that the rule
 already governed, written non-compliant anyway.
 
 A reliable detector matters because an unreliable one produces the exact failure this item exists
-to avoid. A past attempt at converting part of BE-0089 turned a consistently 常体 document into a
+to avoid. A past attempt at converting part of [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) turned a consistently 常体 document into a
 mixed one, worse than leaving the document untouched, and that edit had to be reverted. A detector
 that misses real drift invites the same partial edit again. A detector that reports legitimate 常体
 (a 連体修飾節, a conditional form, a 体言止め label) as a confirmed violation sends a contributor
@@ -69,7 +69,7 @@ rewriting correct prose instead of fixing real drift. Either failure mode defeat
 this item's design depends on: finish a file, or leave it alone.
 
 Once this item ships, a converted file's own detector report is the observable proof, as *Proving
-the recipe: BE-0089* below shows in detail.
+the recipe: [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)* below shows in detail.
 
 ## Detailed design
 
@@ -93,7 +93,7 @@ Detection works by exclusion, not enumeration. Each sentence goes through a Japa
 analyzer, because a plain suffix match cannot do this reliably. A trailing parenthetical group,
 sentence-final particles (か, ね, よ), and multi-morpheme auxiliary chains (ました splits into
 まし + た) all sit after the morpheme that actually carries 敬体. The detector skips a trailing
-parenthetical whole, from the closing bracket back to its matching opening bracket, so "（BE-0089）"
+parenthetical whole, from the closing bracket back to its matching opening bracket, so "（[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)）"
 does not hide the predicate before it. The detector walks the sentence's trailing morphemes back
 past these elements. It flags the sentence as a candidate unless the trailing span contains a です
 or ます morpheme, matched by lemma, or ends in ください (lemma 下さる).
@@ -174,7 +174,7 @@ Three sentences in `japanese-document-writing` need the edit, not one:
   reads a 常体 checklist bullet as mixing register with the rest of a 敬体 document, unless the
   sentence is edited too.
 
-### Proving the recipe: BE-0089
+### Proving the recipe: [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)
 
 The implementation converts one file in full:
 [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)'s
@@ -209,9 +209,9 @@ two is worth building.
 | Alternative | Summary | Why not chosen |
 |---|---|---|
 | Leave it | Rely on the register norm holding for new writing; let existing files drift toward 敬体 only when someone happens to edit them. | The corpus is 2,193 lines across 363 files. Opportunistic edits touch a tiny fraction of that per year, so the inconsistency stays visible for years. |
-| Fix opportunistically, in whatever file a PR already touches | Skip building a detector. Convert a file's register by eye whenever a PR happens to touch it. | Without a reliable way to find every non-敬体 line, a partial, by-eye edit risks the outcome a past BE-0089 edit already produced: a consistently 常体 document turned into a mixed one. |
+| Fix opportunistically, in whatever file a PR already touches | Skip building a detector. Convert a file's register by eye whenever a PR happens to touch it. | Without a reliable way to find every non-敬体 line, a partial, by-eye edit risks the outcome a past [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) edit already produced: a consistently 常体 document turned into a mixed one. |
 | Detect 常体 by enumerating its endings | Keep the detector regex-only, listing known 常体 endings instead of an allowlist of 敬体 ones. No new dependency, not even an ephemeral one. | Issue #1842 tried this same approach and could not make it converge. Three attempts on the same corpus returned 1,254, 214, and 424 lines, before a fourth, exclusion-based attempt returned 2,193. |
-| Scheduled automation that files Draft PRs against the backlog | Extend [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md)'s daily docs-refresh pattern: an AI-authored workflow converts a batch of files on a schedule and opens its own Draft PR. | Issue #1842 frames this as one-time retroactive cleanup, not the recurring drift BE-0222's targets are. Standing infrastructure — a workflow, a credential, an in-job gate — for a backlog that reaches zero and then never runs again costs more than the time it would save. |
+| Scheduled automation that files Draft PRs against the backlog | Extend [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md)'s daily docs-refresh pattern: an AI-authored workflow converts a batch of files on a schedule and opens its own Draft PR. | Issue #1842 frames this as one-time retroactive cleanup, not the recurring drift [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md)'s targets are. Standing infrastructure — a workflow, a credential, an in-job gate — for a backlog that reaches zero and then never runs again costs more than the time it would save. |
 
 ## Progress
 
@@ -237,7 +237,7 @@ Log:
   ください, with sudachipy as a PEP 723 dependency and `make ja-register-check` outside `make check`.
   Exempted `## Progress` / `## 進捗` checklist bullets in `japanese-document-writing`, and added the
   same carve-out to `document-writing`'s register line so the umbrella norm does not contradict it.
-  Converted BE-0089's Japanese side: the detector's candidates fell from 166 to 3, each a bold
+  Converted [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)'s Japanese side: the detector's candidates fell from 166 to 3, each a bold
   inline label kept on purpose. The whole ja corpus reports 6,487 candidates in 465 files.
 
 ## References

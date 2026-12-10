@@ -45,7 +45,7 @@ package.
 
 - **Deploy weight.** A naive image that installs the full dependency set pulls the control plane's
   stack (`fastapi`/`uvicorn`, `sqlalchemy`/`alembic`/`psycopg`), the cloud SDKs (`boto3`, GCS), and
-  the AI SDK (`anthropic`). That adds a few hundred MB of wheels the worker never imports. BE-0160
+  the AI SDK (`anthropic`). That adds a few hundred MB of wheels the worker never imports. [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md)
   lets us drop them, because the worker's network dependency is an HTTP client, not a cloud SDK.
 
   The Chromium binary that Playwright needs dominates the remaining weight, and even that is not
@@ -66,8 +66,8 @@ workers by capability. It frames the heterogeneous pool as Mac workers that diff
 device class, and it does not yet treat **backend (idb vs web)** as a routing dimension.
 
 A Linux web worker introduces `backend=web` as a capability. The slim image delivers that
-capability, and BE-0166 supplies the routing that sends web jobs to it. This item adds the image and
-the runtime closure. Extending BE-0166 with the backend dimension is tracked there (see *Detailed
+capability, and [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md) supplies the routing that sends web jobs to it. This item adds the image and
+the runtime closure. Extending [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md) with the backend dimension is tracked there (see *Detailed
 design* §5).
 
 ## Detailed design
@@ -109,7 +109,7 @@ Add `deploy/self-host/worker-web.Dockerfile` as a multi-stage build:
   upstream Playwright image.
 
 - The entrypoint runs `bajutsu worker`. Environment variables (`BAJUTSU_SERVER_URL`, `BAJUTSU_TOKEN`)
-  configure it exactly as they configure the bare-metal worker. Per BE-0160, the worker holds **no**
+  configure it exactly as they configure the bare-metal worker. Per [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md), the worker holds **no**
   object-store credentials.
 
 ### 3. Compose service + self-hosting docs
@@ -120,7 +120,7 @@ default, so an idb-only single-tenant deploy is unchanged.
 Document the **heterogeneous fleet** in `docs/self-hosting.md` and its Japanese mirror. Mac idb
 workers run on bare metal (Aqua GUI), Linux web workers run as containers, and both lease from the
 same control plane over HTTP. State plainly that the web worker image needs no cloud SDK or secrets
-(BE-0160), and name the extras that back it (§1).
+([BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md)), and name the extras that back it (§1).
 
 ### 4. Cold-start / closure guard test
 
@@ -131,14 +131,14 @@ top-level import can then never silently re-inflate the image or slow worker col
 The test extends the existing import-guard approach (`tests/serve/test_import_guard.py`) to the
 worker entry. It runs in the standard gate, with no Simulator, and works on Linux.
 
-### 5. BE-0166: backend as a capability axis (cross-item)
+### 5. [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md): backend as a capability axis (cross-item)
 
 Record `backend` (idb vs web) as a routing dimension. A `web` job is then leased only by a web
 worker, and an `idb` job only by a Mac worker. This is a small addition to
 [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md)'s design, not new
-code here. This item and BE-0166 cross-reference each other.
+code here. This item and [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md) cross-reference each other.
 
-Until BE-0166 lands, a homogeneous web-only or idb-only pool is unaffected. The addition matters
+Until [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md) lands, a homogeneous web-only or idb-only pool is unaffected. The addition matters
 once the pool mixes backends.
 
 ## Alternatives considered
@@ -147,7 +147,7 @@ once the pool mixes backends.
 
 Build the image from `bajutsu[web]` plus whatever else, or from the whole dependency set. This is
 simpler to write. It pulls the control plane, cloud, and AI stacks that the worker never imports,
-which is the avoidable weight this item removes. BE-0160 makes dropping them safe, so keeping them
+which is the avoidable weight this item removes. [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md) makes dropping them safe, so keeping them
 wastes that win.
 
 ### B. Build on the upstream Playwright Python image vs. `playwright install` ourselves
@@ -208,7 +208,7 @@ release-process overhead for a marginal size win, so it is not adopted.
 - [x] Optional `worker-web` compose service + `docs/self-hosting.md` (+ Japanese mirror)
       heterogeneous-fleet docs
 - [x] Cold-start / import-closure guard test for the worker entry
-- [x] Extend BE-0166 with `backend` as a capability axis (reciprocal cross-reference)
+- [x] Extend [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md) with `backend` as a capability axis (reciprocal cross-reference)
 
 [#718](https://github.com/bajutsu-e2e/bajutsu/pull/718) — Slim web-worker image landed: `worker-web`
 / `worker-idb` closure extras; multi-stage
@@ -216,7 +216,7 @@ release-process overhead for a marginal size win, so it is not adopted.
 shell (`--only-shell`) and running as an unprivileged user; optional `worker-web` compose service
 (off by default, behind the `web-worker` profile) + heterogeneous-fleet docs in both languages; a
 worker import-closure guard (`tests/serve/test_import_guard.py`); and the reciprocal `backend`
-capability-axis note added to BE-0166.
+capability-axis note added to [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues.md).
 
 ## References
 
@@ -231,7 +231,7 @@ capability-axis note added to BE-0166.
   Post-completion worker model (the worker↔control-plane HTTP loop the image runs)
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) — Web (Playwright)
   backend (the headless-on-Linux backend that makes a containerized worker possible)
-- `pyproject.toml` — the `worker` (empty since BE-0160), `web`, `visual`, `schema` extras this
+- `pyproject.toml` — the `worker` (empty since [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md)), `web`, `visual`, `schema` extras this
   composes
 - `deploy/self-host/` — the compose + Dockerfile bundle the web-worker image and service extend
 - `docs/self-hosting.md` — the topology docs to extend with the heterogeneous (Mac idb + Linux web)

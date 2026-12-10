@@ -18,7 +18,7 @@ Conditions: iPhone 17 Pro, iOS 26.5 Simulator (874-point viewport), macOS 27.2.1
 ## Reading
 
 - Every repetition of a size made the same number of calls (9, 4, 2, and 1), so the overshoot recovery
-  that halves a step stayed idle at every size, as BE-0400 predicted at this speed.
+  that halves a step stayed idle at every size, as [BE-0400](../../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) predicted at this speed.
 - Time per call grows with drag length but not in proportion to it. From the smallest to the largest
   step the drag grows twelvefold (about 44 to 524 points) while the call grows 4.2 times (0.86 to
   3.58 seconds). A fixed cost of roughly 0.6 to 1 second sits under every call. The drag itself is the

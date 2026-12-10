@@ -18,7 +18,7 @@
 
 この項目は、[BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings-ja.md) が `bajutsu serve` の Web UI で始めたナビゲーションの整理を仕上げます。Settings はモーダルをやめて、全画面になります。新しい **Admin** 画面が、運用者向けの項目を Settings から引き取ります。Settings 画面と Insights 画面は、どちらも上のタブの並びをやめ、左に項目の一覧、右に選んだ項目の詳細を置く形になります。Author 画面は **Authoring** に改名します。
 
-BE-0555 はすでに、Orgs を Settings に入れ、Run 画面の中で Replay を Run に改名しています。Stats、Flaky、Usage、Coverage、Comparison も、1つの Insights 画面に統合しました。この項目は、それらの変更に手を加えません。
+[BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings-ja.md) はすでに、Orgs を Settings に入れ、Run 画面の中で Replay を Run に改名しています。Stats、Flaky、Usage、Coverage、Comparison も、1つの Insights 画面に統合しました。この項目は、それらの変更に手を加えません。
 
 ## 動機
 
@@ -95,7 +95,7 @@ Admin ボタンは、すべてのロールに見せます。Server 項目は、�
 
 ### Insights
 
-上部タブの下にあるサブバーはなくなります。Insights 画面は、5つの節を左の一覧に並べます。Stats、Flaky、Coverage、Comparison、Usage です。Comparison は、バインドした config が複数のターゲットを宣言したときだけ表示します。節のビューとそのローダーは、BE-0555 が出荷したままにします。`/stats`、`/flakiness`、`/usage`、`/coverage` の単独ページと、行をクリックすると Evidence が開く規則も同じです。
+上部タブの下にあるサブバーはなくなります。Insights 画面は、5つの節を左の一覧に並べます。Stats、Flaky、Coverage、Comparison、Usage です。Comparison は、バインドした config が複数のターゲットを宣言したときだけ表示します。節のビューとそのローダーは、[BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings-ja.md) が出荷したままにします。`/stats`、`/flakiness`、`/usage`、`/coverage` の単独ページと、行をクリックすると Evidence が開く規則も同じです。
 
 Run 画面は、Run、Record、Crawl のモード切り替えを保ちます。この3つは、1つのフォームのモードであり、選び分ける項目ではないので、一覧には合いません。
 

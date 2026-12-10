@@ -134,7 +134,7 @@
 
    載せる先のステップがない actuation が、1つだけあります。ガードはシナリオ末尾の `expect` の再チェックのためにも発火し、そのときはステップループの外にいます（`loop.py:482`）。だからこそ `RunResult` は、どのステップにも属さない `expect_alerts` を別に持っています。その隣に `expect_actuations` を追加し、同じ位置で drain します。ガードのタップは、蓄積されたまま黙って捨てられるのではなく、記録されます。どちらの経路でも、シナリオ間に漏れることはありません。シナリオごとに環境が新しいドライバを組み立てるので、蓄積器はリースとともに消えます。
 
-4. **manifest が記録を運び、ローダが読み戻す。** `manifest_dict` は `StepOutcome` を `asdict` で直列化するので、記録は `manifest.json` に届きます。`bajutsu/report/manifest.py` に必要な変更は、`SCHEMA_VERSION` を5に上げ、この項目を指すコメントを添えることだけです。これにより、古い run は新しい表示が失敗するのではなく、単に欠けた状態で描画されます（BE-0068 の契約）。
+4. **manifest が記録を運び、ローダが読み戻す。** `manifest_dict` は `StepOutcome` を `asdict` で直列化するので、記録は `manifest.json` に届きます。`bajutsu/report/manifest.py` に必要な変更は、`SCHEMA_VERSION` を5に上げ、この項目を指すコメントを添えることだけです。これにより、古い run は新しい表示が失敗するのではなく、単に欠けた状態で描画されます（[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md) の契約）。
 
    バージョンを主張している箇所が2つあり、あわせて動かさないとゲートが赤くなります。`tests/report/test_load.py:69` は `data["schemaVersion"] == 4` を検証し、`docs/reporting.md` は散文で2回この数値を固定しています（作業単位7）。
 
@@ -173,7 +173,7 @@
 
    この項目が指す stability ladder の段は、Android のものです。§5（`DESIGN.md:191`）は、常駐エンドポイントが使えないか identity を特定できないために座標へ落ちた `tap` / `longPress` / `doubleTap` に、その縮退を限定しています。記録の `identity` と `coordinate` の対が、それをステップごとに示します。トークンだけを見て縮退と読むことはできません。`coordinate` は、Playwright、WebView のドライバ、fake、iOS の `swipe` / `scroll` / `tap_point` では、通常の縮退していない経路でもあるからです。書き足す文もそのことを述べ、`coordinate` の記録がすべて縮退であるかのようには書きません。`index` セレクタへの縮退は、actuation ではなくセレクタ解決の問題であり、未解決のまま残ります。そのため、項目は残った半分を明記したうえで、未チェックのままにします。
 
-   `actionLog` を瞬時系の証跡種別として挙げている [`docs/architecture.md`](../../docs/internals/architecture.md) と日本語版の [`docs/ja/architecture.md`](../../docs/internals/architecture.md) も確認し、必要に応じて合わせます（BE-0113）。
+   `actionLog` を瞬時系の証跡種別として挙げている [`docs/architecture.md`](../../docs/internals/architecture.md) と日本語版の [`docs/ja/architecture.md`](../../docs/internals/architecture.md) も確認し、必要に応じて合わせます（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
 
    この項目が偽にしてしまう記述を散文で持つページが、さらに4つあります。それぞれ日本語版とあわせて直します。
    - [`docs/reporting.md`](../../docs/reference/outputs.md) と [`docs/ja/reporting.md`](../../docs/reference/outputs.md) は、`steps[].duration_s` を「`actionLog` 相当の情報」と書いています（`reporting.md:69`）。schema のバージョンも、散文で「現在は `4` です」と固定しています（`reporting.md:80`）。固定はもう1か所あり、「このブロックが出るようになった時点で `schemaVersion` は `4` です」と書いています（`reporting.md:89-90`、`docs/ja/reporting.md:71`）。こちらは下限ではなく厳密な言い方なので、5になると偽になります。

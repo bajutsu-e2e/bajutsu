@@ -108,7 +108,7 @@ Prime directives preserved:
 - **Function-call syntax inside `${...}` tokens (for example, `${random.int(1, 100)}`).**
   Rejected. The tokens in `interp.py` are a flat lookup into a precomputed bindings map. The map
   substitutes them the same way regardless of namespace. Parsing arguments out of a token would
-  turn the lookup into a small expression language, the same alternative BE-0033 already rejected
+  turn the lookup into a small expression language, the same alternative [BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow.md) already rejected
   for control flow. A step keeps the load-time/run-time split that every other value-producing
   step uses.
 - **An optional `seed` field for fully reproducible random values.** Rejected for v1. Recording

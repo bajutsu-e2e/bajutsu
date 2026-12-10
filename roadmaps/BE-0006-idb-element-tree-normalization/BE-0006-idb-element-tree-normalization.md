@@ -39,7 +39,7 @@ The proposal is a maintained on-device fixture that pins the expected normalized
 - **A controls catalogue screen in the sample app.** The demo app (`demos/`) hosts a screen that instantiates the standard SwiftUI controls we care about: `.searchable`, `List`, `NavigationStack`, `TextField`, toggles, segmented controls, and others. Each control gets a stable `accessibilityIdentifier` from the app's id namespace. Per-app identifiers are an app concern, so the fixture exercises the *normalization*, not any one production app. The tool stays app-agnostic.
 - **Golden normalized trees.** For each control, the expected `Element` shape is recorded as a checked-in expectation. The shape covers the fields that the `Selector` semantics rely on: `identifier`, `label`, `traits`, `value`, and a sane `frame`. The check drives the app to that screen, calls `query()`, and asserts the normalized tree against the golden. The assertion is machine-checkable, so it fits the deterministic gate with no LLM in the loop.
 - **Settled vs. transient is explicit.** The check waits for the screen through the existing condition-wait path (no fixed sleep), then asserts on the *settled* tree. The `_max_seen`-gated retry continues to absorb mid-transition emptiness. This proposal's golden covers the steady state, after that retry has done its job. The two concerns stay separate, and neither masks the other.
-- **Drift surfaces as a failing assertion.** Suppose idb, an iOS release, or a control's construction changes the normalized shape. The golden assertion then fails on the e2e path with a concrete diff that names which field of which control moved. Without the assertion, the change leaks out as a field scenario that can no longer find its element. The assertion pairs naturally with BE-0005's version monitoring: BE-0005 watches *which* idb is installed, and this item watches what idb *produces*.
+- **Drift surfaces as a failing assertion.** Suppose idb, an iOS release, or a control's construction changes the normalized shape. The golden assertion then fails on the e2e path with a concrete diff that names which field of which control moved. Without the assertion, the change leaks out as a field scenario that can no longer find its element. The assertion pairs naturally with [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md)'s version monitoring: [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) watches *which* idb is installed, and this item watches what idb *produces*.
 
 Nothing here relaxes selector strictness. An ambiguous match still fails, a missing element still fails, and the golden assertions are exact comparisons.
 
@@ -137,9 +137,9 @@ masks the other:
   mid-transition near-empty tree underneath the assertion. The golden asserts on the tree that
   retry *returns*, i.e. the settled steady state — it is not in the business of catching the
   transient.
-- **BE-0087** (idb action settle, in-progress) is the complementary axis: it ensures we assert
+- **[BE-0087](../BE-0087-idb-action-settle/BE-0087-idb-action-settle.md)** (idb action settle, in-progress) is the complementary axis: it ensures we assert
   *after* an action's effects have settled. BE-0006 pins *what the settled tree looks like*;
-  BE-0087 pins *that we wait for it*. A regression in one fails its own check without hiding a
+  [BE-0087](../BE-0087-idb-action-settle/BE-0087-idb-action-settle.md) pins *that we wait for it*. A regression in one fails its own check without hiding a
   regression in the other — BE-0006's golden is read at a quiescent screen, where settle is not
   the variable under test.
 
@@ -156,11 +156,11 @@ matches the wrong one. The fix is then obvious. Either update the normalizer in 
 deliberately and re-record the golden in the same reviewed change, or recognize a genuine idb or
 iOS regression.
 
-The golden pairs with **BE-0005** (idb_companion version monitoring, implemented) along a clear
-seam. BE-0005 watches *which* idb is installed and pins a version range. BE-0006 watches *what that
+The golden pairs with **[BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md)** (idb_companion version monitoring, implemented) along a clear
+seam. [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) watches *which* idb is installed and pins a version range. BE-0006 watches *what that
 idb produces*.
 
-BE-0005's weekly `idb-monitor.yml` already drives the smoke scenario through `parse_describe_all`
+[BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md)'s weekly `idb-monitor.yml` already drives the smoke scenario through `parse_describe_all`
 against the latest companion. Running the catalogue golden on that same cadence turns "the schema
 changed" from a vague smoke failure into the specific field that moved.
 
@@ -171,7 +171,7 @@ same macOS and Simulator surface as `make -C demos/features e2e` and the `smoke`
 `.github/workflows/e2e.yml`. That surface already builds and
 boots the Simulator, installs the sample app, and runs scenarios through real idb.
 
-The catalogue golden is added there as a scenario. It is also a natural addition to BE-0005's
+The catalogue golden is added there as a scenario. It is also a natural addition to [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md)'s
 weekly monitor. It costs metered macOS minutes only on device-relevant PRs and on the scheduled
 cadence, and `make check` stays untouched.
 

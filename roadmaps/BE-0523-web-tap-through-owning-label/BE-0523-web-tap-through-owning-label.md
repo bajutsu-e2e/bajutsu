@@ -75,7 +75,7 @@ is different. A click on it runs that element's own action, and the browser does
 The first draft of this idea also accepted a hit on an ancestor of the target. This item does not.
 No browser rule forwards a click from an ancestor to a descendant. A click on an ancestor runs the
 ancestor's handlers and never reaches the target's. Accepting it would let a scenario pass on a
-press that does nothing to the target. That false pass is what BE-0349 exists to prevent. Ancestors
+press that does nothing to the target. That false pass is what [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) exists to prevent. Ancestors
 stay out until a measured case shows a pattern that needs them.
 
 The item also covers one build of the pattern alone, the transparent `input` under its `label`.
@@ -166,7 +166,7 @@ The fixtures from that step become driver conformance cases:
 
 - **A `force` option with a mandatory reason.** A step such as
   `tap: { label: ..., force: { reason: ... } }` would send a Document Object Model (DOM) click and
-  skip the hit test. It would also pass on covered buttons, which BE-0349 blocks on purpose. It needs
+  skip the hit test. It would also pass on covered buttons, which [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) blocks on purpose. It needs
   a visible report marker and an `audit` count to stay honest. We defer it. Suppose the measurement
   finds a library pattern that the `label` rule cannot reach. A separate item can then design
   `force` with that evidence in hand.

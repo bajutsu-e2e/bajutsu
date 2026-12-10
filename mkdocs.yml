@@ -107,14 +107,18 @@ nav:
       - CI: guides/ci.md
       - Codegen: guides/codegen.md
       - Web UI: guides/web-ui.md
-      - Device cloud: guides/device-cloud.md
-      - Multi-target: guides/multi-target.md
-      - Self-hosting:
-          - Overview: guides/self-hosting/README.md
-          - On one machine: guides/self-hosting/single-machine.md
-          - A server: guides/self-hosting/server.md
-          - Workers: guides/self-hosting/workers.md
-          - Operations: guides/self-hosting/operations.md
+      - Advanced usage:
+          - Multi-target: guides/multi-target.md
+          - Device cloud: guides/device-cloud.md
+          - Hardware:
+              - Overview: guides/hardware/README.md
+              - ultraArm: guides/hardware/ultraarm.md
+          - Self-hosting:
+              - Overview: guides/self-hosting/README.md
+              - On one machine: guides/self-hosting/single-machine.md
+              - A server: guides/self-hosting/server.md
+              - Workers: guides/self-hosting/workers.md
+              - Operations: guides/self-hosting/operations.md
   - Reference:
       - Overview: reference/README.md
       - Cheatsheet: reference/cheatsheet.md

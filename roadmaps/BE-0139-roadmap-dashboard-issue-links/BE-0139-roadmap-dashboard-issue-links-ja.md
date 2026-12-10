@@ -15,11 +15,11 @@
 
 ## はじめに
 
-本項目は、項目のトラッキング Issue（BE-0109）へのリンクを追加します。Issue は、担当者（Assignees）や
+本項目は、項目のトラッキング Issue（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）へのリンクを追加します。Issue は、担当者（Assignees）や
 議論が実際に存在する場所です。リンクは、読み手が項目を目にする二つの場所の両方に追加します。
 
 - [ロードマップ状況ダッシュボード](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html)
-  （BE-0094）の各カードに追加する、もう一本小さなリンク
+  （[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md)）の各カードに追加する、もう一本小さなリンク
 - 項目自身のメタデータブロック（`roadmaps/` 配下の `.md` ファイル）に追加する新しい行
 
 どちらも同じ、GitHub の Issue 検索 URL です。URL は項目の ID だけから機械的に組み立てます。特定の
@@ -28,8 +28,8 @@ Issue 番号をそのつど取得することはありません。ダッシュ�
 
 ## 動機
 
-BE-0094 は、すでに各カードから 1 本のリンクを出しています。GitHub 上にある、項目の Markdown 版の
-提案本体へのリンクです。一方 BE-0109 は、`状態` が `承認済み` または `実装中` であった（あるいは今も
+[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md) は、すでに各カードから 1 本のリンクを出しています。GitHub 上にある、項目の Markdown 版の
+提案本体へのリンクです。一方 [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) は、`状態` が `承認済み` または `実装中` であった（あるいは今も
 そうである）項目ごとに、`[BE-NNNN] タイトル` という形式の Issue を起票します。その担当者は、「すでに
 誰かが取り組んでいるか」の一次情報として扱われます。
 
@@ -54,7 +54,7 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
 ## 詳細設計
 
 1. **機械的に組み立てる検索 URL であり、Issue のそのつどの取得ではありません。両方の表示先で
-   共有します。** BE-0109 が起票する Issue のタイトルは常に `[BE-NNNN] 項目のタイトル` で、常に
+   共有します。** [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) が起票する Issue のタイトルは常に `[BE-NNNN] 項目のタイトル` で、常に
    `roadmap-tracking` ラベルを持ちます。そのため、項目の ID だけから、Issue 番号を知らなくても Issue を
    見つけられる GitHub の検索 URL を組み立てられます。
    `https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-NNNN"`
@@ -74,7 +74,7 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
    値は、ファイル自身が持つ `BE-NNNN` の ID だけから決まる純粋な関数です。冒頭の言語切り替えリンクや
    `# BE-NNNN — …` というタイトルと同じくらい、機械的に決まります。
 
-   この行は、BE-0109 がすでに退けた「Issue 番号を書き戻す」という発想ではありません（後述の
+   この行は、[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) がすでに退けた「Issue 番号を書き戻す」という発想ではありません（後述の
    *検討した代替案* を参照）。値は、Issue が後で起票されようと、担当者が付こうと、クローズされようと、
    一度書いたきり変わりません。保守も、Issue のライフサイクルに合わせた書き戻しも必要ありません。
 4. **正規のスキーマ、生成時のひな形、既存項目への反映。** 「トラッキング Issue」は、
@@ -91,17 +91,17 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
    - CLAUDE.md の正規フィールド順を説明する一文も、新しいフィールド名を含むように更新します。
 5. **`BE-0139` プレースホルダーは、追加の仕組みなしに解決します。** この行の値は、採番されるまで
    `BE-0139` を含む文字どおりのテキストです。`scripts/allocate_roadmap_ids.py` がすでに行っている
-   ファイル全体の `text.replace(old_token, new_token)`（BE-0089）が、実際の `BE-NNNN` への書き換えも
+   ファイル全体の `text.replace(old_token, new_token)`（[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）が、実際の `BE-NNNN` への書き換えも
    済ませます。言語切り替えリンクやタイトルを書き換えるのと同じ、一回の処理です。採番処理側に新しい
    ロジックは要りません。
 6. **検証。** 既存のフィールド順と必須フィールドのチェックに加えて、`tests/test_roadmap_format.py` に
    チェックを追加します。番号を持つすべての項目の「トラッキング Issue」の値が、その項目自身の ID から
    導かれる検索 URL とちょうど一致するかを確かめます。機械的なだけのフィールドが崩れ得る唯一の失敗、
    すなわち別項目のファイルからのコピー貼り付けで古い値が残ってしまう事態を、捕まえるためです。
-7. **BE-0109 の同期処理やラベル、ワークフローは変更しません。** 検索 URL は、ID と、BE-0109 が
+7. **[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) の同期処理やラベル、ワークフローは変更しません。** 検索 URL は、ID と、[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) が
    すでに保証しているタイトルとラベルの慣習だけから導けます。GitHub から何かを読み戻す必要が
    ありません。`sync_roadmap_tracking_issues.py` と `roadmap-tracking-issues.yml` はそのままです。
-8. **このリンクは、検索結果が 0 件になり得ます。** BE-0109 が Issue を起票するのは、同期処理が走った
+8. **このリンクは、検索結果が 0 件になり得ます。** [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) が Issue を起票するのは、同期処理が走った
    時点でその項目が `承認済み` または `実装中` だった場合だけです。追加された時点ですでに `実装済み` と
    して出荷された項目、いわば生まれながらに実装済みの項目は、オープンな状態を一度も経ません。Issue を
    持たず、検索リンクは 0 件になります。
@@ -112,21 +112,21 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
    します。
 9. **ドキュメント。** 変更するのは次の三点です。
    - 本項目のファイル自身。
-   - BE-0109 の `参考` 節への、短い相互参照。BE-0109 の検討した代替案には、「ダッシュボード（BE-0094）は、読み取り専用の `gh issue list` から項目と Issue のリンクを描画できる」という記述があります。この記述は、本項目が採る設計に置き換わるものとして扱います。本項目は、後述のとおり `gh issue list` を使いません。
+   - [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) の `参考` 節への、短い相互参照。[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) の検討した代替案には、「ダッシュボード（[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md)）は、読み取り専用の `gh issue list` から項目と Issue のリンクを描画できる」という記述があります。この記述は、本項目が採る設計に置き換わるものとして扱います。本項目は、後述のとおり `gh issue list` を使いません。
    - 4. で触れた CLAUDE.md の更新。
 
 ## 検討した代替案
 
 - **`gh issue list` によるそのつどの取得。** ダッシュボードのビルド時であれ、「トラッキング Issue」行を
   起草する時点であれ、検索 URL の代わりに実際の Issue 番号を解決する方法です。ダッシュボードについては、
-  BE-0109 の `参考` 節がすでに見込んでいた方向です（「ダッシュボード（BE-0094）は、読み取り専用の
+  [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) の `参考` 節がすでに見込んでいた方向です（「ダッシュボード（[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md)）は、読み取り専用の
   `gh issue list` から項目と Issue のリンクを描画できる」）。両方の表示先について退けました。
   - 今の `make docs` と `make docs-serve` は、ダッシュボードを stdlib だけで再生成しており、
     ネットワーク通信も `gh auth` も要りません。`docs` ワークフローに至っては、`issues` 権限を一切
     持たずにビルドしています。そのつどの取得に切り替えると、ローカルでの `gh` セッションと、CI 側の
     新しい `issues: read` 権限の両方が必要になります。
   - 項目ファイルの行をそのつどの取得で埋める方法は、さらに分が悪くなります。新規の提案では、実際の
-    Issue 番号がまだ存在しません。BE-0109 は、ID が `main` で採番されて初めて Issue を起票するから
+    Issue 番号がまだ存在しません。[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) は、ID が `main` で採番されて初めて Issue を起票するから
     です。起草の時点では、そもそも埋められません。
   - 検索 URL なら、どちらの依存も増やしません。プレースホルダー ID が存在した瞬間から埋められます。
 - **ダッシュボードだけに留め、項目自身のファイルには追加しない方法。** 本項目が当初持っていた範囲
@@ -135,14 +135,14 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
   ダッシュボードを経由しません。リンクを派生した HTML の表示だけに置けば、出典であるファイル自身と、
   そこへ直接たどり着くすべての読み手が、リンクを持たないままになります。
 - **Issue の実際の「番号」を項目のメタデータブロックに書き戻す方法**（値が実際に解決された Issue への
-  リンクである「トラッキング Issue」行）。BE-0109 自身が、すでに一度退けています。どの Issue が開いて
+  リンクである「トラッキング Issue」行）。[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) 自身が、すでに一度退けています。どの Issue が開いて
   いるか、誰が担当しているかという状態は、項目のメタデータの他の部分よりずっと頻繁に変わります。
   その状態のために、保護された `main` への、bypass 用 App を介したコミットを強いることになり、
-  「GitHub を唯一の一次情報にする」という BE-0109 の設計を崩します。
+  「GitHub を唯一の一次情報にする」という [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) の設計を崩します。
 
   本項目の「トラッキング Issue」行は、見た目こそ似ていますが、中身は違います。不変の `BE-NNNN` の ID
   から一度だけ計算する URL で、どの読み手にとっても同一です。その先の Issue に何が起きようと、二度と
-  書き換わりません。そのつどの取得も、Issue のライフサイクルに合わせた書き戻しも要らず、BE-0109 が
+  書き換わりません。そのつどの取得も、Issue のライフサイクルに合わせた書き戻しも要らず、[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) が
   すでに決着させた論点を蒸し返すものでもありません。
 - **既存のリンクや行を Issue へのリンクに置き換える方法。** ダッシュボードなら提案本体へのリンクを、
   項目ファイルなら既存のいずれかの行を置き換える案です。退けました。提案本体と、項目の既存の
@@ -163,7 +163,7 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
   `scripts/new_roadmap_item.py` の生成内容に追加する。CLAUDE.md のフィールド順の一文を更新する。
 - [x] 3. 一度きりの反映用スクリプトを実行し、既存の番号を持つすべての項目（両言語のファイル）に
   「トラッキング Issue」の行を追加する。
-- [x] 4. BE-0109 の `参考` 節から本項目を相互参照する（「読み取り専用の `gh issue list` から
+- [x] 4. [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) の `参考` 節から本項目を相互参照する（「読み取り専用の `gh issue list` から
   描画できる」という記述を置き換える形で）。
 
 ログ:
@@ -174,7 +174,7 @@ BE-0094 は、すでに各カードから 1 本のリンクを出しています
   - 値が自身の ID と一致するかのチェックを伴う、必須フィールド「トラッキング Issue」
   - 生成時のひな形への行の追加
   - 既存の全項目への一度きりの反映
-  - CLAUDE.md と BE-0109 のドキュメント更新
+  - CLAUDE.md と [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md) のドキュメント更新
 - 項目は `implemented/` に置きました。
 
 ## 参考

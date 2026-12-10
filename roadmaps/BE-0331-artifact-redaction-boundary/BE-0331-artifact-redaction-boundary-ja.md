@@ -72,7 +72,7 @@ redactor を組み立て（[`bajutsu/cli/_shared.py:137`](../../bajutsu/cli/_sha
 ばかりの redactor を渡さずにスクリーンマップを書きます。そして `crawl` の成果物を描く 2 つのモジュール
 （[`bajutsu/crawl/serialize.py`](../../bajutsu/crawl/serialize.py) と
 [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report)）には、遮蔽への参照が 1 つもありません。
-つまり BE-0097 は、`crawl` がモデルへ送るものを守り、`crawl` がディスクへ書くものを未保護のまま
+つまり [BE-0097](../BE-0097-crawl-ai-data-sovereignty/BE-0097-crawl-ai-data-sovereignty-ja.md) は、`crawl` がモデルへ送るものを守り、`crawl` がディスクへ書くものを未保護のまま
 残しました。しかも `crawl` が書き出すレポートは、共有を前提とした自己完結の HTML ファイルです。
 
 より広く見れば、1 回の実行のバイト列が通る場所は 1 つに定まっていません。書き出しは
@@ -97,7 +97,7 @@ redactor が値を隠す方法は 3 つあります。設定されたキーの�
 
 `Redactor.active` が真になるのは、キー、ラベル、既知の値のいずれかが設定されているときだけです。1 つも
 設定されていない実行では、`redact_text` と `redact_elements` は入力をそのまま返します。ヘッダの遮蔽は
-意図的な例外です。BE-0130 がヘッダの遮蔽を既定で有効にした理由は、ここで当てはまる理由と同じです。
+意図的な例外です。[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md) がヘッダの遮蔽を既定で有効にした理由は、ここで当てはまる理由と同じです。
 誰かが求めたときだけ現れる保護は、もっとも必要な実行では存在しない保護になります。`crawl` には
 そもそもシナリオがないので、`redact:` ブロックを持つことがありません。redactor を配線したあとでも、
 要素と自由文の遮蔽はこの経路で働きません。
@@ -121,7 +121,7 @@ run ディレクトリへの書き出しを 1 つの出口が所有します。�
 分けています。[`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) には、要素ツリー用の
 `redact_elements`、ネットワーク交換用の `redact_exchange`、自由文用の `redact_text` があります。要素
 ツリーが `JSON` の文字列になった時点で、識別子と値の対応は失われます。直列化されたテキストだけを走査
-する出口では、どちらの既定も適用できません。そのような出口へネットワークの書き出しを移せば、BE-0130 が
+する出口では、どちらの既定も適用できません。そのような出口へネットワークの書き出しを移せば、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md) が
 既定で有効にしたヘッダの遮蔽が黙って落ちます。そこで出口は、形ごとに入口を持ちます。要素ツリー、
 ネットワーク交換、スクリーンマップ、自由文の 4 つです。それぞれの入口が、対応する redactor のメソッドを
 適用してから直列化します。
@@ -200,7 +200,7 @@ artifact store は、遠隔の worker が出力をアップロードしたとき
 
 ### 設定を必要としない遮蔽
 
-BE-0130 のヘッダ集合に 2 つの既定が加わります。どちらも `redact.unmaskHeaders` が確立した、明示的で
+[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md) のヘッダ集合に 2 つの既定が加わります。どちらも `redact.unmaskHeaders` が確立した、明示的で
 目に見える解除の形を取ります。
 
 **プラットフォームが秘匿と印を付けたフィールド。** マスク入力の要素は値を隠し、そうしたフィールドを
@@ -259,7 +259,7 @@ driver conformance suite
 覆い隠さずに名指します。
 
 - **ピクセルは隠れません。** 入力済みのパスワード欄を写したスクリーンショットには、値が写ったまま
-  です。BE-0151 がすでに警告を確立しており、本項目はその警告を変えません。
+  です。[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md) がすでに警告を確立しており、本項目はその警告を変えません。
 - **印のないフィールドの任意の値は生き残りえます。** プラットフォームが印を付けず、識別子とラベルに
   資格情報らしい語もなく、`${secrets.X}` で束縛されたこともない値を考えます。その値の書式が網のどの型にも
   一致しなければ、ふつうのテキストと区別できません。見分けるには意味の判断が必要で、プライムディレクティブ 1 が
@@ -306,7 +306,7 @@ driver conformance suite
    worker のアップロードを受ける [`bajutsu/serve/`](../../bajutsu/serve/) のローカル artifact store が
    含まれます。evidence のサブシステムの挙動は変わりません。evidence はすでに遮蔽しており、1 つのルールで
    全体を覆うために出口へ移すだけです。ネットワークの書き出しはネットワーク交換の入口へ移すので、
-   BE-0130 の既定のヘッダ遮蔽は呼び出し側に取り残されず、境界の内側で動き続けます。読み取りには
+   [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md) の既定のヘッダ遮蔽は呼び出し側に取り残されず、境界の内側で動き続けます。読み取りには
    手を付けません。`serve` と evidence の読み取りは、パスではなく内容と名前を返す読み取りの窓口へ
    移します。
 
@@ -352,7 +352,7 @@ driver conformance suite
 9. **ドキュメント**
 
    2 つの新しい既定、その解除、網、4 つの残余を [`docs/evidence.md`](../../docs/guides/evidence.md) とその
-   日本語版に、BE-0130 のヘッダの既定の隣へ書きます。何を守り何を守らないのかを明確に述べます。
+   日本語版に、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md) のヘッダの既定の隣へ書きます。何を守り何を守らないのかを明確に述べます。
    運用者はその記述をもとにレポートを共有するかを決めるからです。
 
 ### プライムディレクティブの遵守

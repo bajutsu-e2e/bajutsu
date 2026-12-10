@@ -25,7 +25,7 @@ does.
 
 ## Motivation
 
-BE-0272 reads the commit, branch, and dirty flag with `git` plumbing anchored at bajutsu's own
+[BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md) reads the commit, branch, and dirty flag with `git` plumbing anchored at bajutsu's own
 package directory (`bajutsu/serve/operations/version.py`). Its "Alternatives considered" section
 already flagged the gap. It deferred embedding the commit at build time because "bajutsu isn't
 published to PyPI yet... there's no build pipeline to hook into today." A self-hosted Docker
@@ -34,7 +34,7 @@ deployment *is* such a build pipeline, and it exists today:
 against a checkout of this repository.
 
 That Dockerfile has no `.dockerignore` and does `COPY . /app`. If `.git` happens to be present in
-the build context, BE-0272's detection works incidentally. The behavior is accidental and not a
+the build context, [BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md)'s detection works incidentally. The behavior is accidental and not a
 supported contract, for two independent reasons:
 
 - Copying `.git` wholesale into the image bloats the image and busts the `COPY` layer's build cache
@@ -63,7 +63,7 @@ image carries a usable `.git`.
   `branch: None` and `dirty: None`. A build-arg embedded value has no working branch or dirty-tree
   concept, so those fields keep their "unknown" defaults (`None`) and never fabricate a known "clean"
   value. Git detection stays the primary source and runs first, unchanged, so the fallback activates
-  only in the cases BE-0272 already left as "nothing to report."
+  only in the cases [BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md) already left as "nothing to report."
   Consider surfacing where the value came from (for example a `source: "git" | "build-arg"` field),
   so the frontend badge can render an embedded value distinctly. The absence of a branch name and a
   dirty marker then implies "embedded", not "clean checkout".
@@ -96,17 +96,17 @@ image carries a usable `.git`.
 ## Alternatives considered
 
 - **Always prefer the build-arg value when present, even over a live `.git` read.** Rejected. A
-  checkout-based `serve`, the common dev-loop case BE-0272 was built for, should keep reflecting
+  checkout-based `serve`, the common dev-loop case [BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md) was built for, should keep reflecting
   live, per-request state (for example a session left running while the checkout is edited). An
   unset build arg must never shadow that state. Git detection stays first, and the build arg only
   fills the gap that Git detection already leaves as "nothing to report."
 - **A setuptools-scm-style version bump embedded into the package itself**, so that a
-  `pip install`-ed copy could also report a commit. This is the general case BE-0272 deferred, and
+  `pip install`-ed copy could also report a commit. This is the general case [BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md) deferred, and
   the case stays deferred here, because it needs a build and publish pipeline that bajutsu does not
   have yet. This item stays scoped to the Docker path that this repository already ships and
   controls (`deploy/self-host/Dockerfile`), which does not need that pipeline.
 - **Skip the `.dockerignore` change and rely on the build arg as a pure fallback.** Considered, but
-  leaving `.git` copyable keeps the image-bloat and cache-bust problem that BE-0272's incidental
+  leaving `.git` copyable keeps the image-bloat and cache-bust problem that [BE-0272](../BE-0272-serve-version-badge/BE-0272-serve-version-badge.md)'s incidental
   behavior causes, and the version badge would keep depending silently on whatever the build context
   happens to contain. Fixing both problems in the same item is a small, cohesive change, because both
   touch the same Dockerfile and share the same motivation (do not rely on incidental `.git`

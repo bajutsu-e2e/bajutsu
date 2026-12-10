@@ -31,14 +31,14 @@
   （`env.py:1-5`）とあるとおり、一般的な意味での「environment」とは無関係です。実体は iOS Simulator を
   制御する面そのものです。
 - `bajutsu/environment.py`（686 行）は、「Per-platform app lifecycle behind one Protocol」
-  （BE-0009 Phase 0）です。プラットフォームごとにアプリを新しい起動済み状態へ持っていく
+  （[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) Phase 0）です。プラットフォームごとにアプリを新しい起動済み状態へ持っていく
   `Environment` Protocol を持ちます（`environment.py:1-11`）。`type: ignore` によるライフサイクルの
   エスケープが集中している箇所でもあります。そのため、将来のフォローアップ項目として想定している
   「backend のライフサイクルを型システムに載せる」（TBD）でも、手を入れる可能性があります。
 - `bajutsu/dotenv.py`（55 行）は、「Minimal .env loader: read KEY=VALUE lines into the
   environment」（`dotenv.py:1`）です。`.env` ファイルのシークレットを `os.environ` に読み込みます。
 - `bajutsu/config_source.py`（243 行）は、「Acquire a config (and its scenario tree) from a Git
-  source」（`config_source.py:1`、BE-0063）です。`github:owner/repo` や `git+https://...` の指定から
+  source」（`config_source.py:1`、[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）です。`github:owner/repo` や `git+https://...` の指定から
   config を取得し、実体化します。
 
 「環境変数の扱いはどこにあるか」「アプリの起動シーケンスはどこか」と尋ねられたコントリビュータには、
@@ -56,7 +56,7 @@
   語としても、読み手が真っ先に思い浮かべる一般的な語です。この 3 つはコードベースの別の場所に別名で
   存在するので、名前だけではどの capture を指すのか決まりません。
 - `bajutsu/provenance.py`（20 行）は、6 つの中で最も小さく、最も狭い役割を持つモジュールです。
-  「Display grouping for the `from:` provenance field」（`provenance.py:1`、BE-0044）、つまり
+  「Display grouping for the `from:` provenance field」（`provenance.py:1`、[BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance-ja.md)）、つまり
   timeline とレポートが連続する同一の `from:` の値を 1 つのラベル付きグループへまとめる処理だけを
   担っています。
 
@@ -151,11 +151,11 @@
 - `bajutsu/platform_lifecycle.py:1-11`（旧 `bajutsu/environment.py`）：モジュール docstring：プラットフォームごとの `Environment`
   Protocol。
 - `bajutsu/dotenv.py:1-7`：モジュール docstring：`.env` ローダー。
-- `bajutsu/config_source.py:1-11`：モジュール docstring：Git からの config 取得（BE-0063）。
+- `bajutsu/config_source.py:1-11`：モジュール docstring：Git からの config 取得（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）。
 - `bajutsu/record_capture.py:1-5`（旧 `bajutsu/capture.py`）：モジュール docstring：record 時のアクションキャプチャ
-  （BE-0012）。
+  （[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)）。
 - `bajutsu/from_grouping.py:1-7`（旧 `bajutsu/provenance.py`）：モジュール docstring：`from:` の表示グルーピング
-  （BE-0044）。
+  （[BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance-ja.md)）。
 - `bajutsu/audit.py:351,368,374,383,393`、`bajutsu/config_source.py:127-128`、
   `bajutsu/idb_version.py:7,31,95`：`provenance.py` の名前と衝突する、コードベースの
   他の箇所での無関係な「provenance」の使用。

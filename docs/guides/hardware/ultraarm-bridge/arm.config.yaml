@@ -1,0 +1,9 @@
+# The target the arm scenarios run on. The `http` steps run in the runner process beside the device,
+# so any target works; this one is a web target that opens a blank page. The bridge's start and stop
+# live in the scenario file, not here.
+targets:
+  arm-rig:
+    platform: web
+    subject: { url: "about:blank" }
+    runsOn: { browser: { kind: chromium } }
+    paths: { scenarios: scenarios }

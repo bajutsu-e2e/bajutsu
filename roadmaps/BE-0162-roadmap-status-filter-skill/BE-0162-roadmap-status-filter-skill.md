@@ -35,7 +35,7 @@ proposals alone has two poor options today:
   file paths" projection awkward to assemble from `grep` alone.
 
 [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) generates the index from
-each item's own metadata (`Status`, `Topic`, and title) (BE-0043 / BE-0078). That same metadata is
+each item's own metadata (`Status`, `Topic`, and title) ([BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) / [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md)). That same metadata is
 the authoritative, machine-readable source a status filter needs. The projection an AI session
 wants ("give me the `Approved` rows with paths") is a small, deterministic query over
 data the repo already parses, not a new source of truth.
@@ -91,7 +91,7 @@ The skill lives in `.claude/skills/roadmap-status/` (name TBD), alongside the ex
   whose metadata carries that status, and an unknown status fails cleanly. The test mirrors the
   existing roadmap-format and index tests, and `tests/test_roadmap_*` is its natural home.
 - A short mention in [`docs/ai-development.md`](../../docs/contributing/README.md) tells sessions the
-  skill exists. It sits next to the model/effort-tiering guidance (BE-0103).
+  skill exists. It sits next to the model/effort-tiering guidance ([BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)).
 
 **Prime directives.** This is contributor tooling over docs, and no LLM enters the Tier-2
 `run`/CI gate (directive 1). The query is deterministic and offline (directive 2). The tooling is
@@ -107,7 +107,7 @@ app-agnostic and touches `roadmaps/` metadata alone (directive 3).
   rendering, not the source of truth. Querying them would tie the filter to a freshly regenerated
   index. Reading each item's own metadata, as the generator does, is the authoritative path and
   stays correct even mid-edit.
-- **Extend the GitHub Pages roadmap dashboard (BE-0094) instead.** That dashboard serves humans in
+- **Extend the GitHub Pages roadmap dashboard ([BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md)) instead.** That dashboard serves humans in
   a browser. It does not help an AI session that needs the rows in its context without a network
   fetch. The audience and the surface differ, so the dashboard complements this skill and does not
   duplicate it.
@@ -132,7 +132,7 @@ Log:
   `roadmap-filter` skill (`haiku`) surveys the roadmap by status and returns each item's path to
   open next. `tests/test_roadmap_query.py` pins status resolution, the filter, table rendering, and
   the CLI exit codes; `docs/ai-development.md` (both languages) documents the skill next to the
-  model/effort tiering (BE-0103).
+  model/effort tiering ([BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)).
 
 ## References
 

@@ -50,7 +50,7 @@ item's `Capability.SELECT_PHOTOS` is advertised.
 ## Motivation
 
 The gap is less a missing capability than a missing *step*. `permissions: { photos: grant }` already
-exists (BE-0276). `photos` is an ordinary `simctl privacy` Transparency, Consent, and Control (TCC)
+exists ([BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md)). `photos` is an ordinary `simctl privacy` Transparency, Consent, and Control (TCC)
 service, like `camera` or `location`. The setting pre-grants the OS-level photo access that an
 app-scoped query cannot observe.
 

@@ -110,9 +110,9 @@ stepper 自身の identifier から `-Increment` と `-Decrement` を合成し�
 届くことではありません。
 
 **子は自身の id で操作します。** `_actuate` は、stale の再試行で、渡されたセレクタから再解決します
-（BE-0289）。container のセレクタを渡すと、その再試行で差し替えが黙って取り消されます。
+（[BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve-ja.md)）。container のセレクタを渡すと、その再試行で差し替えが黙って取り消されます。
 
-**なぜこれが BE-0221 の退けた暗黙の書き換えではないのか。** あの項目は、ドライバ側の `.`↔`_` の変換を
+**なぜこれが [BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md) の退けた暗黙の書き換えではないのか。** あの項目は、ドライバ側の `.`↔`_` の変換を
 4 つの理由で退けました。
 
 - 4 つ目は当たりません。その理由は、assertion、`wait`、`forEach` がドライバの外で `query()` の出力に対して
@@ -146,7 +146,7 @@ stale の再解決なのかを区別できません。
 iOS の container（`other`）を落として increment だけを残します。Android では、id が指す 1 つのボタンが
 もともと `button` なので、影響しません。
 
-これは、シナリオが自分の意味を述べるということです。2 通りに読めるセレクタに対する、BE-0221 と同じ筋の
+これは、シナリオが自分の意味を述べるということです。2 通りに読めるセレクタに対する、[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md) と同じ筋の
 解決でもあります。ドライバの差し替えは、作者にそれ以上うまく名指す手段のない container のためのもの
 です。曖昧なセレクタを放置してよいという許可ではありません。
 
@@ -180,7 +180,7 @@ iOS の container（`other`）を落として increment だけを残します。
 **到達できる子が複数のとき、どれかを選ぶ。** 先頭を採るか、左端を採れば、showcase の Stepper のタップは
 シナリオを変えずに「動いて」いました。同時に、`tap: { id: log.count }` が iOS では「increment」を意味し、
 2 つを逆順に並べるビルドでは「decrement」を意味することにもなります。どちらなのかを、シナリオは何も述べ
-ません。BE-0221 の言う作者に予測できない状態であり、形式はともかく実質は決定性の違反です。
+ません。[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md) の言う作者に予測できない状態であり、形式はともかく実質は決定性の違反です。
 
 **runner の `typeName` で `.stepper` を分類する。** container が `other` の trait に落ちるのは、`typeName`
 が `XCUIElementType.stepper` を名指していないためです。これは、バージョン非依存の直し方に見えます。

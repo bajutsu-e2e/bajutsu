@@ -60,7 +60,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 - 一時的なリトライの継ぎ目（[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)）は、1 回のチャネル呼び出しの中で起こる通信のブレを吸収します。`stale` という返事は、通信の失敗ではなく、デコード済みの結果です。継ぎ目は、この返事をあえてリトライしません。結果をリトライすることは、[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md) が退ける「吸収による不安定さ」だからです。
 - 準備完了と時間切れの作業（[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md)）は、runner が誤った画面で準備完了と判定されるのを止めました。遅い書き込みには、長い有界の猶予も与えました。どちらの変更も、「探してから操作する」あいだのすき間には触れていません。
-- 姉妹の不安定さ（[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md)）は、別の種類の故障です。BE-0287 では runner がクラッシュして応答しなくなります。本項目では、runner は生きていて、`stale` を正しく返します。
+- 姉妹の不安定さ（[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md)）は、別の種類の故障です。[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) では runner がクラッシュして応答しなくなります。本項目では、runner は生きていて、`stale` を正しく返します。
 
 この stale の競合を塞ぐには、専用の仕組みが必要です。
 
@@ -84,7 +84,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 ハンドルを使う操作（`tap`、`double_tap`、`long_press`、`pinch`、`rotate`）は、すべてこの継ぎ目を通り、リトライを引き継ぎます。座標を直接指定する `tap_point` は、古くなるハンドルを持たないので、変更しません。
 
-試す回数の上限には、stale のリトライ専用の定数を使います。BE-0207 の通信リトライの `_MAX_ATTEMPTS` と `_BACKOFF_BASE_SECONDS` とは、分けて持ちます。初期値は同じです。3 回まで試し、バックオフは 0.5 秒、次に 1.0 秒の指数です。2 つのループは、上限を決める対象が違います。一方は、`_resolve_handle` と `_actuate` のあいだで画面が落ち着くのを待ちます。もう一方は、`_with_retry` の中で通信のブレに対処します。片方をあとから調整しても、たとえば遅い CI ランナー向けに通信の予算を緩めても、もう片方が黙って変わってはいけません。ループ全体は、1 秒未満ではなく、数秒程度で収まります。本当に消えた要素を、長く試し続けることはありません。
+試す回数の上限には、stale のリトライ専用の定数を使います。[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の通信リトライの `_MAX_ATTEMPTS` と `_BACKOFF_BASE_SECONDS` とは、分けて持ちます。初期値は同じです。3 回まで試し、バックオフは 0.5 秒、次に 1.0 秒の指数です。2 つのループは、上限を決める対象が違います。一方は、`_resolve_handle` と `_actuate` のあいだで画面が落ち着くのを待ちます。もう一方は、`_with_retry` の中で通信のブレに対処します。片方をあとから調整しても、たとえば遅い CI ランナー向けに通信の予算を緩めても、もう片方が黙って変わってはいけません。ループ全体は、1 秒未満ではなく、数秒程度で収まります。本当に消えた要素を、長く試し続けることはありません。
 
 再解決は、リトライの経路に限って、バックエンドの「解決したまさにその要素に操作する」という保証を緩めます。本提案は、この引き換えを隠さずに述べます。再解決して 1 つの要素に絞れても、証明できるのは、セレクターに合う要素が*存在する*ことだけです。その要素が、1 回目に見つけた要素と*同じ*であることまでは、証明しません。2 回のやり取りのあいだに画面が変わる場合があります。たとえば、モーダルが閉じる場合です。すると、別の要素だけが、セレクターの唯一の一致になりえます。リトライは、その別の要素に操作してしまいます。
 
@@ -96,7 +96,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 より厳しい変種も、`implement-be` の選択肢として残します。セレクターだけの一致が緩すぎるとわかった場合に備えるものです。この変種は、再解決した要素が、もとの要素の識別属性にも合うときに限って、操作をやり直します。
 
-**Unit 2 — 決定論を保ち、操作を二重にしない。** `stale` という返事のあとで tap をやり直すことは、*時間切れ*のあとでやり直すこととは違い、安全です。BE-0218 も、同じ区別を拠り所にしました。runner は、要素に触れる前に `stale` を返します。[`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) では、`store.lookup(handle:)` が `.stale` を報告し、ハンドラは操作せずに戻ります。したがって、`stale` という返事は、操作が起きなかったことの確かな証拠です。もう一度送っても、ジェスチャを二重に適用することはありません。対して時間切れは、届いたかどうかが不明のままです。BE-0218 が、期限を過ぎた書き込みのリトライを拒んだのは、そのためです。
+**Unit 2 — 決定論を保ち、操作を二重にしない。** `stale` という返事のあとで tap をやり直すことは、*時間切れ*のあとでやり直すこととは違い、安全です。[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md) も、同じ区別を拠り所にしました。runner は、要素に触れる前に `stale` を返します。[`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) では、`store.lookup(handle:)` が `.stale` を報告し、ハンドラは操作せずに戻ります。したがって、`stale` という返事は、操作が起きなかったことの確かな証拠です。もう一度送っても、ジェスチャを二重に適用することはありません。対して時間切れは、届いたかどうかが不明のままです。[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation-ja.md) が、期限を過ぎた書き込みのリトライを拒んだのは、そのためです。
 
 決定論は、そのほかの点でも損なわれません。
 
@@ -113,17 +113,17 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 この 4 つの場合は、ゲートの両面を固定します。スナップショットの競合は回復します。本当の消失とあいまいさは、なお失敗します。こうしておけば、あとの変更が、誠実なゲートをこっそり吸収するゲートに変えることはできません。
 
-**Unit 4 — 文書を実際の動きに合わせる（BE-0113）。** [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) のモジュールの説明は、いまの動きを次のように述べています。ハンドルが古くなると、「idb が送出するのと同じ要素消失エラーとして表面化する」というものです。この説明を、再解決のリトライと、古いハンドルがなお失敗する正確な条件を述べるものに更新します。[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) が stale の扱いを述べているなら、散文の説明が実際の動きに合うように更新します。
+**Unit 4 — 文書を実際の動きに合わせる（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。** [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) のモジュールの説明は、いまの動きを次のように述べています。ハンドルが古くなると、「idb が送出するのと同じ要素消失エラーとして表面化する」というものです。この説明を、再解決のリトライと、古いハンドルがなお失敗する正確な条件を述べるものに更新します。[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) が stale の扱いを述べているなら、散文の説明が実際の動きに合うように更新します。
 
 ## 検討した代替案
 
-**再解決のゲートなしに、`stale` になった操作を無条件でリトライする。** ゲートを外すと、本当の消失を、静かなリトライに吸収してしまいます。たとえば、前のステップの遷移が取り除いた要素です。これは、BE-0049 が禁じる「吸収による不安定さ」です。再解決のゲートが、リトライを誠実に保ちます。要素がなお存在することが確かめられた場合に限って、操作をやり直すからです。
+**再解決のゲートなしに、`stale` になった操作を無条件でリトライする。** ゲートを外すと、本当の消失を、静かなリトライに吸収してしまいます。たとえば、前のステップの遷移が取り除いた要素です。これは、[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md) が禁じる「吸収による不安定さ」です。再解決のゲートが、リトライを誠実に保ちます。要素がなお存在することが確かめられた場合に限って、操作をやり直すからです。
 
 **起動後、最初の tap の前に、固定の待機を入れる。** 条件を無視した固定の `sleep` は、プライムディレクティブ 2 が明確に禁じています。しかも、この待機は、競合の起こる幅を狭めるだけで、なくしません。画面の安定化が、固定の予算より遅ければ、ハンドルはそれでも古くなります。再解決のリトライは、画面が落ち着くまでにどれだけかかっても、競合を塞ぎます。
 
 **解決を runner に移し、2 回のやり取りを 1 回にまとめる。** runner が操作の時点でセレクターを解決すれば、スナップショットのすき間は消えます。しかし、Python 側での解決は、バックエンドの中核の不変条件です。解決の権限は Python 側にとどまり、複数の要素に合いうる runner 側の条件には移りません。stale のリトライは、Python 側で、しかも唯一の一致の場合に限って、再解決します（この引き換えは、*詳細設計*に詳しく述べました）。そのため、権限は Python 側に保たれます。解決を runner に移すと、権限を手放すことになります。stale の競合と引き換えに、決定論的なコアが防ごうとするあいまいさを、持ち込むことになります。
 
-**CI でチェックを隔離するか、ジョブ単位でリトライする。** `xcuitest (multi-touch)` を失敗許容にする、あるいはジョブをリトライで包むと、競合に触れないままチェックを緑にできます。BE-0287 は、姉妹の不安定さについて、同じ理由でこの選択肢を退けています。本物の競合を緑のチェックの裏に隠し、静かなリトライのたびに macOS の従量課金枠を消費し続けるからです。
+**CI でチェックを隔離するか、ジョブ単位でリトライする。** `xcuitest (multi-touch)` を失敗許容にする、あるいはジョブをリトライで包むと、競合に触れないままチェックを緑にできます。[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) は、姉妹の不安定さについて、同じ理由でこの選択肢を退けています。本物の競合を緑のチェックの裏に隠し、静かなリトライのたびに macOS の従量課金枠を消費し続けるからです。
 
 ## 進捗
 
@@ -139,7 +139,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
       あいまいさ・使い切りは大きな失敗のままにする。
 - [x] Unit 3 — 4つの場合（1回で回復、使い切り、すぐの `ElementNotFound`、すぐの `AmbiguousSelector`）の
       実機なしユニットテスト。
-- [x] Unit 4 — 文書を実際の動きに合わせる（BE-0113）。`xcuitest.py` の説明と、`stale` の扱いを
+- [x] Unit 4 — 文書を実際の動きに合わせる（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。`xcuitest.py` の説明と、`stale` の扱いを
       述べているなら `DESIGN.md` と `docs/architecture.md`。
 
 ## 参考

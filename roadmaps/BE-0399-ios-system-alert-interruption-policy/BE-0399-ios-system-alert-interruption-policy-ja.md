@@ -223,7 +223,7 @@ XCUITest は引き取ったと申告された割り込みが解消したかを�
 権限を許可する状態が残ります。実測でも、iOS 26.4 と 26.5 では通常の入力ステップに要求が割り込みました。
 
 **アラートの文面から Swift 側でボタンを解決する。** 採らない理由は、ボタンの方針が 2 つの言語に分かれて
-しまうからです。順序付きの `instruction` の候補、BE-0382 のプロンプトごとの `rules`、BE-0320 のロケール
+しまうからです。順序付きの `instruction` の候補、[BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules-ja.md) のプロンプトごとの `rules`、[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md) のロケール
 別のラベル表は、いずれも Python にあります。解決済みのラベルを渡す形なら、判断の置き場所は 1 つのまま
 で、runner には仕組みだけが残ります。
 
@@ -231,7 +231,7 @@ XCUITest は引き取ったと申告された割り込みが解消したかを�
 `"absent"` が最大で `poll_interval` 分だけ古くなりうるからです。その間隔こそが、今回の欠陥が住んで
 いる窓です。
 
-**`_POLL` ごとに SpringBoard を探査し、ツリー内の間隔は変えない。** BE-0315 がすでに記録した実測を
+**`_POLL` ごとに SpringBoard を探査し、ツリー内の間隔は変えない。** [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) がすでに記録した実測を
 根拠に採りません。ポーリングごとの SpringBoard のクエリは、runner の単一のメインスレッドにかかる負荷を
 おおよそ 2 倍にします。
 

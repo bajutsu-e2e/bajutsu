@@ -17,7 +17,7 @@
 ## はじめに
 
 serve の Web UI の Settings 画面では、AI プロバイダーを1つ選びます。選べるのは登録済みの
-`api-key` / `bedrock` / `ant` / `claude-code` です（BE-0104）。あわせて `model` と、推論の `effort`（reasoning
+`api-key` / `bedrock` / `ant` / `claude-code` です（[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)）。あわせて `model` と、推論の `effort`（reasoning
 effort、推論に割く度合いを段階指定するパラメータ）も設定します。
 
 現状、この2項目はどのプロバイダーを選んでいても共有される1組の値として保存されています。しかし、
@@ -57,7 +57,7 @@ Bedrock だけに適用されている分離を、すべての項目と全プロ
    `dict[str, ProviderSettings]` とし、`ProviderSettings` は `model`、`effort`、そして `bedrock` の
    ときだけ `region` を保持します。保持期間は serve プロセスの生存期間中です。現状 `provider`/
    `model`/`effort` が `os.environ` 上で持つ性質、つまりセッション限りでディスクには書かない性質を
-   踏襲します。BE-0175 が、プロバイダー選択自体についてこの制約をすでに明記しています。serve の
+   踏襲します。[BE-0175](../BE-0175-serve-web-ui-ant-sso-login/BE-0175-serve-web-ui-ant-sso-login-ja.md) が、プロバイダー選択自体についてこの制約をすでに明記しています。serve の
    再起動をまたいだ永続化は本提案の範囲外です。データ構造と UI 配線に集中するため、別項目に切り出します。
 2. **読み取り API。** `GET /api/provider`（`provider_info`）は、選択中のプロバイダーの項目だけでなく、
    プロバイダーごとの設定一式を返します。これにより Settings 画面は、最初の1回ですべてのプロバイダーの
@@ -83,10 +83,10 @@ Bedrock だけに適用されている分離を、すべての項目と全プロ
   不満を解消できません。2つのプロバイダーを行き来して比較したい運用担当者は、切り替えるたびに両方の項目を
   入力し直すことになります。この手間こそ、本提案がなくそうとしているものです。
 - **`model`/`effort` を YAML の `ai:` 設定スキーマ側に持たせる案。** serve のランタイム構造ではなく、
-  `defaults.ai` / `targets.<name>.ai`（BE-0047）にプロバイダーごとのマップとして置きます。
+  `defaults.ai` / `targets.<name>.ai`（[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)）にプロバイダーごとのマップとして置きます。
   静的な設定ファイルは、すでに1ターゲット=1プロバイダーを前提としています。そこには解消すべき曖昧さが
   ありません。今回の混乱は、Settings 画面でプロバイダーを対話的に切り替える操作に特有のものです。この
-  修正を serve 側に閉じれば、UI だけの問題のために設定スキーマ（とその BE-0112 の決定論コア境界）を
+  修正を serve 側に閉じれば、UI だけの問題のために設定スキーマ（とその [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) の決定論コア境界）を
   広げずに済みます。設定ファイル側での複数プロバイダープロファイルは、将来そのユースケースが現れた場合の
   拡張として残しておきます。
 

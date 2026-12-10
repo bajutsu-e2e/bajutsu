@@ -18,10 +18,10 @@
 `ServeState` (`bajutsu/serve/state.py:287`–`627`) is a roughly forty-field dataclass at the center of
 `serve`. Two earlier items already started its decomposition:
 
-- BE-0198 carved out the most self-contained slice, the job registry (`jobs`, the id sequence, and
+- [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) carved out the most self-contained slice, the job registry (`jobs`, the id sequence, and
   their lock). The slice became a standalone `JobRegistry` type, which `ServeState` now holds and
   delegates to.
-- BE-0206 later moved the state container itself into its own module, `bajutsu/serve/state.py`,
+- [BE-0206](../BE-0206-serve-state-module-split/BE-0206-serve-state-module-split.md) later moved the state container itself into its own module, `bajutsu/serve/state.py`,
   separate from the job-execution engine.
 
 This item continues the same decomposition on the two next-most-cohesive slices that still live
@@ -39,7 +39,7 @@ job registry, upload-sandbox state, and evidence/object-store config. The type i
 about. A reader looking for "how does a request get authenticated" or "how is a provider choice
 persisted" first has to subtract everything else on the type mentally.
 
-BE-0198's `JobRegistry` extraction showed that the fix is not a rewrite. The fix is to find a
+[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md)'s `JobRegistry` extraction showed that the fix is not a rewrite. The fix is to find a
 self-contained field-and-method cluster and give it a boundary. Two such clusters remain.
 
 1. **Auth / session / OAuth.** The fields `token`, `sessions`, `oauth`, `oauth_allowed_users`,
@@ -59,7 +59,7 @@ self-contained field-and-method cluster and give it a boundary. Two such cluster
    - the methods `org_provider_settings`, `put_org_provider_settings`, and `set_org_provider_choice`
      (`state.py:540`–`584`)
 
-   Together they form the in-memory half of the per-org AI provider selection (BE-0229).
+   Together they form the in-memory half of the per-org AI provider selection ([BE-0229](../BE-0229-per-org-provider-settings-resolution/BE-0229-per-org-provider-settings-resolution.md)).
 
    The persistence half, `_persist_provider_settings` (`bajutsu/serve/operations/config.py:631`),
    already lives outside `state.py`. It reaches back in, takes both locks, and reads and writes
@@ -68,12 +68,12 @@ self-contained field-and-method cluster and give it a boundary. Two such cluster
    no longer reaches around the dataclass.
 
 The two clusters own two of `ServeState`'s remaining locks, `_provider_lock` and `_persist_lock`.
-The job registry's own lock already moved with BE-0198. The third remaining lock, `ant_login_lock`
+The job registry's own lock already moved with [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md). The third remaining lock, `ant_login_lock`
 (`state.py:428`), guards the unrelated `ant login` subprocess and stays out of scope. The `sessions`
 cluster keeps its own locking inside `InMemorySessionStore` (`sessions.py:37`), not on `ServeState`.
 
 The clusters also own roughly a dozen of the fields. They are the next-largest cohesive groups after
-the registry. BE-0198 named this same opportunity a "plausible follow-up" in its own **Detailed
+the registry. [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) named this same opportunity a "plausible follow-up" in its own **Detailed
 design** and left it out of scope to keep that PR reviewable. This item is the follow-up for two of
 the remaining groups. The storage-seam group is a distinct, larger cluster of its own, so a later
 item takes it. That group is `artifacts`, `scenarios`, `baselines`, `secrets`, `executor`,
@@ -84,7 +84,7 @@ item takes it. That group is `artifacts`, `scenarios`, `baselines`, `secrets`, `
 The refactor preserves behavior throughout. Every `serve` endpoint, operations-layer function, and
 test observes the same authentication decisions, session lifetimes, and provider-settings reads and
 writes as today. The work splits into two mutually exclusive units, mirroring the pattern that
-BE-0198 set, plus the supporting steps that follow.
+[BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) set, plus the supporting steps that follow.
 
 - **Extract an auth/session type for the first cluster.** Introduce a type that owns `token`,
   `sessions`, `oauth`, `oauth_allowed_users`, `oauth_admins`, and `oauth_viewers`. Two shapes are
@@ -97,7 +97,7 @@ BE-0198 set, plus the supporting steps that follow.
   `issue_session` / `valid_session` as thin delegating methods, the pattern that `register` /
   `try_register` already use for `job_registry`. Or it can expose the type directly and update the
   handful of call sites (`serve/handler.py`, `serve/authz.py`) to read through it. Pick one and apply
-  it consistently, as BE-0198 did.
+  it consistently, as [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) did.
 - **Extract a `ProviderSettingsManager` for the second cluster.** The manager owns
   `provider_settings`, `provider_settings_store`, `_provider_lock`, and `_persist_lock`. It exposes
   `org_provider_settings` / `put_org_provider_settings` / `set_org_provider_choice`, with their
@@ -128,7 +128,7 @@ BE-0198 set, plus the supporting steps that follow.
 
   No new lock is introduced, and no existing lock's scope changes.
 - **Update tests and the module-list docs.** Add focused unit tests for each extracted type,
-  constructed on its own with no full `ServeState` and no mocks, mirroring BE-0198's registry tests.
+  constructed on its own with no full `ServeState` and no mocks, mirroring [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md)'s registry tests.
   Update `docs/architecture.md` / `docs/ja/architecture.md` if the serve module list names
   `state.py`'s responsibilities in a way that this split changes.
 
@@ -148,19 +148,19 @@ This item does not touch `JobRegistry`, `Job`, `run_job`, or any code in `bajuts
 - **Extract every remaining cluster in one pass** (auth, provider settings, storage seams, run-I/O
   locations, upload-sandbox state, and evidence/object-store config, all at once). Rejected for this
   item. The operations layer references `ServeState` throughout. A single PR touching every remaining
-  group would be large and hard to review in one pass. BE-0198 gave the same reasoning for carving
+  group would be large and hard to review in one pass. [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) gave the same reasoning for carving
   out only the job registry first. The auth and provider-settings clusters are the next two most
   self-contained groups, and each already has its own lock(s) and a small, well-named method set.
   Extracting the two together is one reviewable step. Further extraction of the storage-seam and
   other groups can follow as separate items.
 - **Leave `ServeState` as is and rely on its field-group comments.** Rejected. The comments already
-  describe the auth and provider-settings groups accurately, as BE-0198's motivation observed for the
+  describe the auth and provider-settings groups accurately, as [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md)'s motivation observed for the
   job registry before its extraction. But the grouping stays implicit. Only convention across three
   methods enforces the copy-on-read / copy-on-write discipline that prevents `provider_settings` dict
   aliasing. A class boundary that a new caller cannot easily bypass would enforce it better.
 - **Move only the fields into a plain nested dataclass without moving the methods.** Rejected. A bag
   of fields with no methods leaves the lock-discipline invariant scattered across `ServeState`'s own
-  method bodies, exactly as today. It moves data without moving the responsibility. BE-0198 raised
+  method bodies, exactly as today. It moves data without moving the responsibility. [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) raised
   the same objection against free functions over a shared dict.
 
 ## Progress
@@ -198,8 +198,8 @@ This item does not touch `JobRegistry`, `Job`, `run_job`, or any code in `bajuts
   into both locks from outside `state.py` today)
 - `bajutsu/serve/authz.py` (the RBAC checks that read `oauth_allowed_users` / `oauth_admins` /
   `oauth_viewers`)
-- BE-0198 (`roadmaps/BE-0198-serve-state-job-registry-split/`) — the `JobRegistry` extraction this
+- [BE-0198](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md) (`roadmaps/BE-0198-serve-state-job-registry-split/`) — the `JobRegistry` extraction this
   item continues, including its own **Detailed design**'s note that a full decomposition was left to
   "later items"
-- BE-0206 (`roadmaps/BE-0206-serve-state-module-split/`) — moved the state container into
+- [BE-0206](../BE-0206-serve-state-module-split/BE-0206-serve-state-module-split.md) (`roadmaps/BE-0206-serve-state-module-split/`) — moved the state container into
   `bajutsu/serve/state.py`, the module this item's extractions land in

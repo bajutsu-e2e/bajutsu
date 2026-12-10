@@ -96,11 +96,11 @@ The work breaks down into six independent pieces:
    demand could apply a subset and still believe it followed the skill.
 3. **Retirement of the old trees.** We delete `.agent-workflows/`, `.agent-hosts/`, the `.agents`
    symlink, and the two `README.md` files documenting them. Five roadmap items link into
-   `.agent-workflows/` about eighty times across both languages: BE-0366, BE-0379, BE-0380, BE-0383,
-   and BE-0384. The same change rewrites each link to the item's new `.apm/skills/<name>/SKILL.md`
+   `.agent-workflows/` about eighty times across both languages: [BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status.md), [BE-0379](../BE-0379-be-progress-tracker/BE-0379-be-progress-tracker.md), [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill.md), [BE-0383](../BE-0383-motivation-verifiable-outcome/BE-0383-motivation-verifiable-outcome.md),
+   and [BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill.md). The same change rewrites each link to the item's new `.apm/skills/<name>/SKILL.md`
    path.
 
-   BE-0384 (`record-issue`) needs more than its links rewritten. It is still a `Proposal`, and its
+   [BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill.md) (`record-issue`) needs more than its links rewritten. It is still a `Proposal`, and its
    *Detailed design* and *Progress* checklist prescribe the three-file layout. That design text
    moves to the single source too. Otherwise, implementing the item later recreates the trees this
    piece deletes.
@@ -197,7 +197,7 @@ The design rests on behavior we verified against APM 0.28.0, not on documentatio
 
 - [x] Manifest, source tree, and the committed deployment (`apm.yml`, `.apm/skills/`, the root `.gitignore`, and the removal of `.claude/skills/.gitignore`)
 - [x] Conversion of the fourteen skills to one `SKILL.md` each, with depth under `references/`
-- [x] Retirement of `.agent-workflows/`, `.agent-hosts/`, and `.agents`, with the roadmap links rewritten and BE-0384's design text moved to the single source
+- [x] Retirement of `.agent-workflows/`, `.agent-hosts/`, and `.agents`, with the roadmap links rewritten and [BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill.md)'s design text moved to the single source
 - [x] Relocation of the textlint runtime and its `dependabot.yml` entry
 - [x] `make skills`, `make lint-skills`, the `make check` step, the session-start hook, and the merge driver over APM's generated output (`apm.lock.yaml` and `.claude/skills/**`) wired by `make hooks`
 - [x] Documentation: `CLAUDE.md`, `AGENTS.md`, `docs/ai-development.md` (both languages), the contributor tutorial (both languages), and the review contract
@@ -215,5 +215,5 @@ The design rests on behavior we verified against APM 0.28.0, not on documentatio
 - [BE-0379](../BE-0379-be-progress-tracker/BE-0379-be-progress-tracker.md),
   [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill.md), and
   [BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill.md) — items whose design assumes
-  the three-tree layout this item retires. BE-0384 is the one still unbuilt (`Status: Proposal`), so
+  the three-tree layout this item retires. [BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill.md) is the one still unbuilt (`Status: Proposal`), so
   its design text, not only its links, moves with the layout.

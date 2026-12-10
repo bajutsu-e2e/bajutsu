@@ -57,10 +57,10 @@ more.
   location is the poorest possible feedback for an editor, and the line-anchored lint already exists.
 * **Wait for the structured GUI editor
   ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)) to carry
-  validation.** Rejected as the gating choice. BE-0013 (element picker, structured fields, and `doctor`
+  validation.** Rejected as the gating choice. [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) (element picker, structured fields, and `doctor`
   score) is a larger build. Inline lint and schema are separable and work on today's textarea, so they
   should not wait behind it. The two items are complementary: this one is the validation layer, and
-  BE-0013 is the structured-editing layer.
+  [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) is the structured-editing layer.
 * **Re-implement validation in client-side JS.** Rejected. The lint rules and the schema are defined
   once in Python. Reusing them server-side keeps a single source of truth and avoids drift.
 

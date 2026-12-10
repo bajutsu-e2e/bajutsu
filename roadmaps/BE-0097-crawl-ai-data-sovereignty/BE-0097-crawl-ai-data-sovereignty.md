@@ -17,7 +17,7 @@
 
 Extend the AI data-sovereignty guarantees that [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)
 shipped for `record` / `triage` / `--dismiss-alerts` to the **`crawl --guide ai`** path (and its
-alert guard), and pin down how the guarantee reaches AI runs launched by **`serve`**. After BE-0047
+alert guard), and pin down how the guarantee reaches AI runs launched by **`serve`**. After [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)
 the authoring/investigation paths run under the user's configured provider, redact their textual
 inputs, and fail closed without a key. The crawl AI guide does none of this yet, so "your AI,
 your key, your data" is still only partly true. This item closes that gap. The work stays Tier-1
@@ -25,9 +25,9 @@ and adds no model to the `run`/CI gate.
 
 ## Motivation
 
-BE-0047 made three guarantees concrete for the authoring/investigation paths: a config-driven,
+[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) made three guarantees concrete for the authoring/investigation paths: a config-driven,
 pluggable provider (`defaults.ai` / `targets.<name>.ai` → `Effective.ai`), redaction of the textual
-inputs sent to the model, and fail-closed behaviour when no credential is configured. BE-0047's own
+inputs sent to the model, and fail-closed behaviour when no credential is configured. [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)'s own
 report flagged the gaps: `crawl` and `serve` fell out of scope.
 
 The gaps show up in two concrete places:
@@ -37,28 +37,28 @@ The gaps show up in two concrete places:
   run-scoped `Redactor`. A crawl's AI guide hence sends the screen's element tree (and the alert
   guard's instruction text) to the model unredacted, and ignores a self-hosted-gateway / enterprise
   proxy configured in `ai`. The crawl's credential check is the env-only `credential_gap()`
-  (`bajutsu/cli/commands/crawl.py` `_ai_credential_gap`), not the provider-aware check BE-0047 added.
+  (`bajutsu/cli/commands/crawl.py` `_ai_credential_gap`), not the provider-aware check [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) added.
 - **`serve`** spawns `run` / `record` / `crawl` as subprocesses (`bajutsu/serve/jobs.py`
   `_spawn_env`), passing `ANTHROPIC_API_KEY` through the environment. The spawned `record` / `triage`
-  already inherit BE-0047 (they read `defaults.ai` from the bound config and redact). The spawned
-  `crawl` does not yet inherit BE-0047. The serve UI's key-setting affordance (`set_api_key`) writes
+  already inherit [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) (they read `defaults.ai` from the bound config and redact). The spawned
+  `crawl` does not yet inherit [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md). The serve UI's key-setting affordance (`set_api_key`) writes
   only `ANTHROPIC_API_KEY` and does not honour a config `keyEnv`.
 
 For a privacy-sensitive team evaluating Bajutsu against vendor-cloud AI, an un-redacted crawl guide
-is exactly the kind of silent data egress BE-0047 exists to rule out. The guarantee should hold for
+is exactly the kind of silent data egress [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) exists to rule out. The guarantee should hold for
 *every* AI path, not most of them.
 
 ## Detailed design
 
-The design reuses BE-0047's seams and adds no new mechanism. The work threads the same three
+The design reuses [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)'s seams and adds no new mechanism. The work threads the same three
 guarantees through the crawl path and confirms the serve path.
 
 - **Provider config + redaction for the crawl guide.** Thread the resolved `eff.ai` into the agent
   the crawl guide builds (the `make_agent` / `ClaudeAgent` construction in the crawl path) and into
-  its alert guard (`ClaudeAlertLocator`), exactly as BE-0047 did for `record`. Pass the run-scoped
+  its alert guard (`ClaudeAlertLocator`), exactly as [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) did for `record`. Pass the run-scoped
   `Redactor` (built from the target's `redact` keys + secret values, as evidence already builds it)
   so the element tree and the alert instruction are masked before they leave the process. Screenshots
-  stay images, the same documented limit as BE-0047. Text is redacted, and *all* inputs go to the
+  stay images, the same documented limit as [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md). Text is redacted, and *all* inputs go to the
   user-configured provider alone, never a vendor default.
 - **Fail closed for the crawl guide.** Replace crawl's env-only `_ai_credential_gap` with the
   provider-aware `credential_gap(eff.ai)`. Then `crawl --guide ai` (and the alert guard) hard-fail
@@ -77,7 +77,7 @@ knobs are the existing `ai` config (app-agnostic).
 
 ### Validation
 
-All fast-gate, no live API (the SDK client is injectable, as BE-0047's tests rely on):
+All fast-gate, no live API (the SDK client is injectable, as [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)'s tests rely on):
 
 - The crawl guide's agent + alert guard receive `eff.ai` and a `Redactor`; a known secret in a
   crawled element's value/label and in the alert instruction is masked in the captured payload.
@@ -88,15 +88,15 @@ All fast-gate, no live API (the SDK client is injectable, as BE-0047's tests rel
 
 ## Alternatives considered
 
-- **Fold this into BE-0047 instead of a new item.** Rejected, because BE-0047 is shipped
+- **Fold this into [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) instead of a new item.** Rejected, because [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) is shipped
   (`Implemented`), and extending a closed item is exactly what a new, traceable BE is for. This item
-  references BE-0047 as its basis.
+  references [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) as its basis.
 - **Leave crawl out, as a Tier-1 explorer rather than a gate.** Rejected. The data-egress concern is
   about *what leaves the process to a model*, which the crawl guide does on every step. The
   sovereignty guarantee is meaningless if one AI path is exempt.
 - **Block `crawl --guide ai` unless redaction is configured.** Rejected as too blunt. Redaction is
   best-effort masking, not a precondition. The right shape is "always redact what we can, always send
-  to your provider alone", identical to BE-0047, not a new gate.
+  to your provider alone", identical to [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), not a new gate.
 
 ## Progress
 

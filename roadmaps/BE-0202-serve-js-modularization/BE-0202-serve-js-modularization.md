@@ -25,7 +25,7 @@ copy-pasted job-start handlers. The deliberate no-bundler stance is unchanged.
 ## Motivation
 
 The file is coherent but past the size that one untested file supports. The ESLint guardrail
-(BE-0129) was calibrated when the file was ~1.5k lines, and the file has since grown ~65%. State
+([BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary.md)) was calibrated when the file was ~1.5k lines, and the file has since grown ~65%. State
 is module-level `let` globals per feature area, with the DOM as the source of truth. That works
 within a section but is hard to navigate across 2.5k lines.
 
@@ -48,7 +48,7 @@ call site.
    stay as today, and the template fixes the load order.
 2. Add a `startJob(…)` helper and migrate the run / record / crawl start handlers onto it.
 3. Extend `eslint.config.mjs`'s `files` list to the new file set (same rules).
-4. Rely on the serve UI dogfood gate (BE-0189) to pin behavior across the split; extend a
+4. Rely on the serve UI dogfood gate ([BE-0189](../BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate.md)) to pin behavior across the split; extend a
    dogfood scenario only if a gap shows up.
 
 ## Alternatives considered

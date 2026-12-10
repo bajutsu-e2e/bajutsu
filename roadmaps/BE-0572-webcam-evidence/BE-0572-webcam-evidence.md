@@ -85,7 +85,7 @@ A new function in `bajutsu/common/evidence/intervals/` starts `ffmpeg`. It reads
 
 ### 3. Time anchor
 
-The result gains `webcam_anchor_s`, the absolute wall-clock instant of the webcam's first frame. It mirrors `video_anchor_s`. The finished clip's duration places its origin, as [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal.md) specifies. The confirmed first frame is the fallback that BE-0346 specifies.
+The result gains `webcam_anchor_s`, the absolute wall-clock instant of the webcam's first frame. It mirrors `video_anchor_s`. The finished clip's duration places its origin, as [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal.md) specifies. The confirmed first frame is the fallback that [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) specifies.
 
 `Interval.stop()` measures that origin for the `video` kind alone today. This item extends the measurement to `webcam`. Without that extension, the webcam falls back to its confirmed first frame. It never gains the duration-measured origin that outranks the first frame.
 
@@ -93,7 +93,7 @@ The two recordings start at different moments, so each keeps its own anchor. The
 
 ### 4. Report panel
 
-BE-0428 already keeps the scenario-wide recordings of a multi-target run in step. The report gives each recording a small offset against the first one. The `syncSiblings()` function in `report.js` then keeps the players together on play, pause, and seek. This item reuses that mechanism and adds no second sync path.
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already keeps the scenario-wide recordings of a multi-target run in step. The report gives each recording a small offset against the first one. The `syncSiblings()` function in `report.js` then keeps the players together on play, pause, and seek. This item reuses that mechanism and adds no second sync path.
 
 - **Group membership.** The function that lists a result's recordings admits the webcam clip. Its offset comes from `webcam_anchor_s`, as the other offsets come from their anchors. The webcam owns no step rows. A row click seeks the recording that owns the row. Then `syncSiblings()` carries the webcam to the same instant through its offset. The row assignment must not count the webcam's player as the primary's player.
 - **Panel.** The webcam renders in a separate panel beside the screen recording. A step row's `data-t` stays a position on its own target's screen recording. A click seeks that recording, and the group follows it.
@@ -113,7 +113,7 @@ A bad setup stops the run before it starts. A run without the requested footage 
 
 A recording that breaks mid-scenario appears on the result as a skipped capture, with its reason. A passing run shows it too, as for a lost screen recording.
 
-A start that never confirms also earns the note that BE-0520 defines for a red result. The assertions alone decide the verdict. Evidence explains a verdict and never decides one.
+A start that never confirms also earns the note that [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result.md) defines for a red result. The assertions alone decide the verdict. Evidence explains a verdict and never decides one.
 
 ### 6. Documentation and privacy
 
@@ -151,7 +151,7 @@ The webcam may film people and rooms as well as equipment. Masking cannot reach 
 - [ ] 3. Time anchor: `webcam_anchor_s` in the result and the manifest
 - [ ] 4. Report panel: the webcam panel joins the existing synchronized playback group
 - [ ] 5. Preflight and error handling: platform, tool, permission, and `doctor`
-- [ ] 6. Documentation and privacy: the evidence guide, the config reference, and the BE-0151 warning
+- [ ] 6. Documentation and privacy: the evidence guide, the config reference, and the [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) warning
 
 ## References
 

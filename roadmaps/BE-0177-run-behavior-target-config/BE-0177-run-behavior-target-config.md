@@ -89,8 +89,8 @@ guard still reaches the AI provider only as a `BlockedHandler`, never on the `ru
    layering holds through serve. Nothing needs deleting.
 5. **Docs.** Document the new config fields (English + `docs/ja/`) and the full precedence order.
    Update [`DESIGN.md`](../../docs/concepts.md) and [`docs/architecture.md`](../../docs/internals/architecture.md)
-   where they describe where these settings are sourced. The AI-provider credential rule (BE-0047 /
-   BE-0053) stays as it is.
+   where they describe where these settings are sourced. The AI-provider credential rule ([BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) /
+   [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)) stays as it is.
 6. **Tests.** Test config parsing of each new field, including `dismissAlerts`' two on-disk forms.
    Add precedence tests that prove `CLI > scenario > target > default` for each setting.
 
@@ -152,5 +152,5 @@ guard still reaches the AI provider only as a `BlockedHandler`, never on the `ru
 - serve surfacing: [`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py) (flag
   mirror), [`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) /
   `serve.js` (the erase / dismiss-alerts checkboxes).
-- Related: BE-0134 (serve ↔ CLI flag-mirror), BE-0047 (AI data sovereignty / redaction),
-  BE-0104 / BE-0053 (vendor-neutral AI provider).
+- Related: [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift.md) (serve ↔ CLI flag-mirror), [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) (AI data sovereignty / redaction),
+  [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) / [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md) (vendor-neutral AI provider).

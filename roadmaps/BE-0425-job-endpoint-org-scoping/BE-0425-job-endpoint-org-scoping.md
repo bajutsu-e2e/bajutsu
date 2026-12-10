@@ -30,7 +30,7 @@ Serve enforces multi-tenancy per operation, not through a single gate. Each read
 
 The role gate does not cover the gap. `required_role` marks the two writes editor-only, so a viewer is refused. That gate answers "is this caller an editor", never "is this caller an editor *of the org that owns this job*". An editor of any tenant clears it for every tenant's jobs.
 
-[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) unit 3 closed the first row for a CI machine principal. Its endpoint allowlist opens the job poll, and a pipeline had to stay confined to the org its token was exchanged for. BE-0414 deliberately left the human path alone. Narrowing that path is a tenant-boundary change of its own, and widening a machine-session item to carry it would have mixed two decisions in one change. This item is that follow-up.
+[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) unit 3 closed the first row for a CI machine principal. Its endpoint allowlist opens the job poll, and a pipeline had to stay confined to the org its token was exchanged for. [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) deliberately left the human path alone. Narrowing that path is a tenant-boundary change of its own, and widening a machine-session item to carry it would have mixed two decisions in one change. This item is that follow-up.
 
 The exposure does not require a caller who already knows an id. A job id is the decimal form of a single counter shared by every org. `JobRegistry._register` assigns `str(self._seq)`, and the counter is seeded across the whole jobs table at startup. Ids therefore run "1", "2", "3", and an editor of any tenant reaches every other tenant's jobs by walking the range. The gap is an open door, not a lock that needs a secret. Beyond the door lies more than disclosure. Cancelling another tenant's run destroys work in progress. Answering its handoff prompt injects input into a run that the tenant is watching.
 
@@ -46,7 +46,7 @@ The work is mutually exclusive and collectively exhaustive (MECE) across three u
 
 ### The rule: the org the caller is acting as
 
-Each of the four endpoints compares the job's own org against `state.org_for(actor, machine_org)`. BE-0414 unit 3 introduced that resolver as the one place where a human's org and a machine session's org converge. A job carries the org it was dispatched for (`Job.org`). The dispatchers `start_run`, `start_run_set`, `start_record`, `start_crawl`, and `start_triage` stamp it, and it travels in the job spec to a worker. The comparison therefore needs no new state.
+Each of the four endpoints compares the job's own org against `state.org_for(actor, machine_org)`. [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) unit 3 introduced that resolver as the one place where a human's org and a machine session's org converge. A job carries the org it was dispatched for (`Job.org`). The dispatchers `start_run`, `start_run_set`, `start_record`, `start_crawl`, and `start_triage` stamp it, and it travels in the job spec to a worker. The comparison therefore needs no new state.
 
 **A caller who switches org loses sight of the job, and gets it back by switching back.** This follows from the rule. It is also the behaviour the rest of the interface already has: the run history, the scenario list, and the target list all re-scope when the active org changes. A job view that kept answering across a switch would be the odd one out.
 
@@ -56,7 +56,7 @@ The switch is fully reversible, which makes the rule safe for the two writes as 
 
 - It costs nothing.
 - It matches what each of the four endpoints already returns for an id that names no job.
-- It matches the answer `job_view` adopted for a machine principal under BE-0414.
+- It matches the answer `job_view` adopted for a machine principal under [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md).
 
 Nothing here argues for making job ids unguessable. An id is not a credential, and a design whose safety rested on keeping one secret would be the defect rather than the fix. The tenant check is the whole of what is missing.
 
@@ -66,7 +66,7 @@ Nothing here argues for making job ids unguessable. An id is not a credential, a
 
 `cancel_job` takes just `(state, job_id)` today, and `respond_human` takes just `(state, job_id, body)`. Neither takes an actor. Both gain the same `actor` and `machine_org` keyword arguments the sibling reads take. The route table (`bajutsu/serve/routes/_shared.py`) passes both `ctx.actor()` and `ctx.machine_org()` to all three operations. Today `job_view` receives the latter alone.
 
-A machine principal reaches neither write. The BE-0414 allowlist names neither path, so `machine_org` arrives None for them in practice. The operations take the argument anyway, because the allowlist is a separate gate that could open a path later. An operation that resolves its own org correctly does not depend on which gate admitted the request.
+A machine principal reaches neither write. The [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) allowlist names neither path, so `machine_org` arrives None for them in practice. The operations take the argument anyway, because the allowlist is a separate gate that could open a path later. An operation that resolves its own org correctly does not depend on which gate admitted the request.
 
 `job_view`'s docstring records the narrowing as deliberate and the widening as a separate change. This unit rewrites that docstring to state the rule above.
 
@@ -89,7 +89,7 @@ The fast Python suite covers the following, with no Simulator and no browser:
 - The same member, switched to org B, reaches the same job on all four endpoints.
 - A run dispatched in org A is still cancellable after switching to org B and back to A. The boundary is reversible, not a one-way loss.
 - The editor gate still applies within the org: a viewer of org B is refused the two writes on org B's own job.
-- A machine principal reads its own org's job alone, as BE-0414 unit 3 already established. Its allowlist still refuses the two writes and the stream.
+- A machine principal reads its own org's job alone, as [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) unit 3 already established. Its allowlist still refuses the two writes and the stream.
 - A single-tenant deployment (local serve, no database) is unaffected. Every caller resolves the same `default` org, so all four endpoints behave exactly as before.
 - Both backends enforce the stream's check identically.
 - Two frontend call sites would otherwise pass a refusal silently. `cancelJob` discards the response, and `streamJob` has an `EventSource` with no `error` handler. Both now report the refusal. A Stop button in a tab left on the old org says the job is no longer reachable, instead of hanging on "Stopping…". A stream refused before its first frame does not leave the panel stuck on "running". The handoff reply already reports a non-ok status and needs no change.
@@ -101,7 +101,7 @@ The fast Python suite covers the following, with no Simulator and no browser:
 | Alternative | Why we did not take it |
 |---|---|
 | Scope by membership (`eligible_orgs`) rather than the active org | Its one advantage over the active-org rule is that it never hides callers from their own jobs. That problem is already solved: a caller who switches away gets the job back by switching back, and `set_active_org` moves the role with the org, so the editor check already runs against the job's own org. What membership scoping adds is a second scoping rule beside the one every neighbouring read uses. A second rule with no remaining problem to solve is cost without benefit. |
-| Answer 403 rather than 404 | A 403 is more honest about why the request failed, but it discloses that the id names a real job in another tenant. The id is all the caller holds, so confirming it is exactly the leak worth avoiding. `job_view` already chose 404 under BE-0414, and matching it keeps one answer across the four endpoints. |
+| Answer 403 rather than 404 | A 403 is more honest about why the request failed, but it discloses that the id names a real job in another tenant. The id is all the caller holds, so confirming it is exactly the leak worth avoiding. `job_view` already chose 404 under [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), and matching it keeps one answer across the four endpoints. |
 | Check the org inside `ServeState.jobs` / `JobRegistry` instead of per operation | This is appealing, because one guard would cover every caller at once. The registry already knows about orgs: `in_flight_by_org` aggregates by org for `/metrics`. But the registry is keyed by id, and the runner, the worker-result path, and the metrics reader all consult it without an actor. An org-aware lookup there would need an optional actor threaded through every one of them, and it would silently change what those internal callers see. Serve enforces tenancy per operation everywhere else, and this item follows that. |
 | Re-check the org on every frame of the live stream | This would end a stream whose caller switched org mid-stream. It costs an org resolution per frame, and the switch already takes effect on the caller's next request everywhere else. A stream that died halfway through would be a stricter rule than the rest of the interface applies, not a safer one. |
 | Make job ids unguessable instead of adding the tenant check | An opaque id would stop the walk described in Motivation, but it would be the wrong repair. An id is an addressing handle, not a credential. Substituting secrecy for authorization leaves the endpoints willing to serve any caller who obtains an id, through a log, a shared link, or a browser history. A configuration whose safety depends on callers not guessing an identifier is the thing worth fixing. Motivation names sequential ids to show that no secrecy bounds the exposure today. It does not propose adding some. |

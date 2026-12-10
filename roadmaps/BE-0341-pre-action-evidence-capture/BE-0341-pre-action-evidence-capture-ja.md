@@ -74,7 +74,7 @@
 ## 詳細設計
 
 この修正は、既存の 1 つの事実の上に成り立ちます。前のステップがキャッシュした事後のツリー
-`self.state.prev_after`（`loop.py:1102`、BE-0234 Unit 2）は、`capturePolicy` や
+`self.state.prev_after`（`loop.py:1102`、[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) Unit 2）は、`capturePolicy` や
 `wants_screen_changed` の有無にかかわらず、現状でも無条件に保持されています。この項目は、そのツリー
 の新しい利用先を 1 つ加えます。`screen_changed` の仕組み、`before` / `wants_screen_changed` の分岐（`loop.py:899-936`）、
 割り込みガードは、そのままにします。
@@ -153,7 +153,7 @@
    と）をふさぐ作業とは、別の話です。
 
    **実装メモ。** `web` ブロックの内側では、`self.state.prev_after` がブロック全体を挟んで `None` に
-   リセットされます（BE-0234 Unit 2）。そのままでは、`write_elements` のフォールバックが、実際に動作
+   リセットされます（[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) Unit 2）。そのままでは、`write_elements` のフォールバックが、実際に動作
    した `WebContextDriver` ではなく `self.cfg.driver`（ネイティブ）へ問い合わせてしまいます。
 
    そこでステップ前の呼び出しは、`prev_after` が未設定で、かつ
@@ -357,7 +357,7 @@
    [`DESIGN.md`](../../docs/concepts.md) は、ディレクトリレイアウト（§9）で、すでに `before.png` を
    `after.png` と並べて示しています。取得タイミングの表にも、同じ区別を加えます。
    [`docs/architecture.md`](../../docs/internals/architecture.md) は、この挙動を記述している箇所がないかを確認
-   し、あれば更新します（BE-0113）。
+   し、あれば更新します（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
 
 ### 機械的に検証可能な結果
 

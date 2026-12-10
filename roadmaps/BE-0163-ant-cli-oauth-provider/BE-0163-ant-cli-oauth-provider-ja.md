@@ -19,8 +19,8 @@
 Bajutsu の Tier 1 の AI 呼び出し口は、`record`、`crawl`、`triage --ai`、`--dismiss-alerts`、
 `enrich` の5つです。Claude への到達経路は今のところ、構造の異なる二系統に分かれています。
 
-このうち4つと `record` の既定エージェントは、SDK 経由の `bajutsu.ai` レジストリ（BE-0104）を
-通ります。登録済みのプロバイダは `anthropic`（BE-0047）と `bedrock`（BE-0053）の2つです。どちらも
+このうち4つと `record` の既定エージェントは、SDK 経由の `bajutsu.ai` レジストリ（[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)）を
+通ります。登録済みのプロバイダは `anthropic`（[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)）と `bedrock`（[BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md)）の2つです。どちらも
 `ANTHROPIC_API_KEY` または AWS の資格情報で認証します。
 
 `record` と `crawl` は、これとは別の経路として `--agent claude-code` を選べます。
@@ -72,10 +72,10 @@ system プロンプト、`tool_choice` の強制、画像コンテンツブロ�
   限り、`--system`、`--tool` / `--tool-choice`、`--message` 内の画像コンテンツブロック、SDK と
   同じモデル一覧を備えています。組み込みに、並行した変換層も画像対応の劣化も、システムプロンプトや
   ツールスキーマの二重管理も要りません。
-- この変更は、BE-0053 が Bedrock に対して行った変更と同じ形です。ホスティング先ではなく、認証手段
+- この変更は、[BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md) が Bedrock に対して行った変更と同じ形です。ホスティング先ではなく、認証手段
   という別の軸に適用します。
 - `ant` が使えるようになった時点で `claude_code_agent.py` を削除すると、次の3つが消えます。
-  モジュール1つ、`--agent` の種類1つ、そして BE-0125 と同期を取り続ける必要があった denylist
+  モジュール1つ、`--agent` の種類1つ、そして [BE-0125](../BE-0125-authoring-agent-tool-restriction/BE-0125-authoring-agent-tool-restriction-ja.md) と同期を取り続ける必要があった denylist
   （`_DISALLOWED_TOOLS`）1つです。
   そのエージェント専用だった `ai_availability.py` の分岐も消えます。
 - `--agent claude-code` の利点だった「API キー不要でシート課金できる」という性質は残ります。1つの

@@ -11,7 +11,7 @@
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0150") |
 | 実装 PR | [#603](https://github.com/bajutsu-e2e/bajutsu/pull/603) |
 | トピック | コードベース品質・技術的負債 |
-| 由来 | BE-0117（CLI コマンド層のカバレッジ）の作業中に発見 |
+| 由来 | [BE-0117](../BE-0117-coverage-floor-ratchet/BE-0117-coverage-floor-ratchet-ja.md)（CLI コマンド層のカバレッジ）の作業中に発見 |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -42,7 +42,7 @@
 トレースバックではなく、決定的で読みやすいエラーを返すべきです。
 
 この欠落は、[BE-0117](../BE-0117-coverage-floor-ratchet/BE-0117-coverage-floor-ratchet-ja.md) の CLI 層
-テストを書いている最中に見つかりました。BE-0117 のテストは、意図的に到達可能な `ValueError` 分岐を使い、
+テストを書いている最中に見つかりました。[BE-0117](../BE-0117-coverage-floor-ratchet/BE-0117-coverage-floor-ratchet-ja.md) のテストは、意図的に到達可能な `ValueError` 分岐を使い、
 この欠落は独立した修正に委ねています。欠落を塞ぐには、新しい例外を捕捉するという挙動の変更が必要で、
 テストの追加だけでは済まないからです。
 

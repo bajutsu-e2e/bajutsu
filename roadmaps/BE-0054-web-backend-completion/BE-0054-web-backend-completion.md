@@ -17,11 +17,11 @@
 
 The first slice of the Web (Playwright) backend ([BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)) shipped the deterministic `run` path. It had a deliberately lean capability set, `{query, elements, screenshot, semanticTap, conditionWait}`, and drove a tiny demo web app on Linux.
 
-BE-0041 chose Web first because Web reaches the **rich end** of the capability model. This item completes the backend up to that end. It adds native network, video and console evidence, emulated multi-touch, and parallel execution across browser contexts.
+[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) chose Web first because Web reaches the **rich end** of the capability model. This item completes the backend up to that end. It adds native network, video and console evidence, emulated multi-touch, and parallel execution across browser contexts.
 
 ## Motivation
 
-BE-0041 argued that Web is the lowest-cost place to prove the abstraction is platform-neutral, because Playwright reaches the rich end of `capabilities()`. That end includes `semanticTap`, native `conditionWait`, native `network`, video, and emulated `multiTouch`. The v1 slice stopped at the lean set on purpose, to land a working, gate-green `run` quickly.
+[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) argued that Web is the lowest-cost place to prove the abstraction is platform-neutral, because Playwright reaches the rich end of `capabilities()`. That end includes `semanticTap`, native `conditionWait`, native `network`, video, and emulated `multiTouch`. The v1 slice stopped at the lean set on purpose, to land a working, gate-green `run` quickly.
 
 The capabilities that v1 deferred are the ones that make Web the rich-end proof. Closing the gap turns "Web runs" into "Web exercises the whole capability gradient". Four gaps remain:
 
@@ -34,7 +34,7 @@ The capabilities that v1 deferred are the ones that make Web the rich-end proof.
 
 ### Where v1 left seams
 
-| Capability / feature | v1 (BE-0041) | This item |
+| Capability / feature | v1 ([BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)) | This item |
 |---|---|---|
 | `network` (observe + stub) | — | `page.route()` interception → the `request` assertion + HTTP mocks |
 | video evidence | — | `BrowserContext` `record_video_dir` → the `video` capture kind — **shipped (#299)** |
@@ -56,7 +56,7 @@ Once the driver advertises the richer capabilities, AI `record` can already auth
 
 ## Alternatives considered
 
-- **Fold these back into BE-0041.** Rejected. BE-0041 has shipped its slice and is now *In progress*. Tracking the remaining rich-end work as its own item keeps the landed scope and the deferred scope legible. It avoids reopening a closed slice.
+- **Fold these back into [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md).** Rejected. [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) has shipped its slice and is now *In progress*. Tracking the remaining rich-end work as its own item keeps the landed scope and the deferred scope legible. It avoids reopening a closed slice.
 - **A separate item per capability (network, video, multi-touch, and parallel).** Rejected as over-proliferation. The four capabilities are one coherent push: "raise the web backend to the rich end of the capability model". They share the same seams, the pool's web branch and the `FileSink` intervals.
 
 ## Progress

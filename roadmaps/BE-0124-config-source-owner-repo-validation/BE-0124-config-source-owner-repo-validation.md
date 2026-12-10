@@ -68,7 +68,7 @@ which caps the practical impact.
    one does today.
 3. **Add unit tests** for the rejected shapes (`..`, a repo of `.`, a `%2e%2e`-style segment). The
    tests also confirm that the existing valid `owner/repo` shapes still parse, including the ones
-   covered by BE-0063's tests.
+   covered by [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s tests.
 
 ## Alternatives considered
 
@@ -99,5 +99,5 @@ which caps the practical impact.
 ## References
 
 `bajutsu/config_source.py:30-36` (`_GITHUB_RE`, `_GIT_URL_RE`), `bajutsu/config_source.py:119,123`
-(API URL construction), `bajutsu/config_source.py:181` (cache path construction). Related: BE-0063
+(API URL construction), `bajutsu/config_source.py:181` (cache path construction). Related: [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)
 (Git config source). Originates from the 2026-07-02 codebase-analysis report (security).

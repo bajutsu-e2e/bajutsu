@@ -36,7 +36,7 @@ A local CLI tool's core has no reason to know about any of this infrastructure.
 The growth reaches into the core, too. `bajutsu/config.py:352` defines `OrgConfig`. `Config` itself
 carries an `orgs: dict[str, OrgConfig]` field (`config.py:370`) plus four resolution helpers
 (`config.py:393-429`). None of this means anything to a solo developer running `bajutsu run` against
-a local Simulator. It exists purely to support `serve`'s hosted, multi-tenant deployment (BE-0015).
+a local Simulator. It exists purely to support `serve`'s hosted, multi-tenant deployment ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)).
 
 `Config` is the schema every entry point parses, so this hosting concern has become a permanent tax
 on the shared config surface. It directly contradicts the "app-agnostic" and "keep the deterministic
@@ -57,8 +57,8 @@ reading an org-bearing config, or it breaks a documented hosted deployment (`org
 in `docs/configuration.md` and `docs/self-hosting.md`). That is exactly why the boundary belongs in
 the loader, not in a bare field removal.
 
-Severity is High. This is architectural drift, not a bug. Each new hosting feature (BE-0015,
-BE-0016, BE-0051) makes the boundary harder to draw retroactively, and the config schema is the part
+Severity is High. This is architectural drift, not a bug. Each new hosting feature ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md),
+[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)) makes the boundary harder to draw retroactively, and the config schema is the part
 of the codebase that every backend and every target depends on.
 
 ## Detailed design
@@ -69,7 +69,7 @@ package split.
 | # | Track | Concrete action |
 |---|---|---|
 | 1 | Document the rule | Short architecture note in `docs/` + `docs/ja/` naming the boundary |
-| 2 | Enforce it in the gate | An import-linter forbidden contract (BE-0112) keeps the core off the `db`/`oauth` extras, via `make lint-imports` |
+| 2 | Enforce it in the gate | An import-linter forbidden contract ([BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)) keeps the core off the `db`/`oauth` extras, via `make lint-imports` |
 | 3 | Move `OrgConfig` out of `config.py` | New `bajutsu/serve/orgs.py`; split `load_config` |
 | 4 | Guardrail for `serve.js` | `node --check` + minimal ESLint via a `make lint-js` step in `make check`; defer Jest/Vitest |
 
@@ -90,7 +90,7 @@ or of the `db`/`oauth` extras. `bajutsu/serve/server/logbus.py` and `sessions.py
 Redis client through an injected `RedisLike` protocol rather than importing `redis` directly, so
 `serve` does not even carry a hard Redis dependency.
 
-BE-0112 landed an import-linter layer model (`[tool.importlinter]` in `pyproject.toml`, run by `make
+[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) landed an import-linter layer model (`[tool.importlinter]` in `pyproject.toml`, run by `make
 lint-imports` inside `make check`). Its periphery contract *already* forbids the core from importing
 `bajutsu.serve`. A parallel AST test would duplicate that half, so we add no such test. A new
 forbidden contract, "Deterministic core stays free of the db/oauth hosting extras", covers the part
@@ -182,7 +182,7 @@ alongside `make check`, not inside `run`.
 | Have the core loader **reject** a top-level `orgs:` (`extra="forbid"` on the whole document) | Rejected | The hosted `run` legitimately reads an org-bearing `bajutsu.config.yaml` (shipped to the worker as `materials`, or passed via `--config`), so rejecting `orgs:` would break a documented deployment. Dropping the key in the core loader keeps `run` working and stays org-agnostic, while `extra="forbid"` still catches every other typo |
 | Strip `orgs:` at the serve→run boundary instead of in the core loader | Rejected | `extra="forbid"` would keep rejecting `orgs:` core-side. But `dispatch.py` would have to rewrite the config text before shipping it, and a *local* server-mode run would have to materialize a stripped temp file rather than pass `--config` at the real path. A maintainer running `bajutsu run` by hand against an org-bearing config would still fail. Dropping the key once, in the loader every entry point already shares, is simpler and uniform |
 | Split `serve` into a separate distribution (e.g. `bajutsu-serve`) or repository | Rejected for now | The `db`/`oauth` extras and the injected `RedisLike` protocol already isolate `serve`'s heavy dependencies. A split adds real versioning/CI/release cost without solving a problem the gate test does not already solve. Revisit if `serve` needs its own release cadence |
-| Freeze `serve` feature work until the boundary lands | Rejected | `serve` hardening and hosting (BE-0015, BE-0016, BE-0051) are active, valuable tracks. The boundary should be drawn incrementally alongside them |
+| Freeze `serve` feature work until the boundary lands | Rejected | `serve` hardening and hosting ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)) are active, valuable tracks. The boundary should be drawn incrementally alongside them |
 
 ## Progress
 
@@ -191,7 +191,7 @@ alongside `make check`, not inside `run`.
 > (oldest first), linking the PRs.
 
 - [x] Document the `serve`/core boundary rule (host concerns confined to `bajutsu/serve/`)
-- [x] Enforce it in the gate. BE-0112's import-linter already forbids the core from importing
+- [x] Enforce it in the gate. [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)'s import-linter already forbids the core from importing
       `bajutsu.serve`, so instead of a parallel AST test, a new forbidden contract keeps
       `config.py` / `drivers/` / `runner/` / `scenario/` off the `db`/`oauth` extras
       (`include_external_packages` sees the external import), via `make lint-imports` in `make check`
@@ -225,6 +225,6 @@ Log:
 | `bajutsu/serve/server/logbus.py`, `sessions.py` | existing `RedisLike`-protocol injection, keeping `redis` out of a hard dependency |
 | `pyproject.toml:39-42` | the `db` (SQLAlchemy/Alembic/psycopg) and `oauth` (Authlib) optional extras that already keep those dependencies out of the core install |
 
-- Related: BE-0011 (local web UI serve), BE-0051 (serve hardening for hosting), BE-0015 (web UI
-  public hosting), BE-0016 (web UI self-hosting)
+- Related: [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) (local web UI serve), [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) (serve hardening for hosting), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (web UI
+  public hosting), [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) (web UI self-hosting)
 - Originates from the 2026-07-02 codebase-analysis report (design).

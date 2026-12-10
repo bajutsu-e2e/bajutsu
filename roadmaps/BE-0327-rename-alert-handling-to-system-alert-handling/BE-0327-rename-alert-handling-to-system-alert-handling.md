@@ -36,11 +36,11 @@ that differ merely in whether "system" appears.
 
 `alertHandling` reads naturally on its own, but it says nothing about *what kind* of alert it
 handles. Bajutsu's scenario DSL now names two closely related things. One is the reactive guard
-renamed here. The other is BE-0316's `handleSystemAlert` step, which taps a SpringBoard permission
+renamed here. The other is [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s `handleSystemAlert` step, which taps a SpringBoard permission
 prompt at an author-chosen point.
 
 Both act on the same class of thing: a SpringBoard-level system alert that the app-scoped
-accessibility tree cannot see. BE-0316's own docs already draw the reactive-versus-proactive contrast
+accessibility tree cannot see. [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s own docs already draw the reactive-versus-proactive contrast
 between them.
 
 A reader who has just met `handleSystemAlert` and then meets `alertHandling` a few lines later must
@@ -55,7 +55,7 @@ greps the docs for the term the sibling step uses, and misses the field.
 [BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md)
 closed the previous one. The name says directly what the surrounding prose already has to explain.
 
-BE-0317 established the pattern this item continues: rename a scenario-level setting so it reads as a
+[BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md) established the pattern this item continues: rename a scenario-level setting so it reads as a
 noun phrase, and keep the previous spelling as a deprecated alias so no existing scenario, config, or
 command line breaks.
 
@@ -65,11 +65,11 @@ should learn what a field does from its name, not from a paragraph beside it.
 ## Detailed design
 
 This section works at proposal altitude. The work is MECE along the units below. The guiding
-constraint carries over unchanged from BE-0317: no existing scenario, config, or command line may
+constraint carries over unchanged from [BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md): no existing scenario, config, or command line may
 break.
 
 Every renamed surface keeps both older spellings as accepted, deprecated aliases. These are
-`alertHandling` (BE-0317's canonical name) and `dismissAlerts` (the original name BE-0317 replaced).
+`alertHandling` ([BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md)'s canonical name) and `dismissAlerts` (the original name [BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md) replaced).
 A three-deep alias chain resolves to one guard.
 
 The canonical spelling and both deprecated aliases parse to the same guard, so the following three
@@ -149,7 +149,7 @@ the canonical flag. `--alert-handling` / `--no-alert-handling` and `--dismiss-al
   explains the reactive-versus-proactive difference in prose. That helps a reader who reads the
   surrounding paragraph. It does nothing for a reader who sees the field name alone, in a field
   table, in an error message, or in a `grep` for "system alert" across the docs. Rejected as
-  insufficient, for the reason BE-0317 used on the equivalent alternative.
+  insufficient, for the reason [BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md) used on the equivalent alternative.
 - **Rename with no alias (a hard break).** This is simpler in the code. But it breaks every existing
   scenario, target config, and CI command line that names `alertHandling` / `--alert-handling`, and
   transitively anything still on the older `dismissAlerts` spelling. Rejected: the accuracy gain does

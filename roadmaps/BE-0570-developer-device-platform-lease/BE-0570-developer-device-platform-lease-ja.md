@@ -43,7 +43,7 @@ Bajutsu にありません。運用者は手作業で端末を予約して接続
 - Firebase Test Lab は非推奨になり、2027年9月30日に終了する。後継は Developer Device Platform である。
 - Device Streaming は Developer Device Platform の機能として継続する。Android の Command Line
   Interface (CLI) には `android device remote` がある。Android Studio なしで予約と接続ができる。
-- Bajutsu の `leased` provider（BE-0511）が、借用と返却の流れを受け持つようになった。新しい
+- Bajutsu の `leased` provider（[BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker-ja.md)）が、借用と返却の流れを受け持つようになった。新しい
   provider の種類を作ると、同じ流れを重複して持つことになる。
 
 この変更が機能したかどうかは、次の操作で確かめられます。運用者が `worker.yaml` に
@@ -114,13 +114,13 @@ Android CLI の出力を解析できない場合もエラーにします。シ�
 コードは `android` と `adb` を子プロセスとして実行します。Python の依存関係も任意の追加パッケージも
 増えません。
 
-BE-0511 は、リポジトリに貸し出し元を同梱しないと定めています。この項目はその記述の範囲を狭めます。
+[BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker-ja.md) は、リポジトリに貸し出し元を同梱しないと定めています。この項目はその記述の範囲を狭めます。
 貸し出しの契約は中立のままで、`ddp-lease` は契約を実装するクラウドアダプターの1つです。リポジトリが
 Amazon Web Services（AWS）Device Farm のアダプターをすでに持つのと同じ扱いです。
 
 ### ワーカーの借用時間の上限
 
-現在のワーカーは、1ジョブの端末を借りる時間を合計90秒までとしています（BE-0511）。ジョブの全端末が
+現在のワーカーは、1ジョブの端末を借りる時間を合計90秒までとしています（[BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker-ja.md)）。ジョブの全端末が
 この時間を分け合います。提供された実機の予約は、より長くかかる可能性があります。その場合、2台必要な
 ジョブは2台目を毎回辞退しかねません。再試行のたびに、課金対象の予約が新しく生まれます。
 
@@ -186,7 +186,7 @@ streaming を使う権限が必要です。ドキュメントは、コマンド�
 
 | 代替案 | 採らない理由 |
 |---|---|
-| BE-0237 の Firebase 案と同じ、専用 provider の `ddp-streaming` | `leased` が持つ借用と返却の流れを二重に持ち、`worker.yaml` のスキーマも広がる |
+| [BE-0237](../BE-0237-firebase-device-streaming-adapter/BE-0237-firebase-device-streaming-adapter-ja.md) の Firebase 案と同じ、専用 provider の `ddp-streaming` | `leased` が持つ借用と返却の流れを二重に持ち、`worker.yaml` のスキーマも広がる |
 | パッケージ外のサンプルスクリプト | 運用者が各自で複製して保守することになり、予約が漏れないことをゲートで確かめられない |
 | Device Run による一括実行 | 受け付けるのは instrumentation、端末上の実行ファイル、XCTest である。Python ランナーを動かすホストは文書になく、執筆時点では Preview だった |
 | Device Streaming の Application Programming Interface (API) の直接呼び出し | 端末の予約はできるが、`adb` を接続する方法が文書にない |

@@ -18,7 +18,7 @@
 
 シナリオ作成機能には、実バックエンドでは Android でしか動かないものと、どのバックエンドでも動いていないものがあります。`extract` と `forEach`（[BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow-ja.md)）は、どのデモシナリオにも使われておらず、どのレーンもアクチュエートしていません。data-driven の行（[BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md)）と `relaunch` は、adb でしか動いていません。
 
-本項目では、これらの機能を adb と web で動かす実バックエンドのシナリオを用意します。BE-0281 が着地すれば、シナリオを iOS にも広げます。シナリオは、あえて動的に変化する画面の上で走らせます。この画面によって、`FakeDriver` では表現できない 2 つのタイミングの前提を、実際に動かせるようにします。
+本項目では、これらの機能を adb と web で動かす実バックエンドのシナリオを用意します。[BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) が着地すれば、シナリオを iOS にも広げます。シナリオは、あえて動的に変化する画面の上で走らせます。この画面によって、`FakeDriver` では表現できない 2 つのタイミングの前提を、実際に動かせるようにします。
 
 ## 動機
 
@@ -36,7 +36,7 @@
 
 純粋なロジックをデバイス上で再テストしても、価値は加わりません。シナリオが狙うのは、実ハードウェアにしか存在しない 2 つの性質です。1 つは反復中に変化するツリー、もう 1 つはスナップショットのあいだで生じる UI のドリフトです。
 
-プラットフォームは 1 つのインタフェースの背後にあるバックエンドなので、アクチュエートするすべてのバックエンドで、これらの性質を確かめる必要があります。確かめる対象は adb と web に限りません。idb は `tap`、`type`、`swipe` をアクチュエートできますが、iOS ではどの CI レーンも、実シナリオでこれらを動かしていません。[BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) が、それを CI に配線することを提案しています。BE-0281 が着地すれば、本項目は adb や web と並んで iOS も対象にします。iOS のレーンは課金対象の macOS ランナーで動くため、まずゲート対象外のシグナルとして着地させます。
+プラットフォームは 1 つのインタフェースの背後にあるバックエンドなので、アクチュエートするすべてのバックエンドで、これらの性質を確かめる必要があります。確かめる対象は adb と web に限りません。idb は `tap`、`type`、`swipe` をアクチュエートできますが、iOS ではどの CI レーンも、実シナリオでこれらを動かしていません。[BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) が、それを CI に配線することを提案しています。[BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) が着地すれば、本項目は adb や web と並んで iOS も対象にします。iOS のレーンは課金対象の macOS ランナーで動くため、まずゲート対象外のシグナルとして着地させます。
 
 ## 詳細設計
 
@@ -45,7 +45,7 @@
 - **`extract` の再利用シナリオ。** adb と web で、実フィールドの値を `extract` で取り込み、後続のステップに渡します。取り込んだ値が実ツリーの報告と一致することをアサートします。
 - **実リストに対する `forEach`。** adb と web で、複数要素のリストを反復し、要素ごとに操作して、結果をアサートします。凍結した fake では、この場面を再現できません。
 - **data-driven と `relaunch` の複数バックエンド展開。** data-driven の行と `relaunch` を web でも走らせます。これにより、どちらの機能も adb だけでしか実証されていない状態を解消します。
-- **BE-0281 の着地後に iOS へ拡張。** BE-0281 が iOS の実アクチュエーションを CI に配線したのち、同じ `extract`、`forEach`、data-driven、`relaunch` のシナリオを iOS でも走らせます。ゲート対象外の macOS レーンとして動かします。
+- **[BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) の着地後に iOS へ拡張。** [BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) が iOS の実アクチュエーションを CI に配線したのち、同じ `extract`、`forEach`、data-driven、`relaunch` のシナリオを iOS でも走らせます。ゲート対象外の macOS レーンとして動かします。
 - **動的 UI シナリオ。** 経過時間やカウンタ表示のように変化し続ける要素を持つショーケース画面を動かします。読み取り回数削減のスナップショット同一性の仮定と、待機の下限の仮定を、実際に検証します。まず既存のレーンにシグナルとして組み込みます。
 
 ## 検討した代替案
@@ -62,8 +62,8 @@
 - [x] adb + web での `extract` 再利用シナリオ（実フィールド値を後続ステップに渡す）。
 - [x] adb + web での実複数要素リストに対する `forEach`。
 - [x] web での data-driven と `relaunch` の検証（adb に加えて）。
-- [x] BE-0281 の着地後、extract / forEach / data-driven / relaunch のシナリオを iOS へ拡張（ゲート対象外の macOS レーン）。
-- [x] 読み取り回数削減のスナップショット同一性と待機の下限の前提を検証する動的 UI シナリオ（web）。待機の下限の前提である BE-0245 は adb / Android 固有であり、web に対応する仕組みはありません。
+- [x] [BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) の着地後、extract / forEach / data-driven / relaunch のシナリオを iOS へ拡張（ゲート対象外の macOS レーン）。
+- [x] 読み取り回数削減のスナップショット同一性と待機の下限の前提を検証する動的 UI シナリオ（web）。待機の下限の前提である [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md) は adb / Android 固有であり、web に対応する仕組みはありません。
 
 **ログ**
 
@@ -74,14 +74,14 @@
 - 2026-07-21（[#1214](https://github.com/bajutsu-e2e/bajutsu/pull/1214)）: adb 側の作業が着地しました。
   - `demos/showcase/scenarios/` に `extract.yaml` を追加しました。Log タブのライブなカウンタ値を取り込んで再利用します。
   - 同じく `foreach.yaml` を追加しました。Stable の 5 行を反復し、各行の詳細を開いて、反復のあいだにツリーを変化させます。
-  - どちらも既存のショーケースの部品を再利用するため、アプリの変更は不要です。両方の id 形式（BE-0221）を持つので、Compose と Views の双方で動きます。
+  - どちらも既存のショーケースの部品を再利用するため、アプリの変更は不要です。両方の id 形式（[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md)）を持つので、Compose と Views の双方で動きます。
   - ショーケースの Android Makefile にある `E2E_SCENARIOS` と `E2E_VIEWS_SCENARIOS` を通じて、adb レーンに加わります。
-  - iOS への拡張は、引き続き BE-0281 を待ちます。
+  - iOS への拡張は、引き続き [BE-0281](../BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md) を待ちます。
 - 2026-07-26（[#1377](https://github.com/bajutsu-e2e/bajutsu/pull/1377)）: iOS 側の作業が着地し、本項目が完了しました。
   - `extract.yaml`、`foreach.yaml`、`data_driven.yaml`、`relaunch.yaml` を、`ios-e2e.yml` のゲート対象外ジョブ `actuation (xcuitest)` に加えました。adb が走らせているのと同じ showcase の共有ファイルで、変更はありません。デバイス制御のシナリオより前に置いたので、OS レベルの副作用がこの 4 つの前に来ることはありません。
   - 新しいジョブを立てず、既存のジョブへ畳みました。ゲート対象外のジョブをもう 1 つ作っても、実行するシナリオしか違いません。そのために、起動、インストール、コールドの XCTest ホスト起動を、もう一度支払うことになります。このレーンは、同じ理由で 2 度統合してきました。
   - 配線の前に、4 つとも実 Simulator 上で iOS の両ツールキットに対して実行しました。その結果、fake では現れない非対称が 1 つ見つかりました。UIKit 版の `UIStepper` は 0 から始まるため、3 回タップしてもカウンタは 3 のままでした。`extract.yaml` が期待する「4」に届かず、失敗していました。
-  - `LogController` は、Compose、Views、iOS SwiftUI と同じく 1 から数え始めるようにしました。そのため、1 つのファイルがどのターゲットでもそのまま動きます（BE-0221）。あわせて `SPEC.md` に初期値を書き、4 つの実装がたまたま揃っている状態ではなく、規約として定めました。
+  - `LogController` は、Compose、Views、iOS SwiftUI と同じく 1 から数え始めるようにしました。そのため、1 つのファイルがどのターゲットでもそのまま動きます（[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md)）。あわせて `SPEC.md` に初期値を書き、4 つの実装がたまたま揃っている状態ではなく、規約として定めました。
 
 ## 参考
 

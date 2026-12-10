@@ -57,9 +57,9 @@ Save を押して 1 つの例外を受け取るまで、何も見えない状態
   考えうる最も貧しいフィードバックです。行に紐づく lint は、すでに存在します。
 * **構造化 GUI エディタ
   （[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md)）が検証を担うのを
-  待つ。** それを前提条件にする案は不採用です。BE-0013（要素ピッカー、構造化フィールド、`doctor`
+  待つ。** それを前提条件にする案は不採用です。[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md)（要素ピッカー、構造化フィールド、`doctor`
   スコア）は、より大きな構築です。その場の lint と schema は分離可能で、いまの textarea で動きます。
-  BE-0013 の背後で待つべきではありません。両者は補完関係にあり、こちらは検証の層、BE-0013 は構造化編集の
+  [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md) の背後で待つべきではありません。両者は補完関係にあり、こちらは検証の層、[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md) は構造化編集の
   層です。
 * **検証をクライアント側 JS で作り直す。** 不採用です。lint 規則とスキーマは、Python に一度だけ定義されて
   います。サーバー側で再利用すれば、単一の真実の源を保て、ずれを避けられます。

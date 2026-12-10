@@ -18,7 +18,7 @@
 
 This item defines a protocol and selector semantics that move condition evaluation onto the device. It settles what moves to the device, what stays on the host, and how a selector resolves identically on both sides. Two platform-specific items build on it: [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), an iOS executor inside the XCTest runner, and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), an Android executor inside the resident instrumentation server. Neither platform implementation is in this item's scope.
 
-The need comes from a performance investigation recorded under [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), which proposes driver-internal tuning. The investigation measured a real `tap` step. Bajutsu targets 250–500 milliseconds for end-to-end step execution, evidence capture included. BE-0407's reductions still leave iOS at roughly 0.3–0.6 seconds per step and Android at roughly 0.6–1.2 seconds. Both miss the target. Every step still pays at least one host-device round trip for each condition it polls. Closing the gap needs the condition evaluated on the device, not polled from the host.
+The need comes from a performance investigation recorded under [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), which proposes driver-internal tuning. The investigation measured a real `tap` step. Bajutsu targets 250–500 milliseconds for end-to-end step execution, evidence capture included. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)'s reductions still leave iOS at roughly 0.3–0.6 seconds per step and Android at roughly 0.6–1.2 seconds. Both miss the target. Every step still pays at least one host-device round trip for each condition it polls. Closing the gap needs the condition evaluated on the device, not polled from the host.
 
 ## Motivation
 
@@ -43,7 +43,7 @@ The verifiable outcome this protocol design should produce: once a platform impl
 3. The iOS executor ([BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)).
 4. The Android executor ([BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)).
 
-**Work on this item must not begin until BE-0407 is complete.** This item's design picks up from BE-0407's shipped, measured baseline. A protocol designed against a moving baseline risks resting on numbers that change under it. For the same reason, BE-0409 must not begin until this item is complete. An executor built against a moving protocol design needs rework whenever the protocol changes.
+**Work on this item must not begin until [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) is complete.** This item's design picks up from [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)'s shipped, measured baseline. A protocol designed against a moving baseline risks resting on numbers that change under it. For the same reason, [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) must not begin until this item is complete. An executor built against a moving protocol design needs rework whenever the protocol changes.
 
 ### What moves, and what does not
 
@@ -97,14 +97,14 @@ This item defines the protocol and the selector-semantics contract alone. Two ru
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-**Sequence status: BE-0407 completed** ([#1944](https://github.com/bajutsu-e2e/bajutsu/pull/1944)), which unblocked this item (see *Implementation order* in *Detailed design*). Every box below is now checked.
+**Sequence status: [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) completed** ([#1944](https://github.com/bajutsu-e2e/bajutsu/pull/1944)), which unblocked this item (see *Implementation order* in *Detailed design*). Every box below is now checked.
 
 - [x] Write the wire format for stage 1 (`POST /wait`) and agree it across both platform items before
   either begins implementing. Shipped as one OpenAPI 3.1 document,
   [`protocol/device-executor.openapi.yaml`](protocol/device-executor.openapi.yaml) (companion
   narrative in [`protocol/README.md`](protocol/README.md)), rather than prose alone — pinned by a
-  `jsonschema` conformance test (`tests/test_be0408_protocol_fixtures.py`) so a future BE-0409 or
-  BE-0410 PR that drifts from the shared schema fails the fast gate.
+  `jsonschema` conformance test (`tests/test_be0408_protocol_fixtures.py`) so a future [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) or
+  [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) PR that drifts from the shared schema fails the fast gate.
 - [x] Port `find_all` / `resolve_unique` selector semantics to a shared design document precise
   enough for two independent (Swift and Kotlin) implementations to agree on edge cases (ambiguous
   matches, trait derivation, the Android derived-label fallback). Shipped as a new *Porting
@@ -115,21 +115,21 @@ This item defines the protocol and the selector-semantics contract alone. Two ru
 - [x] Extend the driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md))
   with a fixture set a device-side resolver can be run against once one exists. Shipped as a
   sibling fixture set, [`tests/fixtures/be0408/`](../../tests/fixtures/be0408/), rather than inside
-  BE-0114's `DriverConformanceContract`. That contract requires a live `Driver`, which no
+  [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)'s `DriverConformanceContract`. That contract requires a live `Driver`, which no
   device-side resolver has yet. Selector resolution is already backend-agnostic — every backend
   shares one `resolve_unique` — so running the same fixtures once per backend would add no
   information a per-backend harness could report differently. `tests/test_selector_fixtures.py`
   replays every case against the real implementation today, so the fixture set cannot itself drift
   from what it is meant to pin.
 - [x] Define the wire format for stages 2–4 (`settled`, screen-closed `assert`, `POST /scenario`).
-  Base it on this document's own stage 1 design and BE-0409/BE-0410's own written proposals, not on
-  a real implementation's feedback. BE-0409 cannot start until this item is complete, so no such
+  Base it on this document's own stage 1 design and [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)/[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)'s own written proposals, not on
+  a real implementation's feedback. [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) cannot start until this item is complete, so no such
   feedback yet exists. Shipped in the same OpenAPI document as stage 1 (`POST
   /assert`, `POST /scenario`; `settled` folds into `POST /wait` as a fourth mode) — see
   `protocol/README.md`'s *Revision history* for how a later implementation's findings feed back
   into a dated revision of this document, rather than being a precondition for writing it once.
 - [x] Once the `roadmap-id` workflow allocates the four ids on `main`, backfill a reciprocal
-  `Related` link with BE-0407, BE-0409, and BE-0410 (see the same box on BE-0407).
+  `Related` link with [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) (see the same box on [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)).
 
 Log:
 
@@ -139,9 +139,9 @@ Log:
   - a draft shared OpenAPI 3.1 protocol document (`protocol/device-executor.openapi.yaml` + `protocol/README.md`) covering stages 1–4;
   - the document's own conformance fixtures and test (`tests/fixtures/be0408/protocol/`, `tests/test_be0408_protocol_fixtures.py`).
 
-  The protocol document brings Android into the same JSON contract as iOS (org.json now, with an `openapi-generator`-Kotlin-models recommendation for BE-0410 to evaluate). It uses a `pollBudgetMs` polling design in place of single-call cancellation.
+  The protocol document brings Android into the same JSON contract as iOS (org.json now, with an `openapi-generator`-Kotlin-models recommendation for [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) to evaluate). It uses a `pollBudgetMs` polling design in place of single-call cancellation.
 
-  The PR also fixed the stale `bajutsu/common/drivers/base.py` / `drivers/adb.py` citations throughout (packaged per-class since BE-0411) and a self-contradictory checklist item. A three-round self-review pass against the CI review contract found and fixed 25 issues before the gate ran. Most concerned the draft OpenAPI schema's own structural rigor: untyped fields accepting `null`, unenforced "exactly one of" rules, and an unvalidated bundle payload.
+  The PR also fixed the stale `bajutsu/common/drivers/base.py` / `drivers/adb.py` citations throughout (packaged per-class since [BE-0411](../BE-0411-split-multi-class-modules/BE-0411-split-multi-class-modules.md)) and a self-contradictory checklist item. A three-round self-review pass against the CI review contract found and fixed 25 issues before the gate ran. Most concerned the draft OpenAPI schema's own structural rigor: untyped fields accepting `null`, unenforced "exactly one of" rules, and an unvalidated bundle payload.
 
 ## References
 

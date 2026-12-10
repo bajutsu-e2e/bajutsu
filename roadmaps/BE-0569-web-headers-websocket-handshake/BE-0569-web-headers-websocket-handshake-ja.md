@@ -85,7 +85,7 @@ Introduction の冒頭には、`roadmaps/AGENTS.md` が求める却下の行を�
 
 | 候補 | ページ、範囲内 | ページ、範囲外 | `wss`、範囲内 | Worker、範囲内 | Worker、範囲外 |
 |---|---|---|---|---|---|
-| BE-0565 の `Fetch` ドメイン | なし | なし | なし | なし | なし |
+| [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers-ja.md) の `Fetch` ドメイン | なし | なし | なし | なし | なし |
 | `Network.setExtraHTTPHeaders` | あり | 漏えい | あり | あり | 漏えい |
 | 同じ指定を `Network.webSocketCreated` で切り替える | なし | 漏えい | なし | あり | 漏えい |
 | `Network.setRequestInterception` | 削除済み | 削除済み | 削除済み | 削除済み | 削除済み |

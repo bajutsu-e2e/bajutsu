@@ -48,7 +48,7 @@ own roadmap item, and it hard-codes the assumption that there are exactly two lo
   render with an unset or inherited color rather than the intended themed one. Until every color
   is a defined token, a drop-in theme cannot be complete, and fallback cannot be relied on.
 - **Transitions are not part of the look at all.** View switches happen via an instant
-  `replaceChildren`. Views, modals, responsive pane reconstruction (BE-0072), and run-step progress
+  `replaceChildren`. Views, modals, responsive pane reconstruction ([BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md)), and run-step progress
   have no themable enter/leave animation. Motion is a large part of a
   UI's identity, and today it is fixed and invisible to any theme.
 - **A theme cannot be created without filesystem access.** Even once themes are
@@ -120,7 +120,7 @@ Replace the binary header toggle with a picker, as the registry comment anticipa
 - Persist the explicit choice to `localStorage['bajutsu-theme']` (unchanged key), seeded before
   first paint by the existing inline `<script>` to avoid a flash of the wrong theme; an OS
   scheme change still live-updates only while the user has made no manual choice.
-- Follow the BE-0058 `data-testid` convention (e.g. `nav.theme-picker`) with disambiguated
+- Follow the [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) `data-testid` convention (e.g. `nav.theme-picker`) with disambiguated
   selectors for the header control cluster.
 - **Placement:** the picker lives in the `<header>` (like today's toggle) or in a modal. It
   must **not** be a direct child of a `main#view-*` element, because the desktop tiler's
@@ -129,7 +129,7 @@ Replace the binary header toggle with a picker, as the registry comment anticipa
 ### 4. Swappable, theme-defined transitions
 
 Make screen transitions a themable part of the look, across four surfaces: **view switches,
-modal enter/leave, responsive pane reconstruction (BE-0072), and run-step progress**.
+modal enter/leave, responsive pane reconstruction ([BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md)), and run-step progress**.
 
 - **Separation of concerns:** JavaScript applies only *semantic state classes* (e.g.
   `.is-entering` / `.is-leaving` / `.view-switching`) at each transition point; the **theme's
@@ -148,7 +148,7 @@ modal enter/leave, responsive pane reconstruction (BE-0072), and run-step progre
 
 ### 5. Determinism and dogfood alignment
 
-- The serve UI is itself dogfooded (BE-0058, `demos/serve-ui/`). The reduced-motion collapse
+- The serve UI is itself dogfooded ([BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md), `demos/serve-ui/`). The reduced-motion collapse
   (unit 4) guarantees that added motion never introduces a race or a need for a fixed
   `sleep`: with motion off, transitions are instant and the existing condition-wait assertions
   hold unchanged.
@@ -177,7 +177,7 @@ be created and shared without touching the filesystem.
     trust boundary, and is the zero-friction path for iterating on a look.
   - *Upload to the serve instance*: the upload writes the theme into the `--themes` directory (unit 2)
     so it becomes a discoverable drop-in, shared across sessions on that instance. The upload reuses
-    the existing upload seam (BE-0073). It is the **one** place that must invalidate the theme
+    the existing upload seam ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)). It is the **one** place that must invalidate the theme
     `lru_cache`, through a bounded, explicit re-scan on that write, distinct from the general live
     reload that unit 2 excludes.
 - **Export / import round-trip:** because a theme is declarative CSS plus a manifest, "download this
@@ -257,7 +257,7 @@ be created and shared without touching the filesystem.
   scheme only while no explicit pick stands, resolving the OS scheme against the registry's kinds
   (not just the built-in pair). The pre-paint seed was already default-then-OS aware (unit 2) and is
   unchanged. A native control stays keyboard/screen-reader accessible and never overlaps the tiler
-  (BE-0072). Added a `tests/serve/test_http_themes.py` case asserting the picker renders one option
+  ([BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md)). Added a `tests/serve/test_http_themes.py` case asserting the picker renders one option
   per theme and the old toggle is gone, updated `docs/web-ui.md` (+ ja mirror), and rewrote the
   `demos/serve-ui/scenarios/theme.yaml` dogfood in lockstep. The dogfood asserts the picker's initial
   state — that it renders and reflects the OS scheme — but does not drive a selection change: the DSL
@@ -304,7 +304,7 @@ be created and shared without touching the filesystem.
   (round-trips with the drop-in format), and import round out the client side. Tests:
   `tests/serve/test_theme_contract_parse.py` (parser) and `tests/serve/test_theme_editor.py` (the
   contract endpoint reads the real bundled CSS and fills defaults). Still to land in part 2: surfacing
-  the local draft in the picker, server upload into `--themes` (BE-0073 seam) with a bounded
+  the local draft in the picker, server upload into `--themes` ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) seam) with a bounded
   `lru_cache` invalidation, and the dogfood scenario. ([#883](https://github.com/bajutsu-e2e/bajutsu/pull/883))
 - Unit 6 (part 2 of 2) — local-draft picker surfacing + server upload, completing the unit. The
   client (`serve.core.js`) now surfaces the saved local draft as a `custom` entry in the header
@@ -313,7 +313,7 @@ be created and shared without touching the filesystem.
   omitted tokens falling back to `:root`), and adds/refreshes its `<option>`; "Save to Local Draft"
   then switches to it, and the editor gained a name field so a draft/export/upload is named.
   Server upload lands as a dedicated `POST /api/theme` (`{name, kind, tokens}`) rather than the
-  BE-0073 zip seam — a theme is a single small declarative file, so the write mirrors the
+  [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) zip seam — a theme is a single small declarative file, so the write mirrors the
   apikey/config write pattern: `theme_editor.upload_theme` requires `--themes`, slugs the name into
   the `[data-theme]` id (so the selector always matches the filename stem), guards every token
   name/value against breaking out of the rule, refuses a built-in-id collision, composes the

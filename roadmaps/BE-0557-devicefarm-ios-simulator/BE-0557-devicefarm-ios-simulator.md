@@ -280,7 +280,7 @@ AWS account.
 ### Carry the Simulator runner in an Appium package
 
 The package would hold the runner's products under the bundle, as the iOS route did before
-BE-0465. Its test type would be `APPIUM_PYTHON`. The approach drops the copy step. It splits the
+[BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md). Its test type would be `APPIUM_PYTHON`. The approach drops the copy step. It splits the
 iOS package code into two layouts, though. The proof of concept showed an `XCTEST_UI` run on a
 Simulator honoring a custom spec, so the route keeps `XCTEST_UI`.
 

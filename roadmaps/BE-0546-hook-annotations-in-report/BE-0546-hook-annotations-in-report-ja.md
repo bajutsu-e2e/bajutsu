@@ -104,8 +104,8 @@ targets:
 | 0 で終了 | なし | 終了コード 0 |
 | 非 0 で終了 | なし | 終了コード |
 | `timeout` の超過 | なし | 時間切れ |
-| コマンドを起動する前の失敗（worker の方針による拒否、未知の `use` など） | BE-0491 のとおり失敗 | 失敗の理由 |
-| `$BAJUTSU_OUTPUT` の書式の誤り | BE-0491 のとおり失敗 | 失敗の理由 |
+| コマンドを起動する前の失敗（worker の方針による拒否、未知の `use` など） | [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) のとおり失敗 | 失敗の理由 |
+| `$BAJUTSU_OUTPUT` の書式の誤り | [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) のとおり失敗 | 失敗の理由 |
 
 下の2行を失敗のままにするのは、config や worker の設定の誤りであり、レビューの所見ではないからです。`annotate` のないエントリの扱いは変わりません。
 
@@ -115,7 +115,7 @@ targets:
 
 run の `manifest.json` は、フックのエントリの記録をすでに持っています。`annotate` を付けたエントリの記録には、項目名と終了の状況（終了コードまたは時間切れ）を足します。添えたファイルは、保存先か集めなかった理由を記録します。
 
-ログの取得は BE-0491 の仕組みをそのまま使います。ログは `hooks/` の下に保存され、書き込みの際に秘密値がマスクされます（[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）。新しく増えるのは、添えたファイルを置く `annotations/` だけです。環境変数やファイル形式は追加しません。
+ログの取得は [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) の仕組みをそのまま使います。ログは `hooks/` の下に保存され、書き込みの際に秘密値がマスクされます（[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）。新しく増えるのは、添えたファイルを置く `annotations/` だけです。環境変数やファイル形式は追加しません。
 
 オフラインの `bajutsu report <run>` は manifest だけから、同じ欄を描き直せます。
 

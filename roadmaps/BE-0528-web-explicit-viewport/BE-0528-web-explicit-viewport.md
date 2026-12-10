@@ -22,7 +22,7 @@ A web [target](../../docs/reference/glossary.md) sets its browser window size by
 
 ## Motivation
 
-[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md) lets `runsOn.browser.emulate` name a Playwright device preset. A preset sets five properties together. Two describe the screen: the viewport and the scale. Three describe the device: `is_mobile`, `has_touch`, and the UA. The BE-0228 design also described an explicit mode with a custom viewport. The shipped item covers presets alone. A team cannot ask for "desktop, 768 pixels wide". BE-0228 also rejected a `setViewport` step by name. Its reason was that an imperative resize invites non-deterministic mid-scenario changes. This item reverses that decision and answers the reason in the design. A condition wait follows the resize. Each scenario starts in a fresh browser at the target's size.
+[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md) lets `runsOn.browser.emulate` name a Playwright device preset. A preset sets five properties together. Two describe the screen: the viewport and the scale. Three describe the device: `is_mobile`, `has_touch`, and the UA. The [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md) design also described an explicit mode with a custom viewport. The shipped item covers presets alone. A team cannot ask for "desktop, 768 pixels wide". [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md) also rejected a `setViewport` step by name. Its reason was that an imperative resize invites non-deterministic mid-scenario changes. This item reverses that decision and answers the reason in the design. A condition wait follows the resize. Each scenario starts in a fresh browser at the target's size.
 
 Four needs follow from that gap.
 
@@ -99,7 +99,7 @@ The item stays within the prime directives. A viewport is constant data, and the
 | Use the nearest preset | The preset changes the UA and the touch input with the size. That mixing is what this item removes. |
 | Let a preset keep its UA and take a `viewport` override | A mobile UA lands at a size the preset does not describe. A refused combination has one meaning and needs one test. |
 | Define custom presets in config, such as `devices: { tablet-width: { viewport, userAgent } }` | The mechanism is flexible but heavy for the common need, a width alone. A later item can add it without breaking these keys. |
-| Target config alone, with no step | BE-0228 rejected a step so that the environment stays stable during a run. A target-level size cannot test resize behavior. The step keeps that stability where it counts: it waits for the new size, and each scenario starts from the target's size. |
+| Target config alone, with no step | [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md) rejected a step so that the environment stays stable during a run. A target-level size cannot test resize behavior. The step keeps that stability where it counts: it waits for the new size, and each scenario starts from the target's size. |
 | A step that switches presets mid-run | A preset changes the UA and touch input, which need a new context. A new context drops the page's state, so the step would amount to a relaunch. |
 
 ## Progress

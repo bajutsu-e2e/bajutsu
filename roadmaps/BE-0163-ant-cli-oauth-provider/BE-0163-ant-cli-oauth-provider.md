@@ -20,7 +20,7 @@ Bajutsu has five Tier-1 AI entry points: `record`, `crawl`, `triage --ai`, `--di
 `enrich`. Today they reach Claude through one of two structurally different paths.
 
 Four of them, plus `record`'s default agent, go through the SDK-based `bajutsu.ai` registry
-(BE-0104). The registry has two providers, `anthropic` (BE-0047) and `bedrock` (BE-0053). Both
+([BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)). The registry has two providers, `anthropic` ([BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)) and `bedrock` ([BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)). Both
 authenticate with `ANTHROPIC_API_KEY` or AWS credentials.
 
 `record` and `crawl` can instead pick `--agent claude-code`. That agent is `bajutsu/claude_code_agent.py`
@@ -65,10 +65,10 @@ subscription/SSO-billing goal, in place of a bespoke `record`-only agent.
   wrapper is confirmed to expose `--system`, `--tool` / `--tool-choice`, image content blocks in
   `--message`, and the same model catalog as the SDK. Folding it in needs no parallel translation
   layer, no vision degradation, and no duplicated system-prompt or tool-schema code.
-- The change has the same shape as BE-0053's change for Bedrock. It applies to a new
+- The change has the same shape as [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)'s change for Bedrock. It applies to a new
   *authentication* axis rather than a new *hosting* axis.
 - Removing `claude_code_agent.py` once `ant` ships cuts one whole module, one `--agent` kind, and
-  one denylist (`_DISALLOWED_TOOLS`) that must stay in sync with BE-0125. It also cuts the
+  one denylist (`_DISALLOWED_TOOLS`) that must stay in sync with [BE-0125](../BE-0125-authoring-agent-tool-restriction/BE-0125-authoring-agent-tool-restriction.md). It also cuts the
   CLI-specific branch in `ai_availability.py` that exists for that agent alone.
 - The property that made `--agent claude-code` attractive (no API key, subscription/seat billing)
   survives. It becomes a property of *every* AI path instead of one.

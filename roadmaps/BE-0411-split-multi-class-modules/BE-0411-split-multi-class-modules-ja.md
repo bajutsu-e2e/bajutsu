@@ -105,7 +105,7 @@ AI エージェントが 459 クラスを 1 つずつ読んで書き換えると
 
 **カバレッジの下限。** `coverage-floors.json` は、ファイルパスをキーに、1 ファイルあたりのカバレッジ下限を記録しています（[BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet-ja.md)）。分割で生まれた新しいパスには、分割した時点ではまだ下限の記録がありません。`scripts/coverage_floors.py` は、この状態をエラーではなく情報として扱います。そのため、分割が進行中の間は害がありません。`make coverage-floors` を最後のバッチが終わったあとに一度実行すれば、新しいパスを含むスナップショット全体を再生成できます。
 
-**docstring の lint。** `Makefile` の `DOCSTRING_PATHS` 変数は、`lint-docstrings` が対象とするモジュールを列挙しています。BE-0065 の Google スタイル docstring 移行のもとでの対象です。今日の 86 ファイルのうち 26 ファイルは、`.py` 付きの正確なパスでこの変数に列挙されています。`bajutsu/common/drivers/base.py` や `bajutsu/analysis/audit.py` が、その例です。
+**docstring の lint。** `Makefile` の `DOCSTRING_PATHS` 変数は、`lint-docstrings` が対象とするモジュールを列挙しています。[BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md) の Google スタイル docstring 移行のもとでの対象です。今日の 86 ファイルのうち 26 ファイルは、`.py` 付きの正確なパスでこの変数に列挙されています。`bajutsu/common/drivers/base.py` や `bajutsu/analysis/audit.py` が、その例です。
 残り 15 ファイルは、ディレクトリ単位のエントリで、すでにカバーされています。
 
 正確なパスで列挙されているファイルを分割して、エントリを更新しなければ、`lint-docstrings` はそのファイルの検査をやめます。しかも、失敗としては現れません。`ruff` は、存在しないパスを渡されても終了コード 0 を返すためです。取り残されたエントリは、その範囲の docstring 検査を黙って落とします。そこで実装では、`lint-docstrings` のレシピにパス存在チェックを足し、黙って落ちる形を失敗に変えます。

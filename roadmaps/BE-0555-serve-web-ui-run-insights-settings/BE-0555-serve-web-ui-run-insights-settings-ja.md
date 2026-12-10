@@ -110,7 +110,7 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 
 - [x] Run 画面：シナリオのドロップ欄とバインドした config のシナリオの選択、省略できるバイナリのドロップ欄（web ターゲットでは隠す）、ターゲットとデバイス、Workers、fan-out。
 - [x] Record、Crawl、Run を、モードの切り替えを持つ1つのフォームにし、**Open in Evidence** のリンクを置く。
-- [x] ドロップしたファイルを BE-0431 のオーバーライドで送り、各 run の `manifest.json` が各入力の sha256 を記録し続ける。
+- [x] ドロップしたファイルを [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) のオーバーライドで送り、各 run の `manifest.json` が各入力の sha256 を記録し続ける。
 - [x] editor が、org がすでに保存しているバイナリを指定できるようにし、バイナリのアップロードは admin のままにする。
 - [x] 5つの節を持つ Insights 画面。単独ページとコードを共有する。
 - [x] 6つの項目を持つ Settings 画面。
@@ -121,12 +121,12 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 
 ログ：
 
-- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — すべての単位を1つの変更で実装しました。ヘッダは5つのタブと Settings ボタンになりました。Run は、Run、Record、Crawl をモードの切り替えにまとめ、ドロップしたシナリオと、BE-0431 のオーバーライドで送る省略可能なバイナリを受け取ります。Insights は5つの分析画面を統合し、Settings は6つの項目（と Design の参照）を持ちます。editor が保存済みのバイナリを指定できるよう、`GET /api/artifacts/binaries` を editor の層に加えました。設計の文章と異なる点は次の3つです。
+- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — すべての単位を1つの変更で実装しました。ヘッダは5つのタブと Settings ボタンになりました。Run は、Run、Record、Crawl をモードの切り替えにまとめ、ドロップしたシナリオと、[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) のオーバーライドで送る省略可能なバイナリを受け取ります。Insights は5つの分析画面を統合し、Settings は6つの項目（と Design の参照）を持ちます。editor が保存済みのバイナリを指定できるよう、`GET /api/artifacts/binaries` を editor の層に加えました。設計の文章と異なる点は次の3つです。
 
 | 設計の文章 | 実装したもの |
 |---|---|
 | 5つの分析タブを1画面の節にし、行から Evidence を開く。 | Stats、Flaky、Comparison の行は、すでに Evidence を開いており、そのままです。Coverage と Usage は多数の run を集計するので、行ごとの run の集合がありません。 |
-| 証跡ライブラリからの Author の入口を加える。 | BE-0554 で **Open in Author** として出荷済みです。この変更では動作を保つだけです。 |
+| 証跡ライブラリからの Author の入口を加える。 | [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library-ja.md) で **Open in Author** として出荷済みです。この変更では動作を保つだけです。 |
 | Author と Trash を共有の部品へ移す。 | Trash のボタンは共有のボタン部品にしました。Author は、部品のカタログがまだ覆っていないため、既存のマークアップのままです。 |
 
 ## 参考

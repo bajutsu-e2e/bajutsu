@@ -24,7 +24,7 @@ A `run-set` registers one job per scenario of a target, as a **group** with its 
 
 A GitHub Actions job can already dispatch a group. The job authenticates to `serve` with its OpenID Connect (OIDC) token ([BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md)) and calls `POST /api/run-set`. The result then reaches the pull request through one path alone: the job polls `GET /api/run-set/<groupId>` until the group concludes, then exits with a matching status. The runner sits idle for the whole group. A group of forty scenarios on a device cloud can hold a runner for an hour, and that runner time is billed while it does nothing.
 
-The group already carries what a check needs. `GET /api/run-set/<groupId>` returns a `conclusion` of `pending`, `success`, `failure`, or `cancelled`. BE-0484 chose those names after a GitHub check run's conclusion values, and left publishing out of its scope. What is missing is a component that watches the group and writes to GitHub. `serve` holds the group, so `serve` is the one place that can write the check without a waiting runner.
+The group already carries what a check needs. `GET /api/run-set/<groupId>` returns a `conclusion` of `pending`, `success`, `failure`, or `cancelled`. [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md) chose those names after a GitHub check run's conclusion values, and left publishing out of its scope. What is missing is a component that watches the group and writes to GitHub. `serve` holds the group, so `serve` is the one place that can write the check without a waiting runner.
 
 The existing notification feature does not reach this case. The `notify:` list of [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications.md) fires inside one `bajutsu run` process, once per run, and posts to a URL. A group spans many runs on many workers, and its lifecycle exists on `serve` alone. A GitHub check run is also not a single POST to a URL. The caller creates a check run, receives its id, and updates that id later. The caller also needs a GitHub App installation token, since GitHub lets only a GitHub App create a check run.
 
@@ -143,7 +143,7 @@ GitHub caps `summary` at 65,535 characters. The adapter stops adding rows before
 
 - **Have the Actions job poll and set its own status.** This needs no server change, and the job's own result already appears as a check. But the runner waits for the whole group, which is the cost this item removes.
 - **Take a webhook URL in the request.** A URL in the request would make the abstraction a plain POST. A GitHub check run does not fit that shape: it needs an App token, and each update addresses an id the creation returned. A request-supplied URL is also an SSRF path into the network `serve` runs in.
-- **Extend the `notify:` list of BE-0099.** That list belongs to a target config and fires inside one `bajutsu run`. A group's lifecycle exists on `serve` alone, so the trigger cannot live in the run process. The new sinks reuse the word `format` for the same idea, an adapter per destination.
+- **Extend the `notify:` list of [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications.md).** That list belongs to a target config and fires inside one `bajutsu run`. A group's lifecycle exists on `serve` alone, so the trigger cannot live in the run process. The new sinks reuse the word `format` for the same idea, an adapter per destination.
 - **Name the events `hooks`.** The scenario and target vocabulary already uses `hooks` for steps that run before and after a scenario. An event delivered to a sink is a notification, not a step, so this item keeps the notification vocabulary.
 - **Publish one check run per scenario.** Forty scenarios would add forty entries to the pull request's checks list. A single check with a table keeps the list readable, and its conclusion can serve as one required check.
 - **Answer GitHub's re-run button.** A re-run request reaches the App as a `check_run` webhook with the `rerequested` action. `serve` would then need an inbound webhook endpoint and a way to register the group again. A re-run of the workflow already registers a fresh group, because the group key carries `GITHUB_RUN_ATTEMPT`, and that group takes over the earlier check run. This item leaves the button out.
@@ -170,7 +170,7 @@ Log:
   `POST /api/run-set` takes `notify`. A group records `queued`, `started`, and `completed` in
   `group_events`, each in the transaction that causes it. A loop on `serve` delivers the events
   through the `github-check` adapter, which writes one check run per group. The `skipped` row
-  ships at once, because the fail-fast item had already landed as BE-0499. Review added two
+  ships at once, because the fail-fast item had already landed as [BE-0499](../BE-0499-run-set-fail-fast/BE-0499-run-set-fail-fast.md). Review added two
   guards: a delivery skips a run that a later group has taken over, and the lookup filters by
   `app_id`.
 

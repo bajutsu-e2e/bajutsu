@@ -43,7 +43,7 @@ Git の項目は、Git の plumbing コマンドで取得します。`git rev-pa
 
 **アクセス制御。** この情報の取得を、すべての訪問者に開くか、ロールで制限するかは、実装時に決めます。注意が要るのはブランチ名です。本リポジトリ自身の慣習（`CLAUDE.md`「One topic per branch」）では、ブランチを `claude/<topic>` や `<user>/<topic>` と命名します。こうした名前は、作業中の BE スラグをそのまま含むことが多いため、ホスティング環境や共有環境でブランチ名をそのまま見せると、何を作業中かが漏れます。
 
-[BE-0187](../BE-0187-serve-config-view/BE-0187-serve-config-view-ja.md) が前例を作りました。BE-0187 は、開示範囲の広い `/api/config/content` の読み取りを `admin` ロールに制限しています。バージョン文字列だけは機微ではありません。妥当な既定は、バージョンを開いたままにし、コミット、ブランチ、dirty 判定（少なくともブランチ名）を `admin` に制限することです。
+[BE-0187](../BE-0187-serve-config-view/BE-0187-serve-config-view-ja.md) が前例を作りました。[BE-0187](../BE-0187-serve-config-view/BE-0187-serve-config-view-ja.md) は、開示範囲の広い `/api/config/content` の読み取りを `admin` ロールに制限しています。バージョン文字列だけは機微ではありません。妥当な既定は、バージョンを開いたままにし、コミット、ブランチ、dirty 判定（少なくともブランチ名）を `admin` に制限することです。
 
 **フロントエンド。** ヘッダーのテンプレート内で、`bajutsu` というタイトルの横に小さなバッジを配置します（例：`v0.0.0 · a1b2c3d (branch-name)`）。dirty のときは専用のマーカーを添えます。描画は、[BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md) で分割された `serve.*.js` モジュールのうち、該当するものが担います。
 

@@ -56,11 +56,11 @@ Beyond the immediate "it looks broken" symptom, this is an **affinity gap**. Rec
 already solve exactly this problem with `initTiling`, and Author reimplements a lesser layout
 instead of joining them. Registering Author in `SPECS` reuses the drag-split, resize, persistence,
 and reduced-motion handling that the tiler already provides. The responsive small-screen path from
-BE-0072 and the themable transitions from BE-0191 come along for free. The codebase no longer grows
+[BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md) and the themable transitions from [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md) come along for free. The codebase no longer grows
 a second, weaker layout code path.
 
 No prime directive is in play, because the change touches presentation alone. The tiler already honors a
-reduced-motion guard that matters for determinism (BE-0191 and BE-0072), and Author inherits it. On-device
+reduced-motion guard that matters for determinism ([BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md) and [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md)), and Author inherits it. On-device
 authoring therefore stays as deterministic as the other views.
 
 ## Detailed design
@@ -79,7 +79,7 @@ authoring therefore stays as deterministic as the other views.
 3. **Reconcile the markup and CSS.** Adjust the Author section's structure and the `#view-author`
    grid rule so that the tiler owns the layout. This is how Record and Replay work, through the
    block-level `<main>` and `.tile-root`. The change removes the now-redundant fixed-column grid and
-   keeps the non-tiled narrow-tier stack (BE-0072) working.
+   keeps the non-tiled narrow-tier stack ([BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md)) working.
 4. **Persist and validate like the other views.** Author's tree persists under the same
    `bajutsu-tiles` key, with the same validity check: leaves are unique, known, and all required
    leaves are present. A stale saved layout then degrades gracefully to the default.
@@ -99,7 +99,7 @@ authoring therefore stays as deterministic as the other views.
   next window size or task focus is wrong again. Reusing the tiler is the durable fix.
 - **A dedicated Author-only resizable layout.** This adds a second layout engine to maintain
   alongside `initTiling`, for no benefit that the shared tiler does not already provide.
-- **Defer until an ES-module frontend (BE-0247) lands.** BE-0247 restructures how the JavaScript is
+- **Defer until an ES-module frontend ([BE-0247](../BE-0247-serve-frontend-es-modules/BE-0247-serve-frontend-es-modules.md)) lands.** [BE-0247](../BE-0247-serve-frontend-es-modules/BE-0247-serve-frontend-es-modules.md) restructures how the JavaScript is
   delivered, not the tiler's behavior. Author can join `SPECS` now and ride whatever module story
   arrives later.
 

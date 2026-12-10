@@ -105,14 +105,14 @@ Whether it also raises iOS's paste-consent prompt depends on the Simulator build
 
 The step does not answer the prompt itself, because consent is the scenario author's decision. A
 scenario declares `interrupts: [{ systemAlert: paste, choice: grant }]`. The run's system-alert
-guard then answers the prompt natively whenever it appears (BE-0369). The runner needs no new
+guard then answers the prompt natively whenever it appears ([BE-0369](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md)). The runner needs no new
 endpoint. The driver composes the existing tap, long-press, and element-query calls.
 
 ### The localized Paste label
 
 The menu item has no identifier, only its label. UIKit renders that label in the app's localization,
 not the device's language: on a Japanese Simulator, an app that ships no Japanese strings still shows
-"Paste". The BE-0320 / BE-0369 lookup keys SpringBoard labels by the scenario's locale and therefore
+"Paste". The [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) / [BE-0369](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md) lookup keys SpringBoard labels by the scenario's locale and therefore
 does not apply here. The driver instead accepts the label of every language UIKit ships and requires
 exactly one on screen.
 
@@ -148,7 +148,7 @@ comes first in the file.
   rejected because it silently pastes nothing from a `setClipboard` seed, as *Motivation* describes.
   An earlier experiment that routed `type` through Cmd+V also hit iOS's paste-consent prompt, which
   blocked the runner.
-- **A locale-keyed label lookup, as BE-0369 does for SpringBoard prompts.** That lookup keys on the
+- **A locale-keyed label lookup, as [BE-0369](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md) does for SpringBoard prompts.** That lookup keys on the
   scenario's locale. The edit menu follows the app's localization instead, so the lookup would
   resolve "ペースト" for a Japanese scenario while the menu shows "Paste". Accepting every UIKit label
   matches whichever localization the app resolves to.

@@ -243,7 +243,7 @@ Python の標準ライブラリには、WebSocket のクライアントがあり
 
 ログ：
 
-- [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780)、2026-12-06：`websocket` ステップを追加しました。モデルと読み込み時の検査は、`send: file` に BE-0535 のフィクスチャ解決（包含チェック、フックのステップ、フィンガープリントのダイジェスト）を再利用し、`until` は置換を通しても書いたままにします。ハンドラは `websockets` の同期クライアントを、run ループの時計とキャンセル源の上で使います。ハンドシェイクの拒否、相手の close、1,001 個目の不一致フレーム、サイズ超過のフレーム、期限切れのどれでも失敗します。`websocket-<n>.json` は、新しい `EvidenceSink.write_step_document` で書きます。この関数は切る前にマスクします。`saveMessages` と `saveMatched` は、`http` の `saveBody` と同じようにシークレット扱いにします。新しい `websocket` extra が `websockets` の指定を 1 か所に持ち、`android` と 2 つのワーカークロージャがそれを参照します。`bajutsu run` は、フックを動かす前にパッケージの有無を確かめます。どの codegen ターゲットもラベル付きの `// TODO` を出力し、文書は両言語で更新しました。
+- [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780)、2026-12-06：`websocket` ステップを追加しました。モデルと読み込み時の検査は、`send: file` に [BE-0535](../BE-0535-file-upload-http-web/BE-0535-file-upload-http-web-ja.md) のフィクスチャ解決（包含チェック、フックのステップ、フィンガープリントのダイジェスト）を再利用し、`until` は置換を通しても書いたままにします。ハンドラは `websockets` の同期クライアントを、run ループの時計とキャンセル源の上で使います。ハンドシェイクの拒否、相手の close、1,001 個目の不一致フレーム、サイズ超過のフレーム、期限切れのどれでも失敗します。`websocket-<n>.json` は、新しい `EvidenceSink.write_step_document` で書きます。この関数は切る前にマスクします。`saveMessages` と `saveMatched` は、`http` の `saveBody` と同じようにシークレット扱いにします。新しい `websocket` extra が `websockets` の指定を 1 か所に持ち、`android` と 2 つのワーカークロージャがそれを参照します。`bajutsu run` は、フックを動かす前にパッケージの有無を確かめます。どの codegen ターゲットもラベル付きの `// TODO` を出力し、文書は両言語で更新しました。
 
 ## 参考
 

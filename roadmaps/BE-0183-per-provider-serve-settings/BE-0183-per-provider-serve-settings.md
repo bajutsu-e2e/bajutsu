@@ -17,7 +17,7 @@
 ## Introduction
 
 The serve Web UI's Settings panel lets an operator pick one of the registered AI providers
-(`api-key` / `bedrock` / `ant` / `claude-code`, BE-0104). Beside the provider, the panel sets a
+(`api-key` / `bedrock` / `ant` / `claude-code`, [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)). Beside the provider, the panel sets a
 `model` and a reasoning `effort`.
 
 Today every provider shares one pair of those two fields. Both fields belong to the chosen
@@ -57,7 +57,7 @@ exception. The same move fixes the shared-state loss.
    `dict[str, ProviderSettings]`. `ProviderSettings` holds `model`, `effort`, and, for `bedrock`
    alone, `region`. The structure lives for the life of the serve process. That matches how
    `provider`/`model`/`effort` already live in `os.environ` today: session-only, never written to
-   disk. BE-0175 already documents that constraint for the provider choice itself. Persisting the
+   disk. [BE-0175](../BE-0175-serve-web-ui-ant-sso-login/BE-0175-serve-web-ui-ant-sso-login.md) already documents that constraint for the provider choice itself. Persisting the
    structure across a serve restart is out of scope. A separate item covers it, so this item stays
    on the data shape and the UI wiring.
 2. **Read API.** `GET /api/provider` (`provider_info`) returns the full per-provider map, not
@@ -83,10 +83,10 @@ exception. The same move fixes the shared-state loss.
   and forth would re-enter both fields every time. That friction is what this item exists to
   remove.
 - **Move `model`/`effort` into the YAML `ai:` config schema (`defaults.ai` /
-  `targets.<name>.ai`, BE-0047) as a per-provider map, instead of a serve-runtime structure.** A
+  `targets.<name>.ai`, [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)) as a per-provider map, instead of a serve-runtime structure.** A
   static config file already commits one target to one provider, so there is no ambiguity to fix
   there. The confusion is specific to the Settings panel's interactive provider toggle. Scoping
-  the fix to serve avoids widening the config schema (and its BE-0112 deterministic-core
+  the fix to serve avoids widening the config schema (and its [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) deterministic-core
   boundary) to solve a UI-only problem. A config-file-level multi-provider profile remains a
   possible future extension if a use case appears.
 

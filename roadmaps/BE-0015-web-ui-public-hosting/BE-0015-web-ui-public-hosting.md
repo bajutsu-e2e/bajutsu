@@ -247,7 +247,7 @@ holds an opaque session id, checked against the server-side store. A **GitHub-us
 allowlist** (`BAJUTSU_OAUTH_ALLOWED_USERS`) gates the sign-in, and the login is bound to the
 session as the user's identity.
 
-OAuth coexists with the shared token (BE-0051). The token stays the operator credential, with full
+OAuth coexists with the shared token ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)). The token stays the operator credential, with full
 access, for example for CI. OAuth is the per-user browser login. (**Superseded by
 [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md):** sign-in now follows
 GitHub organization membership rather than this username allowlist. Once OAuth is configured, the
@@ -358,5 +358,5 @@ scale, and live-environment security hardening.
 `bajutsu/serve/`, [ci](../../docs/contributing/gate-and-ci.md), [architecture](../../docs/internals/architecture.md),
 [reporting](../../docs/reference/outputs.md), [cli](../../docs/reference/cli.md#serve), the self-hosting counterpart
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), and
-[BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md). BE-0055 designs
+[BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md). [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) designs
 the operational logging that realizes the "structured JSON logs" observability row above.

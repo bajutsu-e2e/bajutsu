@@ -28,7 +28,7 @@ the same time. The author then lands both in a **single BE-creation PR** that ca
 item, the code, and the tests together.
 
 The skill does not replace `ideation` / `implement-be`, and it does not change the merge-time
-allocation of BE-0089. The item keeps the `BE-XXXX` placeholder throughout the life of the PR, and CI
+allocation of [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md). The item keeps the `BE-XXXX` placeholder throughout the life of the PR, and CI
 allocates the real id the moment the PR merges, exactly as for any proposal. The serial path remains
 the default for anything whose design deserves review before anyone writes the code.
 
@@ -38,7 +38,7 @@ the default for anything whose design deserves review before anyone writes the c
 
 The `ideation` → merge → allocate → `implement-be` chain is the right default. It forces a design to
 clear review before anyone writes code against it. It also keeps the `BE-NNNN` sequence contiguous.
-A number is spent only on an item that actually ships (BE-0089). But the chain serializes two
+A number is spent only on an item that actually ships ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)). But the chain serializes two
 activities. For a small and low-risk feature, the same author often already holds both fully formed
 in their head. For such an item the author must:
 
@@ -54,7 +54,7 @@ serialization. It falls out of the id-allocation timing, not out of any correctn
 ### Merge-time allocation shapes the single PR; it does not block it
 
 The obvious fix is to write the code alongside the proposal and land both together. That looks as
-though it collides with BE-0089, because until the PR merges the item has no real id. It does not
+though it collides with [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md), because until the PR merges the item has no real id. It does not
 collide, once two facts are separated.
 
 First, the two finishing touches of an `implement-be` PR do **not** both need the number.
@@ -124,7 +124,7 @@ The prime directives drive those guardrails.
 ```
 
 The `BE-XXXX` placeholder is live for the whole review of the PR. The merge is the single point at
-which the number is fixed. This keeps the design compatible with BE-0089.
+which the number is fixed. This keeps the design compatible with [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md).
 Nothing changes about *when* the number is allocated. The skill only arranges the PR so that the merge-time rewrite
 lands a finished item.
 
@@ -132,7 +132,7 @@ lands a finished item.
 
 1. **Author the SKILL.md.** Create `.claude/skills/propose-and-build/SKILL.md` with frontmatter and a
    body structured as the phases below.
-   - The frontmatter has `name: propose-and-build`, a default `model:` per BE-0103, and a
+   - The frontmatter has `name: propose-and-build`, a default `model:` per [BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md), and a
      `description` whose trigger phrases cover "propose and build at once" and "write the BE and the
      code together".
    - The body links to `ideation` and `implement-be` rather than duplicating their content.
@@ -157,7 +157,7 @@ lands a finished item.
      created only after the numbered item exists on `main`.
    - This is a BE-creation PR, and its id is allocated only when a human merges it. The skill
      therefore does not auto-create the PR. It pushes the branch and lets the human open it
-     (BE-0230), as a Draft since the PR carries product code.
+     ([BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)), as a Draft since the PR carries product code.
 4. **The one invariant — confine the placeholder id.** The skill states plainly that `BE-XXXX` must
    appear **nowhere but the item's own directory** (`roadmaps/BE-XXXX-<slug>/`), because the allocator
    rewrites only that directory. Code refers to the feature by name. The id stays in the roadmap item,
@@ -223,7 +223,7 @@ The other is the id-confinement invariant that the SKILL.md encodes.
   simple, so the skill states it as a hard rule, not a convention.
 - **Allocate the id early (at PR-open or approval) so the PR could carry a real number throughout.**
   The PR could then take a `[BE-NNNN]` prefix from the start. But this re-opens the decision that
-  BE-0089 closed: a number spent before the item is accepted, and non-contiguous ids when a PR is
+  [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) closed: a number spent before the item is accepted, and non-contiguous ids when a PR is
   rejected. A per-skill exception to a repo-wide invariant is worse than the plain title it would
   buy. Rejected.
 - **Enforce the id-confinement invariant in CI.** The check would verify that no `BE-XXXX` appears

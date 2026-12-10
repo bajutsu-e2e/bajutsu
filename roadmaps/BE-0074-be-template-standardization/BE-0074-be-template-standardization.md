@@ -42,9 +42,9 @@ The drift is confined to a handful of spots that no generator or test currently 
 
 - **A Japanese heading is translated two ways.** `## 検討した代替案` appears in 66 files. `## 代替案の検討` (the same words reordered) appears in two: `BE-0064-ja` and `BE-0066-ja`.
 - **One Japanese file never got its headings translated.** `BE-0044-ja` still carries the English `## Introduction` / `## Motivation` / … instead of the Japanese wording its siblings use.
-- **One item dropped a mandatory section.** `BE-0017` (both languages) has no `## Motivation` / `## 動機`.
-- **One item dropped a metadata field.** `BE-0064` (both languages) has no `Author` / author line.
-- **One metadata label is singular in 68 files and plural in one.** Every file writes `* Implementing PR:` except `BE-0051`, which writes `* Implementing PRs:` for its two-PR list.
+- **One item dropped a mandatory section.** [`BE-0017`](../BE-0017-mcp-server/BE-0017-mcp-server.md) (both languages) has no `## Motivation` / `## 動機`.
+- **One item dropped a metadata field.** [`BE-0064`](../BE-0064-parallel-crawl/BE-0064-parallel-crawl.md) (both languages) has no `Author` / author line.
+- **One metadata label is singular in 68 files and plural in one.** Every file writes `* Implementing PR:` except [`BE-0051`](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md), which writes `* Implementing PRs:` for its two-PR list.
 - **The author label is the one Japanese field still in English.** The Japanese side translates every other metadata label (`提案`, `状態`, `トラック`, `トピック`, `実装 PR`, `由来`). The author line stays `* Author:`. It is consistent today but undocumented, so it reads as an oversight and not as a decision.
 
 None of these is large on its own. Together they are the predictable result of "copy a neighbour and match it by eye". Prose guidance does not prevent drift, because nothing rereads the prose at commit time.
@@ -77,7 +77,7 @@ The block carries the fields below, in this order:
 
 Two field decisions are settled here:
 
-- `Implementing PR` is **singular regardless of PR count**. The value cell is a comma-separated list of links, and the field name does not pluralize. This resolves `BE-0051`.
+- `Implementing PR` is **singular regardless of PR count**. The value cell is a comma-separated list of links, and the field name does not pluralize. This resolves [`BE-0051`](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md).
 - The Japanese author field is **`提案者`**. It translates the one field that stayed English. It reads naturally alongside `提案` (the proposal link) without colliding with it.
 
 `Status` takes one value from a fixed set, paired across languages:
@@ -101,7 +101,7 @@ Every item has the same five H2 sections, in order, with these exact headings:
 | `## Alternatives considered` | `## 検討した代替案` |
 | `## References` | `## 参考` |
 
-`## 検討した代替案` is the canonical Japanese heading, the 66-file majority. The item does not use `## 代替案の検討`. All five sections are mandatory. A section with nothing yet to say carries a one-line `TBD` and is never omitted. This resolves the missing `Motivation` in `BE-0017`.
+`## 検討した代替案` is the canonical Japanese heading, the 66-file majority. The item does not use `## 代替案の検討`. All five sections are mandatory. A section with nothing yet to say carries a one-line `TBD` and is never omitted. This resolves the missing `Motivation` in [`BE-0017`](../BE-0017-mcp-server/BE-0017-mcp-server.md).
 
 ### Canonical skeleton
 
@@ -185,13 +185,13 @@ This item landed as one change:
 - The two parsers were re-specified around the block. The legacy `* Field: value` form stays as a fallback, so a hand-edited item still parses.
 - `tests/test_roadmap_format.py` was wired into `make test`.
 
-The same change fixed the drift listed under *Motivation*: the two `## 代替案の検討` headings, `BE-0044-ja`'s untranslated headings, the missing `## Motivation` in `BE-0017`, the missing author field in `BE-0064`, the plural `Implementing PRs` in `BE-0051`, and the English author field across the Japanese files (now `提案者`). The prose in `CLAUDE.md` and `roadmaps/README.md` (and its Japanese mirror) now describes the fenced block. The tree is green under the new check.
+The same change fixed the drift listed under *Motivation*: the two `## 代替案の検討` headings, `BE-0044-ja`'s untranslated headings, the missing `## Motivation` in [`BE-0017`](../BE-0017-mcp-server/BE-0017-mcp-server.md), the missing author field in [`BE-0064`](../BE-0064-parallel-crawl/BE-0064-parallel-crawl.md), the plural `Implementing PRs` in [`BE-0051`](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md), and the English author field across the Japanese files (now `提案者`). The prose in `CLAUDE.md` and `roadmaps/README.md` (and its Japanese mirror) now describes the fenced block. The tree is green under the new check.
 
 ## Alternatives considered
 
 - **Leave it to prose in CLAUDE.md / README.** This is the status quo, and the drift inventory is what it produced. Guidance that no one rereads at commit time does not hold a format. Rejected for the same reason the index is generated and not hand-maintained.
 - **A formatter that rewrites files into shape** (the `make format` model) instead of a checker that fails. Rejected as the first step. Rewriting prose-bearing files risks touching content, and the drift is small enough to fix by hand. An auto-fixer could be a later convenience once the checker exists.
-- **Fold into [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)** (executable contributor guardrails). The two items are related, because both make a contributor procedure machine-checked. Their surfaces differ. BE-0069 turns multi-step *procedures* into commands, and this item pins one *file format* and its validator. Kept separate and cross-referenced.
+- **Fold into [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)** (executable contributor guardrails). The two items are related, because both make a contributor procedure machine-checked. Their surfaces differ. [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md) turns multi-step *procedures* into commands, and this item pins one *file format* and its validator. Kept separate and cross-referenced.
 - **Translate the Japanese author field to `著者` rather than `提案者`.** Rejected. `提案者` (the one who proposed) reads naturally beside `提案` (the proposal) and matches the item's framing. `著者` (writer) is a looser fit for a field that records authorship.
 - **Keep the metadata as a `* Field: value` bullet list.** This is the current form, and the literal shape that `CLAUDE.md` and `README.md` show as the "Swift-Evolution proposal format". This item diverges from that form on purpose. A bullet line has no boundary, so a parser scoped to bullets can stray onto a body list. Bullets also drift more freely than one row per field. The fenced block closes both gaps and matches the index's own `<!-- GENERATED:* -->` convention. The divergence is small and documented here. The implementation phase updates the prose in `CLAUDE.md` and `README.md` to the fenced block.
 

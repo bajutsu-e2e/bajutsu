@@ -88,7 +88,7 @@ the screen afterwards.
 Device *reach* is therefore a real precondition for takeover, unlike for value entry, which
 completes entirely in the browser. When `serve` runs on the same machine as the Simulator, the author operates it
 directly and the pane just coordinates the pause and resume. On a **remote or self-hosted**
-`serve` (BE-0015 / BE-0016), however, the device is not in front of the author, so takeover needs
+`serve` ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)), however, the device is not in front of the author, so takeover needs
 a way to reach it. The options are an interactive, mirrored device view in the browser, or a
 documented fallback (re-record where the device is, or wire the test-build bypass without a live
 takeover). This proposal flags the remote case as a first-class constraint instead of assuming it
@@ -115,10 +115,10 @@ away. The interactive-mirror surface itself is out of scope here and would be it
 
 - [x] Takeover trigger on an unresolved target: the loop (never an LLM) offers a takeover when the agent's target will not resolve, without guessing which element to act on. (A proactive author-initiated interrupt while the loop is progressing — the "explicit author request" variant — is a deliberate follow-up; it needs a live control channel into the record loop and is not required by the motivating case.)
 - [x] Human-operates-the-device handoff with bajutsu not driving; the `serve` pane coordinates the pause/resume only.
-- [x] Remote `serve`: require device reach for takeover, with a documented fallback when the device is not reachable. The hosted server backend (BE-0015) *enforces* the refusal — it is the only certain "device not in the author's reach" signal. A self-hosted `serve` (BE-0016) exposed over a network is also remote, but a serve cannot reliably tell whether a client sits at the device (a loopback bind is not a sound proxy); there the same fallback applies by documented convention, and an enforced signal for that case is a follow-up.
+- [x] Remote `serve`: require device reach for takeover, with a documented fallback when the device is not reachable. The hosted server backend ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)) *enforces* the refusal — it is the only certain "device not in the author's reach" signal. A self-hosted `serve` ([BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)) exposed over a network is also remote, but a serve cannot reliably tell whether a client sits at the device (a loopback bind is not a sound proxy); there the same fallback applies by documented convention, and an enforced signal for that case is a follow-up.
 - [x] Resume-by-re-observation recording the observed state transition, not the raw gesture.
-- [x] Artifact classification: bypassable → placeholder + bypass TODO (BE-0035 / BE-0052).
-- [x] Artifact classification: unreproducible → explicit non-CI manual marker (codegen `// TODO`, BE-0026; run-time explicit skip/fail).
+- [x] Artifact classification: bypassable → placeholder + bypass TODO ([BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md) / [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)).
+- [x] Artifact classification: unreproducible → explicit non-CI manual marker (codegen `// TODO`, [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md); run-time explicit skip/fail).
 
 **Log**
 
@@ -136,7 +136,7 @@ away. The interactive-mirror surface itself is out of scope here and would be it
   where the device is, or wire the test-build bypass), keeping device reach a first-class
   precondition, while value entry and cancel still work remotely. The refusal keys on the hosted
   signal — the only certain "device out of reach" indicator; the self-hosted-over-a-network case
-  (BE-0016) relies on the same documented fallback by convention, with an enforced signal for it left
+  ([BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)) relies on the same documented fallback by convention, with an enforced signal for it left
   to a follow-up. Docs (`recording.md`, both languages) document the trigger and the remote constraint.
 
 ## References

@@ -49,7 +49,7 @@
 再ラベル付けの対象からは、`Implemented` の項目を外します。すでに出荷された項目には、トピックで
 トリアージすべきオープンな PR が残っていません。出荷済みの項目ファイルへの、その後の文章修正は、
 このラベルが助けようとしている「どこに注意を振り向けるか」という判断とは別の話です。この考え方は、
-[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)（BE-0109）が
+[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）が
 すでに引いている、オープンと出荷済みの境界と同じです。あちらは、`Approved` / `In progress` の項目の
 あいだだけトラッキング issue を開いたままにし、出荷されたら閉じます。`Implemented` の項目には
 触れません。
@@ -74,7 +74,7 @@
    用意します。** 新設する `scripts/sync_roadmap_topic_labels.py` は、差分をそのまま再生するのではなく、
    **あるべき状態へ調整する**方式を取ります。入力は、PR の変更ファイルの一覧です（パス、`status`、
    リネームの場合は変更前のパス）。スクリプトは、これをフラットな `roadmaps/BE-NNNN-<slug>/` ツリー
-   （BE-0159 で `Status` ごとのフォルダは廃止されました）の英語版項目ファイル（`-ja` ではない方）に
+   （[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) で `Status` ごとのフォルダは廃止されました）の英語版項目ファイル（`-ja` ではない方）に
    絞り込みます。そのうえで、PR に**あるべき** `topic:<key>` の集合を求めます。head の `Status` が
    `Implemented` の項目は除外します。出荷済みの項目には、トリアージすべきオープンな PR が残って
    いないからです。`implemented/` フォルダはもうないので、同じ head の内容から `Status` を読んで
@@ -141,7 +141,7 @@
 あるべきトピックの和集合へ向けて調整します。ある項目が別のトピックへ分類し直されても、そのトピックを
 まだ持っている項目が PR 内にあれば、そのラベルは付いたままになります。
 
-（BE-0159 でロードマップがフラット化される前は、この除外は `roadmaps/implemented/` に対するパス判定
+（[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) でロードマップがフラット化される前は、この除外は `roadmaps/implemented/` に対するパス判定
 でしたが、いまは同じ判断を項目の `Status` から読み取ります。）
 
 ## 検討した代替案
@@ -176,7 +176,7 @@
   よらず収束します。代償は、読み取りが1回増えること（`gh pr view --json labels`）だけです。
 - **`Status` が `Implemented` の項目にもラベルを付ける案。** 不採用としました。理由は「動機」の
   とおりです。出荷済みの項目には、トピックでトリアージすべきオープンな PR が残っていないため、
-  ラベルが振り向ける先がありません。（BE-0159 でロードマップがフラット化される前は、この除外は
+  ラベルが振り向ける先がありません。（[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) でロードマップがフラット化される前は、この除外は
   `roadmaps/implemented/` に対するパス判定でしたが、いまは同じ判断を項目の `Status` から読み取り
   ます。）
 - **base コミット1つに対する `git show` の代わりに、全履歴を取得するチェックアウト
@@ -205,7 +205,7 @@
   マージ前のレビューで、当初仕様の base→head 差分方式がプッシュをまたいで収束しない（新しい項目を
   レビュー中に分類し直すと両方のラベルが残る）ことが分かったため、要素2 を、PR の現在の `topic:*`
   ラベルとあるべき集合を突き合わせて調整する方式に作り直しました（「検討した代替案」を参照）。
-- マージ前に BE-0159 のフラットなロードマップ構成へ追従させました。項目を
+- マージ前に [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) のフラットなロードマップ構成へ追従させました。項目を
   `roadmaps/BE-0156-roadmap-topic-label-sync/` へ移し、ワークフローのパスフィルタを `roadmaps/**`
   へ広げ、出荷済み項目の除外を `implemented/` へのパス判定から各項目の `Status` を読む方式（`Implemented`
   を除外）へ変更しました。`Status` ごとのフォルダがなくなったためです。
@@ -222,7 +222,7 @@
 - `roadmap-proposal-approvals.yml` —
   対象外の PR を無操作にする形を含め、ロードマップ限定の PR ワークフローの前例。
 - [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) —
-  この項目が再利用するオープン / `Implemented` の境界の前例（BE-0109）であり、同じパース処理を
+  この項目が再利用するオープン / `Implemented` の境界の前例（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）であり、同じパース処理を
   メタデータの読み取りに使っている前例でもある。
 - [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) — ラベル付けのタイミング候補と
   して検討し、不採用とした（「検討した代替案」を参照）マージ時ワークフロー。

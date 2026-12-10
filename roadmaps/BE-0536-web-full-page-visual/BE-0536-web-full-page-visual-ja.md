@@ -24,7 +24,7 @@ capability です。ほかのバックエンドで使うと、実行の前の pr
 
 ## 動機
 
-`visual` assertion（BE-0029）は、撮影したスクリーンショットを保存済みの baseline と比べます。web
+`visual` assertion（[BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)）は、撮影したスクリーンショットを保存済みの baseline と比べます。web
 バックエンドで撮るのは viewport の範囲です。スクロールしないと見えない部分は、比較に入りません。
 Playwright の `full_page` 撮影を使う箇所も、現状のリポジトリにはありません。
 
@@ -35,7 +35,7 @@ Playwright の `full_page` 撮影を使う箇所も、現状のリポジトリ�
 固定ヘッダーが各画像に重なります。スクロール量が 2 ピクセルずれると、画像全体がずれます。画面ごとに
 baseline が要り、確認と承認の手間も画面の数だけ増えます。
 
-ページを包む要素を `element` で指定しても解決しません。要素単位の比較（BE-0171）は、viewport の
+ページを包む要素を `element` で指定しても解決しません。要素単位の比較（[BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions-ja.md)）は、viewport の
 スクリーンショットから切り出します。viewport からはみ出た部分は、画像に入りません。
 
 ページ全体の画像を 1 枚撮れば、この 3 つの問題は消えます。通らなかった実行の証跡もよくなります。actual
@@ -80,14 +80,14 @@ diff を書き出さないので、その実行には diff の画像が残りま
 `threshold: 0.2` は、この変更を通してしまいます。`exclude` でマスクした画素も、全体の数に含まれます。
 最初の画面より下で許容量を絞りたい作者は、`element` で範囲を限ります。
 
-ブラウザをまたぐ実行（BE-0076）では、`fullPage` を使えません。ページ全体の撮影が viewport より横に広がるか
+ブラウザをまたぐ実行（[BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)）では、`fullPage` を使えません。ページ全体の撮影が viewport より横に広がるか
 どうかは、エンジンによって違うからです。1 つの baseline が、エンジンごとに大きさの違う画像になります。
 サイズの不一致には `threshold` が届きません。approve のたびに、同じファイルを別のエンジンの画像で
 上書きすることにもなります。この拒否は capability の preflight ではできません。preflight は
 scenario と capability の集合だけから決まる関数です。そのうえ `capabilities_for_run` が読むのは、解決済みの
 `platform_config.browser` 1 つだけです。そこで拒否は、実行のブラウザの種類がまだリストである
 `bajutsu/run/cli.py` に置きます。対象は、`--browsers` のエンジンと、リストにした
-`runsOn.browser.kind`（BE-0468）の両方です。後者は、端末の組み合わせ（BE-0452）が種類ごとの実行に
+`runsOn.browser.kind`（[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)）の両方です。後者は、端末の組み合わせ（[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）が種類ごとの実行に
 展開します。`--browser` で 1 種類を指定した実行は、種類が 1 つなので止めません。`chromium` と `chrome` は、エンジンが同じでも
 2 種類と数えます。
 メッセージには、その assertion を示します。あとの項目でエンジンごとの baseline を導入すれば、この制限を外せます。
@@ -107,7 +107,7 @@ web ドライバは、Playwright の `page.screenshot(full_page=True)` でペー
 web ドライバは、この名前をブラウザの種類ごとの表で持ちます。測定でレイアウトのやり直しや読み込みの開始が
 見つかったエンジンの種類では、表から名前を外します。preflight は、capability をドライバのインスタンスではなく
 `capabilities_for_run` から読みます。この関数が、実行のブラウザの種類（`platform_config.browser`）で表を引きます。
-BE-0238 が XCUITest の実機で集合を絞るのと同じ形です。preflight が、その種類での実行を止めます。
+[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) が XCUITest の実機で集合を絞るのと同じ形です。preflight が、その種類での実行を止めます。
 `capabilities_for_run` の docstring は、絞り込みを XCUITest の 2 つの場合（WebDriver のエンドポイントと
 実機）だけとして記しています。
 ほかのバックエンドは変わらないとも述べています。同じ変更で、web の種類を含む記述に書き直します。
@@ -124,12 +124,12 @@ web のすべての種類について、名前を宣言し続けます。`fullPa
 docstring は 2 つが食い違わないと述べているので、同じ変更で、この例外をそこに記録します。種類ごとに
 経路を絞る作業は、あとの項目で足せます。
 
-preflight（BE-0082）は、`fullPage: true` の `visual` assertion をこの capability に対応づけます。iOS
+preflight（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）は、`fullPage: true` の `visual` assertion をこの capability に対応づけます。iOS
 や Android に向けた scenario は、実行の開始前に止まります。メッセージには、該当する構文と、対応している
 バックエンドを示します。走査は、`_attribute_locations` に倣い、`web:` や `app:` のブロック、
-`interrupts` までたどります（BE-0466）。どの位置に書いた assertion も、端末を確保する前に検出されます。
+`interrupts` までたどります（[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md)）。どの位置に書いた assertion も、端末を確保する前に検出されます。
 
-ターゲットの `hooks.interrupts` は scenario の外にあるので、preflight は読みません。BE-0466 が
+ターゲットの `hooks.interrupts` は scenario の外にあるので、preflight は読みません。[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) が
 `attribute` を `TargetConfig._attribute_needs_web` で検査するのも、そのためです。`hooks.interrupts` にある
 `fullPage: true` の assertion は、どのターゲットでも設定の検証で拒否します。そのため、種類ごとの表も
 複数の種類の拒否も、設定を読む必要がありません。
@@ -223,7 +223,7 @@ assertion のポーリングで後から読むツリーは、ページ全体の 
 
 web の問い合わせは、viewport の外にある要素もすでに返します。`query()` は、画面外の Document Object
 Model (DOM) ノードも、viewport 基準の frame のまま要素ツリーに残すからです。`playwright_driver.py` の
-`viewport()` のコメントが、この扱いを記録しています（BE-0326）。最初の画面より下の要素もセレクタで
+`viewport()` のコメントが、この扱いを記録しています（[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md)）。最初の画面より下の要素もセレクタで
 解決でき、新しい問い合わせは要りません。
 
 ### 範囲の境界

@@ -112,7 +112,7 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 - [x] Run screen: scenario drop zone, and a picker over the bound config's scenarios. Add an optional binary drop zone, hidden for a web target.
 - [x] Run screen: target and device, workers, and fan-out.
 - [x] Record, Crawl, and Run in one form with a modes control, and the **Open in Evidence** link.
-- [x] Send the dropped files through the BE-0431 override.
+- [x] Send the dropped files through the [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) override.
 - [x] Keep recording each input's sha256 in each run's `manifest.json`.
 - [x] Let an editor name a binary that the org already stores, and keep binary upload at admin.
 - [x] Insights screen with five sections, sharing code with the standalone pages.
@@ -124,12 +124,12 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 
 Log:
 
-- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — landed every unit in one change. The header shows five tabs and a Settings button. Run groups Run, Record, and Crawl behind a modes control, takes a dropped scenario, and takes an optional binary that rides the BE-0431 override. Insights merges the five analysis views, and Settings holds the six entries (plus the Design reference). `GET /api/artifacts/binaries` joined the editor tier so an editor can name a stored binary. Three choices differ from the design text:
+- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — landed every unit in one change. The header shows five tabs and a Settings button. Run groups Run, Record, and Crawl behind a modes control, takes a dropped scenario, and takes an optional binary that rides the [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) override. Insights merges the five analysis views, and Settings holds the six entries (plus the Design reference). `GET /api/artifacts/binaries` joined the editor tier so an editor can name a stored binary. Three choices differ from the design text:
 
 | Design text | What shipped |
 |---|---|
 | The five analysis tabs become sections of one screen whose rows open Evidence. | Stats, Flaky, and Comparison rows already opened Evidence and still do. Coverage and Usage aggregate over many runs and have no per-row run set. |
-| The Author entry from the evidence library is new. | It already shipped with BE-0554 (**Open in Author**), so this change only keeps it working. |
+| The Author entry from the evidence library is new. | It already shipped with [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md) (**Open in Author**), so this change only keeps it working. |
 | Author and Trash move to the shared components. | Trash's buttons use the shared button components. Author keeps its own markup, which the catalog does not cover yet. |
 
 ## References

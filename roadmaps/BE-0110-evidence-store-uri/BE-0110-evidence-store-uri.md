@@ -38,7 +38,7 @@ Cloud object storage (S3, GCS) supports prefix-based lifecycle rules. The caller
 path, so Bajutsu delegates retention policy entirely to the cloud provider. Bajutsu itself needs no
 TTL logic, no garbage collection, and no deletion code.
 
-The current `serve` architecture (BE-0015, BE-0106) already has an `ObjectStore` protocol for S3 in
+The current `serve` architecture ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md)) already has an `ObjectStore` protocol for S3 in
 `serve/server/object_store.py`. It serves artifact reads, scenario storage, and visual-baseline
 writes. This proposal extends that seam to post-run evidence upload and adds GCS support. It also
 unifies the configuration under a single URI flag on `serve`.

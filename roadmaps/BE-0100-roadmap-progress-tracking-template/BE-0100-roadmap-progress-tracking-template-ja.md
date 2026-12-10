@@ -53,7 +53,7 @@
 
 [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) は、
 「テンプレートが揺らぐ」という問題へのプロジェクトの答えをすでに確立していました。形を固定して検査する、という
-答えです。BE-0074 は五つのセクションとメタデータ欄の集合を固定し、進捗は意図的に対象外としました。本項目は
+答えです。[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) は五つのセクションとメタデータ欄の集合を固定し、進捗は意図的に対象外としました。本項目は
 同じ仕組みの上に、その欠けていた部分を加えます。これにより「どこまで進んだか」が、すべての項目の一級の、
 検査される要素になります。
 
@@ -159,7 +159,7 @@
 
 ## 参考
 
-- [BE-0074 — BE 項目テンプレートの標準化（EN / JA）](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md)：本項目が五セクションから六セクションへ拡張する、テンプレートを固定した項目。BE-0074 には逆方向の `関連` リンクを張っています。
+- [BE-0074 — BE 項目テンプレートの標準化（EN / JA）](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md)：本項目が五セクションから六セクションへ拡張する、テンプレートを固定した項目。[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) には逆方向の `関連` リンクを張っています。
 - [BE-0043 — 競合に強いファイルフロー](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：「不変条件を機械で検査する」という先例。
 - [BE-0078 — 状態駆動のロードマップフォルダ](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)：ライフサイクルの真実の源としての `状態`。`進捗` はより細かい状態でこれを補完します。
 - [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) · [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)：実装 PR が拡張するスカフォルダーとゲート。

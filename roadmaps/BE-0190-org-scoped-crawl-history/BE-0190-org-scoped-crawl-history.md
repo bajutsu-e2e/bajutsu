@@ -18,10 +18,10 @@
 ## Introduction
 
 Make the Crawl tab's history list ([BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md))
-work on the **server backend** the same way it works locally. BE-0180 shipped a read-only crawl
+work on the **server backend** the same way it works locally. [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) shipped a read-only crawl
 history viewer keyed on each run's `screenmap.json`, but the viewer's listing scans the local `runs_dir`
 directly. On the server backend, run artifacts live in an org-scoped object store, not on the local
-filesystem, so BE-0180 deliberately returns an empty list there
+filesystem, so [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) deliberately returns an empty list there
 ([`crawl_runs_payload`](../../bajutsu/serve/operations/reads.py) gates on `state.repository`). This
 item closes that gap by moving crawl-history listing onto the org-scoped `ArtifactStore` seam
 that already backs `/api/runs` and `/runs/<id>/...`. Hosted deployments then get the same history,
@@ -34,7 +34,7 @@ from the actor's org-scoped store: `runs_payload` reads the org's recorded runs,
 serves bytes through `state.for_org(state.org_of(actor)).artifacts`. Crawl history is the one
 run-history surface that does not follow this pattern: it scans `state.runs_dir`, a local path.
 
-The scan leaves two problems on the hosted backend, both flagged in the BE-0180 review:
+The scan leaves two problems on the hosted backend, both flagged in the [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) review:
 
 1. **Non-functional.** A crawl run's artifacts (`screenmap.json`, `crashes/*.yaml`, `flows/*.yaml`)
    are written to the object store, not `runs_dir`, so a local scan finds nothing. The Crawl tab's
@@ -42,7 +42,7 @@ The scan leaves two problems on the hosted backend, both flagged in the BE-0180 
 2. **Tenant safety.** If `runs_dir` ever held mixed-org scratch data, a local scan would surface run
    ids across org boundaries. That is the cross-tenant leak the org-scoped store exists to prevent.
 
-BE-0180 chose the safe interim: disable the endpoint when a repository is wired, rather than leak or
+[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) chose the safe interim: disable the endpoint when a repository is wired, rather than leak or
 mislead. This item removes that limitation by giving the store itself a crawl-listing capability, so
 the history works on every backend without a special case.
 
@@ -50,13 +50,13 @@ the history works on every backend without a special case.
 
 **1. Extend the `ArtifactStore` seam with a crawl listing.** Add `list_crawl_runs()` to the
 [`ArtifactStore`](../../bajutsu/serve/artifacts) Protocol, mirroring the existing `list_runs()`
-but keyed on `screenmap.json` instead of `manifest.json`. It returns the summary shape BE-0180's
+but keyed on `screenmap.json` instead of `manifest.json`. It returns the summary shape [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md)'s
 helper already produces (`id`, `screens`, `transitions`, `crashes`, `crashFiles`, `flowFiles`), so
 the `/api/crawl/runs` payload and the Crawl-tab JS are unchanged.
 
 **2. Implement it for both stores.**
 - [`LocalArtifactStore`](../../bajutsu/serve/artifacts) delegates to the existing
-  `list_crawl_runs(runs_dir)` helper (BE-0180), so the local path is unchanged and already tested.
+  `list_crawl_runs(runs_dir)` helper ([BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md)), so the local path is unchanged and already tested.
 - [`ObjectStorageArtifactStore`](../../bajutsu/serve/server/artifacts.py) enumerates run prefixes that
   contain a `<runId>/screenmap.json` object, reads each map once for the counts, and lists the
   `<runId>/crashes/*.yaml` and `<runId>/flows/*.yaml` object keys for the file names. The store is
@@ -78,14 +78,14 @@ the org store.
 local object-store double the server tests already use (screenmaps in two orgs' prefixes → each store
 sees only its own). An operations test that `crawl_runs_payload` lists an org's crawls and excludes
 another org's, mirroring `test_runs_payload_lists_from_the_repository_scoped_to_the_org`. The local
-path stays covered by BE-0180's existing tests.
+path stays covered by [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md)'s existing tests.
 
 The listing stays read-only and AI-free end to end. It enumerates and summarizes stored artifacts
-and never touches the `run`/CI verdict path, so prime directive 1 holds exactly as it did for BE-0180.
+and never touches the `run`/CI verdict path, so prime directive 1 holds exactly as it did for [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md).
 
 ## Alternatives considered
 
-- **Leave the endpoint disabled on the server backend (BE-0180's interim).** Rejected as the end
+- **Leave the endpoint disabled on the server backend ([BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md)'s interim).** Rejected as the end
   state: hosted users would never see their crawl history, a permanent gap in the multi-tenant Web
   UI. Acceptable only as the stopgap it was.
 - **Record crawl runs in the system of record (the database), like finished replay runs.** Rejected:
@@ -103,7 +103,7 @@ and never touches the `run`/CI verdict path, so prime directive 1 holds exactly 
 > (oldest first), linking the PRs.
 
 - [x] `list_crawl_runs()` on the `ArtifactStore` Protocol
-- [x] `LocalArtifactStore.list_crawl_runs()` (delegates to the BE-0180 helper)
+- [x] `LocalArtifactStore.list_crawl_runs()` (delegates to the [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) helper)
 - [x] `ObjectStorageArtifactStore.list_crawl_runs()` (scan by `<runId>/screenmap.json`, list crash/flow keys)
 - [x] `crawl_runs_payload` made org-scoped via `state.for_org(org).artifacts`
 - [x] Actor threaded through the stdlib handler and the FastAPI app routes
@@ -112,7 +112,7 @@ and never touches the `run`/CI verdict path, so prime directive 1 holds exactly 
 Log:
 
 - [#781](https://github.com/bajutsu-e2e/bajutsu/pull/781) — Shipped the org-scoped crawl listing: added `list_crawl_runs()` to the `ArtifactStore`
-  seam (local delegates to the BE-0180 helper; the object store scans `<runId>/screenmap.json` in one
+  seam (local delegates to the [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) helper; the object store scans `<runId>/screenmap.json` in one
   pass and indexes each run's direct `crashes/*.yaml` / `flows/*.yaml` keys), extracted the shared
   `helpers.crawl_run_summary` so both backends emit an identical entry, rewired `crawl_runs_payload`
   onto `state.for_org(state.org_of(actor)).artifacts`, and threaded the actor through both transports.

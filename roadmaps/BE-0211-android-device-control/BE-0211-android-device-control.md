@@ -100,10 +100,10 @@ Log:
   and `adb.Env` wrappers, an `android_device_control` implementing the `DeviceControl` Protocol
   (setLocation + clipboard delegate to adb; the rest raise `UnsupportedAction`), wired
   `AndroidEnvironment.controller()` to return it, and had the adb backend advertise
-  `deviceControl.setLocation` + `deviceControl.clipboard` (against the BE-0212 tokens). Fast-gate
+  `deviceControl.setLocation` + `deviceControl.clipboard` (against the [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md) tokens). Fast-gate
   tests cover command shape, the clipboard round-trip, delegation / unsupported raises, and preflight
-  admit/reject on the adb capability set. Depends on BE-0212 (per-operation tokens).
-- 2026-07-12 — While shipping BE-0208's device-control e2e lane
+  admit/reject on the adb capability set. Depends on [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md) (per-operation tokens).
+- 2026-07-12 — While shipping [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s device-control e2e lane
   ([#934](https://github.com/bajutsu-e2e/bajutsu/pull/934)), the clipboard round-trip was found to
   fail on the google_apis API 34 emulator: `cmd clipboard set/get-primary-clip` answers "No shell
   command implementation", so the command builders and the fast-gate round-trip here exercise only a

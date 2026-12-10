@@ -41,7 +41,7 @@ The guardrails of Bajutsu already split into two kinds, by whether a human can r
 
 Leaving these procedures as prose causes three problems:
 
-1. **Prose drifts from reality.** BE-0067 found that CI had *already* drifted from `make check`. A recipe that people read and never execute rots the same way. A command is run, and the tests cover it where it guards an invariant, so it stays true.
+1. **Prose drifts from reality.** [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) found that CI had *already* drifted from `make check`. A recipe that people read and never execute rots the same way. A command is run, and the tests cover it where it guards an invariant, so it stays true.
 2. **Only an AI reliably executes a long prose recipe.** A human who authors a BE item by hand, without the `ideation` skill loaded, will likely get the format, the placeholder rule, and the index interaction wrong. That is the "AI-only" dependency this item removes.
 3. **The asymmetry is upside-down.** The most ceremonious, mistake-prone procedure (item scaffolding) has *no* command, while a routine check (`make check`) takes one keystroke. The guardrails that a human most needs help running are the ones least available.
 
@@ -49,9 +49,9 @@ The intent behind this item is to *move from "leave it to the AI" to "the human 
 
 ## Detailed design
 
-**Principle.** Each prose procedure becomes a `make <verb>` target backed by a small script under [`scripts/`](../../scripts/). A script that manipulates roadmap files is Python and typed, because `mypy` covers `scripts/` since BE-0067. A script that does git plumbing is shell, and joins the `SHELL_SCRIPTS` list that `make lint-sh` checks. The split matches the existing one.
+**Principle.** Each prose procedure becomes a `make <verb>` target backed by a small script under [`scripts/`](../../scripts/). A script that manipulates roadmap files is Python and typed, because `mypy` covers `scripts/` since [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md). A script that does git plumbing is shell, and joins the `SHELL_SCRIPTS` list that `make lint-sh` checks. The split matches the existing one.
 
-The target is the single source of truth. `CLAUDE.md`, the skills, and the docs **reference the command** instead of re-describing its steps. BE-0067 used the same split when it routed CI through the Makefile. Where a procedure yields a checkable invariant, a check folds into `make check`.
+The target is the single source of truth. `CLAUDE.md`, the skills, and the docs **reference the command** instead of re-describing its steps. [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) used the same split when it routed CI through the Makefile. Where a procedure yields a checkable invariant, a check folds into `make check`.
 
 Four mechanisms follow, in order of leverage.
 
@@ -112,16 +112,16 @@ The check stays advisory and opt-in where it needs PR context. It can run locall
 4. **C (worktree / preflight).** Convert the doc recipes, and repoint `docs/ai-development.md` and `CLAUDE.md` at the commands.
 5. **D (`lint-pr`).** It is the lightest. Start advisory, then consider a `commit-msg` hook wired by `make hooks`.
 
-Each phase is a small, independent PR, following the parallel-work model of BE-0043.
+Each phase is a small, independent PR, following the parallel-work model of [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md).
 
 ## Alternatives considered
 
-- **Keep the procedures as prose (status quo).** Rejected. Prose drifts (the BE-0067 finding), and only an AI reliably executes a long prose recipe. A human cannot own the entrypoint, and that is the asymmetry this item exists to remove.
+- **Keep the procedures as prose (status quo).** Rejected. Prose drifts (the [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) finding), and only an AI reliably executes a long prose recipe. A human cannot own the entrypoint, and that is the asymmetry this item exists to remove.
 - **Encode the procedures only inside the skills** (richer `ideation` prose, or a dedicated sub-agent). Rejected. That doubles down on AI-only execution, which is the thing this item moves away from. A skill that *calls* a command is good. A skill that is the *only* way to run the procedure is not.
 - **Make the scaffolder allocate a real BE number.** Rejected. It violates the placeholder rule: IDs are permanent and monotonic, and allocation is the atomic, race-free job of CI ([BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)). The scaffolder must emit `BE-0069`.
 - **Make `preflight` a second hard gate (a pre-commit hook running `make check`).** Rejected. The pre-push hook already gates `make check`. A per-commit gate slows the inner loop and adds no safety. `preflight` is advisory and human-initiated by design.
 - **A shipped `bajutsu dev …` CLI instead of `make` targets.** Rejected for now. `make <verb>` matches every other contributor entrypoint in the repo and needs no packaging. It also keeps developer tooling out of the shipped `bajutsu` CLI surface. A consolidated dev CLI can come later if the target count grows.
-- **A dedicated new roadmap topic.** The item is filed under *Contributor workflow*, the BE-0043 topic, instead. It follows the precedent of not splitting a topic for a single item ([BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)).
+- **A dedicated new roadmap topic.** The item is filed under *Contributor workflow*, the [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) topic, instead. It follows the precedent of not splitting a topic for a single item ([BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)).
 
 ## Progress
 

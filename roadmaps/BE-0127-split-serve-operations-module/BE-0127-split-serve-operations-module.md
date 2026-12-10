@@ -25,8 +25,8 @@ split also tightens the module's concentration of `Any`-typed parameters.
 `operations.py`'s own module docstring describes its role precisely: "the orchestration behind each
 serve endpoint, lifted out of the stdlib HTTP handler so the local stdlib server and the
 hosted-backend FastAPI control plane share **one** implementation." That framework-agnostic-facade
-design is sound. It is what gives local/self-hosted and cloud-hosted `serve` parity (see BE-0011 and
-BE-0051). The facade itself, however, has become one undifferentiated file.
+design is sound. It is what gives local/self-hosted and cloud-hosted `serve` parity (see [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) and
+[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)). The facade itself, however, has become one undifferentiated file.
 
 Reading the file top to bottom, it answers eight resource areas:
 
@@ -134,7 +134,7 @@ narrower type, and the work need not touch the whole facade at once.
 - [x] Extract the scenario/run-artifact reads module (`operations/reads.py`)
 - [x] Extract the enrichment module (`operations/enrich.py`)
 - [x] Extract the worker HTTP API module (`operations/worker.py`) — added since the proposal was
-      written (BE-0106 grew the file); split out on the same resource axis as the eight above
+      written ([BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md) grew the file); split out on the same resource axis as the eight above
 - [x] Add a re-export shim so existing callers (both HTTP shells) migrate without a single
       atomic rename — the package `operations/__init__.py` re-exports the full public surface, so
       every `ops.<name>` caller keeps working unchanged. This is kept as the permanent
@@ -156,7 +156,7 @@ narrower type, and the work need not touch the whole facade at once.
 - `bajutsu/serve/operations.py:464` (`# --- Doctor / preflight (BE-0024) ---`), `:1042`
   (`# --- Capture (BE-0012) ---`), `:785` (upload-bundle section), `:1288` (enrichment section) —
   the section comments the split follows
-- Related: BE-0011 (local web UI serve), BE-0051 (serve hardening for hosting)
+- Related: [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) (local web UI serve), [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) (serve hardening for hosting)
 - See also the serve-scope-boundary item, the broader design-level counterpart to this concrete
   module split
 - Originates from the 2026-07-02 codebase-analysis report (technical debt).

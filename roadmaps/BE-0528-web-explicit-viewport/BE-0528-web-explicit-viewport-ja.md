@@ -24,7 +24,7 @@ web の[ターゲット](../../docs/reference/glossary.md)は、ブラウザの�
 
 ## 動機
 
-[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) では、`runsOn.browser.emulate` に Playwright のデバイスプリセットを指定できます。プリセットは、viewport、device scale factor、`is_mobile`、`has_touch`、UA の 5 つをまとめて変えます。BE-0228 の設計には、viewport を指定できる明示モードも書かれていました。しかし出荷されたのはプリセットだけで、「デスクトップで幅 768 ピクセル」とは指定できません。また、BE-0228 は `setViewport` ステップを名指しで却下しました。命令的なリサイズが、シナリオ途中の非決定的な変化を招くという理由です。この項目は、その決定を覆し、理由には設計で答えます。リサイズの後には条件待ちを置き、各シナリオは target のサイズの新しいブラウザで始まります。
+[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) では、`runsOn.browser.emulate` に Playwright のデバイスプリセットを指定できます。プリセットは、viewport、device scale factor、`is_mobile`、`has_touch`、UA の 5 つをまとめて変えます。[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) の設計には、viewport を指定できる明示モードも書かれていました。しかし出荷されたのはプリセットだけで、「デスクトップで幅 768 ピクセル」とは指定できません。また、[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) は `setViewport` ステップを名指しで却下しました。命令的なリサイズが、シナリオ途中の非決定的な変化を招くという理由です。この項目は、その決定を覆し、理由には設計で答えます。リサイズの後には条件待ちを置き、各シナリオは target のサイズの新しいブラウザで始まります。
 
 この不足から、4 つの要望が生まれます。
 
@@ -105,7 +105,7 @@ steps:
 | 近いプリセットを使う | プリセットは、サイズと一緒に UA とタッチ入力も変えます。この項目が取り除く混在そのものです。 |
 | プリセットの UA を残し、`viewport` で上書きする | プリセットが想定しないサイズにモバイルの UA が載ります。組み合わせを失敗にすれば、意味が 1 つに決まり、テストも 1 つで済みます。 |
 | 設定で独自のプリセットを定義する（例：`devices: { tablet-width: { viewport, userAgent } }`） | 柔軟ですが、よくある「幅だけ変えたい」には大げさです。ここで提案するキーを壊さずに、あとの項目で加えられます。 |
-| target の設定だけにし、ステップを設けない | BE-0228 は、実行中の環境を安定させるために、ステップを却下しました。しかし target 単位のサイズでは、リサイズ時の挙動を試せません。このステップは新しいサイズを待ち、各シナリオを target のサイズから始めるので、必要な安定は保たれます。 |
+| target の設定だけにし、ステップを設けない | [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) は、実行中の環境を安定させるために、ステップを却下しました。しかし target 単位のサイズでは、リサイズ時の挙動を試せません。このステップは新しいサイズを待ち、各シナリオを target のサイズから始めるので、必要な安定は保たれます。 |
 | 実行中にプリセットを切り替えるステップ | プリセットは UA とタッチ入力を変えるため、新しいコンテキストが必要です。新しいコンテキストはページの状態を失うので、このステップは relaunch と変わらなくなります。 |
 
 ## 進捗

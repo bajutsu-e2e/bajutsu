@@ -272,7 +272,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    This proves the non-inertial, cross-backend contract.
    It holds on FakeDriver, Playwright, XCUITest, and adb.
    See [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md).
-   A shared spec closes the BE-0210 asymmetry.
+   A shared spec closes the [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md) asymmetry.
 
 7. **Docs and fixture.**
 
@@ -339,7 +339,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 - **Make scroll-into-view implicit on every action.**
 
-  That would extend BE-0210 to all backends.
+  That would extend [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md) to all backends.
   Rejected as the primary shape.
   Implicit auto-scroll hides intent.
   The scenario does not say it scrolled.

@@ -33,7 +33,7 @@ The backend registers under the provider name `claude-code`. Billing draws on th
 
 ## Motivation
 
-Before BE-0163, a `ClaudeCodeAgent` let contributors author scenarios against their Claude
+Before [BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md), a `ClaudeCodeAgent` let contributors author scenarios against their Claude
 subscription quota instead of an `ANTHROPIC_API_KEY`. It was removed for two concrete reasons. This
 item fixes the second one structurally.
 
@@ -45,7 +45,7 @@ item fixes the second one structurally.
   `ClaudeCodeActionProposer` for `crawl`, and never reached `triage`, `enrich`, or the vision
   locators. Each new AI path would have needed its own Claude Code variant.
 
-BE-0163 replaced the old backend with the `ant` provider: the official Anthropic CLI's OAuth
+[BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md) replaced the old backend with the `ant` provider: the official Anthropic CLI's OAuth
 credential feeding the *SDK* adapter. That gives subscription billing with vision across all paths,
 which solved the billing goal.
 
@@ -53,7 +53,7 @@ But `ant` and `claude-code` are different offerings. `ant` bills a Claude Consol
 Anthropic API. A genuine Claude Code backend bills the Claude Code subscription (Pro / Max) that
 many contributors already hold, and it reuses the `claude` CLI they have already authenticated.
 
-Reviving the backend is worthwhile, and now cheap, because BE-0104 created the right seam: a single
+Reviving the backend is worthwhile, and now cheap, because [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) created the right seam: a single
 `create_message` turn (system prompt + user text/images + forced tool call → tool-use blocks). One
 adapter at that layer is automatically shared by all six paths, vision included. The one real gap is
 vision transport, which the file-path mechanism closes.
@@ -61,7 +61,7 @@ vision transport, which the file-path mechanism closes.
 ## Detailed design
 
 The whole feature is one new adapter plus its registration. No AI call site changes, which is the
-point of the BE-0104 seam.
+point of the [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) seam.
 
 ### 1. `ClaudeCodeBackend` adapter (`bajutsu/ai/claude_code.py`)
 
@@ -70,7 +70,7 @@ to `claude -p --output-format json` (print mode). It mirrors the injectable-`Run
 `_default_runner` pattern that the removed `claude_code_agent.py` and the current `ant` provider
 both use: a single subprocess site, and a `Runner` seam for tests.
 
-- **Forced tool call → structured output.** BE-0104's `tool_choice` is `AnyTool` or `NamedTool` over
+- **Forced tool call → structured output.** [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)'s `tool_choice` is `AnyTool` or `NamedTool` over
   `request.tools`. The adapter maps it to the CLI's `--json-schema`:
   - `NamedTool`, or `AnyTool` over a single tool: pass that tool's `input_schema` directly. Wrap the
     returned `structured_output` as `ToolUseBlock(name=tool.name, input=…)`. Every path but
@@ -99,7 +99,7 @@ both use: a single subprocess site, and a `Runner` seam for tests.
   precedence puts an API key above the subscription token, which would silently bill the API. Run
   from a scratch cwd, so the CLI does not load this repo's `CLAUDE.md`, skills, or MCP servers into
   the call.
-- **Redaction (BE-0047 / BE-0097).** Text is already redacted upstream before it reaches the neutral
+- **Redaction ([BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) / [BE-0097](../BE-0097-crawl-ai-data-sovereignty/BE-0097-crawl-ai-data-sovereignty.md)).** Text is already redacted upstream before it reaches the neutral
   request. Images cannot be redacted and reach only the user-authenticated CLI. This contract does
   not change: the file is local scratch, read by the local CLI.
 - **Usage pass-through.** Populate `MessageResponse.usage` best-effort from the CLI JSON envelope's
@@ -114,7 +114,7 @@ adapter, not another alias on the shared one.
 
 `credential_gap` reports whether the `claude` binary is present and has a usable credential. The
 message is actionable and points at `claude setup-token` / `CLAUDE_CODE_OAUTH_TOKEN`. The path
-therefore fails closed under BE-0047 instead of constructing a runner with no credential.
+therefore fails closed under [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) instead of constructing a runner with no credential.
 `known_providers()` then includes the new provider automatically.
 
 ### 3. Surfacing (`serve` + docs)
@@ -143,7 +143,7 @@ therefore fails closed under BE-0047 instead of constructing a runner with no cr
   The SDK spawns the same `claude` CLI with the same credentials, so it buys no authentication or
   billing advantage. It adds a dependency and a second process-management surface. The CLI matches
   the removed backend's proven pattern and the current `ant` provider's single-subprocess design.
-  Revisit if a path ever needs multi-turn tool-result feedback, which BE-0104 deliberately does not
+  Revisit if a path ever needs multi-turn tool-result feedback, which [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) deliberately does not
   model.
 - **Embed the screenshot as base64 in the CLI prompt argument (no scratch file, no `Read`).**
   Rejected. It revives the earlier failure mode: the CLI's prompt-argument path is not a reliable
@@ -172,7 +172,7 @@ therefore fails closed under BE-0047 instead of constructing a runner with no cr
 
 **Log**
 
-- Implemented the adapter behind the BE-0104 `AiBackend` seam so all six AI paths gain a
+- Implemented the adapter behind the [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) `AiBackend` seam so all six AI paths gain a
   `claude-code` option with file-path vision; registered the provider, surfaced it in `serve` /
   `doctor` / docs, and added the tests. `make check` green.
 - Local `crawl` verification: the prompt was fed as the trailing `[prompt]` positional after the

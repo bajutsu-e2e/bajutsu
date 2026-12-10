@@ -17,11 +17,11 @@
 
 Web（Playwright）backend の最初のスライス（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）は、決定論的な `run` パスを出荷しました。capability のセットは `{query, elements, screenshot, semanticTap, conditionWait}` にあえて絞り、Linux 上で小さなデモ Web アプリを駆動しました。
 
-BE-0041 が Web を最初に選んだのは、Web が capability モデルの**リッチ端**に届くからです。本項目は、backend をそのリッチ端まで引き上げて完成させます。追加するのは、ネイティブ network、video と console の evidence、擬似 multi-touch、複数の BrowserContext にわたる並列実行です。
+[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) が Web を最初に選んだのは、Web が capability モデルの**リッチ端**に届くからです。本項目は、backend をそのリッチ端まで引き上げて完成させます。追加するのは、ネイティブ network、video と console の evidence、擬似 multi-touch、複数の BrowserContext にわたる並列実行です。
 
 ## 動機
 
-BE-0041 は、Web が抽象のプラットフォーム非依存性を最も低コストで実証できる場所だと論じました。Playwright が `capabilities()` のリッチ端に届くからです。リッチ端には、`semanticTap`、ネイティブ `conditionWait`、ネイティブ `network`、video、擬似 `multiTouch` が含まれます。v1 のスライスは、ゲートが緑のまま動く `run` を素早く出荷するために、あえて lean なセットで止めました。
+[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) は、Web が抽象のプラットフォーム非依存性を最も低コストで実証できる場所だと論じました。Playwright が `capabilities()` のリッチ端に届くからです。リッチ端には、`semanticTap`、ネイティブ `conditionWait`、ネイティブ `network`、video、擬似 `multiTouch` が含まれます。v1 のスライスは、ゲートが緑のまま動く `run` を素早く出荷するために、あえて lean なセットで止めました。
 
 v1 が先送りした capability は、Web をリッチ端の証明にするものです。この差を埋めると、「Web が動く」が「Web が capability の全勾配を行使する」に変わります。残る差は 4 つあります。
 
@@ -34,7 +34,7 @@ v1 が先送りした capability は、Web をリッチ端の証明にするも�
 
 ### v1 が残したシーム
 
-| capability / 機能 | v1（BE-0041） | 本項目 |
+| capability / 機能 | v1（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)） | 本項目 |
 |---|---|---|
 | `network`（観測 + スタブ） | — | `page.route()` interception → `request` アサーション + HTTP モック |
 | video evidence | — | `BrowserContext` の `record_video_dir` → `video` capture 種別、**出荷済み（#299）** |
@@ -56,7 +56,7 @@ driver がリッチな capability を広告すれば、AI の `record` で Web �
 
 ## 検討した代替案
 
-- **BE-0041 に差し戻す。** 却下します。BE-0041 はスライスを出荷済みで、現在は*実装中*です。残ったリッチ端の作業を独立した項目として扱えば、着手済みのスコープと先送りのスコープを明瞭に保てます。閉じたスライスを開け直さずに済みます。
+- **[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) に差し戻す。** 却下します。[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) はスライスを出荷済みで、現在は*実装中*です。残ったリッチ端の作業を独立した項目として扱えば、着手済みのスコープと先送りのスコープを明瞭に保てます。閉じたスライスを開け直さずに済みます。
 - **capability ごとに別項目を立てる（network、video、multi-touch、並列）。** 過剰な分割として却下します。4 つの capability は、「Web backend を capability モデルのリッチ端まで引き上げる」という、1 つのまとまった取り組みです。pool の Web 分岐や `FileSink` の interval といった、同じシームを共有します。
 
 ## 進捗

@@ -72,13 +72,13 @@ That lane runs **pinned**. `ios-e2e.yml` passes the concrete UUID `boot-simulato
 The first scenario *did* crash twice with the stall standing. The crash handler reached
 `lz.video_start_stalled()` at `bajutsu/runner/pipeline.py:484` and still could not escalate. The
 pin blocked it there, not the shape of the later failure. Stated plainly: on this recorded lane,
-neither BE-0354's rung nor this proposal's new check could have fired, because both sit behind the
+neither [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)'s rung nor this proposal's new check could have fired, because both sit behind the
 same gate.
 
 The occurrence therefore establishes the degradation class and its cost. It does not establish the
 gap this item closes. That gap is reachable on an **unpinned** run, `--udid booted`.
 `_resolve_lanes` resolves `--udid booted` to a pool of one device served by one worker. A
-developer's Mac takes this shape, and BE-0354's own deferred-remedy reasoning depends on it. On
+developer's Mac takes this shape, and [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)'s own deferred-remedy reasoning depends on it. On
 such a run, a crash followed by a respawned attempt that fails on an ordinary assertion leaves the
 degraded device in the pool, and nothing has read the standing signal.
 
@@ -145,7 +145,7 @@ that are already going wrong. Two earlier items show the same restraint:
 - [BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery.md) weighs the
   residue a `bajutsu-recovered-*` device leaves on a developer's Mac.
 
-The allowance must stay bounded for the same reason. BE-0354's per-scenario allowance bounds what
+The allowance must stay bounded for the same reason. [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)'s per-scenario allowance bounds what
 one scenario can mint, and no more. Under it, a chronically stalling host still mints one device
 per failing scenario. Unit 0 settles two questions:
 
@@ -164,7 +164,7 @@ environment that the pool keeps behind the lease.
 A post-release request is the timing the `Lease` was built for. The pool documents that the crash
 retry reads both callables after the lease is released, and that the warm environment carries the
 request to the next bring-up (`bajutsu/runner/pool.py:516`). What differs on this path is the gap.
-The next bring-up belongs to a later scenario, so the eviction windows that BE-0354 accepts as a
+The next bring-up belongs to a later scenario, so the eviction windows that [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md) accepts as a
 dropped request have longer to occur. Those windows are a failed `end_lease` and an actuator
 switch by the next scenario.
 
@@ -177,7 +177,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 0. **Spike.** Confirm on the lane that a replacement requested after `_run_on_lease` has released the
    lease survives the inter-scenario gap to the next bring-up. Decide the
-   allowance this path spends against (BE-0354's per-scenario one, or a per-run cap). Record both
+   allowance this path spends against ([BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)'s per-scenario one, or a per-run cap). Record both
    findings in *Detailed design* above. Blocks Units 1 and 2.
 1. **The quarantine.** Read `video_start_stalled()` on the ordinary-failure path of `run_one` and
    request the replacement when the scenario did not pass and `can_replace` holds, bounded by Unit 0's
@@ -195,7 +195,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    [`docs/run-loop.md`](../../docs/internals/run-pipeline.md), and their `docs/ja/` mirrors. Both pages currently
    describe the stall as selecting the crash retry's rung. The update states that the stall signal
    also quarantines a device on an ordinary failure, and never re-runs a scenario or alters a
-   verdict. It lands in the same change as Unit 1, per the BE-0113 norm.
+   verdict. It lands in the same change as Unit 1, per the [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) norm.
 
 ### Prime directives preserved
 
@@ -236,7 +236,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   measured the same trade for their own budgets. A larger wait would also hide the degradation this
   proposal exists to act on.
 - **Unpin the actuation lane, or widen `device_replacement_supported` past `booted`, so CI can benefit.**
-  Neither this proposal's check nor BE-0354's own rung can fire on a pinned run, and every
+  Neither this proposal's check nor [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement.md)'s own rung can fire on a pinned run, and every
   `ios-e2e.yml` job is pinned today. The lane that surfaced this degradation is also the lane that
   neither mechanism can help. The question stays open here because both routes are load-bearing:
   - `--udid` names a device the operator meant.

@@ -1,4 +1,4 @@
-# BE-0296 triage real-model fixtures
+# [BE-0296](../../../roadmaps/BE-0296-triage-ai-real-model-verification/BE-0296-triage-ai-real-model-verification.md) triage real-model fixtures
 
 A captured real-model `diagnose` response for the `triage --ai` path, replayed as a permanent
 regression fixture by `tests/test_real_model_triage_fixtures.py`. A hand-built `FakeBlock` is only

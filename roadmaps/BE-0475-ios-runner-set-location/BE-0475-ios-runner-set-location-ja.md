@@ -112,7 +112,7 @@ Python 側は、このルートでシナリオの間の実機を初期状態へ�
 Xcode 16.3 より古いツールチェインでも、ランナーはビルドできます。そのランナーは `unsupported` を返します。
 
 **契約。** `openapi.yaml` が、サーバーのスタブを生成する元です。ルートと応答は、まずそこで宣言します。
-`Router.swift` は旧来の実装で（BE-0381）、本項目では拡張しません。
+`Router.swift` は旧来の実装で（[BE-0381](../BE-0381-runner-openapi-contract/BE-0381-runner-openapi-contract-ja.md)）、本項目では拡張しません。
 
 ### Python 側のドライバと配線（`bajutsu/`）
 

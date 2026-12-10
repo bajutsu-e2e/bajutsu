@@ -19,7 +19,7 @@ The `typecheck` step of `make check` runs mypy in strict mode over `bajutsu`, `d
 ([BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md)).
 `tests/` carries none of that checking, although its 361 files make it the largest source tree in
 the repository. This item brings `tests/` under mypy through a phased, per-directory rollout, with
-settings relaxed for the patterns a pytest suite conventionally uses. It closes the gap BE-0067 left
+settings relaxed for the patterns a pytest suite conventionally uses. It closes the gap [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) left
 open when it deferred `tests/` as needing "a focused follow-up with relaxed per-module settings."
 
 ## Motivation
@@ -142,7 +142,7 @@ The pydantic-plugin question stays out of this item's scope; see *Alternatives c
   silently, since a new test added to an excluded file inherits the exclusion without anyone
   deciding that. The per-directory rollout in *Detailed design*, tracked by the *Progress* checklist
   below, stays visible instead.
-- **Leave `tests/` untyped and rely on code review** — the status quo, rejected. BE-0067 already
+- **Leave `tests/` untyped and rely on code review** — the status quo, rejected. [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) already
   flagged it as a gap, and review alone did not catch the `attr-defined` / `arg-type` classes of
   drift that this baseline run surfaced.
 

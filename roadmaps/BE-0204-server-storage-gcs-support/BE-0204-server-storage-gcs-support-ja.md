@@ -37,7 +37,7 @@ MinIO を、それぞれサーバ側の成果物ストレージとして選定�
 運用しているセルフホスト運用者には、サーバ自身のストレージを GCS に向ける手段がありません。ストレージを
 読み書きする各 seam は、S3 に依存する実装を持っているわけではないにもかかわらずです。
 
-BE-0110 は evidence アップロードという別の seam で、まったく同じ課題をすでに解決しています。`run` と
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) は evidence アップロードという別の seam で、まったく同じ課題をすでに解決しています。`run` と
 `serve` が一つの seam を共有できるよう、`ObjectStore` をバックエンドを問わないトップレベルのプロトコルへ
 格上げしました。さらに、`StoreURI` パーサーと、単一の URI から `S3ObjectStore` と検証済みの
 `GCSObjectStore` のどちらも構築できる `object_store_from_uri` ファクトリを追加し、それらを
@@ -45,12 +45,12 @@ BE-0110 は evidence アップロードという別の seam で、まったく�
 （`bajutsu/serve/server/artifacts.py`）、`ObjectScenarioStorage`（`bajutsu/serve/server/scenarios.py`）、
 `ObjectBaselineStore`（`bajutsu/serve/server/baselines.py`）は、すでに `S3ObjectStore` ではなくこの
 `ObjectStore` プロトコルに依存しています。それでも `S3ObjectStore` しか渡されてこないのは、サーバ側の
-ファクトリが BE-0110 の GCS 対応より前から存在し、その後も取り込まれてこなかったためです。
+ファクトリが [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) の GCS 対応より前から存在し、その後も取り込まれてこなかったためです。
 
 その結果、一つのデプロイの中に不整合が生じています。evidence はすでに `gs://…` へアップロードできるのに、
 同じサーバが実行成果物、シナリオ、visual baseline については S3 互換バケットに縛られたままです。この差を
 埋めれば、GCS を使うセルフホスト運用者に対して不要な「もう一つのクラウドベンダーを用意する」という制約を
-取り除けます。しかも実装は BE-0110 ですでに存在し、テストも済んでおり、`gcs` extra として配布済みのコードを
+取り除けます。しかも実装は [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) ですでに存在し、テストも済んでおり、`gcs` extra として配布済みのコードを
 再利用するだけです。
 
 ## 詳細設計
@@ -91,14 +91,14 @@ URI（`gs://bucket/prefix` や `s3://bucket/prefix`）で表す設定として�
 ### 5. ドキュメント
 
 `docs/self-hosting.md`（および日本語版）に、既存の S3 / R2 / MinIO の例と並べてサーバストレージ用の GCS の例を
-追加します。BE-0110 が `--evidence-store` 向けに GCS の選択肢を文書化したのと同じ形にします。
+追加します。[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) が `--evidence-store` 向けに GCS の選択肢を文書化したのと同じ形にします。
 
 ## 検討した代替案
 
 ### A. `BAJUTSU_EVIDENCE_STORE` が未設定のときにサーバストレージのデフォルトとして使う
 
 却下します。evidence の保持期間は実行パスごとに変わることを前提としており、フィーチャーブランチの evidence を
-クラウドのライフサイクルルールでプレフィックスごと自動削除できるようにするのが BE-0110 のねらいそのものです。
+クラウドのライフサイクルルールでプレフィックスごと自動削除できるようにするのが [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) のねらいそのものです。
 一方でサーバストレージ（シナリオ、visual baseline、レポート閲覧画面でユーザーが参照する成果物）は長期保存が前提で、
 組織単位のスコープを持ちます。片方の設定をもう片方の既定値にしてしまうと、evidence の保持ポリシーが、
 本来は失効させるつもりのないデータにも意図せず適用されかねません。同じバケットを両方に使いたい運用者は、
@@ -107,12 +107,12 @@ URI（`gs://bucket/prefix` や `s3://bucket/prefix`）で表す設定として�
 ### B. `BAJUTSU_GCS_BUCKET` 系の環境変数をもう一系統追加する
 
 却下します。この方式では `BAJUTSU_S3_*`（バケット、エンドポイント、リージョン、プレフィックス）の並びを
-もう一つのバックエンド向けに複製することになり、BE-0110 が evidence ストレージですでに実証した単一 URI の
+もう一つのバックエンド向けに複製することになり、[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) が evidence ストレージですでに実証した単一 URI の
 形式を再利用できません。URI に統一すれば、二つのストレージ設定の見た目と運用も揃います。
 
 ### C. サーバストレージは S3 専用のままとし、GCS 対応をスコープ外とする
 
-却下します。`ObjectStore` を利用する各 seam は、実際には S3 に依存していません。BE-0110 がすでに
+却下します。`ObjectStore` を利用する各 seam は、実際には S3 に依存していません。[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) がすでに
 バックエンドを問わない抽象化を実現し、テスト済みの `GCSObjectStore` を実装済みだからです。S3 に固定されているのは
 `object_store_from_env` という小さなファクトリだけであり、ここに GCS 対応を追加するコストは、Google Cloud
 上でセルフホストする運用者にとっての実際の制約を取り除く効果に比べて小さいといえます。

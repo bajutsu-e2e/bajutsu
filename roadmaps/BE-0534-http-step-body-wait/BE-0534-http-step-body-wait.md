@@ -25,7 +25,7 @@ asynchronous job and report which condition stopped the wait.
 
 A service often starts work and answers later. The start call returns 202 with a job id. A status
 call then returns 200 on every poll. A single field in the body changes from `running` to `done`.
-The status wait of BE-0515 cannot see that change, because the status never moves.
+The status wait of [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) cannot see that change, because the status never moves.
 
 The step has three limits:
 
@@ -132,7 +132,7 @@ when that time is shorter than `interval`.
 
 The rules for the fields follow:
 
-- `timeout` requires `status` or `until`. This replaces the BE-0515 rule that `timeout` without
+- `timeout` requires `status` or `until`. This replaces the [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) rule that `timeout` without
   `status` is a load error. Work unit 1 thus rewrites that check in `http_request.py`. Work unit 5
   corrects the old rule where `docs/scenarios.md`, `docs/dsl-grammar.md`, and their `docs/ja/`
   mirrors state it.
@@ -142,13 +142,13 @@ The rules for the fields follow:
 - `requestTimeout` has no such rule and applies to every method.
 - A child of a `parallel` step
   ([BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md)) that sets
-  `requestTimeout` is a load error. The 30-second limit that BE-0522 states for each child thus
+  `requestTimeout` is a load error. The 30-second limit that [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md) states for each child thus
   stays. Whichever item lands second adds this check, and reuses the daemon-thread send of the first.
 
 ### Time limits
 
 Inside a wait, each request gets the smaller of `requestTimeout` and the time left. A request that
-uses its whole share leads to the next attempt, as in BE-0515. A request that errors sooner stops the
+uses its whole share leads to the next attempt, as in [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md). A request that errors sooner stops the
 step. Outside a wait, a request that exceeds `requestTimeout` stops the step and names the limit.
 
 Each request runs on a worker thread, and the step waits for the result in short slices. The step
@@ -159,7 +159,7 @@ hold one request far longer.
 Each slice checks for cancellation
 ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)). The pause between
 attempts takes `interval` in the same slices, like the `sleep` step. A cancelled run leaves the step
-within one slice, even with a request in flight. The run can then write its report in time. BE-0370
+within one slice, even with a request in flight. The run can then write its report in time. [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)
 gives a cancelled run a grace window, 90 seconds by default. Today a step without `timeout` gets no
 cancel source. We pass the clock and the cancel source from the run loop to every `http` step. A
 single request then obeys cancellation too.
@@ -198,7 +198,7 @@ The report quotes no response body.
 exchange of each `http` step in `network.json` and shows it on the step's row. That item keeps the
 body out of the step's reason text. A reason travels through more writers than an exchange does.
 This item follows that decision. A reader opens the exchange to see the job state. The attempt count
-is the `attempts` field of BE-0524, so both items share one counter. The report thus needs BE-0524
+is the `attempts` field of [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md), so both items share one counter. The report thus needs [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md)
 first.
 
 ### Prime directives
@@ -215,7 +215,7 @@ first.
 |---|---|---|---|---|
 | 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py`, and the path parser moved from `handlers/parse_json.py` into `bajutsu/common/scenario/` | A scenario that breaks a rule or a range stops loading, one with `until` and `timeout` but no `status` loads, and `parseJson` and `http` share one path parser | none |
 | 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py`, `loop/_functions.py` | Tests with a stub server and a fake clock cover each rule, the body cap, escaping, the `parallel` child check, and the total request limit, and a cancel during a request or a pause ends the step at once, with or without `timeout` | 1 |
-| 3 | Build the stop report | `handlers/http.py` | A test shows that the report names the condition as authored and quotes no body | 2, BE-0524 |
+| 3 | Build the stop report | `handlers/http.py` | A test shows that the report names the condition as authored and quotes no body | 2, [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
 | 4 | Check the schema output and the code generators | `bajutsu/codegen/` | `bajutsu schema` lists the fields, and each generator treats them like `timeout` | 1 |
 | 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and the `docs/ja/` mirrors | The three pages describe the fields, ranges, and cancellation behavior | 3 |
 
@@ -225,10 +225,10 @@ first.
 |---|---|
 | Wait in a script that runs before the scenario | The condition and the result live outside the scenario, so the report cannot show them. |
 | Put `http` and `sleep` steps side by side | A fixed pause breaks the determinism rule, and `sleep` stops at 30 seconds. |
-| Put the wait in an assertion | A wait and a check have different jobs. BE-0515 already made the wait part of the step. |
+| Put the wait in an assertion | A wait and a check have different jobs. [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) already made the wait part of the step. |
 | Stop on a status list as well | The need behind this item is a body condition. A later item can add statuses to `failOn`. |
 | Exponential backoff for `interval` | A fixed interval covers the stated need. We can add a backoff once a service shows the cost. |
-| Repeat `POST` requests | A repeated `POST` can create data twice, so the rule from BE-0515 stays. |
+| Repeat `POST` requests | A repeated `POST` can create data twice, so the rule from [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) stays. |
 | Wait for the request in flight on cancel | A 300-second request outlasts the grace window, so the run ends with no report. |
 | Cap `requestTimeout` inside the grace window | The cap would fall near 60 seconds, so an API that answers in 90 seconds stays out of reach. |
 
@@ -246,7 +246,7 @@ first.
 
 Log:
 
-- [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742), 2026-12-03: Added `until`, `failOn`, `interval`, and `requestTimeout` to the `http` step with their load checks, the body conditions and the whole-request limit on a daemon-thread send that obeys cancellation, the stop report, and the documents in both languages. The JSON path parser was already shared (BE-0541), and every generator already renders an `http` step as an unsupported-step comment, so units 1 and 4 only reused and pinned them.
+- [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742), 2026-12-03: Added `until`, `failOn`, `interval`, and `requestTimeout` to the `http` step with their load checks, the body conditions and the whole-request limit on a daemon-thread send that obeys cancellation, the stop report, and the documents in both languages. The JSON path parser was already shared ([BE-0541](../BE-0541-var-assertion-http-status-list/BE-0541-var-assertion-http-status-list.md)), and every generator already renders an `http` step as an unsupported-step comment, so units 1 and 4 only reused and pinned them.
 
 ## References
 

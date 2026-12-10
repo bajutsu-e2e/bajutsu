@@ -41,7 +41,7 @@ Redis adds operational complexity to every self-hosted deployment
 ([BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)): a
 container to run, monitor, and back up; a network surface between the control plane and workers;
 and a component that becomes a single point of failure unless promoted to a Sentinel cluster (the
-high-availability item in BE-0016). The three roles Redis fills today can each be served by
+high-availability item in [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)). The three roles Redis fills today can each be served by
 something simpler, now that live mid-run streaming is not required:
 
 | Redis role today | Why it existed | Why it is no longer necessary |
@@ -77,7 +77,7 @@ Today `QueueExecutor.dispatch` enqueues `execute_job_spec(job_spec)` onto an RQ 
   `complete_job`.
 - **`DbQueueExecutor`** (the new server `RunExecutor`) inserts a `queued` row instead of enqueuing
   onto Redis.
-- **Two worker HTTP endpoints on the control plane**, operator-token-authenticated (BE-0051):
+- **Two worker HTTP endpoints on the control plane**, operator-token-authenticated ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)):
   `POST /api/worker/lease` atomically leases the oldest `queued` job (Postgres
   `SELECT … FOR UPDATE SKIP LOCKED`, so two workers never take the same job) and returns its spec, or
   `204 No Content` when the queue is empty; `POST /api/worker/result` receives the finished result
@@ -91,7 +91,7 @@ Today `QueueExecutor.dispatch` enqueues `execute_job_spec(job_spec)` onto an RQ 
 Workers stay **pull-based and need not be addressable** — the same property `BRPOP` gave, preserved
 so a worker behind a home NAT or a tailnet still works. A stale lease (a worker that died mid-run)
 is a `leased` row whose `leased_at` has aged past a timeout; requeuing it (reset to `queued`) is the
-natural Postgres form of BE-0016's "worker liveness & job re-queue" item, folded in here rather than
+natural Postgres form of [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s "worker liveness & job re-queue" item, folded in here rather than
 left to Redis ack-late.
 
 ### 2. Result collection — artifacts to the object store, metadata to the control plane
@@ -137,7 +137,7 @@ becomes `PostCompletionLogBus`, `sessions` becomes `SqlSessionStore`, all over t
 engine. Because jobs and sessions now live in Postgres, **`BAJUTSU_DATABASE_URL` becomes required for
 `--backend=server`** (it was optional before); Postgres was already in the recommended stack, so this
 formalizes what a real deployment already ran. The `worker` extra drops RQ + Redis. `deploy/self-host`
-loses the `redis` container (five services → four), and the self-hosting docs and the BE-0015/BE-0016
+loses the `redis` container (five services → four), and the self-hosting docs and the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)
 architecture sections are updated to the Redis-free topology.
 
 Everything above is verified on the **Linux gate with SQLite and fakes** — the jobs-table lease, the
@@ -156,7 +156,7 @@ deterministic run is unchanged (#2), and nothing here is app-specific (#3).
    worker↔control-plane path entirely.
 3. **Deployment & docs cleanup.** Drop `redis` from `deploy/self-host`, drop RQ/Redis from the
    `worker` extra, require `BAJUTSU_DATABASE_URL` for the server backend, update `docs/self-hosting.md`
-   (+ `docs/ja/`), and rewrite the BE-0015/BE-0016 Redis sections (removing the "under revision"
+   (+ `docs/ja/`), and rewrite the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) Redis sections (removing the "under revision"
    notices) to the Redis-free architecture.
 
 ## Alternatives considered
@@ -181,7 +181,7 @@ deterministic run is unchanged (#2), and nothing here is app-specific (#3).
   `Repository` lease methods, `DbQueueExecutor`, `/api/worker/lease` + `/api/worker/result`, the
   `bajutsu worker` HTTP loop, the `console.log` upload, `PostCompletionLogBus`).
 - [x] 3 — Deployment & docs cleanup (drop `redis` from `deploy/self-host` and the `worker` extra,
-  update `docs/self-hosting.md` + `docs/ja/`, rewrite the BE-0015/BE-0016 Redis sections).
+  update `docs/self-hosting.md` + `docs/ja/`, rewrite the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) Redis sections).
 
 Log:
 
@@ -190,9 +190,9 @@ Log:
 - 2026-07-02 — slices 1+2 shipped: `SqlSessionStore`, `DbQueueExecutor`, `PostCompletionLogBus`,
   worker HTTP endpoints, `bajutsu worker` HTTP loop (#445).
 - 2026-07-02 — slice 3 shipped: Redis removed from deploy, deps, docs, roadmap.
-- 2026-07-13 — correction: slice 3's roadmap rewrite covered BE-0016 but missed BE-0015, whose
-  Deployment plan / Migration / sessions / Alternatives still described the Redis/RQ plan. BE-0015's
-  Redis/RQ sections were reconciled to this model later, in the BE-0015 status PR (#986).
+- 2026-07-13 — correction: slice 3's roadmap rewrite covered [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) but missed [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), whose
+  Deployment plan / Migration / sessions / Alternatives still described the Redis/RQ plan. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s
+  Redis/RQ sections were reconciled to this model later, in the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) status PR (#986).
 
 ## References
 

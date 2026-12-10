@@ -46,7 +46,7 @@
   guide、report、repro、tab の関心事に、すでに分かれています。
 - **AI やエージェントの周辺**：`agent.py`、`agents.py`、`claude_agent.py`、`claude_enrich_agent.py`、
   `claude_triage.py`、`anthropic_client.py`、`ai_availability.py`、`enrich.py`、`alerts.py` の9個の
-  モジュールです。BE-0112 の契約上は、いずれも周辺レイヤの AI やエージェント関連です。現状は、まとまりを
+  モジュールです。[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) の契約上は、いずれも周辺レイヤの AI やエージェント関連です。現状は、まとまりを
   示す共通の接頭辞を持たないまま、フラットな名前空間に散らばっています。
 
 レイヤをまたいだ名前の衝突が、3組あります。各組の2つのモジュールは、どの import パスがどちらに
@@ -69,10 +69,10 @@
 ## 詳細設計
 
 作業はクラスタごとに MECE です。各段階は、個別のフォローアップ PR として着地します。各段階は
-`make lint-imports`（BE-0112 のゲート）で独立に検証でき、他の段階が先に着地することには依存しません。
+`make lint-imports`（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) のゲート）で独立に検証でき、他の段階が先に着地することには依存しません。
 
 どの段階でも、`__init__.py` による re-export を通じて、公開の import パスを保ちます。これは
-`bajutsu/report/__init__.py` が確立したパターン（BE-0043）に倣います。呼び出し側は、
+`bajutsu/report/__init__.py` が確立したパターン（[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)）に倣います。呼び出し側は、
 `bajutsu.codegen.foo` などを変更なしに import し続けられます。変わるのは、内部のモジュール配置だけです。
 すべての段階は挙動を変えません。変わるのはモジュールの位置と import 文だけで、実行時のロジックには
 手を入れません。
@@ -114,18 +114,18 @@
    - `agents/enrich.py`（旧 `enrich.py`）
    - `agents/alerts.py`（旧 `alerts.py`）
 
-   9個のモジュールからなる、最大のクラスタです。BE-0112 の forbidden-module 一覧が、今日いちばん長い
+   9個のモジュールからなる、最大のクラスタです。[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) の forbidden-module 一覧が、今日いちばん長い
    箇所でもあります。
 5. **`bajutsu/evidence/` と `bajutsu/analysis/` のパッケージ。** 残る evidence 関連のフラットな
    モジュールを、役割ごとに2つのパッケージへ分けます。
    - `evidence/` には、現在の `bajutsu/evidence.py` を `evidence/core.py` へ移して
      `evidence/__init__.py` から re-export したものを置きます。加えて、`evidence/intervals.py`、
      `evidence/network.py`、`evidence/visual.py`、`evidence/golden.py`、`evidence/redaction.py` を
-     置きます。evidence の取得と redaction を扱い、いずれも BE-0112 の決定的コアに属します。
+     置きます。evidence の取得と redaction を扱い、いずれも [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) の決定的コアに属します。
    - `analysis/` には、`analysis/__init__.py` に加えて、`analysis/coverage.py`、`analysis/audit.py`、
      `analysis/stats.py` を置きます。実行後の分析を扱い、report に近い性質を持ちます。
 
-   1つの大きなパッケージにまとめず2つに分けるほうが、BE-0112 のレイヤ区分に合います。`evidence` は
+   1つの大きなパッケージにまとめず2つに分けるほうが、[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) のレイヤ区分に合います。`evidence` は
    コアです。`coverage`、`audit`、`stats` は、実行結果の消費者であり、verdict を導く処理の一部では
    ありません。
 6. **`bajutsu/analytics/` パッケージ。** `analytics/__init__.py` に加えて、`analytics/usage.py`
@@ -212,7 +212,7 @@
 
 ## 参考
 
-- `pyproject.toml:216-316` — 3つの `[tool.importlinter.contracts]` ブロック（BE-0112）。
+- `pyproject.toml:216-316` — 3つの `[tool.importlinter.contracts]` ブロック（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md)）。
   `source_modules` / `forbidden_modules` が40近い個別のモジュール名を手作業で列挙しています。
 - `docs/architecture.md` — 決定的コア・契約・周辺のレイヤを文章で説明している箇所です。
   パッケージ化された配置であれば、これをディレクトリツリーから直接読み取れるようになります。
@@ -230,7 +230,7 @@
   `bajutsu/serve/server/object_store.py`、`bajutsu/handoff.py` と `bajutsu/cli/handoff.py` —
   パッケージ化された配置がディレクトリによって解消する、レイヤをまたいだ3組の名前の衝突です。
 - `bajutsu/report/__init__.py` — 本提案の段階的な移動が公開の import パスを保つために倣っている、
-  既存の re-export パターン（BE-0043）です。
+  既存の re-export パターン（[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)）です。
 - [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) —
   本提案がディレクトリツリー上に可視化するレイヤモデルと import-linter のゲートです。
 - [BE-0135](../BE-0135-module-naming-debt/BE-0135-module-naming-debt-ja.md) — トップレベル

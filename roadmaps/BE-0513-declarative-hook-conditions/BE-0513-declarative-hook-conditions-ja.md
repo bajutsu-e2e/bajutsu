@@ -28,7 +28,7 @@
 ## 動機
 
 **コマンド `hook`** は、実行全体やシナリオの前後で Bajutsu が実行する外部コマンドです。ターゲットは
-`targets.<name>.hooks` に、シナリオは自身の `hooks` にエントリを宣言します。BE-0497 は各エントリに
+`targets.<name>.hooks` に、シナリオは自身の `hooks` にエントリを宣言します。[BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md) は各エントリに
 省略可能な `when: { tags, exclude }` ブロックを加えました。タグが表すのは、シナリオの扱う内容です。
 シナリオがどこで動くかは表しません。
 
@@ -57,15 +57,15 @@
 
 | フィールド | 型 | 条件が成り立つ場合 |
 |---|---|---|
-| `tags` | 文字列のリスト | シナリオがいずれかのタグを持つ（BE-0497 のまま） |
-| `exclude` | 文字列のリスト | シナリオがどのタグも持たない（BE-0497 のまま） |
+| `tags` | 文字列のリスト | シナリオがいずれかのタグを持つ（[BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md) のまま） |
+| `exclude` | 文字列のリスト | シナリオがどのタグも持たない（[BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md) のまま） |
 | `targets` | ターゲット名のリスト | 判定対象のターゲットが列挙にある |
 | `platforms` | `ios`、`android`、`web`、`fake` のリスト | 判定対象のプラットフォームが列挙にある |
 | `routes` | route 名のリスト | 判定対象の route が列挙にある |
 | `env` | 変数名から文字列または null への対応 | 列挙した変数がすべて一致する |
 
 route 名には、実行先が適用できる設定を判定するために Bajutsu がすでに使っている5つを使います
-（BE-0467）。`ios-simulator`、`ios-device`、`ios-live`、`android`、`web` です。`ios-live` は、
+（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。`ios-simulator`、`ios-device`、`ios-live`、`android`、`web` です。`ios-live` は、
 稼働中の WebDriver エンドポイントを指します。`fake` バックエンドには route がないので、`routes` の
 条件は成り立ちません。
 
@@ -128,7 +128,7 @@ config にない名前を `targets` に書くと、読み込みに失敗しま�
 
 ### 実行全体のリスト
 
-`beforeRun` と `afterRun` のエントリには、対応する1つのシナリオがありません。BE-0497 は、シナリオの
+`beforeRun` と `afterRun` のエントリには、対応する1つのシナリオがありません。[BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md) は、シナリオの
 集まりを対象に条件を判定します。集まりに含むのは、選んだシナリオのうちエントリのターゲットを動かす
 ものです。この項目がこの集まりを使うのは、`tags` と `exclude` の判定だけです。
 
@@ -161,7 +161,7 @@ cleanup:
 ```
 
 条件ブロックは、複数のステップに `target` を一度だけ指定する既存の**ターゲットグループ**に似た形
-です（BE-0437）。条件ブロックにも `target` を書けます。書かない場合、各ステップは通常のターゲットの
+です（[BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups-ja.md)）。条件ブロックにも `target` を書けます。書かない場合、各ステップは通常のターゲットの
 規則に従います。条件ブロックには、1つ以上のステップが必要です。条件ブロックは、別の条件ブロック、
 `steps`、`if` ステップの中には書けません。
 
@@ -174,7 +174,7 @@ Bajutsu は、シナリオの最初のステップより前にすべての条件
 
 ### 条件付きエントリの出力の参照
 
-シナリオは、コマンドの出力を `${hooks.<name>.<key>}` で読みます。BE-0497 は、条件を満たさない
+シナリオは、コマンドの出力を `${hooks.<name>.<key>}` で読みます。[BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md) は、条件を満たさない
 エントリを読むシナリオを拒否します。この項目はその規則を2段階で保ちます。
 
 | 条件に含むフィールド | 検査するシナリオ | 検査の時点 |
@@ -197,13 +197,13 @@ Bajutsu は、シナリオの最初のステップより前にすべての条件
 | 事前検査 | 能力の検査は、判定後に残ったステップを読みます。スキップしたブロックの能力不足で実行が失敗することはありません。 |
 | `serve` のルーティング | ジョブが必要とする能力でワーカーを選びます。扱いは下の段落で述べます。 |
 | コード生成 | `bajutsu codegen` は、`if` ステップと同じように、条件ブロックと `when` を持つ `cleanup` ルールを拒否します。生成したテストには、`env` の条件を判定する実行がありません。静的なフィールドの判定には `codegen` に実行時の規則が必要で、後の項目に残します。 |
-| コマンドの許可方針 | ワーカーは、条件の成否に関係なく、宣言したすべてのコマンドを検査します（BE-0492）。 |
+| コマンドの許可方針 | ワーカーは、条件の成否に関係なく、宣言したすべてのコマンドを検査します（[BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)）。 |
 | 証跡 | スキップしたコマンドは、現在と同じく条件とともに `skipped (when)` と表示します。スキップしたブロックにも、レポートで同じ表示を使います。 |
 
 `serve` がブロックの必要能力を除くのは、`tags`、`exclude`、`targets`、`platforms` のいずれかで
 ブロックが対象外になる場合です。判定対象のどのターゲットの route も `routes` にない場合にも除きます。
 route はワーカーによって変わりません。`serve` はジョブを振り分けるために、config とリクエストから
-各 route をすでに導いています（BE-0467）。`env` を持つブロックの必要能力は残します。`serve` からワーカーの環境は見えないからです。
+各 route をすでに導いています（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。`env` を持つブロックの必要能力は残します。`serve` からワーカーの環境は見えないからです。
 
 ### 最優先の原則との関係
 
@@ -217,7 +217,7 @@ route はワーカーによって変わりません。`serve` はジョブを振
 |---|---|
 | 判定用コマンドの終了コードで決める | 実行するまで結果がわからず、レポートに示せる理由も数値だけです。宣言的なフィールドで足りないとわかれば、後の項目で追加できます。 |
 | すべての条件を、シナリオが動かすいずれかのターゲットで判定 | 共有する `defaults` のエントリが動かすターゲットの数だけ実行され、除きたいターゲットの分も走ります。採用案の代償として、ターゲット側のエントリは、ほかにどのターゲットを動かすかを問えません。 |
-| `target == 'ios' and env.CI` のような式 | BE-0034 と BE-0497 は式言語を退けました。構文解析器と、文法の文書化が必要になります。 |
+| `target == 'ios' and env.CI` のような式 | [BE-0034](../BE-0034-tags-selective-runs/BE-0034-tags-selective-runs-ja.md) と [BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md) は式言語を退けました。構文解析器と、文法の文書化が必要になります。 |
 | `excludeEnv` フィールドの追加 | 変数が未設定という主な場面は null で書けます。「この値以外」を必要とする場面は、把握していません。 |
 | `routes` の代わりに `virtual` と `physical` の区別 | Android と WebDriver の実行先を分類する新しい規則が必要です。route 名はすでにあります。 |
 | すべてのステップに `when` の修飾子 | 変更がシナリオ本体に及び、`hook` の範囲を大きく超えます。 |

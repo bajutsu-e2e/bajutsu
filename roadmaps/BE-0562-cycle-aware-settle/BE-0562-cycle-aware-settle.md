@@ -136,7 +136,7 @@ The tracker takes its time from the caller. `renderSettled` passes the device's 
 | `renderSettled` | One luminance grid | `changed_area` between them stays below `onsetArea` |
 | `settled` | The element list as read | The lists are equal, as `_wait_settled` compares them today |
 
-The grid rule reuses `renderSettle.onsetArea`, which is 0.25 percent of the screen. BE-0547 set it
+The grid rule reuses `renderSettle.onsetArea`, which is 0.25 percent of the screen. [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) set it
 above the largest motion that an idle screen showed, 0.20 percent. Two frames that differ by
 less are the same state.
 
@@ -171,7 +171,7 @@ element never counts. A timeout still proceeds with the current screen.
 | `maxStates` | 16 | The largest set of representatives that the tracker keeps |
 
 The defaults are estimates. A caret blinks about once a second, and the default window spans two
-cycles of that blink. Unit 2 measures the showcase screens and sets the final values, as BE-0547
+cycles of that blink. Unit 2 measures the showcase screens and sets the final values, as [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md)
 did for its thresholds.
 
 The schema caps `window` at 10 seconds, as it caps `onsetTimeout`. A longer window lets a slow
@@ -228,7 +228,7 @@ ends phase 1 at once. The action's effect has not started by then. Phase 2 then 
 the recurrences, and the tracker can hold about `window` later. An effect that lands after that
 moment passes where today the wait times out.
 
-This item accepts that limit. BE-0547 measured onset latency up to 1.71 seconds on a normal
+This item accepts that limit. [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) measured onset latency up to 1.71 seconds on a normal
 machine, so the exposure exists. Unit 2 measures it on the blink screens. A later item can feed
 phase 1 to the tracker. A change to an already seen state would then not end onset.
 

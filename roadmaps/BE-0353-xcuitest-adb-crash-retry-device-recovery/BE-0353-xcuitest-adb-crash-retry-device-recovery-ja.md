@@ -202,7 +202,7 @@ respawn し、シナリオを最初からやり直しました。この respawn 
    1つのシナリオを再試行する代わりに run 全体が中断します。これは、本項目が置き換えるその場での respawn
    よりも悪い結果です。
 
-   この関数は、`pipeline.py` ではなく `bajutsu/backends.py` の、`capabilities_for_run`（BE-0238）の隣に
+   この関数は、`pipeline.py` ではなく `bajutsu/backends.py` の、`capabilities_for_run`（[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)）の隣に
    置きます。同じ関数の2つの判定材料（`xcuitest_targets_real_device(eff)`、
    `is_webdriver_endpoint(udid_spec)`）を、そのまま再利用します。すでに経路ごとの capability を分類して
    いる唯一のファイルが、この問いにも答える唯一の場所になります。将来 XCUITest 隣接の経路（デバイス
@@ -354,7 +354,7 @@ respawn し、シナリオを最初からやり直しました。この respawn 
   仕組みに見合うかどうかは、別の問題です。アプリレベルの経路が不十分だとわかった場合に、
   `bajutsu/platform_lifecycle/environments/android.py` と `bajutsu/adb.py` 側で、後から取り上げます。
 - **同じ変更で、run 単位の予算をオンデバイスのドライバ適合性スイートにも拡張する。** 後続の作業に残し
-  ます。適合性スイート（`tests/test_driver_conformance_ondevice.py`、BE-0334）は、`Preconditions` を介さ
+  ます。適合性スイート（`tests/test_driver_conformance_ondevice.py`、[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)）は、`Preconditions` を介さ
   ずモジュールスコープのデバイスを直接リースするため、強制 `erase` は同じようには持ち越せません。また、
   このスイート自身のジョブにも、すでに独自の `timeout-minutes` があります。
 - **これを「失敗したテストの自動リトライ」と読む。** ロードマップの「採用しない」一覧は、その考え方を

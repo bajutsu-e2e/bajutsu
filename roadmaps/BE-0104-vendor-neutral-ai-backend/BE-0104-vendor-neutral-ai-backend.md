@@ -50,7 +50,7 @@ several axes at once:
 1. **Avoiding vendor lock-in.** The ability to substitute the model is itself the
    abstraction's payoff. A single-vendor coupling that reaches into every AI call site is a
    liability regardless of how good that vendor is; the architecture should not assume one forever.
-2. **On-prem / data sovereignty.** BE-0047 made "your AI, your key, your data" an enforced promise,
+2. **On-prem / data sovereignty.** [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) made "your AI, your key, your data" an enforced promise,
    but only across Anthropic-shaped endpoints. Some users need to run a **local or self-hosted OSS
    model** (e.g. via Ollama or vLLM) so that screenshots and element trees never leave their
    environment at all — a model family the current seam cannot reach.
@@ -128,8 +128,8 @@ Reimplement the existing behavior as the first adapter behind the piece-2 interf
 today's `make_client` (so **both** the Anthropic API and Amazon Bedrock stay covered — Bedrock is an
 Anthropic-SDK variant and naturally lives inside this one adapter). This adapter translates the
 neutral request into Anthropic Messages API calls and the Anthropic response back into neutral
-content blocks. Behavior is unchanged; the model ids and `credential_gap` semantics from BE-0047 /
-BE-0053 are preserved.
+content blocks. Behavior is unchanged; the model ids and `credential_gap` semantics from [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) /
+[BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md) are preserved.
 
 ### 5. Migrate the call sites
 
@@ -142,9 +142,9 @@ step is the one that actually removes the vendor coupling.
 
 Keep `AiSettings` / `AiConfig` as they are, but make `provider` an **open, registry-validated**
 value rather than the closed `anthropic | bedrock` pair. An unknown provider fails closed with a
-clear error (the same fail-closed discipline BE-0047 established). The check lives in the AI layer,
+clear error (the same fail-closed discipline [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) established). The check lives in the AI layer,
 not at config load: the deterministic core (`config`) must not import the AI provider registry
-(BE-0112), so config accepts the name and the registry rejects an unregistered one the first time an
+([BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)), so config accepts the name and the registry rejects an unregistered one the first time an
 AI path resolves the provider. Document how a `provider` name maps to a registered adapter. No new
 config *fields* are required for this item.
 
@@ -174,7 +174,7 @@ ambiguous selector.
   audit). A small, owned interface is easier to reason about and to keep the redaction chokepoint
   honest than a general framework.
 - **Rely on Anthropic-compatible gateways via `base_url` only.** The `base_url` override
-  (BE-0053-era) already lets some proxies stand in front of the Anthropic API. Rejected as
+  ([BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)-era) already lets some proxies stand in front of the Anthropic API. Rejected as
   insufficient: it only reaches endpoints that speak the Anthropic Messages schema, so it cannot
   address OpenAI, Gemini, or most local runtimes whose message / tool / vision shapes differ. It
   solves "different endpoint", not "different model family" — the actual ask.
@@ -202,7 +202,7 @@ ambiguous selector.
 - [x] Provider registry — name → adapter-factory extension point, with the adapter contract documented
 - [x] Anthropic reference adapter — wraps `make_client` (Anthropic + Bedrock), behavior-unchanged
 - [x] Migrate call sites — `claude_agent` / `claude_triage` / `alerts` / `claude_enrich_agent` / `crawl_guide` / `crawl_tabs` off direct `anthropic` types
-- [x] Config schema — `provider` becomes open; the registry (AI layer) validates and fails closed on unknown, since the core can't import it (BE-0112)
+- [x] Config schema — `provider` becomes open; the registry (AI layer) validates and fails closed on unknown, since the core can't import it ([BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md))
 - [x] Contract tests — fake-adapter interface tests + Anthropic behavior-unchanged assertions + redaction-before-adapter check
 
 The capability audit found that every AI path is a *single-shot forced-tool* `create` call — no
@@ -216,8 +216,8 @@ stays as the Anthropic-family sub-provider selector. Redaction is preserved exac
 (behavior-unchanged) rather than relocated into the seam, to keep `crawl_tabs`, which redacts
 nothing today, unchanged.
 
-Syncing this branch with `main` brought BE-0112's layer-boundary gate (import-linter), which forbids
-the deterministic core from importing the periphery AI stack — and BE-0112 moved `AiConfig` into
+Syncing this branch with `main` brought [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)'s layer-boundary gate (import-linter), which forbids
+the deterministic core from importing the periphery AI stack — and [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) moved `AiConfig` into
 `config`. The two items met at provider validation: the original design rejected an unknown provider
 in `AiSettings` at config load, but that made `config` import `bajutsu.ai` (transitively reaching
 `anthropic_client`), breaking the gate. The fail-closed check moved from config load into the

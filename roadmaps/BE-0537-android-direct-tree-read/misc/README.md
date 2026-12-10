@@ -13,7 +13,7 @@ in read time beyond the noise. The default read stays the dump, by a maintainer 
 | Device | Pixel 8 emulator, Android 14, `sdk_gphone64_arm64` |
 | Machine | macOS 27.2.1, arm64 |
 | Commit | `2f705b29c`, plus the unit 5 server change for the unit 5 runs alone |
-| Tools | `make step-bench` (BE-0538) and `scripts/resident_laps.py` |
+| Tools | `make step-bench` ([BE-0538](../../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md)) and `scripts/resident_laps.py` |
 
 [`measure.sh`](measure.sh) reruns both measurements. Its `baseline` mode runs the unit 1 baseline. Its
 `gate` mode runs the gate that units 4 and 5 share, on both screens. The unit 5 server change skipped the idle waits of two handlers

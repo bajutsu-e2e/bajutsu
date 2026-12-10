@@ -133,7 +133,7 @@ UIKit の双子は、SwiftUI の双子と*同じ*識別子契約を露出しま�
 - **先行き：** `crawl` 自体が提案（[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)）であり、未実装です。
   showcase は、その最初の本格的な対象になるように作られます。
   seed config と期待画面マップのメモは、`crawl/` のテストデータとして同梱します。
-  ただし、crawl デモは BE-0038 が入った時点で有効になります。
+  ただし、crawl デモは [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) が入った時点で有効になります。
 - **移行：** 旧 `sample` フィクスチャは、showcase がその実機 CI と Web UI ツアーをカバーするまで残します。
   `sample` の置換はフォローアップであり、本項目の一部ではありません。
 

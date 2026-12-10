@@ -50,7 +50,7 @@ SDK クライアント**です。そして呼び出し側（`claude_agent.py`、
 1. **ベンダーロックインの回避**：抽象化の見返りは、モデルを差し替えられること自体が機能である、という
    点にあります。すべての AI 呼び出し箇所に入り込む単一ベンダーへの結合は、そのベンダーがどれほど
    優れていても負債です。アーキテクチャが一つのベンダーを永久に前提にすべきではありません。
-2. **オンプレミスとデータ主権**：BE-0047 は「あなたの AI、あなたのキー、あなたのデータ」を強制される
+2. **オンプレミスとデータ主権**：[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) は「あなたの AI、あなたのキー、あなたのデータ」を強制される
    約束にしましたが、それは Anthropic 形状のエンドポイントの範囲にとどまります。スクリーンショットや
    要素ツリーを環境の外へ一切出さないために、**ローカルまたは自前の OSS モデル**（Ollama や vLLM 経由
    など）を動かす必要がある利用者がいます。これは現在のシームでは到達できないモデルファミリです。
@@ -126,7 +126,7 @@ Anthropic の型に対して書かれているため、「OpenAI を足す」「
 `make_client` をラップします（そのため Anthropic API と Amazon Bedrock の**両方**が引き続き覆われます。
 Bedrock は Anthropic SDK の一変種であり、自然にこの 1 つのアダプタの中に収まります）。このアダプタは
 中立リクエストを Anthropic Messages API の呼び出しへ翻訳し、Anthropic のレスポンスを中立コンテンツ
-ブロックへ翻訳して返します。挙動は変わりません。BE-0047 / BE-0053 のモデル ID と `credential_gap` の
+ブロックへ翻訳して返します。挙動は変わりません。[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) / [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md) のモデル ID と `credential_gap` の
 意味も保たれます。
 
 ### 5. 呼び出し側の移行
@@ -140,9 +140,9 @@ Bedrock は Anthropic SDK の一変種であり、自然にこの 1 つのアダ
 
 `AiSettings` / `AiConfig` はそのまま保ちますが、`provider` を閉じた `anthropic | bedrock` の対では
 なく、**レジストリで検証される開放型**の値にします。未知のプロバイダは明確なエラーで fail closed に
-します（BE-0047 が確立したのと同じ fail closed の規律です）。この検証は config の読み込み時ではなく
+します（[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が確立したのと同じ fail closed の規律です）。この検証は config の読み込み時ではなく
 AI 層で行います。決定論的なコア（`config`）は AI プロバイダのレジストリを import してはならないため
-（BE-0112）、config は名前をそのまま受け取り、AI 経路が最初にプロバイダを解決する時点でレジストリが
+（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md)）、config は名前をそのまま受け取り、AI 経路が最初にプロバイダを解決する時点でレジストリが
 未登録の名前を拒否します。`provider` 名が登録済みアダプタへどう対応づくかを文書化します。本項目の
 ために新しい設定*フィールド*は必要ありません。
 
@@ -169,7 +169,7 @@ Claude を使わない経路のゼロ設定保証と整合します）。プロ�
   面積が大きく、そのルーティングは、bajutsu が保たねばならない決定性とリダクションの保証にとって不透明です。
   また bajutsu が必要とするのは狭い能力サーフェス（第 1 項の棚卸し）だけです。小さく自前で持つインターフェースの
   ほうが、汎用フレームワークよりも見通しがよく、リダクションの関門を正直に保ちやすいです。
-- **`base_url` による Anthropic 互換ゲートウェイだけに頼る**：`base_url` の上書き（BE-0053 の頃）は、
+- **`base_url` による Anthropic 互換ゲートウェイだけに頼る**：`base_url` の上書き（[BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md) の頃）は、
   一部のプロキシを Anthropic API の前段に立てることをすでに可能にしています。不採用としました。これは
   Anthropic の Messages スキーマを話すエンドポイントにしか到達できず、メッセージ / ツール / 画像の形状が
   異なる OpenAI、Gemini、ほとんどのローカルランタイムには対応できません。これは「別のエンドポイント」を
@@ -197,7 +197,7 @@ Claude を使わない経路のゼロ設定保証と整合します）。プロ�
 - [x] プロバイダレジストリ（名前からアダプタファクトリへの拡張点と、アダプタの契約の文書化）
 - [x] Anthropic 参照アダプタ（`make_client` をラップし、Anthropic と Bedrock を覆う。挙動不変）
 - [x] 呼び出し側の移行（`claude_agent` / `claude_triage` / `alerts` / `claude_enrich_agent` / `crawl_guide` / `crawl_tabs` を `anthropic` の型から引き離す）
-- [x] 設定スキーマ（`provider` を開放型にし、コアは import できないため（BE-0112）レジストリ（AI 層）が検証して未知の値を fail closed）
+- [x] 設定スキーマ（`provider` を開放型にし、コアは import できないため（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md)）レジストリ（AI 層）が検証して未知の値を fail closed）
 - [x] 契約テスト（フェイクアダプタによるインターフェーステスト、Anthropic の挙動不変の検証、アダプタ到達前のリダクション検証）
 
 能力の棚卸しの結果、どの AI 経路も単発の強制ツール呼び出し 1 回であり、`tool_result` ブロックを返す経路は
@@ -210,8 +210,8 @@ Claude を使わない経路のゼロ設定保証と整合します）。プロ�
 `anthropic_client.provider` は Anthropic 系列の下位プロバイダ選択として残します。リダクションはシームへ
 移さず各呼び出し側で現状どおり保ち、今日は何も秘匿化しない `crawl_tabs` の挙動を変えないようにしました。
 
-このブランチを `main` に追従させた際、BE-0112 のレイヤ境界ゲート（import-linter）が入りました。これは
-決定論的なコアが periphery の AI スタックを import することを禁じ、あわせて BE-0112 は `AiConfig` を
+このブランチを `main` に追従させた際、[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) のレイヤ境界ゲート（import-linter）が入りました。これは
+決定論的なコアが periphery の AI スタックを import することを禁じ、あわせて [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) は `AiConfig` を
 `config` へ移設しています。両者はプロバイダ検証で衝突しました。当初の設計は未知のプロバイダを
 `AiSettings` の読み込み時に拒否していましたが、それには `config` が `bajutsu.ai`（推移的に
 `anthropic_client`）を import する必要があり、ゲートを壊します。そこで fail closed の検証を config の

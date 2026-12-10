@@ -18,7 +18,7 @@
 
 本項目は、**シェイク**ジェスチャのトリガを扱います。シェイクは、
 [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)
-が提案したデバイス状態プリミティブのひとつでした。BE-0052 の実装トリアージで、信頼できる決定的な
+が提案したデバイス状態プリミティブのひとつでした。[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) の実装トリアージで、信頼できる決定的な
 ヘッドレスの作動手段が見つからなかったため、本項目として切り出しました。タイムゾーンは塞がっている
 理由が別なので、別項目で扱います。本項目は、シェイクの検証済みの手段を待ちます。
 
@@ -26,7 +26,7 @@
 
 一部のアプリは、「取り消し」やデバッグメニューをシェイクジェスチャに結びつけています。現状、これを
 トリガする手段がありません。この欠落を埋めれば、「Maestro はできるが Bajutsu はできない」という
-安易な反論を取り除けます。Maestro は幅広いデバイス制御の語彙を備えており、Bajutsu は BE-0035 の
+安易な反論を取り除けます。Maestro は幅広いデバイス制御の語彙を備えており、Bajutsu は [BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md) の
 大半のプリミティブで、すでにそれに追いついています。
 
 本項目を妨げているのは、実装の工数ではありません。ヘッドレスに動く決定的な作動手段が、存在しない
@@ -37,7 +37,7 @@ GUI 依存の経路を今採用するかどうかの判断も、迫らずに済�
 
 ## 詳細設計
 
-提案する表面は、BE-0052 から変わりません。
+提案する表面は、[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) から変わりません。
 
 ```yaml
 - shake: {}                                   # シェイクジェスチャ
@@ -104,5 +104,5 @@ fake ドライバや並列実行でそうするのと同様です。ヘッドレ
 ## 参考
 
 [BE-0052 — デバイス状態プリミティブ: タイムゾーン・クリップボード・シェイク](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)
-から分割。BE-0052 自体は [BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)
+から分割。[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) 自体は [BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)
 から分割したものです。[DESIGN §6.2](../../docs/concepts.md)、`bajutsu/orchestrator/actions/handlers/device.py`、`bajutsu/env.py`

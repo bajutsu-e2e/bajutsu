@@ -60,7 +60,7 @@ Android's CI diagnostics gap is wider than the iOS gap that
 not narrower. The XCUITest lane's `bajutsu-e2e` composite action
 (`.github/actions/bajutsu-e2e/action.yml`) already carries a `Collect crash diagnostics` step. The
 step sweeps `~/Library/Logs/DiagnosticReports`. That directory is empty for the failure class
-BE-0361 investigates, but a real crash report lands there when one exists.
+[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) investigates, but a real crash report lands there when one exists.
 
 `android-e2e.yml` has no such step anywhere. Every job's steps read `Run …` followed directly by
 `Upload run artifacts`. A job can fail outside a scenario's own assertions: before, between, or after
@@ -86,17 +86,17 @@ Whether to close that gap in *detection* is a separate question (see *Alternativ
 reliably today, not to a crash declaration that does not yet exist for this backend.
 
 No specific Android CI incident anchors this proposal, unlike the 2026-08-12 runner log that anchors
-BE-0361. The request behind this item is to close the gap before an unowned Android failure repeats
+[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md). The request behind this item is to close the gap before an unowned Android failure repeats
 the iOS lane's story: "cancelled by `timeout-minutes`, no diagnosable cause".
 
 Acting ahead of an incident is deliberate. The codebase evidence above already shows the structural
-weakness that BE-0361 diagnoses: a backend that can fail silently, and CI collection that was never
+weakness that [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) diagnoses: a backend that can fail silently, and CI collection that was never
 built to catch it. Building the cheaper collection first does not require waiting for a reproduction
 on the more expensive, harder-to-instrument platform.
 
 ## Detailed design
 
-The collection follows BE-0361's three layers. Each layer carries evidence that a different observer
+The collection follows [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s three layers. Each layer carries evidence that a different observer
 can see.
 
 - `bajutsu` itself knows *when* a stall starts.
@@ -108,7 +108,7 @@ can see.
 **A screenrecord growth watcher.** The iOS `video` provider (`start_video` in
 `bajutsu/evidence/intervals.py`) already confirms that recording has started. It polls the target
 file's size past its pre-spawn baseline (`_await_video_file_growing`). When the size never grows, it
-warns `"recordVideo produced no new bytes …"`. That warning is one of BE-0361's two stall triggers.
+warns `"recordVideo produced no new bytes …"`. That warning is one of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s two stall triggers.
 
 The Android twin, `start_screenrecord`, confirms only that the on-device `screenrecord` process exists
 (`_await_screenrecord_started`). It never confirms that the process produces bytes, so Android has no
@@ -146,7 +146,7 @@ left. That later stall is the one case the probe exists for. The act path is thu
 outright.
 
 When the environment variable `BAJUTSU_STALL_DIAGNOSTICS` names a directory, both trigger points run a
-bounded, best-effort capture into it. The variable has the same name BE-0361 proposes, deliberately
+bounded, best-effort capture into it. The variable has the same name [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) proposes, deliberately
 without a backend prefix. The capture holds:
 
 - `adb shell dumpsys SurfaceFlinger --latency`.
@@ -155,9 +155,9 @@ without a backend prefix. The capture holds:
 - A host `ps aux` plus `top -bn1` snapshot.
 
 Each command carries a short subprocess timeout. A failure is swallowed. Captures are capped per run,
-mirroring BE-0361's own bounds.
+mirroring [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s own bounds.
 
-Reusing BE-0361's variable name, rather than minting `BAJUTSU_ADB_STALL_DIAGNOSTICS`, lets one
+Reusing [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s variable name, rather than minting `BAJUTSU_ADB_STALL_DIAGNOSTICS`, lets one
 operator setting turn the hook on for whichever backend a job runs. The two proposals share only that
 name. Neither one's code depends on the other, so either can land first, or both can land
 independently.
@@ -165,8 +165,8 @@ independently.
 ### Layer 2: emulator state, collected from inside the emulator's own step
 
 **The constraint that shapes this layer is also the sharpest way the Android lane diverges from
-BE-0361's iOS one.** On iOS, the Simulator lives on the host for the whole job. A composite action
-running as its own step can reach it, and BE-0361's `collect-ios-diagnostics` assumes exactly that.
+[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s iOS one.** On iOS, the Simulator lives on the host for the whole job. A composite action
+running as its own step can reach it, and [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s `collect-ios-diagnostics` assumes exactly that.
 
 Android has no such window. Every device-touching step in `android-e2e.yml` runs *inside* a
 `reactivecircus/android-emulator-runner` step. That step boots the emulator, runs its `script:`, and
@@ -188,7 +188,7 @@ The script is wired into every job that boots an AVD and drives it through the a
 `golden`, `network`, `conformance`, `fault-injection`, and `visual`. These are the same six jobs that
 the Android lane in `docs/ci.md` already lists.
 
-`codegen` (`uiautomator (codegen)`) stays out, for the same reason BE-0361 excludes iOS's own
+`codegen` (`uiautomator (codegen)`) stays out, for the same reason [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) excludes iOS's own
 `codegen` job. It drives Gradle's `connectedAndroidTest` directly. It uploads only its own
 `androidTest-results` / `codegen-diagnostics` report. It writes nothing under `runs/` for this
 collection to ride.
@@ -203,7 +203,7 @@ The script runs two tiers.
     because the process serving it died.
   - `adb shell dumpsys meminfo`, `adb shell getprop`, and `adb devices -l`. Together they give an
     environment snapshot: API level, ABI, and the emulator's own command-line flags. The snapshot
-    answers BE-0361's cross-run hypothesis (4), whether failures cluster on a particular emulator
+    answers [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s cross-run hypothesis (4), whether failures cluster on a particular emulator
     configuration.
 - **On failure only** (heavier). The tier is gated on the captured `rc` described above, so it fires
   while the device is still attached.
@@ -233,10 +233,10 @@ emulator step died outright. A sampler launched inside that step could not.
 
 Every job already tunes the emulator's own resource ceiling (`-memory 8192 -cores 2`) against a shared
 Linux runner. A stall that correlates with host memory or processor pressure is exactly as plausible
-here as BE-0361's macOS-host hypothesis (2). This layer puts that correlation on record, instead of
+here as [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s macOS-host hypothesis (2). This layer puts that correlation on record, instead of
 leaving it a guess after the fact.
 
-Like BE-0361's sampler, this sampler is an observer off the verdict path. Its interval is a sampling
+Like [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s sampler, this sampler is an observer off the verdict path. Its interval is a sampling
 cadence, not a wait. Prime directive 2's ban on fixed sleeps in the run loop stays untouched.
 
 ### Work breakdown (`MECE`)
@@ -308,7 +308,7 @@ Mutually exclusive, collectively exhaustive (`MECE`) units of work follow.
   (the always/on-failure split, the `start`/`collect` telemetry phases) and, for Layer 1, a literal
   environment-variable name.
 - **Gate this item on [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)
-  landing first, since it defines `BAJUTSU_STALL_DIAGNOSTICS`.** Rejected. BE-0361 is itself an
+  landing first, since it defines `BAJUTSU_STALL_DIAGNOSTICS`.** Rejected. [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) is itself an
   unimplemented `Proposal`. Making Android's zero-collection gap wait on it would leave the wider gap
   open indefinitely, for no code-sharing reason. The two proposals share a variable-*name*
   convention, not a shared module that either depends on. Either can implement the variable first,
@@ -318,21 +318,21 @@ Mutually exclusive, collectively exhaustive (`MECE`) units of work follow.
 - **Give the adb backend a real `AdbBackendCrashError(base.BackendCrashError)` and wire the stall probe
   to it, closing the crash-*detection* gap this item's Motivation surfaces.** Left out of scope.
   Deciding when an adb-side failure is severe enough to discard the current lease and retry the whole
-  scenario is a recovery-semantics question. It asks what BE-0353's crash-triggered retry should
+  scenario is a recovery-semantics question. It asks what [BE-0353](../BE-0353-xcuitest-adb-crash-retry-device-recovery/BE-0353-xcuitest-adb-crash-retry-device-recovery.md)'s crash-triggered retry should
   actually trigger *on* for this backend. It is not a diagnostics-collection question. Conflating the
   two would make this item responsible for a behavior change well past what "collect more evidence"
   needs. A future item can take up detection. This item's Layer 1 hooks on the failure signal the adb
   driver already raises today (`AdbResidentError`), instead of waiting on one that does not yet exist.
 - **Run `adb bugreport` on every job, not only on failure.** Rejected. A bugreport runs tens of
   seconds and produces a multi-megabyte archive. That is far lighter than macOS's `sysdiagnose`, which
-  BE-0361 defers for exactly this reason. It is still a real cost when multiplied across six jobs on
+  [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) defers for exactly this reason. It is still a real cost when multiplied across six jobs on
   every green run. The always/on-failure split keeps the cheap tier unconditional and reserves the
   heavier collector for the runs that actually need it.
 - **Stream the full `adb logcat` ring buffer for the whole job instead of a point-in-time dump.** The
   per-scenario `deviceLog` interval (`start_logcat` in `bajutsu/evidence/intervals.py`) already
   streams a scenario's own window. A second whole-job stream would duplicate most of that content. The
   always tier's `logcat -d` dump already provides the benefit at a fraction of the cost: it reads once,
-  after the fact, from the device's own retained buffer. BE-0361 uses the same reasoning to reject
+  after the fact, from the device's own retained buffer. [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) uses the same reasoning to reject
   streaming the iOS unified log for a whole job.
 
 ## Progress
@@ -351,7 +351,7 @@ Mutually exclusive, collectively exhaustive (`MECE`) units of work follow.
 [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) landed
 first. This item thus wired its two triggers into that item's existing
 `bajutsu/stall_diagnostics.py`, rather than adding a second module beside it. *Alternatives
-considered* anticipated this outcome when it refused to gate this item on BE-0361.
+considered* anticipated this outcome when it refused to gate this item on [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md).
 
 The wiring surfaced a seam that neither item had named. *When* to capture, what a capture may cost,
 and where it lands are identical for both backends. *What to read* shares no command between them.

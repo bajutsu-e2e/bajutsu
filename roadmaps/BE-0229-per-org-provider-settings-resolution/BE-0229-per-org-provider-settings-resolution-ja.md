@@ -21,26 +21,26 @@
 `_apply_provider_env` が、`PROVIDER_ENV`、`MODEL_ENV`、`EFFORT_ENV` と Bedrock 用のスロットを設定します。
 AI の各経路は、共有された 1 つのプロセス環境から値を読み取ります。起動されるジョブも、その環境を継承します。
 
-ホスティングされたマルチテナントの serve（BE-0015）では、成果物、シナリオ、ベースライン、secret が
+ホスティングされたマルチテナントの serve（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)）では、成果物、シナリオ、ベースライン、secret が
 すでに組織単位で分離されています。分離には組織ごとの `StoreBundle` を使い、リクエストの組織から
 `ServeState.org_of` で解決します。AI プロバイダーの選択だけが、プロセス全体のままです。
 
 本項目では、プロバイダー、model、effort を実行時に組織ごとに解決します。各組織の `record`、triage、
-下書き生成の経路は、共有の 1 つではなく、その組織が保存した選択を使うようになります。BE-0184 は、組織ごとの
+下書き生成の経路は、共有の 1 つではなく、その組織が保存した選択を使うようになります。[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) は、組織ごとの
 DB ベースのストアを保留したときに、この仕組みを前提として挙げていました。
 
 ## 動機
 
-BE-0184 は、プロバイダー設定の永続化を実装したうえで、組織ごとの DB ベースのストア版を意図して保留
+[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) は、プロバイダー設定の永続化を実装したうえで、組織ごとの DB ベースのストア版を意図して保留
 しました。その理由は次のとおりです。「現状の serve ではプロバイダー・model・effort がプロセス全体で
 解決され（`os.environ` と単一の `ServeState.provider_settings` マップ）、組織単位になっていないため、
 組織ごとのストアを用意しても組織単位で読み出す値が存在しない」。本項目が埋めるのは、この隙間です。
 
 組織ごとの実行時解決がなければ、1 つのホスティングされた serve プロセスを共有する 2 つの組織は、1 つの
-プロバイダー、model、effort の選択を共有します。最後に保存した人の選択が全員に適用され、BE-0015 が
+プロバイダー、model、effort の選択を共有します。最後に保存した人の選択が全員に適用され、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が
 他のすべての状態を持つ面に与えているテナント分離が崩れます。
 
-BE-0184 が保留した組織ごとの DB ベースのストアは、組織単位で読み出す経路ができて初めて意味を持ちます。
+[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) が保留した組織ごとの DB ベースのストアは、組織単位で読み出す経路ができて初めて意味を持ちます。
 本項目が、その読み出し経路にあたります。
 
 ## 詳細設計
@@ -55,13 +55,13 @@ BE-0184 が保留した組織ごとの DB ベースのストアは、組織単�
    を書き換えずに、そのジョブ自身の環境（ジョブ単位の環境オーバーレイ）として渡す必要があります。
    そうしないと、ある組織の保存が他のすべての組織のジョブに漏れます。ここが要となる変更で、下記の
    ストアの作業はこれに依存します。
-3. **BE-0184 が保留した組織ごとの DB ベースのストアを配線する。** 組織ごとの解決が入ったうえで、
+3. **[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) が保留した組織ごとの DB ベースのストアを配線する。** 組織ごとの解決が入ったうえで、
    DB ベースの `ProviderSettingsStore` 版（`DbSecretStore` と並ぶ形）を追加します。secret store と
    ジョブ記録がすでに使っているリポジトリの継ぎ目を通じて、組織ごとに読み書きします。これにより、
    ホスティング環境で保存した選択が、組織ごとに再起動をまたいで残ります。
 4. **ローカルとのパリティとゼロコンフィグを変えない。** ローカルの serve は、組織が `default` の 1 つで、
-   データベースを持ちません。BE-0184 のファイルベースの `LocalProviderSettingsStore` と、今日の解決の挙動を
-   そのまま保ちます。何も永続化されていないときの AI なしのゼロコンフィグ経路（BE-0101）も、同様に
+   データベースを持ちません。[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) のファイルベースの `LocalProviderSettingsStore` と、今日の解決の挙動を
+   そのまま保ちます。何も永続化されていないときの AI なしのゼロコンフィグ経路（[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md)）も、同様に
    手を付けません。
 
 ## 検討した代替案
@@ -70,8 +70,8 @@ BE-0184 が保留した組織ごとの DB ベースのストアは、組織単�
   ホスティングされたマルチテナント環境で、テナント分離が静かに崩れます。他のすべての状態を持つ面
   （成果物、シナリオ、secret）はすでに組織ごとです。プロバイダー選択だけを共有のままにすると、ある運用者の
   保存が、他のすべての組織の AI 実行を変えてしまいます。
-- **組織ごとの実行時解決を先にせず、組織ごとの DB ベースのストアだけを追加する。** これは BE-0184 が保留した
-  項目を直接やる案です。却下しました。BE-0184 が記録した理由のとおり、保存した値を組織ごとに読み出す先が
+- **組織ごとの実行時解決を先にせず、組織ごとの DB ベースのストアだけを追加する。** これは [BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) が保留した
+  項目を直接やる案です。却下しました。[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) が記録した理由のとおり、保存した値を組織ごとに読み出す先が
   ないため、効果のない状態を永続化することになります。実行時解決が前提であり、だからこそ別項目としています。
 
 ## 進捗
@@ -83,7 +83,7 @@ BE-0184 が保留した組織ごとの DB ベースのストアは、組織単�
 - [x] 組織ごとのプロバイダー設定状態を、組織ごとの `StoreBundle` と同じキーで導入する。
 - [x] プロバイダー・model・effort をリクエスト／ジョブごとに組織の設定から解決し、共有プロセス環境を書き
   換えるのではなくジョブ単位の環境オーバーレイとして渡す。
-- [x] 組織ごとの DB ベースの `ProviderSettingsStore` 版（BE-0184 が保留した項目）を追加する。
+- [x] 組織ごとの DB ベースの `ProviderSettingsStore` 版（[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) が保留した項目）を追加する。
 - [x] ローカルとのパリティ（組織は `default` の 1 つ、ファイルベースのストア）とゼロコンフィグ経路が変わら
   ないことを確認する。
 

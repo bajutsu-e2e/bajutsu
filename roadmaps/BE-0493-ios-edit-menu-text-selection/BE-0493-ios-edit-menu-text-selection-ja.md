@@ -41,7 +41,7 @@ iOS 26.5 Simulator 上での調査によって、原因の範囲が絞れまし�
 
 Bajutsu は iOS を直せませんが、ショートカットに頼るのをやめることはできます。同じ調査で、Runner に一時的なパッチを当て、編集メニューの「Select All」と「Copy」をタップさせました。すでに壊れた状態の端末で、このパッチ版は `text_editing.yaml` に 2 回とも成功しました。パッチを当てていない Runner は、同じ端末で失敗しています。
 
-ショートカットを残すと、表に出ない並び順の規則が iOS のすべてのレーンで残ります。シナリオファイルを名前順に 1 台の端末で流すレーンでは、`setClipboard` を使うシナリオが `select` を使うシナリオより前に並んだ時点で壊れます。現在の `paste.yaml`（BE-0489）は、この規則を 2 重に回避しています。`pasteboard` タグで一括実行から外し、さらに CI の `actuation` レーンでは意図して `text_editing.yaml` の後に実行しています。次に `setClipboard` を使うシナリオを足す作成者は、この 2 つの回避策を知っておく必要があります。
+ショートカットを残すと、表に出ない並び順の規則が iOS のすべてのレーンで残ります。シナリオファイルを名前順に 1 台の端末で流すレーンでは、`setClipboard` を使うシナリオが `select` を使うシナリオより前に並んだ時点で壊れます。現在の `paste.yaml`（[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)）は、この規則を 2 重に回避しています。`pasteboard` タグで一括実行から外し、さらに CI の `actuation` レーンでは意図して `text_editing.yaml` の後に実行しています。次に `setClipboard` を使うシナリオを足す作成者は、この 2 つの回避策を知っておく必要があります。
 
 本項目の実装後は、`setClipboard` を使うシナリオを先に実行した端末でも `text_editing.yaml` が成功します。`actuation` レーンは、書き込み直後に読み戻さない `paste.yaml` を `text_editing.yaml` より前に実行し、このことを直接確かめます。`pasteboard` タグと並び順の注記は、showcase の Makefile から消えます。
 
@@ -62,7 +62,7 @@ Bajutsu は iOS を直せませんが、ショートカットに頼るのをや�
 
 Python の XCUITest ドライバ（`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`）は、2 つの操作を既存の基本操作（`tap`、`long_press`、`query`）の組み合わせで実現します。同じドライバの `paste` メソッドと同じ作り方で、Runner のエンドポイントは使いません。
 
-- **`select_all`** は、画面上の「Select All」ラベルの数を数えてから、そのステップで最初の操作として、`sel` が指すフィールドをタップします。すでにフォーカスのあるフィールドをタップすると編集メニューが開くことがあります（BE-0489）が、後述の確認では `type` ステップの直後には開きませんでした。1 秒以内に新しい「Select All」項目が現れない場合は、代わりにフィールドを長押しします。2 回目のタップは、ダブルタップとして扱われるからです。そのうえで、要素が増えた「Select All」ラベルをタップします。
+- **`select_all`** は、画面上の「Select All」ラベルの数を数えてから、そのステップで最初の操作として、`sel` が指すフィールドをタップします。すでにフォーカスのあるフィールドをタップすると編集メニューが開くことがあります（[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)）が、後述の確認では `type` ステップの直後には開きませんでした。1 秒以内に新しい「Select All」項目が現れない場合は、代わりにフィールドを長押しします。2 回目のタップは、ダブルタップとして扱われるからです。そのうえで、要素が増えた「Select All」ラベルをタップします。
 - **`copy_selection`** は、`select` が残したメニューに頼りません。画面に残っている編集メニューを閉じてから、`sel` が指すフィールドを同じ手順で全選択し、自分の操作で増えた「Copy」項目をタップします。「Select All」を押すと、iOS はメニューを「Cut」「Copy」「Paste」を並べたものに切り替えます。`select` が対応するのは `mode: all` だけで、フィールドの文字列を変えうるステップはどれも選択を終わらせるので、全選択をやり直せば `select` が作った選択範囲がそのまま再現されます。そのため `select` → `copy` → `copy` の並びも動き続け、ラベルの数がステップをまたいで持ち越されることもありません。
 - **`paste`** にも、同じ最初の操作を加えます。`select` が開いたままにした編集メニューには「Paste」項目があるので、現在の `paste` は「a Paste item was already on screen before the gesture」で止まります。ドライバは、まずそのメニューを閉じ、項目が消えるのを待ちます。消えずに残る「Paste」ラベルはアプリの要素であり、既存のエラーがそのまま名指しします。
 
@@ -83,9 +83,9 @@ Python の XCUITest ドライバ（`bajutsu/common/drivers/xcuitest/xcuitest_dri
 
 ### ローカライズされたメニューのラベル
 
-メニューの項目は識別子を持たず、ラベルしか持ちません。UIKit はこのラベルを、端末の言語ではなくアプリのローカライズで表示します。BE-0489 が「Paste」について確かめたとおりです。そのため、ドライバはシナリオのロケールからラベルを引けません。UIKit が収録しているすべての言語のラベルを受け付け、そのうち要素の増えたラベルがちょうど 1 つであることを求めます。
+メニューの項目は識別子を持たず、ラベルしか持ちません。UIKit はこのラベルを、端末の言語ではなくアプリのローカライズで表示します。[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) が「Paste」について確かめたとおりです。そのため、ドライバはシナリオのロケールからラベルを引けません。UIKit が収録しているすべての言語のラベルを受け付け、そのうち要素の増えたラベルがちょうど 1 つであることを求めます。
 
-`bajutsu/common/drivers/xcuitest/paste_menu.py` は、「Paste」「Select All」「Copy」の 3 つの表を持つモジュールに広げます。各表は、iOS 26.5 ランタイムの `UIKitCore.framework` から読み出した、そのキーに対する UIKit 自身の `Localizable.strings` の値を持ちます。BE-0489 の抽出スクリプト（`roadmaps/BE-0489-paste-step/misc/extract_paste_labels.py`）に 2 つのキーを加え、1 回の実行で 3 つの表をすべて作り直せるようにします。
+`bajutsu/common/drivers/xcuitest/paste_menu.py` は、「Paste」「Select All」「Copy」の 3 つの表を持つモジュールに広げます。各表は、iOS 26.5 ランタイムの `UIKitCore.framework` から読み出した、そのキーに対する UIKit 自身の `Localizable.strings` の値を持ちます。[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) の抽出スクリプト（`roadmaps/BE-0489-paste-step/misc/extract_paste_labels.py`）に 2 つのキーを加え、1 回の実行で 3 つの表をすべて作り直せるようにします。
 
 ### Runner と契約
 
@@ -118,7 +118,7 @@ Python の XCUITest ドライバ（`bajutsu/common/drivers/xcuitest/xcuitest_dri
 
 ### 範囲
 
-本項目が変えるのは、ローカルの XCUITest の経路だけです。live Appium / WebDriver の経路（BE-0238）は、`select`、`copy`、`paste` に対して引き続き `UnsupportedAction` を送出します。これらのステップをドライバ側の組み合わせで実現するようになると、その経路にも同じ操作を載せられる見込みが立ちますが、本項目では配線しません。
+本項目が変えるのは、ローカルの XCUITest の経路だけです。live Appium / WebDriver の経路（[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)）は、`select`、`copy`、`paste` に対して引き続き `UnsupportedAction` を送出します。これらのステップをドライバ側の組み合わせで実現するようになると、その経路にも同じ操作を載せられる見込みが立ちますが、本項目では配線しません。
 
 Flutter の showcase も範囲外です。`run-flutter` ターゲットは XCUITest バックエンドで Flutter のアプリを操作しますが、Flutter は UIKit の編集メニューではなく、独自のテキスト選択ツールバーを描きます。フォーカスのある Flutter のフィールドをタップしてそのツールバーが開くか、どのラベルを持つかは、まだ誰も確かめていません。そのため `run-flutter` では、`paste.yaml` と `text_editing.yaml` を実行から外したままにします。2 つのファイルに `textselection` タグを付け、`run-flutter` だけがこのタグを除外します。SwiftUI と UIKit の一括実行には、どちらのファイルも含めます。ただし、この除外は後退を避けるものではなく、後退を記録するものです。ショートカットと 2 つの Runner エンドポイントがなくなると、Flutter のツールバーが同じラベルを持たない限り、XCUITest バックエンドで Flutter のアプリを操作したときに `select`、`copy`、`clear` が動かなくなります。`select_all` が先に、存在しないメニューに対して `ElementNotFound` を送出するので、`clear` の文字数ぶんのバックスペースによるフォールバックでも補えません。手元の Flutter SDK が古く showcase アプリをビルドできなかったため、本提案では Flutter のツールバーを実機で確かめられていません。実装の最初にこれを確かめます。ツールバーが「Select All」と「Copy」を持つなら除外を外し、持たないなら `docs/drivers.md` の Flutter の制限の一覧に追記します。
 
@@ -129,7 +129,7 @@ Flutter の showcase も範囲外です。`run-flutter` ターゲットは XCUIT
 | Runner の中から pasteboard に書き込む | `setClipboard` の `simctl pbcopy` を、Runner のプロセスでの `UIPasteboard` への書き込みに置き換えます | 調査で、Runner のプロセスからの書き込みでも同じようにショートカットが壊れるとわかりました。きっかけは `simctl` そのものではなく、前面のアプリ以外の書き込み元です。 |
 | `setClipboard` のたびに SpringBoard を再起動する | SpringBoard を再起動し、壊れていない状態に戻します | SpringBoard はホーム画面とアプリスイッチャーを担っているので、再起動はシナリオの途中でテスト対象のアプリを乱します。端末が落ち着くまでの待ち時間も数秒増えます。 |
 | まず ⌘A を試し、だめならメニューに切り替える | 速いショートカットを残し、失敗したときだけメニューを使います | 選択範囲を読めるバックエンドはないので、ドライバは ⌘A が効いたかを判定できません。推測で切り替えると、ステップの操作が端末の履歴に左右されます（プライムディレクティブ 2）。 |
-| Runner の中で実行時にラベルを引く | Runner のプロセスから、適切な言語の「Select All」「Copy」を UIKit に問い合わせます | この問い合わせは Runner 自身のローカライズで決まり、メニューはアプリのローカライズに従うので、両者が食い違うことがあります。BE-0489 の表とラベルの扱いが 2 系統に分かれることにもなります。 |
+| Runner の中で実行時にラベルを引く | Runner のプロセスから、適切な言語の「Select All」「Copy」を UIKit に問い合わせます | この問い合わせは Runner 自身のローカライズで決まり、メニューはアプリのローカライズに従うので、両者が食い違うことがあります。[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) の表とラベルの扱いが 2 系統に分かれることにもなります。 |
 | ショートカットを残し、並び順の規則を文書にする | 操作は変えず、`pasteboard` タグと並び順を既知の制限として説明します | `setClipboard` を使うシナリオを足すたびに、表に出ない並び順の規則を引き継ぐことになり、回帰も検証されないまま残ります。 |
 
 iOS 26.5 Simulator では、編集メニューを使うと `select` や `copy` 1 回につき約 1.6 秒かかります。ショートカットなら、ほとんど時間はかかりません。ただしこの費用はステップ単位でかかり、テキストを選択またはコピーするシナリオだけが負担します。決定的に動くステップの価値のほうが、その費用を上回ると判断しました。

@@ -18,7 +18,7 @@
 ## Introduction
 
 [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) shipped the `demos/serve-ui`
-harness, in which the Web (Playwright) backend drives Bajutsu's *own* `serve` Web UI. BE-0058 left one
+harness, in which the Web (Playwright) backend drives Bajutsu's *own* `serve` Web UI. [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) left one
 piece of its design as forward-looking work: **wiring the target into a CI job alongside
 `demos/web`**. Until that job exists, nothing runs the net, so a regression in the served
 single-page app goes unnoticed. This item closes the gap by adding the CI job. It also repairs the two
@@ -26,7 +26,7 @@ scenarios that drifted out of green while nothing ran them.
 
 ## Motivation
 
-**1. An ungated net catches nothing.** BE-0058 is valuable as a deterministic regression net
+**1. An ungated net catches nothing.** [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) is valuable as a deterministic regression net
 for the Web UI. But `demos/serve-ui` is in no workflow, so `make check` and every PR stay green
 whatever its state. Running the harness on `main` today already fails: two of its nine scenarios
 are red, and no gate reports them. A net that no job runs is documentation, not protection.
@@ -38,7 +38,7 @@ are genuine signal, not flakiness:
   [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) (AI-free graceful
   degradation), the Record surface *disables* Generate and shows a "needs Claude" gate whenever no AI
   provider is reachable. That condition always holds for this keyless dogfood. The scenario encodes a
-  pre-BE-0101 assumption and has gone stale. A gated net would have forced BE-0101 to update the
+  pre-[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) assumption and has gone stale. A gated net would have forced [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) to update the
   scenario in the same change.
 - `panel-resize` drives a resize divider with `swipe { on, direction }`, but the gesture never moves
   the panels. The divider is a 10px-wide handle, and the directional swipe centers its travel
@@ -84,10 +84,10 @@ exactly its centre.
 
 ### 3. Scenario repairs
 
-- **`record-form`** becomes the keyless Record-degradation net it should be under BE-0101.
+- **`record-form`** becomes the keyless Record-degradation net it should be under [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md).
   With no Claude reachable, the `record.ai-gate` banner is present, `record.generate` and
   `record.save` are disabled, and the `record.goal` textarea still records typed input. The stale
-  assertion becomes a live guard for BE-0101's Record surface.
+  assertion becomes a live guard for [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md)'s Record surface.
 - **`panel-resize`** keeps its intent. It passes once the gesture fix (§2) lets the divider
   drag redistribute the two adjacent panels while the non-adjacent report panel keeps its 50%
   share.
@@ -112,10 +112,10 @@ test. No assertion consults a model.
   it loses real coverage. Fixing the gesture keeps the guard *and* improves the primitive.
 - **Give the dogfood CI job an API key so `record-form`'s original assertion holds.** Rejected: the
   dogfood is valuable because it runs keyless on Linux with no secret and no model. Requiring a key would
-  conflict with that design and with the AI-free posture of BE-0101. Asserting the *degraded* state is the
+  conflict with that design and with the AI-free posture of [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md). Asserting the *degraded* state is the
   more accurate and more useful check.
-- **Fold this into BE-0058.** BE-0058's ID is permanent and its scope is the harness itself. This item is
-  BE-0058's forward-looking CI slice plus the repairs a gated net surfaces, so it is tracked as its own
+- **Fold this into [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md).** [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md)'s ID is permanent and its scope is the harness itself. This item is
+  [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md)'s forward-looking CI slice plus the repairs a gated net surfaces, so it is tracked as its own
   item and linked reciprocally under `Related`.
 
 ## Progress
@@ -126,7 +126,7 @@ test. No assertion consults a model.
 
 - [x] CI job `dogfood (serve UI)` added to `web-e2e.yml`, with the serve/templates/serve-ui path filters
 - [x] `_scroll_gesture` begins the directional swipe on the element; unit test pins the invariant
-- [x] `record-form` reframed as the keyless BE-0101 Record-degradation net
+- [x] `record-form` reframed as the keyless [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) Record-degradation net
 - [x] `panel-resize` green via the gesture fix (intent unchanged)
 
 Log:
@@ -134,7 +134,7 @@ Log:
 - [#733](https://github.com/bajutsu-e2e/bajutsu/pull/733) — implemented. Added the `dogfood (serve UI)`
   job (plus the serve/templates/serve-ui path filters) to `web-e2e.yml`, made `_scroll_gesture` begin
   the directional swipe on the element with a unit test pinning `down` on the centre, reframed
-  `record-form` as the keyless BE-0101 Record-degradation net, and brought `panel-resize` green via
+  `record-form` as the keyless [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) Record-degradation net, and brought `panel-resize` green via
   the gesture fix — `make -C demos/serve-ui e2e` now 9/9.
 
 ## References

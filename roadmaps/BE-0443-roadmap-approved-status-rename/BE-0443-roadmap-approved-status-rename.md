@@ -133,12 +133,12 @@ every fenced pair a whole-file scan would find. That distinction matters for
 `Status` is `Implemented`, but its body's canonical-skeleton code block quotes a *second*
 `<!-- BE-METADATA -->` pair as a template example, including `| Status | **Proposal** |`. Scoping
 only to "inside a fence" would still catch that second pair; scoping to the *first* fence in the
-file does not, so BE-0074's example line stays exactly as written — it illustrates the template as
+file does not, so [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)'s example line stays exactly as written — it illustrates the template as
 it stood, not the item's current status. This differs from
 `roadmap-proposal-approvals.yml:86-87`,
 whose `sed` reads every fenced pair in a changed file: that is safe for a CI gate, which only ever
 sees a PR that touches one item's own two files, but not for a repository-wide migration that also
-touches BE-0074. On the Japanese side, the metadata block also carries a
+touches [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md). On the Japanese side, the metadata block also carries a
 `| 提案 | ... |` row linking to the item's own file — a field name that happens to share the string
 `提案` with the old `Status` value. Only a full-line match of `| 状態 | **提案** |`
 inside the metadata fence is replaced with `| 状態 | **承認済み** |`, so that field-name row is
@@ -184,13 +184,13 @@ was still the live value. Rewriting every one of them would spend this item's wh
 relitigating history it did not set out to touch. This item follows the same line
 [BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status.md) already drew for
 the same kind of rename: leave a historical account as the period-accurate record it is (the same
-treatment BE-0074's template example already gets above), and rename the literal only where an
+treatment [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)'s template example already gets above), and rename the literal only where an
 already-shipped item's prose describes a **still-operating mechanism** in the present tense, so
 that prose would otherwise go stale the moment this item merges. Two items fit that test —
 [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md) (the
 tracking-issue lifecycle: "an open item... is one whose `Status` is `Proposal`...") and
 [BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md) (the
-`roadmap-filter` skill's own valid `Status` values) — the same two items BE-0366 renamed for
+`roadmap-filter` skill's own valid `Status` values) — the same two items [BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status.md) renamed for
 identical reasons. Both (English and Japanese) rename `Proposal` to `Approved` in this same PR.
 
 Two more items —
@@ -222,7 +222,7 @@ keep a tracking issue open), and
 [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md) (an item left at the
 open status after its code merged). Those mentions now name `Approved`. The
 repository-wide grep in this item's last `Progress` box is expected to still find `Proposal` in:
-the metadata field name, the `class Proposal` agent dataclass and its docs mentions, BE-0074's
+the metadata field name, the `class Proposal` agent dataclass and its docs mentions, [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)'s
 template example, and this kind of historical prose in every other already-shipped item — a residual
 match against any of those four is not a finding.
 
@@ -312,11 +312,11 @@ by growing the allocator's write surface is a worse trade than leaving it alone.
 - [x] Rename the literal comparison and comments in `roadmap-proposal-approvals.yml` and
       `roadmap-tracking-issues.yml`, keeping the job name and exemption label unchanged.
 - [x] Migrate every existing roadmap item's `<!-- BE-METADATA -->` `Status` / `状態` row (excluding
-      BE-0074's body example) to `Approved` / `承認済み`.
+      [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)'s body example) to `Approved` / `承認済み`.
 - [x] Update the documentation pages listed in *Detailed design*, including the regenerated
-      `docs/roadmap-workflow.md` diagrams, and rename the literal in BE-0109's and BE-0162's own
+      `docs/roadmap-workflow.md` diagrams, and rename the literal in [BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)'s and [BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md)'s own
       body prose (English and Japanese), the two shipped items whose text describes a
-      still-operating mechanism, plus BE-0069's and BE-0216's literal `make new-roadmap-item` /
+      still-operating mechanism, plus [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)'s and [BE-0216](../BE-0216-propose-and-build-parallel-skill/BE-0216-propose-and-build-parallel-skill.md)'s literal `make new-roadmap-item` /
       `Status:` examples, which the rename would otherwise leave actively broken rather than
       merely stale.
 - [x] Rename the literal in the six APM skill sources and run `make skills`.
@@ -328,21 +328,21 @@ Log:
 - [#2075](https://github.com/bajutsu-e2e/bajutsu/pull/2075) landed all twelve units in one PR.
   `make roadmap-status STATUS="Proposal"` now fails with
   "unknown status"; `make roadmap-status STATUS="Approved"` returns the 18 migrated items — not
-  this item itself, which ships as `Implemented`. A cold two-round self-review (BE-0347) surfaced
+  this item itself, which ships as `Implemented`. A cold two-round self-review ([BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)) surfaced
   two corrections beyond the plan this item's own text now reflects: the review-gate wording
   accounts for the `single-approver proposal` waiver rather than assuming every merge cleared two
   full approvals, and a freshly scaffolded item's `Approved` default is explained as harmless
   rather than claimed invisible pre-review (`roadmap-filter` reads a local `BE-0443` placeholder
   exactly like a numbered item; see *Motivation* and the rejected pre-review-value alternative).
-  The review also caught that `BE-0109`, `BE-0162`, `BE-0069`, and `BE-0216` name the retired
+  The review also caught that [`BE-0109`](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md), [`BE-0162`](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md), [`BE-0069`](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md), and [`BE-0216`](../BE-0216-propose-and-build-parallel-skill/BE-0216-propose-and-build-parallel-skill.md) name the retired
   literal in text this rename would otherwise leave stale or actively broken, so all four were
-  renamed in this same PR under the BE-0366 precedent and the "actively broken example" test —
+  renamed in this same PR under the [BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status.md) precedent and the "actively broken example" test —
   every other already-`Implemented` item's mention of `Proposal` is left as period-accurate
   history. A follow-up self-review against the live PR (Copilot, and the repository's own
   automated review) caught a workflow migration gap — the two-approval gate needed to accept the
   retired literal too, for any proposal PR still open on the pre-rename `main` — and several more
   wording slips this log now reflects.
-- [#2079](https://github.com/bajutsu-e2e/bajutsu/pull/2079) renamed the status in BE-0100, BE-0139, BE-0156, and BE-0222, whose prose states a
+- [#2079](https://github.com/bajutsu-e2e/bajutsu/pull/2079) renamed the status in [BE-0100](../BE-0100-roadmap-progress-tracking-template/BE-0100-roadmap-progress-tracking-template.md), [BE-0139](../BE-0139-roadmap-dashboard-issue-links/BE-0139-roadmap-dashboard-issue-links.md), [BE-0156](../BE-0156-roadmap-topic-label-sync/BE-0156-roadmap-topic-label-sync.md), and [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md), whose prose states a
   lifecycle rule still in force, and narrowed *Detailed design*'s list of items left as history to
   match.
 

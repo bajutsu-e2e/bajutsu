@@ -136,7 +136,7 @@ does not restate those rules, it runs them:
   to `make new-roadmap-item`; never let it fall through unconfirmed, and never guess. Step 4 also
   carries the only legal fallback when there is no user to ask.
 - Self-review the staged diff against the CI review contract (`ideation` step 5) in its two roles
-  (BE-0347), on different models — `opus` for the review/plan pass, `sonnet` for the implement
+  ([BE-0347](../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)), on different models — `opus` for the review/plan pass, `sonnet` for the implement
   pass, whose diff here is roadmap prose: a fresh Agent-tool subagent, blind to the authoring
   conversation, applies
   [`.github/claude-review-prompt.md`](../../../.github/claude-review-prompt.md) — the same
@@ -178,7 +178,7 @@ merge:
 
 Run `make check` (green is the contract) and open the PR. Because this is a BE-creation PR, its id
 is allocated only when a human merges it, so — like an `ideation` proposal — **do not auto-create
-it: push the branch and let the human open the PR** (BE-0230). The human opens it as a Draft (it
+it: push the branch and let the human open the PR** ([BE-0230](../../../roadmaps/BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)). The human opens it as a Draft (it
 carries product code); keep pushing fixes until `make check` and CI are both green before it is
 marked ready.
 

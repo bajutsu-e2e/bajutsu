@@ -75,7 +75,7 @@ must not be conflated.
 ## Detailed design
 
 The fix rests on one existing fact. `self.state.prev_after` is the previous step's cached post-step
-tree (`loop.py:1102`, BE-0234 Unit 2). The loop maintains it unconditionally today, regardless of
+tree (`loop.py:1102`, [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md) Unit 2). The loop maintains it unconditionally today, regardless of
 `capturePolicy` or `wants_screen_changed`. This item adds one new, independent use of that tree. The
 `screen_changed` logic, the `before`/`wants_screen_changed` gate (`loop.py:899-936`), and the
 interrupt guard stay as they are.
@@ -153,7 +153,7 @@ otherwise. The call never queries to fill that gap.
    not block this item's defect, which is evidence captured pre- versus post-action.
 
    **Implementation note.** Inside a `web` block, `self.state.prev_after` is reset to `None` around
-   the whole block (BE-0234 Unit 2). Left unchanged, that reset would force the fallback of
+   the whole block ([BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md) Unit 2). Left unchanged, that reset would force the fallback of
    `write_elements` to query `self.cfg.driver` (native), not the `WebContextDriver` that a nested
    step ran against.
 
@@ -354,7 +354,7 @@ otherwise. The call never queries to fill that gap.
    [`DESIGN.md`](../../docs/concepts.md) already lists `before.png` alongside `after.png` in its directory
    layout (§9). Its acquisition-timing table gains the same before/after distinction.
    [`docs/architecture.md`](../../docs/internals/architecture.md) is checked for any description of this
-   behavior, and updated if one exists (BE-0113).
+   behavior, and updated if one exists ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 ### Machine-checkable outcome
 

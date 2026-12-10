@@ -50,7 +50,7 @@ current: at minimum after step 4 (the item exists, even still as `BE-XXXX`), ste
 pass comes back clean), and step 6 (`make check` is green). Invoke it through the Agent tool with
 `model: "haiku"` passed explicitly, since a subagent call does not inherit that skill's own
 frontmatter model. Never hand over a roadmap-item path at these checkpoints: the item's real id is
-allocated only when a human merges the proposal PR (BE-0089), which happens after this workflow's
+allocated only when a human merges the proposal PR ([BE-0089](../../../roadmaps/BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)), which happens after this workflow's
 own steps are done, so `roadmaps/BE-XXXX-<slug>/…` never exists on `main` during any checkpoint this
 workflow makes — the tracker's roadmap-link button stays dropped for the whole proposal phase by
 design, not by omission. It only turns decisions this workflow already made into a glanceable status page — never
@@ -170,11 +170,11 @@ Japanese, not a finished translation. Write it under the
 
 ### 5. Self-review against the CI review contract — before committing
 
-Mirror the same review the "Claude review" GitHub Actions workflow runs (BE-0203), but locally,
+Mirror the same review the "Claude review" GitHub Actions workflow runs ([BE-0203](../../../roadmaps/BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)), but locally,
 before anything is committed — closing the gap between "the roadmap item reads fine to its own
 author" and "the reviewer that sees it cold, on the PR, finds nothing to flag."
 
-Run it as **two roles, never one agent** (BE-0347): one judges the diff, the other edits it, and
+Run it as **two roles, never one agent** ([BE-0347](../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)): one judges the diff, the other edits it, and
 neither does the other's job. A model that fixes what it just flagged has every incentive to patch
 just enough to silence its own comment, leaving something adjacent for the next cold look — its own
 next round, or the live bot after the push — to raise again. This is the canonical procedure;
@@ -207,7 +207,7 @@ prose-quality lenses and the functional ones alike — and skip the two parts th
 number yet) and posting findings as inline PR comments.
 
 **When the host exposes no subagent tool.** Some sessions have no Agent tool, so the two-role
-split cannot run as written. Running both roles yourself is not a substitute: what BE-0347 buys is
+split cannot run as written. Running both roles yourself is not a substitute: what [BE-0347](../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) buys is
 a reviewer with no memory of the authoring conversation, and you cannot be blind to a draft you
 just wrote. Do the closest available thing — invoke [`claude-review`](../claude-review/SKILL.md)
 for the judging pass and keep it strictly separate from the pass that edits — then **tell the user
@@ -226,7 +226,7 @@ A false positive, or a deliberate trade-off the item already explains, is neithe
 with its rationale and no instruction.
 
 **The implement pass.** Run it on `sonnet` — this skill's fixes never leave `roadmaps/`, so the
-cheaper tier is enough (BE-0347 splits the roles across models so neither inherits the other's
+cheaper tier is enough ([BE-0347](../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) splits the roles across models so neither inherits the other's
 context). Unlike the CI workflow — which only posts comments, since prime directive 1
 keeps a reviewer from also being the judge on the Tier-2 gate — this pass has no gate to stay off,
 so it applies the fix instructions directly in the files. Apply them as given: don't re-judge a

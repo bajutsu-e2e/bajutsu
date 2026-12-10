@@ -31,7 +31,7 @@ This item adds a curated set of them:
 - `PLE` (Pylint's error tier, which ruff reimplements directly)
 - a hand-picked subset of `TRY` (exception-handling style) and `PLW` (Pylint's warning tier)
 
-The choice is consistent with BE-0067's use of ruff's own `S` rules rather than a separate Bandit
+The choice is consistent with [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md)'s use of ruff's own `S` rules rather than a separate Bandit
 install. It applies the same approach to the rest of the gap that this repository's static analysis
 leaves against a typical flake8 + Pylint setup.
 
@@ -140,7 +140,7 @@ and `ARG`, for the reasons given above. The small `PTH`, `RET`, and `PLW` residu
   overwhelmingly against this codebase's deliberate lazy-import convention. Selecting `PLE` by its
   own prefix, as this item does, takes the tier worth having without inheriting that noise.
 - **Adopt a dedicated Pylint, Dlint, or `hacking` install alongside ruff** — rejected. This is
-  consistent with BE-0067's use of ruff's `S` rules rather than a separate Bandit install. Ruff
+  consistent with [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md)'s use of ruff's `S` rules rather than a separate Bandit install. Ruff
   already reimplements the useful slice of each: `PL*` covers Pylint's rules, and `S` already covers
   the security-linting role Dlint would add. A second tool would duplicate the gate's own linter
   rather than fill a real gap. `hacking` enforces OpenStack's project conventions specifically and

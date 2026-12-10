@@ -15,7 +15,7 @@
 
 ## Introduction
 
-The [`/stats`](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) dashboard (BE-0102)
+The [`/stats`](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) dashboard ([BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md))
 shows the trend of the whole suite: pass rate by day and backend, plus the scenarios, step actions,
 and assertion kinds that fail most. Every figure is a bare aggregate. A cell reading "day
 2026-07-10, idb, 4 failed" or "`LoginScenario > tap` fails 12×" carries no link back to *which* runs
@@ -27,13 +27,13 @@ look like a match.
 
 This item makes every axis of the Stats dashboard clickable: date, backend, scenario, and
 step or assertion hotspot. A click lands on exactly the matching runs. From there, the reader
-reaches the existing per-run report (BE-0068).
+reaches the existing per-run report ([BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md)).
 
 ## Motivation
 
-- **BE-0102 is read-only by design and stays that way.** This item adds navigation to data that
+- **[BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) is read-only by design and stays that way.** This item adds navigation to data that
   aggregation already computes. It adds no new judgment and no new stored artifact.
-- **The report viewer already exists.** BE-0068's `/runs/<id>/report.html` renders live from the
+- **The report viewer already exists.** [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md)'s `/runs/<id>/report.html` renders live from the
   stored manifest.
 - **The run-history list already exists.** `loadHistory()` in `bajutsu/templates/serve.panels.js`
   populates `bajutsu/templates/serve.html.j2#panel-history`, and each row already opens its report
@@ -74,7 +74,7 @@ endpoint, and no new report viewer.
    - Day and backend rows derive the ids by filtering `stats.by_run` in the template. Hotspot rows
      use the new `Hotspot.run_ids`.
    - The Stats page gets no inline script and makes no follow-up API call. All client-side behavior
-     lives on the SPA side (step 3). This matches BE-0102's "one aggregation pass, one page" shape.
+     lives on the SPA side (step 3). This matches [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s "one aggregation pass, one page" shape.
 3. **Land on the existing history list, filtered.**
    - `/stats` and the main `serve` SPA are separate routes today. A click therefore navigates to the
      SPA with the target ids in the URL, for example `/?tab=history&runs=id1,id2,…`.
@@ -84,7 +84,7 @@ endpoint, and no new report viewer.
      behavior this item adds.
    - A "filtered: <label> (N runs) · clear" affordance above the list drops back to the full history.
    - Clicking a filtered row behaves exactly as today. It opens that run's `/runs/<id>/report.html`
-     (BE-0068), unchanged.
+     ([BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md)), unchanged.
 4. **Step and assertion granularity stops at the run.**
    - Per the scoping discussion, clicking a step or assertion hotspot filters history down to the
      runs where that step or assertion failed. It then opens the existing full-run report.
@@ -95,7 +95,7 @@ endpoint, and no new report viewer.
 
 - **A dedicated drilldown list or modal built into the Stats page itself.** Rejected. It would
   duplicate the rendering and the click-through-to-report behavior of the run-history list in the
-  `serve` SPA. That works against this repo's reuse-over-new-surface norm, the argument BE-0102
+  `serve` SPA. That works against this repo's reuse-over-new-surface norm, the argument [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)
   itself made when it declined to fold into `report.html` or `audit`. Navigating to the existing
   history list, filtered, gets the same outcome with one rendering path instead of two.
 - **A new `/api/runs?matching=…` endpoint computed on demand.** Rejected.
@@ -103,7 +103,7 @@ endpoint, and no new report viewer.
     pass that produces the counts `/stats` renders today.
   - A second endpoint would recompute or separately cache data the page already has.
   - It would also turn a single self-contained render into a page plus a follow-up fetch.
-  - Serializing the ids into the existing `/stats` HTML keeps BE-0102's "one aggregation pass, one
+  - Serializing the ids into the existing `/stats` HTML keeps [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s "one aggregation pass, one
     page" shape.
 - **Anchor or highlight the specific step inside `report.html` on drilldown.** Deferred rather than
   rejected. The feature is useful, but `report.html` has no per-step anchors or ids to target today.

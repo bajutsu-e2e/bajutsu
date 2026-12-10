@@ -30,7 +30,7 @@
 
 これらのインフラは、ローカル CLI ツールのコアが知るべき理由のないものです。
 
-肥大化はコアの内部にも及んでいます。`bajutsu/config.py:352` は `OrgConfig` を定義しています。`Config` 自体も、`orgs: dict[str, OrgConfig]` フィールド（`config.py:370`）と、それを解決する4つのヘルパー（`config.py:393-429`）を抱えています。ローカルの Simulator に対して `bajutsu run` を実行する個人開発者にとって、どちらも何の意味も持ちません。存在理由は、`serve` のホスト型マルチテナントデプロイ（BE-0015）を支えることだけです。
+肥大化はコアの内部にも及んでいます。`bajutsu/config.py:352` は `OrgConfig` を定義しています。`Config` 自体も、`orgs: dict[str, OrgConfig]` フィールド（`config.py:370`）と、それを解決する4つのヘルパー（`config.py:393-429`）を抱えています。ローカルの Simulator に対して `bajutsu run` を実行する個人開発者にとって、どちらも何の意味も持ちません。存在理由は、`serve` のホスト型マルチテナントデプロイ（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)）を支えることだけです。
 
 `Config` は、あらゆるエントリポイントがパースするスキーマです。そのため、ホスティングの関心事が共有 config の表面に恒久的な負荷として居座っています。これは、`Effective`/`Config` が本来体現すべき「app-agnostic」かつ「決定的なコアを不変に保つ」という前提に真っ向から反します。
 
@@ -42,7 +42,7 @@
 
 つまり、組織モデルは*スキーマ*上の負荷であるだけではありません。`Config` がたまたま `orgs` フィールドを持っているために、決定的な `run` が現時点ですでに許容している値でもあります。このフィールドを削除する変更は、`run` が組織情報を含む config を読める状態を保たなければなりません。さもなければ、文書化済みのホスト型デプロイを壊します（`orgs:` は `docs/configuration.md` と `docs/self-hosting.md` に記載があります）。境界の実装が、フィールドの単純削除ではなくローダーに属するのは、まさにこのためです。
 
-深刻度は高です。これはバグではなく、アーキテクチャの漸進的な劣化です。ホスティング関連の新機能（BE-0015、BE-0016、BE-0051）が積み重なるたびに、境界を事後的に引き直すコストは増していきます。しかも config スキーマは、あらゆるバックエンドとターゲットが依存する部分です。
+深刻度は高です。これはバグではなく、アーキテクチャの漸進的な劣化です。ホスティング関連の新機能（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）が積み重なるたびに、境界を事後的に引き直すコストは増していきます。しかも config スキーマは、あらゆるバックエンドとターゲットが依存する部分です。
 
 ## 詳細設計
 
@@ -51,7 +51,7 @@
 | # | 作業 | 具体的な内容 |
 |---|---|---|
 | 1 | 規則を文書化する | `docs/` と `docs/ja/` に境界を名指しする短いアーキテクチャノートを追加する |
-| 2 | ゲートで強制する | import-linter の forbidden 契約（BE-0112）で core を `db`/`oauth` extra から遠ざけ、`make lint-imports` で検査する |
+| 2 | ゲートで強制する | import-linter の forbidden 契約（[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md)）で core を `db`/`oauth` extra から遠ざけ、`make lint-imports` で検査する |
 | 3 | `OrgConfig` を `config.py` から追い出す | 新設の `bajutsu/serve/orgs.py` へ移し、`load_config` を分割する |
 | 4 | `serve.js` にガードレールを与える | `node --check` と最小限の ESLint を `make check` 内の `make lint-js` ステップに組み込み、Jest/Vitest は先送りする |
 
@@ -65,7 +65,7 @@
 
 この境界は、現時点ですでに成り立っています。コアの各モジュールを調べたところ、`bajutsu.serve` や `db`・`oauth` extra への import は一件もありませんでした。`bajutsu/serve/server/logbus.py` と `sessions.py` は、Redis クライアントを直接 import せず、注入された `RedisLike` プロトコル越しに扱っています。つまり `serve` 自体、Redis を必須の依存として抱えてすらいません。
 
-BE-0112 は、import-linter のレイヤモデルを導入しました（`pyproject.toml` の `[tool.importlinter]`。`make check` 内の `make lint-imports` が実行します）。その periphery 契約は、コアからの `bajutsu.serve` の import を*すでに*禁止しています。この半分を重複させる抽象構文木ベースのテストは、別に足しません。レイヤグラフでは表現できない部分を、新しい forbidden 契約「決定性コアは db/oauth のホスティング extra を持たない」で押さえます。
+[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) は、import-linter のレイヤモデルを導入しました（`pyproject.toml` の `[tool.importlinter]`。`make check` 内の `make lint-imports` が実行します）。その periphery 契約は、コアからの `bajutsu.serve` の import を*すでに*禁止しています。この半分を重複させる抽象構文木ベースのテストは、別に足しません。レイヤグラフでは表現できない部分を、新しい forbidden 契約「決定性コアは db/oauth のホスティング extra を持たない」で押さえます。
 
 新しい契約は、`bajutsu.config`、`bajutsu.drivers`、`bajutsu.runner`、`bajutsu.scenario` が外部の `db`・`oauth` パッケージ（`sqlalchemy`、`alembic`、`psycopg`、`cryptography`、`authlib`）を import することを禁止します。`include_external_packages` を設定するので、import-linter は外部 import も検出します。
 
@@ -120,7 +120,7 @@ Jest や Vitest のようなコンポーネント・ユニットテストの基�
 | コア側のローダーがトップレベルの `orgs:` を**弾く**（文書全体に `extra="forbid"` を効かせる） | 却下 | ホスト型の `run` は、組織情報を含む `bajutsu.config.yaml` を正当に読みます（`materials` としてワーカーへ送るか、`--config` で渡します）。`orgs:` を弾くと、文書化済みのデプロイを壊します。コア側のローダーでキーを取り除けば、`run` は動き続け、組織非依存も保たれます。しかも `extra="forbid"` は、他のすべての typo を捕まえ続けます |
 | コア側のローダーではなく serve から run への境界で `orgs:` を取り除く | 却下 | コア側では `extra="forbid"` が `orgs:` を弾き続けられます。しかし、`dispatch.py` は config の文面を送る前に書き換える必要が生じます。ローカルのサーバーモードの run では、実ファイルを `--config` で渡す代わりに、取り除いた一時ファイルを materialize しなければなりません。しかも運用者が組織情報を含む config に対して手で `bajutsu run` を実行すれば、やはり失敗します。あらゆるエントリポイントが共有する一つのローダーでキーを一度だけ取り除くほうが、単純で統一的です |
 | `serve` を別配布物（例えば `bajutsu-serve`）や別リポジトリへ分割する | いまは却下 | `db`・`oauth` の extra と、注入された `RedisLike` プロトコルが、分離をすでに依存関係のレベルで実現しています。分割は、ゲート検査がすでに解決している問題に追加コストをかけるだけになります。`serve` が独立したリリース周期を必要とするようになれば再検討します |
-| 境界画定が終わるまで `serve` の機能開発を凍結する | 却下 | `serve` のハードニングとホスティング（BE-0015、BE-0016、BE-0051）は、いずれも価値のある進行中のトラックです。境界画定は、それらと並行して段階的に進めるべきです |
+| 境界画定が終わるまで `serve` の機能開発を凍結する | 却下 | `serve` のハードニングとホスティング（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）は、いずれも価値のある進行中のトラックです。境界画定は、それらと並行して段階的に進めるべきです |
 
 ## 進捗
 
@@ -129,7 +129,7 @@ Jest や Vitest のようなコンポーネント・ユニットテストの基�
 > ともに記録します。
 
 - [x] `serve`/コア境界の規則を文書化する（ホスティングの関心事は `bajutsu/serve/` に限定）
-- [x] ゲートで強制する。BE-0112 の import-linter がすでにコアからの `bajutsu.serve` の import を禁止しているため、抽象構文木ベースのテストを別に足す代わりに、新しい forbidden 契約で `config.py` / `drivers/` / `runner/` / `scenario/` を `db`・`oauth` extra から遠ざける（`include_external_packages` で外部 import も検出）。`make check` 内の `make lint-imports` で走る
+- [x] ゲートで強制する。[BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement-ja.md) の import-linter がすでにコアからの `bajutsu.serve` の import を禁止しているため、抽象構文木ベースのテストを別に足す代わりに、新しい forbidden 契約で `config.py` / `drivers/` / `runner/` / `scenario/` を `db`・`oauth` extra から遠ざける（`include_external_packages` で外部 import も検出）。`make check` 内の `make lint-imports` で走る
 - [x] `OrgConfig` / `DEFAULT_ORG` / `org_for_*` / `targets_for_org` を `bajutsu/serve/orgs.py` へ移し（シグネチャを `dict[str, OrgConfig]` に絞り込む）、`load_config` を `parse_config_dict` と `load_config` に分割し、`load_serve_config` を追加する
 - [x] コア側のローダーがトップレベルの `orgs:` を**取り除く**（組織情報を含む config でも `run` が読めるまま保ち、`extra="forbid"` は他の typo を捕まえ続ける）。serve 側の消費点は組織情報を `Config.orgs` ではなく `load_serve_config` から受け取る
 - [x] `bajutsu/templates/serve.js` 向けに `node --check` と最小限の ESLint 設定（`eslint.config.mjs`）を、`make check` 内の `make lint-js` ステップとして組み込む
@@ -153,5 +153,5 @@ Jest や Vitest のようなコンポーネント・ユニットテストの基�
 | `bajutsu/serve/server/logbus.py`、`sessions.py` | 既存の `RedisLike` プロトコル注入。`redis` を必須の依存にしていないパターン |
 | `pyproject.toml:39-42` | `db`（SQLAlchemy、Alembic、psycopg）と `oauth`（Authlib）の optional extra。すでにこれらの依存関係をコアのインストールから締め出している |
 
-- 関連: BE-0011（ローカル Web UI serve）、BE-0051（ホスティング向け serve ハードニング）、BE-0015（Web UI 公開ホスティング）、BE-0016（Web UI セルフホスティング）
+- 関連: [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)（ローカル Web UI serve）、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)（ホスティング向け serve ハードニング）、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)（Web UI 公開ホスティング）、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)（Web UI セルフホスティング）
 - 2026-07-02 のコードベース分析レポート（設計）に由来します。

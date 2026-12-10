@@ -105,7 +105,7 @@ Android の UI Automator は、要素の bounds を見えている部分に切�
 どちらの修正も、連続する 2 つのツリーの共通部分という同じものを読みます。別々に決めれば、互いに
 反対を向いた 2 つの設計のもとで同じ比較を二度作ることになります。
 
-### BE-0326 を再開せず新しい項目にする理由
+### [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) を再開せず新しい項目にする理由
 
 [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) は `Implemented` です。作業
 分解のすべての単位が完了し、実装 PR も記録されています。本項目が変えるのは、1 組のツリーからループが
@@ -366,7 +366,7 @@ driver conformance suite
 
 ## 検討した代替案
 
-- **新しい項目を作らず BE-0326 を拡張する**
+- **新しい項目を作らず [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) を拡張する**
 
   却下しました。[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) は
   `Implemented` で、すべての単位にチェックが入り、実装 PR も記録されています。完了した項目を

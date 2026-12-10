@@ -83,6 +83,6 @@ Simulator と同じマシンですでに動いている別プロセスに限ら�
 ## 参考
 
 `bajutsu/network.py:63-160`（`NetworkCollector`、`_make_handler`）、
-`bajutsu/scenario/models/assertions.py:76`、`bajutsu/runner/pipeline.py:189`。関連: BE-0020
+`bajutsu/scenario/models/assertions.py:76`、`bajutsu/runner/pipeline.py:189`。関連: [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md)
 （マルチバックエンドのエビデンスフォールバック）。2026-07-02 のコードベース分析レポート
 （セキュリティ）に基づきます。

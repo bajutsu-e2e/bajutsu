@@ -67,9 +67,9 @@ One canonical, extensible place for this logic prevents that.
 
 This is an onboarding concern, the same territory as the `doctor` / `preflight` of
 [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md). It is a separate item
-rather than part of BE-0024 on purpose. BE-0024 diagnoses ("is the environment ready?"), while this
+rather than part of [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) on purpose. [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) diagnoses ("is the environment ready?"), while this
 item *acts* ("make the environment ready"). Acting is a materially different capability, because it
-runs package managers and downloads binaries. The Detailed design of BE-0024 says explicitly that
+runs package managers and downloads binaries. The Detailed design of [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) says explicitly that
 such a capability now gets its own proposal, rather than being absorbed as a catch-all candidate.
 
 ## Detailed design

@@ -26,7 +26,7 @@ This item records a deliberate decision. Bajutsu adopts self-healing but bounds 
 
 ## Detailed design
 
-The mechanism is the self-healing triage that is already built (BE-0021 / BE-0022 / BE-0023). This item frames it as a deliberate scoping choice against the competitors' approach:
+The mechanism is the self-healing triage that is already built ([BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md) / [BE-0022](../BE-0022-update-structured-fixes/BE-0022-update-structured-fixes.md) / [BE-0023](../BE-0023-self-healing-guards/BE-0023-self-healing-guards.md)). This item frames it as a deliberate scoping choice against the competitors' approach:
 
 * **Propose, never auto-correct mid-run.** Triage runs *after* a failure, on the saved evidence. It does not run inside the deterministic `run`. The run that failed stays failed, and nothing is silently retargeted while it executes.
 * **Opt-in apply.** A proposed fix is shown as a unified diff. It reaches the scenario source only on an explicit `--write`. The ordinary deterministic `run` (`--rerun`) then verifies it by re-running. The committed YAML never changes without a human reading the diff.

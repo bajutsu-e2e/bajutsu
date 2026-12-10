@@ -42,10 +42,10 @@ that *can* reach the tabs.
 **[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) is that
 backend.** Its XCUITest runner enumerates each native tab as a label-addressable button, so
 `tap: {label: "Log", traits: [button]}` switches tabs on the native bar (its `demos/showcase/scenarios-xcuitest/tabs.yaml`
-already demonstrates this on the `-noax` products). This item depends on BE-0019 being reliable
-enough to run the showcase's functional scenarios: at the time BE-0079 landed, the runner's
+already demonstrates this on the `-noax` products). This item depends on [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) being reliable
+enough to run the showcase's functional scenarios: at the time [BE-0079](../BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md) landed, the runner's
 `/elements` query was slow and, on some environments, timed out or dropped the connection — the
-perf/stability work BE-0019 itself flags as its remaining blocker. Building on BE-0019 before it is ready
+perf/stability work [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) itself flags as its remaining blocker. Building on [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) before it is ready
 would make the showcase's on-device path flaky, which the determinism directive forbids.
 
 ## Detailed design
@@ -61,7 +61,7 @@ would make the showcase's on-device path flaky, which the determinism directive 
 - **Settle the idb vs XCUITest split.** Decide which showcase scenarios stay on idb (the
   Stable-centred smoke/golden the idb-compatibility monitor needs) and which move to XCUITest
   (everything that crosses tabs), and wire `e2e.yml` / `idb-monitor.yml` accordingly. This split is the
-  crux of the item and must not regress the idb-compatibility signal (BE-0005 / BE-0006).
+  crux of the item and must not regress the idb-compatibility signal ([BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md) / [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md)).
 - **Re-record any goldens** reached via navigation, and update `SPEC.md` §3–§5 (both languages):
   `SHOWCASE_TAB` gone, tabs reached by tapping.
 
@@ -73,7 +73,7 @@ would make the showcase's on-device path flaky, which the determinism directive 
   exercise — with a hand-rolled stand-in, weakening its fidelity. Driving the real native bar via
   XCUITest keeps the fixture honest.
 - **Keep `SHOWCASE_TAB` forever.** Rejected: it permanently leaves tab navigation untested and
-  contradicts the "no launch-time shortcut to a screen" goal BE-0079 set.
+  contradicts the "no launch-time shortcut to a screen" goal [BE-0079](../BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md) set.
 - **Coordinate-tap the tab bar region.** Rejected: raw coordinates violate the selector-only,
   determinism-first run path.
 
@@ -81,12 +81,12 @@ would make the showcase's on-device path flaky, which the determinism directive 
 
 - [x] Retire `SHOWCASE_TAB` (both toolkits); deeplinks kept as a feature demo.
 - [x] Move tab-crossing scenarios onto `--backend ios`; idb/XCUITest split settled — smoke and the
-  Stable-tab golden stay on idb (the BE-0005/BE-0006 signal is preserved), the Log-tab control golden
+  Stable-tab golden stay on idb (the [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md)/[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md) signal is preserved), the Log-tab control golden
   split into `golden_xcuitest.yaml`, and the CI comments were updated to match.
 - [x] Update `SPEC.md` §3–§5 (EN + JA) and the showcase / scenarios / codegen docs.
 - [x] Re-record the navigation-reached golden on-device (the XCUITest Log-controls `controls.json`).
 
-Android tab navigation (the shared scenarios' Android twin) is left as a BE-0007 follow-up: the
+Android tab navigation (the shared scenarios' Android twin) is left as a [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) follow-up: the
 Android apps still read `SHOWCASE_TAB`, and driving the native tab bar via adb is a separate driver
 concern outside this iOS-scoped item. Since adb cannot tap the tab bar either, the adb e2e lane
 (`demos/showcase/android/Makefile`) now runs only the Stable-tab scenarios (`smoke`, `firstlook`);
@@ -98,7 +98,7 @@ concern outside this iOS-scoped item. Since adb cannot tap the tab bar either, t
 - 2026-07-10: on-device verification on iPhone 17 Pro (Simulator) — `controls.yaml` and `notices.yaml`
   pass on `--backend ios` (the tab-tap reaches the tab; run manifest confirms `backend: xcuitest` with
   the tap as step 0), `golden_xcuitest.yaml` passes against the re-recorded XCUITest `controls.json`,
-  and `golden.yaml` + `smoke.yaml` still pass on idb (the BE-0005/BE-0006 signal is intact).
+  and `golden.yaml` + `smoke.yaml` still pass on idb (the [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring.md)/[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md) signal is intact).
 
 ## References
 

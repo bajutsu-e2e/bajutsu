@@ -18,11 +18,11 @@
 This item adds a key panel to the Orgs page of the `serve` web UI. The keys are application
 programming interface (API) keys. An administrator issues a key for an organization from the page. The same
 panel shows the key once beside a **Copy** button. It also lists the organization's keys and
-revokes any of them. The panel drives the three routes that BE-0509 already ships, so the server does not change.
+revokes any of them. The panel drives the three routes that [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md) already ships, so the server does not change.
 
 ## Motivation
 
-BE-0509 shipped the routes that issue, list, and revoke an organization's API keys. Nothing in the
+[BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md) shipped the routes that issue, list, and revoke an organization's API keys. Nothing in the
 web UI calls them. An administrator who wants a key must send `POST /api/orgs/<slug>/keys`. That
 request carries the browser credential from an OAuth sign-in. The administrator must copy that
 credential from the browser's developer tools for `curl`.
@@ -100,7 +100,7 @@ list, and revoke. The test carries the `web` marker, which `make check` skips.
   organizations already. A second section makes the administrator pick twice.
 - **A `viewer` default for the role.** No route accepts a `viewer` key today. That default would
   hand out a key that can do nothing. The least privilege that works is `editor`.
-- **A second view of a key.** The server stores a hash of the secret and cannot return it. BE-0509
+- **A second view of a key.** The server stores a hash of the secret and cannot return it. [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md)
   chose that on purpose, and the page keeps the property.
 
 ## Progress

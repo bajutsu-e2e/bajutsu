@@ -189,7 +189,7 @@ The Python standard library has no WebSocket client. The Android backend already
 ([BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md)). This item adds a
 `websocket` extra. It holds `websockets>=13` as the one constraint on that package. The `android` extra then lists
 `bajutsu[websocket]` in place of its own copy. The two extras can never pin different versions.
-The `worker-web` and `worker-ios` closures list `websocket` too. BE-0173 defines a closure as the
+The `worker-web` and `worker-ios` closures list `websocket` too. [BE-0173](../BE-0173-slim-web-worker-image/BE-0173-slim-web-worker-image.md) defines a closure as the
 one extra that names everything a backend's run reaches. A run on any backend can reach the step.
 Each closure installs the package even when no scenario uses the step. A user with no closure
 and no `websocket` or `android` extra installs nothing new.
@@ -262,7 +262,7 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 
 Log:
 
-- [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780), 2026-12-06: Added the `websocket` step. The model and its load checks reuse the BE-0535 fixture resolver for `send: file` (containment, hook steps, fingerprint digests) and keep `until` as authored through substitution. The handler uses the `websockets` sync client on the run loop's clock and cancel source. It fails on a refused handshake, a peer close, the 1,001st unmatched frame, an oversize frame, or the deadline. It writes `websocket-<n>.json` through a new `EvidenceSink.write_step_document`, which masks before it cuts, and it flags `saveMessages` / `saveMatched` secret as `http` does for `saveBody`. A new `websocket` extra holds the one `websockets` pin, which `android` and both worker closures now name. `bajutsu run` checks the package before any hook runs. Every codegen target emits a labeled `// TODO`, and the documents move in both languages.
+- [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780), 2026-12-06: Added the `websocket` step. The model and its load checks reuse the [BE-0535](../BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md) fixture resolver for `send: file` (containment, hook steps, fingerprint digests) and keep `until` as authored through substitution. The handler uses the `websockets` sync client on the run loop's clock and cancel source. It fails on a refused handshake, a peer close, the 1,001st unmatched frame, an oversize frame, or the deadline. It writes `websocket-<n>.json` through a new `EvidenceSink.write_step_document`, which masks before it cuts, and it flags `saveMessages` / `saveMatched` secret as `http` does for `saveBody`. A new `websocket` extra holds the one `websockets` pin, which `android` and both worker closures now name. `bajutsu run` checks the package before any hook runs. Every codegen target emits a labeled `// TODO`, and the documents move in both languages.
 
 ## References
 

@@ -113,7 +113,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
 4. **Drop the hidden first-step read inside the evidence sink.** The sink issues its own query before
    the scenario's first step runs. Fold that query into the step's regular read, so the device is
    not read twice. See [`evidence/core.py:170`](../../bajutsu/common/evidence/core).
-5. **Stop polling during the BE-0310 transition-signal settle window.** Once the screen-change signal
+5. **Stop polling during the [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) transition-signal settle window.** Once the screen-change signal
    ([BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md))
    fires, the 0.3-second post-transition quiet period only keeps reading when a guard or an interrupt
    handler is registered for the step. Otherwise the signal alone is the condition. See
@@ -267,7 +267,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
   in this item's own directory.
 - [x] Group 1, units 1, 3, 4, 5 — reuse the previous step's `after.png` as this step's
   `before.png` (Unit 1), stop writing `elements.json` before a step acts (Units 3–4), and stop
-  polling the device during the BE-0310 settle quiescence window when no guard or interrupt
+  polling the device during the [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) settle quiescence window when no guard or interrupt
   handler is registered (Unit 5).
 - [x] Group 1, unit 2 — overlap the step's mandatory `after.png` with the post-step tree read.
   Two deviations from the literal design, both settled by measurement. We dropped the
@@ -278,7 +278,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
   backend's own channel has to admit a second call in flight. Where it does not, the shot stays
   synchronous. The new `base.BackgroundScreenshotProvider` declares that property: adb has it,
   XCUITest does not, because `APIHandler` funnels every XCUITest operation onto the runner's main
-  thread — the non-re-entrancy BE-0323 records. The shot never outlives its own step, which
+  thread — the non-re-entrancy [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) records. The shot never outlives its own step, which
   answers the three design questions this unit sat parked over: a `finally` joins the shot before
   the step returns, so nothing waits at a scenario boundary and nothing waits before the report.
 - [x] Group 1, unit 6 — fold iOS's `drain_interruptions` into `/tap`'s own reply. The design named
@@ -289,7 +289,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
   nothing even where the fast path does not apply.
 - [x] Group 2, unit 7 — batch the tap-path attribute reads into one `el.snapshot()` call; cache
   `app.frame` for the life of a resident lease (guarded against caching a transient `.zero` read).
-- [x] ~~Group 2, unit 8 — generalize BE-0396's coordinate tap beyond Safari.~~
+- [x] ~~Group 2, unit 8 — generalize [BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md)'s coordinate tap beyond Safari.~~
   - Attempted, then reverted after review: `el.isHittable` checks XCUITest's own hit point for the
     element (which honours a custom `accessibilityActivationPoint` and can differ from the
     frame's geometric center under partial occlusion), while a coordinate tap always lands on
@@ -327,7 +327,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
   unchanged landed, scoped to `reinstall: overwrite` (never `clean`, whose uninstall-then-install
   is a deliberate data wipe the digest check must not skip). ~~Raising
   `BAJUTSU_XCUITEST_MAX_WARM_REUSES` above 3 did not.~~
-  - Not pursued further within this item: that default is BE-0291's own empirical finding for
+  - Not pursued further within this item: that default is [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)'s own empirical finding for
     when the resident runner starts crashing, and nothing in this pass measured a device that
     tolerates more reuses to justify moving it.
 - [x] ~~Group 2, unit 15 — type text via `simctl pbcopy` and a paste keystroke.~~
@@ -338,7 +338,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
     no button its interruption monitor is registered to answer — timing out `POST /type` and
     crashing the runner. A follow-up investigation found no dismissal mechanism in this codebase
     can reach that alert: every existing alert handler runs only between XCUITest calls or right
-    before XCUITest synthesizes the next interaction, and XCUITest's non-reentrancy (BE-0323)
+    before XCUITest synthesizes the next interaction, and XCUITest's non-reentrancy ([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md))
     forbids a second, concurrent call from another thread while the blocked `typeKey` call holds
     the main thread; no `simctl privacy`-style suppression exists for the pasteboard consent
     either. Decided: keep plain per-character `typeText`; not pursued further within this item.
@@ -404,7 +404,7 @@ half alone. *Progress* below records the measurement behind dropping its `elemen
     server-side probe showed the read mark unchanged across the whole pan — so that drag was not
     moving the content either. The unit's stated root cause was unit 16's fixed budget, and unit
     16 has now removed it; what remains of a `scroll` step is the drag's own duration, which
-    BE-0400 fixes deliberately, plus one confirming read. Decided: not pursued further within
+    [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) fixes deliberately, plus one confirming read. Decided: not pursued further within
     this item; its root cause is already closed.
 - [x] Rerun [`trace_run.py`](misc/step-performance/trace_run.py) against `controls.yaml` after
   each group lands, and record the resulting per-step wall-clock here. iOS, after Group 1 unit 6
@@ -430,7 +430,7 @@ Log:
 - [#1897](https://github.com/bajutsu-e2e/bajutsu/pull/1897) — Group 1, units 1, 3-5. Dropped the pre-step
   baseline's `elements.json` write (the post-step capture always overwrote it anyway), except in the one
   path that never reaches that post-step capture — a step failing on an uncovered `handleSystemAlert`
-  locale — which now writes its tree explicitly. Stopped polling the device during the BE-0310 settle
+  locale — which now writes its tree explicitly. Stopped polling the device during the [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) settle
   quiescence window when no system-alert guard or `interrupts` handler is registered. Reused the previous
   step's `after.png` as the next step's `before.png` when nothing has actuated the device in between,
   except on a recovery step, a `handleSystemAlert` step, or any scenario declaring `interrupts` — an
@@ -488,14 +488,14 @@ Log:
   investigation found no safe path for any of them. Unit 8 cannot reconcile a coordinate tap's
   landing point with `isHittable`'s activation point. XCUITest exposes no public API for the
   resolved activation point, and none for a point-to-element hit test. Unit 15's paste alert cannot
-  be dismissed mid-call. XCUITest's non-reentrancy (BE-0323) forbids a concurrent dismissal from
+  be dismissed mid-call. XCUITest's non-reentrancy ([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md)) forbids a concurrent dismissal from
   another thread. The blocked call holds the main thread throughout. Unit 17's dump-skip has no
   known lighter-weight substitute for keeping the Android read mark advancing. Unit 14's reuse
   ceiling was already closed by a lack of data. Unit 20 was already closed by unit 2. Unit 24 was already
   closed by unit 16. Every Progress box is now checked. Units landed as designed stay plain. Units
   closed by decision carry a strikethrough, with the reason nested beneath. Status moves to
   Implemented. The remaining gap toward this item's own latency targets is the device-side
-  executor, tracked in BE-0408–BE-0410.
+  executor, tracked in [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)–[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md).
 - [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) — Reverted the unit 9 gate.
   An on-device bisect traced an iOS 26 regression to that gate. Under the gate, no in-app browser
   element reached the tree. `save_password_browser.yaml` broke on every run. The tree read again

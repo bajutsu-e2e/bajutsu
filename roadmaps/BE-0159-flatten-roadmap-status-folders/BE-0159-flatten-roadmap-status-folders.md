@@ -20,13 +20,13 @@
 `Status` values its own directory (`roadmaps/{implemented,in-progress,proposals,deferred}/`). A
 promotion `git mv`s an item's directory every time its `Status` changes.
 
-This item retires that half of BE-0078. It flattens every item into a single
+This item retires that half of [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md). It flattens every item into a single
 `roadmaps/BE-NNNN-<slug>/`. An item's path is then fixed forever from the moment its ID is allocated
 ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)), and a
 promotion never touches the filesystem again.
 
 `Status` keeps deciding the generated index and dashboard bucket. The reader-facing distinction that
-BE-0078 wanted stays as it is. `Status` stops deciding the file's location, which is the part
+[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) wanted stays as it is. `Status` stops deciding the file's location, which is the part
 that rots links.
 
 ## Motivation
@@ -48,7 +48,7 @@ HEAD.
 
 ### A concrete, currently-live bug the existing repairs don't reach
 
-[`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) (BE-0109)
+[`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md))
 opens a GitHub tracking issue for every open item. The issue body links back to the item's file:
 
 ```python
@@ -65,7 +65,7 @@ the issue is open, and forever after the issue closes, since nobody revisits a c
 
 Almost every item passes through `Proposal`, and many also pass through `In progress`, before
 `Implemented`. This is not an edge case. For the tracking-issue link on
-any item that is promoted at all, breakage is the **default outcome**. BE-0096's docs/roadmaps repair is scoped explicitly to those two
+any item that is promoted at all, breakage is the **default outcome**. [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity.md)'s docs/roadmaps repair is scoped explicitly to those two
 surfaces. It does not reach this link and structurally cannot, because the link lives in a GitHub API
 object and not in a file in the tree.
 
@@ -95,24 +95,24 @@ keeps moving *is* the invariant violation, and chasing every reader of it treats
 gets". That wording concedes that rot is the expected consequence of the folder scheme, and it
 budgets tooling to chase the rot. This item removes the underlying cause instead.
 
-### What BE-0078 actually needed, versus what it built
+### What [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) actually needed, versus what it built
 
-BE-0078's real complaint was legitimate. `proposals/` flattened three states (live proposal,
+[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md)'s real complaint was legitimate. `proposals/` flattened three states (live proposal,
 in-progress, deferred) that `Status` already distinguished. A reader browsing the folder, on disk or
 via the index, could not tell the states apart without opening each file.
 
 But a four-way **index/dashboard grouping** and a four-way **filesystem layout** are two different
-things, and BE-0078 bundled them into one change. `build_roadmap_index.py` already derives each
+things, and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) bundled them into one change. `build_roadmap_index.py` already derives each
 item's bucket from its `Status` field, not from the folder where the file physically sits. The
 generated tables and the GitHub Pages dashboard
 ([BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md)) give a reader the
-at-a-glance distinction that BE-0078 wanted, with no directory move to keep it accurate. Decoupling
-the two removes the promotion-triggered rot and keeps the one thing BE-0078 needed.
+at-a-glance distinction that [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) wanted, with no directory move to keep it accurate. Decoupling
+the two removes the promotion-triggered rot and keeps the one thing [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) needed.
 
 ## Detailed design
 
-The work breakdown is MECE. Every unit touches the tooling that BE-0078 introduced and that
-BE-0096 and BE-0149 extended.
+The work breakdown is MECE. Every unit touches the tooling that [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) introduced and that
+[BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity.md) and [BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail.md) extended.
 
 1. **One flat directory.** Every item lives at `roadmaps/BE-NNNN-<slug>/` (or `BE-0159-<slug>/`
    while unallocated). The `{implemented,in-progress,proposals,deferred}/` segment is dropped. An
@@ -134,16 +134,16 @@ BE-0096 and BE-0149 extended.
 4. **`scripts/allocate_roadmap_ids.py`.** The four-category scan (`CATEGORIES`, used for both
    used-ID counting and placeholder discovery) collapses to scanning the one directory.
    `PLACEHOLDER_CATEGORY` loses its meaning, because one place remains to look.
-5. **`scripts/check_roadmap_format.py` / `scripts/roadmap_ids.py` (BE-0149).** The shared
+5. **`scripts/check_roadmap_format.py` / `scripts/roadmap_ids.py` ([BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail.md)).** The shared
    `is_item_dir` / `is_numbered_dir` / `is_placeholder_dir` predicates are unaffected. They already
    test the directory *name* and never its parent. The walk over `CATEGORIES` in `_items()` collapses
-   to walking one directory. This is a net simplification of the surface that BE-0149 just finished
+   to walking one directory. This is a net simplification of the surface that [BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail.md) just finished
    hardening against drift, and it removes one whole axis (which of four folders) that the hardening
    had to reason about.
 6. **`scripts/new_roadmap_item.py`.** The script scaffolds every new item directly under
    `roadmaps/`, regardless of `--status`. The flag still sets the metadata `Status`, and thus the
    eventual index bucket. It no longer selects a folder.
-7. **`scripts/sync_roadmap_tracking_issues.py` (BE-0109), the concrete fix.** The `href` in
+7. **`scripts/sync_roadmap_tracking_issues.py` ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)), the concrete fix.** The `href` in
    `issue_body()` drops the `item.category` segment. A tracking issue's link is then stable across
    every future `Status` change for the rest of that item's life, which closes the live bug described
    above. A one-time migration (not a recurring mechanism) repairs the links that are already broken
@@ -153,15 +153,15 @@ BE-0096 and BE-0149 extended.
 8. **Prose.** `CLAUDE.md`, `roadmaps/README.md` / `README-ja.md`, and `docs/ai-development.md` drop
    the rule "`Status` maps to one of four folders, a bijection" and its four-row table. They replace
    it with "every item lives in `roadmaps/BE-NNNN-<slug>/`; `Status` decides only the index/dashboard
-   bucket." The four index buckets, their order, and the "In progress" naming (BE-0078) are
+   bucket." The four index buckets, their order, and the "In progress" naming ([BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md)) are
    untouched. The change retracts the folder-equals-bucket claim and nothing else.
 9. **One-time migration.** A single PR `git mv`s every existing item's directory to the flat layout
    and regenerates the index. This is the one deliberate, one-time breakage that this item accepts.
    In exchange, it removes an unbounded number of future breakages (see *Alternatives*).
 10. **Downstream items.** [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)
     hardens how `roadmap-promote.yml` checks out `promote_roadmap_items.py`. Once that script's job
-    shrinks to a reindex (unit 3), BE-0154's premise mostly evaporates. Its premise is a
-    PR-influenced script running under `contents: write`. BE-0154 should be revisited once this item
+    shrinks to a reindex (unit 3), [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)'s premise mostly evaporates. Its premise is a
+    PR-influenced script running under `contents: write`. [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md) should be revisited once this item
     lands, either closed or rewritten against whatever remains. Implementing it against code that
     this item retires would waste the work.
 
@@ -197,12 +197,12 @@ path, `run` and CI stay deterministic, and nothing app- or backend-specific is t
 ## Alternatives considered
 
 - **Keep four folders, and keep extending detect-and-repair to every newly discovered consumer.**
-  This is the path already being walked: `promote_roadmap_items.py` for `roadmaps/`, BE-0096 for
+  This is the path already being walked: `promote_roadmap_items.py` for `roadmaps/`, [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity.md) for
   `docs/`, and this item's own fix for tracking issues. Rejected as the long-term answer. The list of
   consumers is unbounded, and this repository cannot see, let alone repair, the ones outside it:
   external bookmarks, search-engine caches, other repositories' issues and PRs, and already-closed
   artifacts of this repository. The tracking-issue bug shows that a repo-*internal* consumer still
-  slipped through even with BE-0096 shipped. By construction, the strategy has no ceiling.
+  slipped through even with [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity.md) shipped. By construction, the strategy has no ceiling.
 - **Keep the four folders, but leave a redirect or alias at the old path when an item moves** (for
   example, a stub file forwarding to the new location). Rejected. Git has no first-class
   alias/redirect primitive, so simulating one is bespoke machinery about as involved as flattening.
@@ -277,7 +277,7 @@ Log:
   - Switched the proposal-approvals gate to Status-based detection.
   - Completed the prose retraction across `CLAUDE.md`, the READMEs, `docs/ai-development.md`,
     `docs/roadmap-workflow.md`, and the skills.
-  - BE-0159 → `Implemented`; BE-0154 flagged.
+  - BE-0159 → `Implemented`; [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md) flagged.
   - Follow-up: the one-time `gh issue edit` repair of existing tracking-issue links runs after
     merge. The flat paths resolve only once this lands on `main`.
 

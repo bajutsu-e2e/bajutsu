@@ -84,7 +84,7 @@ def _ensure_backend(self) -> AiBackend:
 `resolve_model` 経由の `self._model`）。モデルとのやり取りのたびに、ほぼ同一の
 `usage.record(response.usage, provider=..., model=...)` も呼んでいます。
 
-この形の重複は、BE-0140 がかつて `ensure_client` として一度解消しています。その後、BE-0104 が生の SDK
+この形の重複は、[BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init-ja.md) がかつて `ensure_client` として一度解消しています。その後、[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md) が生の SDK
 クライアントから `AiBackend` という抽象へ移行し、`ensure_client` は役目を終えました。共有の置き換えは
 導入されず、各クラスが独自の `_ensure_backend` を静かに書き足していきました。`anthropic_client.py` に残る
 `ensure_client` は、いまや呼び出し元が一つもないデッドコードです。デッドラッパー自体の除去は、別の提案が
@@ -159,7 +159,7 @@ import しています。
    ヘルパーを持たせます。7 つのクラス（`ClaudeAgent`、`ClaudeTriageAgent`、`ClaudeCrossRunTriageAgent`、
    `ClaudeEnrichmentAgent`、`ClaudeActionProposer`、`ClaudeTabLocator`、`ClaudeAlertLocator`）は、この基底を
    継承します。すると各クラスは、同じ 3 行の `_ensure_backend` と、繰り返される `usage.record(...)` の
-   呼び出しを再実装しなくなります。この基底クラスは、BE-0104 が包む対象の形を変える前に、
+   呼び出しを再実装しなくなります。この基底クラスは、[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md) が包む対象の形を変える前に、
    `anthropic_client.py` のデッドな `ensure_client` が本来なるはずだった共有の置き場です。デッドラッパー
    自体の除去は、別の提案が担います。そのため本項目では、`ensure_client` をその場で移行せず、
    新しくきれいな基底から始めます。
@@ -277,7 +277,7 @@ import しています。
   へ合成）と、`render_elements(elements, *, compact)`（`claude_agent`・`claude_enrich_agent`・
   `claude_triage` ×2・`crawl_guide` が共有する唯一の要素ツリーレンダラー）を置きました。
   フィールドの順序・`repr` クォート・traits の書式は呼び出し元間で統一し、`claude_agent` は
-  BE-0194 の大画面キャップだけを自身に残しています。設計が想定していた `ADDRESSING_RULES`
+  [BE-0194](../BE-0194-record-turn-payload-diet/BE-0194-record-turn-payload-diet-ja.md) の大画面キャップだけを自身に残しています。設計が想定していた `ADDRESSING_RULES`
   フラグメントは 1 か所にしか現れなかったため、そのまま残しました。振る舞いは AI 経路の中だけで
   完結し、`run` / CI の判定には一切届きません。既存のモジュール別スイートに加え、新設の
   `tests/ai/test_prompts.py` が回帰の網です。
@@ -332,7 +332,7 @@ import しています。
   いまの形になっています。また
   [BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init-ja.md)
   （Claude クライアント初期化の重複をなくす）で行ったクライアント初期化の重複解消を、
-  BE-0104 が導入した新しい `_ensure_backend` という接点へ一般化するものです
+  [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md) が導入した新しい `_ensure_backend` という接点へ一般化するものです
 - デッドラッパーとなった `ensure_client` 自体の除去は別の提案が、`bajutsu/ai/` 層の
   境界をより広くパッケージ化する話はさらに別の提案が担う想定です。どちらも本文中では
   名前だけで参照し、BE 番号の割り当てはそれぞれの提案に委ねます

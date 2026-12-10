@@ -104,7 +104,7 @@ push で起動します。
 テスト対象のアプリに組み込むライブラリは、`BajutsuKit/Sources/BajutsuKit/` と `BajutsuAndroid/` です。
 どちらの変更でもリリースしません。
 
-iOS の一覧は、BE-0292 がハッシュを取る `HASH_SOURCE_PATHS` が基準です。ここに `Package.resolved` を
+iOS の一覧は、[BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner-ja.md) がハッシュを取る `HASH_SOURCE_PATHS` が基準です。ここに `Package.resolved` を
 加え、アプリに組み込むライブラリを除きます。`BajutsuKit/Sources/` に Runner の依存先が増えても、
 一覧の修正は不要です。
 

@@ -124,7 +124,7 @@ place of `binding_for`. The job thus resolves its target, scenarios, and routing
 | Who may name a bundle | Any caller that may dispatch, a machine identity included |
 | Which bundle a sha256 resolves to | The one stored under the caller's org; another org's identical upload never resolves |
 | Unknown sha256 | 400, or 503 when the store cannot answer. The check has the three states of `artifact_presence`, keyed on `upload_store_key` |
-| Path confinement | Every target's path fields are rebased into the bundle (`Effective.rebased`, BE-0051) |
+| Path confinement | Every target's path fields are rebased into the bundle (`Effective.rebased`, [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)) |
 | Command trust | The job carries the `uploaded` config source, so the worker applies its command policy ([BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md)) |
 | What the job carries | `Job.bundle` set to the bundle's `worker_ref`, as for a bound upload |
 | Target outside the org | Refused by `_target_forbidden`. It and `ServeState.targets_for` read the request-local binding, whose `org` is the caller's. Through `binding_for`, each would read the empty fallback |
@@ -261,10 +261,10 @@ Log:
   request-local binding through `ServeState.pinned_binding`. Every reader of `binding_for` then
   sees the bundle, and nothing binds it. `build_package` became reproducible, and
   `bajutsu bundle` builds on it. Four deviations from the design follow today's code:
-  - The design calls the app's config field `appPath`. BE-0470 renamed it `subject.path`, and
+  - The design calls the app's config field `appPath`. [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md) renamed it `subject.path`, and
     messages and docs use that name. `--no-app` keeps its name.
   - The app check accepts a directory, because a simulator `.app` is one.
-  - A bundle's targets all belong to the org that stored it, as for a bound upload (BE-0375). The
+  - A bundle's targets all belong to the org that stored it, as for a bound upload ([BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management.md)). The
     org boundary is the store key, which another org's request never resolves.
   - A `run` whose target declares `subject.build` skips the app check, since the worker builds
     the app. A `run-set` keeps the check, because a device-cloud worker never builds.

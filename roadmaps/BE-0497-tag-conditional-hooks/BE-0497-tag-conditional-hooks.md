@@ -36,7 +36,7 @@ itself match that entry, and the loader rejects one that does not.
 
 ## Motivation
 
-A target's command hooks prepare data for its scenarios, and BE-0491 runs every entry for every
+A target's command hooks prepare data for its scenarios, and [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) runs every entry for every
 scenario. Preparation in a real suite often concerns a subset. Scenarios about payments need a
 sandbox payment account. Scenarios that write to a database need a reset that takes seconds.
 Scenarios about offline behavior need a mock server that no other scenario uses.
@@ -79,7 +79,7 @@ Every hook entry, at both levels and in every list, accepts one optional field.
 | `when.tags` | list of strings | The entry matches a scenario that carries at least one of these tags. Absent or empty, it places no constraint. |
 | `when.exclude` | list of strings | The entry does not match a scenario that carries any of these tags. `exclude` wins over `tags`. |
 
-An entry without `when` runs as BE-0491 specifies. A `when` block that leaves both lists empty fails
+An entry without `when` runs as [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) specifies. A `when` block that leaves both lists empty fails
 to load. A condition that constrains nothing points to a mistake rather than an intent. A tag in
 either list is a plain string. The match compares whole strings and is case-sensitive. It has no
 glob, no regular expression, and no expression syntax.
@@ -139,7 +139,7 @@ an entry like any other.
 A `beforeScenario` or `afterScenario` entry, at either level, evaluates `when` against its own
 scenario: the one about to run, or the one that has ended. An entry runs when every gate that applies to it allows it:
 
-1. `preconditions.inheritSetup` keeps the target's scenario lists, as BE-0491 specifies.
+1. `preconditions.inheritSetup` keeps the target's scenario lists, as [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) specifies.
 2. `when` matches the scenario's tags.
 3. For `afterScenario`, `on` matches the verdict.
 
@@ -180,7 +180,7 @@ An empty set matches no condition. A conditional `beforeRun` entry never runs un
 
 ### Outputs of a conditional entry
 
-BE-0491 checks each `${hooks.<name>.<key>}` token when it loads a scenario. This item adds one rule
+[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) checks each `${hooks.<name>.<key>}` token when it loads a scenario. This item adds one rule
 to that check: a scenario that reads the output of a conditional entry must match the entry's
 `when`, and for a run-level entry it must also drive the entry's target. Otherwise the load fails, and the error names the entry, its condition, and the scenario's tags.
 
@@ -202,7 +202,7 @@ The worker's command policy from
 [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md)
 checks every declared entry before device work, including an entry whose condition does not match.
 A worker's acceptance of a config then does not depend on the tags that a job selects. `serve`
-keeps routing jobs by the commands that the config declares. The `commandExecutions` record of BE-0492 gains a fourth
+keeps routing jobs by the commands that the config declares. The `commandExecutions` record of [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) gains a fourth
 `decision` value, `skipped`, for an entry whose condition did not match.
 
 ### Prime directives
@@ -217,7 +217,7 @@ keeps routing jobs by the commands that the config declares. The `commandExecuti
 
 ### Dependencies
 
-This item lands after BE-0491, which introduces the hook entries and the token check. The
+This item lands after [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), which introduces the hook entries and the token check. The
 scenario-level part lands after the sibling scenario-hook proposal. The target-level part does not
 wait for the sibling proposal.
 
@@ -225,14 +225,14 @@ wait for the sibling proposal.
 
 | Alternative | Why this item does not adopt it |
 |---|---|
-| A boolean expression, such as `when: "smoke and not wip"` | BE-0034 rejected an expression language for selection, and the same reasons hold here: a parser, a grammar to document, and a second meaning of tags beside `--tag`. If selection ever gains expressions, hook conditions adopt the same grammar. |
+| A boolean expression, such as `when: "smoke and not wip"` | [BE-0034](../BE-0034-tags-selective-runs/BE-0034-tags-selective-runs.md) rejected an expression language for selection, and the same reasons hold here: a parser, a grammar to document, and a second meaning of tags beside `--tag`. If selection ever gains expressions, hook conditions adopt the same grammar. |
 | Three lists, `anyTags`, `allTags`, and `noneTags` | The lists can express "and", but the meaning departs from `--tag` and `--exclude`. An author would learn two rules for one label. |
 | A single `tag` string | Several tags or an exclusion would force a copy of the entry for each case. |
 | A run-level condition that reads the `--tag` flag values | A run without `--tag` gives the condition nothing to read, and the flag values ignore `--exclude`. The selected scenario set answers the question the author asks. |
 | No `when` on `beforeRun` and `afterRun` | Starting a server only when a selected scenario needs it is a common case, and that case would stay with the workarounds. |
 | A skipped entry's token fails the step at run time | The mistake would surface in the middle of a run, after device work. Tags are static after expansion, so the loader can catch the mistake. |
 | A skipped entry's token resolves to an empty string | A missing value would pass silently into the app and fail far from its cause. |
-| An `afterScenario` entry that follows its `beforeScenario` entry automatically | Bajutsu would need a new way to pair entries, which BE-0491's flat lists do not have. Copying one `when` is simpler, and the two entries already see the same tags. |
+| An `afterScenario` entry that follows its `beforeScenario` entry automatically | Bajutsu would need a new way to pair entries, which [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s flat lists do not have. Copying one `when` is simpler, and the two entries already see the same tags. |
 | A `BAJUTSU_SCENARIO_TAGS` variable that scripts branch on | The decision would hide inside a script, the report could not show a skip, and a run-level script would still lack the run's scenario set. A later item can add the variable for scripts that need it, without changing this design. |
 | Exempt a non-matching entry from the command policy | A worker's acceptance of a config would then depend on the tags of each job. `serve` could not route a job by the config alone. |
 
@@ -252,7 +252,7 @@ wait for the sibling proposal.
 
 Log:
 
-- 2026-11-24 — All units landed together, stacked on BE-0491 and BE-0501 ([#2514](https://github.com/bajutsu-e2e/bajutsu/pull/2514)).
+- 2026-11-24 — All units landed together, stacked on [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) and [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) ([#2514](https://github.com/bajutsu-e2e/bajutsu/pull/2514)).
   - A hook entry at either level takes `when: { tags, exclude }`, under the predicate that `--tag` and `--exclude` share (`bajutsu/common/scenario/tags.py`).
   - `run` fixes its scenario set before `beforeRun`, `audit` uses the scenarios it replays, and `record`, `crawl`, and `repl` pass an empty set.
   - `run` and `audit` reject a scenario that reads the output of an entry its tags skip. A deselected scenario that names no `targets` fails only when no target of the config could run it, since `--target` decides what it drives.

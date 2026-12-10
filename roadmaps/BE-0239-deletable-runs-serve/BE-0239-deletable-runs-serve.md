@@ -17,10 +17,10 @@
 
 This item lets a user delete a run, and its report, individually from the `serve` Web UI. It covers
 both paths: the local one (stdlib handler, filesystem-backed) and the hosted one (FastAPI, database
-and object-storage-backed, BE-0015).
+and object-storage-backed, [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)).
 
 A soft-delete and trash window keeps the action from being instantly destructive. An audit-logged
-permanent purge covers the case where a run really must be gone. Crawl runs (BE-0190) get the same
+permanent purge covers the case where a run really must be gone. Crawl runs ([BE-0190](../BE-0190-org-scoped-crawl-history/BE-0190-org-scoped-crawl-history.md)) get the same
 per-item deletion.
 
 Today `serve` has **no deletion surface for runs at all**. The only `DELETE` route in the API
@@ -39,15 +39,15 @@ this repo already cares about:
 
 1. **Nothing can be done about a bad or sensitive run.** Examples are a run recorded against the
    wrong target, a flaky one-off, and a run whose evidence turns out to capture something it should
-   not (a screen recording, or a leak caught after the fact, adjacent to BE-0151 and BE-0152). Only
+   not (a screen recording, or a leak caught after the fact, adjacent to [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) and [BE-0152](../BE-0152-totp-seed-artifact-leak/BE-0152-totp-seed-artifact-leak.md)). Only
    an operator with filesystem or bucket access can remove such a run. A viewer or editor in the Web
    UI knows the run is junk but cannot act on it.
-2. **Unbounded growth on the hosted backend has a real cost.** BE-0110 moved evidence to object
-   storage, and BE-0204 added Google Cloud Storage (GCS) support, because run evidence (video,
+2. **Unbounded growth on the hosted backend has a real cost.** [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md) moved evidence to object
+   storage, and [BE-0204](../BE-0204-server-storage-gcs-support/BE-0204-server-storage-gcs-support.md) added Google Cloud Storage (GCS) support, because run evidence (video,
    screenshots, network capture) is not small. Every run kept forever is billed forever, and the
    product has no lever to bring that down.
 3. **The list views get noisier with every run.** `GET /api/runs` and `/api/crawl/runs`
-   (`bajutsu/serve/server/app.py`) already page through history for flakiness detection (BE-0220)
+   (`bajutsu/serve/server/app.py`) already page through history for flakiness detection ([BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md))
    and metrics (`project_metrics_view`). A project that has run continuous integration (CI) for a
    year accumulates thousands of entries. It can view more of them but cannot prune the ones nobody
    needs.
@@ -110,7 +110,7 @@ The work breaks into six fairly independent units.
    - `DELETE /api/runs/{run_id}` and `DELETE /api/crawl/runs/{run_id}` soft-delete a run. Both are
      org-scoped through the same `state.for_org(state.org_of(_actor(request)))` pattern that the
      `/runs/{rel:path}` reader already uses. A run in another organization's prefix therefore returns
-     404 exactly as a read does, so BE-0015 multi-tenancy holds for delete too.
+     404 exactly as a read does, so [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) multi-tenancy holds for delete too.
    - `POST /api/runs/{run_id}/restore` (and the crawl-run counterpart) undoes a soft-delete within
      the retention window.
    - `DELETE /api/runs/{run_id}?purge=true` (admin-only) skips the trash window and purges
@@ -119,7 +119,7 @@ The work breaks into six fairly independent units.
      "一括削除" case) instead of one at a time.
    - Every one of these routes goes through the unconditional CSRF Origin check and Host allowlist
      already applied to `POST` and `DELETE` (the `request.method in ("POST", "DELETE")` gate in
-     `app.py`, BE-0121). A delete is exactly as CSRF-sensitive as the project-deregister `DELETE`
+     `app.py`, [BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist.md)). A delete is exactly as CSRF-sensitive as the project-deregister `DELETE`
      next to it.
    - RBAC (`required_role` in `bajutsu/serve/authz.py`) gates the actions. Soft-delete and restore
      are **editor** actions, like triggering a run. Permanent purge is an **admin** action, matching
@@ -140,7 +140,7 @@ The work breaks into six fairly independent units.
    - Each also emits a structured `oplog` event (`EVENTS` in `bajutsu/serve/oplog.py`), for example
      `run.soft_deleted`, `run.restored`, and `run.purged`.
    - A site reliability engineer (SRE) can then grep or alert on an irreversible purge, the way
-     BE-0055 already lets them grep other operational events.
+     [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) already lets them grep other operational events.
 
 ## Alternatives considered
 
@@ -148,7 +148,7 @@ The work breaks into six fairly independent units.
   - This is simpler: one code path, no retention config, and no restore endpoint.
   - But a delete button with no undo, on evidence that may represent hours of CI history, is the
     irreversible action that the *Explicit permission required* discipline of this project's own
-    tooling argues against. So does the project-deregister precedent (BE-0225).
+    tooling argues against. So does the project-deregister precedent ([BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)).
   - Rejected in favor of soft-delete by default, with an explicit, separately gated permanent purge.
 - **A uniform DB tombstone for both backends.** This would skip the filesystem `.trash/` move and
   track soft-deletes only in a database row, even on the local/loopback path. Rejected, for three

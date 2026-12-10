@@ -20,7 +20,7 @@ A roadmap item's `Status` already takes one of **four** values: `Proposal`, `Pro
 - An item *being built* sits in `proposals/` next to one that is merely *proposed*.
 - A *parked* (deferred) proposal sits there too, indistinguishable from a live one.
 
-Nine items are in-progress under `proposals/` today (BE-0026, BE-0038, BE-0041, BE-0048, BE-0049, BE-0050, BE-0052, BE-0054, BE-0068), and two are deferred (BE-0027, BE-0040).
+Nine items are in-progress under `proposals/` today ([BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md), [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md), [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md), [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md), [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md), [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md)), and two are deferred ([BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md), [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md)).
 
 This item makes the folder layout a faithful, one-to-one image of `Status`. It does three things:
 
@@ -88,7 +88,7 @@ The change touches:
 - `Proposal` ⇒ Proposals
 - `Proposal (deferred)` ⇒ Deferred
 
-A hand-maintained field that merely echoes `Status` is exactly the drift surface that BE-0043 and BE-0074 work to remove.
+A hand-maintained field that merely echoes `Status` is exactly the drift surface that [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) and [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) work to remove.
 
 The recommended design therefore **retires the `Track` field** and derives the index bucket from `Status`. In `build_roadmap_index.py`, the section key changes from `(track, topic)` to `(bucket(status), topic)`, where `bucket` is the mapping in the table above. The design drops `Track` from the metadata schema and from the field order and required set in `test_roadmap_format.py`.
 
@@ -105,8 +105,8 @@ The two top-level headings (`## Accepted` / `## Proposals`, and their Japanese `
 
 Two topics split across the new Deferred bucket today:
 
-- *Miscellaneous / on hold*: its deferred member BE-0027 moves to the Deferred bucket, and the live BE-0028 stays under Proposals.
-- *Candidates from competitive research (MagicPod / Autify)*: BE-0040 moves, and BE-0037 and BE-0046 stay.
+- *Miscellaneous / on hold*: its deferred member [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) moves to the Deferred bucket, and the live [BE-0028](../BE-0028-evidence-rule-overmatch-guard/BE-0028-evidence-rule-overmatch-guard.md) stays under Proposals.
+- *Candidates from competitive research (MagicPod / Autify)*: [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md) moves, and [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md) and [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) stay.
 
 The per-topic prose outside the markers is preserved. The "Accepted" framing paragraphs are rewritten for the Implemented / In progress split. The "Miscellaneous / **on hold**" topic name can shed "on hold" now that Deferred is its own bucket.
 
@@ -118,7 +118,7 @@ The index **table rows** regenerate automatically. `build_roadmap_index.py` deri
 
 **Hand-written links** to moved items, outside the generated regions, must be fixed by hand, because nothing rereads them. They all point at the nine in-progress items. The two deferred items have **no** references outside the auto-regenerated tables:
 
-- the two README section-intro links (BE-0038 and BE-0041) in each language
+- the two README section-intro links ([BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) and [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)) in each language
 - roughly a dozen `docs/` references (and their `docs/ja/` mirrors): `cli.md`, `multi-platform.md`, `drivers.md`, and `scenarios.md` all point at `roadmaps/proposals/BE-00xx-…` for one of the nine
 
 This repository has **no link checker** in the gate. A stale `proposals/…` path will not fail `make check`. It just 404s for a reader. The implementation must sweep these paths in the same change, and a scripted rewrite over the known slugs is enough. Adding a roadmap-link check to the gate is a reasonable companion. It fits the *executable contributor guardrails* direction of [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md).
@@ -132,14 +132,14 @@ This repository has **no link checker** in the gate. A stale `proposals/…` pat
 
 ### Prime-directive compliance
 
-The change is documentation, two generator/checker scripts, and their gate tests. No LLM is added to any path. `run` and CI stay deterministic, and nothing app-specific moves into the tool. It is a contributor-workflow refactor, in the same family as BE-0043 / BE-0061 / BE-0074.
+The change is documentation, two generator/checker scripts, and their gate tests. No LLM is added to any path. `run` and CI stay deterministic, and nothing app-specific moves into the tool. It is a contributor-workflow refactor, in the same family as [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md) / [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md) / [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md).
 
 ## Alternatives considered
 
 - **Keep two folders; only rename the status and regroup the index visually.** Rejected: the folder coarseness *is* the friction. Leaving in-progress and deferred items physically under `proposals/` keeps the exact flattening this item exists to remove.
 - **Add an `in-progress/` folder only, and keep deferred inside `proposals/`** (three folders). This is the smaller change, and it is defensible: a deferred item *is* a parked proposal, so it could share the proposals folder. This item rejects it in favour of the full bijection. Giving every `Status` its own folder lets a reader find "what's parked" directly, on disk and in the index, without opening files. The rule also stays uniform (one status, one folder). No status needs a special case that shares another's home.
 - **Keep the `Accepted, in progress` label.** Rejected: a folder named `in-progress/` paired with a status reading "Accepted, in progress" reintroduces the name/concept seam this item removes. `In progress` makes the status, the folder, and the heading read alike.
-- **Keep `Track`, expanded to four values**, instead of deriving the bucket from `Status`. This option has lower churn for the generator, which stays keyed on `(track, topic)`. It also keeps the metadata schema that BE-0074 pinned. Not recommended: with four buckets, `Track` is a pure duplicate of `Status`. It reintroduces the hand-maintained drift surface that the *folder-from-Status* invariant already avoids. It also still requires editing the `Track` value on every item. Deriving from `Status` is the cleaner end-state. This option is the conservative fallback if the schema change is judged too large for one PR.
+- **Keep `Track`, expanded to four values**, instead of deriving the bucket from `Status`. This option has lower churn for the generator, which stays keyed on `(track, topic)`. It also keeps the metadata schema that [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md) pinned. Not recommended: with four buckets, `Track` is a pure duplicate of `Status`. It reintroduces the hand-maintained drift surface that the *folder-from-Status* invariant already avoids. It also still requires editing the `Track` value on every item. Deriving from `Status` is the cleaner end-state. This option is the conservative fallback if the schema change is judged too large for one PR.
 
 ## Progress
 

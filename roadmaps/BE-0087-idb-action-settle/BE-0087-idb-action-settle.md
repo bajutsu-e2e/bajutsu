@@ -56,7 +56,7 @@ All changes live in `bajutsu/drivers/idb.py` (the idb backend). The web (Playwri
 
 - **Determinism preserved.** Selector strictness is untouched: an ambiguous selector still fails immediately, and a missing one still fails. Settle and backoff change only *when* the screen is read, never *which* element a selector matches. No part of this change adds an LLM to the run/CI gate.
 
-The change is deliberately **not** tree repair. [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md) covers asserting the *steady-state* normalized shape of SwiftUI controls against a golden. This item governs only *when* the driver reads a settled tree. The two stay separate: BE-0006's golden is asserted after settle has done its job, and neither masks the other.
+The change is deliberately **not** tree repair. [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md) covers asserting the *steady-state* normalized shape of SwiftUI controls against a golden. This item governs only *when* the driver reads a settled tree. The two stay separate: [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md)'s golden is asserted after settle has done its job, and neither masks the other.
 
 ### Validation
 

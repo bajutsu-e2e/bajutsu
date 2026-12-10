@@ -31,7 +31,7 @@ today: the shared implementation in `drivers/base`, and each driver's own tests.
 test imposes the same spec on all backends at once.
 
 The backend count is about to rise. Today there are fake, idb, and Playwright backends. XCUITest
-(BE-0019) is in progress, and Android (BE-0007) is proposed. As backends multiply, subtle
+([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)) is in progress, and Android ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)) is proposed. As backends multiply, subtle
 per-backend behavioral differences can quietly erode the backend-agnostic promise. They are most
 likely where a driver bypasses the shared implementation, in its own query resolution or its own
 settle handling.
@@ -80,8 +80,8 @@ piece 2 and adds no second spec.
 ### 5. `capabilities()` conformance and docs
 
 Assert that each backend's declared `capabilities()` matches its observed behavior, tying into
-BE-0082's capability preflight. Document the conformance contract as the target a new backend
-implementer builds against. BE-0007 (Android) and BE-0019 (XCUITest) then have a concrete
+[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)'s capability preflight. Document the conformance contract as the target a new backend
+implementer builds against. [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) (Android) and [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) (XCUITest) then have a concrete
 definition of "done" for the driver interface.
 
 ### Machine-checkable outcome

@@ -18,7 +18,7 @@
 
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)は、iOS シミュレータと Android エミュレータで `tap` ステップが遅い理由を調べました。この調査には、単独のラッパースクリプト [`trace_run.py`](../BE-0407-step-latency-driver-internal-tuning/misc/step-performance/trace_run.py) を使いました。このスクリプトは、`bajutsu run` を起動する前に、ドライバの各クラス、通信用の関数、`subprocess.run` へモンキーパッチを当てます。計測結果は、実行1回につき1つの JavaScript Object Notation（JSON）ファイルへまとめて書き出します。
 
-このスクリプトで BE-0407 の調査自体は達成できました。しかし、次の2つの限界があります。
+このスクリプトで [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) の調査自体は達成できました。しかし、次の2つの限界があります。
 
 - `bajutsu run` の代わりに、誰かが思い出して実行しなければならないスクリプトのままです。
 - 出力がシナリオ単位に分かれていません。複数シナリオを1回で実行すると、すべての呼び出しが1つの平坦なリストに混ざります。
@@ -31,7 +31,7 @@
 - 各呼び出しの開始時刻と所要時間。
 - 呼び出しが発生したステップ。
 
-`trace_run.py` と異なり、この機能はモンキーパッチを一切使いません。合成するのは、orchestrator がすでに持っている依存性注入の差し込み口です。その大半は、テスト向けに追加されたか（BE-0143）、BE-0407 自身のドレイン追跡用ラッパーとして用意されていたものです。それに加えて、ステップとの対応づけのために、この項目自身が小さなスレッドローカルなトレース文脈を1つだけ持ち込みます。
+`trace_run.py` と異なり、この機能はモンキーパッチを一切使いません。合成するのは、orchestrator がすでに持っている依存性注入の差し込み口です。その大半は、テスト向けに追加されたか（[BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md)）、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) 自身のドレイン追跡用ラッパーとして用意されていたものです。それに加えて、ステップとの対応づけのために、この項目自身が小さなスレッドローカルなトレース文脈を1つだけ持ち込みます。
 
 ### やらないこと
 
@@ -42,9 +42,9 @@
 
 ## 動機
 
-BE-0407 は、ステップの遅延を大きく削減しました。ただし、その数値は iOS の `tap` ステップで1回あたり 0.3〜0.6 秒、Android で 0.6〜1.2 秒です。目標の 250〜500 ミリ秒には、まだ届いていません。残りを埋めるには、端末側のステップ実行機というより大きな変更が必要です。これは別項目（[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)〜[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)）として追跡しています。
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) は、ステップの遅延を大きく削減しました。ただし、その数値は iOS の `tap` ステップで1回あたり 0.3〜0.6 秒、Android で 0.6〜1.2 秒です。目標の 250〜500 ミリ秒には、まだ届いていません。残りを埋めるには、端末側のステップ実行機というより大きな変更が必要です。これは別項目（[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)〜[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)）として追跡しています。
 
-この後続作業に着手する人は、BE-0407 の調査が使ったのと同じ、呼び出し単位の内訳を必要とします。実行時間が悪化した別のシナリオを調査する人も同じです。しかし現状では、その内訳を得るために、次の手間がかかります。
+この後続作業に着手する人は、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) の調査が使ったのと同じ、呼び出し単位の内訳を必要とします。実行時間が悪化した別のシナリオを調査する人も同じです。しかし現状では、その内訳を得るために、次の手間がかかります。
 
 - ロードマップ項目の `misc/` ディレクトリの奥から、`trace_run.py` を見つけ出すこと。
 - 起動方法が、`bajutsu` 自身の引数の前にラッパーを1つ挟んだものだと思い出すこと。
@@ -52,7 +52,7 @@ BE-0407 は、ステップの遅延を大きく削減しました。ただし、
 
 そのどれもが、恒久的なコマンドラインインタフェース（CLI）フラグ1つで消える手間です。
 
-これを単発のスクリプトのままにしておくコストは、想像上のものではありません。BE-0407 の「はじめに」自身が述べているとおり、ドライバ内部の遅延に関する調査は BE-0407 で終わっていません。CI で誰かが気づいた実行時間の悪化も、新しいバックエンドの最初の性能検証も、この機能なしでは毎回ゼロから始まります。
+これを単発のスクリプトのままにしておくコストは、想像上のものではありません。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) の「はじめに」自身が述べているとおり、ドライバ内部の遅延に関する調査は [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) で終わっていません。CI で誰かが気づいた実行時間の悪化も、新しいバックエンドの最初の性能検証も、この機能なしでは毎回ゼロから始まります。
 
 この機能は、一度だけ作っておきます。シナリオ単位に区切り、`run` がすでに書き出しているランディレクトリに統合する形です。そうすれば、次の調査は、問題を再現できるスイートに対して `bajutsu run --trace-driver` を実行するだけで済みます。別のスクリプトを用意する必要も、どの呼び出しがどのシナリオに属するかを手作業で対応づける必要もありません。
 
@@ -81,7 +81,7 @@ POST の往復を表す `transport` レコードだけは、もう1つ `response
 
 ### モンキーパッチではなく合成で実現する
 
-`trace_run.py` がモンキーパッチに頼っているのは、`bajutsu` 自身のソースを編集できない外部スクリプトだからです。この項目は、そのソースを編集できます。そして orchestrator は、同種の計測を恒久機能とするために必要な差し込み口を、すでに持っています。どれも新設するものではありません。テスト向け、あるいは BE-0407 自身が、すでに追加していたものです。
+`trace_run.py` がモンキーパッチに頼っているのは、`bajutsu` 自身のソースを編集できない外部スクリプトだからです。この項目は、そのソースを編集できます。そして orchestrator は、同種の計測を恒久機能とするために必要な差し込み口を、すでに持っています。どれも新設するものではありません。テスト向け、あるいは [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) 自身が、すでに追加していたものです。
 
 1. **`TracingDriver`（新規）**：`base.Driver` を満たす委譲プロキシです。ただし、実装するのは `__getattr__` **だけ**です。プロトコルのメソッドを自前で1つも宣言しません。
    - 属性を読むたびに、まず素の `getattr` で、包んでいるドライバが実際にその属性を持っているかを確認します。持たないときは、ラップしていないドライバと同じように例外が上がります。
@@ -93,7 +93,7 @@ POST の往復を表す `transport` レコードだけは、もう1つ `response
    - 代わりに、`make_driver` と `AdbDriver` の subprocess 経路（作業単位4）は、同じスレッドローカルなトレース文脈を読みます。作業単位6が、ステップとの対応づけのためにもともと必要とするものです。
    - このスレッドローカルは、`--trace-driver` のとき `_ScenarioRunner.run_one` が一度だけセットします。
    - アンビエントな状態をスレッドローカルから読む方式は、`RunEnvironment` の各サブクラスへコンストラクタ引数を足すよりも、変更範囲が小さくて済みます。代わりに、差し込み口が明示的な引数ではなく暗黙のものになります（詳細は「検討した代替案」）。
-3. **iOS の `transport`**：BE-0407 作業単位 6 のドレイン追跡を組み込むために、すでに `self._transport` を委譲クロージャ `_tracking_transport` で1段ラップしています。ラップしているのは、[`XcuitestDriver.__init__`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py) です。
+3. **iOS の `transport`**：[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) 作業単位 6 のドレイン追跡を組み込むために、すでに `self._transport` を委譲クロージャ `_tracking_transport` で1段ラップしています。ラップしているのは、[`XcuitestDriver.__init__`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py) です。
    この項目では、同じ場所にもう1段、計測用のラップを重ねるだけで済みます。
    - 追加するのは、新しい任意引数1つです。たとえば `on_transport_call: Callable[[str, float, float, str | None], None] | None` です。最後の引数は、POST なら `_Reply.status`、GET なら `None` です。
    - `backends.make_driver` の `xcuitest` 分岐が、作業単位2のトレース文脈がトレース有効を示しているときに、この引数を渡します。
@@ -109,14 +109,14 @@ POST の往復を表す `transport` レコードだけは、もう1つ `response
    - `make_driver` は、同じ条件のもとで、計測用にラップした `adb.real_run` を `run=` として渡します。したがって、どちらのカテゴリにも、どのモジュールの `subprocess` にもモンキーパッチは要りません。
    - この経路が唯一届かない呼び出しが、`AdbDriver._run_text`（`:1381`、`typeText` の経路）です。タイプした秘密情報が adb プロセスの引数列に載らないよう、あえて `self._run` の外に置かれています。もともとのコメントが「テストがパッチできるようクラスレベルの属性経由にしてある」と述べているとおり、すでに差し替え可能です。このモジュールも、同じ条件のもとで同じ属性を差し替えます。
 5. **`driver` カテゴリのラップは、実際にシナリオのドライバを組み立てる場所で行う**：シナリオのドライバは、`device_pool` の注入可能な `make_driver` 引数からは来ません。引数の型は `Callable[..., base.Driver] = _make_driver` です。
-   - この引数が読まれるのは、[`pool.py:387`](../../bajutsu/common/runner/pool.py) の1箇所だけです。自身のアクチュエータがドライバ経由でネットワークを観測しないランがフォールバックする、読み取り専用のネットワーク証拠プロバイダ（BE-0020）のためのものです。シナリオのステップが実際に操作するドライバを組み立てることは、一度もありません。
+   - この引数が読まれるのは、[`pool.py:387`](../../bajutsu/common/runner/pool.py) の1箇所だけです。自身のアクチュエータがドライバ経由でネットワークを観測しないランがフォールバックする、読み取り専用のネットワーク証拠プロバイダ（[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md)）のためのものです。シナリオのステップが実際に操作するドライバを組み立てることは、一度もありません。
    - そのドライバは、[`pool.py:408`](../../bajutsu/common/runner/pool.py) の `launch_driver(...)` から来ます。`launch_driver` は `RunEnvironment.start(...)` を呼びます。各環境は、そこで自ら `backends.make_driver` を呼び出します（[`xcuitest_environment.py:772`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)、[`android_environment.py:166`](../../bajutsu/common/platform_lifecycle/environments/android/android_environment.py)）。
    - `device_pool` の `lease()` クロージャは、`launch_driver(...)` が返す値をその場で `TracingDriver` に包んでから、`Lease.driver` へ格納します。これは、`lease_env` のテアダウンが後で受け取るのと同じオブジェクトです。
    - このテアダウン呼び出し（`lease_env.end_lease`／`teardown`）は、一見すると選択を迫るように見えます。テアダウン側に渡す値だけ生のドライバのままにするか、`TracingDriver` の透過性がテアダウンにも及ぶと確認するかです。しかし実際には、その必要がありません。どの環境の `teardown` も、`driver` 引数をインタフェースの形を揃えるためだけに受け取り、中身を一切読んでいません。いずれも `# noqa: ARG002  # Environment shape` という注記付きです（[`environments/ios.py:88`](../../bajutsu/common/platform_lifecycle/environments/ios.py)、[`android_environment.py:363`](../../bajutsu/common/platform_lifecycle/environments/android/android_environment.py)）。
    - テアダウンが読むのは、環境自身が持つ状態（`self._resident`、`self._serial`、ランナーのプロセスなど）だけです。したがって、`Lease.driver` は一律に `TracingDriver` でラップしてよく、テアダウン用とステップループ用とで値を使い分ける必要はありません。
 6. **シナリオとステップの境界**：こちらは自分たちで直接編集するファイルなので、モンキーパッチではなく明示的な呼び出しを2箇所加えます。
    - [`pipeline.py`](../../bajutsu/common/runner/pipeline.py) の `_ScenarioRunner.run_one` は、`--trace-driver` が有効なときだけ、作業単位2で導入したスレッドローカルなトレース文脈を開きます。文脈の鍵は、そのシナリオの `sid` です。無効な実行では、一度もセットしません。そのため、`make_driver` や `AdbDriver` の `run=` 側が読む「トレースなし」の判定は、追加コストなしで終わります。
-   - `run_one` は `finally` で、蓄積したレコードを `f"{sid}/driver_trace.json"` へ書き出します。書き出しは `self._artifacts()`（[`RunArtifactWriter.write_json`](../../bajutsu/common/evidence/sink.py)）を経由します。この経路は、ラン全体で唯一の書き込み境界（BE-0331）です。現状どのレコードも、シナリオが書いた文字列を含んでいません。それでも、秘密情報のマスク処理がこの経路に乗ることで、無料で効きます。
+   - `run_one` は `finally` で、蓄積したレコードを `f"{sid}/driver_trace.json"` へ書き出します。書き出しは `self._artifacts()`（[`RunArtifactWriter.write_json`](../../bajutsu/common/evidence/sink.py)）を経由します。この経路は、ラン全体で唯一の書き込み境界（[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）です。現状どのレコードも、シナリオが書いた文字列を含んでいません。それでも、秘密情報のマスク処理がこの経路に乗ることで、無料で効きます。
    - [`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py) の `_StepRunner._run_one` は、現在のステップの鍵を、同じスレッドローカルな文脈へ出し入れします。
    - スレッドローカルで足りる理由は、`_ScenarioRunner.run_one` が、1ワーカースレッド上で1シナリオを最初から最後まで実行するからです。ワーカースレッドは `ThreadPoolExecutor`（`pipeline.py` の `run_all`）のものです。あるスレッドが同時に2つのシナリオの途中にいることはありません。「このスレッドで今アクティブなトレース文脈」は、常に「このシナリオの、今この瞬間」を指します。しかもこれは、そのシナリオのリースのために `launch_driver`／`make_driver` が動くのと同じスレッドです。ドライバ構築の最中に作業単位2がこの文脈を読んでも、正しいシナリオの文脈を読むことになります。
 7. **CLI フラグ**：`bajutsu run --trace-driver`（`bajutsu/run/cli.py`）を追加します。このフラグは、`_RunPlan` を経由して `_ScenarioRunner` まで渡します。`_ScenarioRunner` のフィールドが、作業単位6の開始と書き出しを制御します。既存の `--score` や `--zip` と同じ「診断専用で、デフォルトは無効」というパターンを踏襲します。

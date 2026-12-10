@@ -31,14 +31,14 @@
 
 | バインドの種類 | Control plane が持つもの | 現在 Worker が受け取るもの |
 |---|---|---|
-| 単一 zip（BE-0073） | 展開済みツリーと、オブジェクトストレージ上の raw zip | 設定とシナリオのテキストだけ |
-| 三つ組（BE-0268） | 合成済みツリーと、オブジェクトストレージ上の各成果物 | 設定とシナリオのテキストだけ |
+| 単一 zip（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)） | 展開済みツリーと、オブジェクトストレージ上の raw zip | 設定とシナリオのテキストだけ |
+| 三つ組（[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)） | 合成済みツリーと、オブジェクトストレージ上の各成果物 | 設定とシナリオのテキストだけ |
 
 **確認できる結果**：この変更のあと、アップロードされたバンドルから投入したジョブは、リモートの Worker 上でアプリを導入して実行できます。読み手は、Web UI から違いを確かめられます。アプリの複製を持たない Worker を備えたホスティング環境で、実行を 1 本投入します。
 
 ## 詳細設計
 
-設計は、BE-0160 がビジュアルベースライン向けに作った仕組みをそのまま使います。Control plane が URL に署名します。Worker は、自前のクラウド認証情報を持たないまま、平文の HTTP で取得します。
+設計は、[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) がビジュアルベースライン向けに作った仕組みをそのまま使います。Control plane が URL に署名します。Worker は、自前のクラウド認証情報を持たないまま、平文の HTTP で取得します。
 
 リース応答には新しい `bundle_urls` フィールドが加わり、既存の `baseline_urls` の隣に並びます。このフィールドは、バンドルを構成する保存済みオブジェクトごとに、presigned GET URL を 1 本ずつ運びます。
 
@@ -57,7 +57,7 @@
 
 1 つの値がどちらの種類も記述するので、以降の単位は、バインドの経緯ではなく、この値の中身で分岐します。
 
-合成ツリーを zip 化して単一 zip の形に寄せれば、分岐は消えます。ただし、代償を比べる価値があります。合成 1 通りごとにアプリバイナリの複製を持つので、BE-0268 の成果物ごとの重複排除を打ち消します。さらに、bind のリクエスト内で数百 MB の zip 圧縮を同期実行します。成果物を名指しする形なら、その重複排除は保たれ、bind 時の負担もありません。
+合成ツリーを zip 化して単一 zip の形に寄せれば、分岐は消えます。ただし、代償を比べる価値があります。合成 1 通りごとにアプリバイナリの複製を持つので、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の成果物ごとの重複排除を打ち消します。さらに、bind のリクエスト内で数百 MB の zip 圧縮を同期実行します。成果物を名指しする形なら、その重複排除は保たれ、bind 時の負担もありません。
 
 ### 単位 2：その記述をジョブに載せ、リース時に署名する
 
@@ -69,7 +69,7 @@
 
 Worker は、リースが署名したものをダウンロードし、Control plane 自身の関数でツリーを組み直します。
 
-- 単一 zip のバインドは、`validate=validate_bundle_config` を添えた `materialize_bundle` を通ります。この検証が、各 target のパスをツリー内へ閉じ込めます（BE-0051）。
+- 単一 zip のバインドは、`validate=validate_bundle_config` を添えた `materialize_bundle` を通ります。この検証が、各 target のパスをツリー内へ閉じ込めます（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）。
 - 合成の 3 つ組は、`materialize_composition` を通ります。bind 自身が実行したのと同じ組み立てで、同じ検証を適用します。
 
 続いて `find_bundle_config` が、ツリーから設定を見つけます。この関数は、すべてを 1 つのフォルダで包んだ zip も許容します。設定の親ディレクトリが、そのジョブの作業ディレクトリになります。
@@ -135,8 +135,8 @@ Worker は、リースが署名したものをダウンロードし、Control pl
 | 代替案 | 採用しなかった理由 |
 |---|---|
 | バイナリを `materials` に入れる | `materials` はパスからテキストへの写像であり、Mach-O バイナリはテキストではありません |
-| 合成ツリーを zip 化して 1 つのオブジェクトを署名する | 合成 1 通りごとにアプリバイナリを保存し、BE-0268 の重複排除を打ち消します |
-| Worker にオブジェクトストレージの認証情報を渡す | 認証情報を持たない Worker という BE-0160 の主眼を覆します |
+| 合成ツリーを zip 化して 1 つのオブジェクトを署名する | 合成 1 通りごとにアプリバイナリを保存し、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の重複排除を打ち消します |
+| Worker にオブジェクトストレージの認証情報を渡す | 認証情報を持たない Worker という [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) の主眼を覆します |
 | ホスティング対象の全 [target](../../docs/reference/glossary.md) に `build:` を必須にする | ビルド済みバイナリを前提とするアップロードの筋書きが壊れます |
 | 分割の両側で共有ストレージをマウントする | HTTP だけで足りている現在の Worker に、インフラ要件を増やします |
 

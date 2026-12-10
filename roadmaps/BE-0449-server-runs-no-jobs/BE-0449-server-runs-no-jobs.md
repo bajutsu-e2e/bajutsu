@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0449") |
-| Implementing PR | [#2167](https://github.com/bajutsu-e2e/bajutsu/pull/2167) (Unit 1, part 1 of 3), [#2168](https://github.com/bajutsu-e2e/bajutsu/pull/2168) (Unit 1, part 2 of 3), [#2170](https://github.com/bajutsu-e2e/bajutsu/pull/2170) (Unit 1, part 3 of 3), [#2171](https://github.com/bajutsu-e2e/bajutsu/pull/2171) (Unit 2), [#2172](https://github.com/bajutsu-e2e/bajutsu/pull/2172) (Unit 4), [#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173) (Unit 3), [#2182](https://github.com/bajutsu-e2e/bajutsu/pull/2182) (Unit 5, part 1 of 2: a lossless local start), [#2183](https://github.com/bajutsu-e2e/bajutsu/pull/2183) (Unit 5, part 2 of 2: `run` on a worker), [#2184](https://github.com/bajutsu-e2e/bajutsu/pull/2184), [#2185](https://github.com/bajutsu-e2e/bajutsu/pull/2185), [#2186](https://github.com/bajutsu-e2e/bajutsu/pull/2186) (Unit 6, through BE-0448), [#2187](https://github.com/bajutsu-e2e/bajutsu/pull/2187) (Unit 7), [#2188](https://github.com/bajutsu-e2e/bajutsu/pull/2188) (Unit 8), [#2189](https://github.com/bajutsu-e2e/bajutsu/pull/2189) (Unit 9), and [#2192](https://github.com/bajutsu-e2e/bajutsu/pull/2192) (same-machine routing follow-up) |
+| Implementing PR | [#2167](https://github.com/bajutsu-e2e/bajutsu/pull/2167) (Unit 1, part 1 of 3), [#2168](https://github.com/bajutsu-e2e/bajutsu/pull/2168) (Unit 1, part 2 of 3), [#2170](https://github.com/bajutsu-e2e/bajutsu/pull/2170) (Unit 1, part 3 of 3), [#2171](https://github.com/bajutsu-e2e/bajutsu/pull/2171) (Unit 2), [#2172](https://github.com/bajutsu-e2e/bajutsu/pull/2172) (Unit 4), [#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173) (Unit 3), [#2182](https://github.com/bajutsu-e2e/bajutsu/pull/2182) (Unit 5, part 1 of 2: a lossless local start), [#2183](https://github.com/bajutsu-e2e/bajutsu/pull/2183) (Unit 5, part 2 of 2: `run` on a worker), [#2184](https://github.com/bajutsu-e2e/bajutsu/pull/2184), [#2185](https://github.com/bajutsu-e2e/bajutsu/pull/2185), [#2186](https://github.com/bajutsu-e2e/bajutsu/pull/2186) (Unit 6, through [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md)), [#2187](https://github.com/bajutsu-e2e/bajutsu/pull/2187) (Unit 7), [#2188](https://github.com/bajutsu-e2e/bajutsu/pull/2188) (Unit 8), [#2189](https://github.com/bajutsu-e2e/bajutsu/pull/2189) (Unit 9), and [#2192](https://github.com/bajutsu-e2e/bajutsu/pull/2192) (same-machine routing follow-up) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -26,7 +26,7 @@ The local backend takes `LocalExecutor` by default ([`serve_state.py:138`](../..
 Keeping both paths makes every feature a two-path feature, and the second path lags. Three cases show it.
 
 - **The Device Farm dispatch works only in the server process.** The worker path builds its own state without a package root, so a Device Farm job leased from the queue fails validation ([`jobs.py`](../../bajutsu/serve/jobs.py)).
-- **The per-job artifact overrides of BE-0431 work only on the worker path.** A single-process server refuses them, and `run-set` refuses them on every topology because its fan-out does not yet run on the split ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)).
+- **The per-job artifact overrides of [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) work only on the worker path.** A single-process server refuses them, and `run-set` refuses them on every topology because its fan-out does not yet run on the split ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)).
 - **The live crawl graph assumes a shared filesystem**, which the worker split breaks. [BE-0070](../BE-0070-live-run-artifacts-across-split/BE-0070-live-run-artifacts-across-split.md) recorded that gap and was deferred, and [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md) assumed crawl never leaves the control plane.
 
 The observable difference has three parts. The server process spawns no `bajutsu run`, `record`, or `crawl` subprocess, and a test can assert it. A job submitted while no worker is running stays queued, and the UI says that no worker is available, in place of the job running inside the server. And a feature that works on a hosted worker, the Device Farm dispatch for one, works on a single machine with no extra code.
@@ -60,8 +60,8 @@ The hosted deployment already needs a queue, sessions, and a place for artifacts
 
   Alternatively, each transition runs under `BEGIN IMMEDIATE`. A test leases concurrently on a file-backed SQLite and races a heartbeat against a reclaim. The engine sets write-ahead logging and a busy timeout.
 - **Migrations** run automatically on the default SQLite, since the server never runs Alembic today.
-- **The secrets key**, `BAJUTSU_SECRETS_KEY`, is mandatory for a database-backed start today. A local start generates one and persists it beside the runs directory. The file is created atomically with owner-only permissions (`0600`), as a regular file that is not a symlink, and the start fails on an existing path that is unsafe, in the way `bajutsu/common/run_meta/artifact_perms.py` treats secret-bearing files. A world-readable key on a shared host would undo BE-0136.
-- **`hosted`** stays a deployment setting. A repository must not imply it, or the file browser of BE-0108 disappears and the device takeover of `record` (BE-0185) is refused for an author who sits at the device.
+- **The secrets key**, `BAJUTSU_SECRETS_KEY`, is mandatory for a database-backed start today. A local start generates one and persists it beside the runs directory. The file is created atomically with owner-only permissions (`0600`), as a regular file that is not a symlink, and the start fails on an existing path that is unsafe, in the way `bajutsu/common/run_meta/artifact_perms.py` treats secret-bearing files. A world-readable key on a shared host would undo [BE-0136](../BE-0136-serve-write-once-secrets/BE-0136-serve-write-once-secrets.md).
+- **`hosted`** stays a deployment setting. A repository must not imply it, or the file browser of [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md) disappears and the device takeover of `record` ([BE-0185](../BE-0185-record-human-takeover-step/BE-0185-record-human-takeover-step.md)) is refused for an author who sits at the device.
 - **Run history** comes from the database window once a repository exists, so runs that `bajutsu run` wrote from the command line, and runs already under `runs/`, would vanish from the local UI. The server indexes the run trees under `runs/`, both the existing ones and those that `bajutsu run` writes from the command line, into the runs table at start and on a rescan. The file store mounts the runs tree at the default org's `artifacts/` prefix, so their artifacts resolve. Targets are org-scoped once a repository exists, and a local start uses one default org.
 - **The artifact store** gets a filesystem implementation. The object store accepts only `s3://` and `gs://` today ([`object_store.py`](../../bajutsu/serve/server/object_store.py)). A `file://` store lets the worker write a run tree and the server read it. The worker still reaches it through the signed-URL interface of [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md), and the server serves those URLs for this store. Each URL is signed with an HMAC key that the server generates and persists under the same rules as the secrets key (atomic `0600` creation, regular file, unsafe existing path rejected), expires, binds the object key and content type into the signature, and is confined to the store root by the existing key validation. The routes accept nothing else.
 
@@ -69,7 +69,7 @@ With these defaults in place, the local backend and the server backend differ in
 
 ### Cancellation across the split
 
-Cancelling a job reaches only the server's in-memory `Job` today, and for a queued job that `Job` holds no process. Locally the server stops a `run` gracefully (BE-0370) and kills the process group of every other kind. On a worker, a 409 from the heartbeat makes the worker wait for the run to finish. The split needs a cancel path of its own.
+Cancelling a job reaches only the server's in-memory `Job` today, and for a queued job that `Job` holds no process. Locally the server stops a `run` gracefully ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)) and kills the process group of every other kind. On a worker, a 409 from the heartbeat makes the worker wait for the run to finish. The split needs a cancel path of its own.
 
 - Cancelling a queued job marks its row cancelled, and the lease skips it. The cancel finds the job in the repository, so a job queued before a restart can still be cancelled.
 - Cancelling a leased job keeps the row leased and sets a cancel-requested flag, which the heartbeat response returns with a 200. The worker then cancels its own `Job`: gracefully for `run`, and by a process-group kill for the other kinds. The result route accepts a cancelled outcome from the lease holder, and only that moves the row to cancelled.
@@ -78,7 +78,7 @@ Cancelling a job reaches only the server's in-memory `Job` today, and for a queu
 
 The hosted model delivers a worker's console log after the job completes ([BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md), [`post_completion_logbus.py`](../../bajutsu/serve/server/post_completion_logbus.py)). That was acceptable while local use bypassed it. Once local use goes through a worker, the console must be live again, and `crawl` needs its exploration graph while it grows. The worker therefore streams. It posts log chunks and live artifact chunks to worker routes that check the lease owner, as the heartbeat route does. The server publishes them to a log bus that accepts writes (the in-memory bus for a single server process, or `RedisLogBus` across replicas), in place of the post-completion bus, which ignores publishes. The server relays them to the browser over Server-Sent Events (SSE). The uploaded `console.log` stays the durable copy. The log stream comes before any kind moves, so a moved `run` keeps a live console. The artifact stream arrives with `crawl`, and its first consumer is the crawl graph, which is the scope [BE-0070](../BE-0070-live-run-artifacts-across-split/BE-0070-live-run-artifacts-across-split.md) left open.
 
-`record` also hands control to a person: the server writes the person's response to the run's standard input today (BE-0179). A worker holds that input, so the response travels the other way, from the server to the worker, on the heartbeat response, and the worker writes it. The device takeover then follows the worker's host and not the server's.
+`record` also hands control to a person: the server writes the person's response to the run's standard input today ([BE-0179](../BE-0179-record-human-handoff/BE-0179-record-human-handoff.md)). A worker holds that input, so the response travels the other way, from the server to the worker, on the heartbeat response, and the worker writes it. The device takeover then follows the worker's host and not the server's.
 
 ### The one-shot worker
 
@@ -263,7 +263,7 @@ Log:
 - [#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173) (Unit 3) — `bajutsu run` is now a thin wrapper over the one-shot worker path. The
   body of the command moved behind an internal entry point, `python -m bajutsu.run.internal`, a
   module of its own rather than a hidden subcommand. The module stays out of `bajutsu --help` and
-  the BE-0101 command list, and its process imports the run body alone. `run_command`, the `triage
+  the [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config.md) command list, and its process imports the run body alone. `run_command`, the `triage
   --rerun` command, and the MCP `run` tool emit it. `Job.kind` and `_with_worker_config` recognise
   the module and still accept the `-m bajutsu run` that a spec queued before the change names.
   `_local_interpreter` rewrites that legacy form to the internal module, so such a spec runs in one
@@ -276,7 +276,7 @@ Log:
   of its own (the public `bajutsu run` alone also keeps the caller's `PATH`), and reads the run id from the new run tree. The caller holds a liveness pipe
   open while it waits. When the pipe reaches end of file, the internal run sends itself SIGTERM, so
   a wrapper killed by SIGKILL does not leave a run driving the device. `--once` refuses a bundle,
-  artifact overrides, a Device Farm batch, a non-`local` worker file (naming BE-0448), mistyped
+  artifact overrides, a Device Farm batch, a non-`local` worker file (naming [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md)), mistyped
   `udids` or `materials`, and materials that would overwrite a different file in the current
   directory. SIGINT, SIGTERM, and SIGHUP become the unit 2 cancel. A second SIGINT kills the child's
   group at once. SIGTSTP stops the child's group and then the wrapper, and SIGCONT continues both. A
@@ -419,7 +419,7 @@ Log:
   model and no device. The test checks the snapshots on an event-stream client, the request on the
   page, the answer at the record, and a cancel while the record waits. Hosted deployments keep two
   gaps. A crawl there names server paths, as the unit 7 follow-up describes. The device takeover
-  stays refused on a hosted start (BE-0185).
+  stays refused on a hosted start ([BE-0185](../BE-0185-record-human-takeover-step/BE-0185-record-human-takeover-step.md)).
 - [#2189](https://github.com/bajutsu-e2e/bajutsu/pull/2189) (Unit 9) — the server runs no job in its own process, on any shape it starts
   in. This unit deletes the in-process executor, `LocalExecutor`, with its thread body
   `run_job_in_process`. The routing that kept kinds in process went with it: `RoutingExecutor`,

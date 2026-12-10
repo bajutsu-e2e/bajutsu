@@ -124,11 +124,11 @@ that CI surfaced after units 1–5 shipped in PR #1327.
 
    Leave `_await_health` itself unchanged. The crash-recovery path (`bajutsu/drivers/xcuitest.py`)
    also calls `_await_health`, and the path stays untouched. That path drives a resident runner over
-   the channel and holds no local subprocess to poll. The mid-run BE-0287 behavior is therefore
+   the channel and holds no local subprocess to poll. The mid-run [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) behavior is therefore
    preserved.
 
 4. **Retry the cold spawn once.** A cold XCTest-host launch that never opens its port is a transient
-   infrastructure blip, the same class that BE-0207 absorbs at the transport layer. On the first
+   infrastructure blip, the same class that [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) absorbs at the transport layer. On the first
    cold-spawn failure (from the fail-fast of unit 3 or from the timeout), discard the dead runner,
    re-run the spawn, and await once more. On the **second** failure, fail loudly with the captured
    tails of both attempts.
@@ -182,7 +182,7 @@ that CI surfaced after units 1–5 shipped in PR #1327.
   cheaper and keeps the diagnostic. A manual job rerun stays a complementary operational fallback,
   not the fix.
 - **An unbounded spawn retry.** Retrying without a bound would absorb a real, repeatable failure and
-  mask a broken build, which is the absorption BE-0049 rejects. The retry stays bounded to one.
+  mask a broken build, which is the absorption [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) rejects. The retry stays bounded to one.
 - **Leave the capture opt-in, as #1299 left it.** An operator would have to pre-set
   `BAJUTSU_XCUITEST_RUNNER_LOG`. The flake that fails the gate, the first occurrence, would then
   never be captured. Only a later reproduction would be. Defaulting the capture on for the cold-spawn

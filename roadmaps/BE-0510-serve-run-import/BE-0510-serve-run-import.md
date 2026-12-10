@@ -225,7 +225,7 @@ Log:
 | Redirects | The script follows none. A followed redirect would turn the `POST` into a `GET` that imports nothing |
 | Start-up sweep | It removes staging directories more than an hour old, not every one |
 
-- [#2586](https://github.com/bajutsu-e2e/bajutsu/pull/2586): `POST /api/runs/import` is now on the BE-0509 key allowlist, the first route there. An
+- [#2586](https://github.com/bajutsu-e2e/bajutsu/pull/2586): `POST /api/runs/import` is now on the [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md) key allowlist, the first route there. An
   `editor` key imports into its own organization, so the script works on a server with OAuth. A
   `viewer` key gets `403`.
 

@@ -65,9 +65,9 @@ Flutter（[BE-0008](../BE-0008-flutter-support/BE-0008-flutter-support-ja.md)）
 拡張可能な標準の置き場所が1つあれば、繰り返しを防げます。
 
 これはオンボーディングの領域で、[BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) の
-`doctor` / `preflight` と同じです。ただし、意図的に BE-0024 へ統合せず、別項目とします。BE-0024 は診断
+`doctor` / `preflight` と同じです。ただし、意図的に [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) へ統合せず、別項目とします。[BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) は診断
 （「環境は準備できているか」）をする項目です。本項目は実行（「環境を準備する」）をします。実行は、パッケージ
-マネージャを走らせてバイナリをダウンロードするため、質的に異なる能力です。BE-0024 自身の詳細設計にも、
+マネージャを走らせてバイナリをダウンロードするため、質的に異なる能力です。[BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) 自身の詳細設計にも、
 このような能力は包括的な候補として取り込まず、個別に提案する旨が明記されています。
 
 ## 詳細設計

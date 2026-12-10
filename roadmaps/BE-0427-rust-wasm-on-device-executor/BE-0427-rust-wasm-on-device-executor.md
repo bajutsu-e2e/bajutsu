@@ -20,7 +20,7 @@ defines a device-side step-execution protocol. The protocol is the route past th
 per-step target that
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)
 could not fully reach on its own. A `wait` or a screen-closed `assert` still pays one host-device
-round trip per poll. BE-0408 thus moves selector resolution and condition evaluation onto the
+round trip per poll. [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) thus moves selector resolution and condition evaluation onto the
 device. It implements them as two independent ports: Swift for the iOS executor
 ([BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md))
 and Kotlin for the Android one
@@ -31,7 +31,7 @@ deterministic judgment once, in Rust. We then compile it to two targets: a nativ
 that the host calls (via PyO3) and WebAssembly (WASM) that the two device runtimes embed. The strategy
 replaces Swift and Kotlin as two separate reimplementations of the same rules.
 
-This item also widens the scope BE-0408 covers. The shared core interprets a scenario's control flow
+This item also widens the scope [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) covers. The shared core interprets a scenario's control flow
 (`if`, `for_each`, the alert-guard retry) on the device too, not merely its individual steps. A whole
 scenario then executes with no per-step round trip at all.
 
@@ -40,11 +40,11 @@ scenario then executes with no per-step round trip at all.
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)
 measured a `tap` step at 0.95–1.07 seconds on iOS and 3.25–3.32 seconds on Android, against a target
 of 250–500 milliseconds. The dominant cost is the host-device round trip. The host polls a condition
-every 50 milliseconds and pays a full HTTP round trip each time. BE-0408 addresses this by moving
+every 50 milliseconds and pays a full HTTP round trip each time. [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) addresses this by moving
 selector resolution and wait/assert evaluation onto the device, ported independently to Swift and
 Kotlin.
 
-That independent porting carries a determinism risk that BE-0408 itself names. Three independent
+That independent porting carries a determinism risk that [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) itself names. Three independent
 implementations must keep returning the same verdict for the same selector, forever:
 
 - the Python host's `find_all`/`resolve_unique`
@@ -52,22 +52,22 @@ implementations must keep returning the same verdict for the same selector, fore
 - an iOS Swift port
 - an Android Kotlin port
 
-BE-0408 plans to catch drift by extending the driver conformance suite
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) plans to catch drift by extending the driver conformance suite
 ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)). That suite
 detects a mismatch after the fact. It does not remove the possibility of one. Every future change to
 the selector-resolution rules pays a three-language tax: the person making the change must port it
-correctly to Swift and Kotlin too. BE-0408's own scope reduction (two backends, not a hypothetical
+correctly to Swift and Kotlin too. [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)'s own scope reduction (two backends, not a hypothetical
 three) does not remove this recurring cost.
 
 A second cost is how much round-trip reduction the staged rollout achieves before its last stage.
-BE-0408 first moves `wait` and `assert` evaluation to the device. Only at its fourth and final stage
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) first moves `wait` and `assert` evaluation to the device. Only at its fourth and final stage
 does it bundle a whole step sequence into one `POST /scenario` call. Until then, a cross-step
 judgment stays a host responsibility, even at stage 4. The alert-guard's one-time retry after a
-system alert blocks a step is one such judgment. BE-0408 scopes control flow itself to the host.
+system alert blocks a step is one such judgment. [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) scopes control flow itself to the host.
 
 Handing the whole scenario to the runtime from the start, control flow included, collapses the
 host-device round trip to the phase boundaries and the interval-evidence start/stop signals alone.
-This is the end state that BE-0408's stage 4 targets, reached without the intermediate stages.
+This is the end state that [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)'s stage 4 targets, reached without the intermediate stages.
 
 A later reader can check this item's central claim without new device hardware:
 
@@ -76,14 +76,14 @@ A later reader can check this item's central claim without new device hardware:
 2. Confirm that the two targets return identical results for the driver conformance suite's fixture
    set. The confirmation runs continuously in continuous integration (CI) rather than once.
 
-That single, continuously checked crate replaces BE-0408's three separately maintained
+That single, continuously checked crate replaces [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)'s three separately maintained
 implementations. The shared source alone does not provide a structural guarantee of equivalence.
 
 ## Detailed design
 
 ### What moves, and what does not
 
-The host keeps precisely the three responsibilities BE-0408 already assigns it, unchanged.
+The host keeps precisely the three responsibilities [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) already assigns it, unchanged.
 
 - **Deciding pass/fail.** The device returns raw evidence, not a verdict: a resolved element's
   attributes, or an assertion's observed value. The host recomputes `ok` from that evidence through
@@ -113,7 +113,7 @@ Everything else moves into the shared crate:
 - evidence-rule firing
   ([`bajutsu/common/orchestrator/evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py))
 
-BE-0408 keeps scenario expansion and cross-step judgment host-side. A second, independent device-side
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) keeps scenario expansion and cross-step judgment host-side. A second, independent device-side
 port of that logic would only add a fourth place where selector semantics could drift. A single
 shared binary removes that reason, so this item does not inherit the same boundary.
 
@@ -150,7 +150,7 @@ The crate keeps two safeguards against such drift:
   fixtures, which it already uses to verify the crate against `FakeDriver` and the other backends.
 
 That cross-target check, not the shared source alone, keeps the two targets from drifting apart the
-way BE-0408's three independent implementations could.
+way [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)'s three independent implementations could.
 
 ### Host-side change
 
@@ -167,7 +167,7 @@ unmodified.
 
 The runtime streams one result per step back over the same connection, as each step finishes. The
 stream is newline-delimited JSON (JavaScript Object Notation). It reuses the chunked-transfer approach
-that BE-0409 already specifies for its own `POST /scenario` endpoint.
+that [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) already specifies for its own `POST /scenario` endpoint.
 
 The host reads each line and converts it to the existing `StepOutcome` shape. It then feeds the result
 to the same report-writing, CLI live-output, and `serve` log-bus code that consumes a `StepOutcome`
@@ -177,14 +177,14 @@ PyO3 binding.
 
 ### iOS and Android runtimes
 
-Both platforms add a `POST /scenario` endpoint, the same name BE-0409 already proposes. The two
+Both platforms add a `POST /scenario` endpoint, the same name [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) already proposes. The two
 designs can then share whatever gets built around that surface, whichever core implementation is
 chosen.
 
 On iOS, `APIHandler`
 ([`BajutsuKit/Sources/BajutsuRunner/APIHandler.swift`](../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift))
 loads the crate's WASM binary into a WASM runtime. The runtime runs on the same main thread onto which
-every other XCTest operation already serializes (BE-0323's non-reentrancy). `APIHandler` supplies
+every other XCTest operation already serializes ([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md)'s non-reentrancy). `APIHandler` supplies
 `tap`/`snapshot`/`type`/`swipe`/screenshot as host functions backed by
 [`XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift).
 
@@ -226,11 +226,11 @@ failure="cancelled")`.
 Backend-crash recovery is unchanged. A runner process dying mid-scenario still surfaces to the host as
 a connection failure. The existing `BackendCrashError` path already handles that failure
 ([BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md),
-BE-0407's `recovery.py`).
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)'s `recovery.py`).
 
 ## Alternatives considered
 
-- **Port independently to Swift and Kotlin, as BE-0408 through BE-0410 already propose.** The smaller
+- **Port independently to Swift and Kotlin, as [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) through [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) already propose.** The smaller
   initial implementation cost is real: nobody has to stand up a Rust toolchain or a WASM runtime on
   either platform first. This item rejects the alternative because the cost it avoids up front
   returns as a standing tax. Every later change to selector-resolution semantics must be ported to
@@ -240,7 +240,7 @@ BE-0407's `recovery.py`).
 - **Compile CPython itself to WASM (Pyodide or similar) instead of writing a new Rust core.**
   Rejected. A CPython WASM runtime runs tens of megabytes, too heavy to embed in an XCTest runner
   process or an Android instrumentation server. CPython's global interpreter lock and threading model
-  also conflict with `APIHandler`'s existing single-main-thread serialization (BE-0323).
+  also conflict with `APIHandler`'s existing single-main-thread serialization ([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md)).
 - **Generate the Swift and Kotlin ports from one declarative specification instead of sharing a
   compiled binary.** Rejected. Code generation avoids adding a WASM runtime, but the generated Swift
   and Kotlin remain two independent native artifacts at run time. Equivalence then rests on trusting
@@ -278,13 +278,13 @@ BE-0407's `recovery.py`).
   [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)'s existing
   cancellation behavior.
 - [ ] Repeat the WASM integration for the Android resident UI Automator server.
-- [ ] Trace `controls.yaml` (the same yardstick BE-0407/BE-0409/BE-0410 use) through the new path on
-  both platforms, and record the result against BE-0409/BE-0410's own per-tap targets (200–350ms on
+- [ ] Trace `controls.yaml` (the same yardstick [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)/[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)/[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) use) through the new path on
+  both platforms, and record the result against [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)/[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)'s own per-tap targets (200–350ms on
   iOS, 150–300ms on Android).
-- [ ] Decide, from the traced results, whether this item's approach or BE-0408 through BE-0410's should
+- [ ] Decide, from the traced results, whether this item's approach or [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) through [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)'s should
   ship, and update both items' `Status` accordingly.
 - [ ] Once the `roadmap-id` workflow allocates this item's real `BE-NNNN` on `main`, backfill a
-  reciprocal `Related` link from BE-0407, BE-0408, BE-0409, and BE-0410.
+  reciprocal `Related` link from [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md).
 
 ## References
 

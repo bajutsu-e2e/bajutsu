@@ -90,7 +90,7 @@ the header. A cell reading `Leak` marks a header that arrived outside the scope.
 
 | Candidate | Page, in | Page, out | `wss`, in | Worker, in | Worker, out |
 |---|---|---|---|---|---|
-| `Fetch` domain of BE-0565 | No | No | No | No | No |
+| `Fetch` domain of [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) | No | No | No | No | No |
 | `Network.setExtraHTTPHeaders` | Yes | Leak | Yes | Yes | Leak |
 | The same call, switched on `Network.webSocketCreated` | No | Leak | No | Yes | Leak |
 | `Network.setRequestInterception` | Removed | Removed | Removed | Removed | Removed |
@@ -122,7 +122,7 @@ injected header exists to list there.
 
 ### What stays as designed
 
-The `headers` group, its scopes, and its merge rules follow BE-0565 unchanged. The values join the masked set of
+The `headers` group, its scopes, and its merge rules follow [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) unchanged. The values join the masked set of
 [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md).
 
 ### Evidence for the handshake

@@ -16,7 +16,7 @@
 
 ## Introduction
 
-BE-0163 registered `ant` as a third AI provider. `ant` is the official Anthropic CLI's browser-based
+[BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md) registered `ant` as a third AI provider. `ant` is the official Anthropic CLI's browser-based
 OAuth/SSO credential. With it, every AI path can bill a Claude Pro/Max/Console seat with no API key.
 
 The serve Web UI's **Settings** panel lets an operator select the `ant` provider, but the sign-in
@@ -73,8 +73,8 @@ passes through serve, because the CLI writes the machine credential itself.
 - **Headless sign-in for remote serve** (`ant auth login --no-browser`: print the authorize URL,
   paste the code back). Deferred. It requires keeping the subprocess alive across two requests and
   feeding it stdin, and remote serve is out of scope here. The button is gated to local serve. A
-  hosted deployment signs the host in out of band, unchanged from BE-0163.
-- **Leave sign-in to the terminal** (the BE-0163 status quo). Rejected. The panel already selects
+  hosted deployment signs the host in out of band, unchanged from [BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md).
+- **Leave sign-in to the terminal** (the [BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md) status quo). Rejected. The panel already selects
   the provider, so starting the sign-in from the same place removes the one manual, out-of-UI step.
 
 ## Progress
