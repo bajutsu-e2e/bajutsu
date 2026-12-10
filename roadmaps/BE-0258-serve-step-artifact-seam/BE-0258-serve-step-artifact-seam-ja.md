@@ -15,7 +15,7 @@
 
 ## はじめに
 
-`ServeState.artifacts`（`bajutsu/serve/state.py:346-348`）は、BE-0015 が用意した seam です。run の
+`ServeState.artifacts`（`bajutsu/serve/state.py:346-348`）は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が用意した seam です。run の
 アーティファクトを、どちらの backend からも同じ方法で読み戻せます。
 
 - `LocalArtifactStore`（`bajutsu/serve/artifacts.py`）は、`runs_dir` に閉じたファイルを読みます。
@@ -56,7 +56,7 @@
 `ObjectStorageArtifactStore` で、読みに行けるローカルの `runs_dir` ツリーは存在しません。
 
 本提案は、これらの読み取りを、`_read_manifest` がすでに実践している方法と同じやり方で seam 経由に
-切り替えます。BE-0015 が構築した抽象化は、後から追加された経路を含む、ステップアーティファクトを
+切り替えます。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) が構築した抽象化は、後から追加された経路を含む、ステップアーティファクトを
 読むすべての経路で成り立つようになります。
 
 ## 動機
@@ -157,7 +157,7 @@
 
 しかし、この経路は、永続化された run のアーティファクトではありません。キャプチャセッションは、ライブで
 プロセス内に存在するオブジェクト（`state.capture: CaptureSession | None`）です。その driver と HTTP handler
-は、セッションが続くあいだ、常に同じプロセス上で動きます。`run` や `record` の job は異なります。BE-0015
+は、セッションが続くあいだ、常に同じプロセス上で動きます。`run` や `record` の job は異なります。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)
 が、別の worker での実行をすでに許しているためです。
 
 この経路を `state.artifacts` 経由にするには、2 つの大きな変更のどちらかが必要です。

@@ -242,7 +242,7 @@ says the two skills now compose into an automated tail (implement → PR → fol
 ## Alternatives considered
 
 - **Auto-PR for every skill (including `ideation` / `propose-and-build`).** Rejected. A proposal PR
-  is a deliberate human checkpoint, and its id is allocated only on human merge (BE-0089).
+  is a deliberate human checkpoint, and its id is allocated only on human merge ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)).
   Auto-opening it would erode that checkpoint. Narrowing to `implement-be` keeps the automation where
   the output is unambiguously ready.
 - **`/compact` once at the hand-off (the original intent).** Not available. A skill cannot issue a

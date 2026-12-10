@@ -30,7 +30,7 @@ UI ツールキットのうち Compose（`showcase-compose`）は、すでにこ
 [`showcase.config.yaml`](../../demos/showcase/showcase.config.yaml) の双方に名指しで残っています。
 
 > adb ドライバが `.`⇄`_` を正規化してマッチさせるのか、Views 用に別のシナリオバリアントを用意するのかは
-> BE-0007 の設計判断待ち。
+> [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の設計判断待ち。
 
 この項目は、この判断を確定させます。現状、「iOS 由来のシナリオが Android showcase 上でも無改修で動く」という
 主張が成り立つのは、片方のツールキットだけです。項目はこの主張を、両方のツールキットで成り立つ保証へ引き上げ、
@@ -62,7 +62,7 @@ Compose はすでにこのモデルを裏づけています。`testTag` がド�
 
 Views は、iOS 側でアクセシビリティ有効の基準ターゲットである UIKit（`showcase-uikit`）の対をなすツールキット
 です。Views の可搬性を未解決のまま放置すると、Android showcase 自身のアクセシビリティ有効面の半分が、他のすべての
-showcase ターゲットが共有するシナリオ資産を使えません。これは、BE-0009 と BE-0007 の双方が前提とする「showcase が
+showcase ターゲットが共有するシナリオ資産を使えません。これは、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) と [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の双方が前提とする「showcase が
 この抽象化の成立を証明する」を掘り崩します。
 
 ## 詳細設計
@@ -103,7 +103,7 @@ id 表記を同時に持てます。
    両方の id 形で宣言します。アンダースコアの id が `idNamespaces` による起動判定を効かなくするためです
    （`namespace_of` は `.` で分割しますが、Views には `.` がありません）。
 4. **未解決の注記を解消し、契約を記録する。** `demos/showcase/android/README.md`（と日本語版）と
-   `showcase.config.yaml` にある「BE-0007 の設計判断待ち」という注記を、確定済みのルールに置き換えます。
+   `showcase.config.yaml` にある「[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の設計判断待ち」という注記を、確定済みのルールに置き換えます。
    候補リストの DSL は、セレクタとプラットフォーム別 id 対応がすでに書かれている場所に記載します
    （`docs/scenarios.md`、`docs/drivers.md`、`docs/multi-platform.md`、`docs/architecture.md`。いずれも日本語版も）。
    将来新しいバックエンドを実装する人は、定められた 1 つのルールを見つけられます。ルールは、プラットフォームの
@@ -112,7 +112,7 @@ id 表記を同時に持てます。
 ### 非目標
 
 この項目は、新しいバックエンドやアクチュエーション方式を追加しません。セレクタに後方互換の候補リストを加えますが、
-それ以外の DSL 面は変更しません。BE-0009 がすでに確立した id 名前空間による opt-in の可搬性モデルを越えて、
+それ以外の DSL 面は変更しません。[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) がすでに確立した id 名前空間による opt-in の可搬性モデルを越えて、
 可搬性を広げることも目指しません。そのモデルの Android における一点、すでに名指しされているギャップを閉じるだけに
 スコープを絞ります。
 
@@ -148,7 +148,7 @@ id 規約と各セレクタ候補を突き合わせます。候補をすでに�
   [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) のコンフォーマンスの考え方が
   警告する、バックエンドごとの潜在的な乖離そのものです。Views の id マッチングは、作ったうえで継続的にチェック
   すべきものです。文書化されたギャップのまま据え置くべきではないため、退けます。
-- **BE-0007 と BE-0208 それぞれの作業分解に、この作業を直接組み込む。** アイデア出しの段階で検討しました。
+- **[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) と [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md) それぞれの作業分解に、この作業を直接組み込む。** アイデア出しの段階で検討しました。
   1 つの end-to-end な保証を 2 つの別項目の作業分解に分割するのではなく、単独で追跡できる項目として残す判断を
   しました。この項目は独自の進捗チェックリストを持ち、両方の前提項目へ「関連」リンクで結びつきます。
 
@@ -161,7 +161,7 @@ id 規約と各セレクタ候補を突き合わせます。候補をすでに�
 - [x] セレクタを拡張する — シナリオモデルと `base.Selector` で `id` / `idMatches` が OR の候補リスト（`str | list[str]`）を受け付け、`matches` / `find_all` が候補のいずれにも一致し、共有 showcase シナリオが id を両方の形で列挙する。
 - [x] 曖昧セレクタ即時失敗のテストカバレッジ — いずれの形でも解決すること、両方存在すれば曖昧になること、`find_all` が `elements` の順序を保つこと、`idMatches` の OR が両ツールキットで `count` を駆動すること。
 - [x] `android-e2e.yml` / Android showcase の `Makefile` の `e2e` ターゲットを広げ、`showcase-views` もビルド・実行する。`showcase-views` は `readyWhen` を両方の id 形で宣言する。
-- [x] README（+ 日本語版）/ config にある「BE-0007 の設計判断待ち」という注記を確定済みのルールに置き換え、候補リストの DSL を `docs/scenarios.md`、`docs/drivers.md`、`docs/multi-platform.md`、`docs/architecture.md`（いずれも日本語版も）に記載する。
+- [x] README（+ 日本語版）/ config にある「[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md) の設計判断待ち」という注記を確定済みのルールに置き換え、候補リストの DSL を `docs/scenarios.md`、`docs/drivers.md`、`docs/multi-platform.md`、`docs/architecture.md`（いずれも日本語版も）に記載する。
 
 ログ：
 

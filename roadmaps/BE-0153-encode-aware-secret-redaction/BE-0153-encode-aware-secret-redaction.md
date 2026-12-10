@@ -43,9 +43,9 @@ through:
    chunk boundary. The substitution never sees them as one contiguous string.
 
 Each of these is a realistic way for a genuine secret to end up in evidence, verbatim but encoded
-differently. The secret is a password, token, or API key bound via `${secrets.*}` (BE-0032). The
+differently. The secret is a password, token, or API key bound via `${secrets.*}` ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)). The
 evidence is written to disk and, for the AI authoring and investigation paths, sent to the
-configured AI provider (BE-0047). An author who bound `secrets:` correctly expects the value to
+configured AI provider ([BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)). An author who bound `secrets:` correctly expects the value to
 stay out of evidence. That author is protected against one encoding: the one the tool happens to
 string-match.
 
@@ -87,7 +87,7 @@ the evidence-writing path.
   produces false positives (garbage that happens to decode to something). The reverse direction is
   cheaper and precise: encode each known secret value, then search for the known encodings.
 - **Require authors to redact by header/field name alone, dropping value-based matching
-  entirely.** Rejected. Value-based matching (BE-0032's `values` list) exists to catch a secret
+  entirely.** Rejected. Value-based matching ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)'s `values` list) exists to catch a secret
   the app echoes somewhere the author did not anticipate (a log line, a response body). Removing it
   would regress that protection instead of fixing its encoding gap.
 - **Leave this to the AI data sovereignty warning (screenshot-secret-capture-warning) instead of

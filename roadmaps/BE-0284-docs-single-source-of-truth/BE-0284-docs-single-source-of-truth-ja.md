@@ -43,14 +43,14 @@ Bajutsu のドキュメントでは、複数のファイルが同じ横断的な
 | ロードマップのディレクトリ構成と BE-ID の割り当て | `docs/ai-development.md` | `roadmaps/README.md`、`CONTRIBUTING.md`、`AGENTS.md`、`.github/PULL_REQUEST_TEMPLATE.md` |
 | PR タイトル・本文・Draft の規約 | `docs/ai-development.md` | `AGENTS.md`、`CONTRIBUTING.md` |
 | `make check` の実行内容一覧 | `CLAUDE.md`（すでにもっとも詳しい） | `docs/ai-development.md`、`CONTRIBUTING.md`、`AGENTS.md`、`docs/contributor-workflow-tutorial.md` |
-| docstring のスタイル（BE-0065） | `docs/ai-development.md` | `.github/claude-review-prompt.md` |
+| docstring のスタイル（[BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md)） | `docs/ai-development.md` | `.github/claude-review-prompt.md` |
 | バイリンガルドキュメントの運用（どのファイルをいつ） | `docs/ai-development.md` | `.github/claude-review-prompt.md`、`AGENTS.md` |
-| 日本語の文章スタイル（敬体、造語を使わない） | `japanese-document-writing` スキル（BE-0278 のとおり） | `.github/claude-review-prompt.md`、`AGENTS.md` |
+| 日本語の文章スタイル（敬体、造語を使わない） | `japanese-document-writing` スキル（[BE-0278](../BE-0278-tech-writing-skill/BE-0278-tech-writing-skill-ja.md) のとおり） | `.github/claude-review-prompt.md`、`AGENTS.md` |
 | Prime directives | `CLAUDE.md`（維持。後述） | — |
 
 作業は MECE（互いに重複せず、漏れもない分割）に、次のとおり分解します。
 
-1. **まず矛盾している箇所を直します。** `CONTRIBUTING.md`、`AGENTS.md`、`.github/PULL_REQUEST_TEMPLATE.md` を、BE-0159 を引用してフラットな `roadmaps/BE-NNNN-<slug>/` 構成の記述に更新します。続いて、食い違う5箇所の `make check` の列挙を、`CLAUDE.md` が挙げる11ステップに合わせます。
+1. **まず矛盾している箇所を直します。** `CONTRIBUTING.md`、`AGENTS.md`、`.github/PULL_REQUEST_TEMPLATE.md` を、[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) を引用してフラットな `roadmaps/BE-NNNN-<slug>/` 構成の記述に更新します。続いて、食い違う5箇所の `make check` の列挙を、`CLAUDE.md` が挙げる11ステップに合わせます。
 2. **`.github/claude-review-prompt.md` の6つの再記述をリンクに畳み込みます。** それぞれの規範を、`CLAUDE.md` または `docs/ai-development.md` の基準となる節へ向けます。文章スタイルは `japanese-document-writing` スキルへ向けます。規約そのものは再説明しません。
 3. **`roadmaps/README.md` の独自の BE-ID 規約の再記述を、リンクに置き換えます。** リンク先は `docs/ai-development.md` の基準となる節です。インデックス表にたどり着くまでに読者が必要とする1、2文だけを残します。
 4. **`AGENTS.md` と `CONTRIBUTING.md` にある PR 規約とロードマップ規約のフルの記述を縮小します。** ポインタに加えて、それぞれの文書の読者に固有の詳細だけを残します。
@@ -73,7 +73,7 @@ Bajutsu のドキュメントでは、複数のファイルが同じ横断的な
 > ともに記録します。
 
 - [x] `CONTRIBUTING.md`、`AGENTS.md`、`.github/PULL_REQUEST_TEMPLATE.md` の古いロードマップ
-      ディレクトリ構成の記述を修正する。BE-0159 のフラット構成に合わせる。
+      ディレクトリ構成の記述を修正する。[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) のフラット構成に合わせる。
 - [x] 5箇所で食い違っている `make check` の実行内容一覧を1つに統一し、それ以外はリンクにする。
 - [x] `.github/claude-review-prompt.md` の6つの再記述を、それぞれの基準ファイルへのリンクに畳み込む。
 - [x] `roadmaps/README.md` の独自の BE-ID 規約再記述を `docs/ai-development.md` へのリンクに

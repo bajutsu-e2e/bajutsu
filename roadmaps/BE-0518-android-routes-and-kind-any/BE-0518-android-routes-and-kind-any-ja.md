@@ -163,7 +163,7 @@ iPhone をつないだ Mac が `kind:device` を名乗るためです。Device F
 `route:android-device` と `route:ios-device` を名乗り、今と同じく `cap:` と `setting:` は名乗りません。
 fake ドライバのジョブは端末を操作しないので、ルートのトークンは不要です。
 
-ルートのトークンは厳格に要求します。今のサーバーは、更新でキューを止めないように、BE-0467 より前の
+ルートのトークンは厳格に要求します。今のサーバーは、更新でキューを止めないように、[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md) より前の
 worker には `cap:` と `setting:` の要件を外します。`route:` にはこの例外を設けません。トークンを持たない
 worker は、iOS と Android のジョブを引き受けません。worker は、ジョブを引き受ける時点でもう一度確認します。
 `route:` は予約済みの接頭辞にも加え、`--capabilities` で名乗れないようにします。

@@ -21,7 +21,7 @@
 本項目は、この仕組みの半分を廃止することを提案します。すべての項目を単一の `roadmaps/BE-NNNN-<slug>/` にまとめます。項目の ID が割り当てられた
 （[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）瞬間から、パスは恒久的に固定されます。以後の昇格がファイルシステムに触れることはありません。
 
-生成される索引とダッシュボードの分類は、これまでどおり状態が決めます。BE-0078 が本来求めていた読み手向けの区別はそのまま残ります。変わるのは、ファイルの置き場所を状態が決めなくなる点だけです。この置き場所こそが、リンク切れを生んでいる原因です。
+生成される索引とダッシュボードの分類は、これまでどおり状態が決めます。[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) が本来求めていた読み手向けの区別はそのまま残ります。変わるのは、ファイルの置き場所を状態が決めなくなる点だけです。この置き場所こそが、リンク切れを生んでいる原因です。
 
 ## 動機
 
@@ -38,7 +38,7 @@
 
 ### 既存の修復が届かない、現在進行形の具体的なバグ
 
-[`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)（BE-0109）は、未完了の項目ごとに GitHub のトラッキング Issue を開きます。本文には、その項目のファイルへのリンクを埋め込みます。
+[`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）は、未完了の項目ごとに GitHub のトラッキング Issue を開きます。本文には、その項目のファイルへのリンクを埋め込みます。
 
 ```python
 href = f"{REPO_BLOB_ROOT}/roadmaps/{item.category}/{stem}/{stem}.md"
@@ -48,7 +48,7 @@ href = f"{REPO_BLOB_ROOT}/roadmaps/{item.category}/{stem}/{stem}.md"
 
 ある項目が「提案」から「実装中」へ昇格する場合を考えます。状態が変わっても、両方とも未完了なので Issue は開いたままです。変わるのは `category` のセグメントだけで、`proposals` から `in-progress` になります。すると、その Issue の本文に埋め込まれたリンクは、直後から 404 になります。Issue が開いている間はそのままです。閉じたあとも、誰も見直さないので、永遠に壊れたままになります。
 
-ほぼすべての項目が「提案」を経て、多くは「実装中」も経て「実装済み」に至ります。したがって、これは例外的なケースではありません。昇格を経た項目のトラッキング Issue リンクにとって、壊れるのが既定の結末です。BE-0096 の修復は `docs/` と `roadmaps/` の 2 面に限定されており、構造上ここに届きません。リンクがあるのはファイルではなく、GitHub API 上のオブジェクトだからです。
+ほぼすべての項目が「提案」を経て、多くは「実装中」も経て「実装済み」に至ります。したがって、これは例外的なケースではありません。昇格を経た項目のトラッキング Issue リンクにとって、壊れるのが既定の結末です。[BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity-ja.md) の修復は `docs/` と `roadmaps/` の 2 面に限定されており、構造上ここに届きません。リンクがあるのはファイルではなく、GitHub API 上のオブジェクトだからです。
 
 ### 「読み手を一つずつ追いかけて直す」戦略には上限がない
 
@@ -63,33 +63,33 @@ href = f"{REPO_BLOB_ROOT}/roadmaps/{item.category}/{stem}/{stem}.md"
 
 `docs/ai-development.md` は、`docs/` 側の修復を「索引と同じ自己修復」と説明しています。この説明は、腐りが起きること自体を前提に、ツールで追いかけている実態を暗に認めています。本項目は、腐りの原因そのものを取り除きます。
 
-### BE-0078 が本当に必要としていたものと、実際に作られたもの
+### [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) が本当に必要としていたものと、実際に作られたもの
 
-BE-0078 の問題意識自体は正当でした。`proposals/` は、状態がすでに区別している 3 つの状態（提案中、実装中、保留）を 1 つに潰していました。そのため、ディスク上でも索引上でも、フォルダを見ただけでは区別が付きませんでした。
+[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) の問題意識自体は正当でした。`proposals/` は、状態がすでに区別している 3 つの状態（提案中、実装中、保留）を 1 つに潰していました。そのため、ディスク上でも索引上でも、フォルダを見ただけでは区別が付きませんでした。
 
-しかし BE-0078 は、性質の異なる 2 つのことを 1 つの変更にまとめてしまいました。読み手のための 4 分類のグループ分けと、その手段としてのファイルシステム上の配置です。`build_roadmap_index.py` は、ファイルが物理的にどのフォルダにあるかではなく、項目の `状態` フィールドから分類を導いています。生成される表と GitHub Pages のダッシュボード
-（[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md)）は、ディレクトリの移動なしに、BE-0078 が求めていた一目で分かる区別を読み手へ与えています。
+しかし [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) は、性質の異なる 2 つのことを 1 つの変更にまとめてしまいました。読み手のための 4 分類のグループ分けと、その手段としてのファイルシステム上の配置です。`build_roadmap_index.py` は、ファイルが物理的にどのフォルダにあるかではなく、項目の `状態` フィールドから分類を導いています。生成される表と GitHub Pages のダッシュボード
+（[BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard-ja.md)）は、ディレクトリの移動なしに、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) が求めていた一目で分かる区別を読み手へ与えています。
 
-この 2 つを切り離せば、BE-0078 が本当に必要としていたものを保ったまま、昇格のたびに起きるリンク腐りだけを取り除けます。
+この 2 つを切り離せば、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) が本当に必要としていたものを保ったまま、昇格のたびに起きるリンク腐りだけを取り除けます。
 
 ## 詳細設計
 
-作業は MECE に分解します。どの単位も、BE-0078 が導入し、BE-0096 と BE-0149 が拡張したツール群に触れます。
+作業は MECE に分解します。どの単位も、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) が導入し、[BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity-ja.md) と [BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail-ja.md) が拡張したツール群に触れます。
 
 1. **単一のフラットなディレクトリ。** すべての項目は `roadmaps/BE-NNNN-<slug>/`（未割り当ての間は `BE-0159-<slug>/`）に置かれます。`{implemented,in-progress,proposals,deferred}/` のセグメントはなくなります。項目のパスは、ID が割り当てられた
    （[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）瞬間に恒久化され、二度と変わりません。ID にはすでに「恒久的で、振り直さない」という保証があります。この保証をパスにも広げます。
 2. **`scripts/build_roadmap_index.py`。** 実装済み、実装中、提案、保留とトピックの表を状態から生成する処理は、今のままです。変わるのは、生成されるリンクパスからフォルダ区分が消えることだけです。ディレクトリ走査の関心事である `CATEGORIES` は、単一ディレクトリの走査にまとまります。状態による分類の関心事である `SECTIONS` は変わりません。
 3. **`scripts/promote_roadmap_items.py` と `roadmap-promote.yml`。** `git mv` や「誤ったフォルダに入っている項目」という概念そのものがなくなります。項目の状態と食い違いうるフォルダが、もう存在しないからです。このスクリプトに残る仕事は、状態の変更後に索引を再生成する処理です。これは `make roadmap-index` がすでに単独で行っています。そのため promote の工程は「索引を再生成し、変わっていればコミットする」だけに縮みます。別立てのワークフローとして残すより、既存の `roadmap-id` ワークフローに畳み込む方が自然です。
 4. **`scripts/allocate_roadmap_ids.py`。** 使用済み ID の集計とプレースホルダの発見の両方に使っている 4 カテゴリの走査（`CATEGORIES`）が、単一ディレクトリの走査にまとまります。探す場所が 1 つしかなくなるため、`PLACEHOLDER_CATEGORY` は意味を失います。
-5. **`scripts/check_roadmap_format.py` / `scripts/roadmap_ids.py`（BE-0149）。** 共有の `is_item_dir` / `is_numbered_dir` / `is_placeholder_dir` は、ディレクトリの名前だけを見て親を見ません。そのため影響を受けません。`CATEGORIES` を走査する `_items()` が、単一ディレクトリの走査にまとまるだけです。BE-0149 が仕上げたばかりの締め付けから、「4 つのフォルダのどれか」という軸を丸ごと取り除くので、正味の単純化になります。
+5. **`scripts/check_roadmap_format.py` / `scripts/roadmap_ids.py`（[BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail-ja.md)）。** 共有の `is_item_dir` / `is_numbered_dir` / `is_placeholder_dir` は、ディレクトリの名前だけを見て親を見ません。そのため影響を受けません。`CATEGORIES` を走査する `_items()` が、単一ディレクトリの走査にまとまるだけです。[BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail-ja.md) が仕上げたばかりの締め付けから、「4 つのフォルダのどれか」という軸を丸ごと取り除くので、正味の単純化になります。
 6. **`scripts/new_roadmap_item.py`。** `--status` の値に関わらず、新しい項目を常に `roadmaps/` 直下に作成します。`--status` フラグ自体は、メタデータの状態（ひいては将来の索引分類）を設定する役目のまま残ります。失うのは、フォルダを選ぶ役目だけです。
-7. **`scripts/sync_roadmap_tracking_issues.py`（BE-0109）。ここが具体的な修正点です。** `issue_body()` の `href` から `item.category` のセグメントを取り除きます。トラッキング Issue のリンクは、その項目が存在する限り、以後どんな状態の変更にも動じなくなります。前述の現在進行形のバグが直ります。
+7. **`scripts/sync_roadmap_tracking_issues.py`（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）。ここが具体的な修正点です。** `issue_body()` の `href` から `item.category` のセグメントを取り除きます。トラッキング Issue のリンクは、その項目が存在する限り、以後どんな状態の変更にも動じなくなります。前述の現在進行形のバグが直ります。
 
    さらに、一度限りの移行作業を行います（繰り返す仕組みではありません）。既存のトラッキング Issue すべてを洗い直し、すでに壊れているリンクを直します。具体的には、`gh issue list --label roadmap-tracking --state all` で列挙し、それぞれに `gh issue edit` を実行します。壊れたまま放置するよりも明らかに良い選択です。
-8. **文章。** `CLAUDE.md`、`roadmaps/README.md` / `README-ja.md`、`docs/ai-development.md` から、「状態は 4 つのフォルダのどれか 1 つに対応する（全単射）」という規則と、その 4 行の対応表を取り除きます。代わりに、「すべての項目は `roadmaps/BE-NNNN-<slug>/` に置かれ、状態が決めるのは索引・ダッシュボードの分類だけである」と書きます。索引の 4 分類自体、その並び順、「実装中」という呼び方（いずれも BE-0078）には手を付けません。撤回するのは「フォルダ = 分類」という主張だけです。
+8. **文章。** `CLAUDE.md`、`roadmaps/README.md` / `README-ja.md`、`docs/ai-development.md` から、「状態は 4 つのフォルダのどれか 1 つに対応する（全単射）」という規則と、その 4 行の対応表を取り除きます。代わりに、「すべての項目は `roadmaps/BE-NNNN-<slug>/` に置かれ、状態が決めるのは索引・ダッシュボードの分類だけである」と書きます。索引の 4 分類自体、その並び順、「実装中」という呼び方（いずれも [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)）には手を付けません。撤回するのは「フォルダ = 分類」という主張だけです。
 9. **一度限りの移行。** 1 つの PR で、既存のすべての項目のディレクトリをフラットな配置へ `git mv` し、索引を再生成します。すでに公開されている `roadmaps/<状態フォルダ>/…` へのすべての外部リンクは、この移行で一度だけ壊れます。例は、他所で共有された GitHub の blob リンク、検索エンジンに索引化されたページ、修復前に閉じていたトラッキング Issue です。これが本項目の受け入れる、唯一の意図的で一度限りの破損です。見返りは「検討した代替案」で述べます。
 10. **波及する項目。**
-    [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md) は、`roadmap-promote.yml` が `promote_roadmap_items.py` を PR 側からチェックアウトして実行している点を締め付ける提案です。このスクリプトの仕事が索引の再生成だけに縮むと（項目 3）、BE-0154 の前提がほぼ消えます。前提とは、「PR の影響を受けるスクリプトが `contents: write` で動く」という状況です。BE-0154 は、本項目が廃止するコードに向けて実装せず、本項目が着地したあとに見直す（閉じるか書き直す）べきです。
+    [BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md) は、`roadmap-promote.yml` が `promote_roadmap_items.py` を PR 側からチェックアウトして実行している点を締め付ける提案です。このスクリプトの仕事が索引の再生成だけに縮むと（項目 3）、[BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md) の前提がほぼ消えます。前提とは、「PR の影響を受けるスクリプトが `contents: write` で動く」という状況です。[BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md) は、本項目が廃止するコードに向けて実装せず、本項目が着地したあとに見直す（閉じるか書き直す）べきです。
 
 ### 性能とスケール
 
@@ -105,7 +105,7 @@ BE-0078 の問題意識自体は正当でした。`proposals/` は、状態が�
 
 ## 検討した代替案
 
-- **4 つのフォルダを維持し、新しく見つかる消費者へ検出と修復を広げ続ける。** これはすでに歩んでいる道です（`roadmaps/` に対する `promote_roadmap_items.py`、`docs/` に対する BE-0096、トラッキング Issue への今回の修正）。長期的な答えとしては不採用です。消費者の一覧に上限がなく、リポジトリの外にある消費者は、そもそも見ることも修復することもできません。外部のブックマーク、検索エンジンのキャッシュ、他リポジトリの Issue や PR、このリポジトリ自身のすでに閉じた成果物が、その例です。BE-0096 が出荷されたあとでも、リポジトリ内部の消費者（トラッキング Issue）がすり抜けました。この事実が、戦略に構造的な上限があることを示しています。
+- **4 つのフォルダを維持し、新しく見つかる消費者へ検出と修復を広げ続ける。** これはすでに歩んでいる道です（`roadmaps/` に対する `promote_roadmap_items.py`、`docs/` に対する [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity-ja.md)、トラッキング Issue への今回の修正）。長期的な答えとしては不採用です。消費者の一覧に上限がなく、リポジトリの外にある消費者は、そもそも見ることも修復することもできません。外部のブックマーク、検索エンジンのキャッシュ、他リポジトリの Issue や PR、このリポジトリ自身のすでに閉じた成果物が、その例です。[BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity-ja.md) が出荷されたあとでも、リポジトリ内部の消費者（トラッキング Issue）がすり抜けました。この事実が、戦略に構造的な上限があることを示しています。
 - **4 つのフォルダを維持したまま、項目が移動したときに旧パスへリダイレクトやエイリアスを残す**（例えば新しい場所へ転送するスタブファイル）。不採用です。git にはエイリアスやリダイレクトに相当する第一級の仕組みがありません。それを模倣するには、フラット化とほぼ同じ量の作り込みが要ります。しかも、ファイルシステム上の配置が「現在の状態」を暗示しつつ、実際には確実に反映していないという状態が残ります。
 - **フォルダの数を変える**（例えば `deferred/` を `proposals/` に統合して 3 つにする）。本質的な問題への対処になりません。可変な状態に紐づくフォルダである限り、状態が変わるたびにファイルは動きます。フォルダの数は、パスが安定しているかどうかとは無関係です。
 - **何もせず、腐りを既知の限られたコストとして受け入れる。** ほぼ現状維持です。`docs/ai-development.md` は、`docs/` 側の修復を必要な「自己修復」と位置づけています。腐りが起きること自体は織り込み済みだと、暗に認めています。不採用です。トラッキング Issue のバグは、コストがパッチ済みの 2 面に収まっていないことを示しています。現在開いているすべての項目について、今後のあらゆる昇格のたびに再発し、今のところ何の修復もありません。
@@ -157,7 +157,7 @@ BE-0078 の問題意識自体は正当でした。`proposals/` は、状態が�
   コードを取り除き（`iter_item_dirs` は再び単一のフラット走査になり、`category` を削除）、
   `promote_roadmap_items.py` とそのワークフロー・ゲートテスト・Make ターゲットを廃止し、提案承認ゲートを
   状態による判定へ切り替え、`CLAUDE.md`・各 README・`docs/ai-development.md`・`docs/roadmap-workflow.md`・
-  各スキルの文章の書き換えを完了しました。BE-0159 は `実装済み` へ。BE-0154 に印を付けました。フォロー
+  各スキルの文章の書き換えを完了しました。BE-0159 は `実装済み` へ。[BE-0154](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md) に印を付けました。フォロー
   アップ：既存のトラッキング Issue リンクの一度限りの修復（`gh issue edit`）はマージ後に行います（フラットな
   パスは `main` に入って初めて解決するためです）。
 

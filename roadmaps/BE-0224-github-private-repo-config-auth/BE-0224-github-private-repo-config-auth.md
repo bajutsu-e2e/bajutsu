@@ -46,7 +46,7 @@ untouched, and no large language model (LLM) call is added.
 ## Motivation
 
 The current single-token model has three gaps. They appear only once the config source is used the
-way BE-0016 intends.
+way [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) intends.
 
 - **No service identity for an unattended host.** A self-hosted `serve` daemon (launchd or systemd)
   has no interactive `gh` session, so `gh auth token` does not apply. The operator must inject a
@@ -57,7 +57,7 @@ way BE-0016 intends.
   path to mint or use one.
 - **No scoping: one token for every repository and every user.** `github_token()` returns one token
   for the whole process and sends it for whatever repository is requested. On a multi-org self-host
-  (BE-0016 ships multi-org isolation), every tenant's config fetch borrows the operator's single
+  ([BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) ships multi-org isolation), every tenant's config fetch borrows the operator's single
   identity and its full access. A credential cannot be bound to a particular source (owner/repo) or
   org.
 - **Least privilege is neither documented nor steerable.** A classic PAT with the `repo` scope grants
@@ -72,7 +72,7 @@ cannot see returns **404**, not 403. `_get` lets that `HTTPError` propagate raw
 looks like "the repository does not exist".
 
 The web UI sharpens every one of these gaps. serve's "Open config" dialog already offers a **"From a
-Git repository"** source (BE-0063, bound through `ops.bind_config` in `bajutsu/serve/handler.py:318`).
+Git repository"** source ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md), bound through `ops.bind_config` in `bajutsu/serve/handler.py:318`).
 The dialog has **no field for a credential**, so the token still comes only from the serve process's
 environment. A UI user who points serve at a private repository, on a machine whose daemon has no
 token, gets the opaque 404. Nothing on the screen in front of them lets them supply access.
@@ -127,7 +127,7 @@ behavior becomes predictable, and an unattended daemon gets a clear way in.
 A credential can be **bound to a config source** (a given owner/repo, or an org) rather than only to
 the one process-global token. A multi-org self-host then does not share one identity across tenants.
 
-This piece reconciles the config source with BE-0016's multi-org isolation. In a *hosted*
+This piece reconciles the config source with [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s multi-org isolation. In a *hosted*
 deployment its surface is bounded by
 [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md),
 which decides which config sources a hosted UI even offers, and by the auth already in
@@ -135,7 +135,7 @@ which decides which config sources a hosted UI even offers, and by the auth alre
 
 The main open design choice to settle here is where the binding is expressed: in config, in the
 environment, or through serve's authenticated API. Any credential stays out of logs and joins
-redaction's defaults, as BE-0063 already requires.
+redaction's defaults, as [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) already requires.
 
 ### 4. Least-privilege guidance and auth diagnostics
 
@@ -209,19 +209,19 @@ one.
 The spec syntax, the SHA-keyed cache, `_load_effective`'s seam, the config schema, `resolve()`, the
 runner, the drivers, the assertion evaluator, and the deterministic gate are untouched. Only *how a
 credential for a private github.com repository is chosen, scoped, and diagnosed* changes. This is
-BE-0063's "only its acquisition changes", narrowed to the private-access question.
+[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s "only its acquisition changes", narrowed to the private-access question.
 
 ## Alternatives considered
 
-- **SSH deploy keys.** Rejected. BE-0063's transport is the HTTPS REST tarball endpoint, not
+- **SSH deploy keys.** Rejected. [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s transport is the HTTPS REST tarball endpoint, not
   git-over-SSH, so a deploy key does not authenticate the call. Supporting it would mean switching to
-  `git clone`, which BE-0063 already rejected: it needs the `git` binary, and shallow-fetching an
+  `git clone`, which [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) already rejected: it needs the `git` binary, and shallow-fetching an
   arbitrary SHA is not uniform.
 - **Classic PAT as the recommended path.** Rejected as the *recommendation*, but kept as a supported
   input. A classic `repo`-scope PAT over-grants (all private repositories, read and write) and is tied
   to a person. The guidance steers to a fine-grained PAT or an App installation.
 - **Keep the single process-global token only.** Rejected. It is fine for a single-team self-host.
-  It is wrong for BE-0016's multi-org isolation, where one shared identity crosses tenant boundaries.
+  It is wrong for [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s multi-org isolation, where one shared identity crosses tenant boundaries.
 - **Store the credential in the config file or repository.** Rejected. A secret does not belong in
   version control. Credentials stay in the environment, a key file, or serve's secret store.
 - **OAuth device flow inside serve.** Deferred. It is heavier, and the env and App paths already
@@ -238,8 +238,8 @@ BE-0063's "only its acquisition changes", narrowed to the private-access questio
 - [x] #4 Least-privilege docs (configuration + self-hosting, bilingual) and `HTTPError` 401/403/404 auth diagnostics in `config_source.py` (`github_http_error_message` maps rate-limit / SSO / 401 / 404, specific sub-types first; `GitHubAccessError`, a `ValueError`, surfaces the cause to the CLI as exit-2 and to serve inline).
 - [x] #1 GitHub App installation-token provider (`bajutsu/github_app.py`: RS256 JWT via `cryptography` behind the `githubapp` extra + the installation-token endpoint), lazy-loaded behind the credential seam alongside the existing PAT / `gh` paths.
 - [x] #2 Documented credential precedence (App → `GITHUB_TOKEN`/`GH_TOKEN` → `gh auth token` → anonymous, resolved per acquisition) and the unattended-daemon supply path (launchd / systemd env, an App key file).
-- [x] #3 Per-org credential scoping via the hosted `DbSecretStore` (each org's stored Git credential is its own), bounded by BE-0108 / BE-0051. Per-*source* (owner/repo) binding was scoped out this round and is a future follow-up.
-- [x] #5 serve "From a Git repository" dialog credential field, stored via the `SecretStore` seam (BE-0136, new `gitConfigToken` secret → `GITHUB_TOKEN` locally, encrypted per-org on the hosted backend), deployment-aware (BE-0108), with the auth diagnostic surfaced inline.
+- [x] #3 Per-org credential scoping via the hosted `DbSecretStore` (each org's stored Git credential is its own), bounded by [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md) / [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md). Per-*source* (owner/repo) binding was scoped out this round and is a future follow-up.
+- [x] #5 serve "From a Git repository" dialog credential field, stored via the `SecretStore` seam ([BE-0136](../BE-0136-serve-write-once-secrets/BE-0136-serve-write-once-secrets.md), new `gitConfigToken` secret → `GITHUB_TOKEN` locally, encrypted per-org on the hosted backend), deployment-aware ([BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md)), with the auth diagnostic surfaced inline.
 
 **Log**
 

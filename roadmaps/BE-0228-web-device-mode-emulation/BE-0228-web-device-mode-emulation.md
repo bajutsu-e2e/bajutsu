@@ -50,7 +50,7 @@ A scope boundary is worth stating up front. This is emulation in a desktop-class
 Firefox, or WebKit) with a mobile viewport and touch input. Chrome DevTools' device toolbar does the
 same thing. It is **not** a real mobile browser on a real device or a device cloud. That stays out of
 scope per [DESIGN §1](../../docs/concepts.md) and the roadmap's "cloud device farm" non-goal. For a real
-mobile operating system, the Android backend (BE-0007) is the path. This item is specifically about
+mobile operating system, the Android backend ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)) is the path. This item is specifically about
 the web target's rendering and input mode.
 
 ## Detailed design
@@ -77,9 +77,9 @@ config, not per-scenario or per-step.
 
 **Context creation.** `PlaywrightDriver._new_context` and the starter's initial context merge the
 resolved device descriptor into the `new_context(**kwargs)` call, alongside the existing
-`reduced_motion="reduce"`. A relaunch (BE-0077) and a `reset_context` (the crawl's clean start)
+`reduced_motion="reduce"`. A relaunch ([BE-0077](../BE-0077-parallel-web-crawl/BE-0077-parallel-web-crawl.md)) and a `reset_context` (the crawl's clean start)
 rebuild the same descriptor. The mode is therefore stable across the browser's whole lifecycle. That
-is the same invariant `reduced_motion` and the selected engine (BE-0076) already hold.
+is the same invariant `reduced_motion` and the selected engine ([BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md)) already hold.
 
 **Interaction with input.** Once a context is created with `has_touch` true, the
 web-swipe-scroll-fidelity dispatch routes `swipe` through the Chrome DevTools Protocol (CDP) touch
@@ -87,7 +87,7 @@ drag automatically. No further change is needed there. This item's responsibilit
 a correctly configured context. How gestures are realised in that context belongs to the companion
 item.
 
-**Capabilities / preflight.** The backend's capability set and preflight (BE-0082) are reviewed, so
+**Capabilities / preflight.** The backend's capability set and preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) are reviewed, so
 that a mobile context advertises what it can actually do. The run/CI verdict path does not change.
 
 Work breakdown (MECE):

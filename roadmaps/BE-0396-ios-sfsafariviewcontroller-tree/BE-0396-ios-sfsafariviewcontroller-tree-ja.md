@@ -41,7 +41,7 @@ SpringBoard の権限プロンプトをすでに読んでいるのと同じや�
 
 | 取得経路 | iOS 18.6 | iOS 26.5 |
 |---|---|---|
-| `app.snapshot()`（ランナーのクエリ。BE-0105） | ブラウザのサブツリー全体 | **remote view の境界で打ち切られる** |
+| `app.snapshot()`（ランナーのクエリ。[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)） | ブラウザのサブツリー全体 | **remote view の境界で打ち切られる** |
 | `app.debugDescription` | ブラウザのサブツリー全体 | ブラウザのサブツリー全体 |
 | `XCUIApplication(bundleIdentifier: "com.apple.SafariViewService").snapshot()` | ブラウザのサブツリー全体 | ブラウザのサブツリー全体 |
 
@@ -71,7 +71,7 @@ showcase アプリの両方に対して通ります。
 
 ### ユニット 1：ブラウザのツリーを、それを所有するプロセスから読む
 
-`XcuitestElementProvider` に、BE-0316 が追加した SpringBoard のハンドルと並べて、
+`XcuitestElementProvider` に、[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) が追加した SpringBoard のハンドルと並べて、
 `com.apple.SafariViewService` 用のハンドルを遅延生成で持たせます。`queryElements()` はまずその
 ハンドルの `state` を見ます。この確認の実測コストは 0.00 ms で、同じクエリがすでに払っている
 `app.snapshot()` の 4.18 ms に対して無視できます。ブラウザを一度も開かない実行への影響は
@@ -157,9 +157,9 @@ Simulator 専用です。
   安定性の契約を持たないデバッグ用の文字列です。解析すれば、今後の Xcode の整形の変化がそのまま
   実行経路に載ります。
 - **スナップショットではなく要素ごとにクエリする。** `app.buttons` や `app.staticTexts` も境界を
-  越えます。しかしその方法でツリーを組み立てるのは、BE-0105 が取り除いたおよそ 600 往復のコストを
+  越えます。しかしその方法でツリーを組み立てるのは、[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) が取り除いたおよそ 600 往復のコストを
   払い直すことです。画面ごとにそれを払えば、スイート全体が体感する退行になります。
-- **BE-0316 がシステムアラートに与えたような専用エンドポイントを設ける。** 権限プロンプトは
+- **[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) がシステムアラートに与えたような専用エンドポイントを設ける。** 権限プロンプトは
   シナリオを中断するモーダルのシステム UI なので、別扱いにするのが正しい設計です。ブラウザは
   アプリ自身のフローの一部で、シナリオはリンクをタップし、ページを読み、戻ってきます。したがって
   ブラウザの要素は `/elements` に属し、そこでは既存のアクションとアサーションがすでにそのまま効きます。

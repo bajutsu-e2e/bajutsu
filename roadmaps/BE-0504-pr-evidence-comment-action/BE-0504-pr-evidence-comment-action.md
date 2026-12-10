@@ -255,7 +255,7 @@ its web E2E workflow as the first user. CI thus exercises the comment shape on r
   install Bajutsu merely to post a comment.
 - **Extend [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md).** The check
   already runs on `serve`, so adding evidence links there is natural. We kept the two separate.
-  BE-0500 needs a `serve` deployment and a GitHub App. This action needs neither. The
+  [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md) needs a `serve` deployment and a GitHub App. This action needs neither. The
   two can share the Markdown renderer later, and that sharing is out of scope here.
 - **A reporter action over `ctrf.json`.** The file uses the Common Test Report Format (CTRF).
   Reporters
@@ -304,7 +304,7 @@ its web E2E workflow as the first user. CI thus exercises the comment shape on r
 - [x] Size control: the staged copy with log truncation and the `size-warn-mb` guard. It also covers `retention-days` and `compression-level`. Unit tests cover the truncation, the guard, and truncation without a manifest.
 - [x] Existing action output: `bajutsu-e2e` gains an `artifact-url` output. It forwards the one from `actions/upload-artifact`. A job can pass it to `post-evidence` with `upload: false`.
 - [x] Composite action: input wiring through `env:` and the whole-run zip upload. It also covers the six non-zipped upload slots. Its inputs include `upload`, `artifact-url`, and the optional `evidence-base-url`.
-- [x] Gate coverage: the script passes `ruff` and `mypy --strict` under `make check`. `make typecheck` adds `.github/actions/post-evidence`. The unit tests import the script from that path. `make test` measures it (`--cov`). The per-file floor of BE-0385 in `coverage-floors.json` holds it to the same bar as `bajutsu/`.
+- [x] Gate coverage: the script passes `ruff` and `mypy --strict` under `make check`. `make typecheck` adds `.github/actions/post-evidence`. The unit tests import the script from that path. `make test` measures it (`--cov`). The per-file floor of [BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet.md) in `coverage-floors.json` holds it to the same bar as `bajutsu/`.
 - [x] Documentation: a `docs/reporting.md` section and its `docs/ja/` mirror.
 - [x] Adoption: the web E2E workflow of this repository calls the action.
 

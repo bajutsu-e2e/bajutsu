@@ -113,7 +113,7 @@ Proposal altitude. The work is MECE along the units below.
   transport's distinct framing is a deliberate follow-up.
 - The suite is marked `mcp_wire`, and pyproject `addopts` deselects it from the fast gate. It runs in
   the non-gating `mcp-wire.yml` lane, to be promoted to required once stable, which is the precedent
-  BE-0282 set.
+  [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md) set.
 
 ## References
 

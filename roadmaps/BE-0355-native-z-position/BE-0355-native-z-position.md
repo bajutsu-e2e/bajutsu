@@ -55,15 +55,15 @@ Recovering the true stacking order today means leaving bajutsu entirely.
 The investigator attaches a platform debugger, or reads the source of the app. The captured evidence cannot point an investigator toward
 either on its own.
 
-BE-0349 already closed the correctness question that this gap leaves for actuation. The native `isHittable` of iOS and the `topmost_at_point` of Android both decide whether a resolved element is reachable.
+[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) already closed the correctness question that this gap leaves for actuation. The native `isHittable` of iOS and the `topmost_at_point` of Android both decide whether a resolved element is reachable.
 Both are accurate enough for tapping. The *Alternatives considered* section of that item
 deferred the harder half of the problem to a future proposal: "a fully rigorous same-window Android
 mechanism … reflecting into the app's real view hierarchy to read actual Z values". It called that
 "a materially larger scope" than a tappability check needed. This proposal is that deferred
 mechanism, extended to iOS for symmetry.
 
-The proposal also revisits a second alternative that BE-0349 rejected, for a different reason. That
-alternative was a uniform `z_index` field added to `Element` for every backend. BE-0349 rejected it
+The proposal also revisits a second alternative that [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) rejected, for a different reason. That
+alternative was a uniform `z_index` field added to `Element` for every backend. [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) rejected it
 because a value *derived* from document order would look authoritative while staying wrong wherever
 paint order and document order diverge. The `View.elevation` of Android is the reproduced case.
 
@@ -74,7 +74,7 @@ A backend or app that does not cooperate reports `None`, an honest absence, not 
 
 This proposal scopes `nativeZ` to diagnostics. It changes no runtime decision. `is_tappable`, `topmost_at_point`, and the `isHittable` guard of iOS keep their current behavior.
 No scenario assertion or selector reads the new field. Two reasons hold that boundary here.
-The alternative is to widen it and replace the occlusion heuristic that BE-0349 already ships.
+The alternative is to widen it and replace the occlusion heuristic that [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) already ships.
 
 1. Nobody has confirmed whether the accessibility-node generation of Jetpack Compose forwards the
    extra data that the Android mechanism depends on (below).
@@ -167,7 +167,7 @@ There, the order of the sublayer array governs sibling order.
 
 A raw `zPosition` passthrough would read as authoritative.
 It would often be degenerate, with zero for every element on a flat layout. That is the failure mode that the Motivation faults in the
-rejected `z_index` alternative of BE-0349.
+rejected `z_index` alternative of [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md).
 
 The responder instead walks the real layer tree. It follows the `sublayers` order of each `CALayer`.
 It applies `zPosition` where it is non-zero, and nowhere else.
@@ -177,13 +177,13 @@ That function lives in `bajutsu/drivers/xcuitest.py:533`.
 A `SwiftUI` view hierarchy does not expose its layout tree as directly as UIKit does.
 Unit 0 had to confirm on device whether the computation walks `UIView`s, `CALayer`s, or both.
 The computation must match what composites on screen.
-BE-0349 confirmed the behavior of `isHittable` the same way, and did not trust documentation alone.
+[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) confirmed the behavior of `isHittable` the same way, and did not trust documentation alone.
 
 **Unit 0's findings (measured on a booted Simulator against the showcase's UIKit and SwiftUI apps).**
 
 - **The responder is not a new capability after all.** `BajutsuWebView`
   ([`BajutsuKit/Sources/BajutsuKit/BajutsuWebView.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuWebView.swift),
-  BE-0037) already runs a loopback socket server inside the app under test, with a host-allocated
+  [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md)) already runs a loopback socket server inside the app under test, with a host-allocated
   ephemeral port. This responder reuses that shape and adds the token check that the existing bridge
   lacks.
 - **The port is negotiated, and the secret is its own.** `BAJUTSU_ZORDER_PORT` and
@@ -240,7 +240,7 @@ It serves on-demand text bounds. The Android SDK of this proposal is a small hel
 Apps call it from a `View` subclass or a `ViewCompat` extension. It reports `view.getZ()` under a Bajutsu-owned
 extra-data key. `getZ()` is elevation plus any translation on the z axis, the value that actually
 reorders the real composited draw order of Android, unlike the `zPosition` of iOS above. The spike of
-BE-0349 already confirmed this empirically for `View.elevation`.
+[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) already confirmed this empirically for `View.elevation`.
 
 The `XML` format of `dumpWindowHierarchy` has no attribute slot for a value it does not define.
 So `respondSource` cannot add `nativeZ` as a new `XML` attribute.
@@ -377,7 +377,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    - On both, measure the per-element round-trip cost against a showcase-sized tree.
 
    Every finding is recorded in *Detailed design* above (works, needs a workaround, or not
-   supported) before Units 2 and 3 start, as the Log entry of BE-0349 did. Unit 0 blocks Units 2 and 3.
+   supported) before Units 2 and 3 start, as the Log entry of [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md) did. Unit 0 blocks Units 2 and 3.
 1. **The `nativeZ` field.** Add it to `Element` (`bajutsu/drivers/base.py`). `Element` carries no
    `total=False`, so every existing dict-literal construction site across every backend must set
    `nativeZ` too. The sites include adb, XCUITest, the live XCUITest client, the web Document Object
@@ -433,10 +433,10 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   the kind-ordering rule of `capture()` (`bajutsu/evidence/core.py:218`) already exists to avoid for
   `rawTree`.
 - **A fully derived, non-measured z field, computed uniformly from document order plus per-toolkit
-  heuristics.** This is the rejected `z_index` alternative of BE-0349, restated. See the Motivation
+  heuristics.** This is the rejected `z_index` alternative of [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md), restated. See the Motivation
   for why it does not survive here either.
 - **Cross-window occlusion (a system dialog or a toast that covers the whole app).** Out of scope,
-  unchanged from the own deferral of BE-0349. `AccessibilityWindowInfo.getLayer()` was found
+  unchanged from the own deferral of [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md). `AccessibilityWindowInfo.getLayer()` was found
   insufficient for the two most common cases there, and this proposal does not reopen that question.
 
 ## Progress

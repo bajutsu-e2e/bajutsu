@@ -54,12 +54,12 @@ from a scenario's `capture:` list, entirely inside the `bajutsu run` pipeline
 Each calls `launch_driver` directly from a module-scoped pytest fixture. This is a deliberate
 design, recorded in
 [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md).
-BE-0334 gave the iOS conformance suite, which has this same pytest-harness shape,
+[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md) gave the iOS conformance suite, which has this same pytest-harness shape,
 infrastructure-fault recovery for the identical reason. Bypassing the pipeline buys a driver-level
 contract test. It also costs everything the pipeline supplies for free, evidence capture included.
 
 The iOS conformance job carries a second layer of the same gap. Its CI workflow (`ios-e2e.yml`)
-uploads a BE-0334 recovery-count report for the job, but has no "Upload run artifacts" step for
+uploads a [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md) recovery-count report for the job, but has no "Upload run artifacts" step for
 `runs/` at all. Every other job has one:
 
 - `run`, `actuation`, `golden`, and `bundled-runner` get the step from the shared `bajutsu-e2e`
@@ -125,7 +125,7 @@ a recording exists to explain.
 
 Defer the decision to a `pytest_runtest_makereport` hook instead. The same mechanism is already used
 by `tests/backend_crash_recovery.py` to classify a report for the on-device conformance suite
-(BE-0334). Use the hook's "teardown" invocation, the first point that has seen the whole attempt.
+([BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md)). Use the hook's "teardown" invocation, the first point that has seen the whole attempt.
 
 The fixture registers its directory for that hook to sweep unconditionally, whether or not either
 `start_*` call succeeded. A start failure is warned about, not raised, so it never reaches the
@@ -152,7 +152,7 @@ ordering:
 
 Either one aborts the module's setup at its bring-up fixture. `_evidence` then never runs, and
 `runs/<lane>/<test-id>/` is never created. Every case in the module errors with neither a video nor
-a device log. `backend_crash_recovery` (BE-0334) re-enters the same module-scoped bring-up on its
+a device log. `backend_crash_recovery` ([BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md)) re-enters the same module-scoped bring-up on its
 retry, still ahead of `_evidence`. A bring-up that keeps crashing until the retry budget runs out
 publishes its failing setup report with nothing attached either.
 
@@ -162,7 +162,7 @@ outside this item's scope.
 
 The hook must reset the per-attempt outcome at each "setup" report, then only accumulate it —
 never reset it again. Latching it true forever would be wrong. The iOS conformance suite's own
-`backend_crash_recovery` marker (BE-0334) re-runs a whole item, this fixture included, via
+`backend_crash_recovery` marker ([BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md)) re-runs a whole item, this fixture included, via
 `_initrequest()` on an infrastructure-fault retry. The re-run reuses the same `pytest.Item` and
 therefore the same stash across attempts. A tag that only ever turned true would still read
 "failed" on a later attempt that recovered and passed. That would wrongly keep evidence a passing
@@ -205,7 +205,7 @@ workflow would never pick the directory up.
   review cycle and buy nothing. The iOS conformance job also needed the fix more. Its workflow was
   missing the "Upload run artifacts" step outright (Unit 4), beyond the missing fixture.
 - **Route the suites through `bajutsu run` so they inherit `FileSink` verbatim.** Rejected, for the
-  reason BE-0334 recorded for the same pytest-harness shape. These are driver-level contract tests,
+  reason [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md) recorded for the same pytest-harness shape. These are driver-level contract tests,
   not scenario-level ones. Reshaping them into scenarios to reach the pipeline's plumbing would
   distort the contract to reach evidence capture, rather than test the driver.
 - **Capture one continuous recording per module instead of per test.** Rejected. The approximate

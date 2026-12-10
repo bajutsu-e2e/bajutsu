@@ -43,14 +43,14 @@ For each norm cluster, pick the file that already reads as the fullest and most 
 | Roadmap directory layout & BE-ID allocation | `docs/ai-development.md` | `roadmaps/README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR title / body / Draft conventions | `docs/ai-development.md` | `AGENTS.md`, `CONTRIBUTING.md` |
 | `make check` step list | `CLAUDE.md` (already the fullest) | `docs/ai-development.md`, `CONTRIBUTING.md`, `AGENTS.md`, `docs/contributor-workflow-tutorial.md` |
-| Docstring style (BE-0065) | `docs/ai-development.md` | `.github/claude-review-prompt.md` |
+| Docstring style ([BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)) | `docs/ai-development.md` | `.github/claude-review-prompt.md` |
 | Bilingual docs process (which files, when) | `docs/ai-development.md` | `.github/claude-review-prompt.md`, `AGENTS.md` |
-| Japanese prose style (敬体, no coined terms) | `japanese-document-writing` skill (per BE-0278) | `.github/claude-review-prompt.md`, `AGENTS.md` |
+| Japanese prose style (敬体, no coined terms) | `japanese-document-writing` skill (per [BE-0278](../BE-0278-tech-writing-skill/BE-0278-tech-writing-skill.md)) | `.github/claude-review-prompt.md`, `AGENTS.md` |
 | Prime directives | `CLAUDE.md` (kept, see below) | — |
 
 The work breaks down MECE (mutually exclusive, collectively exhaustive) as follows:
 
-1. **Fix the stale contradiction first.** Update `CONTRIBUTING.md`, `AGENTS.md`, and `.github/PULL_REQUEST_TEMPLATE.md` to describe the flat `roadmaps/BE-NNNN-<slug>/` layout, citing BE-0159. Then reconcile the five `make check` enumerations against the eleven steps that `CLAUDE.md` lists.
+1. **Fix the stale contradiction first.** Update `CONTRIBUTING.md`, `AGENTS.md`, and `.github/PULL_REQUEST_TEMPLATE.md` to describe the flat `roadmaps/BE-NNNN-<slug>/` layout, citing [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md). Then reconcile the five `make check` enumerations against the eleven steps that `CLAUDE.md` lists.
 2. **Fold the six restated norms in `.github/claude-review-prompt.md` into links.** Point each norm at its canonical section in `CLAUDE.md` or `docs/ai-development.md`, or at the `japanese-document-writing` skill for prose style. Do not re-explain the rule.
 3. **Replace the independent BE-ID restatement in `roadmaps/README.md` with a link** to the canonical section of `docs/ai-development.md`. Keep the one or two sentences that a reader needs before reaching the index table.
 4. **Shorten the full PR-convention and roadmap-convention sections of `AGENTS.md` and `CONTRIBUTING.md`** to a pointer plus whatever detail is genuinely specific to the audience of that document.
@@ -73,7 +73,7 @@ Consolidation stays a review-time norm, not a CI check. Judging whether a paragr
 > (oldest first), linking the PRs.
 
 - [x] Fix the stale roadmap-directory-layout references in `CONTRIBUTING.md`, `AGENTS.md`, and
-      `.github/PULL_REQUEST_TEMPLATE.md` to match BE-0159's flat layout.
+      `.github/PULL_REQUEST_TEMPLATE.md` to match [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md)'s flat layout.
 - [x] Reconcile the five divergent `make check` step enumerations to one list, linked from
       every other copy.
 - [x] Fold `.github/claude-review-prompt.md`'s six restated norms into links back to their

@@ -70,7 +70,7 @@ that the Claude-free side needs nothing at all**. They show up as three concrete
    affordance.
 
 Closing these gaps turns "you can use Bajutsu without Claude" from an accident of the architecture
-into a stated, tested, and visible property. The property is the natural companion to BE-0047's
+into a stated, tested, and visible property. The property is the natural companion to [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)'s
 "your AI, your key, your data" on the other side of the same line.
 
 ## Detailed design
@@ -94,7 +94,7 @@ Introduce one authoritative classification of every command / feature as **Claud
 - The classification is **independent of provider and agent backend.** A command is Claude-using if
   it invokes a model on *any* provider (Anthropic, Bedrock) through *any* backend (the SDK agent or
   the Claude Code CLI). Which mechanism authenticates is out of scope for the *classification* (it
-  is config, per BE-0047 / BE-0053); the classification answers only "does this reach Claude".
+  is config, per [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) / [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)); the classification answers only "does this reach Claude".
 - A documentation page (bilingual, `docs/` + `docs/ja/`) that renders this split for humans. The page
   is the canonical "what uses Claude, what doesn't" reference. A short pointer from the
   getting-started material makes the page the first thing a newcomer sees.
@@ -114,7 +114,7 @@ generalization of the existing seam, not a new subsystem.
 
 ### 3. A tested zero-config guarantee for the Claude-free path
 
-Pin the "Claude-free side needs nothing" promise with the same rigor BE-0047 gave the AI side, all
+Pin the "Claude-free side needs nothing" promise with the same rigor [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) gave the AI side, all
 in the fast Linux gate (no device, no real API):
 
 - **A regression test that runs the Claude-free commands with no AI setup present** (no
@@ -156,12 +156,12 @@ Everything here lives on, or describes, the Tier-1 side. The classification *nam
 paths; it never adds one. `run` and the CI gate are unchanged: still no model, still machine-only
 pass/fail. The `serve` and `doctor` changes merely read `ai_availability` and gate UI / reporting on
 it. They are deterministic and add no LLM call. App-specific differences (which provider, which
-backend, which credential) continue to come from config (the `ai` block from BE-0047), so the tool
+backend, which credential) continue to come from config (the `ai` block from [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)), so the tool
 stays app-agnostic.
 
 ## Alternatives considered
 
-- **Leave it implicit (status quo).** Rejected for the same reason BE-0047 rejected leaving the
+- **Leave it implicit (status quo).** Rejected for the same reason [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) rejected leaving the
   AI-side guarantee implicit. The property that most distinguishes Bajutsu, adoption without
   Claude, stays invisible to a prospective user and unprotected against regression. An emergent
   property is not a feature you can point to.
@@ -169,15 +169,15 @@ stays app-agnostic.
   ignores the Bedrock (AWS credentials) and Claude Code CLI (subscription login) paths to the same
   model. The "uses Claude" axis stays correct as providers and backends are added, and the
   credential mechanism is a detail beneath it.
-- **Fold it into BE-0024 (doctor / onboarding).** The `doctor` Claude-readiness piece does belong to
+- **Fold it into [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) (doctor / onboarding).** The `doctor` Claude-readiness piece does belong to
   that surface and will land there. The classification map, the unified availability check, the
   zero-config test guarantee, and the `serve` degradation are cross-cutting, though, and larger than
-  the "small onboarding tweak" BE-0024 is scoped for. They warrant a dedicated item.
+  the "small onboarding tweak" [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) is scoped for. They warrant a dedicated item.
 - **Hide Claude commands entirely when Claude is unreachable.** Rejected: hiding the commands makes
   the tool's full capability *less* discoverable, not more. The goal is a legible boundary, with the
   Claude features shown and clearly marked, not a smaller-looking tool.
 - **Ship a bundled / convenience credential so everything "just works".** Rejected: a bundled
-  credential recreates exactly the vendor-cloud data-egress concern BE-0047 exists to avoid, and it
+  credential recreates exactly the vendor-cloud data-egress concern [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) exists to avoid, and it
   dissolves the very boundary this item is trying to make visible.
 
 ## Progress

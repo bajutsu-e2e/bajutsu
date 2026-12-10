@@ -16,7 +16,7 @@
 ## はじめに
 
 > **却下。前提は [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) で失効しました。**
-> 本項目は `roadmap-promote.yml` を強化するものです。BE-0159 は、このワークフローを
+> 本項目は `roadmap-promote.yml` を強化するものです。[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) は、このワークフローを
 > `scripts/promote_roadmap_items.py` ごと削除しました。フラット構成では、昇格するものがないためです。
 > 本項目が守ろうとしていた、`contents: write` を持つ PR 依存のワークフローは、もう存在しません。
 > 残った自動化を見直しても、書き直す先はありませんでした。
@@ -27,9 +27,9 @@
 > - `auto-merge.yml` は、リポジトリのコードを一切チェックアウトしません。
 >
 > 本項目が守ろうとしていた、PR の head にあるスクリプトを `contents: write` で実行するパターンは、
-> どこにも残っていません。BE-0159 は、危険を後から強化するのではなく、設計段階で取り除きました。
+> どこにも残っていません。[BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) は、危険を後から強化するのではなく、設計段階で取り除きました。
 > 危険が戻り、強化の対象が再び生まれる条件もないため、本項目は保留ではなく却下とします。
-> BE-0159 が置き換えた項目として、記録のために残します。
+> [BE-0159](../BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders-ja.md) が置き換えた項目として、記録のために残します。
 
 `roadmap-promote.yml` は、`contents: write` を持ちながら、PR 自身の head ref からスクリプトを
 チェックアウトして実行しています。本提案は、実行するスクリプトを信頼できるベース SHA 側へ移します。
@@ -82,7 +82,7 @@ fork ガードがあるため、深刻度は Low です。しかし、`contents:
   ガードは外部 fork を防ぎますが、編集済みスクリプトを実行する同一リポジトリ内のブランチは
   防げません。そこがまさに、本提案が塞ごうとしている抜け穴です。
 - **`contents: write` を外し、メンテナが手動で `make roadmap-promote` を実行する運用にする。**
-  却下しました。BE-0078 と BE-0089 が自動化した手作業を、再び持ち込むことになります。深刻度が低く
+  却下しました。[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md) と [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md) が自動化した手作業を、再び持ち込むことになります。深刻度が低く
   すでにガードされたリスクと引き換えに、ロードマップ PR のたびに発生する手作業を増やしてしまいます。
 
 ## 進捗
@@ -99,6 +99,6 @@ fork ガードがあるため、深刻度は Low です。しかし、`contents:
 
 ## 参考
 
-`.github/workflows/roadmap-promote.yml`。関連: BE-0069（実行可能な contributor ガードレール）、
-BE-0089（マージ時 BE-ID 割り当て）、BE-0078（ロードマップの状態別フォルダ）。2026-07-02 の
+`.github/workflows/roadmap-promote.yml`。関連: [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)（実行可能な contributor ガードレール）、
+[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)（マージ時 BE-ID 割り当て）、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)（ロードマップの状態別フォルダ）。2026-07-02 の
 コードベース分析レポート（セキュリティ）に基づきます。

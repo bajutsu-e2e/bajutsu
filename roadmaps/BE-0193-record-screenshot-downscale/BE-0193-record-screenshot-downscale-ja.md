@@ -42,7 +42,7 @@ PNG を書き出します。その PNG はリクエストへそのまま運ば�
   大きく超えるので、余分なピクセルは課金されたうえで捨てられます。
 - **縮小は現状では暗黙的で、プロバイダに依存します。** Anthropic API は大きすぎる画像をサーバー側で
   縮小するので、今日のコストは*あたかも*上限が効いているかのようになります。しかし、この挙動はプロバイダ
-  のものであって、Bajutsu のものではありません。別のバックエンド（たとえば Amazon Bedrock、BE-0053）
+  のものであって、Bajutsu のものではありません。別のバックエンド（たとえば Amazon Bedrock、[BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md)）
   や将来のプロバイダでは保証が異なる場合があり、Anthropic API でも大きすぎるバイト列は毎ターン送信
   されます。クライアント側で縮小すれば、解像度、ひいてはトークンコストを Bajutsu が制御し、プロバイダ
   をまたいで一定に保てます。
@@ -70,7 +70,7 @@ PNG を書き出します。その PNG はリクエストへそのまま運ば�
 約 1568px）以下になるバイト列を返す小さなヘルパーを追加します。縮小のみで、小さい画像を拡大せず、
 すでに小さい画像はそのまま通します。アスペクト比は保ちます。ヘルパーは作成側（`Observation`/`ImagePart` を組み立てる場所）で
 適用し、ベンダー中立なアダプターの内側では適用しません。どのプロバイダも同じ適正
-サイズの画像を受け取り、アダプターは純粋な変換器のままです（BE-0104）。
+サイズの画像を受け取り、アダプターは純粋な変換器のままです（[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)）。
 
 ### 2. 形式は PNG のまま（意図的に変えない）
 
@@ -125,7 +125,7 @@ YAML の一部ではないため、`run`、`codegen`、レポート、それら�
 
 - そもそも画像を送る*かどうか*の判断（姉妹提案 `record-vision-on-demand`）
 - 要素ツリーのテキストを痩せさせること（姉妹提案 `record-turn-payload-diet`）
-- ターン*数*を減らすこと（BE-0178）
+- ターン*数*を減らすこと（[BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn-ja.md)）
 - `crawl` やアラートロケーター・triage の視覚経路の画像処理の変更（後から同じヘルパーを採用できます）
 - シナリオスキーマや `run`/再生の変更
 
@@ -160,7 +160,7 @@ YAML の一部ではないため、`run`、`codegen`、レポート、それら�
 - [#784](https://github.com/bajutsu-e2e/bajutsu/pull/784)：`bajutsu/visual.py` に `downscale_png` を追加しました（縮小のみ、アスペクト比を保持し、
   形式は PNG のまま）。適用は両バックエンドが共有する撮影のチョークポイントである `_screenshot_bytes`
   （`bajutsu/record.py`）の `_downscaled` で行い、iOS と web をバックエンドごとの分岐ではなく一箇所で、
-  ベンダー中立なアダプター（BE-0104）より上の層でまとめて処理します。`MAX_IMAGE_LONG_EDGE = 1568` は
+  ベンダー中立なアダプター（[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)）より上の層でまとめて処理します。`MAX_IMAGE_LONG_EDGE = 1568` は
   モジュール定数です。Pillow（`visual` エクストラ）は遅延読み込みで、無い場合はフル解像度のバイト列を
   そのまま通します。テストは `tests/test_downscale.py` にあります。
 

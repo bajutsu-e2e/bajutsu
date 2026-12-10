@@ -42,7 +42,7 @@ The failure path can also *leak* what it read, not just read it. A malformed tar
 the error message: `_parse_yaml_named` names the offending file, and a parse error can echo file
 fragments.
 
-BE-0146's Coverage tab widened the surface enough to notice the problem. The problem predates that
+[BE-0146](../BE-0146-serve-coverage/BE-0146-serve-coverage.md)'s Coverage tab widened the surface enough to notice the problem. The problem predates that
 change and is not specific to it, because the same loader underlies the CLI and serve's other paths.
 
 Bajutsu already treats one concern as first-class elsewhere: the caller controls the *contents*
@@ -87,7 +87,7 @@ check is deterministic and has no bearing on pass/fail.
 ## Alternatives considered
 
 * **Leave it to deployment (trust the suite author).** Rejected. Untrusted-config paths (upload /
-  Git / hosted) reach the loader. "Safe because everything is trusted" is the property BE-0051
+  Git / hosted) reach the loader. "Safe because everything is trusted" is the property [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)
   removed for the sibling `/api/run` path. A read-plus-leak primitive is not acceptable to leave
   open on those surfaces.
 * **Blanket-ban `..` in refs.** Rejected, because it breaks the legitimate

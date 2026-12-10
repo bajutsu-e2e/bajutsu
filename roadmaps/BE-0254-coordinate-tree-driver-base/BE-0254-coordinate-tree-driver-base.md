@@ -35,7 +35,7 @@ is a real screen or a transient artifact of the device mid-transition.
 - Five of the six tuning constants share values and comments: `_READY_MIN`, `_EMPTY_RETRIES`,
   `_EMPTY_BACKOFF_S`, `_EMPTY_BACKOFF_MAX_S`, and `_SETTLE_MAX_POLLS`
   (`bajutsu/drivers/idb.py:213-218`, `bajutsu/drivers/adb.py:202-215`).
-  The sixth, `_SETTLE_POLL_S`, has since diverged: idb uses `0.05` and adb uses `0.0`. BE-0234
+  The sixth, `_SETTLE_POLL_S`, has since diverged: idb uses `0.05` and adb uses `0.0`. [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md)
   tuned adb's poll to 0 because adb's read of about 2.4 seconds already paces the loop. The shared
   base therefore keeps that one constant as a per-backend value.
 - The `_StableKey` type alias is identical (`bajutsu/drivers/idb.py:24`,
@@ -125,7 +125,7 @@ evidence that the hoist preserves behavior.
 - [x] Introduce `CoordinateTreeDriver` holding the shared constants, `query()`,
       `_stable_key`, `_is_transient_empty`, `_empty_backoff`, `_resolve`, and `wait_for`. `_settle`
       turned out to have already diverged by the time this landed — idb bounds it by a fixed poll
-      count, adb by a wall-clock deadline (BE-0245, which shipped after this proposal was written) —
+      count, adb by a wall-clock deadline ([BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), which shipped after this proposal was written) —
       a genuine strategy difference, not shared tuning, so it stays per-backend rather than being
       forced into the base (see "Detailed design divergence" below).
 - [x] Give the base class one abstract `_describe()` hook.

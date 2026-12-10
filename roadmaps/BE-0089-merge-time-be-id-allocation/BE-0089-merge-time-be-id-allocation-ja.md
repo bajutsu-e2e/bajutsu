@@ -31,7 +31,7 @@
 マージ順で割り当てられます。したがって `main` 上の `BE-NNNN` 列は構造的に連番となり、却下や放棄された
 提案が番号を浪費することはありません。
 
-この方針は、BE-0061 が見送った代替案（「実 ID はマージ時にだけ振る」）から育ったものです。当時それが
+この方針は、[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) が見送った代替案（「実 ID はマージ時にだけ振る」）から育ったものです。当時それが
 扱いづらかった理由と、本項目の *初期草稿*（承認時にリネームをブランチへ push して採番する案）自体が
 却下された理由は、同じです。承認後に PR ブランチへ push されるコミットは、ブランチ保護の「古い承認を
 失効させる」を踏み、マージを止めてしまいます。マージ後に `main` で採番すれば、これを根本から取り除けます。
@@ -39,7 +39,7 @@
 
 本項目はあくまで開発インフラ（contributor workflow）にとどまります。どの経路にも LLM は入らず、`run` と
 CI は決定的なまま、アプリ固有の事情がツールへ入り込むこともないので、prime directive のいずれにも
-抵触しません。本項目は BE-0061 の直系の続きです。BE-0061 が採番を *衝突しない* ものにしたのに対し、
+抵触しません。本項目は [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の直系の続きです。[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) が採番を *衝突しない* ものにしたのに対し、
 本項目は採番を *受理を条件とし*、かつ *歯抜けのない* ものにします。
 
 ## 動機
@@ -55,7 +55,7 @@ PR オープン時の採番は、受理されるか否かにかかわらず、�
 - **それでも番号列は歯抜けになることがあります。** 採番は単調で（最小の空き番号ではなく `max(used) + 1`）、
   採番順とマージ順が食い違い、かつ番号の *小さい* PR が却下されると、その番号は恒久的な穴になります。
   具体例を挙げます。PR-A が `BE-0080`、PR-B が `BE-0081` を採番し、`BE-0081` が先にマージされ、その後
-  PR-A が却下されます。次の項目は `BE-0082` を採番し、`BE-0080` は永久に欠けます。
+  PR-A が却下されます。次の項目は [`BE-0082`](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) を採番し、`BE-0080` は永久に欠けます。
 
 つまり `main` 上の `BE-NNNN` は連番である保証がなく、ID が、結局出荷されない提案に恒久的に費やされることが
 あります。歯抜けは致命的ではありません（ID は設計上、恒久かつ単調であり、Bajutsu が踏襲する Swift-Evolution
@@ -236,9 +236,9 @@ bypass する ID は専用の GitHub App とし、admin 権限を持つメンテ
   できない場合、承認時ブランチ採番のフォールバック（*検討した代替案* 参照）は `main` の bypass ID を一切
   持ち込みません。最強の緩和であり、代償は古い承認の失効設定だけです。
 
-### BE-0061 の仕組みとの関係
+### [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の仕組みとの関係
 
-`main` 上での採番は採番を 1 つのブランチに直列化するので、BE-0061 が塞いだ「同一窓内のレース」は
+`main` 上での採番は採番を 1 つのブランチに直列化するので、[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) が塞いだ「同一窓内のレース」は
 ほぼ意味を失います。`main` に触れる採番ランは同時に高々 1 つで、常に最新の `main` を読みます。原子的な
 `refs/be-claims/*` 台帳、`roadmap-id-repair`、`roadmap-claims-gc` は、このモデルでは冗長です。当初は
 多層防御としてそのまま残していましたが、マージ時採番が実証できたので撤去しました。台帳、両ワークフロー、
@@ -251,7 +251,7 @@ bypass する ID は専用の GitHub App とし、admin 権限を持つメンテ
 本項目は開発インフラ（contributor workflow）にとどまります。どの経路にも LLM を足さず、`run` と CI は
 決定的なまま、アプリ固有の事情がツール、ドライバ、ランナーへ移ることもありません。
 [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)、
-BE-0061、
+[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md)、
 [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)、
 [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.md) と同じ系譜にあります。
 
@@ -278,8 +278,8 @@ BE-0061、
   より軽い代替としては妥当です。
 - **歯抜けを無害として受け入れ、文書化して終えます。** 最も安価な案です。ID は設計上恒久かつ単調で、
   Swift-Evolution も歯抜けを許容します。`main` の採番を構造的に連番に保つという掲げた目的に照らして却下します。
-- **BE-0061 の判断に手を付けません（何もしません）。** 却下します。費やされた ID と非連番という懸念は、
-  小さくとも実在し、BE-0061 のレース保証を一切再び開くことなく取り除けます。
+- **[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の判断に手を付けません（何もしません）。** 却下します。費やされた ID と非連番という懸念は、
+  小さくとも実在し、[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) のレース保証を一切再び開くことなく取り除けます。
 
 ## 進捗
 
@@ -294,9 +294,9 @@ BE-0061、
 ## 参考
 
 - [BE-0061 — Collision-proof BE-ID allocation](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)：
-  本項目が拡張する項目です。BE-0061 の「検討した代替案」が、本項目で実現する「マージ時に採番する」案を
-  記録しています。BE-0061 の堅牢化（原子的 claim、repair、claims-gc）は、本モデルが実証できたのちに撤去
-  しました（BE-0061 の「進捗」を参照）。
+  本項目が拡張する項目です。[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の「検討した代替案」が、本項目で実現する「マージ時に採番する」案を
+  記録しています。[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の堅牢化（原子的 claim、repair、claims-gc）は、本モデルが実証できたのちに撤去
+  しました（[BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) の「進捗」を参照）。
 - [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)：契機を
   `pull_request` から `push: main` へ移す対象です。`roadmap-id-repair` と `roadmap-claims-gc` の
   ワークフローも対象でしたが、その後削除しました。

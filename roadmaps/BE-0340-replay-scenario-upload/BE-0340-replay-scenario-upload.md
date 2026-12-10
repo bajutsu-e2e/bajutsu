@@ -49,9 +49,9 @@ The third path is disproportionate for the common case. An operator already has 
 local, Git-sourced, or from an earlier upload. The operator wants to add or refresh a scenario file
 that someone wrote by hand or brought in from elsewhere.
 
-The compose flow (BE-0268) still demands a `config` artifact leg. It does so even when rebinding the
+The compose flow ([BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)) still demands a `config` artifact leg. It does so even when rebinding the
 config is not the point. `bind_composition` turns away a request that supplies none
-(`bajutsu/serve/operations/upload.py`). The legacy bundle upload (BE-0073) discards whatever
+(`bajutsu/serve/operations/upload.py`). The legacy bundle upload ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)) discards whatever
 configuration is active. Neither path means "add a scenario to what is already open"; both mean
 "open a different project".
 
@@ -65,7 +65,7 @@ upload affordance scoped to the open config closes this gap. It leaves config bi
 Both upload paths resolve through the existing `ScenarioScope` / `ScenarioStore` seam
 (`bajutsu/serve/scenarios.py`). `save_scenario`, `start_run`, and `start_record` already share this
 seam. [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)'s
-path confinement and BE-0015's org scoping keep applying unchanged.
+path confinement and [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s org scoping keep applying unchanged.
 
 Neither path opens a new trust boundary. Both add a new way to populate a scope that an
 already-bound config opened. Both need `state.config` already bound and a valid `target`. When that
@@ -73,7 +73,7 @@ scope fails to resolve, the single-file path inherits the `save_scenario` error 
 *.yaml under the scenarios dir"`. The new zip endpoint returns a matching error of its own. This
 proposal adds no way to bind or replace a config.
 
-Role-based access control (RBAC, BE-0015 7c-2) is a separate mechanism from the `ScenarioScope`
+Role-based access control (RBAC, [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) 7c-2) is a separate mechanism from the `ScenarioScope`
 seam. It needs its own update. `bajutsu/serve/authz.py` gates a mutating `POST` by an explicit
 allowlist (`_ADMIN_PATHS` / `_EDITOR_PATHS`). A path in neither falls through ungated.
 
@@ -115,7 +115,7 @@ silent gap.
   matches the flat `glob("*.yaml")` of `list_scenarios`.
 
   Extraction applies three resource bounds sized for scenario text: entry count, per-entry size, and
-  total size. Each bound is far smaller than the bundle bounds of BE-0073, which exist for app
+  total size. Each bound is far smaller than the bundle bounds of [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md), which exist for app
   binaries. Extraction also applies the zip-slip containment of `bajutsu/serve/uploads.py`, which
   already protects a bundle.
 
@@ -155,7 +155,7 @@ silent gap.
   item leaves what a scenario needs to run unchanged. It changes how a scenario file reaches a scope
   that already holds that information.
 
-- **Reusing the BE-0268 compose/artifact-upload flow for this too.** `POST /api/artifacts/scenarios`
+- **Reusing the [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) compose/artifact-upload flow for this too.** `POST /api/artifacts/scenarios`
   already caches an uploaded `.zip`/`.yaml` by content hash. But `bind_composition` still demands a
   `config` artifact leg. It does so even when the operator does not intend to rebind the config, and
   it turns away a request that supplies none.

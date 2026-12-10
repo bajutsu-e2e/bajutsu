@@ -49,13 +49,13 @@ Per-step evidence never followed the convention in the first place. Every step's
 `after.png`, and `elements.json` are named from the step's id alone
 (`bajutsu/common/orchestrator/loop/_step_runner.py`'s
 `step_id = f"{self.cfg.sid}/{prefix}{step.name or f'step{idx}'}"`, where `prefix` is the phase label
-of a `before`/`after` hook, BE-0392). The name carries no target segment at all. A step's global
+of a `before`/`after` hook, [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks.md)). The name carries no target segment at all. A step's global
 run-order index keeps two targets' step folders from colliding by accident. But nothing in the directory
 layout tells a reader which target a given `<sid>/<stepId>/` folder belongs to. The reader
-must open `manifest.json` and read the `target` field (`StepOutcome.target`, BE-0428) that the step
+must open `manifest.json` and read the `target` field (`StepOutcome.target`, [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)) that the step
 recorded for that folder's step id.
 
-A team investigating a failed cross-target scenario, the exact case BE-0428 exists to support, must
+A team investigating a failed cross-target scenario, the exact case [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) exists to support, must
 rebuild that grouping by hand from the manifest, one step at a time. Opening the one
 target's folder whose steps are failing would be simpler.
 
@@ -106,8 +106,8 @@ evidence, gains a target segment for the first time, for every declared target a
   segment ahead of the step name (`f"{self.cfg.sid}/{target}/{prefix}{step.name or f'step{idx}'}"`,
   keeping the existing `prefix` untouched) whenever the scenario's declared-target count is two or
   more. `len(self.by_target)` gives that count: `_run_steps` already builds the map with one entry
-  per declared target, primary included, per its own BE-0428 comment. `self.target` (already tracked
-  per `_StepRunner`, BE-0428/BE-0438) names the segment. A step nested inside a `web:` block still
+  per declared target, primary included, per its own [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) comment. `self.target` (already tracked
+  per `_StepRunner`, [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)/[BE-0438](../BE-0438-multi-target-interrupts/BE-0438-multi-target-interrupts.md)) names the segment. A step nested inside a `web:` block still
   carries no target of its own and inherits the enclosing block's runner. It lands under
   that runner's own target folder, as every other step sharing that runner does.
 
@@ -134,7 +134,7 @@ and must change together with the writers above:
   recorded artifacts up by that key, rather than reading the id back off a recorded artifact name.
   The function gains the same target segment the writer now produces, once the scenario's own
   `targets` field names two or more entries. It reads the segment from the step's own
-  `resolved_target` property (`Step`, BE-0436). The writer names its segment from the live
+  `resolved_target` property (`Step`, [BE-0436](../BE-0436-primary-target-default/BE-0436-primary-target-default.md)). The writer names its segment from the live
   `_StepRunner`'s `self.target` instead, which this static, run-less reader has no equivalent of.
 
   A multi-target run recorded before this item shipped still has its evidence at the old flat id.
@@ -142,7 +142,7 @@ and must change together with the writers above:
   stored run already matches the new convention. The fallback is safe because the writer never
   produces a flat id for a multi-target run going forward, so the two keys never both name a real,
   different step. The Play/Replay step list this same function seeds stays a flat, run-less list,
-  unaffected by any of this (BE-0262).
+  unaffected by any of this ([BE-0262](../BE-0262-serve-author-live-step-picker/BE-0262-serve-author-live-step-picker.md)).
 - `bajutsu/analysis/coverage/_functions.py`'s `_evidence_files()` and
   `bajutsu/analysis/cli/coverage.py`'s `_element_lists()` (the `bajutsu coverage` command) glob a
   fixed depth under the run set's own directory. `_evidence_files()`'s unfiltered branch uses
@@ -178,7 +178,7 @@ and must change together with the writers above:
   Closing it needs its own per-target attribution design (which lease crashed, threaded through the
   retry loop's own failure path), which is out of this item's scope.
 - **No sanitization is added for a target name used as a path segment.** A non-primary target's
-  folder name has been an unsanitized config key since BE-0428 shipped. This item extends the same,
+  folder name has been an unsanitized config key since [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) shipped. This item extends the same,
   already-accepted convention to the primary target and to per-step folders. It does not revisit
   whether a target name itself needs the kind of narrow sanitizer
   [BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming.md) added
@@ -214,7 +214,7 @@ and must change together with the writers above:
 |---|---|
 | Nest every target, including a scenario that declares only one | Rejected: a single declared target has nothing to disambiguate from, so the extra path segment would only lengthen every existing self-declaring scenario's evidence path for no reader benefit, and would change today's layout for scenarios this item's own motivation does not concern. |
 | Leave the primary flat and only fix the per-step folders to carry a target segment for the *non-primary* targets alone | Rejected: it would still leave two different conventions live in the same scenario's evidence tree — a primary at `<sid>/<stepId>/…` beside a non-primary at `<sid>/<target>/<stepId>/…` — the exact inconsistency this item exists to remove, rather than one convention applied uniformly. |
-| Keep the flat layout and rely solely on `manifest.json`'s already-recorded `StepOutcome.target` / `RunResult.target_devices` (BE-0428) for a reader to regroup evidence by target | Rejected: a reader (or a script) would still have to cross-reference the manifest against the run directory by hand for every step, which is exactly the friction this item's *Motivation* names; a folder a reader can simply open is cheaper than a lookup they have to perform themselves. |
+| Keep the flat layout and rely solely on `manifest.json`'s already-recorded `StepOutcome.target` / `RunResult.target_devices` ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)) for a reader to regroup evidence by target | Rejected: a reader (or a script) would still have to cross-reference the manifest against the run directory by hand for every step, which is exactly the friction this item's *Motivation* names; a folder a reader can simply open is cheaper than a lookup they have to perform themselves. |
 | Retrofit every already-completed run's directory on disk (a migration) to the new layout | Rejected: an already-finished run's `manifest.json` already names every artifact by its recorded path, so a stored run continues to render and link correctly under the layout it was written with; rewriting historical run directories on disk would risk corrupting a run an investigation still depends on, for a cosmetic-only gain. |
 
 ## Progress

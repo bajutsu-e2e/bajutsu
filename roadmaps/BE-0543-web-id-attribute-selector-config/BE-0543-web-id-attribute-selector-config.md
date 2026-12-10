@@ -100,7 +100,7 @@ A unit test covers each case and the default.
 The list reaches both the page query and the walk over each iframe.
 The query's parameter defaults to `['data-testid']`.
 Hence a caller that passes nothing behaves as it does today.
-The attribute variant of the query (BE-0466) derives from the same source and takes the list too.
+The attribute variant of the query ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)) derives from the same source and takes the list too.
 Its derivation is `ATTRIBUTE_QUERY_JS`.
 That derivation and its guarding assertion change with the new function head.
 
@@ -117,7 +117,7 @@ The selector is then ambiguous, and the step stops with an error.
 
 ### Hit test and cover naming
 
-The tappability check (BE-0349) finds the element under a point.
+The tappability check ([BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md)) finds the element under a point.
 It uses `closest('[data-testid="…"]')` to do so.
 The check also names a covering element by `data-testid`, or else by tag and `id`.
 Both read the configured list.

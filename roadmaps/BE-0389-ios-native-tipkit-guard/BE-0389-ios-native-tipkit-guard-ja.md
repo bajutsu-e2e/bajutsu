@@ -71,7 +71,7 @@ tip である場合、そのまま失敗させるのはランを無駄にしま�
 ではなく、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)/
 [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md)のものです。
 TipKit の tip は OS のフレームワークが所有しているため、採用するどのアプリでも構造は同じです。これは
-BE-0315 が、アプリごとの設定を求める代わりに、ケイパビリティトークンの背後に組み込みの決定論的な
+[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) が、アプリごとの設定を求める代わりに、ケイパビリティトークンの背後に組み込みの決定論的な
 ガードを XCUITest バックエンドへ持たせられた性質と同じです。
 
 Web 側にはすでに縮小版の同種のケースがありました。Playwright のネイティブ API である
@@ -82,7 +82,7 @@ Web 側にはすでに縮小版の同種のケースがありました。Playwri
 XCUITest ドライバの中に留め、orchestrator からはバックエンドに依存しない「ブロックしている tip を
 閉じたか」という呼び出しだけが見えるようにします。
 
-実機での検証(後述の作業単位 1)が変えるのは、そのドライバのメソッドに必要な仕掛けの量です。BE-0315
+実機での検証(後述の作業単位 1)が変えるのは、そのドライバのメソッドに必要な仕掛けの量です。[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)
 の SpringBoard アラートは、もう 1 つのプロセス外の `XCUIApplication` の中に存在します。そこへ到達する
 には、ケイパビリティトークンに加えて新しい Swift ランナーのルートが必要でした。TipKit の tip は
 プロセス外ではありません。アプリ自身のビュー階層の中に描画されており、待機のポーリングやタップの
@@ -139,7 +139,7 @@ TipKit の表示はモーダルと同様に、覆われたコンテンツをア�
 これが、この設計の残りの部分が前提とする簡略化の実証的な根拠、すなわち**Swift ランナーのルートが
 不要**であることの根拠です。`PopoverDismissRegion` は、待機のポーリングやタップの解決がすでに毎回
 取得しているツリーの中のごく普通のノードであり、ドライバが既存のタップでそのまま届くからです。
-この検証が省けるのは BE-0315 が必要としたランナー側の作業であって、ドライバ層そのものでは
+この検証が省けるのは [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) が必要としたランナー側の作業であって、ドライバ層そのものでは
 ありません。作業単位 2 はメソッドとケイパビリティトークンをどちらも残しています。識別子をそこに
 置く理由は、後述の検討した代替案で説明します。
 
@@ -190,16 +190,16 @@ orchestrator には決して置きません。TipKit はあるバックエンド
 アラートを取り残してはならないからです。それぞれが発火するのは、1 ステップにつき最大 1 回の
 ままです。
 
-**作業単位 4：BE-0314 がすでに設置しているポーリングのフックに乗る、待機中のゲート。** tip の後ろでブロック
+**作業単位 4：[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) がすでに設置しているポーリングのフックに乗る、待機中のゲート。** tip の後ろでブロック
 された待機が、作業単位 3 に救われるまでタイムアウトを使い切ってしまうのは避けたいので、待機の
 ポーリング中にも閉じる操作を走らせます。`_AlertGuardGate` の隣に 2 つ目のゲートオブジェクトを置く
-のではなく、BE-0314 の `interrupts` がすべての待機に通している `on_interrupt_poll` コールバックに
+のではなく、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) の `interrupts` がすべての待機に通している `on_interrupt_poll` コールバックに
 合成します。
 
 このフックはポーリングごとに取得済みのツリーを受け取り、それをドライバへ渡すため、ほぼ毎回の答えで
 ある「tip はない」の判定にクエリを払わず、ガードを有効にした待機も通常どおりの周期でポーリングし
 ます。実際に tip があるときだけ、閉じる操作が使うハンドルを得るために新しいスナップショットを取り
-ます。そのためこのゲートに独自の wall-clock 間隔は要りません。作業単位 1 で確認したとおり、BE-0315
+ます。そのためこのゲートに独自の wall-clock 間隔は要りません。作業単位 1 で確認したとおり、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)
 のプロセス外の SpringBoard クエリのように速度を抑える必要のある処理が、そもそも存在しないからです。
 
 このフックの契約から 1 つ注意点が生じます。閉じる操作が成功した場合は `False` を報告しなければ
@@ -245,7 +245,7 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
 
 ## 検討した代替案
 
-- **組み込みのガードではなく、BE-0314 の `interrupts` で表現する**：却下します。TipKit の閉じる
+- **組み込みのガードではなく、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) の `interrupts` で表現する**：却下します。TipKit の閉じる
   ボタンにはアプリの設定した識別子が付いていないため、著者が書く `condition` やセレクタではアプリに
   依存しない形で一致させられません。TipKit を採用するアプリはすべて、本提案がドライバ側で一度だけ解
   決する内部構造を、それぞれ自分で解析し直すことになります。
@@ -258,7 +258,7 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
   バに置いています(Playwright の `_on_dialog` は `bajutsu/drivers/playwright.py` にあり、orchestrator
   にはありません)。真偽値を返すメソッド 1 つは、iOS 専用の識別子を全バックエンド共通のファイルから遠
   ざけるための、安い代償です。この検証の本当の成果はもっと限定的で、それはきちんと得られています。
-  BE-0315 とは違い、*Swift ランナー*のルートは不要だという点です。
+  [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) とは違い、*Swift ランナー*のルートは不要だという点です。
 - **`PopoverDismissRegion` ではなく、閉じるボタンの識別子(`xmark.circle.fill`)で閉じる**：却下
   します。実機で確認したところ両方とも閉じる対象として同様に機能しましたが、SF Symbol の名前は同じ
   アプリ内の無関係なアプリ側ボタンが偶然使ってしまう可能性のある識別子であり、`AmbiguousSelector` を
@@ -268,7 +268,7 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
   アサーションの対象そのものになることはありませんが、TipKit の tip はオンボーディングのシナリオで
   アサーションの対象そのものになる場合があります。既定でオフにすることで、ガードを求めていないすべて
   のシナリオの挙動を今日のまま保てます。
-- **アンカー要素からの固定オフセットで閉じる**：却下します。理由は BE-0315 が SpringBoard のボタン
+- **アンカー要素からの固定オフセットで閉じる**：却下します。理由は [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) が SpringBoard のボタン
   について同じ選択肢を却下したのと同じで、固定オフセットはデバイスサイズや Dynamic Type が変わると
   崩れます。安定したプリミティブは名前で解決した要素であり、作業単位 1 でそれが実在することを確認
   しています。
@@ -277,7 +277,7 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
   貫したアクセシビリティツリーの形になるという性質と同等のものは、OS レベルでも Jetpack の標準とし
   ても Android 側には存在しません。`TooltipCompat` や Compose Material3 の `PlainTooltip`/`RichTooltip`
   はアプリごとにインスタンス化するウィジェットであり、他の独自実装のオンボーディング画面と同様、
-  すでに BE-0314 の `interrupts` で届く範囲にあります。`HANDLE_SYSTEM_ALERT` の前例からも、ケイパビリ
+  すでに [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) の `interrupts` で届く範囲にあります。`HANDLE_SYSTEM_ALERT` の前例からも、ケイパビリ
   ティトークンのモデル自体は再設計なしにすでに一般化できていることがわかるため、プラットフォームが
   所有する別のオーバーレイが実際に必要になれば、そのための新しいトークンを追加すれば足ります。
 
@@ -293,9 +293,9 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
 - [x] 作業単位 2 — `Capability.HANDLE_TIPKIT_TIP` の背後に置く `Driver.dismiss_blocking_tip()`。
       TipKit の識別子は `bajutsu/drivers/xcuitest.py` の中だけに限定。
 - [x] 作業単位 3 — ステップループに置く、失敗後の閉じる操作と再試行。アラートガードの分岐の隣に配置。
-- [x] 作業単位 4 — BE-0314 の `on_interrupt_poll` フックに合成した、待機中の閉じる操作。
+- [x] 作業単位 4 — [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) の `on_interrupt_poll` フックに合成した、待機中の閉じる操作。
 - [x] 作業単位 5 — 既定でオフの `iosTipKitHandling` 設定(`--ios-tipkit-handling`/`--no-ios-tipkit-handling`、
-      BE-0177 の優先順位に従う)。
+      [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md) の優先順位に従う)。
 - [x] 作業単位 6 — 実機での検証と、両方の回復パスに対する showcase の fixture・シナリオ。
 
 `demos/showcase/scenarios/tipkit.yaml` を起動済みの Simulator で検証しました。ガードを有効にすると
@@ -315,7 +315,7 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
   `on_interrupt_poll` の契約。
 - [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)：両方のガード(作業単位 3・4)
   が入るステップループ。アラートガードが持つ既存のステップ末尾の閉じる操作と再試行の隣。
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)：`_tap_with_recovery`。BE-0349 の tap 時点の回復であり、作業単位 3 がフックの置き場所として外れる
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)：`_tap_with_recovery`。[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) の tap 時点の回復であり、作業単位 3 がフックの置き場所として外れる
   と説明している対象。捕捉するのは `ElementNotTappable` だけで、tip に覆われた対象はツリーから消える。
 - [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright)：`_on_dialog`。フレームワーク
   が所有するオーバーレイを、シナリオの設定や orchestrator ではなくドライバで処理する web バックエンド

@@ -53,8 +53,8 @@
 - 同じキーと同じ要求ダイジェストを持つ要求を繰り返すと、既存のグループを status 200 で返し、job は登録しません。同じキーで異なるダイジェストの要求は、status 409 で拒否します。ダイジェストは、target、解決したシナリオ名、config のダイジェスト、アプリのダイジェスト、run のラベルを含みます。
 - GitHub Actions の呼び出し元は、`GITHUB_RUN_ID`、`GITHUB_RUN_ATTEMPT`、`GITHUB_JOB`、`strategy.job-index`（matrix の leg の0から始まる番号）からキーを組み立てます。matrix の値そのものは、空白やオブジェクトを含むことがあり、キーの文字種が受け付けません。`GITHUB_RUN_ID` だけでは足りません。workflow を re-run しても run id は変わらず、attempt だけが変わるためです。`GITHUB_JOB` だけでも足りません。`strategy.matrix` のどの leg も同じ値を持つからです。matrix でファンアウトすると、leg ごとにダイジェストの違う同じキーを送ることになり、最初の leg 以外はすべて 409 になります。このキーが冪等にするのは、1回の attempt の中で再試行された要求です。意図して re-run した場合は、新しいグループを求めたものとして、新しいグループが作られます。
 - 新しいテーブル `job_groups` に、org、キー、要求ダイジェスト、作成時刻を持たせ、org とキーに一意インデックスを張ります。単位 1 が org、キー、作成時刻の列を作り、単位 3 がダイジェストの列と一意インデックスを加えます。job レコードには `group_id`、`compat_key`、`route_key`、`base_key` の列を足します。他の経路で登録した job は、4つとも `NULL` にします。後述の window 関数は `group_id` を持つ行にだけ適用するので、通常の job が1つの組にまとめられることはありません。lease のレスポンスは `compat_key` を返し、worker はそれを upload のキャッシュのキーに使います（単位 4）。
-- GitHub Actions の呼び出し元は machine のプリンシパルです（BE-0414）。`forbidden_for_machine` は、名前を挙げていないルートをすべて拒否します。単位 1 で、`POST /api/run-set` を `_MACHINE_PATHS` に加えます。`GET /api/run-set/<groupId>` は、`_is_machine_job_route` が `/api/jobs/<id>` を通すのと同じ形の照合で加えます。グループのキャンセルは、job のキャンセルと同じく machine には閉じたままにします。今は machine が job をキャンセルできないからです。開く2つのルートは、`POST /api/run` と同じく、リクエストの文脈から `machine_org` を受け取ります。登録のルートは provenance のために `ci_job` も受け取ります。グループの org と、参照での org の照合は、`state.org_for` で決めます。`machine_org` がないと、machine の呼び出しはすべて `default` の org に解決され、別のテナントのグループに届いてしまいます。
-- `GET /api/run-set/<groupId>` は、呼び出し元自身の org のグループについてだけ、グループの job とその状態を返します。別の org のグループには、403 ではなく 404 を返します。BE-0015 に従い、他の org 単位の読み取りと同様、存在を漏らさないためです。報告側が poll する読み取り経路です。結果を GitHub の check として公開する処理は別の関心事であり、範囲外とします。
+- GitHub Actions の呼び出し元は machine のプリンシパルです（[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)）。`forbidden_for_machine` は、名前を挙げていないルートをすべて拒否します。単位 1 で、`POST /api/run-set` を `_MACHINE_PATHS` に加えます。`GET /api/run-set/<groupId>` は、`_is_machine_job_route` が `/api/jobs/<id>` を通すのと同じ形の照合で加えます。グループのキャンセルは、job のキャンセルと同じく machine には閉じたままにします。今は machine が job をキャンセルできないからです。開く2つのルートは、`POST /api/run` と同じく、リクエストの文脈から `machine_org` を受け取ります。登録のルートは provenance のために `ci_job` も受け取ります。グループの org と、参照での org の照合は、`state.org_for` で決めます。`machine_org` がないと、machine の呼び出しはすべて `default` の org に解決され、別のテナントのグループに届いてしまいます。
+- `GET /api/run-set/<groupId>` は、呼び出し元自身の org のグループについてだけ、グループの job とその状態を返します。別の org のグループには、403 ではなく 404 を返します。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) に従い、他の org 単位の読み取りと同様、存在を漏らさないためです。報告側が poll する読み取り経路です。結果を GitHub の check として公開する処理は別の関心事であり、範囲外とします。
 - `POST /api/run-set/<groupId>/cancel` は、現在の job 単位のキャンセルを、グループの未完了の job すべてに適用します。待機中の job はその場で `cancelled` になり、どの worker も lease しません。lease 済みの job にはキャンセルの印が付き、worker が次の heartbeat でそれを受け取って止めます。現在の job のキャンセルと同じ動きです。このルートは `POST /api/jobs/<id>/cancel` と同じ権限を求めます。`required_role` は `/api/jobs/` の接頭辞と `/cancel` の接尾辞でそのルートを判定するので、グループのキャンセルにも同じ形の規則が要ります。規則は `path.startswith("/api/run-set/") and path.endswith("/cancel")` です。完全一致で照合する `_EDITOR_PATHS` の集合に項目を足しても、具体的なグループ id には一致しません。規則がないと、viewer でもグループをキャンセルできてしまいます。呼び出し元自身の org のグループだけを扱い、別の org のグループには 404 を返します。未完了の job を持たないグループへのキャンセルは 200 を返し、何も変えません。
 
 ### どの環境でも実行できる job
@@ -62,8 +62,8 @@
 現在の `run-set` の job は `BatchRequest` を持ち、登録の時点で provider を固定します。ローカルの `bajutsu run` の job は、代わりにコマンドラインとデバイスの引数を持ちます。どちらの形も、もう一方の種類の worker では実行できません。そこでグループの job は実行意図だけを持ち、job を lease した worker が実行意図を自分の形に変換します。
 
 - ローカルの worker は、自分のデバイスでそのシナリオを走らせる `bajutsu run` の呼び出しを組み立てます。サーバが通常の run の job に使う組み立て関数（`run_command`）を呼びます。実行意図は、サーバだけが決められる値を運びます。値は次の4つです。
-  - アップロードされた bundle の `launchServer` コマンドを制御する upload の実行ポリシー（BE-0090）
-  - org に保存された baseline をワークスペースに展開するかどうか（BE-0073。upload された bundle では展開せず、`--baselines` も渡しません）
+  - アップロードされた bundle の `launchServer` コマンドを制御する upload の実行ポリシー（[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md)）
+  - org に保存された baseline をワークスペースに展開するかどうか（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)。upload された bundle では展開せず、`--baselines` も渡しません）
   - ラベル
   - provenance
 - デバイスクラウドの worker は、自分の provider の種別で `BatchRequest` を組み立てて submit します。
@@ -77,22 +77,22 @@
 グループの job は、次のトークンを要求します。
 
 - プラットフォームのトークンです。`platform:ios`、`platform:android`、`platform:web` のいずれかです。
-- iOS の target では、BE-0468 のデバイスファミリーのトークンです。
+- iOS の target では、[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md) のデバイスファミリーのトークンです。
 - iOS の target では、run が取る kind ごとの `kind:simulator` または `kind:device` のトークンです。ファミリーを指定しているかどうかは問いません。
-- シナリオ自身の `cap:` と `setting:` のトークンです。シナリオの本文から読みます（BE-0467）。
+- シナリオ自身の `cap:` と `setting:` のトークンです。シナリオの本文から読みます（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。
 - 実行意図のトークンです。本項目の worker だけが広告します。
 
-グループの job は `machine:<id>` のトークンを持ちません。すべてのグループの job は、config のディレクトリの bundle か materials として、自分のファイルを運ぶので（BE-0465）、サーバ上のパスを指す job はありません。登録は、最初のシナリオだけでなく、job ごとにこれを確かめます。
+グループの job は `machine:<id>` のトークンを持ちません。すべてのグループの job は、config のディレクトリの bundle か materials として、自分のファイルを運ぶので（[BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out-ja.md)）、サーバ上のパスを指す job はありません。登録は、最初のシナリオだけでなく、job ごとにこれを確かめます。
 
-`host:` のトークンは要求しません。driver が必要とするホストは、ローカルの worker の性質だからです。BE-0450 以降、ローカルの worker は自分のホストで動かせるプラットフォームだけを広告するので、プラットフォームのトークンがホストの条件も兼ねます。これは、1つのプラットフォームの actuator がすべて同じホストに結び付いていることを前提にしています。この前提を崩す actuator を足すときは、`host:` のトークンを戻す必要があります。非推奨の `--capabilities` の上書きにはまだ `platform:ios` を入れられるので、単位 5 でこの上書きに `platform:` と `kind:` を予約します。
+`host:` のトークンは要求しません。driver が必要とするホストは、ローカルの worker の性質だからです。[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) 以降、ローカルの worker は自分のホストで動かせるプラットフォームだけを広告するので、プラットフォームのトークンがホストの条件も兼ねます。これは、1つのプラットフォームの actuator がすべて同じホストに結び付いていることを前提にしています。この前提を崩す actuator を足すときは、`host:` のトークンを戻す必要があります。非推奨の `--capabilities` の上書きにはまだ `platform:ios` を入れられるので、単位 5 でこの上書きに `platform:` と `kind:` を予約します。
 
 kind のトークンは、target が宣言した kind 以外で target が走らないようにします。これがないと、ファミリーを指定しない iOS の target は kind について何も要求しません。その場合、Simulator 向けの target を、デバイスクラウドの worker が実機で走らせてしまいます。kind は、`_family_requirements` がすでに求めているものを使います。target が挙げる `kind` か、挙げない場合は target の driver から決まる kind（`driven_kind`）です。そのため、デバイスクラウド向けの iOS の target は、スカラー値の `kind: device` を宣言します。`driven_kind` が driver を通して読むのは、この kind です。スカラー値の kind は target の駆動の仕方を表すので、`unpack_conditions` は条件に数えません。リストで挙げた `ios.kind` は条件であり、デバイスクラウドは submit の時点で拒否します。そうした target のビルドは、もともと実機にインストールできなければならず、Simulator 向けのビルドではインストールできません。両方の kind を挙げる target は、両方を持つローカルの worker にだけ回ります。通常の job は kind のトークンを要求しません。デバイスクラウドは、ほかの `runsOn` の条件も submit の時点で拒否します（`_check_no_conditions`）。対象は `ios.model`、`ios.os`、`android.avd`、`android.apiLevel` です。スキーマは、実機の kind に対する `ios.model` と `ios.os` をすでに拒否しているので、iOS のデバイスクラウド向け target が宣言できる条件として残るのは、リストで挙げた `ios.kind` です。本項目は、これらの条件にトークンを足しません。そうした条件を宣言する target のグループの job は、デバイスクラウドの worker に回り、submit で失敗して試行を1回消費することがあります。現在も、そうした target の `run-set` は、要求が batch provider を指定する必要があるので、毎回この形で失敗します。本項目はこのケースを悪化させず、そうした要求の一部はローカルの worker で成功するようになります。
 
 ローカルの worker は、インストール済みの Simulator の端末があれば `kind:simulator` を広告します。iPhone か iPad がつながっていて、`worker.yaml` が `realDevices: false` でないあいだは、`kind:device` を広告します。`kind:simulator` は、`iosNN` や `iphone` / `ipad` のトークンを得る起動時の読み取りと同じ読み取りで決めます。`kind:device` は、実機のトークンと同じく、lease のたびに読み直します。
 
-デバイスクラウドの worker は、広告するものを変えます。現在は `platform:*` のトークンの代わりに `environment:<provider>` を広告しています（BE-0448）。本項目では、provider が担当するプラットフォームも広告します。デバイスファミリーのトークンは広告しません。provider のデバイスの選択は、プラットフォームだけで端末を絞り込むからです。そのため、ファミリーを指定する target（`runsOn.ios.family`）は、それを守れる worker にだけ回ります。現在は `environment: devicefarm` でそうした target も Device Farm の worker に渡り、worker は submit の時点で拒否します。どの pool も `runsOn` の条件に一致しないからです（`_check_no_conditions`）。ファミリーのトークンは、この失敗を routing に移すので、job は試行を消費せず、守れる worker を待ちます。デバイスクラウドの worker は、予約する端末がすべて実機なので、`kind:device` を広告します。
+デバイスクラウドの worker は、広告するものを変えます。現在は `platform:*` のトークンの代わりに `environment:<provider>` を広告しています（[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)）。本項目では、provider が担当するプラットフォームも広告します。デバイスファミリーのトークンは広告しません。provider のデバイスの選択は、プラットフォームだけで端末を絞り込むからです。そのため、ファミリーを指定する target（`runsOn.ios.family`）は、それを守れる worker にだけ回ります。現在は `environment: devicefarm` でそうした target も Device Farm の worker に渡り、worker は submit の時点で拒否します。どの pool も `runsOn` の条件に一致しないからです（`_check_no_conditions`）。ファミリーのトークンは、この失敗を routing に移すので、job は試行を消費せず、守れる worker を待ちます。デバイスクラウドの worker は、予約する端末がすべて実機なので、`kind:device` を広告します。
 
-BE-0448 の環境の規則は、`environment:*` を広告する worker を、そのトークンを要求しないすべての job から遠ざけます。この規則は、実行意図のトークンを要求する job には適用しません。それ以外の job には引き続き適用するので、デバイスクラウドの worker が、ローカルのデバイスを起動する通常の run を lease することはありません。`appium` のグリッドの worker（BE-0452）は `platform:*` のトークンを広告しないので、グループの job を取りません。グリッドだけのデプロイは、通常の run の要求でシナリオを実行し続けます。
+[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) の環境の規則は、`environment:*` を広告する worker を、そのトークンを要求しないすべての job から遠ざけます。この規則は、実行意図のトークンを要求する job には適用しません。それ以外の job には引き続き適用するので、デバイスクラウドの worker が、ローカルのデバイスを起動する通常の run を lease することはありません。`appium` のグリッドの worker（[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）は `platform:*` のトークンを広告しないので、グループの job を取りません。グリッドだけのデプロイは、通常の run の要求でシナリオを実行し続けます。
 
 サーバは、通常の run と同じく、job ごとのリストに `route_refusal` を行います。稼働中の worker の capabilities は要求ごとに1回だけ読み、ルートの要求はシナリオの文面ごとに1回だけ計算します。それでも、異なるシナリオを1件ずつ解析するので、登録のコストはシナリオの数に比例します。このコストは受け入れます。コストがかかるのは1つの要求であり、行を待機に入れる前だからです。1件の job について次の3つがすべて成り立つと、要求全体を status 400 で拒否します。
 
@@ -110,13 +110,13 @@ worker が job を担当できるかを判断する箇所は、次の5つです�
 - worker 不在の通知（`lacks_live_worker`）
 - `route_refusal`
 
-5つとも `can_serve` を通り、`can_serve` の変更は上の例外だけです。そのため5つの判断は、BE-0468 が自身のトークンに求めるとおり一致し続けます。worker の claim 時の再確認（`claim_refusal`、BE-0467）は、同じリストを読むので、変更は要りません。ただし、バンドルの job ごとに1回ずつ実行します。route のトークンが、worker の広告から claim までの間に消えると、バンドルのすべての job が失敗します。後述の secret store の読み取りと同じです。この拒否が判定するのは job ではなく worker なので、どのスロットも同じ結果になり、失敗のたびにその job の試行が消費されます。
+5つとも `can_serve` を通り、`can_serve` の変更は上の例外だけです。そのため5つの判断は、[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md) が自身のトークンに求めるとおり一致し続けます。worker の claim 時の再確認（`claim_refusal`、[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）は、同じリストを読むので、変更は要りません。ただし、バンドルの job ごとに1回ずつ実行します。route のトークンが、worker の広告から claim までの間に消えると、バンドルのすべての job が失敗します。後述の secret store の読み取りと同じです。この拒否が判定するのは job ではなく worker なので、どのスロットも同じ結果になり、失敗のたびにその job の試行が消費されます。
 
 job を lease した worker が実行場所を決め、最初に lease した worker が勝ちます。このため、シナリオが走る場所は固定されず、同じシナリオがシミュレータでは通り、クラウドのデバイスでは落ちることがあります。原則2が扱うのは待機とセレクタであり、判定は引き続きアサーションだけで決まります。それでも残るのは再現性のコストです。そのため run は、実行した worker の環境を provenance に記録し、レポートがそれを表示します。呼び出し元は配置を固定できません。配置を固定したい運用者は、デプロイで動かす worker の構成で制御します。
 
 ### バンドルの lease
 
-lease 要求に `maxJobs` を足します。worker の空きスロット数、つまり `maxJobConcurrency` から実行中の job 数を引いた値です。要求が `maxJobs` を持つ場合、レスポンスは lease した job のリストで、各要素は現在の job 1件分の形です。持たない場合、レスポンスは現在の単一のオブジェクトのままなので、本項目より前の worker も通常の job は lease できます。実行意図を持つ job は、本項目の worker だけが広告するトークンを追加で要求するので、古い worker は lease しません。古い worker が lease すると、job を待機に残さず失敗させてしまいます。デバイスクラウドの worker の `environment_refusal` は `batch` を持たない spec を拒否し（BE-0448）、ローカルの worker は実行する `cmd` を見つけられないからです。
+lease 要求に `maxJobs` を足します。worker の空きスロット数、つまり `maxJobConcurrency` から実行中の job 数を引いた値です。要求が `maxJobs` を持つ場合、レスポンスは lease した job のリストで、各要素は現在の job 1件分の形です。持たない場合、レスポンスは現在の単一のオブジェクトのままなので、本項目より前の worker も通常の job は lease できます。実行意図を持つ job は、本項目の worker だけが広告するトークンを追加で要求するので、古い worker は lease しません。古い worker が lease すると、job を待機に残さず失敗させてしまいます。デバイスクラウドの worker の `environment_refusal` は `batch` を持たない spec を拒否し（[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)）、ローカルの worker は実行する `cmd` を見つけられないからです。
 
 `lease_job` は、まず現在と同じ方法でアンカーを選びます。worker が担当できる最も古い待機中の job です。アンカーがグループを持つ場合は、アンカーと続く待機中の job をまとめて、合わせて最大 `maxJobs` 件かつ上限が残す余裕の範囲で claim します。アンカーに続く各 job は、アンカーと同じ `group_id` とルートキーを持つものに限ります。route を確かめない worker では、ルートキーの代わりに基底キーで照合します。アンカーと判定結果が同じなので、worker はどれも担当できます。各 claim は条件付きの `UPDATE ... WHERE status = 'queued'` です。競合に負けても、その1件を飛ばすだけで lease は失敗しません。
 
@@ -132,7 +132,7 @@ window 関数は SQLite と PostgreSQL の両方が対応しているので、SQ
 
 1件の候補が組全体を代表できるのは、同じ組の job がすべて同じ判定結果になるからです。`can_serve` の判定が読むのは job の `capabilities` のリストで、ルートキーはそのダイジェストです。上限は org と actor に対して数えますが、この2つは1回の要求で決まります。
 
-ルートキーが要るのは、グループの job がすべて同じ要求トークンを持つわけではないからです。シナリオ自身の `cap:` と `setting:` のトークンは、シナリオの本文から決まります（BE-0467）。同じグループの2つのシナリオが、異なるトークンを要求することがあります。そうしたグループは複数の組に分かれ、組ごとに `can_serve` を1回呼びます。すべてのシナリオが固有の要求を持つ場合、走査のコストは現在の走査と同じです。組の判定結果は1つなので、組のいちばん古い job が、worker の担当できる新しい job を隠すことはありません。
+ルートキーが要るのは、グループの job がすべて同じ要求トークンを持つわけではないからです。シナリオ自身の `cap:` と `setting:` のトークンは、シナリオの本文から決まります（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。同じグループの2つのシナリオが、異なるトークンを要求することがあります。そうしたグループは複数の組に分かれ、組ごとに `can_serve` を1回呼びます。すべてのシナリオが固有の要求を持つ場合、走査のコストは現在の走査と同じです。組の判定結果は1つなので、組のいちばん古い job が、worker の担当できる新しい job を隠すことはありません。
 
 route を確かめない worker は、ルートキーの代わりに基底キーで組を作ります。worker が route トークンを1つも広告しないとき、`can_serve` は要求集合から route トークンをすべて除きます（`checks_routes`）。デバイスクラウドの worker は route トークンを広告しません。そのため、こうした worker にとっては、基底キーが同じグループの job は、`cap:` と `setting:` のトークンが違っても判定結果が1つです。こうした worker の走査は `group_id` と基底キーで分割し、アンカーに続く job も基底キーで照合します。この走査には、`(status, group_id, base_key, created_at)` の2つ目の index を使います。シナリオごとに異なる `cap:` のトークンを要求するスイートでも、Device Farm の worker では1つのバンドルにまとまります。lease は、claim した各 job を、アンカーではなくその job 自身の capabilities のリストで `unchecked_lease` と判定します。
 
@@ -195,11 +195,11 @@ worker は、その互換キーを持つ job が1件でも実行中のあいだ�
 5. **プラットフォームによるルーティング。** `host:` を含まないグループの job の要求トークン、iOS のグループの job の `kind:` のトークンとそれを広告する worker、プラットフォームを広告するデバイスクラウドの worker、`--capabilities` の上書きでの `platform:` と `kind:` の予約、登録時の job ごとの `scenario_route_needs` と `route_refusal`（worker の読み取りは要求ごとに1回、ルートの要求はシナリオの文面ごとに1回）、実行意図の job に対する環境の規則の例外、`environment` を送った要求への 400、Replay タブが `environment` を送らなくなる変更と、環境のセレクタに代わるファンアウトの操作、provenance の記録。web の経路もここで入ります。web の target は `subject.path` を要さず、どのデバイスクラウドの worker も担当しません。この単位が入るまで、`run-set` は、現在どおり web の target を拒否し、`environment` を必須とします。そのあいだ、グループの job は `environment:<provider>` と実行意図のトークンを要求し、現在どおりその環境に回ります。
 6. **ドキュメント。** serve API、worker、ルーティングについての `docs/` と `docs/ja/` の各ページ、および `DESIGN.md` と `docs/architecture.md` の該当箇所。
 
-範囲外とするのは、グループの結果を GitHub の check として公開すること、worker 間で upload を共有すること、ローカルのデバイスで job を並行実行すること、グループ外の job に lease 時の上限を適用すること、デバイスクラウドの worker での `cap:` と `setting:` の確認です。デバイスクラウドの worker は、現在 route トークンを計算しません（BE-0467）。lease はそうした job を未確認として記録し（`unchecked_lease`）、レポートにもそう表示します。グループの job を `appium` のグリッドに回すことと、デバイスクラウドでファミリーによって端末を選ぶことも範囲外です。デバイスクラウドが満たせない `runsOn` の条件（リストで挙げた `ios.kind`、`ios.model`、`ios.os`、`android.avd`、`android.apiLevel`）の routing も範囲外とします。
+範囲外とするのは、グループの結果を GitHub の check として公開すること、worker 間で upload を共有すること、ローカルのデバイスで job を並行実行すること、グループ外の job に lease 時の上限を適用すること、デバイスクラウドの worker での `cap:` と `setting:` の確認です。デバイスクラウドの worker は、現在 route トークンを計算しません（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。lease はそうした job を未確認として記録し（`unchecked_lease`）、レポートにもそう表示します。グループの job を `appium` のグリッドに回すことと、デバイスクラウドでファミリーによって端末を選ぶことも範囲外です。デバイスクラウドが満たせない `runsOn` の条件（リストで挙げた `ios.kind`、`ios.model`、`ios.os`、`android.avd`、`android.apiLevel`）の routing も範囲外とします。
 
 ## 検討した代替案
 
-- **グループごとに1つの Device Farm run を作り、シナリオを直列に実行する。** [BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter-ja.md) の形です。予約するデバイス数は最も少なくなりますが、壁時計時間はシナリオ数に比例して伸びます。BE-0336 はこの理由でこの形を離れたので、本項目は job ごとに1つの run を保ちます。
+- **グループごとに1つの Device Farm run を作り、シナリオを直列に実行する。** [BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter-ja.md) の形です。予約するデバイス数は最も少なくなりますが、壁時計時間はシナリオ数に比例して伸びます。[BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md) はこの理由でこの形を離れたので、本項目は job ごとに1つの run を保ちます。
 - **グループキーを持たず、互換キーだけでバンドルする。** config と binary が同じ job なら、どの経路で登録されたものでもバンドルされます。ただし、どの job が1つの集まりなのかを呼び出し元に伝える手段がなく、再試行された要求を重複として検出することもできません。グループキーがその両方を与えます。
 - **登録時の上限を保ち、再試行で残りを登録する。** 同じキーでの再試行が、上限で漏れたシナリオを足します。グループに「未完了」という状態が増え、呼び出し元はグループが埋まるまで再試行を続けなければなりません。lease 時の上限なら、同じグループが再試行なしで最後まで走ります。
 - **グループの package と upload をサーバに作らせる。** サーバがクラウドの認証情報を再び持つことになります。[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) が意図して取り除いたものです。worker がどちらも持ち続けます。
@@ -322,7 +322,7 @@ worker は、その互換キーを持つ job が1件でも実行中のあいだ�
   予約しました。Replay タブは環境を送らず、環境の選択欄の代わりに fan-out のチェックボックスを置きました。
   設計とは次の3点で異なります。
   - ワーカーは、ジョブを実行した場所を `workerEnvironment` として実行の来歴に書き込みます。レポートは、
-    この項目を注記として表示します。BE-0467 の、ルートを確かめなかったことの注記と並べて示します。
+    この項目を注記として表示します。[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md) の、ルートを確かめなかったことの注記と並べて示します。
   - Replay タブは `GET /api/environments` を読まなくなりました。API を消すかどうかは別の判断なので、
     ルート自体は残しています。
   - リクエストのダイジェストは、環境を含まなくなりました。この単位より前に登録したグループキーを、

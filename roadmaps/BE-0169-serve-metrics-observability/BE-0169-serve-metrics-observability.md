@@ -25,7 +25,7 @@ log stack is the deployment's job.
 
 What is missing is **metrics**. An operator has no way to see queue depth, in-flight jobs per org,
 run durations, or worker liveness at a glance. This proposal adds a `/metrics` endpoint, plus
-optional Prometheus and Grafana containers in the compose stack. The work is carved out of BE-0016's
+optional Prometheus and Grafana containers in the compose stack. The work is carved out of [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s
 "growing one node into a pool" effort.
 
 ## Motivation
@@ -34,10 +34,10 @@ Operating a Mac pool means answering questions that the logs alone do not surfac
 examples: whether the queue is backing up, which org is consuming the pool right now, whether runs
 are slower than usual, and whether a worker is dead.
 
-Structured logs (BE-0055) capture events. An operator watching a growing pool also needs
+Structured logs ([BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md)) capture events. An operator watching a growing pool also needs
 **time-series signals**, to spot saturation and liveness problems before they become outages and to
 size the pool. A scrapeable metrics endpoint plus a chart stack is the standard way to get those
-signals. It is also the last unshipped piece of BE-0016's observability story.
+signals. It is also the last unshipped piece of [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)'s observability story.
 
 ## Detailed design
 
@@ -54,8 +54,8 @@ containers are a deployment concern, verified by hand. The work breakdown:
    (charting the metrics) to `deploy/self-host/`, plus a starter dashboard. These containers are
    optional, like the existing `caddy` profile, so a minimal deploy is unchanged.
 3. **Auth on the endpoint.** `/metrics` must follow the same exposure rules as the rest of serve
-   (BE-0051), because it is not an unauthenticated public surface. It must also never leak secrets,
-   consistent with BE-0055's redaction.
+   ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)), because it is not an unauthenticated public surface. It must also never leak secrets,
+   consistent with [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md)'s redaction.
 
 **Verification.** The `/metrics` endpoint has a Python surface, and a unit test covers it without a
 Simulator. Given a `ServeState` with known queued and in-flight jobs, the rendered metrics report
@@ -95,7 +95,7 @@ surface merges, or coordinate to avoid a conflict.
   FastAPI control plane), rendering Prometheus-format metrics from state the control plane already
   tracks: in-flight jobs per org (`state.jobs`), and — with a database wired — queue depth, leased
   jobs, worker heartbeat freshness, and the oldest in-flight run (a new one-pass
-  `Repository.metrics_snapshot`). The endpoint sits behind serve's auth gate (BE-0051) and emits
+  `Repository.metrics_snapshot`). The endpoint sits behind serve's auth gate ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)) and emits
   only counts, ages, and org / worker ids — never a job spec or the token — so a scrape cannot leak
   a secret. Added the optional `metrics` compose profile (`prometheus` + `grafana`, a provisioned
   datasource, and a starter dashboard) to `deploy/self-host/`, and documented it in the self-host

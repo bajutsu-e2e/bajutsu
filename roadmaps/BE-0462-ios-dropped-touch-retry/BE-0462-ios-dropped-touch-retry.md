@@ -220,7 +220,7 @@ therefore never claims an answer the app did not receive.
 `XcuitestDriver` (`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`) re-issues a `dropped`
 discrete request (`/tap` with one tap or a long press, and `/systemAlert/tap`) at most twice. Each re-issue goes through the same
 path as the original. That path includes the handle re-resolution that a `stale` reply already
-triggers (BE-0289).
+triggers ([BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)).
 
 A third `dropped` verdict raises a new `TouchNotDelivered` error. Its reason names the Simulator
 race, not the selector, so the failure is not mistaken for a missing element. A continuous gesture
@@ -235,7 +235,7 @@ shows up in the report with its drop, not as an ordinary tap.
 - **AI never judges.** The verdict comes from fixed log messages and timestamps, with no large
   language model (LLM) anywhere on the path.
 - **Determinism first.** The monitor waits on a condition, the end marker, with a bound. The bounded
-  re-issue mirrors BE-0289's bounded stale-handle retry.
+  re-issue mirrors [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md)'s bounded stale-handle retry.
 - **App-agnostic.** The signal comes from `backboardd` and the runner, never from the app under test.
 
 ### Work breakdown

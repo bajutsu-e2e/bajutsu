@@ -17,7 +17,7 @@
 
 [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) lets a
 browser user upload a `.zip` bundle that `serve` extracts and binds as the **active config** the
-Replay / Record / Crawl tabs run from. An uploaded config is untrusted input, and BE-0073 already
+Replay / Record / Crawl tabs run from. An uploaded config is untrusted input, and [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) already
 refuses one part of it: a target's `build` command is **never** executed on the host, because the
 bundle ships a prebuilt binary ([DESIGN §1](../../docs/concepts.md)). A config carries other fields that run
 a shell command on the `serve` host, chiefly `launchServer.cmd`, and nothing governs that command.
@@ -32,7 +32,7 @@ server to run, because the server runs contained.
 
 ## Motivation
 
-BE-0073 binds an uploaded bundle as the active config and runs the deterministic `run` against it.
+[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) binds an uploaded bundle as the active config and runs the deterministic `run` against it.
 Three config fields name a shell command, but they are not all live today:
 
 - `build` — the on-demand build of `appPath` (`bajutsu/serve/jobs.py` `_build_app`). Executed for a
@@ -47,7 +47,7 @@ Three config fields name a shell command, but they are not all live today:
   way as `launchServer` once a launcher exists.
 
 So the live exposure today is `launchServer.cmd`, and `mockServer.cmd` is a latent exposure that the
-same policy must cover before the field is wired. BE-0073 closes the `build` door for uploads
+same policy must cover before the field is wired. [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) closes the `build` door for uploads
 (`start_run` forces `build=None` when the active config is an uploaded bundle) but leaves
 `launchServer` **open**. It had to: a web bundle has **no** `appPath` binary, so `launchServer` is
 the only way the bundle can be self-contained (it serves the bundled static app at run time). That
@@ -64,8 +64,8 @@ The gap matters at the deployment boundary, not on a laptop:
   [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)). An
   authenticated-but-untrusted tenant uploading a bundle whose config sets `launchServer.cmd: rm -rf …`
   (or anything else) is **arbitrary command execution on the host**, a remote-code-execution vector.
-  BE-0073 is explicitly scoped to single-Mac Tier-A and defers multi-tenant isolation to BE-0015 /
-  BE-0016, so the gap is not a BE-0073 bug. Those items must close this seam before hosting is
+  [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) is explicitly scoped to single-Mac Tier-A and defers multi-tenant isolation to [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) /
+  [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), so the gap is not a [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) bug. Those items must close this seam before hosting is
   safe.
 
 A policy that can only say *deny* or *allow* leaves the host case stuck: `deny` breaks the legitimate
@@ -74,7 +74,7 @@ option is a **safe yes**: run the uploaded command, but confine it so a hostile 
 but a disposable container. Virtualizing the server command with Docker provides that option, and it
 already fits the project: Tier-B self-hosting ships a `docker compose` control plane
 ([`deploy/self-host/`](../../deploy/self-host/), [docs/self-hosting.md](../../docs/guides/self-hosting/server.md)),
-and BE-0015 / BE-0016 already name per-job container isolation as their domain. This item pulls that
+and [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) already name per-job container isolation as their domain. This item pulls that
 isolation forward as a concrete execution mode and puts the mode behind a deterministic policy gate.
 
 ## Detailed design
@@ -121,7 +121,7 @@ prime directives.
     `dockerImage` nor `dockerfile`, `sandbox` fails loud (the bundle must declare what it runs in) —
     it never falls back to bare-host execution. The `docker build` itself runs through the Docker
     daemon's builder, never as a shell command on the bare host; build-time isolation (egress and
-    resource caps *during* the build) folds into the BE-0015 / BE-0016 hardening below, just like the
+    resource caps *during* the build) folds into the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) hardening below, just like the
     run-time container.
   - **Hardened, disposable container.** `--rm`, no host bind mounts except the read-only bundle, a
     dropped capability set (`--cap-drop=ALL`), `--security-opt=no-new-privileges`, a read-only root
@@ -133,7 +133,7 @@ prime directives.
     apply — an externally answered `readyUrl` short-circuits both spawn and container.
   - **Containment, not a VM.** Docker confines the blast radius to a disposable container; it is not a
     VM-grade boundary. Egress restriction, per-tenant network namespaces, and VM-level isolation stay
-    BE-0015 / BE-0016 territory — `sandbox` is the deterministic, here-and-now hardening those build on,
+    [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) territory — `sandbox` is the deterministic, here-and-now hardening those build on,
     and the published port stays loopback-confined so the sandbox never widens the host's exposure.
 - **Fail loud, never silently skip.** Under any mode, if a run needs a command the mode forbids or
   cannot satisfy — `deny`/`reuse` with no server answering `readyUrl`, `sandbox` with neither
@@ -146,14 +146,14 @@ prime directives.
   into this policy as the precedent rather than a separate special case.
 - **Provenance.** Record the policy decision (denied / reused / sandboxed, which field, and — when
   sandboxed — whether the container came from a named `dockerImage` or a built `dockerfile`, with the
-  image reference or the built image's digest) into the run's `manifest.json` alongside BE-0073's upload
+  image reference or the built image's digest) into the run's `manifest.json` alongside [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s upload
   provenance, so
   "what did this run execute, where, and what was suppressed?" stays answerable.
 
 The scope is the **policy seam plus a containerized execution mode** for the upload path: deciding
 whether an uploaded config's commands run, and running them in a disposable container when they do.
-Deeper per-job isolation (egress controls, network namespaces, VM-grade sandboxing) remains BE-0015 /
-BE-0016 territory. This item gives that work a deterministic gate and a working container baseline to
+Deeper per-job isolation (egress controls, network namespaces, VM-grade sandboxing) remains [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) /
+[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) territory. This item gives that work a deterministic gate and a working container baseline to
 extend.
 
 ## Alternatives considered
@@ -175,9 +175,9 @@ extend.
 - **Block `launchServer` / `mockServer` outright for uploads, like `build`.** Rejected: `launchServer`
   is required at run time to bring up the app under test, and a web bundle has no other way to be
   self-contained, so a blanket block breaks the legitimate Tier-A use case the upload path exists for.
-- **Do nothing; rely on BE-0073's Tier-A scoping.** Rejected as the durable answer: the rule is
+- **Do nothing; rely on [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s Tier-A scoping.** Rejected as the durable answer: the rule is
   correct for Tier-A but implicit and inconsistent (`build` denied, the rest allowed), which is a
-  latent foot-gun and a hard blocker for BE-0015 / BE-0016. Defining the seam now, while the upload
+  latent foot-gun and a hard blocker for [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md). Defining the seam now, while the upload
   path is fresh, is cheaper than retrofitting it under a hosting deadline.
 - **Accept only a prebuilt `dockerImage`, not a `Dockerfile`.** Rejected: requiring a stock or
   pre-published base image ties a web bundle to a registry artifact it may not control or be able to
@@ -192,7 +192,7 @@ extend.
   seatbelt is macOS-only (no Linux control plane), bubblewrap is Linux-only, and a VM is far heavier.
   Docker is the one mechanism already shipped in the project's hosting stack and available on both the
   Tier-A Mac (Docker Desktop) and the Tier-B Linux node, so it is the pragmatic first sandbox.
-  Stronger, VM-grade isolation stays a BE-0015 / BE-0016 option layered on the same policy gate.
+  Stronger, VM-grade isolation stays a [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) option layered on the same policy gate.
 
 ## Progress
 

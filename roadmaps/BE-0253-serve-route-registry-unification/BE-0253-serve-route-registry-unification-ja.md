@@ -149,6 +149,6 @@
 - `bajutsu/serve/server/app.py:69-118`（`gate` ミドルウェアと `_hardened` ヘルパー）、
   `:122-490`（FastAPI のルート宣言）
 - `bajutsu/serve/operations/`：両バックエンドがディスパッチする `ops.*` 関数
-- 関連: BE-0134（同じやり方で serve と CLI のフラグ二重管理による drift をなくしました。テストで
+- 関連: [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md)（同じやり方で serve と CLI のフラグ二重管理による drift をなくしました。テストで
   監視するのではなく、手作業で二重化された面を単一のソースオブトゥルースから導出しています）
 - `bajutsu/serve` に対するコードベース分析の棚卸しに由来します（技術的負債）。

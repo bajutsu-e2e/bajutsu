@@ -84,7 +84,7 @@ The re-resolution is the condition that separates two cases. In a snapshot-versi
 
 Every handle-based actuation (`tap`, `double_tap`, `long_press`, `pinch`, and `rotate`) routes through the seam and inherits the retry. The raw-coordinate `tap_point` carries no handle to go stale, so it is untouched.
 
-The attempt bound is a *dedicated* stale-retry constant. It is held separate from the transport-retry `_MAX_ATTEMPTS` and `_BACKOFF_BASE_SECONDS` of BE-0207, even though it starts at the same values: three attempts, with a 0.5s then 1.0s exponential backoff. The two loops bound different things. One bounds a screen settling between `_resolve_handle` and `_actuate`. The other bounds a transport blip inside `_with_retry`. A later re-tune of one loop, such as loosening the transport budget for a slower CI runner, must not silently move the other. The whole loop stays bounded at a few seconds, not sub-second. A genuinely gone element is not retried for long.
+The attempt bound is a *dedicated* stale-retry constant. It is held separate from the transport-retry `_MAX_ATTEMPTS` and `_BACKOFF_BASE_SECONDS` of [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md), even though it starts at the same values: three attempts, with a 0.5s then 1.0s exponential backoff. The two loops bound different things. One bounds a screen settling between `_resolve_handle` and `_actuate`. The other bounds a transport blip inside `_with_retry`. A later re-tune of one loop, such as loosening the transport budget for a slower CI runner, must not silently move the other. The whole loop stays bounded at a few seconds, not sub-second. A genuinely gone element is not retried for long.
 
 On the retry path alone, the re-resolution relaxes the backend's "act on exactly the element resolved" guarantee. The proposal states this trade openly. A re-resolved unique match proves that *an* element matches the selector. It does not prove that the match is the *same* element the first round-trip found. A screen that changed between the two round-trips, such as a dismissed modal, could make a different element the sole match for the selector. The retry would then act on that different element.
 
@@ -96,7 +96,7 @@ The trade is acceptable, and narrower than it first looks:
 
 A stricter variant stays open to `implement-be` should the selector-only match prove too permissive. The variant re-actuates only when the re-resolved element also matches the identity attributes of the original element, not the selector alone.
 
-**Unit 2 — Preserve determinism, and never double-actuate.** A re-issued tap after a `stale` reply is safe in a way that a re-issued tap after a *timeout* is not. BE-0218 turned on the same distinction. The runner returns `stale` before it touches the element: `store.lookup(handle:)` reports `.stale`, and the handler returns without actuating, in [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift). A `stale` reply is therefore definitive evidence that no actuation occurred, and re-sending cannot apply the gesture twice. A timeout, by contrast, leaves delivery unknown. That is why BE-0218 refused to retry a write past its deadline.
+**Unit 2 — Preserve determinism, and never double-actuate.** A re-issued tap after a `stale` reply is safe in a way that a re-issued tap after a *timeout* is not. [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) turned on the same distinction. The runner returns `stale` before it touches the element: `store.lookup(handle:)` reports `.stale`, and the handler returns without actuating, in [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift). A `stale` reply is therefore definitive evidence that no actuation occurred, and re-sending cannot apply the gesture twice. A timeout, by contrast, leaves delivery unknown. That is why [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) refused to retry a write past its deadline.
 
 Determinism is otherwise untouched:
 
@@ -113,17 +113,17 @@ Determinism is otherwise untouched:
 
 The four cases pin both halves of the gate: a snapshot race recovers, while a real disappearance or an ambiguity still fails. A later change then cannot quietly turn the honest gate into an absorbing one.
 
-**Unit 4 — Keep the documentation in step (BE-0113).** The module docstring in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) today states that a stale handle "surfaces as the same vanished-element error idb would raise". Update the docstring to describe the re-resolution retry and the exact condition under which a stale handle still fails. Update [`DESIGN.md`](../../docs/concepts.md) and [`docs/architecture.md`](../../docs/internals/architecture.md) if either describes the stale semantics, so that the prose account matches the behavior.
+**Unit 4 — Keep the documentation in step ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).** The module docstring in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) today states that a stale handle "surfaces as the same vanished-element error idb would raise". Update the docstring to describe the re-resolution retry and the exact condition under which a stale handle still fails. Update [`DESIGN.md`](../../docs/concepts.md) and [`docs/architecture.md`](../../docs/internals/architecture.md) if either describes the stale semantics, so that the prose account matches the behavior.
 
 ## Alternatives considered
 
-**Retry a stale actuation unconditionally, without the re-resolution gate.** Dropping the gate would absorb a genuine disappearance into a silent retry. An example is an element that the navigation of a prior step removed. This is the flakiness-by-absorption that BE-0049 forbids. The re-resolution gate keeps the retry honest, because it re-actuates only when the element demonstrably still exists.
+**Retry a stale actuation unconditionally, without the re-resolution gate.** Dropping the gate would absorb a genuine disappearance into a silent retry. An example is an element that the navigation of a prior step removed. This is the flakiness-by-absorption that [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) forbids. The re-resolution gate keeps the retry honest, because it re-actuates only when the element demonstrably still exists.
 
 **Add a fixed settle delay after launch, before the first tap.** A fixed `sleep` that ignores the condition violates prime directive 2 outright. The delay would also only narrow the race window, not close it. A settle slower than the fixed budget stales the handle anyway. The re-resolution retry closes the race regardless of how long the screen takes to settle.
 
 **Move resolution into the runner, collapsing the two round-trips.** Letting the runner resolve the selector at actuation time would remove the snapshot gap. But resolution on the Python side is the core invariant of the backend. Resolution authority stays in Python, never in a runner-side predicate that could match one of several elements. The stale retry re-resolves on the Python side, and only on a unique match (the trade that *Detailed design* states in full). The retry therefore keeps the authority in Python. Moving resolution into the runner would surrender the authority. It would trade the stale race for the ambiguity that the deterministic core exists to prevent.
 
-**Quarantine or job-retry the check in CI.** Marking `xcuitest (multi-touch)` allowed-to-fail, or wrapping the job in a retry, would turn the check green without touching the race. BE-0287 rejects the same option for the sibling flake, for the same reasons: it hides a real race behind a green check, and it keeps burning macOS minutes on every silent retry.
+**Quarantine or job-retry the check in CI.** Marking `xcuitest (multi-touch)` allowed-to-fail, or wrapping the job in a retry, would turn the check green without touching the race. [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) rejects the same option for the sibling flake, for the same reasons: it hides a real race behind a green check, and it keeps burning macOS minutes on every silent retry.
 
 ## Progress
 
@@ -139,7 +139,7 @@ The four cases pin both halves of the gate: a snapshot race recovers, while a re
       exhaustion stay loud failures.
 - [x] Unit 3 — Off-device unit tests for the four cases (recover once, exhaust, immediate
       `ElementNotFound`, immediate `AmbiguousSelector`).
-- [x] Unit 4 — Documentation aligned (BE-0113): the `xcuitest.py` docstring, and `DESIGN.md` /
+- [x] Unit 4 — Documentation aligned ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)): the `xcuitest.py` docstring, and `DESIGN.md` /
       `docs/architecture.md` where either describes the stale semantics.
 
 ## References

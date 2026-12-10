@@ -111,7 +111,7 @@ XCUITest backendは、テスト対象アプリ1つを指すハンドルを軸に
 
 ブロックを抜けるとき、ドライバは、ブロックに入る前にアクティブだったアプリへactivateし直します。
 抜けるのは、最後のステップが完了したときと、中のステップが失敗したときです。これは
-[`web: { within, steps }`](../../docs/reference/scenario/README.md)（BE-0037）が持つ、入って抜けるという契約を
+[`web: { within, steps }`](../../docs/reference/scenario/README.md)（[BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)）が持つ、入って抜けるという契約を
 そのまま踏襲したもので、別の契約を新しく発明してはいません。
 
 `app:`ブロックを入れ子にした場合も、スパイクが手作業でなぞったのと同じスタック規律に従います
@@ -177,7 +177,7 @@ XcodeGenが生成するgitignore対象の成果物です
 
 `app:`はXCUITest限定なので、専用のpreflightトークンが要ります。`handleSystemAlert`や
 `setPickerValue`（[docs/architecture.md](../../docs/internals/architecture.md)）と並ぶ、
-操作単位の新しいcapabilityです。BE-0212が、古い粗い`deviceControl`ファミリーを操作単位のトークンへ
+操作単位の新しいcapabilityです。[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)が、古い粗い`deviceControl`ファミリーを操作単位のトークンへ
 分割した前例にならいます。オール・オア・ナッシングのゲートにはしません。
 
 webやAndroidのbackendで`app:`を使うシナリオは、デバイス側の作業より前に、名指しでpreflightに失敗
@@ -201,7 +201,7 @@ Pythonのシナリオモデル（`bajutsu/common/scenario/models/`）に、`App`
 再利用キャッシュ`prev_after`です。ブロックが読むのは別のアプリのツリーなので、ブロック直後の
 ネイティブなステップが、ブロック自身の最後のステップが撮ったスクリーンショットを再利用してはなりません。
 `_handle_web`も、自分自身のコンテキスト切り替えの前後で、同じ理由からすでにこのキャッシュをリセット
-しています（BE-0234 Unit 2）。
+しています（[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md) Unit 2）。
 
 ### Unit 5 — showcaseのフィクスチャとシナリオ
 
@@ -255,7 +255,7 @@ showcaseのシナリオで、実際のシステムアプリに対して`app:`ス
   きっかけを一切作らないアプリも含みます。たとえば、このリポジトリの外にあるディープリンクからしか
   届かないパートナーアプリです。アプリ内の起点に入り口を縛ると、この機能はシナリオ作成者がたまたま
   手元に持っている起点の分しか使えなくなります。
-- **シナリオステップの代わりに`bajutsu repl`（BE-0423の対話シェル）経由で操作する。** `bajutsu repl`は、
+- **シナリオステップの代わりに`bajutsu repl`（[BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate-ja.md)の対話シェル）経由で操作する。** `bajutsu repl`は、
   1つのアプリのツリーを対話的に調べるための執筆支援ツールです。再利用可能でコミットできるシナリオを
   表現する手段ではありません。シナリオファイルが持ち運べ、CIで走り、決定的に再実行できるステップの
   代わりには、なりません。
@@ -321,7 +321,7 @@ showcaseのシナリオで、実際のシステムアプリに対して`app:`ス
   新設した`APP_CONTEXT`のpreflight要件には専用のテストがなかったため、`handleSystemAlert`のものに
   倣って3件追加しました。`_handle_app`の`finally: leave_app()`は、ブロックからすでに伝播している
   例外（`RunCancelled`を含む）を、`leave_app()`自身が投げた例外で覆い隠しうる作りでした。
-  leave失敗のほうをログに残しつつ元の例外を再送出するよう改め、BE-0365の`capability_suspended`と
+  leave失敗のほうをログに残しつつ元の例外を再送出するよう改め、[BE-0365](../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel-ja.md)の`capability_suspended`と
   同じ流儀にそろえました。cancelが同時に起きたleave失敗に勝つことを確かめる回帰テストも追加しました。
   `XcuitestElementProvider.enterApp`の`.notForeground`経路は、スタックにすでに積んであるアプリを
   再activateしていませんでした。そのためactivate失敗後のデバイスのフォアグラウンド状態が不定に

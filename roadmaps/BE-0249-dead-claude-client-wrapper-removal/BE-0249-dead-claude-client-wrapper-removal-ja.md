@@ -22,10 +22,10 @@
 
 ## 動機
 
-BE-0140 は、`ensure_client` を「AI クラスが共有する、遅延生成してキャッシュするラッパー」として追加しました。
+[BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init-ja.md) は、`ensure_client` を「AI クラスが共有する、遅延生成してキャッシュするラッパー」として追加しました。
 当時は 6 つの `Claude*` クラスが、それぞれ `self._ensure_client()` を呼んでいました。このメソッドは、モジュールレベルの `ensure_client(agent)` に処理を委ねます。委ねられた側は、`make_client` 経由で SDK クライアントを生成し、`agent._client` にキャッシュしていました。
 
-その後、BE-0104 がベンダー中立な `AiBackend` の seam（`bajutsu/ai/registry.create_backend`）を導入しました。これらのクラスはすべて、その seam へ移行しています。
+その後、[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md) がベンダー中立な `AiBackend` の seam（`bajutsu/ai/registry.create_backend`）を導入しました。これらのクラスはすべて、その seam へ移行しています。
 いまでは各クラスが、自前の `_ensure_backend` メソッドを持ちます。このメソッドは `create_backend(ai=self._ai)` を呼び、結果を `self._backend` にキャッシュします。
 呼び出し箇所は次のとおりです。
 
@@ -42,7 +42,7 @@ BE-0140 は、`ensure_client` を「AI クラスが共有する、遅延生成�
 このアダプターは、`make_client` を直接呼ぶ private な `_ensure_client` メソッド（`bajutsu/ai/anthropic.py:64`）で、自前のクライアントを構築します。`anthropic_client.py` のモジュールレベル `ensure_client` も、呼んでいません。
 
 つまり、`ensure_client` と `CachesClient` には、プロダクション側の呼び出し元が残っていません。
-`ensure_client` の docstring も、いまや事実と異なります。この docstring は、いまも「AI による作成・調査の各クラスが共有するラッパー（BE-0140）」と書いています。しかし、どのクラスも共有していません。すべてのクラスが共有しているのは `create_backend` です。
+`ensure_client` の docstring も、いまや事実と異なります。この docstring は、いまも「AI による作成・調査の各クラスが共有するラッパー（[BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init-ja.md)）」と書いています。しかし、どのクラスも共有していません。すべてのクラスが共有しているのは `create_backend` です。
 
 使われていない仕組みの名前を、現在の実装が採用していない docstring とともに残すのは、単なる無害な放置ではありません。
 `Claude*` の各クラスがどうやってモデルにたどり着くのかを grep で調べた読み手は、この関数を見つけて信じ込みます。そして、間違った seam を出発点にしてしまいます。

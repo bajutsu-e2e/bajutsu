@@ -26,7 +26,7 @@ Bajutsu 自身の `serve` Web UI を駆動する `demos/serve-ui` ハーネス�
 
 ## 動機
 
-**1. ゲートされないネットは何も捕まえません。** BE-0058 の価値は、Web UI に対する決定的なリグレッション
+**1. ゲートされないネットは何も捕まえません。** [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui-ja.md) の価値は、Web UI に対する決定的なリグレッション
 ネットにあります。しかし `demos/serve-ui` はどのワークフローにも入っていないため、ハーネスの状態にかかわらず
 `make check` もすべての PR も緑のままです。今日 `main` でハーネスを走らせると、すでに失敗します。9 本の
 シナリオのうち 2 本が赤ですが、どのゲートも報告しません。どのジョブも走らせないネットは、保護ではなく
@@ -39,7 +39,7 @@ Bajutsu 自身の `serve` Web UI を駆動する `demos/serve-ui` ハーネス�
   [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md)（AI なしでの graceful
   degradation）以降、Record 面は、到達可能な AI プロバイダがないときに Generate を *無効化* し、
   「Claude が必要」というゲートを表示します。キーなしで走るこのドッグフードでは、この条件が常に成り立ちます。
-  シナリオは BE-0101 以前の前提を抱えたまま陳腐化しています。ネットがゲートされていれば、BE-0101 は同じ変更の
+  シナリオは [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) 以前の前提を抱えたまま陳腐化しています。ネットがゲートされていれば、[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) は同じ変更の
   なかでこのシナリオを更新せざるを得なかったはずです。
 - `panel-resize` は `swipe { on, direction }` でリサイズ divider を駆動しますが、ジェスチャはパネルを
   まったく動かしません。divider は幅 10px のハンドルです。方向スワイプは移動区間を要素の *中央をまたぐ*
@@ -90,10 +90,10 @@ Bajutsu 自身の `serve` Web UI を駆動する `demos/serve-ui` ハーネス�
 
 ### 3. シナリオの修復
 
-- **`record-form`** は、BE-0101 のもとであるべき姿、つまりキーなしでの Record デグレードのネットとして
+- **`record-form`** は、[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) のもとであるべき姿、つまりキーなしでの Record デグレードのネットとして
   組み直します。Claude に到達できないとき、`record.ai-gate` バナーが表示され、`record.generate` と
   `record.save` は無効で、`record.goal` テキストエリアは入力した文字を受け取ります。陳腐化した
-  アサーションが、BE-0101 の Record 面に対する生きたガードに変わります。
+  アサーションが、[BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) の Record 面に対する生きたガードに変わります。
 - **`panel-resize`** は、意図を変えません。ジェスチャ修正（§2）によって divider のドラッグが隣接する 2 パネルを
   再配分し、隣接しない report パネルが 50% のまま残れば、通ります。
 
@@ -117,9 +117,9 @@ web 経路のすべての PR でこれを走らせます。`make check` は、�
   実際のカバレッジを失います。ジェスチャを直せば、ガードを保ったままプリミティブも良くなります。
 - **ドッグフードの CI ジョブに API キーを与えて `record-form` の元のアサーションを成り立たせる。**
   却下しました。ドッグフードの価値は、シークレットもモデルもなく Linux 上でキーなしに走ることにあります。
-  キーを要求すると、この設計とも BE-0101 の AI なしの姿勢とも衝突します。*デグレードした*状態をアサートする
+  キーを要求すると、この設計とも [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) の AI なしの姿勢とも衝突します。*デグレードした*状態をアサートする
   ほうが、より正確で有用な検査です。
-- **BE-0058 に取り込む。** BE-0058 の ID は不変で、そのスコープはハーネスそのものです。本項目は、BE-0058 で今後の
+- **[BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui-ja.md) に取り込む。** [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui-ja.md) の ID は不変で、そのスコープはハーネスそのものです。本項目は、[BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui-ja.md) で今後の
   課題だった CI の部分と、ゲートされたネットが表面化させる修復を扱います。そのため独立した項目として追跡し、`関連` で
   相互にリンクします。
 
@@ -131,7 +131,7 @@ web 経路のすべての PR でこれを走らせます。`make check` は、�
 
 - [x] CI ジョブ `dogfood (serve UI)` を `web-e2e.yml` に追加し、serve/templates/serve-ui の path フィルタを追加
 - [x] `_scroll_gesture` が方向スワイプを要素の上で開始するよう修正し、単体テストで不変条件を固定
-- [x] `record-form` を BE-0101 のキーなし Record デグレードのネットとして組み直し
+- [x] `record-form` を [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) のキーなし Record デグレードのネットとして組み直し
 - [x] `panel-resize` をジェスチャ修正により緑に（意図は不変）
 
 ログ：
@@ -139,7 +139,7 @@ web 経路のすべての PR でこれを走らせます。`make check` は、�
 - [#733](https://github.com/bajutsu-e2e/bajutsu/pull/733)：実装しました。`dogfood (serve UI)` ジョブ
   （と serve/templates/serve-ui の path フィルタ）を `web-e2e.yml` に追加し、`_scroll_gesture` が
   方向スワイプを要素の上で開始するよう直して `down` が中央に落ちることを単体テストで固定し、`record-form`
-  を BE-0101 のキーなし Record デグレードのネットとして組み直し、`panel-resize` をジェスチャ修正で緑に
+  を [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) のキーなし Record デグレードのネットとして組み直し、`panel-resize` をジェスチャ修正で緑に
   しました。`make -C demos/serve-ui e2e` は 9/9 になりました。
 
 ## 参考

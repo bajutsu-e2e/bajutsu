@@ -1,6 +1,6 @@
 **English** · [日本語](BE-0315-ios-native-system-alert-handling-ja.md)
 
-# BE-0315 — Make the reactive alert guard deterministic and native, reusing BE-0316's SpringBoard path
+# BE-0315 — Make the reactive alert guard deterministic and native, reusing [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s SpringBoard path
 
 <!-- BE-METADATA -->
 | Field | Value |
@@ -14,13 +14,13 @@
 | Related | [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md), [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md), [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md), [BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md), [BE-0308](../BE-0308-alerts-guard-real-model-verification/BE-0308-alerts-guard-real-model-verification.md), [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md), [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md), [BE-0394](../BE-0394-ai-provider-none-kill-switch/BE-0394-ai-provider-none-kill-switch.md) |
 <!-- /BE-METADATA -->
 
-> **Reconciled with BE-0316 (shipped during implementation).** BE-0316 landed the native SpringBoard
+> **Reconciled with [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) (shipped during implementation).** [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) landed the native SpringBoard
 > primitive: a `handleSystemAlert` *step*, the `handle_system_alert` driver method, the
 > `/systemAlert/query` and `/systemAlert/tap` runner routes, and the `HANDLE_SYSTEM_ALERT` capability.
-> BE-0316 deliberately kept `dismissAlerts` as the reactive vision guard. It recorded that making the
+> [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) deliberately kept `dismissAlerts` as the reactive vision guard. It recorded that making the
 > deterministic mechanism reactive would break the rule that "a passing scenario never calls the model".
 > BE-0315 is the reactive counterpart, and it resolves that tension: a native SpringBoard query is
-> **not** a model call, so the rule still holds. This implementation **reuses** BE-0316's primitive
+> **not** a model call, so the rule still holds. This implementation **reuses** [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s primitive
 > and adds merely a thin non-blocking `system_alert_labels()` read over the existing
 > `/systemAlert/query`, instead of a parallel API. BE-0315 contributes the automatic reactive guard,
 > the deterministic button policy, the poll-interval knob, and the demotion of vision to a fallback.
@@ -70,7 +70,7 @@ navigation reads as blocked when no alert is present. An overlay that leaves an 
 element on screen reads as clear when a prompt is in fact up. The runner has never been able to
 determine on its own whether a system alert is showing.
 
-That gap was unavoidable when the guard was written. BE-0269 considered asking the backend for alert
+That gap was unavoidable when the guard was written. [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md) considered asking the backend for alert
 presence directly and rejected the idea. The accessibility query of idb was scoped to the foreground
 app, so idb could not see a SpringBoard prompt. The collapsed-tree proxy was the best available
 signal.
@@ -78,7 +78,7 @@ signal.
 [BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md) then
 removed idb and made XCUITest the sole iOS backend. XCUITest can construct a second
 `XCUIApplication(bundleIdentifier: "com.apple.springboard")` and query `springboard.alerts` across
-the process boundary, which is the capability idb lacked. The premise BE-0269 reasoned from no longer
+the process boundary, which is the capability idb lacked. The premise [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md) reasoned from no longer
 holds, so a deterministic presence signal is reachable today.
 
 A deterministic dismisser is needed where the deterministic *preventer* cannot reach.
@@ -87,7 +87,7 @@ permission state through `simctl privacy`. The location, photos, camera, microph
 calendar prompts therefore never appear. The operating system's Transparency, Consent, and Control
 (TCC) database backs those prompts, and `simctl privacy` writes to that database.
 
-Two common prompts fall outside TCC, and so outside BE-0276's reach:
+Two common prompts fall outside TCC, and so outside [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md)'s reach:
 
 - Notification authorization is not a TCC service. `simctl privacy` has no name for it, and
   `bajutsu/simctl.py` rejects `notifications` for exactly this reason.
@@ -109,19 +109,19 @@ verification. Each part is backend-agnostic at the interface and iOS-specific pu
 implementation. Prime directive 3 (per-app and per-platform differences stay behind the driver
 interface) therefore holds throughout.
 
-> **As implemented (reconciled with BE-0316).** Units 1 and 2 below were the proposal's plan for a
-> presence query and a dismiss action *before* BE-0316 shipped the same SpringBoard plumbing. The
-> implementation reuses BE-0316 instead (see the reconciliation banner at the top). What actually
-> landed: a thin `Driver.system_alert_labels()` that reads BE-0316's `/systemAlert/query` (Unit 1),
-> and the guard tapping through BE-0316's `handle_system_alert` under `HANDLE_SYSTEM_ALERT` (Unit 2).
+> **As implemented (reconciled with [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)).** Units 1 and 2 below were the proposal's plan for a
+> presence query and a dismiss action *before* [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) shipped the same SpringBoard plumbing. The
+> implementation reuses [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) instead (see the reconciliation banner at the top). What actually
+> landed: a thin `Driver.system_alert_labels()` that reads [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s `/systemAlert/query` (Unit 1),
+> and the guard tapping through [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s `handle_system_alert` under `HANDLE_SYSTEM_ALERT` (Unit 2).
 > The implementation added no new runner route, dismiss action, or capability token. Units 3–5
 > landed as written.
 
 1. **A deterministic system-alert presence query, exposed through the `Driver` interface.** Add a
    backend-agnostic driver method. The method reports whether a system alert is showing and, when
-   one is, the labels of its buttons. *(As implemented: `system_alert_labels()` reads BE-0316's
+   one is, the labels of its buttons. *(As implemented: `system_alert_labels()` reads [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s
    existing `/systemAlert/query` instead of adding a new route. That route uses the second
-   `com.apple.springboard` `XCUIApplication`, which BE-0316 already holds. The method returns the
+   `com.apple.springboard` `XCUIApplication`, which [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) already holds. The method returns the
    button labels, or `[]` when no alert is up.)* The signal reports a fact and never decides
    pass/fail, so the signal stays clear of prime directive 1.
 
@@ -129,7 +129,7 @@ interface) therefore holds throughout.
    button. The action resolves the label to exactly one match. The action fails loudly on zero or
    multiple matches, as the `resolve_unique` / `AmbiguousSelector` contract requires (prime
    directive 2), instead of tapping whichever button matched first. *(As implemented: the guard taps
-   through BE-0316's `handle_system_alert`, a label selector resolved by `resolve_unique` and tapped
+   through [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s `handle_system_alert`, a label selector resolved by `resolve_unique` and tapped
    via `/systemAlert/tap`, under the `HANDLE_SYSTEM_ALERT` capability. The implementation added no
    parallel dismiss route or capability token.)*
 
@@ -161,13 +161,13 @@ interface) therefore holds throughout.
 4. **Poll the native check on an independent interval, dismiss on the first positive, and keep vision
    only as a fallback.** This unit has four parts.
 
-   - **Interval.** When the backend advertises the presence and dismiss capabilities, BE-0269's `_AlertGuardGate` issues the native presence query on its own wall-clock interval, one
+   - **Interval.** When the backend advertises the presence and dismiss capabilities, [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md)'s `_AlertGuardGate` issues the native presence query on its own wall-clock interval, one
      second by default. The interval is decoupled from the wait's `_POLL` condition cadence. The gate
      dismisses the moment a poll finds a present alert whose button the policy names.
    - **Knob.** The right cadence is a heuristic: a trade-off between detection latency and runner
      load, and no single value fits every app. The interval is therefore a knob, not a hard-coded
      value. The interval defaults to one second and follows the precedence that the `dismissAlerts`
-     setting already follows (flag > scenario > target > default, per BE-0177).
+     setting already follows (flag > scenario > target > default, per [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md)).
    - **No per-tick query.** A per-tick native query is deliberately avoided. The XCUITest runner
      services queries on a single main thread (`onMainCatching`). SpringBoard is a separate process,
      so the SpringBoard query cannot reuse the already-fetched app tree the way the free
@@ -203,12 +203,12 @@ interface) therefore holds throughout.
 6. **Realize the native reactive grant in the showcase and CI.** Convert the showcase's notification
    scenario to exercise the native path. The scenario `demos/showcase/scenarios/permission.yaml`
    grants with the list form `dismissAlerts: { instruction: ["Allow"] }`. On the now-default XCUITest
-   backend (BE-0290), the guard then taps "Allow" by an exact-label native query instead of through
+   backend ([BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)), the guard then taps "Allow" by an exact-label native query instead of through
    the vision fallback.
 
    The grant is now deterministic and credential-free, so the scenario sheds its `ai` tag and joins
    the required XCUITest gate (`ios-e2e.yml` drops `--exclude ai`). The scenario is the reactive
-   native counterpart to BE-0316's proactive `permission_system_alert.yaml` on the same gate. This
+   native counterpart to [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s proactive `permission_system_alert.yaml` on the same gate. This
    unit makes the native grant a demonstrated, gate-enforced flow instead of a capability that
    off-device tests alone cover.
 
@@ -219,11 +219,11 @@ interface) therefore holds throughout.
   The monitor offers no queryable presence signal and cannot be driven on the wait's poll cadence. An
   explicit `springboard.alerts` query is inspectable and deterministic, which is the property this
   proposal needs.
-- **Keep the vision-only guard and tune BE-0269's timing further.** Rejected. The latency floor is
+- **Keep the vision-only guard and tune [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md)'s timing further.** Rejected. The latency floor is
   the model round trip itself, and no cooldown or debounce tuning removes that floor. The vision path
   also does nothing without a credential. The native path removes both the latency and the credential
   dependence instead of trimming them.
-- **Widen BE-0276 to pre-set notifications and ATT.** Rejected. Notification authorization is not a
+- **Widen [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) to pre-set notifications and ATT.** Rejected. Notification authorization is not a
   TCC service, so `simctl privacy` cannot write it. ATT has no `simctl` toggle at all. Neither prompt
   can be prevented up front, so a reactive dismiss for them is unavoidable.
 - **Reuse the coordinate tap (`tap_point`) with hard-coded offsets instead of a native element tap.**
@@ -247,19 +247,19 @@ interface) therefore holds throughout.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [x] Unit 1 — deterministic system-alert presence query. **Reused from BE-0316**: rather than a new
-      route, a thin non-blocking `Driver.system_alert_labels()` reads BE-0316's existing
-      `/systemAlert/query` (the second `com.apple.springboard` `XCUIApplication` BE-0316 already holds)
+- [x] Unit 1 — deterministic system-alert presence query. **Reused from [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)**: rather than a new
+      route, a thin non-blocking `Driver.system_alert_labels()` reads [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s existing
+      `/systemAlert/query` (the second `com.apple.springboard` `XCUIApplication` [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) already holds)
       and returns the alert's button labels, `[]` when none is up.
-- [x] Unit 2 — deterministic dismiss-by-label action. **Reused from BE-0316**: the guard taps through
-      BE-0316's `handle_system_alert` (label selector + `/systemAlert/tap`, resolved by `resolve_unique`)
+- [x] Unit 2 — deterministic dismiss-by-label action. **Reused from [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)**: the guard taps through
+      [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s `handle_system_alert` (label selector + `/systemAlert/tap`, resolved by `resolve_unique`)
       under the `HANDLE_SYSTEM_ALERT` capability, so no parallel dismiss route or capability was added.
 - [x] Unit 3 — evolve `DismissAlerts.instruction` from a vision-interpreted string into a `str |
       list[str]`: a candidate-label list is the deterministic native form, the free-text string stays
-      the vision form. Reconciled with the existing `instruction`, BE-0314's `interrupts`, and BE-0316's
+      the vision form. Reconciled with the existing `instruction`, [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s `interrupts`, and [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s
       `handleSystemAlert` selector rather than growing another vocabulary.
 - [x] Unit 4 — poll the native check on an independent interval in `_AlertGuardGate` (default one
-      second, overridable through the `dismissAlerts` precedence per BE-0177) and dismiss on the first
+      second, overridable through the `dismissAlerts` precedence per [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md)) and dismiss on the first
       positive (decoupled from `_POLL`; no per-tick query, no debounce/cooldown/max-attempts), demoting
       the vision guard to a fallback and keeping backends without the capability unchanged.
 - [x] Unit 5 — on-device verification against a real notification prompt (native grant, credential-free);
@@ -267,11 +267,11 @@ interface) therefore holds throughout.
       the config wiring.
 - [x] Unit 6 — realize the native reactive grant in the showcase and CI. `demos/showcase/scenarios/permission.yaml`'s
       notification scenario now grants with the list form `dismissAlerts: { instruction: ["Allow"] }`,
-      so on the now-default XCUITest backend (BE-0290) the native path taps "Allow" deterministically —
+      so on the now-default XCUITest backend ([BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)) the native path taps "Allow" deterministically —
       a free-text string would populate no native label, fall through to the default dismissive labels,
       and tap "Don't Allow", inverting the grant. With the grant native and key-free, the scenario drops
       its `ai` tag and joins the required XCUITest gate (`ios-e2e.yml`, no more `--exclude ai`): the
-      reactive counterpart to BE-0316's proactive `permission_system_alert.yaml` on the same gate.
+      reactive counterpart to [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s proactive `permission_system_alert.yaml` on the same gate.
 
 ## References
 

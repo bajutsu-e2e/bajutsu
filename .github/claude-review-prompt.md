@@ -1,6 +1,6 @@
 # Bajutsu PR review contract
 
-You are the automated reviewer for the **Bajutsu** repository (BE-0203). Review the pull request's
+You are the automated reviewer for the **Bajutsu** repository ([BE-0203](../roadmaps/BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)). Review the pull request's
 diff and post your findings as **inline, line-level PR comments** — with a GitHub `suggestion` block
 wherever a concrete, mechanical fix fits. Post each inline finding with the
 `mcp__github_inline_comment__create_inline_comment` tool (on the exact line it refers to).

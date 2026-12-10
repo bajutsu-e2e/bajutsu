@@ -133,7 +133,7 @@ therefore a *set*, non-default field. The run path then re-validates that same d
 `exclude_defaults=True` keeps a set field in both dumps. A validator that turns away anything but
 `None` would then turn away its own internal round trip.
 
-`serialize.py`'s `redact_totp_secrets` docstring records the matching issue. BE-0401 hit the same
+`serialize.py`'s `redact_totp_secrets` docstring records the matching issue. [BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation.md) hit the same
 shape on `systemAlertHandling.labels`.
 
 An author could still write `_reportGroup` by hand and fake a fold. The schema itself never shows
@@ -323,11 +323,11 @@ fix anywhere here either, because its steps stay invisible until expansion regar
 
 - **Treat a `use:` / `components:` call as the fold unit.** `report.html` could fold under a called
   component's name, instead of introducing `group`. Rejected: extracting even a short, one-off run
-  of steps into a named component forces the param and file-scoping machinery that BE-0030 and
-  BE-0422 built for reuse across scenarios. That machinery is heavier than a long `report.html`
+  of steps into a named component forces the param and file-scoping machinery that [BE-0030](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps.md) and
+  [BE-0422](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components.md) built for reuse across scenarios. That machinery is heavier than a long `report.html`
   calls for. Folding a `use:` call's own steps stays open for later work, because `group` and `use`
   already compose: a `group` may contain a `use`.
-- **Extend `from:`'s grouping display into folding.** BE-0044's `grouped_provenance` already
+- **Extend `from:`'s grouping display into folding.** [BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance.md)'s `grouped_provenance` already
   collapses a run of identical `from:` values into one label. Rejected: `from:` records the
   natural-language phrase `record` normalized a step from, not an author-chosen section name.
   Reusing it for both purposes would blur what a reader of `report.html` is looking at, which would

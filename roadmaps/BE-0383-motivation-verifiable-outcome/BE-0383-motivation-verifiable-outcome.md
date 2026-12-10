@@ -63,7 +63,7 @@ instead of the bare say-so of the prose. The later readers are:
 
 This item states its own verifiable outcome, to meet the norm it proposes. A reader of any
 later-merged item can hold the Motivation of that item against the shipped change and say whether the
-predicted effect arrived. The two predictions of BE-0347 above leave a reader nothing to hold them
+predicted effect arrived. The two predictions of [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) above leave a reader nothing to hold them
 against.
 
 ## Detailed design

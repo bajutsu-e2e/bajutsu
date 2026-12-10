@@ -17,7 +17,7 @@
 
 serve の Author タブにある Capture モード（[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)）と Enrich モード（[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md)）は、選択した target の `backend` から、実機ドライバを起動します。どちらのモードも、`bajutsu/serve/operations/_common.py` の `_default_driver_factory` というヘルパーを経由します。ヘルパーは、[backend](../../docs/reference/glossary.md) の解決に `backends.select_actuator` を使います。
 
-この関数は、プラットフォームの*エイリアス*順（`PLATFORMS["ios"] = ("xcuitest", "idb")`、BE-0019）をたどります。そのため、`backend: [ios]` の target では、常に XCUITest を先に返します。
+この関数は、プラットフォームの*エイリアス*順（`PLATFORMS["ios"] = ("xcuitest", "idb")`、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）をたどります。そのため、`backend: [ios]` の target では、常に XCUITest を先に返します。
 
 [BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection-ja.md) は、*コスト順*で、シナリオに応じた選択を導入しました。`select_actuator_for_scenario` と、`COST_ORDER["ios"] = ("idb", "xcuitest")` です。これにより、実行ラダーは、安価な idb を優先します。シナリオの構成要素が要求するときだけ、XCUITest に切り替えます。
 
@@ -32,7 +32,7 @@ serve の Author タブにある Capture モード（[BE-0012](../BE-0012-action
 
 Enrich は、同一の backend 選択ブロックを使います。AI クレデンシャルを設定すると、同じ経路で失敗します。つまり、Author の目玉機能である Capture が、showcase が「オーサリングの例」として出荷している、まさにその target で動きません。
 
-より深い問題は、**serve と run ラダーの乖離**です。BE-0240 は、「iOS のオーサリングは、runner が不要な idb を既定とし、必要なときだけ切り替える」と定めました。run 経路は、これを守ります。serve のオーサリングは、黙って古いエイリアス順を使い、唯一起動できないアクチュエータを選んでしまいます。
+より深い問題は、**serve と run ラダーの乖離**です。[BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection-ja.md) は、「iOS のオーサリングは、runner が不要な idb を既定とし、必要なときだけ切り替える」と定めました。run 経路は、これを守ります。serve のオーサリングは、黙って古いエイリアス順を使い、唯一起動できないアクチュエータを選んでしまいます。
 
 capture や enrich のセッションは、1 台の実機を操作するだけで、シナリオに応じた切り替えを必要としません。しかし、起動できるアクチュエータのうち最も安価なものは必要です。それは、コスト順がすでに計算している値そのものです。この選択を再利用すれば、「CLI では動くのに、Web UI ではクラッシュする」という一群の驚きが消えます。アクチュエータの選択も、1 箇所に集約されます。
 
@@ -44,9 +44,9 @@ capture や enrich のセッションは、1 台の実機を操作するだけ�
 
 1. **`_default_driver_factory` で、起動可能な最安アクチュエータを選びます。** 素の `select_actuator([backend])` を、`COST_ORDER` を尊重する選択に置き換えます。iOS では、XCUITest より idb を優先します。これにより、`[ios]` のライブな capture や enrich が、idb で起動します。
    - capture セッションにはシナリオがないため、シナリオ対応の `select_actuator_for_scenario` は、そのままは使えません。
-   - `resolve_actuators` に `_cost_ordered` をかけた、コスト順の候補列を使い、利用可能な先頭を採ります。これにより、シナリオなしでも、BE-0240 の「最安優先」の意図を再現します。
+   - `resolve_actuators` に `_cost_ordered` をかけた、コスト順の候補列を使い、利用可能な先頭を採ります。これにより、シナリオなしでも、[BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection-ja.md) の「最安優先」の意図を再現します。
 2. **capture と enrich を、共通の選択に通します。** `start_capture` と `start_enrich` は、backend 列を同じ手順で組み立てます。`target_cfg.backend or config.defaults.backend` の `[0]` です。この手順を共通ファクトリに畳み込み、両モードが、`[0]` ではなく backend 列全体をセレクタに渡すようにします。これで、コスト順は、エイリアス先頭に固定されず、全候補に対して働きます。
-3. **XCUITest が唯一の選択肢のときは、到達可能に保ちます。** `backend: [xcuitest]` を明示的に固定する target では、黙って idb に書き換えず、「runner not started」という明確なエラーを出し続けます。選択が変えるのは、複数候補の中でどれが勝つかだけです。単一の明示アクチュエータは、BE-0240 の「単一アクチュエータ指定は固定」規則と一致して、従来どおり固定です。
+3. **XCUITest が唯一の選択肢のときは、到達可能に保ちます。** `backend: [xcuitest]` を明示的に固定する target では、黙って idb に書き換えず、「runner not started」という明確なエラーを出し続けます。選択が変えるのは、複数候補の中でどれが勝つかだけです。単一の明示アクチュエータは、[BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection-ja.md) の「単一アクチュエータ指定は固定」規則と一致して、従来どおり固定です。
 4. **回帰テストを書きます。** serve-operations のテストで、次の 2 つの挙動を確認します。
    - `[ios]` target が、capture と enrich で idb に解決されます。既存のテストが使う、fake または stub の driver factory を経由します。
    - 単一アクチュエータの target が、不変です。

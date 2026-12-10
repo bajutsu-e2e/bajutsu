@@ -16,10 +16,10 @@
 
 ## はじめに
 
-Bajutsu の自動レビュー（BE-0203）は、言い回しだけを扱うレンズを 2 つ持っています。1 つは日本語の文章
+Bajutsu の自動レビュー（[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)）は、言い回しだけを扱うレンズを 2 つ持っています。1 つは日本語の文章
 品質を判定します。もう 1 つは、英語の `docs/*.md` とロードマップ本文の言い回し品質を判定します。
 
-BE-0343 は、この 2 つのレンズが出す指摘に `(non-blocking, prose)` という印を付けました。専用の
+[BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr-ja.md) は、この 2 つのレンズが出す指摘に `(non-blocking, prose)` という印を付けました。専用の
 `prose-companion` ジョブも追加しました。このジョブは、指摘自身が持つ `suggestion` ブロックを
 `prose-fix/pr-<N>` ブランチへ機械的に適用し、貢献者自身のブランチに対する小さな pull request を
 開きます。これにより、言い回しの修正が、貢献者自身の pull request の継続的インテグレーション（CI）一式を
@@ -35,7 +35,7 @@ BE-0343 は、この 2 つのレンズが出す指摘に `(non-blocking, prose)`
 
 ## 動機
 
-BE-0343 が解決しようとした問題は 1 つでした。言い回しだけの指摘を直そうとして同じ pull request へ
+[BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr-ja.md) が解決しようとした問題は 1 つでした。言い回しだけの指摘を直そうとして同じ pull request へ
 push すると、挙動に影響のない変更のために、pull request 全体の CI 一式が再実行されてしまいます。
 companion pull request は、この修正を別の小さなブランチで届けることで、そのコストを避けました。
 元の pull request が開いたままの間も、レビューできる形でした。
@@ -79,7 +79,7 @@ push として、修正が届きます。
     `document-writing` の文章表現の規範に対する、レビューの唯一の自動チェックであることです。
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml) から、
   `prose-companion` ジョブをまるごと削除します。`review` ジョブには手を入れません。このジョブは
-  BE-0203 が導入し、[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md)
+  [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) が導入し、[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md)
   が open、reopen、`@claude review` に絞りました。
 - `scripts/prose_companion_pr.py` と `tests/test_prose_companion_pr.py` を削除します。
 - `tests/test_claude_review_workflow.py` から、`prose-companion` ジョブに関するアサーションと、
@@ -92,14 +92,14 @@ push として、修正が届きます。
   削除します。
 - [`docs/ai-development.md`](../../docs/contributing/README.md) と、その対訳である
   [`docs/ja/ai-development.md`](../../docs/contributing/README.md) からは、「文章表現だけの指摘に対する
-  companion PR（BE-0343）」の節を削除します。代わりに、自動レビューの説明のすぐそばに短い段落を
+  companion PR（[BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr-ja.md)）」の節を削除します。代わりに、自動レビューの説明のすぐそばに短い段落を
   置きます。段落の内容は、言い回しだけの指摘も、ほかの指摘と同じく、同じ pull request への通常の push で
   直す、というものです。
 
 ### 変わらない点
 
 - `.github/claude-review-prompt.md` にある、2 つのレンズの判定範囲と基準です。
-- `review` ジョブ自体と、BE-0347 が定めるその実行タイミングです。
+- `review` ジョブ自体と、[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle-ja.md) が定めるその実行タイミングです。
 - `roadmaps/BE-0343-prose-companion-pr/` の `実装済み` という状態です。この状態は、実際に実装され、
   出荷された内容の正確な記録であり、これからもそうです。この項目は、いまは本項目への
   `Superseded by` のリンクも持っています。
@@ -116,7 +116,7 @@ push として、修正が届きます。
 ## 検討した代替案
 
 - **仕組みは残し、発動条件だけをさらに絞る案（たとえば `@claude prose-pr` というコメントでの
-  オンデマンド実行）。** BE-0343 自身の提案は、オンデマンドの発動条件をすでに退けています。手作業の
+  オンデマンド実行）。** [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr-ja.md) 自身の提案は、オンデマンドの発動条件をすでに退けています。手作業の
   手順をまた持ち込んでしまうからです。自動発動の条件をここで同じように絞っても、常設の仕組みは
   そのまま残ります。本項目が取り除こうとしているコストは、何も減りません。
 - **`(non-blocking, prose)` という印だけを外し、ジョブ自体は休眠させたまま残す案。** どの指摘も

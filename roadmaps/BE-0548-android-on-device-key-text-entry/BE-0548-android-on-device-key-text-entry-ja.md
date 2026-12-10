@@ -172,18 +172,18 @@ Android バックエンドの `type` ステップは、7 ビットのテキス�
 
 | 代替案 | 採らなかった理由 |
 |---|---|
-| すべての文字列に `ACTION_SET_TEXT` を使う | パスワードフィールドを拒否し、キーリスナーと IME のアクションを飛ばす。BE-0476 はこの理由で 7 ビットのテキストをキーイベントに残した |
+| すべての文字列に `ACTION_SET_TEXT` を使う | パスワードフィールドを拒否し、キーリスナーと IME のアクションを飛ばす。[BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md) はこの理由で 7 ビットのテキストをキーイベントに残した |
 | クリップボードと `KEYCODE_PASTE` | Android 10 以降、クリップボードを読めるのはフォーカスを持つアプリとデフォルトの IME だけになった。サーバーはどちらでもないので、元のクリップを読んで戻せない |
 | 同じ貼り付けでプレビューを隠す | プレビューを隠す追加情報はシステム UI の内部の値で、公開リファレンスにない。プラットフォームがこの値を尊重するのは、エミュレーターの上か、シェルのパッケージからのクリップに限られる |
 | `Instrumentation.sendStringSync` | 同じプロセスで同じ文字マップを使う。サーバーのタップがすでに使っている呼び出しのほうを選ぶ |
 | `input text` のために `adb shell` の接続を保ち続ける | 減るのは `adb` クライアントの起動だけで、呼び出しごとに `input` は起動し、ドライバーは確認も得られない |
-| BE-0410 の実行器を待つ | BE-0410 は iOS の実行器を待っている。この変更は単独で入り、実行器の束ねた `type` は `/keys` を再利用できる |
+| [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) の実行器を待つ | [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) は iOS の実行器を待っている。この変更は単独で入り、実行器の束ねた `type` は `/keys` を再利用できる |
 
 クリップボードの経路には、元のクリップを戻せない問題のほかに2つの費用があります。1つ目に、貼り付けは
 `clipboard` アサーション（[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)）と
 `paste` ステップ（[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)）が読む内容を上書きします。2つ目に、
 Android 12 以降は、別のアプリがコピーした内容をアプリが貼り付けるたびに通知を表示します。この通知は、ステップの
-スクリーンショットに写り込むことがあります。BE-0476 は、1つ目の費用を理由にクリップボードの経路を以前に退けました。
+スクリーンショットに写り込むことがあります。[BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md) は、1つ目の費用を理由にクリップボードの経路を以前に退けました。
 入力した秘密の値がデバイスに残る点も、そのとき指摘しています。
 
 ## 進捗
@@ -199,8 +199,8 @@ Android 12 以降は、別のアプリがコピーした内容をアプリが貼
 - [x] 両方のショーケースアプリで、`text_entry_android` と 7 ビットのパスワードフィールド入力を走らせる
 - [x] ~~ステップ遅延のベンチマークで、7 ビットの `type` ステップを変更の前後に測る~~
   - この単位が名指しするベンチマーク [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) へ移管。
-    ベンチマークは未実装で、手で計った結果には BE-0538 が取り除こうとするばらつきが残るため。
-    BE-0538 には、この計測を引き受ける旨を追記済み。
+    ベンチマークは未実装で、手で計った結果には [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) が取り除こうとするばらつきが残るため。
+    [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) には、この計測を引き受ける旨を追記済み。
 - [x] ドライバーのドキュメントとサーバーの README を両言語で更新する
 
 ログ：
@@ -226,7 +226,7 @@ Compose アプリはテキスト変更イベントを発行しなかったため
 Android 15 のエミュレーターでは、このシナリオと `text_entry_android` が両方のアプリで成功しました。
 ホストの負荷が高いときに、Views の 1 回の実行で、最初のキーが入った後に `/keys` の応答が失われました。
 ドライバーは再送せず、シナリオ自身のアサーションが実行を失敗させました。設計どおりの振る舞いです。
-ベンチマークによる計測は BE-0538 へ移したので、この項目は完了です。
+ベンチマークによる計測は [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) へ移したので、この項目は完了です。
 
 ## 参考
 

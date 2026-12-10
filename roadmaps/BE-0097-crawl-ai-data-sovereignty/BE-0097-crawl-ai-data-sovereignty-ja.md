@@ -18,16 +18,16 @@
 [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が
 `record` ／ `triage` ／ `--dismiss-alerts` に与えた AI データ主権の保証を、**`crawl --guide ai`**
 の経路（とそのアラートガード）へ広げ、あわせて **`serve`** が起動する AI run にその保証がどう届くかを
-定めます。BE-0047 の後、オーサリング／調査の経路はユーザーが設定したプロバイダで動き、テキスト入力を
+定めます。[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) の後、オーサリング／調査の経路はユーザーが設定したプロバイダで動き、テキスト入力を
 秘匿化し、キーが無ければフェイルクローズします。しかし crawl の AI ガイドはこの3つをまだ満たしていません。
 そのため「あなたの AI、あなたのキー、あなたのデータ」は、まだ半分しか本当ではありません。本項目はその穴を
 塞ぎます。作業は Tier-1 に留まり、`run` ／ CI ゲートにモデルを追加しません。
 
 ## 動機
 
-BE-0047 はオーサリング／調査の経路に対し 3 つの保証を具体化しました。config 駆動で差し替え可能な
+[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) はオーサリング／調査の経路に対し 3 つの保証を具体化しました。config 駆動で差し替え可能な
 プロバイダ（`defaults.ai` ／ `targets.<name>.ai` → `Effective.ai`）、モデルへ送るテキスト入力の秘匿化、
-キー未設定時のフェイルクローズです。BE-0047 自身の報告が、残った穴を指摘していました。`crawl` と `serve` は
+キー未設定時のフェイルクローズです。[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) 自身の報告が、残った穴を指摘していました。`crawl` と `serve` は
 対象外でした。
 
 その穴は、具体的に次の2か所に現れます。
@@ -36,28 +36,28 @@ BE-0047 はオーサリング／調査の経路に対し 3 つの保証を具体
   アラートガードを、解決済みの `eff.ai` プロバイダ設定**なし**、run スコープの `Redactor`**なし**で構築します。
   そのため crawl の AI ガイドは画面の要素ツリー（とアラートガードの instruction テキスト）を秘匿化せずに
   モデルへ送り、`ai` に設定した自己ホストゲートウェイや社内プロキシを無視します。crawl の資格情報
-  チェックは、BE-0047 が追加したプロバイダ対応版ではなく、環境変数のみを見る `credential_gap()`
+  チェックは、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が追加したプロバイダ対応版ではなく、環境変数のみを見る `credential_gap()`
   （`bajutsu/cli/commands/crawl.py` の `_ai_credential_gap`）です。
 - **`serve`** は `run` ／ `record` ／ `crawl` をサブプロセスとして起動し（`bajutsu/serve/jobs.py` の
   `_spawn_env`）、`ANTHROPIC_API_KEY` を環境変数で渡します。起動された `record` ／ `triage` はすでに
-  BE-0047 を継承しています（束縛された config の `defaults.ai` を読み、秘匿化します）。起動された
+  [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) を継承しています（束縛された config の `defaults.ai` を読み、秘匿化します）。起動された
   `crawl` はまだ継承していません。また serve UI のキー設定（`set_api_key`）は `ANTHROPIC_API_KEY` だけを
   書き、config の `keyEnv` を尊重しません。
 
 ベンダークラウドの AI と比較検討するプライバシーに敏感なチームにとって、秘匿化されない crawl ガイドは、
-まさに BE-0047 が排除しようとしている静かなデータ流出です。保証は大半の AI 経路ではなく、**すべて**の
+まさに [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が排除しようとしている静かなデータ流出です。保証は大半の AI 経路ではなく、**すべて**の
 AI 経路で成り立つべきです。
 
 ## 詳細設計
 
-設計は BE-0047 の継ぎ目を再利用し、新しい仕組みを加えません。作業は、同じ 3 つの保証を crawl 経路へ通し、
+設計は [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) の継ぎ目を再利用し、新しい仕組みを加えません。作業は、同じ 3 つの保証を crawl 経路へ通し、
 serve 経路を確認することです。
 
 - **crawl ガイドのプロバイダ設定と秘匿化。** crawl ガイドが組み立てるエージェント（crawl 経路の
-  `make_agent` ／ `ClaudeAgent` 構築）とそのアラートガード（`ClaudeAlertLocator`）に、BE-0047 が
+  `make_agent` ／ `ClaudeAgent` 構築）とそのアラートガード（`ClaudeAlertLocator`）に、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が
   `record` でしたのと同じく、解決済みの `eff.ai` を通します。run スコープの `Redactor`（対象の `redact`
   キーと秘密値から、証跡が既に構築しているのと同じ作り方で得るもの）を渡し、要素ツリーとアラートの
-  instruction をプロセスを離れる前に秘匿化します。スクリーンショットは画像のままで、これは BE-0047 と
+  instruction をプロセスを離れる前に秘匿化します。スクリーンショットは画像のままで、これは [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) と
   同じく文書化された限界です。テキストは秘匿化し、**すべて**の入力はユーザーが設定したプロバイダにのみ
   送り、ベンダーの既定先には送りません。
 - **crawl ガイドのフェイルクローズ。** crawl の環境変数のみの `_ai_credential_gap` を、プロバイダ対応の
@@ -76,7 +76,7 @@ serve 経路を確認することです。
 
 ### 検証
 
-いずれも高速ゲート内、実 API 不要です（SDK クライアントは注入可能で、BE-0047 のテストもそれに依拠します）。
+いずれも高速ゲート内、実 API 不要です（SDK クライアントは注入可能で、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) のテストもそれに依拠します）。
 
 - crawl ガイドのエージェントとアラートガードが `eff.ai` と `Redactor` を受け取り、クロールした要素の
   value ／ label とアラート instruction に含めた既知の秘密が、送信ペイロードで秘匿化されること。
@@ -87,13 +87,13 @@ serve 経路を確認することです。
 
 ## 検討した代替案
 
-- **新規項目にせず BE-0047 に取り込む。** 不採用。BE-0047 は出荷済み（`実装済み`）で、閉じた項目の拡張こそ
-  新しく追跡可能な BE の役目です。本項目は BE-0047 を土台として参照します。
+- **新規項目にせず [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) に取り込む。** 不採用。[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) は出荷済み（`実装済み`）で、閉じた項目の拡張こそ
+  新しく追跡可能な BE の役目です。本項目は [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) を土台として参照します。
 - **crawl は Tier-1 の探索でゲートではないので対象外にする。** 不採用。データ流出の懸念は
   「何がモデルへプロセスの外に出るか」であり、crawl ガイドは毎ステップ、モデルへ送信しています。一つの
   AI 経路でも例外があれば、主権の保証は意味を失います。
 - **秘匿化が設定されていなければ `crawl --guide ai` を止める。** 鈍すぎるので不採用。秘匿化は前提条件では
-  なくベストエフォートのマスキングです。正しい形は BE-0047 と同じく「秘匿化できるものは常に秘匿化し、常に
+  なくベストエフォートのマスキングです。正しい形は [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) と同じく「秘匿化できるものは常に秘匿化し、常に
   あなたのプロバイダにのみ送る」であって、新しいゲートではありません。
 
 ## 進捗

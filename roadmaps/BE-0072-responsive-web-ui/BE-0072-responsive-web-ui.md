@@ -102,7 +102,7 @@ The embedded report already ships its own `@media` rules in `report.css`. This i
 * **Key controls are reachable.** The run button, the top tabs, and the per-view switcher are visible and not clipped at phone width. These are existing assertions, re-run at the narrow viewport.
 * **The desktop layout is unchanged.** At a wide viewport, the existing Replay/Record/Crawl UI scenarios pass exactly as before. They pin that the additive narrow rules did not regress the default.
 
-Extending the BE-0058 net this way keeps the determinism-first contract intact. It also stops the responsive rules from regressing silently.
+Extending the [BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui.md) net this way keeps the determinism-first contract intact. It also stops the responsive rules from regressing silently.
 
 ### Out of scope
 
@@ -112,8 +112,8 @@ Extending the BE-0058 net this way keeps the determinism-first contract intact. 
 
 ## Alternatives considered
 
-* **A separate mobile template or a mobile-specific app.** Rejected: it doubles the surface that must stay in sync with every `serve` feature. It also conflicts with the single self-contained HTML response that BE-0011 deliberately serves. One responsive template is the lower-maintenance choice, and a feature added once keeps working on every screen.
-* **Adopt a CSS framework (Tailwind / Bootstrap) for its grid and breakpoints.** Rejected: `serve` is stdlib-only, with hand-written inlined CSS and no asset build step (BE-0011, *Alternatives considered*). Plain `@media` queries deliver the responsiveness without a framework dependency or a build pipeline. The tool stays installable from a fresh clone.
+* **A separate mobile template or a mobile-specific app.** Rejected: it doubles the surface that must stay in sync with every `serve` feature. It also conflicts with the single self-contained HTML response that [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) deliberately serves. One responsive template is the lower-maintenance choice, and a feature added once keeps working on every screen.
+* **Adopt a CSS framework (Tailwind / Bootstrap) for its grid and breakpoints.** Rejected: `serve` is stdlib-only, with hand-written inlined CSS and no asset build step ([BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md), *Alternatives considered*). Plain `@media` queries deliver the responsiveness without a framework dependency or a build pipeline. The tool stays installable from a fresh clone.
 * **Leave it desktop-only and rely on the browser's pinch-zoom and pan.** Rejected: that is exactly the status quo this item exists to fix. The user must zoom and pan around a shrunk desktop, and the graph cannot be panned at all, because no touch handler exists.
 * **Make the panes user-collapsible/resizable on desktop too (a general layout overhaul).** Out of scope here. This item is the small-screen reflow. A broader resizable/collapsible-pane redesign for desktop, if wanted, is a separate proposal and must not block the narrow-viewport fix.
 * **Convert the mouse drag handlers to pointer events to get touch "for free".** Tempting, but a uniform pointer model would also bring the drag-to-split tiling and gutter-resize to touch. Both are awkward and pointless on a small screen. The conversion is also a larger, riskier change to a working desktop interaction. The smaller, safer change hides those affordances at the narrow tier. It adds a focused touch path only for the graph, the one thing that genuinely needs to move under a finger.

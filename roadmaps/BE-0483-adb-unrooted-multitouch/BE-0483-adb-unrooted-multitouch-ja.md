@@ -34,7 +34,7 @@ Android（adb）ドライバが、root 化していない端末でも `pinch` �
 デバイスクラウドの端末も大半がそうです。それでもドライバは `multiTouch` を宣言しているので、preflight は
 シナリオを通し、そのシナリオは最初の 2 本指ステップで失敗します。
 
-BE-0232 は解決策を見つけたうえで、いったん見送りました。BE-0232 の代替案は、端末上の UI Automator
+[BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures-ja.md) は解決策を見つけたうえで、いったん見送りました。[BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures-ja.md) の代替案は、端末上の UI Automator
 インストルメンテーションを「root の前提を外すための、文書化した将来の選択肢」として挙げています。見送った
 理由は、端末側のテスト APK をビルドしてインストールする必要があったことです。常駐 UI Automator サーバー
 （[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)）が、
@@ -82,7 +82,7 @@ host は、現在下している判断をすべてそのまま保ちます。対
 6. **実機での確認。** Android の `e2e` ターゲットが、`adb unroot` のあとに `gestures_multitouch` をもう一度
    実行します。CI はこれにより、root なしの経路を毎回確認します。
 7. **ドキュメント。** `docs/platform-parity.md` から `pinch` と `rotate` の行を削り、`docs/drivers.md` に
-   2 つの経路を記述します。どちらも英語と日本語の両方で更新します。BE-0232 には、将来の選択肢が実装された
+   2 つの経路を記述します。どちらも英語と日本語の両方で更新します。[BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures-ja.md) には、将来の選択肢が実装された
    ことを記録します。
 
 ### 対象外
@@ -111,7 +111,7 @@ root なしでダブルタップを提供しているので、この経路が使
 - [x] actuation log に経路（`resident` または `coordinate`）を記録
 - [x] クライアントの対応づけと経路選択の順序の単体テスト
 - [x] Android の `e2e` ターゲットでの root なしの `gestures_multitouch` 実行
-- [x] ドキュメント（en と ja）と BE-0232 への記録
+- [x] ドキュメント（en と ja）と [BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures-ja.md) への記録
 
 ## 参考
 

@@ -31,12 +31,12 @@
 エントリ自身の`steps`は、割り込みを解除するリカバリ手順です。その中の`Step`は、自分の`target`を
 省略すると、シナリオのprimary targetではなく、囲むエントリのtargetを継承します。
 
-この変更は、BE-0428がわざと残した制限も取り除きます。現状、シナリオが2つ以上のターゲットを宣言していると、
+この変更は、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)がわざと残した制限も取り除きます。現状、シナリオが2つ以上のターゲットを宣言していると、
 `interrupts`の各エントリの中身を見るより前に、空でない`interrupts`リストそのものをロード時に拒否します。
 
 ## 動機
 
-BE-0428は、`Step`とトップレベルの`expect`エントリに`target`を追加しました。これにより、1つのシナリオが
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)は、`Step`とトップレベルの`expect`エントリに`target`を追加しました。これにより、1つのシナリオが
 Bajutsuの[複数のバックエンド](../../docs/internals/architecture.md)
 (iOS Simulator、web、Android)をまたいでステップを行き来させられるようになりました。`interrupts`は
 わざとその対象から外しました。当時は、監視すべきターゲットの要素ツリーを決める方法が
@@ -68,7 +68,7 @@ Bajutsuの[複数のバックエンド](../../docs/internals/architecture.md)
 [`Interrupt`](../../bajutsu/common/scenario/models/steps/interrupt.py)に
 `target: str | None = None`を追加します。省略時はprimary targetへ解決される旨をdocstringに書きます。
 `Step.target`([`step.py:131`](../../bajutsu/common/scenario/models/steps/step.py))には手を加えません。
-シナリオが2つ以上のターゲットを宣言した場合に`Step`自身の`target`を必須とするBE-0428のルールは、
+シナリオが2つ以上のターゲットを宣言した場合に`Step`自身の`target`を必須とする[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)のルールは、
 この常に省略可能な新フィールドの隣で、変わらず保たれます。
 
 ### 単位2：検証ロジック

@@ -26,14 +26,14 @@ A local config is operator-trusted. Its paths are **not** confined to a subtree.
 point at a sibling directory outside the config's folder, and the repo's own configs need that. The
 showcase's `xcuitest.testRunner` lives under the repo-root `BajutsuKit/`, a sibling of `demos/`.
 
-This is the distinction from BE-0063's Git-source rebase, which stays confined because a fetched
+This is the distinction from [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s Git-source rebase, which stays confined because a fetched
 config is not trusted.
 
 ## Motivation
 
 `_load_effective_with_source` (`bajutsu/cli/_shared.py:174-235`) already rebases a config's path
 fields against a stable root instead of the caller's cwd. It does so purely for a config that comes
-from a Git source: it calls `eff.rebased(root)` with `root` set to the materialized checkout (BE-0063).
+from a Git source: it calls `eff.rebased(root)` with `root` set to the materialized checkout ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)).
 When the config is local (`spec is None`), the function short-circuits and returns `eff` untouched
 (`_shared.py:229-230`). The YAML's relative paths then stay interpreted against whatever directory
 `bajutsu` happened to be invoked from.
@@ -43,15 +43,15 @@ resolves cleanly from the repo root can point at nothing when run from a subdire
 worktree, or a CI job whose working-directory convention differs from a contributor's shell. Worse,
 it can resolve, with no warning, to an unrelated file that happens to exist.
 
-`make worktree` (BE-0069) makes running the same config from a different checkout path routine. That
+`make worktree` ([BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)) makes running the same config from a different checkout path routine. That
 is the situation this footgun lives in. A config that worked in one checkout may behave differently
 when the cwd convention of the earlier invocation does not carry over.
 
-The scenario side already closed this same gap. `use:` / `dataFile` (BE-0174) and `setup` resolve
+The scenario side already closed this same gap. `use:` / `dataFile` ([BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)) and `setup` resolve
 relative to the referring scenario file. Config-side path fields are the one part of the system still
 anchored to the cwd instead of the declaring file.
 
-One premise shapes the design, so it needs stating precisely. BE-0063 does **not** anchor at the
+One premise shapes the design, so it needs stating precisely. [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) does **not** anchor at the
 config file's own directory. It anchors at the **checkout root**, the top of the fetched tree. That
 root is typically an ancestor of the config. A config at `e2e/bajutsu.config.yaml` resolves
 `e2e/scenarios`, a path written from the checkout root, not `scenarios`.
@@ -67,7 +67,7 @@ repo already draws this line.
 - A fetched Git-API config and an uploaded bundle are untrusted. They are rebased *with* confinement
   (`bajutsu/serve/operations/config.py:471`, `bajutsu/serve/operations/upload.py`).
 - A local file config is marked operator-trusted and is not confined
-  (`bajutsu/serve/operations/config.py:435`, "a local file config is operator-trusted (BE-0121)").
+  (`bajutsu/serve/operations/config.py:435`, "a local file config is operator-trusted ([BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist.md))").
 
 Confinement would reject the showcase's `xcuitest.testRunner: BajutsuKit/Runner/...`.
 That path is a repo-root sibling of `demos/`. Reaching it from `demos/showcase/` needs a `../` escape. This item leaves local paths unconfined, consistent with the existing trust boundary.
@@ -79,7 +79,7 @@ That path is a repo-root sibling of `demos/`. Reaching it from `demos/showcase/`
      against `root`. The fields are `scenarios`, `baselines`, `schemas`, `goldens`, the iOS/Android
      sub-config's `app_path`, and `xcuitest.test_runner`.
    - Its escape check becomes conditional on `confine`. The check raises `ValueError` for an absolute
-     or `../`-escaping value, mirroring the serve-hardening confinement (BE-0051).
+     or `../`-escaping value, mirroring the serve-hardening confinement ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)).
    - Existing callers (the Git-source and uploaded-bundle paths) keep `confine=True` unchanged. A
      local config passes `confine=False`.
    - Update the docstring, since "only a Git source calls this" (`config.py:587`) stops being true.
@@ -100,13 +100,13 @@ That path is a repo-root sibling of `demos/`. Reaching it from `demos/showcase/`
 3. **Fields intentionally out of scope.** They carry over from `rebased()`'s existing exclusions, plus
    two new ones.
    - `build` is a shell command, for example `make -C demos/showcase`. This is not a path field.
-   - `setup` is already resolved relative to the scenario file that references it (BE-0174), not to
+   - `setup` is already resolved relative to the scenario file that references it ([BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)), not to
      the config.
    - `launchServer.cwd` is the working directory handed to a launched subprocess
      (`bajutsu/runner/launch_server.py:123`). It does not reference a file the config points at.
      Changing its default anchor is a distinct semantic decision: what a dev server's cwd defaults to.
      A separate item can take it up if it turns out to be a similar footgun.
-   - `sandbox.dockerfile` is already anchored to a `bundle_root` concept (BE-0090,
+   - `sandbox.dockerfile` is already anchored to a `bundle_root` concept ([BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md),
      `bajutsu/runner/sandbox.py:130-206`). That is a third anchor, distinct from both cwd and
      "declaring file", and out of scope here.
 4. **Fix serve's local-config binds to match.**
@@ -134,7 +134,7 @@ That path is a repo-root sibling of `demos/`. Reaching it from `demos/showcase/`
      `rebased(config_dir, confine=False)`.
    - Call the migration out plainly in the PR body and in `docs/configuration.md`.
 6. **Update docs.**
-   - `docs/configuration.md:81` ("Relative to the run's cwd") and the BE-0063 section
+   - `docs/configuration.md:81` ("Relative to the run's cwd") and the [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) section
      (`docs/configuration.md:330-369`, framed today as a Git-only rebase) must describe the rule as
      it now stands.
    - The rule: config-directory-relative for every source, confined only for untrusted (Git-API and
@@ -152,13 +152,13 @@ That path is a repo-root sibling of `demos/`. Reaching it from `demos/showcase/`
 
 ## Alternatives considered
 
-- **Config-directory-relative *with* confinement (exact parity with BE-0063).** This was the first
+- **Config-directory-relative *with* confinement (exact parity with [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)).** This was the first
   shape considered. Rejected once it met the repo's own layout.
   - The showcase's `xcuitest.testRunner: BajutsuKit/Runner/...` points at a repo-root sibling of
     `demos/`. It cannot be expressed from `demos/showcase/` without a `../` escape, which confinement
     rejects.
-  - More fundamentally, confinement exists to contain an *untrusted* fetched config (BE-0051). A local
-    file is already treated as operator-trusted (BE-0121). Confining it would add friction without a
+  - More fundamentally, confinement exists to contain an *untrusted* fetched config ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)). A local
+    file is already treated as operator-trusted ([BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist.md)). Confining it would add friction without a
     matching threat.
 - **A per-field or per-config opt-in flag** to enable file-relative resolution. Rejected. The safer
   interpretation should be the default, not something a config author has to discover and turn on. An
@@ -200,4 +200,4 @@ Delivered by [#980](https://github.com/bajutsu-e2e/bajutsu/pull/980).
 - [BE-0090 — Govern and sandbox command execution from uploaded bundle configs](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md)
   — the separate `bundle_root` anchor concept this item leaves untouched.
 - `docs/configuration.md:81`, `docs/configuration.md:330-369` — the current cwd-relative note and the
-  BE-0063 Git-rebase section to be updated.
+  [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) Git-rebase section to be updated.

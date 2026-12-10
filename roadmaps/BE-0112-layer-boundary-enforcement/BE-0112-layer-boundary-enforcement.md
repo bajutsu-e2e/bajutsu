@@ -41,7 +41,7 @@ The three-layer model behind the codebase is clear enough to state precisely:
 
 The periphery is heavy and growing. `serve/` alone is roughly 6,500 lines of Python, over a fifth
 of the package. It carries an operational stack unlike the E2E core: FastAPI, Redis / RQ,
-SQLAlchemy / Alembic, and OAuth. Hosting (BE-0015 / BE-0016) will grow it further.
+SQLAlchemy / Alembic, and OAuth. Hosting ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) / [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)) will grow it further.
 
 An extra and an import guard already isolate each of those dependencies. The *layering* rule itself
 exists nowhere as an executable check: "the core does not depend on `serve/`; the periphery depends
@@ -125,7 +125,7 @@ path free of the AI and serve stacks.
   (a second `pyproject.toml`, independent versioning, a release process, cross-package dependency
   management), and the cost is hard to reverse once taken.
 
-  Revisit the split, as a follow-up item, once BE-0015 or BE-0016 produces a concrete forcing
+  Revisit the split, as a follow-up item, once [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) or [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) produces a concrete forcing
   function. One example is `serve/` needing a release cadence independent of the CLI and core.
   Another is a hosting deployment that wants to ship the periphery without the core's test and
   driver surface. Do not split speculatively ahead of that demand.

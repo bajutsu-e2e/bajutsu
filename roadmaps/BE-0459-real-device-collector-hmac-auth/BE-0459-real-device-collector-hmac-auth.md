@@ -31,7 +31,7 @@ loopback routes, the iOS Simulator and Android, keep working unchanged.
 The collector is the HTTP server on the host that receives an app's reports during a run. Those
 reports are network exchanges, screen transitions, and control-channel traffic.
 [BE-0115](../BE-0115-inprocess-collector-auth/BE-0115-inprocess-collector-auth.md) gave the
-collector a per-run token. The app sends that token as `Authorization: Bearer <token>`. BE-0115
+collector a per-run token. The app sends that token as `Authorization: Bearer <token>`. [BE-0115](../BE-0115-inprocess-collector-auth/BE-0115-inprocess-collector-auth.md)
 assumed a collector on the loopback alone. A process that could read the token there already shared
 the machine.
 

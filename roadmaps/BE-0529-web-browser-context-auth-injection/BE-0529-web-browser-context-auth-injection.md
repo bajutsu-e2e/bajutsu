@@ -107,8 +107,8 @@ part of the triple takes its default before the comparison. A scenario may omit 
 still overrides a target entry that spells out the hostname of `subject.url`.
 
 The `headers.values` map merges key by key. A scenario that writes `storageState` replaces the
-target's value whole. This behavior follows the merge rule of `subject.launch.env` in BE-0452 and
-BE-0470.
+target's value whole. This behavior follows the merge rule of `subject.launch.env` in [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) and
+[BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md).
 
 A `headers.scope` governs the headers written at its own level alone. A level that omits the field
 uses `sameOrigin`. An inherited header keeps the target's scope. A header that the scenario writes takes
@@ -119,7 +119,7 @@ A scenario can drop the inherited block with `preconditions.subject.context: nul
 token that names a skipped entry fails the load if it survives the merge. Such a scenario overrides
 each Cookie, header, or `storageState` that holds the token, or writes `null`.
 
-The two-level merge also departs from BE-0228, which limits device emulation to the target.
+The two-level merge also departs from [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md), which limits device emulation to the target.
 Emulation is the same for every scenario of a target, while credentials are not.
 
 ### Values resolved after the commands run
@@ -160,10 +160,10 @@ A `beforeRun` command can thus sign in once, and every scenario reads the same s
 deletes each directory on every path out of its lifetime. Both kinds sit outside the suite tree and
 the run directory. A live token thus never reaches a Git checkout or the evidence.
 
-BE-0491's `sandbox` mode runs the commands in a container. That container starts before
+[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)'s `sandbox` mode runs the commands in a container. That container starts before
 `beforeRun`. In this mode, both scratch directories sit under one
 parent. Bajutsu mounts that parent with write access. It
-rewrites `BAJUTSU_SCRATCH_DIR` to the in-container path, the way BE-0491 rewrites `BAJUTSU_OUTPUT`.
+rewrites `BAJUTSU_SCRATCH_DIR` to the in-container path, the way [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) rewrites `BAJUTSU_OUTPUT`.
 A resolved `storageState` path may point under that in-container path. Such a path maps back outside
 the container. The mapping happens before the containment check and before the driver reads the path.
 The check then sees the scratch directory outside the container. The driver also reads the file that
@@ -172,7 +172,7 @@ the command wrote.
 [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md) expands a `data` row into its own scenario at load time. Each derived scenario launches its
 own browser context, and rows never share state.
 
-A data row must not carry a credential. BE-0031 renames each derived scenario
+A data row must not carry a credential. [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md) renames each derived scenario
 `"<name> [row N: col=val, …]"`. A row value thus reaches the report and the JUnit output in the
 clear. A `dataFile` holding one also sits inside the suite root. A credential comes from
 `${hooks.*}` or `${secrets.*}` instead.
@@ -189,7 +189,7 @@ it builds a context:
 
 The `storage_state` option goes into the `new_context` arguments. The `add_cookies` call runs right
 after the context exists. The resolved values stay in driver memory for the run and nowhere else. The
-invariant of BE-0228 holds: a fresh context keeps the identity of the context it replaces.
+invariant of [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md) holds: a fresh context keeps the identity of the context it replaces.
 
 The web target alone declares `context` in its `subject` group. On another platform's target,
 `subject.context` fails at load as an unknown field. A scenario's `preconditions.subject.context`
@@ -286,7 +286,7 @@ Four rules keep the values out of evidence.
   an injected Cookie value.
 - The run never copies a storage-state file into the run directory. The file holds live tokens.
 - A `context` value may read an entry's output. Bajutsu masks such an entry as if it set
-  `mask: true`. The reason is BE-0491, which copies each entry's log and output file to the run.
+  `mask: true`. The reason is [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), which copies each entry's log and output file to the run.
 
 ### Prime directives
 

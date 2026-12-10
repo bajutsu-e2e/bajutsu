@@ -234,7 +234,7 @@ triage は到達可能なまま残ります。スクリーンショットを送�
 
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| シナリオごとの `systemAlertHandling.vision: false` | `rules` や `instruction` と並ぶ真偽値を足し、BE-0177 の解決順序に乗せる | アラートガードにしか答えられません。スクリーンショットを第三者へ送らないという方針は `record`、`crawl`、triage も覆う必要があり、シナリオ単位のスイッチでは表明できません。あるシナリオでは vision を切り、別のシナリオでは使いたいという要求が出たときに再検討する価値はありますが、今回の動機にその要求はありません |
+| シナリオごとの `systemAlertHandling.vision: false` | `rules` や `instruction` と並ぶ真偽値を足し、[BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md) の解決順序に乗せる | アラートガードにしか答えられません。スクリーンショットを第三者へ送らないという方針は `record`、`crawl`、triage も覆う必要があり、シナリオ単位のスイッチでは表明できません。あるシナリオでは vision を切り、別のシナリオでは使いたいという要求が出たときに再検討する価値はありますが、今回の動機にその要求はありません |
 | `ai.enabled: false` | `AiSettings` に真偽値のフィールドを追加する | `{ enabled: false, provider: api-key }` という、答えが 2 つある設定を許します。認証ギャップを読むすべての箇所に新しい分岐も要ります。同じ情報はプロバイダ名だけで表せます |
 | `ai.provider: disabled` | 同じアダプタを長い名前で登録する | `none` はプロバイダ名の自然な反対語として読め、他のツールの語彙とも揃います。YAML では null ではなく文字列 `none` として解釈されるため、紛らわしさは読み手の側にとどまります。誰も必要としない別名を増やさず、綴りを 1 つに保ちます |
 | コマンドラインのフラグのみ（`--no-vision-alert-handling`） | 設定キーを持たず `run` のフラグだけを足す | 方針がリポジトリの外に置かれるため、呼び出し側が毎回覚える必要があり、レビュアーからは見えません。利用者からフラグを受け取らない `serve` のジョブ経路にも届きません |
@@ -252,7 +252,7 @@ triage は到達可能なまま残ります。スクリーンショットを送�
 - [x] 実行経路のテスト（ロケータを構築しない、台帳にイベントが残らない、ネイティブ経路は不変）
 - [x] `record`、`crawl`、`triage --ai`、enrich の拒否テストと、`claudeAvailable: true` の固定
 - [x] `docs/configuration.md` と `docs/ai-boundary.md` の両言語での記述
-- [x] BE-0047、BE-0104、BE-0315 への相互の `関連` 行の追加
+- [x] [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)、[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) への相互の `関連` 行の追加
 
 ## 参考
 

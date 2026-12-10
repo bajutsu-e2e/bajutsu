@@ -96,7 +96,7 @@ Flutter 3.19 (February 2024) is the stated minimum, because `identifier` surfaci
 ### Out of scope
 
 - **A Dart VM Service semantics bridge.** Not built (see *Alternatives considered*). The bridge does not serve the app it is meant to save, and its preconditions conflict with the end-to-end (E2E) use case.
-- **The WebView / embedded-web hybrid case.** [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md) owns it, and that item is **Implemented** (`bajutsu/webview.py` plus the BajutsuKit bridge). Extending it to the Android WebView is a BE-0037 follow-up, unrelated to Flutter's own rendering. It is not part of this item.
+- **The WebView / embedded-web hybrid case.** [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md) owns it, and that item is **Implemented** (`bajutsu/webview.py` plus the BajutsuKit bridge). Extending it to the Android WebView is a [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md) follow-up, unrelated to Flutter's own rendering. It is not part of this item.
 - **Flutter Web (CanvasKit).** Flutter for the web paints to a canvas and does not surface elements into the Document Object Model (DOM), so the Playwright backend cannot resolve them. The search-engine-optimization (SEO) and semantics DOM overlay is a separate concern and is out of scope.
 - **Apps that neither surface `identifier` nor can be modified.** Without a developer-assigned id in *some* tree, coordinate actuation cannot resolve selectors deterministically, and ambiguous-fails-fast cannot be honored. Such apps are honestly out of scope, rather than served by a fragile bridge.
 
@@ -115,7 +115,7 @@ The remaining scope is this item's own: a demo, a convention, and the on-device 
 
   Revisit only if a concrete need appears for an app that cannot set `identifier` yet may be driven in a debug build.
 - **A new OS-level actuator for Flutter (coordinate taps over rendered pixels).** Rejected. Without a stable, developer-assigned id surfaced into *some* tree, coordinate actuation cannot resolve selectors deterministically, and ambiguous-fails-fast cannot be honored. Flutter's own semantics tree, bridged into the OS accessibility tree, is the right source, and the native backends already read it.
-- **Building a bridge before the native trees land.** Deferred with the phasing note above, while iOS and Android were still being built out. Both have since landed (BE-0290, BE-0007), which is what unblocks this item's on-device verification work now.
+- **Building a bridge before the native trees land.** Deferred with the phasing note above, while iOS and Android were still being built out. Both have since landed ([BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md), [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)), which is what unblocks this item's on-device verification work now.
 
 ## Progress
 

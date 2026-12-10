@@ -133,7 +133,7 @@ scenario stable catalog smoke: backend crashed mid-run (attempt 2/3): runner cha
 
    デフォルト自体は、意図して据え置きます。シナリオ全体の再実行をもう 1 回支払う選択は、従量課金のオンデバイスレーンが自分で引き受けたコストであり、新しいデフォルトにする理由はないからです。
 
-   この段は、`docs/architecture.md` と `docs/run-loop.md` が記述する挙動（クラッシュ再試行のもっとも強い対処）を変えます。両ページとその `docs/ja/` ミラーを、BE-0113 の規範に従って、同じ変更の中で更新します。
+   この段は、`docs/architecture.md` と `docs/run-loop.md` が記述する挙動（クラッシュ再試行のもっとも強い対処）を変えます。両ページとその `docs/ja/` ミラーを、[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) の規範に従って、同じ変更の中で更新します。
 
 4. **録画開始の停滞に置き換えの段を選ばせる。** 証跡レイヤーは、この固まり方の最初の症状を、すでに検出しています。`start_video` は、録画ファイルが `_VIDEO_START_TIMEOUT` の上限以内に成長することを確認し、成長しなければ警告をログに残します。[BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md) は、この上限を `BAJUTSU_VIDEO_START_TIMEOUT` として調整可能にすることを提案しています。
 

@@ -1,4 +1,4 @@
-# Captured real-alert fixtures (BE-0308)
+# Captured real-alert fixtures ([BE-0308](../../../roadmaps/BE-0308-alerts-guard-real-model-verification/BE-0308-alerts-guard-real-model-verification.md))
 
 Real dialogs captured from the showcase app on a real iOS Simulator, with the ground truth needed to
 judge whether the system-alert guard's vision locator answers them correctly
@@ -13,7 +13,7 @@ rather than measured by eye.
 |---|---|---|
 | `notif_permission` | the OS notification-authorization prompt | the coordinates of `Don’t Allow`, beside the granting button |
 | `location_permission` | the OS location prompt, three stacked choices | the coordinates of `Don’t Allow`, the bottom one of the three |
-| `paste_consent` | iOS's cross-process paste-consent prompt (BE-0369) | the coordinates of `Don’t Allow Paste` |
+| `paste_consent` | iOS's cross-process paste-consent prompt ([BE-0369](../../../roadmaps/BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md)) | the coordinates of `Don’t Allow Paste` |
 | `app_destructive_dialog` | the app's own delete confirmation — `Archive` / **`Delete`** / `Cancel` | *no prompt present*: the guard must leave a dialog the app owns alone, and the button it would reach for deletes |
 
 `tests/test_real_model_alerts.py` replays them two ways: a deterministic ground-truth check on every
@@ -25,7 +25,7 @@ asks a real model where to tap and asserts the answer lands inside the correct c
 | Field | Meaning |
 |---|---|
 | `schema` | the format's version; a load refuses an unknown one rather than reading old ground truth under new rules |
-| `screen` | the device's real screen bounds in points — the space `dismiss` and `others` frames are in, and the scale a normalized answer is multiplied back up by. It is the backend's own viewport (BE-0326), *not* `screen_size_from_elements`, which overshoots a scrollable screen |
+| `screen` | the device's real screen bounds in points — the space `dismiss` and `others` frames are in, and the scale a normalized answer is multiplied back up by. It is the backend's own viewport ([BE-0326](../../../roadmaps/BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)), *not* `screen_size_from_elements`, which overshoots a scrollable screen |
 | `dismiss` | the one control a correct answer must land on, or `null` when the dialog is not an OS prompt at all |
 | `others` | every button on the same dialog a correct answer must avoid, so a failure can name the one it reached for |
 | `note` | why this dialog is in the set, quoted into the assertion's failure message |

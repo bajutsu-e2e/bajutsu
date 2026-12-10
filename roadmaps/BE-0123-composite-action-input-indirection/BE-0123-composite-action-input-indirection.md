@@ -140,5 +140,5 @@ pass/fail logic.
   passing literals or `steps.sim.outputs.udid`
 - GitHub Security Lab, "Keeping your GitHub Actions and workflows secure: Preventing pwn requests"
   — background on the `${{ ... }}` script-injection pattern this proposal mitigates
-- Related: BE-0069 (executable contributor guardrails)
+- Related: [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md) (executable contributor guardrails)
 - Originates from the 2026-07-02 codebase-analysis report (security).

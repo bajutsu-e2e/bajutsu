@@ -93,7 +93,7 @@ The fault-injection suite's comment on the fixture that the discard re-leases fr
 killed-runner case discards it so the next case respawns onto a fresh device instead of inheriting
 the dead runner".
 
-The consequence is the failure mode that BE-0334 set out to remove. That item argued that a
+The consequence is the failure mode that [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md) set out to remove. That item argued that a
 Simulator fault during the conformance suite reddens `E2E (iOS)`, a required check, on a pull
 request that could not have caused the fault. The harness should therefore classify infrastructure
 faults and recover from them the way the run pipeline does. A discard that leaves the old runner
@@ -103,7 +103,7 @@ puts a second runner on the device.
 Which check the defect reaches depends on the suite. The fault-injection lane, which produced the
 logs above, was at the time deliberately kept out of the `needs:` of the `E2E (iOS)` aggregate,
 alongside `actuation`, `golden`, and `visual`. A red result there blocked no merge. That is why the
-defect surfaced on a non-gating signal (BE-0305 has since promoted that lane onto the gate). The
+defect surfaced on a non-gating signal ([BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection.md) has since promoted that lane onto the gate). The
 conformance suite discards a lease the same way, and it *is* in that aggregate. The same defect
 there lands on the required check.
 
@@ -235,8 +235,8 @@ supplies is its platform's own.
 - **Leave it, since both suites usually pass.** The suites do pass most runs: nothing discards a
   lease without a crash or an injected fault first, and the defect bites nowhere else. When it does
   bite, it produces a red check on a pull request that cannot have caused it. That is the exact
-  outcome that BE-0334 exists to prevent, arriving through the recovery path of BE-0334 itself. On
-  the fault-injection lane, that check blocked no merge at the time (BE-0305 has since promoted the
+  outcome that [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md) exists to prevent, arriving through the recovery path of [BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery.md) itself. On
+  the fault-injection lane, that check blocked no merge at the time ([BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection.md) has since promoted the
   lane onto the gate). On the conformance suite, which discards a lease the same way, it is the
   required `E2E (iOS)`. Rejected.
 

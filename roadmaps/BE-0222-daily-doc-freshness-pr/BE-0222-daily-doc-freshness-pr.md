@@ -64,7 +64,7 @@ directive 1. They accumulate between the moments a human happens to notice them.
 
 A scheduled agent drafts the reconciliation and leaves the merge decision to a human. It closes the
 latency gap without crossing that line. It is the authoring counterpart to the advisory reviewer.
-BE-0203 added an AI *reviewer* that never gates a merge. This item adds an AI *author* that never
+[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) added an AI *reviewer* that never gates a merge. This item adds an AI *author* that never
 merges.
 
 **Why two workflows, not one.** The two kinds of drift are different work, and a reviewer should judge
@@ -118,7 +118,7 @@ identically.
    combines two existing precedents: the single-credential dormancy gate that `roadmap-id.yml` uses for
    its App token, and the one that `claude-review.yml` uses for its AI-provider credential. Neither
    precedent gates on both, so this proposal is the first to require the pair.
-   - **An AI provider**, selected exactly as `claude-review.yml` does (BE-0203,
+   - **An AI provider**, selected exactly as `claude-review.yml` does ([BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md),
      [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)). The
      selection uses the Claude Code subscription (`CLAUDE_CODE_OAUTH_TOKEN`) when present. Otherwise
      it uses Amazon Bedrock via OIDC (`AWS_BEDROCK_ROLE_ARN` + `BEDROCK_MODEL_ID`). If neither is
@@ -169,7 +169,7 @@ identically.
 |---|---|---|
 | Branch / PR | `chore/roadmap-refresh` | `chore/docs-refresh` |
 | Contract | `.github/roadmap-refresh-prompt.md` | `.github/docs-refresh-prompt.md` |
-| Reconciles | BE items' `Status` / `Progress` / `Implementing PR` against merged PRs; runs `make roadmap-index` when it changes an index-affecting field | `docs/architecture.md#implementation-status`; `DESIGN.md` / `docs/architecture.md` prose vs behavior (BE-0113) |
+| Reconciles | BE items' `Status` / `Progress` / `Implementing PR` against merged PRs; runs `make roadmap-index` when it changes an index-affecting field | `docs/architecture.md#implementation-status`; `DESIGN.md` / `docs/architecture.md` prose vs behavior ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)) |
 | Path allowlist | `roadmaps/**` only | `docs/**` and `DESIGN.md` only |
 
 Neither workflow ever edits product code (`bajutsu/`, `BajutsuKit/`, tests, config, demos). The
@@ -205,14 +205,14 @@ drivers, the runner, and tests, so it cannot affect determinism or the app-agnos
   The shared design lives in one place (this item), so the duplication cost of two workflows is small.
 - **Deterministic-only refresh (no LLM).** This would regenerate indexes, re-check links, and refresh
   tracking-issue URLs on a schedule. Rejected as the *whole* answer. `make check`, `make roadmap-index`,
-  and BE-0096 already cover those parts, and they are not what rots. The drift this item targets is
+  and [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity.md) already cover those parts, and they are not what rots. The drift this item targets is
   `Status`/`Progress` lag and prose that no longer matches behavior. That drift is inherently semantic
   and cannot be reconciled without judgment.
 - **Commit the refresh straight to `main`.** Rejected. It removes the human from the loop (prime
   directive 1: the human is the judge here) and bypasses review of AI-authored prose. Draft PRs are
   the whole point.
-- **Extend the advisory reviewer (BE-0203) instead of adding new workflows.** The shapes differ.
-  BE-0203 *reviews* an existing PR and posts comments, while these workflows *author* PRs from scratch
+- **Extend the advisory reviewer ([BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)) instead of adding new workflows.** The shapes differ.
+  [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) *reviews* an existing PR and posts comments, while these workflows *author* PRs from scratch
   on a schedule. Reusing its provider-selection logic is the right amount of sharing. Merging the jobs
   would overload one workflow with unrelated triggers and scopes.
 - **On-demand only (`workflow_dispatch`, no cron).** Kept as an additional trigger. The value lies in
@@ -242,8 +242,8 @@ drivers, the runner, and tests, so it cannot affect determinism or the app-agnos
 
 ## References
 
-`.github/workflows/claude-review.yml` (BE-0203 — AI provider selection + Claude Code action usage,
-the pattern the shared shape reuses); `.github/workflows/roadmap-id.yml` (BE-0089) and
+`.github/workflows/claude-review.yml` ([BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) — AI provider selection + Claude Code action usage,
+the pattern the shared shape reuses); `.github/workflows/roadmap-id.yml` ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)) and
 `.github/workflows/roadmap-drift-check.yml` ([BE-0149](../BE-0149-roadmap-placeholder-format-guardrail/BE-0149-roadmap-placeholder-format-guardrail.md))
 (the automation App token that lets a bot-opened PR trigger its own `check` CI);
 [BE-0096](../BE-0096-docs-roadmap-link-integrity/BE-0096-docs-roadmap-link-integrity.md) (the

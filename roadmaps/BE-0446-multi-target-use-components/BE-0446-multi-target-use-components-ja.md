@@ -22,7 +22,7 @@ Bajutsu のシナリオは、2つ以上の[ターゲット](../../docs/reference
 ただし、そうしたシナリオでは現在ステップを再利用できません。ローダーは、再利用可能なコンポーネントを
 呼び出す `use:` ステップと、レポート上で折りたたむ区間に名前を付ける `group:` ステップを、どちらも
 拒否します。この拒否は、推測せずに失敗させる（fail closed）ための意図的な判断でした。展開によって
-生まれるステップへターゲットをどう伝えるかを、BE-0428 が未解決のまま残したためです。
+生まれるステップへターゲットをどう伝えるかを、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) が未解決のまま残したためです。
 
 この提案は、その未解決の問いに答え、2つの拒否を解除します。展開後のステップは、次のどちらかの
 経路でターゲットを受け取ります。
@@ -43,7 +43,7 @@ steps:
   - use: { component: like-and-verify }
 ```
 
-展開は、これまでどおり読み込み時のマクロです。`bajutsu run` が受け取るのは、BE-0428 が検証する
+展開は、これまでどおり読み込み時のマクロです。`bajutsu run` が受け取るのは、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) が検証する
 ステップごとの `target:` を持つ平坦な形のままです。そのため、ランナー、レポート、
 Command Line Interface（CLI）には変更が要りません。
 
@@ -56,7 +56,7 @@ Command Line Interface（CLI）には変更が要りません。
 捨てられます。そのため `Step` モデルは、`target` も含めて、`use:` ステップへの修飾フィールドを
 すべて拒否します（[`step.py`](../../bajutsu/common/scenario/models/steps/step.py)）。`group:`
 ステップは `target` を受け付けますが、展開はその値を同じように捨てます。必須のフィールドを一方の
-ステップは保持できず、もう一方のステップは黙って失います。BE-0428 はこの状況で、両方のステップを
+ステップは保持できず、もう一方のステップは黙って失います。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) はこの状況で、両方のステップを
 一律に拒否しました（[`_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)）。
 同じ領域を扱った後続の3項目も、この拒否を残しています。
 
@@ -79,7 +79,7 @@ Command Line Interface（CLI）には変更が要りません。
 食い違っていきます。
 
 また、この拒否が実際に守っている安全は、見た目ほど大きくありません。`expand_components` は、
-自分の出力に対してターゲットの検査をもう一度すべて実行します。BE-0428 が、`target` を省略した
+自分の出力に対してターゲットの検査をもう一度すべて実行します。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) が、`target` を省略した
 ステップを持つコンポーネントを捕まえるために、この検査を加えました。つまり読み込み時の拒否が防いでいるものは、危険ではありません。
 「展開後のステップがどのターゲットを受け取るべきか」という未解決の問いです。この提案がその答えを定めれば、既存の展開後の検査が、展開されたステップすべてに
 ターゲットの規則を適用します。手書きのステップに適用するのと同じ方法です。ただし、抜けが1つ
@@ -177,7 +177,7 @@ use: web-login > step 'submit': target 'showcase-swiftui' conflicts with the cal
 - **`if` / `else` と `forEach` の本体**：`use:` ステップを、最上位と同じように展開します。
 - **`web:` / `app:` のブロック**：`use:` ステップをここでも展開します。ブロックがすでにデバイスを
   決めているので、`use:` ステップと、そこから生成されるステップはすべて `target` を省略します。
-- **これらの本体の中で見つかった `group:`**：読み込み時のエラーにします。BE-0439 のネスト規則は
+- **これらの本体の中で見つかった `group:`**：読み込み時のエラーにします。[BE-0439](../BE-0439-step-groups-report-folding/BE-0439-step-groups-report-folding-ja.md) のネスト規則は
   もともとこの位置の `group:` を禁止しています。このエラーは、コンポーネントが持ち込んだ `group:`
   にもその規則を広げます。
 

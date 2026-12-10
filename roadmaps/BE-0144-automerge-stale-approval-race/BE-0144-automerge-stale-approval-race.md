@@ -30,7 +30,7 @@ The report describes the following race:
 2. The author pushes a further commit.
 3. The platform does not dismiss the earlier approval.
 4. An auto-merge lands the unreviewed commit under the strength of the stale approval. The
-   auto-merge could be BE-0061's atomic claim-refs automation or GitHub's native auto-merge.
+   auto-merge could be [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s atomic claim-refs automation or GitHub's native auto-merge.
 
 Whether the race can happen in this repository depends entirely on the review requirements of the
 `main` branch protection ruleset. No bajutsu-specific code is involved. This proposal exists to
@@ -45,7 +45,7 @@ additionally requires an approval on the exact last pushed commit.
 This proposal does not treat that reading as the final word. The actual first step has two parts:
 
 - Confirm the configuration against the live ruleset, not a point-in-time read.
-- Confirm how BE-0061's automation and native auto-merge interact with dismissed approvals.
+- Confirm how [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s automation and native auto-merge interact with dismissed approvals.
 
 ## Detailed design
 
@@ -54,12 +54,12 @@ This proposal does not treat that reading as the final word. The actual first st
    `dismiss_stale_reviews_on_push` and `require_last_push_approval` fields. Check them on the
    ruleset that actually governs the branch protection enforced on `main` merges.
 2. **If both fields are already enabled and cover every merge path, close this proposal as already
-   mitigated by existing configuration.** The merge paths include BE-0061's automated claim+push
+   mitigated by existing configuration.** The merge paths include [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s automated claim+push
    re-allocation flow and GitHub's native auto-merge. No code or workflow change is needed, merely
    a documented confirmation.
 3. **If either field is missing, or a merge path bypasses them, enable and enforce both fields on
    the ruleset covering `main`.** An example of a bypass is an automation-driven push that
-   re-triggers merge without re-evaluating the ruleset. After the change, re-verify that BE-0061's
+   re-triggers merge without re-evaluating the ruleset. After the change, re-verify that [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s
    automation still functions under the constraint. Its claim-ref push flow re-pushes to the PR
    branch, which is exactly the kind of push that a stale-approval dismissal policy applies to.
 
@@ -68,7 +68,7 @@ This proposal does not treat that reading as the final word. The actual first st
 - **Assume the race is real and ship a fix without confirming the ruleset first.** Rejected. The
   report explicitly flags the finding as needs-confirmation, and the ruleset read already suggests
   that the relevant settings exist. A fix for an already-mitigated issue would be wasted work. It
-  also risks conflicting with BE-0061's existing automation.
+  also risks conflicting with [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s existing automation.
 - **Ignore the finding since severity is unclear.** Rejected. Even a small chance of an unreviewed
   commit merging under a stale approval is worth a one-time confirmation. The confirmation is cheap
   relative to the risk.
@@ -81,9 +81,9 @@ This proposal does not treat that reading as the final word. The actual first st
 
 - [x] Confirm the live `main` ruleset's `dismiss_stale_reviews_on_push` and
       `require_last_push_approval` settings.
-- [x] Confirm these settings apply to every merge path, including BE-0061's automation and native
+- [x] Confirm these settings apply to every merge path, including [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s automation and native
       auto-merge.
-- [x] ~~If a gap is found, enable/enforce the missing setting(s) and re-verify BE-0061's
+- [x] ~~If a gap is found, enable/enforce the missing setting(s) and re-verify [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)'s
       automation.~~ — N/A (no gap found).
 - [x] If no gap is found, close this proposal recording the confirmation (no code change).
 
@@ -116,7 +116,7 @@ This proposal does not treat that reading as the final word. The actual first st
    `gh pr merge --auto` voluntarily waits for all branch-protection requirements, regardless of the
    actor's bypass privileges. The bypass path is a direct `gh pr merge` (without `--auto`), and the
    automation uses it nowhere. Race closed.
-3. **roadmap-id.yml** (BE-0089) — a post-merge push directly to `main` that allocates BE IDs. It is
+3. **roadmap-id.yml** ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)) — a post-merge push directly to `main` that allocates BE IDs. It is
    not a PR merge path, so it is irrelevant to the stale-approval race.
 
 **Verdict**: the live configuration already mitigates the stale-approval race described in the
@@ -126,6 +126,6 @@ codebase-analysis report. No code, workflow, or ruleset change is needed.
 
 - GitHub repository ruleset "Require code review" (`pull_request` rule:
   `dismiss_stale_reviews_on_push`, `require_last_push_approval`)
-- Related: BE-0089 (merge-time BE-id allocation), BE-0061 (BE-id allocation hardening), BE-0069
+- Related: [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) (merge-time BE-id allocation), [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md) (BE-id allocation hardening), [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)
   (executable contributor guardrails)
 - Originates from the 2026-07-02 codebase-analysis report (security).

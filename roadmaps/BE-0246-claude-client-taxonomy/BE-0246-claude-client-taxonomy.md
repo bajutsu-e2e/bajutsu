@@ -85,7 +85,7 @@ Each class also carries a near-identical `__init__` (`self._backend`, `self._ai`
 `self._model` via `resolve_model`). After every model turn, each class makes a near-identical
 `usage.record(response.usage, provider=..., model=...)` call.
 
-BE-0140 already deduplicated this shape once, as `ensure_client`. BE-0104's later move from a raw SDK
+[BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init.md) already deduplicated this shape once, as `ensure_client`. [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)'s later move from a raw SDK
 client to the `AiBackend` abstraction obsoleted that helper. No shared replacement was introduced,
 so each class quietly grew its own `_ensure_backend` copy. `ensure_client` itself is now dead code in
 `anthropic_client.py`, with zero call sites remaining. A dedicated proposal removes the dead wrapper.
@@ -161,7 +161,7 @@ work splits into six independent units, MECE by the surface each touches:
    `ClaudeCrossRunTriageAgent`, `ClaudeEnrichmentAgent`, `ClaudeActionProposer`, `ClaudeTabLocator`,
    `ClaudeAlertLocator`) inherit from it. Each class then stops reimplementing the same three-line
    `_ensure_backend` and the repeated `usage.record(...)` call. This base is the shared home that
-   the now-dead `ensure_client` in `anthropic_client.py` was meant to be, before BE-0104 changed the
+   the now-dead `ensure_client` in `anthropic_client.py` was meant to be, before [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) changed the
    shape it needed to wrap. A separate proposal removes the dead wrapper itself. This unit therefore
    starts from a clean base and does not migrate `ensure_client` in place.
 4. **Rename `agent.py` / `agents.py` to remove the singular/plural trap.** One option is to rename
@@ -278,7 +278,7 @@ Nothing here changes what a class does. Only where its code lives and what it is
   hand-copied) and `render_elements(elements, *, compact)` (the single element-tree-to-text renderer
   used by `claude_agent`, `claude_enrich_agent`, `claude_triage` ×2, and `crawl_guide`), with field
   order, `repr` quoting, and traits formatting unified across the call sites; `claude_agent` keeps its
-  BE-0194 large-screen cap around it. The `ADDRESSING_RULES` fragment the design imagined proved to
+  [BE-0194](../BE-0194-record-turn-payload-diet/BE-0194-record-turn-payload-diet.md) large-screen cap around it. The `ADDRESSING_RULES` fragment the design imagined proved to
   appear only once, so it was left in place. Behavior-preserving on the AI paths; nothing reaches the
   `run` / CI verdict. The existing per-module suites plus a new `tests/ai/test_prompts.py` are the
   regression net.
@@ -330,7 +330,7 @@ Nothing here changes what a class does. Only where its code lives and what it is
   classes' `_ensure_backend` boilerplate exists in its current form, and generalizes the
   client-init deduplication of
   [BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init.md) to the
-  new `_ensure_backend` seam BE-0104 introduced
+  new `_ensure_backend` seam [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) introduced
 - A companion proposal removes the dead `ensure_client` wrapper directly; another packages the
   `bajutsu/ai/` layer boundary more broadly — both referenced here by description, pending
   their own BE ids

@@ -26,20 +26,20 @@
 1. `POST /api/config` に `git` 指定を送り、攻撃者が用意した Git リポジトリを有効な config としてバインドさせる（`bajutsu/serve/operations.py:551` の `bind_git_config`）。
 2. `POST /api/run` を送る。アプリのバイナリが存在しなければ、その config の `build:` コマンドが `shlex.split` を経由して実行されます（`bajutsu/serve/jobs.py:451`）。結果は、`serve` を動かしているユーザーの権限による、ホスト上の任意コードの実行です。
 
-アップロードされたバンドルの経路には、すでに同種の防御があります。`start_run` は、アップロードされた config の `build` を `None` にし、そのコマンドを実行しません（`bajutsu/serve/operations.py:761`、BE-0090 で導入）。Git config の経路には、対応する防御がありません。`bajutsu/serve/operations.py:753` のコメントは、「ローカルおよび Git の config は運用者が信頼したものであり、統制の対象外なので、フラグは付かない」と明言しています。
+アップロードされたバンドルの経路には、すでに同種の防御があります。`start_run` は、アップロードされた config の `build` を `None` にし、そのコマンドを実行しません（`bajutsu/serve/operations.py:761`、[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md) で導入）。Git config の経路には、対応する防御がありません。`bajutsu/serve/operations.py:753` のコメントは、「ローカルおよび Git の config は運用者が信頼したものであり、統制の対象外なので、フラグは付かない」と明言しています。
 
 この前提は、運用者自身が Git の指定を入力した場合には成り立ちます。クロスオリジンのリクエストが運用者に代わって指定をバインドした場合には、成り立ちません。
 
 これとは別に、`Host` ヘッダーの allowlist も存在しません。DNS rebinding は、次のように働きます。最初は同一オリジンに見えるページを読み込んだあと、そのホスト名が被害者のブラウザで `127.0.0.1` に解決されます。すると、ページからの同一オリジン扱いのリクエストが、loopback サーバーに届きます。そのため、上記の CSRF 回避を使わなくても、`GET /api/apikey?reveal=1` で `ANTHROPIC_API_KEY` を持ち出せます。
 
-どちらの欠落も、BE-0051（serve hardening for hosting）がヘッダーとセッションをすでに強化している場所にあります。また、BE-0090 と BE-0108（hosted config source restriction）が「どの config ソースが安全か」という角度から扱う、config ソースのリスクを増幅します。本項目は、信頼できないソースがそもそもバインドされてしまう、transport 層の穴を塞ぎます。
+どちらの欠落も、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)（serve hardening for hosting）がヘッダーとセッションをすでに強化している場所にあります。また、[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md) と [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md)（hosted config source restriction）が「どの config ソースが安全か」という角度から扱う、config ソースのリスクを増幅します。本項目は、信頼できないソースがそもそもバインドされてしまう、transport 層の穴を塞ぎます。
 
 ## 詳細設計
 
 1. **CSRF・Origin チェックを無条件で実行する。** `do_POST` 内の `_csrf_ok()` 呼び出しを、`if state.token is not None` の外に出します。すると、トークンの設定有無にかかわらず、すべての状態変更リクエストがチェックされます。`_csrf_ok` は、もともと `Origin` ヘッダーのない非ブラウザクライアントを通します。ブラウザを介さない CLI やスクリプトからのアクセスには影響がなく、ブロックされるのはクロスオリジンのブラウザリクエストだけです。
 2. **`Host` allowlist を追加する。** `Host` ヘッダーが `serve` の実際のバインド先と一致しないリクエストは、`4xx` で拒否します。デフォルトのバインド先は、loopback のホスト名とアドレスです。設定されていれば、そのバインドホストがバインド先です。チェックは、CSRF チェックと同じリクエストゲーティングの経路で行います。これにより、`/api/apikey?reveal=1` を含むすべてのエンドポイントへの DNS rebinding 経路が、トークンや CSRF の状態と無関係に塞がります。
 3. **実行時にバインドされた Git config を、デフォルトで未信頼として扱う。** `bind_git_config`（`bajutsu/serve/operations.py:551`）がバインドする指定は、API 経由で届いたものの場合があります。`serve` の起動前に運用者があらかじめ設定したものの場合もあります。API 経由の場合は、結果として得られる config の `build` を、デフォルトで統制対象にします。
-   `start_run` は、その `build` を実行する前に、明示的なオプトインを求めます。オプトインは、`--allow-remote-build` のようなフラグか、UI 上でのリクエストごとの確認です。これは、BE-0090 がアップロードされたバンドルに導入した `upload_exec` によるゲーティングと同じ考え方です。オプトインがなければ、`start_run` は、アップロードの場合と同様に、実行時バインドされた Git config の `build` を無効化します。
+   `start_run` は、その `build` を実行する前に、明示的なオプトインを求めます。オプトインは、`--allow-remote-build` のようなフラグか、UI 上でのリクエストごとの確認です。これは、[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md) がアップロードされたバンドルに導入した `upload_exec` によるゲーティングと同じ考え方です。オプトインがなければ、`start_run` は、アップロードの場合と同様に、実行時バインドされた Git config の `build` を無効化します。
 4. **テスト。** serve の HTTP ハーネスを拡張し、3 つのケースを検証します。トークン未設定でのクロスオリジン `POST` が拒否されること。`Host` ヘッダーが一致しないリクエストが拒否されること。実行時バインドされた Git config の `build` が、オプトインなしには実行されないことです。
 5. **ドキュメント。** 無条件にした CSRF・Host 防御と、Git config の信頼境界を、serve のハードニングに関するドキュメント（`docs/` と `docs/ja/` の両方）に追記します。
 
@@ -48,8 +48,8 @@
 ## 検討した代替案
 
 - **チェックをトークン設定時に限り、`Host` allowlist だけで補う。** 却下しました。2 つの防御は、異なる攻撃形態をカバーします。クロスオリジンの `fetch` と、DNS rebinding です。今回の指摘は、トークン未設定という一般的なデフォルト構成で、両方が独立に悪用できることを示しています。どちらを欠いても、実質的な穴が残ります。
-- **BE-0063 がすでに content-addressed cache に閉じ込めているという理由で、Git config の経路を信頼する。** 却下しました。この閉じ込めが防ぐのは、展開時のパストラバーサルです。`build:` コマンドの任意実行は防ぎません。cache は、リクエストが指すリポジトリを安全に展開します。攻撃者由来の内容も、そのまま取り込みます。
-- **API 経由で Git config がバインドされたときに、サーバー側の防御を置かず、UI 上の警告だけを出す。** 見かけだけの対処なので、却下しました。BE-0108 は、ファイルブラウザについて UI のみの対処を、同じ理由で退けています。フロントエンドだけで強制している制約は、手作りのリクエストで回避されます。
+- **[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) がすでに content-addressed cache に閉じ込めているという理由で、Git config の経路を信頼する。** 却下しました。この閉じ込めが防ぐのは、展開時のパストラバーサルです。`build:` コマンドの任意実行は防ぎません。cache は、リクエストが指すリポジトリを安全に展開します。攻撃者由来の内容も、そのまま取り込みます。
+- **API 経由で Git config がバインドされたときに、サーバー側の防御を置かず、UI 上の警告だけを出す。** 見かけだけの対処なので、却下しました。[BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md) は、ファイルブラウザについて UI のみの対処を、同じ理由で退けています。フロントエンドだけで強制している制約は、手作りのリクエストで回避されます。
 
 ## 進捗
 

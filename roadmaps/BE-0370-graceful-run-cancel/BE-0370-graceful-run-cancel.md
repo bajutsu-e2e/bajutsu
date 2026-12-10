@@ -296,7 +296,7 @@ wait gains one more exit condition. And nothing here is per-app: the signal hand
     invoked outside `serve` receives no value and falls back to the 90-second default.
   - Two spans have to fit inside the window, not one.
     - The first is the longest single driver call. It is either the 30-second actuation timeout of
-      the XCUITest channel, or a read riding the BE-0207 retry inside its 60-second recovery
+      the XCUITest channel, or a read riding the [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) retry inside its 60-second recovery
       timeout.
     - The second is the shutdown tail behind that call. The runner fails the remaining scenarios,
       assembles the report, and prints the verdict line from which `serve` reads the run id.

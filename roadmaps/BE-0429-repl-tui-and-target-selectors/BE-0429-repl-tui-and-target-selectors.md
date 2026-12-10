@@ -18,7 +18,7 @@
 
 [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md) shipped
 `bajutsu repl` as a plain, line-at-a-time `bajutsu>` prompt. Its `tap`/`type` addressed an element by
-`id` alone. That was a deliberate v1 scope cut, which BE-0423's own *Detailed design* and
+`id` alone. That was a deliberate v1 scope cut, which [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md)'s own *Detailed design* and
 *Alternatives considered* named as a natural follow-up once the shell had landed. This item is that
 follow-up, on three fronts.
 
@@ -66,7 +66,7 @@ what changed.
 
 A classic ncurses-style split answers that need and is well understood. Input is pinned at the top,
 output scrolls below, and one key moves between them. Python's own standard library already ships
-`curses`, so the split adds no dependency. BE-0423 targets macOS and Linux only, matching this
+`curses`, so the split adds no dependency. [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md) targets macOS and Linux only, matching this
 project's Simulator-only platform reach.
 
 ## Detailed design
@@ -184,7 +184,7 @@ fallback.
 ### Coverage
 
 `bajutsu/repl/session.py` and `bajutsu/repl/tui.py` both clear their per-file coverage floor
-(`coverage-floors.json`) from this item's own PR. BE-0423 set the same standard for the package.
+(`coverage-floors.json`) from this item's own PR. [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md) set the same standard for the package.
 
 ## Alternatives considered
 
@@ -251,4 +251,4 @@ Log:
   validator `--sel <yaml>` reuses directly
 - `Driver.tap_point` — `bajutsu/common/drivers/base/driver.py`
 - [BE-0332 — read-lag barrier](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md) — unaffected
-  by this item; still governs every `tree` read the same way it did under BE-0423
+  by this item; still governs every `tree` read the same way it did under [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md)

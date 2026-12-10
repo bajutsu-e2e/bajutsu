@@ -58,7 +58,7 @@ worker は受け付ける出どころを申告し、`serve` はコマンドを�
 その設定のビルドを止めます。ところが、同じ設定のサーバーのコマンドはホスト上でそのまま実行します。
 そうした設定が何を実行できるかを知るには、運用者は2つのオプションと2つの文書を読む必要があります。
 
-さらに、記録が残るのは、アップロードされたバンドルのサーバーのコマンドだけです。BE-0090 はその
+さらに、記録が残るのは、アップロードされたバンドルのサーバーのコマンドだけです。[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md) はその
 判断を manifest の来歴 `uploadExec` に記録しますが、実行した内容のハッシュは残しません。Git や
 ローカルの設定のコマンドは、何も記録されません。リポジトリ内のスクリプトが
 書き換えられた場合のような意図しないコマンドは、ランの証跡に痕跡を残しません。
@@ -90,7 +90,7 @@ commandExecution:
 | モード | その出どころのコマンドの扱い |
 |---|---|
 | `allow` | worker のホスト上で実行します。 |
-| `sandbox` | worker のホスト上の使い捨ての Docker コンテナで実行します。現在の BE-0090 の `sandbox` モードと同じです。 |
+| `sandbox` | worker のホスト上の使い捨ての Docker コンテナで実行します。現在の [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md) の `sandbox` モードと同じです。 |
 | `named` | worker が `namedCommands` に列挙した名前付きコマンドだけを、worker のホスト上で実行します。設定が自分で書いたコマンドラインは実行せず、2つのビルドも飛ばします。 |
 | `deny` | その出どころのコマンドは実行しません。その出どころの設定が、下の「振り分け」で必要なトークンを加えるコマンドを宣言していれば、worker はそのジョブを取りません。2つのビルドはランの中で実行しません。 |
 
@@ -166,8 +166,8 @@ Linux のコンテナにはないからです。この扱いは、
 
 | 出どころ | 設定の出元 |
 |---|---|
-| `uploaded` | ブラウザの利用者がアップロードしたバンドル（BE-0073） |
-| `remote` | `serve` の起動後に Web UI の利用者が結び付けた、Git リポジトリと ref（BE-0063、BE-0121） |
+| `uploaded` | ブラウザの利用者がアップロードしたバンドル（[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)） |
+| `remote` | `serve` の起動後に Web UI の利用者が結び付けた、Git リポジトリと ref（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)、[BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist-ja.md)） |
 | `operator` | 運用者自身が選んだ設定。`serve` の起動時の設定（ローカルでも Git でも）や、端末や CI のランが指定した設定です。 |
 
 ラベルは、現在の `upload_exec` フィールドに代わってジョブの intent に載ります。設定の側から自分の
@@ -273,7 +273,7 @@ worker を `serve` より先に更新します。本提案より前の worker �
 - `bajutsu/serve/operations/dispatch.py` は、`_build_trusted` による判断をやめます。その判断は
   worker の方針が受け持ちます。`Job.withhold_runner_build` と、それをランに運ぶ環境変数も、
   あわせて削除します。
-- `docs/self-hosting.md`（「Remote-config command execution (BE-0121)」の節を含みます）、
+- `docs/self-hosting.md`（「Remote-config command execution ([BE-0121](../BE-0121-serve-csrf-host-allowlist/BE-0121-serve-csrf-host-allowlist-ja.md))」の節を含みます）、
   `docs/cli.md`、`docs/drivers.md`、`DESIGN.md`、`docs/architecture.md` を、振る舞いの変更に
   あわせて日本語版とともに更新します。
 
@@ -313,9 +313,9 @@ worker を `serve` より先に更新します。本提案より前の worker �
 - [x] `worker.yaml`：`commandExecution` ブロック、デフォルト値、検証、起動時の Docker の確認。
 - [x] 出どころのラベル：`upload_exec` に代えて `uploaded` / `remote` / `operator` をジョブの intent で運び、ラベルを運ぶオプションで、worker の `worker.yaml` とともに `run`・`record`・`crawl` に渡し、CLI のランにもラベルを付ける。
 - [x] 名前付きコマンド：`named` モード、`namedCommands` ブロックとその検証、名前付きコマンドの実行。
-  - `named` モード、ブロック、その検証、そしてスクリプトを実行する前にランナーが呼ぶ解決処理（`resolve_named_command`）は、この項目で入りました。フックのエントリの `use` フィールドは [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) が加えます。それまでは名前付きコマンドを指定できる config がないため、解決したスクリプトを実行するのは BE-0491 のフックの実行部です。
+  - `named` モード、ブロック、その検証、そしてスクリプトを実行する前にランナーが呼ぶ解決処理（`resolve_named_command`）は、この項目で入りました。フックのエントリの `use` フィールドは [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) が加えます。それまでは名前付きコマンドを指定できる config がないため、解決したスクリプトを実行するのは [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) のフックの実行部です。
 - [x] 振り分け：`command-execution:<source>`、`named-execution:<source>`、`named-command:<name>` のトークンを申告し、コマンドを宣言したジョブに必要なトークンを加える。
-  - worker は 3 種類のトークンをすべて申告します。config が `services.server.cmd` を宣言したジョブは `command-execution:<source>` を必要とします。ジョブ側の `named-execution:` と `named-command:` の要件は、BE-0491 の `use` フィールドを待ちます。それまでは、名前付きコマンドを指定する config がないためです。worker が `command-execution:<source>` を申告するのは、直接書いたコマンドラインを実行するモード（`allow`、または Docker がある場合の `sandbox`）の出どころに限ります。`named` の出どころには申告しません。拒否するジョブを借り受けないようにするためです。
+  - worker は 3 種類のトークンをすべて申告します。config が `services.server.cmd` を宣言したジョブは `command-execution:<source>` を必要とします。ジョブ側の `named-execution:` と `named-command:` の要件は、[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) の `use` フィールドを待ちます。それまでは、名前付きコマンドを指定する config がないためです。worker が `command-execution:<source>` を申告するのは、直接書いたコマンドラインを実行するモード（`allow`、または Docker がある場合の `sandbox`）の出どころに限ります。`named` の出どころには申告しません。拒否するジョブを借り受けないようにするためです。
 - [x] ランの中での確認：モードが実行しないコマンド（`named` か `deny` の下で直接書いたコマンドライン、`deny` の下の `use` のエントリ）を、デバイスの作業より前に拒否し、モードが実行しないビルドを飛ばす。
 - [x] コマンドの記録：`manifest.json` の `commandExecutions` のリストと、レポートでの表示。
 - [x] `serve --upload-exec`、`$BAJUTSU_UPLOAD_EXEC`、`serve --allow-remote-build`、`$BAJUTSU_ALLOW_REMOTE_BUILD`、`run`・`record`・`crawl` の `--upload-exec` オプションを削除する。

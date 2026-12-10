@@ -24,7 +24,7 @@
 
 GitHub Actions のジョブは、すでにグループを投入できます。ジョブは OpenID Connect（OIDC）のトークンで `serve` に認証し（[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)）、`POST /api/run-set` を呼びます。結果をプルリクエストに届ける経路は、現在1つしかありません。ジョブがグループの結論が出るまで `GET /api/run-set/<groupId>` をポーリングし、それに合わせた状態で終了する経路です。そのあいだ、runner は何もせずに待ち続けます。デバイスクラウド上の40シナリオのグループは runner を1時間占有することがあり、何もしていない runner の時間にも課金されます。
 
-check に必要な情報は、グループがすでに持っています。`GET /api/run-set/<groupId>` は、`pending`、`success`、`failure`、`cancelled` のいずれかを `conclusion` として返します。BE-0484 はこの値の名前を GitHub の check run の conclusion に合わせて選び、公開そのものは範囲外としました。欠けているのは、グループを見守って GitHub に書き込む部品です。グループを保持しているのは `serve` なので、待機する runner なしで check を書けるのは `serve` だけです。
+check に必要な情報は、グループがすでに持っています。`GET /api/run-set/<groupId>` は、`pending`、`success`、`failure`、`cancelled` のいずれかを `conclusion` として返します。[BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md) はこの値の名前を GitHub の check run の conclusion に合わせて選び、公開そのものは範囲外としました。欠けているのは、グループを見守って GitHub に書き込む部品です。グループを保持しているのは `serve` なので、待機する runner なしで check を書けるのは `serve` だけです。
 
 既存の通知機能は、この用途に届きません。[BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md) の `notify:` のリストは、1つの `bajutsu run` のプロセスの中で、実行ごとに一度発火し、URL に POST します。グループは多数のワーカー上の多数の実行にまたがり、そのライフサイクルは `serve` の上にしか存在しません。また、GitHub の check run は、URL への1回の POST では表現できません。呼び出し側は check run を作成して id を受け取り、後からその id を更新します。さらに、check run を作成できるのは GitHub App だけなので、GitHub App のインストールトークンが要ります。
 
@@ -143,7 +143,7 @@ GitHub は `summary` を 65,535 文字に制限しています。アダプター
 
 - **Actions のジョブがポーリングして自分の状態を決める**：サーバーの変更は不要で、ジョブ自身の結果がすでに check として表示されます。しかし runner がグループ全体を待つことになり、それこそがこの項目で取り除くコストです。
 - **リクエストで Webhook の URL を受け取る**：リクエストの URL を使えば、抽象化は単純な POST になります。しかし GitHub の check run はその形に収まりません。App のトークンが必要で、各更新は作成時に返された id を宛先にします。また、リクエストで渡される URL は、`serve` が動くネットワークへの SSRF の経路になります。
-- **BE-0099 の `notify:` のリストを拡張する**：このリストはターゲットの config に属し、1つの `bajutsu run` の中で発火します。グループのライフサイクルは `serve` の上にしかないので、契機を実行のプロセスに置けません。新しい sink は、宛先ごとのアダプターという同じ考え方に `format` という語を再利用しています。
+- **[BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md) の `notify:` のリストを拡張する**：このリストはターゲットの config に属し、1つの `bajutsu run` の中で発火します。グループのライフサイクルは `serve` の上にしかないので、契機を実行のプロセスに置けません。新しい sink は、宛先ごとのアダプターという同じ考え方に `format` という語を再利用しています。
 - **イベントを `hooks` と呼ぶ**：シナリオとターゲットの語彙では、`hooks` はすでにシナリオの前後に実行するステップを指しています。sink に配信するイベントはステップではなく通知なので、この項目は通知の語彙を使います。
 - **シナリオごとに check run を公開する**：40シナリオなら、プルリクエストの checks の一覧に40件が加わります。表を持つ1つの check なら一覧が読みやすいままで、その結論を1つの必須チェックとして使えます。
 - **GitHub の再実行ボタンに応える**：再実行の要求は、`rerequested` アクションの `check_run` Webhook として App に届きます。対応するには、`serve` に受信用の Webhook のエンドポイントと、グループを登録し直す仕組みが必要になります。ワークフローを再実行すれば、グループキーが `GITHUB_RUN_ATTEMPT` を含むので、新しいグループがすでに登録され、そのグループが前の check run を引き継ぎます。この項目はボタンを範囲外にします。
@@ -170,7 +170,7 @@ GitHub は `summary` を 65,535 文字に制限しています。アダプター
   `POST /api/run-set` は `notify` を受け取ります。グループは `queued`、`started`、`completed` を
   `group_events` に記録し、各イベントはそのイベントを起こしたトランザクションの中で書かれます。`serve` 上の
   ループが `github-check` アダプターを通じてイベントを配信し、アダプターはグループごとに1つの check run を
-  書きます。fail-fast の項目が BE-0499 として先に入っていたため、`skipped` の行は最初から出します。
+  書きます。fail-fast の項目が [BE-0499](../BE-0499-run-set-fail-fast/BE-0499-run-set-fail-fast-ja.md) として先に入っていたため、`skipped` の行は最初から出します。
   レビューを受けて、2つの確認を加えました。後のグループに引き継がれた run への配信は見送り、run の一覧は
   `app_id` で絞ります。
 

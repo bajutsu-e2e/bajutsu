@@ -1,4 +1,4 @@
-# Captured real-model fixtures (BE-0295)
+# Captured real-model fixtures ([BE-0295](../../../roadmaps/BE-0295-record-crawl-real-model-verification/BE-0295-record-crawl-real-model-verification.md))
 
 This directory holds real-model tool-use responses captured once and replayed as permanent
 regression fixtures for the `record` and `crawl` propose loops
@@ -8,7 +8,7 @@ A committed `record.json` / `crawl.json` is the raw tool-use a real model produc
 `controls` screen — the one shape a hand-built `FakeBlock` cannot supply, because a fake is only ever
 the shape a test author expected. Once present, `tests/test_real_model_fixtures.py` replays each on
 every run (`test_committed_*_fixture_parses`); while absent, those tests skip (signal-first, the
-BE-0282 precedent), so the deterministic gate stays hermetic.
+[BE-0282](../../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md) precedent), so the deterministic gate stays hermetic.
 
 ## Capturing a fixture
 

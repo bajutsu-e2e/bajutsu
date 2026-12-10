@@ -280,7 +280,7 @@ which it stays independent today.
   `BajutsuKit`, opt-in gated. (Shipped via the appearance hook, not the accessibility notification the
   proposal first named — see the log below and *Alternatives considered*.)
 - [x] Unit 2 — Report the signal out of process through the existing collector channel.
-- [x] Unit 3 — Consult the signal from `_await_ready`, with the BE-0218 tree-diff ladder as fallback.
+- [x] Unit 3 — Consult the signal from `_await_ready`, with the [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) tree-diff ladder as fallback.
 - [x] Unit 4 — Consult the signal from `_wait_settled`, with the tree-diff behavior as fallback.
 - [ ] Unit 5 — Confirm on the Simulator that the signal fires across UIKit and SwiftUI (the gate).
   Units 1–4 are implemented and covered by the fast Linux gate (a fake transition source stands in

@@ -18,7 +18,7 @@
 
 本項目は、指定したオリジンへのリクエストに、Web ターゲットやシナリオからヘッダーを追加できるようにします。ヘッダーは`subject.context.headers`に書きます。デフォルトの送り先はアプリ自身のオリジンです。Bajutsu はヘッダーを Chrome DevTools Protocol（CDP）で追加します。CDP は Chromium 系ブラウザの制御用の窓口です。したがって、この機能が動くのは Chromium だけです。
 
-[BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md)は、このヘッダーを Cookie や storage state と一緒に設計しました。Cookie の側は出荷済みです。ヘッダーの側は技術検証の段階で止まりました。本項目は、BE-0529 のヘッダー設計を置き換えます。
+[BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md)は、このヘッダーを Cookie や storage state と一緒に設計しました。Cookie の側は出荷済みです。ヘッダーの側は技術検証の段階で止まりました。本項目は、[BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md) のヘッダー設計を置き換えます。
 
 ## 動機
 
@@ -26,7 +26,7 @@
 
 ブラウザコンテキスト全体にヘッダーを設定すれば画面には届きますが、値が漏れます。地図タイル、解析タグ、外部の認証プロバイダーのすべてが値を受け取るからです。ヘッダーには送り先の限定（スコープ）が必要です。
 
-BE-0529 は、Playwright の route ハンドラー（リクエストを横取りするコールバック）でスコープを設計しました。ハンドラーの使い方2通りを、Linux 上の Playwright 1.60 で測りました。
+[BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md) は、Playwright の route ハンドラー（リクエストを横取りするコールバック）でスコープを設計しました。ハンドラーの使い方2通りを、Linux 上の Playwright 1.60 で測りました。
 
 | 方法 | Chromium | Firefox | WebKit |
 |---|---|---|---|

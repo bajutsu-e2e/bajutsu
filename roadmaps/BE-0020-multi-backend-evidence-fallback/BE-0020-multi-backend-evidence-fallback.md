@@ -30,7 +30,7 @@ DESIGN §9 already designs for this:
 
 The design exists but is not wired. `docs/drivers.md` states it plainly: "the current execution path uses a single actuator; multi-backend evidence fallback is not yet wired up." Today, if the actuator cannot produce a requested capture, the evidence is simply skipped. The skip happens even when another declared backend could have supplied it read-only.
 
-The gap widens as iOS gains a second actuator (XCUITest, BE-0019) and the project moves toward other platforms. The abstraction side should absorb capabilities that one backend has and another lacks, as §9 intends, instead of silently dropping them. This proposal connects the existing design to the run loop.
+The gap widens as iOS gains a second actuator (XCUITest, [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)) and the project moves toward other platforms. The abstraction side should absorb capabilities that one backend has and another lacks, as §9 intends, instead of silently dropping them. This proposal connects the existing design to the run loop.
 
 ## Detailed design
 
@@ -40,7 +40,7 @@ The mechanism follows DESIGN §9 directly: actuation stays with one backend; evi
 
 `backends.py:select_actuator()` expands the ordered `backend` list and returns the **first available** actuator. It then discards every other token, so nothing in the runner instantiates a second backend.
 
-`capabilities_for(actuator)` already returns a backend's *static* capability set without constructing a driver. BE-0082 added it for the preflight. It is exactly the primitive that a gap detector needs.
+`capabilities_for(actuator)` already returns a backend's *static* capability set without constructing a driver. [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) added it for the preflight. It is exactly the primitive that a gap detector needs.
 
 `Capability.NETWORK` means **native** observation. idb does not advertise it, because idb captures traffic through the app-side collector (`BAJUTSU_COLLECTOR` → `NetworkCollector`). Playwright does advertise it (`WebNetworkCollector`).
 
@@ -50,7 +50,7 @@ The mechanism follows DESIGN §9 directly: actuation stays with one backend; evi
 
 Keep `select_actuator` unchanged. Add a resolver `evidence_backends(backends, actuator, available)`. It returns the *remaining* available backends in list order, **filtered to those on the actuator's own platform**. These are the read-only evidence providers.
 
-**Eligibility is "same system under test"** (decision 1 below). A provider is eligible only if it resolves to an actuator on the actuator's platform. The resolver finds that platform by reverse lookup in `backends.PLATFORMS`, the platform-to-actuators registry that BE-0042 added and [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) builds on. Only a same-platform backend observes the same running app. A cross-platform list such as `[ios, web]` therefore yields no web provider for an idb actuator.
+**Eligibility is "same system under test"** (decision 1 below). A provider is eligible only if it resolves to an actuator on the actuator's platform. The resolver finds that platform by reverse lookup in `backends.PLATFORMS`, the platform-to-actuators registry that [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md) added and [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) builds on. Only a same-platform backend observes the same running app. A cross-platform list such as `[ios, web]` therefore yields no web provider for an idb actuator.
 
 **Capability-gap detection** maps each evidence *kind* to the capability that supplies it natively (today `network → Capability.NETWORK`). The gap set holds the kinds whose capability the actuator's static `capabilities_for(actuator)` lacks.
 
@@ -97,7 +97,7 @@ Three items are **deferred to a follow-up slice**, so the first slice changes no
 
 - the structured provider form (`{provider, role, reason}`)
 - a top-level `evidenceBackends: [...]`
-- the matching `SCHEMA_VERSION` bump (currently 3; the versioning of BE-0068 degrades older runs gracefully)
+- the matching `SCHEMA_VERSION` bump (currently 3; the versioning of [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md) degrades older runs gracefully)
 
 ### First slice (most value, lowest risk, gate-testable)
 
@@ -125,7 +125,7 @@ The whole slice stays inside the Linux `make check` gate.
 
 **Non-goals:**
 
-- Any fallback *actuation*. Capability gaps in actuation are the job of the actuator ladder (BE-0019).
+- Any fallback *actuation*. Capability gaps in actuation are the job of the actuator ladder ([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)).
 - Opportunistic capture from all backends (rejected below).
 - Changing the `video`, `deviceLog`, and `appTrace` resolution (backend-independent `simctl`).
 - Any LLM. This is evidence plumbing and never judges.
@@ -135,7 +135,7 @@ The whole slice stays inside the Linux `make check` gate.
 
 The four open questions are resolved as follows. Each resolution is folded into the design above.
 
-1. **Provider eligibility is "observes the same system under test".** A provider is eligible only if it resolves to an actuator on the **actuator's own platform** (reverse lookup in `backends.PLATFORMS`). A cross-platform list therefore never has one platform's backend observe another's app. This is the most important constraint, and it shapes `evidence_backends`. A consequence is that the fallback is a no-op until a platform has a second actuator (BE-0019). That is why the first slice is proven with same-platform fakes.
+1. **Provider eligibility is "observes the same system under test".** A provider is eligible only if it resolves to an actuator on the **actuator's own platform** (reverse lookup in `backends.PLATFORMS`). A cross-platform list therefore never has one platform's backend observe another's app. This is the most important constraint, and it shapes `evidence_backends`. A consequence is that the fallback is a no-op until a platform has a second actuator ([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)). That is why the first slice is proven with same-platform fakes.
 2. **Provider string format: a plain string for the first slice** (`"<backend> (fallback)"`). The structured `{provider, role, reason}` form is deferred to the follow-up that also adds `evidenceBackends` to the manifest and bumps `SCHEMA_VERSION`. That keeps the first slice schema-stable.
 3. **Skip records are per-scenario.** A scenario may request `network` only sometimes. `SkippedCapture(kind, reason)` therefore lives on the scenario's result, not the run's.
 4. **Providers are strictly derived from the `backend` list in the first slice.** A target-independent source (the mock server that §9 names) sidesteps the platform constraint in decision 1. It is, however, a different kind of source. Wiring it as a `network` provider is a documented follow-up, not part of this slice.
@@ -150,7 +150,7 @@ The four open questions are resolved as follows. Each resolution is folded into 
 ## Alternatives considered
 
 - **Leave it skipped (status quo).** Skipping a capability that the actuator lacks is simple. It also discards evidence that a declared backend could have produced, which weakens the failure investigation that Bajutsu exists to support. DESIGN §9 already designs the fallback, and the `provider` field already exists. Wiring the fallback is therefore a small, faithful step, not new architecture.
-- **Let a fallback backend actuate when it is "better" for a step.** This routes some actions to a second driver. It breaks the single-actuator rule and reintroduces the non-determinism of two drivers contending for one device. Actuation must stay with the one fixed actuator. The actuator ladder (BE-0019) addresses capability gaps in *actuation*. This proposal fills only *evidence* gaps, read-only.
+- **Let a fallback backend actuate when it is "better" for a step.** This routes some actions to a second driver. It breaks the single-actuator rule and reintroduces the non-determinism of two drivers contending for one device. Actuation must stay with the one fixed actuator. The actuator ladder ([BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)) addresses capability gaps in *actuation*. This proposal fills only *evidence* gaps, read-only.
 - **Merge each backend's captures opportunistically (capture from all that can).** Capturing the same evidence from several backends at once adds cost. It also leaves it unclear which copy is authoritative, and it risks the observer effect that §9 warns about. Resolving one provider per capability, in list order, keeps a single clear source and a bounded cost.
 
 ## Progress

@@ -48,7 +48,7 @@ The deterministic `trace` command is the layer beneath triage. `trace` lays out 
 
 * **An LLM that reads the run and issues the verdict directly.** Rejected outright. It would put a non-deterministic model in the pass/fail path, which violates the prime directive. Triage explains a failure that the deterministic runner has already declared.
 * **Only the rule-based agent, with no AI option.** The heuristic catches the common shapes deterministically: a renamed id, an ambiguous selector, and a timed-out wait. It cannot read a screenshot or reason about an unfamiliar failure. Keeping both agents behind one protocol leaves the rule-based agent as the zero-cost, offline default. The `--ai` option stays available for a failure that needs richer reading.
-* **Free-form LLM prose instead of a forced structured tool call.** Forcing the single `diagnose` tool maps the output cleanly onto the `Triage` dataclass and onto the structured fixes that BE-0022 applies. A parser need not recover structure from prose.
+* **Free-form LLM prose instead of a forced structured tool call.** Forcing the single `diagnose` tool maps the output cleanly onto the `Triage` dataclass and onto the structured fixes that [BE-0022](../BE-0022-update-structured-fixes/BE-0022-update-structured-fixes.md) applies. A parser need not recover structure from prose.
 
 ## Progress
 

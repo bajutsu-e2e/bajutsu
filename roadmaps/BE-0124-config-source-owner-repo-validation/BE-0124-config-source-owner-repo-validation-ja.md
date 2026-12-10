@@ -67,7 +67,7 @@ percent-encoding されたセグメントであっても、パースに成功し
    のと同じ方法で、`None` を返すか例外を送出します。これにより、不正な形式の config source は、現在
    パースできない値と同じ扱いで失敗します。
 3. **単体テストを追加する。** 拒否されるべき形（`..`、repo が `.` のみ、`%2e%2e` のようなセグメント）
-   を検証します。あわせて、既存の正当な `owner/repo` の形（BE-0063 のテストがカバーしているものを含む）
+   を検証します。あわせて、既存の正当な `owner/repo` の形（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) のテストがカバーしているものを含む）
    が引き続きパースできることを確認します。
 
 ## 検討した代替案
@@ -101,5 +101,5 @@ percent-encoding されたセグメントであっても、パースに成功し
 
 `bajutsu/config_source.py:30-36`（`_GITHUB_RE`、`_GIT_URL_RE`）、
 `bajutsu/config_source.py:119,123`（API URL の構築）、`bajutsu/config_source.py:181`
-（キャッシュパスの構築）。関連: BE-0063（Git config source）。2026-07-02 のコードベース分析
+（キャッシュパスの構築）。関連: [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)（Git config source）。2026-07-02 のコードベース分析
 レポート（セキュリティ）に基づきます。

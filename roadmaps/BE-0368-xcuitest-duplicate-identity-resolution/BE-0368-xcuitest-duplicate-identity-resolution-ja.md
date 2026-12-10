@@ -63,9 +63,9 @@ step 8 (tap): element vanished (stale handle): {'id': 'log.alert.ok'}
 
 [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) は、同じアラートの失敗を、ひとつ手前の層で直そうとした項目です。方針は、重複グループのうちタップできない側を落として、参照の管理へ届く候補を 1 件だけにすることでした。同項目自身が、この方針を未検証の前提に依存させていました。前提とは、「ちょうど 1 件が hittable を報告する」ことです。そして、コードを書く前に Spike で確かめるよう求めていました。
 
-上の Spike が、その Spike です。前提は成立しませんでした。`.ok` を返す要素は、1 件ではなく 0 件です。`isHittable` は、本項目が修理する `liveElement` の解決を通ります。そのため、どちらの要素も見えません。BE-0357 は、自身の仕様に従えばこのグループに触れません。書かれたとおりに実装しても、取り除こうとした当の失敗には効きません。
+上の Spike が、その Spike です。前提は成立しませんでした。`.ok` を返す要素は、1 件ではなく 0 件です。`isHittable` は、本項目が修理する `liveElement` の解決を通ります。そのため、どちらの要素も見えません。[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) は、自身の仕様に従えばこのグループに触れません。書かれたとおりに実装しても、取り除こうとした当の失敗には効きません。
 
-同項目の *進捗* にこの結果を記録し、`状態` は本項目と同じ変更で「保留」へ移します。解決を先に直すことは、BE-0357 が働くための手がかりを与えることでもあります。
+同項目の *進捗* にこの結果を記録し、`状態` は本項目と同じ変更で「保留」へ移します。解決を先に直すことは、[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) が働くための手がかりを与えることでもあります。
 
 放置した場合の代償は、この種の失敗がこれまで払わせてきたものと同じです。ネイティブアラートは、実際のアプリでありふれた部品です。画面から消えていないボタンで、必須のオンデバイスのゲートが落ちれば、ゲートへの信頼は損なわれます。何も悪くない step の調査に、従量課金の macOS ランナーの時間が消えます。
 
@@ -83,10 +83,10 @@ step 8 (tap): element vanished (stale handle): {'id': 'log.alert.ok'}
 
 frame を判定材料に使えるのは、[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) がそれを `attributesMatch` から外したからこそです。値のほうは、もともとこの一致判定に入っていたことがなく、別の理由で使えます。2 つの用途は矛盾しません。
 
-- `attributesMatch` は、**記録した**値と**いまライブの**値を比べます。そのあいだには、落ち着きつつある画面が要素を正当に動かす余地があります。BE-0287 は、変わっていないフィールドの 49 ポイントの移動が stale と読まれた例を測っています。また、スライダーやテキストフィールドが値を正当に変える余地もあります。
+- `attributesMatch` は、**記録した**値と**いまライブの**値を比べます。そのあいだには、落ち着きつつある画面が要素を正当に動かす余地があります。[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) は、変わっていないフィールドの 49 ポイントの移動が stale と読まれた例を測っています。また、スライダーやテキストフィールドが値を正当に変える余地もあります。
 - 本項目が加える比較は、**1 回のライブの問い合わせから読んだ**候補どうしを、**互いにだけ**比べるものです。記録した側はこの比較に入りません。この種の余地は生じません。
 
-とはいえ、その候補は 1 つの瞬間に採取されているわけではありません。この事実が、frame の一致をどれだけ厳密に求めるべきかを決めます。`uniquelyIdentifiedElement` は、`candidates.map(...)` で候補の属性を組み立てます。各候補の frame は、それぞれ独立した XCUITest の属性取得です。したがって、BE-0287 が測ったのと同じアニメーションの最中で画面がまだ落ち着いていなければ、1 つのコントロールの 2 つの登録が 1 ポイント未満だけずれて報告されることがあります。
+とはいえ、その候補は 1 つの瞬間に採取されているわけではありません。この事実が、frame の一致をどれだけ厳密に求めるべきかを決めます。`uniquelyIdentifiedElement` は、`candidates.map(...)` で候補の属性を組み立てます。各候補の frame は、それぞれ独立した XCUITest の属性取得です。したがって、[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) が測ったのと同じアニメーションの最中で画面がまだ落ち着いていなければ、1 つのコントロールの 2 つの登録が 1 ポイント未満だけずれて報告されることがあります。
 
 そこで frame は、厳密な一致ではなく **1 ポイント以内の一致**とします。この許容幅は、本当に画面上の 2 か所にあるコントロールを隔てる距離よりはるかに小さいものです。あいまいさを失敗として報告する分岐を、犠牲にしません。
 
@@ -107,13 +107,13 @@ frame を判定材料に使えるのは、[BE-0287](../BE-0287-xcuitest-runner-m
 
 ここまでの計測は、この問いを決めません。Spike が調べた要素は、flat query ではなく position path で辿ったものです。flat query 自身の取り出し方である `allElementsBoundByIndex` は、記録したツリー上の位置ではなく、ライブの問い合わせへの番号で、各候補を束ねます。
 
-そこで、下の作業分解の最初の単位を、Spike とします。重複したアラートのボタンを flat query のグループの各要素経由で順にタップし、どれが実際に操作できるかを記録します。どの要素も操作できないなら、BE-0357 と同じ形で本項目の前提が崩れます。その場合は、実装ではなく設計の見直しへ回します。
+そこで、下の作業分解の最初の単位を、Spike とします。重複したアラートのボタンを flat query のグループの各要素経由で順にタップし、どれが実際に操作できるかを記録します。どの要素も操作できないなら、[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) と同じ形で本項目の前提が崩れます。その場合は、実装ではなく設計の見直しへ回します。
 
 **範囲。** `uniquelyIdentifiedElement` は `liveElement(for:)` から呼ばれます。`liveElement(for:)` は、あらゆる操作と hittability の検査がすでに共有しています。したがって、`tap`・`gesture`・`isHittable` は 1 か所の変更でまとめて直ります。どれも個別の対応を必要としません。
 
 `/elements` の応答には、手を付けません。本項目が変えるのは、記録した参照がライブの要素へどう戻るかです。ツリーが何を報告するかは変えません。重複ペアは、これまでどおり 2 件として現れます。その同一性に対する `count` の判定も、2 のままです。
 
-応答の側でもペアをまとめるべきかは、BE-0357 が問うている論点です。本項目は、ついでに答えず、そちらに残します。
+応答の側でもペアをまとめるべきかは、[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) が問うている論点です。本項目は、ついでに答えず、そちらに残します。
 
 [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle-ja.md) の参照の仕組みにも、手を付けません。両方の要素がそれぞれの参照を保ったまま、どちらも解決できるようになります。
 
@@ -133,9 +133,9 @@ provider は、`uniqueMatchingIndex` の呼び出しをこの新しい関数へ�
 
 ## 検討した代替案
 
-**`/elements` の応答から hittable でない要素を落とす（BE-0357）。** 応答を絞って、参照の管理へ届く候補を 1 件にするには、要素を区別する手がかりが要ります。*動機* の Spike が示すとおり、その手がかりは得られません。`isHittable` は、壊れている当の解決を通るので、どちらの要素にも `stale` を返します。
+**`/elements` の応答から hittable でない要素を落とす（[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md)）。** 応答を絞って、参照の管理へ届く候補を 1 件にするには、要素を区別する手がかりが要ります。*動機* の Spike が示すとおり、その手がかりは得られません。`isHittable` は、壊れている当の解決を通るので、どちらの要素にも `stale` を返します。
 
-本項目が入ったあとも、両方の要素が解決し、両方が `.ok` を返します。これは、BE-0357 自身が「触れないままにする」と定めた場合に当たります。2 つの項目は、アラートについては噛み合いません。BE-0357 は、ライブの検査で要素どうしを本当に区別できる重複ペアがあって、はじめて成り立ちます。
+本項目が入ったあとも、両方の要素が解決し、両方が `.ok` を返します。これは、[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) 自身が「触れないままにする」と定めた場合に当たります。2 つの項目は、アラートについては噛み合いません。[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) は、ライブの検査で要素どうしを本当に区別できる重複ペアがあって、はじめて成り立ちます。
 
 **position path の再生をアラートの階層でも成立させる。** 解決の 1 段目を直せば、この画面で flat query に退くこと自体がなくなります。しかし、スナップショットの子インデックスとライブの階層の wrapper ノードの食い違いは、一般には解消できません。それこそが、再生を直すかわりに flat query の退避が再生の隣に置かれている理由です。この道は、すでに負けが判定されている戦いを挑むことになります。しかも、退避へ落ちる他の画面の重複は、失敗したままです。
 
@@ -171,7 +171,7 @@ provider は、`uniqueMatchingIndex` の呼び出しをこの新しい関数へ�
       これまでどおりに振る舞うことを固定する。
 - [x] オンデバイスの検証：`demos/showcase/scenarios/alert.yaml` が iOS 26 の Simulator で
       `showcase-swiftui` と `showcase-uikit` の両方に対して通り、iOS 18 でも通り続けることを確かめる。
-- [x] BE-0357 に結果を記録する。*進捗* に、成立しなかった前提と Spike の証拠を書き、`状態` を
+- [x] [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak-ja.md) に結果を記録する。*進捗* に、成立しなかった前提と Spike の証拠を書き、`状態` を
       「保留」へ移す。flat-query の一致を同一性だけが決めるかのように読める記述が
       `attributesMatch` の周辺に残っていれば、それも直す。
 

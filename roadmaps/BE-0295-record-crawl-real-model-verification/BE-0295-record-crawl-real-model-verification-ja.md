@@ -90,7 +90,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
 
 **ログ**
 
-- API キーで gate したライブ smoke テスト 2 本を、signal-first の方針（BE-0282 の前例）で先に着地
+- API キーで gate したライブ smoke テスト 2 本を、signal-first の方針（[BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md) の前例）で先に着地
   させました。`tests/test_real_model_smoke.py` は、コミット済みのショーケース golden 画面に対して
   `ClaudeAgent.next_action` と `ClaudeActionProposer.propose` を実モデルで実行し（Simulator は不要で、
   ライブなのはモデル呼び出しだけです）、実レスポンスが propose ループのアクションスキーマへパース
@@ -103,7 +103,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
   しまう前の、実モデルが返した生の tool-use をそのまま保持します。あわせて `save_fixture` と
   `load_fixture` を追加します。`save_fixture` はレスポンスの全 tool-use ブロックを直列化し、
   `load_fixture` は捕捉した全ブロックを1つの `MessageResponse` として再生する `_FixtureReplay` バックエンド
-  を返します。これにより、実際のマルチアクションターンをそのまま保持します（BE-0178 バッチアクション）。
+  を返します。これにより、実際のマルチアクションターンをそのまま保持します（[BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn-ja.md) バッチアクション）。
   `tests/test_real_model_fixtures.py` は、捕捉→保存→読み込み→再生の全経路を決定的に検証します（認証情報
   は不要です）。マルチブロック版の round-trip テストも含むため、`_FixtureReplay` 経路を鍵なしで検証できます。
   さらに、`tests/fixtures/be0295/` にコミット済みのフィクスチャがあれば再生し（signal-first の方針で、
@@ -111,7 +111,7 @@ transport 水準のアダプタ検証とは異なり、それを補完する位�
   2 つのチェックボックスは次のエントリで完了するまで未チェックのままでした。共有するショーケース画面の
   ローダー、認証情報のゲート、パース妥当性のアサーションは `real_model_support` へ移し、smoke テストと
   フィクスチャテストが単一の真実源を共有するようにしました。
-- 両方のフィクスチャを、`claude-code` バックエンド（BE-0176）経由で実モデルから捕捉しました。この
+- 両方のフィクスチャを、`claude-code` バックエンド（[BE-0176](../BE-0176-claude-code-ai-backend/BE-0176-claude-code-ai-backend-ja.md)）経由で実モデルから捕捉しました。この
   バックエンドは `claude` CLI 自身の認証情報で実モデルへ到達するため、`ANTHROPIC_API_KEY` は不要でした
   （`BAJUTSU_AI_PROVIDER=claude-code uv run pytest tests/test_real_model_fixtures.py -m live -k capture`）。
   `tests/fixtures/be0295/record.json` と `crawl.json` には、各ループのプロンプトが実際に生んだ本物の

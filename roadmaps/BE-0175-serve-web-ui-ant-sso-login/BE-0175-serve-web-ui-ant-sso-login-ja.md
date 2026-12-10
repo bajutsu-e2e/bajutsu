@@ -16,7 +16,7 @@
 
 ## はじめに
 
-BE-0163 は、公式の Anthropic CLI が持つブラウザベースの OAuth/SSO 認証情報を、`ant` という三つ目の AI プロバイダとして登録しました。これにより、どの AI パスも API キーなしで Claude の Pro/Max/Console シートに課金できます。
+[BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider-ja.md) は、公式の Anthropic CLI が持つブラウザベースの OAuth/SSO 認証情報を、`ant` という三つ目の AI プロバイダとして登録しました。これにより、どの AI パスも API キーなしで Claude の Pro/Max/Console シートに課金できます。
 
 serve の Web UI の **Settings** では `ant` プロバイダを選べますが、サインイン自体は UI の外に残っていました。パネルは、`serve` を起動したターミナルで `ant auth login` を実行するよう案内するだけでした。
 
@@ -46,8 +46,8 @@ Settings で `ant` を選んだあとにターミナルへ移って `ant auth lo
 
 ## 検討した代替案
 
-- **リモート serve 向けのヘッドレスサインイン**（`ant auth login --no-browser`。認証 URL を表示してコードを貼り戻す方式）：見送りました。2つのリクエストにまたがってプロセスを生かし、stdin を渡す必要があります。リモート serve はこの項目の対象外でもあります。ボタンはローカル serve に限定します。ホスト型のデプロイでは、BE-0163 と同じく、運用者が別途ホスト側でサインインします。
-- **サインインをターミナルに任せたまま**（BE-0163 の現状）：却下しました。パネルはすでにプロバイダを選ぶので、同じ場所からサインインを開始すれば、UI の外に残る唯一の手作業がなくなります。
+- **リモート serve 向けのヘッドレスサインイン**（`ant auth login --no-browser`。認証 URL を表示してコードを貼り戻す方式）：見送りました。2つのリクエストにまたがってプロセスを生かし、stdin を渡す必要があります。リモート serve はこの項目の対象外でもあります。ボタンはローカル serve に限定します。ホスト型のデプロイでは、[BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider-ja.md) と同じく、運用者が別途ホスト側でサインインします。
+- **サインインをターミナルに任せたまま**（[BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider-ja.md) の現状）：却下しました。パネルはすでにプロバイダを選ぶので、同じ場所からサインインを開始すれば、UI の外に残る唯一の手作業がなくなります。
 
 ## 進捗
 

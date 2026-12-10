@@ -27,14 +27,14 @@ GitHub Actions が発行する OpenID Connect（OIDC）トークンを、マシ�
 ## 動機
 
 監査エントリの役割は、操作をその実行者までたどれるようにすることです。人間の呼び出し元なら、エントリの
-`actor_id` がユーザーを名指しします。パイプラインにはユーザーの行がないので、BE-0414 は `actor_id` を
+`actor_id` がユーザーを名指しします。パイプラインにはユーザーの行がないので、[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md) は `actor_id` を
 null のままにし、代わりにリポジトリをエントリの detail に書きます。しかし、1つのリポジトリが複数の
 ワークフローを動かすようになると、リポジトリ単位では粗すぎて何もたどれません。並行するジョブ、失敗した
 ジョブの再実行、main ブランチのビルドと並ぶプルリクエストのビルドは、どれも同じリポジトリを共有します。
 これらのジョブが dispatch した run やアップロードした成果物の監査エントリを、運用者は区別できません。
 
 ジョブが提示するトークンは、自分がどのジョブかをすでに示しています。GitHub Actions は、すべての OIDC トークンに
-`run_id`、`run_attempt`、`check_run_id` を署名して含めます。BE-0414 が読む `repository` と同じ扱いです
+`run_id`、`run_attempt`、`check_run_id` を署名して含めます。[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md) が読む `repository` と同じ扱いです
 （[GitHub の claim リファレンス](https://docs.github.com/en/actions/reference/security/oidc)）。
 `check_run_id` はジョブ自身の識別子で、ジョブのページの URL に現れる値です。`serve` は交換の時点で
 トークンの署名を検証するので、これらの claim は `repository` と同じだけ信頼できます。
@@ -116,7 +116,7 @@ serve 自身の `jobId` を返すので、監査に同じ名前のキーがあ�
 ジョブは要りません。
 
 `_record_audit`（`bajutsu/serve/authz.py`）は、ジョブ記録を任意の引数 `ci_job` として受け取ります。
-マシンプリンシパルについては、BE-0414 が文書化した `repository` を detail に書き続けます。
+マシンプリンシパルについては、[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md) が文書化した `repository` を detail に書き続けます。
 そのうえで、ジョブ記録を `actor` キーの下に足します。`actor` というキー名は、ジョブ記録が何の代わりかを示します。
 ジョブ記録は、人間について `actor_id` が担う役割を、パイプラインが持ち込める唯一の場所で担います。
 
@@ -165,7 +165,7 @@ serve 自身の `jobId` を返すので、監査に同じ名前のキーがあ�
 
 | 代替案 | 採らない理由 |
 |---|---|
-| ジョブの URL を `actor_id` に書く | `actor_id` は `users.id` への外部キーです。ジョブの URL を入れた INSERT は失敗します。ジョブごとに合成のユーザー行を作ると、`/api/orgs` が開示する名簿にパイプラインが混ざります。BE-0414 がこの列を null にした理由もこれです。 |
+| ジョブの URL を `actor_id` に書く | `actor_id` は `users.id` への外部キーです。ジョブの URL を入れた INSERT は失敗します。ジョブごとに合成のユーザー行を作ると、`/api/orgs` が開示する名簿にパイプラインが混ざります。[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md) がこの列を null にした理由もこれです。 |
 | マシンの actor 専用の監査列を設ける | 現在、監査ログを読み出すコードはないので、その列で絞り込む必要もまだありません。detail はすでにリポジトリを持っており、列を足すと1つの actor が2か所に分かれます。 |
 | ジョブをセッションの identity に埋め込む（`repo:acme/app#123`） | 失効はセッションを identity で照合します。ジョブごとの identity にすると、「このリポジトリのセッションを失効する」操作が何にも一致しなくなります。 |
 | 引数で渡さず、リクエスト単位のコンテキスト変数からジョブを読む | `machine_org` が `RequestCtx` を通して明示的に渡している依存を、コンテキスト変数は隠してしまいます。両バックエンドがリクエストごとにリセットする必要も生じます。 |

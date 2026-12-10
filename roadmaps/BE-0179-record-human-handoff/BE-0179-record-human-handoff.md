@@ -89,7 +89,7 @@ a small, in-context step rather than a switch to another window. Three propertie
 record path shape the design:
 
 - **It crosses a process boundary.** `serve` spawns `bajutsu record` as a background job
-  ([`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py), BE-0127)
+  ([`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py), [BE-0127](../BE-0127-split-serve-operations-module/BE-0127-split-serve-operations-module.md))
   and streams its progress over server-sent events. The record narration already flows to the
   browser this way. The handoff request must thus be **serializable**, not an in-process callback.
   It travels out to the browser as a structured event on that same stream, and the human's response
@@ -97,7 +97,7 @@ record path shape the design:
   protocol the CLI uses in-process.
 - **The job enters an explicit "awaiting human" state.** A worker does not block invisibly. The
   paused record is a visible, resumable job state in the UI. The record view (on the unified
-  authoring surface, BE-0098) renders the request in a modal, so the request cannot be missed below
+  authoring surface, [BE-0098](../BE-0098-unified-authoring-surface/BE-0098-unified-authoring-surface.md)) renders the request in a modal, so the request cannot be missed below
   the fold. The modal shows why the loop paused, the current screen, and a response control. The
   screen is the screenshot the request carries, reusing the existing capture-screenshot channel. The
   target element travels as a text description; pixel-highlighting it is a follow-up. The human
@@ -149,11 +149,11 @@ stays deterministic under automation.
 - [x] Define the transport-neutral handoff request/response contract.
 - [x] CLI surface: bounded, cancelable interactive prompt on stdin.
 - [x] `serve` surface: serialize the request over the record SSE stream and take the response over
-      an endpoint (crossing the spawned-`bajutsu record` process boundary, BE-0127). *Local `serve`
-      only — the distributed server-backend response channel (remote worker, BE-0015) is a
+      an endpoint (crossing the spawned-`bajutsu record` process boundary, [BE-0127](../BE-0127-split-serve-operations-module/BE-0127-split-serve-operations-module.md)). *Local `serve`
+      only — the distributed server-backend response channel (remote worker, [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)) is a
       follow-up.*
 - [x] `serve` surface: an explicit, resumable "awaiting human" job state rendered as a modal in the
-      record view (BE-0098), with the request screenshot and a response control.
+      record view ([BE-0098](../BE-0098-unified-authoring-surface/BE-0098-unified-authoring-surface.md)), with the request screenshot and a response control.
 - [x] Resume-by-re-observation wiring in the record loop.
 - [x] Non-interactive / CI behavior: clean labeled failure, no hang, no guess.
 

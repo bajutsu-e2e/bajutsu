@@ -28,7 +28,7 @@ Four modules all claim some piece of "environment" or "config", with non-interse
 - `bajutsu/env.py` (338 lines) is a `simctl` command-builder wrapper: "Command builders are pure and
   unit-tested. Execution goes through an injectable runner" (`env.py:1-5`). It has nothing to do with
   "the environment" in any general sense. It is specifically the iOS Simulator control surface.
-- `bajutsu/environment.py` (686 lines) is "Per-platform app lifecycle behind one Protocol" (BE-0009
+- `bajutsu/environment.py` (686 lines) is "Per-platform app lifecycle behind one Protocol" ([BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md)
   Phase 0). It holds the `Environment` Protocol that brings an app to a fresh, launched state per
   platform (`environment.py:1-11`). The `type: ignore` lifecycle escape hatches concentrate here, so the
   module is also a likely touchpoint for a planned follow-up item that brings backend lifecycle into the
@@ -36,7 +36,7 @@ Four modules all claim some piece of "environment" or "config", with non-interse
 - `bajutsu/dotenv.py` (55 lines) is a "Minimal .env loader: read KEY=VALUE lines into the environment"
   (`dotenv.py:1`). It loads a `.env` file's secrets into `os.environ`.
 - `bajutsu/config_source.py` (243 lines) is documented as "Acquire a config (and its scenario tree) from a Git
-  source" (`config_source.py:1`, BE-0063). It fetches and materializes a config from `github:owner/repo`
+  source" (`config_source.py:1`, [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)). It fetches and materializes a config from `github:owner/repo`
   or `git+https://...` specs.
 
 A contributor who asks "where does environment-variable handling live" or "where is the app launch
@@ -54,7 +54,7 @@ Two further modules promise a job that belongs to a different module:
   elsewhere in the codebase under different names, so the name does not say which capture this module
   means.
 - `bajutsu/provenance.py` (20 lines) is the smallest and narrowest of the six: "Display grouping for the
-  `from:` provenance field" (`provenance.py:1`, BE-0044). It is purely how the timeline and report
+  `from:` provenance field" (`provenance.py:1`, [BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance.md)). It is purely how the timeline and report
   collapse consecutive identical `from:` values into one labeled group.
 
 The word "provenance" is used far more broadly elsewhere in the codebase:
@@ -143,9 +143,9 @@ Log:
 - `bajutsu/simctl.py:1-5` (was `bajutsu/env.py`) — module docstring: the `simctl` command-builder wrapper.
 - `bajutsu/platform_lifecycle.py:1-11` (was `bajutsu/environment.py`) — module docstring: the per-platform `Environment` Protocol.
 - `bajutsu/dotenv.py:1-7` — module docstring: the `.env` loader.
-- `bajutsu/config_source.py:1-11` — module docstring: Git config acquisition (BE-0063).
-- `bajutsu/record_capture.py:1-5` (was `bajutsu/capture.py`) — module docstring: record-time action capture (BE-0012).
-- `bajutsu/from_grouping.py:1-7` (was `bajutsu/provenance.py`) — module docstring: `from:` display grouping (BE-0044).
+- `bajutsu/config_source.py:1-11` — module docstring: Git config acquisition ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)).
+- `bajutsu/record_capture.py:1-5` (was `bajutsu/capture.py`) — module docstring: record-time action capture ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)).
+- `bajutsu/from_grouping.py:1-7` (was `bajutsu/provenance.py`) — module docstring: `from:` display grouping ([BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance.md)).
 - `bajutsu/audit.py:351,368,374,383,393`, `bajutsu/config_source.py:127-128`,
   `bajutsu/idb_version.py:7,31,95` — other, unrelated uses of "provenance" elsewhere in the
   codebase that `provenance.py`'s name collides with.

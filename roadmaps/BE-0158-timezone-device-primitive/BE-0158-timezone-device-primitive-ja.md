@@ -18,7 +18,7 @@
 
 本項目は、シミュレータの**タイムゾーン**の固定を扱います。タイムゾーンは、
 [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)
-が提案したデバイス状態プリミティブのひとつでした。BE-0052 の実装トリアージで、信頼できる決定的な作動
+が提案したデバイス状態プリミティブのひとつでした。[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) の実装トリアージで、信頼できる決定的な作動
 手段が見つからなかったため、本項目として切り出しました。シェイクジェスチャは塞がっている理由が別
 なので、別項目で扱います。本項目は、タイムゾーンの検証済みの手段を待ちます。
 
@@ -29,7 +29,7 @@
 実行場所によってぶれます。同じシナリオが、あるマシンでは通り、別のマシンではホストのローカル時刻
 だけを理由に落ちることになります。ゾーンを決定的に固定できれば、「Maestro はできるが Bajutsu は
 できない」という安易な反論も取り除けます。Maestro は幅広いデバイス制御の語彙を備えており、Bajutsu は
-BE-0035 の大半のプリミティブで、すでにそれに追いついています。
+[BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md) の大半のプリミティブで、すでにそれに追いついています。
 
 本項目を妨げているのは、実装の工数ではありません。デバイスごとに決定的に作動させる手段が、存在
 しないことです。実行できたように見えて、UI が誤ったゾーンを表示し続けるプリミティブは、プリミティブが
@@ -38,7 +38,7 @@ BE-0035 の大半のプリミティブで、すでにそれに追いついてい
 
 ## 詳細設計
 
-提案する表面は、BE-0052 から変わりません。
+提案する表面は、[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) から変わりません。
 
 ```yaml
 - setTimezone: { id: "Asia/Tokyo" }          # デバイスのタイムゾーンを固定する
@@ -94,5 +94,5 @@ BE-0035 の大半のプリミティブで、すでにそれに追いついてい
 ## 参考
 
 [BE-0052 — デバイス状態プリミティブ: タイムゾーン・クリップボード・シェイク](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)
-から分割。BE-0052 自体は [BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)
+から分割。[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md) 自体は [BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)
 から分割したものです。[DESIGN §6.2](../../docs/concepts.md)、`bajutsu/orchestrator/actions/handlers/device.py`、`bajutsu/env.py`

@@ -79,7 +79,7 @@ Fields and contract:
 
   A malformed path fails the step with an error naming the `var` and the `path`.
 
-  The grammar stops there: no wildcards, no filters, no computed segments. BE-0036 already
+  The grammar stops there: no wildcards, no filters, no computed segments. [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) already
   rejected a general `shell`/`exec` step on the same grounds (see its *Alternatives considered*).
   A small, fixed grammar stays auditable from the scenario file alone. A general expression
   language would not.

@@ -143,7 +143,7 @@ runner.
      signal, noise, false positives, and whether the repo-aware checks earn their keep.
    - **Phase C, switch.** A maintainer **disables Copilot's automatic review in the repository /
      organization settings**. This is **out-of-repo admin state that a normal PR cannot carry**,
-     the same shape as the branch-protection ruleset edits BE-0122 and BE-0089 already call out.
+     the same shape as the branch-protection ruleset edits [BE-0122](../BE-0122-workflow-name-legibility/BE-0122-workflow-name-legibility.md) and [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) already call out.
      The step is therefore an explicit, documented manual one, and this item's diff cannot perform
      it. The docs (item 8) record the step so the cut-over is not left half-done, with both
      reviewers on forever.
@@ -160,7 +160,7 @@ runner.
 9. **Verification.** `actionlint` (already in `make check`) validates the new workflow's YAML, so
    the gate stays green with no new automated test to add. The review *behavior* cannot be
    unit-tested, since it needs a live PR and a provider call. Verification therefore takes the
-   same manual shape BE-0122 used. Open a test PR and confirm four things: the review auto-posts
+   same manual shape [BE-0122](../BE-0122-workflow-name-legibility/BE-0122-workflow-name-legibility.md) used. Open a test PR and confirm four things: the review auto-posts
    inline comments and a summary on open; it re-posts on a follow-up push; a
    ```` ```suggestion ```` block renders as a one-click apply; and the review's check is **not**
    listed among the required checks, so it cannot block the merge.
@@ -214,7 +214,7 @@ runner.
 - [x] Verify on a live PR (item 9) — done on #807 with the subscription (OAuth) provider: the
       auto-review posts inline comments on push and the `claude review` check is advisory
       (non-required). The review behavior needs a live PR and a provider call, so it stays out of the
-      deterministic gate (the BE-0122 shape)
+      deterministic gate (the [BE-0122](../BE-0122-workflow-name-legibility/BE-0122-workflow-name-legibility.md) shape)
 
 Log:
 

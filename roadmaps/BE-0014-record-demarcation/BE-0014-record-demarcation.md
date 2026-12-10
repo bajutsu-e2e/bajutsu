@@ -23,8 +23,8 @@ Authoring from *intent*, authoring from *demonstration*, and *editing* an existi
 
 The AI record loop was the only path from "something a human wants verified" to a scenario. Two more paths are landing close behind it:
 
-- Action-capture (BE-0012) authors a flow from a live demonstration, offline and without an API key.
-- The GUI editor (BE-0013) edits an existing scenario with a screenshot-driven element picker.
+- Action-capture ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)) authors a flow from a live demonstration, offline and without an API key.
+- The GUI editor ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)) edits an existing scenario with a screenshot-driven element picker.
 
 Three authoring surfaces arriving together is a real risk, not a hypothetical one. Without a stated boundary, the surfaces accrete divergent scenario shapes. They duplicate the same selector and save plumbing three times. They also leave the author guessing which surface to open. The three surfaces solve different problems, so merging them is the wrong answer. The answer is to draw the boundary explicitly and to make the scenario file the thing the surfaces share.
 
@@ -45,8 +45,8 @@ The boundary follows the authoring *input*, never the output. All three surfaces
 What makes the surfaces interchangeable, instead of three disconnected tools, is that **all three write through one author-owned save path**: `bajutsu/serve/scenarios.py:ScenarioScope.save()` / `.authored()`.
 
 - The AI loop already writes through the path (`record` → `authored()`).
-- Capture appends each resolved step and re-saves through the path (BE-0012).
-- The editor reads and writes the same `*.yaml` through the path (BE-0013).
+- Capture appends each resolved step and re-saves through the path ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)).
+- The editor reads and writes the same `*.yaml` through the path ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)).
 
 The save path is shared and the format is one. A hand-edit in `$EDITOR`, a captured step, an AI-authored draft, and a picker edit are therefore the same artifact. A PR can review the artifact, and nothing rewrites it silently. The scope owns the write. This holds identically for the local on-disk store and the server-side storage store ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)), and no surface needs to know the difference.
 
@@ -55,8 +55,8 @@ The following table states the division of roles once, so an author knows which 
 | Authoring input | Surface | Emits | Needs a key | Picks |
 |---|---|---|---|---|
 | *Intent* (a goal) | AI record loop (`record.py`) | steps **and** assertions | yes | explore an app you don't yet know; state a goal rather than perform it |
-| *Demonstration* (operations) | Action-capture (BE-0012) | steps only | no | replay a flow you know, offline and fast; demonstrate rather than describe |
-| *Editing* (an existing file) | GUI editor (BE-0013) | edits steps/assertions | no | refine a draft; fix a fragile selector without hand-editing YAML |
+| *Demonstration* (operations) | Action-capture ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)) | steps only | no | replay a flow you know, offline and fast; demonstrate rather than describe |
+| *Editing* (an existing file) | GUI editor ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)) | edits steps/assertions | no | refine a draft; fix a fragile selector without hand-editing YAML |
 
 ### Capture / edit → assertion enrichment (the one conversion worth specifying)
 
@@ -78,15 +78,15 @@ The demarcation is firm in the other direction: **capture never infers intent**.
 
 The three surfaces are not three separate tools bolted onto `serve`. They are three modes over **one open scenario**. The `serve` UI already hosts the scenario ([BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)): the scenario view, the raw-YAML textarea, and the run report with per-screen screenshots and element trees. The other two surfaces enrich that same view and add no new pages:
 
-- The **editor** (BE-0013) turns the scenario view into structured, field-by-field editing. The screenshot is the source of truth, and the element picker resolves selectors.
-- **Capture** (BE-0012) is the same view in a "demonstrate" mode. The author marks actions on a live screenshot. Bajutsu resolves each action to a selector and proxy-actuates it, streaming steps into the open scenario.
+- The **editor** ([BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)) turns the scenario view into structured, field-by-field editing. The screenshot is the source of truth, and the element picker resolves selectors.
+- **Capture** ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)) is the same view in a "demonstrate" mode. The author marks actions on a live screenshot. Bajutsu resolves each action to a selector and proxy-actuates it, streaming steps into the open scenario.
 - **Enrichment** is an action on the open scenario ("propose assertions"). It surfaces the AI loop's diff inline in the same view.
 
 The author opens one scenario and switches authoring mode over it, instead of choosing a tool up front. The author demonstrates to add steps, picks to fix a selector, and proposes to add assertions.
 
-Capture and the editor share the picker and the `doctor`-score component, and BE-0012 and BE-0013 both call this out. All modes round-trip through the one `ScenarioScope`, so switching modes never reshapes the file.
+Capture and the editor share the picker and the `doctor`-score component, and [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) and [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) both call this out. All modes round-trip through the one `ScenarioScope`, so switching modes never reshapes the file.
 
-Capture has one architectural departure: a live `Driver` held across requests for the booted target. That departure is confined to the capture mode's session and stays out of the pure resolver/emitter core (BE-0012). The editor and the raw textarea remain stateless over the run's captured artifacts.
+Capture has one architectural departure: a live `Driver` held across requests for the booted target. That departure is confined to the capture mode's session and stays out of the pure resolver/emitter core ([BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)). The editor and the raw textarea remain stateless over the run's captured artifacts.
 
 ### Prime directives, tiering, and the gate
 

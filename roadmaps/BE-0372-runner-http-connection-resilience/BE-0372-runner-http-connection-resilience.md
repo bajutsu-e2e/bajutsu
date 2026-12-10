@@ -78,7 +78,7 @@ handler holds one of the eight concurrent handler slots that
 [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)
 introduced.
 
-Eight such peers hold every slot. `/health` becomes unanswerable again, although BE-0287 made it
+Eight such peers hold every slot. `/health` becomes unanswerable again, although [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) made it
 concurrent so that it stays answerable during a long gesture.
 
 The fourth defect is narrower, but worse than its size suggests. The header parser stops reading at

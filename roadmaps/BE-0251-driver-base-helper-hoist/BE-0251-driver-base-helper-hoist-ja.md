@@ -26,10 +26,10 @@
 
 ## 動機
 
-`wait_for` は、実 driver の間で同一です。対象は `coordinate_tree.py`、`bajutsu/drivers/xcuitest.py`、`bajutsu/drivers/playwright.py` の 3 つです。先頭の `coordinate_tree.py` は、idb と adb が継承する共有基底（BE-0254）です。どの本体も `return len(base.find_all(self.query(), sel)) >= 1` という 1 文だけです。
-このメソッドは、共有の `base.wait_until` が持つ締め切りポーリング（BE-0118）の内側にある単発判定です。そのため、正しさは決定性に直結します。
+`wait_for` は、実 driver の間で同一です。対象は `coordinate_tree.py`、`bajutsu/drivers/xcuitest.py`、`bajutsu/drivers/playwright.py` の 3 つです。先頭の `coordinate_tree.py` は、idb と adb が継承する共有基底（[BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base-ja.md)）です。どの本体も `return len(base.find_all(self.query(), sel)) >= 1` という 1 文だけです。
+このメソッドは、共有の `base.wait_until` が持つ締め切りポーリング（[BE-0118](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification-ja.md)）の内側にある単発判定です。そのため、正しさは決定性に直結します。
 
-driver 適合性テスト（BE-0114）は、すべての backend の挙動が一致することをすでに検証しています。ただし、一部のコピーだけを直して別のコピーを直し忘れた場合、乖離は静かに生まれます。
+driver 適合性テスト（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）は、すべての backend の挙動が一致することをすでに検証しています。ただし、一部のコピーだけを直して別のコピーを直し忘れた場合、乖離は静かに生まれます。
 backend ごとの挙動の乖離は、backend 非依存の driver 設計（プライムディレクティブ 3）が防ぎたい種類のずれです。
 
 要素の `(x, y, w, h)` フレームから中心座標を求める `(x + w / 2, y + h / 2)` という計算は、3 か所に重複しています。
@@ -41,10 +41,10 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 ジェスチャー基点座標の派生形は、同じ中心座標に、二本指ジェスチャー用の半径 `min(w, h) / 4` を加えたものです。こちらは 2 か所に重複しています。
 
 - `bajutsu/drivers/playwright.py:601-608`（`_gesture_anchor`）
-- `bajutsu/drivers/adb.py:492-494`（BE-0232 の二本指ジェスチャー処理内に直接記述）
+- `bajutsu/drivers/adb.py:492-494`（[BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures-ja.md) の二本指ジェスチャー処理内に直接記述）
 
 どちらも、コピーの際にわずかに書き違えやすい幾何計算です。新しい backend を追加するたびに、同じ計算を作り直すことになります。Android は 3 つ目の backend であり、4 つ目もあり得ます。
-いずれかのコピーで除数を取り違えたり、`x` と `y` を入れ替えたりすれば、その backend でだけ、タップやジェスチャーの基点が静かにずれます。driver 適合性テスト（BE-0114）が検知できるのは、たまたまその経路を通す場合に限られます。
+いずれかのコピーで除数を取り違えたり、`x` と `y` を入れ替えたりすれば、その backend でだけ、タップやジェスチャーの基点が静かにずれます。driver 適合性テスト（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が検知できるのは、たまたまその経路を通す場合に限られます。
 
 これとは別に、`bajutsu/runner/types.py:66` は `_no_net` を、`bajutsu/orchestrator/types.py:63` は `_no_network` を定義しています。どちらも、引数を取らず空の `list[NetworkExchange]` を返すだけの、同一の関数です。ネットワークコレクターが接続されていないときの、デフォルトの `NetworkSource` として使われています。
 `bajutsu/runner/pipeline.py:39` は `_no_net` を、`bajutsu/orchestrator/loop.py:39` は `_no_network` を、それぞれ import しています。runner と orchestrator が、それぞれ独自のコピーを持っている状態です。
@@ -63,7 +63,7 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 
 - **`wait_for` を `drivers.base` へ集約する。** 現在の単発判定（`len(base.find_all(driver.query(), sel)) >= 1`）を本体とする、`base.default_wait_for(driver: Driver, sel: Selector) -> bool` を追加します。各 backend の `wait_for` は、これを呼び出します（`return base.default_wait_for(self, sel)`）。
 
-  BE-0254 で、共有基底 `CoordinateTreeDriver` が導入されました。idb と adb は、それぞれが独自の `wait_for` を持つのではなく、この基底で 1 つの `wait_for` を継承します。したがって、呼び出し箇所は `coordinate_tree.py`（両方の座標 backend を担う）、`xcuitest.py`、`playwright.py` です。
+  [BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base-ja.md) で、共有基底 `CoordinateTreeDriver` が導入されました。idb と adb は、それぞれが独自の `wait_for` を持つのではなく、この基底で 1 つの `wait_for` を継承します。したがって、呼び出し箇所は `coordinate_tree.py`（両方の座標 backend を担う）、`xcuitest.py`、`playwright.py` です。
 
   各 backend は、`Driver` プロトコルが要求する `wait_for` メソッド自体を、引き続き持ちます。将来、単発判定とポーリングという共有の契約を介さずにネイティブに待機できる backend が現れても、その driver は自分の `wait_for` を上書きするだけで済みます。移動するのはデフォルトの本体だけで、プロトコルの形は変わりません。
 - **フレーム中心座標とジェスチャー基点座標の計算を `drivers.base` へ集約する。** `(x + w / 2, y + h / 2)` を計算する `base.frame_center(frame: Frame) -> Point` と、中心座標に `min(w, h) / 4` を加えた `base.gesture_anchor(frame: Frame) -> tuple[float, float, float]` を追加します。どちらも、すでに解決済みの `(x, y, w, h)` フレームタプルを受け取るだけにします。driver 固有の要素解決ロジックを持ち込まない、純粋な幾何計算にとどめます。
@@ -78,7 +78,7 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 
 - **`wait_for` を driver ごとに独立させたまま残す。** 共有ヘルパーに触れず、各 backend のメソッド本体が自由に乖離できる状態を保つ案です。これは却下ではなく、上記の設計ですでに対応しています。
   現在同一である本体を `base.default_wait_for` へ集約しても、driver ごとの上書きという余地はなくなりません。ネイティブな待機手段を得た backend は、引き続き自分の `wait_for` を定義し、デフォルトを呼ばないだけです。共有ヘルパーが置き換えるのは、今日 4 つのコピーとして存在する*同一*の挙動だけです。プロトコルが持つ、driver ごとの余地そのものは置き換えません。
-- **何もせず、driver 適合性テスト（BE-0114）が乖離を検知するのに任せる。** 却下しました。適合性テストが検証するのは、乖離が持ち込まれたあとです。うまくいっても、レビューや CI で発覚した時点になります。
+- **何もせず、driver 適合性テスト（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が乖離を検知するのに任せる。** 却下しました。適合性テストが検証するのは、乖離が持ち込まれたあとです。うまくいっても、レビューや CI で発覚した時点になります。
   単一の共有定義は、乖離が起きたあとに検知するのではなく、乖離の可能性自体を取り除きます。決定性に直結するコードでは、こちらのほうが安上がりで、長く効きます。
 - **`frame_center` と `gesture_anchor` を、解決済みの `Frame` ではなく `Selector` を受け取り、自前で解決する形に一般化する。** 各 driver の現在の `_center` のシグネチャに合わせる案です。却下しました。各 driver は、selector をフレームへ解決する手順が異なります。
   - `idb.py` は、スナップショットのツリーに対して、安定を待ってから解決します。
@@ -95,7 +95,7 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 > ともに記録します。
 
 - [x] `base.default_wait_for` を追加し、各 backend の `wait_for` からこれを呼び出すように
-      する。呼び出し箇所は `coordinate_tree.py`（BE-0254 で idb と adb が継承する共有基底）、
+      する。呼び出し箇所は `coordinate_tree.py`（[BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base-ja.md) で idb と adb が継承する共有基底）、
       `xcuitest.py`、`playwright.py`。
 - [x] `base.frame_center` と `base.gesture_anchor` を追加し、呼び出し元をこれら経由に
       書き換える。`idb.py`、`adb.py`、`playwright.py` に加え、提案の棚卸しが見落としていた
@@ -111,7 +111,7 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 - [#1069](https://github.com/bajutsu-e2e/bajutsu/pull/1069) — 四つの単位すべてを、振る舞いを
   変えない一つの PR にまとめました。`base.default_wait_for` / `base.frame_center` /
   `base.gesture_anchor` を追加し、各 backend と `gestures.py` をこれら経由に書き換えています
-  （BE-0254 の `CoordinateTreeDriver` へリベースしたため、idb と adb はこの共有基底を通じて
+  （[BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base-ja.md) の `CoordinateTreeDriver` へリベースしたため、idb と adb はこの共有基底を通じて
   `wait_for` を委譲し、それぞれが独自に持つことはありません）。`_no_network` と
   `DEFAULT_CONFIG` は単一の所有者へ統合しています。
 
@@ -120,7 +120,7 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 - [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — 本項目が集約したヘルパーを
   追加する対象である、共有の selector 解決の中核（`find_all`、`resolve_unique`、
   `wait_until`）。
-- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)（BE-0254 で
+- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)（[BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base-ja.md) で
   idb と adb が継承する共有基底）、
   [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)、
   [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — 本項目が集約する、

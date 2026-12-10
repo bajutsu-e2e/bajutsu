@@ -5,7 +5,7 @@ standalone Android library that gives bajutsu a stable `resource-id` or `content
 plumbing Android hides for that purpose: a Compose helper (`testTag` + `testTagsAsResourceId`) and a
 Views helper (`resources.getIdentifier` against a declared `android:id`).
 
-The library has **no dependency on [`BajutsuAndroid`](../BajutsuAndroid)** (BE-0233's clipboard /
+The library has **no dependency on [`BajutsuAndroid`](../BajutsuAndroid)** ([BE-0233](../roadmaps/BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md)'s clipboard /
 network-capture library), and `BajutsuAndroid` has none on it. An app that wants identifiers alone adds
 one dependency. That dependency never pulls in `BajutsuAndroid`'s clipboard receiver or network
 interceptor, and the two never share a release.

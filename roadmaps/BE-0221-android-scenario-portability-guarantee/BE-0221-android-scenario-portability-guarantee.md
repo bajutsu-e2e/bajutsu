@@ -28,8 +28,8 @@ Both [`demos/showcase/android/README.md`](../../demos/showcase/android/README.md
 [`showcase.config.yaml`](../../demos/showcase/showcase.config.yaml) name the resulting id-matching
 question and leave it open:
 
-> Whether the BE-0007 driver normalizes `.` ↔ `_` when matching, or the Views targets get their own
-> scenario variant, is a BE-0007 design decision.
+> Whether the [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) driver normalizes `.` ↔ `_` when matching, or the Views targets get their own
+> scenario variant, is a [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) design decision.
 
 This item resolves that decision. Today, "the iOS-authored scenarios run unchanged on the Android
 showcase" holds for one toolkit. The item turns the claim into a guarantee for both toolkits. CI
@@ -62,7 +62,7 @@ toolkits. Nothing exercises the claim for the other toolkit, in CI or anywhere e
 Views is the architectural twin of UIKit, the reference accessibility-on toolkit on the iOS side
 (`showcase-uikit`). Leaving the portability of Views unresolved has a cost. Half of the Android
 showcase's own accessibility-on surface cannot use the scenario assets that every other showcase
-target already shares. That undermines a premise that both BE-0009 and BE-0007 build on: "the showcase
+target already shares. That undermines a premise that both [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) and [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) build on: "the showcase
 proves the abstraction holds".
 
 ## Detailed design
@@ -107,7 +107,7 @@ The work breaks down MECE into four pieces:
    on every relevant push or PR instead of relying on a one-off manual check. `showcase-views` declares `readyWhen` in
    both id forms, because its underscore ids defeat the `idNamespaces` launch-readiness heuristic
    (`namespace_of` splits on `.`, which is absent there).
-4. **Close the open callout and document the contract.** Replace the "BE-0007 design decision" callout
+4. **Close the open callout and document the contract.** Replace the "[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) design decision" callout
    in `demos/showcase/android/README.md` (+ ja) and `showcase.config.yaml` with the resolved rule.
    Document the candidate-list DSL where selectors and the per-platform id mapping already live:
    `docs/scenarios.md`, `docs/drivers.md`, `docs/multi-platform.md`, and `docs/architecture.md` (all +
@@ -118,7 +118,7 @@ The work breaks down MECE into four pieces:
 
 This item does not add a new backend or actuation mode. It extends the selector with a
 backward-compatible candidate list and changes no other DSL surface. It does not attempt scenario
-portability beyond the id-namespace opt-in model that BE-0009 already establishes. It closes a
+portability beyond the id-namespace opt-in model that [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) already establishes. It closes a
 specific, already-named gap in that model's Android coverage, and nothing broader.
 
 ### Scaling beyond two id forms
@@ -162,7 +162,7 @@ N-form mechanism now would be speculative.
   of [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) warns against.
   The team should build the id matching of Views and check it continuously. A standing, documented gap
   is the wrong outcome.
-- **Fold this work as sub-bullets into BE-0007 and BE-0208 directly, rather than a new item.**
+- **Fold this work as sub-bullets into [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) and [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) directly, rather than a new item.**
   Considered during ideation. The decision was to keep it as its own tracked item, with an explicit
   Progress checklist and Related links back to both prerequisites. The alternative would split one
   end-to-end guarantee across the work breakdowns of two other items.
@@ -176,7 +176,7 @@ N-form mechanism now would be speculative.
 - [x] Extend the selector — `id` / `idMatches` accept an OR candidate list (`str | list[str]`) in the scenario model and `base.Selector`; `matches` / `find_all` match any candidate; the shared showcase scenarios list both id forms.
 - [x] Ambiguous-fails-fast test coverage — either form resolves, both-present is ambiguous, `find_all` keeps `elements` order, and an `idMatches` OR drives a `count` on both toolkits.
 - [x] Widen `android-e2e.yml` / the Android showcase `Makefile`'s `e2e` target to also build and run `showcase-views`; `showcase-views` declares `readyWhen` in both id forms.
-- [x] Replace the open "BE-0007 design decision" callout in the README (+ ja) / config with the resolved rule; document the candidate-list DSL in `docs/scenarios.md`, `docs/drivers.md`, `docs/multi-platform.md`, `docs/architecture.md` (all + ja).
+- [x] Replace the open "[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) design decision" callout in the README (+ ja) / config with the resolved rule; document the candidate-list DSL in `docs/scenarios.md`, `docs/drivers.md`, `docs/multi-platform.md`, `docs/architecture.md` (all + ja).
 
 Log:
 

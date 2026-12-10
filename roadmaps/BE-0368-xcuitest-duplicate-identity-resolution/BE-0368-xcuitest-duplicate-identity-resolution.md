@@ -100,11 +100,11 @@ hittable. It required a spike to confirm the premise before any code was written
 
 The spike above is that spike, and it disproved the premise. Zero members report `ok`, not one.
 `isHittable` resolves through the same `liveElement` lookup that this item repairs, so it cannot see
-either member. Under its own specification, BE-0357 would leave such a group untouched. It is a no-op
+either member. Under its own specification, [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md) would leave such a group untouched. It is a no-op
 for the failure it was written to remove.
 
-BE-0357's `Progress` records that outcome, and its `Status` moves to `Deferred` in the same change
-that lands this item. Repairing resolution first is also what would give BE-0357 a signal to work with
+[BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md)'s `Progress` records that outcome, and its `Status` moves to `Deferred` in the same change
+that lands this item. Repairing resolution first is also what would give [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md) a signal to work with
 at all.
 
 Leaving the defect unfixed costs what this failure class has cost before. A native alert is ordinary
@@ -139,7 +139,7 @@ excluded it from `attributesMatch`. Value is available for its own reason: it wa
 match. The two uses do not conflict.
 
 - `attributesMatch` compares what was **recorded** against what is **live now**. Across that gap, a
-  settling screen legitimately moves an element. BE-0287 measured a 49-point shift of an unchanged
+  settling screen legitimately moves an element. [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) measured a 49-point shift of an unchanged
   field being read as stale. A slider or text field also legitimately changes value.
 - The comparison this item adds is between candidates read from **one live query**. It weighs them
   only **against one another**. The recorded side never enters, and no gap of that kind opens.
@@ -147,7 +147,7 @@ match. The two uses do not conflict.
 Those candidates are nonetheless not sampled at one instant, and that decides how exactly the frames
 must agree. `uniquelyIdentifiedElement` builds its candidate attributes with `candidates.map(...)`.
 Each candidate's frame is its own XCUITest attribute fetch. A screen still settling under the very
-animation BE-0287 measured can thus report one control's two registrations a fraction of a point
+animation [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) measured can thus report one control's two registrations a fraction of a point
 apart.
 
 Frames thus agree **within a point** rather than exactly. That tolerance is far below the
@@ -182,7 +182,7 @@ It binds each candidate by index into a live query, not by a recorded tree posit
 
 So the first unit of work below is a spike. It taps a duplicate alert button through each member of the
 flat-query group in turn and reports which members actuate. Suppose neither member actuates. The
-premise of this design then fails in the way BE-0357's did, and the design needs revisiting rather
+premise of this design then fails in the way [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md)'s did, and the design needs revisiting rather
 than implementing.
 
 **Scope.** `liveElement(for:)` calls `uniquelyIdentifiedElement`. Every actuation and the hittability
@@ -193,7 +193,7 @@ The `/elements` reply is untouched. This item changes how a recorded reference r
 element, not what the tree reports. A duplicate pair still appears as two entries, and a `count`
 assertion over that identity still reports two.
 
-Whether the reply should also collapse such a pair is the question BE-0357 asks. This item
+Whether the reply should also collapse such a pair is the question [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md) asks. This item
 deliberately leaves it there rather than answering it in passing.
 
 The handle store
@@ -224,13 +224,13 @@ pass on an iOS 26 Simulator afterwards, while continuing to pass on iOS 18.
 
 ## Alternatives considered
 
-**Drop the non-hittable member from the `/elements` reply (BE-0357).** Filtering the reply so that only
+**Drop the non-hittable member from the `/elements` reply ([BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md)).** Filtering the reply so that only
 one candidate ever reaches the handle store needs a signal that distinguishes the members. The spike in
 *Motivation* shows that no such signal exists. `isHittable` reports `stale` for both members, because
 it resolves through the very lookup that is broken.
 
-Even after this item lands, both members would resolve and both would report `ok`. That is BE-0357's
-own leave-untouched case. The two items do not compose for the alert. BE-0357 stands or falls on a
+Even after this item lands, both members would resolve and both would report `ok`. That is [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md)'s
+own leave-untouched case. The two items do not compose for the alert. [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md) stands or falls on a
 duplicate pair whose members a live probe can actually tell apart.
 
 **Make the position path replay survive the alert hierarchy.** Repairing the first resolution step
@@ -282,7 +282,7 @@ answering two different questions.
       to one; one candidate and zero candidates behave as they do today.
 - [x] On-device verification: `demos/showcase/scenarios/alert.yaml` passes against
       `showcase-swiftui` and `showcase-uikit` on an iOS 26 Simulator, and still passes on iOS 18.
-- [x] Record the outcome in BE-0357: its `Progress` carries the disproved premise and the spike
+- [x] Record the outcome in [BE-0357](../BE-0357-xcuitest-duplicate-node-hittable-tiebreak/BE-0357-xcuitest-duplicate-node-hittable-tiebreak.md): its `Progress` carries the disproved premise and the spike
       evidence, and its `Status` moves to `Deferred`. Update
       `attributesMatch`'s neighbouring documentation if it now reads as though identity alone ever
       decides a flat-query match.

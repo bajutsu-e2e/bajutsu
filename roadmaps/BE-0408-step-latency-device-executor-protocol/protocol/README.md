@@ -17,8 +17,8 @@ regenerates `APIProtocol` — the interface `APIHandler.swift` implements — at
 ([BE-0381](../../BE-0381-runner-openapi-contract/BE-0381-runner-openapi-contract.md)). Adding a
 path directly to that file would grow `APIProtocol` with a method `APIHandler` does not yet
 implement, breaking the iOS build immediately — in an item ([BE-0408](../BE-0408-step-latency-device-executor-protocol.md))
-that touches no Swift or Kotlin code. BE-0409 merges this document's paths into that live file, in
-the same commit that adds the matching `APIHandler` conformance. BE-0410 implements the same
+that touches no Swift or Kotlin code. [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) merges this document's paths into that live file, in
+the same commit that adds the matching `APIHandler` conformance. [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) implements the same
 schemas over the Android resident server, by hand today (see *Android transport* below).
 
 ## What stays out of scope
@@ -100,7 +100,7 @@ whole step failed. A host implementing this loop must sum `polls` across every c
 sequence, and must offset `firstNonemptyMs` by the cumulative elapsed time of the calls before the
 one that reports it, before writing either into the step's `WaitTrace` evidence — reporting one
 call's raw `polls: 14` for what was actually a 30-second wait would understate the diagnostic by
-the same factor `pollBudgetMs` collapses the round trips by. BE-0409 and BE-0410 must implement
+the same factor `pollBudgetMs` collapses the round trips by. [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) and [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) must implement
 this same aggregation, not invent their own independently.
 
 ## Stage 2 — `until: settled`
@@ -108,8 +108,8 @@ this same aggregation, not invent their own independently.
 Folded into `POST /wait` as a fourth `mode` value rather than a separate endpoint: `settled`, like
 `screenChanged`, needs no `selector` field, and the host-side loop shape (bounded calls repeated
 under `timeoutMs`) is identical. What differs is internal to each platform, not part of the wire
-contract: BE-0409's own design already plans to extend the BE-0310 screen-transition signal to
-reach the iOS runner directly, and BE-0410's own design already plans to evaluate settle from
+contract: [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)'s own design already plans to extend the [BE-0310](../../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) screen-transition signal to
+reach the iOS runner directly, and [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)'s own design already plans to evaluate settle from
 Android's accessibility-event stream rather than the two-dump comparison `/act` uses today. Both
 report back through the same `status: ok | timeout` this document already defines for every other
 mode.
@@ -155,7 +155,7 @@ inside the still-open bundle call — delivers the one-round-trip-per-segment re
 exists for. This document specifies the second reading: **inside a `POST /scenario` bundle,
 `pollBudgetMs` is present (the schema requires it) but not honored; a bundled `wait` step blocks
 until its condition holds or its own `timeoutMs` elapses, whichever comes first, within the single
-bundle call.** BE-0409 and BE-0410 must implement this same reading, not invent their own —
+bundle call.** [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) and [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) must implement this same reading, not invent their own —
 inconsistent readings would make a bundle's actual latency behavior diverge silently between
 platforms, exactly the kind of drift this document exists to prevent.
 
@@ -185,12 +185,12 @@ deliberate gap for a later revision of this document, not an oversight.
 - **Mid-bundle failure handling.** Whether `ScenarioReply.results` may be shorter than
   `ScenarioRequest.steps` — stopping at the first failing step, matching how a scenario's own step
   loop (`bajutsu/common/orchestrator/loop/`) already stops at the first failing step — or always
-  runs every step regardless, is not decided here. Whichever BE-0409 or BE-0410 implements first
+  runs every step regardless, is not decided here. Whichever [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) or [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) implements first
   should match the host's own step-loop failure semantics, and this document should be revised
   (with the box below checked and a dated entry added) once that choice is made, so the second
   platform inherits the same answer instead of independently rediscovering it.
 - **Evidence retrieval.** `ScenarioStepResult.evidenceToken` is an opaque placeholder for a
-  screenshot-and-tree fetch that stays off the critical path, per BE-0409's own stated design (its
+  screenshot-and-tree fetch that stays off the critical path, per [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)'s own stated design (its
   fourth executor responsibility: "return the screenshot and the element tree asynchronously,
   alongside the step's result"). The retrieval endpoint itself — a `GET`, a follow-up `POST`, or
   something else — is left to whichever platform item defines it first.
@@ -201,7 +201,7 @@ The Android resident server (`BajutsuAndroidUIAutomatorServer/server/src/android
 carries zero JSON and zero HTTP library today, by an explicit, recorded design choice
 (`server/build.gradle.kts`: "no HTTP or JSON library, so the instrumentation APK stays small and
 dependency-light"). This document's new endpoints need JSON bodies, so implementing them changes
-that server in two ways BE-0410 should plan for.
+that server in two ways [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) should plan for.
 
 **Request parsing needs a real fix, not a drop-in.** `readRequestTarget` (lines 172–196) already
 reads a `Content-Length` header and drains that many bytes today, and the loop's own byte
@@ -221,24 +221,24 @@ to UTF-8 for `org.json`. Response writing needs no such fix — `respond()` (lin
 accepts an arbitrary `contentType` and a raw `body: ByteArray`, so serving `application/json` is a
 one-line change.
 
-**Recommendation: `org.json` for now, `openapi-generator`'s Kotlin models for BE-0410 to evaluate.**
+**Recommendation: `org.json` for now, `openapi-generator`'s Kotlin models for [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) to evaluate.**
 `org.json` (`JSONObject` / `JSONArray`) ships in the Android platform SDK — no new Gradle
 dependency — and is already this repository's own precedent for JSON on Android
 (`BajutsuAndroid/src/main/java/dev/bajutsu/android/BajutsuNet.kt`). It keeps the resident server's
-dependency-light instrumentation APK unchanged for whichever endpoints BE-0410 implements first by
+dependency-light instrumentation APK unchanged for whichever endpoints [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) implements first by
 hand. But hand-written field access (`json.optString("mode")` and so on) risks the exact kind of
 silent schema drift a strict, machine-checked contract exists to prevent: a dropped or renamed
 field degrades to a wrong runtime value instead of a compile error. Kotlin OpenAPI code generation
 has zero precedent anywhere in this repository today (no `org.openapi.generator` Gradle plugin, no
 Kotlin client checked in), so this document recommends — without mandating, since it writes no
-Kotlin code itself — that BE-0410 evaluate `openapi-generator`'s Kotlin generator in its
+Kotlin code itself — that [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) evaluate `openapi-generator`'s Kotlin generator in its
 models-only mode (generating `@Serializable` data classes from this document's schemas, paired
 with `kotlinx.serialization`, and leaving the socket-level dispatch hand-written) before committing
-to fully hand-rolled parsing. This mirrors the split BE-0381 already made for iOS: `Types.swift`
+to fully hand-rolled parsing. This mirrors the split [BE-0381](../../BE-0381-runner-openapi-contract/BE-0381-runner-openapi-contract.md) already made for iOS: `Types.swift`
 generated, `APIHandler.swift` hand-written. Adopting it costs a new Gradle dependency (the
 generator plugin, `kotlinx.serialization`'s runtime, and its Kotlin compiler plugin) — a deliberate
-departure from today's zero-JSON design that BE-0410 should record explicitly if it takes this
-path, the same way BE-0381's own Unit 2 ran a short proof-of-concept (Hummingbird vs. FlyingFox)
+departure from today's zero-JSON design that [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) should record explicitly if it takes this
+path, the same way [BE-0381](../../BE-0381-runner-openapi-contract/BE-0381-runner-openapi-contract.md)'s own Unit 2 ran a short proof-of-concept (Hummingbird vs. FlyingFox)
 before committing to a transport. A `frame: [number, number, number, number]` fixed-length array is
 the one schema shape in this document worth checking early in such a proof-of-concept: most Kotlin
 generators turn it into a `List<Double>` with no compile-time length guarantee, which is a known

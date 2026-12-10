@@ -11,7 +11,7 @@
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0044") |
 | 実装 PR | [#235](https://github.com/bajutsu-e2e/bajutsu/pull/235)（スキーマ、record、lint）、[#264](https://github.com/bajutsu-e2e/bajutsu/pull/264)（trace + レポート表示） |
 | トピック | オーサリング体験 |
-| 由来 | BE-0002 の follow-up（来歴はそこで「軽いままの後続作業」として先送りされた） |
+| 由来 | [BE-0002](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence-ja.md) の follow-up（来歴はそこで「軽いままの後続作業」として先送りされた） |
 <!-- /BE-METADATA -->
 
 ## はじめに

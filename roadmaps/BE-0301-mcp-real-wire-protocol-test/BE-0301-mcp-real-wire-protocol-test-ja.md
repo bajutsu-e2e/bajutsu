@@ -111,7 +111,7 @@ in-process で `mcp.call_tool(...)` を呼び出すと、FastMCP の Python レ�
 - in-process の `tests/test_mcp.py` は変更していません。対象は `stdio` transport で、`sse` transport の
   異なるフレーミングは意図的に後続とします。
 - スイートには `mcp_wire` マーカーを付けます（pyproject の `addopts` が高速ゲートから除外します）。
-  ゲート対象外の `mcp-wire.yml` レーンで実行し、安定を確認してから必須化します。これは BE-0282 が示した
+  ゲート対象外の `mcp-wire.yml` レーンで実行し、安定を確認してから必須化します。これは [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md) が示した
   前例に従うものです。
 
 ## 参考

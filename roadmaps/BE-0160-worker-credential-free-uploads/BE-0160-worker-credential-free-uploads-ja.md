@@ -26,9 +26,9 @@
 
 ## 動機
 
-BE-0110 は「Worker はクラウド認証情報を必要としない」というセキュリティ上の利点を確立しました。ただし対象は、新しい**証跡**の保存先だけでした。既存のアーティファクト、ベースライン、シナリオの面では、Worker はいまも `object_store_from_env()`（`BAJUTSU_S3_BUCKET` や `AWS_ACCESS_KEY_ID` など）からオブジェクトストレージのクライアントを組み立てています。エフェメラルな Mac の Worker は、いまだにオブジェクトストレージのシークレットを抱えています。
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) は「Worker はクラウド認証情報を必要としない」というセキュリティ上の利点を確立しました。ただし対象は、新しい**証跡**の保存先だけでした。既存のアーティファクト、ベースライン、シナリオの面では、Worker はいまも `object_store_from_env()`（`BAJUTSU_S3_BUCKET` や `AWS_ACCESS_KEY_ID` など）からオブジェクトストレージのクライアントを組み立てています。エフェメラルな Mac の Worker は、いまだにオブジェクトストレージのシークレットを抱えています。
 
-ここが本来より大きな露出です。Worker は台数が多く、使い捨てで、GUI セッションを持つマシンです。そこに長命のバケット認証情報を配布することこそ、BE-0110 の presigned 設計が避けようとしたものです。
+ここが本来より大きな露出です。Worker は台数が多く、使い捨てで、GUI セッションを持つマシンです。そこに長命のバケット認証情報を配布することこそ、[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) の presigned 設計が避けようとしたものです。
 
 具体的には、`bajutsu/serve/server/worker_job.py` と `bajutsu/cli/commands/worker.py` が、Worker 側のストアを次の 3 つに使っています。
 
@@ -42,13 +42,13 @@ BE-0110 は「Worker はクラウド認証情報を必要としない」とい�
 
 コントロールプレーンは既に認証情報を保持し、org ごとに `ObjectStore` の継ぎ目を持っています（`ServeState.org_stores` / `for_org`）。Worker とストアのやり取りは、いずれも同じ形に変わります。Worker がコントロールプレーンに署名付き URL を求め、そのうえで平文 HTTP でオブジェクトストレージと通信します。
 
-キーの組み立てと検証は、BE-0110 の `generate_upload_urls` と同じく、すべてサーバー側に残ります。Worker が自分の org のプレフィックスの外へ出ることはできません。
+キーの組み立てと検証は、[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) の `generate_upload_urls` と同じく、すべてサーバー側に残ります。Worker が自分の org のプレフィックスの外へ出ることはできません。
 
 ### 1. presigned PUT によるアーティファクトアップロード
 
-run の後、Worker は `runs/<id>/**` を列挙します。それらのキーの presigned PUT URL を **org のアーティファクトプレフィックス**（`artifact_prefix(org_prefix(prefix, org))`）の下で要求し、各ファイルを PUT します。BE-0110 の Worker アップローダーが証跡で既に使っている形と同じです。
+run の後、Worker は `runs/<id>/**` を列挙します。それらのキーの presigned PUT URL を **org のアーティファクトプレフィックス**（`artifact_prefix(org_prefix(prefix, org))`）の下で要求し、各ファイルを PUT します。[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) の Worker アップローダーが証跡で既に使っている形と同じです。
 
-この設計は BE-0110 の `POST /api/runs/<run_id>/upload-urls` を一般化します。エンドポイントに「どの保存先に署名するか」（アーティファクトか証跡か）という区別を持たせるか、兄弟エンドポイントがアーティファクトプレフィックスに署名します。org はリクエストの認証やジョブからサーバーが導出し、Worker から受け取ることはありません。
+この設計は [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) の `POST /api/runs/<run_id>/upload-urls` を一般化します。エンドポイントに「どの保存先に署名するか」（アーティファクトか証跡か）という区別を持たせるか、兄弟エンドポイントがアーティファクトプレフィックスに署名します。org はリクエストの認証やジョブからサーバーが導出し、Worker から受け取ることはありません。
 
 ### 2. presigned GET によるベースラインダウンロード
 
@@ -68,7 +68,7 @@ Worker はランタイムでクラウド SDK（`boto3`）を必要としなく�
 
 ### 5. エンドポイントとキー組み立ての一般化
 
-BE-0110 のサーバー側キービルダーと検証（`generate_upload_urls`）を、複数の保存先（証跡、アーティファクト、シナリオ）に対応するよう切り出します。重複を避けるためです。各保存先はサーバー側で自分のベースプレフィックスを固定し、Worker は相対キーだけを渡します。サーバーが相対キーを再検証する（`valid_relative_key`）ので、org とプレフィックスの境界は保たれます。ベースラインの presigned GET も、返す名前に同じ検証を再利用します。
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) のサーバー側キービルダーと検証（`generate_upload_urls`）を、複数の保存先（証跡、アーティファクト、シナリオ）に対応するよう切り出します。重複を避けるためです。各保存先はサーバー側で自分のベースプレフィックスを固定し、Worker は相対キーだけを渡します。サーバーが相対キーを再検証する（`valid_relative_key`）ので、org とプレフィックスの境界は保たれます。ベースラインの presigned GET も、返す名前に同じ検証を再利用します。
 
 ### 6. 認証と org の解決
 
@@ -92,7 +92,7 @@ presigned URL は、コントロールプレーンが既に持つ認証情報の
 
 Worker がアーティファクトのバイト列をコントロールプレーンに POST し、コントロールプレーンがストレージへ書き込みます。Worker は簡単に認証情報レスになります。ただしコントロールプレーンの帯域と負荷が倍になり、直接アップロードの利点を捨てます。各 run の動画やスクリーンショットが、すべてコントロールプレーンを通ることになるからです。
 
-BE-0110 も同じ理由で、類似の「直接書き込みシンク」を退けました。署名付き URL を仲介すれば、バイト列は Worker からストレージへ直接流れます。
+[BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) も同じ理由で、類似の「直接書き込みシンク」を退けました。署名付き URL を仲介すれば、バイト列は Worker からストレージへ直接流れます。
 
 ## 進捗
 
@@ -123,5 +123,5 @@ BE-0110 も同じ理由で、類似の「直接書き込みシンク」を退け
 - [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md)：完了後 Worker モデル（本項目が拡張する Worker とコントロールプレーンの HTTP ループ）
 - [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)：公開ホスティング（マルチテナントのサーバー構成と org ごとのオブジェクトストアプレフィックス）
 - `bajutsu/serve/server/worker_job.py`：`_upload_runs` / `_materialize_baselines` / `_save_authored`（本項目が取り除く、認証情報を使う 3 つの Worker↔ストアのパス）
-- `bajutsu/cli/commands/worker.py`：`_object_store()`（落とす Worker のクラウドクライアント）と BE-0110 が追加した presigned アップローダー
+- `bajutsu/cli/commands/worker.py`：`_object_store()`（落とす Worker のクラウドクライアント）と [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) が追加した presigned アップローダー
 - `bajutsu/object_store.py`：`presigned_url`（GET）と `presigned_put_url`（PUT）を持つ `ObjectStore` プロトコル

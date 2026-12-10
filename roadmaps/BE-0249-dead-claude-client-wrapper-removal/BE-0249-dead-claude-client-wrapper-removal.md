@@ -23,12 +23,12 @@ authoring and investigation classes use today.
 
 ## Motivation
 
-BE-0140 added `ensure_client` as "the lazy-build-then-cache wrapper the AI classes share". At the
+[BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init.md) added `ensure_client` as "the lazy-build-then-cache wrapper the AI classes share". At the
 time, six `Claude*` classes each called `self._ensure_client()`. That method delegated to the
 module-level `ensure_client(agent)`, which built an SDK client (via `make_client`) and cached it on
 `agent._client`.
 
-BE-0104 then introduced the vendor-neutral `AiBackend` seam (`bajutsu/ai/registry.create_backend`),
+[BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md) then introduced the vendor-neutral `AiBackend` seam (`bajutsu/ai/registry.create_backend`),
 and every one of those classes moved onto it. Each class now carries its own `_ensure_backend`
 method. That method calls `create_backend(ai=self._ai)` and caches the result on `self._backend`.
 The call sites are:
@@ -50,7 +50,7 @@ module-level `ensure_client` from `anthropic_client.py` either.
 
 So `ensure_client` and `CachesClient` have no production caller left. The docstring of
 `ensure_client` is also false now. It still calls the function "the lazy-build-then-cache wrapper
-the AI authoring/investigation classes share (BE-0140)", but none of those classes share it. They
+the AI authoring/investigation classes share ([BE-0140](../BE-0140-dedupe-claude-client-init/BE-0140-dedupe-claude-client-init.md))", but none of those classes share it. They
 all share `create_backend` instead.
 
 A stale abstraction whose docstring names a mechanism the codebase no longer uses is actively

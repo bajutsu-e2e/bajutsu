@@ -28,7 +28,7 @@ A real-app login flow is rarely just typing a password. It commonly requires a s
 the UI cannot supply by itself. Examples are a one-time password (OTP) from an authenticator and a
 two-factor authentication (2FA) code delivered by email or SMS.
 
-`http` (BE-0036) already covers values fetched from an HTTP endpoint. The common 2FA cases, however,
+`http` ([BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)) already covers values fetched from an HTTP endpoint. The common 2FA cases, however,
 come from an authenticator app or a real inbox. Without a way to bring those values in, the most
 important flows (sign-in, account verification, and password reset) cannot be automated
 deterministically. Authors must either disable 2FA in test builds, which no longer exercises the
@@ -93,7 +93,7 @@ is a **generic HTTP polling mailbox**, not a provider-specific client. The step 
 endpoint that returns the inbox as JSON, filters for the awaited message, and extracts the code by
 regex.
 
-This design reuses the `http` step's HTTP plumbing (BE-0036). It keeps the tool provider-neutral:
+This design reuses the `http` step's HTTP plumbing ([BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)). It keeps the tool provider-neutral:
 any mailbox with a readable HTTP API works, such as Mailosaur, MailSlurp, or a team's own test
 SMTP-to-HTTP bridge. It also adds no provider SDK dependency.
 
@@ -167,7 +167,7 @@ exception, exactly as `http` is tested.
   it works when the code arrives over a request the app makes and observes. It does not help when
   the value comes from an out-of-band channel (an authenticator app or a real inbox), which is the
   common 2FA case. Kept as a complement, not a replacement.
-- **Reuse `http` (BE-0036) for everything.** `http` fetches a value from an endpoint. That covers a
+- **Reuse `http` ([BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)) for everything.** `http` fetches a value from an endpoint. That covers a
   backend-issued token, but covers neither a locally computed TOTP nor a polled inbox. `http` stays
   for the HTTP case, and `totp` / `email` cover the rest. (`email` *reuses* `http`'s HTTP plumbing
   internally. It adds the polling, the match/extract, and the after-start determinism boundary that

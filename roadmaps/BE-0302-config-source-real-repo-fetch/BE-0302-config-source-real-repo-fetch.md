@@ -60,15 +60,15 @@ Proposal altitude. The work is MECE along the units below.
 - **Cover the error path for real too.** Where feasible, provoke a real 404 or 403: a deliberately
   wrong ref, or an unauthorized private repo. Do not rely on a monkeypatched `HTTPError` alone. The
   test confirms that the real error surface maps the way the `_GitHubTransport` tests assume.
-- **Non-gating, permanently.** Land the new job as CI signal, following BE-0282's precedent of landing
+- **Non-gating, permanently.** Land the new job as CI signal, following [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)'s precedent of landing
   new backend coverage as signal first.
-  - BE-0282's own `network (playwright)` job needs no secret. It therefore triggers safely on every
+  - [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)'s own `network (playwright)` job needs no secret. It therefore triggers safely on every
     `pull_request`, including a fork's.
   - This job needs a real credential. It triggers only on `push` to `main` (or `schedule`), never on
     `pull_request`. `roadmap-id.yml` relies on the same trigger restriction to keep its
     `AUTOMATION_BOT_PRIVATE_KEY` / `AUTOMATION_BOT_APP_ID` secrets away from a fork-triggered run.
   - A check that runs only after merge reports against `main`'s commit, not a PR's head SHA. It
-    structurally cannot become a required status check the way BE-0282's job could.
+    structurally cannot become a required status check the way [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)'s job could.
   - That is the design's permanent shape, not a step toward requiring the job later. The only way to
     change it would be to expose the credential to a PR-triggered run.
 

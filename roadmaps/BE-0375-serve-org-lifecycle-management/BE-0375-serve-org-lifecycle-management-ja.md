@@ -31,9 +31,9 @@
 
 ## 動機
 
-[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、環境変数の login リストを GitHub 自身の Organization と Team のメンバーシップに置き換えました。login リストは、GitHub がすでに保守している名簿を重複させ、実態から次第にずれていくからです。ただし BE-0313 は、1 つの名簿を置き換えずに残しました。`orgs:` ブロック自体です。どの GitHub Organization や GitHub Team をどの org に対応させ、誰をその editor とするかを決める名簿です。
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、環境変数の login リストを GitHub 自身の Organization と Team のメンバーシップに置き換えました。login リストは、GitHub がすでに保守している名簿を重複させ、実態から次第にずれていくからです。ただし [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、1 つの名簿を置き換えずに残しました。`orgs:` ブロック自体です。どの GitHub Organization や GitHub Team をどの org に対応させ、誰をその editor とするかを決める名簿です。
 
-GitHub 側には、Bajutsu の org に対応するものが何もありません。org という境界は、このデプロイ自身が定義するものです。GitHub から読み出せる代わりは存在しません。したがって、org をデータとして持つこと自体は、BE-0313 が解決した名簿の重複ではありません。ギャップがあるのは、そのデータの置き場所だけです。
+GitHub 側には、Bajutsu の org に対応するものが何もありません。org という境界は、このデプロイ自身が定義するものです。GitHub から読み出せる代わりは存在しません。したがって、org をデータとして持つこと自体は、[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) が解決した名簿の重複ではありません。ギャップがあるのは、そのデータの置き場所だけです。
 
 今日、そのデータは、運用者が手で編集するファイルの中にあります。届ける経路は、再デプロイまたは `POST /api/config` の再バインドです。どのアプリケーションを serve がテストするかを変える経路と、まったく同じです。
 
@@ -184,7 +184,7 @@ target の所有は config に残しますが（ユニット 1）、その*解�
 
 本当の答えは、複数の org に属する login が、そのどれとして振る舞うかを選べるようにすることです。それには `users.org_id` が単一の列であることをやめる必要があり、別の項目になります。
 
-先に*同一性*を `(org, target)` にしておけば、その次の一歩で「その名前を誰が所有するのか」を決め直さずに済みます。これは BE-0225 の project registry が project にすでに使っている鍵と同じです。その `add` と `get` は `(org_id, name)` を鍵にしています（`bajutsu/serve/project_registry.py`）。
+先に*同一性*を `(org, target)` にしておけば、その次の一歩で「その名前を誰が所有するのか」を決め直さずに済みます。これは [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の project registry が project にすでに使っている鍵と同じです。その `add` と `get` は `(org_id, name)` を鍵にしています（`bajutsu/serve/project_registry.py`）。
 
 `orgs:` ブロックが所有を決めるのは、operator がサーバを**起動したときの** config に対してだけです。API 経由で bind した config は、ある org **として** bind されます。API 経由の config とは、アップロードした bundle、compose した組、Git ソースを指します。`Upload.org` がすでにどの org かを記録しており、bundle 自体もその org 専用のキャッシュ prefix の下に置かれます。したがって、そこで宣言されている target はすべてその org のものであり、ほかのどの org のものでもありません。その config の `orgs:` ブロックは読みません。
 
@@ -203,7 +203,7 @@ target の所有は config に残しますが（ユニット 1）、その*解�
 
 ### 5. admin 用 API と UI：作成・削除・メンバーシップの編集
 
-4 つのエンドポイントを設けます。すべて admin 限定です。org のメンバーシップは、他に誰がサインインでき、誰が書き込めるかを決めます。project の登録や config の再バインドに BE-0225 がすでに与えている感度と、同じ水準です。いずれの変更も、既存の `Repository.record_audit` を通じて記録します。記録するアクションは `org.create` / `org.delete` / `org.membership.update` で、対象は org の slug です。
+4 つのエンドポイントを設けます。すべて admin 限定です。org のメンバーシップは、他に誰がサインインでき、誰が書き込めるかを決めます。project の登録や config の再バインドに [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) がすでに与えている感度と、同じ水準です。いずれの変更も、既存の `Repository.record_audit` を通じて記録します。記録するアクションは `org.create` / `org.delete` / `org.membership.update` で、対象は org の slug です。
 
 - `GET /api/orgs` — 生存しているすべての org を一覧します。slug、name、`members` / `githubOrgs` / `editorTeam` そのもの、project の件数を返します。件数ではなく名簿そのものを返すのは、下のメンバーシップフォームが 3 つのフィールドを一括で置き換えるため、現在の値から始める必要があるからです。このエンドポイントは admin 専用であり、admin はすでに `GET /api/config/content` から `orgs:` ブロック全体を読めます。
 - `POST /api/orgs` — `{slug, name}` から org を作成します。メンバーシップは空から始まります（member・GitHub Organization・editor Team のいずれもなし）。admin が追加するまで、新設した org は誰も受け入れません。
@@ -213,7 +213,7 @@ target の所有は config に残しますが（ユニット 1）、その*解�
 - `POST /api/orgs/<slug>/membership` — org の `{members, githubOrgs, editorTeam}` を一括で置き換えます。`default` に対しては、作成と同じ理由で拒否します。login をある org に置くのはメンバーシップなので、フォールバックの slug に名簿を与えることは、それを作るのと同じだけ確実にテナント化します。迂回でのサインインが `ensure_org` で生きた `default` 行を残すため、ページはこれを一覧し、放っておけば到達できてしまいます。予約は 2 つではなく 3 つの動詞すべてで効く必要があります。エントリ単位の追加・削除エンドポイントに分けず、設定ファイルの編集がすでに持つのと同じ粒度にします。
   - 値全体を書き換える操作は通常 `PUT` で表しますが、ここでは `POST` を使います。`PUT` は、どちらのトランスポートも実装していない唯一の本文つきメソッドだからです。標準ライブラリのハンドラは `GET` / `POST` / `DELETE` だけを提供します。FastAPI 側の生成器も、本文を解析するのは `POST` に限られます。この 1 本のルートのために両方のトランスポートを広げるのは、この項目が他に必要としない横断的な変更です。
   - `serve` の値全体を書き換える他の操作も、すでにすべて `POST` です（`/api/projects/<name>/activate`、`/api/provider`）。
-- `DELETE /api/orgs/<slug>` — org を削除します。その org がまだ project を 1 つでも所有している間は 409 で拒否します（`list_projects` が空でない）。admin は、先に org の project を登録解除する必要があります（BE-0225 の登録解除は run 履歴を残します）。
+- `DELETE /api/orgs/<slug>` — org を削除します。その org がまだ project を 1 つでも所有している間は 409 で拒否します（`list_projects` が空でない）。admin は、先に org の project を登録解除する必要があります（[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の登録解除は run 履歴を残します）。
 
 削除エンドポイントには、次の規則があります。
 
@@ -317,13 +317,13 @@ org に `githubTeams` を加えます。値は `"<github-org>/<team-slug>"` の�
 
 そこで `identity_matches_org` と `org_for_identity` を、1 つの private な `_match_org` に委譲します。`_match_org` は `members`、`githubOrgs`、org の受け入れ Team の順に見て、一致した org か None を返します。Team を最後に置くので、Team を宣言しても、既存のエントリがすでに置いた login の所属先は動きません。
 
-ゲート、editor のロール、admin Team の 3 つが使う Team の比較は、`orgs.in_teams` の 1 つにまとめます。両側は、GitHub 自身が org login と Team slug を解決するのと同じように小文字化します。BE-0313 は、綴りの大小が食い違って失うのが editor のロールだけだったあいだ、`editorTeam` の判定を完全一致に留めていました。このフィールドが受け入れるようになると、同じ食い違いはサインインを失わせます。
+ゲート、editor のロール、admin Team の 3 つが使う Team の比較は、`orgs.in_teams` の 1 つにまとめます。両側は、GitHub 自身が org login と Team slug を解決するのと同じように小文字化します。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、綴りの大小が食い違って失うのが editor のロールだけだったあいだ、`editorTeam` の判定を完全一致に留めていました。このフィールドが受け入れるようになると、同じ食い違いはサインインを失わせます。
 
 使うのは `str.casefold` ではなく `str.lower` です。完全な case folding は、GitHub が別物として扱う名前を同一視します（`gruß` と `gruss` は 1 つの organization の 2 つの Team になれます）。そして一致はサインインを買うので、folding で等しくなる Team を作れる人はゲートを通れてしまいます。小文字化しても、ネストした Team を一致させない保証は保たれます。この保証は、`"<github-org>/<team-slug>"` 全体の完全一致に依るからです。
 
 Team の軸は、どちらの resolver でもデフォルト値のない必須の引数です。省略できる呼び出し口があれば、ゲートと配置がまた別の軸を見る道が開きます。しかも型検査は通ったまま、Team で受け入れた login を拒否したり置き間違えたりします。
 
-`org_for_user` はここで廃止します。理由は、ユニット 1 が `org_for_target` を廃止したのと同じです。`_match_org` が `members` を自分で走査する以上、この helper に残るのは BE-0313 以前の意味だけで、呼び出し元もいなくなります。
+`org_for_user` はここで廃止します。理由は、ユニット 1 が `org_for_target` を廃止したのと同じです。`_match_org` が `members` を自分で走査する以上、この helper に残るのは [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) 以前の意味だけで、呼び出し元もいなくなります。
 
 データベース側は、ユニット 1 と 5 をそのまま踏襲します。nullable な `orgs.github_teams` の JSON 列を加えます（マイグレーション `0016`。`0015` と同じく列の追加だけで、引き込みは行いません）。この列は `OrgRecord`、`set_org_membership`、`seed_org_membership`、`orgs_from_db` が運びます。置き換えは、`POST /api/orgs/<slug>/membership` と Orgs ページのフォームで、他の 3 つと 1 つの単位で行います。`editor_team` は自分の列を持ち続けます。受け入れるだけでなくロールも決めるからです。
 
@@ -344,7 +344,7 @@ Team の軸は、どちらの resolver でもデフォルト値のない必須�
 
 サーバ全体の admin Team についても、同じ結論に達した先例があります。[BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass-ja.md) が `BAJUTSU_OAUTH_ADMIN_TEAM` を `BAJUTSU_OAUTH_ADMIN_TEAMS` へ広げました。1 つのデプロイが GitHub organization ごとの admin Team を挙げられるようにするためです。
 
-`OrgConfig` は、旧来の単数形 `editorTeam` のキーを拒否するのではなく `editor_teams` に畳み込みます。この名前の変更が BE-0352 の名前の変更と分かれるのは、ここです。BE-0352 は環境変数をそのまま廃止できました。読まれない環境変数が残っていても、config は読み込めるからです。`OrgConfig` は `extra="forbid"` なので、変更し忘れたキーは `parse_orgs` で例外になります。そして `load_serve_config_file` は、パースの失敗に対して org モデルを何も返しません。その結果、すべての login が "user not allowed" で拒否されます。キーを 1 つ変え忘れたデプロイは、自分を静かに締め出すことになります。BE-0352 が廃止した名前の警告で防いでいる失敗と同じです。
+`OrgConfig` は、旧来の単数形 `editorTeam` のキーを拒否するのではなく `editor_teams` に畳み込みます。この名前の変更が [BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass-ja.md) の名前の変更と分かれるのは、ここです。[BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass-ja.md) は環境変数をそのまま廃止できました。読まれない環境変数が残っていても、config は読み込めるからです。`OrgConfig` は `extra="forbid"` なので、変更し忘れたキーは `parse_orgs` で例外になります。そして `load_serve_config_file` は、パースの失敗に対して org モデルを何も返しません。その結果、すべての login が "user not allowed" で拒否されます。キーを 1 つ変え忘れたデプロイは、自分を静かに締め出すことになります。[BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass-ja.md) が廃止した名前の警告で防いでいる失敗と同じです。
 
 畳み込みには、2 つの端の規則があります。
 
@@ -368,8 +368,8 @@ Team の軸は、どちらの resolver でもデフォルト値のない必須�
 - **`targets`（org の target 所有）も、`members`・`github_orgs`・`editor_team` と一緒にデータベースへ移す。** この項目では却下します。`targets` は、target がどのアプリケーションを指し、どう動くかを名指すアプリケーション固有のデータです。プライム・ディレクティブ 3 が設定ファイルに残すものであり、admin が編集できる運用ストアに置くものではありません。データベース連動のデプロイには、アプリケーションを org に紐づけるための、形が異なりより活発に保守されている手段がすでにあります。[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の project レジストリです。
 - **target の所有は名前単位の解決のままにし、他の org の target 名と衝突する org の作成を `POST /api/orgs` で拒否する。** 却下します。この衝突は、admin が避けるべきものではありません。org が主張する target 名は設定ファイルの中にあり、org を作成する admin はそれを見られません。そもそもメンバーシップをそのファイルの外へ移したデプロイでは、admin がそれを読む理由もありません。検証で衝突を弾けば、その org 自体とは無関係な理由で org の作成が失敗することにもなります。ユニット 4 であれば、2 つの org はそのまま共存します。
 - **同一性を `(org, target)` にするだけでなく、org ごとに config をバインドして org ごとの `targets:` 定義を持たせる。** 却下ではなく、先送りします。これは自然な最終形であり、[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の project ごとの config バインディングがすでにその方向を指しています。ただし、serve が同時に複数の config をバインドできる必要があります（今日の `state.config` は単一のパスです）。これは org モデルではなく config のバインディングに対する変更です。したがって、それを行う項目に属し、この項目には属しません。
-- **org 自体を削除するとき、その project・run・audit log のエントリをカスケード削除する。** 却下します。project を登録解除しても run 履歴を残す BE-0225 自身の判断を、反映する案だからです。audit log は、まさに admin の操作それ自体が記録を消す理由にならないように存在します。[BE-0170](../BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch-ja.md) の今後の org 単位の公平な dispatch も、そのデータを生み出した org が存在するかどうかに関係なく、過去のデータを問い合わせ続けられることを必要とします。
-- **一度きりの引き込みとその後の一本化の代わりに、サインインのたびに設定ファイルとデータベースの両方を参照する（リクエストごとのフォールバック）にする。** 却下します。BE-0313 と BE-0352 は、どちらもすでに、同じサインインを左右するデータに対して 2 つの独立した出どころを持たせることを却下しています。BE-0313 自身の動機が述べる、名簿がずれていくという同じ理由です。この項目は、org のメンバーシップについてその判断を蒸し返さず、同じ前例に従います。
+- **org 自体を削除するとき、その project・run・audit log のエントリをカスケード削除する。** 却下します。project を登録解除しても run 履歴を残す [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) 自身の判断を、反映する案だからです。audit log は、まさに admin の操作それ自体が記録を消す理由にならないように存在します。[BE-0170](../BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch-ja.md) の今後の org 単位の公平な dispatch も、そのデータを生み出した org が存在するかどうかに関係なく、過去のデータを問い合わせ続けられることを必要とします。
+- **一度きりの引き込みとその後の一本化の代わりに、サインインのたびに設定ファイルとデータベースの両方を参照する（リクエストごとのフォールバック）にする。** 却下します。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) と [BE-0352](../BE-0352-admin-team-bootstrap-bypass/BE-0352-admin-team-bootstrap-bypass-ja.md) は、どちらもすでに、同じサインインを左右するデータに対して 2 つの独立した出どころを持たせることを却下しています。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) 自身の動機が述べる、名簿がずれていくという同じ理由です。この項目は、org のメンバーシップについてその判断を蒸し返さず、同じ前例に従います。
 
 ## 進捗
 
@@ -470,7 +470,7 @@ Team の軸は、どちらの resolver でもデフォルト値のない必須�
   この項目の Orgs ページが手本にする admin ページです。
 - [BE-0170 — org 単位の公平な dispatch の重み付け](../BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch-ja.md)。
   **提案** の状態にある項目です。この項目によって admin が org を作成できるようになると、その
-  意義は増します。動的に増えていくテナントの集合こそ、BE-0170 の公平性の仕組みが対象とする形だから
+  意義は増します。動的に増えていくテナントの集合こそ、[BE-0170](../BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch-ja.md) の公平性の仕組みが対象とする形だから
   です。
 - [`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py) — `OrgConfig` と `parse_orgs`。この項目は
   その隣に2つ目の生成元（`orgs_from_db`）を置きます。`identity_matches_org` と `org_for_identity`

@@ -56,7 +56,7 @@ SwiftUI の画面遷移中はツリーが動いています。要素は存在し
 
 - **決定性は維持する。** selector の厳密さには触れません。曖昧なら即座に失敗し、存在しなければ失敗します。settle とバックオフが変えるのは画面を読む「タイミング」だけで、selector がどの要素に一致するかは変えません。run / CI のゲートに LLM を足す箇所もありません。
 
-本項目は意図的に **ツリーの修復ではありません**。[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md) は、SwiftUI コントロールの**定常状態**の正規化形をゴールデンと突き合わせて検証します。本項目が定めるのは、ドライバが安定したツリーを読む「タイミング」だけです。両者は別の関心事として分けます。BE-0006 のゴールデンは settle が役目を終えた後に評価され、互いに覆い隠すことはありません。
+本項目は意図的に **ツリーの修復ではありません**。[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md) は、SwiftUI コントロールの**定常状態**の正規化形をゴールデンと突き合わせて検証します。本項目が定めるのは、ドライバが安定したツリーを読む「タイミング」だけです。両者は別の関心事として分けます。[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md) のゴールデンは settle が役目を終えた後に評価され、互いに覆い隠すことはありません。
 
 ### 検証
 

@@ -107,7 +107,7 @@ drivers: [adb, xcuitest]
 
 現在、自由なトークンをルーティングに入れる設定は 2 つあります。server の worker は `--capabilities` または `$BAJUTSU_WORKER_CAPABILITIES`（たとえば `ios18,ipad`）を受け取り、それをそのまま広告する集合に加えます（[`serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py)）。target、または `defaults` は `requires` のトークンを列挙し、それがジョブの必須集合に入ります（[`serve/helpers.py`](../../bajutsu/serve/helpers.py)）。この 2 つは 1 つの仕組みの両端であり、本項目は両方を廃止します。
 
-これらの目的のうち、広告する側は、worker capability が担います。runtime と機種のトークンは、フラグなしで Simulator の一覧から導かれます。環境と target の上限は、`worker.yaml` から得られます。`--capabilities` がそれ以上にできるのは、マシンが持たないトークンを広告することで、それは取り除くべき欠陥です。`ios18` を名乗りながら runtime を持たない worker は、実行できないジョブを引き寄せます。BE-0166 が防ごうとした誤ったルーティングそのものです。フラグをなくすと、在庫からは作れない `requires` のトークンは、どの worker も広告できなくなり、そのジョブは永久に待つことになります。したがって設定はフラグと一緒に廃止します。
+これらの目的のうち、広告する側は、worker capability が担います。runtime と機種のトークンは、フラグなしで Simulator の一覧から導かれます。環境と target の上限は、`worker.yaml` から得られます。`--capabilities` がそれ以上にできるのは、マシンが持たないトークンを広告することで、それは取り除くべき欠陥です。`ios18` を名乗りながら runtime を持たない worker は、実行できないジョブを引き寄せます。[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) が防ごうとした誤ったルーティングそのものです。フラグをなくすと、在庫からは作れない `requires` のトークンは、どの worker も広告できなくなり、そのジョブは永久に待つことになります。したがって設定はフラグと一緒に廃止します。
 
 ジョブの必須集合は、`platform:<p>` と、単一のホスト OS でしか動かないドライバーの `host:<os>` になります。iOS の runtime や機種を要求することは `requires` で可能でしたが、`requires` がなくなると、新しい供給源が要ります。target の `device` フィールドから要求を導く作業は別の項目であり、それまでは、ジョブが iOS の runtime や機種を要求することはできません。
 
@@ -124,7 +124,7 @@ worker が広告するのは、次の情報源の和集合です。`--platform` 
 シナリオの要求は、人が書かずに計算します。要求は、シナリオと有効な target 設定だけから決まる純粋関数です。
 
 - 必要なドライバー：宣言された各 target、または解決された単一の target について、下のホストと `drivers` の絞り込みのあとで選ばれたアクチュエーターです。
-- target の数：宣言された target の数、または 1 です。BE-0428 はプールごとに数えますが、この数はすべてのプールの合計です。したがって Simulator の target 1 つとブラウザの target 1 つは、2 と数えます。
+- target の数：宣言された target の数、または 1 です。[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) はプールごとに数えますが、この数はすべてのプールの合計です。したがって Simulator の target 1 つとブラウザの target 1 つは、2 と数えます。
 
 シナリオに新しいフィールドは加えません。プライムディレクティブ 3 は守られます。アプリごとの差は `targets.<name>` に残り、worker の事実は `worker.yaml` に残ります。
 
@@ -136,7 +136,7 @@ worker が広告するのは、次の情報源の和集合です。`--platform` 
 2. ドライバーが worker の `drivers` に載っています。
 3. シナリオの target の数が `maxTargetsPerJob` 以下です。
 
-違反は、シナリオごとに、固定の接頭辞 `worker-capability-unsupported:` で始まる preflight の理由文字列として報告します。スキーマを変えなくても、読み手とテストが capability の理由と区別できます。メッセージには、ドライバーと満たされない要件を書きます。失敗するのは該当のシナリオだけで、残りは BE-0082 と同じく実行されます。検査はデバイスにも時計にも触れない純粋関数なので、決定的な経路に留まり（プライムディレクティブ 1）、テストに Simulator を必要としません。
+違反は、シナリオごとに、固定の接頭辞 `worker-capability-unsupported:` で始まる preflight の理由文字列として報告します。スキーマを変えなくても、読み手とテストが capability の理由と区別できます。メッセージには、ドライバーと満たされない要件を書きます。失敗するのは該当のシナリオだけで、残りは [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) と同じく実行されます。検査はデバイスにも時計にも触れない純粋関数なので、決定的な経路に留まり（プライムディレクティブ 1）、テストに Simulator を必要としません。
 
 検査は 2 か所に置きます。どちらも、ファイルを持つのが worker だけなので、worker の側です。
 
@@ -149,7 +149,7 @@ worker が広告するのは、次の情報源の和集合です。`--platform` 
   - `_acquire_targets` を分け、宣言されたすべての target のアクチュエーターを、最初の `acquire_device` の呼び出しより前に選んで検査します。
 - **lease したジョブ、または `bajutsu worker --once`**：クラウドへの依頼を持つジョブ（1 ジョブに 1 シナリオ）では、worker は何かを投入する前に同じ関数を実行し、既存の結果の経路で、名指しした理由を付けてジョブを失敗させます。ローカルのジョブでは、検査は上の `run` の経路の中でシナリオごとに実行されるので、失敗するのは該当のシナリオだけです。worker は、起動する内部の run の入口に、`--worker-config` のパスを絶対パスにして渡します。したがって、その子プロセスの検査も同じファイルを読みます。
 
-server は、ルーティングにとどまります。単一のホスト OS だけで動くドライバーは、対応する `host:<os>` トークンをジョブの必須集合に加えます。ルーティングの判定は全要素を要求する部分集合の検査（[`serve/capabilities.py`](../../bajutsu/serve/capabilities.py)）なので、複数のホストで動くドライバーは `host:` 要件を加えません。`environment:*` トークンを広告する worker は、それを要求するジョブだけを担当します。この規則は Device Farm の投入の項目が `can_serve` に加え、クラウドのジョブの必須集合もそちらが作ります。クラウドへの依頼（`Job.batch`）を持つジョブは例外で、`environment:<name>` だけを要求し、`platform:*` も `host:*` も要求しません。端末とそのホストは、プロバイダーのものだからです。クラウドへの依頼を持たないジョブは、`cloudBatch` を設定した target のものでも、ローカルの要求のままです。接続中のどの worker にも合致しないジョブは、BE-0166 と同じく待機します。worker の構成は時間とともに変わるため、worker がまだ揃っていない起動直後に現在の構成で拒否すると、有効なジョブまで拒否してしまうからです。
+server は、ルーティングにとどまります。単一のホスト OS だけで動くドライバーは、対応する `host:<os>` トークンをジョブの必須集合に加えます。ルーティングの判定は全要素を要求する部分集合の検査（[`serve/capabilities.py`](../../bajutsu/serve/capabilities.py)）なので、複数のホストで動くドライバーは `host:` 要件を加えません。`environment:*` トークンを広告する worker は、それを要求するジョブだけを担当します。この規則は Device Farm の投入の項目が `can_serve` に加え、クラウドのジョブの必須集合もそちらが作ります。クラウドへの依頼（`Job.batch`）を持つジョブは例外で、`environment:<name>` だけを要求し、`platform:*` も `host:*` も要求しません。端末とそのホストは、プロバイダーのものだからです。クラウドへの依頼を持たないジョブは、`cloudBatch` を設定した target のものでも、ローカルの要求のままです。接続中のどの worker にも合致しないジョブは、[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) と同じく待機します。worker の構成は時間とともに変わるため、worker がまだ揃っていない起動直後に現在の構成で拒否すると、有効なジョブまで拒否してしまうからです。
 
 ### target の設定を再構成する項目との関係
 
@@ -220,11 +220,11 @@ server は、ルーティングにとどまります。単一のホスト OS だ
   デバイスを確保せずにパイプラインから報告します。すべてのターゲットの actuator は、最初の
   デバイスを確保する前に選びます。`bajutsu worker --worker-config` は起動時にファイルを検証し、
   リースした `run` のそれぞれに絶対パスを渡します。単位 4 のうち 2 つは、ほかの項目を待っています。
-  `bajutsu worker --once` と内部の run エントリポイントはまだありません（BE-0449）。クラウドへの
-  要求を投入する前の判定は、ワーカー側の Device Farm ディスパッチ（BE-0448）を待ちます。それまで
+  `bajutsu worker --once` と内部の run エントリポイントはまだありません（[BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md)）。クラウドへの
+  要求を投入する前の判定は、ワーカー側の Device Farm ディスパッチ（[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)）を待ちます。それまで
   `bajutsu worker` は `local` 以外の環境を拒否します。出荷した振る舞いのドキュメントはこの変更に
   含めますが、単位 6 は単位 5 で触れるページのために未完了のまま残します。
-- BE-0449 の単位 3（[#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)）が、`bajutsu worker --once` と内部の run エントリポイントを
+- [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md) の単位 3（[#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)）が、`bajutsu worker --once` と内部の run エントリポイントを
   加えました。`--once` は解決済みの `--worker-config` のパスを起動する run に渡すので、上に記録した
   2 つの待ちのうち 1 つ目が解消しました。この項目の単位は変えていません。
 - [#2190](https://github.com/bajutsu-e2e/bajutsu/pull/2190)（単位 5〜6）：どのワーカーも、自分のマシンを表す `host:<os>` を広告するようになりました。
@@ -238,7 +238,7 @@ server は、ルーティングにとどまります。単一のホスト OS だ
   では、ワーカーは `web` と `android` を扱い、iOS の run はワーカー不在の通知とともに待ちます。
   `--capabilities`、`$BAJUTSU_WORKER_CAPABILITIES`、`requires` は 1 回だけ通知を記録し、引き続き効きます。
   `requires` に `environment:` のトークンを含む設定ファイルは、読み込み時にエラーになるようになりました。
-  ワーカー側の上書きは、BE-0448 からすでに同じトークンを拒否しています。必要集合はシナリオごとではなく、
+  ワーカー側の上書きは、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) からすでに同じトークンを拒否しています。必要集合はシナリオごとではなく、
   ジョブのターゲットから導きます。別のターゲットが別のホストを必要とする複数ターゲットのシナリオは、
   ジョブのターゲットに従ってワーカーに届き、ワーカー自身の検査で失敗します。宣言したすべてのターゲットから
   集合を導くには、ディスパッチの時点でシナリオを読み込む必要があるからです。ドキュメントには、worker

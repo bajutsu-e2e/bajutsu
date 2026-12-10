@@ -26,7 +26,7 @@
 の背後にあるオーケストレーションを stdlib の HTTP ハンドラから切り出し、ローカルの stdlib サーバーと
 ホスト型の FastAPI コントロールプレーンが **1 つの** 実装を共有できるようにする」というものです。
 このフレームワークに依存しないファサードという設計自体は健全です。これによって、ローカル／セルフ
-ホストとクラウドホストの `serve` がパリティを保てています（BE-0011 と BE-0051 を参照）。ところが、
+ホストとクラウドホストの `serve` がパリティを保てています（[BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) と [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) を参照）。ところが、
 ファサードそのものが、未分化の 1 ファイルになってしまっています。
 
 ファイルを上から下まで読むと、次の 8 つのリソース領域に応答しています。
@@ -79,7 +79,7 @@ serve-scope-boundary 項目は、より広い設計レベルの対応物です�
 - **ライブログ SSE モジュール** — `format_sse`、`job_log_events`、`_job_event_pairs`、
   `_terminal_payload`、`job_sse`、`_job_sse_frames`（`bajutsu/serve/operations.py:408`〜`463`）。
 - **設定バンドルアップロードモジュール** — `# --- Upload a bundle as the active config
-  (BE-0073) ---` セクション配下の `_safe_filename`、`bind_upload_config`
+  ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)) ---` セクション配下の `_safe_filename`、`bind_upload_config`
   （`bajutsu/serve/operations.py:785`〜`855`）。
 - **capture セッションモジュール** — `# --- Capture (BE-0012) ---` セクション配下の
   `start_capture`、`mark_capture`、`finish_capture`、`_default_driver_factory`
@@ -135,7 +135,7 @@ serve-scope-boundary 項目は、より広い設計レベルの対応物です�
 - [x] capture セッションモジュールを切り出す（`operations/capture.py`）
 - [x] シナリオ・run アーティファクト読み取りモジュールを切り出す（`operations/reads.py`）
 - [x] enrichment モジュールを切り出す（`operations/enrich.py`）
-- [x] worker HTTP API モジュールを切り出す（`operations/worker.py`）。提案の執筆後に BE-0106 が
+- [x] worker HTTP API モジュールを切り出す（`operations/worker.py`）。提案の執筆後に [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) が
       ファイルを増やしたぶんで、上記 8 つと同じリソースの軸に沿って切り出しました
 - [x] 既存の呼び出し側（両方の HTTP シェル）が 1 回のアトミックなリネームなしで移行できるよう
       再エクスポート用のシムを追加する。パッケージの `operations/__init__.py` が公開面全体を
@@ -159,7 +159,7 @@ serve-scope-boundary 項目は、より広い設計レベルの対応物です�
 - `bajutsu/serve/operations.py:464`（`# --- Doctor / preflight (BE-0024) ---`）、`:1042`
   （`# --- Capture (BE-0012) ---`）、`:785`（アップロードバンドルのセクション）、`:1288`
   （enrichment のセクション）：分割が従うセクションコメント
-- 関連: BE-0011（ローカル web UI の serve）、BE-0051（ホスティングに向けた serve の堅牢化）
+- 関連: [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)（ローカル web UI の serve）、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)（ホスティングに向けた serve の堅牢化）
 - この具体的なモジュール分割のより広い設計レベルの対応物として、serve-scope-boundary 項目も
   参照
 - 2026-07-02 のコードベース分析レポート（技術的負債の棚卸し）に由来します。

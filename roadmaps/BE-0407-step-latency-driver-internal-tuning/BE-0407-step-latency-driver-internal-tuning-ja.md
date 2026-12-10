@@ -113,7 +113,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
 4. **証拠 sink 内部に隠れた初回ステップの読み取りを消す。** sink は、シナリオの最初の
    ステップが走る前に独自の query を発行しています。この読み取りは、そのステップ自身の
    通常の読み取りと合流させ、二重の支払いを避けます（参照：[`evidence/core.py:170`](../../bajutsu/common/evidence/core)）。
-5. **BE-0310 の遷移シグナルによる静止待ちの間、ポーリングを止める。** 画面遷移シグナル
+5. **[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md) の遷移シグナルによる静止待ちの間、ポーリングを止める。** 画面遷移シグナル
    （[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)）
    が発火した後の 0.3 秒の静止確認期間は、そのステップに guard か interrupt ハンドラが
    登録されている場合だけ読み取りを続ければよく、それ以外はシグナル自体を条件とします（参照：[`waits.py:1042-1061`](../../bajutsu/common/orchestrator/waits)）。
@@ -266,7 +266,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
 - [x] グループ 1、作業単位 1、3、4、5——前のステップの `after.png` をこのステップの
   `before.png` として再利用します（作業単位 1）。ステップが動作する前に `elements.json` を
   書き込むのをやめます（作業単位 3〜4）。ガードや割り込みハンドラが登録されていないときは、
-  BE-0310 の静止待ち区間中にデバイスをポーリングしません（作業単位 5）。
+  [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md) の静止待ち区間中にデバイスをポーリングしません（作業単位 5）。
 - [x] グループ 1、作業単位 2——ステップ必須の `after.png` を、ステップ後のツリー読み取りと
   重ね合わせます。詳細設計の字面からは 2 点ずれていますが、どちらも議論ではなく実測で決めました。
   まず `elements.json` の側は取り下げました。この書き込みは実機のツリーで 0.36 ミリ秒、
@@ -276,7 +276,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
   しかも、バックエンド自身のチャネルが 2 つ目の呼び出しを同時に受け付けると宣言した場合に限ります
   （新設の `base.BackgroundScreenshotProvider`）。adb は受け付けますが、XCUITest は意図的に
   受け付けません。`APIHandler.serialized` があらゆる XCUITest 操作をランナーのメインスレッドへ
-  流し込んでおり、BE-0323 が記録した再入不可能性に反するからです。見送りの理由だった 3 つの設計課題は、
+  流し込んでおり、[BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md) が記録した再入不可能性に反するからです。見送りの理由だった 3 つの設計課題は、
   撮影が自分のステップを越えないことで解けました。ステップが戻る前の `finally` で待ち合わせるので、
   シナリオの境界で取り消すものも、レポート生成の前に待つものもありません。
 - [x] グループ 1、作業単位 6——iOS の `drain_interruptions` を `/tap` 自身の応答へ畳み込みます。
@@ -287,7 +287,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
 - [x] グループ 2、作業単位 7——タップ経路の属性読みを `el.snapshot()` 1 回にまとめます。
   `app.frame` は常駐リースの生存期間中キャッシュします（一時的な `.zero` の読み取りを
   キャッシュしないよう保護しています）。
-- [x] ~~グループ 2、作業単位 8。BE-0396 の座標タップを Safari 以外にも一般化する。~~
+- [x] ~~グループ 2、作業単位 8。[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md) の座標タップを Safari 以外にも一般化する。~~
   - 着手したうえでレビューを受けて差し戻しました。`el.isHittable` は XCUITest 自身が計算
     するヒットポイントを確認します。このヒットポイントはカスタムの
     `accessibilityActivationPoint` を尊重し、部分的な遮蔽下では frame の幾何学的中心とは
@@ -336,7 +336,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
   意図的なデータ消去なので、digest チェックがこれを省いてはいけません。
   ~~`BAJUTSU_XCUITEST_MAX_WARM_REUSES` を 3 より上げる~~
   - こちらは見送りました。3 というデフォルト値は、常駐ランナーがクラッシュし始める境目
-    として BE-0291 が実測で決めたものです。今回はそれより多く再利用に耐える端末を測定
+    として [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) が実測で決めたものです。今回はそれより多く再利用に耐える端末を測定
     しておらず、動かす根拠がありません。この項目内ではこれ以上追いません。
 - [x] ~~グループ 2、作業単位 15。文字入力を `simctl pbcopy` とペーストのキー入力に
   置き換える。~~
@@ -349,7 +349,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
     させます。その後の調査では、この呼び出しの最中に割り込んでこのアラートを
     閉じる手段がコードベースのどこにもないことを確認しました。既存のアラート処理は
     すべて、XCUITest の呼び出しとステップの間、または XCUITest が次の操作を合成する
-    直前にしか動作せず、XCUITest 自身の再入不可能性（BE-0323）が、ブロックされた
+    直前にしか動作せず、XCUITest 自身の再入不可能性（[BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md)）が、ブロックされた
     `typeKey` の呼び出しがメインスレッドを握っている間に別スレッドから同時にアラートを
     閉じることを禁じています。ペーストボードの確認に `simctl privacy` 相当の抑制手段も
     存在しません。1 文字ずつの `typeText` を維持し、この項目内ではこれ以上追わないと
@@ -422,7 +422,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
     pan の全区間で read mark が動いていないことを示しました。そのドラッグはコンテンツ
     も動かしていなかったことになります。この作業単位が挙げていた根本原因は
     作業単位 16 の固定予算であり、作業単位 16 はそれを取り除きました。scroll ステップに
-    残るのは、BE-0400 が意図的に固定しているドラッグ自身の所要時間と、確認の読み取り
+    残るのは、[BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount-ja.md) が意図的に固定しているドラッグ自身の所要時間と、確認の読み取り
     1 回です。根本原因はすでに解消しているため、この項目内ではこれ以上追いません。
 - [x] 各グループの出荷後に、`controls.yaml` に対して
   [`trace_run.py`](misc/step-performance/trace_run.py) を再実行し、結果のステップごとの
@@ -455,7 +455,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
   baseline が書いていた `elements.json` の書き込みをやめました。動作後の取得が結局は書き直すためです。
   唯一この動作後の取得へ到達しない経路（`handleSystemAlert` のロケールが未対応で失敗するステップ）では、
   代わりにツリーを明示的に書き込みます。ガードや `interrupts` ハンドラが登録されていないときは、
-  BE-0310 の静止待ち区間中にデバイスをポーリングするのをやめました。前のステップから何も操作していなけ
+  [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md) の静止待ち区間中にデバイスをポーリングするのをやめました。前のステップから何も操作していなけ
   れば、前のステップの `after.png` を次のステップの `before.png` として再利用するようにしました。回復
   ステップ、`handleSystemAlert` ステップ、`interrupts` を宣言したシナリオのどのステップでも、非同期の
   割り込み画面が現れている可能性があります。この場合は常に新たに撮影します。作業単位 2（証跡書き込みの
@@ -516,7 +516,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
   させる道が見つからなかったためです。作業単位 8 は、座標タップの着地点と `isHittable`
   のヒットポイントを整合させられません。XCUITest の公開 API が、解決済みのヒット
   ポイントも、点から要素へのヒットテストも提供しないからです。作業単位 15 のペースト
-  許可アラートは、呼び出しの最中には閉じられません。XCUITest の再入不可能性（BE-0323）
+  許可アラートは、呼び出しの最中には閉じられません。XCUITest の再入不可能性（[BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md)）
   が、ブロックされた呼び出しがメインスレッドを握っている間の、別スレッドからの同時
   操作を禁じているためです。作業単位 17 のダンプ省略には、Android の read mark を
   進ませ続けている何かに対する、より軽量な代替手段が見つかっていません。作業単位 14 の
@@ -524,7 +524,7 @@ YAML 形式、条件待ちが何をポーリングするかを変更しません
   それぞれすでに決着がついています。進捗チェックリストはこれで全項目にチェックが
   入りました。設計どおりに着地した作業単位はそのまま残し、判断によって閉じた作業単位は
   取り消し線を引いて理由をその下にネストしました。状態を実装済みに移します。この項目
-  自身が掲げるレイテンシ目標への残りのギャップは、BE-0408 から BE-0410 で追跡している
+  自身が掲げるレイテンシ目標への残りのギャップは、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) から [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) で追跡している
   端末側実行機の役割です。
 - [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) — 実機での二分探索で iOS 26 の退行の原因を作業単位 9 と特定し、差し戻しました。
   条件があるあいだは、アプリ内ブラウザの要素がツリーに届かず、`save_password_browser.yaml`

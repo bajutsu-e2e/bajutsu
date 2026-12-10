@@ -49,7 +49,7 @@ Vitter の記事は、この英語側の空白をちょうど埋める、簡潔�
 具体的な受益者は BE 項目です。BE 項目はどれも二言語で書かれた論証文書です。冒頭で主眼を述べる
 「はじめに」、既知の問題から新しい結論へと進む「動機」、2 つの言語でともに読みやすくあるべき
 「詳細設計」を持ちます。共有の規範は、今後書かれるすべての項目の下限を引き上げ、レビューが指し示せる
-拠り所を 1 つ与えます。docstring について BE-0065 が、項目テンプレートについて BE-0074 が果たしたのと
+拠り所を 1 つ与えます。docstring について [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md) が、項目テンプレートについて [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) が果たしたのと
 同じ役割です。
 
 ## 詳細設計
@@ -110,12 +110,12 @@ Vitter の記事は、この英語側の空白をちょうど埋める、簡潔�
 4. **適用範囲は BE 項目とすべての散文ドキュメント、両言語。** 規範は `roadmaps/BE-*/*.md` と
    `*-ja.md`、および `docs/` 以下（とその `docs/ja/` ミラー）のすべての文書に適用します。この範囲は、
    *Documentation style* 節が現在持つ適用範囲（「BE 項目を含む」）と揃えます。コードの docstring には
-   及ばず、docstring は自身の別の規範（BE-0065）を保ちます。
+   及ばず、docstring は自身の別の規範（[BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md)）を保ちます。
 
 **執行はレビュー時の規範であり、CI ゲートにはしません。** 散文が明快に読めるか、主眼を冒頭で述べて
 いるか、冗語を削れているかの判定には、意味の判断が要ります。その判断をゲートに載せれば、`run` や CI の
 合否経路に LLM を置くことになり、プライムディレクティブ 1 が禁じます。したがってこの規範は、二言語
-ドキュメントの規則や DESIGN.md 整合の規則（BE-0113）とまったく同じ形で成り立ちます。機械が検証する
+ドキュメントの規則や DESIGN.md 整合の規則（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）とまったく同じ形で成り立ちます。機械が検証する
 表明ではなく、コントリビュータとレビュアーが人手で確かめる期待です。
 
 ## 検討した代替案

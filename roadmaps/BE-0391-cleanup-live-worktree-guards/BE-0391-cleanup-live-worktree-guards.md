@@ -148,13 +148,13 @@ Log:
   command the skill ran behaved as documented, and shipped the guard script, its tests, and the
   rewritten workflow ([#1730](https://github.com/bajutsu-e2e/bajutsu/pull/1730)).
 - 2026-08-25 — Settled the id the earlier PR could not know: replaced the `BE-XXXX` placeholder in
-  the script and its tests, pointed the reference at the single source BE-0390 had since moved the
+  the script and its tests, pointed the reference at the single source [BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management.md) had since moved the
   workflow to, and marked the item implemented.
 
 ## References
 
 - [`.apm/skills/cleanup/SKILL.md`](../../.apm/skills/cleanup/SKILL.md) — the `cleanup` skill this
-  item rewrites. It shipped as a workflow with one adapter per host, which BE-0390 below folded
+  item rewrites. It shipped as a workflow with one adapter per host, which [BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management.md) below folded
   into this single source.
 - [`docs/ai-development.md`](../../docs/contributing/README.md)
   — the worktree recipe that creates the checkouts this skill later removes.

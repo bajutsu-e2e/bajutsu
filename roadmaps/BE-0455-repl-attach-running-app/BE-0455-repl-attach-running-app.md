@@ -53,7 +53,7 @@ that against the shipped command with `xcrun simctl spawn <udid> launchctl list`
 
 ### CLI surface
 
-`repl` gains one flag, `--attach`. The default stays as BE-0423 shipped it, so a command line
+`repl` gains one flag, `--attach`. The default stays as [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md) shipped it, so a command line
 without the flag behaves exactly as before. The flag combines with `--target` and `--udid`, and
 `--udid` keeps its `booted` default. `--target` is still required, because the bundle id and the id
 namespaces come from the target's config, not from the screen.
@@ -192,7 +192,7 @@ already in use for other work.
 | Read the tree through `simctl` without the XCUITest runner | The shell would stop using the backend-agnostic `Driver`, so its `tap` would differ from `run`'s. Checking that a selector resolves is the shell's value, and this option gives it up. |
 | Detect the frontmost app and attach without `--target` | The config supplies id namespaces and `readyWhen`, and other commands assume a target. It could be added later on top of this flag. |
 | Fail when the app is not running | It is the stricter choice, since it never launches anything the operator did not ask for. The fallback was preferred because the shell stays useful when the app was closed, and the launch is announced and erases nothing. |
-| Make `--udid booted` imply attach | It changes the meaning of BE-0423's default and breaks a shipped behavior. |
+| Make `--udid booted` imply attach | It changes the meaning of [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md)'s default and breaks a shipped behavior. |
 
 ## Progress
 

@@ -35,7 +35,7 @@
 2つ目は、`services` の説明を、すでに含んでいる受信箱まで覆うように広げることです。
 3つ目は、ローダーが `x-` で始まるトップレベルのキーを受け付けることです。target 間で共有する YAML のアンカーを置けるようになります。
 
-BE-0452 と同じく、後方互換性は意図して捨てます。古いキーは読み込みで失敗し、新しい置き場所をエラーで示します。
+[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) と同じく、後方互換性は意図して捨てます。古いキーは読み込みで失敗し、新しい置き場所をエラーで示します。
 
 ## 動機
 
@@ -48,7 +48,7 @@ BE-0452 と同じく、後方互換性は意図して捨てます。古いキー
 | `network`、`visualCompare`、`secrets` | 実行が何を記録し、どう比較し、何を伏せるか |
 | `systemAlertHandling`、`tipKitHandling` | 実行中に現れた割り込みを何が片付けるか |
 
-BE-0452 は target のフラットなキーを用途別に組み直しましたが、`run` だけは用途の混ざった一覧のまま
+[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) は target のフラットなキーを用途別に組み直しましたが、`run` だけは用途の混ざった一覧のまま
 残りました。混在は、読み手に2つの負担を生んでいます。
 
 1つ目の負担は、割り込みの処理が2つのグループに分かれていることです。
@@ -159,8 +159,8 @@ hooks:
 
 | エントリの形 | target とシナリオのエントリの組み合わせ方 |
 |---|---|
-| 画面 | 連結します。target のエントリが先です（BE-0314） |
-| システムアラート | プロンプトごとに決まります。シナリオのエントリは、同じプロンプトの target のエントリの `choice` を置き換え、書かなかった `frozenScreenTimeout` は受け継ぎます。`pollInterval` は、「エントリに載せる調整値」で述べたとおり層ごとに決まります。他のプロンプトは両方とも適用されます（BE-0401、BE-0406） |
+| 画面 | 連結します。target のエントリが先です（[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md)） |
+| システムアラート | プロンプトごとに決まります。シナリオのエントリは、同じプロンプトの target のエントリの `choice` を置き換え、書かなかった `frozenScreenTimeout` は受け継ぎます。`pollInterval` は、「エントリに載せる調整値」で述べたとおり層ごとに決まります。他のプロンプトは両方とも適用されます（[BE-0401](../BE-0401-system-alert-handling-dsl-consolidation/BE-0401-system-alert-handling-dsl-consolidation-ja.md)、[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md)） |
 | TipKit | シナリオのエントリ（`dismiss` か `leave`）を使い、なければ target のエントリを使います。どちらにもなければ無効です |
 
 シナリオが `choice: leave` のエントリを書くと、そのプロンプトの target の答えを置き換えます。
@@ -285,7 +285,7 @@ YAML の `<<` がマージするのは1階層だけです。そのため、ア�
 | `run.systemAlertHandling.rules[]` | 規則1つにつき、`hooks.interrupts` の `systemAlert` エントリ1つ |
 | `run.systemAlertHandling.pollInterval`、`.frozenScreenTimeout` | 値が働きかけるエントリの同名のキー |
 | `run.systemAlertHandling: false` | 答えないプロンプトに `choice: leave`、または `--no-system-alert-handling` |
-| `run.systemAlertHandling.visionInstruction` | 削除します。`run` はすでに拒否しており（BE-0402）、`record` と `crawl` は `--alert-vision-instruction` で受け取ります |
+| `run.systemAlertHandling.visionInstruction` | 削除します。`run` はすでに拒否しており（[BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback-ja.md)）、`record` と `crawl` は `--alert-vision-instruction` で受け取ります |
 | `run.tipKitHandling: true` | `hooks.interrupts` の `- tipKit: dismiss` |
 | `defaults.run.*`、`defaults.platforms.ios.run.tipKitHandling` | `defaults` の下で同じように移します |
 | `targets.<name>.notify` | トップレベルの `notify` に `targets: [<name>]` を添えます |
@@ -302,13 +302,13 @@ iOS の `tipKitHandling` だけだったからです。解決後の `Effective` 
 - **AI は判定しません。** この変更は宣言の置き場所を動かすだけで、ガードの照合は決定的なまま、モデルを
   呼びません。
 - **決定性を優先します。** システムアラートのエントリは、待ち受けるプロンプトを名前で示します。どの
-  エントリにも当たらないアラートは、推測したボタンで答えずにそのまま残します（BE-0406）。
+  エントリにも当たらないアラートは、推測したボタンで答えずにそのまま残します（[BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts-ja.md)）。
 - **アプリに依存しません。** アプリごとの違いは、すべて `targets.<name>` に残ります。
 
 ### 範囲外
 
 - **セレクタに ID の2つの綴りを書くこと。** `id: [stable.row.1, stable_row_1]` のような書き方です。ドット
-  区切りとアンダースコア区切りの扱いは、設定ファイルの構造ではなくセレクタの設計の問題です。BE-0221 は、
+  区切りとアンダースコア区切りの扱いは、設定ファイルの構造ではなくセレクタの設計の問題です。[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md) は、
   ドライバ側の書き換えではなく明示的な候補の列挙を選びました。書き換えは `a.b` と `a-b` のような別々の ID を
   混同しうるからです。実害は検証の側にあります。Views の target が実行しないシナリオにも、誰も確かめていない
   アンダースコア版の候補が残っています。別の GitHub Issue（[#2233](https://github.com/bajutsu-e2e/bajutsu/issues/2233)）が、
@@ -409,7 +409,7 @@ iOS の `tipKitHandling` だけだったからです。解決後の `Effective` 
   マージし、`--no-erase` も各ターゲット自身の `erase` を下げます。この結果が 2 つあります。iOS の
   デバイスグループで、リードが消去しなかった Simulator 上でメンバーが erase を求めると、消去せずに
   動くのではなく失敗します。また、保存された実行プランには、ターゲットが与えた reinstall ではなく
-  シナリオが書いた reinstall が残ります。また、*旧キーの移行先* の表より後に加わった `run.ignoredSettings`（BE-0467）は
+  シナリオが書いた reinstall が残ります。また、*旧キーの移行先* の表より後に加わった `run.ignoredSettings`（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）は
   まだ `run` の下にあり、単位 4 で移動先を決める必要があります。
 - [#2270](https://github.com/bajutsu-e2e/bajutsu/pull/2270)：単位 1、4、7、8 を実装し、この項目を完了しました。`hooks.interrupts` と
   シナリオ自身の `interrupts` は、画面の形式に加えて `systemAlert` と `tipKit` の形式を取ります。
@@ -424,7 +424,7 @@ iOS の `tipKitHandling` だけだったからです。解決後の `Effective` 
   複数が `frozenScreenTimeout` を書いたときは、もっとも寛容な値を採ります。つまり最大の値で、0 は
   どの値よりも優先します。3 つ目に、`systemAlertHandling: false` がなくなったため、ガード全体を切り替える
   設定はありません。`--system-alert-handling` は既定値を述べ直すだけになり、`record` と `crawl` も
-  ターゲットのスイッチを読まなくなりました。4 つ目に、showcase の設定はすでに `templates`（BE-0471）で
+  ターゲットのスイッチを読まなくなりました。4 つ目に、showcase の設定はすでに `templates`（[BE-0471](../BE-0471-target-templates/BE-0471-target-templates-ja.md)）で
   runner のパスと起動時の環境変数を 1 か所に書いていたので、単位 7 では値を `defaults.platforms` や
   `x-` アンカーへ移していません。5 つ目に、保存済みの実行プランは `--no-system-alert-handling` を
   記録しなくなりました。ガードを切った状態を表すシナリオの書き方がもうないため、オフラインで読む

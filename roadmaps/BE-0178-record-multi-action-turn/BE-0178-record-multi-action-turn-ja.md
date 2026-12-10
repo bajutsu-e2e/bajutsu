@@ -33,7 +33,7 @@ record ループ（`bajutsu/record.py:record`）は、繰り返しのたびに�
 
 バッチの内側でも、（変化しているかもしれない）画面にもう一致しない後続アクションは、`ElementNotFound` や `AmbiguousSelector` で明示的に失敗します。現在たまたま一致する何かをタップすることはありません。1 手ずつの record を決定的にしている安全網が、バッチを途中で安全に打ち切る仕組みにもなります。この項目はモデル往復の回数を減らす提案であり、各アクションの解決を雑にする提案ではありません。
 
-[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) とは独立で、互いを補完します。BE-0105 は XCUITest バックエンドで *1 回の* `query()` を安くしました（1 クエリあたりの XCUITest 往復を減らす）。この項目は、record セッションが必要とするモデル往復（およびループ冒頭の観測）の *回数* を減らします。BE-0105 は 1 回の観測のコストを縮め、この項目は観測の回数を削ります。
+[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) とは独立で、互いを補完します。[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) は XCUITest バックエンドで *1 回の* `query()` を安くしました（1 クエリあたりの XCUITest 往復を減らす）。この項目は、record セッションが必要とするモデル往復（およびループ冒頭の観測）の *回数* を減らします。[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) は 1 回の観測のコストを縮め、この項目は観測の回数を削ります。
 
 ## 詳細設計
 
@@ -108,7 +108,7 @@ Claude Code バックエンド（`bajutsu/ai/claude_code.py`）は、並列ツ�
 - 画面遷移をまたぐバッチ。バッチは構成上つねに画面内で完結し、遷移でバッチは終わります。
 - `crawl` 探索ループ（`bajutsu/crawl.py`）。ステップごとの分岐判断は探索に本来備わるもので、ここでは対象外です。
 - シナリオスキーマや `run`/replay の挙動の変更。
-- 1 回の `query()` のコスト削減。これは BE-0105 の別の関心事です。
+- 1 回の `query()` のコスト削減。これは [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) の別の関心事です。
 
 ### 決定事項
 

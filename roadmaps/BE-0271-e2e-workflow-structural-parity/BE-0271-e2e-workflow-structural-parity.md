@@ -56,7 +56,7 @@ checks around it, structurally parallel across all three platforms.
   level down, to job granularity within a workflow. The multi-job splits in `ios-e2e.yml` and
   `web-e2e.yml` already show the target shape. Android is the last lane that remains bundled.
 - **Functional coverage should be symmetric where the platforms genuinely support it.** iOS and
-  Android both have an element-tree golden (BE-0006) that pins the normalized accessibility tree.
+  Android both have an element-tree golden ([BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization.md)) that pins the normalized accessibility tree.
   Android runs it per PR, and iOS runs it weekly. The weekly iOS cadence had a real reason. It
   decouples monitoring of upstream `idb_companion` drift from PR activity (see the header of
   `idb-monitor.yml`). That reason covers the *monitor*, not the *regression check*. Nothing stops
@@ -81,7 +81,7 @@ separately, so three units remain.
    - `golden (adb)` runs `make e2e-golden && make e2e-fallback`. The element-tree golden runs over
      the resident channel first. It then re-runs with `BAJUTSU_ADB_RESIDENT=0` to exercise the
      `uiautomator dump` fallback. That re-run proves that both channels yield the same tree
-     (BE-0245). `fallback` stays a step inside this job. It is the *same* golden re-run on the
+     ([BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md)). `fallback` stays a step inside this job. It is the *same* golden re-run on the
      other channel. A fourth job would repeat identical setup with no gain in attribution.
    - `visual (adb)` runs `make e2e-visual`, the pixel VRT. This job is non-required and uses a
      host-specific baseline.

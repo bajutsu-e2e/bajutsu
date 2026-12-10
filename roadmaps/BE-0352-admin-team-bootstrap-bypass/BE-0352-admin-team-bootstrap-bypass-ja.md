@@ -32,7 +32,7 @@ login のロールを決めるだけでした。
 列挙か、`githubOrgs` に挙げた GitHub Organization のメンバーであれば、ゲートを通過します。このゲートを
 通過した login だけが、`BAJUTSU_OAUTH_ADMIN_TEAM` との一致を確認され、admin ロールを得ます。
 
-BE-0313 自身の設計文書は、この結果として生じる隙間を名指ししています。admin Team のメンバーであっても、
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) 自身の設計文書は、この結果として生じる隙間を名指ししています。admin Team のメンバーであっても、
 その GitHub Organization がどの org の `githubOrgs` や `members` からも参照されていない場合を考えます。
 どの `orgs:` エントリにも載らない、運用専用の GitHub Organization に属する場合がその例です。このメンバーは、
 admin Team が参照される前に、サインインの段階で拒否されます。admin になるどころか、サインインすら
@@ -47,7 +47,7 @@ admin Team が参照される前に、サインインの段階で拒否されま
 この失敗は、それを直すべき本人に降りかかります。壊れた、あるいは未完成の `orgs:` ブロックは、admin が
 直すべき種類の設定ミスです。admin は、サーバーの向き先を修正済みの config ソースへ張り替える
 （`POST /api/config`）か、修正済みのバンドルをアップロードする（`POST /api/upload`）ことで直します。
-しかし BE-0313 の設計は、ブロックがすでに壊れた状態になると、それを直すためにサインインする経路を
+しかし [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) の設計は、ブロックがすでに壊れた状態になると、それを直すためにサインインする経路を
 残していません。デプロイは、serve 自身の外側で環境変数や config ストアを手作業で編集されるのを待つしか
 ありません。Web UI から修正できる admin は、誰もいません。
 
@@ -406,7 +406,7 @@ case-fold は、空の Team 名を一致に変えることはありません。`
 `if state.repository is not None:` ブロックの中でだけ動きます。他の admin Team メンバーに対して今日
 すでに動いているのと同じ範囲であり、この項目はどちらにも新しい呼び出しを追加しません。データベースを
 配線していないデプロイでは、どちらも動きません。その場合、迂回が影響するのは、サインインゲート自体
-だけです。`state.repository is None` によって、`forbidden_for_role` がすでに短絡しています（BE-0313）。
+だけです。`state.repository is None` によって、`forbidden_for_role` がすでに短絡しています（[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md)）。
 そのため、そのデプロイでは、サインインした user が誰でもロールを問わずフルアクセスを得ます。迂回した
 login が得るのは、そのゲートが他のどの許可済み login にもすでに与えているサインインだけです。
 
@@ -416,13 +416,13 @@ Organization メンバーシップではなく Team の迂回によってゲー�
 に配置します。`org_for_identity` が、`members` と `githubOrgs` のどちらにも一致しない login を置く先と、
 同じ配置です。
 
-BE-0313 自身の記述は、`orgs:` ブロックを宣言すると `default` org は「OAuth サインインでは到達不能に
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) 自身の記述は、`orgs:` ブロックを宣言すると `default` org は「OAuth サインインでは到達不能に
 なる」と述べています。そこへ落ちるはずだった login が、配置が計算される前にすべて拒否されるためです。
 この項目は、その記述を無条件には成り立たなくします。迂回した admin は、他のどの org にも自分の login が
 一致しないからこそ、`default` に到達します。`default` 自体は、他のどの org にも属さない
 [target](../../docs/reference/glossary.md)以上の特別な扱いを持ちません。admin の
-`_ADMIN_PATHS` による強制は、すでに org を問わずインスタンス全体に及んでいます（BE-0313「admin は
-サーバー全体で1つの階層のまま」）。そのため、この配置は、BE-0313 がすでにサーバー全体のものとした
+`_ADMIN_PATHS` による強制は、すでに org を問わずインスタンス全体に及んでいます（[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md)「admin は
+サーバー全体で1つの階層のまま」）。そのため、この配置は、[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) がすでにサーバー全体のものとした
 admin ロール以上の何かを、迂回した admin に新たに与えるものではありません。
 
 #### 読み込みに失敗した config が既存メンバーを移動させてはならない
@@ -455,7 +455,7 @@ login の org は永久に固定され、config がついに bind されても�
 config は読み込めたが `orgs:` のどれにも一致しなかった login も、この保持のケースには当たりません。
 config が答えを返しているため、その login は正真正銘、誰にも属していません。初回のサインインだからで
 あっても、運用者がその後、設定済みのすべての org から外したからであっても、同じです。そのような login
-は、他のあらゆる login と同じく、`org_for_identity` を通じて再解決されます。BE-0015 7c-2 が、ロール判定を
+は、他のあらゆる login と同じく、`org_for_identity` を通じて再解決されます。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) 7c-2 が、ロール判定を
 どのログインでも同様に行うよう、すでに求めているのと同じです。`orgs:` から外したことは、次のサイン
 インで反映されなければなりません。脱退済みのメンバーが以前保持していた org に、固定され続けてはいけ
 ません。
@@ -506,7 +506,7 @@ Team の迂回に頼るデプロイは、org を文字どおり `default` と名
 - ページネーション途中のネットワーク障害
 - パースできない本文
 
-この項目は、GitHub への新しい呼び出しを追加しません。BE-0313 がすでに取得している、同じ
+この項目は、GitHub への新しい呼び出しを追加しません。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) がすでに取得している、同じ
 `identity.teams` を読むだけです。
 
 org のゲートがすでに通している login にとって、この失敗が及ぼす影響は、今日と同じく editor と admin の
@@ -540,14 +540,14 @@ organization を誰が管理しているかを、コードで確認する方法�
 
 - **Team ベースの迂回の代わりに、あるいはそれと並行して、login リスト形式の環境変数
   （`ADMIN_USERS` に相当するもの）を追加する方法**。login リストは、Team ベースの迂回では対処できない
-  GitHub Teams API の障害を乗り越えられるため、検討しました。この項目には採用しません。BE-0313 は、
+  GitHub Teams API の障害を乗り越えられるため、検討しました。この項目には採用しません。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、
   Organization と Team による確認と並行して、login リストの許可リストを残すことを、すでに検討して
   退けています。もう1つの独立した付与経路を残すと、GitHub 自身のメンバーシップの記録を根拠とする
   ロールベースアクセス制御（RBAC）が取り除こうとしている、名簿のずれの問題を作り直すことになる、という
   理由です。その退けた対象は、すべてのロールに開かれた一般的な退避路でした。この項目が加える admin
   限定の狭い迂回は、別の問題への対処です。対象は、壊れた、あるいは存在しない `orgs:` ブロックからの
   復旧です。admin を、手作業で保守する名簿ではなく、GitHub の Team メンバーシップから導く点は変わりません。
-  そのため、BE-0313 が退けた名簿のずれの問題を、作り直すことにはなりません。login リスト形式の変数は、
+  そのため、[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) が退けた名簿のずれの問題を、作り直すことにはなりません。login リスト形式の変数は、
   Teams API 障害時の隙間が実際の問題だとわかれば、別の項目としてあらためて提案できます。
 - **`BAJUTSU_OAUTH_ADMIN_TEAM` を単数形のまま残し、迂回専用の2つ目の環境変数を追加する方法**。
   採用しません。両方が存在するあいだ、サインイン時の挙動が異なる2つの admin Team 用変数が残ります。
@@ -555,15 +555,15 @@ organization を誰が管理しているかを、コードで確認する方法�
   説明し、判断する挙動が1つで済みます。
 - **`BAJUTSU_OAUTH_ADMIN_TEAMS` が未設定のとき、非推奨の代替として `BAJUTSU_OAUTH_ADMIN_TEAM` を読む
   方法**。既存デプロイが、環境変数を編集しなくてもアップグレード後の動作を保てるよう、検討しました。
-  採用しません。`BAJUTSU_OAUTH_ADMIN_TEAM` 自体、BE-0313 が加えたものです。この項目が引き続き発展させて
+  採用しません。`BAJUTSU_OAUTH_ADMIN_TEAM` 自体、[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) が加えたものです。この項目が引き続き発展させて
   いる、GitHub Team ベースの RBAC という設計の一部であり、広く導入済みの、長く安定してきた変数では
-  ありません。BE-0313 は、login リスト形式の admin 名簿をこの同じ Team に置き換えたとき、
+  ありません。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、login リスト形式の admin 名簿をこの同じ Team に置き換えたとき、
   `BAJUTSU_OAUTH_ADMINS` を別名で残さず、そのまま廃止しました。その直接の後継である変数に対して、同じ
   完全な切り替えを保つことは、この設計がもともと使い道を持たない代替経路を新設するより、先例に沿います。
   すでに `BAJUTSU_OAUTH_ADMIN_TEAM` を設定しているデプロイは、アップグレード時に
-  `BAJUTSU_OAUTH_ADMIN_TEAMS` へ改名します。これは、BE-0313 自身の `orgs:` ブロック宣言の要求が、OAuth
+  `BAJUTSU_OAUTH_ADMIN_TEAMS` へ改名します。これは、[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) 自身の `orgs:` ブロック宣言の要求が、OAuth
   を使うすべてのデプロイに求めているのと同種の、採用時の対応です。
-- **迂回を、データベースを配線していないデプロイ形態にだけ絞る方法**。BE-0313 は、その形態では
+- **迂回を、データベースを配線していないデプロイ形態にだけ絞る方法**。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) は、その形態では
   Organization メンバーシップのゲートが唯一の防御線であることを、すでに文書化しています。採用しません。
   この項目が対象とする復旧の場面、つまり配線済みのサーバーバックエンドで `orgs:` ブロックが壊れている
   場合は、まさにデータベースを配線している形態です。迂回をそこから外せば、この項目が解決しようとして
@@ -635,7 +635,7 @@ login（最後のものは、
       サインインして admin を得る手段もない」という状態も、運用者がたまたま生のブート出力から読んだ
       場合だけでなく、確実に見られるようになります。
 - [x] セルフホスティングと設定のドキュメント（両言語）、`.env.example` を、改名した変数とこの迂回の
-      説明に更新する。BE-0313 が述べていた「`default` org は OAuth サインインでは到達不能」という
+      説明に更新する。[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac-ja.md) が述べていた「`default` org は OAuth サインインでは到達不能」という
       記述は、この項目の *詳細設計* の中で成り立たなくなります。`docs/` 配下のどのページもこの記述を
       述べていないため、ドキュメント側の修正は行いません。各エントリは実際に自分が管理する GitHub
       organization を指す必要があると明記する。この値はいまサインインの資格情報でもあるためです。

@@ -38,22 +38,22 @@
 
 ## 詳細設計
 
-**実装の順番。** この項目は、関連する 4 項目のうち 4 番目、最後で、順番は厳密です。BE-0407、BE-0408、iOS 実行機の [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、この項目の順に進みます。この順番の中で、この項目に後続の項目はありません。
+**実装の順番。** この項目は、関連する 4 項目のうち 4 番目、最後で、順番は厳密です。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、iOS 実行機の [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、この項目の順に進みます。この順番の中で、この項目に後続の項目はありません。
 
-**この項目への着手は、BE-0409 が完了するまで行ってはいけません。** 2 つのプラットフォーム実行機をこの順に並べると、セレクタ意味論の移植を、この項目より先に BE-0409 で 1 度だけ行えます。移植とは、iOS 実行機の項目では `resolve_unique` を Swift へ、この項目では Kotlin へ移すことです。BE-0409 の移植で見つかった課題を、この項目が独立に発見し直す事態は避けられます。
+**この項目への着手は、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md) が完了するまで行ってはいけません。** 2 つのプラットフォーム実行機をこの順に並べると、セレクタ意味論の移植を、この項目より先に [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md) で 1 度だけ行えます。移植とは、iOS 実行機の項目では `resolve_unique` を Swift へ、この項目では Kotlin へ移すことです。[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md) の移植で見つかった課題を、この項目が独立に発見し直す事態は避けられます。
 
 常駐サーバーには、実行機が必要とするものがすでに揃っています。生きた `UiAutomation` セッションと、アクセシビリティイベントのリスナーです。既存の `nativeZ` のノード走査が、すでにこの 2 つを使っています。サーバーをステップ実行機に変えるには、次の 4 つの変更を行います。
 
 1. **`dumpWindowHierarchy` による XML の木読み取りを、`AccessibilityNodeInfo` の直接走査に置き換える。** サーバーはすでに `nativeZ` のために同種の走査を行っています。この変更は、その走査を副次的な経路ではなく主たる読み取り経路へ一般化し、両端での XML のシリアライズとパースの往復を取り除きます。
-2. **`wait` と `settled` を、`TYPE_WINDOW_CONTENT_CHANGED` と `WINDOWS_CHANGED` イベントから評価する。** 現状の、2 回のダンプが一致するまで待つ方式を置き換えます。BE-0407 は、同じイベント駆動の判定を `POSTDATE_BUDGET_MS` の待ちに対する対症療法として提案しています。この項目は、それを、実行機が画面の静止を判断する既定の方法へ一般化します。既存のダンプに基づく経路へ乗せる狭い修正ではありません。
+2. **`wait` と `settled` を、`TYPE_WINDOW_CONTENT_CHANGED` と `WINDOWS_CHANGED` イベントから評価する。** 現状の、2 回のダンプが一致するまで待つ方式を置き換えます。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) は、同じイベント駆動の判定を `POSTDATE_BUDGET_MS` の待ちに対する対症療法として提案しています。この項目は、それを、実行機が画面の静止を判断する既定の方法へ一般化します。既存のダンプに基づく経路へ乗せる狭い修正ではありません。
 3. **タップとパンを `UiAutomation.injectInputEvent` で注入する。** 公開の確認には、注入が生じさせるイベント種別を使います。固定の待ちや後続の読み取りは使いません。
 4. **スクリーンショットを `UiAutomation.takeScreenshot()` で取得する。** ステップの結果と一緒に返します。独立した `adb exec-out screencap` の subprocess 呼び出しは使いません。
 
-セレクタの解決は、ホスト側の `resolve_unique` ロジック（[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)）を Kotlin に移植します。移植には、Android 固有の derived-label フォールバック（[`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb)）を含めます。BE-0408 が定めるセレクタ意味論の共有契約に沿った移植です。driver conformance suite（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が、iOS 実行機の移植と同じ方法で、この移植を検証します。
+セレクタの解決は、ホスト側の `resolve_unique` ロジック（[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)）を Kotlin に移植します。移植には、Android 固有の derived-label フォールバック（[`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb)）を含めます。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) が定めるセレクタ意味論の共有契約に沿った移植です。driver conformance suite（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が、iOS 実行機の移植と同じ方法で、この移植を検証します。
 
 ## 検討した代替案
 
-- **完全なイベント駆動の実行機を構築せず、BE-0407 が提案する `POSTDATE_BUDGET_MS` の対症療法に、この項目を折り込む。** 却下します。対症療法が狙うのは、今日の request/response 方式の `POST /act` 経路の内側にある、待ち 1 つです。着地の前に、サーバー自身のログによる確認も必要です。この項目は、より大きな再設計です。根底にある発想、つまりポーリングや予算ではなくイベントストリームを読むことを、サーバーの条件評価経路全体へ一般化します。両者は関連していますが、代替関係にはありません。対症療法は先に、独立して着地させられます。この項目は、その着地を前提としません。
+- **完全なイベント駆動の実行機を構築せず、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) が提案する `POSTDATE_BUDGET_MS` の対症療法に、この項目を折り込む。** 却下します。対症療法が狙うのは、今日の request/response 方式の `POST /act` 経路の内側にある、待ち 1 つです。着地の前に、サーバー自身のログによる確認も必要です。この項目は、より大きな再設計です。根底にある発想、つまりポーリングや予算ではなくイベントストリームを読むことを、サーバーの条件評価経路全体へ一般化します。両者は関連していますが、代替関係にはありません。対症療法は先に、独立して着地させられます。この項目は、その着地を前提としません。
 - **2 回のダンプによる settle 比較は残したまま、`POSTDATE_BUDGET_MS` の待ちだけを取り除く。** これだけを対策とするのは却下します。その待ちを取り除いても、2 回のダンプ比較は、静止を確認するたびに完全な木の読み取りを 2 回分払い続けます。この項目が使うイベントストリームは、直接応答することで、この費用を避けられます。
 - **Android の実行機の設計を、`AccessibilityNodeInfo` ではなく XML 経由にして、今日のホスト側パーサーとパース処理を共有する。** 却下します。端末上の走査は、`nativeZ` のためにすでに存在しています。これを再利用すれば、シリアライズとパースの往復を取り除けます。XML を残せばこの往復は残り続けますが、残すだけの利益はありません。ホスト側のパーサーは、この項目が対象としない `uiautomator dump` フォールバック経路のために、そのまま残します。
 
@@ -63,7 +63,7 @@
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-**順番の状態：BE-0409 の完了待ちです**（詳細設計の「実装の順番」を参照）。
+**順番の状態：[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md) の完了待ちです**（詳細設計の「実装の順番」を参照）。
 それまでは下のチェックリストに着手しないでください。
 
 - [ ] `resolve_unique` のセレクタ意味論を、derived-label フォールバックも含めて
@@ -84,7 +84,7 @@
   ミリ秒という見積もりと比較した結果のステップごとの壁時計をここに記録する。
 - [x] `roadmap-id` ワークフローが `main` 上で 4 項目の ID を採番したら、ドライバ内部
   調整、端末側プロトコル、iOS 実行機の各項目との間で `関連` の相互リンクを補う
-  （BE-0407 にある同じチェック項目を参照）。
+  （[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) にある同じチェック項目を参照）。
 
 ## 参考
 

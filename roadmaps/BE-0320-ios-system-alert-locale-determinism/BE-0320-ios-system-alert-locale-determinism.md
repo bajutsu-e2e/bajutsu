@@ -79,13 +79,13 @@ no `simctl` toggle at all. Both prompts were the concrete motivation that
 gives for a reactive dismisser. Both are the prompts that this item's label lookup targets first.
 
 Today, `dismissAlerts.instruction` is free text that the vision locator interprets. The field
-already tolerates a localized button, as the rest of the vision path does. BE-0315 itself, however,
+already tolerates a localized button, as the rest of the vision path does. [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) itself, however,
 proposes evolving that same field into a deterministic ordered list of candidate labels that an
 author supplies. Once that ships, the list carries the identical assumption that the named labels
 are the ones SpringBoard renders. The list inherits the gap of this item instead of solving it.
 
 A fix at the SpringBoard-language layer serves `handleSystemAlert` today. The fix also serves the
-native path that BE-0315 proposes, once the path lands. Neither feature needs to solve the same
+native path that [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) proposes, once the path lands. Neither feature needs to solve the same
 problem twice.
 
 ## Detailed design
@@ -135,7 +135,7 @@ contract, adding the locale-keyed convenience lookup, and verifying both on a re
    documentation of `handleSystemAlert`. An author who previously guessed at label text then has a
    stated guarantee to write scenarios against, instead of a happy accident to discover by reading
    this item.
-3. **Add a locale-keyed label lookup for the two prompts BE-0276 cannot reach, additive to the
+3. **Add a locale-keyed label lookup for the two prompts [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) cannot reach, additive to the
    existing selector fields.**
 
    Unit 3 scopes the lookup to notification authorization and ATT. The TCC-backed presets of
@@ -216,7 +216,7 @@ contract, adding the locale-keyed convenience lookup, and verifying both on a re
 - [x] Unit 2 — document the resulting contract for `label`/`labelMatches` in `docs/configuration.md`
       and `handleSystemAlert`'s own documentation.
 - [x] Unit 3 — add a locale-keyed label lookup for notification authorization and ATT (the two
-      prompts BE-0276 cannot reach), additive to `label`/`labelMatches`/`index`, never a replacement.
+      prompts [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) cannot reach), additive to `label`/`labelMatches`/`index`, never a replacement.
       Reached through `prompt` + `choice` in place of `sel`; an uncovered language fails the step
       loudly rather than tapping a guessed button.
 - [x] Unit 4 — on-device verification: two Simulators pinned to different `locale` values dismiss the
@@ -249,7 +249,7 @@ This item leaves two limits open. Both limits are documented in
 a follow-up item, not a widening of this one:
 
 - **The pin is Simulator-only.** `simctl` cannot write the preferences of a physical device. A target
-  on `xcuitest.deviceType: device` (BE-0238) gets no pin, and the `prompt` / `choice` form would
+  on `xcuitest.deviceType: device` ([BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md)) gets no pin, and the `prompt` / `choice` form would
   resolve a label that nothing guarantees is on screen. Closing the limit properly means teaching the
   runner which environments pin. The runner could then withhold the locale and let the step fail
   with that reason. The change crosses the platform-lifecycle protocol and is wider than the lane of

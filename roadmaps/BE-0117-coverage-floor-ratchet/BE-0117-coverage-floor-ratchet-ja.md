@@ -58,7 +58,7 @@ CLI コマンド層は全ユーザーの入口ですが、カバレッジには�
   - ファイルが読み取れない場合（`Path.read_text` が `OSError` を送出するようモックし、終了コード1）。
   - lint エラーのあるシナリオ（終了コード1、エラーがそのまま出力される）。
   - `from:` の provenance に関する advisory が出ないクリーンなシナリオ。
-  - advisory（BE-0044 の `provenance_coverage`）が出るクリーンなシナリオ。
+  - advisory（[BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance-ja.md) の `provenance_coverage`）が出るクリーンなシナリオ。
 - **`worker.py`**: 3つの独立したヘルパーを、直接ユニットテストします。
   - `_post_json`: 200応答と、非2xxの `HTTPError` 応答を、ボディありなしそれぞれで検証します。
   - `_object_store`: `ImportError` の分岐では `None` を返し、成功時は構築したストアを返します。

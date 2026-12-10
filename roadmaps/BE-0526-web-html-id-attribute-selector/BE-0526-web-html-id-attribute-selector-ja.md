@@ -15,10 +15,10 @@
 
 ## はじめに
 
-> **却下。web のターゲットが HTML の `id` で要素を指定する手段は、BE-0543 がすでに提供しています。**
-> BE-0543 は、セレクタが読む属性をターゲットの設定 `driver.idAttributes` で並べる仕組みを出荷しました。
+> **却下。web のターゲットが HTML の `id` で要素を指定する手段は、[BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config-ja.md) がすでに提供しています。**
+> [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config-ja.md) は、セレクタが読む属性をターゲットの設定 `driver.idAttributes` で並べる仕組みを出荷しました。
 > `data-testid` のないアプリでも、設定を1行足せばシナリオが通ります。
-> この項目は、その設定のリストを代替案として退けていました。BE-0543 の側も、要素ごとに2つ目の識別子を持たせる案を退けています。
+> この項目は、その設定のリストを代替案として退けていました。[BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config-ja.md) の側も、要素ごとに2つ目の識別子を持たせる案を退けています。
 > 設定のリストに加えてセレクタのフィールドを設けると、同じ属性を指定する手段が2つになります。
 > 解消を待っている障害はないため、保留ではなく却下とします。
 
@@ -68,7 +68,7 @@ HTML は属性名を小文字にそろえるので、大文字を含む名前は
 
 このフィールドは `id` と `idMatches` を修飾します。どちらも持たずにこのフィールドだけを持つセレクタは、ロード時に失敗します。フィールドは、`id` の一覧のすべての候補に適用します。`idMatches` の一覧のすべての glob にも適用します。`within` のセレクタは独立したセレクタなので、自分のフィールドを持ちます。
 
-**capability と preflight。** 新しい `idAttribute` の capability は、BE-0466 の `elementAttribute` と同じ形をとります。Playwright のバックエンドが、この capability を宣言します。iOS、Android、BajutsuKit の WebView のバックエンドは宣言しません。preflight は、`within` を含むすべてのセレクタの位置を調べます。capability のないバックエンドでは、preflight がシナリオを止め、プラットフォームを名指します。
+**capability と preflight。** 新しい `idAttribute` の capability は、[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) の `elementAttribute` と同じ形をとります。Playwright のバックエンドが、この capability を宣言します。iOS、Android、BajutsuKit の WebView のバックエンドは宣言しません。preflight は、`within` を含むすべてのセレクタの位置を調べます。capability のないバックエンドでは、preflight がシナリオを止め、プラットフォームを名指します。
 
 [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md) の `css` フィールドは、一部の操作でしか使えません。これに対して新しいフィールドは、すべてのセレクタの位置で使えます。操作、アサーション、待機、条件のどれでも使えます。共有の照合は、新しいフィールドを、ほかのセレクタと同じ要素のスナップショットで解決します。そのため、位置ごとに別の経路を用意する必要はありません。
 
@@ -78,7 +78,7 @@ HTML は属性名を小文字にそろえるので、大文字を含む名前は
 
 256 文字を超える値は、対応表に入れません。シリアライズした状態をデータ属性に置くフレームワークがあるからです。スキーマも、このフィールドを持つセレクタの `id` の値を、ロード時に同じ長さで制限します。そのため、この上限が `id` のセレクタの名指す値を隠すことはありません。`idMatches` の glob は上限を超える値に一致しないことを、ドキュメントに書きます。
 
-Playwright ドライバーは、対応表を記録するように `QUERY_JS` を拡張したコピーを導出します。BE-0466 が `ATTRIBUTE_QUERY_JS` を導出したのと同じ方法です。ドライバーが実行するすべての走査が、メインの文書でも iframe でも、この拡張したコピーを使います。元の `QUERY_JS` と、その BajutsuKit の WebView 側の写しは変えません。
+Playwright ドライバーは、対応表を記録するように `QUERY_JS` を拡張したコピーを導出します。[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) が `ATTRIBUTE_QUERY_JS` を導出したのと同じ方法です。ドライバーが実行するすべての走査が、メインの文書でも iframe でも、この拡張したコピーを使います。元の `QUERY_JS` と、その BajutsuKit の WebView 側の写しは変えません。
 
 **クエリが挙げる要素。** 挙がる要素の集合は変わりません。クエリは、表に示す `QUERY_JS` の 2 つの分岐のどちらかで要素に届きます。
 
@@ -176,7 +176,7 @@ Playwright ドライバーは、対応表を記録するように `QUERY_JS` を
 
 ログは次のとおりです。
 
-- 2026-12-06：却下。BE-0543 が出荷した id 属性のリストが、この項目の主な動機を満たす。audit の等級付けと、要素ごとに2つ目の識別子を持たせる案は、ともに見送る。
+- 2026-12-06：却下。[BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config-ja.md) が出荷した id 属性のリストが、この項目の主な動機を満たす。audit の等級付けと、要素ごとに2つ目の識別子を持たせる案は、ともに見送る。
 
 ## 参考
 

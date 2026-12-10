@@ -289,7 +289,7 @@ worker の capability token、route token、`_device_reader` を、上の routin
 | 辞退 route を作らず、job リースを失効させる | 新しい route は要りません。ただし、辞退のたびに job がタイムアウト（デフォルトは 120 秒）を待ちます。job リースの失効のたびに、job の試行回数（3 回）も 1 回消費します。 |
 | 辞退した job の queue 先頭の位置を、遅延なしで保つ | すべての `leased` worker が、poll のたびにその job を claim し直します。まだどの worker も扱えない job の後ろで、若い job が待たされます。 |
 | 辞退した worker にだけ、その job の遅延を掛ける | ほかの `leased` worker は、poll のたびにその job を claim します。job は、それらの worker にとって queue の先頭に居座ります。job ごとの `not_before` なら、worker ごとの状態は要りません。 |
-| `not_before` を、種類を問わずすべての worker に掛ける | environment を持たない job は、`local` worker にも `leased` worker にも届きます。混んだブローカー 1 つが、空いている local worker なら始められる job を、辞退のたびに最長 60 秒止めます。走査に件数の上限を設けないのは、取れる若い job を隠さないためです（BE-0166）。辞退した environment を記録すれば、辞退しうる worker にだけ job を隠せます。 |
+| `not_before` を、種類を問わずすべての worker に掛ける | environment を持たない job は、`local` worker にも `leased` worker にも届きます。混んだブローカー 1 つが、空いている local worker なら始められる job を、辞退のたびに最長 60 秒止めます。走査に件数の上限を設けないのは、取れる若い job を隠さないためです（[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md)）。辞退した environment を記録すれば、辞退しうる worker にだけ job を隠せます。 |
 | 2 つのプラットフォームを要する job を辞退する | 両方の端末を持つ local worker なら、その job を動かせます。辞退はブローカー側の都合による見かけの制限です。`--udid` の接頭辞つきエントリーで、この制限をなくせます。 |
 | 2 つのリースが同じ環境変数のキーに別の値を返したとき、job を辞退する | 再試行しても同じ衝突になります。job はウィンドウいっぱい待つだけで、何も変わりません。キー名を挙げてすぐ失敗させるほうが、早い答えです。 |
 | worker が止まったとき、契約の 4 点目だけに任せる | run の子プロセスは worker から切り離されて起動されるので、worker を生き延びます。ブローカーは、孤児がまだ操作している端末を貸し出します。親 pipe が子プロセスを止めます。 |

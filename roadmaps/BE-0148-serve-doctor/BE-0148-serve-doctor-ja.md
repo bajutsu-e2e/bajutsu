@@ -64,10 +64,10 @@ Tier 1 の読み取り専用です。UI は既存のチェックを起動する�
   アプリが指定可能でない」のほうが、よくある分かりにくい失敗であり、スコアはすでに存在します。
 * **新規項目にせず
   [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) に畳み込む。**
-  BE-0024 は、小さく CLI 側の doctor とオンボーディングの改善を受け止めるプレースホルダでした。その取り込み
+  [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) は、小さく CLI 側の doctor とオンボーディングの改善を受け止めるプレースホルダでした。その取り込み
   先としての運用はすでに終わり、項目自体は実装済みです。doctor の Web UI 面は、独立した相応の大きさの面で
-  あり、もともとその取り込みの対象でもありません。そこで、BE-0024 の中には置かず、それ自身の項目として立て、
-  BE-0024 を参照します。
+  あり、もともとその取り込みの対象でもありません。そこで、[BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) の中には置かず、それ自身の項目として立て、
+  [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) を参照します。
 
 ## 進捗
 
@@ -81,7 +81,7 @@ Tier 1 の読み取り専用です。UI は既存のチェックを起動する�
 - [x] パネルをプラットフォーム対応にする（チェックは backend に応じた内容が返り、Simulator 専用の
       フォームコントロールは web ターゲットでは隠れる）
 
-`POST /api/doctor` エンドポイントとその runnability 部分は先に BE-0024 で入っていました。本項目はそれを
+`POST /api/doctor` エンドポイントとその runnability 部分は先に [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) で入っていました。本項目はそれを
 完成させます。エンドポイントは `{udid?, backend?}` を受け取り、Simulator の起動チェックを報告し、規約
 スコアを加えます（スコアは環境が runnable なときだけインプロセスで query します。CLI の「届かないデバイスは
 見にいかない」ガードと同じ挙動です）。準備状況パネルが Record と Replay の両フォームでこの両方を出します。

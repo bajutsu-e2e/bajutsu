@@ -176,8 +176,8 @@ API 31 以降では `ProviderProperties` を渡します。ライブラリが対
 `installApp` ステップでも、同じように模擬の位置が失われます。`install_member` はインストールの前にアプリを
 強制停止するので、`keepData` がどちらでも、プロバイダはプロセスとともに消えます。アンインストールでは
 `appops` の権限も外れます。そこでデバイス制御は、`installApp` のあとにも記録した位置を送り直します。
-`install_member` は、同じ理由で実行時の権限を与え直し（BE-0210）、アプリごとのロケールを設定し直して
-います（BE-0478）。
+`install_member` は、同じ理由で実行時の権限を与え直し（[BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)）、アプリごとのロケールを設定し直して
+います（[BE-0478](../BE-0478-android-device-control-parity/BE-0478-android-device-control-parity-ja.md)）。
 
 ### capability と事前検査
 
@@ -213,7 +213,7 @@ Android の showcase アプリは Compose 版と Views 版の両方で `Bajutsu.
 
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| 常にアプリ内の経路を使う | iOS の BE-0475 と同じく、どのターゲットでも経路を 1 本にする | BajutsuAndroid を組み込んでいないエミュレータのターゲットは、現在使えている `setLocation` を失う |
+| 常にアプリ内の経路を使う | iOS の [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location-ja.md) と同じく、どのターゲットでも経路を 1 本にする | BajutsuAndroid を組み込んでいないエミュレータのターゲットは、現在使えている `setLocation` を失う |
 | アプリ内の経路を先に試し、`emu geo fix` を予備にする | レシーバが応答しなければ、エミュレータに限り予備の経路へ切り替える | 1 回の呼び出しに失敗の道筋が 2 つでき、どちらの経路を通るかがアプリのビルドに左右される |
 | 位置を模擬する補助アプリを別に用意する | bajutsu が各端末にインストールするアプリが模擬を受け持つ | アプリを変えずに済むが、端末ごとのインストール手順と、版を管理する成果物がもう 1 つ増える |
 | fused プロバイダも模擬する | `FusedLocationProviderClient.setMockMode` で fused だけを読むアプリにも届く | BajutsuAndroid が Play 開発者サービスに依存し、Play 開発者サービスのない端末で動かない |

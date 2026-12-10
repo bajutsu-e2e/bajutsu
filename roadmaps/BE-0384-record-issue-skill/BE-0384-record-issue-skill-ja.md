@@ -207,7 +207,7 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
 に対して与えているからです。
 
 **人がターンにいないとき。** 問題になるのは、たとえば`pr-followup`が`implement-be`のハンズフリー
-ループ(BE-0230)の1回として動くときです。このスキルは起票せず、停止もしません。代わりに、完成した
+ループ([BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md))の1回として動くときです。このスキルは起票せず、停止もしません。代わりに、完成した
 下書きを、イテレーションの構造化サマリーの新しい**pending-draft**フィールドで返します。
 
 このフィールドは、`implement-be`の手順12がすでに読んでいるエスカレーション用フィールドとは別の
@@ -234,7 +234,7 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
 対象になりません。承認した場合は手順5へ戻らず、その気づきを`ideation`か`propose-and-build`で扱い
 始めます。
 
-下書きが承認待ちであること自体は、意図的にエスカレーションとして扱いません。BE-0230のエスカレーション
+下書きが承認待ちであること自体は、意図的にエスカレーションとして扱いません。[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md)のエスカレーション
 一覧の各項目はどれもループを停止して人間にPRを渡すものです。スコープ外の気づきという付随的な指摘
 だけで、健全に動いているフォローアップループを止めるべきではありません。
 
@@ -242,7 +242,7 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
 サブステップだけを実行します。`be-progress-tracker`が動くのは、`ideation`と`implement-be`がそれぞれ
 名指ししているからです。同じ形で、`pr-followup`(および他の呼び出し元スキル)に`record-issue`の
 サブステップを名指しします。あわせてドキュメントも更新します。対象は`docs/ai-development.md`
-(日本語版含む)と`CLAUDE.md`で、スキルの既定の`model:`層(BE-0103)も含みます。
+(日本語版含む)と`CLAUDE.md`で、スキルの既定の`model:`層([BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering-ja.md))も含みます。
 
 ## 検討した代替案
 
@@ -282,7 +282,7 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
       それ以前のイテレーションの分と重複排除したうえで、すべて自分自身の最終報告へ持ち越す。
       早く返った下書きも、イテレーションごとに重複せず人間へ届く。
 - [x] ドキュメントの更新: `docs/ai-development.md`(日本語版含む)と`CLAUDE.md`。スキルの
-      既定の`model:`層(BE-0103)も含む。
+      既定の`model:`層([BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering-ja.md))も含む。
 - [x] 独立した呼び出しと、呼び出し元スキルからの呼び出し(例: `pr-followup`がスコープ外の気づきを
       見つけた場合)の両方で、承認の手順が働くことを確認する。あわせて、無人の実行
       (`implement-be`のハンズフリーループ内の`pr-followup`)を確認する。起票やエスカレーションを
@@ -313,4 +313,4 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
   すでに候補の1つとして扱っており、このスキルが起票したIssueを拾う側。
 - [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill-ja.md)：このスキルが起票したIssueの
   実装を担う受け手。
-- [`CLAUDE.md`](../../.apm/AGENTS.md)：この項目のスキル構成が従う単一ソースの規約（BE-0390）。
+- [`CLAUDE.md`](../../.apm/AGENTS.md)：この項目のスキル構成が従う単一ソースの規約（[BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management-ja.md)）。

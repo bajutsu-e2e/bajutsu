@@ -29,8 +29,8 @@ three pieces:
 - A backup of the artifact bucket.
 - A plain statement of which components have no spare, and what each loss costs.
 
-This item replaces BE-0168, which specified a fully redundant topology. That design added a
-Postgres replica, a distributed MinIO, and two load balancers. We rejected BE-0168 and kept its
+This item replaces [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability.md), which specified a fully redundant topology. That design added a
+Postgres replica, a distributed MinIO, and two load balancers. We rejected [BE-0168](../BE-0168-self-host-high-availability/BE-0168-self-host-high-availability.md) and kept its
 backups and its statement here. *Alternatives considered* gives the reasons.
 
 The item comes out of the self-hosting umbrella,
@@ -87,7 +87,7 @@ The restore drill is the real test:
     Postgres replica with failover, a distributed MinIO, and two load balancers.
   - Each part adds services that the gate cannot check.
   - Managed Postgres and object storage already give failover to a team that needs it.
-    The managed hosting item, BE-0015, runs on that kind of stack.
+    The managed hosting item, [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), runs on that kind of stack.
 
   A new item can take up the redundant topology once a self-hosted team asks for it. The load
   balancer pair fits best after the multi-replica control plane lands. That control plane is

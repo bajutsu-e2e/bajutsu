@@ -30,7 +30,7 @@ The gap is not that XCUITest cannot see the browser. The *one capture path* the 
 
 | Capture path | iOS 18.6 | iOS 26.5 |
 |---|---|---|
-| `app.snapshot()` (the runner's query, BE-0105) | whole browser subtree | **stops at the remote-view boundary** |
+| `app.snapshot()` (the runner's query, [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md)) | whole browser subtree | **stops at the remote-view boundary** |
 | `app.debugDescription` | whole browser subtree | whole browser subtree |
 | `XCUIApplication(bundleIdentifier: "com.apple.SafariViewService").snapshot()` | whole browser subtree | whole browser subtree |
 
@@ -48,7 +48,7 @@ A later reader can tell the contribution arrived by running the showcase's own s
 
 ### Unit 1 — Read the browser's tree from the process that owns it
 
-`XcuitestElementProvider` gains a lazily built handle for `com.apple.SafariViewService`, beside the SpringBoard handle that BE-0316 added. `queryElements()` checks the `state` of that handle first. The check costs nothing measurable: 0.00 ms, against the 4.18 ms that the `app.snapshot()` in the same query already costs. A run that never opens a browser is unaffected. When the service is not in the foreground, the query is what it was.
+`XcuitestElementProvider` gains a lazily built handle for `com.apple.SafariViewService`, beside the SpringBoard handle that [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) added. `queryElements()` checks the `state` of that handle first. The check costs nothing measurable: 0.00 ms, against the 4.18 ms that the `app.snapshot()` in the same query already costs. A run that never opens a browser is unaffected. When the service is not in the foreground, the query is what it was.
 
 When the service *is* in the foreground, the reply is the app's tree plus the browser's tree. The app's own snapshot still needs one repair. Through iOS 18 it mirrors the whole browser subtree, which would report every browser element twice and read as an ambiguous selector.
 
@@ -91,8 +91,8 @@ The scenario is tagged `browser` and excluded from the discovery lanes, which se
 ## Alternatives considered
 
 - **Parse `app.debugDescription`.** The string crosses the process boundary on both versions. It is a debugging string with no stability contract, though, and parsing it would put every future Xcode's formatting changes on the run path.
-- **Query per element instead of snapshotting.** `app.buttons` and `app.staticTexts` also cross the boundary. Building the tree that way is the roughly 600-round-trip cost that BE-0105 removed, so paying it again for every screen is a regression the whole suite would feel.
-- **A separate endpoint, as BE-0316 gave the system alert.** A permission prompt is modal system UI that interrupts a scenario, so addressing it apart is right. The browser is part of the app's own flow: a scenario taps a link, reads the page, and comes back. Its elements belong in `/elements`, where every existing action and assertion already works on them. A separate endpoint would also cost an OpenAPI change, a host-side client, and new scenario surface for no gain in expressiveness.
+- **Query per element instead of snapshotting.** `app.buttons` and `app.staticTexts` also cross the boundary. Building the tree that way is the roughly 600-round-trip cost that [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) removed, so paying it again for every screen is a regression the whole suite would feel.
+- **A separate endpoint, as [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) gave the system alert.** A permission prompt is modal system UI that interrupts a scenario, so addressing it apart is right. The browser is part of the app's own flow: a scenario taps a link, reads the page, and comes back. Its elements belong in `/elements`, where every existing action and assertion already works on them. A separate endpoint would also cost an OpenAPI change, a host-side client, and new scenario surface for no gain in expressiveness.
 - **Screenshot plus optical character recognition (OCR).** It would work anywhere. A verdict that depends on pixels and recognition is not the deterministic, machine-checkable assertion that the `run` gate rests on, though, and putting a model on that path is what prime directive 1 forbids.
 - **Normalize the browser's label as well as its identifier.** Rejected. The label is what the screen announces, and a normalized `Close` would contradict the captured evidence. It would not travel anyway, since a localized device reports neither `Done` nor `Close`.
 - **Report the app-side delegate signal alone.** `SFSafariViewControllerDelegate` tells the app whether the page loaded, and a scenario could assert that signal alone. It proves a load, not what the page shows, and it drives nothing. The showcase keeps the signal as `sys.browser.value`, one fact beside the tree, not a substitute for it.

@@ -156,7 +156,7 @@ self-contained block that resolves the screens dimension from `--crawl` evidence
 - **Adopt Radon and Xenon instead of ruff's `C901`** — rejected. Ruff is already the linter in the
   gate, and `C901` measures the same mccabe cyclomatic complexity that Radon computes and Xenon
   checks against a threshold. It costs no second tool and no second `make check` step. This is
-  consistent with BE-0067's use of ruff's `S` rules rather than a separate Bandit install.
+  consistent with [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md)'s use of ruff's `S` rules rather than a separate Bandit install.
 - **Set `max-complexity` to ruff's default (10) immediately** — rejected. That flags 59 functions at
   once, most of them not the outliers that most need attention, and forces a rushed triage rather
   than the staged one this item designs.

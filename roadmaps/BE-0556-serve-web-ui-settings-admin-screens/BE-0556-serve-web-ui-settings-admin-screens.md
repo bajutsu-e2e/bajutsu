@@ -20,7 +20,7 @@ This item finishes the navigation cleanup that [BE-0555](../BE-0555-serve-web-ui
 
 The Settings screen and the Insights screen drop their row of tabs. Each shows a list on the left and the chosen entry's detail on the right. The Author screen becomes **Authoring**.
 
-BE-0555 already moved Orgs into Settings and renamed Replay to Run inside the Run screen. It also merged five analysis views into one Insights screen. Stats and Flaky are two of them. Usage, Coverage, and Comparison are the others. This item leaves those moves alone.
+[BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md) already moved Orgs into Settings and renamed Replay to Run inside the Run screen. It also merged five analysis views into one Insights screen. Stats and Flaky are two of them. Usage, Coverage, and Comparison are the others. This item leaves those moves alone.
 
 ## Motivation
 
@@ -103,7 +103,7 @@ The theme picker stays in Settings, because the browser remembers a theme choice
 
 The sub-bar under the top tabs goes away. The Insights screen shows its five sections as a list on the left. Stats and Flaky come first. Coverage, Comparison, and Usage follow. Comparison shows when the bound config declares more than one target, as it does now.
 
-The section views and their loaders stay as BE-0555 shipped them. So do the standalone pages at `/stats`, `/flakiness`, `/usage`, and `/coverage`. A row still opens Evidence.
+The section views and their loaders stay as [BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md) shipped them. So do the standalone pages at `/stats`, `/flakiness`, `/usage`, and `/coverage`. A row still opens Evidence.
 
 The Run screen keeps its modes control for Run, Record, and Crawl. Those three are modes of one form and not entries to choose among, so they do not fit a list.
 

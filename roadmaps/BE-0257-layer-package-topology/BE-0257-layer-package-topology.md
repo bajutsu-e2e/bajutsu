@@ -46,7 +46,7 @@ Several tight clusters already behave as a package in every way except the direc
   prefix already splits it into flow, guide, report, repro, and tab concerns.
 - **AI / agent periphery**: `agent.py`, `agents.py`, `claude_agent.py`, `claude_enrich_agent.py`,
   `claude_triage.py`, `anthropic_client.py`, `ai_availability.py`, `enrich.py`, and `alerts.py`.
-  These nine modules are all periphery-layer AI/agent surface per the BE-0112 contract. They are
+  These nine modules are all periphery-layer AI/agent surface per the [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) contract. They are
   scattered across the flat namespace today, with no shared prefix to signal the grouping.
 
 Three name collisions exist across layers. Telling the two modules of each pair apart today
@@ -69,11 +69,11 @@ type into a `github/` package resolves the cycle at its root instead of routing 
 ## Detailed design
 
 The work is MECE by cluster. Each stage lands as its own follow-up PR. Each stage is independently
-verifiable via `make lint-imports` (the BE-0112 gate), and no stage depends on another landing
+verifiable via `make lint-imports` (the [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) gate), and no stage depends on another landing
 first.
 
 Every stage preserves public import paths through `__init__.py` re-exports. It follows the pattern
-that `bajutsu/report/__init__.py` established (BE-0043). Callers keep importing
+that `bajutsu/report/__init__.py` established ([BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)). Callers keep importing
 `bajutsu.codegen.foo` and the like unchanged, and only the internal module layout moves. All stages
 preserve behavior. No runtime logic changes, only module locations and import statements.
 
@@ -113,18 +113,18 @@ preserve behavior. No runtime logic changes, only module locations and import st
    - `agents/enrich.py` (was `enrich.py`);
    - `agents/alerts.py` (was `alerts.py`).
 
-   This is the largest single cluster, with nine modules. Today it is also where the BE-0112
+   This is the largest single cluster, with nine modules. Today it is also where the [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)
    forbidden-module list is longest.
 5. **`bajutsu/evidence/` and `bajutsu/analysis/` packages.** This stage splits the remaining
    evidence-adjacent flat modules into two packages by role.
    - `evidence/` holds today's `bajutsu/evidence.py`, moved to `evidence/core.py` and re-exported
      via `evidence/__init__.py`. It also holds `evidence/intervals.py`, `evidence/network.py`,
      `evidence/visual.py`, `evidence/golden.py`, and `evidence/redaction.py`. These modules cover
-     evidence capture and redaction, all deterministic core per BE-0112.
+     evidence capture and redaction, all deterministic core per [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md).
    - `analysis/` holds `analysis/__init__.py` plus `analysis/coverage.py`, `analysis/audit.py`, and
      `analysis/stats.py`. These modules cover post-run analysis, which is reporting-adjacent.
 
-   Two separate packages match the BE-0112 layer split better than one large package. `evidence` is
+   Two separate packages match the [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) layer split better than one large package. `evidence` is
    core. `coverage`, `audit`, and `stats` consume a run's output and are not part of deriving the
    verdict.
 6. **`bajutsu/analytics/` package.** The package holds `analytics/__init__.py` plus
@@ -207,7 +207,7 @@ module. The hand-maintained lists shrink as the packaging lands, stage by stage.
 
 ## References
 
-- `pyproject.toml:216-316` — the three `[tool.importlinter.contracts]` blocks (BE-0112) whose
+- `pyproject.toml:216-316` — the three `[tool.importlinter.contracts]` blocks ([BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md)) whose
   `source_modules` / `forbidden_modules` enumerate close to 40 individual module names by hand.
 - `docs/architecture.md` — the prose description of the core / contract / periphery layers that a
   packaged layout would make visible in the directory tree instead.
@@ -223,7 +223,7 @@ module. The hand-maintained lists shrink as the packaging lands, stage by stage.
 - `bajutsu/mailbox.py` vs. `bajutsu/runner/mailbox.py`, `bajutsu/object_store.py` vs.
   `bajutsu/serve/server/object_store.py`, `bajutsu/handoff.py` vs. `bajutsu/cli/handoff.py` — the
   three cross-layer name collisions a packaged layout disambiguates by directory.
-- `bajutsu/report/__init__.py` — the existing re-export pattern (BE-0043) this proposal's staged
+- `bajutsu/report/__init__.py` — the existing re-export pattern ([BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)) this proposal's staged
   moves follow to keep public import paths stable.
 - [BE-0112](../BE-0112-layer-boundary-enforcement/BE-0112-layer-boundary-enforcement.md) — the
   layer model and import-linter gate this proposal makes visible in the directory tree.

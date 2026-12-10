@@ -69,7 +69,7 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
    - the computed `cost` (nullable; see unit 3).
 
    The record is a plain, versioned dict, so the on-disk format is forward-compatible and mirrors the
-   existing structured-logging style (BE-0055).
+   existing structured-logging style ([BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md)).
 
 2. **Attribution plumbing.** The "what for" dimensions reach the point where `usage.record(...)` is
    called, without re-instrumenting each call site. A context (a `contextvar`-based scope set by the
@@ -89,7 +89,7 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
    file (default under the gitignored `runs/` tree; path configurable), so records survive process
    exit and accumulate across every AI invocation. Append-only keeps writes simple and crash-safe.
    Aggregation is a read-time concern left to the consumer (the dashboard item). Redaction follows the
-   existing operational-logging rules (BE-0055 / BE-0047): the ledger stores counts, prices, and
+   existing operational-logging rules ([BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) / [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)): the ledger stores counts, prices, and
    labels, never prompt or response content.
 
 5. **Keep the existing in-memory total intact.** `TokenUsage.snapshot()` / `render()` and their
@@ -105,7 +105,7 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
 - **SQLite instead of JSONL.** A relational store would make the dashboard's aggregation queries
   easier and cheaper. Rejected as the default: it adds schema-migration overhead and a heavier
   read/write path for what is fundamentally an append-only event stream. JSONL matches the repo's
-  lightweight, dependency-light style and the BE-0055 structured-log precedent. If aggregate query
+  lightweight, dependency-light style and the [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) structured-log precedent. If aggregate query
   cost ever becomes the bottleneck, the consuming dashboard can build its own index over the JSONL,
   because an append-only on-disk format does not preclude that.
 - **Token counts only, no dollar cost.** This is simpler, and it sidesteps stale pricing tables.
@@ -113,7 +113,7 @@ The work comprises the following mutually exclusive, collectively exhaustive uni
   motivation. Token efficiency alone hides that provider A's cheaper-per-token model may still cost
   more for the same task. Pricing lives in overridable config precisely so that fixing a stale default
   takes a one-line change, not a code change.
-- **Extend BE-0169's Prometheus `/metrics` endpoint instead of a ledger.** `/metrics` is built for
+- **Extend [BE-0169](../BE-0169-serve-metrics-observability/BE-0169-serve-metrics-observability.md)'s Prometheus `/metrics` endpoint instead of a ledger.** `/metrics` is built for
   operational gauges and counters scraped live (queue depth, run durations). It is not built for a
   durable, per-call, attributed history that a human queries after the fact. The two are
   complementary: this ledger is the historical record, and a per-provider cost counter could later

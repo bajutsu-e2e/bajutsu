@@ -91,16 +91,16 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 1. **Resolve a directional gesture's anchor through the driver's actuation-grade read.** A directional `swipe` and a `drag` resolve their anchor element in `_directional_endpoints` from a bare `driver.query()`. That is the one selector-addressed actuation path that skips the settle and the catch-up barrier every other path takes. Give the driver an optional way to say "read a tree I am willing to resolve an actuation target from", as a narrow structural protocol beside `ViewportProvider`, `ReadLagProvider`, and `ReadOrderProvider` in `bajutsu/drivers/base.py`. The adb driver implements the protocol with its existing settle. Every other backend does not implement it and keeps its single read byte-for-byte. This unit is independent of the rest and ships first.
 2. **Serve actuation from the resident UI Automator server, addressed by identity.** Add `POST /act` to the resident server. A request names an action (`tap`, `doubleTap`, or `longPress` with a duration), and the target's identity and ordinal. The server resolves the identity against the live accessibility tree through `UiDevice`, reads the node's current bounds, and injects the gesture from the same warm `UiAutomation` session. An identity that matches no node, or a different number of nodes than the host counted, is answered `stale` with no injection. The server injects the double tap in-process, so its two taps fall inside the platform's double-tap window without the raw `sendevent` sequence and the `adb root` it needs.
-3. **Address the element by its raw accessibility fields, and route the adb driver's actuators through them.** The identity is four fields: the resource identifier, the content description, the class, and the text. The dumped tree and the live node both carry them. The host sends them verbatim, not as a digest. The host and the device then never have to agree on a hash. A separate ordinal (index and count) picks the one node the host meant, among siblings that share all four fields. A screen that has not changed keeps its identities valid, the same property BE-0312 established for XCUITest's digest-based handle.
+3. **Address the element by its raw accessibility fields, and route the adb driver's actuators through them.** The identity is four fields: the resource identifier, the content description, the class, and the text. The dumped tree and the live node both carry them. The host sends them verbatim, not as a digest. The host and the device then never have to agree on a hash. A separate ordinal (index and count) picks the one node the host meant, among siblings that share all four fields. A screen that has not changed keeps its identities valid, the same property [BE-0312](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md) established for XCUITest's digest-based handle.
    - `AdbDriver.tap`, `long_press`, and `double_tap` resolve the selector on the host, then send its identity and ordinal.
    - `pinch` and `rotate` stay on coordinates, because a two-finger gesture needs a frame, not a center.
-   - A `stale` reply re-queries and re-sends, bounded, as BE-0289 does.
+   - A `stale` reply re-queries and re-sends, bounded, as [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md) does.
    - Zero or many matches still raise `ElementNotFound` or `AmbiguousSelector` from the host and spend no attempt.
 4. **Keep the coordinate path as the declared degraded mode, not the default.** A device without the resident channel, such as one with an older server or a channel that died mid-run, still has to work. The coordinate actuators stay, reached only when the channel is unavailable. The degrade is logged the way the read channel's degrade already is. What must not survive is a silent choice between the two paths: a run reports which actuation path it used.
-5. **Narrow the read-lag barrier to the reads that still need it.** With actuation resolved on-device, the catch-up barrier no longer guards a coordinate, and the actuator path stops arming it. The barrier stays where a read must genuinely postdate an action with no assertion to satisfy: the `extract` poll and the `scroll` stop condition. That is the narrower claim BE-0332's Unit 1 makes. Removing the arming from `tap`, `long_press`, and `double_tap` also removes the 4-second concession those gestures pay whenever they change no frame.
+5. **Narrow the read-lag barrier to the reads that still need it.** With actuation resolved on-device, the catch-up barrier no longer guards a coordinate, and the actuator path stops arming it. The barrier stays where a read must genuinely postdate an action with no assertion to satisfy: the `extract` poll and the `scroll` stop condition. That is the narrower claim [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md)'s Unit 1 makes. Removing the arming from `tap`, `long_press`, and `double_tap` also removes the 4-second concession those gestures pay whenever they change no frame.
 6. **Cover the contract, deterministically and on-device.**
    - The fast gate covers the identity match, the `stale` re-resolve loop, the degrade to coordinates, and the new protocol's opt-out (a backend that does not implement it behaves as before).
-   - The driver conformance suite (BE-0114) adds the contract the fast gate cannot reach: after a gesture, the element the device acted on is the element the selector named.
+   - The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) adds the contract the fast gate cannot reach: after a gesture, the element the device acted on is the element the selector named.
    - The Android lane runs the `gestures` scenario repeatedly on one dispatch, because one green run does not disprove a defect that appears in roughly one run in three.
 
 ### Verification
@@ -159,7 +159,7 @@ Log:
   request's `since` mark, settles its own dump, matches the four identity fields in document order,
   and injects from the warm session — answering `409` rather than guessing when the identity no
   longer names the same number of nodes. `long_press` and `double_tap` join `tap` on that path, so
-  the rooted `sendevent` double tap (BE-0208) and the zero-length `input swipe` press-and-hold both
+  the rooted `sendevent` double tap ([BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)) and the zero-length `input swipe` press-and-hold both
   become the degraded path and neither needs root any more. Landed without a local compile: the
   authoring environment has a JDK but no Android SDK, and the policy on its network denies
   `dl.google.com`, so the Android lane is the first compiler this endpoint meets. Every branch it
@@ -195,8 +195,8 @@ Log:
   and the debug log showed the device publishing no accessibility event for twenty seconds after the
   injection. So the contact reached the input system and the platform did not read it as a double
   tap. Every recipe tried so far leaves the gap between the two taps to something incidental and bets
-  it lands inside the 300 ms window: `input tap ; input tap` pays a JVM startup (BE-0210), the rooted
-  `sendevent` sequence pays five process spawns (BE-0208), and two `UiDevice.click` calls pay
+  it lands inside the 300 ms window: `input tap ; input tap` pays a JVM startup ([BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)), the rooted
+  `sendevent` sequence pays five process spawns ([BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)), and two `UiDevice.click` calls pay
   `click`'s internal settle. All three pass on a fast host and fail on a loaded one, which is a flake
   rather than a bug. `POST /act` now builds the `MotionEvent`s itself and stamps them, so the
   interval is a declared 40 ms hold plus a 60 ms gap rather than whatever the host happened to cost.
@@ -218,7 +218,7 @@ Log:
   before injecting, but answers as soon as the injection call returns, with no wait for the
   gesture's own accessibility event to publish. An identity-addressed follower self-heals through
   its own `stale` re-resolve, but a coordinate-resolving one (`pinch`, `rotate`, a directional
-  `swipe`/`drag` anchor) has none — reviving the exact pre-gesture-frame staleness BE-0332 closed for
+  `swipe`/`drag` anchor) has none — reviving the exact pre-gesture-frame staleness [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md) closed for
   the coordinate path, reached through the device-side door instead. Compounding it, a confirmed
   device tap no longer drained through `_pan_baseline` either, so a pan taking its baseline right
   after one could credit the tap's own still-in-flight publish as the pan's — the same
@@ -227,7 +227,7 @@ Log:
   arms the barrier, device-side or not) pending a design that makes the underlying claim true — a
   Kotlin-side change so `/act` itself waits for its gesture's publish before answering is the
   candidate,
-  which the driver conformance suite (BE-0114) or a repeated Android-lane dispatch (Unit 6) could
+  which the driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) or a repeated Android-lane dispatch (Unit 6) could
   then confirm before the host stops arming again.
   Unit 6's fast-gate share stands on its own, independent of Unit 5: a new driver conformance case
   (`test_a_tap_lands_on_the_element_the_selector_named`) seeds two independently mirrored tap
@@ -286,7 +286,7 @@ Log:
 - 2026-08-27 — Unit 5, on the premise its first attempt lacked. `POST /act` now follows its own
   gesture to the accessibility event that publishes it before the endpoint answers. Having injected,
   the handler waits on the event stream the warm session already observes — `ReadMark.awaitPostdate`,
-  the condition wait BE-0332 Unit 4 built for `GET /source?since=` — and stamps the confirming
+  the condition wait [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md) Unit 4 built for `GET /source?since=` — and stamps the confirming
   event's device-clock time on the reply as `X-Bajutsu-Act-Publish`. That header is the host's only
   licence to stop arming: a confirmed `tap` / `long_press` / `double_tap` arms no catch-up barrier,
   and one the device could not confirm arms it exactly as before. Absence answers all three cases the
@@ -302,7 +302,7 @@ Log:
   on exactly the gestures that gain nothing, and `_await_catchup`'s own timeout message calls such a
   gesture routine. What the window buys on the gestures that do confirm is a read: `_settle` would
   otherwise open with `_await_catchup`'s poll sleep plus a whole extra `query()`, the dominant
-  per-step cost on this backend (BE-0234). Sizing it short is that trade, not a free lunch; what it
+  per-step cost on this backend ([BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md)). Sizing it short is that trade, not a free lunch; what it
   never decides is whether skipping the barrier is safe.
 
   The mark the header carries is compared, not merely counted. `since` and the published mark are
@@ -344,7 +344,7 @@ Log:
 
   The fix is the column laid out from the top rather than centered, so the whole screen stays above
   the keyboard whatever it is holding. A screen-boundary teardown — the Compose twin of
-  `ConformanceView`'s `.onChange(of: identifiers)` (BE-0280) — was written first and discarded on
+  `ConformanceView`'s `.onChange(of: identifiers)` ([BE-0280](../BE-0280-conformance-unactuated-verbs/BE-0280-conformance-unactuated-verbs.md)) — was written first and discarded on
   measurement rather than on taste: on the device, clearing focus and hiding the keyboard controller
   dismisses the IME after a bare tap on the field but not once the field has been typed into, so it
   would have left this contract depending on Compose's focus plumbing where the layout depends on

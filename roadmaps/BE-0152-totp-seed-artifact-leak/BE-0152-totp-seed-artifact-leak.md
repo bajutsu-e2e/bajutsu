@@ -32,11 +32,11 @@ as sensitive elsewhere. The sibling proposals for default network secret redacti
 secret warnings exist for the same class of leak.
 
 The leak happens when `secret` is a literal string in the YAML. The alternative is to route it
-through `${secrets.*}`, BE-0032's mechanism for keeping credentials out of the scenario file. The
+through `${secrets.*}`, [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)'s mechanism for keeping credentials out of the scenario file. The
 run copies a literal seed into its artifact bundle unredacted. Anyone with access to the archive (a
 shared CI artifact, a downloaded report) can then extract a durable TOTP seed, not a one-time code.
 
-Severity is Low. `${secrets.*}` (BE-0032) already lets authors avoid a literal seed in the
+Severity is Low. `${secrets.*}` ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)) already lets authors avoid a literal seed in the
 scenario. A literal seed committed to a scenario file is itself a pre-existing anti-pattern,
 independent of the copy-to-artifact step. But the tool neither warns nor redacts when it happens. A
 scenario written with a literal `secret` for convenience during authoring silently carries the seed
@@ -51,7 +51,7 @@ into the artifacts of every later run.
    preview in `serve`.
 2. **Extend to the resolved-value case.** A scenario can use `${secrets.*}` for `totp.secret`. The
    interpolated (resolved) value must equally never reach an artifact. This task confirms that the
-   existing secret-variable redaction (BE-0032) covers a resolved `totp.secret` the same way it
+   existing secret-variable redaction ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)) covers a resolved `totp.secret` the same way it
    covers other `${secrets.*}` uses, and closes the gap if it does not.
 3. **Add a regression test.** The test asserts that a scenario snapshot in `run_dir` never contains
    a literal TOTP seed value, whether the author wrote it literally or it was resolved from
@@ -76,16 +76,16 @@ into the artifacts of every later run.
 > (oldest first), linking the PRs.
 
 - [x] Redact `totp.secret` in the scenario snapshot copied into run artifacts.
-- [x] Confirm (or extend) BE-0032's secret-variable redaction covers a resolved `totp.secret`.
+- [x] Confirm (or extend) [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)'s secret-variable redaction covers a resolved `totp.secret`.
 - [x] Add a regression test covering both the literal and `${secrets.*}`-resolved cases.
 
 - 2026-07-03: `redact_totp_secrets` masks a literal `totp.secret` seed in the evidence snapshot
   (`scenario.yaml` and the report's raw-YAML view / `manifest.json`), keeping a `${secrets.*}`
-  reference intact; confirmed the run-level secret-value scrub (BE-0032) already covers the
+  reference intact; confirmed the run-level secret-value scrub ([BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md)) already covers the
   resolved value; added regression tests (unit + `run_and_report`) and bilingual evidence docs.
 
 ## References
 
 `bajutsu/scenario/models/actions.py:127-136` (`Totp`), `bajutsu/totp.py`, `bajutsu/evidence.py`.
-Related: BE-0046 (OTP/email steps), BE-0032 (secret variables). Originates from the 2026-07-02
+Related: [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) (OTP/email steps), [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md) (secret variables). Originates from the 2026-07-02
 codebase-analysis report (security).

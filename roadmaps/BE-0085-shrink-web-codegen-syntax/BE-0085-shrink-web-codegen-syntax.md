@@ -29,7 +29,7 @@ Playwright (TypeScript). Both now sit behind one shared scenario walk
 Any construct that an emitter can't translate becomes a `// TODO` rather than a failure, so the
 output always compiles and is reviewable. Every `// TODO` is still a line that a human ports by hand.
 
-BE-0026 sharpened the XCUITest emitter's fallback handling. Compound selectors map structurally, and
+[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) sharpened the XCUITest emitter's fallback handling. Compound selectors map structurally, and
 the constructs with no faithful form emit a **labeled** `// TODO` naming the endpoint and the
 reason. The Playwright emitter (`bajutsu/codegen_playwright.py`) lags on the same surface:
 
@@ -46,12 +46,12 @@ reason. The Playwright emitter (`bajutsu/codegen_playwright.py`) lags on the sam
 
 The XCUITest emitter could only label the network constructs, because the on-device runner has no
 network-interception surface. Playwright can generate those constructs faithfully. That difference
-makes this item more than a copy of BE-0026: the web emitter should *close* gaps that the iOS
+makes this item more than a copy of [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md): the web emitter should *close* gaps that the iOS
 emitter can only document.
 
 ## Detailed design
 
-The governing rule is the same as in BE-0026. A construct leaves the fallback set only when a
+The governing rule is the same as in [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md). A construct leaves the fallback set only when a
 **faithful, deterministic, AI-free** structural mapping exists. Otherwise the construct stays a
 `// TODO`, but a labeled one that names what and why. The deterministic `run` / CI gate does not
 change, because this item affects codegen output alone.
@@ -68,18 +68,18 @@ change, because this item affects codegen output alone.
   sequence assertion is about order, which mirrors the runtime check.
 - **`responseSchema` → labeled `// TODO`.** Validating a response body against a JSON Schema needs a
   schema library in the emitted test, which is an external dependency that the generated file
-  shouldn't assume. The construct stays a `// TODO`. Like BE-0026's network TODOs, it is a
+  shouldn't assume. The construct stays a `// TODO`. Like [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md)'s network TODOs, it is a
   labeled one that names the endpoint and the schema file, not the bare "unsupported assertion."
 - **Unsupported selectors → labeled `// TODO`.** When the locator builder returns None (`within`
   geometric containment, an unrenderable glob, an unsupported trait combination), emit a `// TODO`
   that names *which* selector has no Playwright locator and *why*, rather than a bare
-  "unsupported selector". BE-0026 gave the XCUITest side the same honest-gap treatment.
+  "unsupported selector". [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) gave the XCUITest side the same honest-gap treatment.
 
 Endpoint descriptions reuse `bajutsu.assertions.request_label`, the matcher description that the
 runner, coverage, and the XCUITest emitter already share. A generated comment reads
 identically across backends.
 
-The work is incremental, with one construct per small PR, as in BE-0026. Each slice ships with golden
+The work is incremental, with one construct per small PR, as in [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md). Each slice ships with golden
 codegen tests on the Linux gate. Codegen is pure, so testing the emitted text needs no browser.
 
 ## Alternatives considered
@@ -89,12 +89,12 @@ codegen tests on the Linux gate. Codegen is pure, so testing the emitted text ne
   generate a real assertion where the iOS emitter cannot. Labeling is the fallback for the
   genuinely un-mappable (`responseSchema`, unrenderable selectors), not for `request` / `until`.
 - **Fail generation on an unsupported construct instead of emitting `// TODO`.** Rejected for the
-  same reason as in BE-0026: failing breaks codegen's promise that the output always compiles, and a
+  same reason as in [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md): failing breaks codegen's promise that the output always compiles, and a
   single unmapped construct would block emitting the rest of a flow.
 - **Auto-fill every gap with a best-effort guess** (for example, approximate `within` by the nearest
   renderable locator). Rejected: a guess violates determinism and would produce a test that passes
-  for the wrong reason. BE-0026 records the same prime-directive concern.
-- **Fold this into BE-0026 rather than a separate item.** BE-0026's Detailed design is XCUITest-
+  for the wrong reason. [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) records the same prime-directive concern.
+- **Fold this into [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) rather than a separate item.** [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md)'s Detailed design is XCUITest-
   specific (NSPredicate / `simctl`), and the web mapping is genuinely different, because it
   *generates* the network constructs that Playwright supports. A sibling item under the same
   `codegen coverage` topic keeps each emitter's design legible while sharing the governing rule.
