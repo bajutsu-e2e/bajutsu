@@ -7,6 +7,7 @@ import json
 import pytest
 import yaml
 
+from bajutsu.common.drivers import base
 from bajutsu.common.drivers.maestro import flows
 
 APP = "com.example.app"
@@ -96,3 +97,14 @@ def test_the_check_refuses_malformed_flows(text: str, match: str) -> None:
 def test_the_header_quotes_with_json_which_yaml_reads_back() -> None:
     header = flows.tap(APP, 0, 0).partition("\n---\n")[0]
     assert header == f"appId: {json.dumps(APP)}"
+
+
+@pytest.mark.parametrize("text", ["${total}", "price ${", "a${b}c"])
+def test_input_text_refuses_a_javascript_placeholder(text: str) -> None:
+    with pytest.raises(base.UnsupportedAction, match=r"\$\{"):
+        flows.input_text(APP, text)
+
+
+def test_input_text_types_a_dollar_sign_that_opens_no_placeholder() -> None:
+    (command,) = _commands(flows.input_text(APP, "$5 {x}"))
+    assert command == {"inputText": "$5 {x}"}

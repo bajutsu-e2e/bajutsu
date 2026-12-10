@@ -38,6 +38,8 @@ Each gesture becomes a Maestro flow that holds one command from an allowlist:
 
 Maestro holds a long press for its own fixed time. The driver records a `longPress` step's duration but cannot apply it.
 
+Maestro evaluates `${...}` in a command's text as JavaScript. The driver refuses to type text that holds `${`, and the step ends with an unsupported-action error.
+
 What Maestro's commands lack goes through an `adb shell` side channel:
 
 - `select` sends Ctrl+A with `input keycombination`. `copy` and `paste` send Ctrl+C and Ctrl+V the same way.

@@ -55,7 +55,7 @@ def test_make_driver_needs_the_package() -> None:
 
 
 def test_make_driver_builds_through_the_package_factory(monkeypatch: pytest.MonkeyPatch) -> None:
-    import bajutsu.common.drivers.maestro as maestro_pkg
+    from bajutsu.common.drivers import maestro as maestro_pkg
 
     built: list[tuple[str, str]] = []
 

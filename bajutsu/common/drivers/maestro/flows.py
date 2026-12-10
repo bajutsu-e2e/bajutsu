@@ -10,6 +10,8 @@ The `appId` header comes from the target's config, through the driver; this modu
 app. JSON string literals are valid YAML double-quoted scalars, so `json.dumps` quotes that header
 without a hand-rolled escaper. Command bodies, typed text included, go through `yaml.safe_dump` with
 `allow_unicode=True`, which keeps an emoji one code point rather than an escape a reader must join.
+Quoting covers the YAML parse and nothing after it: Maestro evaluates `${...}` in a command's string
+arguments as JavaScript, so `input_text` refuses text that holds `${` instead of typing something else.
 """
 
 from __future__ import annotations
@@ -18,6 +20,8 @@ import json
 from typing import Any
 
 import yaml
+
+from bajutsu.common.drivers import base
 
 # The commands a flow may hold, each mapped to whether it is a tap and so must carry the no-retry
 # flag. Anything else is refused.
@@ -84,7 +88,16 @@ def swipe(app_id: str, frm: tuple[float, float], to: tuple[float, float], durati
 
 
 def input_text(app_id: str, text: str) -> str:
-    """Type `text` into whatever holds focus, through Maestro's own input method."""
+    """Type `text` into whatever holds focus, through Maestro's own input method.
+
+    Raises:
+        UnsupportedAction: `text` holds `${`, which Maestro evaluates as JavaScript in a flow
+            instead of typing, so the field would never receive the literal characters.
+    """
+    if "${" in text:
+        raise base.UnsupportedAction(
+            "the maestro actuator cannot type '${': Maestro evaluates ${...} in a flow as JavaScript"
+        )
     return _flow(app_id, "inputText", text)
 
 
