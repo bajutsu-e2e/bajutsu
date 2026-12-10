@@ -87,12 +87,15 @@ A sync test pins the two together.
 A separate script leaves `QUERY_JS`, the copy, and the sync test untouched.
 
 The tagged query lists every visible element of the document and applies no collection filter.
-Visible means the box has a width and a height above zero.
-An element with `display: none` or `visibility: hidden` is not visible.
+Visible means what the page query means by it.
+The element is neither `display: none` nor `visibility: hidden`.
+Its box is not zero in both width and height.
 It walks the same documents that the page query walks.
 
 Each record from the tagged query carries a `tag` field with the lowercase element name.
 It also carries `tagOnly: true`.
+The tap-time hit check (`_point_hits`) compares `tag` beside the rect and the accessible name.
+A wrapper and the child it wraps then no longer match each other in the `elementFromPoint` chain.
 Both fields are `NotRequired` in the `Element` TypedDict, like `crossOriginFrame`.
 Other backends leave them unset.
 The snapshot of such a step holds the page query's records plus the tagged query's records.
@@ -159,6 +162,10 @@ The keys `subject.startWhen` and `hooks.interrupts` take a selector too.
 Config load refuses `tag` there on a platform without the capability.
 On web, the readiness wait polls the tagged snapshot when `startWhen` holds `tag`.
 The wait counts `tag` as a per-element condition, so it never falls back to counting elements.
+A `tag` in a target's `hooks.interrupts` reaches further than one step.
+The interrupt guard evaluates against the tree the loop already holds.
+Every polled tree of every scenario on that target is then the tagged one.
+This one key pays the cost for the whole run.
 
 ### Capability and preflight
 
@@ -174,6 +181,9 @@ On a backend without the capability, preflight stops the scenario and names the 
 A selector that also holds `id` keeps the stronger grade.
 One that holds `index` keeps the fragile grade.
 The report adds a `tag-selector` finding kind, so a team can count the uses across runs.
+A typed walk of its own counts the kind, as it does for `css-selector`.
+The graded walk skips a selector that carries `tag`, so each occurrence appears once.
+The separate walk also counts a selector that holds `id` too, which grades stable.
 The docs name `id` as the preferred field.
 They describe `tag` as a way to narrow an element, or to reach one with no id.
 
@@ -203,10 +213,10 @@ A WebView context ([BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-h
 The selectors page under `docs/reference/scenario/` describes the field.
 Its copy under `bajutsu/scenario_author_skill/references/` changes with it.
 A test fails when the two drift apart.
-They state that a `tag` match covers every visible element.
+Both pages state that a `tag` match covers every visible element.
 Unit tests cover the grammar, the matching rule, and the `tagOnly` filter.
-A test pins that `QUERY_JS` and its WebView copy stay unchanged.
 They also cover each place that takes a selector.
+A test pins that `QUERY_JS` and its WebView copy stay unchanged.
 A negative test shows that a selector without `tag` ignores a `tagOnly` element.
 Running `make docs-reference` regenerates the output under `docs/reference/generated/`.
 
@@ -242,7 +252,8 @@ Running `make docs-reference` regenerates the output under `docs/reference/gener
 - [ ] The `tag` and `tagOnly` element fields, and the matching rule
 - [ ] Routing the tagged snapshot through every place that takes a selector
 - [ ] Config refusal for `subject.startWhen` and `hooks.interrupts` off the web
-- [ ] Audit grade and the `tag-selector` finding
+- [ ] The `tag` comparison in the tap-time hit check
+- [ ] Audit grade and the `tag-selector` finding, counted by a typed walk
 - [ ] Codegen: Playwright locator, and a labeled `// TODO` in the other emitters
 - [ ] Docs, tests, and a demo scenario with a negative check
 
