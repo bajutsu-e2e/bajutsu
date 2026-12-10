@@ -72,6 +72,13 @@ def test_markdown_outside_the_package_fires_no_lane(lane: str) -> None:
     assert classify_change(paths, lane) == "none"
 
 
+def test_markdown_in_an_adb_core_folder_books_no_signal_job() -> None:
+    paths = ["BajutsuAndroidUIAutomatorServer/README.md", "BajutsuAndroid/README.md"]
+    assert touches_adb_core(paths) is False
+    assert touches_pool(paths, "android", "signals") is False
+    assert select_signal_jobs(paths, "android", []) == []
+
+
 def test_markdown_inside_the_package_still_fires() -> None:
     # The package ships Markdown as data a run reads (the scenario-author skill bundle).
     assert is_relevant(["bajutsu/scenario_author_skill/SKILL.md"], "ios") is True
