@@ -75,7 +75,7 @@ defaults:
 
 結果に `webcam_anchor_s` を加えます。Webカメラの最初のフレームの絶対的な実時間です。`video_anchor_s` と対になります。録画が終わったクリップの長さが起点を決める方法は [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal-ja.md) が定め、確認済みの最初のフレームを代わりに使う方法は BE-0346 が定めています。
 
-`Interval.stop()` は現在、`video` 種別に限って、この起点を測ります。この項目は測定を `webcam` に広げます。広げなければ、Webカメラは主たる補正を黙って失います。
+`Interval.stop()` は現在、`video` 種別に限って、この起点を測ります。この項目は測定を `webcam` に広げます。広げなければ、Webカメラは確認済みの最初のフレームに頼り、長さから測る起点を得られません。
 
 2本の録画は始まる時刻が違うので、基準値はそれぞれが持ちます。レポートが開始時刻の一致を仮定することはありません。
 
@@ -105,9 +105,9 @@ BE-0428 は、シナリオ全体にわたる複数の録画を、すでに歩調
 
 ### 6. ドキュメントとプライバシー
 
-[`docs/guides/evidence.md`](../../docs/guides/evidence.md) に新しい種別と対応プラットフォームを書き足します。`docs/reference/config.md` には `evidence.webcam` のキーを書き足します。生成されるページは `make docs-reference` で再生成します。
+[`docs/guides/evidence.md`](../../docs/guides/evidence.md) に新しい種別と対応プラットフォームを書き足します。`evidence.webcam` のキー、型、デフォルト値の行は、設定モデルから [`docs/reference/generated/config.md`](../../docs/reference/generated/config.md) に入ります。このページは `make docs-reference` が再生成します。[`docs/reference/config.md`](../../docs/reference/config.md) に足すのは、表では述べられないことだけです。カメラは、ターゲットのアプリではなく、Bajutsu を実行するマシンに属します。
 
-Webカメラは、機器に加えて、人や部屋を映すことがあります。マスキングはピクセルに届きません。証跡のガイドは、スクリーンショットと動画についても同じ制約を述べています。ガイドに `webcam` についての同じ文を加えます。[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md) の警告にも、新しい種別を加えます。
+Webカメラは、機器に加えて、人や部屋を映すことがあります。証跡のガイドがスクリーンショットと動画について述べているとおり、マスキングは映像のピクセルには及びません。ガイドに `webcam` についての同じ文を加えます。[BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md) の警告にも、新しい種別を加えます。
 
 ### 対象外
 

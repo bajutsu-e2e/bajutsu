@@ -75,7 +75,7 @@ A new function in `bajutsu/common/evidence/intervals/` starts `ffmpeg`. It reads
 
 The result gains `webcam_anchor_s`, the absolute wall-clock instant of the webcam's first frame. It mirrors `video_anchor_s`. The finished clip's duration places its origin, as [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal.md) specifies. The confirmed first frame is the fallback that BE-0346 specifies.
 
-`Interval.stop()` measures that origin for the `video` kind alone today. This item extends the measurement to `webcam`. Without it, the webcam would lose the primary correction without a trace.
+`Interval.stop()` measures that origin for the `video` kind alone today. This item extends the measurement to `webcam`. Without that extension, the webcam falls back to its confirmed first frame. It never gains the duration-measured origin that outranks the first frame.
 
 The two recordings start at different moments, so each keeps its own anchor. The report never assumes a shared start.
 
@@ -105,7 +105,7 @@ A start that never confirms also earns the note that BE-0520 defines for a red r
 
 ### 6. Documentation and privacy
 
-The change updates [`docs/guides/evidence.md`](../../docs/guides/evidence.md) with the new kind and its platform. It also updates `docs/reference/config.md` with the `evidence.webcam` keys. `make docs-reference` regenerates the generated pages.
+The change updates [`docs/guides/evidence.md`](../../docs/guides/evidence.md) with the new kind and its platform. The `evidence.webcam` key, type, and default rows come from the config model. They land in the generated [config reference](../../docs/reference/generated/config.md), which `make docs-reference` regenerates. The hand-written [config page](../../docs/reference/config.md) gains what those tables cannot state. The camera belongs to the machine that runs Bajutsu, not to a target's app.
 
 The webcam may film people and rooms as well as equipment. Masking cannot reach pixels, as the evidence guide states for screenshots and video. The guide gains a matching sentence for `webcam`. The warning of [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) also names the new kind.
 
