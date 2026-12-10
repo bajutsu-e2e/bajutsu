@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0425](BE-0425-job-endpoint-org-scoping-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0425") |
+| 実装 PR | [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) |
 | トピック | Web UI のホスティング |
 | 関連 | [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)、[BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management-ja.md) |
 <!-- /BE-METADATA -->
@@ -112,13 +113,13 @@ Simulator もブラウザも使わず、高速な Python のスイートで次�
 > 開発の進行に合わせて常に最新の状態に保ってください。チェックリストは *詳細設計* の MECE な
 > 作業分解に対応し（作業単位ごとに1つ）、ログには何をいつ変えたかを古い順に記録し、PR を結びます。
 
-- [ ] 単位1 — `job_view` を機械の主体からすべての呼び出し元へ広げます。`cancel_job` と `respond_human`
+- [x] 単位1 — `job_view` を機械の主体からすべての呼び出し元へ広げます。`cancel_job` と `respond_human`
       には同じ `actor`／`machine_org` の引数と、同じ org の比較、同じ404を与えます。共有のルーティングの
       表から配線します。絞り込みを意図的なものとして記録している `job_view` の docstring も、上の規則に
       合わせて書き直します。
-- [ ] 単位2 — ライブログのストリームの2つの入口（stdlib 側の `job_log_events`、FastAPI 側の `job_sse`）に
+- [x] 単位2 — ライブログのストリームの2つの入口（stdlib 側の `job_log_events`、FastAPI 側の `job_sse`）に
       同じ確認を与えます。確認は最初のフレームの手前で一度だけ行います。
-- [ ] 単位3 — 各 endpoint と2つのバックエンドのテストを書きます。切り替えて戻る場合と、単一テナントで
+- [x] 単位3 — 各 endpoint と2つのバックエンドのテストを書きます。切り替えて戻る場合と、単一テナントで
       何も変わらない場合を含めます。`cancelJob` と `streamJob` が拒否を破棄せず、あるいはストリームを
       黙って固まらせずに表示するように変えます。あわせて self-hosting の注記を両言語に入れます。
 
@@ -133,3 +134,12 @@ Simulator もブラウザも使わず、高速な Python のスイートで次�
   — 呼び出し元が今いる org の背後にある `set_active_org` とメンバーの名簿です。
 - [BE-0370 — キャンセルした run を正常に終わらせ、失敗した run として記録する](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)
   — 受理された後のキャンセルが何をするかです。本項目は、誰がそれを要求してよいかだけを決めます。
+
+ログ：
+
+- [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) — 単位1〜3。実装の時点で、`cancel_job` と `respond_human` はすでに `actor`／`machine_org` を
+  受け取り、所属組織と editor 権限で絞り込んでいました（BE-0449）。そのため書き込みは変更不要でした。
+  読み出し（`job_view`、`job_log_events`、`job_sse`）は、上に書いたアクティブ org の規則ではなく、共通の
+  所属組織の規則（`may_read_org`）にそろえました。実装済みの書き込みと同じ規則で、org を切り替えても
+  自分が始めた run が見え続けるためです。拒否は404で、ストリームは最初のフレームの前に一度だけ確認します。
+  `cancelJob` と `streamJob` は拒否を表示し、`docs/guides/self-hosting/server.md` に注記を入れました。

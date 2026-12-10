@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0425](BE-0425-job-endpoint-org-scoping.md) |
 | Author | [@paihu](https://github.com/paihu) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0425") |
+| Implementing PR | [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) |
 | Topic | Hosting the web UI |
 | Related | [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management.md) |
 <!-- /BE-METADATA -->
@@ -113,13 +114,13 @@ The fast Python suite covers the following, with no Simulator and no browser:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — `job_view` widened from a machine principal to every caller, and `cancel_job` /
+- [x] Unit 1 — `job_view` widened from a machine principal to every caller, and `cancel_job` /
       `respond_human` given the same `actor` / `machine_org` arguments, the same org comparison, and
       the same 404, wired through the shared route table; `job_view`'s docstring, which records the
       narrowing as deliberate and the widening as a separate change, is rewritten to the rule above.
-- [ ] Unit 2 — The live log stream's two entry points (`job_log_events` on the stdlib backend,
+- [x] Unit 2 — The live log stream's two entry points (`job_log_events` on the stdlib backend,
       `job_sse` on the FastAPI one) given the same check, applied once before the first frame.
-- [ ] Unit 3 — Tests for each endpoint and both backends, including the switch-away-and-back case
+- [x] Unit 3 — Tests for each endpoint and both backends, including the switch-away-and-back case
       and the single-tenant no-op; `cancelJob` and `streamJob` changed to report a refusal instead of
       discarding it or leaving the stream hanging; plus the self-hosting note in both languages.
 
@@ -134,3 +135,13 @@ The fast Python suite covers the following, with no Simulator and no browser:
   — `set_active_org` and the membership roster behind the org a caller is acting as.
 - [BE-0370 — Finish a cancelled run gracefully so it is recorded as a failed run](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)
   — what a cancellation does once admitted, which this item only decides who may ask for.
+
+Log:
+
+- [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) — Units 1-3. By the time this was built, `cancel_job` and `respond_human` already took
+  `actor` / `machine_org` and scoped by membership with an editor check (BE-0449), so the writes
+  needed no change. The reads (`job_view`, `job_log_events`, `job_sse`) now share one membership rule
+  (`may_read_org`) instead of the active-org rule written above: it matches the shipped writes, and a
+  member who switches org keeps seeing the run they started. Refusal is 404, checked once before the
+  first stream frame. `cancelJob` and `streamJob` report a refusal; `docs/guides/self-hosting/server.md`
+  has the note.
