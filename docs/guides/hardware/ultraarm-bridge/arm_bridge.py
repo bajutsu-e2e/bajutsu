@@ -121,8 +121,11 @@ class SdkArm:
         if port is None:
             self._call(self._arm.set_jog_stop, timeout=self._timeout)
             return
-        port.write(STOP_LINE)
-        port.flush()
+        try:
+            port.write(STOP_LINE)
+            port.flush()
+        except OSError as exc:  # pyserial's SerialException is an OSError
+            raise ArmError(f"the stop line did not reach the port: {exc}") from exc
 
 
 class FakeArm:

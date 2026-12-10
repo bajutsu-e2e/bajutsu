@@ -154,6 +154,11 @@ class _StubPort:
         pass
 
 
+class _ClosedPort(_StubPort):
+    def write(self, data: bytes) -> None:
+        raise OSError("port is closed")
+
+
 class _StubSdkWithPort(_StubSdk):
     def __init__(self, port: str) -> None:
         super().__init__(port)
@@ -223,3 +228,13 @@ def test_a_call_that_misses_its_deadline_is_an_arm_error(sdk_arm: Any) -> None:
     _StubSdk.hang.set()
     with pytest.raises(arm.ArmError, match="go_zero did not finish"):
         sdk_arm.home()
+
+
+def test_a_port_that_refuses_the_stop_line_is_an_arm_error(
+    sdk_arm: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys.modules["pymycobot"], "ultraArmP340", _StubSdkWithPort)
+    closed = arm.SdkArm("/dev/ttyUSB0")
+    closed._arm._serial_port = _ClosedPort()
+    with pytest.raises(arm.ArmError, match="did not reach the port"):
+        closed.stop()

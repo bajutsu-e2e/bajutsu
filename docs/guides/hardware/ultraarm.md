@@ -140,7 +140,7 @@ cleanup:
 
 - `x`, `y`, and `z` are millimetres. `speed` is 1 to 200 mm/s and defaults to 50.
 - A coordinate outside `LIMITS`, or a malformed body, answers 400 with the reason.
-- A silent arm answers 504.
+- A silent arm, or a port that refuses a write, answers 504.
 - The bridge binds to `127.0.0.1` and has no authentication. Keep it on the loopback address.
 
 ## The SDK calls
