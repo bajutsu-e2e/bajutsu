@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-personal-api-keys-ja.md)
+**English** · [日本語](BE-0578-serve-personal-api-keys-ja.md)
 
-# BE-XXXX — Issue personal API keys that act for their holder
+# BE-0578 — Issue personal API keys that act for their holder
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-personal-api-keys.md) |
+| Proposal | [BE-0578](BE-0578-serve-personal-api-keys.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0578") |
 | Implementing PR | [#2915](https://github.com/bajutsu-e2e/bajutsu/pull/2915) |
 | Topic | Hosting the web UI |
 | Related | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md) |
