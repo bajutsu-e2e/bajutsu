@@ -73,31 +73,44 @@ A `tag` field counts as one field, so a selector with `tag` alone is valid.
 
 ### The tagged snapshot
 
-The page query keeps its present set of elements.
+The page query keeps its present set of elements and its script.
 Every step without a `tag` selector keeps using it.
-A new tagged query serves a step whose selectors hold a `tag`.
-It derives from the page query, the way `ATTRIBUTE_QUERY_JS` does ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)).
-The tagged query lists every element the page query lists.
-It also lists every other element of the document that is visible.
+A step whose selectors hold a `tag` also runs a new tagged query beside it.
+
+The tagged query is a separate script, built the way `CSS_QUERY_JS` is ([BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md)).
+It cannot derive from the page query by replacement, as `ATTRIBUTE_QUERY_JS` does ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)).
+That derivation appends a field to each record.
+The tagged query must instead widen which elements the walk collects.
+Widening the shared walk would edit `QUERY_JS`.
+The hand-kept copy of `QUERY_JS` in the BajutsuKit WebView bridge would then change too.
+A sync test pins the two together.
+A separate script leaves `QUERY_JS`, the copy, and the sync test untouched.
+
+The tagged query lists every visible element of the document and applies no collection filter.
 Visible means the box has a width and a height above zero.
 An element with `display: none` or `visibility: hidden` is not visible.
 It walks the same documents that the page query walks.
 
-Each listed element gains a `tag` field with its lowercase element name.
-The field is `NotRequired` in the `Element` TypedDict, like `crossOriginFrame`.
-Other backends leave it unset.
-An element that the tagged query adds, and the page query does not, also gains `tagOnly: true`.
+Each record from the tagged query carries a `tag` field with the lowercase element name.
+It also carries `tagOnly: true`.
+Both fields are `NotRequired` in the `Element` TypedDict, like `crossOriginFrame`.
+Other backends leave them unset.
+The snapshot of such a step holds the page query's records plus the tagged query's records.
+The page query's records carry neither field.
+An element that the page query lists appears twice, once in each layer.
 
-An added element follows the page query's field rules for a tagged element.
+A tagged record follows the field rules that the page query applies to a tagged element.
+The script reuses those rules, lifted out of the page query as the `css` query does.
 `identifier` is the first listed id attribute the element carries.
 `label` is `aria-label`, or else the rendered text, trimmed and cut to 200 characters.
 `role` and the value fields follow the same rules.
 
 ### Matching rule
 
-A selector with a `tag` field matches an element whose `tag` equals the value.
+A selector with a `tag` field matches a tagged record whose `tag` equals the value.
 Every other field of the selector matches as before.
-A selector without a `tag` field never matches a `tagOnly` element.
+A selector without a `tag` field skips every `tagOnly` record.
+It sees the page query's records alone, and never sees one element twice.
 Hence the tagged snapshot never changes what a selector without `tag` matches.
 Take the selector `{ label: Save, within: { tag: dialog } }`.
 Its `label` field sees the same candidates as before.
@@ -126,12 +139,15 @@ The same rule covers these:
 Six of the seven places that [BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md) lists for `css` read the polled snapshot.
 They take the tagged one with no extra rule.
 The `attribute` assertion is the exception, because `read_attributes` walks the page itself ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)).
-When the read's selector holds `tag`, that walk derives from the tagged query.
+When the read's selector holds `tag`, the tagged query reads the attributes in the same call.
+The `css` query does the same.
 The read then sees the same elements and `tag` fields.
 
 A place that the routing misses would match nothing.
 It would then pass `negate`, `count: 0`, and `until: gone` in silence.
-Hence the shared `matches` raises a programming error when a `tag` selector meets an untagged element.
+Each snapshot records whether the tagged query ran.
+The shared evaluation raises a programming error in one case.
+The case is a `tag` selector that meets a snapshot without that record.
 The error stays outside `SelectorError` and `ValueError`, as [BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md) does for `css`.
 
 `forEach` still needs an identifier on each match, because the `as` variable holds it.
@@ -189,6 +205,7 @@ Its copy under `bajutsu/scenario_author_skill/references/` changes with it.
 A test fails when the two drift apart.
 They state that a `tag` match covers every visible element.
 Unit tests cover the grammar, the matching rule, and the `tagOnly` filter.
+A test pins that `QUERY_JS` and its WebView copy stay unchanged.
 They also cover each place that takes a selector.
 A negative test shows that a selector without `tag` ignores a `tagOnly` element.
 Running `make docs-reference` regenerates the output under `docs/reference/generated/`.
@@ -221,7 +238,7 @@ Running `make docs-reference` regenerates the output under `docs/reference/gener
 > (oldest first), linking the PRs.
 
 - [ ] `tag` field, its validation, and the exclusivity with `css`
-- [ ] `tagSelector` capability, preflight check, and the tagged query on the web backend
+- [ ] `tagSelector` capability, preflight check, and the separate tagged query script on the web backend
 - [ ] The `tag` and `tagOnly` element fields, and the matching rule
 - [ ] Routing the tagged snapshot through every place that takes a selector
 - [ ] Config refusal for `subject.startWhen` and `hooks.interrupts` off the web
