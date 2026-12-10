@@ -47,3 +47,13 @@ def messages(gh: Gh, repo: str, job_id: Any) -> str | None:
     except subprocess.CalledProcessError:
         print(f"job {job_id}: annotations unreadable", file=sys.stderr)
         return None
+
+
+def timed_out(gh: Gh, repo: str, job_id: Any) -> bool:
+    """Whether a cancelled job was killed by its `timeout-minutes` rather than superseded.
+
+    The jobs API reports both as `cancelled`; only the timeout leaves an annotation on the check
+    run, so an unreadable annotation leaves the job taken as superseded.
+    """
+    found = messages(gh, repo, job_id)
+    return found is not None and TIMEOUT_ANNOTATION in found

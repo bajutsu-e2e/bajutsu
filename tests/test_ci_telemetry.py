@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import yaml
 
+from scripts import ci_annotations as ca
 from scripts import ci_telemetry as ct
 
 REPO = Path(__file__).resolve().parent.parent
@@ -462,7 +463,7 @@ def test_timed_out_reads_annotations_that_hold_escapes() -> None:
             raise subprocess.CalledProcessError(1, "gh", stderr="pass --allow-escape-sequences")
         return "The job has exceeded the maximum execution time of 60 minutes.\n"
 
-    assert ct._timed_out(gh, "o/r", 7)
+    assert ca.timed_out(gh, "o/r", 7)
 
 
 def test_aggregate_and_render(tmp_path: Path) -> None:

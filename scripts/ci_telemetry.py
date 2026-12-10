@@ -519,15 +519,6 @@ def _job_log(gh: Gh, repo: str, job_id: Any) -> str | None:
         return None
 
 
-def _timed_out(gh: Gh, repo: str, job_id: Any) -> bool:
-    """Whether a cancelled job was killed by its `timeout-minutes` rather than superseded.
-
-    The jobs API reports both as `cancelled`; the timeout leaves an annotation on the check run.
-    """
-    found = ci_annotations.messages(gh, repo, job_id)
-    return found is not None and ci_annotations.TIMEOUT_ANNOTATION in found
-
-
 def fetch(
     repo: str,
     workflow: str,
@@ -563,7 +554,7 @@ def fetch(
             # one when a newer push arrives. A job its `timeout-minutes` killed is also `cancelled`,
             # but it is the wedged-device case this report exists for, so it counts red.
             cancelled = facts["conclusion"] == "cancelled" and facts["job_id"]
-            if cancelled and _timed_out(gh, repo, facts["job_id"]):
+            if cancelled and ci_annotations.timed_out(gh, repo, facts["job_id"]):
                 facts["conclusion"] = "timed_out"
             if facts["conclusion"] in (None, "skipped", "cancelled"):
                 continue

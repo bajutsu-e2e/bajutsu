@@ -57,12 +57,6 @@ def _seconds(start: str | None, end: str | None) -> float | None:
     return max(span.total_seconds(), 0.0)
 
 
-def _timed_out(gh: Gh, repo: str, job_id: object) -> bool:
-    """Whether a cancelled job was killed by its timeout: only the check run's annotation says so."""
-    found = ci_annotations.messages(gh, repo, job_id)
-    return found is not None and ci_annotations.TIMEOUT_ANNOTATION in found
-
-
 def percentile(values: Sequence[float], share: float) -> float | None:
     """The nearest-rank percentile, so every reported number is one a job really took."""
     if not values:
@@ -99,7 +93,9 @@ def collect(
                 conclusion = job.get("conclusion")
                 if conclusion == "cancelled":
                     # One that never started cannot have timed out, and costs no API call.
-                    if not job.get("runner_name") or not _timed_out(gh, repo, job.get("id")):
+                    if not job.get("runner_name") or not ci_annotations.timed_out(
+                        gh, repo, job.get("id")
+                    ):
                         continue
                 elif conclusion not in ("success", "failure"):
                     continue
