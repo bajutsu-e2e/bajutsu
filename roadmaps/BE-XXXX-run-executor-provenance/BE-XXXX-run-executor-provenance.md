@@ -67,7 +67,8 @@ The manifest's provenance gains an `executor` block: `{kind, id, label, trust, k
 `kind` is `user`, `apiKey`, `ciJob`, or `local`. `id` is stable: a user id, the key identifier from
 [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), or the repository with the job's `check_run_id`
 ([BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance.md)). `label` is the
-display text. The scenario hash excludes the block.
+display text. A signed export also carries `originalExecutor`, the same shape without the signature fields,
+holding the identity the run had when it ran (see Unit 5). The scenario hash excludes both blocks.
 
 ### Unit 2 — Store it on the run row
 
@@ -100,7 +101,10 @@ implementation. The tests fix two points: an old key parses unchanged, and the s
 
 ### Unit 5 — Sign on export and verify on import
 
-A signing step for a run directory first writes `executor.contentDigest`, a digest over every other
+A signing step for a run directory first moves the run-time identity into `originalExecutor` and
+rewrites `executor` to name the signing key (`kind: apiKey`, `id` equal to the key identifier). The
+key therefore vouches for the run under its own name, and the person, CI job, or local CLI that ran
+it stays on record. Then it writes `executor.contentDigest`, a digest over every other
 file in the directory (sorted by path), so a re-zipped run with swapped screenshots or reports no
 longer matches. It then writes `executor.keyId`, canonicalizes the manifest without the fields serve
 sets or the signer adds last (`trust`, `uploader`, and `signature`), signs that digest with the key's
@@ -108,9 +112,10 @@ seed, and writes `executor.signature`. Serve may therefore rewrite `trust` on im
 breaking a later re-export. The CLI reads the
 key from an environment variable, never from an argument. At `run.import`, serve looks up the key id's
 public key within the caller's org, checks the signature, and recomputes the content digest. A
-signature verifies only when the signed executor names the signing key itself (`kind: apiKey` and an
-`id` equal to `keyId`), so a key cannot vouch for a run claimed to belong to someone else. The
-outcomes:
+signature verifies only when `executor` names the signing key itself (`kind: apiKey` and an `id`
+equal to `keyId`). `verified` means a key of the org vouches for the manifest and its files. It does
+not prove that `originalExecutor` is true: the key's holder wrote that field, so the run detail
+shows it as the key holder's claim. The outcomes:
 
 - A valid signature from a key of the caller's org stores `verified`.
 - Serve refuses the import with a 4xx and audits the refusal when the signature fails, the content
@@ -123,8 +128,9 @@ stores both and the detail page shows both.
 
 ### Unit 6 — Show it and filter by it
 
-`GET /api/runs` and the run detail response gain `executor`, and `uploader` when it differs. The list
-accepts `executor=<id>`. The Web UI list shows an executor column with a trust marker, and the detail
+`GET /api/runs` and the run detail response gain `executor`, `originalExecutor` when the run was
+signed, and `uploader` when it differs. The list accepts `executor=<id>`, which matches either
+identity. The Web UI list shows an executor column with a trust marker, and the detail
 page shows the whole block. The pages for the manifest, the API, and API keys change in the same
 commit, and `make docs-reference` runs.
 

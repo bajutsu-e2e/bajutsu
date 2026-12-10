@@ -44,7 +44,7 @@
 
 ### ユニット 1 — 実行者の値とマニフェストへの刻印
 
-マニフェストの出自に、`executor` ブロック `{kind, id, label, trust, keyId?, contentDigest?, signature?}` を追加します。`kind` は `user`、`apiKey`、`ciJob`、`local` のいずれかです。`id` は変わらない値で、ユーザー ID、[BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys-ja.md) のキー識別子、またはリポジトリ名とジョブの `check_run_id` の組（[BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md)）です。`label` は表示用の文字列です。シナリオハッシュにこのブロックは含めません。
+マニフェストの出自に、`executor` ブロック `{kind, id, label, trust, keyId?, contentDigest?, signature?}` を追加します。`kind` は `user`、`apiKey`、`ciJob`、`local` のいずれかです。`id` は変わらない値で、ユーザー ID、[BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys-ja.md) のキー識別子、またはリポジトリ名とジョブの `check_run_id` の組（[BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance-ja.md)）です。`label` は表示用の文字列です。署名付きのエクスポートには、`originalExecutor`（署名関連のフィールドを除いた同じ形）も入り、run の実行時の身元を保持します（ユニット 5）。シナリオハッシュに、この 2 つのブロックは含めません。
 
 ### ユニット 2 — run の行に保存する
 
@@ -64,7 +64,7 @@ serve が run を投入するとき、リクエストのプリンシパルから
 
 ### ユニット 5 — エクスポート時に署名し、取り込み時に検証する
 
-run ディレクトリへの署名ステップは、まず `executor.contentDigest` を書き込みます。これはディレクトリ内の他のすべてのファイルをパス順に並べて求めるダイジェストで、スクリーンショットやレポートを差し替えて zip し直した run は一致しなくなります。次に `executor.keyId` を書き込み、serve が設定する項目と署名者が最後に加える項目（`trust`、`uploader`、`signature`）を除いたマニフェストを正規化し、そのダイジェストにキーのシードで署名して、`executor.signature` を書き込みます。キー ID も署名に含まれます。そのため、serve が取り込み時に `trust` を書き換えても、後の再エクスポートで検証が壊れません。CLI はキーを環境変数から読み、引数では受け取りません。`run.import` では、serve が呼び出し元の組織内でキー ID の公開鍵を引き、署名を検証し、内容ダイジェストを再計算します。署名が有効になるのは、署名された実行者が署名したキー自身（`kind: apiKey` で、`id` が `keyId` と等しい）を指す場合だけです。キーは、他人のものと申告された run を保証できません。結果は次のとおりです。
+run ディレクトリへの署名ステップは、まず実行時の身元を `originalExecutor` に移し、`executor` を署名するキー（`kind: apiKey`、`id` はキー識別子）に書き換えます。これにより、キーが自分の名前で run を保証し、実行した人、CI ジョブ、ローカルの CLI は記録に残ります。次に `executor.contentDigest` を書き込みます。これはディレクトリ内の他のすべてのファイルをパス順に並べて求めるダイジェストで、スクリーンショットやレポートを差し替えて zip し直した run は一致しなくなります。次に `executor.keyId` を書き込み、serve が設定する項目と署名者が最後に加える項目（`trust`、`uploader`、`signature`）を除いたマニフェストを正規化し、そのダイジェストにキーのシードで署名して、`executor.signature` を書き込みます。キー ID も署名に含まれます。そのため、serve が取り込み時に `trust` を書き換えても、後の再エクスポートで検証が壊れません。CLI はキーを環境変数から読み、引数では受け取りません。`run.import` では、serve が呼び出し元の組織内でキー ID の公開鍵を引き、署名を検証し、内容ダイジェストを再計算します。署名が有効になるのは、`executor` が署名したキー自身（`kind: apiKey` で、`id` が `keyId` と等しい）を指す場合だけです。`verified` が意味するのは、組織のキーが manifest とファイルを保証したことです。`originalExecutor` が真実であることまでは証明しません。このフィールドを書いたのはキーの持ち主なので、run 詳細ではキーの持ち主の申告として表示します。結果は次のとおりです。
 
 - 呼び出し元の組織のキーによる有効な署名は、`verified` として保存します。
 - 署名の検証失敗、内容ダイジェストの不一致、署名したキー以外を指す実行者、未知のキー ID、他組織のキー、失効したキーのいずれかであれば、4xx で取り込みを拒否し、その拒否を監査に残します。
@@ -74,7 +74,7 @@ run ディレクトリへの署名ステップは、まず `executor.contentDige
 
 ### ユニット 6 — 表示と絞り込み
 
-`GET /api/runs` と run 詳細のレスポンスに `executor` を追加し、実行者と異なる場合は `uploader` も追加します。一覧は `executor=<id>` を受け付けます。Web UI の一覧には信頼レベルの印付きで実行者の列を表示し、詳細ページにはブロック全体を表示します。マニフェスト、API、API キーのページは同じコミットで更新し、`make docs-reference` を実行します。
+`GET /api/runs` と run 詳細のレスポンスに `executor` を追加し、署名付きの run には `originalExecutor`、実行者と異なる場合は `uploader` も追加します。一覧は `executor=<id>` を受け付け、どちらの身元にも一致します。Web UI の一覧には信頼レベルの印付きで実行者の列を表示し、詳細ページにはブロック全体を表示します。マニフェスト、API、API キーのページは同じコミットで更新し、`make docs-reference` を実行します。
 
 ### プライバシー
 
