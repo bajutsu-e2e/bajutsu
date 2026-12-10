@@ -1,6 +1,6 @@
 # Maestro actuator
 
-The `maestro` actuator drives an Android device through [Maestro](https://github.com/mobile-dev-inc/maestro). A run reaches it by name with `--backend maestro`. This page lists how it is selected, how it reads and acts on a device, what it does when Maestro does not answer, and how to remove it.
+The `maestro` actuator drives an Android device through [Maestro](https://github.com/mobile-dev-inc/maestro). A run reaches it by name with `--backend maestro`. This page covers selection, the transport, and how the driver reads and acts. It also covers a silent Maestro and removal.
 
 ## Selection
 
@@ -15,26 +15,26 @@ Every Maestro call goes through one transport interface. The variable `BAJUTSU_M
 | `mcp` (default) | One long-lived `maestro mcp` server, spoken to over its standard input | about 0.1 seconds | about 0.9 seconds |
 | `cli` | One `maestro` process per call | 4 to 6 seconds | 6 to 8 seconds |
 
-The CLI starts a Java Virtual Machine (JVM) and a Maestro driver on every call. The Model Context Protocol (MCP) server pays both once. The server opens a web viewer at port 9999 on every start, so a machine runs one MCP transport at a time.
+The CLI starts a Java Virtual Machine (JVM) and a Maestro driver on every call. The Model Context Protocol (MCP) server pays both once. Each start opens a web viewer at port 9999. A machine runs one MCP transport at a time.
 
 ## Prerequisites
 
 - **The `maestro` CLI on `PATH`.** Install it from Maestro's own Homebrew tap, `mobile-dev-inc/tap`. The core `maestro` formula installs an unrelated product.
-- **The device on the default adb server.** Maestro looks a serial up at port 5037 and ignores `ANDROID_ADB_SERVER_PORT`. The driver checks the serial before it starts Maestro, and a missing serial ends the run with a setup error. Without the check, Maestro probes the emulator ports and can wait on a console port forever.
+- **The default adb server.** The device must sit on it. Maestro looks a serial up at port 5037 and never reads `ANDROID_ADB_SERVER_PORT`. The driver checks the serial first. A missing serial ends the run with a setup error. Without the check, Maestro probes the emulator ports and can wait on a console port forever.
 
-Every Maestro process starts with `MAESTRO_CLI_NO_ANALYTICS` and `MAESTRO_DISABLE_UPDATE_CHECK` set, so a run depends on neither network call.
+Every Maestro process starts with `MAESTRO_CLI_NO_ANALYTICS` and `MAESTRO_DISABLE_UPDATE_CHECK` set. A run then depends on neither network call.
 
 ## Reading and acting
 
 `query()` reads Maestro's view hierarchy, and the adb backend's own parser maps it to `Element` values. A scenario resolves the same element on either actuator. The mapper drops what System UI draws, such as the status bar, unless nothing else is on screen.
 
-Selector resolution stays in the shared base layer, so an ambiguous selector fails before Maestro sees it.
+Selector resolution stays in the shared base layer. An ambiguous selector fails before Maestro sees it.
 
 Each gesture becomes a Maestro flow that holds one command from an allowlist:
 
 - **Taps:** `tapOn`, `doubleTapOn`, and `longPressOn`, each with `retryTapIfNoChange: false`. Maestro otherwise repeats a tap that changed nothing.
 - **Other input:** `swipe`, `inputText`, `eraseText`, and `back`.
-- **Refused:** `launchApp`, `clearState`, `runFlow`, and `repeat`, which could reset the app or act twice. A unit test pins the refusal.
+- **Refused:** `launchApp`, `clearState`, `runFlow`, and `repeat`. Each could reset the app or act twice. A unit test pins the refusal.
 
 Maestro holds a long press for its own fixed time. The driver records a `longPress` step's duration but cannot apply it.
 
@@ -44,7 +44,7 @@ What Maestro's commands lack goes through an `adb shell` side channel:
 - `press` sends its key with `input keyevent`, every repetition in one call.
 - `openUrl` and `app:` use `am start`, and the activity dump confirms the app in front.
 
-The side channel never runs `uiautomator` or the resident server, because both contend with Maestro's on-device driver for the one UI automation connection. The environment skips the resident server for the same reason.
+The side channel never runs `uiautomator` or the resident server. Both contend with Maestro's on-device driver for the one UI automation connection. The environment skips the resident server for the same reason.
 
 ## When Maestro does not answer
 
@@ -54,7 +54,7 @@ A call into Maestro ends one of three ways, and each has its own rule.
 |---|---|---|
 | The request never left | A process that never started | Restart the transport and retry once. |
 | The request left and no reply came | A timeout | Log a warning and carry on as if the gesture landed. Never resend it. |
-| Maestro replied with an error | A command failure | Fail the step with Maestro's message. |
+| Maestro replied with an error | A rejected command | End the step with Maestro's message. |
 
 A Maestro process that ends mid-call can leave its on-device driver holding UI automation. The transport then runs `am force-stop dev.mobile.maestro`, as it does at teardown.
 
@@ -75,7 +75,7 @@ A scenario that needs one of these fails in preflight, as on any backend. A serv
 
 ## Removal
 
-[`tests/test_maestro_removal_ledger.py`](../../tests/test_maestro_removal_ledger.py) lists every line outside the package that names Maestro, and it fails when a new reference appears. To remove the actuator, delete the package and its tests. Then delete this page and the lines the ledger lists, and run `make check`.
+[`tests/test_maestro_removal_ledger.py`](../../tests/test_maestro_removal_ledger.py) lists every line outside the package that names Maestro. It fails when a new reference appears. To remove the actuator, delete the package and its tests. Then delete this page and the lines the ledger lists. Run `make check` last.
 
 ## References
 
