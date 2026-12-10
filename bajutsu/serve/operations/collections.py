@@ -8,10 +8,13 @@ answers 404 like an absent one, because the store is per org.
 
 from __future__ import annotations
 
+import io
 import json
 import logging
+import zipfile
 from typing import Any
 
+from bajutsu.common.run_meta.files import RUN_TOMBSTONE
 from bajutsu.common.run_meta.id import valid_run_id
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
@@ -47,18 +50,37 @@ def _context(
     artifacts = bundle.artifacts
 
     def read(run: str, rel: str) -> bytes | None:
-        return artifacts.open_bytes(f"{run}/{rel}") if valid_run_id(run) else None
+        # A trashed run reads as absent on both stores: the local store moves the directory
+        # away, while an object store keeps the keys behind a tombstone (BE-0239).
+        if not valid_run_id(run) or artifacts.exists(f"{run}/{RUN_TOMBSTONE}"):
+            return None
+        return artifacts.open_bytes(f"{run}/{rel}")
 
     return org, bundle.collections, read
+
+
+def _trashed(artifacts: Any, run: str) -> bool:
+    return bool(artifacts.exists(f"{run}/{RUN_TOMBSTONE}"))
+
+
+def _expanded_size(blob: bytes | None) -> int:
+    """The bytes *blob*'s entries occupy once decompressed; 0 for a missing or unreadable zip."""
+    if not blob:
+        return 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as zf:
+            return sum(i.file_size for i in zf.infolist())
+    except zipfile.BadZipFile:
+        return 0
 
 
 def _summary(doc: dict[str, Any], read: Reader) -> dict[str, Any]:
     view = resolve(doc, read)
     return {
-        "slug": doc["slug"],
+        "slug": view["slug"] or "",
         "title": doc.get("title", ""),
-        "members": len(doc.get("members", [])),
-        "runs": sorted({m["run"] for m in doc.get("members", [])}),
+        "members": len(view["members"]),
+        "runs": sorted({str(m["run"]) for m in view["members"]}),
         "consistency": view["consistency"]["state"],
         "updatedAt": doc.get("updatedAt"),
     }
@@ -269,11 +291,14 @@ def collection_archive(
     artifacts = state.for_org(org).artifacts
     zips: dict[str, bytes | None] = {}
     total = 0
-    for run in sorted({m["run"] for m in doc["members"]}):
-        art = artifacts.archive(run)
+    for run in sorted({m["run"] for m in view["members"]}):
+        # A trashed run is `missing` in the view, so its files stay out of the zip as well.
+        art = None if _trashed(artifacts, run) else artifacts.archive(run)
         zips[run] = art.body if art is not None else None
-        total += len(zips[run] or b"")
-        if total > ARCHIVE_MAX_BYTES:  # the archive is built in memory, so it is bounded
+        # Count the expanded size too: the build holds the compressed blobs, the decompressed
+        # files, and the output at once, so the compressed size alone bounds nothing.
+        total += len(zips[run] or b"") + _expanded_size(zips[run])
+        if total > ARCHIVE_MAX_BYTES:
             return {"error": f"the collection's runs are over {ARCHIVE_MAX_BYTES} bytes"}, 413
     return build_archive(slug, view, zips), None
 

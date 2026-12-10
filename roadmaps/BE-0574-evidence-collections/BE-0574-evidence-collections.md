@@ -216,7 +216,7 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 
 Log:
 
-- [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) — all units: the collection model with local-file and database stores (migration `0033`), the `/api/collections` routes (PATCH now served by both transports), the resolved view with rerun chains and latest outcomes, the app-hash and scenario-hash consistency check, missing members and the Trash warning, the `collection` share parameter, and the zip export through the API and `bajutsu export --collection`.
+- [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) — all units except the automatic join of a later rerun: the collection model with local-file and database stores (migration `0033`), the `/api/collections` routes (PATCH now served by both transports), the resolved view with rerun chains and latest outcomes, the app-hash and scenario-hash consistency check, missing members and the Trash warning, the `collection` share parameter, and the zip export through the API and `bajutsu export --collection`. A rerun recorded after a run was added joins only through `includeReruns` on the members route; joining every holding collection on record is still open.
 
 ## References
 

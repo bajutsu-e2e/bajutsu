@@ -11,6 +11,10 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects.postgresql import JSONB
+
+# JSONB on Postgres, portable JSON elsewhere: must match the model's column type.
+_JSON = sa.JSON().with_variant(JSONB, "postgresql")
 
 # revision identifiers, used by Alembic.
 revision: str = "0033"
@@ -24,7 +28,7 @@ def upgrade() -> None:
         "collections",
         sa.Column("org_id", sa.String(), sa.ForeignKey("orgs.id"), primary_key=True),
         sa.Column("slug", sa.String(), primary_key=True),
-        sa.Column("doc", sa.JSON(), nullable=False),
+        sa.Column("doc", _JSON, nullable=False),
     )
 
 

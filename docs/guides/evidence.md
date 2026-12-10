@@ -134,7 +134,7 @@ A collection is a named, ordered list of references to runs, scenarios, and step
 | Member | Reference | What it adds |
 |---|---|---|
 | Run | `run` | The whole run. |
-| Scenario | `run`, `scenario` | One scenario's evidence directory and the run's `manifest.json`. |
+| Scenario | `run`, `scenario` | One scenario's evidence directory and the run's `manifest.json`. `scenario` is the name the run's `manifest.json` records, not the `<sid>` directory a share address names. |
 | Step | `run`, `scenario`, `step` | One step, such as `main-3`, addressed within its scenario. |
 
 1. Create the collection with `POST /api/collections` and a lowercase slug.
@@ -147,8 +147,8 @@ The `consistency` field of the view and of `collection.json` compares recorded h
 | State | Meaning |
 |---|---|
 | `mismatch` | Two runs record different `provenance.targets.<name>.app.hash` for one target, or one scenario in a chain hashes differently across its runs. |
-| `unchecked` | No two differ, and some run records no readable app hash. |
-| `consistent` | Every run records an app hash, and the hashes agree. |
+| `unchecked` | No two app hashes differ, and some run records no readable app hash. A collection whose runs are all missing, or an empty one, reads `unchecked`. |
+| `consistent` | At least one run is readable, every readable run records an app hash, and the hashes agree. |
 
 A mismatch never blocks grouping or export. The CLI prints a warning and still writes the archive. Moving a run that a collection holds to the Trash names the collections in the reply and proceeds.
 

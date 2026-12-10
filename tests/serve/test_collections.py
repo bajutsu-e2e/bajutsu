@@ -359,6 +359,34 @@ def test_a_malformed_order_is_a_400_and_a_hand_edited_file_never_blocks_a_delete
     assert (status, payload["collections"]) == (200, ["rel"])
 
 
+def test_a_damaged_collection_file_never_hides_the_other_collections(
+    backend: tuple[srv.ServeState, Call],
+) -> None:
+    state, call = backend
+    _write_run(state.runs_dir, "r1", {"a": True})
+    call("POST", "/api/collections", {"slug": "rel", "members": [{"run": "r1"}]})
+    store = state.runs_dir.parent / "collections"
+    (store / "bad.json").write_text('{"members": 3}')
+    (store / "nokey.json").write_text('{"members": [{"kind": "run"}, 7]}')
+
+    status, payload = call("GET", "/api/collections")
+
+    assert status == 200
+    assert {c["slug"] for c in payload["collections"]} >= {"rel"}
+
+
+def test_a_not_applicable_cell_is_not_counted_in_the_chain_total(tmp_path: Path) -> None:
+    _write_run(tmp_path, "r1", {"a": True})
+    manifest = json.loads((tmp_path / "r1" / "manifest.json").read_text())
+    manifest["notApplicable"] = [{"scenario": "b", "coordinates": ""}]
+    (tmp_path / "r1" / "manifest.json").write_text(json.dumps(manifest))
+    doc = {**new_document("rel", "", ""), "members": [{"kind": "run", "run": "r1"}]}
+
+    chain = resolve(doc, lambda run, rel: (tmp_path / run / rel).read_bytes())["chains"][0]
+
+    assert (chain["passing"], chain["total"], chain["notApplicable"]) == (1, 1, 1)
+
+
 def test_a_damaged_run_directory_reads_as_missing_or_skipped_not_as_an_error(
     tmp_path: Path,
 ) -> None:

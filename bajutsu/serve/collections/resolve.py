@@ -211,7 +211,13 @@ def _consistency(
 
 def resolve(doc: Mapping[str, Any], read: Reader) -> dict[str, Any]:
     """The resolved view of collection *doc*: members, rerun chains, and consistency."""
-    members = [m for m in doc.get("members", []) if isinstance(m, dict)]
+    raw_members = doc.get("members")
+    # A hand-edited file is not trusted: one that is damaged must not hide every collection.
+    members = [
+        m
+        for m in (raw_members if isinstance(raw_members, list) else [])
+        if isinstance(m, dict) and isinstance(m.get("run"), str)
+    ]
     runs = sorted({str(m["run"]) for m in members})
     manifests = {r: m for r in runs if (m := _manifest(read, r)) is not None}
     # A scenario or step member narrows its run to that scenario; a whole-run member to everything.
@@ -256,7 +262,8 @@ def resolve(doc: Mapping[str, Any], read: Reader) -> dict[str, Any]:
                 "id": chain[0],
                 "runs": chain,
                 "passing": sum(1 for r in rows if r["outcome"] == PASSED),
-                "total": len(rows),
+                "total": sum(1 for r in rows if r["outcome"] != NOT_APPLICABLE),
+                "notApplicable": sum(1 for r in rows if r["outcome"] == NOT_APPLICABLE),
                 "cells": rows,
             }
         )
