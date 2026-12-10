@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from _run_import import RUN_ID, SCENARIO_YAML, manifest, real_run, run_zip
 from _shared import FakeObjectStore
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from bajutsu.common.report.archive import archive_run_dir
 from bajutsu.common.run_identity.executor import Executor
@@ -306,16 +306,18 @@ def test_a_stored_signed_run_downloads_and_imports_again(
     again = tmp_path / "again.zip"
     again.write_bytes(artifact.body)
 
-    # Another server of the same organization: it holds the key's public half and nothing else.
-    second, other = _hosted(serve_engine, tmp_path / "b")
-    record = repo.get_api_key(key[0])
-    assert record is not None
-    other.create_api_key(record)
+    # Another server of the same organization: it holds the key's public half and its own object
+    # store. The database is shared in the Postgres lane, so the first copy's row is removed.
+    with repo._engine.begin() as conn:
+        conn.execute(text("DELETE FROM runs WHERE id = :id"), {"id": RUN_ID})
+    second = ServeState(runs_dir=tmp_path / "b" / "runs", repository=repo)
+    second.object_store = FakeObjectStore()
+    second.artifacts = ObjectStorageArtifactStore(second.object_store, prefix="artifacts/")
 
     body, status = ops.import_run(second, again, actor="editor")
 
     assert status == 200, body
-    row = other.get_run(RUN_ID)
+    row = repo.get_run(RUN_ID)
     assert row is not None
     assert row.executor is not None
     assert row.executor["trust"] == "verified"
