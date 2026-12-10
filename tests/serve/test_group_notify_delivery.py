@@ -371,17 +371,21 @@ def test_the_loop_runs_passes_on_a_daemon_thread(monkeypatch: pytest.MonkeyPatch
         stop.set()
         assert thread is not None
         thread.join(5)
+        assert not thread.is_alive()
 
 
 def test_setting_stop_ends_the_loop_thread(monkeypatch: pytest.MonkeyPatch) -> None:
     import threading
 
+    ran = threading.Event()
     stop = threading.Event()
     monkeypatch.setattr(delivery, "POLL_SECONDS", 0.01)
-    monkeypatch.setattr(delivery, "deliver_once", lambda *_a, **_k: None)
+    monkeypatch.setattr(delivery, "deliver_once", lambda *_a, **_k: ran.set())
 
     thread = delivery.start_delivery_loop(queue_repository(), _SINKS, {}, lambda _c: {}, stop=stop)
     assert thread is not None
+    # Wait for a pass first, so the stop lands between passes rather than before the first wait.
+    assert ran.wait(5)
     stop.set()
     thread.join(5)
 
@@ -412,6 +416,7 @@ def test_a_failed_pass_does_not_end_the_loop(monkeypatch: pytest.MonkeyPatch) ->
         stop.set()
         assert thread is not None
         thread.join(5)
+        assert not thread.is_alive()
 
 
 def test_no_sink_starts_no_loop() -> None:
