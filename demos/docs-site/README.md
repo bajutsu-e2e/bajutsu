@@ -25,7 +25,7 @@ uv run bajutsu run --scenario demos/docs-site/scenarios/smoke.yaml \
 
 | File | What it checks |
 |---|---|
-| [`smoke.yaml`](scenarios/smoke.yaml) | The landing page loads and shows its "Get started" / "GitHub" hero buttons. |
+| [`smoke.yaml`](scenarios/smoke.yaml) | The landing page loads and shows its "Bajutsu documentation" title and a "Quickstart" link. |
 | [`search.yaml`](scenarios/search.yaml) | Typing into the header search box surfaces a matching result link (text entry + async condition wait). |
 
 The site is Material for MkDocs and carries no `data-testid` ids. The scenarios address
@@ -36,8 +36,8 @@ resolves uniquely.
 
 ## Known limitation: cross-page link navigation
 
-A scenario that **clicks a link causing a full-page load** (for example, the "Get started" hero
-leading to the getting-started page) currently wedges the web backend. After the coordinate click,
+A scenario that **clicks a link causing a full-page load** (for example, the "Quickstart" link
+leading to the quickstart page) currently wedges the web backend. After the coordinate click,
 the run loop's condition wait re-queries the DOM while the navigation is still in flight, and
 Chromium destroys the execution context (`Execution context was destroyed, most likely because of a
 navigation`). `base.wait_until` does not treat that transient fault as "not matched yet", so the
