@@ -287,14 +287,16 @@ class _ActTreeHandler(_SourceHandler):
         self.wfile.write(self.act_body)
 
 
-_SOURCE_HANDLER_DEFAULTS = {
-    name: value
-    for name, value in vars(_SourceHandler).items()
-    if not name.startswith("__") and not callable(value)
-}
-_ACT_TREE_HANDLER_DEFAULTS = {
-    name: vars(_ActTreeHandler)[name] for name in ("act_body", "act_mark", "act_settled")
-}
+def _knobs(handler: type) -> dict[str, object]:
+    return {
+        name: value
+        for name, value in vars(handler).items()
+        if not name.startswith("__") and not callable(value)
+    }
+
+
+_SOURCE_HANDLER_DEFAULTS = _knobs(_SourceHandler)
+_ACT_TREE_HANDLER_DEFAULTS = _knobs(_ActTreeHandler)
 
 
 @pytest.fixture(autouse=True)
@@ -304,6 +306,8 @@ def _reset_handler_state() -> None:
     # with test order (issue #2894). Restore every knob before each test instead of trusting each to.
     for name, value in _SOURCE_HANDLER_DEFAULTS.items():
         setattr(_SourceHandler, name, value)
+    for name in set(_knobs(_ActTreeHandler)) - _ACT_TREE_HANDLER_DEFAULTS.keys():
+        delattr(_ActTreeHandler, name)  # a `last_*` the subclass wrote, shadowing the base class's
     for name, value in _ACT_TREE_HANDLER_DEFAULTS.items():
         setattr(_ActTreeHandler, name, value)
 
