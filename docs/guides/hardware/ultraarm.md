@@ -136,7 +136,7 @@ cleanup:
 | `POST /home` | `go_zero` | ✅ | 200 after homing |
 | `POST /move` with `x`, `y`, `z`, optional `speed` | `set_coords` | ❌ | 202 `{"queued": true}` |
 | `GET /status` | `is_moving_end`, `get_coords_info` | ❌ | 200 `{"state": "idle" or "moving", "pose": [x, y, z]}` |
-| `POST /stop` | `M15` written to the SDK's port | ✅ | 200 |
+| `POST /stop` | `M15` written to the SDK's port | ❌ | 200 once the line is written |
 
 - `x`, `y`, and `z` are millimetres. `speed` is 1 to 200 mm/s and defaults to 50.
 - A coordinate outside `LIMITS`, or a malformed body, answers 400 with the reason.
