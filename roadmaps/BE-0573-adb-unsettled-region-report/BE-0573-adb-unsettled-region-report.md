@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-adb-unsettled-region-report-ja.md)
+**English** · [日本語](BE-0573-adb-unsettled-region-report-ja.md)
 
-# BE-XXXX — Report where an unsettled adb read moved, so the scoped settle can apply
+# BE-0573 — Report where an unsettled adb read moved, so the scoped settle can apply
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-adb-unsettled-region-report.md) |
+| Proposal | [BE-0573](BE-0573-adb-unsettled-region-report.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0573") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) |
 <!-- /BE-METADATA -->

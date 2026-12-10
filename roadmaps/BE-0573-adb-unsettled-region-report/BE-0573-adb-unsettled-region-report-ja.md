@@ -1,14 +1,14 @@
-[English](BE-XXXX-adb-unsettled-region-report.md) · **日本語**
+[English](BE-0573-adb-unsettled-region-report.md) · **日本語**
 
-# BE-XXXX — adb の静止していない読み取りで動いた場所を報告し、狭い待ちの条件を成立させる
+# BE-0573 — adb の静止していない読み取りで動いた場所を報告し、狭い待ちの条件を成立させる
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-adb-unsettled-region-report-ja.md) |
+| 提案 | [BE-0573](BE-0573-adb-unsettled-region-report-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0573") |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md) |
 <!-- /BE-METADATA -->
