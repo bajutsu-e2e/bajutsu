@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
-| Implementing PR | Pending; filled in once the pull request is open |
+| Implementing PR | [#2902](https://github.com/bajutsu-e2e/bajutsu/pull/2902) |
 | Topic | Driver & backend architecture |
 <!-- /BE-METADATA -->
 

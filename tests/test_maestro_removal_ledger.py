@@ -11,15 +11,20 @@ entry.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 PACKAGE = Path("bajutsu/common/drivers/maestro")
-# The flow translator is a separate feature that names Maestro as its input, not an actuator.
-# `run/cli.py` is listed because its only Maestro lines are the translator's `--maestro*` flags.
-TRANSLATOR = (
-    Path("bajutsu/maestro"),
-    Path("bajutsu/run/maestro_source.py"),
-    Path("bajutsu/run/cli.py"),
+# The flow translator is a separate feature that names Maestro as its input, not an actuator. Its
+# own files are skipped whole. `run/cli.py` is skipped by line, because an actuator reference added
+# there must still fail until it is recorded in `LEDGER` on purpose.
+TRANSLATOR = (Path("bajutsu/maestro"), Path("bajutsu/run/maestro_source.py"))
+TRANSLATOR_CLI = Path("bajutsu/run/cli.py")
+TRANSLATOR_LINE = re.compile(
+    r"--maestro|maestro_source|MaestroRun|maestro_run_or_exit|_maestro_or_dump"
+    r"|maestro_(?:dump|timeout|while_max)|params(?:\[|\.get\()\"maestro\""
+    r"|\bmaestro(?:: |=)|maestro\.translate|A Maestro flow stands in|run a Maestro flow file"
+    r"|Maestro's documented wait|flow_run|^\s*maestro,\s*$"
 )
 
 # (path, stripped line). Line numbers are left out so an unrelated edit above a line keeps it.
@@ -90,7 +95,10 @@ def _references() -> list[tuple[str, str]]:
         except UnicodeDecodeError:
             continue  # a binary asset holds no reference worth tracking
         found += [
-            (str(path), line.strip()) for line in text.splitlines() if "maestro" in line.lower()
+            (str(path), line.strip())
+            for line in text.splitlines()
+            if "maestro" in line.lower()
+            and not (path == TRANSLATOR_CLI and TRANSLATOR_LINE.search(line))
         ]
     return found
 

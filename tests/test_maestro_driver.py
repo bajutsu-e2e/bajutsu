@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import pytest
 import yaml
 
 from bajutsu.common.backend_cli import adb
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.adb import AdbDriver
 from bajutsu.common.drivers.maestro import MaestroDriver, factory
+from bajutsu.common.drivers.maestro.environment import MaestroEnvironment
 from bajutsu.common.drivers.maestro.errors import (
     MaestroActUncertain,
     MaestroFlowFailed,
@@ -18,6 +21,11 @@ from bajutsu.common.drivers.maestro.errors import (
     MaestroUnavailable,
 )
 from bajutsu.common.drivers.maestro.shell import ShellChannel
+from bajutsu.common.platform_lifecycle.environments.android import AndroidEnvironment
+from bajutsu.common.platform_lifecycle.factories import environment_for
+
+if TYPE_CHECKING:
+    from bajutsu.common.config import Effective
 
 SERIAL = "emulator-5554"
 APP = "com.bajutsu.showcase.android.compose"
@@ -293,18 +301,60 @@ def test_the_opportunistic_reads_are_inert() -> None:
 def test_capabilities_equal_the_declared_constant_and_drop_the_unrouted_tokens() -> None:
     driver, _, _ = _driver()
     assert driver.capabilities() == set(MaestroDriver.CAPABILITIES)
-    for token in (
-        base.Capability.PICKER_WHEEL,
-        base.Capability.RENDER_GRID,
-        base.Capability.MULTI_TOUCH,
-        base.Capability.SELECT_PHOTOS,
-        base.Capability.DEVICE_GROUP,
-        base.Capability.HANDLE_NOTIFICATION_BANNER,
-        base.Capability.APP_TRACE,
-        base.Capability.SEMANTIC_TAP,
-    ):
-        assert token not in MaestroDriver.CAPABILITIES
+    # The adb set minus the unrouted tokens, exactly: pinned so a capability added to `adb`
+    # cannot skip `maestro` while this constant's comment and the docs still claim the relation.
+    assert (
+        frozenset(
+            {
+                base.Capability.PICKER_WHEEL,
+                base.Capability.RENDER_GRID,
+                base.Capability.MULTI_TOUCH,
+                base.Capability.SELECT_PHOTOS,
+                base.Capability.DEVICE_GROUP,
+                base.Capability.HANDLE_NOTIFICATION_BANNER,
+                base.Capability.APP_TRACE,
+            }
+        )
+        == AdbDriver.CAPABILITIES - MaestroDriver.CAPABILITIES
+    )
+    assert not MaestroDriver.CAPABILITIES - AdbDriver.CAPABILITIES
     assert base.PRESS_KEY_CAPABILITIES <= MaestroDriver.CAPABILITIES
+
+
+def _environment_with(driver: MaestroDriver) -> MaestroEnvironment:
+    env = environment_for("maestro", SERIAL)
+    assert isinstance(env, MaestroEnvironment)
+    env._drivers = {APP: driver}
+    env._primary_driver = driver
+    return env
+
+
+def test_teardown_closes_each_maestro_driver_once_then_runs_the_parent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    driver, transport, _ = _driver()
+    env = _environment_with(driver)
+    parent: list[base.Driver] = []
+    monkeypatch.setattr(AndroidEnvironment, "teardown", lambda _self, d, _eff: parent.append(d))
+    env.teardown(driver, cast("Effective", None))
+    assert transport.closes == 1
+    assert parent == [driver]
+
+
+def test_teardown_runs_the_parent_even_when_close_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Failing(_Transport):
+        def close(self) -> None:
+            super().close()
+            raise RuntimeError("transport gone")
+
+    driver, transport, _ = _driver(_Failing())
+    env = _environment_with(driver)
+    parent: list[base.Driver] = []
+    monkeypatch.setattr(AndroidEnvironment, "teardown", lambda _self, d, _eff: parent.append(d))
+    with pytest.raises(RuntimeError, match="transport gone"):
+        env.teardown(driver, cast("Effective", None))
+    assert transport.closes == 1
+    assert parent == [driver]
 
 
 def test_version_close_and_screenshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

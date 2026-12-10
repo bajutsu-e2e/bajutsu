@@ -77,7 +77,14 @@ A scenario that needs one of these fails in preflight, as on any backend. A serv
 
 ## Removal
 
-[`tests/test_maestro_removal_ledger.py`](../../tests/test_maestro_removal_ledger.py) lists every line outside the package that names Maestro. It fails when a new reference appears. To remove the actuator, delete the package and its tests. Then delete this page and the lines the ledger lists. Run `make check` last.
+[`tests/test_maestro_removal_ledger.py`](../../tests/test_maestro_removal_ledger.py) is the removal ledger. It lists the lines under `bajutsu/` that name Maestro outside the package. It skips the flow translator's lines. A new reference fails it.
+
+To remove the actuator:
+
+1. Delete the package and its tests.
+2. Delete this page, and its rows in [`README.md`](README.md) and [`mkdocs.yml`](../../mkdocs.yml).
+3. Delete the package's entries in [`coverage-floors.json`](../../coverage-floors.json).
+4. Delete the lines the ledger lists, then run `make check`.
 
 ## References
 
