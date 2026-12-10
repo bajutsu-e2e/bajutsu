@@ -179,7 +179,7 @@ zip は残りのメンバーで作り続けます。
 
 ## 参考
 
-- [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library-ja.md)：本項目が拡張する証跡ライブラリ。
+- [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library-ja.md)：Web UI の姉妹項目が画面を拡張する証跡ライブラリ。
 - [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md)：アドレス体系を本項目が拡張する共有 URL。
 - [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)：コレクションの出力が再利用するアーカイバ。
 - [BE-0034](../BE-0034-tags-selective-runs/BE-0034-tags-selective-runs-ja.md)：別の仕組みとして残すシナリオのラベル。
