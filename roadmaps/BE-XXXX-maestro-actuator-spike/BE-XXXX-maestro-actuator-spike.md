@@ -79,7 +79,7 @@ A measurement shows the size of each tier. Of the 93 showcase scenarios that run
 | Plus shell commands | 90 | Picker 2, two-finger 1 |
 | Plus root on the emulator | 91 | Picker 2 |
 
-The last column counts scenarios, and each of them lacks one capability alone. An earlier count of 78 had treated three capabilities as gaps. Those were URL launch, another app's screen, and photo selection. Each has a Maestro command or a shell command that does the same.
+The last column counts scenarios, and each of them lacks one capability alone. An earlier count of 78 had treated three capabilities as gaps. Those were URL launch, another app's screen, and photo selection. The first two have a Maestro command or a shell command that does the same. Photo selection does not: finding the picker needs each node's package, which Maestro's hierarchy omits. So *Capabilities* below drops `SELECT_PHOTOS`, and the shipped set admits 88 scenarios rather than the 90 this table counts.
 
 ### Who coordinates the run
 
@@ -96,7 +96,7 @@ These findings rule out a commitment and leave room for a measurement. This item
 - A preflight count of the scenarios that fit the actuator's capability set.
 - A removal path whose cost a test pins.
 
-Two unknowns remained open when this item began. Step 0 took a first measurement of each, and step 6 measures both in full. The first is latency. Neither Maestro entry point has a one-shot tap command, so every action costs one flow run. The CLI starts a Java Virtual Machine (JVM) per run. It also restarts the on-device driver per run. By default it reinstalls that driver too, and `--no-reinstall-driver` turns the reinstall off. The MCP server keeps one driver connection per device across calls. The second unknown is idempotence. Suppose the reply to a flow run gets lost after the request went out. The gesture may or may not have landed. A transport that cannot tell which should not carry a run.
+Two unknowns remained open when this item began. Step 0 took a first measurement of each, and step 6 measures both in full. The first is latency. Neither Maestro entry point has a one-shot tap command, so every action costs one flow run. The CLI starts a Java Virtual Machine (JVM) per run. It also restarts the on-device driver per run. By default it reinstalls that driver too, and `--reinstall-driver=false` turns the reinstall off. The MCP server keeps one driver connection per device across calls. The second unknown is idempotence. Suppose the reply to a flow run gets lost after the request went out. The gesture may or may not have landed. A transport that cannot tell which should not carry a run.
 
 The observable outcome is a short report. After this item ships, one command on an Android emulator prints three results. It prints them for each transport and for `adb`:
 
@@ -249,7 +249,7 @@ Each step is an independent unit. A reviewer can read one step alone, and each s
 - **Step 2, hierarchy mapper.** File: `hierarchy.py` in the same package. Done when golden tests turn the step 0 fixtures of both formats into the same elements. Prerequisite: step 0.
 - **Step 3, CLI and MCP transports.** Files: `cli_transport.py` and `mcp_transport.py`. Done when unit tests drive a stub `maestro` executable through both transports. One case terminates the process. Prerequisite: step 1.
 - **Step 4, `MaestroDriver` and its capability set.** File: `maestro_driver.py`. Done when unit tests over a fake transport pass and `capabilities()` equals the declared constant. The preflight count test also prints its share. Prerequisites: steps 1 and 2.
-- **Step 5, registration and documentation.** The step registers the actuator and reuses the environment. It adds the ledger test and updates doctor and the docs in both languages. Files: `backends.py`, the other ledger files, and `docs/drivers.md` with its `docs/ja/` mirror. Done when `--backend maestro` resolves to the actuator. The ledger test passes, and `make check` is green. Prerequisites: steps 3 and 4.
+- - **Step 5, registration and documentation.** The step registers the actuator and reuses the environment. It adds the ledger test and updates doctor and the documentation. Files: `backends.py`, the other ledger files, and `docs/internals/maestro-actuator.md` with its navigation rows in `mkdocs.yml` and `docs/internals/README.md`. Done when `--backend maestro` resolves to the actuator. The ledger test passes, and `make check` is green. Prerequisites: steps 3 and 4.
 - **Step 6, on-device harness.** The step adds conformance, idempotence, and latency checks. They live in `tests/test_maestro_ondevice_android.py`, beside the other on-device modules. Done when the harness runs on an emulator. Its table and results land in the Progress log. Prerequisites: steps 3 and 5.
 
 After step 6, a maintainer records one of three decisions in this item's Progress log. The first adopts a transport for the cases it covers. The second keeps the actuator as an opt-in side path. The third removes it through a separate change that follows the removal procedure above.
