@@ -39,6 +39,7 @@ class Link(Protocol):
 
     def command(self, line: str, until: str = "", timeout: float = 5.0) -> str:
         """Send `line`, then return the reply once `until` matches or `timeout` passes."""
+        ...
 
 
 class SerialLink:
