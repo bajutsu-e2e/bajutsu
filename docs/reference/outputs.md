@@ -42,6 +42,7 @@ Which of these exist depends on the `capture` tokens in force ([`evidence_rules.
 | `rawTree` | `step<N>/hierarchy.raw.<ext>`, `hierarchy.parsed-input.<ext>` | Step |
 | `actionLog` | No file: the `actuations` of each step in `manifest.json` | Step |
 | `video` | `scenario.mp4` on iOS and Android, `scenario.webm` on web | Scenario |
+| `webcam` | `webcam.mp4`, recorded on the Mac with `ffmpeg` | Scenario |
 | `deviceLog` | `device.log` | Scenario |
 | `appTrace` | `appTrace.raw` and `appTrace.json` | Scenario |
 | `network` | `network.json`: observed exchanges, each with `startedAt` | Scenario |
@@ -65,7 +66,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 29. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 30. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|

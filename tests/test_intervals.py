@@ -1179,7 +1179,7 @@ def test_start_logcat_streams_to_file(tmp_path: Path) -> None:
 
 
 def test_interval_kinds_registry() -> None:
-    assert frozenset({"video", "deviceLog", "appTrace"}) == intervals.INTERVAL_KINDS
+    assert frozenset({"video", "deviceLog", "appTrace", "webcam"}) == intervals.INTERVAL_KINDS
 
 
 # --- appTrace: log-marker interval parsing ---

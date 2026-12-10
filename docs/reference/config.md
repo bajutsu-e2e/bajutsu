@@ -163,6 +163,7 @@ The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four co
 |---|---|
 | `capture` | The artifacts kept ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). Default `[screenshot.after, elements, actionLog]`. |
 | `collectNetwork` | Default `true`. `run --network` or `--no-network` wins. |
+| `webcam` | The camera a `webcam` capture records: `device`, `size`, `fps`. Set it on the target one machine runs. See [evidence](../guides/evidence.md#record-a-webcam). |
 | `visualCompare` | `exact` (default) or `pixelmatch`, for `visual` assertions. |
 | `secrets` | Environment variable names bound as `${secrets.<NAME>}`. See [Secrets](#secrets). |
 | `redact` | Labels, headers, fields, and patterns scrubbed from evidence. See [evidence](../guides/evidence.md). |

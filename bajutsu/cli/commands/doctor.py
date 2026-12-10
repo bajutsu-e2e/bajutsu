@@ -32,7 +32,7 @@ from bajutsu.common.backends import (
     select_actuator,
     select_actuator_for_scenario,
 )
-from bajutsu.common.capability import capability_preflight, preflight
+from bajutsu.common.capability import capability_preflight, preflight, webcam_preflight
 from bajutsu.common.capability.settings_support import check_settings
 from bajutsu.common.config import (
     Effective,
@@ -511,6 +511,7 @@ def doctor(
         web_engine=web_engine(eff),
         real_device=_real_device_check(eff, actuator, udid),
     )
+    env_checks += webcam_preflight.doctor_checks(eff)
     checks = cfg_checks + env_checks
     if checks:
         typer.echo("environment:")

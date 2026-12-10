@@ -61,6 +61,7 @@ from bajutsu.common.orchestrator.types import (
     RelaunchFn,
     RunResult,
     SelectionState,
+    SkippedCapture,
     StepGate,
     StepOutcome,
     TargetRuntime,
@@ -115,6 +116,10 @@ from .app_crash_latches import AppCrashLatches
 from .step_loop_state import StepLoopState
 from .target_roster import TargetRoster
 
+# BE-0572: what a result that did not pass says about a webcam clip whose first frame never arrived,
+# the counterpart of the screen recording's stalled-start note (BE-0520). It states the observation
+# only; the assertions alone decide the verdict.
+STALLED_WEBCAM_NOTE = "the webcam recording never confirmed it started; the camera may not have been delivering frames"
 # How often `email` re-polls the mailbox. Unlike the UI's 50 ms `_POLL`, each tick opens a mail
 # connection and logs in, which a (often rate-limited) server should see only about once a second.
 _EMAIL_POLL = 1.0
@@ -834,6 +839,11 @@ def _note_refusal(resolving: ResolvingReads | None, error: Exception) -> None:
         resolving.refused = True
 
 
+def _without_webcam(kinds: list[str]) -> list[str]:
+    """An extra target never records the webcam: one camera, one clip, on the primary's lane."""
+    return [k for k in kinds if k.partition(".")[0] != "webcam"]
+
+
 def _resolve_video_start_offset(
     video_interval: intervals.Interval | None, scenario_start: float
 ) -> float:
@@ -1183,7 +1193,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     recordings = sink.start_scenario_intervals(primary_sid, requested_intervals(scenario, capture))
     extra_recordings = {
         name: rt.sink.start_scenario_intervals(
-            f"{sid}/{name}", requested_intervals(scenario, rt.capture)
+            f"{sid}/{name}", _without_webcam(requested_intervals(scenario, rt.capture))
         )
         for name, rt in extra_runtimes.items()
     }
@@ -1230,6 +1240,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     # The offset this interval's recording implies is resolved once it is finalized, in the `finally`
     # below — the exact answer is the finished file's own duration, which does not exist yet here.
     video_interval = next((r for r in recordings if r.kind == "video"), None)
+    webcam_interval = next((r for r in recordings if r.kind == "webcam"), None)
+    webcam_anchor_s = 0.0
+    webcam_anchor_approximate = False
+    webcam_skipped: list[SkippedCapture] = []
     extra_video_intervals = {
         name: next((r for r in recs if r.kind == "video"), None)
         for name, recs in extra_recordings.items()
@@ -1448,6 +1462,20 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             # place its origin, which is a measurement rather than the start-confirmation proxy a
             # scenario-start resolution would have to settle for (the correction BE-0346 introduced).
             video_start_offset = _resolve_video_start_offset(video_interval, scenario_start)
+            if webcam_interval is not None and any(a.kind == "webcam" for a in artifacts):
+                # Its own origin, not the screen recording's: the two start at different moments.
+                webcam_anchor_s = scenario_wall_start + _resolve_video_start_offset(
+                    webcam_interval, scenario_start
+                )
+                webcam_anchor_approximate = (
+                    webcam_interval.measured_start is None and webcam_interval.true_start is None
+                )
+            elif webcam_interval is not None:
+                # Started, yet no clip came out of the finalize (ffmpeg wrote nothing, or the file
+                # could not be redacted): disclosed on the result, never a run failure.
+                webcam_skipped.append(
+                    SkippedCapture("webcam", "the webcam recording could not be finalized")
+                )
             # Every other declared target's own recording finalizes here too (BE-0428), tagged with
             # its own name so the report can tell two scenario-wide videos apart and each gets its
             # own anchor — a second target's video rarely starts at the same instant the primary's
@@ -1487,6 +1515,16 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         duration_s=max(0.0, clock.now() - scenario_start),
         video_anchor_s=scenario_wall_start + video_start_offset,
         target_video_anchors=target_video_anchors,
+        webcam_anchor_s=webcam_anchor_s,
+        webcam_anchor_approximate=webcam_anchor_approximate,
+        skipped_captures=webcam_skipped,
+        device_notes=(
+            [STALLED_WEBCAM_NOTE]
+            if failure is not None
+            and webcam_interval is not None
+            and webcam_interval.start_confirmed is False
+            else []
+        ),
         wall_offset_s=wall_offset_s,
         expect_alerts=expect_alerts,
         expect_actuations=expect_actuations,

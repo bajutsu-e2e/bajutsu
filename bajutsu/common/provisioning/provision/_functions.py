@@ -43,7 +43,7 @@ def plan(config: Config, *, ai_configured: bool | None = None) -> InstallPlan:
             (any target — or the defaults — that carries an ``ai`` block).
     """
     ai = _ai_configured(config) if ai_configured is None else ai_configured
-    return _build(_resolved_actuators(config), ai=ai)
+    return _build(_resolved_actuators(config), ai=ai, webcam=_webcam_configured(config))
 
 
 def plan_for_backends(backends: list[str], *, ai: bool = False) -> InstallPlan:
@@ -114,7 +114,9 @@ def _tool_action(tool: Tool, *, which: Which, host: str) -> tuple[list[str] | No
     raise AssertionError(f"unhandled InstallMethod: {tool.install!r}")  # pragma: no cover
 
 
-def _build(pairs: Iterable[tuple[str, str | None]], *, ai: bool) -> InstallPlan:
+def _build(
+    pairs: Iterable[tuple[str, str | None]], *, ai: bool, webcam: bool = False
+) -> InstallPlan:
     extras: list[str] = []
     tools: list[Tool] = []
     for actuator, engine in pairs:
@@ -128,6 +130,8 @@ def _build(pairs: Iterable[tuple[str, str | None]], *, ai: bool) -> InstallPlan:
         # them by launching their channel instead (BE-0468).
         if engine is not None and browser_launch(engine)[1] is None:
             tools.append(requirements.playwright_browser(engine))
+    if webcam:
+        tools.append(requirements.FFMPEG)
     if ai and (ai_extra := requirements.CAPABILITIES["ai"].extra) is not None:
         extras.append(ai_extra)
     return InstallPlan(_unique(extras), _unique_tools(tools))
@@ -144,6 +148,11 @@ def _resolved_actuators(config: Config) -> Iterator[tuple[str, str | None]]:
         eff = resolve(config, name)
         for actuator in resolve_actuators(eff.backend):
             yield actuator, (web_engine(eff) if actuator == "playwright" else None)
+
+
+def _webcam_configured(config: Config) -> bool:
+    """Whether any target names a webcam to record (BE-0572), the one thing that needs `ffmpeg`."""
+    return any(resolve(config, name).webcam is not None for name in config.targets)
 
 
 def _ai_configured(config: Config) -> bool:

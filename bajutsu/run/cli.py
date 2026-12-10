@@ -66,7 +66,7 @@ from bajutsu.common.cancellation import (
     graceful_sigterm,
     not_cancelled,
 )
-from bajutsu.common.capability import capability_preflight
+from bajutsu.common.capability import capability_preflight, webcam_preflight
 from bajutsu.common.capability.command_gate import CommandGate
 from bajutsu.common.capability.command_policy import OPERATOR
 from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -2809,6 +2809,7 @@ def _run_conditions_or_exit(
     optional-package check runs here too, so no hook has run when it stops the run (BE-0533).
     """
     _require_extras_or_exit(scenarios, effs)
+    _require_webcam_or_exit(scenarios, effs, primary)
     conditions = condition_context(
         effs,
         actuators={name: setup.actuator for name, setup in setups.items()},
@@ -2825,6 +2826,19 @@ def _require_extras_or_exit(scenarios: Sequence[Scenario], effs: Mapping[str, Ef
     stops midway with the app already changed.
     """
     if (problem := websocket_problem(scenarios, effs)) is not None:
+        typer.echo(f"error: {problem}", err=True)
+        raise typer.Exit(2)
+
+
+def _require_webcam_or_exit(
+    scenarios: Sequence[Scenario], effs: Mapping[str, Effective], primary: str
+) -> None:
+    """Exit 2 when a requested webcam cannot record on this host (BE-0572).
+
+    Before any hook, for the reason the optional-package check is: a run that starts without the
+    footage it asked for cannot answer the question the footage exists for.
+    """
+    if (problem := webcam_preflight.webcam_problem(scenarios, effs, primary)) is not None:
         typer.echo(f"error: {problem}", err=True)
         raise typer.Exit(2)
 

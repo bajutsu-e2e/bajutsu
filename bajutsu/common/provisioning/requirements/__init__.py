@@ -13,7 +13,7 @@ than forking the installer or the preflight (prime directive #3).
 """
 
 from ._functions import playwright_browser, remedy
-from ._shared import BACKENDS, CAPABILITIES, InstallMethod
+from ._shared import BACKENDS, CAPABILITIES, FFMPEG, InstallMethod
 from .brew import Brew
 from .extra import Extra
 from .manual import Manual
@@ -24,6 +24,7 @@ from .tool import Tool
 __all__ = [
     "BACKENDS",
     "CAPABILITIES",
+    "FFMPEG",
     "Brew",
     "Extra",
     "InstallMethod",

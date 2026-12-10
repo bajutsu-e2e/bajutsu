@@ -19,6 +19,7 @@ from ._shared import _logger
 from .artifact import Artifact
 
 if TYPE_CHECKING:
+    from bajutsu.common.config.schema import WebcamSettings
     from bajutsu.common.orchestrator.waits import WaitTrace
     from bajutsu.common.platform_lifecycle import ReadinessResult
 
@@ -68,8 +69,12 @@ class FileSink:
         video_extension: str = "mp4",
         unavailable: frozenset[str] = frozenset(),
         pattern_counter: PatternCounter | None = None,
+        webcam: WebcamSettings | None = None,
     ) -> None:
         self.udid = udid
+        # The camera a `webcam` capture records. A host device with no tie to the simulator or the
+        # driver lane, so the sink starts it itself whatever lane the scenario runs on.
+        self.webcam = webcam
         # Interval kinds this lane's route cannot record (BE-0467), already disclosed as a
         # `SkippedCapture`; never started, so a simctl recorder is not pointed at a real device.
         self.unavailable = unavailable
@@ -182,11 +187,15 @@ class FileSink:
         """
         if not kinds:
             return []
-        if not (self._prestarted or self.driver_interval is not None or self.udid is not None):
+        lane = bool(self._prestarted) or self.driver_interval is not None or self.udid is not None
+        # The webcam records on the host, so it needs no device lane: only the kinds that do are
+        # dropped when none can record.
+        wanted = [k for k in kinds if lane or k.partition(".")[0] == "webcam"]
+        if not wanted:
             return []  # no lane can record: skip without creating an empty scenario dir
         started: list[intervals.Interval] = []
         try:
-            for token in kinds:
+            for token in wanted:
                 kind = token.partition(".")[0]
                 if kind in self.unavailable:
                     continue
@@ -205,8 +214,10 @@ class FileSink:
         # A recording that was asked to confirm its start and never did says the device's capture
         # pipeline is not producing — the earliest symptom of the wedge whose recovery rung the crash
         # retry picks from it (BE-0354). Reported once per scenario, after every kind has started.
+        # Only the screen recording says anything about the device: an unconfirmed webcam start is a
+        # camera problem, and must not move the lease onto a replacement device.
         if self.on_video_start_stall is not None and any(
-            iv.start_confirmed is False for iv in started
+            iv.kind == "video" and iv.start_confirmed is False for iv in started
         ):
             self.on_video_start_stall()
         return started
@@ -215,6 +226,8 @@ class FileSink:
         """Start one recording on whichever lane owns `kind`, or None for a kind none records."""
         # An external recorder (simctl, screenrecord, Playwright) writes the file itself, so the
         # sink reserves the path; `finish_scenario_intervals` below closes the loop (BE-0331).
+        if kind == "webcam":
+            return self._start_webcam(scenario_id)
         target = self._writer.reserve(
             f"{scenario_id}/{_interval_filename(kind, self.video_extension)}"
         )
@@ -229,6 +242,18 @@ class FileSink:
         if self.udid is not None:
             return self._start_simctl_interval(kind, target, scenario_id)
         return None
+
+    def _start_webcam(self, scenario_id: str) -> intervals.Interval | None:
+        """Start the host-side camera recording, or None when no camera is configured.
+
+        The run's preflight stops a run that requests `webcam` without a device, so None here only
+        covers a sink built outside that path; it is disclosed, never a recording of the wrong thing.
+        """
+        if self.webcam is None or not self.webcam.device:
+            _logger.warning("webcam requested but no `evidence.webcam.device` is configured")
+            return None
+        target = self._writer.reserve(f"{scenario_id}/{_interval_filename('webcam')}")
+        return intervals.start_webcam(self.webcam.device, self.webcam.size, self.webcam.fps, target)
 
     def _start_driver_interval(
         self, driver_interval: DriverInterval, kind: str, target: Path, scenario_id: str
@@ -291,15 +316,20 @@ class FileSink:
                 # transform (e.g. AttributeError) still surfaces rather than being swallowed here.
                 _logger.warning("dropping %s evidence: capture stop failed: %s", interval.kind, exc)
                 continue
+            if interval.kind == "webcam" and (not path.is_file() or path.stat().st_size == 0):
+                # ffmpeg exited before it wrote a frame (the camera was taken or unplugged): no
+                # artifact, so the result discloses a skipped capture and no empty player ships.
+                _logger.warning("dropping webcam evidence: ffmpeg wrote no clip to %s", path)
+                continue
             # The recording landed in the scenario dir it was reserved under, so its artifact name is
             # that reservation's — a transform (appTrace's parse, adb's pull) only ever renames within it.
             name = f"{scenario_id}/{path.name}"
             # appTrace also has a raw stream beside it; both must be scrubbed before the artifact ships.
-            # A video is opaque bytes the sink cannot inspect, so it is recorded as written unmasked
+            # A video (and a webcam clip) is opaque bytes the sink cannot inspect, so it is recorded as written unmasked
             # rather than scrubbed — the honesty BE-0151 established for screenshots. Keyed on
             # `interval.kind`, not the file's extension: a Playwright recording's real container
             # (webm) must be just as opaque to the scrubber as simctl/adb's mp4.
-            to_scrub = [(name, interval.kind == "video")]
+            to_scrub = [(name, interval.kind in ("video", "webcam"))]
             if interval.kind == "appTrace":
                 to_scrub.append((f"{scenario_id}/appTrace.raw", False))
             unsafe = [n for n, opaque in to_scrub if not self._scrub_or_record(n, opaque=opaque)]

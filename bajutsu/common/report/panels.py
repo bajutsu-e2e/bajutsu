@@ -89,16 +89,20 @@ def _videos(r: RunResult) -> list[dict[str, Any]]:
         )
 
     video_arts = [a for a in r.artifacts if a.kind == "video"]
-    if not video_arts:
+    webcam_arts = [a for a in r.artifacts if a.kind == "webcam"]
+    if not video_arts and not webcam_arts:
         return []
-    reference = anchor_of(video_arts[0])
+    # The webcam starts on its own schedule, so it is one more recording in the sync group with an
+    # offset against the first screen recording — or against itself when there is no screen one.
+    reference = anchor_of(video_arts[0]) if video_arts else r.webcam_anchor_s
     # The primary's own video carries no `target` (only an extra target's does), but the primary
     # is still one named target of a multi-target run: `target_devices` is keyed primary first
     # (`{s.target_names[0]: lz, **others}` in the runner's pipeline), so its first key names it.
     # Only a stack of two or more videos needs the name, to tell the recordings apart.
     primary = next(iter(r.target_devices), "") if len(video_arts) > 1 else ""
-    return [
+    screens = [
         {
+            "kind": "video",
             "target": a.target,
             "label": a.target or primary,
             "src": a.name,
@@ -107,9 +111,25 @@ def _videos(r: RunResult) -> list[dict[str, Any]]:
             # see `_interval_filename`), so the template can declare each `<video>`'s actual
             # container instead of a browser guessing it from a possibly-wrong Content-Type.
             "type": content_type_for(a.name),
+            "approximate": False,
         }
         for a in video_arts
     ]
+    # The webcam owns no step rows, so it carries no target: a row click seeks the recording that
+    # owns the row and the group carries the webcam to the same instant through its offset.
+    cams = [
+        {
+            "kind": "webcam",
+            "target": "",
+            "label": "webcam",
+            "src": a.name,
+            "offset": r.webcam_anchor_s - reference,
+            "type": content_type_for(a.name),
+            "approximate": r.webcam_anchor_approximate,
+        }
+        for a in webcam_arts[:1]
+    ]
+    return screens + cams
 
 
 def _note_red_step(rows: list[dict[str, Any]], notes: list[str]) -> bool:
@@ -479,6 +499,6 @@ def _scenario_data(
         "source_file": source_file,
         "duration": _fmt_duration(r.duration_s),
         "videos": videos,
-        "video_note": None if videos else _video_skip_reason(r),
+        "video_note": None if any(v["kind"] == "video" for v in videos) else _video_skip_reason(r),
         "panels": panels,
     }
