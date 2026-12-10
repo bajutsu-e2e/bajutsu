@@ -54,6 +54,8 @@ from ._functions import (
     css_query_script,
     file_input_script,
     query_script,
+    tagged_attribute_script,
+    tagged_query_script,
 )
 from ._hit_result import _HitResult
 from ._page import _HandlePage, _Page
@@ -207,6 +209,20 @@ _CSS_POLL_MAX_S = 0.5
 _VIEWPORT_IS_JS = "([w, h]) => window.innerWidth === w && window.innerHeight === h"
 
 
+def _as_tagged_inputs(elements: list[base.Element], sel: base.Selector) -> list[base.Element]:
+    """The file-input records as their own tagged mirrors when `sel` names a `tag` (BE-0577).
+
+    Every record is an `<input>`, so the same dicts serve as the page layer and the tagged one, and
+    the caller's identity lookup back to the record still holds.
+    """
+    if not base.selector_has_tag(sel):
+        return elements
+    for e in elements:
+        e["tag"] = "input"
+        e["tagOnly"] = True
+    return base.TaggedElements(elements)
+
+
 class PlaywrightDriver:
     """Driver implementation for the web via Playwright."""
 
@@ -257,6 +273,9 @@ class PlaywrightDriver:
         # The HTML attributes that name an element, in priority order (BE-0543): the page query, the
         # hit test, and the cover naming all read the same list, so they cannot disagree on an id.
         self._id_attributes = tuple(id_attributes)
+        # Whether `query()` also reads the tagged layer (BE-0577). Set once per scenario by the
+        # runner and kept across a page rebind, so a relaunch mid-scenario keeps reading it.
+        self._tagged_reads = False
         # The device mode (BE-0228) every context is created with; resolved against the live pw's
         # `devices` registry, cached so reset/relaunch re-apply the identical descriptor.
         self._device_mode = device_mode
@@ -666,21 +685,47 @@ class PlaywrightDriver:
     @_wedge_guard
     def query(self) -> list[base.Element]:
         self._raise_header_failures()
-        return [el for el, _ in self._scoped_query()]
+        return self._snapshot(self._scoped_query(), self._tagged_reads)
+
+    def set_tagged_reads(self, on: bool) -> bool:
+        previous, self._tagged_reads = self._tagged_reads, on
+        return previous
+
+    @staticmethod
+    def _snapshot(
+        scoped: list[tuple[base.Element, _FrameScope | None]], tagged: bool
+    ) -> list[base.Element]:
+        """The elements of `scoped`, marked as a tagged snapshot when the tagged layer was read."""
+        elements = [el for el, _ in scoped]
+        return base.TaggedElements(elements) if tagged else elements
 
     def _scoped_query(
-        self, on_skip: Callable[[], None] | None = None
+        self, on_skip: Callable[[], None] | None = None, tagged: bool | None = None
     ) -> list[tuple[base.Element, _FrameScope | None]]:
         """The main document's elements, then every iframe's, each with the frame it came from.
 
         `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
         so a selector resolves over one flat snapshot whatever document an element lives in.
+        `tagged` (default: the driver's mode) adds each document's tagged layer (BE-0577), read in
+        the same page call as the page records so both describe one instant.
         """
-        records = self._evaluate_across_navigation(query_script(self._id_attributes))
+        tagged = self._tagged_reads if tagged is None else tagged
+        if tagged:
+            got = self._evaluate_across_navigation(tagged_query_script(self._id_attributes))
+            if not isinstance(got, dict):
+                # An empty read here would let a negated `exists` pass on a read that never happened.
+                raise simctl.DeviceError(
+                    f"web browser fault: tagged read returned {type(got).__name__}"
+                )
+            parts = [got.get("records"), got.get("tagged")]
+            records: list[Any] = [r for part in parts if isinstance(part, list) for r in part]
+        else:
+            read = self._evaluate_across_navigation(query_script(self._id_attributes))
+            records = read if isinstance(read, list) else []
         main: list[tuple[base.Element, _FrameScope | None]] = [
-            (el, None) for el in parse_dom(records if isinstance(records, list) else [])
+            (el, None) for el in parse_dom(records)
         ]
-        return main + list(_iframe_elements(self._page, self._id_attributes, on_skip))
+        return main + list(_iframe_elements(self._page, self._id_attributes, on_skip, tagged))
 
     @_wedge_guard
     def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
@@ -710,10 +755,14 @@ class PlaywrightDriver:
         # A `css` selector resolves in this same page call (BE-0542): the match and its attribute
         # come from one instant, as a tree selector's do, with no second read in between.
         css = list(dict.fromkeys(sel["css"] for sel, _ in reads if "css" in sel))
+        # A `tag` selector reads the tagged layer in the same call (BE-0577), so the match and its
+        # attribute come from one instant here too.
+        tagged = self._tagged_reads or any(base.selector_has_tag(sel) for sel, _ in reads)
+        tagged_records: list[Any] = []
         css_rows: dict[str, list[tuple[base.Element, list[str | None]]] | base.SelectorError] = {}
         if css:
             got = self._evaluate_across_navigation(
-                css_attribute_script(names, css, self._id_attributes)
+                css_attribute_script(names, css, self._id_attributes, tagged)
             )
             if not isinstance(got, dict) or not isinstance(got.get("css"), list):
                 # Reading zero matches would let a missing attribute pass for a read that never ran.
@@ -721,17 +770,36 @@ class PlaywrightDriver:
                     f"web browser fault: css attribute read returned {type(got).__name__}"
                 )
             records = got.get("rows")
+            extra = got.get("tagged")
+            tagged_records = extra if isinstance(extra, list) else []
             css_rows = dict(zip(css, parse_css_attribute_matches(got["css"], css), strict=True))
+        elif tagged:
+            got = self._evaluate_across_navigation(
+                tagged_attribute_script(names, self._id_attributes)
+            )
+            if not isinstance(got, dict):
+                raise simctl.DeviceError(
+                    f"web browser fault: tagged attribute read returned {type(got).__name__}"
+                )
+            records = got.get("records")
+            extra = got.get("tagged")
+            tagged_records = extra if isinstance(extra, list) else []
         else:
             records = self._evaluate_across_navigation(
                 attribute_query_script(names, self._id_attributes)
             )
-        rows = parse_dom_with_attributes(records if isinstance(records, list) else [])
+        rows = parse_dom_with_attributes(
+            [*(records if isinstance(records, list) else []), *tagged_records]
+        )
         rows += [
             (el, values)
-            for el, _, values in _iframe_records(self._page, names, self._id_attributes)
+            for el, _, values in _iframe_records(
+                self._page, names, self._id_attributes, tagged=tagged
+            )
         ]
         elements = [el for el, _ in rows]
+        if tagged:
+            elements = base.TaggedElements(elements)
         out: list[str | None | base.SelectorError] = []
         for sel, name in reads:
             try:
@@ -808,8 +876,10 @@ class PlaywrightDriver:
         self, sel: base.Selector
     ) -> tuple[base.Point, base.Element, _FrameScope | None]:
         """The resolved element's frame center, the element (for the actuation record), and its frame."""
-        scoped = self._scoped_query()
-        el = base.resolve_unique([e for e, _ in scoped], sel)
+        # A `tag` selector resolves against the tagged layer whatever the driver's mode (BE-0577).
+        tagged = self._tagged_reads or base.selector_has_tag(sel)
+        scoped = self._scoped_query(tagged=tagged)
+        el = base.resolve_unique(self._snapshot(scoped, tagged), sel)
         # resolve_unique hands back one of the snapshot's own dicts, so identity finds its frame.
         scope = next(s for e, s in scoped if e is el)
         return base.frame_center(el["frame"]), el, scope
@@ -887,6 +957,10 @@ class PlaywrightDriver:
         tx, ty = tx - ox, ty - oy
         identifier = json.dumps(el["identifier"])
         label = json.dumps(el["label"])
+        # A tagged record also pins the element name (BE-0577): a wrapper and the child it wraps
+        # share a rect and often a name, so the tag is what tells them apart. A same-tag nested pair
+        # still matches by rect alone, the residual ambiguity `topmost_at_point` accepts.
+        tag = json.dumps(el.get("tag"))
         script = (
             "(() => {"
             f"{_DESCRIBE_COVER_JS}"
@@ -898,7 +972,9 @@ class PlaywrightDriver:
             f"const idAttrs = {json.dumps(list(self._id_attributes))};"
             f"const identifier = {identifier};"
             f"const label = {label};"
+            f"const tag = {tag};"
             "const isTarget = (node) => {"
+            "  if (tag !== null && node.tagName.toLowerCase() !== tag) return false;"
             "  if (identifier !== null) return idOf(node) === identifier;"
             "  const r = node.getBoundingClientRect();"
             f"  const sameRect = Math.abs(r.x - {tx}) < 1 && Math.abs(r.y - {ty}) < 1"
@@ -1418,6 +1494,7 @@ class PlaywrightDriver:
             raise base.SelectorError(f"invalid css selector {css!r}: {found['error']}")
         records = [r for r in found.get("inputs", []) if isinstance(r, dict)]
         elements = parse_dom(records)
+        elements = _as_tagged_inputs(elements, sel)
         if css is not None:
             if len(records) > 1:
                 raise base.AmbiguousSelector(
@@ -1597,7 +1674,8 @@ class PlaywrightDriver:
         pre = _full_page.read_state(page)
         frames_pre = _full_page.read_frames(page)
         skipped: list[None] = []
-        scoped = self._scoped_query(on_skip=lambda: skipped.append(None))
+        tagged = self._tagged_reads
+        scoped = self._scoped_query(on_skip=lambda: skipped.append(None), tagged=tagged)
         if skipped:
             raise _full_page.Refused("an iframe detached or navigated while the tree was read")
         before = _full_page.read_state(page)
@@ -1638,6 +1716,7 @@ class PlaywrightDriver:
             device_pixel_ratio=dpr,
             document_overflow=max(0.0, float(before["sh"] - before["ch"])),
             scrollers=_full_page.hidden_scrollers(before, frames_before, sx, sy, dpr),
+            tagged=tagged,
         )
 
     def network_collector(self, mocks: list[Mock] | None = None) -> WebNetworkCollector:
@@ -1679,6 +1758,7 @@ class PlaywrightDriver:
             base.Capability.VIEWPORT_RESIZE,
             base.Capability.ELEMENT_ATTRIBUTE,
             base.Capability.CSS_SELECTOR,
+            base.Capability.TAG_SELECTOR,
             # Declared so the `web` route stays routable and a `fullPage` job reaches a worker, whose
             # run preflight refuses it loudly (BE-0536); `FULL_PAGE_SCREENSHOT_KINDS` strips it per kind.
             base.Capability.FULL_PAGE_SCREENSHOT,

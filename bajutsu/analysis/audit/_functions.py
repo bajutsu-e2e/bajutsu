@@ -19,6 +19,7 @@ from bajutsu.common.scenario import (
     Gone,
     RenderSettle,
     Scenario,
+    Selector,
     Sleep,
     Step,
     Wait,
@@ -323,6 +324,43 @@ def _css_findings(scenario: Scenario) -> list[Finding]:
     ]
 
 
+def _tag_selectors(node: object, where: str) -> Iterator[tuple[str, str]]:
+    """Every `tag` any `Selector` carries anywhere in *node*, `within` chains included (BE-0577).
+
+    The typed walk the `tag-selector` finding and count come from, as `_css_selectors` is for `css`.
+    It also reaches a selector that holds `id` too, which grades stable: the docs name `id` as the
+    preferred field, so a team can still count what leans on a tag.
+    """
+    if isinstance(node, Selector):
+        if node.tag is not None:
+            yield where, node.tag
+        if node.within is not None:
+            yield from _tag_selectors(node.within, f"{where} within")
+    elif isinstance(node, BaseModel):
+        for name in type(node).model_fields:
+            child = getattr(node, name)
+            yield from _tag_selectors(child, f"{where}.{name}" if where else name)
+    elif isinstance(node, list | tuple):
+        for item in node:
+            yield from _tag_selectors(item, where)
+    elif isinstance(node, dict):
+        for item in node.values():
+            yield from _tag_selectors(item, where)
+
+
+def _tag_findings(scenario: Scenario) -> list[Finding]:
+    """One `tag-selector` finding per `tag` selector anywhere in the scenario (BE-0577)."""
+    return [
+        Finding(
+            where,
+            "tag-selector",
+            f"tag={tag!r} addresses an element by its HTML tag name (prefer an id; use a tag to"
+            " narrow an element or to reach one that has none)",
+        )
+        for where, tag in _tag_selectors(scenario, "")
+    ]
+
+
 def _render_wait_finding(params: RenderSettle, from_target: bool) -> Finding:
     source = "" if from_target else " (schema defaults: no target resolved)"
     return Finding(
@@ -404,13 +442,17 @@ def audit_scenario(
     render_waits = [w for w in waits if w.until == "renderSettled"]
     params = render_settle or RenderSettle()
     css_found = _css_findings(scenario)
+    tag_found = _tag_findings(scenario)
     findings = [
         *(
             _selector_finding(w, sel, tier)
             for w, sel, tier in graded
-            if tier != "stable" and "css" not in sel  # reported by `_css_findings`
+            # A css selector is reported by `_css_findings`, and a moderate tag selector by
+            # `_tag_findings`; a fragile one (a tag beside `index`) keeps its own grade's finding.
+            if tier != "stable" and "css" not in sel and not ("tag" in sel and tier == "moderate")
         ),
         *css_found,
+        *tag_found,
         *gesture_findings,
         *(_sleep_finding(s) for s in sleeps),
         *(_render_wait_finding(params, render_settle is not None) for _ in render_waits),
@@ -436,6 +478,7 @@ def audit_scenario(
         grade=grade,
         findings=findings,
         css=len(css_found),
+        tag=len(tag_found),
     )
 
 
@@ -462,6 +505,8 @@ def render(report: AuditReport) -> str:
     lines = [f"scenario: {report.scenario}", f"grade: {report.grade}", stability]
     if report.css:
         lines.append(f"css selectors: {report.css} (escape hatch; retire each with an id)")
+    if report.tag:
+        lines.append(f"tag selectors: {report.tag} (prefer an id where the element can carry one)")
     lines.extend(f"  {f.where}: {f.detail}" for f in report.findings)
     return "\n".join(lines)
 

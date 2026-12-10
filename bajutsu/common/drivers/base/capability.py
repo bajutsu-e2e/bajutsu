@@ -39,6 +39,8 @@ class Capability:
     # Resolve a standard CSS selector against the page, in the positions an `ElementSelector` takes
     # (BE-0525, BE-0542); web only. A WebView context also has a DOM, but advertising it there is a later, additive step.
     CSS_SELECTOR = "cssSelector"
+    # Match any visible element by its HTML tag name, through a tagged snapshot layer (BE-0577); web only.
+    TAG_SELECTOR = "tagSelector"
     # Capture the whole scrollable page for a `visual` assertion with `fullPage: true`; web only
     # (BE-0536). `capabilities_for_run` narrows it per browser kind, keeping only the bundled engines
     # whose measured full-page capture neither relays out the page nor starts a lazy load.

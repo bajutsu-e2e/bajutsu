@@ -39,6 +39,7 @@ from ._functions import (
     sleep_comment,
     sleep_ms,
     totp_todo,
+    web_selector_todo,
     websocket_todo,
 )
 from .cleanup_emission import CleanupEmission
@@ -67,5 +68,6 @@ __all__ = [
     "sleep_comment",
     "sleep_ms",
     "totp_todo",
+    "web_selector_todo",
     "websocket_todo",
 ]

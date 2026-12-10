@@ -8,6 +8,7 @@ protocol gets the same one. The real page reads those numbers come from are pinn
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -153,6 +154,18 @@ def test_an_exclude_selector_below_the_first_screen_masks_it(env: _Env) -> None:
     )
     assert r.ok, r.reason
     assert r.visual is not None and r.visual.masked_selectors == ["id='footer'"]
+
+
+def test_a_tag_exclude_masks_through_a_tagged_capture(env: _Env) -> None:
+    env.baseline(_page())
+    footer = _el("footer", (0, H - 100, W, 100))
+    marked = _el("", (0, H - 100, W, 100))
+    marked.element.update(identifier=None, tag="footer", tagOnly=True)
+    cap = dataclasses.replace(_cap([footer, marked]), tagged=True)
+    r = env.check(
+        _Provider(_page(footer=(255, 0, 0)), cap), exclude=[{"selector": {"tag": "footer"}}]
+    )
+    assert r.ok, r.reason
 
 
 def test_an_element_taller_than_the_viewport_compares_its_crop(env: _Env) -> None:

@@ -10,6 +10,6 @@ class Finding:
     """One determinism risk in a scenario, located and explained for a human to fix."""
 
     where: str  # the step/assertion the risk is in (e.g. "tap", "expect: value")
-    # fragile-selector | css-selector | moderate-selector | coordinate-gesture | loose-wait | fixed-sleep
+    # fragile-selector | css-selector | tag-selector | moderate-selector | coordinate-gesture | loose-wait | fixed-sleep
     kind: str
     detail: str

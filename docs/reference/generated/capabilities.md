@@ -62,6 +62,7 @@ The capability tokens each backend declares and the launch settings each route a
 | `selectOption` | ❌ | ❌ | ✅ | ✅ |
 | `selectPhotos` | ✅ | ✅ | ❌ | ✅ |
 | `semanticTap` | ✅ | ❌ | ✅ | ✅ |
+| `tagSelector` | ❌ | ❌ | ✅ | ❌ |
 | `textSelection` | ✅ | ✅ | ✅ | ✅ |
 | `urlNavigation` | ❌ | ❌ | ✅ | ✅ |
 | `video` | ✅ | ✅ | ✅ | ❌ |

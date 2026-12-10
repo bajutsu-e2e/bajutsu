@@ -1,0 +1,24 @@
+# tag selector real-backend coverage (BE-0577): address a dialog, its heading, and the button inside
+# it by HTML element name, on a page whose structural elements carry no id. The toolbar repeats the
+# dialog's "Discard" label, so `label` alone is ambiguous; `within: { tag: dialog }` settles it. The
+# audit counts every use as a moderate selector, so a team can add ids where an element can carry one.
+description: >-
+  Web tag selector — assert a dialog and its heading by tag name, tap the button inside it, and wait
+  for the dialog to go away.
+scenarios:
+  - name: tag reaches an element with no id
+    steps:
+      - wait: { for: { id: onboarding.title }, timeout: 5 }
+      - navigate: /dialog.html
+      - wait: { for: { id: dialog.title }, timeout: 5 }
+      - assert:
+          - exists: { tag: dialog }
+          - exists: { tag: h2, label: Confirm, within: { tag: dialog } }
+          - count: { sel: { tag: nav }, equals: 1 }
+          - exists: { sel: { tag: table }, negate: true }
+      - tap: { label: Discard, within: { tag: dialog } }
+      - wait: { until: { gone: { tag: dialog } }, timeout: 5 }
+      - assert:
+          - exists: { id: dialog.result, label: discard }
+    expect:
+      - exists: { tag: dialog, negate: true }

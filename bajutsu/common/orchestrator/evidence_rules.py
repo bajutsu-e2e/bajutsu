@@ -116,7 +116,7 @@ def _extract_stable_key(
     order the driver returned it in) and an optional field reported as `None` on one read and `""` on
     the next does not look changed; a genuine `None → real value` change still differs.
     """
-    layout = tuple(sorted((e["identifier"] or "", e["frame"]) for e in elements))
+    layout = tuple(sorted((e["identifier"] or "", e["frame"]) for e in base.page_layer(elements)))
     targets: list[tuple[str, tuple[str, ...]]] = []
     for name, ext in sorted(extracts.items()):
         matched = _extract_matches(driver, elements, ext.sel.as_selector())

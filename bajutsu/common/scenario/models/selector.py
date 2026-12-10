@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Self, cast
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario.models._base import _Model
+
+# An element name: letters, digits, and hyphens, starting with a letter, so a custom element
+# (`my-widget`) and an SVG element (`svg`) pass while a namespace prefix or a selector fragment does
+# not (BE-0577).
+_TAG_NAME = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 
 
 class Selector(_Model):
@@ -52,6 +58,10 @@ class Selector(_Model):
         default=None,
         description="Zero-based position among several matches, negative counting from the end; a last resort.",
     )
+    tag: str | None = Field(
+        default=None,
+        description="HTML element name such as `dialog`, `nav`, or `h2`, matched ignoring case; matches any visible element and needs a backend with tag selectors (web).",
+    )
 
     # Only `ElementSelector` may carry `css`, and only `PointSelector` `timeout` (BE-0525, BE-0542).
     # Pydantic accepts a subclass instance into a `Selector` field as-is by default, which would let
@@ -86,6 +96,11 @@ class Selector(_Model):
         # authored (BE-0221). See `base.validate_id_candidates` for why the order is enforced.
         base.validate_id_candidates("id", self.id)
         base.validate_id_candidates("idMatches", self.id_matches)
+        if self.tag is not None and not _TAG_NAME.fullmatch(self.tag):
+            raise ValueError(
+                f"`tag` must be an HTML element name (letters, digits, hyphens; starts with a"
+                f" letter), got {self.tag!r} (BE-0577)"
+            )
         return self
 
     def as_selector(self) -> base.Selector:
@@ -112,3 +127,28 @@ class Selector(_Model):
 
 
 Selector.model_rebuild()  # resolve the `within: Selector` self-reference
+
+
+def find_tag(node: object, *, skip: frozenset[str] = frozenset()) -> str | None:
+    """The first `tag` any `Selector` inside `node` carries, `within` chains included, or None (BE-0577).
+
+    Walks the typed models, as `find_css` does, so a `tag` key inside a free-form matcher body is
+    not mistaken for a selector. `skip` names fields to leave unvisited, such as the nested step
+    lists a caller visits at their own paths.
+    """
+    if isinstance(node, Selector):
+        return node.tag if node.tag is not None else find_tag(node.within)
+    if isinstance(node, BaseModel):
+        return next(
+            (
+                t
+                for name, v in node
+                if name not in skip and (t := find_tag(v, skip=skip)) is not None
+            ),
+            None,
+        )
+    if isinstance(node, list):
+        return next((t for v in node if (t := find_tag(v, skip=skip)) is not None), None)
+    if isinstance(node, dict):
+        return next((t for v in node.values() if (t := find_tag(v, skip=skip)) is not None), None)
+    return None

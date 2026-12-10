@@ -33,6 +33,7 @@ A selector that matches more than one element does not pass. Narrow it with `wit
 | `value` | Element value |
 | `within` | A selector that scopes the search to one container |
 | `index` | Position among the matches |
+| `tag` | An HTML element name (web only) |
 | `css` | A CSS selector (web only) |
 
 ## Steps

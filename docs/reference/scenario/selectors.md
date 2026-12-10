@@ -18,6 +18,7 @@ All fields written in one selector must all match. A selector needs at least one
 | `value` | The value, exactly | |
 | `within` | A container scope | The element's frame must sit inside a matched container's frame. |
 | `index` | The nth of several matches | Negative counts from the end. Last resort. |
+| `tag` | An HTML element name (web) | Letters, digits, and hyphens, starting with a letter. Compared ignoring case. |
 | `css` | A CSS selector (web) | Stands alone. Only in positions that accept it. |
 | `timeout` | A `css` tap's wait in seconds | Only in a point selector, and only beside `css`. |
 
@@ -39,11 +40,25 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 
 `within` takes a selector. A candidate qualifies when its frame sits inside the frame of an element that selector matches. The tree is flat, so containment is geometric. `within` nests and never takes `css` ([`find_all`](../../../bajutsu/common/drivers/base/_functions.py)).
 
+## `tag`
+
+`tag` takes an HTML element name such as `dialog`, `nav`, or `h2`. Use it for a structural element that carries no id, label, or role. The web backend alone, which has the `tagSelector` capability, runs it ([capabilities](../generated/capabilities.md)).
+
+- It combines with every other field, `index` and `within` included. A `within` selector takes its own `tag`.
+- It never stands beside `css`.
+- It reads every visible element of the page and its iframes, custom and vector elements included. It does not reach inside a shadow root.
+- A selector without `tag` reads the page query's shorter list. A `tag` elsewhere changes none of its matches.
+- Each selector in a `within` chain reads its own list.
+- Two matches still fail the step. Add `index` or another field to pick one.
+- Visible means not `display: none` and not `visibility: hidden`. It also needs a box that is not zero in both width and height ([`TAGGED_QUERY_JS`](../../../bajutsu/common/drivers/dom.py)).
+- A value that is not an element name fails to load.
+- A platform without the capability refuses a `tag` before any device work. That covers the scenario, `subject.startWhen`, and `hooks.interrupts`.
+
 ## `css`
 
 `css` takes a CSS selector. Use it as the last resort for an element no id or label reaches. The web backend alone, which has the `cssSelector` capability, runs it ([capabilities](../generated/capabilities.md)).
 
-- It stands alone. Any other field beside it fails to load, `index` included.
+- It stands alone. Any other field beside it fails to load, `index` and `tag` included.
 - It takes standard CSS alone. Playwright syntax such as `>>`, `:has-text(`, or a `text=` prefix fails to load ([`element_selector.py`](../../../bajutsu/common/scenario/models/element_selector.py)).
 - It resolves against the page, and visible elements alone count.
 - `within` and the `visual` `element` field refuse it.
@@ -84,10 +99,10 @@ The determinism audit grades each selector by its strongest field ([`audit`](../
 | Grade | Selector |
 |---|---|
 | stable | `id` or `idMatches`, with no `index` |
-| moderate | `label`, `labelMatches`, `traits`, `value`, or `within` alone |
+| moderate | `label`, `labelMatches`, `traits`, `value`, `tag`, or `within` alone |
 | fragile | `index` in any selector, or any `css` |
 
-Prefer `id`. Use `label` to disambiguate and `within` to scope. Use `index` or `css` when nothing else works.
+Prefer `id`. Use `label` to disambiguate and `within` to scope. Use `tag` to narrow an element or to reach one that has no id. Use `index` or `css` when nothing else works. The report lists each `tag` selector as a `tag-selector` finding, so a team can count them.
 
 ## Platform mapping
 
@@ -109,6 +124,8 @@ Android view ids cannot hold `.` or `-`, so `stable.refresh` surfaces as `stable
 - tap: { idMatches: "list.row.*", index: 0 }
 - tap: { id: row.delete, within: { id: list.main } }
 - tap: { css: ".cal__day[data-day='15']", timeout: 5 }
+- tap: { label: Discard, within: { tag: dialog } }
+- assert: [{ exists: { tag: h2, label: Confirm, within: { tag: dialog } } }]
 ```
 
 ## References

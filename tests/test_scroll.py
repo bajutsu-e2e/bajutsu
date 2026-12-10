@@ -1064,3 +1064,38 @@ def test_a_checksum_that_stops_being_capturable_yields_nothing() -> None:
             Path(path).write_bytes(b"x" if self.calls == 1 else b"")
 
     assert _settled_render(_CapturesOnce(content_h=4000.0)) is None
+
+
+def _tagged(page: list[base.Element]) -> base.TaggedElements:
+    """A tagged-run snapshot: each page record plus a tag-only mirror with the same identity."""
+    mirrors: list[base.Element] = []
+    for el in page:
+        mirror = base.Element(**el)
+        mirror["tag"] = "div"
+        mirror["tagOnly"] = True
+        mirrors.append(mirror)
+    return base.TaggedElements([*page, *mirrors])
+
+
+def test_a_tagged_runs_mirrors_do_not_collide_in_the_region() -> None:
+    container = _el("list", (0.0, 100.0, 300.0, 300.0))
+    inside = _el("in", (0.0, 150.0, 280.0, 90.0))
+    snapshot = _tagged([container, inside])
+    scoped = _region_view(snapshot, _loc({"id": "list"}), _VIEWPORT, 1)
+    assert set(scoped.in_view) == {("in", None)}
+    assert not scoped.cut_off
+    whole = _region_view(snapshot, None, _VIEWPORT, 1)
+    assert set(whole.in_view) == {("list", None), ("in", None)}
+
+
+def test_a_tag_container_resolves_and_leaves_no_clipped_twin() -> None:
+    page_twin = _el("list", (0.0, 100.0, 300.0, 300.0))
+    inside = _el("in", (0.0, 150.0, 280.0, 90.0))
+    snapshot = _tagged([page_twin, inside])
+    # Only the mirror carries the tag name the selector names.
+    for el in snapshot:
+        if el.get("tagOnly") and el["identifier"] == "list":
+            el["tag"] = "section"
+    view = _region_view(snapshot, _loc({"tag": "section"}), _VIEWPORT, 1)
+    assert set(view.in_view) == {("in", None)}
+    assert not view.cut_off
