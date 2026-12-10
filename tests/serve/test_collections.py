@@ -173,7 +173,8 @@ def test_the_local_store_round_trips_and_refuses_a_path_slug(tmp_path: Path) -> 
 
     assert [d["slug"] for d in store.list()] == ["rel-1"]
     assert store.get("../x") is None
-    assert store.delete("rel-1") and not store.delete("rel-1")
+    first, second = store.delete("rel-1"), store.delete("rel-1")
+    assert first and not second
     with pytest.raises(ValueError, match="invalid collection slug"):
         store.save({"slug": "../x"})
 

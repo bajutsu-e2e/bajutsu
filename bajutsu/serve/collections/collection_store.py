@@ -15,16 +15,12 @@ class CollectionStore(Protocol):
 
     def list(self) -> list[dict[str, Any]]:
         """Every stored collection, ordered by slug."""
-        ...
 
     def get(self, slug: str) -> dict[str, Any] | None:
         """The collection named *slug*, or None."""
-        ...
 
     def save(self, doc: dict[str, Any]) -> None:
         """Create or replace the collection named ``doc["slug"]``."""
-        ...
 
     def delete(self, slug: str) -> bool:
         """Remove the collection, keeping every run. True when one existed."""
-        ...

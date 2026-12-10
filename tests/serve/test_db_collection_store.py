@@ -49,5 +49,7 @@ def test_another_orgs_collection_is_invisible_and_undeletable(
     acme.save(new_document("a", "A", ""))
 
     assert globex.get("a") is None and globex.list() == []
-    assert not globex.delete("a")
-    assert acme.delete("a") and acme.get("a") is None
+    other_org_removed = globex.delete("a")
+    removed = acme.delete("a")
+    assert not other_org_removed
+    assert removed and acme.get("a") is None
