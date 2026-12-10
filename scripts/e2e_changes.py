@@ -455,13 +455,21 @@ _LANE_SIGNAL_PATHS: dict[str, str] = {
 GATE_TIER = "gate"
 SIGNALS_TIER = "signals"
 
+# A Markdown file outside `bajutsu/` is documentation: no lane builds, installs, or runs it, so it
+# fires nothing even where a directory prefix (`demos/`, `BajutsuKit/`, `BajutsuAndroid/`) claims
+# the folder it sits in. `bajutsu/` is the exception because the package ships Markdown as data
+# (the scenario-author skill bundle), which a run reads.
+_PROSE_PREFIX = r"(?!(?!bajutsu/).*\.md$)"
+
 # One path is enough to trigger; anchored at the start of each path. Compiled once per lane and tier
 # so the positive-list reads as a single source of truth.
 _LANE_RE: dict[tuple[str, str], re.Pattern[str]] = {
-    (lane, GATE_TIER): re.compile(r"^(?:" + _RUN_PATH + extra + r")")
+    (lane, GATE_TIER): re.compile(r"^" + _PROSE_PREFIX + r"(?:" + _RUN_PATH + extra + r")")
     for lane, extra in _LANE_PATHS.items()
 } | {
-    (lane, SIGNALS_TIER): re.compile(r"^(?:" + _RUN_PATH + _LANE_PATHS[lane] + extra + r")")
+    (lane, SIGNALS_TIER): re.compile(
+        r"^" + _PROSE_PREFIX + r"(?:" + _RUN_PATH + _LANE_PATHS[lane] + extra + r")"
+    )
     for lane, extra in _LANE_SIGNAL_PATHS.items()
 }
 

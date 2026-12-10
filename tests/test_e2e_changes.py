@@ -58,6 +58,29 @@ def test_roadmap_only_change_is_not_relevant() -> None:
     assert is_relevant(paths) is False
 
 
+@pytest.mark.parametrize("lane", ["ios", "android", "web"])
+def test_markdown_outside_the_package_fires_no_lane(lane: str) -> None:
+    paths = [
+        "BajutsuKit/README.md",
+        "BajutsuAndroid/README.md",
+        "IdentifierTool/README.md",
+        "demos/showcase/README.md",
+        "demos/showcase/android/README.md",
+    ]
+    for tier in ("gate", "signals") if lane != "web" else ("gate",):
+        assert is_relevant(paths, lane, tier) is False
+    assert classify_change(paths, lane) == "none"
+
+
+def test_markdown_inside_the_package_still_fires() -> None:
+    # The package ships Markdown as data a run reads (the scenario-author skill bundle).
+    assert is_relevant(["bajutsu/scenario_author_skill/SKILL.md"], "ios") is True
+
+
+def test_code_beside_a_readme_still_fires() -> None:
+    assert is_relevant(["BajutsuKit/README.md", "BajutsuKit/Sources/A.swift"], "ios") is True
+
+
 def test_empty_diff_is_not_relevant() -> None:
     assert is_relevant([]) is False
 
