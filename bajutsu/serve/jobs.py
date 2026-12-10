@@ -705,6 +705,7 @@ def record_run_row(
     created_at: datetime | None = None,
     if_absent: bool = False,
     status: str = "done",
+    uploaded_via_key: str | None = None,
 ) -> bool:
     """Write one run row from its parsed manifest, returning whether a row was written.
 
@@ -715,6 +716,7 @@ def record_run_row(
     Args:
         if_absent: Insert only, never overwriting a row.
         status: The row's status; an import reserves its id with ``importing``.
+        uploaded_via_key: The API key an import arrived with, recorded whoever it acted for.
     """
     # Lazy import: only a server backend has a repository, where SQLAlchemy is already loaded, so
     # the default serve path never pulls server.db in (the import guard stays green).
@@ -751,6 +753,7 @@ def record_run_row(
         rerun_of=_run_str(manifest, "rerunOf"),
         label=label,
         target=target,
+        uploaded_via_key=uploaded_via_key,
     )
     if if_absent:
         return repo.record_run_if_absent(record)

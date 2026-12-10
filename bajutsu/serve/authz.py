@@ -400,6 +400,21 @@ def _target_forbidden(state: ServeState, org: str, target: str, session: str | N
     return target not in state.targets_for(org, session)
 
 
+def api_key_user(state: ServeState, actor: str | None) -> str | None:
+    """The user whose personal API key *actor* names, or None for an org key or any other caller.
+
+    Only a user that still has a row counts, since `audit_log.actor_id` and `runs.created_by` are
+    foreign keys to it.
+    """
+    key_id = api_key_id(actor)
+    if key_id is None or state.repository is None:
+        return None
+    key = state.repository.get_api_key(key_id)
+    if key is None or key.user_id is None or state.repository.user_org(key.user_id) is None:
+        return None
+    return key.user_id
+
+
 def _record_audit(
     state: ServeState,
     actor: str | None,
@@ -433,9 +448,15 @@ def _record_audit(
             detail["actor"] = ci_job
     elif key_id is not None:
         detail = {**detail, "apiKey": key_id}
+    # A personal key's use is its user's: they hold the row `actor_id` references. An org key and a
+    # machine have none.
+    if key_id is not None:
+        actor_id = api_key_user(state, actor)
+    else:
+        actor_id = None if repository is not None else actor
     state.repository.record_audit(
         org_id=org,
-        actor_id=None if repository is not None or key_id is not None else actor,
+        actor_id=actor_id,
         action=action,
         target=target,
         detail=detail,

@@ -1,6 +1,8 @@
-"""Organization-scoped API keys (BE-0509): their format, their hashing, and the bearer check.
+"""API keys (BE-0509): their format, their hashing, and the bearer check.
 
-A key is written `bajutsu_<id>_<secret>`. The identifier is random but not secret, so it finds the
+A key is either the organization's (acts for nobody, within its own role) or a person's (`user_id`
+set: acts for that user, capped by the role they hold in the org at the time of each request). Both
+are written `bajutsu_<id>_<secret>`. The identifier is random but not secret, so it finds the
 row; the secret is stored only as a SHA-256 hash. A fast hash is enough because the secret is
 random, not a password a person chose.
 
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from bajutsu.serve import oplog
-from bajutsu.serve.authz import _record_audit
+from bajutsu.serve.authz import _ROLE_RANK, _record_audit
 from bajutsu.serve.gate import forbidden_for_api_key
 from bajutsu.serve.sessions import API_KEY, Principal, api_key_identity
 from bajutsu.serve.state import ServeState
@@ -128,6 +130,15 @@ def admit(
     # A retired org is a soft delete, so no cascade ever reaches its keys.
     elif repository.get_org(key.org_id) is None:
         reason = "org_retired"
+    role = key.role
+    if reason is None and key.user_id is not None:
+        # A personal key is never wider than its holder is right now, so a demotion or a removal from
+        # the org takes effect at the next request instead of waiting for the key to expire.
+        held = state.eligible_orgs(key.user_id).get(key.org_id)
+        if held is None:
+            reason = "membership_lost"
+        else:
+            role = min(role, held, key=_ROLE_RANK.__getitem__)
     if reason is not None:
         oplog.log_event(
             _logger,
@@ -138,9 +149,9 @@ def admit(
         )
         return _UNAUTHORIZED
     principal = Principal(
-        identity=api_key_identity(key.id), org=key.org_id, kind=API_KEY, role=key.role
+        identity=api_key_identity(key.id), org=key.org_id, kind=API_KEY, role=role
     )
-    refused = forbidden_for_api_key(method, path, role=key.role)
+    refused = forbidden_for_api_key(method, path, role=role)
     oplog.bind_actor(api_key_identity(key.id))
     touched = repository.touch_api_key(key.id, at=now, min_interval=_TOUCH_INTERVAL)
     # A refused request reached nothing, so recording each one would only let the caller grow

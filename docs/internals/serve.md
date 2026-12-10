@@ -121,7 +121,10 @@ Checks run in this order for each request ([`gate.py`](../../bajutsu/serve/gate.
 
 - `POST /api/logout` ends the caller's sign-in. Each transport answers it itself, like `/api/login`, because it clears the browser credential. `GET /api/account` has no role gate. The machine and API-key allowlists omit both routes, so those callers get 403.
 - A machine identity may reach an allowlist alone. The list is `_MACHINE_PATHS` in [`gate.py`](../../bajutsu/serve/gate.py), plus job and group polls.
-- API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash ([`api_keys.py`](../../bajutsu/serve/api_keys.py)). It limits keys to `_API_KEY_PATHS` ([`gate.py`](../../bajutsu/serve/gate.py)).
+- API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash ([`api_keys.py`](../../bajutsu/serve/api_keys.py)). It limits keys to `_API_KEY_PATHS` ([`gate.py`](../../bajutsu/serve/gate.py)). A key is an org's or a person's (`api_keys.user_id`).
+  - `admit` caps a personal key by its holder's current role in the org, and refuses it once they leave.
+  - A run imported by key sets `runs.uploaded_via_key`.
+  - A personal key also sets `runs.created_by` to its holder. Its audit entries name the holder as `actor_id`.
 - `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*` configure OIDC and OAuth ([`oidc.py`](../../bajutsu/serve/oidc.py)).
 
 ## How a worker runs a job

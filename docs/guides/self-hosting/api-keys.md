@@ -1,0 +1,41 @@
+# API keys
+
+An API key lets a script import a finished run without a browser login ([`api_keys.py`](../../../bajutsu/serve/api_keys.py)). A key is an org's or a person's. The server records a run uploaded with either as uploaded by API key. An org key's run belongs to no user.
+
+## Org keys
+
+1. As an admin, create it. The reply holds the key once.
+
+   ```sh
+   curl -b cookies.txt -X POST https://<host>/api/orgs/acme/keys \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"ci-import","role":"editor","expiresInDays":90}'
+   ```
+
+2. Send it as `Authorization: Bearer bajutsu_<id>_<secret>`.
+
+| Field | Rule |
+|---|---|
+| `role` | `viewer` or `editor`. A key is never admin. |
+| `expiresInDays` | 1 to 365. Default 90. |
+| Reach | `POST /api/runs/import`, within the key's role. |
+
+List keys with `GET /api/orgs/{slug}/keys`. Revoke with `DELETE /api/orgs/{slug}/keys/{key_id}`. The list shows personal keys too, with their `userId`. The script [`scripts/upload_run.py`](../../../scripts/upload_run.py) imports a run and reads the key from `BAJUTSU_SERVE_KEY`.
+
+## Personal keys
+
+A signed-in person can issue a key of their own. It acts for them inside one org. A run it uploads becomes their run, and the server notes the key. An org key's run has the same note and no owner.
+
+```sh
+curl -b cookies.txt -X POST https://<host>/api/account/keys \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"my-laptop","role":"editor","org":"acme","expiresInDays":90}'
+```
+
+| Field | Rule |
+|---|---|
+| `org` | An org you may act as. Default: your active org. |
+| `role` | `viewer` or `editor`, and no higher than the role you hold in that org. |
+| Reach | The same as an org key. The role you hold in the org caps it on every request, so a demotion applies at once. Leaving the org ends the key (401). |
+
+List your keys with `GET /api/account/keys`. Revoke one with `DELETE /api/account/keys/{key_id}`. An org admin can also revoke it from the org's list. A key cannot reach these routes.

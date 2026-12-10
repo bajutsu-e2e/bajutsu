@@ -85,6 +85,7 @@ def _run_fields(run: RunRecord) -> dict[str, Any]:
         "target": run.target,
         "run_coordinates": run.run_coordinates,
         "rerun_of": run.rerun_of,
+        "uploaded_via_key": run.uploaded_via_key,
     }
     if run.created_at is not None:
         fields["created_at"] = run.created_at
@@ -756,6 +757,7 @@ class SqlRepository:
             "role": key.role,
             "secret_hash": key.secret_hash,
             "created_by": key.created_by,
+            "user_id": key.user_id,
             "expires_at": key.expires_at,
         }
         if key.created_at is not None:
@@ -777,6 +779,36 @@ class SqlRepository:
         )
         with Session(self._engine) as session:
             return [_to_api_key(row) for row in session.scalars(stmt)]
+
+    def list_user_api_keys(self, user_id: str) -> list[ApiKeyRecord]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ApiKey
+
+        stmt = (
+            select(ApiKey)
+            .where(ApiKey.user_id == user_id, ApiKey.revoked_at.is_(None))
+            .order_by(ApiKey.created_at, ApiKey.id)
+        )
+        with Session(self._engine) as session:
+            return [_to_api_key(row) for row in session.scalars(stmt)]
+
+    def revoke_user_api_key(self, key_id: str, *, user_id: str, at: datetime) -> bool:
+        from sqlalchemy import update
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import ApiKey
+
+        stmt = (
+            update(ApiKey)
+            .where(ApiKey.id == key_id, ApiKey.user_id == user_id, ApiKey.revoked_at.is_(None))
+            .values(revoked_at=at)
+        )
+        with Session(self._engine) as session:
+            revoked = _rowcount(session.execute(stmt))
+            session.commit()
+        return revoked == 1
 
     def get_api_key(self, key_id: str) -> ApiKeyRecord | None:
         from sqlalchemy.orm import Session
