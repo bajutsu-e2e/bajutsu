@@ -7,8 +7,11 @@ silently breaks:
 - a missing `synchronize` would leave the fix for a finding unreviewed;
 - a wrong concurrency group would let a review of a stale head keep running after a push, or let an
   unrelated comment cancel one;
-- the prior-findings step or the review prompt gated to `pull_request` would leave the on-demand run
-  without dedup or the review contract.
+- the pass plan (which also lists the prior findings) or the review prompt gated to `pull_request`
+  would leave the on-demand run without dedup or the review contract.
+
+bagu generates the workflow (`workflow:review` in `.bagu/config.toml`); these checks pin the
+properties Bajutsu relies on, whatever the kit's template does next.
 """
 
 from __future__ import annotations
@@ -55,7 +58,7 @@ def test_a_push_cancels_the_running_review() -> None:
     assert "concurrency" not in doc
     concurrency = doc["jobs"]["review"]["concurrency"]
     assert concurrency["group"] == (
-        "claude-review-${{ github.event.pull_request.number || github.event.issue.number }}"
+        "ai-review-${{ github.event.pull_request.number || github.event.issue.number }}"
     )
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
@@ -69,14 +72,15 @@ def test_the_on_demand_comment_events_still_trigger() -> None:
 
 def test_the_prior_findings_step_runs_on_every_event() -> None:
     """An on-demand run without the prior findings would re-post findings already settled."""
-    step = _step(_workflow()["jobs"]["review"], "Compute the review inputs (prior findings)")
+    step = _step(_workflow()["jobs"]["review"], "Plan the review pass")
     assert "github.event_name" not in step["if"]
+    assert "review_ledger.py plan" in step["run"]
 
 
 def test_the_review_prompt_is_supplied_on_every_event() -> None:
     """An empty prompt falls through to the action's default mention handling, which would run the
     on-demand pass without the repository's contract, its severity floor, or its dedup input."""
-    step = _step(_workflow()["jobs"]["review"], "Run the advisory Claude review")
+    step = _step(_workflow()["jobs"]["review"], "Run the advisory review")
     prompt = step["with"]["prompt"]
     assert "github.event_name" not in prompt
     assert ".claude-review/contract.md" in prompt
@@ -88,8 +92,8 @@ def test_the_contract_is_assembled_before_the_review_reads_it() -> None:
     job = _workflow()["jobs"]["review"]
     names = [s.get("name") for s in job["steps"]]
     assemble = names.index("Assemble the review contract")
-    assert names.index("Check out the default branch (trusted) for the review contract") < assemble
-    assert assemble < names.index("Run the advisory Claude review")
+    assert names.index("Check out the default branch (trusted)") < assemble
+    assert assemble < names.index("Run the advisory review")
     run = _step(job, "Assemble the review contract")["run"]
     assert "review_ledger.py contract --out .claude-review/contract.md" in run
 
@@ -98,11 +102,11 @@ def test_the_status_report_follows_the_review_whatever_its_result() -> None:
     """Without ``always()`` a failed review would stay shown as in progress."""
     job = _workflow()["jobs"]["review"]
     names = [s.get("name") for s in job["steps"]]
-    assert names.index("Report the review status") > names.index("Run the advisory Claude review")
+    assert names.index("Report the review status") > names.index("Run the advisory review")
     step = _step(job, "Report the review status")
     assert step["if"].startswith("always()")
     assert step["env"]["OUTCOME"] == "${{ steps.review.outcome }}"
-    assert _step(job, "Run the advisory Claude review")["id"] == "review"
+    assert _step(job, "Run the advisory review")["id"] == "review"
 
 
 def test_the_status_comment_never_fails_the_advisory_job() -> None:
@@ -118,7 +122,7 @@ def test_only_the_status_script_comments_on_the_pull_request() -> None:
 
 
 def test_every_finding_filter_shares_one_prefix() -> None:
-    """A filter with its own copy of the prefix could drift from the status script's."""
+    """A step with its own copy of the prefix could drift from the ledger's."""
     job = _workflow()["jobs"]["review"]
     prefix = job["env"]["FINDING_PREFIX"]
     # The contract defines the prefix the reviewer emits; a reworded contract with a stale copy here
@@ -126,5 +130,12 @@ def test_every_finding_filter_shares_one_prefix() -> None:
     core = WORKFLOW.parent.parent / "bagu" / "review" / "core.md"
     assert f"`{prefix} — `" in core.read_text(encoding="utf-8")
     runs = [s.get("run", "") for s in job["steps"]]
-    assert not any('startswith("' in run for run in runs)
-    assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 1
+    assert not any(prefix in run for run in runs)
+
+
+def test_the_review_is_advisory() -> None:
+    """Prime directive 1: the reviewer is told it is no merge gate, and the job keeps the name the
+    contributor docs give it, which branch protection must never list as required."""
+    job = _workflow()["jobs"]["review"]
+    assert job["name"] == "ai review"
+    assert "never a merge gate" in _step(job, "Run the advisory review")["with"]["prompt"]

@@ -106,24 +106,28 @@ id = "github:issue-bug"
 src = "github/ISSUE_TEMPLATE/bug_report.yml"
 dest = ".github/ISSUE_TEMPLATE/bug_report.yml"
 mode = "initial"
+ext_scope = "issue-bug"
 
 [[file]]
 id = "github:issue-feature"
 src = "github/ISSUE_TEMPLATE/feature_request.yml"
 dest = ".github/ISSUE_TEMPLATE/feature_request.yml"
 mode = "managed"
+ext_scope = "issue-feature"
 
 [[file]]
 id = "github:issue-config"
 src = "github/ISSUE_TEMPLATE/config.yml"
 dest = ".github/ISSUE_TEMPLATE/config.yml"
 mode = "managed"
+ext_scope = "issue-config"
 
 [[file]]
 id = "agents:github"
 src = "agents/github-AGENTS.md"
 dest = ".github/AGENTS.md"
 mode = "managed"
+ext_scope = "github-agents"
 
 [[file]]
 id = "agents:docs"

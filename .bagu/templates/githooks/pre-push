@@ -1,7 +1,22 @@
 #!/bin/bash
-# Run the gate (`@@commands.gate@@`) before a push, so "green locally" predicts "green in CI".
+# Run the project's own pre-push scripts, if any, then the gate (`@@commands.gate@@`) before a
+# push, so "green locally" predicts "green in CI".
 # `git push --no-verify` skips this hook; never use it.
 set -euo pipefail
+
+# Project additions: every `.bagu/hooks/<hook>.d/*.sh`, in name order, run with bash and this
+# hook's arguments. A script that exits non-zero fails the hook.
+run_project_hooks() {
+	local hook=$1 script
+	shift
+	for script in .bagu/hooks/"$hook".d/*.sh; do
+		[ -f "$script" ] || continue
+		if ! BAGU_PYTHON="@@bagu.python@@" BAGU_KIT_DIR="@@bagu.kit_dir@@" bash "$script" "$@"; then
+			echo "$hook: $script failed." >&2
+			return 1
+		fi
+	done
+}
 
 # git feeds `<local ref> <local oid> <remote ref> <remote oid>` lines on stdin. A push of only
 # deletes has nothing to verify.
@@ -15,6 +30,24 @@ fi
 # repositories) at the pushing checkout. Scrub them so the gate behaves as when run by hand.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 
-echo "pre-push: running the gate: @@commands.gate@@" >&2
+# Without this, a missing tool surfaces as a bare "command not found" that reads like a gate
+# failure. A leading `NAME=value` is an environment assignment, not a tool, so it is not checked.
+# A quoted heredoc holds the gate as plain text, whatever quotes it contains.
+gate=$(
+	cat <<'BAGU_GATE'
+@@commands.gate@@
+BAGU_GATE
+)
+read -r gate_tool _ <<<"$gate" || true
+if [ -n "$gate_tool" ] && [[ $gate_tool != *=* ]] && ! command -v "$gate_tool" >/dev/null 2>&1; then
+	echo "pre-push: \`$gate_tool\` is not installed or not on PATH, so the gate cannot run:" >&2
+	echo "pre-push:   $gate" >&2
+	echo "pre-push: install it, then push again. The push was stopped." >&2
+	exit 1
+fi
+
+run_project_hooks pre-push "$@" <<<"$refs"
+
+echo "pre-push: running the gate: $gate" >&2
 @@commands.gate@@
 echo "pre-push: gate passed." >&2

@@ -1,0 +1,27 @@
+# Japanese vocabulary of the proposal metadata block. Keys are the canonical (English) words that
+# every tool reads; values are what a Japanese file writes. A project extends or overrides any
+# entry in .bagu/metadata/ja.toml, and adds its topics and renamed statuses there.
+# See docs/proposals.md.
+
+header = ["項目", "値"]
+search = "検索"
+
+[fields]
+Proposal = "提案"
+Author = "提案者"
+Status = "状態"
+"Tracking issue" = "トラッキング Issue"
+"Implementing PR" = "実装 PR"
+Topic = "トピック"
+Related = "関連"
+"Superseded by" = "後継"
+Origin = "由来"
+
+# The default `proposals.statuses`. A renamed status is translated in the project's table.
+[statuses]
+Proposed = "提案"
+Accepted = "承認済み"
+Implementing = "実装中"
+Implemented = "実装済み"
+Deferred = "保留"
+Rejected = "却下"

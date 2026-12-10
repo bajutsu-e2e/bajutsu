@@ -23,46 +23,37 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bagu_config import Config, ConfigError, find_root, load  # noqa: E402
+from bagu_config import SCHEMA, Config, ConfigError, find_root, load  # noqa: E402
+from proposal_vocab import FIELD_ORDER, Vocabulary, load_vocabulary  # noqa: E402
 
 KIT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_TEMPLATE = KIT_DIR / "templates" / "packs" / "proposals" / "files" / "proposal.md"
 
-META_BEGIN = "<!-- proposal-metadata -->"
-META_END = "<!-- /proposal-metadata -->"
-META_HEADER = "| Field | Value |"
+DEFAULT_MARKER: str = SCHEMA["proposals"]["metadata_marker"][1]
 META_DELIMITER = "|---|---|"
 
-# Field keys stay in English in every language: the block is machine-read, so a translated key
-# would need a second vocabulary for every tool that parses it.
-FIELD_ORDER = [
-    "Proposal",
-    "Author",
-    "Status",
-    "Tracking issue",
-    "Implementing PR",
-    "Topic",
-    "Related",
-    "Superseded by",
-    "Origin",
-]
+# The block is machine-read, so every tool works on one canonical vocabulary: the English field
+# names in FIELD_ORDER and the configured statuses and topics. A file in another language may
+# write its header, field names, status words, and topics through that language's table
+# (proposal_vocab.py); reading maps them back to the canonical words before any check runs.
 ALWAYS_REQUIRED = {"Proposal", "Author", "Status"}
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-_META_BLOCK_RE = re.compile(re.escape(META_BEGIN) + r"\n(.*?)\n" + re.escape(META_END), re.DOTALL)
 _META_ROW_RE = re.compile(r"^\| (.+?) \| (.+?) \|\s*$", re.MULTILINE)
 _STATUS_RE = re.compile(r"^\*\*(.+)\*\*$")
 _HANDLE_RE = re.compile(r"^\[@([^\]]+)\]\(https://github\.com/([^)]+)\)$")
+_SEARCH_LINK_RE = re.compile(r"^\[([^\]]+)\]\((\S+)\)$")
 _LINK_RE = re.compile(r"\]\(<?(?P<target>[^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 _SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
-_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+# Any indentation counts, so a fence nested in a list item is still a fence.
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
 
@@ -123,6 +114,8 @@ class Layout:
     default_branch: str
     tracking_label: str
     allow_manual: bool
+    marker: str = DEFAULT_MARKER
+    vocab: Mapping[str, Vocabulary] | None = None  # language -> table; None means canonical everywhere
 
     @classmethod
     def from_config(cls, root: Path, config: Config) -> Layout:
@@ -134,6 +127,10 @@ class Layout:
                 # One configured suffix serves the first mirror; any further language needs a
                 # distinct file name, and `-<code>` is the only one that cannot collide.
                 mirrors.append((code, lang["mirror_suffix"] if i == 0 else f"-{code}"))
+        vocab = {
+            code: load_vocabulary(root, code, statuses=p["statuses"], topics=p["topics"])
+            for code in (lang["primary"], *(code for code, _ in mirrors))
+        }
         return cls(
             root=root,
             rel_dir=p["dir"].strip("/"),
@@ -149,11 +146,58 @@ class Layout:
             default_branch=config.data["project"]["default_branch"],
             tracking_label=p["tracking_label"],
             allow_manual=p["allow_manual"],
+            marker=p["metadata_marker"],
+            vocab=vocab,
         )
 
     @property
     def dir(self) -> Path:
         return self.root / self.rel_dir
+
+    @property
+    def meta_begin(self) -> str:
+        return f"<!-- {self.marker} -->"
+
+    @property
+    def meta_end(self) -> str:
+        return f"<!-- /{self.marker} -->"
+
+    def words(self, lang: str) -> Vocabulary:
+        """The metadata vocabulary of one language; canonical when it has no table."""
+        return (self.vocab or {}).get(lang) or Vocabulary(lang)
+
+    def fields(self, text: str, lang: str | None = None) -> dict[str, str]:
+        """A file's metadata in the canonical vocabulary: canonical keys, Status and Topic mapped back.
+
+        Rows whose key no table explains are dropped; `check` reports them.
+        """
+        words = self.words(lang or self.primary)
+        out: dict[str, str] = {}
+        for key, value in metadata_rows(text, self.marker) or []:
+            canonical = words.read_field(key)
+            if canonical is not None:
+                out[canonical] = self._read_value(words, canonical, value)
+        return out
+
+    def _read_value(self, words: Vocabulary, canonical: str, value: str) -> str:
+        if canonical == "Status" and (m := _STATUS_RE.match(value)):
+            return f"**{words.read_status(m.group(1), self.statuses)}**"
+        if canonical == "Topic":
+            return words.read_topic(value, self.topics)
+        return value
+
+    def is_tracking_link(self, value: str, lang: str, proposal_id: str) -> bool:
+        """Whether a `Tracking issue` value is the search link for `proposal_id`.
+
+        The query is compared decoded, because `+` and `%20` (or a literal and an escaped `"`)
+        are the same search to GitHub and both spellings occur in hand-written files.
+        """
+        m = _SEARCH_LINK_RE.match(value)
+        if not m or m.group(1) not in self.words(lang).search_texts():
+            return False
+        got, want = urlsplit(m.group(2)), urlsplit(self.tracking_url(proposal_id))
+        same_place = (got.scheme, got.netloc, got.path, got.fragment) == (want.scheme, want.netloc, want.path, "")
+        return same_place and parse_qs(got.query) == parse_qs(want.query)
 
     @property
     def numbered_re(self) -> re.Pattern[str]:
@@ -222,37 +266,69 @@ def iter_proposals(layout: Layout) -> Iterator[Proposal]:
 # Parsing
 
 
+def fenced(lines: list[str]) -> list[bool]:
+    """For each line, whether it is a code fence or inside a fenced block.
+
+    Follows CommonMark where a naive toggle goes wrong: a backtick run followed by more backticks
+    on the same line is an inline code span, not a fence, and a block closes only on a bare run
+    of the same character at least as long as the one that opened it.
+    """
+    out: list[bool] = []
+    opener: str | None = None
+    for line in lines:
+        m = _FENCE_RE.match(line)
+        if opener is None:
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                opener = m.group(1)
+                out.append(True)
+            else:
+                out.append(False)
+        else:
+            if m and m.group(1)[0] == opener[0] and len(m.group(1)) >= len(opener) and not m.group(2).strip():
+                opener = None
+            out.append(True)
+    return out
+
+
 def heading_positions(text: str) -> list[tuple[str, int]]:
     """(name, line index) of every `## ` heading outside a fenced code block."""
-    positions: list[tuple[str, int]] = []
-    in_code = False
-    for i, line in enumerate(text.splitlines()):
-        if _FENCE_RE.match(line):
-            in_code = not in_code
-            continue
-        if not in_code and line.startswith("## "):
-            positions.append((line[3:].strip(), i))
-    return positions
+    lines = text.splitlines()
+    return [
+        (line[3:].strip(), i)
+        for i, (line, code) in enumerate(zip(lines, fenced(lines)))
+        if not code and line.startswith("## ")
+    ]
 
 
 def headings(text: str) -> list[str]:
     return [name for name, _ in heading_positions(text)]
 
 
-def metadata_rows(text: str) -> list[tuple[str, str]] | None:
-    """The metadata block's (field, value) rows, or None when the block is absent."""
-    block = _META_BLOCK_RE.search(text)
+def metadata_block(text: str, marker: str = DEFAULT_MARKER) -> list[str] | None:
+    """The non-blank lines between the first pair of markers, or None when there is no block."""
+    begin, end = re.escape(f"<!-- {marker} -->"), re.escape(f"<!-- /{marker} -->")
+    block = re.search(begin + r"\n(.*?)\n" + end, text, re.DOTALL)
     if block is None:
         return None
-    return [
-        (k.strip(), v.strip())
-        for k, v in _META_ROW_RE.findall(block.group(1))
-        if k.strip() != "Field" and not set(k.strip()) <= {"-"}
-    ]
+    return [line for line in block.group(1).splitlines() if line.strip()]
 
 
-def metadata(text: str) -> dict[str, str]:
-    return dict(metadata_rows(text) or [])
+def metadata_rows(text: str, marker: str = DEFAULT_MARKER) -> list[tuple[str, str]] | None:
+    """The block's (field, value) rows as written, or None when the block is absent.
+
+    The header row is whatever precedes the delimiter, so a translated header is skipped too.
+    """
+    lines = metadata_block(text, marker)
+    if lines is None:
+        return None
+    if len(lines) >= 2 and set(lines[1].replace("|", "").strip()) <= {"-", ":"}:
+        lines = lines[2:]
+    return [(k.strip(), v.strip()) for k, v in _META_ROW_RE.findall("\n".join(lines)) if not set(k.strip()) <= {"-"}]
+
+
+def metadata(text: str, marker: str = DEFAULT_MARKER) -> dict[str, str]:
+    """The rows as written, untranslated; `Layout.fields` gives the canonical view."""
+    return dict(metadata_rows(text, marker) or [])
 
 
 def status_of(fields: dict[str, str]) -> str | None:
@@ -291,16 +367,8 @@ def summary(text: str) -> str:
 
 def _without_code(text: str) -> str:
     """The text with fenced blocks and code spans blanked, so only real links remain."""
-    lines: list[str] = []
-    in_fence = False
-    for line in text.splitlines():
-        if _FENCE_RE.match(line):
-            in_fence = not in_fence
-            lines.append("")
-        elif in_fence:
-            lines.append("")
-        else:
-            lines.append(_CODE_SPAN_RE.sub(lambda m: m.group(1) * 2, line))
+    source = text.splitlines()
+    lines = ["" if code else _CODE_SPAN_RE.sub(lambda m: m.group(1) * 2, line) for line, code in zip(source, fenced(source))]
     return "\n".join(lines)
 
 
@@ -330,7 +398,8 @@ def language_switch(layout: Layout, stem: str, current: str) -> str:
     """The first line of every file of a mirrored proposal: one entry per language."""
     parts = []
     for lang, suffix in layout.languages():
-        parts.append(f"**{lang}**" if lang == current else f"[{lang}]({stem}{suffix}.md)")
+        label = layout.words(lang).label
+        parts.append(f"**{label}**" if lang == current else f"[{label}]({stem}{suffix}.md)")
     return " · ".join(parts)
 
 
@@ -347,22 +416,24 @@ def render_file(
     author: str,
 ) -> str:
     stem = f"{proposal_id}-{slug}"
+    words = layout.words(lang)
+    key = words.write_field
     rows = [
-        META_HEADER,
+        words.header_row,
         META_DELIMITER,
-        f"| Proposal | [{proposal_id}]({stem}{suffix}.md) |",
-        f"| Author | [@{author}](https://github.com/{author}) |",
-        f"| Status | **{status}** |",
+        f"| {key('Proposal')} | [{proposal_id}]({stem}{suffix}.md) |",
+        f"| {key('Author')} | [@{author}](https://github.com/{author}) |",
+        f"| {key('Status')} | **{words.write_status(status)}** |",
     ]
     if layout.repo:
-        rows.append(f"| Tracking issue | [Search]({layout.tracking_url(proposal_id)}) |")
+        rows.append(f"| {key('Tracking issue')} | [{words.search}]({layout.tracking_url(proposal_id)}) |")
     if topic:
-        rows.append(f"| Topic | {topic} |")
+        rows.append(f"| {key('Topic')} | {words.write_topic(topic)} |")
     values = {
         "language_switch": language_switch(layout, stem, lang) if layout.mirrors else "",
         "id": proposal_id,
         "title": title,
-        "metadata": "\n".join([META_BEGIN, *rows, META_END]),
+        "metadata": "\n".join([layout.meta_begin, *rows, layout.meta_end]),
     }
     raw = template_path(layout, lang, suffix).read_text(encoding="utf-8")
 
@@ -459,29 +530,30 @@ def check_file(
         problems.append(f"missing a '# {proposal.id} — <title>' heading (em dash, U+2014)")
 
     fields: dict[str, str] = {}
-    rows = metadata_rows(text)
+    words = layout.words(lang)
+    rows = metadata_rows(text, layout.marker)
     if rows is None:
-        problems.append(f"metadata block must be fenced by {META_BEGIN} … {META_END}")
+        problems.append(f"metadata block must be fenced by {layout.meta_begin} … {layout.meta_end}")
     else:
-        block = _META_BLOCK_RE.search(text)
-        assert block is not None
-        block_lines = [line for line in block.group(1).splitlines() if line.strip()]
-        if block_lines[:2] != [META_HEADER, META_DELIMITER]:
-            problems.append(f"metadata block must open with {META_HEADER!r} and {META_DELIMITER!r}")
-        keys = [k for k, _ in rows]
-        fields = dict(rows)
-        unknown = [k for k in keys if k not in FIELD_ORDER]
+        block_lines = metadata_block(text, layout.marker) or []
+        if not block_lines or block_lines[0] not in words.header_rows() or block_lines[1:2] != [META_DELIMITER]:
+            problems.append(f"metadata block must open with {words.header_row!r} and {META_DELIMITER!r}")
+        written = [k for k, _ in rows]
+        unknown = [k for k in written if words.read_field(k) is None]
         if unknown:
-            problems.append(f"unknown metadata field(s): {', '.join(unknown)}")
+            hint = f" (neither a field name nor a translation in the `{lang}` metadata table)" if words.fields else ""
+            problems.append(f"unknown metadata field(s): {', '.join(unknown)}{hint}")
+        keys = [c for c in (words.read_field(k) for k in written) if c is not None]
+        fields = layout.fields(text, lang)
         required = set(ALWAYS_REQUIRED) | ({"Topic"} if layout.topics else set())
         missing = required - set(keys)
         if missing:
-            problems.append(f"missing metadata field(s): {', '.join(sorted(missing))}")
+            problems.append(f"missing metadata field(s): {', '.join(words.write_field(k) for k in sorted(missing))}")
         if len(set(keys)) != len(keys):
             problems.append("a metadata field appears twice")
-        known = [k for k in keys if k in FIELD_ORDER]
-        if not _subsequence(known, FIELD_ORDER):
-            problems.append(f"metadata fields out of order: {keys}; order is {FIELD_ORDER}")
+        if not _subsequence(keys, FIELD_ORDER):
+            order = [words.write_field(k) for k in FIELD_ORDER]
+            problems.append(f"metadata fields out of order: {written}; order is {order}")
         own = f"[{proposal.id}]({stem}{suffix}.md)"
         if "Proposal" in fields and fields["Proposal"] != own:
             problems.append(f"Proposal must be {own!r}, got {fields['Proposal']!r}")
@@ -494,13 +566,15 @@ def check_file(
             if status is None:
                 problems.append(f"Status must be bold (**…**), got {fields['Status']!r}")
             elif status not in layout.statuses:
-                problems.append(f"unknown Status {status!r}; one of: {', '.join(layout.statuses)}")
-        if "Tracking issue" in fields and layout.repo:
-            want = f"[Search]({layout.tracking_url(proposal.id)})"
-            if fields["Tracking issue"] != want:
-                problems.append(f"Tracking issue must be exactly {want!r} (derived from the id)")
+                allowed = ", ".join(words.write_status(s) for s in layout.statuses)
+                problems.append(f"unknown Status {status!r}; one of: {allowed}")
+        tracking = fields.get("Tracking issue")
+        if tracking is not None and layout.repo and not layout.is_tracking_link(tracking, lang, proposal.id):
+            want = f"[{words.search}]({layout.tracking_url(proposal.id)})"
+            problems.append(f"Tracking issue must be {want!r} (derived from the id), got {tracking!r}")
         if layout.topics and "Topic" in fields and fields["Topic"] not in layout.topics:
-            problems.append(f"unknown Topic {fields['Topic']!r}; one of: {', '.join(layout.topics)}")
+            allowed = ", ".join(words.write_topic(t) for t in layout.topics)
+            problems.append(f"unknown Topic {fields['Topic']!r}; one of: {allowed}")
 
     want_headings = template_headings(layout, lang, suffix)
     got = headings(text)
@@ -512,7 +586,7 @@ def check_file(
         start = heading_positions(text)[0][1]
         following = (line for line in lines[start + 1 :] if line.strip())
         first, second = next(following, ""), next(following, "")
-        marker = f"> **{status}" if lang == layout.primary else "> **"
+        marker = f"> **{words.write_status(status)}" if lang == layout.primary else "> **"
         if not first.startswith(marker) or not second.startswith(">") or not second[1:].strip():
             problems.append(
                 f"a rejected proposal opens its first section with a '{marker} — <reason>.**' line "
@@ -659,7 +733,7 @@ def find(
         if not path.is_file():
             raise ProposalError(f"{path}: missing")
         text = path.read_text(encoding="utf-8")
-        fields = metadata(text)
+        fields = layout.fields(text)
         row = Row(
             id=p.id,
             title=title_of(text, p.id) or "",

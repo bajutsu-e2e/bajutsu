@@ -31,9 +31,15 @@ jobs:
         run: python3 @@bagu.kit_dir@@/lib/skills_audit.py
 
       - name: Documentation rules
+@@if docs.lint_command@@
+        # A block scalar, so a command holding `:` or `#` stays one shell line.
+        run: |
+          @@docs.lint_command@@
+@@else@@
         run: |
           if [ -d "@@docs.dir@@" ]; then
             python3 @@bagu.kit_dir@@/lib/lint_docs.py
           else
             echo "No @@docs.dir@@/ directory: nothing to lint."
           fi
+@@endif@@

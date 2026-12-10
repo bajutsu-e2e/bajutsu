@@ -43,10 +43,10 @@ precedent worth citing.
 
 For proposals specifically:
 
-- `python3 @@bagu.kit_dir@@/lib/proposals.py find --grep <word>` lists the proposals on a topic. It matches
+- `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --grep <word>` lists the proposals on a topic. It matches
   titles and introductions, never bodies, so follow it with `grep -ril <word> @@proposals.dir@@/`
   before you call a topic new. A nearby proposal often covers the idea in its detailed design.
-- `python3 @@bagu.kit_dir@@/lib/proposals.py find --status <status>`, once for each of
+- `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --status <status>`, once for each of
   @@proposals.open_statuses@@, lists the open backlog, for when a keyword misses the framing.
 - Read the documentation under `@@docs.dir@@/` for the area. It states what already exists, so
   never propose something that has shipped.
@@ -89,7 +89,7 @@ placeholder id `@@proposals.id_placeholder@@`, the metadata block, and every req
 seeded with `TBD`:
 
 ```bash
-python3 @@bagu.kit_dir@@/lib/proposals.py new <slug> --title "<title>" --author <handle> [--topic <topic>]
+@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py new <slug> --title "<title>" --author <handle> [--topic <topic>]
 ```
 
 @@if proposals.topics@@
@@ -117,7 +117,7 @@ Write Japanese under the `japanese-document-writing` skill.
 @@endif@@
 @@endif@@
 
-Run `python3 @@bagu.kit_dir@@/lib/proposals.py check` once the sections are filled.
+Run `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py check` once the sections are filled.
 
 **Why a placeholder.** Ids are permanent and increase monotonically, and several branches are in
 flight at once, so a number picked by hand races with other pull requests.

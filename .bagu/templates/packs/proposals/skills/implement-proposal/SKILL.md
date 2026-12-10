@@ -31,7 +31,7 @@ Status names below are the defaults. This project's are @@proposals.statuses@@, 
 ### Resolve the proposal
 
 Accept a full id (`@@proposals.id_example@@`), a bare number, a slug fragment, or a description with
-no id. `python3 @@bagu.kit_dir@@/lib/proposals.py find --id <id>` or `find --grep <word>` returns its `Path`,
+no id. `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --id <id>` or `find --grep <word>` returns its `Path`,
 and `ls -d @@proposals.dir@@/*<slug>*` is the backstop for a successor whose title avoids the phrase.
 Read the primary-language file; it is the spec.
 
@@ -81,7 +81,7 @@ Name the topic after the proposal: `<id>-<slug>`, with the id in lower case.
 @@include procedures/ground.md@@
 
 For a proposal, also open every file it links. For each proposal it depends on,
-`python3 @@bagu.kit_dir@@/lib/proposals.py find --id <id>` answers the status in one row; a prerequisite still
+`@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --id <id>` answers the status in one row; a prerequisite still
 `Accepted` is a blocker. For an `Implementing` proposal the prerequisite is often another unit of
 the same proposal, whose state lives in its `Progress` and `Log`. A stale design is a spec bug its
 author should see, so record each deviation rather than papering over it.
@@ -130,15 +130,15 @@ The implementing pull request ships the proposal, so record its state in the sam
 Either way, tick the unit you landed, append a `Log` entry, and append (never overwrite) your pull
 request to the `Implementing PR` row, in the position `@@proposals.dir@@/AGENTS.md` prescribes.
 @@if languages.has_mirrors@@
-Make the same edits in the `@@languages.mirror_suffix@@` mirror. Metadata keys stay in English in
-every language; write the log entry as natural prose in the mirror's language rather than copying
-the primary text.
+Make the same edits in the `@@languages.mirror_suffix@@` mirror. Write its metadata field names and
+status word the way the mirror already writes them (its language's metadata table); write the log
+entry as natural prose in the mirror's language rather than copying the primary text.
 @@if pack:ja@@
 Write a Japanese log entry under the `japanese-document-writing` skill.
 @@endif@@
 @@endif@@
 The pull request number does not exist yet, so the row and the log entry's link are filled once it
-is open. Never renumber the proposal. Run `python3 @@bagu.kit_dir@@/lib/proposals.py check`.
+is open. Never renumber the proposal. Run `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py check`.
 
 ### Verify
 

@@ -19,6 +19,7 @@ body:
         Actual: …
     validations:
       required: true
+@@ext fields@@
 
   - type: textarea
     id: reproduce
@@ -54,5 +55,6 @@ body:
     attributes:
       label: Checks
       options:
+@@ext checks@@
         - label: I searched existing issues and this is not a duplicate.
           required: true

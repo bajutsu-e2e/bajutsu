@@ -5,25 +5,12 @@
 [bagu]
 version = "0.1.0"
 packs = ["ja"]
-# Each id below keeps a Bajutsu-owned file in place of the generated one; the reason for each is
-# in docs/contributing/agent-kit.md.
+# The interpreter the Makefile runs every Python tool with.
+python = "uv run python"
+# Each id below keeps a Bajutsu-owned file in place of the generated one; the reason is in
+# docs/contributing/agent-kit.md.
 exclude = [
-  "agents:docs",
-  "agents:github",
-  "github:issue-config",
-  "github:issue-feature",
-  "githook:commit-msg",
-  "githook:pre-commit",
-  "githook:prepare-commit-msg",
-  "skill:cleanup",
-  "skill:document-writing",
-  "skill:fix-issue",
-  "skill:git-sync",
-  "skill:record-issue",
-  "skill:task-select",
   "workflow:bagu",
-  "workflow:pr-title",
-  "workflow:review",
 ]
 
 [project]
@@ -35,6 +22,7 @@ default_branch = "main"
 setup = "make setup"
 gate = "make check"
 format = "make format"
+cleanup = "scripts/worktree_cleanup.sh"
 
 [skills]
 # APM deploys .apm/skills/ to .claude/skills/ (`make skills`); `make lint-skills` checks the pair.
@@ -43,11 +31,20 @@ dir = ".apm/skills"
 [branches]
 prefix = "claude/"
 worktree_dir = ".claude/worktrees"
+worktree_command = "make worktree TOPIC={topic}"
 
 [pr]
-# The types scripts/lint_pr.py accepts.
+# The types scripts/lint_pr.py accepts; only `docs` may omit the scope.
 types = ["feat", "fix", "docs", "refactor", "test", "chore", "ci", "perf"]
+scope_optional = ["docs"]
+title_max = 0
 body_language = "en"
+# A branch `claude/be-NNNN-<slug>` implements a numbered roadmap item, so its title leads with
+# `[BE-NNNN] `.
+id_prefix = "BE"
+id_digits = 4
+docs_only_ready = true
+ready_reviewers = ["bajutsu-e2e/steering-committee"]
 
 [issues]
 bug_label = "bug"
@@ -65,16 +62,21 @@ max_lines = 250
 generated = ["docs/reference/generated"]
 nav = "mkdocs.yml"
 glossary = "docs/reference/glossary.md"
+lint_command = "make lint-docs"
+prose_lint_command = "make lint-prose"
 
 [review]
 model = "opus"
+# A Claude Code subscription token when set, else Amazon Bedrock over OIDC.
+provider = "auto"
 lenses = ["security", "design", "tests", "comments", "prose-en", "prose-ja"]
-# The marker .github/workflows/claude-review.yml (scripts/claude_review_pass.py) already writes.
+# The marker the review's status comments already carry on open pull requests.
 ledger_namespace = "bajutsu-claude-review"
 allowed_bots = ["bajutsu-automation-bot", "Copilot"]
 
 [app]
 # One App serves both roles here; its secrets are repository secrets, not Environment secrets.
+environment = ""
 id_bot_secret_prefix = "AUTOMATION_BOT"
 automation_bot_secret_prefix = "AUTOMATION_BOT"
 
@@ -82,3 +84,20 @@ automation_bot_secret_prefix = "AUTOMATION_BOT"
 reviewer = "opus"
 doc_fixer = "sonnet"
 code_fixer = "opus"
+
+[hooks]
+# `make lint-tools` installs gitleaks; a commit never skips the secret scan.
+require_gitleaks = true
+
+[commit]
+# The same subject rule `make lint-pr` applies; `--no-sync` keeps a commit from touching the venv.
+msg_lint_command = "uv run --no-sync python scripts/lint_pr.py --commit-msg"
+
+[followup]
+max_ci_wait_rounds = 30
+max_review_wait_rounds = 20
+
+[workflow_files]
+# Keep the file names the repository's history and badges already use.
+"workflow:review" = "claude-review.yml"
+"workflow:pr-title" = "pr-title.yml"

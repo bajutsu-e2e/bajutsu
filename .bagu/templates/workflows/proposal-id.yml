@@ -6,8 +6,13 @@
 # therefore contiguous, and a rejected proposal never burns one.
 #
 # Landing a commit on a protected branch needs an identity on its bypass list: a GitHub App whose id
+# @@if app.environment@@
 # and private key are the @@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY secrets of the
 # `@@app.environment@@` environment. Without them the job is a green no-op, proposals merge with placeholder ids,
+# @@else@@
+# and private key are the @@app.id_bot_secret_prefix@@_APP_ID / @@app.id_bot_secret_prefix@@_PRIVATE_KEY repository
+# secrets. Without them the job is a green no-op, proposals merge with placeholder ids,
+# @@endif@@
 # and a later manual run (workflow_dispatch) numbers the backlog in merge order.
 #
 # The App token never reaches an AI step: this workflow runs only the kit's standard-library tools.
@@ -33,7 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 # @@if app.id_bot@@
+# @@if app.environment@@
     environment: @@app.environment@@
+# @@endif@@
     steps:
       - name: Gate on the App being configured
         id: gate

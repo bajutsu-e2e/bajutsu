@@ -15,7 +15,11 @@ from pathlib import Path
 from typing import Any
 
 if sys.version_info < (3, 11):  # pragma: no cover - exercised only on old interpreters
-    sys.exit("bagu needs Python 3.11 or newer (for tomllib). Run it with `uv run --python 3.11`.")
+    sys.exit(
+        f"bagu needs Python 3.11 or newer (for tomllib); this is {sys.version.split()[0]}. "
+        "Run it with a newer interpreter, and set `bagu.python` in .bagu/config.toml to that "
+        "interpreter so generated hooks and skills use it too."
+    )
 
 import tomllib
 
@@ -42,6 +46,7 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "packs": (list, []),
         "exclude": (list, []),
         "kit_dir": (str, ".bagu"),
+        "python": (str, "python3"),
     },
     "project": {
         "name": (str, REQUIRED),
@@ -52,6 +57,7 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "setup": (str, ""),
         "gate": (str, REQUIRED),
         "format": (str, ""),
+        "cleanup": (str, ""),
     },
     "skills": {
         "dir": (str, ".claude/skills"),
@@ -59,11 +65,19 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
     "branches": {
         "prefix": (str, "claude/"),
         "worktree_dir": (str, ".claude/worktrees"),
+        "worktree_command": (str, ""),
     },
     "pr": {
         "types": (list, DEFAULT_PR_TYPES),
         "title_max": (int, 72),
         "body_language": (str, "en"),
+        "scopes": (list, []),
+        "scope_optional": (list, ["docs"]),
+        "id_prefix": (str, ""),
+        "id_digits": (int, 0),
+        "title_pattern": (str, ""),
+        "docs_only_ready": (bool, True),
+        "ready_reviewers": (list, []),
     },
     "issues": {
         "bug_label": (str, "bug"),
@@ -80,6 +94,7 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "closed_statuses": (list, DEFAULT_CLOSED_STATUSES),
         "topics": (list, []),
         "allow_manual": (bool, False),
+        "metadata_marker": (str, "proposal-metadata"),
     },
     "languages": {
         "primary": (str, "en"),
@@ -93,12 +108,19 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "generated": (list, []),
         "nav": (str, ""),
         "glossary": (str, ""),
+        "lint_command": (str, ""),
+        "prose_lint_command": (str, ""),
     },
     "review": {
         "model": (str, ""),
         "lenses": (list, DEFAULT_LENSES),
         "ledger_namespace": (str, "bagu-review"),
         "allowed_bots": (list, []),
+        "provider": (str, "anthropic"),
+        "bedrock_role_secret": (str, "AWS_BEDROCK_ROLE_ARN"),
+        "bedrock_model_var": (str, "BEDROCK_MODEL_ID"),
+        "bedrock_region_var": (str, "AWS_REGION"),
+        "bedrock_region": (str, "us-east-1"),
     },
     "app": {
         "id_bot": (bool, False),
@@ -107,8 +129,16 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "id_bot_secret_prefix": (str, "BAGU_ID_BOT"),
         "automation_bot_secret_prefix": (str, "BAGU_AUTOMATION_BOT"),
     },
+    "hooks": {
+        "require_gitleaks": (bool, False),
+    },
+    "commit": {
+        "msg_lint_command": (str, ""),
+    },
     "followup": {
         "max_wait_rounds": (int, 6),
+        "max_ci_wait_rounds": (int, 0),
+        "max_review_wait_rounds": (int, 0),
     },
     "models": {
         "reviewer": (str, "opus"),
@@ -120,7 +150,16 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
 # Free-form tables: any string key, string value.
 FREE_TABLES = frozenset({"workflow_files"})
 
+# A GitHub Actions secret name, less the `_APP_ID` / `_PRIVATE_KEY` suffix the workflows append.
+_SECRET_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SLUG = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+# The marker sits inside an HTML comment and is matched literally: `--`, `>`, or a space would
+# end or blur the comment, and a leading `/` would read as the closing marker.
+_MARKER = re.compile(r"^[A-Za-z](?:[A-Za-z0-9_]|-(?!-))*$")
+# A secret or variable name GitHub accepts: letters, digits, and `_`, not starting with a digit.
+_ACTIONS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_REGION = re.compile(r"^[a-z0-9-]+$")
+REVIEW_PROVIDERS = ("anthropic", "bedrock", "auto")
 # A file name directly under .github/workflows/: GitHub ignores subdirectories there.
 _WORKFLOW_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.ya?ml$")
 
@@ -165,7 +204,12 @@ def derived(data: dict[str, dict[str, Any]]) -> dict[str, Any]:
     repo = data["project"]["repo"]
     owner, _, name = repo.partition("/")
     closed = {s.casefold() for s in p["closed_statuses"]}
+    kit = f"{data['bagu']['python']} {data['bagu']['kit_dir']}"
+    app, followup = data["app"], data["followup"]
+    id_prefix, id_digits = pr_id(data)
     return {
+        "docs.lint_effective": data["docs"]["lint_command"] or f"{kit}/lib/lint_docs.py",
+        "commit.msg_lint_effective": data["commit"]["msg_lint_command"] or f"{kit}/lib/pr_lint.py --commit-msg",
         "proposals.open_statuses": [s for s in p["statuses"] if s.casefold() not in closed],
         "proposals.id_example": f"{prefix}-{1:0{digits}d}",
         "proposals.id_placeholder": f"{prefix}-{p['placeholder']}",
@@ -173,8 +217,23 @@ def derived(data: dict[str, dict[str, Any]]) -> dict[str, Any]:
         "project.repo_owner": owner,
         "project.repo_name": name,
         "languages.has_mirrors": bool(data["languages"]["mirrors"]),
-        "app.any": data["app"]["id_bot"] or data["app"]["automation_bot"],
+        "app.any": app["id_bot"] or app["automation_bot"],
+        # GitHub matches secret names case-insensitively, so one prefix spelled twice is one App.
+        "app.shared": app["id_bot_secret_prefix"].upper() == app["automation_bot_secret_prefix"].upper(),
+        "pr.id_example": f"{id_prefix}-{1:0{id_digits}d}" if id_prefix else "",
+        "followup.ci_wait_limit": followup["max_ci_wait_rounds"] or followup["max_wait_rounds"],
+        "followup.review_wait_limit": followup["max_review_wait_rounds"] or followup["max_wait_rounds"],
     }
+
+
+def pr_id(data: dict[str, dict[str, Any]]) -> tuple[str, int]:
+    """The id prefix and width a PR title carries: `pr.id_*`, else the proposals pack's, else none."""
+    pr, p = data["pr"], data["proposals"]
+    if pr["id_prefix"]:
+        return pr["id_prefix"], pr["id_digits"] or p["digits"]
+    if "proposals" in data["bagu"]["packs"]:
+        return p["prefix"], p["digits"]
+    return "", 0
 
 
 def _check_type(where: str, value: Any, expected: type) -> None:
@@ -202,6 +261,46 @@ def _check_statuses(p: dict[str, Any]) -> None:
     stray = [n for n in p["closed_statuses"] if n.casefold() not in known]
     if stray:
         raise ConfigError(f"`proposals.closed_statuses` names {', '.join(stray)}, not in `proposals.statuses`")
+
+
+def _check_review(r: dict[str, Any]) -> None:
+    # These names land unquoted in `${{ secrets.X }}` / `${{ vars.X }}` expressions, so anything
+    # GitHub would not accept as a name must fail here rather than as a broken workflow.
+    if r["provider"] not in REVIEW_PROVIDERS:
+        raise ConfigError(f"`review.provider` must be one of {', '.join(REVIEW_PROVIDERS)}, got `{r['provider']}`")
+    for key in ("bedrock_role_secret", "bedrock_model_var", "bedrock_region_var"):
+        name = r[key]
+        if not _ACTIONS_NAME.match(name) or name.upper().startswith("GITHUB_"):
+            raise ConfigError(f"`review.{key}` must be a secret or variable name (letters, digits, `_`; no `GITHUB_` prefix)")
+    if not _REGION.match(r["bedrock_region"]):
+        raise ConfigError("`review.bedrock_region` must be an AWS region such as `us-east-1`")
+
+
+def _check_pr(pr: dict[str, Any]) -> None:
+    if pr["title_max"] < 0:
+        raise ConfigError("`pr.title_max` must be 0 (no limit) or a positive length")
+    if pr["id_prefix"] and not _SLUG.match(pr["id_prefix"]):
+        raise ConfigError("`pr.id_prefix` must start with a letter and hold only A-Z, 0-9, _ or -")
+    if pr["id_digits"] and not 1 <= pr["id_digits"] <= 8:
+        raise ConfigError("`pr.id_digits` must be 0 (the proposals pack's width) or between 1 and 8")
+    if pr["title_pattern"]:
+        try:
+            re.compile(pr["title_pattern"])
+        except re.error as exc:
+            raise ConfigError(f"`pr.title_pattern` is not a valid regular expression: {exc}") from exc
+
+
+def _check_app_and_followup(data: dict[str, dict[str, Any]]) -> None:
+    for key in ("id_bot_secret_prefix", "automation_bot_secret_prefix"):
+        value = data["app"][key]
+        # GitHub rejects secret names outside this alphabet and reserves the GITHUB_ prefix.
+        if not _SECRET_PREFIX.match(value) or value.upper().startswith("GITHUB_"):
+            raise ConfigError(f"`app.{key}` must be a secret name prefix (letters, digits, `_`; not `GITHUB_`)")
+    for key in ("max_wait_rounds", "max_ci_wait_rounds", "max_review_wait_rounds"):
+        if data["followup"][key] < 0:
+            raise ConfigError(f"`followup.{key}` must not be negative")
+    if data["followup"]["max_wait_rounds"] < 1:
+        raise ConfigError("`followup.max_wait_rounds` must be at least 1")
 
 
 def validate(raw: dict[str, Any]) -> Config:
@@ -245,9 +344,20 @@ def validate(raw: dict[str, Any]) -> Config:
     if not 1 <= data["proposals"]["digits"] <= 8:
         raise ConfigError("`proposals.digits` must be between 1 and 8")
     _check_statuses(data["proposals"])
+    _check_pr(data["pr"])
+    _check_app_and_followup(data)
+    if not _MARKER.match(data["proposals"]["metadata_marker"]):
+        raise ConfigError("`proposals.metadata_marker` must be one word of letters, digits, `_` or `-`, starting with a letter")
+    _check_review(data["review"])
     kit_dir = data["bagu"]["kit_dir"]
     if not kit_dir or kit_dir.startswith("/") or ".." in kit_dir.split("/") or kit_dir.endswith("/"):
         raise ConfigError("`bagu.kit_dir` must be a relative path inside the repository, with no trailing slash")
+    # The command is run once per topic, so without the placeholder every topic would collide.
+    worktree_command = data["branches"]["worktree_command"]
+    if worktree_command and "{topic}" not in worktree_command:
+        raise ConfigError("`branches.worktree_command` must contain the `{topic}` placeholder")
+    if not data["bagu"]["python"].strip():
+        raise ConfigError("`bagu.python` must name an interpreter, such as `python3`")
     repo = data["project"]["repo"]
     if repo and repo.count("/") != 1:
         raise ConfigError("`project.repo` must be `owner/name`")

@@ -94,8 +94,8 @@ blocking.
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Dispatch | Signal; calls a live model |
 | [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) | `iOS E2E (Simulator)` ends in `failure` | Re-runs a macOS job that never started for runner capacity |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
-| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory review, never required |
-| [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`lint_pr.py`](../../scripts/lint_pr.py) `--title-only`) |
+| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory AI review (job `ai review`), never required |
+| [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |
 | [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) | Push to `main` on `roadmaps/**` | Allocates ids ([roadmap items](roadmap-items.md)) |
 | [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues |

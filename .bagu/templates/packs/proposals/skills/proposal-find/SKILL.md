@@ -16,10 +16,10 @@ Grepping proposal prose costs as much as reading it. Run the deterministic query
 filter that matches the question:
 
 ```bash
-python3 @@bagu.kit_dir@@/lib/proposals.py find --status <status>              # one status
-python3 @@bagu.kit_dir@@/lib/proposals.py find --grep scroll                  # is there already one about X?
-python3 @@bagu.kit_dir@@/lib/proposals.py find --status <status> --topic cli      # a topic within a status
-python3 @@bagu.kit_dir@@/lib/proposals.py find --id @@proposals.id_example@@              # one proposal, by id
+@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --status <status>              # one status
+@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --grep scroll                  # is there already one about X?
+@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --status <status> --topic cli      # a topic within a status
+@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --id @@proposals.id_example@@              # one proposal, by id
 ```
 
 | Filter | Matches |

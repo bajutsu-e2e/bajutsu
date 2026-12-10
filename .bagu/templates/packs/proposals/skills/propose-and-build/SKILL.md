@@ -95,7 +95,7 @@ Two parts of `implement-proposal` do not apply:
 - **No claim.** The tracking issue is created only after the proposal exists on the default branch,
   so there is nothing to claim.
 
-Run `python3 @@bagu.kit_dir@@/lib/proposals.py check` and the placeholder search above, then:
+Run `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py check` and the placeholder search above, then:
 
 @@include procedures/gate.md@@
 
@@ -113,7 +113,7 @@ check) learns the pull request's number, it fills the row
 @@if languages.has_mirrors@@
 in every language file
 @@endif@@
-with a link to the pull request, runs `python3 @@bagu.kit_dir@@/lib/proposals.py check`, and pushes. Treat
+with a link to the pull request, runs `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py check`, and pushes. Treat
 "the row is still the placeholder and the number is known" as always in scope, like the gate.
 
 @@if app.id_bot@@

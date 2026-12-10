@@ -13,14 +13,17 @@ proposal.
 @@endif@@
 - **The path never moves once numbered**, whatever the status.
 - **Create a proposal with the command**, never by hand:
-  `python3 @@bagu.kit_dir@@/lib/proposals.py new <slug> --title "<title>"`. It writes the files from the
+  `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py new <slug> --title "<title>"`. It writes the files from the
   template with every section seeded.
 - **Keep the shape.** In order: the language switch line (mirrored proposals only), the
-  `# <id> — <title>` heading with an em dash, the metadata block, then the sections the template
-  defines. Mark what is not known yet `TBD`; never drop a section.
+  `# <id> — <title>` heading with an em dash, the metadata block between
+  `<!-- @@proposals.metadata_marker@@ -->` and `<!-- /@@proposals.metadata_marker@@ -->`, then the
+  sections the template defines. Mark what is not known yet `TBD`; never drop a section.
 @@if languages.has_mirrors@@
-- **The metadata block is machine-read.** Its field names and values are identical in every
-  language; only the prose and the section headings are translated.
+- **The metadata block is machine-read.** Every language file holds the same facts. A mirror
+  writes its header, field names, status words, and topics as its language's metadata table
+  translates them (what `new` writes), and keeps every other value, such as links and handles,
+  as in the source. The prose and the section headings are translated.
 @@endif@@
 
 ## Ids
@@ -96,8 +99,8 @@ Fields keep this order.
 
 | Command | Does |
 |---|---|
-| `python3 @@bagu.kit_dir@@/lib/proposals.py new <slug> --title "…"` | Create a placeholder proposal |
-| `python3 @@bagu.kit_dir@@/lib/proposals.py check` | Validate every proposal's format; run it before you push, or make the gate (`@@commands.gate@@`) run it |
-| `python3 @@bagu.kit_dir@@/lib/proposals.py find --grep <word>` | Find proposals by keyword; also `--status`, `--topic`, `--id` |
+| `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py new <slug> --title "…"` | Create a placeholder proposal |
+| `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py check` | Validate every proposal's format; run it before you push, or make the gate (`@@commands.gate@@`) run it |
+| `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py find --grep <word>` | Find proposals by keyword; also `--status`, `--topic`, `--id` |
 
 @@ext rules@@

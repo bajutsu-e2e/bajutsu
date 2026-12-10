@@ -8,9 +8,11 @@ Usage, from the project root:
     python3 .bagu/lib/pr_lint.py --commit-msg FILE  one commit message (the commit-msg hook)
     python3 .bagu/lib/pr_lint.py --branch-id BRANCH print the proposal id a branch encodes
 
-Settings: `pr.types`, `pr.title_max`, `branches.prefix`, and, with the proposals pack,
-`proposals.prefix` / `proposals.digits`. A subject is `type(scope): summary`; only `docs` may omit
-the scope. Exit status is non-zero only on a clear mechanical violation; reminders never fail.
+Settings: `pr.types`, `pr.scopes`, `pr.scope_optional`, `pr.title_max`, `pr.title_pattern`,
+`pr.id_prefix` / `pr.id_digits` (falling back to `proposals.prefix` / `proposals.digits` with the
+proposals pack), and `branches.prefix`. A subject is `type(scope): summary`; only the types in
+`pr.scope_optional` may omit the scope. Exit status is non-zero only on a clear mechanical
+violation; reminders never fail.
 """
 
 from __future__ import annotations
@@ -25,11 +27,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bagu_config import Config, ConfigError, find_root, load  # noqa: E402
+from bagu_config import Config, ConfigError, find_root, load, pr_id  # noqa: E402
 
 # Commits git writes itself, about other commits: a hook must let them through unchanged.
 _SKIP_COMMIT_RE = re.compile(r"^(Merge |Revert |fixup! |squash! |amend! )")
-_SCOPE = r"\([a-z0-9,_./-]+\)"
+_SCOPE = r"\(([a-z0-9,_./-]+)\)"
 
 # Path signals for the behavior-without-test reminder. A heuristic, so it only ever reminds.
 _CODE_SUFFIXES = frozenset(
@@ -48,31 +50,50 @@ class Rules:
     title_max: int
     branch_prefix: str
     default_branch: str
-    id_prefix: str | None  # None when the proposals pack is off
+    id_prefix: str | None  # None when titles carry no id
     id_digits: int = 4
+    scopes: tuple[str, ...] = ()  # empty allows any scope
+    scope_optional: tuple[str, ...] = ("docs",)
+    title_pattern: str = ""
 
     @classmethod
     def from_config(cls, config: Config) -> Rules:
-        proposals = config.has_pack("proposals")
+        prefix, digits = pr_id(config.data)
         return cls(
             types=tuple(config.get("pr.types")),
             title_max=config.get("pr.title_max"),
             branch_prefix=config.get("branches.prefix"),
             default_branch=config.get("project.default_branch"),
-            id_prefix=config.get("proposals.prefix") if proposals else None,
-            id_digits=config.get("proposals.digits"),
+            id_prefix=prefix or None,
+            id_digits=digits or 4,
+            scopes=tuple(config.get("pr.scopes")),
+            scope_optional=tuple(config.get("pr.scope_optional")),
+            title_pattern=config.get("pr.title_pattern"),
         )
 
     def subject_re(self) -> re.Pattern[str]:
-        scoped = [t for t in self.types if t != "docs"]
+        required = [t for t in self.types if t not in self.scope_optional]
+        optional = [t for t in self.types if t in self.scope_optional]
         parts = []
-        if scoped:
-            parts.append(rf"(?:{'|'.join(map(re.escape, scoped))}){_SCOPE}")
-        if "docs" in self.types:
-            parts.append(rf"docs(?:{_SCOPE})?")
+        if required:
+            parts.append(rf"(?:{'|'.join(map(re.escape, required))}){_SCOPE}")
+        if optional:
+            parts.append(rf"(?:{'|'.join(map(re.escape, optional))})(?:{_SCOPE})?")
         if not parts:
             raise ConfigError("`pr.types` is empty")
         return re.compile(rf"^(?:{'|'.join(parts)}): \S.*$")
+
+    def subject_problem(self, subject: str) -> str | None:
+        """Why a subject breaks the form or names a scope outside `pr.scopes`, or None."""
+        match = self.subject_re().match(subject)
+        if not match:
+            return "not `type(scope): summary`"
+        scope = next((g for g in match.groups() if g is not None), None)
+        if self.scopes and scope is not None:
+            unknown = [s for s in scope.split(",") if s not in self.scopes]
+            if unknown:
+                return f"scope {', '.join(unknown)} is not one of {', '.join(self.scopes)}"
+        return None
 
     def id_from_ref(self, ref: str) -> str | None:
         """The proposal id a branch name encodes (`<prefix>p-0012-slug` -> `P-0012`), or None.
@@ -93,8 +114,7 @@ class Rules:
 
 def bad_commit_subjects(rules: Rules, subjects: list[str]) -> list[str]:
     """The subjects, in input order, that are not conventional scoped subjects."""
-    pattern = rules.subject_re()
-    return [s for s in subjects if not pattern.match(s)]
+    return [s for s in subjects if rules.subject_problem(s) is not None]
 
 
 def commit_msg_problem(rules: Rules, message: str) -> str | None:
@@ -108,9 +128,10 @@ def commit_msg_problem(rules: Rules, message: str) -> str | None:
     )
     if not subject or _SKIP_COMMIT_RE.match(subject):
         return None
-    if bad_commit_subjects(rules, [subject]):
-        return f"commit subject is not `type(scope): summary` (types: {', '.join(rules.types)}): {subject!r}"
-    return None
+    problem = rules.subject_problem(subject)
+    if problem is None:
+        return None
+    return f"commit subject is {problem} (types: {', '.join(rules.types)}): {subject!r}"
 
 
 def pr_title_problems(rules: Rules, title: str, branch_id: str | None) -> list[str]:
@@ -124,10 +145,13 @@ def pr_title_problems(rules: Rules, title: str, branch_id: str | None) -> list[s
     prefix_re = rules.title_prefix_re()
     prefix = prefix_re.match(title) if prefix_re else None
     body = title[prefix.end() :] if prefix else title
-    if not rules.subject_re().match(body):
-        problems.append(f"PR title must be a conventional subject such as `feat(scope): summary`: {title!r}")
-    if len(title) > rules.title_max:
+    form = rules.subject_problem(body)
+    if form is not None:
+        problems.append(f"PR title must be a conventional subject such as `feat(scope): summary` ({form}): {title!r}")
+    if rules.title_max and len(title) > rules.title_max:
         problems.append(f"PR title is {len(title)} characters; the limit is {rules.title_max}")
+    if rules.title_pattern and not re.search(rules.title_pattern, title):
+        problems.append(f"PR title must match `pr.title_pattern` ({rules.title_pattern}): {title!r}")
     if branch_id is not None and not title.startswith(f"[{branch_id}] "):
         problems.append(f"branch encodes {branch_id}; the PR title must start with '[{branch_id}] ': {title!r}")
     return problems
@@ -180,6 +204,8 @@ def _commit_msg(rules: Rules, path: str) -> int:
     if problem is None:
         return 0
     print(f"commit-msg: {problem}", file=sys.stderr)
+    example = next((t for t in rules.types if t not in rules.scope_optional), rules.types[0])
+    print(f"  Write a subject such as `{example}(scope): summary`.", file=sys.stderr)
     return 1
 
 
@@ -197,7 +223,7 @@ def _full(rules: Rules) -> int:
     bad = bad_commit_subjects(rules, subjects)
     if bad:
         violations.append("commit subject(s) not `type(scope): summary`:")
-        violations.extend(f"    {s}" for s in bad)
+        violations.extend(f"    {s} ({rules.subject_problem(s)})" for s in bad)
     title = os.environ.get("PR_TITLE")
     if title is not None:
         violations.extend(pr_title_problems(rules, title, branch_id))

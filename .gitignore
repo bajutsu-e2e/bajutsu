@@ -102,5 +102,5 @@ demos/showcase/scenarios/baselines/
 # working skill set before anyone installs apm.
 apm_modules/
 
-# The delta the Claude review workflow writes for its verification pass.
+# The contract and delta the AI review workflow writes for the reviewer.
 .claude-review/

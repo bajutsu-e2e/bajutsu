@@ -9,4 +9,5 @@ contact_links:
   - name: Documentation
     url: https://github.com/@@project.repo@@/tree/@@project.default_branch@@/@@docs.dir@@
     about: Setup and usage. Check here before filing a usage question.
+@@ext contact-links@@
 @@endif@@

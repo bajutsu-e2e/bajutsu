@@ -11,5 +11,5 @@ assembled text with `uv run python .bagu/lib/review_ledger.py contract`:
    [`.bagu/config.toml`](../.bagu/config.toml) enables, in that order.
 4. [`.bagu/review/lenses.md`](../.bagu/review/lenses.md): this repository's own lenses.
 
-The "Claude review" workflow (`.github/workflows/claude-review.yml`) and the `claude-review` skill
+The "AI review" workflow (`.github/workflows/claude-review.yml`) and the `claude-review` skill
 apply the same assembled contract.

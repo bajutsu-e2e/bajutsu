@@ -6,7 +6,8 @@ does not fit them, change the page.
 @@if pack:proposals@@
 Proposals under `@@proposals.dir@@/` follow their own rules instead.
 @@endif@@
-`python3 @@bagu.kit_dir@@/lib/lint_docs.py` enforces every rule marked **(gate)**.
+`@@docs.lint_effective@@` enforces every rule marked **(gate)**.
+@@ext intro@@
 
 ## Content
 
@@ -21,6 +22,7 @@ Proposals under `@@proposals.dir@@/` follow their own rules instead.
 | One fact, one place | Search the docs first. When another page owns the fact, link to it and do not restate it. |
 | Verified against the code | Check every statement against the implementation before you write it. Never carry a sentence over from older text unchecked. |
 | Rationale is one sentence | Give a reason only where a reader would otherwise misuse the feature. |
+@@ext content@@
 
 ## Changing a page
 
@@ -82,7 +84,15 @@ Proposals under `@@proposals.dir@@/` follow their own rules instead.
 
 ## Before you finish
 
-1. Run `python3 @@bagu.kit_dir@@/lib/lint_docs.py` and clear every finding by rewriting the prose.
+1. Run `@@docs.lint_effective@@` and clear every finding by rewriting the prose.
+@@if docs.prose_lint_command@@
+2. Run `@@docs.prose_lint_command@@` on every page you wrote or edited. It must report nothing,
+   including findings the page already carried. Clear a finding by rewriting the prose; never
+   loosen the linter's configuration, raise a threshold, or add a disable comment.
+3. Apply the `document-writing` skill for what the linters cannot see.
+4. Rerun the linters after the last edit.
+@@else@@
 2. Apply the `document-writing` skill for what the linter cannot see.
 3. Rerun the linter after the last edit.
+@@endif@@
 @@ext finish@@

@@ -1,7 +1,7 @@
 ---
 name: fix-issue
 model: opus
-description: Ship a plain GitHub issue (a small bug, papercut, or scoped improvement that needs no design decision) end to end, including tests, self-review, the gate, a draft PR, and follow-up.
+description: Ship a plain GitHub issue (a small bug, papercut, or scoped improvement that needs no design decision) end to end, including tests, self-review, the gate, a PR, and follow-up.
 ---
 
 # Fix a GitHub issue
@@ -35,20 +35,31 @@ This skill ships fixes that need no design decision. Hold the fix against a shor
 - **one clear cause**, not a cluster of related symptoms;
 - **a localized change**, within a few files of one concern;
 - **no new surface**: no user-facing behavior or setting beyond what the issue specifies;
-- **no tension** with the project's principles in `AGENTS.md`.
+- **no tension** with the project's principles in `AGENTS.md`. Re-read them before you touch code:
+  a fix that brushes one is an escalation, never something to work around quietly.
 
-When it misses the bar, stop: tell the user which part it misses and why,
+When it misses the bar, stop and hand the work back:
+
+- Tell the user which part of the bar the fix misses, and why.
 @@if pack:proposals@@
-point at `propose` (the design needs shaping) or `propose-and-build` (the design is settled),
+- Point at `propose` when the design still needs shaping, or at `propose-and-build` when it is
+  settled enough to write and build in one PR.
 @@else@@
-say the issue needs a design discussion before anyone builds it,
+- Say the issue needs a design before anyone builds it.
 @@endif@@
-and release the claim. This valve stays open through planning and self-review: escalate whenever
-the fix's true shape shows.
+@@ext escalate@@
+- Release the claim, so an escalated issue does not stay marked as in flight.
+
+This valve stays open through planning and self-review: escalate whenever the fix's true shape
+shows, including when the self-review finds that the fix needs a design change.
 
 ### 4. Set up the workspace
 
 Name the topic `fix-issue-<N>-<slug>`.
+@@if pack:proposals@@
+Keep anything shaped like a proposal id out of it: the PR title check reads an id from the branch
+name and would then demand a matching title prefix this fix has no id to supply.
+@@endif@@
 
 @@include procedures/worktree.md@@
 
@@ -67,6 +78,13 @@ why rather than what, and cover the changed behavior in a fast test. When you ch
 behavior, rewrite the sentence that states it in the same change; search the docs for the
 behavior's own vocabulary (the flag, the field, the error text) to find every page that now says
 something false.
+@@if languages.has_mirrors@@
+When a page you change has a translated mirror (`<name>@@languages.mirror_suffix@@.md`), update the
+mirror in the same change.
+@@endif@@
+@@if pack:proposals@@
+The fix carries no proposal: touch no file under `@@proposals.dir@@/` and change no status.
+@@endif@@
 
 ### 8. Self-review
 
@@ -83,6 +101,12 @@ something false.
 @@include procedures/open-pr.md@@
 
 The body carries `Closes #<N>`, so merging the PR closes the issue.
+@@if pr.docs_only_ready@@
+A fix that touches only documentation opens Ready for review, as the procedure says; any other fix
+opens as a draft.
+@@endif@@
+
+@@ext pr@@
 
 ### 11. Follow up
 
@@ -98,4 +122,6 @@ question you need answered with the shape you would propose.
 
 | Point | What belongs there |
 |---|---|
+| `escalate` | Bullets for where a fix that needs a design goes in this project, such as its design-document process. Mostly for a project without the `proposals` pack; with it, the skill already names `propose` and `propose-and-build`. |
 | `verify-extra` | Verification beyond the gate that this project needs for some changes, such as an on-device or end-to-end run, and when to run it. |
+| `pr` | Additions to the PR step: reviewers to request, or a kind of change (for example documentation only) the project opens ready for review instead of as a draft. |

@@ -1,16 +1,32 @@
 #!/bin/bash
 @@if pack:proposals@@
-# Two jobs in one file, because git allows one script per hook:
+# Three jobs in one file, because git allows one script per hook:
 #
 #   1. Stamp `Refs: <proposal id>` from the branch name, so `git blame` on a line leads to the
 #      proposal it belongs to. Skipped for merge and squash messages (about other commits) and for
 #      a still-empty message, where the trailer would land on the subject line.
-#   2. Scan the index for a secret a merge would otherwise pull in silently.
+#   2. Run the project's own prepare-commit-msg scripts, if any (for example, another trailer).
+#   3. Scan the index for a secret a merge would otherwise pull in silently.
 @@else@@
-# Scan the index for a secret a merge would otherwise pull in silently: at the merge-commit point
-# the index already holds the merged tree.
+# Run the project's own prepare-commit-msg scripts, if any (for example, a trailer), then scan the
+# index for a secret a merge would otherwise pull in silently: at the merge-commit point the index
+# already holds the merged tree.
 @@endif@@
 set -euo pipefail
+
+# Project additions: every `.bagu/hooks/<hook>.d/*.sh`, in name order, run with bash and this
+# hook's arguments. A script that exits non-zero fails the hook.
+run_project_hooks() {
+	local hook=$1 script
+	shift
+	for script in .bagu/hooks/"$hook".d/*.sh; do
+		[ -f "$script" ] || continue
+		if ! BAGU_PYTHON="@@bagu.python@@" BAGU_KIT_DIR="@@bagu.kit_dir@@" bash "$script" "$@"; then
+			echo "$hook: $script failed." >&2
+			return 1
+		fi
+	done
+}
 
 msg_file=$1
 msg_source=${2-}
@@ -24,8 +40,9 @@ case "$msg_source" in
 merge | squash) ;;
 *)
 	branch=$(git symbolic-ref --quiet --short HEAD || true)
-	if [ -n "$branch" ] && command -v python3 >/dev/null 2>&1 &&
-		id=$(python3 @@bagu.kit_dir@@/lib/pr_lint.py --branch-id "$branch") && has_subject "$msg_file"; then
+	python=(@@bagu.python@@)
+	if [ -n "$branch" ] && command -v "${python[0]}" >/dev/null 2>&1 &&
+		id=$("${python[@]}" @@bagu.kit_dir@@/lib/pr_lint.py --branch-id "$branch") && has_subject "$msg_file"; then
 		git interpret-trailers --in-place --if-exists doNothing --trailer "Refs: $id" "$msg_file"
 	fi
 	;;
@@ -34,7 +51,14 @@ esac
 : "$msg_file" "$msg_source"
 @@endif@@
 
+run_project_hooks prepare-commit-msg "$@"
+
 if ! command -v gitleaks >/dev/null 2>&1; then
+@@if hooks.require_gitleaks@@
+	echo "prepare-commit-msg: gitleaks is not installed, and this project requires the secret scan." >&2
+	exit 1
+@@else@@
 	exit 0  # pre-commit already warned
+@@endif@@
 fi
 exec gitleaks git --pre-commit --staged --redact --no-banner

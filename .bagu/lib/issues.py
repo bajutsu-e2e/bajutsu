@@ -41,7 +41,6 @@ from proposals import (  # noqa: E402
     Layout,
     ProposalError,
     iter_proposals,
-    metadata,
     status_class,
     status_of,
     section_body,
@@ -194,7 +193,7 @@ def scan(layout: Layout) -> list[Info]:
         if p.is_placeholder or not p.file().is_file():
             continue
         text = p.file().read_text(encoding="utf-8")
-        fields = metadata(text)
+        fields = layout.fields(text)
         status = status_of(fields)
         if status is None:
             continue
@@ -406,14 +405,14 @@ def plan_pr_labels(
         head = read_head(path)
         if head is None:
             continue
-        fields = metadata(head)
+        fields = layout.fields(head)
         status = status_of(fields)
         if status is not None and status_class(status, layout.closed_statuses) == "completed":
             continue
         topic = fields.get("Topic")
         if entry["status"] in EDIT_STATUSES:
             before = read_base(entry.get("previous_filename") or path)
-            if before is not None and metadata(before).get("Topic") == topic:
+            if before is not None and layout.fields(before).get("Topic") == topic:
                 continue
         elif entry["status"] != "added":
             continue

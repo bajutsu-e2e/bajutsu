@@ -1,8 +1,8 @@
-# Validate the PR title: a conventional subject (`type(scope): summary`, types from `pr.types`)
-# within `pr.title_max` characters.
-@@if pack:proposals@@
-# When the branch name encodes a proposal id, the title must lead with that `[<id>] ` prefix.
-@@endif@@
+# Validate the PR title: a conventional subject (`type(scope): summary`, types from `pr.types`,
+# scopes from `pr.scopes`), within `pr.title_max` characters and matching `pr.title_pattern` when set.
+# @@if pr.id_example@@
+# When the branch name encodes an id (`@@pr.id_example@@`), the title must lead with that `[<id>] ` prefix.
+# @@endif@@
 # Re-runs on `edited` so a later title change cannot slip past.
 #
 # Dependabot and code-scanning autofix PRs are exempt: a generator chooses their titles and no one

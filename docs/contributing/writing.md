@@ -87,9 +87,14 @@ It covers the `DOCSTRING_PATHS` list in the [`Makefile`](../../Makefile). The co
 - `docs` takes an optional scope.
 - A scope is lower-case words, digits, or one of `,` `_` `-`. `feat(run,record): …` is valid.
 - `.githooks/commit-msg` refuses a non-conforming subject through
-  `scripts/lint_pr.py --commit-msg`. Merge, revert, `fixup!`, `squash!`, and `amend!` commits pass,
-  and `commit-msg` does nothing when `uv` is absent.
+  `scripts/lint_pr.py --commit-msg`, which `commit.msg_lint_command` in
+  [`.bagu/config.toml`](../../.bagu/config.toml) names. Merge, revert, `fixup!`, `squash!`, and
+  `amend!` commits pass.
+- Without `uv`, `commit-msg` warns and skips the subject check.
 - `commit-msg` first scans the message body with `gitleaks` ([git workflow](git-workflow.md#secrets)).
+- A `claude/be-NNNN-<slug>` branch gets a `Refs: BE-NNNN` trailer
+  ([`10-roadmap-refs.sh`](../../.bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh)).
+  Delete it in the editor for a one-off.
 - End the message with the attribution lines the agent supplies, when it supplies any.
 - `make lint-pr` checks every commit on the branch against `origin/main` ([`lint_pr.py`](../../scripts/lint_pr.py)).
 

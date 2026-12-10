@@ -17,6 +17,7 @@ body:
 @@else@@
         Describe the need first; a rough idea of the solution is welcome but optional.
 @@endif@@
+@@ext intro@@
 
   - type: textarea
     id: problem
@@ -42,6 +43,7 @@ body:
     validations:
       required: false
 
+@@ext fields@@
   - type: checkboxes
     id: checks
     attributes:
@@ -49,6 +51,7 @@ body:
       options:
         - label: The request is consistent with the project's invariants (`.bagu/invariants.md`, when present).
           required: true
+@@ext checks@@
 @@if pack:proposals@@
         - label: I checked the existing proposals and issues, and this is not already tracked.
 @@else@@

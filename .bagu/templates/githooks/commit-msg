@@ -1,14 +1,41 @@
 #!/bin/bash
-# Check the commit subject (`type(scope): summary`) and scan the message itself for a pasted
-# secret. Merge, revert, fixup, and squash commits pass. Git allows one script per hook, so both
-# checks live here.
+# Scan the message itself for a pasted secret, check the commit subject (`type(scope): summary`),
+# then run the project's own commit-msg scripts, if any. Merge, revert, fixup, and squash commits
+# pass the subject check. Git allows one script per hook, so every check lives here.
 set -euo pipefail
+
+# Project additions: every `.bagu/hooks/<hook>.d/*.sh`, in name order, run with bash and this
+# hook's arguments. A script that exits non-zero fails the hook.
+run_project_hooks() {
+	local hook=$1 script
+	shift
+	for script in .bagu/hooks/"$hook".d/*.sh; do
+		[ -f "$script" ] || continue
+		if ! BAGU_PYTHON="@@bagu.python@@" BAGU_KIT_DIR="@@bagu.kit_dir@@" bash "$script" "$@"; then
+			echo "$hook: $script failed." >&2
+			return 1
+		fi
+	done
+}
 
 if command -v gitleaks >/dev/null 2>&1; then
 	gitleaks stdin --redact --no-banner <"$1"
 else
+@@if hooks.require_gitleaks@@
+	echo "commit-msg: gitleaks is not installed, and this project requires the message secret scan." >&2
+	exit 1
+@@else@@
 	echo "commit-msg: gitleaks is not installed; the message secret scan was skipped." >&2
+@@endif@@
 fi
 
-command -v python3 >/dev/null 2>&1 || exit 0  # no interpreter: never block a commit on the hook
-exec python3 @@bagu.kit_dir@@/lib/pr_lint.py --commit-msg "$1"
+# The message check gets the message file as its last argument.
+lint=(@@commit.msg_lint_effective@@)
+if command -v "${lint[0]}" >/dev/null 2>&1; then
+	"${lint[@]}" "$1"
+else
+	# A missing tool never blocks a commit; the PR title check in CI still runs.
+	echo "commit-msg: \`${lint[0]}\` is not installed; the commit message check was skipped." >&2
+fi
+
+run_project_hooks commit-msg "$@"

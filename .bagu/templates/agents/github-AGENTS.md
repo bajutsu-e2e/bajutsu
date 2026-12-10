@@ -12,18 +12,38 @@ Read this before you open, update, or reply on a pull request in @@project.name@
    Never close a proposal's tracking issue while the proposal stays open.
 @@endif@@
 3. Fill `.github/PULL_REQUEST_TEMPLATE.md`. Never write a free-form body.
+@@ext opening@@
 
 ## Title and body
 
 - Titles and bodies are in English, whatever language the session uses.
+@@if pr.title_max@@
 - Title: a conventional, imperative subject, `type(scope): summary`, at most @@pr.title_max@@
-  characters. `type` is one of @@pr.types@@; only `docs` may omit the scope. CI checks it.
+  characters. `type` is one of @@pr.types@@. CI checks it.
+@@else@@
+- Title: a conventional, imperative subject, `type(scope): summary`. `type` is one of
+  @@pr.types@@. CI checks it.
+@@endif@@
+@@if pr.scope_optional@@
+- Every type needs a scope except @@pr.scope_optional@@.
+@@else@@
+- Every type needs a scope.
+@@endif@@
+@@if pr.scopes@@
+- The scope is one of @@pr.scopes@@; join several with a comma, `(a,b)`.
+@@endif@@
+@@if pr.title_pattern@@
+- The title must contain a match for `@@pr.title_pattern@@`. CI checks it.
+@@endif@@
+@@if pr.id_example@@
+- Prefix `[@@pr.id_example@@] ` when the PR implements a numbered item. CI requires the prefix
+  when the branch name encodes the id (`@@branches.prefix@@<id>-<slug>`, lowercase is fine).
+@@endif@@
 @@if pack:proposals@@
-- Prefix `[@@proposals.id_example@@] ` when the PR implements a numbered proposal. CI requires the
-  prefix when the branch name encodes the id (`@@branches.prefix@@<id>-<slug>`, lowercase is
-  fine). A PR that creates a proposal carries no prefix: the id is allocated after the merge.
+- A PR that creates a proposal carries no id prefix: the id is allocated after the merge.
 - Link a PR and its proposal both ways, in the same change.
 @@endif@@
+@@ext title@@
 - Body: lead with `## Summary`, follow the template, and close with the gate's result.
 
 ## Who opens it, and in which state
@@ -36,7 +56,15 @@ Read this before you open, update, or reply on a pull request in @@project.name@
 @@else@@
 | Implementation (`fix-issue`) | you, right after the gate passes | Draft |
 @@endif@@
+@@if pr.docs_only_ready@@
+@@if pr.ready_reviewers@@
+| Documentation or prose only | you, when asked | Ready for review, requesting @@pr.ready_reviewers@@ |
+@@else@@
 | Documentation or prose only | you, when asked | Ready for review |
+@@endif@@
+@@else@@
+| Documentation or prose only | you, when asked | Draft |
+@@endif@@
 | Anything else | the human, unless asked | Draft |
 
 Never mark a Draft ready while a check is red or a review conversation is open. The human decides
@@ -44,15 +72,18 @@ when it goes ready.
 
 ## After you open it
 
+@@ext monitoring@@
 - Follow the PR with the `pr-followup` skill until CI is green and review is quiet.
 - Hand a design-change comment or a judgment-call merge conflict to the human.
 
 ## Review comments
 
 - The AI review is advisory. Its first pass reads the whole diff; every later pass checks only
-  what changed since the last one. Comment `@claude review full` to request the whole diff again.
+  what changed since the last one. A push requests the next pass, so never post `@claude review`.
+  `@claude review full` requests the whole diff again; only the human posts it.
 - Fix every finding, even one outside the PR's scope, or decline it and state why. Answer a
   `question` rather than fixing it.
 - Ask the human before a large change or a design change, and leave that thread open.
 - Reply to each comment with its grounds, then resolve the thread. Resolve only a thread you
   addressed, never one that awaits a human decision. Ask the human when unsure.
+@@ext extra@@

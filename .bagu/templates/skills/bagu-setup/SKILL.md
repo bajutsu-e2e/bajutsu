@@ -16,7 +16,7 @@ What the person wants: finish the first setup, turn on a pack or an App, or upgr
 
 ## 1. Check the local install
 
-1. Run `python3 @@bagu.kit_dir@@/sync.py doctor` and `python3 @@bagu.kit_dir@@/sync.py check`. Fix what they report
+1. Run `@@bagu.python@@ @@bagu.kit_dir@@/sync.py doctor` and `@@bagu.python@@ @@bagu.kit_dir@@/sync.py check`. Fix what they report
    before going on: a failing `check` means a generated file was edited or `sync` was not run.
 2. Confirm `commands.gate` (`@@commands.gate@@`) runs and passes on the default branch.
 
@@ -32,8 +32,21 @@ Show the person each command and run it only after approval. Use `gh api` (REST)
 2. Branch protection: the default branch `@@project.default_branch@@` requires a pull request and
    the `bagu` check. If the person prefers to do it in the browser, give them the settings path
    (Settings → Rules → Rulesets) instead.
-3. The AI review needs the secret `ANTHROPIC_API_KEY`. Tell the person where to add it (Settings →
-   Secrets and variables → Actions). Never ask for the value in chat.
+@@if review.provider==anthropic@@
+3. The AI review needs the secret `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`). Tell the
+   person where to add it (Settings → Secrets and variables → Actions). Never ask for the value in
+   chat.
+@@else@@
+3. The AI review runs on Amazon Bedrock. It needs the secret `@@review.bedrock_role_secret@@` (an
+   IAM role ARN whose trust policy accepts this repository's GitHub OIDC token and allows invoking
+   Bedrock models) and the variable `@@review.bedrock_model_var@@` (a Bedrock model or
+   inference-profile id); `@@review.bedrock_region_var@@` optionally sets the region.
+@@if review.provider==auto@@
+   The secret `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` works instead and wins when set.
+@@endif@@
+   Tell the person where to add them (Settings → Secrets and variables → Actions). Never ask for a
+   value in chat.
+@@endif@@
 
 Check: open a throwaway pull request or the install pull request and confirm the `bagu` workflow
 runs green.
@@ -45,14 +58,28 @@ repository explains both Apps).
 
 1. Explain the choice: the id bot assigns proposal ids at merge and bypasses branch protection
    for that one workflow; the automation bot opens scheduled pull requests and never bypasses.
+@@if app.shared@@
+   This configuration uses one App for both roles (the prefixes are equal), so the App that opens
+   pull requests can also bypass branch protection. Say so, and point at the trade-off in bagu's
+   `docs/github-app.md`.
+@@endif@@
+@@if app.environment@@
 2. The person creates the App in the browser with the permissions from bagu's
    `manifests/<app>.json`, installs it on this repository only, and stores its App ID and private
    key as secrets `<prefix>_APP_ID` and `<prefix>_PRIVATE_KEY` in the environment
-   `@@app.environment@@` (prefixes: `@@app.id_bot_secret_prefix@@`,
+   `@@app.environment@@`, limited to the default branch (prefixes: `@@app.id_bot_secret_prefix@@`,
    `@@app.automation_bot_secret_prefix@@`).
+@@else@@
+2. The person creates the App in the browser with the permissions from bagu's
+   `manifests/<app>.json`, installs it on this repository only, and stores its App ID and private
+   key as repository secrets `<prefix>_APP_ID` and `<prefix>_PRIVATE_KEY` (prefixes:
+   `@@app.id_bot_secret_prefix@@`, `@@app.automation_bot_secret_prefix@@`). Every workflow in the
+   repository can read a repository secret; an environment limited to the default branch narrows
+   that (`app.environment`).
+@@endif@@
 3. For the id bot only: add it to the default branch ruleset's bypass list.
 4. Set `app.id_bot = true` (or `app.automation_bot = true`) in `.bagu/config.toml`, run
-   `python3 @@bagu.kit_dir@@/sync.py sync`, and open a pull request.
+   `@@bagu.python@@ @@bagu.kit_dir@@/sync.py sync`, and open a pull request.
 @@if pack:proposals@@
 5. After it merges, run the `proposal-id` workflow once by hand (`gh api -X POST
    repos/@@project.repo@@/actions/workflows/@@workflows.proposal_id@@/dispatches -f ref=@@project.default_branch@@`)
@@ -62,7 +89,7 @@ repository explains both Apps).
 ## 4. Upgrade
 
 1. Read the target release's changelog entry, including **Migrate** notes.
-2. On a topic branch: `python3 @@bagu.kit_dir@@/sync.py upgrade --to <tag>`, then `check` and the gate.
+2. On a topic branch: `@@bagu.python@@ @@bagu.kit_dir@@/sync.py upgrade --to <tag>`, then `check` and the gate.
 3. Open a pull request whose body summarizes the changed skills and workflows: reviewers must read
    those diffs, because agents and CI will follow them.
 

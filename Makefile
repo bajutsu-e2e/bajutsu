@@ -98,9 +98,9 @@ worktree:
 preflight:
 	@./scripts/preflight.sh
 
-# Shell scripts the gate lints. pre-push/pre-commit/prepare-commit-msg have no .sh suffix, so
-# they're listed explicitly.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+# Shell scripts the gate lints. The git hooks have no .sh suffix, so they're listed explicitly, as
+# are the hook drop-ins under .bagu/hooks/.
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/lint_secrets.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
@@ -357,8 +357,8 @@ skills:
 lint-skills:
 	uv run python scripts/audit_skills.py
 
-# Fail when a bagu-generated file (skill sources, the review contract, the pre-push hook, the
-# AGENTS.md block) differs from what .bagu/config.toml and .bagu/ext/ render, or when a skill source
+# Fail when a bagu-generated file (skill sources, the review contract and workflows, the git hooks,
+# the AGENTS.md files) differs from what .bagu/config.toml and .bagu/ext/ render, or when a skill source
 # carries invisible Unicode or a malformed frontmatter. bagu-generated skill sources are then
 # deployed by `make skills` like any other; docs/contributing/agent-kit.md has the split.
 lint-bagu:
