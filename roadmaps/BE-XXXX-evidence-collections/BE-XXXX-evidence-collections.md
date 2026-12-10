@@ -18,8 +18,8 @@ This item adds the **evidence collection** to `bajutsu serve`.
 A collection is a named set of runs, scenarios, and steps that a user gathers by hand.
 A run and its reruns read as one unit inside a collection.
 A collection may hold more than one such unit.
-A collection has one address and one archive.
-The Evidence library lists collections and filters by them.
+A collection has one address, one archive, and one JSON API.
+A sibling item, *Add evidence collection screens to the serve Web UI*, adds the screens.
 A collection also checks that its members ran one app build.
 It flags any member that ran another.
 A collection holds references to evidence and keeps no copy of it.
@@ -37,13 +37,13 @@ Today the evidence library ([BE-0554](../BE-0554-serve-web-ui-evidence-library/B
 
 A user who needs the combined set sends a list of links in a chat message and a pile of zips. The recipient has no single place that shows the set. The set also has no name, so nobody can find it again by searching the library.
 
-We add a named grouping that all three existing surfaces can address. Once the item ships, a user can point to five observations:
+We add a named grouping that all three existing surfaces can address. Once the item ships, a user can point to four observations:
 
-- One link opens a page that lists every member of the collection.
+- `GET /api/collections/<slug>` returns every member and each cell's latest outcome.
+- The same response carries the consistency state.
 - One download returns every member's evidence.
-- After a full run and a rerun, the page shows each scenario's latest outcome.
-- The page flags a member that ran a different app build.
-- Typing the collection's name into the library's filter lists its members as one bundle.
+- A collection that mixes app builds reports `mismatch` and still exports.
+- The address names the collection, and the screens of the sibling item open it.
 
 ## Detailed design
 
@@ -65,23 +65,26 @@ The same run may appear in more than one collection. A collection keeps referenc
 
 Every role may read a collection. The editor role creates, renames, edits, and deletes one. A viewer sees a member when that viewer can already open its run. A collection never widens access.
 
-### Building a collection
+### The collection API
 
-The Evidence library gains an **Add to collection** action.
-The action sits on a run row, a scenario row, and a step in the action pane.
-The action offers an existing collection or a new one.
-Multi-select on the run list adds a batch of runs in one action.
-The collection page lets the editor reorder and remove members and edit the note.
+All routes live under `/api/collections` and follow the roles above.
 
-### Opening and finding a collection
+| Route | Purpose | Role |
+|---|---|---|
+| `GET /api/collections` | List collections with member count and consistency state. | Read |
+| `GET /api/collections/<slug>` | Return the resolved view: chains, cells, history, missing members, consistency. | Read |
+| `GET /api/collections/<slug>.zip` | Return the archive described below. | Read |
+| `POST /api/collections` | Create a collection from a slug, a title, and an optional note. | Editor |
+| `PATCH /api/collections/<slug>` | Rename, edit the note, or reorder members. | Editor |
+| `DELETE /api/collections/<slug>` | Delete the collection and keep every run. | Editor |
+| `POST /api/collections/<slug>/members` | Add members, with an option to include the reruns of each added run. | Editor |
+| `DELETE /api/collections/<slug>/members/<id>` | Remove one member. | Editor |
 
-The library gets a Collections filter and a collections list. Selecting a collection filters the run list to its members. The filter box also matches a collection's slug and title.
+The server computes the resolved view.
+Every client then sees the same outcomes and the same consistency state.
+Adding a run set adds its runs one by one.
 
-The collection page lists each scenario cell with the facts the run list already shows.
-These are the latest outcome, the failing step, and the evidence badges.
-Each row links to the member's own address.
-The page decides no verdict of its own.
-It shows recorded outcomes and the consistency state, and nothing more.
+### The collection address
 
 The collection address is the one URL a user shares for the whole group.
 It extends BE-0544:
@@ -90,20 +93,14 @@ It extends BE-0544:
 /?tab=evidence&collection=<slug>&org=<slug>
 ```
 
-The collection address carries no `run`.
-It needs a reader of its own ahead of the `tab=evidence` view.
+The address carries no `run`.
 BE-0544's share-address reader returns nothing without a `run`.
-That view reads `kind` alone.
-Today both `collection` and `org` would vanish.
+The Web UI sibling item owns the reader that opens the address.
 The `scripts/post_run_url.py` allowlist gains `collection` as a sixth parameter.
 A member's address may then carry it.
 `check_run_url` keeps requiring a `run`.
 The script posts one run's verdict, and that `run` ties the link to it.
 A CI comment reaches the collection through a member's address and its `collection` parameter.
-A recipient who can sign in opens the address and lands on the collection page.
-The page shows the latest outcomes, the reruns, and the consistency state together.
-A member's own address, from BE-0544, keeps working and gains an optional `collection` parameter.
-The parameter lets the recipient step back to the collection.
 The address grants no access beyond what the recipient already has.
 
 ### Exporting a collection
@@ -163,8 +160,8 @@ A mismatch never blocks grouping.
 The user may group runs of different builds on purpose, such as a rerun after a fix.
 The mismatch is still reported:
 
-- A badge on the collection page lists each differing hash and the members that carry it.
-- A badge appears on the collection's entry in the library list.
+- The collection API lists each differing hash and the members that carry it.
+- The Web UI sibling item shows the state as a badge.
 - The `consistency` field of `collection.json` and of the collection API holds the state and the hashes.
 - `bajutsu export --collection` prints a warning on a mismatch and still writes the archive.
 
@@ -200,7 +197,6 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
   [BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md) defines it.
   A fan-out creates it, so a user cannot gather runs into one afterward.
   It names no scenario or step.
-  A collection reuses the library's drilldown instead of adding a second one.
   Adding a run set adds its runs, each keeping its own chain.
 
 ## Progress
@@ -210,17 +206,18 @@ Automatic grouping, such as one collection per pull request, is a follow-up item
 > (oldest first), linking the PRs.
 
 - [ ] Collection model, storage, and role checks
-- [ ] Add-to-collection actions, rerun grouping, and the collection page with latest outcomes
+- [ ] Collection API routes for listing and editing collections
+- [ ] Collection API routes for members
+- [ ] Resolved view: rerun chains and latest outcomes per cell
 - [ ] Consistency check over app hash and scenario hash
 - [ ] Missing-member state and the Trash-move warning that names the collections
-- [ ] Collections filter in the evidence library
-- [ ] `collection` address parameter
+- [ ] `collection` address format and the `post_run_url.py` allowlist
 - [ ] Collection zip export (API and `bajutsu export --collection`)
-- [ ] Docs: `docs/guides/web-ui.md`, `docs/guides/evidence.md`, and the generated references
+- [ ] Docs: `docs/guides/evidence.md` and the generated references
 
 ## References
 
-- [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md): the evidence library this item extends.
+- [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md): the evidence library whose screens the sibling Web UI item extends.
 - [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md): the share URL whose address format this item extends.
 - [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md): the archiver the collection export reuses.
 - [BE-0034](../BE-0034-tags-selective-runs/BE-0034-tags-selective-runs.md): scenario labels, kept as a separate mechanism.
