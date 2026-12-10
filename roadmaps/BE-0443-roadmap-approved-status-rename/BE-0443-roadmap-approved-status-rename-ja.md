@@ -344,7 +344,7 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
   誤った主張ではなく、無害であるという説明に改めました（`roadmap-filter` はローカルの `BE-0443`
   プレースホルダーを番号付きの項目と同じに読みます。「動機」と、却下したレビュー前専用値の
   代替案を参照）。レビューではさらに、[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)、[BE-0162](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill-ja.md)、[BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)、[BE-0216](../BE-0216-propose-and-build-parallel-skill/BE-0216-propose-and-build-parallel-skill-ja.md) が、この改称によって
-  古くなる、あるいは実際に壊れてしまうリテラルを本文に持つことも指摘されたため、BE-0366の前例と
+  古くなる、あるいは実際に壊れてしまうリテラルを本文に持つことも指摘されたため、[BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status-ja.md)の前例と
   「実際に壊れる例」という基準に沿って、この4件も同じ PR で改称しました。他のすでに `実装済み`
   の項目にある `Proposal` への言及は、当時を正確に伝える記録としてそのまま残しています。
   ライブの PR に対するフォローアップのセルフレビュー（Copilot と、本リポジトリ自身の自動

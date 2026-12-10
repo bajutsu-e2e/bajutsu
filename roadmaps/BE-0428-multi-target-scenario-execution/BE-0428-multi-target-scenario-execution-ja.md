@@ -118,7 +118,7 @@
       value: { sel: { id: counter.value }, equals: "1" }
 ```
 
-iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「馬をお気に入りに登録する」流れを踏襲しています。BE-0221がすでに要求している、ドット区切りとアンダースコア区切りのid併記も含みます。簡潔さのために、途中の「まだoffである」ことを確認するアサーション、`preconditions.launchEnv`、`capture`修飾子は省いています。Web側のステップは、`demos/web/scenarios/counter.yaml`自身のオンボーディングフローの冒頭です。
+iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「馬をお気に入りに登録する」流れを踏襲しています。[BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee-ja.md)がすでに要求している、ドット区切りとアンダースコア区切りのid併記も含みます。簡潔さのために、途中の「まだoffである」ことを確認するアサーション、`preconditions.launchEnv`、`capture`修飾子は省いています。Web側のステップは、`demos/web/scenarios/counter.yaml`自身のオンボーディングフローの冒頭です。
 
 どちらの流れも、今日すでに、それぞれ単独の単一ターゲットシナリオファイルとして動いています。この例が加えているのは、`targets`、`target`、そして両者の間の`extract`/`${vars.*}`による受け渡しだけです。
 
@@ -256,7 +256,7 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 さらに2つのフィールドも、同じように移します。これは、この設計の以前の草案が共有のままにしていたことを、修正するものです。
 
-- **`caps`**：今日は、1つのターゲットのアクチュエータから実行につき1回だけ計算されます([`bajutsu/common/backends.py:194-236`](../../bajutsu/common/backends.py))。どのデバイスもリースする前に、シナリオ*全体*に対して1回だけ検査されます([`bajutsu/common/runner/pipeline.py:373`](../../bajutsu/common/runner/pipeline.py)、BE-0082のフェイルファストな事前検査)。`caps`は、実行の性質ではなく、1つのバックエンドが持つ能力集合の性質です。共有すると、2つ目に宣言したターゲットのステップを、主ターゲットの能力に対して事前検査してしまいます。2つ目のターゲットが対応している構文を誤って拒否したり、対応していない構文を誤って許可したりします。本項目は、`caps`も同じ方法で、宣言したターゲットごとに解決します。事前検査は、宣言したターゲットごとに1回、そのターゲット自身のステップだけと、そのターゲット自身の能力集合に対して実行します。ステップは`step.target`でグループ化します。このグループ化は、本項目の`_evaluate_expect`の変更が`expect`にすでに導入しているものと同じです。
+- **`caps`**：今日は、1つのターゲットのアクチュエータから実行につき1回だけ計算されます([`bajutsu/common/backends.py:194-236`](../../bajutsu/common/backends.py))。どのデバイスもリースする前に、シナリオ*全体*に対して1回だけ検査されます([`bajutsu/common/runner/pipeline.py:373`](../../bajutsu/common/runner/pipeline.py)、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)のフェイルファストな事前検査)。`caps`は、実行の性質ではなく、1つのバックエンドが持つ能力集合の性質です。共有すると、2つ目に宣言したターゲットのステップを、主ターゲットの能力に対して事前検査してしまいます。2つ目のターゲットが対応している構文を誤って拒否したり、対応していない構文を誤って許可したりします。本項目は、`caps`も同じ方法で、宣言したターゲットごとに解決します。事前検査は、宣言したターゲットごとに1回、そのターゲット自身のステップだけと、そのターゲット自身の能力集合に対して実行します。ステップは`step.target`でグループ化します。このグループ化は、本項目の`_evaluate_expect`の変更が`expect`にすでに導入しているものと同じです。
 - **`mailbox`**：これも、ランレベルではありません。すでに1つのターゲット自身の設定(`targets.<name>.mailbox`、[`bajutsu/common/config/schema/target_config.py:103`](../../bajutsu/common/config/schema/target_config.py))から来ています。`email`/`totp`ステップは、*実行*の単一のターゲットが設定した受信箱を読みます([`bajutsu/common/orchestrator/loop/_functions.py:281`](../../bajutsu/common/orchestrator/loop/_functions.py))。宣言したターゲットの間で1つの受信箱を共有すると、あるステップのターゲットが別の受信箱を設定している場合に、誤った受信箱をポーリングしてしまいます。
 
 `caps`と`mailbox`は、どちらも、上のほかのターゲットごとのフィールドと同じく、`_ScenarioRunner`にとどまるのではなく、`TargetRuntime`に加わります。

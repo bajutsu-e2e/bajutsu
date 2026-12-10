@@ -9,7 +9,7 @@ carries no ids at all, a rule ``scripts/lint_docs.py`` owns): item bodies, the R
 What counts as a reference is an id in running prose or in a heading. These stay plain:
 
 - fenced code blocks, and inline code that is not the id of an existing item (a command, a literal,
-  or an illustrative id);
+  or an illustrative id that matches no item; write an example id as ``BE-NNNN``);
 - the target and text of an existing link (inline or reference style), which is already a link;
 - an item's own id inside its own files, because the item is the subject there;
 - the ``BE-XXXX`` and ``BE-NNNN`` placeholders, which are not four digits.
@@ -39,7 +39,9 @@ REPO = Path(__file__).resolve().parent.parent
 # belongs in the source and `make skills` carries it over. docs/api/roadmap.md is built, not written.
 SKIP_PREFIXES = ("docs/", ".claude/skills/")
 
-_ID_RE = re.compile(r"\bBE-(\d{4})\b")
+# `\b` never separates a digit from kana or kanji (both are `\w`), so the id is anchored on its own
+# character class: a Japanese particle may touch it, a longer slug or number may not.
+_ID_RE = re.compile(r"(?<![0-9A-Za-z-])BE-(\d{4})(?![0-9A-Za-z-])")
 _FENCED_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
 _REF_DEF_RE = re.compile(r"^[ \t]*\[(?P<label>[^\]\n]+)\]:[^\n]*$", re.MULTILINE)
 _SHORTCUT_RE = re.compile(r"\[(?P<label>[^\[\]\n]+)\](?![(\[:])")
@@ -48,9 +50,9 @@ _SHORTCUT_RE = re.compile(r"\[(?P<label>[^\[\]\n]+)\](?![(\[:])")
 _TOKEN_RE = re.compile(
     r"(?P<link>\[(?:[^\]\n]|\n(?!\s*\n))*\](?:\([^)\n]*\)|\[[^\]\n]*\]))"
     r"|(?P<code>(?P<ticks>`+)(?P<body>.+?)(?P=ticks))"
-    r"|(?P<id>\bBE-(?P<num>\d{4})\b)"
+    r"|(?P<id>(?<![0-9A-Za-z-])BE-(?P<num>\d{4})(?![0-9A-Za-z-]))"
 )
-_AUTOLINK_RE = re.compile(r"<https?://[^>\s]*>|https?://\S+")
+_AUTOLINK_RE = re.compile(r"<https?://[^>\s]*>|https?://[^\s<>()\[\]]+")
 _OWN_ID_RE = re.compile(r"^BE-(\d{4})-")
 
 

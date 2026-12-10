@@ -57,7 +57,7 @@ skip the tracker entirely and say so once in your report. Its absence never bloc
 
 ### 1. Resolve the item
 
-Accept any of: a full ID ([`BE-0066`](../../../roadmaps/BE-0066-web-crawl/BE-0066-web-crawl.md)), a bare number (`66` / `0066`), a slug fragment, or a plain
+Accept any of: a full ID (`BE-NNNN`), a bare number (`66` / `0066`), a slug fragment, or a plain
 description carrying no id at all. Locate the directory (every item lives at a permanent flat
 `roadmaps/BE-NNNN-<slug>/` path — [BE-0159](../../../roadmaps/BE-0159-flatten-roadmap-status-folders/BE-0159-flatten-roadmap-status-folders.md); there are no `proposals/` / `implemented/`
 subdirectories):

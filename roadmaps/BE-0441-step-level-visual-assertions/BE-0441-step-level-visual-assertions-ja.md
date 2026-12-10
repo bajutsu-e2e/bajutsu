@@ -49,7 +49,7 @@ Bajutsuは決定的な`visual`アサーション種別([BE-0029](../BE-0029-visu
 
 ## 詳細設計
 
-[BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0165](../BE-0165-visual-compare-engines/BE-0165-visual-compare-engines-ja.md)、BE-0171がすでに用意した`VisualMatch`スキーマ、`compare_images`によるピクセル
+[BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0165](../BE-0165-visual-compare-engines/BE-0165-visual-compare-engines-ja.md)、[BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions-ja.md)がすでに用意した`VisualMatch`スキーマ、`compare_images`によるピクセル
 差分エンジン、各バックエンドの`driver.screenshot()`をそのまま再利用します。新しいアサーション
 種別も、新しい`Driver`メソッドも必要ありません。
 

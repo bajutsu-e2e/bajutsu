@@ -145,13 +145,13 @@ gitによる2つの拒否は、上記のガードの背後に控える最後の�
   動作していました。そのうえで、ガードスクリプトとテスト、書き直したワークフローを投入しました
   （[#1730](https://github.com/bajutsu-e2e/bajutsu/pull/1730)）。
 - 2026-08-25：先行するPRでは決まっていなかった番号が確定したので、スクリプトとテストに残っていた
-  `BE-XXXX`のプレースホルダーを置き換えました。あわせて参考節のリンクをBE-0390が移した先へ向け直し、
+  `BE-XXXX`のプレースホルダーを置き換えました。あわせて参考節のリンクを[BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management-ja.md)が移した先へ向け直し、
   項目を実装済みにしています。
 
 ## 参考
 
 - [`.apm/skills/cleanup/SKILL.md`](../../.apm/skills/cleanup/SKILL.md)：本項目が書き直す`cleanup`
-  スキルです。投入した当時のワークフローとホストごとのアダプターは、下記のBE-0390が1つのソースに
+  スキルです。投入した当時のワークフローとホストごとのアダプターは、下記の[BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management-ja.md)が1つのソースに
   まとめました。
 - [`docs/ja/ai-development.md`](../../docs/contributing/README.md)：このスキルが後に削除する作業ツリーを
   作る手順を説明しています。

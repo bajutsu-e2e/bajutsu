@@ -15,8 +15,8 @@
 
 ## はじめに
 
-[PR #568](https://github.com/bajutsu-e2e/bajutsu/pull/568)は、**BE-0137**と**BE-0138**を修復するものでした。
-両項目は、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)／BE-0100より前のテンプレートのままマージされていました。廃止済みの`Track`メタデータ
+[PR #568](https://github.com/bajutsu-e2e/bajutsu/pull/568)は、**[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)**と**[BE-0138](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)**を修復するものでした。
+両項目は、[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)／[BE-0100](../BE-0100-roadmap-progress-tracking-template/BE-0100-roadmap-progress-tracking-template-ja.md)より前のテンプレートのままマージされていました。廃止済みの`Track`メタデータ
 フィールドが残り、`Progress`セクションがありません。そのため`main`は、`tests/test_roadmap_format.py`の検査に
 落ちていました。
 
@@ -40,14 +40,14 @@
 Feasibility節は、まさにこの性質に頼っています。`BE-0149`のまま`main`にマージされてから、採番コミットが
 `BE-NNNN`にリネームするまでの間に、赤くなる窓を作らないためです。
 
-同じ除外には、BE-0089が想定していなかった副作用があります。プレースホルダーの構造（見出しの集合と順序、
+同じ除外には、[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)が想定していなかった副作用があります。プレースホルダーの構造（見出しの集合と順序、
 許可されるメタデータフィールド）は、一度も検査されません。scaffold された瞬間から、レビューを経て、
 マージされるまでです。正準なテンプレートが提案の作業中に変わり、そのブランチに二度と push が行われなければ、
 どうなるでしょうか。プレースホルダーでなくなるまで、誰もそのズレを検査し直しません。
 
 ### 実際に起きたこと
 
-[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)（[PR #530](https://github.com/bajutsu-e2e/bajutsu/pull/530)）とBE-0138
+[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)（[PR #530](https://github.com/bajutsu-e2e/bajutsu/pull/530)）と[BE-0138](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)
 （[PR #536](https://github.com/bajutsu-e2e/bajutsu/pull/536)）は、次の2つの変更が`main`に着地するより前に
 着手されました。
 
@@ -61,7 +61,7 @@ PRで終始 green のままでした。プレースホルダー除外のせい�
 その後、採番ワークフローが`BE-0149`を[`BE-0137`](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)と[`BE-0138`](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)にリネームし、インデックスを再構築しました。
 採番ワークフローは、[`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)が実行する
 [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)です。リネームは純粋に機械的で、
-フォーマット検証を含みません。BE-0089自身の設計にも、リネームコミットが再トリガーする`roadmap-id`の実行は
+フォーマット検証を含みません。[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)自身の設計にも、リネームコミットが再トリガーする`roadmap-id`の実行は
 「プレースホルダーが見つからず no-op で終わる」と明記されています。フォーマット検査を呼び直すという発想は
 そもそもありません。
 
@@ -121,8 +121,8 @@ scaffold、レビュー、テンプレートの変化に取り残されるドリ
 
 ### 2. open な roadmap PR を、main の変化に合わせて再検査し、修正 PR を開く
 
-対策1だけでは、以後 push が来ないPRを救えません。今回まさにそれが起きました。BE-0078とBE-0100はどちらも、
-[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)／BE-0138がレビュー中のまま放置されている間に着地しました。両者のCIを再トリガーするものは、何も
+対策1だけでは、以後 push が来ないPRを救えません。今回まさにそれが起きました。[BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders-ja.md)と[BE-0100](../BE-0100-roadmap-progress-tracking-template/BE-0100-roadmap-progress-tracking-template-ja.md)はどちらも、
+[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)／[BE-0138](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)がレビュー中のまま放置されている間に着地しました。両者のCIを再トリガーするものは、何も
 なかったのです。
 
 そこで、ワークフローを1つ追加します。共通の id 形状の述語や BE テンプレートの検査に関わるコミットが
@@ -146,14 +146,14 @@ scaffold、レビュー、テンプレートの変化に取り残されるドリ
 検査が存在して初めて、プレースホルダーの形のドリフトを捉えられるからです。対策2は対策1より先に出荷せず、
 対策1と同時か、その後に出荷します。
 
-検知の段階でブランチに push しないという制約は譲れません。BE-0089は、承認後にPRブランチへコミットが
+検知の段階でブランチに push しないという制約は譲れません。[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)は、承認後にPRブランチへコミットが
 push されると、branch protectionの「stale approvalの取り消し」が働き、auto-mergeが止まることを明らかに
 しました。採番処理自体を承認時点の経路から外したのは、そのためです。読み取り専用のマージシミュレーション
 であれば、ブランチに一切触れずにドリフトを報告できます。レビューの承認を取り消すことはありません。
 
 修正そのものは事情が異なります。修正が実際に着地するのは、著者が修正PRを明示的にマージしたときだけで
 あり、自動化された push によってではありません。採番処理のリネームは、実質を伴いません。レビュアーが
-再承認すべき中身が何もないため、BE-0089はあえてレビューから見えないままにしています。ここでの修正は、
+再承認すべき中身が何もないため、[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)はあえてレビューから見えないままにしています。ここでの修正は、
 それとは違い、提案のテンプレート内容そのものを変えます。したがって、修正PRをマージしてブランチの通常の
 レビュー要件が再度働くのは、許容できるというより、むしろ正しい振る舞いです。もとの承認は、レビュアーの
 知らないうちにすでに形が崩れていたバージョンに対するものだったからです。
@@ -180,9 +180,9 @@ push されると、branch protectionの「stale approvalの取り消し」が�
 ここで呼び出す検査は、対策1が`test_roadmap_format.py`から切り出す stdlib のみの関数のままにします。pytest
 の呼び出しにしてはいけません。`roadmap-id.yml`は今日、依存パッケージのインストールを一切行わない設計です。
 呼び出しているスクリプトはいずれも stdlib のみで動きます。対象は、`allocate_roadmap_ids.py`、
-`build_roadmap_index.py`、`check_renumber_diff.py`です。この設計は、BE-0089の「bypass アイデンティティの
+`build_roadmap_index.py`、`check_renumber_diff.py`です。この設計は、[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)の「bypass アイデンティティの
 保護」節が掲げる目的に合致しています。特権を持つ、bypass トークン保持ジョブの依存関係を、できるだけ小さく
-保つことです。テストファイルを再実行するためだけに`uv sync`と pytest を組み込めば、BE-0089が意図的に排除した
+保つことです。テストファイルを再実行するためだけに`uv sync`と pytest を組み込めば、[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)が意図的に排除した
 はずの「トークンと一緒にサードパーティ製コードが動く」という面を、また持ち込んでしまいます。
 
 これは、レビューを一切経ない経路に対する多層防御です。採番コミットは bypass アイデンティティを通じて、
@@ -192,25 +192,25 @@ push されると、branch protectionの「stale approvalの取り消し」が�
 ## 検討した代替案
 
 - **ブランチを最新化してからマージすることを必須にする、あるいは merge queue を使う。** 却下します。
-  ブランチのリベースのために push を強制すると、BE-0089が採番処理を承認時点の経路から外したときに回避した
+  ブランチのリベースのために push を強制すると、[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)が採番処理を承認時点の経路から外したときに回避した
   「stale approvalの取り消し」と同じ問題が起きます。roadmapの運用が頼っているauto-mergeの流れそのものを、
   止めてしまいます。
 - **フォーマット検査の拡張と採番ゲート（対策1・3）だけで済ませ、定期的な再検査（対策2）を省く。**
   対策1と対策3だけで、不適合な項目が検知されずに`main`に到達しないという中核の安全性は、すでに保証されて
   います。対策3は、ブランチがどれだけ古くても、マージ時点で無条件に検証するからです。この代替案が手放すのは
-  フィードバックの速さです。対策2がなければ、[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)／BE-0138のようなブランチは、対策3がマージ時点で
+  フィードバックの速さです。対策2がなければ、[BE-0137](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)／[BE-0138](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)のようなブランチは、対策3がマージ時点で
   捕まえるまで、形が崩れたまま何日も静かに放置されえます。対策2は、「穴を塞ぐために必須」ではなく、それとは
   別に価値のある改善として位置づけます。
 - **プレースホルダー除外そのものをやめ、どこでも4桁の番号の形を要求する。** 却下します。これはまさに
-  BE-0089が避けようとした設計です。プレースホルダーは、まだ採番されていない状態が正当です。番号付き項目と
-  同じ形を強制すれば、BE-0089が取り除いたマージから採番までの窓を呼び戻すことになります。
+  [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)が避けようとした設計です。プレースホルダーは、まだ採番されていない状態が正当です。番号付き項目と
+  同じ形を強制すれば、[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)が取り除いたマージから採番までの窓を呼び戻すことになります。
 - **roadmap固有の対応ではなく、`push: main`のCIが赤くなったこと全般を通知する（すべてのワークフローを対象に
   したSlack通知など）。** それ自体は有用な多層防御ですが、論点が異なります。発見までの時間を縮めるだけで、
   壊れたコミットが着地すること自体は防げません。マージ前に表面化するドリフトには、何も効きません。単独では
   1から3の代替にはなりません。
 - **対策2の機械的な修正を、修正PRを開く代わりに stale なブランチへ直接 push する。** 却下します。他人の
   ブランチにレビューを経ないbotのコミットが着地するのは、著者が任意のタイミングでマージできる修正PRよりも、
-  驚きが大きいからです。しかも、採番処理についてBE-0089が回避した問題と同じく、著者が修正の中身を確認する
+  驚きが大きいからです。しかも、採番処理について[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)が回避した問題と同じく、著者が修正の中身を確認する
   機会もないまま stale approval を取り消してしまいます。修正PRであれば、同じ直し方を提供しつつ、マージする
   かどうか、その結果として再レビューが必要になるかどうかを、著者の明示的な選択に委ねられます。
 

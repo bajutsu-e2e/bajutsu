@@ -73,7 +73,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
   ルーティング先のステップ自身のターゲット名を、ステップ名の手前のパスセグメントとして加えます
   (`f"{self.cfg.sid}/{target}/{prefix}{step.name or f'step{idx}'}"`。既存の`prefix`はそのまま
   残します)。宣言済みターゲット数は`len(self.by_target)`から得ます。`_run_steps`が、宣言済み
-  ターゲットごとに1エントリずつ(primaryも含め、BE-0428自身のコメントの通り)このマップを
+  ターゲットごとに1エントリずつ(primaryも含め、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)自身のコメントの通り)このマップを
   すでに組み立てています。セグメントの名前は`self.target`(`_StepRunner`ごとにすでに追跡済み、
   [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)・[BE-0438](../BE-0438-multi-target-interrupts/BE-0438-multi-target-interrupts-ja.md))から取ります。`web:`ブロックの中に入れ子になったステップは、今も自分自身の
   ターゲットを持たず、外側のブロックのランナーを引き継ぎます。そのため、このランナーを共有する
@@ -148,7 +148,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
   ある未対応の部分です。解消するには、どのリースがクラッシュしたかをリトライループ自身の
   失敗経路まで通す、独自のターゲット別帰属の設計が要り、このアイテムのスコープ外とします。
 - **ターゲット名をパスセグメントとして使う際のサニタイズは追加しません。** primary以外の
-  ターゲットのフォルダ名は、BE-0428が実装されて以来、サニタイズしていない設定キーのままです。
+  ターゲットのフォルダ名は、[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)が実装されて以来、サニタイズしていない設定キーのままです。
   このアイテムは、この既存の慣習をprimaryとステップごとのフォルダにまで広げるだけであり、
   シナリオ自身のソースファイルのstemに対して
   [BE-0417](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming-ja.md)

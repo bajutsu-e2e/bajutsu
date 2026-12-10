@@ -42,7 +42,7 @@
 ガードのボタン方針は、順序付きの候補ラベル一覧を1つ持ち、どのプロンプトが現れても一律に適用します。
 仕組みは次のとおりです。
 
-- `AlertGuardConfig.probe_native`（`bajutsu/orchestrator/types.py`）が、アラートのボタンを`system_alert_labels()`で読み取ります。これは、BE-0316のSpringBoardへの問い合わせに、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)が重ねたものです。
+- `AlertGuardConfig.probe_native`（`bajutsu/orchestrator/types.py`）が、アラートのボタンを`system_alert_labels()`で読み取ります。これは、[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md)のSpringBoardへの問い合わせに、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)が重ねたものです。
 - `pick_alert_label`が、アラート上にちょうど1つだけ存在する最初の候補を返します。
 - ガードが、そのラベルをタップします。
 
@@ -219,7 +219,7 @@ AIの視覚によるガードは、[BE-0315](../BE-0315-ios-native-system-alert-
 
 **ボタンの文字列に対する汎用の一致判定。** 探すラベルと、タップするラベルを対にしたエントリを許す案です。
 この一致判定なら、表の外のアラートも扱えます。サードパーティのソフトウェア開発キットが出す独自のダイアログも含みます。
-しかし、BE-0320が取り除いたロケール依存の書き写しが、作者の手に戻ります。プロンプトを名前で指定する1つの規則が言えることを、スキーマが2通りで言えるようにもなります。
+しかし、[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md)が取り除いたロケール依存の書き写しが、作者の手に戻ります。プロンプトを名前で指定する1つの規則が言えることを、スキーマが2通りで言えるようにもなります。
 既存の`instruction`が、文字列指定の包括的な受け皿をすでに担っています。この案が埋める隙間は、見かけよりも狭いです。
 
 **アラートのタイトルや本文で一致させる。** プロンプト自身の文面で一致させれば、ボタンの対では区別できないアラートも同定できます。
@@ -233,7 +233,7 @@ AIの視覚によるガードは、[BE-0315](../BE-0315-ios-native-system-alert-
 
 **`instruction`を、プロンプトをキーとするマップに広げる。** マップは簡潔に読めます。
 [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)も、隣に新しいフィールドを置くのではなく、まさにこのフィールドを広げました。
-ただし、BE-0315が避けたのは、**ボタンのラベル**の2つ目のフィールドです。`instruction`がすでに持つ語彙を重複させるからです。BE-0315は、実装者に、別の文法を増やさず1つの文法へ寄せることを求めました。
+ただし、[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)が避けたのは、**ボタンのラベル**の2つ目のフィールドです。`instruction`がすでに持つ語彙を重複させるからです。[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)は、実装者に、別の文法を増やさず1つの文法へ寄せることを求めました。
 
 プロンプトを名前で指定する規則は、ボタンのラベルの2つ目のフィールドではありません。
 プロアクティブなステップがすでに定めている`prompt`と`choice`の文法を、再利用します。`instruction`の2つの形式は、どちらもラベルの方針です。

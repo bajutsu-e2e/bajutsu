@@ -15,40 +15,40 @@
 
 ## はじめに
 
-[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、端末側のステップ実行プロトコルを定めています。このプロトコルは、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)単独では届かなかった、250〜500ミリ秒という1ステップあたりの目標へ至る道筋です。`wait`や画面に閉じた`assert`は、条件を1回ポーリングするたびにホスト・デバイス間の往復を1回払います。そこでBE-0408は、セレクタ解決と条件評価をデバイス側へ移します。実装は、SwiftとKotlinへの2つの独立した移植です。iOS側の実行機は[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、Android側の実行機は[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)が、それぞれ提案しています。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、端末側のステップ実行プロトコルを定めています。このプロトコルは、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)単独では届かなかった、250〜500ミリ秒という1ステップあたりの目標へ至る道筋です。`wait`や画面に閉じた`assert`は、条件を1回ポーリングするたびにホスト・デバイス間の往復を1回払います。そこで[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、セレクタ解決と条件評価をデバイス側へ移します。実装は、SwiftとKotlinへの2つの独立した移植です。iOS側の実行機は[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、Android側の実行機は[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)が、それぞれ提案しています。
 
 本項目は、同じ目標に対する別の実装戦略を提案します。判定ロジックをRustで一度だけ書きます。それを、2つのターゲットへコンパイルします。ホストが呼ぶネイティブなPython拡張(PyO3経由)と、2つの端末ランタイムが埋め込むWebAssembly(WASM)です。SwiftとKotlinという、同じ規則を持つ2つの独立した再実装を保守し続ける代わりの選択です。
 
-本項目は、BE-0408が扱う範囲も広げます。共有コアは、シナリオの制御フロー(`if`、`for_each`、アラートガードのリトライ)もデバイス側で解釈します。個々のステップだけではありません。その結果、シナリオ全体がステップごとの往復なしに実行されます。
+本項目は、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)が扱う範囲も広げます。共有コアは、シナリオの制御フロー(`if`、`for_each`、アラートガードのリトライ)もデバイス側で解釈します。個々のステップだけではありません。その結果、シナリオ全体がステップごとの往復なしに実行されます。
 
 ## 動機
 
-[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)は、1回の`tap`ステップが、目標の250〜500ミリ秒に対して、iOSで0.95〜1.07秒、Androidで3.25〜3.32秒かかることを計測しました。支配的なコストは、ホスト・デバイス間の往復です。ホストは50ミリ秒間隔で条件をポーリングし、そのたびにHTTPラウンドトリップを1回払います。BE-0408は、セレクタ解決とwait・assertの評価をデバイス側へ移すことで、これに対処します。実装はSwiftとKotlinへそれぞれ独立に移植する形です。
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)は、1回の`tap`ステップが、目標の250〜500ミリ秒に対して、iOSで0.95〜1.07秒、Androidで3.25〜3.32秒かかることを計測しました。支配的なコストは、ホスト・デバイス間の往復です。ホストは50ミリ秒間隔で条件をポーリングし、そのたびにHTTPラウンドトリップを1回払います。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、セレクタ解決とwait・assertの評価をデバイス側へ移すことで、これに対処します。実装はSwiftとKotlinへそれぞれ独立に移植する形です。
 
-この独立移植には、BE-0408自身が名指ししている決定性のリスクが伴います。次の3つの独立した実装が、同じセレクタに対して常に同じ判定を返し続けなければなりません。
+この独立移植には、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)自身が名指ししている決定性のリスクが伴います。次の3つの独立した実装が、同じセレクタに対して常に同じ判定を返し続けなければなりません。
 
 - ホスト側のPython実装(`find_all`・`resolve_unique`、[`bajutsu/common/drivers/base/_functions.py:152,274`](../../bajutsu/common/drivers/base/_functions.py))
 - iOS向けのSwift移植
 - Android向けのKotlin移植
 
-BE-0408は、[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)のドライバ適合スイートを拡張してズレを検知する計画です。このスイートは、起きた後でズレを検知します。ズレが起こる可能性そのものは取り除きません。セレクタ解決の規則を将来変更するたびに、変更した人は3つの言語で同じ変更を行う必要があります。BE-0408が対象を2バックエンドに絞っても(仮定の3つ目は対象外です)、この継続コストは消えません。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)のドライバ適合スイートを拡張してズレを検知する計画です。このスイートは、起きた後でズレを検知します。ズレが起こる可能性そのものは取り除きません。セレクタ解決の規則を将来変更するたびに、変更した人は3つの言語で同じ変更を行う必要があります。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)が対象を2バックエンドに絞っても(仮定の3つ目は対象外です)、この継続コストは消えません。
 
-もう1つのコストは、段階的ロールアウトが最終段階に至るまでに得られる往復削減の幅です。BE-0408は、まず`wait`と`assert`の評価をデバイスへ移します。ステップ列を1回の`POST /scenario`呼び出しにまとめるのは、第4段階に至ってからです。それまでの間、ステップをまたいだ判定は、第4段階に至ってもホストの役目のまま残ります。システムアラートがステップをブロックしたときの1回リトライ判定が、その一例です。BE-0408が制御フローそのものをホスト側の範囲としているためです。
+もう1つのコストは、段階的ロールアウトが最終段階に至るまでに得られる往復削減の幅です。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、まず`wait`と`assert`の評価をデバイスへ移します。ステップ列を1回の`POST /scenario`呼び出しにまとめるのは、第4段階に至ってからです。それまでの間、ステップをまたいだ判定は、第4段階に至ってもホストの役目のまま残ります。システムアラートがステップをブロックしたときの1回リトライ判定が、その一例です。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)が制御フローそのものをホスト側の範囲としているためです。
 
-最初からシナリオ全体を、制御フローも含めてランタイムへ渡せば、ホスト・デバイス間の往復は、フェーズの境界と区間証跡の開始・終了の合図だけに縮みます。これはBE-0408の第4段階が目指す到達点と同じであり、中間段階を経ずに至ります。
+最初からシナリオ全体を、制御フローも含めてランタイムへ渡せば、ホスト・デバイス間の往復は、フェーズの境界と区間証跡の開始・終了の合図だけに縮みます。これは[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)の第4段階が目指す到達点と同じであり、中間段階を経ずに至ります。
 
 本項目の中心的な主張は、新しい実機がなくても確かめられます。
 
 1. 本項目が定義するRustクレートを、PyO3向けと`wasm32-unknown-unknown`向けの両方に、同じソースからビルドします。
 2. ドライバ適合スイートのフィクスチャ集合に対して、両方のビルドが同じ結果を返すことを確かめます。この確認は、一度きりではなく、継続的インテグレーション(CI)で継続的に行います。
 
-BE-0408の3つの独立実装に置き換わるのは、この継続検査に支えられた単一のクレートです。共有ソースそのものが構造的な保証を与えるわけではありません。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)の3つの独立実装に置き換わるのは、この継続検査に支えられた単一のクレートです。共有ソースそのものが構造的な保証を与えるわけではありません。
 
 ## 詳細設計
 
 ### 何を移し、何を移さないか
 
-ホストは、BE-0408がすでに割り当てている次の3つの役目を、そのまま持ち続けます。
+ホストは、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)がすでに割り当てている次の3つの役目を、そのまま持ち続けます。
 
 - **pass/failの確定**：デバイスは、判定そのものではなく、生の証拠を返します。解決済みの要素の属性や、アサーション対象の観測値です。ホストは、同じ共有コア(PyO3バインディング)を通じて、その証拠から`ok`を再計算します。デバイス自身が計算した`ok`をそのまま信用することはありません。
 
@@ -64,7 +64,7 @@ BE-0408の3つの独立実装に置き換わるのは、この継続検査に支
 - アラートガードの1回リトライ判定
 - 証跡ルールの発火判定([`bajutsu/common/orchestrator/evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py))
 
-BE-0408は、シナリオ展開とステップをまたぐ判定をホスト側に残しています。そのロジックをデバイス側へ独立に移植すると、セレクタの意味論がズレる場所が4つ目として増えるだけだからです。共有された1つのバイナリはこの理由を取り除くため、本項目は同じ境界を引き継ぎません。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)は、シナリオ展開とステップをまたぐ判定をホスト側に残しています。そのロジックをデバイス側へ独立に移植すると、セレクタの意味論がズレる場所が4つ目として増えるだけだからです。共有された1つのバイナリはこの理由を取り除くため、本項目は同じ境界を引き継ぎません。
 
 ### 1つのクレート、2つのビルドターゲット
 
@@ -84,7 +84,7 @@ BE-0408は、シナリオ展開とステップをまたぐ判定をホスト側�
 - 順序が判定に効く箇所を、`BTreeMap`のような決定的な型に限ります。
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)のドライバ適合スイートが、両ターゲットに対してCIで継続的に動きます。同じフィクスチャに対して両ターゲットが同一の結果を返すことを、突き合わせます。このフィクスチャは、クレートを`FakeDriver`や他のバックエンドと照らして検証するために、すでに使っているものです。
 
-BE-0408の3つの独立実装が抱えるズレを防ぐのは、共有ソースそのものではなく、この継続的な差分検査です。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)の3つの独立実装が抱えるズレを防ぐのは、共有ソースそのものではなく、この継続的な差分検査です。
 
 ### ホスト側の変更
 
@@ -92,15 +92,15 @@ BE-0408の3つの独立実装が抱えるズレを防ぐのは、共有ソース
 
 この`Capability`を宣言していないドライバの挙動は、まったく変わりません。Playwright、FakeDriver、オンデバイス実行機をまだビルドしていないxcuitest・adbターゲットは、今日の`_run_step_body`([`bajutsu/common/orchestrator/loop/_functions.py:302`](../../bajutsu/common/orchestrator/loop/_functions.py))を、そのまま通じて動きます。
 
-ランタイムは、ステップが完了するたびに、同じ接続の上で結果を1件ずつ返します。形式は改行区切りのJSON(JavaScript Object Notation)で、ストリーミングで返します。BE-0409が自身の`POST /scenario`エンドポイントですでに定めているチャンク転送の方式を、そのまま使います。
+ランタイムは、ステップが完了するたびに、同じ接続の上で結果を1件ずつ返します。形式は改行区切りのJSON(JavaScript Object Notation)で、ストリーミングで返します。[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)が自身の`POST /scenario`エンドポイントですでに定めているチャンク転送の方式を、そのまま使います。
 
 ホストは、行を1件ずつ読み取り、既存の`StepOutcome`の形へ変換します。そして、今日`StepOutcome`を消費しているレポート書き込み、CLIのライブ出力、`serve`のログバスへ、そのまま渡します。CLIのライブ出力もWeb UIのReplayタブの見え方も変わりません。ホストは、ステップを合格と扱う前に、そのステップの行に含まれる生の証拠から、PyO3バインディング経由で`ok`を再計算します。
 
 ### iOSとAndroidのランタイム
 
-両プラットフォームとも、`POST /scenario`エンドポイントを追加します。名前は、BE-0409がすでに提案しているものと同じにします。どちらのコア実装が採用されても、このエンドポイント周辺で積んだ作業を、2つの設計で共有できるようにするためです。
+両プラットフォームとも、`POST /scenario`エンドポイントを追加します。名前は、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)がすでに提案しているものと同じにします。どちらのコア実装が採用されても、このエンドポイント周辺で積んだ作業を、2つの設計で共有できるようにするためです。
 
-iOSでは、`APIHandler`([`BajutsuKit/Sources/BajutsuRunner/APIHandler.swift`](../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift))が、クレートのWASMバイナリをWASMランタイムへロードします。このランタイムは、他のXCTest操作がすでに直列化しているのと同じメインスレッド(BE-0323の非再入性)の上で動きます。`APIHandler`は、ホスト関数として、タップ・スナップショット・型入力・スワイプ・スクリーンショットを提供します。これらは[`XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)が裏付けます。
+iOSでは、`APIHandler`([`BajutsuKit/Sources/BajutsuRunner/APIHandler.swift`](../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift))が、クレートのWASMバイナリをWASMランタイムへロードします。このランタイムは、他のXCTest操作がすでに直列化しているのと同じメインスレッド([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md)の非再入性)の上で動きます。`APIHandler`は、ホスト関数として、タップ・スナップショット・型入力・スワイプ・スクリーンショットを提供します。これらは[`XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)が裏付けます。
 
 埋め込むSwift向けWASMランタイムは、未決定の実現可能性の問いです。wasmtimeのSwiftバインディングか、純Swift実装のWasmKitかを選びます。本項目の最初の作業単位が、他のiOS向け作業に先立って、この問いに答えます。
 
@@ -118,11 +118,11 @@ Androidのresident UI Automatorサーバーには、Java仮想マシン(JVM)上�
 
 クレートのステップループは、ステップの境界ごとにキャンセルをポーリングします。この反応の粒度は、[BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)がすでに前提としているものと同じです。したがって、`SIGTERM`やWeb UIの停止ボタンは、今日と同じく`RunResult(ok=False, failure="cancelled")`を返します。
 
-バックエンドのクラッシュ復旧は変わりません。ランナープロセスがシナリオの途中で落ちても、ホストには接続断として伝わります。既存の`BackendCrashError`の経路が、その接続断をすでに扱っています([BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md)、BE-0407の`recovery.py`)。
+バックエンドのクラッシュ復旧は変わりません。ランナープロセスがシナリオの途中で落ちても、ホストには接続断として伝わります。既存の`BackendCrashError`の経路が、その接続断をすでに扱っています([BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)の`recovery.py`)。
 
 ## 検討した代替案
 
-- **BE-0408からBE-0410がすでに提案しているとおり、SwiftとKotlinへ個別に移植する。** 最初の実装コストが小さいことは事実です。Rustのツールチェインや、どちらかのプラットフォームでのWASMランタイムを、最初に立ち上げる必要がありません。本項目がこの案を採らないのは、その場で避けたコストが、恒常的な税として戻ってくるためです。セレクタ解決の意味論に対する将来のあらゆる変更を、SwiftとKotlinの両方へ移植しなければなりません。ホスト実装を読むだけでは、どちらの移植の誤りも見つかりません。見つかるのは、適合スイートを実行したときだけです。本項目は、その恒常的なコストを消すために、一度きりのツールチェイン導入コストを払います。
+- **[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)から[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)がすでに提案しているとおり、SwiftとKotlinへ個別に移植する。** 最初の実装コストが小さいことは事実です。Rustのツールチェインや、どちらかのプラットフォームでのWASMランタイムを、最初に立ち上げる必要がありません。本項目がこの案を採らないのは、その場で避けたコストが、恒常的な税として戻ってくるためです。セレクタ解決の意味論に対する将来のあらゆる変更を、SwiftとKotlinの両方へ移植しなければなりません。ホスト実装を読むだけでは、どちらの移植の誤りも見つかりません。見つかるのは、適合スイートを実行したときだけです。本項目は、その恒常的なコストを消すために、一度きりのツールチェイン導入コストを払います。
 - **新しいRustコアを書く代わりに、CPythonそのものをWASM化する(Pyodideなど)。** 却下します。CPythonのWASMランタイムは数十メガバイトの規模になり、XCTestランナープロセスやAndroidのinstrumentationサーバーに埋め込むには重すぎます。CPythonのグローバルインタプリタロックとスレッドモデルも、`APIHandler`がすでに持つメインスレッドへの直列化([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md))と衝突します。
 - **コンパイル済みのバイナリを共有する代わりに、1つの宣言的な仕様からSwiftとKotlinの移植を生成する。** 却下します。コード生成はWASMランタイムの追加を避けられますが、生成されたSwiftとKotlinは、実行時には2つの独立したネイティブ成果物のままです。等価性は、同じバイナリロジックを動かすことではなく、生成器を信頼することの上に立ちます。生成器自体も、保守すべき3つ目の成果物になります。そのコストは、本項目がWASMランタイムの組み込みに払うコストと、おおむね同じです。
 - **PlaywrightやFakeDriverも含め、あらゆるバックエンドの`run_scenario`を共有コアへ置き換える。** 本項目のスコープとしては却下します。あらゆるバックエンドの実行経路を統一すると、既存の全バックエンドのテスト資産を巻き込みます。しかも、本項目自身の問いに実機で答えが出る前にです。その問いとは、オンデバイスの往復削減が成立するかどうかです。本項目のiOS・Androidの結果が出てから、後の項目が置き換えの範囲を広げられます。
@@ -155,13 +155,13 @@ Androidのresident UI Automatorサーバーには、Java仮想マシン(JVM)上�
   [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)
   の既存のキャンセル挙動に対して検証します。
 - [ ] Androidのresident UI Automatorサーバーに対して、同じWASM統合を繰り返します。
-- [ ] `controls.yaml`([BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)・[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・BE-0410が使う物差しと同じもの)を両プラットフォーム
-  の新しい経路で計測し、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・BE-0410自身が掲げる1タップあたりの目標(iOS 200〜350ミリ秒、
+- [ ] `controls.yaml`([BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)・[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)が使う物差しと同じもの)を両プラットフォーム
+  の新しい経路で計測し、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)・[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)自身が掲げる1タップあたりの目標(iOS 200〜350ミリ秒、
   Android 150〜300ミリ秒)に対する結果を記録します。
-- [ ] 計測結果から、本項目の方式とBE-0408からBE-0410の方式のどちらを採用するかを決め、
+- [ ] 計測結果から、本項目の方式と[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)から[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)の方式のどちらを採用するかを決め、
   両方の項目の`Status`をそれに応じて更新します。
 - [ ] `roadmap-id`ワークフローが本項目の実際の`BE-NNNN`を`main`上で採番したら、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、
-  [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、BE-0410との間で`関連`の相互リンクを補います。
+  [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)との間で`関連`の相互リンクを補います。
 
 ## 参考
 

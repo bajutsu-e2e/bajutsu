@@ -88,3 +88,22 @@ def test_reference_style_links_are_left_alone(tmp_path: Path) -> None:
     repo = _repo(tmp_path, {"README.md": text})
     assert lb.run(repo, fix=True) == []
     assert (repo / "README.md").read_text(encoding="utf-8") == text
+
+
+def test_ids_touching_cjk_text_and_following_a_url_are_found(tmp_path: Path) -> None:
+    text = (
+        "BE-0001より前、BE-0002の件。\n"
+        "（[PR](https://example.com/pull/1)）とBE-0001 と https://example.com/x)BE-0002\n"
+    )
+    found = lb.run(_repo(tmp_path, {"README.md": text}), fix=False)
+    assert [(f.line, f.ref) for f in found] == [
+        (1, "BE-0001"),
+        (1, "BE-0002"),
+        (2, "BE-0001"),
+        (2, "BE-0002"),
+    ]
+
+
+def test_id_inside_a_longer_slug_or_number_is_not_an_id(tmp_path: Path) -> None:
+    text = "See BE-0001-first, XBE-0001, and BE-00012.\n"
+    assert lb.run(_repo(tmp_path, {"README.md": text}), fix=False) == []

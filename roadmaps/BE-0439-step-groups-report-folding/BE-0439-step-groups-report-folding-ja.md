@@ -290,12 +290,12 @@ JavaScriptは `bajutsu/templates/report.js` に足します。`toggleAll` の定
 
 - **`use:` / `components:` の呼び出しを、そのままfold単位にする。** `group` を導入する代わりに、
   `report.html` が呼び出されたコンポーネントの名前で畳む案です。不採用です。短い、1回限りの
-  ステップのまとまりを名前付きコンポーネントへ切り出すだけでも、BE-0030とBE-0422がシナリオを
+  ステップのまとまりを名前付きコンポーネントへ切り出すだけでも、[BE-0030](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps-ja.md)と[BE-0422](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components-ja.md)がシナリオを
   またぐ再利用のために作ったparamsとファイルスコープの仕組みを、著者に強います。この仕組みは、
   長い`report.html`が求める以上に重いものです。`use:` の呼び出し自体を畳む拡張は、後日の課題と
   して残します。`group` と `use` はすでに組み合わせられます。`group` の中に `use` を置けるから
   です。
-- **`from:` のグルーピング表示を折りたたみへ拡張する。** BE-0044の `grouped_provenance` は、
+- **`from:` のグルーピング表示を折りたたみへ拡張する。** [BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance-ja.md)の `grouped_provenance` は、
   すでに連続する同じ `from:` の値を1つのラベルにまとめています。これも不採用です。`from:` は、
   `record` がどの自然言語の発話からステップを正規化したかを記録する欄であり、著者が選ぶ区画名
   ではありません。両方の用途に使い回すと、`report.html` の読み手が見ているものが、`record` に

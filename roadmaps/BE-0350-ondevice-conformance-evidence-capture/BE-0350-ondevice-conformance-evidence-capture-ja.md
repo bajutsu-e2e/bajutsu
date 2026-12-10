@@ -56,12 +56,12 @@ pytestスイートは、そのパスの下に何も書き出していません�
 
 どのファイルも、moduleスコープのpytestフィクスチャから`launch_driver`を直接呼び出します。これは意図的な
 設計であり、[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)
-に記録されています。BE-0334は、同じ形のpytestハーネスを持つiOS側のconformanceスイートに、同じ理由で
+に記録されています。[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)は、同じ形のpytestハーネスを持つiOS側のconformanceスイートに、同じ理由で
 インフラ障害からの復旧を持たせました。パイプラインを経由しないことで、ドライバーレベルの契約テストが
 得られます。その代償として、エビデンス取得を含め、パイプラインが無償で提供するものをすべて失います。
 
 iOSのconformanceジョブには、同じギャップがもう一段重なっています。そのCIワークフロー（`ios-e2e.yml`）は
-BE-0334の復旧回数レポートをアップロードしますが、`runs/`向けの「Upload run artifacts」ステップを
+[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)の復旧回数レポートをアップロードしますが、`runs/`向けの「Upload run artifacts」ステップを
 まったく持ちません。他のジョブはいずれもこのステップを持っています。
 
 - `run`、`actuation`、`golden`、`bundled-runner`は、共有の`bajutsu-e2e`コンポジットアクションから
@@ -207,7 +207,7 @@ functionスコープのどのフィクスチャよりも前に、moduleスコー
   iOSのconformanceジョブのほうが、むしろこの修正を必要としていました。フィクスチャに加えて、ワークフロー
   自体に「Upload run artifacts」ステップがまるごと欠けていたからです（単位4）。
 - **これらのスイートを`bajutsu run`経由にして、`FileSink`をそのまま受け継ぐ。** 採用しません。同じ形の
-  pytestハーネスについて、BE-0334が記録している理由と同じです。これらはシナリオレベルではなく
+  pytestハーネスについて、[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md)が記録している理由と同じです。これらはシナリオレベルではなく
   ドライバーレベルの契約テストです。パイプラインの配管に到達するためにシナリオへ作り替えると、
   ドライバーを検証するためではなく、エビデンスを取得するために契約をねじ曲げることになります。
 - **テスト単位ではなく、モジュール単位で1本の連続した録画を取得する。** 採用しません。`screenrecord`の

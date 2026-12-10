@@ -83,7 +83,7 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
    見なす事態が起こります。
 3. **旧ツリーの撤去**：`.agent-workflows/`と`.agent-hosts/`、`.agents`シンボリックリンクを
    削除します。両ツリーを説明する2つの`README.md`も削除します。[BE-0366](../BE-0366-roadmap-rejected-status/BE-0366-roadmap-rejected-status-ja.md)、[BE-0379](../BE-0379-be-progress-tracker/BE-0379-be-progress-tracker-ja.md)、[BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill-ja.md)、
-   [BE-0383](../BE-0383-motivation-verifiable-outcome/BE-0383-motivation-verifiable-outcome-ja.md)、BE-0384の5件は、両言語あわせて約80箇所で`.agent-workflows/`へリンクしています。
+   [BE-0383](../BE-0383-motivation-verifiable-outcome/BE-0383-motivation-verifiable-outcome-ja.md)、[BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill-ja.md)の5件は、両言語あわせて約80箇所で`.agent-workflows/`へリンクしています。
    各リンクは、同じ変更で新しい`.apm/skills/<name>/SKILL.md`のパスへ書き換えます。[BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill-ja.md)
    （`record-issue`）は、リンクの書き換えだけでは足りません。状態が`提案`のままであり、*詳細設計*と
    *進捗*のチェックリストが3ファイル構成を指示しているためです。この設計の記述も、単一ソースの構成へ
@@ -180,7 +180,7 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
 
 - [x] マニフェスト、ソースツリー、コミットする配備先（`apm.yml`、`.apm/skills/`、リポジトリ直下の`.gitignore`、`.claude/skills/.gitignore`の削除）
 - [x] 14個のスキルを1つの`SKILL.md`へ変換し、詳細を`references/`へ配置
-- [x] `.agent-workflows/`、`.agent-hosts/`、`.agents`の撤去、ロードマップのリンク書き換え、BE-0384の設計記述の移行
+- [x] `.agent-workflows/`、`.agent-hosts/`、`.agents`の撤去、ロードマップのリンク書き換え、[BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill-ja.md)の設計記述の移行
 - [x] textlint実行環境の移設と`dependabot.yml`のエントリ更新
 - [x] `make skills`、`make lint-skills`、`make check`への組み込み、session-startフック、`make hooks`が配線するAPMの生成物（`apm.lock.yaml`と`.claude/skills/**`）のマージドライバ
 - [x] ドキュメント：`CLAUDE.md`、`AGENTS.md`、`docs/ai-development.md`（両言語）、コントリビューター向けチュートリアル（両言語）、レビュー契約
@@ -198,5 +198,5 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
 - [BE-0379](../BE-0379-be-progress-tracker/BE-0379-be-progress-tracker-ja.md)、
   [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill-ja.md)、
   [BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill-ja.md)：本項目が撤去する
-  3ツリー構成を前提に設計された項目。BE-0384だけが未実装（状態は`提案`）であり、リンクだけでなく
+  3ツリー構成を前提に設計された項目。[BE-0384](../BE-0384-record-issue-skill/BE-0384-record-issue-skill-ja.md)だけが未実装（状態は`提案`）であり、リンクだけでなく
   設計の記述も構成の変更に合わせて移します。
