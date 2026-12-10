@@ -32,7 +32,7 @@ class Interval:
     (e.g. parse a raw log stream into a structured trace) and returns the final path.
     """
 
-    kind: str  # "video" | "deviceLog" | "appTrace"
+    kind: str  # "video" | "webcam" | "deviceLog" | "appTrace"
     path: Path
     provider: str = PROVIDER
     # The time.monotonic() instant the capture was confirmed to have begun, for the runner to anchor

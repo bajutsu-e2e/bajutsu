@@ -107,25 +107,26 @@ def webcam_checks(
             Check(
                 "camera permission",
                 False,
-                f"webcam capture got no frame from {name!r} ({why}); allow this terminal under "
-                f"{CAMERA_PERMISSION}, and check no other app holds the camera",
+                f"webcam capture got no frame from {name!r} ({why}); check this terminal's camera "
+                f"access under {CAMERA_PERMISSION}, that no other app holds the camera, and that "
+                "the camera offers the requested `evidence.webcam.size` and `fps`",
             ),
         ]
     return [*checks, Check("camera permission", True, f"{name!r} delivered a frame")]
 
 
 def webcam_problem(
-    scenarios: Iterable[Scenario], effs: Mapping[str, Effective], primary: str, **probes: object
+    scenarios: Iterable[Scenario], effs: Mapping[str, Effective], primary: str
 ) -> str | None:
     """The message to stop a run with, or None when no webcam is asked for or all checks pass."""
     eff = effs[primary]
     if not requested(scenarios, eff):
         return None
-    failed = next((c for c in webcam_checks(eff.webcam, **probes) if not c.ok), None)  # type: ignore[arg-type]
+    failed = next((c for c in webcam_checks(eff.webcam) if not c.ok), None)
     return None if failed is None else failed.detail
 
 
-def doctor_checks(eff: Effective, **probes: object) -> list[Check]:
+def doctor_checks(eff: Effective) -> list[Check]:
     """The checks `doctor` appends when the target's own capture list asks for a webcam.
 
     Scenarios are not read here, so a scenario that requests `webcam` on its own is caught by `run`
@@ -133,4 +134,4 @@ def doctor_checks(eff: Effective, **probes: object) -> list[Check]:
     """
     if not any(t.partition(".")[0] == "webcam" for t in eff.capture):
         return []
-    return webcam_checks(eff.webcam, **probes)  # type: ignore[arg-type]
+    return webcam_checks(eff.webcam)

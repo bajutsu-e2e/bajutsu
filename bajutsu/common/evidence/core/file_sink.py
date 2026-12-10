@@ -247,7 +247,8 @@ class FileSink:
         """Start the host-side camera recording, or None when no camera is configured.
 
         The run's preflight stops a run that requests `webcam` without a device, so None here only
-        covers a sink built outside that path; it is disclosed, never a recording of the wrong thing.
+        covers a sink built outside that path. It is logged and nothing more: the result carries no
+        `SkippedCapture`, since that disclosure is keyed on an interval that did start.
         """
         if self.webcam is None or not self.webcam.device:
             _logger.warning("webcam requested but no `evidence.webcam.device` is configured")

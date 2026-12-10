@@ -108,6 +108,7 @@ The keys are the fields of [`RunResult`](../../bajutsu/common/orchestrator/types
 | `coordinates`, `run_coordinates` | The `runsOn` coordinates of this run |
 | `duration_s` | Wall-clock seconds |
 | `video_anchor_s`, `target_video_anchors` | Epoch instant the video starts; subtract it from a `started_at` to seek |
+| `webcam_anchor_s`, `webcam_anchor_approximate` | Epoch instant the webcam clip starts, and whether that instant is a fallback rather than a measurement |
 | `expect_alerts`, `expect_actuations`, `dropped_expect_actuations` | System prompts cleared and gestures made while `expect` ran |
 | `channel_notes`, `channel_degraded` | What the driver's read channel did, and why it had fallen back |
 | `device_notes`, `skipped_captures`, `ignored_settings`, `injected_contexts` | Disclosures: what the run observed, could not capture, went without, or injected |
