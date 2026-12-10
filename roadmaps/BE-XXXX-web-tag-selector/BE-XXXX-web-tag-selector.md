@@ -1,0 +1,224 @@
+**English** · [日本語](BE-XXXX-web-tag-selector-ja.md)
+
+# BE-XXXX — Select a web element by its HTML tag name with a tag selector field
+
+<!-- BE-METADATA -->
+| Field | Value |
+|---|---|
+| Proposal | [BE-XXXX](BE-XXXX-web-tag-selector.md) |
+| Author | [@0x0c](https://github.com/0x0c) |
+| Status | **Approved** |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Topic | Scenario authoring features |
+<!-- /BE-METADATA -->
+
+## Introduction
+
+This item adds a `tag` field to the selector for web scenarios.
+The field takes a HyperText Markup Language (HTML) element name, such as `nav`, `dialog`, or `h2`.
+Any element in the Mozilla Developer Network (MDN) element reference can serve as a target.
+An example is `assert: { exists: { tag: h2, within: { tag: dialog }, label: Confirm } }`.
+
+The field combines with every other selector field.
+An ambiguous selector still stops the step with an error.
+The determinism audit grades a `tag` selector on the same ladder as `traits`.
+A scenario that uses `tag` on a platform other than web stops at preflight, before any device lease.
+
+## Motivation
+
+A web scenario addresses an element by one of three fields today:
+
+- `id`
+- `label`
+- `traits`
+
+The id comes from the `data-testid` attribute.
+An attribute that `driver.idAttributes` lists works too.
+Most pages give the elements that carry their structure none of these.
+Examples are a `<dialog>`, a `<nav>`, a `<table>`, or a heading.
+The page query lists a fixed set of elements.
+The set holds elements with a test id, a role, or text of their own, plus form controls.
+Hence a bare `<dialog>` or `<table>` is absent from the snapshot, and no selector reaches it.
+
+The existing `css` selector reaches such an element, yet it falls short for two reasons.
+It stands alone, so it cannot take a `label`, a `within`, or an `index` beside it.
+The audit also counts each `css` use as fragile, though `nav` names a stable part of the page.
+A tag name states what the element is, and a restyle seldom changes it.
+
+The observable outcome is this.
+A scenario can open a page that has no `data-testid` and no `id` on a dialog.
+It can assert that the dialog's `h2` reads `Confirm`, with no change to the app.
+It can then tap the dialog's `button` by `within: { tag: dialog }`.
+The audit report lists each `tag` selector as moderate, not fragile.
+A web demo page and its scenario in the web end-to-end (E2E) lane will prove it.
+A negative check will show that the same scenario fails preflight on iOS.
+
+## Detailed design
+
+### Grammar and validation
+
+`Selector` gains an optional `tag` string.
+The value is an element name made of letters, digits, and hyphens, and it starts with a letter.
+A custom element such as `my-widget` is valid.
+So is a Scalable Vector Graphics (SVG) element such as `svg`.
+The comparison ignores letter case on both sides, as HTML does for element names.
+The loader refuses any other value at load time.
+
+`tag` combines with every other field, `index` and `within` included.
+A `within` selector takes its own `tag`.
+`css` keeps its rule of standing alone, so `tag` beside `css` fails to load.
+A `tag` field counts as one field, so a selector with `tag` alone is valid.
+
+### The tagged snapshot
+
+The page query keeps its present set of elements.
+Every step without a `tag` selector keeps using it.
+A new tagged query serves a step whose selectors hold a `tag`.
+It derives from the page query, the way `ATTRIBUTE_QUERY_JS` does (BE-0466).
+The tagged query lists every element the page query lists.
+It also lists every other element of the document that is visible.
+Visible means the box has a width and a height above zero.
+An element with `display: none` or `visibility: hidden` is not visible.
+It walks the same documents that the page query walks.
+
+Each listed element gains a `tag` field with its lowercase element name.
+The field is `NotRequired` in the `Element` TypedDict, like `crossOriginFrame`.
+Other backends leave it unset.
+An element that the tagged query adds, and the page query does not, also gains `tagOnly: true`.
+
+An added element follows the page query's field rules for a tagged element.
+`identifier` is the first listed id attribute the element carries.
+`label` is `aria-label`, or else the rendered text, trimmed and cut to 200 characters.
+`role` and the value fields follow the same rules.
+
+### Matching rule
+
+A selector with a `tag` field matches an element whose `tag` equals the value.
+Every other field of the selector matches as before.
+A selector without a `tag` field never matches a `tagOnly` element.
+Hence the tagged snapshot never changes what a selector without `tag` matches.
+Take the selector `{ label: Save, within: { tag: dialog } }`.
+Its `label` field sees the same candidates as before.
+Ambiguity stays unchanged.
+Zero matches, or two or more, stop the step with an error that names the selector.
+
+### Every place a selector appears
+
+The runner asks the driver for the tagged snapshot in one case.
+The case is any of the following that holds a `tag` selector:
+
+- a step
+- an assertion block
+- a `wait`
+- a condition
+
+The selector may sit anywhere in it, inside a `within` field too.
+It asks beside every tree it polls.
+The evaluators receive the result like any other snapshot.
+Every assertion in one block then judges one page state.
+The same rule covers these:
+
+- the conditions of `if` and `interrupts`
+- `forEach`, `extract`, and `wait`
+- `scroll`, `drag`, and `swipe`
+The seven places that BE-0542 lists for `css` need no extra rule here.
+`tag` resolves on a snapshot, so each place already reads a snapshot.
+
+`forEach` still needs an identifier on each match, because the `as` variable holds it.
+A `tag` selector there narrows elements that carry one, and a match without one stops the step.
+The `visual` assertion's `element` field and its `exclude` masks accept `tag`.
+They resolve against the same snapshot as the block's other selectors.
+
+The key `subject.startWhen` and `hooks.interrupts` take a selector too.
+Config load refuses `tag` there on a platform without the capability.
+
+### Capability and preflight
+
+A new `tagSelector` capability marks the tagged query.
+The web backend advertises it.
+Preflight walks every selector position, `within` included.
+It also walks the `setup`, `cleanup`, and `expect` blocks.
+On a backend without the capability, preflight stops the scenario and names the platform.
+
+### Audit and report
+
+`tag` alone grades as moderate, with `traits`.
+A selector that also holds `id` keeps the stronger grade.
+One that holds `index` keeps the fragile grade.
+The report adds a `tag-selector` finding kind, so a team can count the uses across runs.
+The docs name `id` as the preferred field.
+They describe `tag` as a way to narrow an element, or to reach one with no id.
+
+### Codegen
+
+The Playwright codegen emitter renders a `tag` selector as a CSS locator on the tag name.
+It joins an `id` field as an attribute selector in the same locator.
+Some combinations have no locator form, such as `label` with `within`.
+For those, the emitter writes a labeled `// TODO`.
+The XCUITest and UI Automator emitters write a labeled `// TODO` that names `tag` as for the web alone.
+They do the same today for `css`, `navigate`, and `attribute`.
+A unit test covers each emitter.
+
+### Out of scope
+
+The following are out of scope:
+
+- piercing the shadow Document Object Model (DOM)
+- iframes the page query does not walk
+- a tag on iOS or Android
+- tag names with a namespace prefix
+
+A WebView context (BE-0037) keeps its own selector grammar.
+
+### Documentation and tests
+
+The selectors page under `docs/reference/scenario/` and its mirror under `docs/ja/` describe the field.
+They state that a `tag` match covers every visible element.
+Unit tests cover the grammar, the matching rule, and the `tagOnly` filter.
+They also cover each place that takes a selector.
+A negative test shows that a selector without `tag` ignores a `tagOnly` element.
+Running `make docs-reference` regenerates the output under `docs/generated/`.
+
+## Alternatives considered
+
+- **Use `css: nav`.**
+  `css` stands alone, so it cannot take a `label` or a `within`.
+  The audit also grades it as fragile.
+  `css` stays the last resort for what a tag cannot name.
+- **Grow `traits` to cover tag names.**
+  A trait is a role-like state such as `button` or `selected`.
+  Every backend maps its own types onto traits.
+  A tag name has no counterpart on iOS or Android.
+  Mixing the two would also make `<nav>` and `role=navigation` collide.
+- **Extend the page query for every step.**
+  Listing every element each time slows every web run.
+  It also changes which elements a `label` selector sees.
+  The tagged query pays that cost in a step that asks for it.
+- **A `role:` or `tag:` prefix inside `id`.**
+  The prefix would give one field two meanings.
+  The `idMatches` field would inherit both.
+  A separate field keeps the audit and the schema clear.
+
+## Progress
+
+> Keep this current as work proceeds. The checklist mirrors the MECE work breakdown in
+> *Detailed design* (one box per unit of work); the log records what changed and when
+> (oldest first), linking the PRs.
+
+- [ ] `tag` field, its validation, and the exclusivity with `css`
+- [ ] `tagSelector` capability, preflight check, and the tagged query on the web backend
+- [ ] The `tag` and `tagOnly` element fields, and the matching rule
+- [ ] Routing the tagged snapshot through every place that takes a selector
+- [ ] Config refusal for `subject.startWhen` and `hooks.interrupts` off the web
+- [ ] Audit grade and the `tag-selector` finding
+- [ ] Codegen: Playwright locator, and a labeled `// TODO` in the other emitters
+- [ ] Docs in both languages, tests, and a demo scenario with a negative check
+
+## References
+
+- [BE-0542](../BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch.md): the `css` selector, whose routing through every selector position this item reuses.
+- [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md): the id attribute list that an added element's identifier follows.
+- [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md): the attribute query whose derivation from the page query this item copies.
+- [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md): the audit that grades selectors.
+- [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md): the WebView design, which keeps its own selector grammar.
+- [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md): the web backend and its resolution through a normalized snapshot.
