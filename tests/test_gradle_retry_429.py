@@ -46,5 +46,5 @@ def test_other_failures_are_never_retried(tmp_path: Path) -> None:
 
 def test_default_budget_outlasts_the_observed_throttle_window() -> None:
     text = SCRIPT.read_text()
-    assert "GRADLE_429_ATTEMPTS:-6" in text
+    assert "GRADLE_429_ATTEMPTS:-5" in text
     assert "GRADLE_429_BACKOFF_SECONDS:-60" in text

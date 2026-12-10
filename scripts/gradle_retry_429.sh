@@ -5,7 +5,7 @@
 # Shared CI runner IPs are rate limited by repo.maven.apache.org, and a cold dependency or plugin
 # resolution then fails the whole build with `Received status code 429 from server`. The failure
 # is transient and says nothing about the code under test, so a bounded wait-and-retry is the
-# honest fix. The default budget (6 attempts, 60s * n between them, about 15 minutes of waiting on
+# honest fix. The default budget (5 attempts, 60s * n between them, about 10 minutes of waiting on
 # top of Gradle's own per-attempt retries) is sized to outlast the throttle window seen in CI
 # (issue #2887), where the earlier 4 x 30s budget gave up first. Any other failure is returned at once, never retried, so a real build error is not
 # masked or slowed down.
@@ -18,7 +18,7 @@ if [[ "$#" -eq 0 ]]; then
   exit 2
 fi
 
-attempts="${GRADLE_429_ATTEMPTS:-6}"
+attempts="${GRADLE_429_ATTEMPTS:-5}"
 if [[ "$attempts" -lt 1 ]]; then
   echo "gradle_retry_429: GRADLE_429_ATTEMPTS must be >= 1 (got '$attempts')" >&2
   exit 2

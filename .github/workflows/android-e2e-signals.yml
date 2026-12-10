@@ -85,7 +85,9 @@ jobs:
     name: warm gradle cache (adb)
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A few minutes warm, but the 429 wrapper (scripts/gradle_retry_429.sh) may wait about 10 minutes
+    # per Gradle invocation, so the cap must outlast a throttled build, not just the happy path.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
