@@ -102,7 +102,7 @@ XCTest API の使い方を壊しうるからです。既存のテストはすべ
 **ログ**
 
 - `forEach` / `if` / `extract` の codegen を、上記の第二案（生成時に明示的に失敗させる）で解決しました。
-  共有のシナリオ走査（`bajutsu/codegen/common.py`、BE-0083）が、これらの実行時専用の構文に対して生成時に
+  共有のシナリオ走査（`bajutsu/codegen/common.py`、[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md)）が、これらの実行時専用の構文に対して生成時に
   `CodegenError` を送出するようになり、3つの emitter（XCUITest / Playwright / UI Automator）が
   何もしない `// TODO` スタブを静かに生成する代わりに、一貫して拒否します。`web` コンテキストステップ
   （3つめの制御構文アクション）は本項目が名指しした対象の外にあり、従来どおり未対応の `// TODO` 経路に

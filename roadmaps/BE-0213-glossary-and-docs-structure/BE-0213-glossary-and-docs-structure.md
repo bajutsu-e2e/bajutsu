@@ -59,7 +59,7 @@ reconstruct them piecemeal:
   an easy pair to conflate on a first read of [`docs/cli.md`](../../docs/reference/cli.md).
 - **`target` / `app` / `device`.** `target` is a `targets.<name>` config entry. `app` is the
   application under test itself. `device` is the Simulator instance a target is driven on. The
-  three look interchangeable to a newcomer. BE-0057 deliberately renamed the config concept from
+  three look interchangeable to a newcomer. [BE-0057](../BE-0057-rename-apps-to-targets/BE-0057-rename-apps-to-targets.md) deliberately renamed the config concept from
   `app` to `target`, to separate it from the app it describes.
 - **`capturePolicy` "rule".** [`docs/evidence.md`](../../docs/guides/evidence.md) calls a `capturePolicy`
   entry a "rule" throughout. The schema does define a `CaptureRule` type

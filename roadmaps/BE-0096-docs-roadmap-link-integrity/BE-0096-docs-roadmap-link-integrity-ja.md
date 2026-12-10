@@ -33,9 +33,9 @@
 リンクしか検査せず、`docs/`（やトップレベルの `README*` / `CLAUDE.md`）から項目へのリンクは決して見ません。
 
 結果として、リンクは黙って腐ります。`docs/drivers.md → roadmaps/in-progress/BE-0041-…` とリンクするドキュメント
-は、BE-0041 が `implemented/` へ昇格したあともそのパスをそのまま保つので、リンクは 404 になります。
+は、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) が `implemented/` へ昇格したあともそのパスをそのまま保つので、リンクは 404 になります。
 `make check` のどの検査もこの腐りに気付きません。仮の話ではなく、一度のスイープで、すでに出荷してフォルダが
-移動した **BE-0041、BE-0010、BE-0050、BE-0063、BE-0065、BE-0068、BE-0051** への `docs/` のリンク切れが
+移動した **[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement-ja.md)、[BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)、[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)、[BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md)、[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md)、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)** への `docs/` のリンク切れが
 見つかり、手で修復するはめになりました。項目が出荷されるほど、腐りは増えるだけです。対策は、`roadmaps/` 側で
 すでに信頼しているのと同じ種類、すなわち Linux ゲートで動く、決定的で AI 不使用のガードであるべきです。
 

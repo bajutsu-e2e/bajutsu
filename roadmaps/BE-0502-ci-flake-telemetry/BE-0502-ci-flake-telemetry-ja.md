@@ -61,7 +61,7 @@
 読み手はヒントとして扱います。
 
 この設計は CI の速さも保ちます。ジョブごとのステップは、ジョブがすでに書いたファイルを読み直すだけです。
-デバイスへの呼び出しも、ネットワークへの呼び出しもしません。重い収集は、BE-0361 と BE-0367 が決めた
+デバイスへの呼び出しも、ネットワークへの呼び出しもしません。重い収集は、[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) と [BE-0367](../BE-0367-android-ci-emulator-diagnostics/BE-0367-android-ci-emulator-diagnostics-ja.md) が決めた
 とおり、失敗時だけに残します。
 
 ### Unit 1：ジョブごとに 1 つの計測記録
@@ -77,7 +77,7 @@
 - **結合キー**：GitHub が環境変数で渡すワークフロー、ジョブ、run の ID、試行回数、コミット、
   イベント、runner 名です。runner image の名前とバージョンも含みます。
 - **ホストのキー**：OS のバージョン、ハードウェアのモデル、中央処理装置（CPU）の数、メモリー量、Xcode のバージョンです。
-  iOS では BE-0361 が書く `host-environment.txt` から読み、Android では Linux ホストから読みます。
+  iOS では [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) が書く `host-environment.txt` から読み、Android では Linux ホストから読みます。
 - **ホストの負荷**：1 分間のロードアベレージの最大値、CPU のアイドル率の最小値、I/O 待ち、
   ハイパーバイザーによる steal、空きメモリーの最小値、ディスク転送量の最大の増分です。既存のサンプラーの
   ログからすべて解析します。

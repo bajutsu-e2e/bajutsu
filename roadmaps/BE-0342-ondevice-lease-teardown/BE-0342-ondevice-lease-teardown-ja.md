@@ -97,7 +97,7 @@ docstring は、「次に `driver` を参照したときコールド再起動す
 そのコメントも、「killed-runner のケースはこれを破棄するので、次のケースは死んだ runner を引き継ぐの
 ではなく新しいデバイスへ再起動する」と書いています。
 
-その帰結は、BE-0334 が取り除こうとした失敗の形そのものです。BE-0334 の論拠は次のとおりです。
+その帰結は、[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md) が取り除こうとした失敗の形そのものです。[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md) の論拠は次のとおりです。
 conformance スイートの実行中に起きたシミュレータの障害は、原因を作りえなかったプルリクエストの必須チ
 ェック `E2E (iOS)` を赤くします。だからハーネスは、インフラ障害を分類し、run パイプラインと同じよう
 に復旧するべきです。古い runner を生かしたまま返す破棄は、自身の復旧を次の障害へ変えてしまいます。そ
@@ -106,7 +106,7 @@ conformance スイートの実行中に起きたシミュレータの障害は�
 どのチェックに届くかは、スイートによって違います。上のログが出たフォールト注入のレーンは、当時、
 `E2E (iOS)` の集約の `needs:` から意図的に外されていました。`actuation`、`golden`、`visual` も同じで
 す。そこが赤くなっても、マージは止まりませんでした。この欠陥がゲートではない信号の上に現れたのは、そ
-のためです。その後、BE-0305 がこのレーンを必須化しています。
+のためです。その後、[BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection-ja.md) がこのレーンを必須化しています。
 
 conformance スイートは、同じやり方で lease を破棄します。しかも、その集約に入っています。同じ欠陥は、
 そこでは必須チェックに届きます。
@@ -235,9 +235,9 @@ Android バックエンドも、同じ形をしています（`AdbDriver` にも
   く、テストのファイルへ移すことになります。1 つの症状に対する回避策として、退けます。
 - **どちらのスイートもふだんは通るので、そのままにする。** 実際、多くの実行では通ります。この欠陥が
   噛むのは lease を破棄したときだけで、そのためには、まずクラッシュか注入したフォールトが必要です。
-  それでも噛んだときに生むのは、原因を作りえなかったプルリクエストの赤いチェックです。BE-0334 が防ぐ
-  ために存在する結末そのものが、BE-0334 自身の復旧の経路を通って現れます。フォールト注入のレーンでは、
-  そのチェックは当時マージを止めませんでした（その後 BE-0305 で必須化されています）。同じやり方で
+  それでも噛んだときに生むのは、原因を作りえなかったプルリクエストの赤いチェックです。[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md) が防ぐ
+  ために存在する結末そのものが、[BE-0334](../BE-0334-conformance-suite-infra-fault-recovery/BE-0334-conformance-suite-infra-fault-recovery-ja.md) 自身の復旧の経路を通って現れます。フォールト注入のレーンでは、
+  そのチェックは当時マージを止めませんでした（その後 [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection-ja.md) で必須化されています）。同じやり方で
   lease を破棄する conformance スイートでは、それが必須の `E2E (iOS)` です。退けます。
 
 ## 進捗

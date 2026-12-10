@@ -35,7 +35,7 @@ The first slice ships three things:
 
 **2. It is the cheapest, most honest proof of the web backend.** `demos/web` proves the Playwright backend on a tiny static page written to be easy. The Web UI is a real, evolving app that we own, so it is a far better witness that the web backend drives genuine UI. It costs nothing extra to provision. It runs on Linux, headless, inside the same toolchain as `make check`, with no Mac, Simulator, or model. Dogfooding the backend on our own product is the strongest signal that the backend holds up.
 
-**3. It models the id discipline we ask of users.** Selector stability is *the* determinism lever ([DESIGN §2/§5](../../docs/concepts.md)). The Web UI gets `data-testid` ids, the web equivalent of an iOS `accessibilityIdentifier`. They make it a well-behaved subject, and they demonstrate on our own code the practice that the tool exists to reward. The spirit is the same controlled experiment as BE-0045, on the web side.
+**3. It models the id discipline we ask of users.** Selector stability is *the* determinism lever ([DESIGN §2/§5](../../docs/concepts.md)). The Web UI gets `data-testid` ids, the web equivalent of an iOS `accessibilityIdentifier`. They make it a well-behaved subject, and they demonstrate on our own code the practice that the tool exists to reward. The spirit is the same controlled experiment as [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md), on the web side.
 
 **4. It respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). The scenarios are pure Tier-2. Pass/fail comes only from machine assertions: which view or modal is present, a button's enabled or disabled state, and a field's value. No model takes part. The Web UI is just another app behind a `baseUrl`, onboarded through one `apps.<name>` entry. It stays app-agnostic, with per-app differences in config.
 
@@ -81,13 +81,13 @@ Driving a `<select>` needs a semantic `selectOption` capability on the web drive
 ### Scope and phasing
 
 - **In scope now:** the `data-testid` ids, the `demos/serve-ui` harness, and the five Tier-A scenario files. They run today on Linux through the web backend.
-- **Forward-looking:** `<select>` operation (with BE-0054), a populated Replay **History** assertion (which needs a committed fixture run), the deterministic Replay-run round-trip, and wiring the target into a CI job alongside `demos/web`.
+- **Forward-looking:** `<select>` operation (with [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md)), a populated Replay **History** assertion (which needs a committed fixture run), the deterministic Replay-run round-trip, and wiring the target into a CI job alongside `demos/web`.
 
 ## Alternatives considered
 
 - **Test the Web UI with a JavaScript stack (Playwright Test or Jest) instead of Bajutsu.** Rejected. The point is dogfooding: Bajutsu tests its own UI through its own determinism core. A separate JS test stack would duplicate the selector and assertion model. It would prove nothing about the web backend, which the project must harden.
-- **Fold this into BE-0041 or BE-0045.** Rejected. BE-0041 is the backend, the enabler. BE-0045 covers the iOS *subjects*. This item is a distinct web *subject* and regression net. It is the sibling of BE-0045, not a part of it.
-- **Add `selectOption` to the web driver as part of this item.** Rejected for scope. It is a Driver-protocol and scenario-schema change that belongs with the web-backend completion work (BE-0054). The dogfood is already valuable without it, because the page auto-loads the default selection.
+- **Fold this into [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) or [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md).** Rejected. [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) is the backend, the enabler. [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md) covers the iOS *subjects*. This item is a distinct web *subject* and regression net. It is the sibling of [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md), not a part of it.
+- **Add `selectOption` to the web driver as part of this item.** Rejected for scope. It is a Driver-protocol and scenario-schema change that belongs with the web-backend completion work ([BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md)). The dogfood is already valuable without it, because the page auto-loads the default selection.
 - **Skip `data-testid` and select by visible text or role.** Rejected. Many controls are icon-only (theme, refresh, zoom) or share labels, so text and role selectors would be ambiguous. Ambiguous selectors fail by design ([DESIGN §2](../../docs/concepts.md)). Stable ids are the honest fix, and they are the practice that the tool rewards.
 
 ## Progress

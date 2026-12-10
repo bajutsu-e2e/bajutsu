@@ -107,7 +107,7 @@ chooses between two candidates and states why:
 Either way, the manifest and the report carry the note. The report shows the note beside the red
 step.
 
-BE-0361's stall diagnostics may already hold a capture of the same stall. The capture sits in the
+[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s stall diagnostics may already hold a capture of the same stall. The capture sits in the
 directory that the `BAJUTSU_STALL_DIAGNOSTICS` variable names. The implementing change decides
 whether the note points there when a job sets it. The capture can be missing even then, because of the cap
 per reason.
@@ -134,7 +134,7 @@ The units of work below are Mutually Exclusive and Collectively Exhaustive (MECE
    - The fields `ok` and `failure` stay byte-identical with and without the note.
 3. **Docs**. Update [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) and its `docs/ja/` mirror. That
    page now presents the stall signal as an input to the respawn retry alone. The update adds the
-   note on a red result. Per the BE-0113 norm, it lands in the same change as unit 1.
+   note on a red result. Per the [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) norm, it lands in the same change as unit 1.
 
 ## Alternatives considered
 
@@ -176,7 +176,7 @@ Log:
     not reuse `channel_notes`, because that list describes the driver's read channel.
   - The report shows the note under the first step that did not pass. Without a red step row, the
     note appears above the step table.
-  - The note does not point at BE-0361's stall capture. The cap per reason means the capture can be
+  - The note does not point at [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s stall capture. The cap per reason means the capture can be
     missing, so a pointer could name an absent file.
 
 ## References

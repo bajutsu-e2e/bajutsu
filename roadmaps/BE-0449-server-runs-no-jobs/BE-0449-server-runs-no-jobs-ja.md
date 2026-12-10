@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0449") |
-| 実装 PR | [#2167](https://github.com/bajutsu-e2e/bajutsu/pull/2167)（単位 1 の 3 分割のうち 1）、[#2168](https://github.com/bajutsu-e2e/bajutsu/pull/2168)（単位 1 の 3 分割のうち 2）、[#2170](https://github.com/bajutsu-e2e/bajutsu/pull/2170)（単位 1 の 3 分割のうち 3）、[#2171](https://github.com/bajutsu-e2e/bajutsu/pull/2171)（単位 2）、[#2172](https://github.com/bajutsu-e2e/bajutsu/pull/2172)（単位 4）、[#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)（単位 3）、[#2182](https://github.com/bajutsu-e2e/bajutsu/pull/2182)（単位 5 の 2 分割のうち 1：機能を失わないローカル起動）、[#2183](https://github.com/bajutsu-e2e/bajutsu/pull/2183)（単位 5 の 2 分割のうち 2：worker で動く `run`）、[#2184](https://github.com/bajutsu-e2e/bajutsu/pull/2184)、[#2185](https://github.com/bajutsu-e2e/bajutsu/pull/2185)、[#2186](https://github.com/bajutsu-e2e/bajutsu/pull/2186)（単位 6。BE-0448 が実装）、[#2187](https://github.com/bajutsu-e2e/bajutsu/pull/2187)（単位 7）、[#2188](https://github.com/bajutsu-e2e/bajutsu/pull/2188)（単位 8）、[#2189](https://github.com/bajutsu-e2e/bajutsu/pull/2189)（単位 9） |
+| 実装 PR | [#2167](https://github.com/bajutsu-e2e/bajutsu/pull/2167)（単位 1 の 3 分割のうち 1）、[#2168](https://github.com/bajutsu-e2e/bajutsu/pull/2168)（単位 1 の 3 分割のうち 2）、[#2170](https://github.com/bajutsu-e2e/bajutsu/pull/2170)（単位 1 の 3 分割のうち 3）、[#2171](https://github.com/bajutsu-e2e/bajutsu/pull/2171)（単位 2）、[#2172](https://github.com/bajutsu-e2e/bajutsu/pull/2172)（単位 4）、[#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)（単位 3）、[#2182](https://github.com/bajutsu-e2e/bajutsu/pull/2182)（単位 5 の 2 分割のうち 1：機能を失わないローカル起動）、[#2183](https://github.com/bajutsu-e2e/bajutsu/pull/2183)（単位 5 の 2 分割のうち 2：worker で動く `run`）、[#2184](https://github.com/bajutsu-e2e/bajutsu/pull/2184)、[#2185](https://github.com/bajutsu-e2e/bajutsu/pull/2185)、[#2186](https://github.com/bajutsu-e2e/bajutsu/pull/2186)（単位 6。[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) が実装）、[#2187](https://github.com/bajutsu-e2e/bajutsu/pull/2187)（単位 7）、[#2188](https://github.com/bajutsu-e2e/bajutsu/pull/2188)（単位 8）、[#2189](https://github.com/bajutsu-e2e/bajutsu/pull/2189)（単位 9） |
 | トピック | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -26,7 +26,7 @@ local バックエンドは、既定で `LocalExecutor` を使います（[`serv
 2 つの経路を持ち続けると、どの機能も 2 つの経路にまたがる機能になり、2 つ目の経路が遅れます。3 つの例があります。
 
 - **Device Farm の投入は、server のプロセスの中でしか動きません。** worker の経路は、パッケージの置き場を持たない状態を自分で作るので、キューから lease した Device Farm のジョブは検証に失敗します（[`jobs.py`](../../bajutsu/serve/jobs.py)）。
-- **BE-0431 のジョブ単位のアーティファクトの上書きは、worker の経路でしか動きません。** 単一プロセスの server はそれを拒否し、`run-set` は、ファンアウトがまだ分割構成で動かないため、すべての構成で拒否します（[`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)）。
+- **[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) のジョブ単位のアーティファクトの上書きは、worker の経路でしか動きません。** 単一プロセスの server はそれを拒否し、`run-set` は、ファンアウトがまだ分割構成で動かないため、すべての構成で拒否します（[`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)）。
 - **crawl のライブの探索グラフは、共有ファイルシステムを前提にしています。** worker の分割がそれを壊します。[BE-0070](../BE-0070-live-run-artifacts-across-split/BE-0070-live-run-artifacts-across-split-ja.md) はこの欠落を記録して Deferred になり、[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) は crawl が control plane から出ないことを前提としていました。
 
 実装後に確認できる違いは 3 つあります。server のプロセスは、`bajutsu run`、`record`、`crawl` のサブプロセスを起動せず、テストでそれを確かめられます。worker が動いていないときに投入したジョブは、キューに残り、UI は、ジョブが server の中で動く代わりに、利用できる worker がないと伝えます。そしてホスト型の worker で動く機能、たとえば Device Farm の投入は、追加のコードなしに、1 台のマシンでも動きます。
@@ -60,8 +60,8 @@ local バックエンドは、既定で `LocalExecutor` を使います（[`serv
 
   あるいは、各遷移を `BEGIN IMMEDIATE` の下で実行します。ファイルに置いた SQLite で、同時に lease するテストを行い、ハートビートと回収を競わせます。エンジンは、ログ先行書き込み（write-ahead logging、WAL）とビジータイムアウトを設定します。
 - **マイグレーション**は、既定の SQLite では自動で実行します。現在の server は Alembic を実行しないからです。
-- **secrets の鍵** `BAJUTSU_SECRETS_KEY` は、現在、データベースを使う起動で必須です。ローカルの起動は、鍵を生成して runs のディレクトリの隣に保存します。ファイルは、所有者だけが読める権限（`0600`）の通常ファイル（symlink ではないもの）として原子的に作成し、安全でない既存のパスがあれば起動に失敗します。秘密を含むファイルの扱いは、`bajutsu/common/run_meta/artifact_perms.py` に合わせます。共有ホストで誰でも読める鍵は、BE-0136 の保護を無効にするからです。
-- **`hosted`** は、デプロイの設定のままにします。リポジトリがそれを含意すると、BE-0108 のファイルブラウザが消え、デバイスの前にいる作者に対して `record` のデバイスの引き継ぎ（BE-0185）が拒否されます。
+- **secrets の鍵** `BAJUTSU_SECRETS_KEY` は、現在、データベースを使う起動で必須です。ローカルの起動は、鍵を生成して runs のディレクトリの隣に保存します。ファイルは、所有者だけが読める権限（`0600`）の通常ファイル（symlink ではないもの）として原子的に作成し、安全でない既存のパスがあれば起動に失敗します。秘密を含むファイルの扱いは、`bajutsu/common/run_meta/artifact_perms.py` に合わせます。共有ホストで誰でも読める鍵は、[BE-0136](../BE-0136-serve-write-once-secrets/BE-0136-serve-write-once-secrets-ja.md) の保護を無効にするからです。
+- **`hosted`** は、デプロイの設定のままにします。リポジトリがそれを含意すると、[BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md) のファイルブラウザが消え、デバイスの前にいる作者に対して `record` のデバイスの引き継ぎ（[BE-0185](../BE-0185-record-human-takeover-step/BE-0185-record-human-takeover-step-ja.md)）が拒否されます。
 - **実行の履歴**は、リポジトリがあるとデータベースの窓から取るので、コマンドラインの `bajutsu run` が書いた実行や、`runs/` にすでにある実行が、ローカルの UI から消えます。server は、`runs/` の下の実行のツリー（すでにあるものも、コマンドラインの `bajutsu run` が書いたものも）を、起動時と再走査のときに runs テーブルへ索引します。ファイルのストアは default org の `artifacts/` プレフィックスに runs のツリーをマウントするので、それらのアーティファクトも解決できます。target は、リポジトリがあると組織ごとに分かれるので、ローカルの起動は 1 つの既定の組織を使います。
 - **アーティファクトの保存先**には、ファイルシステムの実装を加えます。オブジェクトストアが受け付けるのは、現在 `s3://` と `gs://` だけです（[`object_store.py`](../../bajutsu/serve/server/object_store.py)）。`file://` のストアがあれば、worker が実行のツリーを書き、server が読めます。worker はこのストアにも、[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) の署名付き URL のインターフェースで話しかけ、このストアの URL は server が提供します。各 URL は、server が生成して保存する HMAC の鍵（secrets の鍵と同じ規則で保存します。原子的な `0600` での作成、通常ファイル、安全でない既存のパスの拒否）で署名し、有効期限を持ち、オブジェクトのキーと content type を署名に結び付け、既存のキーの検証でストアのルートに閉じ込めます。経路は、それ以外を受け付けません。
 
@@ -69,7 +69,7 @@ local バックエンドと server バックエンドの違いは、これらの
 
 ### 分割をまたぐキャンセル
 
-ジョブのキャンセルは、現在、server のメモリ上の `Job` にしか届かず、キュー中のジョブでは、その `Job` はプロセスを持ちません。ローカルでは、server は `run` を穏やかに止め（BE-0370）、他の種類はプロセスグループを終了させます。worker では、ハートビートが 409 を返すと、worker は実行が終わるのを待ちます。分割には、専用のキャンセルの経路が要ります。
+ジョブのキャンセルは、現在、server のメモリ上の `Job` にしか届かず、キュー中のジョブでは、その `Job` はプロセスを持ちません。ローカルでは、server は `run` を穏やかに止め（[BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)）、他の種類はプロセスグループを終了させます。worker では、ハートビートが 409 を返すと、worker は実行が終わるのを待ちます。分割には、専用のキャンセルの経路が要ります。
 
 - キュー中のジョブのキャンセルは、行をキャンセル済みにし、lease はそれを飛ばします。キャンセルはリポジトリからジョブを見つけるので、再起動の前にキューに入ったジョブもキャンセルできます。
 - lease 済みのジョブのキャンセルは、行を leased のまま、キャンセル要求のフラグを立てます。フラグは、ハートビートの応答が 200 で返します。worker は、自分の `Job` をキャンセルします。`run` は穏やかに、他の種類はプロセスグループの終了で行います。結果の経路は、lease の持ち主からのキャンセル済みの結果を受け付け、それだけが行をキャンセル済みに移します。
@@ -78,7 +78,7 @@ local バックエンドと server バックエンドの違いは、これらの
 
 ホスト型のモデルは、worker のコンソールログを、ジョブの完了後に届けます（[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md)、[`post_completion_logbus.py`](../../bajutsu/serve/server/post_completion_logbus.py)）。ローカルでの利用がそれを迂回していたあいだは、それで足りました。ローカルでの利用も worker を通るようになると、コンソールは再びライブでなければならず、`crawl` は探索グラフが育つあいだそれを必要とします。そこで worker はストリームを送ります。ログの断片とライブのアーティファクトの断片を、ハートビートの経路と同じく lease の持ち主を検査する worker 用の経路に送信します。server は、書き込みを受け付けるログバス（単一の server のプロセスならメモリ上のバス、複製をまたぐなら `RedisLogBus`）に、書き込みを無視する完了後のバスの代わりに公開します。そして Server-Sent Events（SSE）でブラウザに中継します。アップロードされた `console.log` は、耐久性のある写しとして残ります。ログのストリームは、どの種類を移すよりも先に入れるので、移した `run` もライブのコンソールを保ちます。アーティファクトのストリームは `crawl` とともに入り、最初の利用者は crawl のグラフです。これは [BE-0070](../BE-0070-live-run-artifacts-across-split/BE-0070-live-run-artifacts-across-split-ja.md) が未解決にしていた範囲です。
 
-`record` は、人へ制御を渡すこともあります。現在、server は、人の応答を実行の標準入力に書きます（BE-0179）。その入力は worker が持つので、応答は逆向きに、server から worker へ、ハートビートの応答に載せて運び、worker が書きます。デバイスの引き継ぎは、server のホストではなく、worker のホストに従います。
+`record` は、人へ制御を渡すこともあります。現在、server は、人の応答を実行の標準入力に書きます（[BE-0179](../BE-0179-record-human-handoff/BE-0179-record-human-handoff-ja.md)）。その入力は worker が持つので、応答は逆向きに、server から worker へ、ハートビートの応答に載せて運び、worker が書きます。デバイスの引き継ぎは、server のホストではなく、worker のホストに従います。
 
 ### 1 回実行の worker
 
@@ -262,7 +262,7 @@ local バックエンドと server バックエンドの違いは、これらの
   届いていませんでした。`crawl` のためのライブのアーティファクトのストリームは、単位 8 で入ります。
 - [#2173](https://github.com/bajutsu-e2e/bajutsu/pull/2173)（単位 3）— `bajutsu run` は、1 回実行の worker 経路を通る薄いラッパーへ変わりました。
   コマンドの本体は内部の入口 `python -m bajutsu.run.internal` に移しました。隠しサブコマンドではなく
-  独立したモジュールにしたので、`bajutsu --help` にも BE-0101 のコマンド一覧にも現れず、そのプロセスは
+  独立したモジュールにしたので、`bajutsu --help` にも [BE-0101](../BE-0101-ai-free-zero-config/BE-0101-ai-free-zero-config-ja.md) のコマンド一覧にも現れず、そのプロセスは
   run の本体だけを読み込みます。`run_command`、`triage --rerun` のコマンド、MCP の `run` ツールは
   このモジュールを出力します。`Job.kind` と `_with_worker_config` はこのモジュールを認識し、変更前に
   キューに入った仕様の `-m bajutsu run` も引き続き受け付けます。`_local_interpreter` はその古い形を
@@ -276,7 +276,7 @@ local バックエンドと server バックエンドの違いは、これらの
   から run ID を読みます。呼び出し側は待つあいだ生存確認のパイプを開いたままにします。パイプが終端に
   達すると内部の run は自分に SIGTERM を送るので、SIGKILL で終了したラッパーがデバイスを動かし続ける
   run を残すことはありません。`--once` は、バンドル、アーティファクトの上書き、Device Farm のバッチ、
-  `local` 以外の worker ファイル（BE-0448 を案内します）、型の誤った `udids` と `materials`、
+  `local` 以外の worker ファイル（[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) を案内します）、型の誤った `udids` と `materials`、
   カレントディレクトリの別の内容のファイルを上書きする materials を拒否します。SIGINT、SIGTERM、
   SIGHUP は単位 2 のキャンセルになります。2 回目の SIGINT は子プロセスのグループをすぐに終了させます。
   SIGTSTP は子プロセスのグループを停止してからラッパーを停止し、SIGCONT は両方を再開します。
@@ -418,7 +418,7 @@ local バックエンドと server バックエンドの違いは、これらの
   スタブを使うので、モデルにもデバイスにも触れません。テストは、イベントストリームのクライアントに届く
   スナップショット、ページに届く要求、record に届く回答、record が待つあいだの取り消しを確かめます。
   ホスト型のデプロイには2つの課題が残ります。そこでの crawl は、単位 7 の後続の作業と同じくサーバの
-  パスを指定します。また、ホスト型の起動ではデバイスの引き継ぎ（BE-0185）を引き続き拒否します。
+  パスを指定します。また、ホスト型の起動ではデバイスの引き継ぎ（[BE-0185](../BE-0185-record-human-takeover-step/BE-0185-record-human-takeover-step-ja.md)）を引き続き拒否します。
 - [#2189](https://github.com/bajutsu-e2e/bajutsu/pull/2189)（単位 9）— サーバは、どの形で起動しても自分のプロセスで job を実行しません。
   `LocalExecutor`、`RoutingExecutor`、`runs_in_process`、`run_job_in_process`、`LOCAL_QUEUED_KINDS`
   を取り除き、`bajutsu serve` は `DbQueueExecutor` だけを配線します。プロセス内で実行する最後の形は、

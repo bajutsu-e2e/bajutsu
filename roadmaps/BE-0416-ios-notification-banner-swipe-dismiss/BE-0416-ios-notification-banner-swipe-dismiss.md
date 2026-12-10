@@ -29,7 +29,7 @@ Bajutsu already clears two kinds of interstitial iOS screen without asking a mod
 Neither path reaches a third kind of interstitial: the banner that iOS raises over the running app
 when a push or local notification arrives while the app is in the foreground. This proposal adds a
 native presence query and a swipe-based dismiss action for that banner. Both are wired into the
-reactive-guard shape that BE-0315 established for system alerts. As a result, a step's tap lands on
+reactive-guard shape that [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) established for system alerts. As a result, a step's tap lands on
 the element the scenario names, not on a banner the scenario never declared.
 
 ## Motivation
@@ -43,11 +43,11 @@ resolve against whichever element the hit-testing of XCUITest picks once the fra
 defect reads as flakiness, because nothing in the run's report records that a banner ever appeared.
 
 The gap is structural, not incidental. A process outside the application under test draws the banner.
-BE-0315's motivation measured the same separation for a SpringBoard alert. The condition of the
+[BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)'s motivation measured the same separation for a SpringBoard alert. The condition of the
 `interrupts` field is evaluated against the application's own tree alone, so it has nothing to check
 against.
 
-The banner also carries no button. The deterministic dismiss that BE-0315 built for a system alert
+The banner also carries no button. The deterministic dismiss that [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) built for a system alert
 resolves a button by its label. A person clears a real banner with an upward swipe, not a tap. A tap
 opens the notification's own app and navigates the run away from the scenario it was running.
 
@@ -77,12 +77,12 @@ endpoints agreed on every answer below, identifier and subtree included.
 | What a second concurrent banner enumerates | Nothing new: iOS coalesces concurrent banners, so the query finds exactly one `NotificationShortLookView` and one frame. Unit 2's "topmost by frame" ordering has no case to resolve. |
 | Whether a banner reaches XCUITest's interruption monitor | Yes, on an *interaction*. A plain query never invokes the monitor and never clears the banner, however many times it runs. |
 | Whether a handler can swipe and confirm before returning `true` | Yes. A handler that swiped by the element's own frame, confirmed the banner gone, and returned `true` was invoked exactly once. The interrupted tap then landed on its intended target, with the application still in the foreground. |
-| Whether declining reproduces BE-0399's reinvocation loop | No. A declining monitor hands the banner to XCUITest's own handler, which clears it, and the monitor is not invoked again. A monitor that returns `true` *without* clearing does loop. The test capped a throwaway monitor at six invocations to reproduce this, instead of letting it run to the unbounded failure BE-0399 measured. |
+| Whether declining reproduces [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s reinvocation loop | No. A declining monitor hands the banner to XCUITest's own handler, which clears it, and the monitor is not invoked again. A monitor that returns `true` *without* clearing does loop. The test capped a throwaway monitor at six invocations to reproduce this, instead of letting it run to the unbounded failure [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) measured. |
 
 Two further measurements, outside the six questions, reshape the design below.
 
 **What today costs is latency, not a misdirected tap.** An undisturbed tap took 0.58s. The same tap
-under a banner took **9.18s**, with no monitor and with BE-0399's declining monitor alike. XCUITest
+under a banner took **9.18s**, with no monitor and with [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s declining monitor alike. XCUITest
 waits the banner out and presses nothing. A handler that swipes brought the time down to **3.72s**.
 
 In no arrangement did the banner receive the tap. XCUITest's own handler never pressed the banner's
@@ -101,10 +101,10 @@ before from after sits elsewhere. Unit 1's measurement established two justifica
 the spurious step failure measured next. The other is the corrupted `after.png` and visual-regression
 capture that Unit 8 exists to reach.
 
-**A banner already fails a passing step whenever `systemAlertHandling` is on.** BE-0399's monitor
+**A banner already fails a passing step whenever `systemAlertHandling` is on.** [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s monitor
 asks the interrupting element for `alert.buttons`. A banner answers with exactly one button, and the
 label of that button is the notification's own text. No rule can ever identify it, so
-`recordDeclined` fires. BE-0406 Unit 2b then turns that record into a step failure that overrides an
+`recordDeclined` fires. [BE-0406](../BE-0406-system-alert-declared-prompts/BE-0406-system-alert-declared-prompts.md) Unit 2b then turns that record into a step failure that overrides an
 `expect` that passed. Direct measurement gave `wouldRecordDeclined=true`, with the notification's
 body text standing in for the buttons the run had expected. Nothing in this item created that defect.
 Shipping Unit 4 removes it.
@@ -120,10 +120,10 @@ this item's primary justification.
 
 Add a driver method that reports whether a notification banner is currently showing. When one is
 showing, the method also reports the on-screen frame that Unit 3's swipe needs. The method mirrors the
-shape of BE-0315's `system_alert_labels()`: a thin, non-blocking read that reports a fact and decides
+shape of [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)'s `system_alert_labels()`: a thin, non-blocking read that reports a fact and decides
 nothing.
 
-The method sits behind its own capability token, as `HANDLE_SYSTEM_ALERT` gates BE-0315's query. At
+The method sits behind its own capability token, as `HANDLE_SYSTEM_ALERT` gates [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)'s query. At
 first, only the iOS XCUITest backend advertises it. A backend without it reports absence, not an
 error.
 
@@ -158,7 +158,7 @@ trip.
 ### Unit 4 — the interruption-monitor path
 
 Unit 1's fourth and fifth measurements selected this path. Unit 1's second extra finding made it the
-unit that carries the item's value: a banner that reaches BE-0399's alert path fails a step that would
+unit that carries the item's value: a banner that reaches [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md)'s alert path fails a step that would
 otherwise pass.
 
 The runner's existing interruption monitor gains a branch for a notification banner. The branch runs
@@ -173,7 +173,7 @@ The branch sits ahead of the `governs` check because neither alert outcome fits 
 
 On that branch, the monitor swipes the banner upward by its own frame. It then confirms the clearance
 before claiming the interruption. Confirmation keeps the claim honest. Unit 1 reproduced the
-reinvocation loop that BE-0399 warned about, so a monitor that claimed a banner it had not cleared
+reinvocation loop that [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) warned about, so a monitor that claimed a banner it had not cleared
 would take the resident runner down. An unconfirmed swipe declines instead. Declining hands the banner
 back to XCUITest's own handler, which Unit 1 measured as clearing it.
 
@@ -184,7 +184,7 @@ only `label`. A banner dismissal would otherwise arrive as an alert whose locato
 This unit adds an optional discriminator to `AlertEvent`, defaulting to today's alert case, and
 renders it in the run's report.
 
-**No config or scenario toggle.** The proposal called for one, on the shape that BE-0177 established
+**No config or scenario toggle.** The proposal called for one, on the shape that [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md) established
 for `systemAlertHandling`. Unit 1 removed the case for it. A scenario cannot observe a banner, because
 `expect` runs against the application's own tree, which Unit 1 confirmed never shows one. No scenario
 can be broken by clearing a banner, so a toggle would carry no known use. Should a use appear, Unit 8
@@ -222,11 +222,11 @@ exercise the scenario on a booted Simulator.
 ### Unit 6 — docs
 
 Document the banner branch in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) alongside `interrupts`
-and `systemAlertHandling`. The entry extends BE-0314's existing comparison of when to reach for each
+and `systemAlertHandling`. The entry extends [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s existing comparison of when to reach for each
 mechanism. Mirror it in [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md).
 
 Record the branch, and its placement ahead of the `governs` check, in
-[`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror. BE-0113 requires this of
+[`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror. [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) requires this of
 a change to behavior those pages describe.
 
 There is no CLI flag to document, since Unit 4 adds no toggle.
@@ -260,7 +260,7 @@ banner. Everything Bajutsu does that is not an interaction therefore runs with t
 screen. One example is a step's `after.png`, and with it every visual-regression comparison. A banner
 that overlaps the captured region corrupts such a comparison outright. Unit 4 closes nothing here.
 
-This unit arms a guard. The guard polls Unit 2's presence query on the bounded interval that BE-0315
+This unit arms a guard. The guard polls Unit 2's presence query on the bounded interval that [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)
 already established for the SpringBoard probe. The moment the poll finds a banner, the guard clears it
 through Unit 3's action.
 
@@ -281,7 +281,7 @@ flag-overridable precedence that `systemAlertHandling` established
 
 ## Alternatives considered
 
-- **Route the banner through `interrupts`.** Rejected on the same premise that BE-0315's motivation
+- **Route the banner through `interrupts`.** Rejected on the same premise that [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)'s motivation
   established for a system alert. A process outside the application under test draws the banner. The
   condition of `interrupts` is evaluated against the application's own tree alone, so it has nothing
   to check against.
@@ -291,7 +291,7 @@ flag-overridable precedence that `systemAlertHandling` established
   default handler never presses that button either. The rejection therefore rules out a choice open
   to *this item*. It does not describe what happens today.
 - **Add an AI-vision fallback for a case the native query cannot resolve, mirroring the vision guard
-  that system alerts once had.** Rejected under prime directive 1. BE-0402 already removed the
+  that system alerts once had.** Rejected under prime directive 1. [BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md) already removed the
   equivalent fallback from `run`'s system-alert path for the same reason. The banner's presence and
   frame are exactly the kind of fact a native query answers, with no judgment call for a model to
   make.
@@ -401,5 +401,5 @@ Log:
 - [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the existing `swipe` step whose coordinate machinery
   Unit 3 reuses, and the `push` step Unit 5's fixture uses to raise the banner deterministically.
 - Apple, [`XCTestCase.addUIInterruptionMonitor(withDescription:handler:)`](https://developer.apple.com/documentation/xctest/xctestcase/adduiinterruptionmonitor(withdescription:handler:)) —
-  the monitor Unit 4's interruption path would reuse, cited in BE-0314 and BE-0399 as the same prior
+  the monitor Unit 4's interruption path would reuse, cited in [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md) and [BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy.md) as the same prior
   art.

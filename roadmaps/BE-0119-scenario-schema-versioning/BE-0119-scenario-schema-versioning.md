@@ -23,13 +23,13 @@ Scenario YAML has no version marker, and its pydantic models reject unknown fiel
 
 The same setting has a cost. A newer `bajutsu` may add a top-level or step-level field. An older `bajutsu` cannot parse a scenario that uses it. The failure is a generic pydantic `ValidationError` ("Extra inputs are not permitted"). The error never says that the problem is a version mismatch. It says nothing about what to do next.
 
-Today the gap matters little, because a scenario file and the `bajutsu` that reads it almost always come from the same checkout. It matters once scenario reads routinely cross versions. BE-0063 (the Git config source) fetches a config and its scenario tree from a Git ref. The ref can sit at an older or newer commit than the local `bajutsu` install. A schema mismatch between the tool and the scenario tree then becomes a normal occurrence, not an edge case.
+Today the gap matters little, because a scenario file and the `bajutsu` that reads it almost always come from the same checkout. It matters once scenario reads routinely cross versions. [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) (the Git config source) fetches a config and its scenario tree from a Git ref. The ref can sit at an older or newer commit than the local `bajutsu` install. A schema mismatch between the tool and the scenario tree then becomes a normal occurrence, not an edge case.
 
 The fix is cheap now, and it grows more expensive to retrofit the longer scenario files exist without a version marker. Every unversioned scenario ever written becomes an ambiguous "version 0" that the migration logic must special-case.
 
 The report manifest already solved the same problem for its own schema. `bajutsu/report/manifest.py:29` defines `SCHEMA_VERSION = 4`, and `manifest.py:111` writes it into every manifest. `bajutsu/report/load.py:8` documents the read-side discipline that this proposal wants for scenarios too: "a missing field (an older `schemaVersion`) falls back to its default, and an unknown newer field is ignored — so an older run still renders."
 
-The severity is Medium. The gap is not an active bug, but BE-0063 will make it routine. Fixing it before that traffic exists is cheapest.
+The severity is Medium. The gap is not an active bug, but [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) will make it routine. Fixing it before that traffic exists is cheapest.
 
 ## Detailed design
 
@@ -45,7 +45,7 @@ This change covers parsing, which is the "fail loudly" concern of prime directiv
 
 ## Alternatives considered
 
-- **Do nothing until BE-0063 ships and cross-version reads cause visible failures.** Rejected. By then, an unknown number of scenario files will have no `schema` field. This proposal wants to establish that everything unversioned is implicitly version 1. That convention is harder to justify after the fact, because some of those files may already assume newer, undocumented behavior.
+- **Do nothing until [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) ships and cross-version reads cause visible failures.** Rejected. By then, an unknown number of scenario files will have no `schema` field. This proposal wants to establish that everything unversioned is implicitly version 1. That convention is harder to justify after the fact, because some of those files may already assume newer, undocumented behavior.
   Versioning before the traffic exists costs one field and one check. Versioning afterward costs an audit of every scenario file in the wild.
 - **Infer the version from the `bajutsu` version that wrote the file (embed a tool version, not a schema version).** Rejected. A tool version conflates unrelated releases with schema changes, since many releases touch no scenario field. It also forces every reader to maintain a table from version range to schema shape. An explicit integer `schema` field, incremented on schema-relevant changes alone, is the technique the manifest already uses.
 - **Loosen `extra="forbid"` to `extra="ignore"` so newer fields are dropped instead of erroring.** Rejected on its own. The change would fix cross-version reads, but it would give up the typo protection that `extra="forbid"` exists for. A mistyped field would vanish, the opposite of "fail loudly".
@@ -77,6 +77,6 @@ This change covers parsing, which is the "fail loudly" concern of prime directiv
   evolvable schema
 - `bajutsu/report/load.py:8` — the read-side compatibility discipline ("a missing field falls back
   to its default, an unknown newer field is ignored") this proposal mirrors for scenarios
-- Related: BE-0063 (git config source — makes cross-version reads routine), BE-0068 (regenerable
-  reports — the manifest `schemaVersion` precedent), BE-0033 (scenario variables/control flow)
+- Related: [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) (git config source — makes cross-version reads routine), [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md) (regenerable
+  reports — the manifest `schemaVersion` precedent), [BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow.md) (scenario variables/control flow)
 - Originates from the 2026-07-02 codebase-analysis report (design).

@@ -41,17 +41,17 @@ the same way `pre_test_commands` keeps device-host setup outside `bajutsu/`.
 ## Motivation
 
 Prime directive 3 keeps Bajutsu app-agnostic: per-app differences live in configuration or in
-caller-supplied hooks, never inside the tool. BE-0432 established this rule for device-host
+caller-supplied hooks, never inside the tool. [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md) established this rule for device-host
 setup. A second, distinct case has surfaced from the same integration: a staging backend behind
 an IP allowlist, reached from a Device Farm device through a per-run authenticated relay.
 
 The relay authenticates each run with a short-lived, per-run credential. Two properties of that
-credential are what BE-0432's `pre_test_commands` cannot satisfy:
+credential are what [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)'s `pre_test_commands` cannot satisfy:
 
 - **It must be minted where the credentials to mint it live.** Minting a per-run
   credential is itself a privileged operation against the deployment's own
   infrastructure. The `serve` process holds that authority (for example, a federated
-  cloud identity). The Device Farm host does not, and deliberately must not — BE-0432
+  cloud identity). The Device Farm host does not, and deliberately must not — [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)
   already refuses to route caller input into a host that could then wield the run's
   cloud credentials. So minting has to happen in `serve`, before the run starts.
 
@@ -65,7 +65,7 @@ credential are what BE-0432's `pre_test_commands` cannot satisfy:
 A symmetric teardown need also exists: once the run ends, the per-run credential should be
 released rather than left to expire, and `submit` is the only place that knows the run has ended.
 
-As with BE-0432, none of this belongs inside Bajutsu. Another deployment might mint a different
+As with [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md), none of this belongs inside Bajutsu. Another deployment might mint a different
 credential, inject different variables, or need nothing at all. Bajutsu must offer one generic
 seam and stay out of what a caller does with it.
 
@@ -195,10 +195,10 @@ variable `BAJUTSU_BATCH_HOOKS`, a comma-separated list of `module:factory` paths
 `importlib`-loads each factory. It passes the results to `DeviceFarmBatchProvider`. A deployment
 ships its hook module in the image and names the module in that variable.
 
-This design mirrors BE-0432's trust boundary exactly. `DeviceFarmBatchProvider` builds its
+This design mirrors [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)'s trust boundary exactly. `DeviceFarmBatchProvider` builds its
 `render_test_spec` arguments from an HTTP request body. A hook, by contrast, mints credentials and
 mutates the packaged config. Routing hook selection or hook configuration through the request
-would hand a client the same host-credential and config-tampering reach that BE-0432 refuses. The
+would hand a client the same host-credential and config-tampering reach that [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md) refuses. The
 rules are:
 
 - no `serve` endpoint, no config field, and no `BatchRequest` field may select or
@@ -206,7 +206,7 @@ rules are:
 - hook identity comes only from deploy-time environment.
 
 A unit test walks the wiring to confirm no request-sourced value reaches hook
-selection, in the same spirit as BE-0432's AST check on `render_test_spec`.
+selection, in the same spirit as [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)'s AST check on `render_test_spec`.
 
 ### What reaches the device
 
@@ -219,14 +219,14 @@ long-lived ones.
 
 ## Alternatives considered
 
-- **Reuse BE-0432's `pre_test_commands` alone.** Rejected. Those commands run on the
+- **Reuse [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)'s `pre_test_commands` alone.** Rejected. Those commands run on the
   Device Farm host, which holds no credential to mint a per-run secret and, by
-  BE-0432's own decision, must not. They also cannot write into the app's launch
+  [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)'s own decision, must not. They also cannot write into the app's launch
   environment, which is sourced from the packaged config. The two hooks are
   complementary, not substitutes: `pre_test_commands` for device-host setup,
   `before_submit`/`after_run` for server-side setup and config injection.
 - **A dedicated `proxy_config` / `vpn_config` / `relay_config` parameter.** Rejected
-  outright, for the same reason BE-0432 rejected it: prime directive 3 forbids
+  outright, for the same reason [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md) rejected it: prime directive 3 forbids
   app-specific special-casing. Deployments need entirely different per-run setups;
   Bajutsu offers one generic hook rather than a parameter per backend shape.
 - **A callback threaded into `render_test_spec`.** Rejected. `render_test_spec` is a
@@ -248,7 +248,7 @@ long-lived ones.
   Persisting the credential's identity under `ctx.job_id` lets the resumed `after_run`
   release it.
 - **Selecting or configuring the hook from the request.** Rejected on security
-  grounds, consistent with BE-0432. Hook identity is deploy-time only.
+  grounds, consistent with [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md). Hook identity is deploy-time only.
 - **A build/entry-point plugin registry instead of an env var.** Rejected as
   heavier than needed. Bajutsu's existing provider registry is populated
   imperatively at bootstrap; `BAJUTSU_BATCH_HOOKS` follows the same
@@ -287,7 +287,7 @@ long-lived ones.
   the checkpoint-resume path; teardown order is the reverse of setup; a pre-verdict
   failure propagates unchanged (no `UnboundLocalError`).
 - [x] Unit test: no `serve` endpoint, config field, or `BatchRequest` field selects
-  or configures a hook (walks the wiring, like BE-0432's AST check).
+  or configures a hook (walks the wiring, like [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md)'s AST check).
 - [x] Update `docs/devicefarm.md` and its Japanese mirror.
 
 Log:

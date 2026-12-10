@@ -45,12 +45,12 @@ Simulator, independent of the code under test.
 
 Prior work hardened adjacent layers but not this one:
 
-- **BE-0218** made `_await_ready` namespace-aware, so SpringBoard's off-namespace icons no longer
+- **[BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md)** made `_await_ready` namespace-aware, so SpringBoard's off-namespace icons no longer
   satisfy the readiness gate. That fixed a *readiness-gate* misfire.
-- **BE-0087** added projection-based settle and transient-empty backoff to the idb driver's
+- **[BE-0087](../BE-0087-idb-action-settle/BE-0087-idb-action-settle.md)** added projection-based settle and transient-empty backoff to the idb driver's
   *actuation* path.
-- **BE-0207** added transient-retry to the XCUITest channel.
-- **BE-0088** moved Simulator boot off the critical path.
+- **[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md)** added transient-retry to the XCUITest channel.
+- **[BE-0088](../BE-0088-overlap-simulator-boot/BE-0088-overlap-simulator-boot.md)** moved Simulator boot off the critical path.
 
 This item targets the gap in the **handoff between the readiness gate and the scenario's first
 `wait`**. `_await_ready` can declare the app ready when an in-namespace element appears. That can
@@ -72,7 +72,7 @@ acceptance. Each unit is independently shippable.
    - whether the readiness gate had passed, and on which signal;
    - the time at which the awaited element (if ever) became queryable.
 
-   Stamp that state with the existing BE-0049 run provenance (scenario hash, tool version, git
+   Stamp that state with the existing [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) run provenance (scenario hash, tool version, git
    revision). A rerun-to-green then no longer discards the evidence. This unit decides from data
    between the three hypotheses below, rather than guessing.
 
@@ -84,7 +84,7 @@ acceptance. Each unit is independently shippable.
    shared readiness logic only if the gap is general.
 
 3. **Make the first `wait` resilient to a mid-transition empty tree.** Confirm that the
-   scenario-level `wait_for` tolerates a transient-empty or mid-transition query, the way BE-0087
+   scenario-level `wait_for` tolerates a transient-empty or mid-transition query, the way [BE-0087](../BE-0087-idb-action-settle/BE-0087-idb-action-settle.md)
    made the actuation path tolerate one. A first poll that lands on an empty tree during the launch
    transition must not quietly consume the wait budget. Extend the transient-empty backoff to this
    path if it does not already cover it.
@@ -131,7 +131,7 @@ acceptance. Each unit is independently shippable.
   roadmap already lists *Automatic retry of failed tests* under *Not adopting*. It hides flakiness
   and is in tension with determinism-first. Suppose such a mechanism is ever adopted. It must be
   quarantine-only, loud (never silently masking an assertion failure), and provenance-stamped. A
-  masked flake then stays visible to BE-0220's cross-run triage. That is a separate,
+  masked flake then stays visible to [BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md)'s cross-run triage. That is a separate,
   carefully scoped item, not this one.
 - **Blindly raising the global wait timeout.** Rejected. It masks the root cause and slows every run
   everywhere. Unit 4 raises the budget only where a diagnosis shows genuine cold-boot variance, and
@@ -173,7 +173,7 @@ Log (oldest first):
   element tree at timeout, the readiness gate outcome (`_await_ready` now returns which signal declared
   the app ready — `readyWhen` / `namespace` / `count` / `timeout`, threaded to the sink through the
   pool), the poll trace (polls, when the tree first became non-empty, element count at timeout), and the
-  run's BE-0049 provenance stamp. Pure diagnosis — no LLM on the verdict path (prime directive 1), no
+  run's [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) provenance stamp. Pure diagnosis — no LLM on the verdict path (prime directive 1), no
   fixed sleep (prime directive 2). Status stays **In progress**: Unit 5 (the lane green on first attempt
   across consecutive CI runs) is a post-merge observation with no code to ship.
 - [#1013](https://github.com/bajutsu-e2e/bajutsu/pull/1013) — Unit 6: recover a wedged idb

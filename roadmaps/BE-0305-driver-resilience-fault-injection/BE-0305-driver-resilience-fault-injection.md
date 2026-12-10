@@ -100,8 +100,8 @@ Log:
     as the Motivation describes, and it reddens both cases. The fabricated count sequence cannot do
     that.
   - **XCUITest:** `fault-injection (xcuitest)` signals the runner's own host process. `SIGSTOP` leaves
-    its socket accepting while nothing answers. A short freeze is absorbed by BE-0207's retry
-    (measured 15.5s, one attempt). A freeze past the retry budget is ridden out by BE-0287's crash
+    its socket accepting while nothing answers. A short freeze is absorbed by [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md)'s retry
+    (measured 15.5s, one attempt). A freeze past the retry budget is ridden out by [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)'s crash
     recovery (measured 46.6s, "recovered from a mid-run crash; re-issuing"). `SIGKILL` ends the read
     on a `BackendCrashError` naming a mid-run runner fault.
   - Neither lane guesses a duration. Each lifts its fault on the driver's own log record that it

@@ -60,8 +60,8 @@ step 0 (wait): wait timeout: for {'id': 'stable.row.1'} (10.0s)
 XcuitestChannelError: runner channel POST /gesture failed: timed out
 ```
 
-この実行は BE-0207（#824）のマージ後です。そのため、一時的な失敗に対する再試行は、すでに入っていました。
-それでもジェスチャは hard failure になりました。BE-0207 の分類が、配信後の書き込みを（正しく）決して
+この実行は [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)（#824）のマージ後です。そのため、一時的な失敗に対する再試行は、すでに入っていました。
+それでもジェスチャは hard failure になりました。[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の分類が、配信後の書き込みを（正しく）決して
 再試行しないからです。ランナーチャネルは、すべての呼び出しに 1 つのソケットタイムアウト窓
 （`_SOCKET_TIMEOUT_SECONDS = 15`）を使います。瞬間的に詰まった読み取りは、再試行が吸収します。単に遅い
 だけの書き込みには、頼れる再試行がありません。負荷の高いホスト上で XCUITest が合成する多点タッチの
@@ -84,7 +84,7 @@ XcuitestChannelError: runner channel POST /gesture failed: timed out
 2. **XCUITest チャネルにメソッド別のソケットタイムアウトを入れる**：1 つの窓を、
    `_SOCKET_TIMEOUT_SECONDS`（読み取り、15 秒のまま）と `_ACTUATION_TIMEOUT_SECONDS`（書き込み、30 秒）に
    分けます。`_timeout_for(method)` が、どちらかを選びます。
-   - 読み取りは、一時的な詰まりに対して BE-0207 の再試行に頼ります。
+   - 読み取りは、一時的な詰まりに対して [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の再試行に頼ります。
    - 書き込みは、配信後に再試行できません。負荷の高いホスト上での遅い操作を許容するために、より長い
      有界な窓を 1 つ与えます。
    - どちらの窓も有界のままです。本当にハングしたランナーは、ハングし続けず、試行ごとに声高に失敗
@@ -116,7 +116,7 @@ XcuitestChannelError: runner channel POST /gesture failed: timed out
 - **準備完了やステップ 0 のタイムアウトを単に延ばす案**：1 つの不安定さを、より遅い不安定さに置き換える
   だけです。ゲートが SpringBoard を受け入れるのは止められません。後続のステップがどのみちタイムアウト
   するまでの待ち時間を、延ばすだけです。
-- **書き込み操作を再試行する案（BE-0207 の冪等性の切り分けをやめる）**：応答が単にタイムアウトしただけの
+- **書き込み操作を再試行する案（[BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の冪等性の切り分けをやめる）**：応答が単にタイムアウトしただけの
   ジェスチャを、二重に適用しうるので、ゲートが守っている決定性を静かに壊します。却下しました。再試行
   できない書き込みには、より長い有界な窓が安全な手段です。
 - **`_SOCKET_TIMEOUT_SECONDS` を全体的に大きくする案**：読み取りについても、ハングしたランナーの経路を
@@ -140,7 +140,7 @@ XcuitestChannelError: runner channel POST /gesture failed: timed out
   名前空間外の SpringBoard 画面はゲートを満たさなくなり、名前空間内の要素が 1 つあれば満たします。
   `idNamespaces` が空なら 2 つ以上の要素数を維持し、明示的な `readyWhen` は依然として優先します。
   あわせて、XCUITest チャネルにメソッド別のタイムアウトを入れました（`_timeout_for`）。読み取りは
-  BE-0207 の再試行に支えられた短い 15 秒の窓のままです。操作の書き込みは配信後に再試行できないので、
+  [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md) の再試行に支えられた短い 15 秒の窓のままです。操作の書き込みは配信後に再試行できないので、
   有界な 30 秒の窓を与えました。デバイスなしのユニットテストでカバーしています。
 
 ## 参考

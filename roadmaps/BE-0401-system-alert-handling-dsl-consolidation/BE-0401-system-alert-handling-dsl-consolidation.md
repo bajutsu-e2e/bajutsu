@@ -152,7 +152,7 @@ Don't Allow, Allow", and the locator may take the second.
 That is the hazard `rules` is kept out of the fallback for, one field over, so the same treatment
 applies. The fallback hears one layer: the most specific layer that spoke.
 
-`rules` still contributes nothing to the fallback, for the reason BE-0382 recorded. Every path that
+`rules` still contributes nothing to the fallback, for the reason [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) recorded. Every path that
 reaches the fallback is one where no rule identified the alert. A rule's label is therefore by
 construction some other prompt's answer. Passing it down would steer the locator to accept a prompt
 the scenario never named.
@@ -172,7 +172,7 @@ vision fallback:  visionInstruction  →  the hint derived from labels  →  the
 
 Within the native stage, a rule names a prompt and a label names a button. The guard therefore
 consults the more specific declaration first. The order extends the `rules`-then-`instruction`
-precedence BE-0382 established, rather than replacing it.
+precedence [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) established, rather than replacing it.
 
 The built-in dismissive labels stand in for an absent `labels` list. They do not extend a supplied
 one. A scenario that names its buttons and meets an alert carrying none of them resolves nothing
@@ -217,7 +217,7 @@ answers first, and the target's answers remain reachable for whatever the scenar
 A scalar holds one value, so composition is not available and the innermost layer wins. The two rules
 replace the four the setting resolves by today, and no rule deletes another layer's declaration.
 
-Concatenating `rules` keeps the shadowing BE-0382 defined. Matching returns on the first rule whose
+Concatenating `rules` keeps the shadowing [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) defined. Matching returns on the first rule whose
 prompt it identifies, so a scenario rule and a target rule for the same prompt resolve to the
 scenario's. A duplicate prompt *within* one list stays a parse error, since silently taking the
 first of two would hide an authoring mistake.
@@ -231,9 +231,9 @@ The on/off flag is the exception. It stays the outermost override it is today, s
 
 ### One notice where a configuration rule reaches a scenario that answers for itself
 
-Composition restores a case BE-0382 removed on purpose. A target rule now answers its prompt inside a
+Composition restores a case [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) removed on purpose. A target rule now answers its prompt inside a
 scenario that supplies its own `labels` or `visionInstruction`. The behavior is correct under the
-specificity ladder. BE-0382 objected that the case is *silent*: a project-wide edit changes a
+specificity ladder. [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) objected that the case is *silent*: a project-wide edit changes a
 scenario that names no prompt.
 
 The guard therefore prints a notice at construction. The notice names the scenario and each target
@@ -370,20 +370,20 @@ unavailable.
 or a literal label. One list would need one composition rule and one application rule, which is
 simpler than the pair this proposal defines. We reject it because it hands safety back to the
 author's ordering. A `{ label: "Allow" }` entry placed above a `{ prompt: tracking, choice: deny }`
-entry grants tracking, which is exactly the silent inversion BE-0382 created `rules` to remove.
+entry grants tracking, which is exactly the silent inversion [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) created `rules` to remove.
 Keeping the two keys separate makes "a prompt name outranks a button label" a property of the schema
 rather than a discipline the author must maintain.
 
-**Keep the target-rule suppression BE-0382 defined.** The suppression is the safer of the two
+**Keep the target-rule suppression [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md) defined.** The suppression is the safer of the two
 readings available today. Reversing it does let a project-wide rule change a scenario that names no
 prompt. We reject it because the price is the property this proposal exists to establish. With the
 suppression in place, an author cannot tell from the keys in front of them which of their
 declarations will run. The specificity ladder gives the same protection at a finer grain: a scenario
 overrides the one rule it disagrees with, by name. The construction-time notice removes the silence
-that was BE-0382's actual objection.
+that was [BE-0382](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules.md)'s actual objection.
 
 **Carry the removed keys as deprecated aliases.** The repository has done exactly that twice for this
-setting, in BE-0317 and BE-0327, and both aliases are still live. We reject it here because an alias
+setting, in [BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling.md) and [BE-0327](../BE-0327-rename-alert-handling-to-system-alert-handling/BE-0327-rename-alert-handling-to-system-alert-handling.md), and both aliases are still live. We reject it here because an alias
 for `instruction` cannot be neutral. The key's meaning splits by type, so an alias would have to keep
 sending a string to the vision path and a list to the native one. That preserves the very defect this
 proposal removes. Once `instruction` must break, carrying the other three names would merely add to a

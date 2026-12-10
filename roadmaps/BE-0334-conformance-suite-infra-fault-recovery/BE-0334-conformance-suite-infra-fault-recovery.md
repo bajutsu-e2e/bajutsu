@@ -16,7 +16,7 @@
 
 ## Introduction
 
-`bajutsu run` recovers from a Simulator infrastructure fault. A `base.BackendCrashError` in the middle of a scenario counts as infrastructure, not as a verdict. The pipeline discards the dead lease, leases a fresh device in a cold respawn, and re-runs the scenario. The retries are bounded by `crash_retries` (BE-0323). The cold spawn itself is diagnosable and self-healing (BE-0319).
+`bajutsu run` recovers from a Simulator infrastructure fault. A `base.BackendCrashError` in the middle of a scenario counts as infrastructure, not as a verdict. The pipeline discards the dead lease, leases a fresh device in a cold respawn, and re-runs the scenario. The retries are bounded by `crash_retries` ([BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md)). The cold spawn itself is diagnosable and self-healing ([BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience.md)).
 
 The on-device driver conformance suite inherits none of that recovery. Among the iOS jobs that **gate a merge**, it is the one job that drives the device through Bajutsu's driver and still bypasses the pipeline's recovery. Two other gating iOS jobs differ:
 
@@ -37,7 +37,7 @@ FAILED tests/test_driver_conformance_ondevice.py::TestXcuitestDriverConformance:
 1 failed, 16 passed in 221.27s
 ```
 
-Re-running the job with no code change passed. Within the same hour, `golden (xcuitest)` failed with `xcuitest runner did not come up: health never ready`. An unrelated branch's `actuation (xcuitest)` failed with the same readiness signature. This is the Simulator lane's known flakiness (BE-0218), landing on whichever job draws a contended host.
+Re-running the job with no code change passed. Within the same hour, `golden (xcuitest)` failed with `xcuitest runner did not come up: health never ready`. An unrelated branch's `actuation (xcuitest)` failed with the same readiness signature. This is the Simulator lane's known flakiness ([BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md)), landing on whichever job draws a contended host.
 
 Two properties make the conformance job the worst place for that fault to land:
 
@@ -78,7 +78,7 @@ Each recovery is emitted into the job log and the uploaded artifacts, and counte
 - **Demote `conformance (xcuitest)` from the required gate.** Rejected. The driver contract is deterministic and host-independent, which is the property the repository requires of a gating check. The flake comes from the Simulator underneath, not from the check. Demoting the check would give up a real gate to dodge an infrastructure problem.
 - **Keep re-running the job by hand.** This is the status quo. It costs human attention on every occurrence. It also teaches contributors to re-run a red required check without reading it, which is how a genuine regression eventually gets waved through.
 - **Run the conformance suite through `bajutsu run`.** Rejected. The suite is a `pytest` contract harness by design, and it shares its structure with the Android and web lanes' conformance jobs. Its assertions are driver-level, not scenario-level. Reshaping the suite into scenarios to inherit the recovery would distort the contract to reach the plumbing.
-- **Raise the readiness ceiling instead.** Insufficient on its own. BE-0319 already made the cold spawn diagnosable and self-healing, and the `health never ready` failure still occurs. A larger budget moves the threshold without addressing a crash in the middle of the suite.
+- **Raise the readiness ceiling instead.** Insufficient on its own. [BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience.md) already made the cold spawn diagnosable and self-healing, and the `health never ready` failure still occurs. A larger budget moves the threshold without addressing a crash in the middle of the suite.
 
 ## Progress
 

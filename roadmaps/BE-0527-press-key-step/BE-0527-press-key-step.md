@@ -148,10 +148,10 @@ mapping, because the constants do not match the vocabulary by name. `Enter` maps
 `XCUIKeyboardKey.return`, not `XCUIKeyboardKey.enter`, which is the numeric-keypad Enter. The arrows
 map to `upArrow`, `downArrow`, `leftArrow`, and `rightArrow`.
 
-`XCUIKeyboardKey.delete` is backspace, and the `delete` step of BE-0265 types a run of it. `Backspace`
+`XCUIKeyboardKey.delete` is backspace, and the `delete` step of [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md) types a run of it. `Backspace`
 maps to `XCUIKeyboardKey.delete`, and `Delete` maps to `XCUIKeyboardKey.forwardDelete`.
 
-The iOS mapping needs a measurement during implementation. BE-0265 and BE-0489 measured their own
+The iOS mapping needs a measurement during implementation. [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md) and [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md) measured their own
 methods the same way. Whether a key event reaches the app may depend on the Simulator's
 hardware-keyboard setting. A key that the app does not observe may arrive and change nothing. The
 implementation records which keys it can show working on the Simulator. The iOS backend declares
@@ -194,7 +194,7 @@ the fixed vocabulary carries no secret. The record shows a reader what ran, at n
 
 ### Relation to existing steps
 
-`press: Backspace` sends a raw key. `delete` from BE-0265 removes a given number of characters from a
+`press: Backspace` sends a raw key. `delete` from [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md) removes a given number of characters from a
 field it focuses. `press: { key: Backspace, count: N }` sends the same key with no field in mind.
 Use `delete` to edit a field's text, and `press` when the test is about the key itself. `type` declares a `submit` flag, but no handler or driver acts on it today. The `press: Enter` step is how a scenario presses Enter. `back` stays the system-back step.
 
@@ -205,7 +205,7 @@ Playwright gets `keyboard.press`. UI Automator gets `pressKeyCode`. XCUITest get
 `XCUIKeyboardKey`.
 
 For iOS, the emitter works from the backend's static declaration, which the driver advertises. A key
-missing from that set raises `CodegenError` (BE-0297). Suppose the measurement makes
+missing from that set raises `CodegenError` ([BE-0297](../BE-0297-codegen-xcuitest-dsl-coverage/BE-0297-codegen-xcuitest-dsl-coverage.md)). Suppose the measurement makes
 `capabilities_for_run` narrow the set per machine. Codegen cannot follow that, because it has no
 Simulator attached. On a machine whose keyboard setting narrows the run's set, an emitted call may
 then do nothing. The run's preflight would have blocked that call.

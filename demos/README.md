@@ -77,7 +77,7 @@ against an in-memory driver, so the seam between them is visible with nothing in
   on Linux (no Mac or Simulator). This cross-platform demo proves the core is backend-neutral.
 
 > The older single-variant fixtures (`demo`, `sample`, and `sample2`) have been retired and
-> removed (BE-0079), superseded by the showcase. Nothing in the demo menu or CI drives them any more.
+> removed ([BE-0079](../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md)), superseded by the showcase. Nothing in the demo menu or CI drives them any more.
 
 Generated scenarios, working copies (`*/generated.yaml`, `tour/scenario.yaml`), Xcode projects,
 and run artifacts (`runs/`) are gitignored. The demos regenerate them.

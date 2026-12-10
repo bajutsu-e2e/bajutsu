@@ -78,7 +78,7 @@ Safari で動く web アプリは、`platform: web` で実行先が iOS です�
 エラーは `ios` が許す実行先を示します。後の提案は、`runsOn` の形を変えずにプラットフォームの実行先を
 広げられます。
 
-チームのデフォルト値は、BE-0452 が置いた `defaults.platforms.<platform>.runsOn` にとどまります。
+チームのデフォルト値は、[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) が置いた `defaults.platforms.<platform>.runsOn` にとどまります。
 それぞれの値は、そのプラットフォームの実行先のブロックを持つようになります。
 
 [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) は、
@@ -113,7 +113,7 @@ Safari で動く web アプリは、`platform: web` で実行先が iOS です�
 
 ### 既存の config とシナリオの移行
 
-旧書式は読み込みに失敗し、キーの移り先を示します。BE-0452 が自身の移動で採ったのと同じ方法です。
+旧書式は読み込みに失敗し、キーの移り先を示します。[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) が自身の移動で採ったのと同じ方法です。
 ローダーが両方の書式を受け付けることはないので、config の書き方は常に 1 通りです。
 
 | 旧キー | 新キー |

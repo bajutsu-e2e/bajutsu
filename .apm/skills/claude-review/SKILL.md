@@ -6,10 +6,10 @@ description: Judge a working diff or pull request against this repo's CI review 
 
 # Claude review (local)
 
-Mirror the "Claude review" GitHub Actions workflow's judgment (BE-0203) on demand, against any
+Mirror the "Claude review" GitHub Actions workflow's judgment ([BE-0203](../../../roadmaps/BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)) on demand, against any
 diff — a pre-push working diff, or an already-open pull request — so the same contract audits a
 change before it ever reaches CI, or again on a live PR between the pushes the workflow reviews
-(BE-0347). This skill only **judges**; it never edits a file. Whatever invokes it — a
+([BE-0347](../../../roadmaps/BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)). This skill only **judges**; it never edits a file. Whatever invokes it — a
 human, or another skill's own self-review step — decides what to do with its findings: apply them,
 escalate them, or note them as a deliberate trade-off.
 

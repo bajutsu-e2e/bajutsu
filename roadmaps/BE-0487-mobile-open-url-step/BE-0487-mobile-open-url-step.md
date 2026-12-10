@@ -34,7 +34,7 @@ that way, because the scenario has not signed in yet when the URL opens. The `op
 environment layer (`simctl openurl` and `adb shell am start`) exist, but no step reaches them.
 
 The web backend has the step this item asks for. [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)
-added `navigate`, which loads a URL mid-scenario in the browser. BE-0464 left iOS deep links and
+added `navigate`, which loads a URL mid-scenario in the browser. [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md) left iOS deep links and
 Android intents out of scope on purpose. It named three points such a step must settle: which app
 resolves the URL scheme, the confirmation dialog on iOS, and the surface the call rides on. This item
 settles those three points for the mobile backends.
@@ -304,7 +304,7 @@ Log:
 - Proposed.
 - [#2470](https://github.com/bajutsu-e2e/bajutsu/pull/2470) — Landed units 1, 2, 4, and 7 in full, and the code and tests of units 3, 5, and 6. Units 3, 5, and 6 stay open until an on-device run meets their "done when". No Android emulator could be leased locally. The leased iOS Simulator sat in a device set that `bajutsu run` cannot reach. CI's on-device lanes run the new showcase scenarios: `open_url.yaml` in the gating XCUITest job of `ios-e2e.yml`, `open_url_android.yaml` in the Android Compose lane. Four details deviate from the design text.
   - `real_run` still returns stdout alone. The adb command is one `shlex`-quoted `adb shell` line ending in `2>&1`. The device-side `Error` line therefore reaches stdout, while adb's own transport faults stay on the host's stderr and remain a `DeviceError`. A non-zero exit that still carries `am start` output is read like a zero one.
-  - The load-time checks run from the `Scenario` validator (`_open_urls.py`), not the model, for the reason BE-0464 gives. The `web:` ban there walks every nested step list and does not exempt a `${...}` value. `expand_components` runs it again after splicing components, so a `use:` under `web:` cannot slip an `openUrl` past it.
+  - The load-time checks run from the `Scenario` validator (`_open_urls.py`), not the model, for the reason [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md) gives. The `web:` ban there walks every nested step list and does not exempt a `${...}` value. `expand_components` runs it again after splicing components, so a `use:` under `web:` cannot slip an `openUrl` past it.
   - A failure that `XCUIApplication.open(_:)` records as an XCTest issue returns normally under `continueAfterFailure`. A collector that `RunnerUITest.record(_:)` feeds (`RecordedIssues`) catches it, and `ActuationReply` gained a `reason` field to carry the message.
   - Codegen emits `app.open(URL(string:)!)` under `#available(iOS 16.4, *)` for XCUITest and a labeled `// TODO` for UI Automator and Playwright, which the design did not cover.
 - [#2511](https://github.com/bajutsu-e2e/bajutsu/pull/2511) — Closed units 3, 5, and 6 on device evidence, and added a scheme check to unit 5.

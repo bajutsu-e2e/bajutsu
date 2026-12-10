@@ -59,7 +59,7 @@ process and then polls a real, observable signal:
 
 - iOS polls the output file until it grows *past the size it had before this attempt spawned*
   (`simctl io recordVideo` writes progressively to that path). Growth confirms the recording is
-  producing frames. The pre-spawn baseline is load-bearing. A crash-retry (BE-0049) reuses the
+  producing frames. The pre-spawn baseline is load-bearing. A crash-retry ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)) reuses the
   scenario id and so the same target path, and a finalized earlier attempt's leftover bytes would
   otherwise confirm a start that never happened on the very first poll.
 - Android polls `adb.screenrecord_pids_cmd` until it reports a pid that was *not* present before
@@ -170,7 +170,7 @@ Work breakdown (mirrored in *Progress*):
 - **Also prestarting video on the iOS actuator**, so its cold-start footage is captured the way
   Android's and web's already are. Out of scope for this item. `_DeviceEnvironment`
   (`bajutsu/platform_lifecycle/environments/ios.py`) once carried `_prestart_video` /
-  `_stop_prestarted_video` wiring left over from a retired plain-`simctl` environment (BE-0290
+  `_stop_prestarted_video` wiring left over from a retired plain-`simctl` environment ([BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)
   removed the `idb` actuator and the `IosEnvironment` around it). A separate cleanup removed that
   dead plumbing, so today `prestarted_intervals` is an unconditional `[]` on this base class and
   `records_video_up_front` returns `False` for XCUITest. Whether iOS should also prestart is a

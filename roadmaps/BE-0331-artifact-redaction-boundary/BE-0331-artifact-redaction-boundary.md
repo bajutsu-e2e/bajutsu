@@ -71,7 +71,7 @@ guide so an outbound prompt is scrubbed, and the guide is the only recipient. Th
 writes the screen map without passing the redactor it just built. The two modules that render `crawl`'s
 artifacts, [`bajutsu/crawl/serialize.py`](../../bajutsu/crawl/serialize.py) and
 [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report), contain no reference to redaction at all.
-BE-0097 protected what `crawl` sends to a model and left what `crawl` writes to disk unprotected. The
+[BE-0097](../BE-0097-crawl-ai-data-sovereignty/BE-0097-crawl-ai-data-sovereignty.md) protected what `crawl` sends to a model and left what `crawl` writes to disk unprotected. The
 report that `crawl` writes is a self-contained HTML file meant to be shared.
 
 The wider shape of the problem is that there is no single place a run's bytes pass through. Writers
@@ -97,7 +97,7 @@ cover a value the tool itself generates.
 
 `Redactor.active` is true only when a key, a label, or a known value is configured. When a run
 configures none, `redact_text` and `redact_elements` return their input unchanged. Header masking is
-the deliberate exception. BE-0130 made header masking default-on for the reason that applies here:
+the deliberate exception. [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md) made header masking default-on for the reason that applies here:
 protection that arrives only when someone remembers to ask for it is absent on the runs that need it
 most. A `crawl` has no scenario at all, so it never carries a `redact:` block. Element and free-text
 masking are inert on that path even once the redactor is wired in.
@@ -124,7 +124,7 @@ element's value. `Redactor` already separates the three shapes accordingly:
 element tree, `redact_exchange` for a network exchange, and `redact_text` for free text. Once an
 element tree is a `JSON` string, the identifier-to-value pairing is gone. A sink that scanned
 serialized text alone could not apply either default, and moving the network writer onto such a sink
-would silently drop the header masking BE-0130 made default-on. The sink instead has one entry point
+would silently drop the header masking [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md) made default-on. The sink instead has one entry point
 per shape: an element tree, network exchanges, a screen map, and free text. Each entry point applies
 the matching redactor method and then serializes.
 
@@ -205,7 +205,7 @@ that did not run.
 
 ### Masking that needs no configuration
 
-Two defaults join BE-0130's header set, and both take the same explicit, visible opt-out that
+Two defaults join [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md)'s header set, and both take the same explicit, visible opt-out that
 `redact.unmaskHeaders` established.
 
 **A field the platform marks secret.** A masked-input element has its value masked, and a typed or
@@ -264,7 +264,7 @@ no model is consulted and prime directive 1 is untouched.
 The item does not make it impossible for a secret to reach an artifact, and claiming otherwise would
 be false. Three residues remain, and each is named rather than papered over.
 
-- **Pixels stay unmasked.** A screenshot of a filled password field still shows it. BE-0151 already
+- **Pixels stay unmasked.** A screenshot of a filled password field still shows it. [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) already
   established the warning; this item does not change that.
 - **An arbitrary value in an unmarked field can survive.** Consider a secret typed into a field that
   the platform does not mark, whose identifier and label name nothing credential-like, whose value was
@@ -312,7 +312,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    artifact store in [`bajutsu/serve/`](../../bajutsu/serve/) that receives a remote worker's upload.
    Behavior for the evidence subsystem is unchanged, since it already redacts; it moves to the sink so
    one rule covers everything. The network writer moves onto the exchange entry point specifically, so
-   BE-0130's default header masking keeps running inside the boundary rather than being left behind in
+   [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md)'s default header masking keeps running inside the boundary rather than being left behind in
    the caller. Reading is untouched: `serve` and the evidence readers move onto the read
    accessor, which returns content and names rather than paths.
 
@@ -360,7 +360,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 9. **Docs.**
 
    Document the two new defaults, their opt-out, the backstop, and the three residues in
-   [`docs/evidence.md`](../../docs/guides/evidence.md) and its Japanese mirror, next to BE-0130's header
+   [`docs/evidence.md`](../../docs/guides/evidence.md) and its Japanese mirror, next to [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md)'s header
    default. State plainly what is and is not protected, since an operator decides whether to share a
    report on the strength of that statement.
 

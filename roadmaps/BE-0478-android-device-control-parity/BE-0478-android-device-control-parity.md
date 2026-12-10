@@ -293,7 +293,7 @@ Log:
     `UnsupportedAction`, the step-failure type the device-control handlers already raise.
   - The scenario's `preconditions.device.android.locale` stays out of `resolved_locale`. That method
     also feeds the system-alert label lookup, which must keep the emulator's language.
-  - The settings table (BE-0467) listed `locale` as unsupported on Android. This change marks it
+  - The settings table ([BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)) listed `locale` as unsupported on Android. This change marks it
     supported, and a settings message now names the route's own platform (`runsOn.android.locale`).
 - 2026-11-19 — Unit 6 landed ([#2480](https://github.com/bajutsu-e2e/bajutsu/pull/2480)). `status_bar_android.yaml` joins the android `e2e-visual`
   target. It runs `background` and `foreground`, then compares the frozen status-bar strip against a

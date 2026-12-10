@@ -92,7 +92,7 @@ hides already-rendered markup.
 
 **Honesty of the data.** Only facts the metadata carries are shown — status, Topic, Origin, title,
 and counts — plus the per-category progress derived from them. The line not crossed is a *per-item*
-completion figure ("BE-0041 is 85% done"): no such number lives in any item's metadata, so inventing
+completion figure ("[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) is 85% done"): no such number lives in any item's metadata, so inventing
 one at render time would put a figure with no source of truth on an official page. The per-category
 percentage is different in kind: it is `Implemented / total` over the category, a fact about the
 status counts, not an estimate. A reader who wants finer progress follows the card to the item, where

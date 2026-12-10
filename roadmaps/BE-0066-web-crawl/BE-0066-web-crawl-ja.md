@@ -32,13 +32,13 @@
 
 **web のライフサイクル seam はすでにあり、`run` が使っています。** `run` は、web ドライバを `driver.navigate()` で起動します（[`runner/launch.py`](../../bajutsu/common/runner/launch.py)）。シナリオ間の再起動は、`_web_relauncher`（中身はもう一度の `navigate()`）で行います（[`runner/pool.py`](../../bajutsu/common/runner/pool.py)）。新しい `BrowserContext` が `erase` に相当し、コストはほぼゼロです。クロールは、自前の iOS 専用 reset を抱える代わりに、この seam を再利用すべきです。
 
-**web は、クロールの効果を最も低コストで確かめられる場所です。** web は Mac もエミュレータも要らず、既存の Linux の `make check` / CI ゲートで動きます（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）。そのため、web クロールを CI の中で発見の一手として走らせられます。BE-0038 が埋める 3 つの欠落は、web アプリにもそのまま当てはまります。
+**web は、クロールの効果を最も低コストで確かめられる場所です。** web は Mac もエミュレータも要らず、既存の Linux の `make check` / CI ゲートで動きます（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）。そのため、web クロールを CI の中で発見の一手として走らせられます。[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) が埋める 3 つの欠落は、web アプリにもそのまま当てはまります。
 
 - *オーサリング前の発見。* 画面マップが、「このアプリを知らない」を「これが画面の一覧で、ここから書くものを選ぶ」に変えます。
 - *全画面のカバレッジ計測*（[DESIGN §7.2](../../docs/concepts.md)）。クロールは、`doctor --from <runId>` が消費する画面ごとのダンプを生む実行です。
 - *頑健性のスモークテスト。* オーサリング不要の広い探索が、ハッピーパスでは踏まない異常を表に出します。
 
-**決定性の境界は変わりません。** クロールは本質的に非決定的なので、Tier-1 の発見ツールにとどまり、CI ゲートにはなりません。決定的な*副産物*は、クラッシュの再現パスと、発見した各フローです。これらは素の YAML として出力し、`run` が AI なしの Tier-2 リグレッションとして再生します。クラッシュは、ぶれるクロールとしてではなく、コミットされた再現シナリオとして CI に届きます。このハブモデルは BE-0038 がすでに述べており、web になっても何も変わりません。
+**決定性の境界は変わりません。** クロールは本質的に非決定的なので、Tier-1 の発見ツールにとどまり、CI ゲートにはなりません。決定的な*副産物*は、クラッシュの再現パスと、発見した各フローです。これらは素の YAML として出力し、`run` が AI なしの Tier-2 リグレッションとして再生します。クラッシュは、ぶれるクロールとしてではなく、コミットされた再現シナリオとして CI に届きます。このハブモデルは [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) がすでに述べており、web になっても何も変わりません。
 
 ## 詳細設計
 
@@ -101,9 +101,9 @@ Crawl タブに、Simulator と並ぶターゲットとして web backend を加
 
 **AI にクラッシュを判定させる**（「ページが壊れて見えるかをモデルに尋ねる」）。却下します。[prime directive #1](../../AGENTS.md) に反します。web には、モデルを要しない安価な決定的信号（pageerror、HTTP ステータス、空 DOM）がすでにあります。
 
-**BE-0038 に統合する。** 却下します。BE-0038 は全面的に iOS を前提に書かれており、すでに着手済みです。web のクラッシュ判定とライフサイクル seam は、独立した設計面です。web の `run` 経路も、同じ道をたどりました。`run` の改修ではなく、独立した項目（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）になったのです。[BE-0064（並列クロール）](../BE-0064-parallel-crawl/BE-0064-parallel-crawl-ja.md)も、BE-0038 に対して「同じエンジン、別の軸」という同じ関係にあります。あちらは並行度を変え、本項目はプラットフォームを変えます。
+**[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) に統合する。** 却下します。[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) は全面的に iOS を前提に書かれており、すでに着手済みです。web のクラッシュ判定とライフサイクル seam は、独立した設計面です。web の `run` 経路も、同じ道をたどりました。`run` の改修ではなく、独立した項目（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）になったのです。[BE-0064（並列クロール）](../BE-0064-parallel-crawl/BE-0064-parallel-crawl-ja.md)も、[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) に対して「同じエンジン、別の軸」という同じ関係にあります。あちらは並行度を変え、本項目はプラットフォームを変えます。
 
-**[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)（web backend の完成）を待つ。** 必要ありません。クロールが要るのは、`query`、`tap`、`type`、`tap_point`、`screenshot` と、ライフサイクル seam、健全性信号です。いずれもすでにあるか、小さな追加で済みます。BE-0054 のリッチな取得（ネイティブ network、video、並列実行）は、後の web クロールを豊かにしますが、本項目を妨げません。web の並列クロールは、本項目と parallel-crawl の軸の交点です。両者が入った後に続けられます。
+**[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)（web backend の完成）を待つ。** 必要ありません。クロールが要るのは、`query`、`tap`、`type`、`tap_point`、`screenshot` と、ライフサイクル seam、健全性信号です。いずれもすでにあるか、小さな追加で済みます。[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) のリッチな取得（ネイティブ network、video、並列実行）は、後の web クロールを豊かにしますが、本項目を妨げません。web の並列クロールは、本項目と parallel-crawl の軸の交点です。両者が入った後に続けられます。
 
 ## 進捗
 

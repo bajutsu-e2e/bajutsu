@@ -20,7 +20,7 @@
 - *実装中*の項目が、単に*提案された*だけの項目と並んで `proposals/` に置かれます。
 - *棚上げされた*（保留の）提案も同じ場所に置かれ、生きた提案と見分けがつきません。
 
-今、`proposals/` の下に、実装中の項目が 9 つ（BE-0026、BE-0038、BE-0041、BE-0048、BE-0049、BE-0050、BE-0052、BE-0054、BE-0068）、保留が 2 つ（BE-0027、BE-0040）あります。
+今、`proposals/` の下に、実装中の項目が 9 つ（[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md)、[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md)、[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)、[BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)、[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)、[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)、[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md)）、保留が 2 つ（[BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external-ja.md)、[BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md)）あります。
 
 本項目は、フォルダ配置を `状態` の忠実な 1 対 1 の写像にします。次の 3 つを行います。
 
@@ -88,7 +88,7 @@
 - `提案` ⇒ 提案
 - `提案（保留）` ⇒ 保留
 
-`状態` をなぞるだけの手入力フィールドは、まさに BE-0043 と BE-0074 が取り除こうとしてきた、ズレの温床です。
+`状態` をなぞるだけの手入力フィールドは、まさに [BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md) と [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) が取り除こうとしてきた、ズレの温床です。
 
 そこで推奨する設計は、`トラック` フィールドを**退役させ**、索引の区分を `状態` から導くことです。`build_roadmap_index.py` のセクションキーを、`(track, topic)` から `(bucket(status), topic)` に変えます。`bucket` は、上表の写像です。`トラック` は、メタデータの定義と、`test_roadmap_format.py` のフィールド順および必須集合から外します。
 
@@ -105,8 +105,8 @@
 
 今日、新しい保留区分にまたがるトピックは、2 つあります。
 
-- *Miscellaneous / on hold*：保留のメンバー BE-0027 が保留区分へ移り、生きた BE-0028 は提案に残ります。
-- *Candidates from competitive research (MagicPod / Autify)*：BE-0040 が移り、BE-0037 と BE-0046 は残ります。
+- *Miscellaneous / on hold*：保留のメンバー [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external-ja.md) が保留区分へ移り、生きた [BE-0028](../BE-0028-evidence-rule-overmatch-guard/BE-0028-evidence-rule-overmatch-guard-ja.md) は提案に残ります。
+- *Candidates from competitive research (MagicPod / Autify)*：[BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md) が移り、[BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md) と [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps-ja.md) は残ります。
 
 マーカーの外のトピックごとの散文は、保たれます。「可決済み」の枠組みの段落は、実装済みと実装中の分割に合わせて書き直します。「Miscellaneous / **on hold**」というトピック名は、保留が独立区分になった今、「on hold」を外せます。
 
@@ -118,7 +118,7 @@
 
 生成領域の外にある、移動した項目への**手書きのリンク**は、手で直す必要があります。誰も読み直さないからです。これらはすべて、9 つの実装中項目を指しています。保留の 2 件は、自動再生成される表の外には参照を**持ちません**。
 
-- 各言語の README のセクション前書きのリンク 2 つ（BE-0038 と BE-0041）
+- 各言語の README のセクション前書きのリンク 2 つ（[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) と [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）
 - `docs/` のおよそ十数か所の参照（および `docs/ja/` の対応箇所）。`cli.md`、`multi-platform.md`、`drivers.md`、`scenarios.md` がいずれも、9 項目のどれかへ `roadmaps/proposals/BE-00xx-…` で指しています。
 
 本リポジトリのゲートには、**リンクチェッカがありません**。古い `proposals/…` パスが残っても、`make check` は失敗せず、読み手に対して 404 になるだけです。実装では、同じ変更でこれらのパスを一掃する必要があります。既知の slug に対するスクリプト置換で足ります。ゲートにロードマップのリンク検査を加えるのも、妥当な随伴策です。[BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)（実行可能なコントリビュータガードレール）の方向に収まります。
@@ -132,14 +132,14 @@
 
 ### プライムディレクティブとの整合
 
-変更は、文書、2 つの生成器／検査スクリプト、それらのゲートテストです。どの経路にも LLM を加えません。`run` と CI は決定的なままで、アプリ固有のものはツールに入り込みません。BE-0043 / BE-0061 / BE-0074 と同じ系統の、コントリビューターワークフローのリファクタリングです。
+変更は、文書、2 つの生成器／検査スクリプト、それらのゲートテストです。どの経路にも LLM を加えません。`run` と CI は決定的なままで、アプリ固有のものはツールに入り込みません。[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md) / [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md) / [BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) と同じ系統の、コントリビューターワークフローのリファクタリングです。
 
 ## 検討した代替案
 
 - **2 フォルダのまま、状態の改称と索引の見た目の再編だけ行う。** 却下します。フォルダの粗さ*こそ*が摩擦です。実装中と保留の項目を物理的に `proposals/` に置いたままにすれば、本項目が取り除こうとする、まさにその平坦化が残ります。
 - **`in-progress/` フォルダだけ設け、保留は `proposals/` の中に残す**（3 フォルダ）。変更量の小さい、筋の通った案でもあります。保留の項目は、棚上げされた提案なので、提案フォルダを共有してもよいでしょう。それでも本項目は、完全な全単射を採ります。各 `状態` にそれぞれのフォルダを与えれば、読み手はファイルを開かずに、ディスク上でも索引でも「棚上げ中のもの」を直接たどれます。規則も「1 状態 1 フォルダ」で一様に保てます。ある状態だけが、別の状態の置き場を間借りする特例を設けずに済みます。
 - **`可決・実装中` のラベルを残す。** 却下します。`in-progress/` という名のフォルダと、「可決・実装中」と読む状態を組み合わせると、本項目が取り除く名前と概念の継ぎ目が、ふたたび入り込みます。`In progress` / `実装中` なら、状態、フォルダ、見出しが同じに読めます。
-- **`状態` から区分を導かず、`トラック` を残して 4 つの値に拡張する。** 生成器の変更は小さく、`(track, topic)` でキーしたままにできます。BE-0074 が固定したメタデータの形も保てます。ただし推奨しません。4 区分では、`トラック` は `状態` の純粋な重複になります。*フォルダを `状態` から導く*不変条件がすでに避けている、手入力のズレの温床を持ち込みます。しかも、全項目で `トラック` の値を編集する手間は、依然としてかかります。`状態` から導くほうが、終着点として綺麗です。この案は、スキーマ変更が 1 つの PR には大きすぎると判断した場合の、保守的な代替にとどめます。
+- **`状態` から区分を導かず、`トラック` を残して 4 つの値に拡張する。** 生成器の変更は小さく、`(track, topic)` でキーしたままにできます。[BE-0074](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md) が固定したメタデータの形も保てます。ただし推奨しません。4 区分では、`トラック` は `状態` の純粋な重複になります。*フォルダを `状態` から導く*不変条件がすでに避けている、手入力のズレの温床を持ち込みます。しかも、全項目で `トラック` の値を編集する手間は、依然としてかかります。`状態` から導くほうが、終着点として綺麗です。この案は、スキーマ変更が 1 つの PR には大きすぎると判断した場合の、保守的な代替にとどめます。
 
 ## 進捗
 

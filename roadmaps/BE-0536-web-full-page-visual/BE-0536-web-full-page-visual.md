@@ -24,7 +24,7 @@ capability. A scenario that uses it against another backend stops at preflight, 
 
 ## Motivation
 
-The `visual` assertion (BE-0029) compares the captured screenshot against a stored baseline. On the
+The `visual` assertion ([BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md)) compares the captured screenshot against a stored baseline. On the
 web backend, that screenshot covers the viewport alone. Content the user must scroll to see stays
 outside the comparison. Nothing in the repository requests Playwright's `full_page` capture today.
 
@@ -36,7 +36,7 @@ fixed header overlaps each shot. A scroll offset that drifts by two pixels shift
 Every screen needs its own baseline to review and approve.
 
 Naming the page's wrapping element in `element` does not help either. The element-scoped comparison
-(BE-0171) crops the viewport screenshot. The part of the element beyond the viewport never reaches
+([BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions.md)) crops the viewport screenshot. The part of the element beyond the viewport never reaches
 the image.
 
 A single full-page image removes all three problems. It also leaves a better artifact behind on a
@@ -82,7 +82,7 @@ grows. A footer change worth 1.5 percent of a viewport image is 0.15 percent of 
 `threshold: 0.2` above would pass it. The masked `exclude` pixels count toward the total as well. An author who wants a bounded
 tolerance below the first screen scopes the assertion with `element`.
 
-A cross-browser run (BE-0076) refuses `fullPage`. Engines differ in whether a full-page capture
+A cross-browser run ([BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md)) refuses `fullPage`. Engines differ in whether a full-page capture
 widens past the viewport. One baseline would then differ in size across engines. No `threshold`
 reaches a size mismatch. Each approve would also overwrite the same file with another engine's
 image. The capability preflight cannot make this
@@ -90,7 +90,7 @@ refusal. That check is a pure function of the scenario and the capability
 set. `capabilities_for_run` reads
 one resolved `platform_config.browser`. The refusal sits in `bajutsu/run/cli.py`, where the
 run's kinds are still a list. It covers the `--browsers` engines. It also covers a listed
-`runsOn.browser.kind` (BE-0468). The device matrix (BE-0452) fans that list out into one run per
+`runsOn.browser.kind` ([BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)). The device matrix ([BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)) fans that list out into one run per
 kind. A `--browser` flag that names one kind leaves a single kind, and the run proceeds. The
 `chromium` and `chrome` kinds count as two, though they share an engine. The message names the
 assertion. Engine-scoped baselines can lift this limit in a later item.
@@ -112,7 +112,7 @@ The web driver keeps a table of this token for each browser kind. The fixture ru
 entry. The table leaves the token out for a kind whose engine shows a relayout or a started load.
 
 The preflight reads capabilities through `capabilities_for_run`, not from a driver instance. That
-function looks up the run's browser kind (`platform_config.browser`) in the table. BE-0238 narrows the
+function looks up the run's browser kind (`platform_config.browser`) in the table. [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) narrows the
 set for an XCUITest real device in the same way. The preflight then stops the run on that kind. The docstring of
 `capabilities_for_run` records the two XCUITest device targets as the sole narrowing. It also claims that no other backend changes.
 The same change rewrites that docstring to include the web kind.
@@ -130,14 +130,14 @@ This is a known exception. The route set and the run set otherwise agree. The do
 `capabilities_for_route` states that the two never disagree. The same change records this exception
 there. Narrowing the route per kind can follow in a later item.
 
-The preflight (BE-0082) maps a `visual` assertion with `fullPage: true` to that token. A scenario
+The preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) maps a `visual` assertion with `fullPage: true` to that token. A scenario
 aimed at iOS or Android then stops before the run starts. The message names the construct and the
 backends that support it. The scan follows `web:` and `app:` blocks and `interrupts`, the way
-`_attribute_locations` does (BE-0466). A `fullPage: true` assertion in any of those places fails the
+`_attribute_locations` does ([BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md)). A `fullPage: true` assertion in any of those places fails the
 check before the run leases a device.
 
 The `hooks.interrupts` of a target sit outside the scenario, so the preflight never reads them.
-BE-0466 checks an `attribute` there in `TargetConfig._attribute_needs_web` for that reason. Config
+[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md) checks an `attribute` there in `TargetConfig._attribute_needs_web` for that reason. Config
 validation refuses a `fullPage: true` assertion in `hooks.interrupts` on every target. Neither the
 per-kind table nor the multi-kind refusal then needs to read the config.
 
@@ -237,7 +237,7 @@ reads cannot move a mask without notice.
 
 The web query already returns elements outside the viewport. `query()` keeps off-screen Document
 Object Model (DOM) nodes in the tree. Their frames stay in viewport coordinates. The `viewport()`
-comment in `playwright_driver.py` records that behavior (BE-0326). A selector below the first screen
+comment in `playwright_driver.py` records that behavior ([BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md)). A selector below the first screen
 resolves without a new query.
 
 ### Boundaries

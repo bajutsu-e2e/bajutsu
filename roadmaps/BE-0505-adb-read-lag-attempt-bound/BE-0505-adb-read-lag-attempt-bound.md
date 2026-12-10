@@ -185,7 +185,7 @@ supports the new verdict, so this item drops it. The scroll recovery keeps today
 - A fake channel reporting a settled tree takes no more reads than today.
 - A server sending no header keeps today's behavior.
 - The same fake channel under a driver clock scaled by ten yields the unscaled run's verdict.
-- A backend reporting no read lag keeps its single-read behavior, as BE-0339 Unit 1 requires.
+- A backend reporting no read lag keeps its single-read behavior, as [BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md) Unit 1 requires.
 - The resident budget test holds both ends to the new header and the unchanged socket timeouts.
 
 All six checks run under `make check` on Linux without an emulator. The fast gate thus covers this

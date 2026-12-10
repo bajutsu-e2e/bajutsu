@@ -20,7 +20,7 @@ web（Playwright）backend 向けに、**軽量でコンテナ化された Linux
 
 イメージには、worker が実行時に必要とする依存の閉包だけを載せます。base パッケージと `web` backend、そして run が到達するアサーション用の extra（`visual`、`schema`）です。control plane 側の依存（`server`、`db`、`oauth`、`cloud`）と AI の SDK（`ai`）は意図的に外します。
 
-これを可能にしたのは [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) です。BE-0160 は worker を **credential も cloud SDK も持たない**構成にしました。worker は control plane とオブジェクトストレージに対して、プレーンな HTTP で通信します。そのため worker のイメージには `boto3`/GCS SDK が要らず、cloud のシークレットも焼き込みません。
+これを可能にしたのは [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) です。[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) は worker を **credential も cloud SDK も持たない**構成にしました。worker は control plane とオブジェクトストレージに対して、プレーンな HTTP で通信します。そのため worker のイメージには `boto3`/GCS SDK が要らず、cloud のシークレットも焼き込みません。
 
 ## 動機
 
@@ -30,14 +30,14 @@ web（Playwright）backend は **Linux 上でヘッドレスに**動くため、
 
 パッケージ全体を入れずに*スリムな*イメージをあえて設計する価値は、次の2点にあります。
 
-- **デプロイの重さ**：依存一式をそのまま入れる素朴なイメージは、control plane のスタック（`fastapi`/`uvicorn`、`sqlalchemy`/`alembic`/`psycopg`）、cloud の SDK（`boto3`、GCS）、AI の SDK（`anthropic`）まで引き込みます。worker が一度も import しない wheel が、数百 MB 規模で加わります。BE-0160 のおかげで、これらを落とせます。worker のネットワーク依存は、cloud SDK ではなく HTTP クライアントだからです。
+- **デプロイの重さ**：依存一式をそのまま入れる素朴なイメージは、control plane のスタック（`fastapi`/`uvicorn`、`sqlalchemy`/`alembic`/`psycopg`）、cloud の SDK（`boto3`、GCS）、AI の SDK（`anthropic`）まで引き込みます。worker が一度も import しない wheel が、数百 MB 規模で加わります。[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) のおかげで、これらを落とせます。worker のネットワーク依存は、cloud SDK ではなく HTTP クライアントだからです。
 
   残る重量は、Playwright が必要とする Chromium バイナリが大半を占めます。ただし、それも固定ではありません。ヘッドレスの Linux worker はウィンドウを描画しないので、フルの headed ビルドではなく Chromium の**ヘッドレスシェル**（`playwright install --only-shell`）を入れます。Playwright はヘッドレス起動で、すでにこのシェルを自動選択します。シェルを使うとブラウザが数十 MB 減り、必要なシステムライブラリも軽くなります。イメージが小さいほど、スケールするフリート全体で pull と cold start が速くなります。
 - **名前の付いた実行時閉包**：現状のドキュメントは worker を `bajutsu[idb]` としてインストールさせます。しかし run は `pillow`（visual アサーション）と `jsonschema`（`responseSchema` アサーション）にも到達します。`bajutsu[idb]` だけでは*不足*で、そうした run はアサーションの時点で遅延的に失敗します。「worker が何をインストールすべきか」を表す単一の名前は、どちらの backend にもありません。この閉包を定義すれば、Mac worker のインストールの穴も塞げます。閉包はコンテナのビルドがそのまま入力に使います。
 
 web worker は、フリートにとって **新しい capability 軸**でもあります。[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) は、ジョブを capability で worker に振り分けます。ただし異種フリートを、iOS ランタイムやデバイスクラスが異なる Mac worker の集まりとして描いており、**backend（idb か web か）**をルーティングの次元としてはまだ扱っていません。
 
-Linux の web worker は、`backend=web` という capability を持ち込みます。スリムイメージがその capability を提供し、BE-0166 が web ジョブをそこへ振り分けます。本項目ではイメージと実行時閉包を追加します。BE-0166 に backend の次元を加える作業は、BE-0166 側で追跡します（「詳細設計」の §5 を参照）。
+Linux の web worker は、`backend=web` という capability を持ち込みます。スリムイメージがその capability を提供し、[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) が web ジョブをそこへ振り分けます。本項目ではイメージと実行時閉包を追加します。[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) に backend の次元を加える作業は、[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) 側で追跡します（「詳細設計」の §5 を参照）。
 
 ## 詳細設計
 
@@ -63,13 +63,13 @@ Linux の web worker は、`backend=web` という capability を持ち込みま
 
   コンテナは、サンドボックスを弱めない限り root での Chromium の実行を拒みます。そこで最終ステージは、worker を非特権ユーザで動かします。ドライバは既定のサンドボックス付き起動フラグのままで、app 非依存です。自前導入のスリムベースと upstream の Playwright イメージの比較は、代替案 B で扱います。
 
-- エントリポイントは `bajutsu worker` を実行します。ベアメタルの worker と同様に、環境変数（`BAJUTSU_SERVER_URL`、`BAJUTSU_TOKEN`）で設定します。BE-0160 のとおり、オブジェクトストレージの credential は**一切**持ちません。
+- エントリポイントは `bajutsu worker` を実行します。ベアメタルの worker と同様に、環境変数（`BAJUTSU_SERVER_URL`、`BAJUTSU_TOKEN`）で設定します。[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) のとおり、オブジェクトストレージの credential は**一切**持ちません。
 
 ### 3. compose サービス + セルフホストのドキュメント
 
 `deploy/self-host/docker-compose.yml` に **optional** な `worker-web` サービスを追加します。デフォルトでは無効なので、idb のみのシングルテナント構成は変わりません。
 
-**異種フリート**は、`docs/self-hosting.md` とその日本語版に記述します。ベアメタル（Aqua GUI）の Mac idb worker と、コンテナの Linux web worker が、同じ control plane から HTTP でジョブを lease する構成です。web worker のイメージが cloud SDK もシークレットも必要としないこと（BE-0160）と、イメージを支える extra（§1）を明記します。
+**異種フリート**は、`docs/self-hosting.md` とその日本語版に記述します。ベアメタル（Aqua GUI）の Mac idb worker と、コンテナの Linux web worker が、同じ control plane から HTTP でジョブを lease する構成です。web worker のイメージが cloud SDK もシークレットも必要としないこと（[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md)）と、イメージを支える extra（§1）を明記します。
 
 ### 4. cold start / 閉包のガードテスト
 
@@ -77,17 +77,17 @@ worker の import 閉包がスリムなまま保たれることを検証する�
 
 テストは、既存の import-guard の手法（`tests/serve/test_import_guard.py`）を worker のエントリに広げたものです。標準のゲートで動き、Simulator は不要で、Linux でも動作します。
 
-### 5. BE-0166: backend を capability 軸に加える（項目横断）
+### 5. [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md): backend を capability 軸に加える（項目横断）
 
-`backend`（idb か web か）をルーティングの次元として記録します。`web` のジョブは web worker だけが、`idb` のジョブは Mac worker だけが lease します。これは [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) の設計への小さな追記であって、本項目で書く新規コードではありません。本項目と BE-0166 は相互に参照し合います。
+`backend`（idb か web か）をルーティングの次元として記録します。`web` のジョブは web worker だけが、`idb` のジョブは Mac worker だけが lease します。これは [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) の設計への小さな追記であって、本項目で書く新規コードではありません。本項目と [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) は相互に参照し合います。
 
-BE-0166 が入るまでは、web のみ、または idb のみの均質なフリートは影響を受けません。追記が効いてくるのは、フリートが backend を混在させたときです。
+[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) が入るまでは、web のみ、または idb のみの均質なフリートは影響を受けません。追記が効いてくるのは、フリートが backend を混在させたときです。
 
 ## 検討した代替案
 
 ### A. worker のイメージにパッケージ全体を入れる
 
-イメージを `bajutsu[web]` 一式や、依存の全部から組み立てる方法です。書くのは簡単です。しかし、worker が一度も import しない control plane、cloud、AI のスタックまで引き込みます。これが本項目で取り除く「避けられる重量」です。BE-0160 がそれらを安全に落とせるようにしたので、落とさなければその成果を捨てることになります。
+イメージを `bajutsu[web]` 一式や、依存の全部から組み立てる方法です。書くのは簡単です。しかし、worker が一度も import しない control plane、cloud、AI のスタックまで引き込みます。これが本項目で取り除く「避けられる重量」です。[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) がそれらを安全に落とせるようにしたので、落とさなければその成果を捨てることになります。
 
 ### B. upstream の Playwright Python イメージを土台にするか、自分で `playwright install` するか
 
@@ -127,9 +127,9 @@ worker、run、backend のコードだけを持つ2つ目のパッケージを�
 - [x] `deploy/self-host/` にマルチステージの web worker Dockerfile を追加する
 - [x] optional な `worker-web` compose サービス + `docs/self-hosting.md`（と日本語版）の異種フリート記述
 - [x] worker エントリの cold start / import 閉包ガードテスト
-- [x] BE-0166 に `backend` の capability 軸を追記する（相互参照）
+- [x] [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) に `backend` の capability 軸を追記する（相互参照）
 
-[#718](https://github.com/bajutsu-e2e/bajutsu/pull/718) — スリムな web worker イメージを追加。`worker-web` / `worker-idb` の閉包 extra、`bajutsu[worker-web]` と Chromium のヘッドレスシェル（`--only-shell`）だけを入れて非特権ユーザで動かすマルチステージの `deploy/self-host/worker-web.Dockerfile`、既定で無効（`web-worker` profile の裏）の optional な `worker-web` compose サービスと両言語の異種フリート記述、worker の import 閉包ガード（`tests/serve/test_import_guard.py`）、そして BE-0166 への相互参照となる `backend` capability 軸の追記を含みます。
+[#718](https://github.com/bajutsu-e2e/bajutsu/pull/718) — スリムな web worker イメージを追加。`worker-web` / `worker-idb` の閉包 extra、`bajutsu[worker-web]` と Chromium のヘッドレスシェル（`--only-shell`）だけを入れて非特権ユーザで動かすマルチステージの `deploy/self-host/worker-web.Dockerfile`、既定で無効（`web-worker` profile の裏）の optional な `worker-web` compose サービスと両言語の異種フリート記述、worker の import 閉包ガード（`tests/serve/test_import_guard.py`）、そして [BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md) への相互参照となる `backend` capability 軸の追記を含みます。
 
 ## 参考
 
@@ -138,6 +138,6 @@ worker、run、backend のコードだけを持つ2つ目のパッケージを�
 - [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) — Web UI のセルフホスト（このイメージが加わるデプロイ一式）
 - [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) — 完了後 worker モデル（イメージが動かす worker↔control plane の HTTP ループ）
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) — web（Playwright）backend（コンテナ化した worker を可能にする、Linux 上でヘッドレスに動く backend）
-- `pyproject.toml` — この提案が組み立てる `worker`（BE-0160 以降は空）・`web`・`visual`・`schema` の extra
+- `pyproject.toml` — この提案が組み立てる `worker`（[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) 以降は空）・`web`・`visual`・`schema` の extra
 - `deploy/self-host/` — web worker のイメージとサービスが拡張する compose + Dockerfile 一式
 - `docs/self-hosting.md` — 異種フリート（Mac idb + Linux web）を追記するトポロジのドキュメント

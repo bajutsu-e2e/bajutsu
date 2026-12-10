@@ -119,7 +119,7 @@ introspection 用に公開する部分です。
   クライアントから受け取っても安全なフラグをリクエストボディから配線します。ホストのディレクトリパス
   である `--schemas` / `--goldens` と、Git config の取得方法を制御する `--config-offline` /
   `--require-pinned-config` は、config 駆動のままにしています。serve のクライアントが任意のホスト
-  パスを指定できないようにするためです（BE-0051）。
+  パスを指定できないようにするためです（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）。
 
 ## 参考
 
@@ -128,7 +128,7 @@ introspection 用に公開する部分です。
   コマンド）
 - `bajutsu/serve/operations.py:659`（`_register_and_dispatch`）、`:687`（`start_run`） —
   `run_command` が消費するリクエストボディを組み立てている呼び出し元
-- 関連: BE-0069（実行可能なコントリビュータガードレール）、BE-0043（コンフリクトに強い
+- 関連: [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)（実行可能なコントリビュータガードレール）、[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)（コンフリクトに強い
   ファイルフロー／自動レジストリ）
 - run-command-decomposition 項目のオプショングルーピング作業も参照。本項目はそれを土台に
   できます

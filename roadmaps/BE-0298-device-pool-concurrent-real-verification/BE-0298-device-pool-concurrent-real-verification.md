@@ -99,7 +99,7 @@ Log:
   a genuine cross-device overlap. Every violation has a unit test
   (`tests/test_assert_pool_isolation.py`), including the case a same-device overlap must *not*
   satisfy. The device count is a lower bound rather than an equality: a run that loses a Simulator
-  mid-flight continues on the replacement the pool adopts (BE-0344, reachable on a `--udid`-pinned run
+  mid-flight continues on the replacement the pool adopts ([BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery.md), reachable on a `--udid`-pinned run
   too), which names a device the pool was never handed, and exceeding the pool size is strictly more
   separation between workers — so only a run that used *fewer* devices than it was given fails.
   **iOS:** `pool (xcuitest)` boots two Simulators (a new `exclude-udid` input on the
@@ -127,7 +127,7 @@ Log:
   jobs are keyed on a new `pool` output from `scripts/e2e_changes.py` (`touches_pool`), narrower than
   the lane-wide signal every other job reads, so an ordinary `bajutsu/` change does not pay
   for two booted devices; a `workflow_dispatch` fires them too, which is how they are exercised on
-  demand. **DESIGN.md §3.3** was realigned in the same change (BE-0113): its "a `runs/<runId>` per
+  demand. **DESIGN.md §3.3** was realigned in the same change ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)): its "a `runs/<runId>` per
   worker" wording predated the shared run directory this item's own Introduction describes, and its
   "`--udid` pins a single device" line contradicted the comma list this lane depends on.
 - [#1666](https://github.com/bajutsu-e2e/bajutsu/pull/1666) — what CI then measured, and the
@@ -140,7 +140,7 @@ Log:
   scenarios, `xcrun simctl terminate … timed out after 60s`, the runner channel reported
   `GET /screenshot: the runner became unreachable past the retry budget — a mid-run crash`,
   `xcrun simctl uninstall … timed out (this host's CoreSimulator may be wedged)`, and 11 crash reports
-  were collected, over ~34min of a 10x-billed runner. That is BE-0361's host-exhaustion signature, and
+  were collected, over ~34min of a 10x-billed runner. That is [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md)'s host-exhaustion signature, and
   the `SimRenderServer` capture-service queue it names is the one queue serving `simctl` video, step
   screenshots, and the XCUITest `/screenshot` alike — so the job is the host's victim, not the pool's.
   **The lightened configuration:** three cuts to that queue's load, and nothing to the isolation
@@ -181,8 +181,8 @@ Log:
   stability record. **Why the cuts ran out:** each reduction moved the failure instead of removing
   it, and the third run wedged CoreSimulator upstream of every capture the lane could still give up.
   The capture list cannot drop the `before.png` / `after.png` the run loop records per leaf step
-  (BE-0341), so the scenario set was the last lever, and it is now at the floor the cross-device
-  overlap check needs. BE-0361 measured this runner at 3 cores and 7 GiB, where a *single* booted
+  ([BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture.md)), so the scenario set was the last lever, and it is now at the floor the cross-device
+  overlap check needs. [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) measured this runner at 3 cores and 7 GiB, where a *single* booted
   Simulator already leaves 189 MB of physical memory unused. The one lever left is a larger runner —
   a paid one, and out of scope here. **What the job cost meanwhile:** about half an hour of a runner
   billed at 10x per red run, on a job keyed on `touches_pool`, whose surface is the runner package

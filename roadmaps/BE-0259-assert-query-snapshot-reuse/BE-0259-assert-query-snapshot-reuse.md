@@ -19,7 +19,7 @@
 The step loop (`bajutsu/orchestrator/loop.py`) can fetch the accessibility tree with
 `driver.query()` more often than a single non-mutating [step](../../docs/reference/glossary.md) needs.
 
-BE-0234 (Implemented, #987) already closed most of that gap. The loop's post-step read is now lazy:
+[BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md) (Implemented, #987) already closed most of that gap. The loop's post-step read is now lazy:
 it runs only when a `screenChanged` capture, an attached `extract`, or a wait-timeout diagnostic
 needs the tree. The loop also reuses the previous step's `after` as the next step's `before` (the
 `BE-0234 Unit 2` comment in `loop.py`). A plain `assert` with none of those attached no longer
@@ -73,7 +73,7 @@ independent units.
     `assert_` query is at line 172). It returns the element list it queried for `assert_`, and for
     `wait` if it queries one, alongside its existing `(ok, reason, assertion_results)` tuple.
   - In `exec_steps`, when the step kind cannot mutate the screen, use the returned snapshot as
-    `after`. The post-step read (lazy since BE-0234) then skips a second `query()`.
+    `after`. The post-step read (lazy since [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md)) then skips a second `query()`.
   - Action steps (`tap`, `type`, `swipe`, …) still query fresh after they run, because the screen
     may genuinely have changed. This unit removes only the redundant second query, for steps whose
     "before" and "after" are provably the same query.
@@ -142,8 +142,8 @@ independent units.
 - **Unit 2 — already satisfied, no change needed.** The redundant tap-time query that this unit
   targeted no longer exists. `_center` (idb) and `_resolve_frame_and_screen` (adb) already pass the
   tree that `_settle()` produced into `_resolve(..., initial_tree=tree)`. A tap resolves on the
-  settled tree, with no second query on the happy path. idb has done this since BE-0087
-  (`settle before actuation`), and adb's equivalent landed with BE-0210. The per-scroll `_settle()`
+  settled tree, with no second query on the happy path. idb has done this since [BE-0087](../BE-0087-idb-action-settle/BE-0087-idb-action-settle.md)
+  (`settle before actuation`), and adb's equivalent landed with [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md). The per-scroll `_settle()`
   that remains in `adb._scroll_into_view` is a genuine re-read after the screen has moved, not a
   redundant one, so it stays.
 - **Unit 3 — done.** `tests/orchestrator/test_read_count.py` gains BE-0259 cases:
@@ -157,7 +157,7 @@ independent units.
 - [BE-0172 — Decompose the run-path step loop and per-scenario runner](../BE-0172-run-loop-step-decomposition/BE-0172-run-loop-step-decomposition.md)
   (the run-path step loop this item optimizes, already decomposed into named helpers)
 - `bajutsu/orchestrator/loop.py` — `_run_step_body` (line 141), the `assert_` query (172),
-  `exec_steps`, and the lazy post-step `after` read (BE-0234 Unit 2)
+  `exec_steps`, and the lazy post-step `after` read ([BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md) Unit 2)
 - `bajutsu/orchestrator/waits.py:64` (documents idb `describe-all` at ~100–300ms per call)
 - `bajutsu/drivers/idb.py:297` (`_settle`), `:376` (`_resolve`), `:397` (`_center`)
 - `bajutsu/drivers/adb.py:369` (`_scroll_into_view`)

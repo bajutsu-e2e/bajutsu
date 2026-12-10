@@ -84,7 +84,7 @@ image with the post-action tree that replaced the pre-action one.
 The fallback is right about the image: `before.png` is the only picture of the step there is. It is
 wrong to keep drawing frames on it.
 
-**An older stored run can hold a pre-action tree beside a post-action image.** Before BE-0341, the
+**An older stored run can hold a pre-action tree beside a post-action image.** Before [BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture.md), the
 post-step `elements` write was not unconditional. A run recorded under a narrowed `capture` list can
 therefore hold a pre-action `elements.json` next to an `after.png`.
 
@@ -200,7 +200,7 @@ pair as unpaired. The caller keeps an image to show and knows not to draw on it.
 ### Prime directives preserved
 
 The change is confined to evidence and its readers. No new tree read is issued, because `depicts` is
-derived from arguments the capture path already holds. BE-0234's read budget is therefore untouched,
+derived from arguments the capture path already holds. [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md)'s read budget is therefore untouched,
 and `tests/orchestrator/test_read_count.py` pins that.
 
 Nothing here reaches a verdict. The artifacts a step records and the assertions it evaluates stay

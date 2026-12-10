@@ -19,7 +19,7 @@
 > **却下。[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md) が置き換えます。**
 > 環境によって*ステップ*を飛ばすと、同じシナリオの結果が、実行した場所によって変わります。
 > 実機での実行は、検査が減ったことで合格することがあります。しかも、その結果は、すべてを検査した
-> Simulator での実行の結果と見分けがつきません。BE-0467 は、代わりにすべてのステップを必須のままに
+> Simulator での実行の結果と見分けがつきません。[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md) は、代わりにすべてのステップを必須のままに
 > します。環境ごとに異なってよいものを、ターゲット設定に宣言する設定に限定し、lint と worker への
 > 振り分けの時点で検査します。ステップ単位のスキップを後から安全に足せる条件はないため、本項目は
 > 保留ではなく却下とします。最初の実装の試みである
@@ -48,8 +48,8 @@ iOS Simulator 向けに書いたシナリオには、実機の iPhone で動か�
 `capabilities_for_run`（`bajutsu/common/backends.py:194`）は、実機のターゲットで `simctl` 依存の能力を外します。
 実機のターゲットとは、`xcuitest.deviceType: device` を指定したターゲットです。
 外す能力は `DEVICE_CONTROL_ALL`、iOS の権限付与、`DEVICE_GROUP` です。
-そのうえで BE-0082 の capability preflight が、デバイスを使う前にシナリオ全体を対象外にします。
-BE-0238 はこの preflight の判定に依存しています。
+そのうえで [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の capability preflight が、デバイスを使う前にシナリオ全体を対象外にします。
+[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) はこの preflight の判定に依存しています。
 
 ただし、この preflight が動くのは `doctor` と `run` の経路だけです。
 `bajutsu lint`（`bajutsu/cli/commands/lint.py:10`）はシナリオファイルしか受け取らず、文法だけを検査し、ターゲットを見ません。
@@ -88,7 +88,7 @@ lint もこの拒否を再現し、実機のターゲットをメンバーに含
 
 ステップと能力の対応表はすでにあります。
 `capability_preflight.py`（`bajutsu/common/capability/` 配下）の `_REQUIREMENTS` がその表です。
-各デバイス制御ステップを、BE-0212 の能力トークンに対応付けています。
+各デバイス制御ステップを、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md) の能力トークンに対応付けています。
 同じ表は `permissions` の各サービスも、場所 `scenario.permissions` としてトークンに対応付けています。
 lint は `capability_preflight.unsupported` の構造化した別版を呼びます（「lint」の節を参照）。
 そのうち、能力が `real_device_dropped_capabilities()` に含まれる指摘を残します。
@@ -110,7 +110,7 @@ skip_on_real_device: str | None = Field(default=None, alias="skipOnRealDevice")
 | 値 | 空白でない理由の文字列。`Sleep.reason` と同じ検証を使い、空や空白だけの値は読み込み時に失敗します |
 | アクションがちょうど1つという検査 | `steps/_shared.py` の `_MODIFIERS` にこのフィールドを加え、アクションとして数えないようにします |
 | `if`、`forEach`、`web`、`app` に付けた場合 | 内側のすべてのステップが対象になります |
-| `use` と `group` に付けた場合 | `expand.py` は、自身の修飾子を持たない展開後のステップに修飾子を付け、同じ理由なら受け入れ、異なる理由なら拒否します。これは `_merge_target`（`expand.py:79`）が `target` にすでに適用している規則です。`_no_modifiers_on_use` は、`target`（BE-0446）に続く2つ目の例外としてこの修飾子を受け入れます |
+| `use` と `group` に付けた場合 | `expand.py` は、自身の修飾子を持たない展開後のステップに修飾子を付け、同じ理由なら受け入れ、異なる理由なら拒否します。これは `_merge_target`（`expand.py:79`）が `target` にすでに適用している規則です。`_no_modifiers_on_use` は、`target`（[BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components-ja.md)）に続く2つ目の例外としてこの修飾子を受け入れます |
 | ターゲットグループ（`target` 付きの `steps:`）に付けた場合 | `_target_group` が受け入れ、`_expand_target_groups`（`models/scenario/_targets.py`）と `expand.py` のコンポーネント経路が、同じ `_merge_target` の規則で内側の各ステップへ複製します |
 | `manual` と `setPrimaryTarget` に付けた場合 | 読み込み時に拒否します |
 | `manual` ステップを含む `if`、`forEach`、`web`、`app` ブロックに付けた場合 | 読み込み時に拒否します。`use` と `group` では、複製された修飾子が展開時に内側の `manual` に届き、そこで拒否します |
@@ -279,7 +279,7 @@ CTRF はステップごとの記録をすでに持つため、飛ばしたステ
 HTML レポート、JUnit、CTRF は、この欄を飛ばしたステップと同じ方法で描き、判定は変えません。
 
 `appPath` のインストールには除外記法を求めません。ターゲットの設定にあるため、シナリオからは名指しできないからです。
-BE-0238 の実機のターゲットは、アプリの事前インストールをすでに前提にしています。
+[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) の実機のターゲットは、アプリの事前インストールをすでに前提にしています。
 
 `erase_precondition_supported`（`backends.py:247`）は、実機では引き続き `False` を返します。
 この関数はクラッシュ後の再試行で `erase` を強制してよいかを判定するもので、別の問題を扱っています。
@@ -288,7 +288,7 @@ BE-0238 の実機のターゲットは、アプリの事前インストールを
 
 - **Android の実機。** Android のターゲット設定には、エミュレータと実機を区別するフィールドがありません。
   そのため lint には判定の手がかりがありません。後続の項目がフィールドを追加すれば、この設計を再利用できます。
-- **BE-0238 のライブ WebDriver の経路。** `xcuitest_live.py:87` は別の理由で `erase` を拒否しています。
+- **[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) のライブ WebDriver の経路。** `xcuitest_live.py:87` は別の理由で `erase` を拒否しています。
   この項目が変えるのは、ローカルの `deviceType: device` の経路だけです。
 - **実機向けの代替の分岐。** 実機で別のステップを実行するには `if` の拡張が必要です。
   この拡張は除外の記法より広いため、別の項目で扱います。

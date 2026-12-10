@@ -255,7 +255,7 @@ that `blocked_note` recorded, instead of reading as a bare missing element.
 
 Actually clearing either case is a different, larger proposal. Examples are answering an alert that
 no rule names, and retrying past a permanently obstructed screen. That proposal would need to revisit
-the reasoning of BE-0402 first.
+the reasoning of [BE-0402](../BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md) first.
 
 ## Alternatives considered
 

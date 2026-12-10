@@ -1,4 +1,4 @@
-# BE-0310: on-device verification of the screen-transition signal
+# [BE-0310](../../roadmaps/BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md): on-device verification of the screen-transition signal
 
 This file describes the on-device confirmation procedure that
 [BE-0310](../../roadmaps/BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md)
@@ -24,7 +24,7 @@ For **both** `showcase-swiftui` and `showcase-uikit`:
 1. **Cold launch → first screen.** The first screen's `viewDidAppear` should fire, giving
    readiness a signal at cold launch too — the first view controller appears just as a later push
    or tab switch does. Record the outcome; if it does not report, that is not a regression, only
-   that readiness keeps using the BE-0218 ladder for that one moment, per the proposal.
+   that readiness keeps using the [BE-0218](../../roadmaps/BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) ladder for that one moment, per the proposal.
 2. **Navigation push** (`stable.row.3` → Horse Detail, [`navigation.yaml`](scenarios/navigation.yaml)).
 3. **Modal presentation** (Log tab → detented sheet, [`modals.yaml`](scenarios/modals.yaml)).
 4. **Tab switch** ([`tabs.yaml`](scenarios/tabs.yaml)).
@@ -40,7 +40,7 @@ For **both** `showcase-swiftui` and `showcase-uikit`:
 
 ## Procedure A: confirm with `bajutsu run` and the two new debug log lines
 
-BE-0310 added two `_logger.debug(...)` lines for exactly this confirmation:
+[BE-0310](../../roadmaps/BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) added two `_logger.debug(...)` lines for exactly this confirmation:
 `bajutsu.platform_lifecycle.readiness` logs `"readiness satisfied by the screenChanged signal"`
 when the new rung decides readiness, and `bajutsu.common.orchestrator.waits` logs `"settled via the
 screen-transition signal (quiescence=...)"` when `settled` uses it. The CLI wires no `--verbose`

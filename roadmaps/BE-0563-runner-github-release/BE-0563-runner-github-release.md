@@ -111,7 +111,7 @@ a runner source:
 Two libraries live inside the app under test: `BajutsuKit/Sources/BajutsuKit/` and `BajutsuAndroid/`.
 A change to either one does not trigger a release.
 
-The iOS list starts from `HASH_SOURCE_PATHS`, the runner sources that BE-0292 hashes. It adds
+The iOS list starts from `HASH_SOURCE_PATHS`, the runner sources that [BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md) hashes. It adds
 `Package.resolved` and drops the in-app library. A new runner dependency under `BajutsuKit/Sources/`
 needs no edit to the list.
 

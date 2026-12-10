@@ -121,7 +121,7 @@ codegen は、`drag` を各バックエンドで出力します。web は `page.
 **codegen の整合。** `bajutsu/codegen_playwright.py` の `_emit_swipe_direction` を更新し、方向指定形式に
 対して対応する wheel スクロール（例：`page.mouse.wheel(...)`）を出力させます。これにより、生成された
 Playwright テストは `run` とまったく同じようにスクロールします。構造的な「シナリオからテストへ」の写像を
-忠実に保つ方針で、他のエミッターについて BE-0025 や BE-0085 が守っているのと同じ原則です。
+忠実に保つ方針で、他のエミッターについて [BE-0025](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation-ja.md) や [BE-0085](../BE-0085-shrink-web-codegen-syntax/BE-0085-shrink-web-codegen-syntax-ja.md) が守っているのと同じ原則です。
 
 作業分解（MECE）：
 

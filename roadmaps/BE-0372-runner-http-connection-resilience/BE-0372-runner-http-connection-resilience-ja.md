@@ -78,7 +78,7 @@ listen 中のソケットは開いたままなので、カーネルはハンド�
 [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md)
 が導入した8つの同時ハンドラ枠のうち、1つを占有し続けます。
 
-そうした相手が8つあれば、全枠が埋まります。長いジェスチャの最中でも応答できるように BE-0287 が並行化
+そうした相手が8つあれば、全枠が埋まります。長いジェスチャの最中でも応答できるように [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md) が並行化
 した `/health` が、ふたたび応答不能になります。
 
 4つめの不具合は範囲こそ狭いものの、規模から想像されるより悪い性質を持ちます。ヘッダの解析は、8 KiB の

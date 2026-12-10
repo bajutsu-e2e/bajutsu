@@ -35,7 +35,7 @@ other is the statistics that turn repeated runs into one result.
 Step latency work in this repository has hit the limits of a small sample. The investigation behind
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)
 timed three runs per side. After its Android changes, a `scroll` step took 5.97–8.24 seconds. Before
-them, the same step took 5.99–6.02 seconds. BE-0407 recorded that result as unchanged within the
+them, the same step took 5.99–6.02 seconds. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) recorded that result as unchanged within the
 noise. The same item noted that the noise of the emulator swamps a cut in a single call. Three
 samples cannot tell a modest real gain from a slow minute on the device.
 
@@ -112,7 +112,7 @@ After each repetition, the script reads two files from the run directory:
 
 The script reads the records of the final attempt of each scenario alone, by their `attempt` field.
 
-BE-0415 leaves the web backend out of the driver trace. For that backend, the report carries step
+[BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md) leaves the web backend out of the driver trace. For that backend, the report carries step
 durations alone.
 
 ### 4. Statistics
@@ -157,7 +157,7 @@ the same section.
 ### 7. iOS scroll time by step fraction
 
 A `scroll` step on iOS is slow, and nobody has measured how its cost depends on the step size. The
-BE-0407 report timed one `POST /scroll` call to the iOS runner at 3.1–3.5 seconds per call. The same
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) report timed one `POST /scroll` call to the iOS runner at 3.1–3.5 seconds per call. The same
 report timed a `GET /elements` read at 63 milliseconds on average. That report broke down `tap`
 alone. Its open questions list no iOS candidate for cutting the cost of `scroll`.
 
@@ -169,7 +169,7 @@ drags 524 points and takes about 2.6 seconds at that speed.
 
 Unit 7 runs the command on an iOS Simulator with four scenario files. Each file scrolls a long list
 toward a row more than one step away. The `amount` field of its `scroll` action sets the step size of the
-file. The four sizes are 0.05, 0.125, 0.3, and 0.6 of the viewport. BE-0400 measured no overshoot at
+file. The four sizes are 0.05, 0.125, 0.3, and 0.6 of the viewport. [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) measured no overshoot at
 the current speed. The recovery that halves a step after an overshoot should then stay idle. Every
 `POST /scroll` record of a report keeps the step size of its file. The statistics of unit 4 then
 serve unchanged. The result is one table with the median and the interval of `POST /scroll` for each
@@ -182,18 +182,18 @@ that interleaving exists to cancel.
 
 ### 8. The parts of an iOS element read
 
-The BE-0407 report attributes the cost of an iOS element read to three parts. The first two alone
+The [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) report attributes the cost of an iOS element read to three parts. The first two alone
 run inside the 63-millisecond mean of `GET /elements`. The `/zorder` round trip is a separate
 request. The driver sends it after a public tree read, either `query()` or `query_resolving()`.
-BE-0407 unit 10 dropped it from the internal reads that resolve a handle:
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 dropped it from the internal reads that resolve a handle:
 
 | Part | What is known |
 |---|---|
-| `app.snapshot()` | About 34 milliseconds. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) recorded that median for the whole `GET /elements` read. The BE-0407 report reads it as the share of the snapshot. Unit 8 confirms which reading holds |
+| `app.snapshot()` | About 34 milliseconds. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) recorded that median for the whole `GET /elements` read. The [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) report reads it as the share of the snapshot. Unit 8 confirms which reading holds |
 | The `safariViewService.state` query | A call to another process on every read, never timed alone |
 | The `/zorder` round trip | A second request on a public tree read of an app linked with BajutsuKit, never timed alone |
 
-BE-0407 unit 9 tried to skip the call to another process. The unit gated the call on a node in the
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 9 tried to skip the call to another process. The unit gated the call on a node in the
 snapshot of the app. [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) reverted that gate.
 On an iOS 26.5 Simulator the node never reached the snapshot of the app. The gate then kept every
 browser element out of the tree. A new gate needs the cost of each part first, so that a reviewer can
@@ -217,7 +217,7 @@ total. The time of the `/zorder` round trip sits beside them.
 
 Unit 9 is optional. It exists to decide whether a later proposal should scale the scroll speed with
 the drag length. It changes no gesture. A slow, fixed speed costs a long step the most time, and a
-long step tolerates a faster drag. BE-0400 found the following on one device, an iPhone 17 Pro with
+long step tolerates a faster drag. [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) found the following on one device, an iPhone 17 Pro with
 iOS 26.5:
 
 | Speed (points per second) | Result |
@@ -227,7 +227,7 @@ iOS 26.5:
 
 The margin between those two speeds is thin, and one device is a single sample. Unit 9 records the
 lowest speed at which a drag starts to overshoot its request. It does so for each step size of unit
-7, on more than one device or iOS version. It reads the travel the way BE-0400 did. Two element-tree
+7, on more than one device or iOS version. It reads the travel the way [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) did. Two element-tree
 reads bracket the drag, and a row present in both reads gives the displacement.
 
 The command cannot vary the speed, because the speed is a constant of the runner. Unit 9 runs scratch
@@ -255,7 +255,7 @@ and its iOS version.
   the loop. The `stats` command aggregates runs that already exist. A benchmark must also create the
   runs, interleave the variants, and pin the conditions. The statistics code can still share helpers
   with `stats` where the summaries overlap.
-- **Promote the `misc/step-performance/` scripts of BE-0407.** Rejected. `trace_run.py` patches the
+- **Promote the `misc/step-performance/` scripts of [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md).** Rejected. `trace_run.py` patches the
   driver at run time, and `--trace-driver` already replaced it. `bench_orchestrator.py` models the cost
   of each call instead of repeating real runs.
 - **Report the mean and the standard deviation.** Rejected. Step latency skews toward slow samples,
@@ -279,7 +279,7 @@ and its iOS version.
 - [x] Unit 8 — the three parts of the iOS `GET /elements` time, timed apart.
 - [x] Unit 9 (optional) — the overshoot onset by drag speed, on more than one device or iOS version.
 - [x] Once the `roadmap-id` workflow allocates the id of this item on `main`, backfill a reciprocal
-  `Related` link on BE-0407, BE-0410, and BE-0415.
+  `Related` link on [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), and [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md).
 
 Log:
 
@@ -306,7 +306,7 @@ Log:
   - The 0.125 and 0.3 steps started to overshoot at 400 and 500.
   - The end of the Notices list clamped the 0.6 drag.
   - A second simulator never booted while the machine's load average was 131–200.
-  - `BE-0407`, `BE-0410`, and `BE-0415` now list this item under `Related`.
+  - [`BE-0407`](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [`BE-0410`](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), and [`BE-0415`](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md) now list this item under `Related`.
 - 2026-12-08: unit 9 completed on two Simulators.
   - The devices were an iPhone 16 with iOS 18.6 and an iPhone 17 Pro with iOS 26.5.
   - We measured on the driver conformance scroll screen.

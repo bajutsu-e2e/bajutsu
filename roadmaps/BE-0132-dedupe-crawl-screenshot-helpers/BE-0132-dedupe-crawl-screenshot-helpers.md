@@ -83,7 +83,7 @@ unifying the helper is the natural place to also fix how it fails:
   behavior and one extra layer of indirection, with no benefit over deleting the duplicate outright.
 - **Fix the silent-swallow in place, in both copies, without deduplicating.** Rejected. It addresses
   the determinism concern but leaves the actual duplication. The next behavior change would still
-  need to land in two files, which is the more durable risk (BE-0064, BE-0066, and BE-0092 all
+  need to land in two files, which is the more durable risk ([BE-0064](../BE-0064-parallel-crawl/BE-0064-parallel-crawl.md), [BE-0066](../BE-0066-web-crawl/BE-0066-web-crawl.md), and [BE-0092](../BE-0092-crawl-coordinator-extraction/BE-0092-crawl-coordinator-extraction.md) all
   touched the surrounding crawl code without anyone noticing the duplicate).
 - **Deduplicate but leave the bare `except Exception: return None`.** Rejected. It removes the
   maintenance burden but keeps the silent-failure problem the finding specifically calls out. A

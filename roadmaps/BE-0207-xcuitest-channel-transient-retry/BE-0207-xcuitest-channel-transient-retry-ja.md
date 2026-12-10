@@ -94,7 +94,7 @@ XcuitestChannelError: runner channel GET /screenshot failed: timed out
   しただけのジェスチャを二重適用し、ゲートが守るべき決定性そのものを静かに壊しかねません。却下
   します。(1) の冪等性による切り分けが要点です。
 - **シナリオ層でシナリオを `retry` 可能と印づける（Maestro 流）。** これは誤った高さでの吸収です。
-  *シナリオ*の不安定さを隠すもので、Bajutsu が意図的に拒む対象です（BE-0049）。修正は判定ではなく
+  *シナリオ*の不安定さを隠すもので、Bajutsu が意図的に拒む対象です（[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)）。修正は判定ではなく
   トランスポートに属します。
 - **何もせず、手作業で再実行する。** 現状です。信号にならない赤いチェックと、コントリビュータの
   浪費した時間が残ります。ちらつきは `main` でも再発するので、PR 固有の問題ではありません。

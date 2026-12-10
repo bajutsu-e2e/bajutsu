@@ -53,7 +53,7 @@ The implementation-level shape of each piece follows.
 
 Setting `PLATFORMS["ios"] = ("xcuitest", "idb")` makes `xcuitest` known automatically. `KNOWN_ACTUATORS` is derived from `PLATFORMS` at import, so there is no separate list to edit. `xcuitest` stays out of `IMPLEMENTED`, and `--backend ios` keeps resolving to idb, because xcuitest is planned. The day the driver lands, two additions turn it on: `xcuitest` in `IMPLEMENTED`, and an availability check (a `xcodebuild` probe in `_EXECUTABLE`).
 
-One small related change deserves a mention. Today `capabilities_for()` raises `NotImplementedError` for a planned actuator. The BE-0082 preflight can reason about xcuitest *before* the driver exists only if `capabilities_for()` gains a branch that returns `XcuitestDriver.CAPABILITIES`, a class constant read with no device. Without that branch, the capability set arrives together with the driver.
+One small related change deserves a mention. Today `capabilities_for()` raises `NotImplementedError` for a planned actuator. The [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) preflight can reason about xcuitest *before* the driver exists only if `capabilities_for()` gains a branch that returns `XcuitestDriver.CAPABILITIES`, a class constant read with no device. Without that branch, the capability set arrives together with the driver.
 
 ### Runner delivery and build: the open decision, resolved
 
@@ -102,21 +102,21 @@ The resident runner is a process with a startup and a failure mode, so its lifec
 - **Teardown.** Releasing the lease stops the runner and its loopback server, and terminates the app. This mirrors how the device pool already stops a per-device collector on release. Nothing is left listening.
 - **Crash.** Suppose the runner exits or stops answering mid-run. The next request fails, and the driver raises a `Driver` error, so the run fails loudly. A crashed runner is never silently read as "element not found". An infrastructure failure stays distinct from a test outcome.
 
-### Parallel runs and the device pool (BE-0020)
+### Parallel runs and the device pool ([BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md))
 
 The device pool (`runner/pool.py`) leases N Simulators for parallel scenarios and gives each its own per-device resources. XCUITest fits that model unchanged. Each leased device gets **its own resident runner on its own ephemeral loopback port**. The pool already starts one network collector per device on its own port in the same way.
 
 The pool allocates the port per lease and hands it to that device's runner through its launch arguments. Two parallel runs never share a runner or a port. Lease release stops that device's runner alongside its collector. There is no global runner and no shared port, so parallel XCUITest runs stay as isolated as parallel idb runs.
 
-### Network evidence under XCUITest (interaction with BE-0020)
+### Network evidence under XCUITest (interaction with [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md))
 
 The XCUITest capability set does **not** include `NETWORK`. XCUITest is a richer *actuator*, not a network-native observer.
 
 On iOS, the app-side collector supplies network evidence. `BajutsuNet` POSTs to the loopback receiver named by `BAJUTSU_COLLECTOR`. The collector is **actuator-independent**: it rides on the app's launch environment, not on how the app is driven. Under XCUITest, the runner must therefore inject `BAJUTSU_COLLECTOR` into `XCUIApplication.launchEnvironment`, exactly as idb injects it into its launch env. Network capture then works identically.
 
-The app-side collector still supplies network evidence. Choosing XCUITest therefore does **not** trigger the read-only *sibling* fallback of BE-0020. That fallback engages only for an evidence kind that no eligible same-platform backend can supply, and network is not such a kind.
+The app-side collector still supplies network evidence. Choosing XCUITest therefore does **not** trigger the read-only *sibling* fallback of [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md). That fallback engages only for an evidence kind that no eligible same-platform backend can supply, and network is not such a kind.
 
-This makes the BE-0020 boundary concrete: a same-platform read-only provider fills evidence gaps, while *actuation* stays with the single selected backend.
+This makes the [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md) boundary concrete: a same-platform read-only provider fills evidence gaps, while *actuation* stays with the single selected backend.
 
 ### Capabilities, doctor, and disclosure
 
@@ -151,7 +151,7 @@ No test puts the runner, or any LLM, on the `run`/CI gate.
 - **Replace idb with XCUITest outright.** XCUITest is the richer actuator. The headless, coordinate-based operation of idb, however, is valuable in exactly the CI environments where a full XCUITest host is awkward. An ordered ladder keeps the best of each: prefer XCUITest, fall back to idb, and leave the scenario unchanged.
 - **Bolt the missing gestures onto idb.** One could try to synthesize pinch and rotate from the single-touch primitives of idb. idb fundamentally exposes single touch, so the result would be an unreliable approximation of a multi-touch gesture. That is the fragile, non-deterministic behavior the project avoids. A real multi-touch backend is the honest fix.
 - **Adopt WebDriverAgent as the runner channel.** WebDriverAgent is a proven HTTP and XCTest server. It would supply the Python ↔ runner channel off the shelf. Rejected for the first cut, for two reasons. It is a large dependency to vendor and maintain. It also pulls the project away from its thin-dependency stance (DESIGN §4), where backends are driven by shelling out to a focused tool. A minimal runner-side server in `BajutsuKit` reuses the loopback pattern already in `network.py` and `BajutsuNet`. That keeps the surface small and under the project's control. WebDriverAgent stays a fallback if the minimal server proves insufficient.
-- **Route only specific gestures to XCUITest while idb stays the actuator.** Letting two drivers operate one device reintroduces the non-determinism that the single-actuator rule (DESIGN §3.3 and §5) exists to prevent. The actuator is fixed once per run. The read-only fallback design (BE-0020) handles capability gaps in *evidence* separately, and *actuation* stays with one backend.
+- **Route only specific gestures to XCUITest while idb stays the actuator.** Letting two drivers operate one device reintroduces the non-determinism that the single-actuator rule (DESIGN §3.3 and §5) exists to prevent. The actuator is fixed once per run. The read-only fallback design ([BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md)) handles capability gaps in *evidence* separately, and *actuation* stays with one backend.
 
 ## Progress
 
@@ -163,7 +163,7 @@ No test puts the runner, or any LLM, on the `run`/CI gate.
 - [x] Runner test target — the concrete XCUITest `ElementProviding` that walks `XCUIApplication` into the normalized `Element` shape (identifier / label / value / traits / frame) and actuates by snapshot handle (tap / gesture / swipe / type / screenshot); a thin UI-testing target (`BajutsuKit/Runner/`) that imports XCTest + `BajutsuRunner`, calls `RunnerServer.startFromEnvironment()`, and stays resident for the run.
 - [x] App-agnostic launch — the target bundle id is forwarded to the runner (`BAJUTSU_BUNDLE_ID` alongside the existing `BAJUTSU_LAUNCH_*`): `XcuitestEnvironment` sets it, `RunnerServer.forwardedBundleId` exposes it, the target launches `XCUIApplication(bundleIdentifier:)`. A minimal host app in the project satisfies XCUITest's build-time target-app requirement.
 - [x] Runner packaging and example config — `make -C demos/showcase runner-build` builds the generic runner into a `*.xctestrun`; the two `-noax` showcase targets set `xcuitest.testRunner` (with `build` as the on-demand fallback).
-- [x] On-device validation — a pinch/rotate scenario idb cannot run, through the full `run` path on the `e2e.yml` path. The `xcuitest (multi-touch)` job runs `scenarios/gestures_multitouch.yaml` (`--backend xcuitest`) against a flat, scroll-free `GestureView` (swapped in by the `SHOWCASE_GESTURES` launch env, mirroring BE-0114's `SHOWCASE_CONFORMANCE`) and is green ([#672](https://github.com/bajutsu-e2e/bajutsu/pull/672)). Scoped single-device: the parallel device pool is covered by BE-0020's own tests and the on-device conformance job, and the idb graceful-degradation fallback by the registry's fast-gate unit tests (select_actuator with an injected availability fn) plus the idb `smoke` job — a macOS runner always has xcodebuild, so xcuitest never actually degrades to idb on-device to observe.
+- [x] On-device validation — a pinch/rotate scenario idb cannot run, through the full `run` path on the `e2e.yml` path. The `xcuitest (multi-touch)` job runs `scenarios/gestures_multitouch.yaml` (`--backend xcuitest`) against a flat, scroll-free `GestureView` (swapped in by the `SHOWCASE_GESTURES` launch env, mirroring [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)'s `SHOWCASE_CONFORMANCE`) and is green ([#672](https://github.com/bajutsu-e2e/bajutsu/pull/672)). Scoped single-device: the parallel device pool is covered by [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md)'s own tests and the on-device conformance job, and the idb graceful-degradation fallback by the registry's fast-gate unit tests (select_actuator with an injected availability fn) plus the idb `smoke` job — a macOS runner always has xcodebuild, so xcuitest never actually degrades to idb on-device to observe.
 - [x] Query performance — replaced the per-element `/elements` reads (each property its own XCUITest round-trip, ~12s on an 84-element screen, which had forced the driver socket timeout up to 30s) with a single `XCUIApplication` snapshot walk ([BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md), [#670](https://github.com/bajutsu-e2e/bajutsu/pull/670)).
 
 The work landed in slices:
@@ -172,7 +172,7 @@ The work landed in slices:
 - #374 and #376: the runner server and its endpoints.
 - #391 and #394: the run-lifecycle wiring and the preconditions.
 - #397: the doctor fallback.
-- #670: the single-snapshot query (BE-0105).
+- #670: the single-snapshot query ([BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md)).
 
 **Investigation (2026-07-02).** The test ran on an iPhone 17 Pro with iOS 26.1 (fb-idb 1.1.7). `idb ui describe-all` surfaces a UIKit `UITabBarController` and a SwiftUI `TabView` only as one opaque "Tab Bar" group with no per-tab children. XCUITest enumerates each tab as a label-addressable button, and `tabBars.buttons["…"].tap()` switches the tab. Both `-noax` showcase apps behaved this way, and neither has accessibility identifiers.
 
@@ -182,7 +182,7 @@ This is the concrete case that the runner test target unlocks. Tabs become selec
 
 The device run also surfaced a lifecycle gap. `xcodebuild` does not forward its process environment into the Simulator test runner. `XcuitestEnvironment` now patches the run's `BAJUTSU_*` variables into a private copy of the `.xctestrun`'s per-target `TestingEnvironmentVariables`. The copy sits beside the built products, so `__TESTROOT__` still resolves.
 
-**Query performance resolved (2026-07-05).** [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) ([#670](https://github.com/bajutsu-e2e/bajutsu/pull/670)) replaced the per-property `/elements` reads with a single `app.snapshot()` walk. That removed the last blocker in that box. BE-0105 keeps the snapshot-handle addressing of BE-0019 intact:
+**Query performance resolved (2026-07-05).** [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) ([#670](https://github.com/bajutsu-e2e/bajutsu/pull/670)) replaced the per-property `/elements` reads with a single `app.snapshot()` walk. That removed the last blocker in that box. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) keeps the snapshot-handle addressing of BE-0019 intact:
 
 - Python resolves the unique element.
 - The runner acts on exactly that handle.
@@ -191,7 +191,7 @@ The device run also surfaced a lifecycle gap. `xcodebuild` does not forward its 
 
 **On-device gesture validation wired (2026-07-05).** Four pieces were added:
 
-- A flat, scroll-free `GestureView` with `log.pinch` and `log.rotate` two-finger targets. The `SHOWCASE_GESTURES` launch env swaps it in. It mirrors the `SHOWCASE_CONFORMANCE` of BE-0114, and it is a SwiftUI-only test affordance.
+- A flat, scroll-free `GestureView` with `log.pinch` and `log.rotate` two-finger targets. The `SHOWCASE_GESTURES` launch env swaps it in. It mirrors the `SHOWCASE_CONFORMANCE` of [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), and it is a SwiftUI-only test affordance.
 - The `scenarios/gestures_multitouch.yaml` scenario. It pinches and rotates the targets and asserts that each mirrored a11y value flips.
 - The `xcuitest (multi-touch)` job in `e2e.yml`. It runs the scenario through the full `run` path on `--backend xcuitest`.
 - A decision to keep the scenario off the idb smoke path. idb cannot run it, because single touch raises `UnsupportedAction`.

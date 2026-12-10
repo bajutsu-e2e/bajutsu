@@ -33,7 +33,7 @@ flaky, and which is slow. Nobody has to open each project's single-config dashbo
 
 ## Motivation
 
-BE-0102 is deliberately single-config. Every metric it computes is scoped to the currently bound
+[BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) is deliberately single-config. Every metric it computes is scoped to the currently bound
 config's run history, and no surface puts two configs next to each other. For a single app, that is
 exactly right.
 
@@ -42,8 +42,8 @@ A per-project dashboard alone forces a serial, one-at-a-time reading. To find th
 project, you would switch to each in turn, read its numbers, and hold the comparison in your head.
 
 A comparison view removes that burden. The config project hub item wires the foreign key that
-BE-0015 left dangling, so the hub will record runs with a `project_id`. The run history then becomes
-partitionable *by project*, and the aggregations BE-0102 already computes can run once per project and be
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) left dangling, so the hub will record runs with a `project_id`. The run history then becomes
+partitionable *by project*, and the aggregations [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) already computes can run once per project and be
 laid out together.
 
 The value is the ranking and the trend lines across projects. Two examples: "project *checkout*
@@ -52,14 +52,14 @@ single-config dashboard can show either.
 
 This item is the analytics complement to
 [BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md).
-BE-0220 mines cross-run history to *rank and propose fixes for* individual flaky scenarios. It works
+[BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md) mines cross-run history to *rank and propose fixes for* individual flaky scenarios. It works
 within a run history to find flaky scenarios. This item works *across projects* to compare their
 aggregate health.
 
-The two share the underlying run store, and they are complementary rather than overlapping. BE-0220
+The two share the underlying run store, and they are complementary rather than overlapping. [BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md)
 is scenario-level and prescriptive. This item is project-level and comparative.
 
-This stays within the prime directives, exactly as BE-0102 does. It is a **read-only aggregation**
+This stays within the prime directives, exactly as [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) does. It is a **read-only aggregation**
 over stored run data. The verdicts it charts were already decided deterministically by `run`, and no
 LLM enters the computation. It reuses each project's config through the hub, so it stays
 app-agnostic: it compares whatever projects are registered and encodes nothing about a particular
@@ -70,10 +70,10 @@ app.
 The work is MECE across three units: the aggregation, the API, and the UI. It depends on the config
 project hub having landed the per-project run history that this item reads.
 
-### 1. Cross-project aggregation (reuse BE-0102's computation)
+### 1. Cross-project aggregation (reuse [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s computation)
 
-Reuse BE-0102's existing per-config aggregation rather than reimplementing it. For one config's run
-history, BE-0102 computes these values:
+Reuse [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s existing per-config aggregation rather than reimplementing it. For one config's run
+history, [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) computes these values:
 
 - pass-rate over time
 - run durations
@@ -89,13 +89,13 @@ model. For each project, the model holds four values:
 - its median and 95th-percentile duration
 - a short trend series
 
-BE-0102's flakiness output is a per-scenario *classification*. Each scenario is labelled flaky or
+[BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s flakiness output is a per-scenario *classification*. Each scenario is labelled flaky or
 not over the window. The comparison needs one scalar per project to rank on. The **flaky-rate** is
-that roll-up: the share of the project's scenarios that BE-0102 classifies as flaky over the window
+that roll-up: the share of the project's scenarios that [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) classifies as flaky over the window
 (flaky-classified scenarios ÷ total scenarios).
 
-The flaky-rate is a plain count over BE-0102's existing labels. It adds no new flakiness heuristic,
-which keeps "reuse BE-0102's computation" literal. It answers the ranking question ("which project
+The flaky-rate is a plain count over [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s existing labels. It adds no new flakiness heuristic,
+which keeps "reuse [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s computation" literal. It answers the ranking question ("which project
 has the most flaky surface?") directly.
 
 The aggregation is pure and deterministic. It sits in the Python core, out of any Simulator path, and
@@ -108,8 +108,8 @@ is testable on the Linux gate against fixture run data.
   requested window. It is org-scoped and resolves to `default` locally, exactly as the hub's
   endpoints do.
 
-This endpoint sits alongside BE-0102's single-config metrics endpoint and does not replace it. A
-caller who wants one project's detail still uses the BE-0102 view.
+This endpoint sits alongside [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s single-config metrics endpoint and does not replace it. A
+caller who wants one project's detail still uses the [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) view.
 
 ### 3. UI
 
@@ -120,24 +120,24 @@ A **comparison dashboard** view in serve has two parts:
 - Small multiples: one pass-rate trend sparkline per project over the window. Regressions and
   flakiness stand out across the whole set at a glance.
 
-Selecting a project row deep-links into that project's existing BE-0102 single-config dashboard,
-rebound via the hub's project switcher. The comparison view is the entry point, and BE-0102 is the
+Selecting a project row deep-links into that project's existing [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) single-config dashboard,
+rebound via the hub's project switcher. The comparison view is the entry point, and [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) is the
 drill-down.
 
 ## Alternatives considered
 
-- **Extend BE-0102 in place to take a project filter.** Rejected as the primary framing. BE-0102 is
+- **Extend [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) in place to take a project filter.** Rejected as the primary framing. [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) is
   the *single-config* detail view and stays useful as-is, because it is the drill-down target here.
   The comparison is a distinct surface: a ranking and small-multiples layout across projects. It is
   not a filtered variant of one config's dashboard. It is therefore its own item that *reuses*
-  BE-0102's computation rather than growing inside it.
+  [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s computation rather than growing inside it.
 - **Fold cross-project comparison into the config project hub item.** Rejected, to keep each item
   shippable on its own. The hub is the registry plus the per-project run plumbing, which is valuable
   without any comparison view. The comparison dashboard is the analytics layer on top. Separating
   them lets the hub land first, and this item then builds on the `project_id`-scoped history the hub
   produces.
 - **Merge with [BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md).**
-  Rejected. BE-0220 is scenario-level and prescriptive (rank flaky scenarios, propose fixes), and its
+  Rejected. [BE-0220](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md) is scenario-level and prescriptive (rank flaky scenarios, propose fixes), and its
   fix-proposal path is AI-assisted. This item is project-level and comparative, and it is a pure
   read-only aggregation with no AI. The two share the run store and are linked `Related`, but their
   outputs and audiences differ.
@@ -148,9 +148,9 @@ drill-down.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [x] 1 — Cross-project aggregation: factor BE-0102's per-config computation to take a run set, run it per project, roll its per-scenario flakiness classification up into a per-project flaky-rate scalar, assemble the comparison model.
-- [x] 2 — API: `GET /api/metrics/projects`, org-scoped, alongside BE-0102's single-config endpoint.
-- [x] 3 — UI: the sortable comparison table + per-project trend sparklines, deep-linking into BE-0102's single-config dashboard.
+- [x] 1 — Cross-project aggregation: factor [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s per-config computation to take a run set, run it per project, roll its per-scenario flakiness classification up into a per-project flaky-rate scalar, assemble the comparison model.
+- [x] 2 — API: `GET /api/metrics/projects`, org-scoped, alongside [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s single-config endpoint.
+- [x] 3 — UI: the sortable comparison table + per-project trend sparklines, deep-linking into [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s single-config dashboard.
 
 **Log**
 
@@ -162,12 +162,12 @@ drill-down.
 - [#940](https://github.com/bajutsu-e2e/bajutsu/pull/940) — Unit 2. `project_metrics_view` exposes
   `compare_projects` as JSON at `GET /api/metrics/projects` over both transports (stdlib handler +
   FastAPI), org-scoped and returning an empty list when no hub is wired. A read `GET`, so no RBAC
-  gate; window parity with BE-0102's fixed `_STATS_RUN_LIMIT`. Sits alongside the single-config
+  gate; window parity with [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)'s fixed `_STATS_RUN_LIMIT`. Sits alongside the single-config
   `/stats`, not replacing it.
 - [#942](https://github.com/bajutsu-e2e/bajutsu/pull/942) — Unit 3. A **Metrics** tab in serve renders the comparison model client-side: a
   sortable table (pass-rate, flaky-rate, p50/p95 duration) with a per-project pass-rate sparkline,
   reusing the `/stats` SVG-polyline trend shape. Clicking a row rebinds the project through the hub
-  switcher (`switchProject(..., {goStats:true})`) and opens its BE-0102 single-config dashboard, so
+  switcher (`switchProject(..., {goStats:true})`) and opens its [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) single-config dashboard, so
   the comparison is the entry point and the per-project view is the drill-down. The tab tracks the
   switcher's `>1` visibility, so a single-config serve never shows it. This flips the item to
   Implemented.

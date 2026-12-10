@@ -75,12 +75,12 @@ enough.
      item, so the next run re-creates the issue.
 
    Existence derives from the current `Status` alone, never from a PR diff. That makes the sync
-   self-healing and idempotent, like the rest of the roadmap tooling (BE-0043, BE-0061). Running it
+   self-healing and idempotent, like the rest of the roadmap tooling ([BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md), [BE-0061](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)). Running it
    twice, or against an already-consistent set, is a no-op. A merge race cannot leave two tracking
    issues for one item, because the second run sees the issue the first run created.
 3. **Runs on `main`, after IDs are final, and skips `BE-0109`.** A new proposal carries the literal
    `BE-0109` placeholder through its PR. `roadmap-id` allocates the real `BE-NNNN` on `main` after
-   the merge (BE-0089), so an issue titled with a real number cannot be created on the PR.
+   the merge ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)), so an issue titled with a real number cannot be created on the PR.
 
    The sync therefore runs on `push: main` (paths `roadmaps/**`) and skips any `BE-0109` item. The
    allocation commit that renames the placeholder is itself a `roadmaps/**` change on `main`. It
@@ -142,9 +142,9 @@ enough.
   re-introduces the dependency the GitHub-as-source-of-truth design removes. The backlink is better
   carried the other way, from the issue body to the file.
 
-  BE-0139 later added a `Tracking issue` row that sidesteps this problem. Its value is a GitHub
+  [BE-0139](../BE-0139-roadmap-dashboard-issue-links/BE-0139-roadmap-dashboard-issue-links.md) later added a `Tracking issue` row that sidesteps this problem. Its value is a GitHub
   issue-*search* URL computed from the item's immutable id. The row needs no live lookup, and it
-  never changes as the issue is opened, assigned, or closed. The generated dashboard (BE-0094)
+  never changes as the issue is opened, assigned, or closed. The generated dashboard ([BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md))
   surfaces the same search URL per card, without the read-only `gh issue list` once anticipated
   here.
 - **A GitHub Projects board instead of Issues.** A project board gives a kanban view "for free",

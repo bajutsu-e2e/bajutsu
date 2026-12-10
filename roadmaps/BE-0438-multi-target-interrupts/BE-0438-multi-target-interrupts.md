@@ -32,14 +32,14 @@ The entry's own `steps` are the recovery steps that clear the interrupt. A `Step
 inherits the entry's target when the `Step` omits its own `target`. It does not inherit the
 scenario's primary target.
 
-This change also removes a restriction BE-0428 left in place on purpose. Today, a scenario
+This change also removes a restriction [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) left in place on purpose. Today, a scenario
 declaring two or more targets refuses any non-empty `interrupts` list outright. That refusal fires
 at load time, regardless of what the list's entries contain.
 
 ## Motivation
 
-BE-0428 let one scenario interleave `Step`s across the backends Bajutsu supports. Those are iOS
-Simulator, web, and Android. BE-0428 added `target` to `Step`, and to a top-level `expect` entry,
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) let one scenario interleave `Step`s across the backends Bajutsu supports. Those are iOS
+Simulator, web, and Android. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) added `target` to `Step`, and to a top-level `expect` entry,
 to do this. It left `interrupts` out on purpose. Nothing named which target's element tree an entry's
 `condition` should poll. A validator named `_check_target_requirements` enforces this today
 ([`_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)). It refuses a
@@ -68,7 +68,7 @@ that same fallback to `interrupts`. A scenario declaring two or more targets kee
 [`Interrupt`](../../bajutsu/common/scenario/models/steps/interrupt.py) gains
 `target: str | None = None`. Its docstring documents that an omitted value resolves to the primary
 target. `Step.target` ([`step.py:131`](../../bajutsu/common/scenario/models/steps/step.py)) stays
-untouched. BE-0428 already requires a `Step`'s own `target` once the scenario declares two or more
+untouched. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already requires a `Step`'s own `target` once the scenario declares two or more
 targets. That rule keeps holding, unchanged, alongside this new, always-optional field.
 
 ### Unit 2: Validation

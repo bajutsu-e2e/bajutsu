@@ -48,9 +48,9 @@ not written to expect.
 The gap is concrete, not hypothetical.
 [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) added a
 deterministic, pre-launch `permissions` field that grants or revokes an OS permission before the first
-request of the app. BE-0276 documents one permission that its own mechanism cannot reach: iOS
+request of the app. [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) documents one permission that its own mechanism cannot reach: iOS
 notification authorization has no `simctl privacy` TCC (Transparency, Consent, and Control) service.
-BE-0276 falls back to `dismissAlerts`, the vision-based alert guard
+[BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) falls back to `dismissAlerts`, the vision-based alert guard
 ([`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)), as the only path left for that prompt.
 
 That guard is deliberately the one AI call left in `run` (prime directive 1: AI investigates and
@@ -69,7 +69,7 @@ Two existing mechanisms already establish the right shape for a fix, applied to 
   app-wide expectation ("this app always shows X") composes with a per-scenario addition.
 - [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md)
   showed that a screen-collapse check can ride on the already-fetched tree of a poll at zero extra
-  query cost. BE-0269 also showed that a bounded, capped intervention can resume the interrupted wait
+  query cost. [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md) also showed that a bounded, capped intervention can resume the interrupted wait
   and need not abandon it.
 
 XCUITest reaches independently for the same pattern outside this codebase. `addUIInterruptionMonitor`
@@ -146,7 +146,7 @@ layers a config-level default under a scenario-level value. The `steps` of an en
    to run the `steps` of the matched entry. After the call returns, resume the interrupted step
    exactly where it left off:
    - A `wait` keeps polling toward its original `deadline`. This is the "resume, don't restart the
-     timeout" contract that BE-0269 established for the alert guard.
+     timeout" contract that [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md) established for the alert guard.
    - An act step re-attempts its single action once.
 
    The `steps` of the interrupt usually dismiss the screen, so the `condition` turns from true back
@@ -155,12 +155,12 @@ layers a config-level default under a scenario-level value. The `steps` of an en
    run into an infinite loop. Examples are a broken selector and a screen that re-renders identically.
    Cap consecutive fires of the *same* entry within one step's resolution at a small fixed number.
    Once the cap is hit, fall back to running the original step to its ordinary outcome: pass, fail, or
-   timeout. The cap mirrors the `_GUARD_MAX_ATTEMPTS` / `_GUARD_COOLDOWN` shape of BE-0269. A mis-set
+   timeout. The cap mirrors the `_GUARD_MAX_ATTEMPTS` / `_GUARD_COOLDOWN` shape of [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md). A mis-set
    condition then fails the step cleanly and does not hang the run.
 5. **codegen.** No native XCUITest, Espresso, or Playwright construct maps onto "check this condition
    opportunistically throughout the whole test". Emit a labeled `// TODO` that names the field and
    each configured `condition`. The output is consistent with how
-   [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0276
+   [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md)
    already handle a field with no app-level equivalent.
 6. **Docs and fixture.** Document `interrupts` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and
    its Japanese mirror, alongside `dismissAlerts` and `permissions`. Add a comparison table of when to

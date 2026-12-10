@@ -90,7 +90,7 @@ Proposal altitude. The work is MECE along the units below.
 
 **Log**
 
-- Landed the two key-gated live smoke tests first, signal-first (the BE-0282 precedent):
+- Landed the two key-gated live smoke tests first, signal-first (the [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md) precedent):
   `tests/test_real_model_smoke.py` drives `ClaudeAgent.next_action` and `ClaudeActionProposer.propose`
   against a real model over a committed showcase golden screen (no Simulator; only the model call is
   live), asserting each real response parses into the propose loop's action schema. They skip when no
@@ -102,14 +102,14 @@ Proposal altitude. The work is MECE along the units below.
   before the propose loop parses it away, plus `save_fixture` and `load_fixture`. `save_fixture`
   serializes all tool-use blocks from the response; `load_fixture` returns a `_FixtureReplay` backend
   that replays every captured block in one `MessageResponse` — preserving a real multi-action turn
-  intact (BE-0178 batched actions). `tests/test_real_model_fixtures.py` exercises the whole
+  intact ([BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md) batched actions). `tests/test_real_model_fixtures.py` exercises the whole
   capture → save → load → replay chain deterministically (no credential), including a multi-block
   round-trip so the `_FixtureReplay` path is validated keylessly; it replays any committed fixture
   under `tests/fixtures/be0295/` (signal-first — skipped while none exists), and carries the
   key-gated live capture that writes the committed fixture. Both boxes stayed unchecked until the
   next entry. The shared screen loader, credential gate, and parse-validity assertions moved into
   `real_model_support`, so the smoke and fixture tests share one source of truth.
-- Captured both fixtures from a real model through the `claude-code` backend (BE-0176), which reaches
+- Captured both fixtures from a real model through the `claude-code` backend ([BE-0176](../BE-0176-claude-code-ai-backend/BE-0176-claude-code-ai-backend.md)), which reaches
   a real model over the `claude` CLI's own credential — so no `ANTHROPIC_API_KEY` was needed:
   `BAJUTSU_AI_PROVIDER=claude-code uv run pytest tests/test_real_model_fixtures.py -m live -k capture`.
   `tests/fixtures/be0295/record.json` and `crawl.json` hold the genuine tool-use each loop's prompt

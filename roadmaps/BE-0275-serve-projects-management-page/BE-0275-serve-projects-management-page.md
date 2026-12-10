@@ -39,13 +39,13 @@ Settings, a run's Replay). The project hub does not fit that shape. A project is
 performed against the active config. **It is the container the active config lives inside.** Every
 top-level view (Record, Replay, Crawl, Stats) already operates *within* the selected project. The
 thing that owns and organizes those views cannot be a modal launched *from* them without inverting
-the hierarchy. The BE-0225 modal works for a quick list-and-switch, but it misplaces the hub
+the hierarchy. The [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) modal works for a quick list-and-switch, but it misplaces the hub
 structurally by rendering the superordinate concept as a subordinate overlay.
 
 The misplacement has two concrete consequences:
 
 - **No home for lifecycle actions.** Adding and removing a project are hub-level lifecycle
-  operations, and a dismissible overlay suits them poorly, which is part of why BE-0225 left them in
+  operations, and a dismissible overlay suits them poorly, which is part of why [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) left them in
   the CLI. A user who manages the hub from the browser has no place in the UI for the most basic
   thing a hub needs, growing and shrinking. In the hosted topology
   ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)) the browser is the
@@ -58,7 +58,7 @@ The misplacement has two concrete consequences:
 
 Everything the page needs already exists:
 
-- the endpoints (BE-0225 unit 3): `GET` / `POST` / `DELETE /api/projects`,
+- the endpoints ([BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) unit 3): `GET` / `POST` / `DELETE /api/projects`,
   `POST /api/projects/<name>/activate`, and `POST /api/projects/<name>/run`
 - the config source that the CLI's `bajutsu project add --config` takes: a Git spec with an optional
   private-repo credential ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)), or a
@@ -91,13 +91,13 @@ registered project with the information needed to reason about it:
 - whether the project is active
 - its latest run verdict
 
-The BE-0225 header **switcher** stays. It is a legitimate quick-switch control, like a
+The [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) header **switcher** stays. It is a legitimate quick-switch control, like a
 context selector. The **Projects modal is retired**: its list, its per-row Run, and its switching now
 live on the page. Activating a project rebinds the live config through the existing
 `POST /api/projects/<name>/activate`, exactly as the modal did. Every other view then operates
 against the switched-to project with no restart.
 
-The Metrics view (BE-0226) and the header switcher appear only for a real hub. A real hub means more than one
+The Metrics view ([BE-0226](../BE-0226-cross-project-metrics-dashboard/BE-0226-cross-project-metrics-dashboard.md)) and the header switcher appear only for a real hub. A real hub means more than one
 project. The Projects tab differs: it shows for **any** project count, single-config `serve`
 included. Unit 4 records this as a deliberate reveal decision. The Add form is how a single-config
 `serve` grows *into* a hub, so the page must be reachable before the second project exists, and the
@@ -123,7 +123,7 @@ runs whether the source arrives as a string or a record. The endpoint, its route
 schema are unchanged. `sourceSpec` is an additive request field. It mirrors how `/api/config` already
 accepts a `git` spec string.
 
-`POST /api/projects` is idempotent by `(org, name)` (BE-0225 units 1 and 3). Re-submitting an
+`POST /api/projects` is idempotent by `(org, name)` ([BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) units 1 and 3). Re-submitting an
 existing name therefore **rebinds** its source instead of erroring. The form surfaces that outcome as
 an explicit "rebind", and a server-side rejection (allowlist refusal, malformed record) shows inline.
 
@@ -131,7 +131,7 @@ The `.zip` upload that the earlier framing named is **not** an Add source, for t
 
 - `bajutsu project add` has no upload option, since it takes a `--config` string.
 - `POST /api/projects/<name>/activate` cannot round-trip an uploaded bundle without a
-  content-addressed object store and returns 409 otherwise (BE-0243 and BE-0268). An upload-backed
+  content-addressed object store and returns 409 otherwise ([BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md) and [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)). An upload-backed
   project would register but could not be switched to in the common local topology.
 
 Uploading a bundle remains the *config launcher's* way to bind the active config. Registering an
@@ -141,7 +141,7 @@ upload as a first-class project is left to a follow-up if a real need appears.
 
 Each row gains a **Remove** control. Activating the control asks for confirmation, because
 deregistration is destructive to the *binding* and not to history. The page then `DELETE`s
-`/api/projects/<name>` and refreshes the list. The page states the BE-0225 contract plainly. **Run
+`/api/projects/<name>` and refreshes the list. The page states the [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) contract plainly. **Run
 history is retained**, and the page removes the binding alone. Removing the active project follows whatever
 the endpoint already does for that case, and the page reflects the post-delete `GET /api/projects`
 state instead of guessing.
@@ -156,7 +156,7 @@ The page and its controls obey the rules the rest of the hub UI already follows:
   The Add form is the only UI-native way to create the second project that first reveals the
   switcher, and the hosted topology has no CLI, so the page must be reachable before the hub exists.
 - **RBAC (server enforces; client shows and renders 403 inline).** `POST` / `DELETE /api/projects` are
-  **admin**-gated on the server (`authz.required_role`, BE-0225 unit 3, like `/api/config`), and that
+  **admin**-gated on the server (`authz.required_role`, [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) unit 3, like `/api/config`), and that
   gate is the real enforcement. The page follows the grain of the rest of the hub UI and does **not**
   hide the Add and Remove controls by role. The serve UI has no client-side role signal today, so
   every admin-only surface (config bind, upload, compose, Settings) is shown to all and the server
@@ -199,7 +199,7 @@ relocation (modal to page), the two lifecycle controls, their small client state
   shared or leave the other admin surfaces inconsistent. The server RBAC gate already enforces. The
   client role signal, and the read-only rendering it enables across all admin surfaces, is deferred
   to its own BE item.
-- **Fold the projects page into the Metrics view (BE-0226).** Rejected, because the two views address
+- **Fold the projects page into the Metrics view ([BE-0226](../BE-0226-cross-project-metrics-dashboard/BE-0226-cross-project-metrics-dashboard.md)).** Rejected, because the two views address
   distinct concerns. Metrics *ranks* projects (read-only, advisory), while the projects page
   *manages* their lifecycle (register, switch, run, remove). They are `Related` siblings over the
   same project list, not one view.
@@ -210,7 +210,7 @@ relocation (modal to page), the two lifecycle controls, their small client state
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [x] 1 — The Projects top-level view: a `data-view="projects"` tab (new `serve.projects.mjs` module) that lists projects (name, source, active, latest verdict) and switches them; the BE-0225 modal is retired into it, the header switcher stays.
+- [x] 1 — The Projects top-level view: a `data-view="projects"` tab (new `serve.projects.mjs` module) that lists projects (name, source, active, latest verdict) and switches them; the [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) modal is retired into it, the header switcher stays.
 - [x] 2 — Add a project on the page: a name + single config-source string mirroring `bajutsu project add`; `POST /api/projects {name, sourceSpec}` normalized server-side via `source_from_config`, rebind-aware, inline errors. (`.zip` upload dropped — see Detailed design.)
 - [x] 3 — Remove a project on the page: per-row control, confirm + `DELETE /api/projects/<name>`, history retained.
 - [x] 4 — Reveal (Projects tab shown for any project count; switcher/Metrics stay hub-only), RBAC (server-enforced; controls shown + inline 403; client role gating deferred to a follow-up BE), and allowlist mirroring for the `fs` source.

@@ -63,13 +63,13 @@ fake の transport が証明するのは、`materialize()` が transport から�
 - **恒久的にゲート対象外とする**：
   [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)
   の、新しいバックエンドのカバレッジをまずシグナルとして着地させる前例に従います。
-  - BE-0282 自身の `network (playwright)` ジョブは、シークレットを必要としません。そのため、フォークから
+  - [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md) 自身の `network (playwright)` ジョブは、シークレットを必要としません。そのため、フォークから
     のものを含め、どんな `pull_request` でも安全にトリガーできます。
   - このジョブは実際の認証情報を必要とします。トリガーは `main` への `push`（または `schedule`）のみとし、
     `pull_request` では実行しません。`roadmap-id.yml` は、`AUTOMATION_BOT_PRIVATE_KEY` /
     `AUTOMATION_BOT_APP_ID` をフォークからの実行にさらさないために、同じトリガー制限を使っています。
   - マージ後にしか走らないチェックは、PR の head SHA ではなく `main` のコミットに対して報告されます。
-    BE-0282 のジョブとは違い、構造上、必須ステータスチェックになり得ません。
+    [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md) のジョブとは違い、構造上、必須ステータスチェックになり得ません。
   - これは必須化へ向けた途中経過ではなく、この設計が恒久的にとる形です。変える方法は、認証情報を PR
     トリガーの実行にさらすことしかありません。
 

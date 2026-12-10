@@ -52,11 +52,11 @@ target を動かす環境を指定するキーもありません。iOS のバー
 
 ### 前提となる項目
 
-この項目は、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)と[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md)が入ってから着手します。ここでいう「入った」とは、最終的な2つの削除を除き、両項目のすべての作業単位がマージされた状態を指します。1つは、BE-0448 の作業単位5による`cloudBatchBudget`とサーバー側の予算の仕組み（`deviceBudget`、`max_concurrent_batch`、`try_register(device_budget=…)`）の削除です。もう1つは、BE-0450 による`requires`の削除です。これらは、非推奨になりながらもまだ受け付けられています。
+この項目は、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)と[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md)が入ってから着手します。ここでいう「入った」とは、最終的な2つの削除を除き、両項目のすべての作業単位がマージされた状態を指します。1つは、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) の作業単位5による`cloudBatchBudget`とサーバー側の予算の仕組み（`deviceBudget`、`max_concurrent_batch`、`try_register(device_budget=…)`）の削除です。もう1つは、[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) による`requires`の削除です。これらは、非推奨になりながらもまだ受け付けられています。
 
-この項目の作業単位4が、それらをすべて取り除きます。そのため、fan-out の要求の`deviceBudget`の非推奨期間は、BE-0448 だけの場合より早く、スキーマの切り替えの時点で終わります。
+この項目の作業単位4が、それらをすべて取り除きます。そのため、fan-out の要求の`deviceBudget`の非推奨期間は、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) だけの場合より早く、スキーマの切り替えの時点で終わります。
 
-BE-0448 と BE-0450 は、worker capability のファイル`worker.yaml`と`environment:<name>`による振り分けを提供し、target から外れるキーはそこへ移ります（「どこで実行するか」を参照）。先に着手すると、一括でスキーマを切り替える時点で、`deviceProvider`と`cloudBatch`の移る先がありません。
+[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) と [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) は、worker capability のファイル`worker.yaml`と`environment:<name>`による振り分けを提供し、target から外れるキーはそこへ移ります（「どこで実行するか」を参照）。先に着手すると、一括でスキーマを切り替える時点で、`deviceProvider`と`cloudBatch`の移る先がありません。
 
 ### 11個のキー
 
@@ -292,7 +292,7 @@ URL を udid として渡すことは、今後は受け付けません。「ど�
 
 この検査は target ごとに行います。グリッドの target とローカルの target が混ざるシナリオでは、グリッドの target の有効な`runsOn`だけを見て、ローカルの target の条件はいつもどおり照合します。
 
-リモートの環境では、この検査をジョブを出す場所で行います。BE-0448 の worker が、何かを投入する前にそうしたシナリオを失敗させるので、Device Farm のホスト上の素の`bajutsu run`は、自分がどこで動いているかを知る必要がありません。`locale`と`seedPhotos`は条件ではなく端末の状態なので、そこでも書けます。
+リモートの環境では、この検査をジョブを出す場所で行います。[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) の worker が、何かを投入する前にそうしたシナリオを失敗させるので、Device Farm のホスト上の素の`bajutsu run`は、自分がどこで動いているかを知る必要がありません。`locale`と`seedPhotos`は条件ではなく端末の状態なので、そこでも書けます。
 
 確保したリモートの端末から事実を読み取ることは、後続の項目に残します。それまでは、条件を取り入れた一式は Device Farm や iPhone の実機では走らせられません。この項目は、これを代償として受け入れます。
 
@@ -377,7 +377,7 @@ not applicable: showcase/ipad-split-view
 
 report では対象外を別に並べ、flakiness の履歴からは除きます。すべての記録が対象外で1回も走らなかったときは、「no run executed」として、失敗した invocation と同じ終了コード1で終了します。空の invocation が緑になることはありません。
 
-失敗（事前検査や capability の検査での失敗を含む）は、もともと0以外の終了コードで終わります。通常は1で、BE-0450 の capability の検査で走らせられるシナリオが1つも残らないときは2です。シナリオを1つも選ばない絞り込みは、現在の挙動のままです。
+失敗（事前検査や capability の検査での失敗を含む）は、もともと0以外の終了コードで終わります。通常は1で、[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) の capability の検査で走らせられるシナリオが1つも残らないときは2です。シナリオを1つも選ばない絞り込みは、現在の挙動のままです。
 
 すべての回が対象外になった serve のジョブも、同じ理由で失敗したジョブとして報告します。
 
@@ -404,21 +404,21 @@ target は、どこで実行するかを持たなくなります。target が書
 | 旧キー | 移る先 | 理由 |
 |---|---|---|
 | `cloudBatchBudget` | `worker.yaml`の`maxJobConcurrency` | [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)が置き換えます。端末を確保する worker が予算を数えるためです |
-| `cloudBatch` | serve の fan-out の要求（`run-set`）の`environment` | BE-0448 では同じ target がローカルでも Device Farm でも走るため、送り先は target の性質ではなく実行ごとの選択です |
+| `cloudBatch` | serve の fan-out の要求（`run-set`）の`environment` | [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) では同じ target がローカルでも Device Farm でも走るため、送り先は target の性質ではなく実行ごとの選択です |
 | `deviceProvider` | `worker.yaml`の`appium`という environment と、グリッドの`endpoint` | どのグリッドが端末を出すかは、device cloud と同じくインフラの選択です |
-| `requires` | 廃止 | BE-0450 は、自由記述の振り分けタグを、worker が在庫として持つものに置き換えます |
+| `requires` | 廃止 | [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) は、自由記述の振り分けタグを、worker が在庫として持つものに置き換えます |
 
-この項目のスキーマの外にも、3つの変更が要ります。作業単位4が、BE-0448 と BE-0450 と調整しながら、スキーマの切り替えと一緒に入れます。
+この項目のスキーマの外にも、3つの変更が要ります。作業単位4が、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) と [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) と調整しながら、スキーマの切り替えと一緒に入れます。
 
-1つ目は、serve の2つのエンドポイントが`environment`を受け取り、BE-0448 の`environment:<name>`による振り分けにつなぐことです。fan-out の要求（`run-set`）は今の役割のままで、batch provider の種類だけを受け付け、`appium`や値の省略は 400 の応答で拒否します。device cloud のためにアプリをまとめる要求だからです。通常の run の要求には、`appium`だけを受け付ける任意の`environment`を足します。そこから作るジョブは`environment:appium`を求め、`environment`のない要求は今と同じくローカルで走ります。現在、Device Farm に送るコマンドラインのコマンドはないので、CLI のオプションは足しません。ほかの値は 400 の応答で拒否します。
+1つ目は、serve の2つのエンドポイントが`environment`を受け取り、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) の`environment:<name>`による振り分けにつなぐことです。fan-out の要求（`run-set`）は今の役割のままで、batch provider の種類だけを受け付け、`appium`や値の省略は 400 の応答で拒否します。device cloud のためにアプリをまとめる要求だからです。通常の run の要求には、`appium`だけを受け付ける任意の`environment`を足します。そこから作るジョブは`environment:appium`を求め、`environment`のない要求は今と同じくローカルで走ります。現在、Device Farm に送るコマンドラインのコマンドはないので、CLI のオプションは足しません。ほかの値は 400 の応答で拒否します。
 
-2つ目は、`worker.yaml`が`appium`を`endpoint`つきの environment として受け付けることです。これは BE-0450 の environment の語彙を、batch provider の外へ広げる変更です。`appium`の environment は、グリッドが受け持つプラットフォームを書きます（`platform: ios`。現在の値はこれだけです）。そのプラットフォームの target はグリッドへ行き、同じシナリオのほかの target はローカルに残ります。`worker.yaml`の`appium`の environment は、device cloud のものと同じく振る舞います。`maxJobConcurrency`は1を超えてもよく、`drivers`にはローカルの target が使うドライバとグリッドのドライバを並べ、BE-0450 のホストの規則はローカルの target にだけ当てはめます。今の URL の udid と同じく endpoint は1台の端末として数えるので、グリッドの target を2つ以上持つシナリオは読み込み時に拒否します。1つの endpoint が同時に開けるセッションの数の決め方は、後続の項目に回します。
+2つ目は、`worker.yaml`が`appium`を`endpoint`つきの environment として受け付けることです。これは [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) の environment の語彙を、batch provider の外へ広げる変更です。`appium`の environment は、グリッドが受け持つプラットフォームを書きます（`platform: ios`。現在の値はこれだけです）。そのプラットフォームの target はグリッドへ行き、同じシナリオのほかの target はローカルに残ります。`worker.yaml`の`appium`の environment は、device cloud のものと同じく振る舞います。`maxJobConcurrency`は1を超えてもよく、`drivers`にはローカルの target が使うドライバとグリッドのドライバを並べ、[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) のホストの規則はローカルの target にだけ当てはめます。今の URL の udid と同じく endpoint は1台の端末として数えるので、グリッドの target を2つ以上持つシナリオは読み込み時に拒否します。1つの endpoint が同時に開けるセッションの数の決め方は、後続の項目に回します。
 
-3つ目は、端末を動かすコマンド（`run`、`record`、`crawl`、`repl`、`audit`、`doctor`）と、起動時の Model Context Protocol（MCP）のサーバーが、どれも`--worker-config`でこの environment を受け付けることです。そのため、今の URL の udid と同じく、どれからもグリッドに届きます。`triage --rerun`は、今`--udid`を渡しているのと同じく、起動する`run`に`--worker-config`を渡します。`run`以外のコマンドも、`run`と同じ`acquire_device`を通じて`Effective.device_provider`を udid の指定に変え、`run`と同じく BE-0450 のドライバとホストについての capability の検査をします。この項目は、これらのコマンドでほかのローカル以外の environment をすべて拒否します。
+3つ目は、端末を動かすコマンド（`run`、`record`、`crawl`、`repl`、`audit`、`doctor`）と、起動時の Model Context Protocol（MCP）のサーバーが、どれも`--worker-config`でこの environment を受け付けることです。そのため、今の URL の udid と同じく、どれからもグリッドに届きます。`triage --rerun`は、今`--udid`を渡しているのと同じく、起動する`run`に`--worker-config`を渡します。`run`以外のコマンドも、`run`と同じ`acquire_device`を通じて`Effective.device_provider`を udid の指定に変え、`run`と同じく [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) のドライバとホストについての capability の検査をします。この項目は、これらのコマンドでほかのローカル以外の environment をすべて拒否します。
 
-hosted のジョブは`environment:appium`だけで振り分けるので、グリッドの target とローカルの target が混ざるシナリオは、ジョブを出す時点で拒否します。そうしたシナリオは、両方を持つマシンで`--worker-config`を使って走らせます。`appium`の worker は`environment:appium`だけを広告し、それを求めるジョブは`platform:*`や`host:*`のトークンを持ちません。Device Farm のジョブと同じく、端末とそのホストはグリッドのものだからです。worker はそうしたジョブを BE-0448 のスロットの仕組みで走らせます。ただしスロットは、Device Farm に投入する代わりに`--worker-config`をつけたローカルの`bajutsu run`を起動し、同じ経路で結果を返します。
+hosted のジョブは`environment:appium`だけで振り分けるので、グリッドの target とローカルの target が混ざるシナリオは、ジョブを出す時点で拒否します。そうしたシナリオは、両方を持つマシンで`--worker-config`を使って走らせます。`appium`の worker は`environment:appium`だけを広告し、それを求めるジョブは`platform:*`や`host:*`のトークンを持ちません。Device Farm のジョブと同じく、端末とそのホストはグリッドのものだからです。worker はそうしたジョブを [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) のスロットの仕組みで走らせます。ただしスロットは、Device Farm に投入する代わりに`--worker-config`をつけたローカルの`bajutsu run`を起動し、同じ経路で結果を返します。
 
-`requires`を取り除くことには代償があり、この項目はそれを受け入れます。BE-0450 は、後続の項目が振り分けのための iOS のランタイムと端末の種類の要件を導くまで、`requires`を残します。この項目は新しいスキーマとともに`requires`を取り除くので、導出が入るまで、hosted のジョブは iOS のランタイムや端末の種類を要件にできません。導出が読むのは、各シナリオの有効な`runsOn`、つまり target とシナリオの`os`と`model`を合わせたものです。`>=17 <19`のような範囲は、現在の振り分けが使う「すべてを含む」タグの照合では表せません。そのため導出は、その後続の項目に残します。
+`requires`を取り除くことには代償があり、この項目はそれを受け入れます。[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) は、後続の項目が振り分けのための iOS のランタイムと端末の種類の要件を導くまで、`requires`を残します。この項目は新しいスキーマとともに`requires`を取り除くので、導出が入るまで、hosted のジョブは iOS のランタイムや端末の種類を要件にできません。導出が読むのは、各シナリオの有効な`runsOn`、つまり target とシナリオの`os`と`model`を合わせたものです。`>=17 <19`のような範囲は、現在の振り分けが使う「すべてを含む」タグの照合では表せません。そのため導出は、その後続の項目に残します。
 
 ### defaults
 
@@ -483,7 +483,7 @@ target の階層で新しく書けるフィールドは、現在の名前に置�
 - 宣言した条件の run マニフェストへの記録。マニフェストには、代わりに各回の座標と観測した OS を記録します。
 - Playwright が起動したもの以外のブラウザのバージョンを選ぶこと。
 - トップレベルの`orgs`と`ui`のブロック。この項目は変更しません。
-- target でホスト OS を宣言すること。BE-0450 はホストをマシンから読み、各 driver が動けるホストを宣言し、`host:<os>`で振り分けます。target でも宣言すると、同じ事実を書く場所が2つになります。
+- target でホスト OS を宣言すること。[BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) はホストをマシンから読み、各 driver が動けるホストを宣言し、`host:<os>`で振り分けます。target でも宣言すると、同じ事実を書く場所が2つになります。
 - iPhone の実機やリモートの環境を、`runsOn`の条件で照合すること。
 - `runsOn`から振り分けの要件を導くこと（「どこで実行するか」を参照）。
 
@@ -527,8 +527,8 @@ target の階層で新しく書けるフィールドは、現在の名前に置�
 | `driver: { kind: xcuitest \| adb \| playwright }`の判別共用体 | 現在はどのプラットフォームも actuator が1つで、2層目を設けても得るものがありません。2つ目の actuator を持つプラットフォームが出たら見直します |
 | core にプラットフォームのモデルの閉じた共用体を持たせる | バックエンドを足すたびに core のスキーマを編集することになり、バックエンドに依存しない設計と矛盾します |
 | 全プラットフォームで共通の`runsOn`の形 | iOS のブラウザや Web の AVD のように、どのプラットフォームも使えないフィールドが残り、flat な並びの問題が再び生じます |
-| `deviceProvider`と`cloudBatch`を target に残す | BE-0448 と BE-0450 が worker と実行の要求へ移す判断と重複し、どこで実行するかを target を書くチームに決めさせることになります |
-| BE-0448 と BE-0450 より先に着手し、外すキーに仮の置き場所を用意する | 待たずに済みますが、すべての設定が一時的なスキーマを経由して二度移行することになります |
+| `deviceProvider`と`cloudBatch`を target に残す | [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) と [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) が worker と実行の要求へ移す判断と重複し、どこで実行するかを target を書くチームに決めさせることになります |
+| [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) と [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) より先に着手し、外すキーに仮の置き場所を用意する | 待たずに済みますが、すべての設定が一時的なスキーマを経由して二度移行することになります |
 | target の hook の名前だけを変える | シナリオは同じフェーズを`before`と`after`のまま持つので、1つの概念が2つの名前を持つことになります |
 | 前置きのキーと`setup`を両方残す | 現在の差し込みを保てますが、1つの用途を2つのキーが受け持ったままになります |
 | target に、デフォルトの前置きファイルへの参照を残す | 設定でコンポーネントを解決せずに、シナリオごとの上書きを保てます。ただし、`setup`との重複が残ります |
@@ -601,7 +601,7 @@ target の階層で新しく書けるフィールドは、現在の名前に置�
     - 文書全体の見直しは作業単位13に残します。この作業単位では`docs/configuration.md`を書き直し、削除したキーを現行のものとして説明していたほかのページを更新しました。
     - serve の設定の表示は、アップロードのバンドルのルートや束縛のディレクトリではなく、設定ファイル自身のディレクトリをスイートのルートにします。serve が起動する run は設定をローカルのファイルとして読むので、両者が同じ hook のコンポーネントを受け付けます。
     - コンポーネントのファイルの中のパス参照は、ほかのコンポーネントと同じく、呼び出したシナリオのディレクトリを基準に解決します。そのため、コンポーネントに書き直した前置きは、自分のディレクトリを基準にできなくなります。作業単位2はテストの外に前置きを見つけなかったので、変わる設定はありません。
-    - `serve --backend`の意味は変えません。BE-0449 がすでに非推奨にしています。
+    - `serve --backend`の意味は変えません。[BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md) がすでに非推奨にしています。
 - [#2194](https://github.com/bajutsu-e2e/bajutsu/pull/2194)（単位 5）— シナリオのフェーズを、target の hook と同じ`setup`と`cleanup`という名前にしました。失敗の結末を表す語も、どこでも`failure`になりました。
   - シナリオの`before`と`after`は、`setup`と`cleanup`になりました。cleanup の規則の`on`と、`capturePolicy`のトリガーの`result`は、`error`の代わりに`failure`を受け付けます。「範囲外」に書いたとおり、ローダーは古い名前を読みません。`before`や`after`を書いたシナリオと、`error`を書いた規則やトリガーは、読み込みの時点で失敗します。そのメッセージは新しい名前を示します。
   - コードの名前も揃えました。`AfterRule`は`CleanupRule`になり、`RunDefaults`は`setup`と`cleanup`を持ちます。showcase の固定データは`demos/showcase/scenarios/setup_cleanup.yaml`へ移しました。

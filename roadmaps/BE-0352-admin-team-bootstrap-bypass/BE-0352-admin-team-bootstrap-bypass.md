@@ -32,7 +32,7 @@ on membership in a Bajutsu org declared under `orgs:`. A login passes the gate w
 `members` entry, or as a member of a `githubOrgs`-listed GitHub organization. Only a login that clears
 this gate is checked against `BAJUTSU_OAUTH_ADMIN_TEAM` for the admin role.
 
-BE-0313's own design text names the resulting gap. Take an admin Team member whose GitHub organization
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s own design text names the resulting gap. Take an admin Team member whose GitHub organization
 is not reachable through any org's `githubOrgs` or `members`. An operations-only GitHub organization
 that no `orgs:` entry lists is an example. That member is rejected at sign-in, before the admin Team
 is ever consulted. They lose sign-in entirely instead of gaining admin.
@@ -45,7 +45,7 @@ every admin along with everyone else.
 
 The failure falls on the one person meant to fix it. A broken or incomplete `orgs:` block is the kind
 of config mistake an admin exists to correct. The admin repoints the server at a corrected config
-source (`POST /api/config`) or uploads a corrected bundle (`POST /api/upload`). BE-0313's design leaves
+source (`POST /api/config`) or uploads a corrected bundle (`POST /api/upload`). [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s design leaves
 no path to sign in and make that fix once the block is broken. The deployment waits on a manual edit
 to the environment or the config store from outside `serve` itself. No admin can reach the running
 server to correct it from the web UI.
@@ -394,7 +394,7 @@ is added for the bypass case.
 This item adds no new call to either. On a deployment with no database wired, neither runs, and the
 bypass affects only the sign-in gate itself. `forbidden_for_role` already grants full access to any
 signed-in user there regardless of role, because `state.repository is None` short-circuits it
-(BE-0313). A bypassing login therefore gains only the sign-in that gate already grants any other
+([BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)). A bypassing login therefore gains only the sign-in that gate already grants any other
 admitted login on that deployment shape.
 
 ### Org placement for a bypassing admin
@@ -403,14 +403,14 @@ An admin who clears the gate through the Team bypass, not through `orgs:` member
 way `org_for_identity` already places any login that matches no `members`/`githubOrgs` entry. The
 placement is the shared `default` org.
 
-BE-0313's own text states that the `default` org "becomes unreachable through OAuth sign-in" once an
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s own text states that the `default` org "becomes unreachable through OAuth sign-in" once an
 `orgs:` block is declared, because every login that would have landed there is rejected before
 placement is computed. This item makes that statement no longer universally true. A bypassing admin now
 reaches `default` precisely because no other org claims their login. `default` carries no special
 [targets](../../docs/reference/glossary.md) beyond whatever no other org has claimed. The
-`_ADMIN_PATHS` enforcement of admin is already instance-wide regardless of org (BE-0313 §"Admin stays
+`_ADMIN_PATHS` enforcement of admin is already instance-wide regardless of org ([BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) §"Admin stays
 one server-wide tier"). The placement therefore grants a bypassing admin nothing beyond the admin role
-BE-0313 already made server-wide.
+[BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) already made server-wide.
 
 #### A config that failed to load must not relocate an existing member
 
@@ -441,7 +441,7 @@ forever, and it would never re-resolve once a config is finally bound.
 A login whose config loaded but still matched nothing in `orgs:` is not the preserved case either. The
 config answered, so that login is genuinely unclaimed. Either this is its first sign-in, or an operator
 has since removed it from every configured org. That login re-resolves through `org_for_identity` like
-any other, exactly as BE-0015 7c-2 already requires role resolution to do on every login. Leaving
+any other, exactly as [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) 7c-2 already requires role resolution to do on every login. Leaving
 `orgs:` must take effect on the next sign-in. The login must not stay pinned to whatever org a
 now-departed member happened to hold.
 
@@ -491,7 +491,7 @@ closed to an empty team list on any of three conditions:
 - a network hiccup mid-pagination
 - an unparseable body
 
-This item adds no new call to GitHub. It reads the same `identity.teams` that BE-0313 already fetches.
+This item adds no new call to GitHub. It reads the same `identity.teams` that [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) already fetches.
 
 For a login the org gate already admits, a fetch failure still costs only the editor/admin role,
 exactly as before. For a login whose sign-in depends solely on the bypass, the same fail-closed
@@ -524,13 +524,13 @@ sign-in credential now, not only a role mapping.
 
 - **Adding a login-list environment variable (an `ADMIN_USERS`-style roster) instead of, or alongside,
   the Team-based bypass.** Considered, because a login list survives a GitHub Teams API outage that a
-  Team-based bypass cannot. Rejected for this item. BE-0313 already rejected keeping a login-list
+  Team-based bypass cannot. Rejected for this item. [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) already rejected keeping a login-list
   allowlist alongside its organization/Team checks. Its reasoning was that a second, independent grant
   path recreates the roster-drift problem that GitHub-membership-based role-based access control
   (RBAC) exists to remove. That rejection targeted a general escape hatch available to every role.
   The narrower, admin-only bypass this item adds targets a different problem: recovering from a broken
   or absent `orgs:` block. It keeps deriving admin from GitHub Team membership, not from a
-  hand-maintained roster. It therefore does not reopen the roster-drift case BE-0313 argued against. A
+  hand-maintained roster. It therefore does not reopen the roster-drift case [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) argued against. A
   login-list variable remains open to propose separately, if the Teams-API-outage gap turns out to
   matter in practice.
 - **Leaving `BAJUTSU_OAUTH_ADMIN_TEAM` singular and adding a second, bypass-only variable.** Rejected.
@@ -539,15 +539,15 @@ sign-in credential now, not only a role mapping.
   variable is one behavior to document and reason about.
 - **Reading `BAJUTSU_OAUTH_ADMIN_TEAM` as a deprecated fallback when `BAJUTSU_OAUTH_ADMIN_TEAMS` is
   unset, so an existing deployment keeps working across the upgrade without an env-var edit.**
-  Rejected. `BAJUTSU_OAUTH_ADMIN_TEAM` is itself BE-0313's own addition. It is part of the same GitHub
+  Rejected. `BAJUTSU_OAUTH_ADMIN_TEAM` is itself [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s own addition. It is part of the same GitHub
   Team-based RBAC design this item continues to refine, not a long-settled variable with a wide
-  installed base. BE-0313 already retired `BAJUTSU_OAUTH_ADMINS` outright instead of aliasing it, when
+  installed base. [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) already retired `BAJUTSU_OAUTH_ADMINS` outright instead of aliasing it, when
   it replaced the login-list admin roster with this same Team. A hard cutover for its direct successor
   keeps that precedent. A fallback path would be one this design otherwise has no use for. A deployment
   that already sets `BAJUTSU_OAUTH_ADMIN_TEAM` renames it to `BAJUTSU_OAUTH_ADMIN_TEAMS` at upgrade
-  time. That is the same kind of adoption step that BE-0313's own `orgs:`-block requirement already
+  time. That is the same kind of adoption step that [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s own `orgs:`-block requirement already
   asks of every OAuth deployment.
-- **Scoping the bypass to only the deployment shape with no database wired, where BE-0313 already
+- **Scoping the bypass to only the deployment shape with no database wired, where [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md) already
   documents the org gate as the sole line of defense.** Rejected. The config-editing recovery scenario
   this item targets, a broken `orgs:` block on an otherwise fully wired server backend, is exactly the
   shape with a database. Scoping the bypass away from it would leave the motivating case unsolved.
@@ -615,7 +615,7 @@ sign-in credential now, not only a role mapping.
       neighbors already use, so an operator's `event`-keyed alert can see "no admin, no way to sign in
       and get one" too, not only whatever they happen to read from raw boot output.
 - [x] Update the self-hosting and configuration docs (both languages) and `.env.example` to describe
-      the renamed variable and the bypass. BE-0313's claim that the `default` org is unreachable
+      the renamed variable and the bypass. [BE-0313](../BE-0313-github-org-team-rbac/BE-0313-github-org-team-rbac.md)'s claim that the `default` org is unreachable
       through OAuth sign-in is superseded in this item's *Detailed design* instead: no `docs/` page
       states it, so none needed the edit. State plainly that every entry must name a GitHub
       organization the deployment actually controls, since the value is now a sign-in credential.

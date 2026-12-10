@@ -37,7 +37,7 @@
 それでも、この収集には、本項目が埋める 2 つの隙間が残っています。
 
 1. **ジョブ単位であり、シナリオ単位ではありません。** `~/Library/Logs/DiagnosticReports` の中身を、ジョブ全体の分まとめて固めます。1 つのジョブが十数個のシナリオを走らせ、複数がクラッシュした場合、どのクラッシュレポートがどの失敗シナリオのものかを、開発者は見分けられません。
-2. **CI 専用のシェルコードであり、`bajutsu` 自身には対応するものがありません。** ローカルの `bajutsu run` でクラッシュを再現している開発者には、何も届きません。BE-0319 のランナーログキャプチャがすでにログファイルへ書き出しているパスの手がかりも、届きません。そのパスは、シナリオ自身の失敗メッセージやレポートには届かず、警告レベルのログ行 1 つにしか届かないからです（[`_runner_log_hint`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)）。失敗した実行がその警告行を表示していなければ、それすら見えません。
+2. **CI 専用のシェルコードであり、`bajutsu` 自身には対応するものがありません。** ローカルの `bajutsu run` でクラッシュを再現している開発者には、何も届きません。[BE-0319](../BE-0319-xcuitest-cold-spawn-resilience/BE-0319-xcuitest-cold-spawn-resilience-ja.md) のランナーログキャプチャがすでにログファイルへ書き出しているパスの手がかりも、届きません。そのパスは、シナリオ自身の失敗メッセージやレポートには届かず、警告レベルのログ行 1 つにしか届かないからです（[`_runner_log_hint`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)）。失敗した実行がその警告行を表示していなければ、それすら見えません。
 
 クラッシュレポート自体が存在するのは、XCUITest のホストプロセス（`xcodebuild test-without-building`）が、普通の macOS プロセスだからです。このプロセスは、正常な終了ではなく、フォルトで終了することがあります。すると OS は、`~/Library/Logs/DiagnosticReports` 配下に `.ips` クラッシュレポートを書き出します。レポートには、終了の原因となったシグナルが記録されます。システムフレームについては、シンボル化されたスタックトレースも記録されます。
 
@@ -55,7 +55,7 @@
 （[`bajutsu/common/platform_lifecycle/protocols/run_environment.py`](../../bajutsu/common/platform_lifecycle/protocols/run_environment.py)）
 は、構造的な `Protocol` です。どの具象 environment も、これを継承していません。そのため、そこに書いたメソッドの本体は、誰にも結び付きません。
 
-「デフォルトでは no-op」というメソッドは、`request_device_replacement` と `replaced_device`（BE-0354）を含め、どれも具象クラスごとに別々に書き出されています。具象クラスは次の 3 つです。
+「デフォルトでは no-op」というメソッドは、`request_device_replacement` と `replaced_device`（[BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md)）を含め、どれも具象クラスごとに別々に書き出されています。具象クラスは次の 3 つです。
 
 - `_DeviceEnvironment`（[`ios.py`](../../bajutsu/common/platform_lifecycle/environments/ios.py)）：Simulator の XCUITest バックエンドと、fake テストバックエンドが共有します。
 - `WebEnvironment`（[`web.py`](../../bajutsu/common/platform_lifecycle/environments/web.py)）
@@ -101,7 +101,7 @@ def take_crash_snapshot(self) -> Callable[[], list[tuple[str, bytes]]]:
 
 届かないままにするクラッシュの形が 1 つあります。この設計は、それを覆い隠さずに明示します。`xcodebuild` が動き続け、実行終了のマーカーも書かないまま、チャネルだけが応答しなくなる形です。この形は `BackendCrashError` を投げますが、どちらの生存信号もこれを見られません。
 
-これは、Simulator の固着による劣化です。BE-0354 がデバイス差し替えへ引き上げ、BE-0361 のストールプローブが自前のトリガーですでに捕捉しています。本項目は、この形を、その 2 つの項目に委ねます。ここで覆おうとすれば、緑の実行を含むすべての lease で、上限つきのログ読み取りを払うことになります。
+これは、Simulator の固着による劣化です。[BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md) がデバイス差し替えへ引き上げ、[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) のストールプローブが自前のトリガーですでに捕捉しています。本項目は、この形を、その 2 つの項目に委ねます。ここで覆おうとすれば、緑の実行を含むすべての lease で、上限つきのログ読み取りを払うことになります。
 
 それぞれの場所で、`self._runner_proc = None` がハンドルをクリアする前に、性質の異なる 2 つのものを、異なるタイミングでキャプチャします。ランナーログと `.ips` クラッシュレポートとで、競合の窓が異なるからです。
 
@@ -121,7 +121,7 @@ def take_crash_snapshot(self) -> Callable[[], list[tuple[str, bytes]]]:
 
 ファイルのヘッダーは JavaScript Object Notation（JSON）です。ヘッダーが `pid` を名指ししていれば、それを確定済みの pid と照合します。これにより、複数ワーカーのホスト上で並行して動く複数の `xcodebuild` プロセスを、さらに絞り込みます。ヘッダーが解析できないレポートも、名前と時刻の一致だけで採用します。
 
-列挙は、最初の数件までに制限します。これは、BE-0361 自身のキャプチャ上限と同じ考え方です。クラッシュを繰り返すランナーが、1 つのシナリオの証跡を際限なく書き込むことを、この上限が防ぎます。
+列挙は、最初の数件までに制限します。これは、[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) 自身のキャプチャ上限と同じ考え方です。クラッシュを繰り返すランナーが、1 つのシナリオの証跡を際限なく書き込むことを、この上限が防ぎます。
 
 どちらのエントリも、あくまでベストエフォートです。`_result_bundle_path` や `_capture_stall` が、自分自身のキャプチャですでに取っている姿勢と同じです。ログが見つからない場合は、該当するエントリを省略するだけにとどめ、例外を投げません。`DiagnosticReports` ディレクトリが読み取れない場合も同じです。対象は、macOS 以外のプラットフォームと、読み取り権限のないサンドボックス化された CI ランナーです。レポートが間に合わなかった場合も同じです。
 
@@ -130,7 +130,7 @@ def take_crash_snapshot(self) -> Callable[[], list[tuple[str, bytes]]]:
 ただし、environment 上にキャッシュするだけでは、話の半分です。environment は、シナリオよりも長く生き残ります。プールがデバイス単位でウォームに保つため、そこに残した証跡は、次にそのデバイスを使うシナリオから見えます。そのシナリオが、証跡を破棄することもありえます。`workers > 1` では、これが双方向に効きます。
 
 - 共有された environment 上で 2 回目のクラッシュが起これば、1 番目のシナリオのリトライループが読む前に、そのスナップショットを上書きします。
-- 単に*健全な*リースが間に挟まるだけでも、証跡は取り残されます。シナリオ自身のループは、何分も読まずに過ごしうるからです。たとえば、`DeviceTimeout` に当たった強制 erase の準備です（BE-0374）。
+- 単に*健全な*リースが間に挟まるだけでも、証跡は取り残されます。シナリオ自身のループは、何分も読まずに過ごしうるからです。たとえば、`DeviceTimeout` に当たった強制 erase の準備です（[BE-0374](../BE-0374-device-timeout-crash-retry-policy/BE-0374-device-timeout-crash-retry-policy-ja.md)）。
 
 そこで、証跡は environment 上に留めません。**所有権を、解放しようとしているリースへ移します。** `take_crash_snapshot()` はサンクを返し、渡したものを自分の手元から消します。`pool.py` の `release()` が、これを 1 回だけ呼びます。呼ぶのは、environment がクラッシュを観測できるようにする一連のティアダウンより後で、デバイスを他の誰かに差し出す `free.put(udid)` より前です。`Lease` は以後、自分自身の写しを読みます。
 
@@ -145,7 +145,7 @@ def take_crash_snapshot(self) -> Callable[[], list[tuple[str, bytes]]]:
 ただし、`lz` は使えません。この変数は、試行ごとに先頭で `None` に戻されるからです。次の 2 種類のループでは、`lz` が空になります。
 
 - lease 取得時のクラッシュで終わったループ
-- 強制 erase の準備がタイムアウトして終わったループ（BE-0374）
+- 強制 erase の準備がタイムアウトして終わったループ（[BE-0374](../BE-0374-device-timeout-crash-retry-policy/BE-0374-device-timeout-crash-retry-policy-ja.md)）
 
 その一方で、*より前の*試行の environment は、このシナリオが失敗した原因そのものの証跡を、保持したままです。そこでループは、クラッシュした lease を、専用の変数 `crashed_lz` に保持します。代入するのは、`except BackendCrashError` のハンドラーの中です。
 
@@ -176,7 +176,7 @@ crash_artifacts: Callable[[], list[tuple[str, bytes]]] = _no_crash_artifacts
 writer.write_text(f"{sid}/crash-diagnostics/{name}", content.decode(errors="replace"))
 ```
 
-これは、[BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md) がすでに `driver_trace.json` に使っている、シナリオ単位の書き込みの形と同じです。`write_bytes` ではなく `write_text` を使うのは、本項目が生成したのではない内容に対しても、自由テキストのマスキング処理が引き続き走るようにするためです（BE-0331）。
+これは、[BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md) がすでに `driver_trace.json` に使っている、シナリオ単位の書き込みの形と同じです。`write_bytes` ではなく `write_text` を使うのは、本項目が生成したのではない内容に対しても、自由テキストのマスキング処理が引き続き走るようにするためです（[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）。
 
 パイプラインは、サブディレクトリのパスを、`failure` 自身にも追記します。これにより、開発者が実際に読む失敗文字列が新しい証跡を直接指すようになり、動機の節で述べた隙間を埋めます。
 
@@ -184,7 +184,7 @@ writer.write_text(f"{sid}/crash-diagnostics/{name}", content.decode(errors="repl
 
 ### 毎回の試行ではなく、1回だけである理由
 
-BE-0361 のストールプローブは、クラッシュのたびに発火します。*リトライそのもの*を試す価値があるかどうかを、調べているためです。本項目は、リトライループがすでに諦めたときにだけ、1 回発火します。
+[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) のストールプローブは、クラッシュのたびに発火します。*リトライそのもの*を試す価値があるかどうかを、調べているためです。本項目は、リトライループがすでに諦めたときにだけ、1 回発火します。
 
 本項目の証跡は、ランナーのクラッシュです。このクラッシュは、1 つのシナリオがクラッシュを繰り返す、どの試行でも、同じ事実を示します。試行のたびにコピーすると、最終的に復旧したシナリオまでが、クラッシュ証跡を抱えることになります。その証跡は、もはや自分自身の最終結果には表れていない失敗についてのものです。リトライの予算内で復旧したシナリオは、合格します。合格したシナリオに、クラッシュレポートは必要ありません。
 
@@ -196,10 +196,10 @@ Android とウェブバックエンドの environment は、それぞれ自前�
 
 | 代替案 | 採らなかった理由 |
 |---|---|
-| BE-0361 の `BAJUTSU_XCUITEST_RESULT_BUNDLES` / `BAJUTSU_STALL_DIAGNOSTICS` に合わせ、環境変数で opt-in にする | 本項目が埋める隙間は、BE-0361 第 1 層の隙間とは逆です。CI は、第 2〜3 層によって、クラッシュレポートをすでに無条件に集めています。足りないのは、ローカル実行向けの対応物と、シナリオ単位の帰属付けです。どちらも、CI 専用の opt-in 変数では埋まりません。このキャプチャは、シナリオがすでに失敗して終わろうとしている場面でしか走りません。そのコストは、有界なディレクトリ列挙と 1 回のファイルコピーにとどまり、ゲートで守るほどの常時オーバーヘッドではありません。 |
-| BE-0361 のユニット 1 が生成できる `.xcresult` result bundle もコピーする | この bundle は、すでに BE-0361 自身の opt-in なアーティファクトであり、`BAJUTSU_XCUITEST_RESULT_BUNDLES` の背後にあります。`.ips` レポートのようには、上限がありません。ここでデフォルトで有効にすると、`.ips` クラッシュレポートとランナー自身のログがすでに要約している内容のために、上限のないアーティファクトを追加することになります。本項目が追加するコンパクトな証跡だけでは足りないとわかった場合に、将来の項目へ残します。 |
+| [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) の `BAJUTSU_XCUITEST_RESULT_BUNDLES` / `BAJUTSU_STALL_DIAGNOSTICS` に合わせ、環境変数で opt-in にする | 本項目が埋める隙間は、[BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) 第 1 層の隙間とは逆です。CI は、第 2〜3 層によって、クラッシュレポートをすでに無条件に集めています。足りないのは、ローカル実行向けの対応物と、シナリオ単位の帰属付けです。どちらも、CI 専用の opt-in 変数では埋まりません。このキャプチャは、シナリオがすでに失敗して終わろうとしている場面でしか走りません。そのコストは、有界なディレクトリ列挙と 1 回のファイルコピーにとどまり、ゲートで守るほどの常時オーバーヘッドではありません。 |
+| [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) のユニット 1 が生成できる `.xcresult` result bundle もコピーする | この bundle は、すでに [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) 自身の opt-in なアーティファクトであり、`BAJUTSU_XCUITEST_RESULT_BUNDLES` の背後にあります。`.ips` レポートのようには、上限がありません。ここでデフォルトで有効にすると、`.ips` クラッシュレポートとランナー自身のログがすでに要約している内容のために、上限のないアーティファクトを追加することになります。本項目が追加するコンパクトな証跡だけでは足りないとわかった場合に、将来の項目へ残します。 |
 | リトライ予算を使い切った 1 回だけでなく、クラッシュ回復の試行のたびにキャプチャする | 「毎回の試行ではなく、1回だけである理由」で述べたとおり、却下します。最終的に復旧するシナリオに対して、証跡が重複します。この証跡が説明すべき対象は、シナリオのクラッシュで力尽きた `RunResult` です。それはループの終わりに、一度しか存在しません。 |
-| クラッシュ時に `xcrun simctl diagnose`、`log collect`、`sysdiagnose` によるフルスイープを行う | BE-0361 自身の「検討した代替案」が、実測のうえで示した理由と同じ理由で、却下します。`simctl diagnose` 単体でも、起動済みデバイス 1 台あたり 22〜78 MB、約 15 秒を要します。ジョブの時間窓全体の `.logarchive` は、数百 MB に達します。プロセス自身の `.ips` レポートは、終了の原因となったシグナルと、システムフレームについてはシンボル化されたスタックトレースを、数キロバイトのコストですでに記録しています。 |
+| クラッシュ時に `xcrun simctl diagnose`、`log collect`、`sysdiagnose` によるフルスイープを行う | [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) 自身の「検討した代替案」が、実測のうえで示した理由と同じ理由で、却下します。`simctl diagnose` 単体でも、起動済みデバイス 1 台あたり 22〜78 MB、約 15 秒を要します。ジョブの時間窓全体の `.logarchive` は、数百 MB に達します。プロセス自身の `.ips` レポートは、終了の原因となったシグナルと、システムフレームについてはシンボル化されたスタックトレースを、数キロバイトのコストですでに記録しています。 |
 
 ## 進捗
 
@@ -218,7 +218,7 @@ Android とウェブバックエンドの environment は、それぞれ自前�
   居残る形を見落とします。スナップショットの所有権は、解放するリースへ移します
   （`take_crash_snapshot`）。environment はデバイス単位でウォームに保たれるため、そこに残した証跡は、
   次にそのデバイスを使うシナリオから読めてしまい、消されてしまうからです。プロセスが生きたまま固着する
-  クラッシュの形は BE-0354 と BE-0361 に委ね、覆っているかのように書くのではなく `docs/ci.md` で
+  クラッシュの形は [BE-0354](../BE-0354-xcuitest-wedge-fastfail-device-replacement/BE-0354-xcuitest-wedge-fastfail-device-replacement-ja.md) と [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) に委ね、覆っているかのように書くのではなく `docs/ci.md` で
   明示しました。
 
 - [x] Unit 1 — `take_crash_snapshot()` を `RunEnvironment` プロトコルの宣言する形に追加します。
@@ -248,7 +248,7 @@ Android とウェブバックエンドの environment は、それぞれ自前�
       各アーティファクトを `RunArtifactWriter.write_text` を通じて
       `f"{sid}/crash-diagnostics/"` の下へ書き込み、そのパスを `failure` 文字列にも追記します。
       書き込みの失敗は例外を投げずログに記録します。
-- [x] Unit 5 — ドキュメント: BE-0361 が `docs/ci.md`（および `docs/ja/` のミラー）に追加した CI
+- [x] Unit 5 — ドキュメント: [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) が `docs/ci.md`（および `docs/ja/` のミラー）に追加した CI
       診断の節に、このデフォルト有効なシナリオ単位版についての注記を加えます。
 - [x] Unit 6 — テスト: スタブ化した `DiagnosticReports` ディレクトリに対する
       `XcuitestEnvironment` のクラッシュスナップショットのテスト（名前・時刻の一致、pid による
@@ -287,7 +287,7 @@ Android とウェブバックエンドの environment は、それぞれ自前�
   `crash_artifacts()` が `request_device_replacement` や `replaced_device` と並んで加わる
   プロトコル
 - [`bajutsu/common/evidence/sink.py`](../../bajutsu/common/evidence/sink.py) — 本項目の
-  アーティファクトが通過する、単一の書き込み境界（BE-0331）である `RunArtifactWriter`
+  アーティファクトが通過する、単一の書き込み境界（[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）である `RunArtifactWriter`
 - [`.github/actions/collect-ios-diagnostics/action.yml`](../../.github/actions/collect-ios-diagnostics/action.yml) —
-  BE-0361 のすでに無条件な `DiagnosticReports` 掃引。動機の節で、そのジョブ単位のスコープと
+  [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics-ja.md) のすでに無条件な `DiagnosticReports` 掃引。動機の節で、そのジョブ単位のスコープと
   本項目のシナリオ単位のスコープを対比しています

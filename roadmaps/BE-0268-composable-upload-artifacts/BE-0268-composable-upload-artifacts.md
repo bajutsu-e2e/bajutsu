@@ -69,7 +69,7 @@ rightly rejected "upload only the config YAML, not the tree": `scenarios` and `a
 paths, and a config without its tree and binary cannot run. This proposal does not reopen that
 rejection. It resolves it. All three parts are still present at run time. They arrive and are stored
 separately, and the run composes them back into one tree. The composition step preserves the
-relative-path invariant that BE-0073 protects (see *Detailed design*).
+relative-path invariant that [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) protects (see *Detailed design*).
 
 The change stays within the prime directives:
 
@@ -91,29 +91,29 @@ An **artifact** is one of three kinds. Each kind is stored by the sha256 of its 
 
 - **`config`**: a single `bajutsu.config.yaml` (its bytes; small).
 - **`scenarios`**: the scenario subtree, carried as a `.zip` of the YAML tree (`scenarios/…`, plus `baselines/` and `setup/` when the config references them; small text).
-- **`binary`**: the built app artifact (`.app.zip` or `.ipa`; large). The BE-0073 bundle carried exactly this artifact, which is now stored on its own.
+- **`binary`**: the built app artifact (`.app.zip` or `.ipa`; large). The [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) bundle carried exactly this artifact, which is now stored on its own.
 
-Content-addressing yields "upload only what changed" and "no-op on an unchanged binary" at no extra cost. The store already dedupes by key. `ObjectStore.exists(key)` lets a client (or the UI) ask whether a sha is already stored, and skip the upload when it is. BE-0243 and the worker-upload path (`bajutsu/serve/operations/worker_uploads.py`, `presign.py`) already rely on the same `exists` / `put_bytes` / `presigned_put_url` seam.
+Content-addressing yields "upload only what changed" and "no-op on an unchanged binary" at no extra cost. The store already dedupes by key. `ObjectStore.exists(key)` lets a client (or the UI) ask whether a sha is already stored, and skip the upload when it is. [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md) and the worker-upload path (`bajutsu/serve/operations/worker_uploads.py`, `presign.py`) already rely on the same `exists` / `put_bytes` / `presigned_put_url` seam.
 
 ### 2. Composition of three artifacts into one tree
 
 [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) and [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) both protect one invariant, and this item keeps it. The runner needs a **single self-contained tree**, against which the config's relative `scenarios`, `appPath`, `baselines`, and `setup` paths resolve (`_validate_bundle_config` and `Effective.rebased` in `bajutsu/serve/operations/upload.py`).
 
-A **composition** is therefore a triple of artifact shas, `(config_sha, scenarios_sha, binary_sha)`. A new `materialize_composition` step assembles the triple into a fresh, serve-owned, confined directory. It is the sibling of BE-0073's `materialize_bundle`, and it works in three steps:
+A **composition** is therefore a triple of artifact shas, `(config_sha, scenarios_sha, binary_sha)`. A new `materialize_composition` step assembles the triple into a fresh, serve-owned, confined directory. It is the sibling of [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s `materialize_bundle`, and it works in three steps:
 
 1. Write the `config` artifact's bytes as `bajutsu.config.yaml` at the tree root. The config is the single source of truth for layout. Its own relative `scenarios` and `appPath` fields name where the other two artifacts must land.
-2. Extract the `scenarios` zip so that the config's `scenarios` path resolves (for example `./scenarios`). Extraction uses the same zip-slip and zip-bomb bounds that BE-0073 enforces.
+2. Extract the `scenarios` zip so that the config's `scenarios` path resolves (for example `./scenarios`). Extraction uses the same zip-slip and zip-bomb bounds that [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) enforces.
 3. Place the `binary` artifact at the config's `appPath`: a `.app` directory from a `.app.zip`, or an `.ipa` left as is. `appPath` is the one field that already answers "where is the binary".
 
-The step then runs BE-0073's existing `_validate_bundle_config` against the assembled root. Every target's path fields must confine to the tree. This design adds one coherence check: the config's `appPath` and `scenarios` must be **filled by the supplied artifacts**. A triple is rejected at bind time with a specific error when its config names an `appPath` that no binary artifact fills, or a `scenarios` path that no scenarios artifact fills. The run never starts against a half-materialized tree (directive 2).
+The step then runs [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s existing `_validate_bundle_config` against the assembled root. Every target's path fields must confine to the tree. This design adds one coherence check: the config's `appPath` and `scenarios` must be **filled by the supplied artifacts**. A triple is rejected at bind time with a specific error when its config names an `appPath` that no binary artifact fills, or a `scenarios` path that no scenarios artifact fills. The run never starts against a half-materialized tree (directive 2).
 
-Everything downstream of assembly is unchanged: `resolve()`, the runner, the drivers, the assertion evaluator, and the report. A composed run takes byte-for-byte the same code path as a BE-0073 bundle or a local `--config` run.
+Everything downstream of assembly is unchanged: `resolve()`, the runner, the drivers, the assertion evaluator, and the report. A composed run takes byte-for-byte the same code path as a [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) bundle or a local `--config` run.
 
-**Provenance.** The run's `manifest.json` records the triple of shas and each artifact's display filename. This extends BE-0073's single-zip-sha provenance. The question "what did this run execute?" now has an answer down to the exact bytes of each of the three parts. That guarantee is stronger than the combined zip gave, and it anchors audits of the combination matrix.
+**Provenance.** The run's `manifest.json` records the triple of shas and each artifact's display filename. This extends [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s single-zip-sha provenance. The question "what did this run execute?" now has an answer down to the exact bytes of each of the three parts. That guarantee is stronger than the combined zip gave, and it anchors audits of the combination matrix.
 
 ### 3. Upload API, per kind and additive, with the combined zip kept as sugar
 
-Three authenticated upload paths stream a raw body to a temp file with bounded memory (the BE-0073 pattern) and return the stored **sha256**.
+Three authenticated upload paths stream a raw body to a temp file with bounded memory (the [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) pattern) and return the stored **sha256**.
 
 - `POST /api/artifacts/config`: the body is the YAML bytes.
 - `POST /api/artifacts/scenarios`: the body is the scenario-tree zip.
@@ -125,7 +125,7 @@ A companion `HEAD`/exists check, or a `presigned_put_url` as the worker-upload p
 
 The existing combined `POST /api/upload` stays, reinterpreted as sugar. On the server, it decomposes the zip into the same three content-addressed artifacts and forms the composition. The one-drop flow keeps working, and every upload, combined or split, lands on one internal representation.
 
-### 4. Project binding that widens BE-0225's `upload` source record
+### 4. Project binding that widens [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s `upload` source record
 
 [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) binds a project to a discriminated config-source record (`kind` plus a locator). Its `upload` kind points at a single bundle sha today: `activate_uploaded_project` fetches and extracts that one zip (`bajutsu/serve/operations/upload.py`).
 
@@ -149,13 +149,13 @@ Runs still flow through the same job machinery (`bajutsu/serve/jobs.py`) and sho
 
 ### Backend scope
 
-The headline case is **iOS**. The `binary` artifact is a `.app.zip` or `.ipa` that the run places at the config's `appPath` and installs into the Simulator, exactly as in BE-0073.
+The headline case is **iOS**. The `binary` artifact is a `.app.zip` or `.ipa` that the run places at the config's `appPath` and installs into the Simulator, exactly as in [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md).
 
-The web (Playwright) backend has no app binary. Its analogue is a bundled static site served through [BE-0059](../BE-0059-launch-target-server/BE-0059-launch-target-server.md), the same follow-up that BE-0073 already deferred. The three-artifact split is backend-neutral in shape, because it still means "a config tree, delivered in parts". The mechanism therefore does not hard-code iOS. A web variant, with a `site` artifact in place of `binary`, is a later slice.
+The web (Playwright) backend has no app binary. Its analogue is a bundled static site served through [BE-0059](../BE-0059-launch-target-server/BE-0059-launch-target-server.md), the same follow-up that [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) already deferred. The three-artifact split is backend-neutral in shape, because it still means "a config tree, delivered in parts". The mechanism therefore does not hard-code iOS. A web variant, with a `site` artifact in place of `binary`, is a later slice.
 
 ### Out of scope
 
-- **Building the app from source.** As in BE-0073 and [DESIGN §1](../../docs/concepts.md), Bajutsu receives a prebuilt artifact. The `binary` artifact carries the build product and does not build it.
+- **Building the app from source.** As in [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) and [DESIGN §1](../../docs/concepts.md), Bajutsu receives a prebuilt artifact. The `binary` artifact carries the build product and does not build it.
 - **A versioned library or retention policy for artifacts.** Content-addressed storage dedupes and enables reuse. Cataloguing named artifact versions and their retention belongs to the Git source ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)) and to [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md). This item stores artifacts and composes triples, and adds no browsable version registry.
 - **Multi-tenant execution isolation.** Per-tenant Simulators and egress controls remain the territory of [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) and [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).
 
@@ -163,9 +163,9 @@ The web (Playwright) backend has no app binary. Its analogue is a bundled static
 
 - **Keep the single combined zip (status quo, [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)).** Rejected as the only option. The zip couples three artifacts of very different cadence into one upload, forces re-shipping the large binary for a one-line scenario edit, and makes every cell of a binary-by-scenario combination matrix a separate full upload. The combined zip is kept as sugar that decomposes into the three artifacts, and is no longer the only shape.
 - **Client-side diff or patch of the bundle zip.** The client would upload a delta against the last bundle. Rejected for three reasons. Binary diffing is brittle and format-specific. The delta still models one opaque artifact, not three with independent lifecycles. A delta is relative to one base, so it gives no clean path to a free choice of triple. Content-addressed whole artifacts are simpler and dedupe at no extra cost.
-- **Upload only the config, not the tree** (BE-0073's original rejection). Not reopened. This design keeps all three parts present at run time and composes them, so BE-0073's relative-path objection is satisfied instead of dismissed.
-- **A bespoke multi-part manifest format describing the layout.** Rejected for the reason BE-0073 gave: the config is the layout description. Its `scenarios` and `appPath` fields already say where each artifact lands. Reusing the config as the compose authority, over the object store of [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md), invents no new format.
-- **Fold the change into BE-0073 or BE-0243.** Rejected. BE-0073 is the combined-bundle acquisition and BE-0243 is that bundle's durable storage, and both are shipped and stable. Decomposition with run-time composition is a distinct feature with its own API, project-record shape, and UI. It links to both items as `Related`, and does not retro-edit a closed item.
+- **Upload only the config, not the tree** ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s original rejection). Not reopened. This design keeps all three parts present at run time and composes them, so [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s relative-path objection is satisfied instead of dismissed.
+- **A bespoke multi-part manifest format describing the layout.** Rejected for the reason [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) gave: the config is the layout description. Its `scenarios` and `appPath` fields already say where each artifact lands. Reusing the config as the compose authority, over the object store of [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md), invents no new format.
+- **Fold the change into [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) or [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md).** Rejected. [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md) is the combined-bundle acquisition and [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md) is that bundle's durable storage, and both are shipped and stable. Decomposition with run-time composition is a distinct feature with its own API, project-record shape, and UI. It links to both items as `Related`, and does not retro-edit a closed item.
 
 ## Progress
 
@@ -173,10 +173,10 @@ The web (Playwright) backend has no app binary. Its analogue is a bundled static
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [x] 1 — Per-artifact model: three content-addressed kinds (`config` / `scenarios` / `binary`) over BE-0243's object store, with per-kind prefixes and an `exists`-based dedup check.
-- [x] 2 — Composition: `materialize_composition` assembling a triple into a confined tree with the config as layout authority, reusing BE-0073's zip-slip/zip-bomb bounds and `validate_bundle_config`, plus the coherence check (`appPath`/`scenarios` filled by supplied artifacts); triple-sha provenance in `manifest.json`.
+- [x] 1 — Per-artifact model: three content-addressed kinds (`config` / `scenarios` / `binary`) over [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md)'s object store, with per-kind prefixes and an `exists`-based dedup check.
+- [x] 2 — Composition: `materialize_composition` assembling a triple into a confined tree with the config as layout authority, reusing [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)'s zip-slip/zip-bomb bounds and `validate_bundle_config`, plus the coherence check (`appPath`/`scenarios` filled by supplied artifacts); triple-sha provenance in `manifest.json`.
 - [x] 3 (partial) — Upload API: `POST /api/artifacts/{config,scenarios,binary}` returning the sha, plus a `GET /api/artifacts/exists` dedup check, shipped. The combined `POST /api/upload` reinterpreted as decompose-to-three sugar is **not** in this PR — it is a pure internal-representation change to already-shipped, well-tested code with no new user-facing capability, deferred to a follow-up so this slice stays small and low-risk.
-- [x] 4 — Project binding: widen BE-0225's `upload` source record from one sha to the triple (`{"artifacts": {"config", "scenarios", "binary"}}`, discriminated from the legacy single-`sha256` shape), with legacy single-sha records still resolving unchanged; per-leg fetch-or-cache.
+- [x] 4 — Project binding: widen [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)'s `upload` source record from one sha to the triple (`{"artifacts": {"config", "scenarios", "binary"}}`, discriminated from the legacy single-`sha256` shape), with legacy single-sha records still resolving unchanged; per-leg fetch-or-cache.
 - [x] 5 — UI: three drop zones (config / scenarios / binary) with a reuse/skip indicator and client-side content-addressed dedup skip (hash in-browser → `GET /api/artifacts/exists` → upload only on a miss), and a **Compose & load** composition picker backed by a new `POST /api/compose` (`bind_composition`) that assembles a stored triple into the active config — the combination matrix as a few clicks, no re-upload of unchanged parts.
 
 ### Log

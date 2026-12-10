@@ -37,12 +37,12 @@ lane ([BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-
 
 ## Motivation
 
-BE-0208's Android e2e lane now runs the shared set down to its single-touch limit:
+[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s Android e2e lane now runs the shared set down to its single-touch limit:
 
 - tab navigation ([BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation.md));
-- deep scroll and segmented controls (BE-0208 Unit 5);
+- deep scroll and segmented controls ([BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) Unit 5);
 - a rooted `sendevent` double-tap;
-- runtime permissions (BE-0208 Unit 6).
+- runtime permissions ([BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) Unit 6).
 
 `gestures_multitouch` is the one scenario left out, for a specific reason. A pinch or a rotate needs
 two contacts moving at once, which the `input` command cannot express. The shared scenario that iOS
@@ -60,7 +60,7 @@ the adb driver a rooted-device `sendevent` path for the double-tap. Chaining two
 overran the platform's double-tap window. That path established the machinery this item extends:
 
 - discovering the emulator's touch input node (the lowest-numbered `virtio_input_multi_touch_*`
-  `eventN`, BE-0208 Unit 5);
+  `eventN`, [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) Unit 5);
 - scaling a screen coordinate into the touch device's raw range;
 - emitting a protocol-B contact as `sendevent` lines in one `adb shell` round-trip.
 
@@ -73,19 +73,19 @@ actuation actually landed. No LLM enters the path. The waits are condition waits
 never a fixed sleep (prime directives 1 and 2).
 
 One honest limit shapes the design. The `sendevent` path requires a rooted device, the same
-precondition BE-0210's double-tap carries. Unlike the double-tap, a two-finger gesture has **no
+precondition [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)'s double-tap carries. Unlike the double-tap, a two-finger gesture has **no
 single-touch fallback**, because nothing approximates it. On a non-rooted device the driver must fail
-clearly. It must not emit a degraded gesture that silently passes. BE-0208's e2e lane runs `adb root`
+clearly. It must not emit a degraded gesture that silently passes. [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s e2e lane runs `adb root`
 on the emulator, so CI satisfies the precondition.
 
 ## Detailed design
 
-The work rests on the `sendevent` machinery BE-0210 established and extends it from one contact to
+The work rests on the `sendevent` machinery [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md) established and extends it from one contact to
 two. It declares the capability, gives the Android showcase the gesture screen the shared scenario
 expects, and folds the scenario into the e2e lane.
 
 The change touches the adb command builders, the adb Driver, the Android showcase app, and the
-BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
+[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) wiring. It changes no shared scenario and adds no LLM to any path.
 
 ### Work breakdown (MECE)
 
@@ -107,7 +107,7 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
    `UnsupportedAction` naming the root precondition. A two-finger gesture has no single-touch
    fallback, so a degraded approximation is never emitted.
 3. **Declare the `multiTouch` capability.** Add `base.Capability.MULTI_TOUCH` to the driver's static
-   `CAPABILITIES` frozenset. The set is a class constant that the preflight (BE-0082) reads via
+   `CAPABILITIES` frozenset. The set is a class constant that the preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) reads via
    `backends.capabilities_for` **with no device**, so the declaration is necessarily static. The root
    precondition is enforced at actuation time (item 2), not in the capability set. Document the consequence plainly: preflight admits `gestures_multitouch` on adb. On a non-rooted device it fails fast at the
    gesture step rather than before it.
@@ -126,7 +126,7 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
    [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile)'s `E2E_SCENARIOS`. The
    `e2e` target already runs `adb root`, so the rooted precondition is met. Update the CI docs
    ([`docs/ci.md`](../../docs/contributing/gate-and-ci.md) and its Japanese mirror). This discharges the last scenario
-   BE-0208 holds out.
+   [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) holds out.
 6. **Tests.** Unit-test two things, following the existing double-tap tests:
    - the command builders (the two-slot protocol-B frame shape for a given centre, scale, and
      radians);
@@ -168,7 +168,7 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
 - [x] Implement `pinch` / `rotate` in the adb driver, gated on a rooted device (no fallback).
 - [x] Declare `multiTouch` in the adb driver's static capability set; document the root precondition.
 - [x] Add the Compose `SHOWCASE_GESTURES` gesture screen (`log.pinch` / `log.rotate` mirrors).
-- [x] Fold `gestures_multitouch` into the BE-0208 e2e lane; update `docs/ci.md` (+ja).
+- [x] Fold `gestures_multitouch` into the [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) e2e lane; update `docs/ci.md` (+ja).
 - [x] Unit-test the command builders and the driver root gate. (Conformance-suite extension deferred:
       the shared `gestures_multitouch` scenario already exercises pinch / rotate on adb on-device.)
 

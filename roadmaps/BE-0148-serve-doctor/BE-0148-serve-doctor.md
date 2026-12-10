@@ -65,10 +65,10 @@ Tier-1, read-only; the UI only shells out to the existing checks.
   environment is fine but my app isn't addressable" is the more common and more confusing failure,
   and the score already exists.
 * **Fold this into [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md)
-  instead of a new item.** BE-0024 was a placeholder that absorbed small, CLI-side doctor and
+  instead of a new item.** [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) was a placeholder that absorbed small, CLI-side doctor and
   onboarding improvements. That catch-all practice has since ended, and the item now stands
   Implemented. A Web UI surface for doctor is a distinct, sizeable surface that was never in scope
-  for the catch-all. It stands as its own item and references BE-0024 rather than living inside it.
+  for the catch-all. It stands as its own item and references [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md) rather than living inside it.
 
 ## Progress
 
@@ -82,7 +82,7 @@ Tier-1, read-only; the UI only shells out to the existing checks.
 - [x] Make the panel platform-aware (the checks return backend-appropriate; simulator-only form
       controls stay hidden for a web target)
 
-The `POST /api/doctor` endpoint and its runnability half landed earlier under BE-0024; this item
+The `POST /api/doctor` endpoint and its runnability half landed earlier under [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md); this item
 completed it: the endpoint now takes `{udid?, backend?}`, reports the booted-Simulator check, and
 adds the convention score (queried in-process only when the environment is runnable — the CLI's
 "never a device it can't reach" guard), and a readiness panel surfaces both in the Record and

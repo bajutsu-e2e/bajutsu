@@ -254,7 +254,7 @@ It spends the same per-scenario and per-run recovery budgets too. The bounds als
 
    The rung changes behavior that `docs/architecture.md` and `docs/run-loop.md` document.
 The behavior is the strongest remedy of the crash retry. Both pages and their `docs/ja/` mirrors move in the same
-   change, per the BE-0113 norm.
+   change, per the [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) norm.
 
 4. **Let the video-start stall select the replacement rung.** The evidence layer already detects the
    earliest symptom of the wedge. `start_video` confirms that the recording file grows within the

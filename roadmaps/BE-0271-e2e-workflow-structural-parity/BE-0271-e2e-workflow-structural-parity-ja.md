@@ -26,7 +26,7 @@ Bajutsu には、プラットフォームごとの実機または実環境の E2
 ## 動機
 
 - **プラットフォームの E2E ワークフローは、ジョブ単位でどの機能が壊れたかを示すべきです。** `android-e2e.yml` の単一ジョブは、機能スモーク、golden、visual、fallback という 4 つの異なる確認を、1 つの合否として報告します。チェックが赤くなっても、レビューアは実行ログを開くまで、4 つのうちどれが壊れたのかわかりません。最初に読まれるのはチェック一覧であり、YAML 本体ではないという点は、[BE-0122](../BE-0122-workflow-name-legibility/BE-0122-workflow-name-legibility.md) がすでに確立しています。同じ論拠は、ワークフロー名だけでなく、ワークフロー内部のジョブ粒度にも、一段下でそのまま当てはまります。`ios-e2e.yml` と `web-e2e.yml` の複数ジョブ分割は、目指すべき形をすでに示しています。束ねたままなのは、Android レーンだけです。
-- **機能面のカバレッジは、プラットフォームが実際に対応している範囲では対称であるべきです。** iOS と Android はどちらも、正規化したアクセシビリティツリーを固定する element ツリー golden（BE-0006）を持っています。Android はこれを PR ごとに、iOS は週次で走らせています。iOS が週次だったことには、正当な理由がありました。`idb_companion` の upstream ドリフト監視を、PR の活動から切り離すことです（`idb-monitor.yml` の冒頭コメント）。この理由が当てはまるのは*監視*であって、*回帰チェック*ではありません。決定的でホスト非依存なツリー golden が、Android と同じように各 PR も守ることを、妨げるものは何もありません。
+- **機能面のカバレッジは、プラットフォームが実際に対応している範囲では対称であるべきです。** iOS と Android はどちらも、正規化したアクセシビリティツリーを固定する element ツリー golden（[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md)）を持っています。Android はこれを PR ごとに、iOS は週次で走らせています。iOS が週次だったことには、正当な理由がありました。`idb_companion` の upstream ドリフト監視を、PR の活動から切り離すことです（`idb-monitor.yml` の冒頭コメント）。この理由が当てはまるのは*監視*であって、*回帰チェック*ではありません。決定的でホスト非依存なツリー golden が、Android と同じように各 PR も守ることを、妨げるものは何もありません。
 - **文書化されていない非対称性は、不具合に見えてしまいます。** iOS の golden が週次だけだったことは、`ios-e2e.yml` からも `android-e2e.yml` からも見えませんでした。この項目を起こした調査自体が、その事実を、意図した選択ではなく説明のつかない不整合として最初に読みました。プラットフォームごとのジョブ構成を書き出す（単位 3）ことで、次の読み手が同じ推測をやり直さずに済みます。
 
 ## 詳細設計
@@ -35,7 +35,7 @@ Bajutsu には、プラットフォームごとの実機または実環境の E2
 
 1. **`android-e2e.yml` の単一ジョブを、観点ごとのジョブに分割します。** ジョブは `smoke`、`golden`、`visual` で、`ios-e2e.yml` と `web-e2e.yml` のジョブ分割に合わせます。各ジョブは、すでに通っている Android の `make` ターゲットに対応します。
    - `smoke (adb)` は `make -C demos/showcase/android e2e` を走らせます。Compose は全シナリオを、Views は id 検証済みのサブセットを回します。機能面の核です。
-   - `golden (adb)` は `make e2e-golden && make e2e-fallback` を走らせます。まず resident チャネル上で element ツリー golden を実行します。続いて `BAJUTSU_ADB_RESIDENT=0` で再実行して `uiautomator dump` フォールバックを動かし、両チャネルが同じツリーを返すことを確認します（BE-0245）。`fallback` は、4 つ目のジョブにせず、このジョブ内のステップに留めます。同じ golden を、もう一方のチャネルで再実行するだけだからです。切り出しても同じセットアップを重複させるだけで、原因の特定しやすさは増えません。
+   - `golden (adb)` は `make e2e-golden && make e2e-fallback` を走らせます。まず resident チャネル上で element ツリー golden を実行します。続いて `BAJUTSU_ADB_RESIDENT=0` で再実行して `uiautomator dump` フォールバックを動かし、両チャネルが同じツリーを返すことを確認します（[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)）。`fallback` は、4 つ目のジョブにせず、このジョブ内のステップに留めます。同じ golden を、もう一方のチャネルで再実行するだけだからです。切り出しても同じセットアップを重複させるだけで、原因の特定しやすさは増えません。
    - `visual (adb)` は `make e2e-visual`（ピクセル VRT）を走らせます。非必須で、ベースラインはホスト依存です。
 
    各ジョブは、自前で Android Virtual Device（AVD）を起動します。iOS は従量制の macOS ランナー（10 倍課金）で動きますが、Android は標準価格の Linux 上で KVM を使って動きます。ジョブごとの emulator 起動は、特定しやすさと引き換えに許容できるコストです。

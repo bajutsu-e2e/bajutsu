@@ -31,7 +31,7 @@
 
 ### CLI の表面
 
-`repl` に `--attach` を 1 つ加えます。既定の動作は BE-0423 の出荷時のままなので、フラグを付けないコマンドは従来と同じに動きます。フラグは `--target` と `--udid` に組み合わせられ、`--udid` の既定は `booted` のままです。`--target` は引き続き必須です。bundle id と id の名前空間は、画面ではなく target の設定から得るためです。
+`repl` に `--attach` を 1 つ加えます。既定の動作は [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate-ja.md) の出荷時のままなので、フラグを付けないコマンドは従来と同じに動きます。フラグは `--target` と `--udid` に組み合わせられ、`--udid` の既定は `booted` のままです。`--target` は引き続き必須です。bundle id と id の名前空間は、画面ではなく target の設定から得るためです。
 
 | 組み合わせ | 結果 |
 |---|---|
@@ -95,7 +95,7 @@ attach の起動は、アプリを terminate して再起動するウォーム�
 | XCUITest ランナーを使わず `simctl` だけで tree を読む | シェルが backend 非依存の `Driver` から外れ、`tap` の挙動が `run` と食い違います。セレクタが解決するかの確認がシェルの価値であり、この案はそれを手放します。 |
 | `--target` なしで前面のアプリを検出して接続する | id の名前空間と `readyWhen` は設定が持ち、他のコマンドも target を前提にしています。本フラグの上に後から足せます。 |
 | アプリが動作中でなければ失敗にする | 操作者が頼んでいない起動を決してしない点で、より厳格な選択です。fallback を選んだのは、アプリを閉じていてもシェルが使えるほうが有用であり、起動は表示され、何も消去しないためです。 |
-| `--udid booted` を attach の意味にする | BE-0423 の既定の意味が変わり、出荷済みの動作を壊します。 |
+| `--udid booted` を attach の意味にする | [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate-ja.md) の既定の意味が変わり、出荷済みの動作を壊します。 |
 
 ## 進捗
 

@@ -38,7 +38,7 @@ argv element. On Linux and macOS, any local user can see process argv via `ps au
 Severity is medium. Exploitation requires local access to the same host while the `idb` process is
 alive. But CI runners are exactly the kind of multi-tenant environment where "shared host,
 different job" is a realistic adjacency. Secrets are also the asset Bajutsu already goes out of its
-way to protect. BE-0032 masks them in logs and evidence, and this is the one path that still leaks
+way to protect. [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md) masks them in logs and evidence, and this is the one path that still leaks
 the raw value.
 
 ## Detailed design

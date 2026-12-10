@@ -59,8 +59,8 @@ One of the two runs also failed `xcuitest (multi-touch)` with:
 XcuitestChannelError: runner channel POST /gesture failed: timed out
 ```
 
-This run came *after* BE-0207 (#824) merged, so the transient retry was already in place. The gesture
-still failed hard, because the classification of BE-0207 (correctly) never retries a *write* after
+This run came *after* [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) (#824) merged, so the transient retry was already in place. The gesture
+still failed hard, because the classification of [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) (correctly) never retries a *write* after
 delivery. The runner channel uses one socket-timeout window (`_SOCKET_TIMEOUT_SECONDS = 15`) for
 every call. The retry absorbs a read that blips. A write that is merely slow has no retry to lean on.
 A multi-touch event synthesized by XCUITest on a loaded host is such a write. A single stall past 15s
@@ -84,7 +84,7 @@ removes.
 2. **Per-method socket timeout for the XCUITest channel.** Split the single window into
    `_SOCKET_TIMEOUT_SECONDS` (reads, unchanged at 15s) and `_ACTUATION_TIMEOUT_SECONDS` (writes, 30s).
    The function `_timeout_for(method)` selects between them.
-   - A read leans on the BE-0207 retry for a transient blip.
+   - A read leans on the [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) retry for a transient blip.
    - A write cannot be retried after delivery. It gets one longer *bounded* window to tolerate a slow
      actuation on a loaded host.
    - Both windows stay bounded. A genuinely wedged runner still fails loudly per attempt rather than
@@ -115,7 +115,7 @@ removes.
 - **Just raise the readiness / step-0 timeout.** This trades one flake for a slower one. It does not
   stop the gate from accepting SpringBoard. It only lengthens how long the next step waits before it
   times out anyway.
-- **Retry the write actuation (drop the idempotency split of BE-0207).** A retry can double-apply a
+- **Retry the write actuation (drop the idempotency split of [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md)).** A retry can double-apply a
   gesture whose response merely timed out. That silently corrupts the determinism that the gate
   protects. Rejected. The longer bounded window is the safe lever for a non-retryable write.
 - **Inflate `_SOCKET_TIMEOUT_SECONDS` globally.** This lengthens the wedged-runner path for *reads*
@@ -138,7 +138,7 @@ removes.
 - [#850](https://github.com/bajutsu-e2e/bajutsu/pull/850) — Namespace-aware `_await_ready` (an off-namespace SpringBoard screen no longer satisfies
   the gate; a single in-namespace element does; empty `idNamespaces` keeps the 2+ count; an explicit
   `readyWhen` still takes precedence), and a per-method XCUITest channel timeout (`_timeout_for`:
-  reads keep the tight 15s window backed by the BE-0207 retry, actuation writes get a bounded 30s
+  reads keep the tight 15s window backed by the [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) retry, actuation writes get a bounded 30s
   window since a write cannot be retried after delivery). Covered by off-device unit tests.
 
 ## References

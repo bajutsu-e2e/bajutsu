@@ -25,7 +25,7 @@ built it for `handleSystemAlert`
 The paste-consent prompt is an iOS system alert. It guards a cross-process read of
 `UIPasteboard.general`'s content. It offers to allow or deny the read.
 
-BE-0320 scoped its lookup to two prompts on purpose. They are notification authorization and App
+[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) scoped its lookup to two prompts on purpose. They are notification authorization and App
 Tracking Transparency (ATT). Those were the two prompts that
 [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md)'s pre-launch
 permission presets cannot pre-answer.
@@ -39,7 +39,7 @@ grant or deny the prompt. That selector is locale-fragile.
 
 This item's contribution is twofold:
 
-1. It closes that label-lookup gap the same way BE-0320 closed it for the first two prompts.
+1. It closes that label-lookup gap the same way [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) closed it for the first two prompts.
 2. It adds the first showcase fixture that exercises a genuine cross-process paste. Bajutsu's own
    Permissions tab today routes around exactly that case.
 
@@ -57,7 +57,7 @@ the source is the same app.
 A scenario can seed the pasteboard from outside the app. Reading it back inside the app under test
 then runs straight into this prompt.
 
-No pre-launch toggle is known to answer the prompt ahead of time. BE-0276's presets write
+No pre-launch toggle is known to answer the prompt ahead of time. [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md)'s presets write
 Transparency, Consent, and Control (TCC) state with `simctl privacy`. They write it before the app
 process starts. The paste-consent prompt falls outside `simctl privacy`'s reach, as do two other
 prompts:
@@ -69,21 +69,21 @@ prompts:
 names exactly those two as the prompts that `simctl privacy` cannot reach. The paste-consent prompt
 belongs to the same class.
 
-One deterministic mechanism is known. BE-0315 and BE-0316 built it for the other two prompts. It is a
+One deterministic mechanism is known. [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) and [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) built it for the other two prompts. It is a
 native tap on the SpringBoard alert. The tap resolves through the same `resolve_unique` discipline
 that every other selector follows.
 
-That mechanism has been generically capable of clearing this prompt since BE-0316 shipped.
+That mechanism has been generically capable of clearing this prompt since [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) shipped.
 `bajutsu/agents/alerts.py` already lists "Allow Paste" among its vision guard's examples. A scenario
 can already write either of these today:
 
 - `handleSystemAlert: { sel: { label: "Allow Paste" } }`
 - `systemAlertHandling: { instruction: ["Allow Paste"] }`
 
-BE-0320 pins the Simulator's system language, because `handleSystemAlert`'s label match is exact. A
+[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) pins the Simulator's system language, because `handleSystemAlert`'s label match is exact. A
 literal English string resolves only on an English-locale Simulator.
 
-BE-0320 closed this fragility for notifications and ATT. It resolved `grant` and `deny` from the
+[BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) closed this fragility for notifications and ATT. It resolved `grant` and `deny` from the
 Simulator's own shipped strings. It did not use a hand-transcribed literal. The paste-consent prompt
 still has the fragility.
 
@@ -96,7 +96,7 @@ read within the same app. The round-trip "reads back silently". It never surface
 targets.
 
 An author who wants to prove a genuine cross-process paste has no scenario to build from today. That
-is the case BE-0052's own `setClipboard` exists for.
+is the case [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)'s own `setClipboard` exists for.
 
 ## Detailed design
 
@@ -109,7 +109,7 @@ The work divides into five units:
 5. Cover the new entry in the fast suite.
 
 Verification is a unit of its own on purpose. This proposal has not confirmed one fact: whether
-BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
+[BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)'s `setClipboard` triggers the alert like a genuine cross-app paste.
 
 1. **Extend `bajutsu/scenario/system_alerts.py`'s prompt table with a third entry.**
    - The `SystemAlertPrompt` literal gains `"paste"` alongside today's `"notifications"` and
@@ -172,7 +172,7 @@ BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
 
    [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md) set the
    precedent. This scenario stays in its own file, not in the existing `system.yaml` or
-   `permission.yaml`. It reuses BE-0316's own `systemalert` tag:
+   `permission.yaml`. It reuses [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s own `systemalert` tag:
 
    - Android's `smoke (adb)` job runs a fixed scenario list that never names this file.
    - The tag already keeps such a fixture out of the local bulk `run-swiftui` / `run-uikit` runs, which
@@ -182,7 +182,7 @@ BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
    nothing to a CI job that names every scenario file explicitly.
 
    Land it first in the **non-gating** `actuation (xcuitest)` job. That job is the lane's landing pad
-   for on-device coverage that has not yet earned a place in the gating `run` job (BE-0218). It is also
+   for on-device coverage that has not yet earned a place in the gating `run` job ([BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md)). It is also
    where `device.yaml`'s own `setClipboard` already runs.
 
    Promote the scenario into `run`'s list after unit 3 has proven that the prompt appears. Place it
@@ -248,26 +248,26 @@ BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
 ## Alternatives considered
 
 - **Widen the table to arbitrary SpringBoard alerts, not one named prompt at a time.** Rejected,
-  mirroring BE-0316's own rejection of "cover every SpringBoard alert, not only a permission prompt".
+  mirroring [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s own rejection of "cover every SpringBoard alert, not only a permission prompt".
   An open-ended translation table would track Apple's exact system-supplied text for every alert and
-  every locale, indefinitely. BE-0320 rejected that same maintenance burden for its own two prompts.
+  every locale, indefinitely. [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) rejected that same maintenance burden for its own two prompts.
   Adding one named, independently verifiable prompt at a time keeps every entry checkable against a
   real Simulator rather than trusted on faith.
 - **Rely solely on the generic `sel: { label: "Allow Paste" }` literal (today's status quo).**
-  Rejected as the only answer. The literal inherits BE-0320's exact locale fragility. A literal
+  Rejected as the only answer. The literal inherits [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md)'s exact locale fragility. A literal
   English string resolves only on an English-locale Simulator. Real scenarios will want to grant this
-  prompt. It is the precise gap BE-0320 closed for notifications and ATT.
+  prompt. It is the precise gap [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) closed for notifications and ATT.
 - **Build a dedicated two-app fixture instead of `setClipboard`.** A second demo target would write
   the pasteboard as a genuinely separate process. That would sidestep unit 3's open question. The
   question is whether `simctl pbcopy` counts as "another process" strongly enough to raise the
   prompt. Deferred as the fallback that unit 3 already names, rather than adopted up front. It is a
   heavier fixture. `setClipboard` is worth trying first, since it needs no new demo target if it
   works.
-- **Prevent the prompt entirely, the way BE-0276 prevents a TCC-backed permission prompt.** Rejected,
-  for the same reason BE-0315 rejected it for notifications and ATT. Since iOS 16.1, Settings does
+- **Prevent the prompt entirely, the way [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) prevents a TCC-backed permission prompt.** Rejected,
+  for the same reason [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) rejected it for notifications and ATT. Since iOS 16.1, Settings does
   ship a per-app "Paste from Other Apps" preference (Ask / Allow / Deny). That preference governs
   exactly this alert. What remains unknown is whether anything can pre-set it from outside the app on
-  a Simulator, the way BE-0320 pre-sets `AppleLanguages`. Until that is confirmed, a reactive tap is
+  a Simulator, the way [BE-0320](../BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism.md) pre-sets `AppleLanguages`. Until that is confirmed, a reactive tap is
   the only mechanism known to work today. A future item can revisit prevention if pre-setting turns
   out to be possible.
 
@@ -282,9 +282,9 @@ BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
       the `SystemAlertPrompt` comment, and `HandleSystemAlert`'s docstring, which each say "two prompts".
 - [x] Unit 2 — `demos/showcase/scenarios/paste_system_alert.yaml`, seeding the pasteboard with
       `setClipboard` and reading it back through the existing Permissions tab, tagged `systemalert`
-      like BE-0316's fixture and landed on the non-gating `actuation (xcuitest)` job. Promotion into
+      like [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s fixture and landed on the non-gating `actuation (xcuitest)` job. Promotion into
       the gating `run` list is deliberately left to a follow-up, so the lane's first cross-process
-      paste earns its stability on CI's own hosts before a required check rests on it (BE-0218).
+      paste earns its stability on CI's own hosts before a required check rests on it ([BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md)).
       The fixture needed one change the design did not foresee — see unit 3.
       A follow-up widened the fixture to four scenarios — `grant` and `deny` under the target's
       locale, then the same pair under `locale: ja_JP` — since one granting scenario left the deny

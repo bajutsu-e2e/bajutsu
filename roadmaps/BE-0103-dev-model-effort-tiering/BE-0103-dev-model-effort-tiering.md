@@ -109,7 +109,7 @@ hard-pinning would remove the human's ability to upshift for a hard instance of 
 task. The item ships as documented defaults plus frontmatter, deliberately *not* a CI check. The one
 machine-checkable surface worth a light test is that each skill's `model:` value is a syntactically
 valid, known model id (so a typo fails locally rather than silently falling back) — the convention
-itself stays guidance, consistent with how the rest of the contributor workflow (BE-0069) is
+itself stays guidance, consistent with how the rest of the contributor workflow ([BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)) is
 "procedures as commands", not gate-enforced policy.
 
 ### Prime-directive compliance

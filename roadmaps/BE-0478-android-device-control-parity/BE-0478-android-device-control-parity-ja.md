@@ -297,7 +297,7 @@ adb -s <serial> logcat -v year,usec,zone -T "<MM-DD hh:mm:ss.mmm>" -s <tag>:V
     ステップを失敗させます。デバイス制御のハンドラがすでに使っている、ステップ失敗の型です。
   - シナリオの `preconditions.device.android.locale` は `resolved_locale` に含めません。このメソッドは
     システムアラートのラベル照合にも使われ、そちらはエミュレータの言語のままでなければならないからです。
-  - 設定の表（BE-0467）は、Android の `locale` を未対応としていました。この変更で対応済みにし、設定の
+  - 設定の表（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）は、Android の `locale` を未対応としていました。この変更で対応済みにし、設定の
     メッセージがルート自身のプラットフォーム（`runsOn.android.locale`）を示すようにしました。
 - 2026-11-19 — 単位 6 を着地させました（[#2480](https://github.com/bajutsu-e2e/bajutsu/pull/2480)）。android の `e2e-visual` ターゲットに
   `status_bar_android.yaml` を加えました。アプリ単位のロケールを `ja_JP` にしたうえで `background` と

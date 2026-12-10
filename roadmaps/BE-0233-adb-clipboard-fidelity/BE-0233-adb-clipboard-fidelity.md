@@ -24,7 +24,7 @@ emulator-backed subset of the device-control family to the adb backend. The subs
   `cmd clipboard set/get/clear-primary-clip`.
 
 The backend advertises both `DC_SET_LOCATION` and `DC_CLIPBOARD` as capabilities. The per-operation
-preflight (BE-0212) therefore admits clipboard steps and the clipboard read-back assertion.
+preflight ([BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md)) therefore admits clipboard steps and the clipboard read-back assertion.
 
 The clipboard half does not work on a real device. On the google_apis API 34 emulator image,
 `cmd clipboard set/get-primary-clip` returns `No shell command implementation`. The `clipboard`
@@ -41,7 +41,7 @@ This item makes the advertised `DC_CLIPBOARD` capability honest. There are two w
 ## Motivation
 
 A capability that the backend advertises but cannot honor is worse than an unadvertised one. Preflight
-(BE-0212) exists so that a scenario using an unsupported step fails *fast, before the run*, with a
+([BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md)) exists so that a scenario using an unsupported step fails *fast, before the run*, with a
 clear reason. Without it, the scenario fails deep in the run, at an assertion that cannot be
 satisfied. `DC_CLIPBOARD` on adb defeats that contract.
 
@@ -49,12 +49,12 @@ A scenario that seeds the clipboard and asserts the read-back passes preflight a
 fails at the assertion with `clipboard was ''`. That reads like an app bug rather than a backend
 limitation.
 
-The gap went unnoticed because BE-0211's clipboard round-trip was only ever exercised against a
+The gap went unnoticed because [BE-0211](../BE-0211-android-device-control/BE-0211-android-device-control.md)'s clipboard round-trip was only ever exercised against a
 **fake injected `run`**. In `test_android_device_control.py`, `fake_run` stores and echoes the text in
 a dict, and never reaches a device. The fake proves the command *builders* and the delegation wiring.
 It does not prove that the device honors the commands.
 
-The gap was discovered on-device while shipping BE-0208's device-control lane slice
+The gap was discovered on-device while shipping [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s device-control lane slice
 ([PR #934](https://github.com/bajutsu-e2e/bajutsu/pull/934)). That PR had to drop the clipboard half
 and ship `setLocation` alone.
 
@@ -90,7 +90,7 @@ prime directive 3, which covers per-app agnosticism, not per-backend.
      already use. idb keeps the capability.
 
    Record the decision in this item. Record it in `DESIGN.md` and `docs/architecture.md` too, if the
-   capability surface changes (BE-0113).
+   capability surface changes ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
 3. **Implement the chosen direction** in `bajutsu/adb.py`, `bajutsu/platform_lifecycle.py`, and
    `bajutsu/drivers/adb.py`. Keep the change within the adb backend, with no cross-backend churn.
@@ -102,9 +102,9 @@ prime directive 3, which covers per-app agnosticism, not per-backend.
    raise. The fake-runner tests stay, but they no longer stand in for on-device proof.
 
 5. **Reconcile the e2e lane.** The action depends on the outcome of unit 2:
-   - If unit 2 *repairs* the clipboard, extend BE-0208's `device_android` scenario to seed and read
+   - If unit 2 *repairs* the clipboard, extend [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s `device_android` scenario to seed and read
      back the clipboard. That is the strong assertion PR #934 wanted. Note the restored coverage on
-     BE-0208.
+     [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md).
    - If unit 2 *narrows*, leave `device_android` at `setLocation` only. Record that the clipboard
      step is unsupported on adb by design.
 
@@ -113,9 +113,9 @@ prime directive 3, which covers per-app agnosticism, not per-backend.
 - **Leave it as-is (advertised but broken).** Rejected. It violates the preflight contract and reads
   as an app bug on-device. The whole point of the capability model is that the tool fails fast and
   honestly per backend.
-- **Fix it inside BE-0208's lane PR.** Rejected. BE-0208 is about the CI e2e lane, not the adb
+- **Fix it inside [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s lane PR.** Rejected. [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) is about the CI e2e lane, not the adb
   device-control implementation. Touching the driver there would cross lanes, because the change
-  belongs to the BE-0211 surface. The lane PR therefore shipped `setLocation` only and deferred the
+  belongs to the [BE-0211](../BE-0211-android-device-control/BE-0211-android-device-control.md) surface. The lane PR therefore shipped `setLocation` only and deferred the
   clipboard to this item.
 - **Root-only clipboard via `service call clipboard`.** A candidate mechanism for units 1 and 2, not a
   decision here. Raw parcel calls are brittle across API levels and encodings. They need the unit 1
@@ -132,7 +132,7 @@ prime directive 3, which covers per-app agnosticism, not per-backend.
   capability surface changes).
 - [x] Unit 3 — implement the chosen direction within the adb backend.
 - [x] Unit 4 — add on-device (or preflight-rejection) coverage that would have caught the gap.
-- [x] Unit 5 — reconcile BE-0208's `device_android` lane scenario with the outcome.
+- [x] Unit 5 — reconcile [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)'s `device_android` lane scenario with the outcome.
 
 **Log**
 
@@ -148,7 +148,7 @@ prime directive 3, which covers per-app agnosticism, not per-backend.
   per-app config difference), the same model BajutsuKit uses for network capture on iOS. `DC_CLIPBOARD`
   stays advertised on adb (the backend can drive it given a cooperating app, as idb's clipboard rides
   simctl). The capability-model clarification is recorded in `DESIGN.md` §8 and `docs/architecture.md`
-  / `docs/drivers.md` (BE-0113).
+  / `docs/drivers.md` ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 - Unit 3 (PR #949): new reusable library `BajutsuAndroid/` (the Android peer of `BajutsuKit/`) with a
   clipboard `BroadcastReceiver`; `bajutsu/adb.py` drives it over an ordered `am broadcast` (base64
   both ways, loud-fail when the app has no receiver), `platform_lifecycle.android_device_control`

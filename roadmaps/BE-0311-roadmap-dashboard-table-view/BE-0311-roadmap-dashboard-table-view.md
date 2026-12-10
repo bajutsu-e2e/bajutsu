@@ -65,7 +65,7 @@ directive ([`CLAUDE.md`](../../AGENTS.md)):
 [`scripts/build_roadmap_dashboard.py`](../../scripts/build_roadmap_dashboard.py) generates the
 dashboard. The function `render_html` emits one `.be-card` per item inside `.be-cat` topic sections.
 Each section carries a progress bar derived from `Status` alone. A `<script>` block progressively
-enhances the search box and status chips (BE-0219).
+enhances the search box and status chips ([BE-0219](../BE-0219-roadmap-dashboard-search/BE-0219-roadmap-dashboard-search.md)).
 
 The table view slots into that structure and does not replace it. The work is mutually exclusive,
 collectively exhaustive (MECE) across these units:
@@ -83,7 +83,7 @@ collectively exhaustive (MECE) across these units:
    keeps `updated` correct when one file changes after the other, for example in a Japanese-only
    wording fix.
 
-   The dashboard has one firm rule about the data it shows (BE-0094's "Honesty of the data"): never
+   The dashboard has one firm rule about the data it shows ([BE-0094](../BE-0094-roadmap-status-dashboard/BE-0094-roadmap-status-dashboard.md)'s "Honesty of the data"): never
    invent a number with no source in the metadata. The rule holds for `Origin`, which the dashboard
    renders verbatim when an item sets it. The rule also holds for the per-topic progress percentage,
    which is derived from `Status` alone. A hand-set `Created`/`Updated` pair would not break the rule
@@ -113,7 +113,7 @@ collectively exhaustive (MECE) across these units:
    topic, status) and add the two new date columns.
 
    A row carries the same `data-status` / `data-topic` attributes as its corresponding card. The
-   search box and status chips (BE-0219) then filter table rows as they filter cards, with no
+   search box and status chips ([BE-0219](../BE-0219-roadmap-dashboard-search/BE-0219-roadmap-dashboard-search.md)) then filter table rows as they filter cards, with no
    separate matching logic.
 
    The per-topic progress bar that a reader relies on in Cards view is not dropped. A compact strip

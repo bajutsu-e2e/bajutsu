@@ -18,9 +18,9 @@
 
 Apple's TipKit renders a popover-style tip that can cover the control a scenario needs to reach. [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) added an opt-in guard on the iOS XCUITest backend that recognizes such a tip and dismisses it.
 
-The guard recognizes one thing: a node whose accessibility identifier is `PopoverDismissRegion`. That node is the full-screen tap-outside-to-dismiss scrim that a popover presentation installs. BE-0389 could not settle whether the identifier belongs to TipKit alone. It named the narrowing that this proposal makes as the follow-up to run if a collision ever turned up.
+The guard recognizes one thing: a node whose accessibility identifier is `PopoverDismissRegion`. That node is the full-screen tap-outside-to-dismiss scrim that a popover presentation installs. [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) could not settle whether the identifier belongs to TipKit alone. It named the narrowing that this proposal makes as the follow-up to run if a collision ever turned up.
 
-A collision has turned up, and the case is not the exotic one BE-0389 imagined. A plain SwiftUI `confirmationDialog`, the ordinary way an app asks a user to confirm a deletion, installs the same scrim under the same identifier and the same full-screen frame.
+A collision has turned up, and the case is not the exotic one [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) imagined. A plain SwiftUI `confirmationDialog`, the ordinary way an app asks a user to confirm a deletion, installs the same scrim under the same identifier and the same full-screen frame.
 
 This proposal pairs the scrim with `TipView`, the tip's own container. The guard then recognizes a TipKit tip by two nodes instead of one and leaves every other popover alone.
 
@@ -58,7 +58,7 @@ The work divides into four parts: the driver-side narrowing, an on-device fixtur
 
 1. **Pair the scrim with the tip container in the driver.** `dismiss_blocking_tip()` in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) treats `PopoverDismissRegion` as enough evidence that a tip is up. It will instead require both `PopoverDismissRegion` and `TipView` to be present. When only the scrim is present, it reports `False` with no tap and no error.
 
-   What the driver taps does not change. The scrim stays the dismiss target, as BE-0389 established, and the container is a detection signal alone. BE-0389 asserted this without measuring it, so this item measures it. Tapping `TipView` leaves the tip up: the tree stays at 29 elements, with container and scrim both still present. Tapping the close button clears the tip, and the tree returns to 118 elements. The container is usable for recognizing a tip and unusable for closing one.
+   What the driver taps does not change. The scrim stays the dismiss target, as [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) established, and the container is a detection signal alone. [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) asserted this without measuring it, so this item measures it. Tapping `TipView` leaves the tip up: the tree stays at 29 elements, with container and scrim both still present. Tapping the close button clears the tip, and the tree returns to 118 elements. The container is usable for recognizing a tip and unusable for closing one.
 
    Both the caller's-tree short-circuit and the re-check against the freshly queried tree apply the pair. A dialog costs no more queries than a tip-free screen already does.
 
@@ -95,19 +95,19 @@ The work divides into four parts: the driver-side narrowing, an on-device fixtur
 
 ## Alternatives considered
 
-- **Leave the guard as it is, since it is opt-in.** Rejected. Opt-in bounds who is exposed, not what happens to them. Opting in to clear tips is not agreement to have the app's own confirmation dialogs closed, and the resulting failure names a missing element, not the dismissal that caused it. BE-0389 accepted the risk because it could not reproduce the collision. The measurement above removes that basis.
+- **Leave the guard as it is, since it is opt-in.** Rejected. Opt-in bounds who is exposed, not what happens to them. Opting in to clear tips is not agreement to have the app's own confirmation dialogs closed, and the resulting failure names a missing element, not the dismissal that caused it. [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) accepted the risk because it could not reproduce the collision. The measurement above removes that basis.
 
-- **Key on the close button (`xmark.circle.fill`) instead of the container.** Rejected, for the reason BE-0389 already gives. The identifier is an SF Symbol name, which an unrelated app-authored button could plausibly reuse, turning the guard's own lookup into an `AmbiguousSelector`. `TipView` is a TipKit-internal container name with no such second life.
+- **Key on the close button (`xmark.circle.fill`) instead of the container.** Rejected, for the reason [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) already gives. The identifier is an SF Symbol name, which an unrelated app-authored button could plausibly reuse, turning the guard's own lookup into an `AmbiguousSelector`. `TipView` is a TipKit-internal container name with no such second life.
 
 - **Exclude the collision instead of identifying the tip, by skipping a scrim whose tree also holds a node with the `sheet` trait.** Rejected. A denial list has to enumerate every popover an app might present. The confirmation dialog measured here is one case, not the boundary of the problem, and the next collision would need another entry. Requiring the tip's own container identifies what the guard is for, so an unenumerated popover is left alone by default.
 
 - **Drop the guard instead of narrowing it, since a hand-written `interrupts` entry does the same job.** Out of scope here, and worth stating plainly because the case is stronger than it looks.
 
-  BE-0389's own spike records that a plain `tap: { id: "PopoverDismissRegion" }` step, with no new code at all, dismissed the tip. An `interrupts` entry is evaluated on every act step's pre-action read, not only after a step has already failed. It clears the tip *before* the act instead of paying one failure first, at the cost of one extra query per bare act.
+  [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md)'s own spike records that a plain `tap: { id: "PopoverDismissRegion" }` step, with no new code at all, dismissed the tip. An `interrupts` entry is evaluated on every act step's pre-action read, not only after a step has already failed. It clears the tip *before* the act instead of paying one failure first, at the cost of one extra query per bare act.
 
   What the guard still buys is a single home for TipKit's internal names. When Apple renames a node, two lines in one driver cover every scenario, where hand-written entries would each need editing. This item's measurement cuts both ways on that trade: the same central place that would absorb a rename is where the wrong dismiss came from. Retiring the guard in favor of documented `interrupts` entries is therefore a coherent position.
 
-  It is a different decision from this one, though. It reverses what BE-0389 settled, while this item fixes a defect in the guard that exists today.
+  It is a different decision from this one, though. It reverses what [BE-0389](../BE-0389-ios-native-tipkit-guard/BE-0389-ios-native-tipkit-guard.md) settled, while this item fixes a defect in the guard that exists today.
 
 - **Add conjunction to `Interrupt.condition` so a hand-written entry can require two signals.** Rejected for this item, and left as its own question. Conjunction would help an author writing an `interrupts` entry, but it would not touch the driver-side guard, which evaluates no scenario condition. It also widens the assertion DSL, whose one-kind-per-assertion rule is load-bearing well beyond this case. Documenting `TipView` as the condition to key on solves the hand-written case here without that change.
 

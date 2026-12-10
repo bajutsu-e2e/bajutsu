@@ -15,10 +15,10 @@
 
 ## Introduction
 
-> **Rejected — BE-0543 already lets a web target match an element by its HTML `id`.**
-> BE-0543 shipped a target-level list, `driver.idAttributes`, that names the attributes a selector
+> **Rejected — [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md) already lets a web target match an element by its HTML `id`.**
+> [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md) shipped a target-level list, `driver.idAttributes`, that names the attributes a selector
 > reads. A scenario on an app without `data-testid` now passes with one line of config. This item
-> rejected that list as an alternative, and BE-0543 in turn rejected a second identifier for each
+> rejected that list as an alternative, and [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md) in turn rejected a second identifier for each
 > element. A selector field on top of the list would give two ways to name the same attribute. The
 > item waits on no blocker, so it is rejected rather than deferred.
 
@@ -62,7 +62,7 @@ HTML lowercases attribute names, so an uppercase name could never match. The sch
 
 The field qualifies `id` and `idMatches`. A selector that carries the field without either one stops at load time. The field applies to every candidate of an `id` list. The field applies to every glob of an `idMatches` list too. A `within` selector counts as a selector of its own and carries its own field.
 
-**Capability and preflight.** The design adds an `idAttribute` capability. The capability mirrors `elementAttribute` from BE-0466. The Playwright backend advertises the capability. The iOS, Android, and BajutsuKit WebView backends do not. Preflight walks every selector position, `within` included. On a backend without the capability, preflight stops the scenario and names the platform.
+**Capability and preflight.** The design adds an `idAttribute` capability. The capability mirrors `elementAttribute` from [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md). The Playwright backend advertises the capability. The iOS, Android, and BajutsuKit WebView backends do not. Preflight walks every selector position, `within` included. On a backend without the capability, preflight stops the scenario and names the platform.
 
 The `css` field of [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md) works in three point actions alone. The new field, by contrast, works in every selector position. That covers actions, assertions, waits, and conditions alike. The shared matcher resolves the new field against the usual element snapshot. No selector position needs a separate path.
 
@@ -75,7 +75,7 @@ The query collects this fixed family of attributes, not the names one scenario u
 
 The map leaves out any value longer than 256 characters. Some frameworks store serialized state in data attributes. The schema caps the `id` value of a selector with the field at the same length. The cap thus never hides a value that an `id` selector names. An `idMatches` glob never matches a value over the cap, and the docs say so.
 
-The Playwright driver derives an extended copy of `QUERY_JS` that records the map. BE-0466 derived `ATTRIBUTE_QUERY_JS` the same way. Every walk the driver runs uses the extended copy, for the main document and each iframe. The original `QUERY_JS` and its BajutsuKit WebView mirror stay unchanged.
+The Playwright driver derives an extended copy of `QUERY_JS` that records the map. [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md) derived `ATTRIBUTE_QUERY_JS` the same way. Every walk the driver runs uses the extended copy, for the main document and each iframe. The original `QUERY_JS` and its BajutsuKit WebView mirror stay unchanged.
 
 **Which elements the query lists.** The set of listed elements stays the same. The query reaches an element through one of two branches of `QUERY_JS` in the table.
 
@@ -162,7 +162,7 @@ The fast suite covers each unit from the schema to the generated locator. The te
 
 Log:
 
-- 2026-12-06: Rejected. BE-0543 shipped the target-level list of id attributes.
+- 2026-12-06: Rejected. [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md) shipped the target-level list of id attributes.
   The list covers the main motivation of this item: a scenario reaching an element by its HTML `id`.
   This item drops two sub-goals. One is the audit grading such a selector as moderate.
   The other is an element staying reachable by either of its attributes.

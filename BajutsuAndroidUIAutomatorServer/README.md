@@ -13,7 +13,7 @@ slower than iOS. See the roadmap item
 
 [`BajutsuAndroid`](../BajutsuAndroid/) is an **app-embedded** library, the Android peer of
 BajutsuKit. An app under test includes it by Gradle path. Some capabilities, such as the clipboard
-(BE-0233), exist inside the app process alone. The library gives bajutsu access to them.
+([BE-0233](../roadmaps/BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md)), exist inside the app process alone. The library gives bajutsu access to them.
 
 This server is the opposite, an **app-independent** instrumentation. bajutsu installs and drives it
 itself, the way Appium's UiAutomator2 server works. It has no UI and embeds into no app. It reads
@@ -60,7 +60,7 @@ The Python side reaches this socket through three pieces:
 
 That code lives in
 [`bajutsu/common/backend_cli/adb_resident/`](../bajutsu/common/backend_cli/adb_resident/). The
-Android environment wires it into the device lease (BE-0245).
+Android environment wires it into the device lease ([BE-0245](../roadmaps/BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md)).
 
 The adb backend uses the server when it finds both Android Package Kit (APK) files. They come from
 the build in the checkout or from `driver.runner.apkDir`. With no APKs and no `apkDir`, it reads via

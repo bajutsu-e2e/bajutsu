@@ -15,7 +15,7 @@
 
 ## はじめに
 
-クロール（BE-0038）を、後から Web UI で、そのクロールが生成した run に対して再開できるようにします。
+クロール（[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)）を、後から Web UI で、そのクロールが生成した run に対して再開できるようにします。
 今は、クロールを開始したブラウザタブの中でしか、続きを探索できません。
 
 足りないものは二つあります。
@@ -76,7 +76,7 @@ Web UI には、任意の過去の run を、再開系の機能が前提とし�
 
 ### 新たな永続化なしにフロンティアを再構築する
 
-`ScreenMap` は、フロンティア全体の再開に必要な情報をすでに永続化しています。BE-0038 が、レポートや
+`ScreenMap` は、フロンティア全体の再開に必要な情報をすでに永続化しています。[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) が、レポートや
 ライブグラフ表示のために、もともとそう設計していたからです。
 
 - **`paths: dict[fingerprint, tuple[Action, ...]]`**：発見済みの各画面へ到達する、リプレイ可能な正準パス。
@@ -171,7 +171,7 @@ docstring）。再開時に再導出しても、最初の run が次に試した
 - [x] CLI：`bajutsu crawl` に `--continue` フラグを追加する（`--resume-src`/`--resume-key` とは
       同時指定不可）。
 - [x] Web UI：過去の run の `screenmap.json` を Crawl タブに読み込み直し、その run で枝刈りブランチを
-      再開する（読み取り専用の run ピッカーは BE-0180 が出荷済みで、本項目はそれを探索するための明示的な
+      再開する（読み取り専用の run ピッカーは [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) が出荷済みで、本項目はそれを探索するための明示的な
       解除を追加します）。
 - [x] Web UI：`dispatch.py` の `start_crawl` まで配線した「続きを探索する」操作。
 
@@ -182,12 +182,12 @@ docstring）。再開時に再導出しても、最初の run が次に試した
   - `cli/commands/crawl.py`：`--continue` フラグ
     （`--resume-src`/`--resume-key` とは同時指定不可）。
   - [`dispatch.py`](../../bajutsu/serve/operations/dispatch.py) と `crawl_command`：`continue` の分岐。
-  - `serve.js`：「続きを探索する」操作と、BE-0180 の読み取り専用の
+  - `serve.js`：「続きを探索する」操作と、[BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) の読み取り専用の
     履歴表示を意図的に抜ける枝刈りブランチの再開。
 - [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) は、Crawl タブの run
   ピッカー（意図的に読み取り専用）をすでに出荷していました。これと整合させ、gap #1 は、選択時にピッカーを
   起動可能にするのではなく、明示的な解除としました。
-- 決定的な Web UI の e2e カバレッジを追加しました（BE-0189 の serve-UI dogfood）。内側の serve の
+- 決定的な Web UI の e2e カバレッジを追加しました（[BE-0189](../BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate-ja.md) の serve-UI dogfood）。内側の serve の
   `--runs` が指すコミット済みの crawl-history フィクスチャ（`demos/serve-ui/fixtures/crawl-runs`）と、
   `demos/serve-ui/scenarios/crawl-history.yaml` を追加しています。後者は、過去の run が読み取り専用で
   開き直されること（past-crawl バッジ）と、フロンティアが残る場合に「続きを探索する」コントロールが出る

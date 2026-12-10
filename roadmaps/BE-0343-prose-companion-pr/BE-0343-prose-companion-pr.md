@@ -32,12 +32,12 @@ small companion pull request. The wording fix then lands as an ordinary push to 
 reviewed on its own cheap terms. It is available while the source pull request is still open, not
 after it merges.
 
-The mechanism calls no LLM of its own. BE-0203 already drafted the fix at review time, so this item
+The mechanism calls no LLM of its own. [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) already drafted the fix at review time, so this item
 automates applying and shipping it.
 
 ## Motivation
 
-BE-0203 re-reads the entire diff of a pull request on every push and posts inline findings. One lens
+[BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) re-reads the entire diff of a pull request on every push and posts inline findings. One lens
 covers Japanese prose quality. English `docs/*.md` and roadmap prose deserve the same
 wording-quality bar under the bilingual-docs house convention, but the reviewer has no equivalent
 lens for them today. This item adds one, alongside the Japanese lens.
@@ -85,7 +85,7 @@ to hold English `docs/*.md` and roadmap prose to the `document-writing`/`english
 skills. The existing bullet already holds Japanese prose to `japanese-document-writing` in the same
 way.
 
-The reviewer already decorates every inline finding with a `(non-blocking)` label (BE-0203). This
+The reviewer already decorates every inline finding with a `(non-blocking)` label ([BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)). This
 item adds one more decoration, for example `(non-blocking, prose)`. A finding from either
 prose-quality lens carries it. A design, security, or correctness `suggestion` on code never does.
 The marker lets the companion-PR job (below) recognize a wording-only finding without judging its
@@ -156,12 +156,12 @@ after that point is an ordinary, independent merge to `main`.
 
 ### Prime-directive compliance
 
-This mechanism calls no LLM of its own. BE-0203 already drafted the wording fix, as a `suggestion`
+This mechanism calls no LLM of its own. [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) already drafted the wording fix, as a `suggestion`
 block, at review time. This item's job applies that exact text when it still matches. When it does
 not match, the job skips the text and never guesses. Reading the posted comments, writing a branch,
 and opening a pull request are not judgment calls.
 
-The mechanism therefore stays further from the `run`/CI verdict path than BE-0203's own review,
+The mechanism therefore stays further from the `run`/CI verdict path than [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md)'s own review,
 which calls an LLM to find the finding in the first place. It also stays further than the
 AI-authored refreshers of
 [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md). No LLM call is added

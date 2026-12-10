@@ -32,7 +32,7 @@
 フラグとして解釈される余地があります。
 
 深刻度は Low です。攻撃者は、`serve` の `/api/run`（または `/api/record` / `/api/crawl`）に届く
-リクエストを、まず RBAC・トークンのゲート（BE-0051）に通す必要があります。また、問題の引数はシェルでは
+リクエストを、まず RBAC・トークンのゲート（[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）に通す必要があります。また、問題の引数はシェルでは
 なく固定されたサブプロセス argv に渡ります。被害範囲は、任意コマンド実行ではなく、呼び出し先ツールでの
 引数の誤認に留まります。
 
@@ -70,5 +70,5 @@
 
 ## 参考
 
-`bajutsu/serve/helpers.py:27`（`_UDID_RE`）、`bajutsu/serve/helpers.py:481`。関連: BE-0035
+`bajutsu/serve/helpers.py:27`（`_UDID_RE`）、`bajutsu/serve/helpers.py:481`。関連: [BE-0035](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)
 （デバイス制御ステップ）。2026-07-02 のコードベース分析レポート（セキュリティ）に基づきます。

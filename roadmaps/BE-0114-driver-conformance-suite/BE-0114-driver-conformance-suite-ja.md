@@ -30,8 +30,8 @@
 守っています。`drivers/base` の共通実装と、各ドライバ固有のテストです。全 backend に同じ仕様を一度に課す
 共通の契約テストは、ありません。
 
-backend の数は、これから増えます。いまは fake、idb、Playwright があり、XCUITest（BE-0019）が進行中、
-Android（BE-0007）が提案中です。backend が増えると、backend ごとの微妙な挙動差が、backend 非依存の約束を
+backend の数は、これから増えます。いまは fake、idb、Playwright があり、XCUITest（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）が進行中、
+Android（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）が提案中です。backend が増えると、backend ごとの微妙な挙動差が、backend 非依存の約束を
 静かに侵食しやすくなります。侵食が最も起きやすいのは、ドライバが共通実装を迂回する箇所、すなわち固有の
 query 解決や固有の settle 処理です。
 
@@ -77,9 +77,9 @@ idb と XCUITest を組み込み、同じスイートをオンデバイスの E2
 
 ### 5. `capabilities()` の適合と文書化
 
-各 backend の申告する `capabilities()` が、観測される挙動と一致することを表明します（BE-0082 の
+各 backend の申告する `capabilities()` が、観測される挙動と一致することを表明します（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の
 capability preflight と結び付けます）。conformance の契約は、新しい backend の実装者が目標にする定義として
-文書化します。これにより BE-0007（Android）と BE-0019（XCUITest）は、ドライバ界面についての具体的な
+文書化します。これにより [BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)（Android）と [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)（XCUITest）は、ドライバ界面についての具体的な
 「完了」の定義を得ます。
 
 ### 機械的に検査できる成果

@@ -94,7 +94,7 @@ idb は、およそ 60 のモジュールと、同数のテストから参照さ
 これらの削除のうち 2 つには、留保が付きます。
 
 - クロールのビジョンタブ探索は、動機で論じた不透明なグループのケースより、狭い場合を扱います。アクセシビリティ id もなく `tab` trait もない、カスタム画像タブです。そのため、探索の削除は、Unit 5 で XCUITest がこのケースを扱えると確認できることを条件とします。不透明なグループのケースだけでは、条件を満たしません。
-- BE-0005（コンパニオンのバージョン監視）は、いまは `Implemented` です。ロードマップの分類には、「実装後に機能が削除された」状態がありません。この Unit は、BE-0005 を本項目により `Superseded by`（相互リンクつき）とし、その扱いを両者の進捗ログに記録します。これにより、idb が消えたあとも BE-0005 が有効なままに読めてしまうことを防ぎます。
+- [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring-ja.md)（コンパニオンのバージョン監視）は、いまは `Implemented` です。ロードマップの分類には、「実装後に機能が削除された」状態がありません。この Unit は、[BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring-ja.md) を本項目により `Superseded by`（相互リンクつき）とし、その扱いを両者の進捗ログに記録します。これにより、idb が消えたあとも [BE-0005](../BE-0005-idb-companion-version-monitoring/BE-0005-idb-companion-version-monitoring-ja.md) が有効なままに読めてしまうことを防ぎます。
 
 ### Unit 5 — すべてのシナリオが Simulator で動くことを確認する
 

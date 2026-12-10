@@ -107,9 +107,9 @@ Android では、キーは次のキーコードに対応します。
 
 iOS のエンドポイントは、既存の `/deleteText` と同じ形にします。いくつかのキーは、定数の名前が語彙と合わないので、対応を明記します。`Enter` は、テンキーの Enter である `XCUIKeyboardKey.enter` ではなく、`XCUIKeyboardKey.return` に対応づけます。矢印キーは、`upArrow`、`downArrow`、`leftArrow`、`rightArrow` に対応づけます。
 
-`XCUIKeyboardKey.delete` はバックスペースです。BE-0265 の `delete` ステップも、この定数を続けて入力しています。そこで `Backspace` は `XCUIKeyboardKey.delete` に、`Delete` は `XCUIKeyboardKey.forwardDelete` に対応づけます。
+`XCUIKeyboardKey.delete` はバックスペースです。[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) の `delete` ステップも、この定数を続けて入力しています。そこで `Backspace` は `XCUIKeyboardKey.delete` に、`Delete` は `XCUIKeyboardKey.forwardDelete` に対応づけます。
 
-iOS の対応は、実装時に測ります。BE-0265 と BE-0489 も、それぞれのメソッドで同じ測定をしました。キーイベントがアプリに届くかは、Simulator のハードウェアキーボードの設定によって変わる可能性があります。アプリが観測しないキーは、届いても何も起こらないことがあります。実装では、Simulator 上で動作を示せたキーを記録します。iOS バックエンドは、そのキーだけを宣言します。ほかのキーは宣言しないので、preflight がわかりやすいエラーで止めます。
+iOS の対応は、実装時に測ります。[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) と [BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) も、それぞれのメソッドで同じ測定をしました。キーイベントがアプリに届くかは、Simulator のハードウェアキーボードの設定によって変わる可能性があります。アプリが観測しないキーは、届いても何も起こらないことがあります。実装では、Simulator 上で動作を示せたキーを記録します。iOS バックエンドは、そのキーだけを宣言します。ほかのキーは宣言しないので、preflight がわかりやすいエラーで止めます。
 
 実機のルート（`runsOn.ios.kind: device`）は、simctl に依存する機能と同じくキーのトークンを外します。実機で測るまでは宣言しません。live WebDriver のルートも宣言しません。
 
@@ -135,11 +135,11 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 
 ### 既存のステップとの関係
 
-`press: Backspace` は、生のキーを送ります。BE-0265 の `delete` は、フォーカスしたフィールドから指定した文字数を消します。`press: { key: Backspace, count: N }` は、フィールドを意識せずに同じキーを送ります。フィールドの文字を編集するなら `delete` を、キーそのものを確かめるなら `press` を使います。`type` は `submit` フラグを宣言していますが、いまは、ハンドラーとドライバーのどちらも、このフラグに従って動きません。シナリオで Enter を押すには、`press: Enter` を使います。`back` は、システムの戻るステップのままです。
+`press: Backspace` は、生のキーを送ります。[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) の `delete` は、フォーカスしたフィールドから指定した文字数を消します。`press: { key: Backspace, count: N }` は、フィールドを意識せずに同じキーを送ります。フィールドの文字を編集するなら `delete` を、キーそのものを確かめるなら `press` を使います。`type` は `submit` フラグを宣言していますが、いまは、ハンドラーとドライバーのどちらも、このフラグに従って動きません。シナリオで Enter を押すには、`press: Enter` を使います。`back` は、システムの戻るステップのままです。
 
 ### コード生成
 
-各エミッターは、ステップをネイティブの呼び出しへ対応づけます。`// TODO` のスタブではなく、実際のコードを出力します。Playwright は `keyboard.press`、UI Automator は `pressKeyCode`、XCUITest は型付きの `XCUIKeyboardKey` を使います。iOS バックエンドの静的な宣言に含まれないキーには、XCUITest のエミッターが `CodegenError`（BE-0297）を送出します。静的な宣言とは、ドライバーが公開する集合です。`capabilities_for_run` がホストごとに絞る集合ではありません。コード生成は Simulator につながらないので、後者を評価できないからです。エミッターは、iOS バックエンドが宣言しないキーの呼び出しを出力しません。ただし、キーボードの設定で実行時の集合が絞られるホストでは、出力した呼び出しが何も起こさないことがあります。実行時なら preflight がその呼び出しを止めます。
+各エミッターは、ステップをネイティブの呼び出しへ対応づけます。`// TODO` のスタブではなく、実際のコードを出力します。Playwright は `keyboard.press`、UI Automator は `pressKeyCode`、XCUITest は型付きの `XCUIKeyboardKey` を使います。iOS バックエンドの静的な宣言に含まれないキーには、XCUITest のエミッターが `CodegenError`（[BE-0297](../BE-0297-codegen-xcuitest-dsl-coverage/BE-0297-codegen-xcuitest-dsl-coverage-ja.md)）を送出します。静的な宣言とは、ドライバーが公開する集合です。`capabilities_for_run` がホストごとに絞る集合ではありません。コード生成は Simulator につながらないので、後者を評価できないからです。エミッターは、iOS バックエンドが宣言しないキーの呼び出しを出力しません。ただし、キーボードの設定で実行時の集合が絞られるホストでは、出力した呼び出しが何も起こさないことがあります。実行時なら preflight がその呼び出しを止めます。
 
 ### 作業分解（MECE）
 
@@ -203,7 +203,7 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 
 ## 参考
 
-[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) は、テキスト編集ステップです。この項目は、ステップの形と、バックエンドごとの動作を実装時に確かめる進め方を、BE-0265 から受け継ぎます。
+[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) は、テキスト編集ステップです。この項目は、ステップの形と、バックエンドごとの動作を実装時に確かめる進め方を、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) から受け継ぎます。
 
 [BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) は、約束する前に iOS のキーボードの挙動を測った、paste ステップの先例です。
 

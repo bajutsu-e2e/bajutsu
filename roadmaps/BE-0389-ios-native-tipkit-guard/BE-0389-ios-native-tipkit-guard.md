@@ -66,8 +66,8 @@ recoverable TipKit tip, though, failing outright wastes the run. `ElementNotTapp
 a bounded scroll, does not apply here, because scrolling does not dismiss a popover anchored to an
 on-screen control.
 
-The pattern to reuse is BE-0315/BE-0316's, not BE-0314's. An OS framework owns a TipKit tip, so its
-structure is the same across every app that adopts it. That property let BE-0315 give the XCUITest
+The pattern to reuse is [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)/[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step.md)'s, not [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s. An OS framework owns a TipKit tip, so its
+structure is the same across every app that adopts it. That property let [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) give the XCUITest
 backend a built-in, deterministic guard behind a capability token, instead of asking each app to
 configure one.
 
@@ -78,7 +78,7 @@ handler lives in the *driver*, which is where knowledge of one backend's overlay
 proposal keeps that layering. The TipKit-specific identifier stays inside the XCUITest driver, and
 the orchestrator sees a backend-agnostic call that answers "was a blocking tip dismissed?".
 
-The on-device spike (unit 1 below) changes how much machinery that driver method needs. BE-0315's
+The on-device spike (unit 1 below) changes how much machinery that driver method needs. [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)'s
 SpringBoard alert lives in a second, out-of-process `XCUIApplication`, so reaching it needed new
 Swift runner routes on top of the capability token. A TipKit tip is not out-of-process. It renders
 inside the app's own view hierarchy and already surfaces in the same `elements` snapshot that every
@@ -136,7 +136,7 @@ The work divides into six units:
    basis for the simplification the rest of this design rests on: **no Swift runner route**.
    `PopoverDismissRegion` is an ordinary node in the tree that every wait poll and every tap
    resolution already fetches, reachable by the driver's existing tap. The spike removes the runner
-   work BE-0315 needed, not the driver layer itself. Unit 2 keeps the method and the capability token,
+   work [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) needed, not the driver layer itself. Unit 2 keeps the method and the capability token,
    and the Alternatives entry below explains why the identifier stays there.
 
 2. **A driver-side dismiss method behind a capability token.** Add one backend-agnostic `Driver`
@@ -186,14 +186,14 @@ The work divides into six units:
    alert, the case the alert guard exists for, unhandled. Each guard still runs at most once per
    step.
 
-4. **A mid-wait gate, riding the poll callback BE-0314 already installs.** A wait blocked behind a tip
+4. **A mid-wait gate, riding the poll callback [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md) already installs.** A wait blocked behind a tip
    should not use up its whole timeout before unit 3 rescues it. The dismiss also runs while
-   the wait polls. The gate composes onto the `on_interrupt_poll` callback that BE-0314's `interrupts`
+   the wait polls. The gate composes onto the `on_interrupt_poll` callback that [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s `interrupts`
    already threads through every wait. The gate is not a second object beside `_AlertGuardGate`.
 
    That callback receives each poll's already-fetched tree, so the dismiss costs no query of its own
    and needs no independent wall-clock interval. Unit 1 established that nothing out-of-process needs
-   rate-limiting here, the way BE-0315's cross-process SpringBoard query did.
+   rate-limiting here, the way [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md)'s cross-process SpringBoard query did.
 
    The callback's contract forces one detail: a successful dismiss must report `False`, since `True` on
    that callback means "a recovery failed, end the wait". Reporting `True` would abort a wait that the
@@ -237,7 +237,7 @@ The work divides into six units:
 
 ## Alternatives considered
 
-- **Express this through BE-0314's `interrupts` instead of a built-in guard.** Rejected. TipKit's
+- **Express this through [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s `interrupts` instead of a built-in guard.** Rejected. TipKit's
   close control carries no app-authored identifier, so no `condition`/selector an author writes can
   match it in an app-agnostic way. Every app adopting TipKit would need to reverse-engineer the same
   internal structure this proposal determines once, in the driver.
@@ -253,7 +253,7 @@ The work divides into six units:
 
   One boolean-returning method is a small price for keeping an iOS-only identifier out of files
   every backend runs through. The spike's real dividend is narrower and still collected: no *Swift
-  runner* route is needed, unlike BE-0315.
+  runner* route is needed, unlike [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md).
 - **Dismiss via the close button's identifier (`xmark.circle.fill`) instead of `PopoverDismissRegion`.**
   Rejected. We confirmed on-device that both work equally well as a dismiss target. But an SF Symbol
   name is a plausible accessibility identifier that an unrelated, app-authored button could reuse
@@ -263,13 +263,13 @@ The work divides into six units:
   never itself the subject of an assertion, but a TipKit tip sometimes is (an onboarding scenario).
   Defaulting off preserves today's behavior for every scenario not asking for the guard.
 - **Dismiss by a fixed coordinate offset from the anchor element.** Rejected for the same reason
-  BE-0315 rejected it for SpringBoard buttons. A fixed offset breaks across device sizes and Dynamic
+  [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling.md) rejected it for SpringBoard buttons. A fixed offset breaks across device sizes and Dynamic
   Type, while a resolved, named element is the stable primitive, and unit 1 confirmed one exists.
 - **Design a cross-platform "framework-owned overlay" capability abstraction now, ahead of a concrete
   second target.** Rejected. No OS- or Jetpack-standardized Android equivalent exists with TipKit's
   key property (one consistent accessibility-tree shape across every app that uses it).
   `TooltipCompat` and Compose Material3's `PlainTooltip`/`RichTooltip` are per-app-instantiated
-  widgets, already reachable through BE-0314's `interrupts` like any other bespoke onboarding view.
+  widgets, already reachable through [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s `interrupts` like any other bespoke onboarding view.
   `HANDLE_SYSTEM_ALERT`'s precedent already shows the capability-token model generalizes without a
   redesign, should a future platform-owned overlay turn out to need one.
 
@@ -284,9 +284,9 @@ The work divides into six units:
 - [x] Unit 2 — `Driver.dismiss_blocking_tip()` behind `Capability.HANDLE_TIPKIT_TIP`, with the TipKit
       identifier confined to `bajutsu/drivers/xcuitest.py`.
 - [x] Unit 3 — post-failure dismiss-and-retry in the step loop, beside the alert guard's own branch.
-- [x] Unit 4 — mid-wait dismiss composed onto BE-0314's `on_interrupt_poll` hook.
+- [x] Unit 4 — mid-wait dismiss composed onto [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s `on_interrupt_poll` hook.
 - [x] Unit 5 — opt-in `iosTipKitHandling` setting (default off) with `--ios-tipkit-handling` /
-      `--no-ios-tipkit-handling` and BE-0177 precedence.
+      `--no-ios-tipkit-handling` and [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md) precedence.
 - [x] Unit 6 — on-device verification and showcase fixtures/scenarios for both recovery paths.
 
 Verified on a booted Simulator with `demos/showcase/scenarios/tipkit.yaml`: all three scenarios pass
@@ -303,12 +303,12 @@ Each guard path is therefore load-bearing, not incidentally passing.
 - [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — the XCUITest driver that gains
   `dismiss_blocking_tip()`, and the one file the `PopoverDismissRegion` identifier appears in.
 - [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — `_AlertGuardGate`, the
-  mid-wait guard whose shape unit 4 was modelled on before it reused BE-0314's poll hook instead, and
+  mid-wait guard whose shape unit 4 was modelled on before it reused [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md)'s poll hook instead, and
   the `on_interrupt_poll` contract that makes a successful dismiss report `False`.
 - [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) — the step loop that gains
   both guards (units 3 and 4), beside the alert guard's existing end-of-step dismiss-and-retry.
 - [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)
-  — `_tap_with_recovery`, BE-0349's tap-time recovery, which unit 3 explains is the wrong hook: it
+  — `_tap_with_recovery`, [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md)'s tap-time recovery, which unit 3 explains is the wrong hook: it
   catches only `ElementNotTappable`, and a tip-covered target leaves the tree instead.
 - [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — `_on_dialog`, the web
   backend's existing precedent for a framework-owned overlay handled in the driver rather than through

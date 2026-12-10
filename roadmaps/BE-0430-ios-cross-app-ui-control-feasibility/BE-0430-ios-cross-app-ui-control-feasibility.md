@@ -109,7 +109,7 @@ already-installed app. The rule is not a mere recommendation.
 
 On exit, the driver activates back to whichever app was active before the block. Exit happens when
 the block's last step completes or when a step inside it fails. This mirrors the enter and leave
-contract of [`web: { within, steps }`](../../docs/reference/scenario/README.md) (BE-0037) rather than inventing a
+contract of [`web: { within, steps }`](../../docs/reference/scenario/README.md) ([BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md)) rather than inventing a
 second contract.
 
 Nesting an `app:` block inside another follows the same stack discipline that the spike exercised by
@@ -182,7 +182,7 @@ rather than assuming it away.
 
 `app:` is XCUITest-only, so it needs its own preflight token: a new per-operation capability alongside
 `handleSystemAlert` and `setPickerValue`
-([docs/architecture.md](../../docs/internals/architecture.md)). BE-0212 split the old
+([docs/architecture.md](../../docs/internals/architecture.md)). [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md) split the old
 coarse `deviceControl` family into per-operation tokens rather than an all-or-nothing gate, and this
 token follows that split.
 
@@ -206,7 +206,7 @@ picker wheels), and reusing the same object provides it for free.
 One piece of shared run-loop state does need resetting around the block, on both sides: `prev_after`,
 the previous step's screenshot-reuse cache. The block reads a different app's tree. A native step
 right after the block must not reuse a screenshot that the block's own last step took. `_handle_web`
-already resets the cache around its own context switch for the same reason (BE-0234 Unit 2).
+already resets the cache around its own context switch for the same reason ([BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md) Unit 2).
 
 ### Unit 5 — Showcase fixture and scenario
 
@@ -259,7 +259,7 @@ exclude the scenario's tag for the same reason.
   That includes a bundle id the test target itself never triggers a transition to, such as a partner
   app reached only by a deep link outside this repository's control. Tying entry to an in-app trigger
   would make the feature only as general as the triggers the scenario authors happen to have on hand.
-- **Probe through `bajutsu repl` (BE-0423's interactive shell) instead of a scenario step.** The REPL
+- **Probe through `bajutsu repl` ([BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md)'s interactive shell) instead of a scenario step.** The REPL
   is an authoring aid for inspecting one app's tree interactively. It is not a vehicle for expressing
   a reusable, checked-in scenario. The REPL does not substitute for a step that scenario files can
   carry, that CI can run, and that reruns deterministically.
@@ -325,7 +325,7 @@ Log:
   test; three added, mirroring `handleSystemAlert`'s. `_handle_app`'s `finally: leave_app()` could
   mask the exception already propagating out of the block — `RunCancelled` included — with whatever
   `leave_app()` itself raised; now logs the leave failure and re-raises the original, mirroring
-  `capability_suspended`'s BE-0365 precedent, with a new regression test proving a cancellation
+  `capability_suspended`'s [BE-0365](../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md) precedent, with a new regression test proving a cancellation
   still wins over a simultaneous leave failure. `XcuitestElementProvider.enterApp`'s `.notForeground`
   path did not re-activate the app already on the stack, leaving the device's foreground state
   unspecified after a failed activation; now re-activates it, matching `leaveApp`'s own restore

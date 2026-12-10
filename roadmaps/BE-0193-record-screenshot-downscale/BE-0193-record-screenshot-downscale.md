@@ -41,7 +41,7 @@ Two properties of image billing make the full-resolution upload wasteful:
   resolution is typically well beyond that bound, so the excess pixels are paid for and then discarded.
 - **The reduction is currently implicit and provider-dependent.** The Anthropic API downscales an
   oversized image server-side, so today's cost is *as if* the image were bounded. That behavior belongs
-  to the provider, not to Bajutsu. On another backend (e.g. Amazon Bedrock, BE-0053) or a future provider the
+  to the provider, not to Bajutsu. On another backend (e.g. Amazon Bedrock, [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)) or a future provider the
   guarantee may differ, and even on the Anthropic API the oversized bytes are still uploaded every
   turn. A client-side downscale puts the resolution, and therefore the token cost, under
   Bajutsu's control, so Bajutsu can hold both constant across providers.
@@ -71,7 +71,7 @@ constant `MAX_IMAGE_LONG_EDGE` (defaulting to the provider's useful maximum, ~15
 downscales only: it never upscales a smaller image, and it passes an already-small image through untouched.
 Aspect ratio is preserved. The helper runs on the authoring side (where the `Observation`/`ImagePart` is built), not inside the
 vendor-neutral adapter, so every provider receives the same right-sized image and the adapter stays a
-pure translator (BE-0104).
+pure translator ([BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)).
 
 ### 2. Format stays PNG (a deliberate non-change)
 
@@ -128,7 +128,7 @@ iOS and web authoring capture paths; keeping the format PNG.
 
 - deciding *whether* to send an image at all (the `record-vision-on-demand` proposal)
 - leaning the element-tree text (the `record-turn-payload-diet` proposal)
-- reducing the number of turns (BE-0178)
+- reducing the number of turns ([BE-0178](../BE-0178-record-multi-action-turn/BE-0178-record-multi-action-turn.md))
 - changing image handling for `crawl` or for the alert locator / triage vision paths, which can
   adopt the same helper later
 - any scenario-schema or `run`/replay change
@@ -164,7 +164,7 @@ iOS and web authoring capture paths; keeping the format PNG.
 
 - [#784](https://github.com/bajutsu-e2e/bajutsu/pull/784) — `downscale_png` added to `bajutsu/visual.py` (downscale-only, aspect preserved, PNG kept);
   applied via `_downscaled` in `_screenshot_bytes` (`bajutsu/record.py`), the capture choke point shared by
-  both backends, so iOS and web are covered in one place above the vendor-neutral adapter (BE-0104) rather
+  both backends, so iOS and web are covered in one place above the vendor-neutral adapter ([BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)) rather
   than by a per-backend branch. `MAX_IMAGE_LONG_EDGE = 1568` is a module constant. Pillow (the `visual`
   extra) is imported lazily and, when absent, the full-resolution bytes pass through unchanged. Tests in
   `tests/test_downscale.py`.

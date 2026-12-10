@@ -54,7 +54,7 @@ continuous integration (CI) reproduced the race, and a local run did not.
 Bajutsu already has the right fix for this race, but the fix is not applied everywhere the race can
 occur. `_evaluate_expect` (`bajutsu/orchestrator/loop.py:69`) evaluates the trailing `expect` block of
 a scenario as a condition wait. It re-reads the tree and re-evaluates the assertions of the block
-until they pass or a wall-clock deadline elapses. The docstring of that function, added by BE-0245,
+until they pass or a wall-clock deadline elapses. The docstring of that function, added by [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md),
 gives the reason: "a value an action mirrors into the tree can land a beat after the action returns."
 
 Every other non-retrying read that follows an action takes a single snapshot. A `wait` step is not
@@ -79,17 +79,17 @@ What the two backends do share is the projection that each `_settle` polls again
 excludes value, traits, and label by design. An ordinary data update on an otherwise static screen
 is then not mistaken for the motion of a real gesture still landing.
 
-BE-0245 converted the strategy of `AdbDriver._settle` from a fixed poll count to a poll bounded by an
+[BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) converted the strategy of `AdbDriver._settle` from a fixed poll count to a poll bounded by an
 eight-second wall-clock deadline (`bajutsu/drivers/adb.py:230`). The reason was specific. A fast read,
-such as the resident channel that BE-0245 itself introduced, could otherwise collapse the settle
+such as the resident channel that [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) itself introduced, could otherwise collapse the settle
 window and let a still-moving tree pass as settled.
 
-`IdbDriver._settle` (`bajutsu/drivers/idb.py:335`–`336`) kept the strategy that BE-0245 moved away from
+`IdbDriver._settle` (`bajutsu/drivers/idb.py:335`–`336`) kept the strategy that [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) moved away from
 on the Android side. It still polls a fixed three times at a 50-millisecond interval. That is a
 150-millisecond ceiling, however loaded the machine is, and about 53 times narrower than the
 eight-second budget of Android.
 
-A fixed poll count scales no better on idb than it did on adb before BE-0245. Nothing in the
+A fixed poll count scales no better on idb than it did on adb before [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md). Nothing in the
 documented reason for keeping `_settle` per-backend argues for leaving one backend on a strategy
 already known to run out on a slow machine. Unit 4 below asks idb to adopt the wall-clock shape of
 adb while keeping its own `_settle` method. That is the same per-backend split the docstring calls
@@ -101,7 +101,7 @@ even to the layout stability that its own projection is built to detect.
 
 ## Detailed design
 
-Every unit below reuses the pattern that BE-0245 already established, rather than inventing a new one.
+Every unit below reuses the pattern that [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) already established, rather than inventing a new one.
 The pattern is a bounded poll on a wall-clock deadline. It honors the same wait-floor knob that every
 condition wait in the runner already respects, and it never uses a fixed sleep.
 
@@ -118,7 +118,7 @@ condition wait in the runner already respects, and it never uses a fixed sleep.
    instead of judging a value against one snapshot.
 
    Keep building the same stripped `step_ctx` that this call site already builds before evaluating
-   (`bajutsu/orchestrator/loop.py:246`–`249`, BE-0250 Unit 2). A step-level assert drops `visual` and
+   (`bajutsu/orchestrator/loop.py:246`–`249`, [BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context.md) Unit 2). A step-level assert drops `visual` and
    `schema` from `ctx`, since no per-step screenshot is taken. `_evaluate_expect` takes `ctx` as a
    plain parameter and does not strip it itself. This unit passes the stripped `step_ctx`
    into the shared helper, not the unstripped `ctx`. Passing `ctx` would reintroduce stale
@@ -191,7 +191,7 @@ condition wait in the runner already respects, and it never uses a fixed sleep.
    fits that suite naturally, while `tests/test_driver_conformance_ondevice.py` drives merely the real
    iOS Simulator backends and never a double.
 
-   Give the conversion of unit 4 the same deterministic proof that BE-0245 added for the analogous adb
+   Give the conversion of unit 4 the same deterministic proof that [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) added for the analogous adb
    change (`tests/test_adb.py:963`–`1024`). The proof is a `FakeClock`-driven addition to
    `tests/test_idb.py`. It confirms that `IdbDriver._settle` polls past the old fixed-poll cap while the
    tree keeps moving, and gives up at its wall-clock deadline rather than at a fixed count. A fast,
@@ -233,7 +233,7 @@ condition wait in the runner already respects, and it never uses a fixed sleep.
 
 - **Raise the fixed poll count or interval of `IdbDriver` instead of converting to a wall-clock
   deadline.** Rejected. A larger fixed budget still runs out on a machine slower than whatever
-  motivated the new constants. BE-0245 replaced exactly that failure mode on the Android side, with a
+  motivated the new constants. [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md) replaced exactly that failure mode on the Android side, with a
   deadline that scales with the machine actually running it.
 
 ## Progress

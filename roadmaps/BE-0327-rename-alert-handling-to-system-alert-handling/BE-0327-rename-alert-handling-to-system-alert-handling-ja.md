@@ -34,10 +34,10 @@ config のデフォルトと CLI フラグの面も含みます。`alertHandling
 
 `alertHandling` はそれ単体でも自然に読めますが、**どの種類**のアラートを扱うのかは名前からわかりません。
 シナリオ DSL は今、近い関係にある 2 つのものを名指ししています。1 つは、ここで改名するリアクティブなガードです。
-もう 1 つは BE-0316 の `handleSystemAlert` ステップで、作者が選んだ地点で SpringBoard の権限プロンプトを tap します。
+もう 1 つは [BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) の `handleSystemAlert` ステップで、作者が選んだ地点で SpringBoard の権限プロンプトを tap します。
 
 両者は、同じ種類の対象に作用します。アプリにスコープされたアクセシビリティツリーには見えない、SpringBoard
-レベルのシステムアラートです。BE-0316 自身のドキュメントも、この 2 つをリアクティブとプロアクティブの対として
+レベルのシステムアラートです。[BE-0316](../BE-0316-ios-permission-alert-step/BE-0316-ios-permission-alert-step-ja.md) 自身のドキュメントも、この 2 つをリアクティブとプロアクティブの対として
 すでに対比しています。
 
 `handleSystemAlert` を先に読んだ読み手が、数行後に `alertHandling` に出会うと、後者の名前が前者の対象を短く
@@ -52,7 +52,7 @@ config のデフォルトと CLI フラグの面も含みます。`alertHandling
 が前回の隙間を解消したのと同じ方法で、この隙間を埋めます。周囲の地の文が説明せざるを得なかったことを、
 名前自身に直接語らせます。
 
-BE-0317 が確立したパターンを、本項目はそのまま引き継ぎます。名詞句として読めるシナリオレベルの設定を、
+[BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling-ja.md) が確立したパターンを、本項目はそのまま引き継ぎます。名詞句として読めるシナリオレベルの設定を、
 既存のシナリオ、config、コマンドラインを一切壊さずに改名します。旧来の綴りは、非推奨のエイリアスとして残します。
 
 本項目は、同じフィールドに同じ型をもう一度適用するだけで、動機も変わりません。読み手はフィールドが何をするかを、
@@ -60,10 +60,10 @@ BE-0317 が確立したパターンを、本項目はそのまま引き継ぎま
 
 ## 詳細設計
 
-提案のレベル感は、この粒度で揃えます。以下のユニットで MECE に分解します。指針となる制約は、BE-0317 から
+提案のレベル感は、この粒度で揃えます。以下のユニットで MECE に分解します。指針となる制約は、[BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling-ja.md) から
 そのまま引き継ぎます。既存のシナリオ、config、コマンドラインを一切壊さないことです。
 
-改名する各面は、`alertHandling`（BE-0317 の正規名）と `dismissAlerts`（BE-0317 が置き換えた元の名前）の両方を、
+改名する各面は、`alertHandling`（[BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling-ja.md) の正規名）と `dismissAlerts`（[BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling-ja.md) が置き換えた元の名前）の両方を、
 受理される非推奨のエイリアスとして残します。3 段のエイリアス連鎖が、1 つのガードに解決されます。
 
 正規の綴りと 2 つの非推奨エイリアスは、同じガードにパースされます。次の 3 つのシナリオは等価です。
@@ -134,7 +134,7 @@ CLI も改名にならいます。`bajutsu run --system-alert-handling` / `--no-
 - **`alertHandling` のままにし、ドキュメントで対比を示す。** `docs/scenarios.md` はすでに、`systemAlertHandling`
   （改名前は `alertHandling`）と `handleSystemAlert` を並べて置き、地の文でリアクティブとプロアクティブの違いを
   説明しています。周囲の段落を読む読み手には役立ちます。しかし、フィールド表、エラーメッセージ、「system alert」の
-  docs 内 `grep` のように、フィールド名だけを目にする読み手には何も助けになりません。BE-0317 が同等の代替案に使った
+  docs 内 `grep` のように、フィールド名だけを目にする読み手には何も助けになりません。[BE-0317](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling-ja.md) が同等の代替案に使った
   のと同じ理由で、不十分として却下しました。
 - **エイリアスなしで改名する（破壊的変更）。** コードは単純になります。しかし、`alertHandling` / `--alert-handling` を
   名指しする既存のシナリオ、ターゲット config、CI コマンドラインをすべて壊します。間接的には、より古い

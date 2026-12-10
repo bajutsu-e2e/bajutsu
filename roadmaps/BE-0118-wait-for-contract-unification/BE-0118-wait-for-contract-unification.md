@@ -89,5 +89,5 @@ Log:
 - `bajutsu/drivers/idb.py:306-319` — idb's polling implementation (the intended contract today)
 - `bajutsu/drivers/playwright.py:546-547` — the single-check implementation that ignores `timeout`
 - `bajutsu/golden.py:190` — the direct caller that can raise a false `TimeoutError` on Web
-- Related: BE-0041 (web Playwright backend), BE-0049 (determinism/flakiness audit)
+- Related: [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) (web Playwright backend), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) (determinism/flakiness audit)
 - Originates from the 2026-07-02 codebase-analysis report (design).

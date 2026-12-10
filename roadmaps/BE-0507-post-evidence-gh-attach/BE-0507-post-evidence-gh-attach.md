@@ -36,7 +36,7 @@ alone. The only addition is running `gh` as a subprocess, for this sink alone.
 
 ## Motivation
 
-BE-0503 posts a comment of text and links, because it assumed that GitHub offers no documented way
+[BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md) posts a comment of text and links, because it assumed that GitHub offers no documented way
 to put an image into a comment. That assumption no longer holds. The help text of `gh pr comment`
 and `gh issue comment` in `gh` 2.105.0 documents `--attach`, which uploads an image or a video and
 rewrites a reference in the comment body to the uploaded file. A public write-up of the flag adds
@@ -71,7 +71,7 @@ scenario, and the videos play together at its end.
 
 `gh --attach` takes media alone, and the spike showed that it refuses a zip before it posts. The
 zip of the run therefore goes up as an asset of the release `bajutsu-evidence-<number>`, with the
-rules of the `release` sink in BE-0503: a draft prerelease that never becomes the latest release,
+rules of the `release` sink in [BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md): a draft prerelease that never becomes the latest release,
 `--publish` as an opt-in, and a plan that lists the workflows publishing would fire. The script
 uploads the zip first and posts the comment second, so a failed upload posts nothing. The comment
 links the zip as `Whole run`. A zip above `--size-warn-mb` is skipped with a note, and the comment
@@ -116,7 +116,7 @@ first and deletes the older ones afterward, because that works wherever the old 
 Deletion follows four rules:
 
 - The script takes a snapshot before it posts: the comments of the same key and the same author, by
-  the marker rule of BE-0503. It deletes exactly those ids, and it never queries again.
+  the marker rule of [BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md). It deletes exactly those ids, and it never queries again.
 - It deletes through `DELETE /repos/<owner>/<repo>/issues/comments/<id>` with its own REST client,
   never through `gh --delete-last`, which would remove the comment that `gh` just created.
 - It skips any id that matches the URL that `gh` printed for the new comment.
@@ -141,7 +141,7 @@ public repository, and the confirmation exists for that reason. `--yes` accepts 
 Deleting a comment removes the comment and keeps its files. The spike deleted a comment and fetched
 its image anonymously afterward: the request still answered `200`. The plan says so next to the
 public-repository line, so the sticky comment's deletion never suggests that older evidence is
-gone. Redaction applies to the text of a run, not to pixels, as BE-0503 states.
+gone. Redaction applies to the text of a run, not to pixels, as [BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md) states.
 
 ### Measured behavior
 
@@ -168,7 +168,7 @@ on a free plan, and a failure that happens during the upload.
 
 ### Tests and documentation
 
-The tests put a fake `gh` executable on `PATH` and reuse the fake GitHub server of BE-0503. They
+The tests put a fake `gh` executable on `PATH` and reuse the fake GitHub server of [BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md). They
 check the command line, the staged files, the subcommand choice, the version and host refusals, each
 guard, the deletion after success, no deletion after failure, and a run directory left unchanged.
 `docs/reporting.md` and its `docs/ja/` mirror gain the sink.
@@ -176,7 +176,7 @@ guard, the deletion after success, no deletion after failure, and a run director
 ## Alternatives considered
 
 - **The upload endpoint that the browser uses.** It is undocumented and can change without notice,
-  and BE-0503 rejected it for that reason. `gh --attach` is the documented route to the same result.
+  and [BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md) rejected it for that reason. `gh --attach` is the documented route to the same result.
 - **Keep only the `release` sink.** A release downloads and does not display, and a draft returns 404
   to a reviewer without write access. The sink stays for the zip and for hosts that `gh --attach`
   does not support.
@@ -195,7 +195,7 @@ guard, the deletion after success, no deletion after failure, and a run director
 - [ ] Not pursued: Staging and guards: media types, size caps, the file cap, unique staged names, and the body references.
 - [ ] Not pursued: The `gh` call: the version check, the host refusal, the subcommand choice, the child environment and working directory, and the error report that covers a partial failure.
 - [ ] Not pursued: The sticky comment: the snapshot, the deletion by id after a successful post, and the report of a failed delete.
-- [ ] Not pursued: Tests: a fake `gh` and the fake GitHub server of BE-0503.
+- [ ] Not pursued: Tests: a fake `gh` and the fake GitHub server of [BE-0503](../BE-0503-local-evidence-post/BE-0503-local-evidence-post.md).
 - [ ] Not pursued: The run zip: the zip as an asset of the evidence release, uploaded before the comment, with the size guard and `--publish`.
 - [ ] Not pursued: Documentation: a `docs/reporting.md` section and its `docs/ja/` mirror.
 

@@ -186,7 +186,7 @@ An `installApp` step loses the mock the same way. `install_member` force-stops t
 installs. The providers go away with the process on both `keepData` levels. An uninstall drops the
 `appops` grant as well. The device control re-sends the recorded location after an `installApp`
 step too. For the same reason, `install_member` already re-grants the runtime permissions
-(BE-0210). It also re-pins the per-app locale (BE-0478).
+([BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)). It also re-pins the per-app locale ([BE-0478](../BE-0478-android-device-control-parity/BE-0478-android-device-control-parity.md)).
 
 ### Capability and preflight
 
@@ -227,7 +227,7 @@ dialog interrupts the run.
 
 | Option | Summary | Why we did not take it |
 |---|---|---|
-| Always use the in-app route | One route on every target, as BE-0475 does on iOS | An emulator target without BajutsuAndroid supports `setLocation` today and would lose it |
+| Always use the in-app route | One route on every target, as [BE-0475](../BE-0475-ios-runner-set-location/BE-0475-ios-runner-set-location.md) does on iOS | An emulator target without BajutsuAndroid supports `setLocation` today and would lose it |
 | In-app route first, `emu geo fix` as a fallback | Try the receiver, fall back on an emulator when no receiver answers | Two error paths per call, and the route a run took would depend on the app build |
 | A separate mock-location helper app | An app that bajutsu installs on each device to own the mock | Works without app changes, but adds an install step per device and a second artifact to version |
 | Mock the fused provider as well | `FusedLocationProviderClient.setMockMode` reaches fused-only apps | Adds a Play services dependency to BajutsuAndroid, which does not work on a device without Play services |

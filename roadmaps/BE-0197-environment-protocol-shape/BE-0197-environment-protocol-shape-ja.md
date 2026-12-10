@@ -60,10 +60,10 @@ seam は正しいのですが、次の 3 つの不揃いが、次の実装者の
   います）は、crawl コマンドのためにあります。上半分（`start`、`relauncher`、`controller`、`teardown`、
   `hook_collector`、動画とネットワークの述語）は、`run` の lease に仕えます。両方が 1 つの Protocol にあるため、読者が
   `run` にしか関心がなくても、どの実装者も crawl の問いに答えなければなりません。run の lease だけが必要な将来の
-  利用者も、面の全体に依存します。BE-0009 の slice 2 と slice 3 が、この 2 つの関心事を段階的に 1 つの Protocol へ
+  利用者も、面の全体に依存します。[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) の slice 2 と slice 3 が、この 2 つの関心事を段階的に 1 つの Protocol へ
   畳み込みました。両者が一緒である必然性はありません。
 
-これらはどれもバグではなく、seam は今日も正しく振る舞います。しかし BE-0009 は、Android が「同じやり方ではまる」と
+これらはどれもバグではなく、seam は今日も正しく振る舞います。しかし [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) は、Android が「同じやり方ではまる」と
 明言しています（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)）。今の形は、その「同じやり方」を
 曖昧にしています。Android の作者は、`WebEnvironment` と `_DeviceEnvironment` を並べて読み、次の 3 点を推測しなければ
 なりません。
@@ -84,7 +84,7 @@ crawl コマンドは同じメソッドを同じ結果で呼びます。作業�
 
 - **「該当なし」に正規の形を 1 つ与え、その約束を Protocol に書きます。** メソッドごとに、参加しない
   プラットフォームが使う 1 つの書き方を決め、Protocol メソッドの docstring に記します（API 面の docstring ルール、
-  BE-0065）。
+  [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md)）。
   - runner が述語の真の**ときだけ**呼ぶメソッド（`observes_network_via_driver` が gate する `hook_collector`）は、
     `raise NotImplementedError` のまま残します。そのうえで、gate の約束を docstring で明示します（「呼び出し側はまず
     `observes_network_via_driver()` を確認すること。ここで False を返すプラットフォームは例外を送出してよい」）。
@@ -117,9 +117,9 @@ crawl コマンドは同じメソッドを同じ結果で呼びます。作業�
 - **seam が今含意する「プラットフォームを追加する」チェックリストを書き出します。** 形がそろったら、短い節を
   （モジュールの docstring か `docs/architecture.md` に）加え、次の 3 点を列挙します。新しい `Environment` が何を実装
   しなければならないか、どのメソッドを gate 付き送出の書き方に委ねてよいか、どの crawl メソッドを run 優先の版で
-  後回しにできるか、の 3 点です。これが BE-0009 の「同じやり方ではまる」への具体的な答えとなり、Android の作者
+  後回しにできるか、の 3 点です。これが [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) の「同じやり方ではまる」への具体的な答えとなり、Android の作者
   （[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)）は、推測ではなくこの節を読みます。この節は、
-  `docs/architecture.md` を seam と歩調を合わせる役目も果たします（BE-0113）。
+  `docs/architecture.md` を seam と歩調を合わせる役目も果たします（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
 
 決定性の保証には手を触れません。本項目はライフサイクルのロジックを動かさず、`sleep` もセレクタの意味論も足しません。
 構造上 app-agnostic です。Protocol の形をそろえること自体が、app-agnostic な seam のための作業だからです。どの経路にも
@@ -138,13 +138,13 @@ LLM は入りません（seam は決定的なコアのコードです）。
   すぎる恐れがあるからです。run と crawl の分割によって、より細かい方向が読みやすいと分かれば、再考に値します。
   本項目は、明快な 1 つの分割（run と crawl）を採り、残りは文書にします。
 - **Android を実際に作るときまで、これをすべて後回しにする**
-  （[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)）。BE-0009 が Phase 0 を 2 つめのプラットフォームより
+  （[BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)）。[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) が Phase 0 を 2 つめのプラットフォームより
   前に行うと正当化したのと同じ理屈で、却下します。曖昧さは、突き合わせるべき実装者の系統が 2 つしかないうちに消すのが、
   最も安上がりです。Android の作業中に行うと、Android の作者に、曖昧な形を学ぶことと直すことの両方を強いることに
   なります。片付けが機能に結びつき、Android の PR が大きくなって、レビューしにくくなります。
-- **これを BE-0009 に畳み込む。** 却下します。BE-0009 は Implemented であり、seam を作るという Phase 0 の仕事は終わり、
+- **これを [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) に畳み込む。** 却下します。[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) は Implemented であり、seam を作るという Phase 0 の仕事は終わり、
   その PR は merge 済みです。出荷済みの項目を開き直して後続の形の作業を足すと、「Implemented」の意味がぼやけます。
-  本項目は、BE-0009 が作った seam の、別個の後続の洗練です。そのため、BE-0009 を編集するのではなく、BE-0009 を参照する
+  本項目は、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) が作った seam の、別個の後続の洗練です。そのため、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) を編集するのではなく、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) を参照する
   独立した項目にします。
 
 ## 進捗
@@ -188,4 +188,4 @@ LLM は入りません（seam は決定的なコアのコードです）。
   v1 の近道を採った web backend）と
   [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)（デバイス型の基底の上の XCUITest
   environment）も参照してください
-- [docs/architecture.md](../../docs/internals/architecture.md)（BE-0113 に従い seam と歩調を合わせて保つ）
+- [docs/architecture.md](../../docs/internals/architecture.md)（[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md) に従い seam と歩調を合わせて保つ）

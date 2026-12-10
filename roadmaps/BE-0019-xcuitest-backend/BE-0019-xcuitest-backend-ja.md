@@ -53,7 +53,7 @@ XCUITest は、既存の `Driver` Protocol を満たす登録済みの actuator 
 
 `PLATFORMS["ios"] = ("xcuitest", "idb")` とすれば、`xcuitest` は自動的に既知になります。`KNOWN_ACTUATORS` は import 時に `PLATFORMS` から派生するので、別に編集する一覧はありません。`xcuitest` は `IMPLEMENTED` には入れません。そのため `--backend ios` は、引き続き idb に解決されます（xcuitest は計画済みだからです）。ドライバが入った日に、2 つを足せば有効になります。`IMPLEMENTED` への `xcuitest` の追加と、可否の判定（`_EXECUTABLE` 内の `xcodebuild` の探索）です。
 
-明記すべき小さな関連変更が 1 つあります。現状の `capabilities_for()` は、計画済みの actuator に対して `NotImplementedError` を投げます。BE-0082 のプリフライトがドライバの完成**前**に xcuitest を判断するには、`capabilities_for()` に分岐を足し、`XcuitestDriver.CAPABILITIES` を返す必要があります。これはデバイスなしで読めるクラス定数です。その分岐がなければ、capability 集合はドライバと一緒に入ります。
+明記すべき小さな関連変更が 1 つあります。現状の `capabilities_for()` は、計画済みの actuator に対して `NotImplementedError` を投げます。[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) のプリフライトがドライバの完成**前**に xcuitest を判断するには、`capabilities_for()` に分岐を足し、`XcuitestDriver.CAPABILITIES` を返す必要があります。これはデバイスなしで読めるクラス定数です。その分岐がなければ、capability 集合はドライバと一緒に入ります。
 
 ### runner の配信とビルド（未決事項の決着）
 
@@ -102,21 +102,21 @@ runner は、`GET /elements` で返す各 `Element` に、**スナップショ�
 - **後始末。** リースを解放すると、runner とそのループバックサーバを止め、アプリを終了します。これは、デバイスプールがリースの解放時にデバイスごとの collector を止めるのと同じ形です。待ち受けたままのものは残りません。
 - **クラッシュ。** run の途中で runner が終了するか、応答しなくなったとします。次の要求が失敗し、ドライバは `Driver` エラーを上げるので、run は明示的に失敗します。クラッシュした runner を、黙って「要素が見つからない」と読むことはありません。インフラの失敗は、テストの結果とは別物のままです。
 
-### 並列 run とデバイスプール（BE-0020）
+### 並列 run とデバイスプール（[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md)）
 
 デバイスプール（`runner/pool.py`）は、並列シナリオのために N 台の Simulator をリースし、各台にデバイスごとのリソースを与えます。XCUITest は、このモデルにそのまま収まります。リースされた各デバイスは、**自分専用のループバックポート上に、自分専用の常駐 runner** を持ちます。プールは、デバイスごとの network collector を、同じ形で自分のポート上に起こしています。
 
 ポートはプールがリースごとに割り当て、そのデバイスの runner へ起動引数で渡します。2 つの並列 run が、runner やポートを共有することはありません。リースを解放すると、そのデバイスの runner が collector とともに止まります。グローバルな runner も共有ポートもないので、並列の XCUITest run は、並列の idb run と同じだけ隔離されます。
 
-### XCUITest 下のネットワーク証跡（BE-0020 との相互作用）
+### XCUITest 下のネットワーク証跡（[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) との相互作用）
 
 XCUITest の capability 集合は `NETWORK` を**含みません**。XCUITest はより豊かな *actuator* であり、ネットワークをネイティブに観測するものではありません。
 
 iOS のネットワーク証跡は、アプリ側の collector が供給します。`BajutsuNet` が、`BAJUTSU_COLLECTOR` で指されたループバックの受信側へ POST します。この collector は **actuator 非依存**です。アプリの起動環境に乗るものであり、アプリをどう駆動するかには依りません。したがって XCUITest 下では、runner が `BAJUTSU_COLLECTOR` を `XCUIApplication.launchEnvironment` へ注入する必要があります。idb が自分の起動 env に注入するのと、まったく同じです。そうすれば、ネットワークの捕捉は同一に働きます。
 
-アプリ側の collector が、引き続きネットワーク証跡を供給します。そのため XCUITest を選んでも、BE-0020 の read-only な**兄弟**フォールバックは発動**しません**。このフォールバックが働くのは、同一プラットフォームのどの適格な backend も供給できない証跡の種別に限ります。ネットワークは、その種別に当たりません。
+アプリ側の collector が、引き続きネットワーク証跡を供給します。そのため XCUITest を選んでも、[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) の read-only な**兄弟**フォールバックは発動**しません**。このフォールバックが働くのは、同一プラットフォームのどの適格な backend も供給できない証跡の種別に限ります。ネットワークは、その種別に当たりません。
 
-これで BE-0020 の境界が具体的になります。証跡の穴は同一プラットフォームの read-only の provider が埋め、*操作*は選ばれた単一の backend にとどまります。
+これで [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) の境界が具体的になります。証跡の穴は同一プラットフォームの read-only の provider が埋め、*操作*は選ばれた単一の backend にとどまります。
 
 ### capability・doctor・開示
 
@@ -151,7 +151,7 @@ runner も LLM も、`run` ／ CI ゲートには載せません。
 - **idb を XCUITest で丸ごと置き換える案。** XCUITest は、より豊かな actuator です。しかし idb のヘッドレスで座標ベースの動作は、XCUITest の完全なホストが扱いづらい CI 環境で、まさに価値を持ちます。順序付きのラダーなら、双方の良さが得られます。XCUITest を優先し、動かなければ idb にフォールバックして、シナリオは変えません。
 - **欠けているジェスチャを idb に後付けする案。** idb の単一タッチのプリミティブから、pinch と rotate を合成する手もあります。idb は本質的に単一タッチを露出するので、多指ジェスチャの不確実な近似にしかなりません。それは、プロジェクトが避ける、脆く非決定的な挙動そのものです。本物の多指 backend が、誠実な解です。
 - **ランナーの通信路として WebDriverAgent を採用する案。** WebDriverAgent は、実績のある HTTP と XCTest のサーバです。Python とランナーの通信路を、既製で供給できます。最初の一歩としては不採用です。理由は 2 つあります。取り込んで保守するには大きすぎる依存です。また、backend を絞り込んだツールへの subprocess 呼び出しで駆動するという、薄い依存の方針（DESIGN §4）から、プロジェクトを引き離します。`network.py` と `BajutsuNet` にある既存のループバックの仕組みを流用し、`BajutsuKit` 内に最小のランナー側サーバを置けば、面積を小さくプロジェクトの管理下に保てます。最小のサーバで不十分だと分かった場合に備えて、WebDriverAgent はフォールバックとして残します。
-- **特定のジェスチャだけ XCUITest へ流し、idb を actuator のままにする案。** 2 つのドライバが 1 つのデバイスを操作すると、単一 actuator の規則（DESIGN §3.3 と §5）が防ごうとする非決定性が、再導入されます。actuator は、run ごとに一度固定されます。*証跡*の能力差は、read-only フォールバックの設計（BE-0020）が別に扱います。*操作*は、1 つの backend にとどまります。
+- **特定のジェスチャだけ XCUITest へ流し、idb を actuator のままにする案。** 2 つのドライバが 1 つのデバイスを操作すると、単一 actuator の規則（DESIGN §3.3 と §5）が防ごうとする非決定性が、再導入されます。actuator は、run ごとに一度固定されます。*証跡*の能力差は、read-only フォールバックの設計（[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md)）が別に扱います。*操作*は、1 つの backend にとどまります。
 
 ## 進捗
 
@@ -163,7 +163,7 @@ runner も LLM も、`run` ／ CI ゲートには載せません。
 - [x] ランナーのテストターゲット。`XCUIApplication` を走査して正規化した `Element`（identifier、label、value、traits、frame）へ変換し、スナップショットのハンドルで操作する（tap、gesture、swipe、type、screenshot）、具象の XCUITest 版 `ElementProviding` です。XCTest と `BajutsuRunner` を取り込み、`RunnerServer.startFromEnvironment()` を呼んで run のあいだ常駐する薄い UI テストターゲット（`BajutsuKit/Runner/`）として実装しました。
 - [x] アプリ非依存の起動。テスト対象の bundle id をランナーへ転送します（既存の `BAJUTSU_LAUNCH_*` に並べる `BAJUTSU_BUNDLE_ID`）。`XcuitestEnvironment` が値を設定し、`RunnerServer.forwardedBundleId` がそれを公開し、ターゲットは `XCUIApplication(bundleIdentifier:)` で起動します。XCUITest がビルド時に要求するターゲットアプリは、プロジェクト内の最小のホストアプリで満たします。
 - [x] ランナーのパッケージングと設定例。`make -C demos/showcase runner-build` が汎用ランナーを `*.xctestrun` にビルドし、2 つの `-noax` showcase target が `xcuitest.testRunner`（オンデマンドのフォールバックとして `build`）でそれを指します。
-- [x] 実機検証。idb にはできない pinch ／ rotate のシナリオを、`e2e.yml` 経路でフルの `run` 経路を通して確認しました。`xcuitest (multi-touch)` ジョブが、`SHOWCASE_GESTURES` 起動 env で差し替わる平坦でスクロール不要な `GestureView`（BE-0114 の `SHOWCASE_CONFORMANCE` に倣った作り）に対して `scenarios/gestures_multitouch.yaml` を `--backend xcuitest` で走らせ、緑になっています（[#672](https://github.com/bajutsu-e2e/bajutsu/pull/672)）。範囲は単一デバイスに絞りました。並列デバイスプールは BE-0020 自身のテストと実機の conformance ジョブが担保し、idb へのなだらかな劣化のフォールバックはレジストリの高速ゲートのユニットテスト（可用性判定を差し込んだ `select_actuator`）と idb の `smoke` ジョブが担保します。macOS ランナーには必ず xcodebuild があるため、実機で xcuitest が idb へ実際に劣化する様子は観測できません。
+- [x] 実機検証。idb にはできない pinch ／ rotate のシナリオを、`e2e.yml` 経路でフルの `run` 経路を通して確認しました。`xcuitest (multi-touch)` ジョブが、`SHOWCASE_GESTURES` 起動 env で差し替わる平坦でスクロール不要な `GestureView`（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) の `SHOWCASE_CONFORMANCE` に倣った作り）に対して `scenarios/gestures_multitouch.yaml` を `--backend xcuitest` で走らせ、緑になっています（[#672](https://github.com/bajutsu-e2e/bajutsu/pull/672)）。範囲は単一デバイスに絞りました。並列デバイスプールは [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md) 自身のテストと実機の conformance ジョブが担保し、idb へのなだらかな劣化のフォールバックはレジストリの高速ゲートのユニットテスト（可用性判定を差し込んだ `select_actuator`）と idb の `smoke` ジョブが担保します。macOS ランナーには必ず xcodebuild があるため、実機で xcuitest が idb へ実際に劣化する様子は観測できません。
 - [x] クエリ性能。個別プロパティごとの `/elements` 読み取り（各プロパティが個別の XCUITest 往復で、84 要素の画面で約12秒。このためドライバのソケットタイムアウトを 30 秒へ引き上げていました）を、`XCUIApplication` の単一スナップショット走査へ置き換えました（[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)、[#670](https://github.com/bajutsu-e2e/bajutsu/pull/670)）。
 
 作業は、次のスライスに分けて構築しました。
@@ -172,7 +172,7 @@ runner も LLM も、`run` ／ CI ゲートには載せません。
 - #374 と #376：ランナーのサーバとエンドポイント。
 - #391 と #394：実行ライフサイクルの配線と、事前条件。
 - #397：doctor のフォールバック。
-- #670：単一スナップショットのクエリ（BE-0105）。
+- #670：単一スナップショットのクエリ（[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)）。
 
 **調査（2026-07-02）。** iPhone 17 Pro、iOS 26.1（fb-idb 1.1.7）で確認しました。`idb ui describe-all` は、UIKit の `UITabBarController` も SwiftUI の `TabView` も、子を持たない 1 つの不透明な「Tab Bar」グループとしてしか見せません。一方 XCUITest は、各タブを label で解決できるボタンとして列挙し、`tabBars.buttons["…"].tap()` でタブが切り替わりました。結果は、`-noax` の showcase アプリ 2 つのどちらでも同じで、どちらもアクセシビリティ識別子を持ちません。
 
@@ -182,7 +182,7 @@ runner も LLM も、`run` ／ CI ゲートには載せません。
 
 実機では、ライフサイクルの穴も見つかりました。`xcodebuild` は、自身のプロセス環境を Simulator のテストランナーへ渡しません。そこで `XcuitestEnvironment` は、run の `BAJUTSU_*` 変数を、`.xctestrun` の各ターゲットの `TestingEnvironmentVariables` に書き込んだ私的なコピーを作って起動します。コピーはビルド成果物の隣に置くので、`__TESTROOT__` は引き続き解決できます。
 
-**クエリ性能の解決（2026-07-05）。** [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)（[#670](https://github.com/bajutsu-e2e/bajutsu/pull/670)）が、プロパティごとの `/elements` 読み取りを、1 回の `app.snapshot()` 走査に置き換えました。これで、このボックスに残っていた最後の障害がなくなりました。BE-0105 は、BE-0019 のスナップショットハンドルによるアドレッシングを、次のとおりそのまま保ちます。
+**クエリ性能の解決（2026-07-05）。** [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md)（[#670](https://github.com/bajutsu-e2e/bajutsu/pull/670)）が、プロパティごとの `/elements` 読み取りを、1 回の `app.snapshot()` 走査に置き換えました。これで、このボックスに残っていた最後の障害がなくなりました。[BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query-ja.md) は、BE-0019 のスナップショットハンドルによるアドレッシングを、次のとおりそのまま保ちます。
 
 - Python が、一意の要素を解決します。
 - ランナーは、まさにそのハンドルの要素を操作します。
@@ -191,7 +191,7 @@ runner も LLM も、`run` ／ CI ゲートには載せません。
 
 **実機のジェスチャ検証の配線（2026-07-05）。** 4 つを追加しました。
 
-- 平坦でスクロール不要な `GestureView`。`log.pinch` と `log.rotate` の 2 本指ターゲットを持ち、`SHOWCASE_GESTURES` 起動 env で差し替わります。BE-0114 の `SHOWCASE_CONFORMANCE` に倣った、SwiftUI だけのテスト用の仕掛けです。
+- 平坦でスクロール不要な `GestureView`。`log.pinch` と `log.rotate` の 2 本指ターゲットを持ち、`SHOWCASE_GESTURES` 起動 env で差し替わります。[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) の `SHOWCASE_CONFORMANCE` に倣った、SwiftUI だけのテスト用の仕掛けです。
 - `scenarios/gestures_multitouch.yaml`。ターゲットを pinch と rotate し、ミラーした各 a11y value が変わることをアサートします。
 - `e2e.yml` の `xcuitest (multi-touch)` ジョブ。このシナリオを、フルの `run` 経路（`--backend xcuitest`）で走らせます。
 - idb の smoke 経路から、このシナリオを外す判断。idb は単一タッチのため `UnsupportedAction` になり、実行できません。

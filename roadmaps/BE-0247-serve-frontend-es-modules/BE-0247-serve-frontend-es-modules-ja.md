@@ -16,7 +16,7 @@
 
 ## はじめに
 
-BE-0202 は、一体だった `bajutsu/templates/serve.js` を 5 つのセクション別ファイルに分割しました。
+[BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md) は、一体だった `bajutsu/templates/serve.js` を 5 つのセクション別ファイルに分割しました。
 `serve.core.js`、`serve.panels.js`、`serve.crawl.js`、`serve.metrics.js`、`serve.author.js` です。合計で
 約 3,200 行あります。この分割によって、各セクションを独立したファイルとして読め、差分も確認できます。
 `bajutsu/serve/handler.py` は、これらを固定順（`_JS_ASSETS`、`handler.py:657-663`）で連結し、1 つの `<script>` タグへ埋め込みます。
@@ -44,12 +44,12 @@ BE-0202 は、一体だった `bajutsu/templates/serve.js` を 5 つのセクシ
 将来追加されるセクションが `selectedRun` を上書きすることも、止められません。いま 5 つのファイルの一貫性を
 支えているのは、たまたま `_JS_ASSETS` が定義を使用より先に並べる順序になっているという事実だけです。
 
-これは、重複したロジックの問題ではありません。各セクションが呼び出す共通のプリミティブは、BE-0202 の
+これは、重複したロジックの問題ではありません。各セクションが呼び出す共通のプリミティブは、[BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md) の
 `startJob` 統一によって、すでに `serve.core.js:48-96` に一本化済みです。該当するのは、`getJSON`、`postJSON`、
 `streamJob`、`startJob`、`cancelJob`、`setStatus`、`esc` です。残っている負債は、もっと狭い範囲にあります。
 フラットなグローバル名前空間と、使う側からは見えないのに挙動を左右している読み込み順です。
 
-本プロジェクト自身の ESLint ガードレール（BE-0129、`eslint.config.mjs`）も、ツール側から同じ隙間を
+本プロジェクト自身の ESLint ガードレール（[BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary-ja.md)、`eslint.config.mjs`）も、ツール側から同じ隙間を
 記録しています。`no-undef` は意図的に無効化されており、理由は 2 つあります。
 
 - **主たる理由。** 有効にすると、ブラウザと ES のグローバル一式を宣言する必要があります（`globals` という
@@ -66,7 +66,7 @@ BE-0202 は、一体だった `bajutsu/templates/serve.js` を 5 つのセクシ
    ファイルから必要なものを `import` させます。`serve.core.js` が、`export function getJSON(...)` のような
    最初のモジュールになります。`serve.author.js` が、エントリモジュールになります。ビルドステップは不要です。
    ブラウザは `<script type="module">` をネイティブに実行できます。これは localhost 向けの開発ツールで、
-   BE-0202 が保った「bundler なし」の方針をそのまま維持します。
+   [BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md) が保った「bundler なし」の方針をそのまま維持します。
 
    サーバ側で実際に変わるのは、配信方法だけです。`import` 指定子は URL に対して解決されます。そのため、
    5 つのファイルは、`_JS_ASSETS` のように 1 つのインライン `<script>` へ連結できません。代わりに、
@@ -101,7 +101,7 @@ BE-0202 は、一体だった `bajutsu/templates/serve.js` を 5 つのセクシ
 
 **検証について。** これはコードの構造的な整理です。決定的な `run` / CI ゲートは、このコードを実行しません
 （prime directive 1 により、AI と UI のコードはその経路から外れています）。`make lint-js`（各ファイルへの
-`node --check`）と既存の serve dogfood シナリオ（BE-0058、BE-0189）のほかに、自動的な合否判定はありません。
+`node --check`）と既存の serve dogfood シナリオ（[BE-0058](../BE-0058-dogfood-web-ui/BE-0058-dogfood-web-ui-ja.md)、[BE-0189](../BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate-ja.md)）のほかに、自動的な合否判定はありません。
 
 確立した手順に従い、人が手作業で変更を再現し、アプリ内ブラウザで確認します。各パネル（record、replay、
 triage、crawl、metrics、author）を実際に読み込み、変更の前後で挙動が同じであることを確かめます。コードの
@@ -111,7 +111,7 @@ triage、crawl、metrics、author）を実際に読み込み、変更の前後�
 
 ## 検討した代替案
 
-- **bundler（Webpack、esbuild、Rollup など）の導入。** BE-0202 が不採用とした理由と同じ理由で、不採用とします。
+- **bundler（Webpack、esbuild、Rollup など）の導入。** [BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md) が不採用とした理由と同じ理由で、不採用とします。
   ここは Python のリポジトリで、この UI の価値はツールチェーン不要の単純さにあります。ネイティブの ES
   モジュールなら、依存関係を明示できるという同じ利点が得られます。ビルドステップも、`node_modules` の
   ツリーも、ソースと同期を保つ必要のあるコンパイル済み成果物も持ち込みません。
@@ -159,7 +159,7 @@ triage、crawl、metrics、author）を実際に読み込み、変更の前後�
 [BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md)
 （ビルドステップなしで、本項目がモジュールへ変換するセクション別ファイルへ分割した項目。
 その方針は本項目でも維持します）、`bajutsu/serve/handler.py`（`_JS_ASSETS`、`_index_html`。
-現状の連結とインライン化）、`bajutsu/templates/serve.core.js`（BE-0202 ですでに一本化された
+現状の連結とインライン化）、`bajutsu/templates/serve.core.js`（[BE-0202](../BE-0202-serve-js-modularization/BE-0202-serve-js-modularization-ja.md) ですでに一本化された
 共通プリミティブ、`getJSON`・`postJSON`・`streamJob`・`startJob`・`cancelJob`・`setStatus`・
-`esc`）、`eslint.config.mjs`（BE-0129 のガードレール。`no-undef` を無効化している理由書きが、
+`esc`）、`eslint.config.mjs`（[BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary-ja.md) のガードレール。`no-undef` を無効化している理由書きが、
 本項目の閉じるファイル横断のグローバル可視性の隙間を記している）。

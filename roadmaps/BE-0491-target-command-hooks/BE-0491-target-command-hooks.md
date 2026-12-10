@@ -244,7 +244,7 @@ The commands run inside the `bajutsu run` process, on the machine that runs `baj
 
 A seed API that a hook calls, or a file a hook places, must therefore be reachable from that
 machine. Setup that belongs to one deployment rather than to the app keeps its existing homes: the
-Device Farm `pre_test_commands` of BE-0432, and the batch lifecycle hook of BE-0435.
+Device Farm `pre_test_commands` of [BE-0432](../BE-0432-devicefarm-pretest-extension-hook/BE-0432-devicefarm-pretest-extension-hook.md), and the batch lifecycle hook of [BE-0435](../BE-0435-devicefarm-batch-lifecycle-hook/BE-0435-devicefarm-batch-lifecycle-hook.md).
 
 Each Bajutsu command runs the lists that fit it:
 
@@ -327,7 +327,7 @@ The removal migrates every in-repo user:
 
 ## Alternatives considered
 
-- **A `shell` step inside the scenario.** Rejected for the reason BE-0036 gives: a scenario that
+- **A `shell` step inside the scenario.** Rejected for the reason [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) gives: a scenario that
   runs any command stops being portable and reviewable. This item keeps commands in the target's
   config, where an operator owns them.
 - **Keep `services.server` beside the new hooks.** Rejected: two ways to start a server would need

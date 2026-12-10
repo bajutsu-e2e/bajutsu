@@ -40,7 +40,7 @@
 Redis は、セルフホスト型の全デプロイに運用上の複雑さを持ち込みます
 （[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)）。
 実行するコンテナ、監視、バックアップ。制御プレーンと worker 間のネットワーク面。Sentinel
-クラスタに昇格させなければ単一障害点になるコンポーネント（BE-0016 の高可用性の項目）です。
+クラスタに昇格させなければ単一障害点になるコンポーネント（[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の高可用性の項目）です。
 run 中のライブストリーミングが不要になった現在、Redis が担っている 3 つの役割はそれぞれ
 より単純な手段で代替できます。
 
@@ -76,7 +76,7 @@ Sentinel）そのものが運用チェックリストから消えます。
   加えます。
 - **`DbQueueExecutor`**（新しいサーバ `RunExecutor`）は、Redis に enqueue する代わりに `queued`
   の行を挿入します。
-- **制御プレーンの 2 つの worker 向け HTTP エンドポイント**（operator トークン認証、BE-0051）。
+- **制御プレーンの 2 つの worker 向け HTTP エンドポイント**（operator トークン認証、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)）。
   `POST /api/worker/lease` は最古の `queued` ジョブを原子的に lease し（Postgres の
   `SELECT … FOR UPDATE SKIP LOCKED` により 2 つの worker が同じジョブを取ることはありません）、その
   spec を返すか、キューが空なら `204 No Content` を返します。`POST /api/worker/result` は完了した
@@ -91,7 +91,7 @@ Sentinel）そのものが運用チェックリストから消えます。
 worker は**プル型のままで、アドレス可能である必要はありません**。`BRPOP` が与えていたのと同じ性質を
 保つので、家庭用 NAT や tailnet の背後にいる worker でも動きます。lease が古くなった行（run の途中で
 落ちた worker）は、`leased_at` がタイムアウトを過ぎた `leased` の行です。これを再キュー（`queued` に
-戻す）するのは、BE-0016 の「worker の生存確認とジョブ再キュー」項目の Postgres での自然な形であり、
+戻す）するのは、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の「worker の生存確認とジョブ再キュー」項目の Postgres での自然な形であり、
 Redis の ack-late に委ねず本項目に取り込みます。
 
 ### 2. 結果の収集：アーティファクトはオブジェクトストレージへ、メタデータは制御プレーンへ
@@ -138,7 +138,7 @@ Redis の ack-late に委ねず本項目に取り込みます。
 **`--backend=server` に `BAJUTSU_DATABASE_URL` が必須になります**（以前は任意でした）。Postgres は
 すでに推奨スタックに含まれていたので、これは実運用がすでに動かしていた形を明文化するものです。
 `worker` extra からは RQ と Redis を落とします。`deploy/self-host` は `redis` コンテナを失い
-（5 サービス → 4）、セルフホスティングのドキュメントと BE-0015/BE-0016 のアーキテクチャ節を Redis
+（5 サービス → 4）、セルフホスティングのドキュメントと [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) のアーキテクチャ節を Redis
 なしのトポロジへ更新します。
 
 上のすべては、**Linux ゲート上で SQLite とフェイクを使って**検証します。jobs テーブルの lease、
@@ -156,7 +156,7 @@ Postgres も Mac も要らない機械チェック可能なユニットテスト
    アップロード、`PostCompletionLogBus`。このスライスで、worker と制御プレーンの経路から Redis を完全に外せます。
 3. **デプロイとドキュメントの片付け。** `deploy/self-host` と `worker` extra から `redis` を落とし、
    サーババックエンドに `BAJUTSU_DATABASE_URL` を必須化し、`docs/self-hosting.md`（＋ `docs/ja/`）を
-   更新し、BE-0015/BE-0016 の Redis 節（「見直し中」の注記を外して）を Redis なしのアーキテクチャへ
+   更新し、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の Redis 節（「見直し中」の注記を外して）を Redis なしのアーキテクチャへ
    書き換えます。
 
 ## 検討した代替案
@@ -181,7 +181,7 @@ Postgres も Mac も要らない機械チェック可能なユニットテスト
   メソッド群、`DbQueueExecutor`、`/api/worker/lease` と `/api/worker/result`、`bajutsu worker` の
   HTTP ループ、`console.log` アップロード、`PostCompletionLogBus`）。
 - [x] 3 — デプロイとドキュメントの片付け（`deploy/self-host` と `worker` extra から `redis` を落とし、
-  `docs/self-hosting.md` ＋ `docs/ja/` を更新し、BE-0015/BE-0016 の Redis 節を書き換え）。
+  `docs/self-hosting.md` ＋ `docs/ja/` を更新し、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の Redis 節を書き換え）。
 
 ログ：
 
@@ -190,9 +190,9 @@ Postgres も Mac も要らない機械チェック可能なユニットテスト
 - 2026-07-02 — スライス 1+2 出荷：`SqlSessionStore`、`DbQueueExecutor`、`PostCompletionLogBus`、
   worker HTTP エンドポイント、`bajutsu worker` HTTP ループ（#445）。
 - 2026-07-02 — スライス 3 出荷：Redis をデプロイ、依存、ドキュメント、ロードマップから削除。
-- 2026-07-13 — 訂正：スライス 3 のロードマップ書き換えは BE-0016 のみを対象とし、BE-0015 は
+- 2026-07-13 — 訂正：スライス 3 のロードマップ書き換えは [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) のみを対象とし、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) は
   漏れていました（Deployment plan・Migration・セッション・Alternatives が Redis/RQ の記述のまま
-  でした）。BE-0015 の Redis/RQ 節は後日、BE-0015 のステータス変更 PR（#986）で本モデルに整合
+  でした）。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の Redis/RQ 節は後日、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のステータス変更 PR（#986）で本モデルに整合
   させました。
 
 ## 参考

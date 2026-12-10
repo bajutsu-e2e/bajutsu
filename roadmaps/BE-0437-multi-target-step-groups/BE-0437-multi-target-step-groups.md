@@ -39,13 +39,13 @@ steps:
 ```
 
 A target group is pure authoring sugar. A new load-time pass expands it before validation. That
-pass produces the flat, per-step `target: <name>` form BE-0428 already validates and runs.
+pass produces the flat, per-step `target: <name>` form [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already validates and runs.
 
 `bajutsu run` never sees a target group. It sees the same shape it already handles today.
 
 This item changes the scenario schema and its load-time expansion. Nothing else changes: not the
 Command Line Interface (CLI), not the launch-and-teardown sequence, not the runner, not the report.
-BE-0428 already built all four; this item reuses them unmodified.
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already built all four; this item reuses them unmodified.
 
 ## Motivation
 
@@ -55,14 +55,14 @@ an `if`, `forEach`, `web`, or `app` wrapper, not just a leaf action
 the rule
 ([`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)).
 
-BE-0428's own second worked example shows what that rule costs. It uses two real fixtures, not a
+[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own second worked example shows what that rule costs. It uses two real fixtures, not a
 hypothetical. Ten consecutive steps repeat `target: showcase-swiftui` or `target: web`. One value
 covers each contiguous run: four steps, then six steps
 ([BE-0428, lines 124–148](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)).
 Two more repetitions follow in `expect` (lines 150–152). Twelve lines name a target, to express two
 groups.
 
-That repetition is not a correctness gap on its own. BE-0428's validator already catches a missing
+That repetition is not a correctness gap on its own. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s validator already catches a missing
 target, or one that names no declared target, at load time. It does not catch a target copied from
 the wrong place. A `target: showcase-web` pasted into a run of `showcase-app` steps still names a
 declared target, so it passes load time and misroutes that one step with no error at all.
@@ -77,14 +77,14 @@ target group removes that whole class of edit. An author sets the target once, i
 nested steps carry no target field of their own to drift out of sync.
 
 Once this ships, an author states each target once per contiguous run of steps, rather than once
-per step. BE-0428's own second example above would then state its two targets twice, not ten times.
+per step. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own second example above would then state its two targets twice, not ten times.
 
 ## Detailed design
 
 ### Syntax: `steps` on `Step`
 
 `Step` gains one new field: `steps: list[Step] | None = None`. It sits beside the existing
-`target: str | None = None` field BE-0428 already added
+`target: str | None = None` field [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already added
 ([`bajutsu/common/scenario/models/steps/step.py:131`](../../bajutsu/common/scenario/models/steps/step.py)).
 Setting `steps` makes a step a target group. A target group carries no action of its own — only a
 nested list of ordinary steps.
@@ -105,7 +105,7 @@ every leaf action.
 ### Requiring `target` on a group, and forbidding the rest
 
 A leaf action's own `target` becomes required once the scenario declares two or more targets. With
-fewer than two, the field stays optional. That is BE-0428's own rule
+fewer than two, the field stays optional. That is [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own rule
 ([`_check_target`](../../bajutsu/common/scenario/models/scenario/_targets.py)).
 
 A target group requires `target` unconditionally, no matter how many targets the scenario declares.
@@ -128,7 +128,7 @@ Refusing them at load time turns that silent loss into a named, load-time error 
 
 Every step nested directly inside a target group's own `steps` list must omit `target`, whatever
 kind of step it is: a leaf action, an `if`, a `forEach`, or a `web`/`app` block. The group already
-fixed the target. BE-0428 already uses this same shape for a step nested inside `web:` or `app:`,
+fixed the target. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) already uses this same shape for a step nested inside `web:` or `app:`,
 which must also omit `target` because the enclosing block already resolved one
 ([`docs/scenarios.md:1222-1225`](../../docs/reference/scenario/README.md)). A target group extends that omit-inside
 rule to its own children, rather than inventing a second rule.
@@ -146,7 +146,7 @@ own explicit `target`, or a target group of its own, the same as it would outsid
 
 A `web` or `app` block nested directly inside a group inherits the group's target the same way,
 opening its bridge against the target the group already named. The steps nested inside that block
-keep omitting `target` under the existing BE-0428 rule, unrelated to the group.
+keep omitting `target` under the existing [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) rule, unrelated to the group.
 
 A target group is refused outright inside a `web:` or `app:` block's own nested steps. Inside one of
 those blocks, every step already runs against the one target the block itself resolved
@@ -198,7 +198,7 @@ an author wrote by hand have the same shape by then. They enforce the same rule,
 way.
 
 This ordering also means every existing target rule keeps applying to a group's children, with no
-new code. A `use:` step nested inside a group hits BE-0428's existing refusal of `use:` under two or
+new code. A `use:` step nested inside a group hits [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s existing refusal of `use:` under two or
 more declared targets once expanded and stamped, the same way a hand-written one would
 ([`docs/scenarios.md`](../../docs/reference/scenario/README.md), the *Limits* section).
 
@@ -210,7 +210,7 @@ way today.
 ### What stays unchanged
 
 The runner, the report, and the CLI need no change. `run_scenario`, `_run_one`, `StepOutcome`,
-`RunResult`, and every CLI flag BE-0428 added or changed all read a scenario after expansion already
+`RunResult`, and every CLI flag [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) added or changed all read a scenario after expansion already
 ran. None of them can tell a step came from a target group rather than from an author's own flat
 list, because the scenario is already a flat list by the time any of them see it.
 
@@ -220,7 +220,7 @@ changes what they generate, so they keep emitting the flat, per-step `target:` f
 ### Docs
 
 [`docs/scenarios.md`](../../docs/reference/scenario/README.md)'s `targets` / `target` section gains the
-target-group syntax, its nesting and omission rules, and a worked example. BE-0428's own second
+target-group syntax, its nesting and omission rules, and a worked example. [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s own second
 example fits best, rewritten as two groups instead of ten repeated lines, to show the saving
 directly. Its `docs/ja/` mirror gets the same addition.
 
@@ -232,9 +232,9 @@ directly. Its `docs/ja/` mirror gets the same addition.
   the last explicit one. And an insertion or a reorder could change which target a later step
   inherits, with no marker at that step showing inheritance rather than declaration.
 
-  BE-0428 rejected a related shape, `switchTarget`, for a similar reason: it reads as an imperative
+  [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) rejected a related shape, `switchTarget`, for a similar reason: it reads as an imperative
   routing action a reader has to track across the whole step list, rather than a property visible on
-  the step it governs (BE-0428, *Alternatives considered*). This item turns that same objection into
+  the step it governs ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md), *Alternatives considered*). This item turns that same objection into
   a load-time error, which is why a group's children may not override its target either (see
   *Nesting*, above). A step's effective target must stay visible on the step itself.
 - **A dedicated wrapper keyword**, such as `group:` or `section:`, holding `target` and `steps` as
@@ -244,7 +244,7 @@ directly. Its `docs/ja/` mirror gets the same addition.
   these steps", with no wrapper name needed.
 - **A runtime-native construct**, keeping the group as a real node the runner and report see
   through execution, the way `web` and `app` do. Rejected as disproportionate to the problem.
-  BE-0428 needed a runtime construct because `web`/`app` open a real driver context that nothing
+  [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) needed a runtime construct because `web`/`app` open a real driver context that nothing
   else can substitute for. A target group changes nothing about execution. It only saves writing the
   same per-step `target` over and over, so a load-time expansion delivers the same authoring benefit
   without touching the runner, the report, or the CLI at all.
@@ -296,7 +296,7 @@ Log:
 
 - [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the scenario file format this item extends.
 - [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)
-  — BE-0428's target-routing rule. This item reuses it unmodified, once expansion runs first.
+  — [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)'s target-routing rule. This item reuses it unmodified, once expansion runs first.
 - [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py) — the existing
   compile-time expansion module (`use:` components, setups). This item's own expansion pass joins it
   in spirit, though its code lives beside `_check_target_requirements` instead (see *Expansion*,

@@ -214,7 +214,7 @@ scenario:
 
 ### codegen
 
-`interrupts`（BE-0314）はネイティブに対応する構文を持たず、どこでもコメントへのフォールバックに
+`interrupts`（[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md)）はネイティブに対応する構文を持たず、どこでもコメントへのフォールバックに
 頼っています。それに対して、`before` と `after` の `always` エントリは、各 codegen 対象がすでに備えている
 構文へそのまま対応付けられます。Playwright の `test.beforeEach` / `afterEach`、XCTest の
 `setUpWithError` / `tearDownWithError`、Espresso/JUnit の `@Before` / `@After` です。
@@ -222,7 +222,7 @@ scenario:
 `success`/`error` による分岐には、それぞれのフレームワーク自身がテスト結果を後始末フックの中から読む
 手段が要ります。Playwright の `testInfo.status`、XCTest の `testRun?.hasSucceeded`、JUnit の
 `TestWatcher` です。対応する codegen 対象ではその分岐を出力します。まだ対応していない対象では、
-[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と BE-0314 が
+[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md) が
 他の箇所ですでに使っているラベル付き `// TODO` コメントへ回します。
 
 ### 作業分解(MECE)

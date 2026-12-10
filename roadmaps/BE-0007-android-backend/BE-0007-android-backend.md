@@ -54,7 +54,7 @@ The **environment** row lands as an `AndroidEnvironment`. It implements the cros
 2. `am start` to launch.
 3. `am start -a android.intent.action.VIEW -d <url>` for a deeplink.
 
-The actuator and the environment are the Android instances of the same two seams that iOS fills with idb and simctl. Android adds no new shape to the runner. It plugs into the seam that BE-0009 extracts.
+The actuator and the environment are the Android instances of the same two seams that iOS fills with idb and simctl. Android adds no new shape to the runner. It plugs into the seam that [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) extracts.
 
 ### The architectural twin of idb
 
@@ -105,7 +105,7 @@ Everything the backend needs is a subprocess call to `adb`, plus `emulator` for 
 
 1. **Registry wiring** (`bajutsu/backends.py`). `PLATFORMS["android"] = ("adb",)` and `_EXECUTABLE["adb"]` already exist. The remaining edits turn the planned token on:
    - add `adb` to `IMPLEMENTED`;
-   - add a `capabilities_for("adb")` branch that returns `AdbDriver.CAPABILITIES`, a class constant read with no device, for the BE-0082 preflight;
+   - add a `capabilities_for("adb")` branch that returns `AdbDriver.CAPABILITIES`, a class constant read with no device, for the [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) preflight;
    - add a `make_driver("adb", serial)` branch.
 2. **`AdbDriver` actuator** (`bajutsu/drivers/adb.py`). The driver implements five things:
    - parsing `uiautomator dump` XML into normalized `Element`s (the selector mapping above);
@@ -167,11 +167,11 @@ Android then confirms the *lean / coordinate* path on top of an already-generali
 - [x] Validation — fast-gate driver/registry tests over dump fixtures **(done)**; core scenarios
   driven on a local arm64 emulator **(done, 2026-07-07)**; the on-device e2e wired into KVM CI as
   [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) **(#851)**. This
-  unit is done once the CI lane exists and the core scenarios run — it does not wait for BE-0208 to
+  unit is done once the CI lane exists and the core scenarios run — it does not wait for [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) to
   close its own remaining boxes (visual/golden-baseline parity, scenario growth as later slices
   land). Residual on-device actuation tuning (double-tap timing, scroll-into-view, the held-back
   scenarios) belongs to [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)
-  (Implemented, [#857](https://github.com/bajutsu-e2e/bajutsu/pull/857)), not to BE-0208 (the CI-wiring item).
+  (Implemented, [#857](https://github.com/bajutsu-e2e/bajutsu/pull/857)), not to [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) (the CI-wiring item).
 
 Log:
 
@@ -188,7 +188,7 @@ Log:
   double-tap timing window, scroll-into-view, and the held-back `components` / `modals` scenarios)
   is beyond this item's breakdown; it is owned by
   [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)
-  (Implemented, [#857](https://github.com/bajutsu-e2e/bajutsu/pull/857)), not to BE-0208 (the CI-wiring item).
+  (Implemented, [#857](https://github.com/bajutsu-e2e/bajutsu/pull/857)), not to [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md) (the CI-wiring item).
 - 2026-07-08 ([#821](https://github.com/bajutsu-e2e/bajutsu/pull/821)) — Interval evidence slice
   (Unit 4, the evidence half). `video` now records via `adb
   shell screenrecord` and `deviceLog` via `adb logcat`, the twins of the simctl providers

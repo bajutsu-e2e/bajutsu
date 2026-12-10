@@ -54,7 +54,7 @@ Sort each failing job into one of three routes:
 - the `check` job of `ci.yml` → step 2
 - a job of an on-device lane → step 3. Each lane has a gate workflow (`ios-e2e.yml`,
   `android-e2e.yml`) and a signal workflow (`ios-e2e-signals.yml`, `android-e2e-signals.yml`). A red
-  job of a signal workflow never blocks a merge, so say which workflow it came from (BE-0561).
+  job of a signal workflow never blocks a merge, so say which workflow it came from ([BE-0561](../../../roadmaps/BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign.md)).
 - a job of `web-e2e.yml` → the log route, not step 3. That workflow uploads no `runs/` artifact and
   has no diagnostic layer, so there is nothing for step 3 to download and no web table in the
   pattern reference. Read `--log-failed` and classify as `code-defect` — a Playwright traceback is

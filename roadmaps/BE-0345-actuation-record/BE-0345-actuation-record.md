@@ -329,7 +329,7 @@ the report.
 4. **The manifest carries it, and the loader reads it back.** `manifest_dict` serializes
    `StepOutcome` with `asdict`, so the records reach `manifest.json` with no change to
    `bajutsu/report/manifest.py` beyond bumping `SCHEMA_VERSION` to 5 with a comment naming this item.
-   An older run then renders with the new view absent rather than failing (the BE-0068 contract).
+   An older run then renders with the new view absent rather than failing (the [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md) contract).
 
    Two places assert the version and must move with it, or the gate goes red:
    `tests/report/test_load.py:69` asserts `data["schemaVersion"] == 4`, and `docs/reporting.md` pins
@@ -413,7 +413,7 @@ the report.
 
    [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror
    `docs/ja/architecture.md` list `actionLog` among the instant evidence kinds. Check and update both
-   to match (BE-0113).
+   to match ([BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)).
 
    Four more pages state, in prose, claims this item falsifies. Each is corrected with its mirror:
    - [`docs/reporting.md`](../../docs/reference/outputs.md) and `docs/ja/reporting.md` call

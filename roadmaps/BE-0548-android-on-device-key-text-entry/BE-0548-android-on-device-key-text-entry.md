@@ -180,18 +180,18 @@ it either, and the `into` tap has already moved focus there.
 
 | Alternative | Why we did not choose it |
 |---|---|
-| `ACTION_SET_TEXT` for every string | It refuses password fields and skips key listeners and IME actions. BE-0476 kept 7-bit text on key events for those reasons. |
+| `ACTION_SET_TEXT` for every string | It refuses password fields and skips key listeners and IME actions. [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry.md) kept 7-bit text on key events for those reasons. |
 | Clipboard plus `KEYCODE_PASTE` | Since Android 10, the focused app and the default IME alone may read the clipboard. The server is neither, so it cannot restore the previous clip. |
 | The same paste with the preview hidden | The extra that hides the clipboard preview is internal to the system UI and absent from the public reference. The platform honors it on emulators, or for clips from the shell package. |
 | `Instrumentation.sendStringSync` | It uses the same character map in the same process. We prefer the call that the server's taps already exercise. |
 | A long-lived `adb shell` connection for `input text` | It saves the spawn of the `adb` client alone. Each call still starts `input`, and the driver still gets no confirmation. |
-| Waiting for the BE-0410 executor | BE-0410 waits on the iOS executor. This change lands on its own, and the executor's bundled `type` can reuse `/keys`. |
+| Waiting for the [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) executor | [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) waits on the iOS executor. This change lands on its own, and the executor's bundled `type` can reuse `/keys`. |
 
 The clipboard route has two more costs. First, a paste overwrites what a `clipboard` assertion
 ([BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md)) and the `paste`
 step ([BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md)) read. Second, Android 12 and later show
 a notice whenever an app pastes what another app copied. That notice can land in the step's
-screenshot. BE-0476 turned down the clipboard route for the first cost. It also noted that the clip
+screenshot. [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry.md) turned down the clipboard route for the first cost. It also noted that the clip
 would leave a typed secret on the device.
 
 ## Progress
@@ -208,8 +208,8 @@ would leave a typed secret on the device.
 - [x] Run `text_entry_android` and a 7-bit password-field entry on both showcase apps.
 - [x] ~~Measure a 7-bit `type` step with the step-latency benchmark before and after the change.~~
   - Carried to [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md).
-    BE-0538 is the benchmark this unit names, and it does not exist yet. A hand-timed run would repeat
-    the noise BE-0538 sets out to remove. BE-0538 now names this measurement as one it owes.
+    [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) is the benchmark this unit names, and it does not exist yet. A hand-timed run would repeat
+    the noise [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) sets out to remove. [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) now names this measurement as one it owes.
 - [x] Update the driver documentation and the server README in both languages.
 
 Log:
@@ -230,7 +230,7 @@ Log:
   into both of its fields. On an Android 15 emulator, that scenario and `text_entry_android` passed
   on both apps. Under heavy load, one Views run lost the `/keys` reply after the first key
   landed. The driver did not resend. The scenario's own assertion caught the short text, as
-  designed. The benchmark measurement moved to BE-0538, which closes the item.
+  designed. The benchmark measurement moved to [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md), which closes the item.
 
 ## References
 

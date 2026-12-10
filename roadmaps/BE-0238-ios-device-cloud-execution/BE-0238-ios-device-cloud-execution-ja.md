@@ -25,7 +25,7 @@ iOS でクラウドが*話せる*のは、**XCTest** です。AWS Device Farm �
 話します。
 
 この項目は、それらの成果物を生む iOS の実行経路を足します。経路は、すでに出荷済みの **XCUITest backend
-（BE-0019）**の上に築きます。クラウドで、そして副産物としてローカルでも、iOS 実機の自動化が可能になります。
+（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）**の上に築きます。クラウドで、そして副産物としてローカルでも、iOS 実機の自動化が可能になります。
 
 ## 動機
 
@@ -40,7 +40,7 @@ iOS は、クラウド対応に実際の新規コードが要る唯一のプラ�
 AWS Device Farm も Firebase も、iOS のテストを物理デバイス上で XCTest により走らせます。Device Farm は、
 Appium の XCUITest ドライバでも走らせます。AWS Device Farm も Firebase も、`idb` や `simctl` を記載していません。
 
-前進の経路は、XCTest と Appium-XCUITest を話すことです。駆動の層は新しく作らず、**BE-0019 の XCUITest
+前進の経路は、XCTest と Appium-XCUITest を話すことです。駆動の層は新しく作らず、**[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) の XCUITest
 backend** を再利用します。
 
 この作業には、単体での価値もあります。同じ作業が、Bajutsu に**ローカルの iOS 実機**を、デバイス target に
@@ -72,13 +72,13 @@ backend** を再利用します。
   provider は、adb の serial の代わりに endpoint を渡します。その endpoint を、Appium-XCUITest の経路で
   駆動します。この経路は、foundation の継ぎ目をそのまま再利用します。
 
-まとめとなる作業は、**XCUITest backend（BE-0019）を実機対応にする**ことです。今日の backend は、
+まとめとなる作業は、**XCUITest backend（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）を実機対応にする**ことです。今日の backend は、
 `xcodebuild` を通じて Simulator を対象にします。この項目は、target の選択を実機へ一般化します。まず
 ローカル、次にクラウドの package 化です。この一般化が、両経路の再利用可能な核になります。
 
 ### 作業分解（MECE）
 
-1. **XCUITest の実機ターゲティング。** BE-0019 の backend を一般化し、iOS の実機を駆動します（ローカルの
+1. **XCUITest の実機ターゲティング。** [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) の backend を一般化し、iOS の実機を駆動します（ローカルの
    `xcodebuild` のデバイス target）。両経路の共有の土台です。
 2. **batch の package 化（Device Farm）。** シナリオ実行を担う XCTest / Appium-XCUITest の package を
    作ります。*aws-device-farm-submitter* のアップロードと回収の流れに統合します。
@@ -142,7 +142,7 @@ URL のスキームが、ルーティングのシグナルです。スキーム�
 先に認識すれば、live の経路を選べます。誤解を招く `invalid udid` エラーも置き換えられます。endpoint は
 udid の仕掛けに触れません。udid の仕掛けは、構造として URL を運べないからです。
 
-BE-0236 の `ProvisionProfile` は、予約済みのデバイスを、ビルドを入れて起動済みだと報告します。そのため
+[BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md) の `ProvisionProfile` は、予約済みのデバイスを、ビルドを入れて起動済みだと報告します。そのため
 live の経路は、simctl の bring-up のフラグを何も honor しません。実機の経路（ユニット 1）は、すでに
 それらを飛ばします。
 
@@ -177,8 +177,8 @@ live の経路は、simctl の bring-up のフラグを何も honor しません
 - **`idb` / `simctl` をクラウドへ移植する。** 構造として実現不能なので却下します。実機のクラウドに
   simulator はなく、マネージドの macOS ホストはデーモンを常駐できません。そこで XCTest / Appium の経路を
   採ります。
-- **iOS 用のクラウド backend を一から新設する。** 却下します。BE-0019 の XCUITest backend を重複させる
-  ためです。代わりに、BE-0019 を実機へ一般化します。
+- **iOS 用のクラウド backend を一から新設する。** 却下します。[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) の XCUITest backend を重複させる
+  ためです。代わりに、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) を実機へ一般化します。
 - **iOS を Android と同時に行う。** 却下します。Android は adb backend をほぼそのまま再利用しますが、
   iOS は駆動と package 化の実際の新規コードを要します。2 つを分けておけば、Android の経路は、重い iOS の
   作業を待たずに先に出荷できます。
@@ -189,7 +189,7 @@ live の経路は、simctl の bring-up のフラグを何も honor しません
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [x] XCUITest の実機ターゲティング（BE-0019 を Simulator の先へ一般化）
+- [x] XCUITest の実機ターゲティング（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) を Simulator の先へ一般化）
 - [x] Device Farm 向けの batch package 化（submitter への統合）
 - [x] 再署名と entitlement の扱い（記述 + preflight の縮退）
 - [x] live の経路：Appium endpoint の `DeviceProvider`。WebDriver トランスポートでエンドツーエンドに
@@ -222,13 +222,13 @@ live の経路は、simctl の bring-up のフラグを何も honor しません
   `backends.capabilities_for_run(actuator, eff)` が静的な XCUITest のケーパビリティ集合を縮退させ、
   シミュレータにしか届かない `DeviceControl` 一式と simctl-privacy の権限付与を落とします。これにより、
   デバイス制御や権限付与を使うシナリオは、実行の途中で `simctl` エラーとして遅れて失敗する代わりに、
-  明確な理由とともに前もって（BE-0082）スキップされます。ユニット 1 の実行時の明示的な失敗に対する
+  明確な理由とともに前もって（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）スキップされます。ユニット 1 の実行時の明示的な失敗に対する
   preflight 側の対応物です。あわせて Device Farm の再署名を `docs/devicefarm.md`（両言語）に記述しました。
   再署名はエンタイトルメント（Push / App Groups）を剥がすため、それに依存するアプリの機能は再署名後の
   挙動になり、simctl 依存のステップは実機ではスキップされます。showcase の iOS 用 Device Farm 設定と
   CI ワークフローのジョブは、実機の署名基盤（署名なしの実機向け `.ipa` はビルドできません）を引き続き
   待つため、後続に残します。
-- ユニット 4（[#1196](https://github.com/bajutsu-e2e/bajutsu/pull/1196)）：BE-0236 の provider seam の上に、live
+- ユニット 4（[#1196](https://github.com/bajutsu-e2e/bajutsu/pull/1196)）：[BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md) の provider seam の上に、live
   の経路の `DeviceProvider`（seam のみ）を足しました。新しい組み込みの `appium` provider（`deviceProvider.kind:
   appium`）は、予約済みの iOS デバイスが待つ固定の Appium / WebDriver `endpoint`（セルフホストの grid）を
   udid spec としてそのまま run に渡し、デバイスは起動済みでビルドも導入済み（simctl で起動もインストールも
@@ -257,7 +257,7 @@ live の経路は、simctl の bring-up のフラグを何も honor しません
 - ユニット 6（[#1198](https://github.com/bajutsu-e2e/bajutsu/pull/1198)）：iOS のデバイスクラウドの手順
   （`docs/ios-device-cloud.md` と `docs/ja/` のミラー）を追加しました。work breakdown の *ドキュメント* の
   ユニットです。このページは、実機で `idb` / `simctl` が構造的にデバイスクラウドと相容れない理由
-  （シミュレータ専用、デーモンの常駐）、BE-0019 バックエンドの `-destination` を実機（ローカル接続の
+  （シミュレータ専用、デーモンの常駐）、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) バックエンドの `-destination` を実機（ローカル接続の
   デバイスを含む）へ一般化する再利用可能な `xcuitest.deviceType: device` の核、batch の経路
   （submitter の仕組みを重複させず `docs/devicefarm.md` へ相互リンク）と seam だけの live の経路
   （`appium` endpoint provider と、その endpoint がまだエンドツーエンドで動かない理由）、そして実機の
@@ -305,7 +305,7 @@ live の経路は、simctl の bring-up のフラグを何も honor しません
   （select-all / copy に第一級の `mobile:` コマンドがない）と、他のあらゆる実機と同じく `DeviceControl` の
   系統、そして simctl のプライバシー権限付与です。いずれかを必要とするシナリオは、実行の途中で
   `UnsupportedAction` として遅れて失敗する代わりに、前もって明確な理由とともにスキップされるようになりました
-  （BE-0082）。ユニット 3 の実機縮退の、live の経路版です。`capabilities_for_run` は、解決済みの udid スペック
+  （[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）。ユニット 3 の実機縮退の、live の経路版です。`capabilities_for_run` は、解決済みの udid スペック
   を `is_webdriver_endpoint`（`environment_for` がルーティングに使うのとまさに同じ述語）に通して経路を判定する
   ため、preflight とルーティングが食い違うことはありません（`appium` プロバイダーのエンドポイントと、既定の
   local プロバイダーでの生の `--udid https://…` は同じように縮退します）。`demos/showcase/live/` に動く例の

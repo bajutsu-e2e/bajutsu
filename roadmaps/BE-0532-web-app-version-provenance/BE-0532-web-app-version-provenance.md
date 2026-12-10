@@ -82,14 +82,14 @@ Neither read involves a Large Language Model (LLM). The value is metadata and en
 
 ### What the stamp records
 
-The runner adds an `app` group to the web target's entry under `provenance.targets`. It adds an `appSource` group when the config names a commit. BE-0506 omits a group for a target that configures nothing to read. This item keeps that rule. A web target without `subject.version` still has neither group.
+The runner adds an `app` group to the web target's entry under `provenance.targets`. It adds an `appSource` group when the config names a commit. [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) omits a group for a target that configures nothing to read. This item keeps that rule. A web target without `subject.version` still has neither group.
 
 | Key | Content |
 |---|---|
 | `app.version` | The text read from the site or the `beforeRun` entry |
 | `appSource.commit` | The deployed commit, when `commitPath` or `commitKey` names a key |
 
-A value the runner could not read follows BE-0506. The key stays in the stamp with `null`. The sibling `unavailable` mapping names a reason from a fixed set. A raw error message never enters the stamp, because it can carry a server name or a token. The commit reuses the BE-0506 key for an app's build commit. A reader then finds that fact under one key on every platform. The group has no `uncommitted` key, since a deployed site has no working tree to compare. The `app` group likewise carries `version` alone. It has no `hash`, `hashKind`, or `buildNumber` key, since a deployed site serves no binary to hash. Their absence is an omission rather than a gap, so no writer prints a reason for them.
+A value the runner could not read follows [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md). The key stays in the stamp with `null`. The sibling `unavailable` mapping names a reason from a fixed set. A raw error message never enters the stamp, because it can carry a server name or a token. The commit reuses the [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) key for an app's build commit. A reader then finds that fact under one key on every platform. The group has no `uncommitted` key, since a deployed site has no working tree to compare. The `app` group likewise carries `version` alone. It has no `hash`, `hashKind`, or `buildNumber` key, since a deployed site serves no binary to hash. Their absence is an omission rather than a gap, so no writer prints a reason for them.
 
 This item adds five codes. Each reason applies to the key that the runner could not read. A body with a readable `jsonPath` and nothing at `commitPath` still records the version.
 
@@ -101,7 +101,7 @@ This item adds five codes. Each reason applies to the key that the runner could 
 | `json-path-missing` | The JSON body holds nothing, or empty text, at a configured path |
 | `hook-output-missing` | The named entry wrote no value, or an empty one, for the configured key |
 
-Readers treat a run without these keys as an older run, as they do for BE-0506. The manifest `schemaVersion` rises by one, following that item.
+Readers treat a run without these keys as an older run, as they do for [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md). The manifest `schemaVersion` rises by one, following that item.
 
 ### Why the version URL shares the origin of the site
 
@@ -115,13 +115,13 @@ Guarding runner-side requests from an uploaded config is a separate concern. Tha
 
 ### Where the stamp surfaces
 
-BE-0506 already shows one line per target in the `report.html` header. It shows a gap as an `unavailable` entry. The line of a web target gains the version and, when configured, the commit. The line omits the hash and the uncommitted marker. A web target configures neither. The current fallback would print "unknown" for each, as if a read had not finished. A version gap reads "unknown" with its reason. `ctrf.json` carries both values in `environment` the same way.
+[BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) already shows one line per target in the `report.html` header. It shows a gap as an `unavailable` entry. The line of a web target gains the version and, when configured, the commit. The line omits the hash and the uncommitted marker. A web target configures neither. The current fallback would print "unknown" for each, as if a read had not finished. A version gap reads "unknown" with its reason. `ctrf.json` carries both values in `environment` the same way.
 
 Today `_run_provenance` mirrors three scalars of the stamp onto the serve job record. They are `scenarioHash`, `toolVersion`, and `gitRevision`. A database migration adds a child table with one row per web target, keyed by job and target name. The run history list can filter on this table. A run can have more than one web target. The filter matches when any target's version equals the value. A reader can then list the runs of one deployed build.
 
 ### Out of scope
 
-- **Grouping by version.** `bajutsu flakiness` and `stats` keep grouping by `scenarioHash`. Splitting a group by `app.version` is the follow-up that BE-0506 names for `app.hash`. This item records the field and leaves the grouping alone.
+- **Grouping by version.** `bajutsu flakiness` and `stats` keep grouping by `scenarioHash`. Splitting a group by `app.version` is the follow-up that [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) names for `app.hash`. This item records the field and leaves the grouping alone.
 - **A response header as a source.** A deployed site sometimes sends its version in a header. A `from: header` form can follow later without changing the stamp.
 - **A version read from the page.** A scenario step could read a version from the page. That fact belongs to one scenario, so this item does not stamp it.
 
@@ -129,7 +129,7 @@ Today `_run_provenance` mirrors three scalars of the stamp onto the serve job re
 
 1. Add the `subject.version` block to the target schema. Add the four load-time checks and a schema test.
 2. Add the reader for both forms. It returns a value or a code from the fixed set.
-3. Compute each web target's version once per run, after its `beforeRun` entries. Merge it into the BE-0506 identity and raise `schemaVersion`.
+3. Compute each web target's version once per run, after its `beforeRun` entries. Merge it into the [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) identity and raise `schemaVersion`.
 4. Show the version in `ctrf.json`, `report.html`, and the serve record. Add the history filter and the new serve record child table with its database migration.
 5. Document the keys in `docs/` and `docs/ja/`. Update `DESIGN.md` and `docs/architecture.md` where they describe `provenance`.
 
@@ -175,7 +175,7 @@ Log:
     refuse an unknown key, so `subject.version` on either fails at load, and a test pins that.
   - A URL carrying credentials is refused at load, since the read sends none.
   - The runner passes the `beforeRun` outputs to the identity read. An entry a `hooks` component
-    brought is looked up under its target's scope first (BE-0512).
+    brought is looked up under its target's scope first ([BE-0512](../BE-0512-reusable-hook-components/BE-0512-reusable-hook-components.md)).
   - The history filter is the `appVersion` query parameter of `GET /api/runs`, with no control in
     the UI. The database path asks the child table; the artifact-store path reads `appVersions` from
     the run summary.

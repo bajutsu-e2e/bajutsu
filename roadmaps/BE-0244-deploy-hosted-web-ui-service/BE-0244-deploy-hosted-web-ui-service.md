@@ -39,14 +39,14 @@ tracks that operational work:
 - wiring production auth and secrets
 - closing the security hardening items against a live, internet-exposed deployment
 
-BE-0015 is the *design and software*, and this item is the *deployment*. The split lets BE-0015
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) is the *design and software*, and this item is the *deployment*. The split lets [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)
 close as Implemented, because its software is done. The ops work has its own lifecycle and depends
 on paid, macOS-only capacity, so it is tracked on its own.
 
 The split mirrors how [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md)
 (the post-completion worker model) and
 [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md)
-(hosted config-source restriction) were already carved off the BE-0015 umbrella as their own
+(hosted config-source restriction) were already carved off the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) umbrella as their own
 numbered items.
 
 Related: [architecture](../../docs/internals/architecture.md) · [ci](../../docs/contributing/gate-and-ci.md) · the self-hosting
@@ -54,12 +54,12 @@ counterpart [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting
 
 ## Motivation
 
-BE-0015's software groundwork is inert until it runs somewhere. A logged-in user still cannot pick
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s software groundwork is inert until it runs somewhere. A logged-in user still cannot pick
 a project, hit Run, watch live logs, and view a report on shared infrastructure. No shared
 infrastructure exists yet. The control plane, the database, and object storage have not been
 provisioned. Neither has the macOS worker pool, which is the critical piece because it executes a run.
 
-This deployment is a distinct kind of work from everything BE-0015 shipped:
+This deployment is a distinct kind of work from everything [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) shipped:
 
 - It is infrastructure-as-code and operations, not Python behind a seam.
 - Much of it lives outside the repository (cloud accounts, domain name system (DNS) records, transport layer
@@ -67,18 +67,18 @@ This deployment is a distinct kind of work from everything BE-0015 shipped:
 - It is gated on a cost decision. The **macOS workers dominate the bill** and do not scale to zero
   cleanly (MacStadium Orka nodes and EC2 Mac minimum allocations).
 
-Keeping the deployment inside BE-0015 would force one of two outcomes. BE-0015 would stay open
+Keeping the deployment inside [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) would force one of two outcomes. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) would stay open
 indefinitely against paid-capacity provisioning. Or it would be marked Implemented while nothing is
-actually hosted. A separate item keeps both honest: BE-0015 means "the software is done", and this
+actually hosted. A separate item keeps both honest: [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) means "the software is done", and this
 item means "the service is live".
 
 The deterministic core (`bajutsu run`, the report) and the security posture are unchanged by this
-work. Only the *invocation and plumbing* move to the cloud, as BE-0015's *Migration* section framed it.
+work. Only the *invocation and plumbing* move to the cloud, as [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s *Migration* section framed it.
 
 ## Detailed design
 
-The scope is BE-0015's **Deployment plan (phased)** and the live-environment portion of its
-**Security hardening** section. This item takes both as its work breakdown. BE-0015 **already
+The scope is [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s **Deployment plan (phased)** and the live-environment portion of its
+**Security hardening** section. This item takes both as its work breakdown. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) **already
 decided** the stack selections:
 
 - FastAPI
@@ -137,13 +137,13 @@ Each numbered unit is independently shippable. *Progress* below mirrors the unit
 
 ## Alternatives considered
 
-- **Keep the remaining work inside BE-0015.** Rejected. BE-0015 would stay open indefinitely
+- **Keep the remaining work inside [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md).** Rejected. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) would stay open indefinitely
   against paid-capacity provisioning, or be marked Implemented while nothing is hosted. Splitting
-  matches the existing precedent: BE-0106 and BE-0108 were carved off the same umbrella.
+  matches the existing precedent: [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md) and [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md) were carved off the same umbrella.
 - **Fold deployment into the self-hosting item [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).**
-  Rejected. BE-0016 runs the stack on *your own* Mac(s). This item is the *managed, multi-tenant
-  public* deployment that BE-0015 selected. The audience, the infrastructure, and the cost model all differ.
-- **Reselect the stack.** Out of scope. BE-0015's *Detailed design* and *Alternatives considered*
+  Rejected. [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) runs the stack on *your own* Mac(s). This item is the *managed, multi-tenant
+  public* deployment that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) selected. The audience, the infrastructure, and the cost model all differ.
+- **Reselect the stack.** Out of scope. [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)'s *Detailed design* and *Alternatives considered*
   decided the stack. This item provisions those choices and does not reopen them.
 
 ## Progress

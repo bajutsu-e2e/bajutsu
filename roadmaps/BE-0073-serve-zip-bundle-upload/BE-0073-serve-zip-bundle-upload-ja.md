@@ -23,7 +23,7 @@ serve は zip を、隔離された一時ディレクトリへ展開します。
 本提案は、既存の 2 項目と対になります。
 
 - 完了した run を zip に**エクスポート**する [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) の、**インポート**側の鏡像です。
-- config とシナリオ木を Git リポジトリから**プル**する [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の、**プッシュ**側の兄弟です。どちらも「ホスト型 serve は実行する config とシナリオをどこから得るのか」という同じ問いに答えます。BE-0063 は Git で、本提案はアップロードで答えます。
+- config とシナリオ木を Git リポジトリから**プル**する [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の、**プッシュ**側の兄弟です。どちらも「ホスト型 serve は実行する config とシナリオをどこから得るのか」という同じ問いに答えます。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) は Git で、本提案はアップロードで答えます。
 
 本提案は、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)（token 認証とパス封じ込め）として出荷済みの serve hardening の上に乗ります。この hardening がなければ、任意のバイナリをアップロードして実行する機能を公開するのは安全ではありません。
 
@@ -33,7 +33,7 @@ serve は zip を、隔離された一時ディレクトリへ展開します。
 
 1. **ホスト型 serve のブラウザ利用者は、ホストのファイルシステムに触れない。** serve がリモートのワーカーや共有 Mac で動くことがあります（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)）。このとき、config、シナリオ、`runs/` はすべて*そのマシン*にあります。現在の UI の config 選択は、**`--root` に封じ込められたファイルブラウザ**です（`bajutsu/serve/operations.py` の `_confined_config_path`）。運用者が事前にホストへ手で置いたものからしか選べないので、ブラウザ利用者は自分のスイートを持ち込めません。これは [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) の動機 3（run を*取り出す*ためのファイルシステムアクセスがない）のちょうど鏡像です。ここで欠けている方向は、**スイートを*入れる***ことです。
 
-2. **Git source は、ビルド済みバイナリを運べない。** [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) は、ref で指定したリポジトリの部分木を materialize します。*テキスト*（config と YAML シナリオ）には理想的ですが、**コンパイル済みアプリ**には向きません。チームは `.app` や `.ipa` の成果物を Git にコミットしません。BE-0063 自身の設計も、config の `build:` コマンドでホスト上のバイナリを（再）生成する方向に寄っています。この方向には、そのホストに完全なツールチェーンが要ります。zip は、**ビルド済み**成果物を config やシナリオと一緒に束ねられる唯一の転送手段です。[DESIGN §1](../../docs/concepts.md) は、Bajutsu がまさにその成果物を消費すると述べています。2 つの取得経路は補完的です。バージョン管理されたテキストは Git が、ビルド済みバイナリはアップロードが運びます。
+2. **Git source は、ビルド済みバイナリを運べない。** [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) は、ref で指定したリポジトリの部分木を materialize します。*テキスト*（config と YAML シナリオ）には理想的ですが、**コンパイル済みアプリ**には向きません。チームは `.app` や `.ipa` の成果物を Git にコミットしません。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) 自身の設計も、config の `build:` コマンドでホスト上のバイナリを（再）生成する方向に寄っています。この方向には、そのホストに完全なツールチェーンが要ります。zip は、**ビルド済み**成果物を config やシナリオと一緒に束ねられる唯一の転送手段です。[DESIGN §1](../../docs/concepts.md) は、Bajutsu がまさにその成果物を消費すると述べています。2 つの取得経路は補完的です。バージョン管理されたテキストは Git が、ビルド済みバイナリはアップロードが運びます。
 
 3. **今日は、ホストへ手で配置するしか道がない。** セルフホストの Tier A ガイド（[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)）では、運用者がチームの config、シナリオ、バイナリを Mac へコピーし、手で同期し続けます。アップロードは、「運用者に build を scp してもらい `--root` を編集する」を「ページに zip をドラッグして実行を押す」に変えます。
 
@@ -45,7 +45,7 @@ serve は zip を、隔離された一時ディレクトリへ展開します。
 
 本設計は、新しいレイアウトを発明しません。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の核心がそのまま当てはまります。**config だけでは足りません**。`scenarios`、`baselines`、`setup`、`appPath`、`build` は、run の作業ディレクトリからの相対パスだからです（`bajutsu/config.py` の `AppConfig`）。
 
-そのため、アップロードされた zip は、BE-0063 が Git checkout を扱うのとまったく同じく、**config が住む自己完結した部分木**として扱います。config の相対エントリは、**展開ルートを基準に**解決します。BE-0063 が導入する、パスの基準をプロセスの作業ディレクトリではなく明示的な値にする仕組みを、そのまま再利用します。
+そのため、アップロードされた zip は、[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) が Git checkout を扱うのとまったく同じく、**config が住む自己完結した部分木**として扱います。config の相対エントリは、**展開ルートを基準に**解決します。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) が導入する、パスの基準をプロセスの作業ディレクトリではなく明示的な値にする仕組みを、そのまま再利用します。
 
 最小の束は、動くローカル checkout がもともと持っている形そのものです。
 
@@ -60,27 +60,27 @@ my-suite.zip
 
 レイアウトに backend 固有の点はありません。今日 `--config <path>` の run が使うのと同じ形のツリーを、zip として届けます。バイナリを名指すのは config の `appPath` で、束はそれを*含んで*いる必要があります。`appPath` はもともとインストールを駆動するので、「バイナリはどこか」という新しい問いは生じません。既存のフィールドが答えています。
 
-### 取得のシーム（BE-0063 の兄弟）
+### 取得のシーム（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の兄弟）
 
-解決は、BE-0063 が確立するシームの裏に置きます。config source が**ツリーを封じ込めディレクトリに materialize** し、展開ルートをパス基準として config を読み込みます。BE-0063 は `GitHubSource`（tarball から内容アドレス指定キャッシュへ）を足します。本提案は **`UploadBundleSource`** を足します。アップロードされた zip を受け取り、serve の管理下にある隔離された一時ディレクトリへ展開し、同じ `(config, root)` の組を返します。
+解決は、[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) が確立するシームの裏に置きます。config source が**ツリーを封じ込めディレクトリに materialize** し、展開ルートをパス基準として config を読み込みます。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) は `GitHubSource`（tarball から内容アドレス指定キャッシュへ）を足します。本提案は **`UploadBundleSource`** を足します。アップロードされた zip を受け取り、serve の管理下にある隔離された一時ディレクトリへ展開し、同じ `(config, root)` の組を返します。
 
-下流のすべては、ローカルや Git の run と同一です。`resolve()`、ランナー、ドライバ、アサーション評価器、レポートが該当します。BE-0063 が先に入れば、本提案はその `ConfigSource` Protocol をそのまま再利用します。本提案が先に入れば、同じシームを導入します。両者はシームを共有する設計です。
+下流のすべては、ローカルや Git の run と同一です。`resolve()`、ランナー、ドライバ、アサーション評価器、レポートが該当します。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) が先に入れば、本提案はその `ConfigSource` Protocol をそのまま再利用します。本提案が先に入れば、同じシームを導入します。両者はシームを共有する設計です。
 
 ### serve の表面
 
-- **エンドポイント。** 認証付きの新しい `POST /api/upload` が、zip を**生のボディ**（`Content-Type: application/zip`、ファイル名は `?name=`）として受け取ります。リクエストはシングルページアプリ（SPA）が制御するので、ストリームするボディに multipart パーサは要りません。エンドポイントは、アップロードをメモリ有界で一時ファイルへストリームし、後述の検証を行います。続いて serve 専用の新しいディレクトリへ展開し、**展開した config をアクティブな config としてバインド**します。`state.config` がバンドルの config を、`state.cwd` がバンドルのルートを指します。`bind_git_config` が Git チェックアウトをバインドするのと、まったく同じ方法です。config のバインドはサーバ全体が配信する config を切り替える操作なので、admin ロールの操作とし、BE-0051 の token 認証の裏に置きます。
+- **エンドポイント。** 認証付きの新しい `POST /api/upload` が、zip を**生のボディ**（`Content-Type: application/zip`、ファイル名は `?name=`）として受け取ります。リクエストはシングルページアプリ（SPA）が制御するので、ストリームするボディに multipart パーサは要りません。エンドポイントは、アップロードをメモリ有界で一時ファイルへストリームし、後述の検証を行います。続いて serve 専用の新しいディレクトリへ展開し、**展開した config をアクティブな config としてバインド**します。`state.config` がバンドルの config を、`state.cwd` がバンドルのルートを指します。`bind_git_config` が Git チェックアウトをバインドするのと、まったく同じ方法です。config のバインドはサーバ全体が配信する config を切り替える操作なので、admin ロールの操作とし、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) の token 認証の裏に置きます。
 - **封じ込め。** 展開ディレクトリは serve 専用のサンドボックスです。`runs/` の兄弟であり、ブラウズ用の `--root` ではありません。そのため、アップロードされたツリーが運用者のファイルを上書きすることはありません。バインド時に、各ターゲットのパス項目をバンドル内へ封じ込めます（`Effective.rebased`。Git ソースと同じガードです）。run の成果物の読み戻しは、既存の `ArtifactStore` 境界（`bajutsu/serve/artifacts.py`）のままです。
 - **UI。** **Open config** ダイアログに、ファイルブラウザと Git ピッカーに並ぶ 3 つめのソース **Upload a bundle** が加わります。利用者が `.zip` をドロップすると、それがアクティブな config になり、**Replay / Record / Crawl** タブはそこから動きます。run は通常の run と同じジョブ機構（`bajutsu/serve/jobs.py`）を使い、違うのは*ソース*だけです。バインドされたバンドル（cwd は展開ツリー）からの run は、`--runs-dir` 経由で serve 自身の runs ストアへ書き出すので、**History** に残ります。[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) のダウンロードが往復を閉じます（スイートをアップロードし、実行し、結果をダウンロードする）。アップロードされた config の `build` コマンドは、ホスト上で実行しません。バンドルはビルド済みバイナリを同梱するからです（[DESIGN §1](../../docs/concepts.md)）。
 
-### BE-0051 の上に積むセキュリティ
+### [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) の上に積むセキュリティ
 
-バイナリをアップロードしてホスト上で実行することは、構造上「利用者が供給したコードを実行する」ことそのものです。そのため、本項目は [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) の hardening の**上に**乗ってはじめて安全になり、アップロード固有の防御を足します。対象は、**単一 Mac の Tier A serve で今日安全に動く範囲**です。より深いマルチテナント隔離は、BE-0015 と BE-0016 に委ねます（後述）。
+バイナリをアップロードしてホスト上で実行することは、構造上「利用者が供給したコードを実行する」ことそのものです。そのため、本項目は [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) の hardening の**上に**乗ってはじめて安全になり、アップロード固有の防御を足します。対象は、**単一 Mac の Tier A serve で今日安全に動く範囲**です。より深いマルチテナント隔離は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) と [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) に委ねます（後述）。
 
-- **認証は必須。** エンドポイントは、ほかの serve リクエストと同様に、BE-0051 の token 認証の裏に置きます。未認証の serve は、アップロードを一切公開してはなりません。serve は token なしの非ループバックバインドをすでに拒否するので、アップロードも「token なし ⇒ ループバックのみ」を引き継ぎます。
+- **認証は必須。** エンドポイントは、ほかの serve リクエストと同様に、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) の token 認証の裏に置きます。未認証の serve は、アップロードを一切公開してはなりません。serve は token なしの非ループバックバインドをすでに拒否するので、アップロードも「token なし ⇒ ループバックのみ」を引き継ぎます。
 - **zip-slip とパストラバーサル。** serve は、書き込み前に、各エントリが**展開ルートの厳密な配下**へ解決されることを検証します。絶対パス、`..` セグメント、symlink エントリは拒否します。serve は config パス（`_confined_config_path`）と baseline に、「ルートへ封じ込める」不変条件をすでに強制しています。同じ不変条件を、アーカイブ展開へ適用します。
 - **リソース上限（zip-bomb 対策）。** serve は 4 つの上限を強制します。アップロードサイズ、エントリ数、展開後の総サイズ、エントリごとの圧縮率です。ディスクを埋めきってからではなく、上限を超えた瞬間に展開を中止します。
 - **既定でエフェメラル。** 各アップロードは serve 専用の自分のディレクトリへ展開し、**同時にバインドできるバンドルは 1 つだけ**です。別の config を（どのソースからでも）バインドすると、直前のバンドルのサンドボックスは削除されます。アップロードされたコードがセッションを越えて残ることも、ディスクに溜まることもありません。iOS の run は、クリーン化した（`--erase` の）Simulator を使います（[DESIGN §2](../../docs/concepts.md)）。アップロードされたアプリは、今日の run ごとの実行アイソレーションをそのまま得ます。
-- **来歴。** serve は、アップロードされたファイル名と **zip の sha256** を run の `manifest.json` に記録します。BE-0063 が解決済みコミット SHA を記録するのと同じ方法です。「この run は何を実行したのか」に後から必ず答えられるので、[DESIGN §2](../../docs/concepts.md) の「未知のリビジョンを黙って実行しない」を保てます。
+- **来歴。** serve は、アップロードされたファイル名と **zip の sha256** を run の `manifest.json` に記録します。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) が解決済みコミット SHA を記録するのと同じ方法です。「この run は何を実行したのか」に後から必ず答えられるので、[DESIGN §2](../../docs/concepts.md) の「未知のリビジョンを黙って実行しない」を保てます。
 - **秘匿情報。** 束は config とシナリオを運びますが、**秘匿値は運びません**。`${secrets.*}` は今日どおり serve ホストの環境から解決します（[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)）。アップロードされたスイートが、ホストの秘匿情報を持ち込んだり持ち出したりすることはできません。run の成果物マスキングも、そのまま適用されます。
 
 ### 決定性、ゲート、app 非依存
@@ -105,8 +105,8 @@ my-suite.zip
 
 - **Git source だけ（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）。** 完全な代替としては却下します。Git は*テキスト*をよく運びますが、[DESIGN §1](../../docs/concepts.md) が Bajutsu の消費対象とする*ビルド済みバイナリ*は運びません。バイナリを Git に通すには、ビルド成果物をコミットするか、ホストで完全なビルドを走らせるかのどちらかです。アップロードは、そのどちらも避けられます。両者は冗長ではなく、補完的です。
 - **ホストへ手で配置し、既存のファイルブラウザ選択を使う。** ローカル Mac では動きます。しかし、ホスト型 serve の*ブラウザ*利用者には、自分のスイートを持ち込む手段を与えません。これは、ダウンロード方向で [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) が閉じるのと同じ隙間です。
-- **config の YAML だけをアップロードし、ツリーは送らない。** BE-0063 で挙げた理由と同じ理由で却下します。config の `scenarios` と `appPath` は相対パスなので、ツリーとバイナリのない config は実行できません。
-- **独自マニフェスト付きの専用バンドル形式。** 却下します。動くローカル checkout が、*すでに*形式そのものです。zip を「materialize するツリー」として扱えば、config の既存の相対パスと BE-0063 のパス基準機構を再利用でき、何も発明せずに済みます。
+- **config の YAML だけをアップロードし、ツリーは送らない。** [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) で挙げた理由と同じ理由で却下します。config の `scenarios` と `appPath` は相対パスなので、ツリーとバイナリのない config は実行できません。
+- **独自マニフェスト付きの専用バンドル形式。** 却下します。動くローカル checkout が、*すでに*形式そのものです。zip を「materialize するツリー」として扱えば、config の既存の相対パスと [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) のパス基準機構を再利用でき、何も発明せずに済みます。
 - **zip ではなく tarball。** 対称性と到達範囲のため、却下します。`.ipa` や zip 化した `.app` は、すでに zip です。stdlib の `zipfile` は、[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md) がエクスポートに使うのと同じ土台です。zip は、どの OS でもダブルクリックで開けます。
 - **アップロードを再利用ライブラリとして永続化する。** 先送りします。それはバージョン管理されたストレージであり、Git（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）がすでにその役割を担います。アップロードはエフェメラルのままにします。
 

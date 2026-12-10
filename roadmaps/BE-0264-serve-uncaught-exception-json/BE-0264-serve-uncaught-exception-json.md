@@ -40,7 +40,7 @@ Whatever the cause, the current behavior is the worst possible. The client recei
 response. The status line is unusable. The only record of the failure is a traceback in the
 operator's terminal.
 
-The project treats this silent-failure pattern as a defect elsewhere: BE-0150 made the CLI fail
+The project treats this silent-failure pattern as a defect elsewhere: [BE-0150](../BE-0150-scenario-load-yaml-error-handling/BE-0150-scenario-load-yaml-error-handling.md) made the CLI fail
 cleanly on malformed scenarios. The Web UI deserves the same guarantee. A failing request must
 produce a response that a human can read and a client can branch on.
 

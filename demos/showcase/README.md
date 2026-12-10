@@ -30,9 +30,9 @@ forked. The `-noax` builds compile to a tree with **no** identifiers. They are t
 skipped accessibility ships, made testable.
 
 **Android twins** ([`android/`](android/), SPEC §2.1): the same fixture also exists for Android,
-ahead of the BE-0007 adb backend. Jetpack Compose mirrors SwiftUI and Android Views mirror UIKit,
+ahead of the [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md) adb backend. Jetpack Compose mirrors SwiftUI and Android Views mirror UIKit,
 each in the same a11y/noax flavor pair (four more products, built with
-`make -C demos/showcase/android build-all`). Until BE-0007 lands, they build but cannot run
+`make -C demos/showcase/android build-all`). Until [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md) lands, they build but cannot run
 (`--backend android` reports "not implemented yet").
 
 **Flutter twin** ([`flutter/`](flutter), [BE-0008](../../roadmaps/BE-0008-flutter-support/BE-0008-flutter-support.md)):
@@ -93,7 +93,7 @@ bajutsu run --target showcase-swiftui --scenario demos/showcase/scenarios/modals
 | [`WEBUI.md`](WEBUI.md) | the Web UI tour — drive a Simulator from the browser, collect every evidence type |
 | [`ios/swiftui/`](ios/swiftui), [`ios/uikit/`](ios/uikit) | the two iOS codebases (xcodegen `project.yml`, two targets each) |
 | [`ios/scenarios-noax/`](ios/scenarios-noax) | the `-noax` twin of `scenarios/` — the same flows by visible label + on-screen mirror text, run over XCUITest (`--backend ios`), which reaches them by label (a coordinate backend could not) |
-| [`android/`](android/) | the four Android twins (Compose × Views, BE-0007 preparation) |
+| [`android/`](android/) | the four Android twins (Compose × Views, [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend.md) preparation) |
 | [`showcase.config.yaml`](showcase.config.yaml) | the eight iOS + Android `targets.<name>` entries |
 | [`scenarios/`](scenarios) | shared id-based `run` scenarios (drive every a11y app, iOS and Android alike) |
 | [`browser/`](browser/index.html) | the page `scenarios/browser.yaml` loads in the in-app browser, served by `make -C demos/showcase e2e-browser` |
@@ -146,7 +146,7 @@ visible-text selectors are more brittle than ids, so scroll counts may need on-d
 Deeplink schemes are per-product, so two installed apps never collide: `showcaseswiftui`,
 `showcaseuikit`, plus the `…noax` variants. Because `bajutsu` opens the URL literally, the
 shared scenarios use `subject.launch.env` + taps (scheme-agnostic) rather than deeplinks. A deeplink
-selects a tab and no longer pushes a detail screen (BE-0079). To exercise one directly:
+selects a tab and no longer pushes a detail screen ([BE-0079](../../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md)). To exercise one directly:
 
 ```bash
 xcrun simctl openurl booted showcaseswiftui://log
@@ -155,6 +155,6 @@ xcrun simctl openurl booted showcaseuikit://permissions
 
 ## The single iOS fixture
 
-The showcase is Bajutsu's only iOS fixture. BE-0079 retired the older single-variant apps
+The showcase is Bajutsu's only iOS fixture. [BE-0079](../../roadmaps/BE-0079-consolidate-demos-on-showcase/BE-0079-consolidate-demos-on-showcase.md) retired the older single-variant apps
 (`demo`, `sample`, `sample2`) after bringing the showcase to parity and re-pointing every demo
 and on-device CI job at it.

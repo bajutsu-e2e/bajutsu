@@ -30,7 +30,7 @@ DESIGN §9 は、これをすでに設計しています。
 
 設計は存在しますが、配線されていません。`docs/drivers.md` ははっきり述べています。「現在の実行経路は単一 actuator を使い、マルチ backend 証跡フォールバックはまだ配線されていない」。そのため現状では、actuator が要求された取得を生み出せないと、証跡は単に skip されます。別の宣言済み backend が read-only で供給できる場合でも、skip されます。
 
-iOS が 2 つ目の actuator（XCUITest、BE-0019）を得て、プロジェクトが他のプラットフォームへ向かうにつれ、この穴は広がります。ある backend が持ち、別の backend が欠く能力は、黙って落とさず、抽象の側で吸収すべきです。これは §9 の意図どおりです。本提案は、既存の設計を run ループに接続します。
+iOS が 2 つ目の actuator（XCUITest、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）を得て、プロジェクトが他のプラットフォームへ向かうにつれ、この穴は広がります。ある backend が持ち、別の backend が欠く能力は、黙って落とさず、抽象の側で吸収すべきです。これは §9 の意図どおりです。本提案は、既存の設計を run ループに接続します。
 
 ## 詳細設計
 
@@ -40,7 +40,7 @@ iOS が 2 つ目の actuator（XCUITest、BE-0019）を得て、プロジェク�
 
 `backends.py:select_actuator()` は、順序付きの `backend` リストを展開し、**最初に利用可能な** actuator を返します。それ以外のトークンは捨てられるので、runner は 2 つ目の backend を生成しません。
 
-`capabilities_for(actuator)` は、driver を構築せずに backend の*静的な*能力集合を返します。BE-0082 の preflight 用に追加されました。gap 検出器が必要とする、まさにその部品です。
+`capabilities_for(actuator)` は、driver を構築せずに backend の*静的な*能力集合を返します。[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) の preflight 用に追加されました。gap 検出器が必要とする、まさにその部品です。
 
 `Capability.NETWORK` は**ネイティブ**の観測を意味します。idb はこれを表明しません。idb は、アプリ側のコレクタ（`BAJUTSU_COLLECTOR` → `NetworkCollector`）で通信を取得するからです。Playwright は表明します（`WebNetworkCollector`）。
 
@@ -50,7 +50,7 @@ iOS が 2 つ目の actuator（XCUITest、BE-0019）を得て、プロジェク�
 
 `select_actuator` は変えません。`evidence_backends(backends, actuator, available)` を足します。このリゾルバは、リスト順で*残りの*利用可能な backend のうち、**actuator と同じプラットフォームに属するもの**を返します。これらが read-only の証跡 provider です。
 
-**適格性は「同じ被テスト対象を観測する」こと**です（下の決定 1）。provider が適格なのは、actuator のプラットフォームに属する actuator へ解決される場合だけです。判定は、`backends.PLATFORMS` の逆引きで行います。`backends.PLATFORMS` は、BE-0042 が追加し、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) が土台にする、プラットフォームから actuator へのレジストリです。同じ稼働中のアプリを観測できるのは、同じプラットフォームの backend だけです。そのため、`[ios, web]` のようなプラットフォームをまたぐリストでは、idb actuator に対して web provider は得られません。
+**適格性は「同じ被テスト対象を観測する」こと**です（下の決定 1）。provider が適格なのは、actuator のプラットフォームに属する actuator へ解決される場合だけです。判定は、`backends.PLATFORMS` の逆引きで行います。`backends.PLATFORMS` は、[BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md) が追加し、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md) が土台にする、プラットフォームから actuator へのレジストリです。同じ稼働中のアプリを観測できるのは、同じプラットフォームの backend だけです。そのため、`[ios, web]` のようなプラットフォームをまたぐリストでは、idb actuator に対して web provider は得られません。
 
 **能力 gap の検出**では、各証跡の*種別*を、それをネイティブに供給する capability に対応づけます（今は `network → Capability.NETWORK`）。gap 集合は、その capability を actuator の静的な `capabilities_for(actuator)` が欠く種別です。
 
@@ -97,7 +97,7 @@ lease ごとに、provider の `Collector` を**既存の `lz.collector` スロ�
 
 - 構造化した provider 形式（`{provider, role, reason}`）
 - トップレベルの `evidenceBackends: [...]`
-- 対応する `SCHEMA_VERSION` の引き上げ（現在は 3。BE-0068 のバージョニングが、古い run をなだらかに劣化させます）
+- 対応する `SCHEMA_VERSION` の引き上げ（現在は 3。[BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md) のバージョニングが、古い run をなだらかに劣化させます）
 
 ### 最初のスライス（価値が最大で、リスクが最小で、ゲート内で検証できる）
 
@@ -125,7 +125,7 @@ lease ごとに、provider の `Collector` を**既存の `lz.collector` スロ�
 
 **非目標：**
 
-- フォールバックによる*操作*。操作の能力差は、actuator ラダー（BE-0019）の仕事です。
+- フォールバックによる*操作*。操作の能力差は、actuator ラダー（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）の仕事です。
 - 取れる backend すべてからの、機会的な取得（下記で不採用）。
 - `video`、`deviceLog`、`appTrace` の解決の変更（backend 非依存の `simctl`）。
 - いかなる LLM。これは証跡の配管であり、判定はしません。
@@ -135,7 +135,7 @@ lease ごとに、provider の `Collector` を**既存の `lz.collector` スロ�
 
 4 つの未解決の論点は、次のように決めます。いずれも上の設計に織り込み済みです。
 
-1. **provider の適格性は「同じ被テスト対象を観測する」こと。** provider が適格なのは、**actuator 自身のプラットフォーム**に属する actuator へ解決される場合だけです（`backends.PLATFORMS` の逆引き）。これにより、プラットフォームをまたぐリストで、一方の backend が他方のアプリを観測することは起きません。これがもっとも重要な制約で、`evidence_backends` の形を決めます。帰結として、プラットフォームが 2 つ目の actuator を得る（BE-0019）まで、フォールバックは no-op です。最初のスライスを同一プラットフォームの fake で検証するのは、このためです。
+1. **provider の適格性は「同じ被テスト対象を観測する」こと。** provider が適格なのは、**actuator 自身のプラットフォーム**に属する actuator へ解決される場合だけです（`backends.PLATFORMS` の逆引き）。これにより、プラットフォームをまたぐリストで、一方の backend が他方のアプリを観測することは起きません。これがもっとも重要な制約で、`evidence_backends` の形を決めます。帰結として、プラットフォームが 2 つ目の actuator を得る（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）まで、フォールバックは no-op です。最初のスライスを同一プラットフォームの fake で検証するのは、このためです。
 2. **provider 文字列の形式は、最初のスライスでは素の文字列**（`"<backend>（fallback）"`）です。構造化した `{provider, role, reason}` は、後続のスライスへ先送りします。後続のスライスでは、`evidenceBackends` を manifest に足し、`SCHEMA_VERSION` も引き上げます。これで最初のスライスは、スキーマを保てます。
 3. **skip 記録はシナリオごと**です。シナリオが `network` を要求するのは、一部のときだけかもしれません。そのため `SkippedCapture(kind, reason)` は、run ではなくシナリオの結果に置きます。
 4. **最初のスライスでは、provider を厳密に `backend` リスト由来に限ります。** §9 が挙げる、対象に依存しない供給源（モックサーバ）は、決定 1 のプラットフォーム制約を回避できます。ただし、これは種類の異なる供給源です。`network` provider として配線するのは、このスライスではなく、文書化した後続作業とします。
@@ -150,7 +150,7 @@ lease ごとに、provider の `Collector` を**既存の `lz.collector` スロ�
 ## 検討した代替案
 
 - **skip のまま放置する案（現状維持）。** actuator に欠ける能力を skip するのは単純です。しかし、宣言済みの backend が生み出せたはずの証跡を捨てることになり、Bajutsu が支えるべき失敗調査を弱めます。DESIGN §9 がフォールバックを設計済みで、`provider` フィールドも存在します。したがってフォールバックの配線は、新しいアーキテクチャではなく、小さく忠実な一歩です。
-- **あるステップで「より良い」フォールバック backend に操作させる案。** 一部のアクションを 2 つ目のドライバへ流すことになります。単一 actuator の規則を破り、1 つのデバイスを取り合う 2 つのドライバの非決定性を、再導入します。操作は、固定された 1 つの actuator にとどまらなければなりません。*操作*の能力差は、actuator ラダー（BE-0019）が扱います。本提案が埋めるのは、*証跡*の差だけで、read-only です。
+- **あるステップで「より良い」フォールバック backend に操作させる案。** 一部のアクションを 2 つ目のドライバへ流すことになります。単一 actuator の規則を破り、1 つのデバイスを取り合う 2 つのドライバの非決定性を、再導入します。操作は、固定された 1 つの actuator にとどまらなければなりません。*操作*の能力差は、actuator ラダー（[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)）が扱います。本提案が埋めるのは、*証跡*の差だけで、read-only です。
 - **各 backend の取得を機会的に統合する案（取れる backend すべてから取る）。** 同じ証跡を複数の backend から同時に取ると、コストが増えます。どのコピーが正本かも曖昧になり、§9 が警告する観測者効果のリスクも招きます。能力ごとに、リスト順で 1 つの provider に解決すれば、単一で明確な出所と、有界なコストを保てます。
 
 ## 進捗

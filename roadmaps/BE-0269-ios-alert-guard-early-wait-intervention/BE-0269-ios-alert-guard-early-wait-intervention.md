@@ -22,7 +22,7 @@ so the prompt blocks the run without any signal.
 Today the guard runs after a step has already failed outright.
 For a `wait` step, the entire `timeout` budget elapses before the guard can intervene. The budget is commonly 10–30
 seconds. On the smoke CI lane it is at least the `BAJUTSU_MIN_WAIT_TIMEOUT` floor of 20 seconds
-(BE-0231). The delay applies even when the blocking alert appeared seconds into the wait.
+([BE-0231](../BE-0231-smoke-idb-first-wait-settling/BE-0231-smoke-idb-first-wait-settling.md)). The delay applies even when the blocking alert appeared seconds into the wait.
 
 This proposal checks for a blocking alert on a much shorter, independent cadence inside the wait's own
 poll loop. The guard then acts as soon as the alert is detectable, with no need to wait out the budget.

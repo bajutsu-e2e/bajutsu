@@ -115,5 +115,5 @@ unaffected. There is no product-code surface here; the change is CI supply-chain
 - `.github/workflows/ci.yml` top-level `permissions: contents: read` — the bound on this step's
   blast radius today
 - `rhysd/actionlint` — https://github.com/rhysd/actionlint
-- Related: BE-0067 (code quality gate hardening), BE-0069 (executable contributor guardrails)
+- Related: [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md) (code quality gate hardening), [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md) (executable contributor guardrails)
 - Originates from the 2026-07-02 codebase-analysis report (security).

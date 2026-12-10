@@ -17,7 +17,7 @@
 ## Introduction
 
 iOS has two actuators: idb and XCUITest. `bajutsu/backends.py` already declares them as an ordered
-ladder (`PLATFORMS["ios"] = ("xcuitest", "idb")`, BE-0019). In principle, a scenario author writes
+ladder (`PLATFORMS["ios"] = ("xcuitest", "idb")`, [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)). In principle, a scenario author writes
 `platform: ios` (or `backend: [ios]`) and never names an actuator.
 
 In practice, every real config pins `backend: [idb]`. A whole second scenario directory exists
@@ -33,7 +33,7 @@ leaks into scenario file layout and CLI flags, instead of staying an implementat
 
 ### The gap between the designed ladder and how it is actually used
 
-BE-0019 built `select_actuator` to expand a platform token to its actuators in stability order and
+[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) built `select_actuator` to expand a platform token to its actuators in stability order and
 pick the first available one. `--backend ios` was therefore meant to prefer XCUITest, and to fall
 back to idb only when XCUITest's toolchain (`xcodebuild`) is unavailable. But
 `demos/showcase/showcase.config.yaml` does not use that default resolution for any real target:
@@ -53,7 +53,7 @@ defaults:
 Every target pins `backend: [idb]` explicitly. The two `-noax` targets also carry an entirely
 separate `scenarios` directory. Its sole reason to exist is a limit of idb's `describe-all`. It
 collapses a `UITabBarController` / `TabView` into one opaque "Tab Bar" group with no per-tab
-children (documented in BE-0107 and BE-0019's on-device investigation note). Crossing a tab therefore needs
+children (documented in [BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md) and [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s on-device investigation note). Crossing a tab therefore needs
 `--backend xcuitest` and a scenario written against XCUITest's addressing.
 
 Today, the scenario author or the config author must do three things:
@@ -81,7 +81,7 @@ CAPABILITIES = frozenset({QUERY, ELEMENTS, SCREENSHOT, SEMANTIC_TAP, CONDITION_W
 
 XCUITest's set is a strict superset of idb's. XCUITest backs every device-control operation that idb
 backs: `setLocation` / `clipboard` / `push` / `clearKeychain` / `appLifecycle` / `statusBar`. XCUITest
-shares the same `simctl`-driven Simulator lifecycle (BE-0128 / BE-0212), so no construct exists that
+shares the same `simctl`-driven Simulator lifecycle ([BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md) / [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md)), so no construct exists that
 idb supports and XCUITest does not. No scenario *needs* idb specifically.
 
 What idb has going for it is cost, not capability:
@@ -92,14 +92,14 @@ What idb has going for it is cost, not capability:
 - It runs no resident process per leased device.
 - It carries years of hardening, such as the weekly `idb-monitor.yml` compatibility watch.
 
-BE-0019's richness-first ladder prefers XCUITest and falls back to idb only on unavailability. It
+[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s richness-first ladder prefers XCUITest and falls back to idb only on unavailability. It
 optimizes for capability and ignores this cost difference. That is why every real config overrides
 the ladder back to a hard idb pin. The right default has the opposite priority. It prefers the cheap
 actuator. It promotes to the richer one **only** for the scenarios whose own steps need it.
 
 ### The preflight mechanism already computes exactly what's needed — today only to reject, never to choose
 
-`bajutsu/capability_preflight.py` (BE-0082) already walks a scenario's whole step tree, recursing
+`bajutsu/capability_preflight.py` ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) already walks a scenario's whole step tree, recursing
 into `if` and `forEach`. As a pure function of `(scenario, capability set)`, it derives every
 construct that needs a capability the set lacks:
 
@@ -126,7 +126,7 @@ with the cheapest first, that is both available and sufficient. Sufficient means
 `capability_preflight.unsupported(scenario, capabilities_for(candidate)) == []`. The function
 escalates to the next, richer candidate only when the cheaper one fails the check.
 
-For iOS, the cost order is `("idb", "xcuitest")`. That is the reverse of BE-0019's existing
+For iOS, the cost order is `("idb", "xcuitest")`. That is the reverse of [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s existing
 capability-first stability order `("xcuitest", "idb")`. The two orderings answer different questions:
 which actuator is most capable, and which is cheapest to run. On a future platform with more than two
 actuators, the two orderings need not be exact reverses of each other. The cost order should therefore be its own explicit ordering.
@@ -160,15 +160,15 @@ The change is to move the resolver call from `device_pool()`'s setup into `lease
 then resolved from `scenario` right where the scenario is already available. This keeps the
 single-actuator-per-scenario-execution invariant exactly as strict as today.
 
-BE-0019 and BE-0020 say the actuator is "fixed once, held for the whole run". That now reads as "held
+[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) and [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md) say the actuator is "fixed once, held for the whole run". That now reads as "held
 for the whole scenario", not "held for the whole invocation". The unit narrows, but the rule does not
 relax: at every instant, exactly one actuator acts on the leased device.
 
 Some state must follow that move. Three things are computed once today, outside `lease()`, from the
 one pool-wide actuator: `pool_env` / `environment_for(actuator, ...)`, the evidence-provider
-resolution (BE-0020), and the device catalog. Whichever of them differ meaningfully between idb and XCUITest must move inside
+resolution ([BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md)), and the device catalog. Whichever of them differ meaningfully between idb and XCUITest must move inside
 `lease()` too, and be resolved per scenario. The chief difference is whether the actuator needs a
-resident runner started and torn down, which BE-0019 already scopes per lease.
+resident runner started and torn down, which [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) already scopes per lease.
 
 This is real, scoped surgery inside `pool.py`, not a new subsystem. The shape (per-lease environment,
 per-lease driver, per-lease evidence hookup) already exists for exactly this reason.
@@ -227,17 +227,17 @@ concrete, dogfooded proof that the gap described in *Motivation* is closed.
     the whole scenario on XCUITest already satisfies. A runtime hand-off would need state continuity
     across a live driver swap mid-scenario and strictly sequential exclusive access. It would add a
     real determinism risk for zero capability benefit.
-  - It reverses a decision already made explicitly twice. BE-0019's alternatives considered rejects
+  - It reverses a decision already made explicitly twice. [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)'s alternatives considered rejects
     "route only specific gestures to XCUITest while idb stays the actuator", because that reintroduces
-    "the non-determinism the single-actuator rule (DESIGN §3.3/§5) exists to prevent". BE-0020's
+    "the non-determinism the single-actuator rule (DESIGN §3.3/§5) exists to prevent". [BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback.md)'s
     alternatives considered rejects letting "a fallback backend actuate when it is 'better' for a
     step" for the same reason.
 
   This proposal keeps that rule intact. It narrows the *unit* the rule applies to, one scenario's
   execution instead of one whole CLI invocation. It never lets two actuators act on one device at
   once.
-- **Fix idb's tab-bar blindness directly (BE-0223's Android-style fix, applied to iOS).** This is a
-  real, complementary option. BE-0223 made adb's single actuator resolve the shared tab-bar selector
+- **Fix idb's tab-bar blindness directly ([BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation.md)'s Android-style fix, applied to iOS).** This is a
+  real, complementary option. [BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation.md) made adb's single actuator resolve the shared tab-bar selector
   instead of switching backends. But idb's tab-bar gap is a `describe-all` tree limitation, not the
   parsing gap that adb's fix addressed. And idb's multi-touch gap is architectural: idb is
   single-touch only. Narrowing what needs escalation is a valid follow-up. It does not remove the
@@ -274,7 +274,7 @@ concrete, dogfooded proof that the gap described in *Motivation* is closed.
       and `ios/scenarios-xcuitest/` is **not** folded back: their XCUITest need is app-level (no
       accessibility ids; idb's `describe-all` collapses the tab bar), which the capability model does
       not represent — a `[ios]` ladder would mis-route their (capability-clean) tab-crossing scenarios
-      to idb. That gap is BE-0223-style actuator strengthening, which this proposal's *Alternatives*
+      to idb. That gap is [BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation.md)-style actuator strengthening, which this proposal's *Alternatives*
       already assigns there; recorded in the config comments.
 - [ ] On-device validation (follow-up, needs a Simulator + a built XCUITest runner, outside the fast
       gate): confirm the migrated `make -C demos/showcase run-swiftui` records `idb` for ordinary

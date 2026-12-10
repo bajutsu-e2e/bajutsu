@@ -144,7 +144,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    deterministic tests need a `FakeDriver` that reports a lag and serves a scripted stale read. The
    `FakeDriver` lets the tests check the barrier's behavior without a device. A stale-but-stable read
    must not be accepted. A backend reporting no lag must keep its current single-read behavior. The
-   budget's expiry must return the latest read, not raise. The conformance suite (BE-0114) checks the
+   budget's expiry must return the latest read, not raise. The conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) checks the
    marked-read contract against each real backend.
 6. **Document the read contract.** [`docs/architecture.md`](../../docs/internals/architecture.md) and its
    Japanese mirror describe the read path, so the barrier and the mark belong there
@@ -183,7 +183,7 @@ reason specific to that path: re-scrolling to confirm doubles a step's travel.
 
 **Wait out the lag in the driver's `query()` for every read.** Making every Android read pay the
 budget would close all four instances in one place, and that is the reason to reject the idea.
-`query()` is the dominant per-step cost on adb, which is why BE-0234 exists. A barrier belongs where
+`query()` is the dominant per-step cost on adb, which is why [BE-0234](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md) exists. A barrier belongs where
 an ordering guarantee is actually needed: after an actuation, not on reads that follow no action.
 
 **Leave `extract` as it is, and let authors assert instead of extract.** This asks scenario authors to
@@ -208,7 +208,7 @@ than fix it.
       postdates the requested mark (staleness), then a bounded settle closes tearing before it answers.
       The mark replaces the two-dump barrier's freshness role; the settle keeps its wholeness role.
 - [x] Unit 5 — deterministic and conformance coverage for the barrier. Deterministic coverage landed
-      with the host-side barrier; the conformance suite (BE-0114) now adds a marked-read contract check —
+      with the host-side barrier; the conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) now adds a marked-read contract check —
       a `ReadOrderProvider` backend confirms a read postdates a content-moving gesture, and a synchronous
       backend is exempt (skipped).
 - [x] Unit 6 — read contract documented in `docs/architecture.md` and `docs/drivers.md`, both
@@ -255,7 +255,7 @@ Log:
   - The tearing settle answers a review question raised on the PR: the mark alone proves that catch-up
     started, and does not prove that the tree stopped republishing.
 - 2026-08-02 — Conformance and docs slice (PR #1454): Units 5 and 6.
-  - The driver conformance suite (BE-0114) gains a marked-read contract check. After a content-moving
+  - The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) gains a marked-read contract check. After a content-moving
     scroll on the scrollable screen, a `ReadOrderProvider` backend must report a read that postdates
     the gesture.
   - A backend that cannot order reads does not implement the protocol and is skipped. The synchronous

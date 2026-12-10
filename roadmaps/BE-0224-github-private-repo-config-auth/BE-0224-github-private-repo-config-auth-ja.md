@@ -45,7 +45,7 @@
 
 ## 動機
 
-現在の単一トークン方式には 3 つの欠落があります。config の取得元を BE-0016 が意図する形で使うと、
+現在の単一トークン方式には 3 つの欠落があります。config の取得元を [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) が意図する形で使うと、
 初めて現れます。
 
 - **無人ホストのためのサービス識別子がない。** セルフホストの `serve` デーモン（launchd や systemd）に
@@ -57,7 +57,7 @@
   発行して使う経路がありません。
 - **スコープがない。すべてのリポジトリとすべての利用者で 1 つのトークン。** `github_token()` は、プロセス
   全体で 1 つのトークンを返します。どのリポジトリを要求されても、それを送ります。マルチ org のセルフホスト
-  （BE-0016 はマルチ org 分離を出荷済み）では、これが問題になります。どのテナントの config 取得も、
+  （[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) はマルチ org 分離を出荷済み）では、これが問題になります。どのテナントの config 取得も、
   運用者の単一の識別子と全アクセス権限を借りてしまうからです。認証情報を特定の取得元（owner/repo）や org に束ねる手段は、ありません。
 - **最小権限の文書化と誘導がない。** `repo` スコープの classic PAT は、その利用者の*すべての*
   private リポジトリへの読み書きを許可します。「このテストリポジトリを 1 つ読む」よりはるかに広い権限です。
@@ -71,7 +71,7 @@
 「リポジトリが存在しない」に見えます。
 
 Web UI は、これらの欠落をすべて際立たせます。serve の「Open config」ダイアログは、すでに「**From a Git
-repository**」の取得元を提供しています（BE-0063）。バインドは、`bajutsu/serve/handler.py:318` の
+repository**」の取得元を提供しています（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）。バインドは、`bajutsu/serve/handler.py:318` の
 `ops.bind_config` 経由です。しかし、ダイアログには**認証情報の欄がありません**。トークンは依然として serve
 プロセスの環境からしか来ません。デーモンにトークンが無いマシンで、UI から private リポジトリを指した
 利用者は、不透明な 404 を受け取ります。目の前の画面からアクセスを渡す手段はありません。
@@ -128,7 +128,7 @@ PAT だけを使う構成が、余分なものを引き込むことはありま�
 束ねる単位は、特定の owner/repo か org です。マルチ org のセルフホストが、1 つの識別子をテナント間で
 共有せずに済みます。
 
-この節は、config の取得元を BE-0016 のマルチ org 分離と整合させる部分です。*ホスト*されたデプロイでの
+この節は、config の取得元を [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) のマルチ org 分離と整合させる部分です。*ホスト*されたデプロイでの
 表出は、
 [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md)
 （ホストされた UI がそもそもどの config 取得元を提供するかを決めます）と、
@@ -136,7 +136,7 @@ PAT だけを使う構成が、余分なものを引き込むことはありま�
 の既存の認証で境界づけられます。
 
 ここで詰めるべき主要な設計上の選択は、束ねを表す場所です。config で表すか、環境で表すか、serve の認証済み
-API を通すかを決めます。認証情報はログに出さず、BE-0063 がすでに求めるとおり、秘匿化のデフォルト対象に加えます。
+API を通すかを決めます。認証情報はログに出さず、[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) がすでに求めるとおり、秘匿化のデフォルト対象に加えます。
 
 ### 4. 最小権限のガイダンスと認証の診断
 
@@ -204,20 +204,20 @@ API を通すかを決めます。認証情報はログに出さず、BE-0063 �
 
 spec の構文、SHA でキー付けしたキャッシュ、`_load_effective` の継ぎ目、config のスキーマ、`resolve()` は
 手つかずです。runner、ドライバ、アサーション評価器、決定的なゲートも同様です。変わるのは、*private な
-github.com リポジトリ向けの認証情報の選び方、束ね方、診断のしかた*だけです。BE-0063 の
+github.com リポジトリ向けの認証情報の選び方、束ね方、診断のしかた*だけです。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) の
 「取得だけが変わる」を、private アクセスの問いに絞ったものです。
 
 ## 検討した代替案
 
-- **SSH の deploy key。** 却下します。BE-0063 のトランスポートは git-over-SSH ではなく、HTTPS の REST
+- **SSH の deploy key。** 却下します。[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) のトランスポートは git-over-SSH ではなく、HTTPS の REST
   tarball エンドポイントです。そのため、deploy key は呼び出しを認証しません。対応するには `git clone` へ
-  切り替えることになりますが、それは BE-0063 がすでに却下しています。`git` バイナリが要り、任意の SHA の
+  切り替えることになりますが、それは [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md) がすでに却下しています。`git` バイナリが要り、任意の SHA の
   浅いフェッチが一様でないからです。
 - **classic PAT を推奨経路にする。** *推奨*としては却下します。入力としては残します。classic の `repo`
   スコープの PAT は過剰に付与し（すべての private リポジトリへの読み書き）、人に紐づきます。ガイダンスは
   fine-grained PAT か App のインストールへ誘導します。
 - **プロセス全体で共通の単一トークンのままにする。** 却下します。単一チームのセルフホストには十分です。
-  しかし、BE-0016 のマルチ org 分離には合いません。1 つの共有識別子がテナント境界を越えるからです。
+  しかし、[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) のマルチ org 分離には合いません。1 つの共有識別子がテナント境界を越えるからです。
 - **認証情報を config ファイルやリポジトリに保存する。** 却下します。秘密情報はバージョン管理に置くべき
   ではありません。認証情報は、環境、鍵ファイル、または serve の秘密情報ストアに置きます。
 - **serve 内での OAuth デバイスフロー。** 見送ります。より重く、環境と App の経路が無人の場合をすでに
@@ -234,8 +234,8 @@ github.com リポジトリ向けの認証情報の選び方、束ね方、診断
 - [x] #4 最小権限の文書（configuration と self-hosting、日英両方）を書き、`config_source.py` に `HTTPError` 401/403/404 の認証診断を加えました（`github_http_error_message` がレート制限 / SSO / 401 / 404 を、特定のサブタイプを先に判定して振り分けます。`GitHubAccessError` は `ValueError` なので、原因を CLI には exit-2 で、serve にはインラインで伝えます）。
 - [x] #1 GitHub App のインストールトークンプロバイダ（`bajutsu/github_app.py`。`githubapp` extra の `cryptography` による RS256 JWT ＋インストールトークンのエンドポイント）を、既存の PAT / `gh` の経路と並べて認証情報の継ぎ目の背後に遅延ロードで置きました。
 - [x] #2 認証情報の優先順位（App → `GITHUB_TOKEN`/`GH_TOKEN` → `gh auth token` → 匿名、取得のたびに解決）を文書化し、無人デーモンの供給経路（launchd / systemd の環境変数、App の鍵ファイル）を用意しました。
-- [x] #3 ホスト型の `DbSecretStore` により組織ごとに認証情報をスコープしました（各組織の保存した Git 認証情報はそれぞれ独立です）。BE-0108 / BE-0051 で境界づけます。取得元ごと（owner/repo）の束縛は今回は対象外とし、今後の後続にします。
-- [x] #5 serve の「From a Git repository」ダイアログに認証情報欄を設け、`SecretStore` の継ぎ目（BE-0136。新しい `gitConfigToken` シークレットをローカルでは `GITHUB_TOKEN` に、ホスト型では組織ごとに暗号化して保存）に保存し、デプロイを意識し（BE-0108）、認証診断をインラインで表示します。
+- [x] #3 ホスト型の `DbSecretStore` により組織ごとに認証情報をスコープしました（各組織の保存した Git 認証情報はそれぞれ独立です）。[BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md) / [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) で境界づけます。取得元ごと（owner/repo）の束縛は今回は対象外とし、今後の後続にします。
+- [x] #5 serve の「From a Git repository」ダイアログに認証情報欄を設け、`SecretStore` の継ぎ目（[BE-0136](../BE-0136-serve-write-once-secrets/BE-0136-serve-write-once-secrets-ja.md)。新しい `gitConfigToken` シークレットをローカルでは `GITHUB_TOKEN` に、ホスト型では組織ごとに暗号化して保存）に保存し、デプロイを意識し（[BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md)）、認証診断をインラインで表示します。
 
 **ログ**
 

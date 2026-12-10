@@ -30,7 +30,7 @@ Two problems remain:
 
 This item splits the module into a package along its existing seams. It also adds the two
 `Environment` query points the CLI is missing. The actuator's identity then stops leaking past the
-seam that BE-0197 evened out.
+seam that [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md) evened out.
 
 ## Motivation
 
@@ -48,7 +48,7 @@ Every platform's code loads this file, whichever platform is in play. `XcuitestE
 alone runs to roughly 95 lines.
 
 This is a god-module. Questions like "where does the iOS device-catalog logic live" or "what does
-adding a platform touch" are harder to answer than they need to be. BE-0197's own motivation raised
+adding a platform touch" are harder to answer than they need to be. [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md)'s own motivation raised
 the same navigability concern about the Protocol shape. This item raises it one level up, at the
 module boundary instead of the type boundary.
 
@@ -69,7 +69,7 @@ by `environment_for` already knows how to make. Prime directive 3 says this shou
 the tool is app-agnostic, and platform differences live behind the seam, not scattered through the
 tool.
 
-The leak is a smaller version of the one BE-0197 closed at the Protocol level. BE-0197 made the
+The leak is a smaller version of the one [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md) closed at the Protocol level. [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md) made the
 *shape* of "what must a platform implement" unambiguous. This item makes the *consumers* of that
 shape stop reaching around it to test the actuator string.
 
@@ -86,7 +86,7 @@ exclusive unit of work.
   module's existing internal seams and changes no behavior. The proposed layout is:
   - `protocols.py`: the `ReadinessResult` dataclass and the three Protocols (`RunEnvironment`,
     `CrawlEnvironment`, `Environment`). It also holds the module-level "declining a method" and
-    "adding a platform" documentation that BE-0197 wrote, which belongs beside the types it
+    "adding a platform" documentation that [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md) wrote, which belongs beside the types it
     describes.
   - `readiness.py`: `_await_ready` and `_await_boot`, the two deadline-polling loops the module
     hand-rolls today. Moving them out beside each other is the natural place to fold them onto
@@ -125,7 +125,7 @@ exclusive unit of work.
   - `_await_ready` polls `driver.query()`. When no selector is given, it falls back through
     `ready_sel`, then `id_namespaces`, then a bare-count heuristic. It backs off exponentially
     (`poll_init` to `poll_max`). It returns a `ReadinessResult` (signal plus elapsed time) that
-    the timeout diagnostics of BE-0231 depend on.
+    the timeout diagnostics of [BE-0231](../BE-0231-smoke-idb-first-wait-settling/BE-0231-smoke-idb-first-wait-settling.md) depend on.
 
   The plan is therefore to extract the shared monotonic-deadline and exponential-backoff *loop
   skeleton* into one primitive. Both `base.wait_until` and `_await_ready` build on it, and each
@@ -189,10 +189,10 @@ the Tier-2 `run`/CI gate, so prime directive 1 is unaffected.
   `resolve_device(actuator, udid)` dispatcher) instead of an `Environment` method.** Rejected. A
   free function keyed on the actuator string is the exact shape this item removes. It would move the
   `actuator == "adb"` branch from the four call sites into one new function, not delete it. An
-  `Environment` method keeps the dispatch where BE-0009 and BE-0197 already put every other
+  `Environment` method keeps the dispatch where [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) and [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md) already put every other
   per-platform decision.
 - **Defer the split until Android's own environment work needs it.** Rejected on the reasoning
-  BE-0197 used against deferring to the Android build. The module is already large with two
+  [BE-0197](../BE-0197-environment-protocol-shape/BE-0197-environment-protocol-shape.md) used against deferring to the Android build. The module is already large with two
   platform families in it (device-style and web). Android is a third, with more code
   (`AndroidEnvironment`) already living here. Splitting now is cheaper than splitting after a
   fourth platform's code adds to the same file.

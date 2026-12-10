@@ -31,14 +31,14 @@ Both upload paths hit the same wall:
 
 | Bind kind | What the control plane holds | What the worker receives today |
 |---|---|---|
-| Single zip (BE-0073) | The extracted tree, plus the raw zip in object storage | Configuration and scenario text alone |
-| Composed triple (BE-0268) | The composed tree, plus each leg in object storage | Configuration and scenario text alone |
+| Single zip ([BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)) | The extracted tree, plus the raw zip in object storage | Configuration and scenario text alone |
+| Composed triple ([BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)) | The composed tree, plus each leg in object storage | Configuration and scenario text alone |
 
 **Verifiable outcome.** After this change, an uploaded bundle's job runs on a remote worker, with the app installed. A reader can check the difference from the web UI. Dispatch one run against a hosted deployment whose worker holds no copy of the app.
 
 ## Detailed design
 
-The design reuses the mechanism that BE-0160 already built for visual baselines. The control plane signs a URL (uniform resource locator). The worker fetches over plain HTTP, with no cloud credentials of its own.
+The design reuses the mechanism that [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md) already built for visual baselines. The control plane signs a URL (uniform resource locator). The worker fetches over plain HTTP, with no cloud credentials of its own.
 
 The lease response gains a new `bundle_urls` field, beside the `baseline_urls` that already travel the same way. The field carries one presigned GET URL per stored object that the bundle holds.
 
@@ -57,7 +57,7 @@ Both bind kinds produce an `Upload` whose `sha256` identifies the bound tree, bu
 
 One value describes either kind, so the units below branch on its contents, not on how the bind happened.
 
-Zipping the composed tree into the single-zip shape would have removed the branch entirely. The cost is worth weighing. It stores a full copy of the app binary per composition, which undoes BE-0268's per-leg dedup. It also adds a synchronous multi-hundred-megabyte zip inside the bind request. Naming the legs instead keeps that dedup and pays nothing at bind time.
+Zipping the composed tree into the single-zip shape would have removed the branch entirely. The cost is worth weighing. It stores a full copy of the app binary per composition, which undoes [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)'s per-leg dedup. It also adds a synchronous multi-hundred-megabyte zip inside the bind request. Naming the legs instead keeps that dedup and pays nothing at bind time.
 
 ### Unit 2 — Carry that description on the job, and sign it at lease
 
@@ -69,7 +69,7 @@ Zipping the composed tree into the single-zip shape would have removed the branc
 
 The worker downloads what the lease signed. It rebuilds the tree with the control plane's own functions:
 
-- A single-zip bind goes through `materialize_bundle`, passed `validate=validate_bundle_config`. That validator confines every target's paths to the tree (BE-0051).
+- A single-zip bind goes through `materialize_bundle`, passed `validate=validate_bundle_config`. That validator confines every target's paths to the tree ([BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)).
 - A composed triple goes through `materialize_composition`. This is the same assembly that the bind itself ran, and it applies the validator too.
 
 `find_bundle_config` then locates the configuration inside the tree. It tolerates a zip that wraps everything in one folder. The configuration's parent directory becomes the workspace for this job.
@@ -135,8 +135,8 @@ The gate covers each seam without a network or a Simulator:
 | Alternative | Why we did not take it |
 |---|---|
 | Ship the binary inside `materials` | `materials` maps a path to text, and a Mach-O binary is not text |
-| Zip the composed tree and sign that one object | Stores the app binary once per composition, undoing BE-0268's per-leg dedup |
-| Give the worker object-store credentials | Reverses BE-0160, whose whole point is a credential-free worker |
+| Zip the composed tree and sign that one object | Stores the app binary once per composition, undoing [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)'s per-leg dedup |
+| Give the worker object-store credentials | Reverses [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md), whose whole point is a credential-free worker |
 | Require a `build:` command on every hosted [target](../../docs/reference/glossary.md) | Breaks the upload story, whose premise is a prebuilt binary |
 | Mount shared storage across the split | Adds an infrastructure requirement the HTTP-only worker avoids today |
 

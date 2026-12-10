@@ -32,12 +32,12 @@ that path is an opaque content-addressed cache location
 - **You cannot confirm the content.** To check which targets, `baseUrl`, or scenarios the tabs will
   use, you have to leave the UI and open the file on disk (or the repo) yourself.
 - **You cannot confirm the commit.** A Git source is bound at a `ref` (a branch, tag, or SHA); the
-  ref is resolved to an immutable commit at bind time (BE-0063's determinism anchor). The cache path
+  ref is resolved to an immutable commit at bind time ([BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s determinism anchor). The cache path
   does contain that SHA, but reading a 40-character hash out of a long path is not a usable "which
   commit am I on?" answer, and a branch ref gives no hint at all of what it resolved to.
 
 The server already holds the information: the bound path, the file's bytes, and (for a Git bind)
-the `source_provenance` stamp that BE-0063 computes and already returns from the bind. The UI never
+the `source_provenance` stamp that [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) computes and already returns from the bind. The UI never
 surfaces it afterward. Surfacing it would turn "trust that the right thing is bound" into
 "see that the right thing is bound", which matters most for the Git path this item builds on.
 
@@ -47,7 +47,7 @@ The design is a read-only serve endpoint plus a viewer in the UI. It touches no 
 (prime directive 1) and is a Tier‑1 convenience surface.
 
 - **Persist Git provenance on the bound state.** `ServeState` would gain a `config_provenance` field
-  holding BE-0063's `source_provenance` stamp (host / owner / repo / requested ref / resolved SHA)
+  holding [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md)'s `source_provenance` stamp (host / owner / repo / requested ref / resolved SHA)
   when the active config came from a Git source, or `None` for a local file or an uploaded bundle.
   A runtime Git bind sets the field, and a local-file or bundle bind clears it. A Git `--config` at
   startup also threads its provenance into the state, so a startup-bound Git config reports its

@@ -72,7 +72,7 @@ XCUITest 自身は、この問題を `XCUIElement.adjust(toPickerWheelValue:)` �
 
 `webview.py` の `WebContextDriver` も、自身の `select_option` と同じく `UnsupportedAction` を送出します。`WKWebView` の DOM にもピッカーホイールはないからです。
 
-`xcuitest_live.py` の `XcuitestLiveDriver` は、BE-0238 が追加したデバイスクラウド向けの W3C WebDriver 経路です。常駐ランナーの `XcuitestDriver` とは別に存在する、もう1つの XCUITest 系実装でもあります。この項目では、これも `UnsupportedAction` を送出します。同じプラットフォームである以上、Appium の XCUITest ドライバ経由でライブ経路を実装できるかもしれません。しかしそれは別途ビルド時に評価する事柄であり、この項目ではコミットしません。
+`xcuitest_live.py` の `XcuitestLiveDriver` は、[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) が追加したデバイスクラウド向けの W3C WebDriver 経路です。常駐ランナーの `XcuitestDriver` とは別に存在する、もう1つの XCUITest 系実装でもあります。この項目では、これも `UnsupportedAction` を送出します。同じプラットフォームである以上、Appium の XCUITest ドライバ経由でライブ経路を実装できるかもしれません。しかしそれは別途ビルド時に評価する事柄であり、この項目ではコミットしません。
 
 `fake.py` には、`select_option` と同じ形以上のものが必要です。`FakeDriver.select_option` は、`sel` が一意に解決できるかしか確認せず、選択肢そのものを検証しません。そのため、この項目が必要とする「値が存在しない」という振る舞いには、`select_option` 側に対応するテストがありません。`tests/test_select_option.py` が扱うのは、パース、ディスパッチ、fake への記録だけで、存在しない option のケースを持ちません。
 

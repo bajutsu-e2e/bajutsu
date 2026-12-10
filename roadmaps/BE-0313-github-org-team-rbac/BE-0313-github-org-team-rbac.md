@@ -36,7 +36,7 @@ other endpoint.
 
 ## Motivation
 
-The current RBAC of serve (BE-0015 §7c) reads three GitHub-login lists from environment variables:
+The current RBAC of serve ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §7c) reads three GitHub-login lists from environment variables:
 
 - `BAJUTSU_OAUTH_ALLOWED_USERS` gates sign-in itself.
 - `BAJUTSU_OAUTH_ADMINS` and `BAJUTSU_OAUTH_VIEWERS` assign the admin and viewer roles.
@@ -52,7 +52,7 @@ roles of serve from that structure removes the duplicate roster. Read access fol
 membership. Write access follows membership in a Team that the organization already uses to group
 its scenario maintainers.
 
-BE-0015 §7c-2 already recomputes the role of a user from policy on every login, so a policy change
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §7c-2 already recomputes the role of a user from policy on every login, so a policy change
 takes effect without a data migration. This item keeps that principle. The item changes where the
 policy is read from: GitHub's own membership records replace a static environment-variable list.
 
@@ -63,7 +63,7 @@ built on top of it.
 
 Independently, any client can present the same token directly as an `Authorization: Bearer` header
 on any endpoint. `gate.is_authorized` honors the header, with no identity to check a role for. This
-is the "operator credential, full access" path that BE-0015 §7b documented for the token.
+is the "operator credential, full access" path that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §7b documented for the token.
 
 Once GitHub organization and Team membership decide who can act as what, both paths need closing.
 If only the browser path closed, role enforcement would keep a hole exactly the width of the token,
@@ -254,7 +254,7 @@ ensure that overlap itself.
 
 ### Revocation reflects on the next login, unchanged
 
-BE-0015 §7c-2 already recomputes the role of a user from policy on every login, so a policy change
+[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §7c-2 already recomputes the role of a user from policy on every login, so a policy change
 needs no data migration. This item keeps that principle exactly. Leaving a GitHub organization or
 Team takes effect the next time that user logs in. Removal from `BAJUTSU_OAUTH_ADMINS` works the same
 way today. No new revocation mechanism is needed.
@@ -293,7 +293,7 @@ HTTP backends of serve:
 
 Both backends call `is_authorized`, and both skip `forbidden_for_role` entirely for that request. A
 Bearer-authenticated request carries no identity to check a role for. This is the same "operator
-credential, full access, e.g. for CI" path that BE-0015 §7b documented when OAuth was introduced.
+credential, full access, e.g. for CI" path that [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) §7b documented when OAuth was introduced.
 
 The third path is the widest of the three. It reaches every RBAC-gated endpoint, not only the login
 form. Retiring the cookie exchange alone would leave the larger bypass untouched.
@@ -312,7 +312,7 @@ designs no replacement machine-credential mechanism for that use case. A service
 personal-access-token-style identity, distinct from both the worker token and a human OAuth session,
 is a materially larger addition. The item leaves it to a future proposal.
 
-When OAuth is not configured, every one of the three uses of the token is unchanged. BE-0051 designed
+When OAuth is not configured, every one of the three uses of the token is unchanged. [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) designed
 the shared token for that deployment: the single-Mac, private-network deployment. RBAC does not apply
 there regardless, because no database is wired and `forbidden_for_role` returns `False` whenever
 `state.repository is None`. Narrowing any sign-in or automation path of that deployment would leave
@@ -321,7 +321,7 @@ it with less than it started with.
 ## Alternatives considered
 
 - **An identity-aware proxy (IAP) in front of serve.** Rejected. Bajutsu already has its own GitHub
-  OAuth mechanism (BE-0015), and the users of the deployment already authenticate on GitHub. An IAP
+  OAuth mechanism ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)), and the users of the deployment already authenticate on GitHub. An IAP
   would add a second, redundant identity system and would not reuse the one already in place.
 - **Per-org admin Teams, with a new, higher tier above them for cross-org operations.** Considered as
   the org-scoped counterpart to the per-org editor Team above. Rejected for this item. Serve enforces
@@ -329,11 +329,11 @@ it with less than it started with.
   require making that enforcement org-aware. That change is materially larger and orthogonal to
   swapping the role *source* from login lists to GitHub membership. This item leaves it for a future
   proposal.
-- **Attaching `editorTeam` to the project (BE-0225) instead of the Bajutsu org.** Considered for a
+- **Attaching `editorTeam` to the project ([BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)) instead of the Bajutsu org.** Considered for a
   deployment where different repositories under one GitHub organization need different write rosters.
   Rejected for this item. A project carries no access control of its own today: `ProjectRecord` has no
   such field, and `required_role` has no project-aware branch. The attachment would add a new
-  access-control axis to a concept that BE-0225 defined purely as a config-source binding. That
+  access-control axis to a concept that [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) defined purely as a config-source binding. That
   change is materially larger than swapping the role *source* for the Bajutsu org that this item
   already has. A deployment that needs different write rosters per repository can already declare
   multiple Bajutsu orgs, each naming a different `editorTeam`, rather than add project-level access control.
@@ -342,7 +342,7 @@ it with less than it started with.
   parent. Rejected for the first cut of this item, in favor of checking the exact configured Team
   alone. The exact check matches the flat structure that the deployment already decided on. Nested
   resolution can follow later if the Team hierarchy of a deployment needs it.
-- **Retiring the shared token as a human sign-in path unconditionally.** Rejected. BE-0051 designed
+- **Retiring the shared token as a human sign-in path unconditionally.** Rejected. [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) designed
   the token for the single-Mac, private-network deployment. That deployment has no OAuth app to
   register and no RBAC to enforce, because no database is wired. Retiring the token there would remove
   the only sign-in path that the deployment has, with nothing to replace it.
@@ -358,7 +358,7 @@ it with less than it started with.
   configured.
 - **Shortening the revocation window with a session time-to-live (TTL).** Considered, so that a Team
   removal takes effect before the next login of the affected user and not only on it. Deferred.
-  Session expiry is a property of the session store (BE-0015), independent of where the source data
+  Session expiry is a property of the session store ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)), independent of where the source data
   of a role comes from. Today's login-list-based revocation already waits for the next login on the
   same terms that this item keeps. A future item could shorten that window for every revocation path
   at once, and would not single this one out.
@@ -387,7 +387,7 @@ it with less than it started with.
       (`bajutsu/serve/handler.py`) and the FastAPI app (`bajutsu/serve/server/app.py`) — in lockstep,
       closing the direct-Bearer RBAC bypass on every other endpoint alongside the cookie-login
       retirement.
-- [x] Update the configuration/self-hosting docs and the BE-0015/BE-0016 cross-references (both
+- [x] Update the configuration/self-hosting docs and the [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)/[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) cross-references (both
       languages) to describe the organization/Team-based RBAC in place of the login lists.
 - [x] Tests: the organization-membership sign-in gate (allow and reject), editor/admin Team resolution
       against a faked Teams API — including a paginated Team list and a failed lookup resolving to

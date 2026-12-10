@@ -95,7 +95,7 @@ connection backpressure and scheduling priority. The second concern is different
 of XCUITest operations is an invariant specific to this runner. It survives any transport, and Unit 3
 below carries it over.
 
-BE-0323 instead shows that the hand-rolled transport has implicit concurrency semantics. The
+[BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) instead shows that the hand-rolled transport has implicit concurrency semantics. The
 crashing interaction existed because nothing documented the guarantees of the connection layer. A
 framework at least runs the same invariant on a defined, documented concurrency model.
 
@@ -458,7 +458,7 @@ The groups are still paid for, in the comparison instead of the dispatch.
   provider state. It compares the status code, the content type, and every field of the reply. The
   comparison spans the whole five-status vocabulary.
 
-**The eight-handler bound of BE-0287 survives by construction**. This answers the warning that Unit
+**The eight-handler bound of [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md) survives by construction**. This answers the warning that Unit
 3 left here. No new router accepts connections. So the `DispatchSemaphore(value: 8)` of `HTTPServer`
 still bounds what it always bounded. The generated handlers are `async`. The transport blocks its
 connection thread until the task finishes. That costs the bound nothing. The synchronous `Router`
@@ -466,7 +466,7 @@ already held a slot for the whole life of a request. A live-server test now pins
 `/health` stays answerable during a main-thread operation. The pin no longer rests on separate
 reasoning in `APIHandler` and the transport.
 
-**The serialization of BE-0323 is pinned by occupancy, not by the overlap count of a provider**.
+**The serialization of [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) is pinned by occupancy, not by the overlap count of a provider**.
 Unit 4 takes `Router` out of production. `APIHandler.operations` is then the sole holder of the
 invariant. The regression worth catching is an operation that stops routing through that queue. A
 queue that someone declares concurrent is a different case.
@@ -490,7 +490,7 @@ main-queue block while the first is executing. Whatever serialized the two, the 
 
 That explains two facts:
 
-- The abort behind the BE-0323 report surfaced under the XCUITest run loop and nowhere else.
+- The abort behind the [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) report surfaced under the XCUITest run loop and nowhere else.
 - The counterpart assertion in `RouterConcurrencyTests` passes even without
   `Router.actuationLock`.
 
@@ -498,7 +498,7 @@ These assertions cannot detect a listener swap.
 After one, re-point them at whatever serializes there.
 Do not delete them with the `Router` comparisons.
 
-**The declaration of BE-0362 reaches the one hop that this transport adds**. The task that carries
+**The declaration of [BE-0362](../BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos.md) reaches the one hop that this transport adds**. The task that carries
 each reply declares `.userInitiated` instead of inheriting it. The work inside that task never passes
 through `operations` and its `qos:`. That work is the generated decode of the request and the encode
 of the reply. The encode includes the Portable Network Graphics (PNG) image of a screenshot.
@@ -574,7 +574,7 @@ declare the Hummingbird dependency and raise the floor to iOS 17 (see Unit 2). T
 - the hand-written switch and the JSON construction of `Router.swift`
 
 Re-point the queue assertion of `APIHandlerConcurrencyTests` at whatever serializes there. That
-assertion is the one guard on BE-0323 that survives the deletion of the `Router` comparisons. It
+assertion is the one guard on [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) that survives the deletion of the `Router` comparisons. It
 cannot detect a fault in the listener swap itself.
 
 Every handler is already the generated one by this point. The cutover swaps the socket layer beneath
@@ -612,7 +612,7 @@ change at any stage.
     *not* met yet. Examples are the slow-read, partial-write, `EINTR`, and descriptor-lifecycle edge
     cases. A widely used server has a large user base that has already debugged it against those
     cases. A single-client in-house server discovers them one CI flake at a time. The bet would be
-    that BE-0287, BE-0323, and BE-0362 exhausted the list.
+    that [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md), [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md), and [BE-0362](../BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos.md) exhausted the list.
     [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) originally made the same bet,
     three problems ago.
   - Second, transport hardening does nothing for the contract. Convention couples the Swift and
@@ -638,7 +638,7 @@ change at any stage.
   - FlyingFox already carries that maintenance elsewhere. It also has the lightweight,
     Apple-platform-first profile of a from-scratch design.
 - **Migrate all sixteen endpoints in one step, skipping the comparison harness of Unit 4.**
-  Rejected. Motivation and Unit 3 cite a string of items (BE-0287, BE-0289, BE-0323). They record a
+  Rejected. Motivation and Unit 3 cite a string of items ([BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md), [BE-0289](../BE-0289-xcuitest-stale-handle-reresolve/BE-0289-xcuitest-stale-handle-reresolve.md), [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md)). They record a
   channel that has broken in production more than once, in narrow and specific ways. A single-step
   replacement of the entire HTTP transport reopens that whole surface at once. If one generated path
   disagrees with the legacy one, no staged point exists for a rollback.
@@ -678,7 +678,7 @@ change at any stage.
 - [x] Unit 3 — write `APIHandler` against the winning candidate. The `actuationLock` serialization
       carries over as one serial `operations` queue. That queue also absorbs the blocking
       main-thread hop. Hence a future event loop never waits on it. `/health` alone never touches
-      the queue and stays answerable during a long gesture. **BE-0287's eight-handler bound does not
+      the queue and stays answerable during a long gesture. **[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)'s eight-handler bound does not
       carry over here.** Nothing in `APIHandler` accepts a connection. Thus the bound belongs to the
       transport, and `HTTPServer`'s semaphore still enforces it. Unit 4 must carry it onto whatever
       router it builds. A server with no bound would drop it with no warning. Parity tests compare
@@ -686,11 +686,11 @@ change at any stage.
 - [x] Unit 4 — serve every endpoint through the generated handlers. `LegacyBackedTransport` carries
       them over `HTTPServer`'s socket layer. The wire contract holds, and the Python driver does not
       change. All sixteen migrate at once. Registration is one generated call. An allowlist of paths
-      would have been machinery built for deletion alone. **BE-0287's bound survives by
+      would have been machinery built for deletion alone. **[BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md)'s bound survives by
       construction**, because nothing new accepts connections. `TransportParityTests` compares every
       endpoint against the legacy `Router` over a live socket. `APIHandlerConcurrencyTests` pins
-      BE-0323 by occupancy. A held operation must keep a probe off `APIHandler.operations`. A test
-      with a lower-QoS caller pins the reply task's declared `.userInitiated` (BE-0362). Three wire
+      [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) by occupancy. A held operation must keep a probe off `APIHandler.operations`. A test
+      with a lower-QoS caller pins the reply task's declared `.userInitiated` ([BE-0362](../BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos.md)). Three wire
       differences are on record, and the driver can observe none of them.
 
       - JSON replies carry `charset=utf-8`.

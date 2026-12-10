@@ -21,7 +21,7 @@ live driver from the selected target's `backend`. Both modes go through one help
 `_default_driver_factory` in `bajutsu/serve/operations/_common.py`. The helper resolves the
 [backend](../../docs/reference/glossary.md) with `backends.select_actuator`.
 
-That function walks the platform *alias* order (`PLATFORMS["ios"] = ("xcuitest", "idb")`, BE-0019).
+That function walks the platform *alias* order (`PLATFORMS["ios"] = ("xcuitest", "idb")`, [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)).
 It returns XCUITest first for any `backend: [ios]` target.
 
 [BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection.md)
@@ -45,7 +45,7 @@ Enrich takes the identical backend-selection block. Once an AI credential is con
 fails the same way. In practice, Capture, the headline Author feature, does not work on the
 targets that the showcase ships as its "authoring" examples.
 
-The deeper problem is a **divergence between serve and the run ladder**. BE-0240 established that iOS
+The deeper problem is a **divergence between serve and the run ladder**. [BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection.md) established that iOS
 authoring should default to idb, which needs no runner, and escalate on demand alone. The run path
 honors this. Serve authoring uses the older alias order and picks the one actuator it
 cannot bring up.
@@ -70,7 +70,7 @@ is corrective for multi-candidate targets (`[ios]`).
    - A capture session has no scenario, so the scenario-aware `select_actuator_for_scenario` does not
      apply directly.
    - Use the cost-ordered candidate list (`_cost_ordered` over `resolve_actuators`) and take the
-     first available candidate. This mirrors BE-0240's cheapest-first intent without a scenario.
+     first available candidate. This mirrors [BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection.md)'s cheapest-first intent without a scenario.
 2. **Route capture and enrich through the shared selection.** `start_capture` and `start_enrich`
    build the backend list identically: `target_cfg.backend or config.defaults.backend`, then `[0]`.
    Fold that into the shared factory. Both modes then hand the full backend list, not just `[0]`, to
@@ -78,7 +78,7 @@ is corrective for multi-candidate targets (`[ios]`).
 3. **Keep XCUITest reachable when it is the only choice.** A target that pins `backend: [xcuitest]`
    explicitly must still surface the clear "runner not started" error, not be rewritten to
    idb. Selection changes which candidate wins among several, and nothing else. A single explicit actuator stays
-   a hard pin, consistent with BE-0240's "single-actuator request is a hard pin" rule.
+   a hard pin, consistent with [BE-0240](../BE-0240-ios-capability-aware-actuator-selection/BE-0240-ios-capability-aware-actuator-selection.md)'s "single-actuator request is a hard pin" rule.
 4. **Regression tests.** Add serve-operations tests for two behaviors:
    - A `[ios]` target resolves to idb in capture and enrich, through the fake or stub driver factory
      that the existing tests already use.

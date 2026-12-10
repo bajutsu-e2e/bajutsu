@@ -95,7 +95,7 @@ transport blip from masquerading as one.
   protect. Rejected: the idempotency split in (1) is the point.
 - **Mark the scenario `retry`-tolerant at the scenario layer (Maestro-style).** This is absorption
   at the wrong altitude. It hides *scenario* flakiness, which Bajutsu deliberately refuses
-  (BE-0049). The fix belongs in the transport, not the verdict.
+  ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)). The fix belongs in the transport, not the verdict.
 - **Do nothing and re-run by hand.** This is the status quo: a red check that carries no signal,
   and wasted contributor time. The flake recurs on `main`, so it is not specific to one PR.
 

@@ -1,0 +1,63 @@
+description: >-
+  Home the ultraArm, move it to one point, and wait until it is idle. The bridge refuses a target
+  outside the workspace. Each scenario starts the bridge before it runs and stops it after. The
+  cleanup stops the arm on every path, ahead of the bridge's own stop.
+scenarios:
+  - name: the arm homes, moves to a point, and goes idle
+    hooks: &bridge
+      # `cmd` is split with shell quoting rules and run without a shell, so `bash -c '...'` carries a
+      # multi-line script as one argument. The script holds no single quote. A relative path
+      # resolves against this file's directory. Set ARM_SERIAL_PORT to drive real hardware; without
+      # it the bridge emulates the arm.
+      beforeScenario:
+        - name: armbridge_up
+          timeout: 30
+          cmd: |
+            bash -c '
+            set -eu
+            port=8790
+            curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1 && exit 0
+            if [ -n "${ARM_SERIAL_PORT:-}" ]; then link="--port $ARM_SERIAL_PORT"; else link=--fake; fi
+            nohup setsid python3 ../arm_bridge.py --http-port "$port" $link \
+              >"$BAJUTSU_SCRATCH_DIR/arm-bridge.log" 2>&1 &
+            echo $! >"$BAJUTSU_SCRATCH_DIR/arm-bridge.pid"
+            for _ in $(seq 1 50); do
+              curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1 && exit 0
+              sleep 0.2
+            done
+            echo "the arm bridge did not answer" >&2
+            exit 1
+            '
+      afterScenario:
+        - name: armbridge_down
+          cmd: |
+            bash -c '
+            kill "$(cat "$BAJUTSU_SCRATCH_DIR/arm-bridge.pid")" 2>/dev/null || true
+            '
+    steps:
+      - http: { method: POST, url: "http://127.0.0.1:8790/home", status: 200, requestTimeout: 60 }
+      - http:
+          method: POST
+          url: http://127.0.0.1:8790/move
+          headers: { Content-Type: application/json }
+          body: '{"x": 150, "y": 0, "z": 60, "speed": 80}'
+          status: 202
+      - http:
+          method: GET
+          url: http://127.0.0.1:8790/status
+          timeout: 20
+          interval: 0.5
+          until: { json: { path: state, equals: idle } }
+    cleanup:
+      - on: always
+        steps:
+          - http: { method: POST, url: "http://127.0.0.1:8790/stop", status: 200 }
+  - name: a target outside the workspace is refused
+    hooks: *bridge
+    steps:
+      - http:
+          method: POST
+          url: http://127.0.0.1:8790/move
+          headers: { Content-Type: application/json }
+          body: '{"x": 999, "y": 0, "z": 60}'
+          status: 400

@@ -27,7 +27,7 @@ flake8-bandit のルール群である `S` を追加しました。flake8 が別
 でした）と `PLE`（Pylint の error 層で、ruff が直接再実装しているものです）を加えます。そして `TRY`
 （例外処理のスタイル）と `PLW`（Pylint の warning 層）から厳選した一部も加えます。
 
-この選び方は、BE-0067 が単体の Bandit 導入ではなく ruff の `S` ルールを使ったことと整合します。
+この選び方は、[BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening-ja.md) が単体の Bandit 導入ではなく ruff の `S` ルールを使ったことと整合します。
 典型的な flake8 + Pylint 構成に対して本リポジトリの静的解析がまだ残しているギャップの残り部分に、
 同じ方針を適用します。
 
@@ -127,7 +127,7 @@ landing 前に `bajutsu/`・`tests/`・`demos/`・`scripts/` の4つのツリー
   コードベースの遅延 import という意図的な慣習にほぼ全面的に反しています。本項目のように `PLE` を
   独自のプレフィックスで選択すれば、この雑音を抱え込まずに、持つ価値のある層だけを取り込めます。
 - **ruff と並べて専用の Pylint、Dlint、あるいは `hacking` を導入する**：却下します。これは、
-  BE-0067 が専用の Bandit 導入ではなく ruff の `S` を選んだことと整合します。ruff はそれぞれの
+  [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening-ja.md) が専用の Bandit 導入ではなく ruff の `S` を選んだことと整合します。ruff はそれぞれの
   有用な部分をすでに再実装しています。Pylint のルール群には `PL*` が、Dlint が加えるはずの
   セキュリティ lint の役割にはすでに `S` が対応します。2つ目のツールを入れても、ゲート自身の
   linter を重複させるだけで、実際のギャップを埋めることにはなりません。`hacking` は OpenStack の

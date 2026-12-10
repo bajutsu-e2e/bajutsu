@@ -43,10 +43,10 @@ YAML は正本のままです。エディタは、既存のシナリオ load/sav
 
 エディタとキャプチャは*同じ* resolver を呼びます。違うのは、**要素ツリーとスクリーンショットの供給源**だけです。
 
-- **キャプチャ（BE-0012）**：mark 時に取得するライブな `driver.query()` と `driver.screenshot()`。対話的で、起動済みデバイスのセッションが要ります。
+- **キャプチャ（[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)）**：mark 時に取得するライブな `driver.query()` と `driver.screenshot()`。対話的で、起動済みデバイスのセッションが要ります。
 - **エディタ（本項目）**：実行がすでに取得した成果物。ステップごとに、`runs/<runId>/<stepId>/elements.json`（`evidence.write_elements`）と `after.png`（`screenshot` の取得種別）です。`stepId` は `<scenarioId>/<step 名または stepN>`（例：`00-s/step0`）です。このキーは `orchestrator/loop.py` が組み立て、`manifest.json` が記録します。エディタは**オフラインで動き、ライブなデバイスは不要で、決定的**です。
 
-BE-0012 と BE-0013 のどちらが先に着地しても、先のものが resolver を導入し、もう一方が再利用します。コピーが 2 つになることはありません。`el → Selector` の安定度ラダーは、現在 `crawl`、`crawl_repro`、capture の 3 か所に実装されています。BE-0012 は、このラダーを 1 つのヘルパへ括り出す計画をすでに持っており、ピッカーはそのヘルパの上に乗ります。
+[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) と BE-0013 のどちらが先に着地しても、先のものが resolver を導入し、もう一方が再利用します。コピーが 2 つになることはありません。`el → Selector` の安定度ラダーは、現在 `crawl`、`crawl_repro`、capture の 3 か所に実装されています。[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) は、このラダーを 1 つのヘルパへ括り出す計画をすでに持っており、ピッカーはそのヘルパの上に乗ります。
 
 著者がステップのスクリーンショット上の点をクリックします。クライアントは、表示ピクセルを正規化 `[0,1]` に、続いて points に変換します。これは `crawl.Action.perform` の `tap_point` と同じスケーリングです。クライアントがその点を POST し、サーバがそのステップの `elements.json` に対して `resolve_capture` を実行します。
 
@@ -72,7 +72,7 @@ BE-0012 と BE-0013 のどちらが先に着地しても、先のものが resol
 - **`serve/operations.py` での調整。**
 - **`bajutsu/templates/serve.js` の 2 ペイン UI とピッカーのオーバーレイ**：crawl レポートのスクリーンショット・オーバーレイの先例を再利用します。
 
-キャプチャと違い、エディタはリクエストをまたいでライブな driver を**保持しません**。取得済みの成果物をステートレスに読むので、BE-0011 のステートレスな shell-out 方式を保ちます。
+キャプチャと違い、エディタはリクエストをまたいでライブな driver を**保持しません**。取得済みの成果物をステートレスに読むので、[BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) のステートレスな shell-out 方式を保ちます。
 
 ### 決定性・app-agnostic・ゲート
 
@@ -80,16 +80,16 @@ BE-0012 と BE-0013 のどちらが先に着地しても、先のものが resol
 
 ### 依存と順序
 
-ピッカーの resolver は、BE-0012 の `capture.py` コア（`hit_test` / `resolve_capture`）と、共有の `el → Selector` 安定度ラダーです。BE-0012 はまだ proposal なので、**本項目はそのコアの存在を前提**とします。順序は 2 通りあり、どちらも単一の resolver に帰着します。
+ピッカーの resolver は、[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) の `capture.py` コア（`hit_test` / `resolve_capture`）と、共有の `el → Selector` 安定度ラダーです。[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) はまだ proposal なので、**本項目はそのコアの存在を前提**とします。順序は 2 通りあり、どちらも単一の resolver に帰着します。
 
-- **BE-0012 が先**（自然な順序）：BE-0012 が `capture.py` と統合したラダーを導入します。BE-0013 は両方をそのまま再利用し、自前の（成果物由来の）要素ツリーとスクリーンショットを与えます。
-- **BE-0013 が先**：最初のスライスで、現在 `crawl` と `crawl_repro` に重複しているラダーを、`capture.py` の `resolve_capture` へ括り出します。BE-0012 は後で、ライブ採取の経路を同じ関数の上に作ります。
+- **[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) が先**（自然な順序）：[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) が `capture.py` と統合したラダーを導入します。BE-0013 は両方をそのまま再利用し、自前の（成果物由来の）要素ツリーとスクリーンショットを与えます。
+- **BE-0013 が先**：最初のスライスで、現在 `crawl` と `crawl_repro` に重複しているラダーを、`capture.py` の `resolve_capture` へ括り出します。[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) は後で、ライブ採取の経路を同じ関数の上に作ります。
 
 いずれの場合も、resolver の二重実装は生じません。エディタ自身の面（2 ペインのビュー、成果物由来のピッカー、検証付きの保存ルート）は、どちらの順序にも依存しません。したがって、ここでの設計はそのまま成り立ちます。
 
 ### エディタ API
 
-エディタは、著者所有の `serve` ルートを 3 本足します（stdlib の `serve/handler.py` と、FastAPI の `server/app.py` ミラー）。3 本ともステートレスです。リクエストをまたいでライブな driver を保持せず、BE-0011 の shell-out モデルを保ちます。
+エディタは、著者所有の `serve` ルートを 3 本足します（stdlib の `serve/handler.py` と、FastAPI の `server/app.py` ミラー）。3 本ともステートレスです。リクエストをまたいでライブな driver を保持せず、[BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) の shell-out モデルを保ちます。
 
 - **編集用ロード**：既存の `GET /api/scenario`（`operations.read_scenario`）を拡張します。選んだ run について、各ステップの取得済み成果物のハンドルも返します。形は `{ yaml, steps: [{ stepId, action, fields, elementsUrl, screenshotUrl }] }` です。URL は、バイト配信済みの `runs/<runId>/<stepId>/elements.json` と `after.png` を指します。run は、著者が見ているレポートそのものです。run が無ければハンドルは null で、ペインは生フィールド編集に退化します。
 - **ピックの解決**：`POST /api/scenario/resolve { target, runId, stepId, point: [x, y] }` が、`resolve_capture(elements_of(stepId), point, namespaces_of(target))` を呼びます。返す値は `{ selector, rung, doctorScore, ambiguous, candidates? }` です。`point` は正規化 `[0,1]` で、クライアントが表示ピクセルから正規化へ写像します。倍率は `crawl.Action.perform` がすでに使うものです。サーバはそのステップの `elements.json` を読み、**デバイスも LLM も使わず、構造的に解決します**。曖昧なヒットは `ambiguous: true` と候補を返し、著者が `within` / `index` で絞れるようにします。黙って 1 つを選ぶことはしません。
@@ -99,7 +99,7 @@ BE-0012 と BE-0013 のどちらが先に着地しても、先のものが resol
 
 高速ゲートは、デバイス、ブラウザ、LLM を必要としません。対象は次の 3 つです。
 
-- *resolver の再利用。* 固定の `elements.json` フィクスチャに対し、ある点が、期待どおりの id 優先セレクタとその `doctor` の段に解決します。重なった frame 上の点は、候補付きで `ambiguous` を返します。これらは BE-0012 の resolver テストと同じアサーションです（resolver は 1 つ、テスト面も 1 つです）。
+- *resolver の再利用。* 固定の `elements.json` フィクスチャに対し、ある点が、期待どおりの id 優先セレクタとその `doctor` の段に解決します。重なった frame 上の点は、候補付きで `ambiguous` を返します。これらは [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md) の resolver テストと同じアサーションです（resolver は 1 つ、テスト面も 1 つです）。
 - *保存の検証。* 構造的に編集したが不正なシナリオの保存は、1 バイトも書く前に `load_scenario_file` が拒否します。部分書き込みは残りません。
 - *ルートの形。* ロード、解決、保存のハンドラが、フィクスチャ run に対して上記の形を返します。run の無いシナリオは、エラーではなく null の成果物ハンドルへ退化します。
 
@@ -107,7 +107,7 @@ BE-0012 と BE-0013 のどちらが先に着地しても、先のものが resol
 
 ## 検討した代替案
 
-* **生の YAML テキストエリアだけに留める。** これは BE-0011 の現状です。到達点としては不採用です。著者は依然としてセレクタを手で知る必要があり、セレクタの安定度に対するフィードバックも得られません。ピッカーと `doctor` スコアこそが付加価値の全てです。
+* **生の YAML テキストエリアだけに留める。** これは [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) の現状です。到達点としては不採用です。著者は依然としてセレクタを手で知る必要があり、セレクタの安定度に対するフィードバックも得られません。ピッカーと `doctor` スコアこそが付加価値の全てです。
 * **YAML を隠す、完全にビジュアルでノーコードのエディタ。** 不採用です。手編集でき、PR でレビューできる正本の YAML は、中核原則です。エディタは YAML を補強するもので、置き換えたり覆い隠したりしてはなりません。
 * **ページ内に組み込んだ稼働中の Simulator（動作中アプリ上でピック）。** 初版では不採用です。編集セッションごとに実機 1 台とストリーミング基盤が必要になります。実行がすでに取得したスクリーンショットと要素ツリーに対してピックする方式は、オフラインで安価かつ決定的です。ライブのピッカーは後で導入できます。
 

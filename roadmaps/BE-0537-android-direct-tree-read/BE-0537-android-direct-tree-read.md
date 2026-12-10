@@ -25,9 +25,9 @@ parser of the driver stays unchanged.
 
 The direct read is already on the roadmap as one unit of
 [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md),
-the Android on-device executor. BE-0410 cannot start until the iOS executor of BE-0409 lands. This item
+the Android on-device executor. [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) cannot start until the iOS executor of [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) lands. This item
 moves the direct read ahead of that chain. It lands the read in the request-and-response path that
-runs today. BE-0410 then builds on a read that has already shipped, with its measurements.
+runs today. [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) then builds on a read that has already shipped, with its measurements.
 
 The item has one known risk, which shapes its whole design. An earlier change found that the
 confirming dump keeps the accessibility event stream flowing. The read-lag barrier depends on that
@@ -35,12 +35,12 @@ stream. The two risky units each end in a measured gate, and no later unit start
 
 ## Motivation
 
-The resident server (BE-0245) answers each `GET /source` in three stages. Each stage can wait:
+The resident server ([BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md)) answers each `GET /source` in three stages. Each stage can wait:
 
 | Stage | What it does | Waits on |
 |---|---|---|
 | Idle | Calls `waitForIdle` before the read | A quiet accessibility event stream |
-| Mark | With `since`, blocks for an event newer than the gesture (BE-0332) | The next accessibility event |
+| Mark | With `since`, blocks for an event newer than the gesture ([BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md)) | The next accessibility event |
 | Settle | Dumps the tree until two dumps agree | Each dump, with two idle waits inside it |
 
 The settle stage alone reads the tree at least twice. A comment in the server records that
@@ -50,7 +50,7 @@ events, every idle wait runs to its bound. A 10 Hz stopwatch screen once took 12
 read, before the bound existed.
 
 The Python driver already decides when a screen has settled. The adb driver polls in `_settle` until every
-element keeps its identity and frame (BE-0351). The server-side settle compares dumps for
+element keeps its identity and frame ([BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md)). The server-side settle compares dumps for
 the same purpose. The idle waits add a third, implicit judgment on top of those two explicit ones.
 That third judgment costs time on every read and has no condition the scenario can see.
 
@@ -61,7 +61,7 @@ depth-first order. The platform caps a batch at 50 nodes (`MAX_NUMBER_OF_PREFETC
 binder call for every small group of nodes.
 `dumpWindowHierarchy` passes no such flag.
 
-Nobody has measured the share of a read that each stage costs. BE-0407 timed whole HTTP calls. The
+Nobody has measured the share of a read that each stage costs. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) timed whole HTTP calls. The
 server logs one lap per stage, but nobody has collected those laps. The first unit of this item
 collects them. Until that unit reports, the expected gain stays a hypothesis.
 
@@ -89,11 +89,11 @@ of units 4 and 5 need its confidence interval, so they wait for the benchmark.
 
 Add a tree writer to the resident server. It walks `UiAutomation.getWindows()` in the order that
 `dumpWindowHierarchy` uses. For each node, it writes the attributes that the dump writes, under the
-same names. The `nativeZ` walk (BE-0355) is not enough as it stands. It starts at the active window and clips
+same names. The `nativeZ` walk ([BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md)) is not enough as it stands. It starts at the active window and clips
 bounds at the display edge alone. The writer instead covers every window and reproduces the bounds
 clipping of the dump. The `nativeZ` walk can reuse the writer later.
 A request parameter, `read=traverse`, selects the new writer. Without it, the server reads as today. The parameter switches every tree read on two paths. One is
-`GET /source`. The other is `POST /act`, whose bounds read and returned tree (BE-0407 unit 19) use
+`GET /source`. The other is `POST /act`, whose bounds read and returned tree ([BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 19) use
 the same dump. On the driver side, the resident client sends `read=traverse` when an opt-in setting
 asks for it. An environment variable serves, since a benchmark variant can set one. Until unit 6,
 nothing else in the driver changes.
@@ -103,7 +103,7 @@ screen both ways. It narrows both bodies to the app with `narrowed_root`.
 The status-bar clock then cannot differ. It builds each element list from the
 narrowed tree with `_elements_from_nodes`, as the driver does. The two lists must be equal. The
 test runs in the Android end-to-end job, since the server code builds there alone. It also runs the
-driver conformance suite (BE-0114) against the `read=traverse` path.
+driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) against the `read=traverse` path.
 
 ### 3. Prefetch and cache handling
 
@@ -114,7 +114,7 @@ The writer passes two flags on API level 33 and later. It passes them to `getChi
 - `FLAG_PREFETCH_UNINTERRUPTIBLE`, which keeps the next `getChild` from cancelling a prefetch.
 
 On API level 34 and later, the settle already drops the node cache before each re-read. It does so
-through `clearAccessibilityCache()` (BE-0490). The writer reuses that helper and adds one drop before
+through `clearAccessibilityCache()` ([BE-0490](../BE-0490-adb-accessibility-cache-drop/BE-0490-adb-accessibility-cache-drop.md)). The writer reuses that helper and adds one drop before
 the first read. On those levels, no read then serves a node from before the last change. Below API level 34 the
 helper does nothing, as it does for the dump today. Below API level 33, the writer walks
 with plain `getChild`. The Android end-to-end job runs API level 34 alone today. This unit adds
@@ -122,9 +122,9 @@ level 33 and one level below it. The equivalence test of unit 2 then runs every 
 
 ### 4. Gate on the read mark
 
-An earlier measurement in BE-0407 removed the second, confirming dump of the settle stage. The read
+An earlier measurement in [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) removed the second, confirming dump of the settle stage. The read
 mark then stalled. The barrier spent its whole budget on each wait. A `scroll` step on an emulator
-grew from about six seconds to between 7.5 and 10 seconds. BE-0407 found no lighter platform call that
+grew from about six seconds to between 7.5 and 10 seconds. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) found no lighter platform call that
 kept the mark moving.
 
 The traversal changes what the server asks of the accessibility service. It might change the event
@@ -156,14 +156,14 @@ not become a user setting under `targets.<name>`. That change also removes the
 
 Update the Android section of `docs/architecture.md` and its `docs/ja/` mirror. The section should
 describe the read that ships. Record the measured stage medians in the Progress log of this item. Use the id
-that `roadmap-id` allocated to this item. Mark the direct-traversal half of the first unit of BE-0410
-as delivered here. The removal of the XML round trip stays with BE-0410. Add reciprocal `Related` links on BE-0410 and BE-0407.
+that `roadmap-id` allocated to this item. Mark the direct-traversal half of the first unit of [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)
+as delivered here. The removal of the XML round trip stays with [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md). Add reciprocal `Related` links on [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) and [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md).
 
 ### Not doing
 
-- **No change to the settle rule.** BE-0410 owns the move to a settle driven by events. The idle
+- **No change to the settle rule.** [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) owns the move to a settle driven by events. The idle
   wait between the two reads of the settle stays until that move. This item keeps the two-dumps-agree rule, now with two traversals.
-- **No change to the wire format.** The body stays XML, so `parse_hierarchy` stays unchanged. BE-0408
+- **No change to the wire format.** The body stays XML, so `parse_hierarchy` stays unchanged. [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)
   owns any new format between the driver and the device.
 - **No change to screenshots or input.** Both stay on their current paths.
 - **No change to typing or to the picker's waits.** Their idle waits guard input focus and picker rows.
@@ -173,14 +173,14 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 
 ## Alternatives considered
 
-- **Wait for BE-0410.** Rejected. BE-0410 cannot start before BE-0409 completes. The direct read
-  stands on its own, and BE-0410 already lists it as a separate unit. Landing it now delivers the
+- **Wait for [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md).** Rejected. [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) cannot start before [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) completes. The direct read
+  stands on its own, and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) already lists it as a separate unit. Landing it now delivers the
   gain sooner. It also tests the read-mark risk before the larger executor depends on the result.
 - **Zero the idle timeout and keep `dumpWindowHierarchy`.** Rejected as the end state. It removes the
-  waits but keeps the walk without prefetch flags. It also leaves BE-0410 the same work to do later.
+  waits but keeps the walk without prefetch flags. It also leaves [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) the same work to do later.
   Unit 1 still measures it, since it separates the two costs.
 - **Emit JSON instead of XML.** Rejected for this item. A new format means a new parser in the driver,
-  and a second parser to keep in step. BE-0408 owns the format between the driver and the device.
+  and a second parser to keep in step. [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md) owns the format between the driver and the device.
 
 ## Progress
 
@@ -201,10 +201,10 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
     The walk gave no reduction in read time beyond the noise. A flip would thus have missed the
     outcome that Motivation names. The default stays the platform dump, and `read=traverse` stays
     an opt-in.
-- [x] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to BE-0407 and BE-0410.
+- [x] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md).
   - One instruction of the unit went undone. It asks to mark the traversal half of the first unit of
-    BE-0410 as delivered here. Without the unit 6 flip, the walk is not the primary read. That half
-    stays open, and BE-0410 carries a note saying so.
+    [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) as delivered here. Without the unit 6 flip, the walk is not the primary read. That half
+    stays open, and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) carries a note saying so.
 
 Log:
 
@@ -248,8 +248,8 @@ Log:
     `GET /source` did not fall on any step. It grew on the first two steps of `controls.yaml`. The
     last `wait` of the animated screen went from a median of 1.1 s to 3.5 s.
   - Unit 6 closed without the flip. `docs/architecture.md` and its mirror now describe the opt-in
-    read. BE-0407 and BE-0410 now link back to this item. The walk did not become the primary read.
-    The traversal half of the first unit of BE-0410 stays open in that item for that reason.
+    read. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) and [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) now link back to this item. The walk did not become the primary read.
+    The traversal half of the first unit of [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) stays open in that item for that reason.
 
 ## References
 

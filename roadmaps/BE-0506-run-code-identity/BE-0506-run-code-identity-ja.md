@@ -39,7 +39,7 @@ runner が読み取れなかった値は、理由を添えた欠落として残�
 
 ### スタンプに記録する内容
 
-runner は `provenance` に、target 名をキーにした `targets` の対応表を加えます。run 全体の `toolSource` も加えます。target が 1 つの run なら、エントリは 1 つです。複数の target を操作する run（BE-0428）には、宣言された target ごとにエントリがあります。各エントリは、その target 自身のバイナリとソースリポジトリから作ります。
+runner は `provenance` に、target 名をキーにした `targets` の対応表を加えます。run 全体の `toolSource` も加えます。target が 1 つの run なら、エントリは 1 つです。複数の target を操作する run（[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)）には、宣言された target ごとにエントリがあります。各エントリは、その target 自身のバイナリとソースリポジトリから作ります。
 
 ハッシュは、256 ビットの Secure Hash Algorithm (SHA) のダイジェストです。`.apk` のような単一ファイルの種別は "file"、iOS の `.app` のようなディレクトリの種別は "tree" です。
 
@@ -185,7 +185,7 @@ manifest は 1 つのビルドの識別情報を主張します。判定は、�
 
 | 点 | 内容と理由 |
 |---|---|
-| キーの場所 | `subject.path` と並ぶ `subject.sourceRoot` に配置。BE-0470 以降、`app` グループの名前は `subject` |
+| キーの場所 | `subject.path` と並ぶ `subject.sourceRoot` に配置。[BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename-ja.md) 以降、`app` グループの名前は `subject` |
 | 別経路の導入 | デバイスプロバイダと iOS の実機では `app` を省略。`subject.path` のファイルがテスト対象とは言えないため |
 | 読む時点 | `beforeRun` フックの後。フックがアプリを書き換える場合があるため |
 | 追跡のない対象 | 追跡ファイルのない `sourceRoot` は `not-a-git-repo`。空のバンドルは `path-missing` |

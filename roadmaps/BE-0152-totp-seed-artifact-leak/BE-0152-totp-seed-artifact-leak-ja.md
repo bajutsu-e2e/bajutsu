@@ -33,11 +33,11 @@ run は、実行した scenario ファイルをエビデンスの一部として
 
 漏えいが起きるのは、`secret` が YAML 内にリテラル文字列として書かれている場合です。`${secrets.*}`
 経由にすれば避けられます。`${secrets.*}` は、scenario ファイル自体に資格情報を含めないための
-BE-0032 の仕組みです。run は、リテラルなシードを redaction せずに成果物一式へコピーします。
+[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md) の仕組みです。run は、リテラルなシードを redaction せずに成果物一式へコピーします。
 アーカイブにアクセスできる人（共有された CI 成果物、ダウンロードしたレポートなど）は、使い捨ての
 コードではなく、恒久的な TOTP シードを抽出できてしまいます。
 
-深刻度は Low です。`${secrets.*}`（BE-0032）によって、著者は scenario にリテラルなシードを書かずに
+深刻度は Low です。`${secrets.*}`（[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)）によって、著者は scenario にリテラルなシードを書かずに
 済みます。scenario ファイルにシードをリテラルでコミットすること自体、成果物へのコピーとは無関係に、
 以前からあるアンチパターンです。しかしツール側は、それが起きても警告も redaction も行いません。
 執筆中の利便性からリテラルな `secret` で書かれた scenario は、以後のすべての run の成果物へ、
@@ -52,7 +52,7 @@ BE-0032 の仕組みです。run は、リテラルなシードを redaction せ
    API キープレビューを `mask_secret` がすでに redaction している方法と同じ考え方です。
 2. **解決済みの値のケースにも対応する。** scenario が `totp.secret` に `${secrets.*}` を使う
    場合があります。補間・解決された後の値も、成果物へ書き出してはいけません。この作業では、
-   既存のシークレット変数 redaction（BE-0032）が、他の `${secrets.*}` 利用と同様に解決済みの
+   既存のシークレット変数 redaction（[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)）が、他の `${secrets.*}` 利用と同様に解決済みの
    `totp.secret` もカバーしているかを確認します。カバーしていなければ、その隙間を塞ぎます。
 3. **回帰テストを追加する。** リテラルで書かれた場合と `${secrets.*}` から解決された場合の
    どちらでも、`run_dir` 内の scenario スナップショットに TOTP シードの生の値が含まれないことを
@@ -77,18 +77,18 @@ BE-0032 の仕組みです。run は、リテラルなシードを redaction せ
 > ともに記録します。
 
 - [x] run 成果物へコピーされる scenario スナップショット内の `totp.secret` を redaction する。
-- [x] BE-0032 のシークレット変数 redaction が解決済みの `totp.secret` をカバーしていることを
+- [x] [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md) のシークレット変数 redaction が解決済みの `totp.secret` をカバーしていることを
       確認する（不足していれば拡張する）。
 - [x] リテラルの場合と `${secrets.*}` から解決された場合の両方をカバーする回帰テストを追加する。
 
 - 2026-07-03: `redact_totp_secrets` が、エビデンスのスナップショット（`scenario.yaml`、レポートの
   生 YAML 表示、`manifest.json`）でリテラルの `totp.secret` シードをマスクし、`${secrets.*}`
-  参照はそのまま残すようにしました。解決後の値は run レベルの secret 値スクラブ（BE-0032）が
+  参照はそのまま残すようにしました。解決後の値は run レベルの secret 値スクラブ（[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)）が
   すでにカバーしていることを確認し、回帰テスト（ユニットと `run_and_report`）と英日のエビデンス
   ドキュメントを追加しました。
 
 ## 参考
 
 `bajutsu/scenario/models/actions.py:127-136`（`Totp`）、`bajutsu/totp.py`、
-`bajutsu/evidence.py`。関連: BE-0046（OTP・メールステップ）、BE-0032（シークレット変数）。
+`bajutsu/evidence.py`。関連: [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps-ja.md)（OTP・メールステップ）、[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)（シークレット変数）。
 2026-07-02 のコードベース分析レポート（セキュリティ）に基づきます。

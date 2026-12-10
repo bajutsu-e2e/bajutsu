@@ -38,11 +38,11 @@ hosted な `server` バックエンドでは、値をプロセスのメモリに
   制限自体が働きません。
 - **平文での読み出し**（`GET /api/apikey?reveal=1`）は、認証の方式によらず、ロールをまったく要求
   しません。`authz.py:147` の `required_role` は、すべての `GET` に対して `None` を返します。そのため、
-  BE-0015 7c-2 で定義された読み取り専用ロール `viewer` の OAuth セッションでも、より高い権限を持つ
+  [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) 7c-2 で定義された読み取り専用ロール `viewer` の OAuth セッションでも、より高い権限を持つ
   管理者が設定した認証情報を、そのまま取得できてしまいます。同じエンドポイントの書き込み側であれば、
   拒否される操作です。
 - **保存方式**は `set_api_key` の `os.environ[var] = value` で、値は `serve` プロセスのメモリに
-  乗るだけです。再起動すれば失われます。BE-0015 §4（「Control-plane scale-out」）が計画している
+  乗るだけです。再起動すれば失われます。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) §4（「Control-plane scale-out」）が計画している
   コントロールプレーンの複数レプリカ間では共有されません。組織単位のスコープも持てません。
 
 GitHub Actions の Secrets は、この点を正しく扱っています。組織のオーナーは値を設定・上書きできますが、
@@ -50,10 +50,10 @@ GitHub Actions の Secrets は、この点を正しく扱っています。組�
 認証情報に必要なのは、この「書き込み専用で、二度と読み出せない」という形です。ロードマップは、この
 ギャップをすでに名指ししたまま未解決にしています。
 
-- BE-0015 の Secrets の行は、公開前のセキュリティ強化として「**組織ごとに持ち込む
+- [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の Secrets の行は、公開前のセキュリティ強化として「**組織ごとに持ち込む
   `ANTHROPIC_API_KEY`**」を求めています。マルチテナンシーの節でも、「秘密情報は今のところサーバー単位の
   単一の API キーであり、組織ごとに注入される秘密情報ではない」と認めています。
-- BE-0016 のセルフホスティングの一覧表は、Secrets の行を「Shipped today: `.env`」としています。
+- [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) のセルフホスティングの一覧表は、Secrets の行を「Shipped today: `.env`」としています。
   つまり、compose スタックの背後に、管理された秘密情報の層は実質存在しません。
 
 どちらも同じ欠落を指しています。必要なのは本物の秘密情報の仕組みです。現状は、プロセス全体が共有し、
@@ -77,7 +77,7 @@ GitHub Actions の Secrets は、この点を正しく扱っています。組�
 
 **3. hosted 実装は組織ごとに暗号化して永続化。** `server` バックエンド（`bajutsu/serve/server/db.py`）に
 `secrets` テーブルを追加します。列は `org_id`、`name`、`ciphertext`、`updated_at`、`updated_by` です。
-既存の `projects` / `runs` テーブルと同じく `org_id` でスコープします。BE-0015 §8 の組織ごとの
+既存の `projects` / `runs` テーブルと同じく `org_id` でスコープします。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) §8 の組織ごとの
 ストレージが今日すでに解決に使っている列を、そのまま流用します。
 
 値は認証付き暗号化（authenticated encryption）方式である `cryptography` パッケージの `Fernet` で暗号化
@@ -86,7 +86,7 @@ GitHub Actions の Secrets は、この点を正しく扱っています。組�
 情報という点で、`BAJUTSU_DATABASE_URL` と同じ性質を持ちます。たとえば、デプロイ先のプラットフォーム
 自身の秘密情報管理機構から供給します。
 
-この設計は、BE-0015 の「組織ごとに持ち込む API キー」というギャップをそのまま解決します。今日の単一の
+この設計は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の「組織ごとに持ち込む API キー」というギャップをそのまま解決します。今日の単一の
 Claude キーを保持しているのと同じテーブルと差し替え口が、組織ごとに `name` でスコープされた秘密情報へ
 一般化されるからです。
 
@@ -127,16 +127,16 @@ Claude キーを保持しているのと同じテーブルと差し替え口が�
   しまうギャップは塞げますが、管理者（あるいは管理者セッションを乗っ取った何者か）が平文を往復
   取得できる経路は残ります。GitHub Actions の Secrets は、設定した本人を含めて誰にも開示しません。
   この基準に合わせてこそ、単に少し保護を強めた設定項目ではなく、秘密情報管理の仕組みだと言えます。
-- **クラウドの秘密情報管理サービス（Doppler、AWS Secrets Manager、Vault）を使う案。** BE-0015 の
+- **クラウドの秘密情報管理サービス（Doppler、AWS Secrets Manager、Vault）を使う案。** [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の
   Secrets の行が、もともと挙げていた選択肢です。全面的には却下しません。大規模かつマルチクラウドな
   デプロイでは、今後も適切な選択肢であり続けます。ただし、秘密情報を 1 つ設定するだけのために外部の
-  依存とアカウントが先に必要になります。BE-0016 がすでに提供しているセルフホストの単一ノード構成
+  依存とアカウントが先に必要になります。[BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) がすでに提供しているセルフホストの単一ノード構成
   （[`deploy/self-host/`](../../deploy/self-host/)）には不向きです。データベース内に暗号化して保存する
   方式なら、オペレーターがすでに `BAJUTSU_DATABASE_URL` と並べて管理しているマスターキーが 1 つ増える
   だけで済みます。同じ `SecretStore` の差し替え口の内側で、あとから Doppler や Vault に切り替える道も
   塞ぎません。
 - **hosted バックエンドでも値を `os.environ` に置いたまま、RBAC だけ締める案。** 却下します。
-  再起動で失われること、BE-0015 §4 が計画するコントロールプレーンの複数レプリカ間で共有できないこと、
+  再起動で失われること、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) §4 が計画するコントロールプレーンの複数レプリカ間で共有できないこと、
   組織単位のスコープを持てないことの 3 つの欠落が残ります。組織ごとに暗号化して保存するテーブルは、
   この 3 つをまとめて解決します。
 - **セッショントークンやリクエストごとの値から導いた鍵で暗号化する案。** 却下します。トークンが
@@ -163,7 +163,7 @@ Claude キーを保持しているのと同じテーブルと差し替え口が�
 **スコープ外（フォローアップ）。** hosted のワーカーが保存済みシークレットを*消費*する配線は、本項目に
 含めず、現状のままとします。ワーカーは自身のプロセスで動き、資格情報を自身のデプロイ環境から読みます。
 UI から設定した値は、ここで org ごとに write-once かつ暗号化して保存します。ワーカーが起動するジョブへ
-org 単位で注入する部分は、BE-0015 の org 別キーの作業に属します。
+org 単位で注入する部分は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) の org 別キーの作業に属します。
 
 ### ログ
 

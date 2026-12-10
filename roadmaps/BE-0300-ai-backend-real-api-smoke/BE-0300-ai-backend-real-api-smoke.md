@@ -113,7 +113,7 @@ Proposal altitude. The work is MECE along the units below.
   design named as an example. The marker is deselected from the fast suite by default (`addopts`
   `not live`), so `make check` stays hermetic by structure even when a contributor's
   `ANTHROPIC_API_KEY` is set.
-  - The sibling BE-0295 ([#1344](https://github.com/bajutsu-e2e/bajutsu/pull/1344)) merged first.
+  - The sibling [BE-0295](../BE-0295-record-crawl-real-model-verification/BE-0295-record-crawl-real-model-verification.md) ([#1344](https://github.com/bajutsu-e2e/bajutsu/pull/1344)) merged first.
     It added this same `live` marker and `addopts` line for its own real-model smoke, so `main`
     already carries them.
   - This item reuses that marker rather than redefining it. Opt in with `-m live`.

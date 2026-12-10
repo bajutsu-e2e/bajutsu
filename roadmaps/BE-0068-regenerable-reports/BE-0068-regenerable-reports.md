@@ -116,7 +116,7 @@ Three topics stay out of scope:
 - **A separate `report.json` instead of elevating `manifest.json`.** This keeps `manifest.json` a lean summary. It also adds a second near-duplicate artifact and a way for the two to drift. The item prefers reusing `manifest.json` as the single versioned source. A separate file is the fallback only if the manifest must stay a summary. Either way, the model is persisted in full and carries a `schemaVersion`.
 - **Ship raw JSON plus a client-side JS app (render in the browser).** The report is deliberately a self-contained static HTML with inline assets and relative links. It opens by double-click and zips cleanly ([BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md), [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)). A JSON + SPA would break that portability. The renderer stays server-side and offline, and it keeps emitting self-contained HTML.
 - **Auto-rebake on a template-version mismatch.** Tempting, but silently rewriting the artifacts of a past run on read is surprising and at odds with treating a run as a record. The explicit `bajutsu report` command plus the render-on-view of serve cover the need without mutating old runs behind the back of the user. A later change could revisit an opt-in auto-refresh.
-- **A dedicated "Reporting" roadmap topic.** Deferred. This item is filed under *Authoring experience* alongside [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md), following the precedent that BE-0060 set (one topic until siblings accumulate). This item and BE-0060 are the first two report-subsystem proposals. If more arrive, a "Reporting" topic can be carved out then.
+- **A dedicated "Reporting" roadmap topic.** Deferred. This item is filed under *Authoring experience* alongside [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md), following the precedent that [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md) set (one topic until siblings accumulate). This item and [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md) are the first two report-subsystem proposals. If more arrive, a "Reporting" topic can be carved out then.
 
 ## Progress
 
@@ -135,7 +135,7 @@ Three topics stay out of scope:
   — the embedded report this makes render-on-view, and the relative-link, self-contained report it
   must keep emitting.
 - [BE-0060 — Download / export a run report as a zip](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)
-  — complementary: BE-0060 packages a run dir; regeneration keeps the report inside it current, and
+  — complementary: [BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md) packages a run dir; regeneration keeps the report inside it current, and
   a bundled versioned model keeps an exported zip re-renderable later.
 - `bajutsu/report/` (`html.py`, `manifest.py`, `panels.py`, `templates/report.html.j2`),
   `bajutsu/runner/pipeline.py`, `bajutsu/serve/`, [reporting.md](../../docs/reference/outputs.md) — the

@@ -29,12 +29,12 @@ them then lands once instead of drifting.
 ## Motivation
 
 `wait_for` is identical across the real drivers: `coordinate_tree.py`, `bajutsu/drivers/xcuitest.py`,
-and `bajutsu/drivers/playwright.py`. The first is the shared base (BE-0254) that idb and adb
+and `bajutsu/drivers/playwright.py`. The first is the shared base ([BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base.md)) that idb and adb
 inherit. Each body is exactly `return len(base.find_all(self.query(), sel)) >= 1`. This method is the
-single-shot condition check underneath the shared `base.wait_until` deadline poll (BE-0118), so its
+single-shot condition check underneath the shared `base.wait_until` deadline poll ([BE-0118](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)), so its
 correctness is determinism-sensitive.
 
-A `Driver` conformance test (BE-0114) already asserts that every backend behaves identically. Nothing
+A `Driver` conformance test ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) already asserts that every backend behaves identically. Nothing
 stops a future edit from touching some copies and leaving another to diverge silently. Per-backend
 drift of that kind is exactly what the app-agnostic, backend-agnostic driver design (prime directive
 3) is meant to rule out.
@@ -50,12 +50,12 @@ The gesture-anchor variant is the same center plus a finger half-distance of `mi
 two-finger gesture. It repeats in two places:
 
 - `bajutsu/drivers/playwright.py:601-608` (`_gesture_anchor`)
-- `bajutsu/drivers/adb.py:492-494` (inline in the multi-touch gesture path, BE-0232)
+- `bajutsu/drivers/adb.py:492-494` (inline in the multi-touch gesture path, [BE-0232](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures.md))
 
 Both are small pieces of geometry, easy to copy and slightly misstate. Every new backend currently
 reinvents them instead of reusing them. Android was the third backend, and a fourth is plausible. A
 wrong divisor or a swapped `x` / `y` in one copy would silently mistap or mis-anchor a gesture on
-that one backend. The driver conformance suite (BE-0114) would catch the error only if it happens to
+that one backend. The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) would catch the error only if it happens to
 exercise that exact path.
 
 Separately, `bajutsu/runner/types.py:66` defines `_no_net`, and `bajutsu/orchestrator/types.py:63`
@@ -89,7 +89,7 @@ definition with no behavior change.
   (`len(base.find_all(driver.query(), sel)) >= 1`). Each backend delegates its `wait_for` to the
   helper (`return base.default_wait_for(self, sel)`).
 
-  BE-0254 landed the shared `CoordinateTreeDriver` base. Idb and adb therefore inherit one
+  [BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base.md) landed the shared `CoordinateTreeDriver` base. Idb and adb therefore inherit one
   `wait_for` there, and the delegating sites are `coordinate_tree.py` (covering both coordinate
   backends), `xcuitest.py`, and `playwright.py`.
 
@@ -129,7 +129,7 @@ another. They can land together in one PR or be picked up separately, with no or
   per-driver overriding. A backend that gains a native wait primitive still defines its own
   `wait_for` and does not call the default. The shared helper replaces four copies of the *same*
   behavior today. It leaves the protocol's per-driver seam alone.
-- **Do nothing and rely on the driver conformance suite (BE-0114) to catch divergence.** Rejected.
+- **Do nothing and rely on the driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) to catch divergence.** Rejected.
   The conformance suite verifies behavior after the fact, once a divergence has been introduced and,
   in the best case, caught in review or CI. A single shared definition removes the possibility of
   divergence instead of detecting it afterward. For determinism-sensitive code, that fix is cheaper
@@ -158,7 +158,7 @@ another. They can land together in one PR or be picked up separately, with no or
 > (oldest first), linking the PRs.
 
 - [x] Add `base.default_wait_for` and have every backend delegate its `wait_for` to it —
-      `coordinate_tree.py` (the BE-0254 shared base idb and adb inherit), `xcuitest.py`, and
+      `coordinate_tree.py` (the [BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base.md) shared base idb and adb inherit), `xcuitest.py`, and
       `playwright.py`.
 - [x] Add `base.frame_center` and `base.gesture_anchor` and route the call sites through them —
       `idb.py`, `adb.py`, `playwright.py`, and also `orchestrator/actions/handlers/gestures.py`,
@@ -171,7 +171,7 @@ Log:
 
 - [#1069](https://github.com/bajutsu-e2e/bajutsu/pull/1069) — all four units landed in one
   behavior-preserving PR: `base.default_wait_for` / `base.frame_center` / `base.gesture_anchor`
-  added and the backends plus `gestures.py` routed through them (rebased onto BE-0254's
+  added and the backends plus `gestures.py` routed through them (rebased onto [BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base.md)'s
   `CoordinateTreeDriver`, so idb and adb delegate `wait_for` via that shared base rather than
   each carrying its own); `_no_network` and `DEFAULT_CONFIG` consolidated to single owners.
 
@@ -179,7 +179,7 @@ Log:
 
 - [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — the shared selector-resolution
   core (`find_all`, `resolve_unique`, `wait_until`) this item extends with the hoisted helpers.
-- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py) (the BE-0254
+- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py) (the [BE-0254](../BE-0254-coordinate-tree-driver-base/BE-0254-coordinate-tree-driver-base.md)
   shared base idb and adb inherit),
   [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest),
   [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — the identical

@@ -21,7 +21,7 @@
 
 ## 動機
 
-サービスは、処理を始めてから、結果を後で返すことがよくあります。開始の呼び出しは、ジョブ ID と 202 を返します。続く状態の呼び出しは、毎回 200 を返し、本文の項目だけが `running` から `done` に変わります。BE-0515 の状態コード待機は、この変化を見られません。状態コードが変わらないからです。
+サービスは、処理を始めてから、結果を後で返すことがよくあります。開始の呼び出しは、ジョブ ID と 202 を返します。続く状態の呼び出しは、毎回 200 を返し、本文の項目だけが `running` から `done` に変わります。[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) の状態コード待機は、この変化を見られません。状態コードが変わらないからです。
 
 `http` ステップには、次の 3 つの制約があります。
 
@@ -89,17 +89,17 @@
 | 2 | 成功の条件を満たすか | `status` を指定していれば状態コードが等しく、`until` を指定していれば満たす。その場合は `saveBody` にこの本文を保存して終了する |
 | 3 | どちらでもない | `interval` だけ待つ。残り時間のほうが短ければ、その時間だけ待って次の試行に進む |
 
-`timeout` は、`status` か `until` のどちらかを必要とします。この規則は、`status` のない `timeout` を読み込みエラーとする BE-0515 の規則を置き換えます。そのため作業 1 で `http_request.py` の検査を書き換えます。作業 5 では、`docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/ja/` の対応ページに残る旧規則の記述を直します。`until`、`failOn`、`interval` は、`timeout` を必要とします。繰り返しは、従来どおり `GET` か `HEAD` のメソッドに限ります。ほかのメソッドを繰り返すと、データが二重にできることがあるためです。`until` と `failOn` は `GET` を必要とします。`HEAD` の応答には、読む本文がないためです。`requestTimeout` にはその制限がなく、どのメソッドにも効きます。
+`timeout` は、`status` か `until` のどちらかを必要とします。この規則は、`status` のない `timeout` を読み込みエラーとする [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) の規則を置き換えます。そのため作業 1 で `http_request.py` の検査を書き換えます。作業 5 では、`docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/ja/` の対応ページに残る旧規則の記述を直します。`until`、`failOn`、`interval` は、`timeout` を必要とします。繰り返しは、従来どおり `GET` か `HEAD` のメソッドに限ります。ほかのメソッドを繰り返すと、データが二重にできることがあるためです。`until` と `failOn` は `GET` を必要とします。`HEAD` の応答には、読む本文がないためです。`requestTimeout` にはその制限がなく、どのメソッドにも効きます。
 
-`parallel` ステップ（[BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)）の子に `requestTimeout` を指定すると、読み込みエラーです。BE-0522 が子ごとに定める 30 秒の上限は、そのまま保たれます。この検査は、2 つの項目のうち後に実装するほうが追加します。デーモンスレッドで送る処理は、先に実装したものを再利用します。
+`parallel` ステップ（[BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)）の子に `requestTimeout` を指定すると、読み込みエラーです。[BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md) が子ごとに定める 30 秒の上限は、そのまま保たれます。この検査は、2 つの項目のうち後に実装するほうが追加します。デーモンスレッドで送る処理は、先に実装したものを再利用します。
 
 ### 時間の上限
 
-待機の中では、各リクエストに `requestTimeout` と残り時間の短いほうを割り当てます。割り当てた時間を使い切ったリクエストは、BE-0515 と同じく次の試行に進みます。それより早く失敗したリクエストは、ステップを失敗させます。待機の外では、`requestTimeout` を超えたリクエストがステップを失敗させ、超えた上限を報告に示します。
+待機の中では、各リクエストに `requestTimeout` と残り時間の短いほうを割り当てます。割り当てた時間を使い切ったリクエストは、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) と同じく次の試行に進みます。それより早く失敗したリクエストは、ステップを失敗させます。待機の外では、`requestTimeout` を超えたリクエストがステップを失敗させ、超えた上限を報告に示します。
 
 各リクエストはワーカースレッドで実行し、ステップは結果を短い区切りで待ちます。そのため `requestTimeout` は、リクエスト全体の上限として効きます。現在の 30 秒の上限は、ソケットの操作 1 回ごとに適用されるものです。
 
-区切りごとに、キャンセルを確認します（[BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)）。試行の合間の待ちも、`sleep` ステップと同じように `interval` を区切ります。キャンセルされた実行は、リクエストの実行中でも、1 区切り以内にステップを抜けます。そのため実行は、BE-0370 のキャンセル猶予時間（デフォルト 90 秒）の内にレポートを書けます。現在は、`timeout` のないステップにキャンセルの確認が渡りません。そのため、すべての `http` ステップがランナーのループからクロックとキャンセルの確認を受け取るようにします。1 回だけのリクエストも、キャンセルに従います。
+区切りごとに、キャンセルを確認します（[BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)）。試行の合間の待ちも、`sleep` ステップと同じように `interval` を区切ります。キャンセルされた実行は、リクエストの実行中でも、1 区切り以内にステップを抜けます。そのため実行は、[BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md) のキャンセル猶予時間（デフォルト 90 秒）の内にレポートを書けます。現在は、`timeout` のないステップにキャンセルの確認が渡りません。そのため、すべての `http` ステップがランナーのループからクロックとキャンセルの確認を受け取るようにします。1 回だけのリクエストも、キャンセルに従います。
 
 ステップは、待つのをやめたリクエストの完了を待ちません。ワーカーはデーモンスレッドで、ソケットのタイムアウトには、そのリクエストに割り当てた時間を使います。ワーカーは本文を少しずつ読み、割り当てた時間を過ぎたら接続を閉じます。結果は捨てます。`POST` で依頼した処理は、サーバー側で完了する可能性があります。
 
@@ -124,7 +124,7 @@
 - `bodyMatches` の正規表現が一致しなかった
 - 本文が上限を超えていた
 
-報告には、応答本文を引用しません。[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) は、`http` ステップごとの通信を `network.json` に記録し、ステップの行に表示します。BE-0524 は、本文を失敗理由に載せないと決めています。失敗理由は、通信の記録よりも多くの書き出し先を通るためです。本項目はこの決定に従います。ジョブの状態は、通信の記録を開いて確認します。試行の回数は BE-0524 の `attempts` を使い、両方の項目で 1 つのカウンターを共有します。そのため失敗の報告は、BE-0524 の実装を先に必要とします。
+報告には、応答本文を引用しません。[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) は、`http` ステップごとの通信を `network.json` に記録し、ステップの行に表示します。[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) は、本文を失敗理由に載せないと決めています。失敗理由は、通信の記録よりも多くの書き出し先を通るためです。本項目はこの決定に従います。ジョブの状態は、通信の記録を開いて確認します。試行の回数は [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) の `attempts` を使い、両方の項目で 1 つのカウンターを共有します。そのため失敗の報告は、[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) の実装を先に必要とします。
 
 ### 最優先原則との関係
 
@@ -140,7 +140,7 @@
 |---|---|---|---|---|
 | 1 | 条件のモデル、4 つのフィールド、読み込み検査を追加 | `bajutsu/common/scenario/models/actions/http_request.py`、`bajutsu/common/orchestrator/substitution.py`、`bajutsu/common/orchestrator/actions/handlers/parse_json.py` から `bajutsu/common/scenario/` へ移すパスの解析器 | 規則か範囲に反するシナリオが読み込みに失敗し、`status` がなく `until` と `timeout` を持つシナリオは読み込め、`parseJson` と `http` が 1 つのパスの解析器を共有する | なし |
 | 2 | 待機で条件、`interval`、`requestTimeout` を評価 | `bajutsu/common/orchestrator/actions/handlers/http.py`、`bajutsu/common/orchestrator/loop/_functions.py` | スタブサーバーとフェイクのクロックを使うテストで、成功、早期の失敗、JSON でない本文、本文の上限、エスケープ、`parallel` の子の検査、待機の中と外での `requestTimeout` 超過、リクエスト全体の上限を確認し、リクエスト中と合間の待ちのキャンセルで、`timeout` の有無にかかわらずステップがすぐ終わることを確認 | 1 |
-| 3 | 失敗の報告を作成 | `handlers/http.py` | 報告が記述どおりの条件を示し、本文を引用しないことをテストで確認 | 2、BE-0524 |
+| 3 | 失敗の報告を作成 | `handlers/http.py` | 報告が記述どおりの条件を示し、本文を引用しないことをテストで確認 | 2、[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) |
 | 4 | スキーマの出力とコード生成を確認 | `bajutsu/codegen/` | `bajutsu schema` が各フィールドを一覧し、各生成器が `timeout` と同じ扱いにする | 1 |
 | 5 | 日英の文書を更新 | `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/architecture.md` と日本語版 | フィールド、範囲、キャンセル時の動作を 3 ページに記載 | 3 |
 
@@ -150,10 +150,10 @@
 |---|---|
 | `beforeScenario` フックのスクリプトで待つ | 条件と結果がシナリオの外に出るため、レポートに残せない |
 | `http` と `sleep` のステップを並べる | 固定の待ちは決定性の原則に反し、`sleep` は 30 秒までしか待てない |
-| assertion に待機を入れる | 待つことと検査することは役割が違う。BE-0515 は、待機をステップの一部にしている |
+| assertion に待機を入れる | 待つことと検査することは役割が違う。[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) は、待機をステップの一部にしている |
 | 状態コードの一覧でも失敗させる | 求められたのは本文の条件だった。状態コードは、後続の項目で `failOn` に加えられる |
 | `interval` の指数バックオフ | 固定の間隔で、挙げた必要は満たせる。コストが現れたサービスが出てから足せる |
-| `POST` の繰り返し | 繰り返した `POST` はデータを二重に作りかねないため、BE-0515 の規則を保つ |
+| `POST` の繰り返し | 繰り返した `POST` はデータを二重に作りかねないため、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) の規則を保つ |
 | キャンセル時に実行中のリクエストの完了を待つ | 300 秒のリクエストは猶予時間を超え、実行がレポートを残さず終了する |
 | `requestTimeout` の上限を猶予時間の内に下げる | 上限が 60 秒程度になり、90 秒かかって答える API を呼べない |
 
@@ -170,7 +170,7 @@
 
 ログ：
 
-- [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742)、2026-12-03：`http` ステップに `until`、`failOn`、`interval`、`requestTimeout` を追加しました。読み込み時の検査、デーモンスレッドで送信してキャンセルに応じる本文の条件とリクエスト全体の上限、停止時の報告、日英の文書を含みます。JSON パスのパーサーは BE-0541 ですでに共有されており、コード生成の各ターゲットも `http` ステップを未対応ステップのコメントとして出力するため、単位 1 と単位 4 は既存のものを再利用して固定するにとどめました。
+- [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742)、2026-12-03：`http` ステップに `until`、`failOn`、`interval`、`requestTimeout` を追加しました。読み込み時の検査、デーモンスレッドで送信してキャンセルに応じる本文の条件とリクエスト全体の上限、停止時の報告、日英の文書を含みます。JSON パスのパーサーは [BE-0541](../BE-0541-var-assertion-http-status-list/BE-0541-var-assertion-http-status-list-ja.md) ですでに共有されており、コード生成の各ターゲットも `http` ステップを未対応ステップのコメントとして出力するため、単位 1 と単位 4 は既存のものを再利用して固定するにとどめました。
 
 ## 参考
 

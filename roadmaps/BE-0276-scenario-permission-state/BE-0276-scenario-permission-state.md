@@ -129,7 +129,7 @@ The eight units are mutually exclusive and collectively exhaustive (MECE).
    with the command's exit.
 6. **codegen.** XCUITest and Espresso have no app-level equivalent, so codegen emits a labeled
    `// TODO` naming the field, consistent with
-   [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0052.
+   [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md).
 7. **Docs + fixture.** Document the field in [`docs/scenarios.md`](../../docs/reference/scenario/README.md), its
    Japanese mirror, and the DSL grammar. Add a showcase scenario. It pre-grants a permission the
    Permissions tab would otherwise prompt for.
@@ -159,7 +159,7 @@ The eight units are mutually exclusive and collectively exhaustive (MECE).
   *after* the prompt appears, and unable to revoke or establish a known pre-launch state. Extending
   it would keep the LLM on the path this item is meant to take it off.
 - **Per-app launch env or debug deeplink.** Rejected. Approximating the state from inside the app
-  pushes the burden onto every target app and breaks app-agnosticism, the same reasoning BE-0052 used
+  pushes the burden onto every target app and breaks app-agnosticism, the same reasoning [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md) used
   to reject it. Launch env stays available for genuinely app-specific setup.
 - **iOS-only primitive.** Considered, but the device-control layer is backend-agnostic by design, and
   Android already has the underlying `pm grant` mechanism. A single cross-platform field is a

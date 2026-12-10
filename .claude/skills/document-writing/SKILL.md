@@ -34,6 +34,8 @@ subset and still believe it followed the norm.
 - **Scope.** Every BE roadmap item (`roadmaps/BE-*/*.md` and its `*-ja.md` mirror), in both
   languages. It does **not** govern
   code docstrings, which keep their own standard ([BE-0065](../../../roadmaps/BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)).
+- **Every mention of an item is a link.** Write `[BE-NNNN](<relative path>)`, never a bare id, in
+  prose and headings. `make lint-be-refs ARGS="--fix"` links the bare ones.
 - **An umbrella above two language layers.** The *language-agnostic principles* below hold for both
   languages. On top of them, apply the layer for the language you are writing: for **English**,
   [`english-document-writing`](../../../.apm/skills/english-document-writing/SKILL.md) (serial comma, *that* / *which*,
@@ -229,7 +231,7 @@ for the norms above, so clearing it does not mean the piece satisfies them.
   `no-mix-dearu-desumasu` requires of a list, so a plain list item is the norm rather than
   register mixing. Writing each register in its own place reaches zero without restructuring a
   list into paragraphs or a table. A `## Progress` / `## 進捗` checklist bullet is exempt, like a
-  heading (BE-0434).
+  heading ([BE-0434](../../../roadmaps/BE-0434-ja-register-drift-detector/BE-0434-ja-register-drift-detector.md)).
 
 Practical lessons that save reruns:
 

@@ -75,7 +75,7 @@ All four stay within determinism first. They use condition waits and bounded ret
 
 ## Alternatives considered
 
-- **A richer actuator (Appium UiAutomator2) for gestures.** Deferred, consistent with BE-0007's
+- **A richer actuator (Appium UiAutomator2) for gestures.** Deferred, consistent with [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)'s
   own alternative. The adb path stays idb's twin, and a semantic actuator can be added later as a
   second backend. This item keeps the coordinate model and makes it robust.
 - **A fixed sleep to widen the double-tap gap or wait out a permission dialog.** Rejected: fixed

@@ -83,7 +83,7 @@ to get that target's scenario directory. It hands the result to a `LocalScenario
 (`bajutsu/serve/scenarios.py`) and calls the scope's `list` or `read`.
 
 This reuses `LocalScenarioScope` directly. It does not re-derive the same directory-resolution and
-path-containment logic inside `bajutsu/serve/server/scenarios.py`. The BE-0051 path-containment guard
+path-containment logic inside `bajutsu/serve/server/scenarios.py`. The [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) path-containment guard
 stays in the one place that already implements and tests it. A second copy could drift out of sync.
 
 `_build_server_state` resolves `cwd` from whichever config the operator has bound at that moment: a

@@ -35,7 +35,7 @@
 
 **2. web backend を最も安く、最も誠実に証明します。** `demos/web` は、書きやすさを狙った小さな静的ページで Playwright backend を確かめます。Web UI は私たちが所有する、現実の、成長し続けるアプリです。web backend が本物の UI を駆動する証拠として、はるかに優れています。調達コストもかかりません。Mac も Simulator もモデルも要らず、`make check` と同じツールチェーンの中で、Linux 上のヘッドレスで動きます。自分たちのプロダクトで backend を dogfood することが、backend が通用するという最も強い根拠になります。
 
-**3. ユーザーに求める id の規律を、自分たちのコードで示します。** selector の安定性は、決定性の要です（[DESIGN §2/§5](../../docs/concepts.md)）。Web UI には、iOS の `accessibilityIdentifier` に相当する Web 側の id として `data-testid` を与えます。これは Web UI を行儀のよいテスト対象にします。ツールが報いようとする規律を、自分たちのコードで実演もします。BE-0045 と同じ対照実験の精神を、Web 側で行うものです。
+**3. ユーザーに求める id の規律を、自分たちのコードで示します。** selector の安定性は、決定性の要です（[DESIGN §2/§5](../../docs/concepts.md)）。Web UI には、iOS の `accessibilityIdentifier` に相当する Web 側の id として `data-testid` を与えます。これは Web UI を行儀のよいテスト対象にします。ツールが報いようとする規律を、自分たちのコードで実演もします。[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) と同じ対照実験の精神を、Web 側で行うものです。
 
 **4. すべての prime directive を尊重します**（[CLAUDE.md](../../AGENTS.md)）。シナリオは純粋な Tier 2 です。合否は、機械的なアサーションだけから決まります。どのビューやモーダルが存在するか、ボタンの enabled と disabled、フィールドの値です。モデルは関与しません。Web UI は `baseUrl` の背後にあるもう 1 つのアプリにすぎず、1 つの `apps.<name>` エントリで取り込みます。app 非依存を保ち、アプリ固有の差分は config に置きます。
 
@@ -81,13 +81,13 @@ web backend は座標でタップするので、ネイティブの `<select>` �
 ### スコープと段階
 
 - **今回のスコープ：** `data-testid` の id、`demos/serve-ui` のハーネス、5 つの Tier A シナリオファイルです。web backend を通して、Linux 上で今日動きます。
-- **今後：** `<select>` の操作（BE-0054 とともに）、要素の入った Replay の History のアサート（コミットした fixture run が要ります）、決定的な Replay run の往復、`demos/web` と並べて CI ジョブに載せることです。
+- **今後：** `<select>` の操作（[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md) とともに）、要素の入った Replay の History のアサート（コミットした fixture run が要ります）、決定的な Replay run の往復、`demos/web` と並べて CI ジョブに載せることです。
 
 ## 検討した代替案
 
 - **Bajutsu ではなく、JavaScript のスタック（Playwright Test や Jest）で Web UI をテストする。** 却下しました。狙いは dogfood で、Bajutsu が自分の決定性コアで自分の UI をテストすることです。別の JS テストスタックは、selector とアサーションのモデルを二重化します。プロジェクトが堅牢化すべき web backend について、何も裏づけません。
-- **BE-0041 か BE-0045 に畳み込む。** 却下しました。BE-0041 は backend（enabler）で、BE-0045 は iOS の対象です。本項目は、別個の Web の対象であり、リグレッション網です。BE-0045 の一部ではなく、その兄弟にあたります。
-- **`selectOption` を、本項目で web driver に足す。** スコープの観点で却下しました。これは、Driver プロトコルとシナリオスキーマの変更で、web backend の完成（BE-0054）に属します。ページが既定の選択を自動で読み込むので、これがなくても dogfood は十分に価値があります。
+- **[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) か [BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) に畳み込む。** 却下しました。[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md) は backend（enabler）で、[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) は iOS の対象です。本項目は、別個の Web の対象であり、リグレッション網です。[BE-0045](../BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps-ja.md) の一部ではなく、その兄弟にあたります。
+- **`selectOption` を、本項目で web driver に足す。** スコープの観点で却下しました。これは、Driver プロトコルとシナリオスキーマの変更で、web backend の完成（[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)）に属します。ページが既定の選択を自動で読み込むので、これがなくても dogfood は十分に価値があります。
 - **`data-testid` をやめ、可視テキストや role で選ぶ。** 却下しました。コントロールの多くは、アイコンのみ（テーマ、更新、ズーム）か、ラベルを共有します。テキストや role の selector は曖昧になります。曖昧な selector は、設計上失敗します（[DESIGN §2](../../docs/concepts.md)）。安定した id が誠実な解で、ツールが報いる規律でもあります。
 
 ## 進捗

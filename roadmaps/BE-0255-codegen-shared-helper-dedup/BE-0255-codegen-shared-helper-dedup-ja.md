@@ -35,7 +35,7 @@ codegen 各ターゲットに共通のシナリオ走査を切り出しました
 これは、内部的で決定的な、AI を介さない経路に対する、**振る舞いを保つ**内部リファクタリングです。
 codegen は Tier 1 の作成支援の出力であり、決定的な `run`/CI の判定経路には乗りません。コードを
 移動するだけで、出力は変えません。例外は、重複がすでにターゲット間の食い違いを生んでいる箇所
-（「動機」参照）です。そこだけは、より正しい振る舞いに揃えます。これは、BE-0083 の「単に配置を
+（「動機」参照）です。そこだけは、より正しい振る舞いに揃えます。これは、[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) の「単に配置を
 変えるだけでなく揃える」という方針と同じです。
 
 ## 動機
@@ -78,7 +78,7 @@ Swift の識別子も Kotlin の識別子も、仮に増える 4 番目のター
 整形します。独立した複製を持ち続けても、見合う利点はなく、重複のコストだけが残ります。実際に、
 一方のターゲットの修正（数字始まりガード）が、もう一方から食い違ってしまいました。
 
-BE-0083 は、`codegen_common.py` を codegen ロジックの共通で target-agnostic な置き場所として確立
+[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) は、`codegen_common.py` を codegen ロジックの共通で target-agnostic な置き場所として確立
 済みです。ヘルパーをここに集約すれば、食い違いのリスクがなくなります。per-target のモジュールは、
 本当にターゲット固有の部分、つまり行の構文だけに絞り込まれます。
 
@@ -119,7 +119,7 @@ BE-0083 は、`codegen_common.py` を codegen ロジックの共通で target-ag
      この重複の対象外なので、変更しません。
 6. **per-target の `_emit_step` ディスパッチの形はそのまま残します。** 各ターゲットには、`Step` の
    種類ごとにターゲット固有の行へ振り分ける `if` 分岐の連なりがあります。この連なりは、per-target
-   なコード生成に本質的に伴うものです。BE-0083 が、この層より上をすでに共通化しています。連なりを
+   なコード生成に本質的に伴うものです。[BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) が、この層より上をすでに共通化しています。連なりを
    さらに畳み込むことは、本項目の対象外です（「検討した代替案」を参照）。
 
 各ステップは、明記した箇所を除いて、独立に着地させられ、振る舞いも保たれます。例外は、手順 2 の
@@ -162,7 +162,7 @@ BE-0083 は、`codegen_common.py` を codegen ロジックの共通で target-ag
       「検討した代替案」に明記して確認する。
 
 > **補足（パスの変化）**：本提案を書いた時点から、フラットな `bajutsu/codegen*.py` の各モジュールは
-> `bajutsu/codegen/` パッケージになりました（BE-0257）。そのため上記の移動先は `codegen/common.py`、
+> `bajutsu/codegen/` パッケージになりました（[BE-0257](../BE-0257-layer-package-topology/BE-0257-layer-package-topology-ja.md)）。そのため上記の移動先は `codegen/common.py`、
 > `codegen/xcuitest.py`、`codegen/uiautomator.py`、`codegen/playwright.py` です。ヘルパーも継ぎ目も
 > 変わりません。
 

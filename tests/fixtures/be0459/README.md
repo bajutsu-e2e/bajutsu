@@ -1,4 +1,4 @@
-# Collector signing vectors (BE-0459)
+# Collector signing vectors ([BE-0459](../../../roadmaps/BE-0459-real-device-collector-hmac-auth/BE-0459-real-device-collector-hmac-auth.md))
 
 `collector_hmac_vectors.json` pins the signed scheme between BajutsuKit and the host's network
 collector byte for byte, as

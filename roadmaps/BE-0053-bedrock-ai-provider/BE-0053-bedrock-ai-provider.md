@@ -36,7 +36,7 @@ One misconception shapes the design, so we correct it up front. "Bedrock needs n
 
 Today this is impossible without code changes. All five AI entry points lazily construct `anthropic.Anthropic()` in their `_ensure_client()` and read `ANTHROPIC_API_KEY` from the environment. Each also hardcodes a `claude-opus-4-8` model constant. No seam points them at Bedrock, and nothing supplies the Bedrock-form model ID.
 
-[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) is the broad trust and positioning guarantee. It combines provider pluggability, redaction on AI inputs, and fail-closed behavior without a key. This item delivers one concrete provider and the minimal seam that provider needs. BE-0047 keeps its redaction and fail-closed guarantees as its own scope. The two items complement each other: this item is the concrete provider that proves BE-0047's first guarantee.
+[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) is the broad trust and positioning guarantee. It combines provider pluggability, redaction on AI inputs, and fail-closed behavior without a key. This item delivers one concrete provider and the minimal seam that provider needs. [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) keeps its redaction and fail-closed guarantees as its own scope. The two items complement each other: this item is the concrete provider that proves [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)'s first guarantee.
 
 ## Detailed design
 
@@ -58,7 +58,7 @@ We add an AI-provider block under `defaults` and `apps.<name>` in `bajutsu/confi
 - for `bedrock`, `aws_region` (falling back to `AWS_REGION`) and optional credential and endpoint knobs;
 - model IDs per provider (see below).
 
-Anthropic stays the default, so existing users see no change. The block also matches the app-agnostic principle: per-provider differences live in config, and the tool, drivers, and runner stay unchanged. It formalizes the config that BE-0047 calls for ("endpoint, model, key source explicit and swappable") for one provider.
+Anthropic stays the default, so existing users see no change. The block also matches the app-agnostic principle: per-provider differences live in config, and the tool, drivers, and runner stay unchanged. It formalizes the config that [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) calls for ("endpoint, model, key source explicit and swappable") for one provider.
 
 > **Naming:** call this axis the **AI provider**, never "backend". In Bajutsu, `backend:` already means the UI *actuator* (idb, a future XCUITest, or Web — [DESIGN §5 / §8](../../docs/concepts.md), [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md)). The LLM provider is an orthogonal axis. Overloading `backend` would conflate device actuation with model routing.
 
@@ -77,7 +77,7 @@ Each AI class already takes an injectable `model` param. We surface that param t
 
 The region comes from the `aws_region` argument or `AWS_REGION`. The SDK does **not** read `~/.aws/config` for the region, and the default is `us-east-1`. A Bedrock bearer token (`AWS_BEARER_TOKEN_BEDROCK`) is also accepted. This path needs no `ANTHROPIC_API_KEY`.
 
-The design dovetails with BE-0047's fail-closed rule. The configured provider's credentials must resolve, with no silent fallback to another provider.
+The design dovetails with [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)'s fail-closed rule. The configured provider's credentials must resolve, with no silent fallback to another provider.
 
 ### Dependency
 
@@ -105,10 +105,10 @@ Implementation time must confirm two points against the target region's enabled 
 
 ## Alternatives considered
 
-- **Fold this into [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) instead of a new item.** Rejected. BE-0047 is the broad guarantee: provider pluggability, redaction, and fail-closed behavior. Bedrock is a concrete provider integration that ships independently. It has its own AWS-specific surface: the auth chain, model-ID prefixes, the dependency, and the region. Keeping it separate lets it land on its own, while BE-0047 stays the umbrella that it realizes.
+- **Fold this into [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) instead of a new item.** Rejected. [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) is the broad guarantee: provider pluggability, redaction, and fail-closed behavior. Bedrock is a concrete provider integration that ships independently. It has its own AWS-specific surface: the auth chain, model-ID prefixes, the dependency, and the region. Keeping it separate lets it land on its own, while [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md) stays the umbrella that it realizes.
 - **Reuse the existing `backend` axis.** Rejected. `backend` is the UI actuator (idb, XCUITest, or Web), and the model provider is orthogonal. Overloading `backend` would conflate device actuation with model routing. A distinct "AI provider" config key keeps the two axes clean.
 - **Call Bedrock through boto3 or `InvokeModel` directly.** Rejected. `AnthropicBedrock` preserves the exact `.messages.create()` surface (caching, vision, tools) that the five sites already use. The change is then a client swap behind a factory, not a rewrite of every prompt path.
-- **Ship a hosted or default AWS credential for convenience.** Rejected, in the same spirit as BE-0047. Credentials stay the user's. Their absence is a clear error, never a silent fallback to someone else's account.
+- **Ship a hosted or default AWS credential for convenience.** Rejected, in the same spirit as [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md). Credentials stay the user's. Their absence is a clear error, never a silent fallback to someone else's account.
 
 ## Progress
 

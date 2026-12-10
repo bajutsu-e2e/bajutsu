@@ -132,9 +132,9 @@ lease を失ったときに予約済みの Device Farm の実行を止めるの�
 
 実行の予約と ARN の保存のあいだに止まった worker は、その実行を持ち主のないものにします。再度 lease されたジョブは投入し直し、最初の実行は、Device Farm が終わらせるまで端末を保ちます。worker は、各実行にジョブの ID の名前を付けるので、運用者はそれを見つけて止められます。その名前で実行を探して再開する方法には、Device Farm のクライアントの `list_runs` が要るので、後続の項目に回します。
 
-ハートビートの応答のキャンセルのフラグは、`stop_run` で予約済みの Device Farm の実行を止め、worker は結果をキャンセル済みとして送信します。停止シグナルも同じです。対象は `bajutsu worker --once` での SIGINT や SIGTERM です。繰り返し動く `bajutsu worker` への停止シグナルも対象で、BE-0449 以来、その worker は保持中のジョブを取り消します。lease を切れるままにする上の停止の方針は、単位 4 のスロットモデルに属し、キャンセルなしに止まる worker にだけ適用します。再度 lease されたジョブは、同じ実行の待ちを再開し、判定の読み方は何も変わりません。
+ハートビートの応答のキャンセルのフラグは、`stop_run` で予約済みの Device Farm の実行を止め、worker は結果をキャンセル済みとして送信します。停止シグナルも同じです。対象は `bajutsu worker --once` での SIGINT や SIGTERM です。繰り返し動く `bajutsu worker` への停止シグナルも対象で、[BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md) 以来、その worker は保持中のジョブを取り消します。lease を切れるままにする上の停止の方針は、単位 4 のスロットモデルに属し、キャンセルなしに止まる worker にだけ適用します。再度 lease されたジョブは、同じ実行の待ちを再開し、判定の読み方は何も変わりません。
 
-すべての worker にデータベースの接続を要求する方法でも動きますが、BE-0160 が取り除いた種類の認証情報を、worker がもう 1 つ持つことになります。
+すべての worker にデータベースの接続を要求する方法でも動きますが、[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md) が取り除いた種類の認証情報を、worker がもう 1 つ持つことになります。
 
 ### 結果と実行の取り込み
 
@@ -153,7 +153,7 @@ worker は、実行のツリーを一時ディレクトリにダウンロード�
 ### 境界
 
 - **取り除くもの：** server のプロセス内の投入（`_run_batch_job` と、server による `register_batch_providers` の呼び出し）です。これは、server がジョブを実行しないようにする項目の `run-set` の段階です。
-- **拒否したままにするもの：** `run-set` での BE-0431 のアーティファクトの上書きです。各上書きを Device Farm の依頼に対応づける作業は、別の作業です。
+- **拒否したままにするもの：** `run-set` での [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) のアーティファクトの上書きです。各上書きを Device Farm の依頼に対応づける作業は、別の作業です。
 - **変えないもの：** Device Farm のホスト、テストの仕様、`manifest.json` から判定を読む方法です。コマンドの名前は `bajutsu serve` のままで、本項目は概念を server と呼びます。
 
 ### プライムディレクティブへの適合
@@ -177,7 +177,7 @@ worker は、実行のツリーを一時ディレクトリにダウンロード�
 
 | 案 | 概要 | 採らなかった理由 |
 |---|---|---|
-| 投入を server に残す | BE-0336 の現状のままにします。 | AWS のロールが利用者に面するプロセスに残り、長い待ちが server のスレッドを占有し、分割構成が未対応のままになります。 |
+| 投入を server に残す | [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md) の現状のままにします。 | AWS のロールが利用者に面するプロセスに残り、長い待ちが server のスレッドを占有し、分割構成が未対応のままになります。 |
 | 認証情報を持たない worker が、AWS の呼び出しを server に頼む | server が認証情報を持ち、仲介します。 | ロールが server に残り、worker が自分でできる呼び出しのために、新しい内部インターフェースが必要になります。 |
 | 予算を server のジョブ管理に残す | worker が実行し、server が数えます。 | worker は、lease してよいかを判断できず、数える場所が、守るはずの確保から離れます。 |
 | 別の `--batch-budget` オプション | 予算を worker のコマンドラインオプションにします。 | worker capability のファイルがすでに worker の上限を述べており、同じ種類の数を置く場所が 2 つあると、両者が食い違います。 |
@@ -232,7 +232,7 @@ worker は、実行のツリーを一時ディレクトリにダウンロード�
   失敗します。ホストのディレクトリを指すジョブと `--once` は、ローカルの任意のパスを指定できます。
   単位 3 には未完の点が 1 つ残ります。バイナリは、アップロードされたバンドルか設定ファイルの
   ディレクトリに入っていれば worker に届きます。しかし、シナリオを materials で運ぶジョブのリースには
-  バイナリの presigned URL（BE-0413）が付かないので、相対パスの `appPath` はリモートの worker に
+  バイナリの presigned URL（[BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery-ja.md)）が付かないので、相対パスの `appPath` はリモートの worker に
   存在しません。単位 6 までは、`--once` への SIGINT は投入済みの Device Farm の実行を止めません。
   HTTP だけでサーバに接続する worker は ARN を保存しないので、再リースしたジョブをもう一度投入します。
 - [#2185](https://github.com/bajutsu-e2e/bajutsu/pull/2185)（単位 3、6〜7）— #2184 の項目が記録した 3 つの未完の点を解消しました。1 つ目に、
@@ -260,7 +260,7 @@ worker は、実行のツリーを一時ディレクトリにダウンロード�
   スケジュール済みの実行を止めます。そのあと worker は、ジョブを取り消し済みとして送ります。アップロード
   の途中で取り消しが届いたときは、何もスケジュールしません。ポーリングは状態の問い合わせのたびに
   確かめるので、最長 30 秒のポーリング間隔 1 回以内に反応します。`bajutsu worker` への停止シグナルは、
-  BE-0449 以来と同じく、保持中のジョブを取り消します。リースを失効させる単位 4 の停止方針は、スロット
+  [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md) 以来と同じく、保持中のジョブを取り消します。リースを失効させる単位 4 の停止方針は、スロット
   モデルだけに適用します。単位 7 で足りなかったのは 1 点です。worker はすでに実行を収め、結果を送り、
   通常の worker の経路で実行をアップロードしていました。判定の前に失敗したバッチのジョブは、その理由を
   結果の `error` として送るようになりました。そのため、ジョブの行には `unknown` ではなく原因が残ります。
@@ -277,7 +277,7 @@ worker は、実行のツリーを一時ディレクトリにダウンロード�
   SIGINT で待つのをやめます。強制終了された worker では、実行のスケジュールから ARN の保存までの
   隙間が残ります。`maxJobConcurrency` が 1 の worker は、1 スロットのループを変えずに保ちます。
   穏当な取り消し、`.job-pgid`、作業ディレクトリの掃除も従来どおりです。worker は投入の前に、
-  リースした各シナリオに BE-0450 の検査をします。どのターゲットも、Device Farm のホストが
+  リースした各シナリオに [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md) の検査をします。どのターゲットも、Device Farm のホストが
   `--backend` に渡すドライバー（`adb` か `xcuitest`）で、`drivers` と `maxTargetsPerJob` に照らして
   判定します。検査に通らないシナリオや、worker が読めないシナリオは、`worker-capability-unsupported:`
   で始まる理由とともにジョブを失敗させ、Device Farm には何も届きません。`cloudBatchBudget`、

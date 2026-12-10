@@ -110,7 +110,7 @@ Tier-1, read-only; the UI merely shells out to the existing aggregation.
 - [x] Render a dimension with an empty denominator as an empty state, not a full bar
 
 * [#702](https://github.com/bajutsu-e2e/bajutsu/pull/702) — Added `POST /api/coverage` (shared with the stdlib and FastAPI shells) reusing the
-  BE-0050 aggregation and its self-contained HTML report, plus a "Coverage" tab that renders it. The
+  [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md) aggregation and its self-contained HTML report, plus a "Coverage" tab that renders it. The
   device-free scenario loader moved to `bajutsu/scenario` and the run-evidence readers were shared
   into `bajutsu/analysis/coverage.py` (with a run-id filter) so the CLI and serve read the same way.
   Also folds in the observed-id dimension alongside endpoints for a selected run set.

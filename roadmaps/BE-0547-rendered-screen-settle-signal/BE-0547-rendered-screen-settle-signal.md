@@ -62,7 +62,7 @@ Each signal has a gap that the rendered screen does not share.
 The first two rows are not hypothetical for Bajutsu. The adb driver's `_settle` ignores each
 element's value on purpose. Data changes on a static screen then do not hold the poll up. An
 event-driven settle loses that filter. An accessibility event does not say whether anything visible
-moved. On iOS, the BE-0310 signal arrives once per container transition. For every change inside a
+moved. On iOS, the [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) signal arrives once per container transition. For every change inside a
 screen, `_wait_settled` falls back to tree comparison.
 
 The `scroll` action already reached for the rendered screen once.
@@ -73,7 +73,7 @@ full screenshot and waits for two captures to agree. An exact hash cannot tell a
 caret. On a screen with any motion of its own, the helper gives up once `_RENDER_SETTLE_S` runs
 out. The handler then declines to judge the step.
 
-Each of those captures also costs a whole screenshot. BE-0407 measured one screenshot at 90 ms on
+Each of those captures also costs a whole screenshot. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) measured one screenshot at 90 ms on
 the iOS Simulator and at 103 ms on the Android emulator. Its
 [`misc/step-performance/`](../BE-0407-step-latency-driver-internal-tuning/misc/step-performance/README.md)
 reports hold the record.
@@ -173,7 +173,7 @@ clock. With no earlier actuation, the window opens when the wait starts. When th
 
 Both phases measure time on the device's monotonic clock, the clock of `captured_at`. Each grid
 then counts by its capture time rather than its arrival time. On Android, the mark comes from the
-resident server's `GET /clock`, read after the actuation. The BE-0332 barrier reads
+resident server's `GET /clock`, read after the actuation. The [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md) barrier reads
 the same time. The iOS Simulator runs on the same machine as the runner. The runner thus reports
 both the mark and `captured_at` on that machine's monotonic clock.
 
@@ -185,9 +185,9 @@ Phase 1 ends at the first of three exits:
 | Transition | A screen-transition event arrives after the window opens |
 | Cap | `onsetTimeout` elapses with neither of the above |
 
-The transition exit applies on iOS, where the BE-0310 report supplies the event. Android has no
+The transition exit applies on iOS, where the [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md) report supplies the event. Android has no
 such feed on the Bajutsu side today, so phase 1 there ends by change or by the cap. The event
-stream that BE-0410 proposes can add the transition exit on Android later.
+stream that [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) proposes can add the transition exit on Android later.
 
 The onset phase exists for a reason. A capture taken right after an action can still show the
 screen from before the action. A wait for quiet alone would then pass on a frame that has not started to
@@ -217,7 +217,7 @@ the completion of `minSamples` comparisons. The floor on comparisons keeps a slo
 Without the floor, a slow machine could call a window quiet after a single comparison. The window
 stretches until Bajutsu reaches the floor. A slow capture then delays phase 2 and never makes the
 condition unreachable. The adb `_settle` likewise stops on the later of a deadline and a
-read floor (BE-0505).
+read floor ([BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md)).
 
 When the step's timeout elapses first, the wait fails. The reason names the largest changed area
 in the last quiet window. The reason also names the bounding box of that area, as in this example:

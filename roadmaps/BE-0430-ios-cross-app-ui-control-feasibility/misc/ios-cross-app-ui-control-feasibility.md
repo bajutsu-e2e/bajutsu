@@ -19,7 +19,7 @@ BajutsuのXCUITest backendは、テスト対象アプリ以外のアプリを操
 
 - `com.apple.mobilesafari`（Safari）、`com.apple.Maps`（Maps）、`com.apple.MobileAddressBook`（Contacts）の3つが対象です。この3つを順に`XCUIApplication(bundleIdentifier:)`で`activate()`しました。そのつど、アクセシビリティツリーが非空で読み取れるかを確認しました。
 - 1つのアプリを`activate()`した状態から、直前のアプリへ`activate()`で戻しました。戻った先のツリーが引き続き読み取れるかを確認しました。
-- この一連の操作を、1つの長寿命テストメソッドの中で行いました。Bajutsuの常駐ランナーも、同じ形を取ります（BE-0019）。途中でランナーのプロセスが落ちないかを確認しました。
+- この一連の操作を、1つの長寿命テストメソッドの中で行いました。Bajutsuの常駐ランナーも、同じ形を取ります（[BE-0019](../../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)）。途中でランナーのプロセスが落ちないかを確認しました。
 
 ### やらなかったこと
 

@@ -26,10 +26,10 @@ Conditions: iPhone 17 Pro, iOS 26.5 Simulator, macOS 27.2.1 on arm64. All 30 rep
 
 - `app.snapshot()` is the read. Its median is 51.7 ms against 59.0 ms for the whole `GET /elements`
   transport, so it accounts for roughly 88 percent of the median. This is not the 34 ms of
-  BE-0105, which the BE-0407 report read as the share of the snapshot: on this device the snapshot
+  [BE-0105](../../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md), which the [BE-0407](../../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) report read as the share of the snapshot: on this device the snapshot
   alone takes longer than that.
 - The `safariViewService.state` read costs nothing measurable. Its median and its 95 percent interval
-  are both 0.0 ms, and the largest of 489 reads is 3.7 ms. The cross-process query that BE-0407 unit 9
+  are both 0.0 ms, and the largest of 489 reads is 3.7 ms. The cross-process query that [BE-0407](../../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 9
   tried to gate is not where the time goes, so a new gate would have no saving to weigh against the
   risk that #2117 reverted.
 - The `/zorder` round trip is small: 1.5 ms at the median and 49.4 ms at the worst read. It runs
