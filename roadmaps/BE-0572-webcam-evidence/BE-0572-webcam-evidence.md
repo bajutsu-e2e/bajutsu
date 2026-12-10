@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0572](BE-0572-webcam-evidence.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0572") |
+| Implementing PR | [#2920](https://github.com/bajutsu-e2e/bajutsu/pull/2920) |
 | Topic | Verification & coverage |
 | Related | [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md), [BE-0164](../BE-0164-config-aware-environment-installer/BE-0164-config-aware-environment-installer.md), [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md), [BE-0412](../BE-0412-video-start-confirmation-signal/BE-0412-video-start-confirmation-signal.md), [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md), [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result.md) |
 <!-- /BE-METADATA -->
@@ -146,12 +147,24 @@ The webcam may film people and rooms as well as equipment. Masking cannot reach 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] 1. Configuration: the `evidence.webcam` keys and the `webcam` capture token
-- [ ] 2. Recording: the `ffmpeg` `avfoundation` interval with a confirmed first frame
-- [ ] 3. Time anchor: `webcam_anchor_s` in the result and the manifest
-- [ ] 4. Report panel: the webcam panel joins the existing synchronized playback group
-- [ ] 5. Preflight and error handling: platform, tool, permission, and `doctor`
-- [ ] 6. Documentation and privacy: the evidence guide, the config reference, and the [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) warning
+- [x] 1. Configuration: the `evidence.webcam` keys and the `webcam` capture token
+- [x] 2. Recording: the `ffmpeg` `avfoundation` interval with a confirmed first frame
+- [x] 3. Time anchor: `webcam_anchor_s` in the result and the manifest
+- [x] 4. Report panel: the webcam panel joins the existing synchronized playback group
+- [x] 5. Preflight and error handling: platform, tool, permission, and `doctor`
+- [x] 6. Documentation and privacy: the evidence guide, the config reference, and the [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md) warning
+
+Log:
+
+- [#2920](https://github.com/bajutsu-e2e/bajutsu/pull/2920) — units 1 to 6: added the `webcam` interval kind end to end. Configuration is
+  `evidence.webcam` (`device`, `size`, `fps`) on the target one machine runs. `ffmpeg`'s
+  `avfoundation` input records `webcam.mp4`, started and confirmed on its first frame and stopped
+  with SIGINT. The result gains `webcam_anchor_s` and `webcam_anchor_approximate`, and the manifest
+  moves to schema version 30. The report shows the clip in its own panel in the existing playback
+  group, and the expanded view shows it beside the screen recording. `run` stops before any hook
+  when the host is not macOS, `ffmpeg` is missing, the camera name matches none or several, or no
+  frame arrives. `bajutsu doctor` and the installer plan cover the same ground. A real recording
+  on a camera was not exercised: the camera permission belongs to the app hosting the session.
 
 ## References
 
