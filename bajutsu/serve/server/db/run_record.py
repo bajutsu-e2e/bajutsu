@@ -44,6 +44,9 @@ class RunRecord:
     # The run this one reran (BE-0531), mirrored from the manifest's `rerunOf`. None for an ordinary
     # run and for a row recorded before the column existed, both of which stay counted.
     rerun_of: str | None = None
+    # The API key the run was uploaded with. With `created_by` set it is that user's personal key;
+    # with it unset, an organization key. None for a run not uploaded by key.
+    uploaded_via_key: str | None = None
     # The deployed version each web target of the run exercised, by target name (BE-0532): the rows
     # the history filter reads. Write-only: `record_run` stores these in `run_app_versions`, and a
     # record read back from the database always carries `{}`, which `record_run` in turn reads as

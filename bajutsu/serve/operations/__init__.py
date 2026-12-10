@@ -142,6 +142,11 @@ from bajutsu.serve.operations.upload import (
     store_bundle_artifact,
     upload_scenarios,
 )
+from bajutsu.serve.operations.user_keys import (
+    create_user_api_key,
+    list_user_api_keys,
+    revoke_user_api_key,
+)
 from bajutsu.serve.operations.version import server_checkout, server_version
 from bajutsu.serve.operations.worker import (
     worker_artifact,
@@ -207,6 +212,7 @@ __all__ = [
     "crawl_runs_payload",
     "create_api_key",
     "create_org",
+    "create_user_api_key",
     "declared_secret_names",
     "delete_org",
     "delete_run",
@@ -231,6 +237,7 @@ __all__ = [
     "list_scenarios",
     "list_stored_binaries",
     "list_targets_payload",
+    "list_user_api_keys",
     "list_workers_view",
     "login",
     "logout",
@@ -251,6 +258,7 @@ __all__ = [
     "restore_uploaded_config",
     "revoke_api_key",
     "revoke_machine_sessions",
+    "revoke_user_api_key",
     "role_allows",
     "role_for",
     "run_file",

@@ -49,6 +49,7 @@ def _to_api_key(row: ApiKey) -> ApiKeyRecord:
         secret_hash=row.secret_hash,
         expires_at=_as_utc(row.expires_at),
         created_by=row.created_by,
+        user_id=row.user_id,
         created_at=_as_utc(row.created_at),
         last_used_at=_as_utc(row.last_used_at) if row.last_used_at is not None else None,
         revoked_at=_as_utc(row.revoked_at) if row.revoked_at is not None else None,
@@ -72,6 +73,7 @@ def _to_record(row: Run) -> RunRecord:
         target=row.target,
         run_coordinates=row.run_coordinates,
         rerun_of=row.rerun_of,
+        uploaded_via_key=row.uploaded_via_key,
         deleted_at=row.deleted_at,
         deleted_by=row.deleted_by,
     )

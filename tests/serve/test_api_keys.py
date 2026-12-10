@@ -229,6 +229,7 @@ def test_issuing_returns_the_key_once_and_stores_no_secret(tmp_path: Path) -> No
             "name": "laptop",
             "role": "viewer",
             "createdBy": "alice",
+            "userId": None,
             "expiresAt": payload["expiresAt"],
             "lastUsedAt": None,
         }

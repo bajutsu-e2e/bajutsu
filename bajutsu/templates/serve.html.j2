@@ -968,6 +968,19 @@
         <div class="fshint">Who you are signed in as, the org this session acts as, and the role the server enforces on it. The org is chosen from the header.</div>
         <div id="account-rows" data-testid="account.rows"></div>
         <div class="fshint" id="account-note" data-testid="account.note" hidden></div>
+        <div class="setsection" id="account-keys" data-testid="account.keys" hidden>
+          <div class="setlabel">API keys</div>
+          <div class="fshint">A script sends a key as <code>Authorization: Bearer &lt;key&gt;</code> and uploads runs as you in the org selected in the header. A key never holds more than your role there, and stops working if you leave the org. The key is shown once; the server keeps only a hash.</div>
+          <div class="gitsrcrow">
+            <input class="cfginput" id="account-key-name" data-testid="account.key-name" placeholder="name, e.g. laptop" autocomplete="off">
+            <select class="cfginput" id="account-key-role" data-testid="account.key-role" title="the role the key acts with; an editor key can import runs"><option value="editor" selected>editor — may import runs</option><option value="viewer">viewer — read-only</option></select>
+            <input class="cfginput" id="account-key-days" data-testid="account.key-days" placeholder="days until it expires (1-365)" value="90" autocomplete="off">
+            <button class="cfgbtn" id="account-key-issue" type="button" data-testid="account.key-issue">Issue</button>
+          </div>
+          <div class="fshint" id="account-key-error" data-testid="account.key-error" hidden></div>
+          <div id="account-key-reveal" data-testid="account.key-reveal" hidden></div>
+          <div id="account-key-list" data-testid="account.key-list"></div>
+        </div>
         <div class="keyactions"><button class="cfgbtn" id="account-signout" type="button" data-testid="account.signout" hidden>Sign out</button></div>
       </div>
     </div>

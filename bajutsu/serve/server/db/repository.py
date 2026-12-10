@@ -247,6 +247,13 @@ class Repository(Protocol):
     def list_api_keys(self, org_id: str) -> list[ApiKeyRecord]:
         """The org's unrevoked API keys, oldest first. Expired ones stay listed."""
 
+    def list_user_api_keys(self, user_id: str) -> list[ApiKeyRecord]:
+        """The unrevoked personal keys *user_id* holds, across every org, oldest first."""
+
+    def revoke_user_api_key(self, key_id: str, *, user_id: str, at: datetime) -> bool:
+        """Revoke *user_id*'s own personal key *key_id*. False when they hold no unrevoked key by
+        that identifier, so an org key or another user's key is untouched."""
+
     def get_api_key(self, key_id: str) -> ApiKeyRecord | None:
         """The key with identifier *key_id*, revoked ones included, or None if there is none."""
 

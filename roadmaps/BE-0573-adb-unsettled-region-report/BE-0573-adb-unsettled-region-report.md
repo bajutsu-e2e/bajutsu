@@ -30,7 +30,7 @@ the narrower exit when none of those rectangles touches the target.
 
 ## Motivation
 
-BE-0550 set out to shorten gestures on moving screens. Examples are a carousel, a growing progress
+[BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) set out to shorten gestures on moving screens. Examples are a carousel, a growing progress
 bar, and a ticker.
 Its own measurement shows no shorter gestures. The Android showcase app has a
 fixture for this case. A button sits beside a ticker that never stops moving. A benchmark ran five taps
@@ -52,7 +52,7 @@ bounds. We call that dump torn. The single `false` flag cannot say which part is
 distrusts the whole tree, including a target that never moved.
 
 A later reader can check the result on the same fixture. A tap step should log
-`target and its neighbors at rest`. Its median duration should fall below that of the BE-0550
+`target and its neighbors at rest`. Its median duration should fall below that of the [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)
 build.
 
 ## Detailed design
@@ -86,7 +86,7 @@ accepts a read in either of two states:
 - The device reported the read as settled.
 - The device reported it as unsettled, named the moving rectangles, and none overlaps the target.
 
-The other preconditions and the four checks of BE-0550 stay as they are. Those checks require a
+The other preconditions and the four checks of [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) stay as they are. Those checks require a
 unique target, the same frame, the same node order, and a still neighborhood.
 
 The driver also takes the scoped exit when every frame agrees, a read carries the unsettled mark,

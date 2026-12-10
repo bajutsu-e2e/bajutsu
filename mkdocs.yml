@@ -117,6 +117,7 @@ nav:
               - Overview: guides/self-hosting/README.md
               - On one machine: guides/self-hosting/single-machine.md
               - A server: guides/self-hosting/server.md
+              - API keys: guides/self-hosting/api-keys.md
               - Workers: guides/self-hosting/workers.md
               - Operations: guides/self-hosting/operations.md
   - Reference:
