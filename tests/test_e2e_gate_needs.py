@@ -481,7 +481,9 @@ def test_a_classifier_that_fails_or_prints_nothing_never_greens_the_gate(tmp_pat
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "python3"
-    stub.write_text(f'#!/bin/sh\necho "$@" > "{tmp_path}/args"\nexit 3\n', encoding="utf-8")
+    stub.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/args"\nexit 3\n', encoding="utf-8"
+    )
     stub.chmod(0o755)
     env = dict.fromkeys(_read_jobs(step), "success") | {
         "CODEGEN": "cancelled",
@@ -501,6 +503,6 @@ def test_a_classifier_that_fails_or_prints_nothing_never_greens_the_gate(tmp_pat
     )
     assert completed.returncode == 1, completed.stdout + completed.stderr
     assert "E2E failed" in completed.stdout
-    assert (tmp_path / "args").read_text(encoding="utf-8").strip() == (
-        "scripts/ci_capacity_cancel.py --repo o/r --run-id 9 codegen (xcuitest)"
-    )
+    assert (tmp_path / "args").read_text(encoding="utf-8").splitlines() == [
+        "scripts/ci_capacity_cancel.py", "--repo", "o/r", "--run-id", "9", "codegen (xcuitest)",
+    ]  # fmt: skip

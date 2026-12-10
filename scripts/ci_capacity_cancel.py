@@ -21,7 +21,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -59,7 +59,7 @@ def run_jobs(gh: Gh, repo: str, run_id: str) -> list[dict[str, Any]]:
     return [json.loads(line) for line in listing.splitlines() if line.strip()]
 
 
-def capacity_cancelled(gh: Gh, repo: str, run_id: str, names: Iterable[str]) -> list[str]:
+def capacity_cancelled(gh: Gh, repo: str, run_id: str, names: Sequence[str]) -> list[str]:
     """The named jobs that never started because no hosted runner acquired them, in `names` order."""
     wanted = set(names)
     jobs = {job["name"]: job for job in run_jobs(gh, repo, run_id) if job.get("name") in wanted}
