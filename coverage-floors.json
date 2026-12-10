@@ -751,7 +751,7 @@
     "bajutsu/serve/collections/resolve.py": 94.97,
     "bajutsu/serve/operations/collections.py": 82.97,
     "bajutsu/serve/server/collection_store.py": 100.0,
-    "bajutsu/serve/server/migrations/versions/0033_collections.py": 100.0,
+    "bajutsu/serve/server/migrations/versions/0034_collections.py": 100.0,
     "bajutsu/serve/server/models/collection_row.py": 100.0
   },
   "min_statements": 10
