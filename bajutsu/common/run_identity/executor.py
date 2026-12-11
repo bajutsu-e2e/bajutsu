@@ -17,6 +17,10 @@ EXECUTOR_KEY: Final = "executor"
 ORIGINAL_EXECUTOR_KEY: Final = "originalExecutor"
 # Set by the server that authenticated an import, never by the upload (BE-0576).
 UPLOADER_KEY: Final = "uploader"
+# An executor environment's signature block (BE-0581), and the fields serve stamps on it on import,
+# which no signature covers so that a stored run can be exported and imported again.
+ATTESTATION_KEY: Final = "attestation"
+SERVE_SET_ATTESTATION_FIELDS: Final = ("trust", "executorName")
 
 KINDS: Final[tuple[ExecutorKind, ...]] = ("user", "apiKey", "ciJob", "local", "executor")
 TRUSTS: Final[tuple[Trust, ...]] = (

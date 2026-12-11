@@ -19,8 +19,10 @@ from pathlib import Path
 from typing import Any, Final
 
 from bajutsu.common.run_identity.executor import (
+    ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
+    SERVE_SET_ATTESTATION_FIELDS,
     UPLOADER_KEY,
     Executor,
 )
@@ -75,9 +77,9 @@ def canonical_manifest(manifest: dict[str, Any]) -> bytes:
         prov.pop(UPLOADER_KEY, None)
         prov.pop("source", None)
         # Serve stamps its verdict on an attestation (BE-0581), which a later re-export must survive.
-        attestation = prov.get("attestation")
+        attestation = prov.get(ATTESTATION_KEY)
         if isinstance(attestation, dict):
-            for field in ("trust", "executorName"):
+            for field in SERVE_SET_ATTESTATION_FIELDS:
                 attestation.pop(field, None)
         for key, fields in (
             (EXECUTOR_KEY, _UNSIGNED_EXECUTOR_FIELDS),

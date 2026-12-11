@@ -45,7 +45,9 @@ from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX as _HANDOFF_REQUEST_PREFIX
 from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary, stamped_app_versions
+from bajutsu.common.run_identity.attestation import attest_in_place
 from bajutsu.common.run_identity.executor import (
+    ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
     UPLOADER_KEY,
@@ -644,8 +646,13 @@ def _record_provenance(state: ServeState, job: Job) -> None:
             merged[EXECUTOR_KEY] = dict(job.executor)
             merged.pop(ORIGINAL_EXECUTOR_KEY, None)
             merged.pop(UPLOADER_KEY, None)
+        # This merge changes bytes an attestation signs (BE-0581), so the run's own block no longer
+        # holds. A serve that holds an executor key signs again below; any other drops it, because a
+        # stale block would be stored only to fail every import.
+        merged.pop(ATTESTATION_KEY, None)
         data["provenance"] = merged
         RunArtifactWriter(run_dir, Redactor(None)).write_json("manifest.json", data)
+        attest_in_place(run_dir)
     except (OSError, ValueError):
         logger.warning("failed to record bundle provenance into %s", run_dir, exc_info=True)
 

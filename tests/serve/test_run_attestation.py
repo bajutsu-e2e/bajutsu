@@ -9,7 +9,6 @@ import pytest
 from _run_import import real_run
 
 from bajutsu.common.run_identity.attestation import (
-    ATTESTATION_KEY,
     EXECUTOR_KEY_VARIABLE,
     ExecutorCredential,
     attest_in_place,
@@ -18,7 +17,11 @@ from bajutsu.common.run_identity.attestation import (
     format_executor_key,
     parse_executor_key,
 )
+from bajutsu.common.run_identity.executor import ATTESTATION_KEY
+from bajutsu.common.run_identity.run_signature import check_signature, sign_run
 from bajutsu.common.run_identity.signing import generate_signing_pair
+from bajutsu.serve.jobs import Job, _record_provenance
+from bajutsu.serve.state import ServeState
 
 _ID = "0123456789abcdef"
 
@@ -141,3 +144,59 @@ def test_an_unusable_key_is_logged_and_the_run_stays_unsigned(
     assert attest_in_place(run) is False
     assert (run / "manifest.json").read_bytes() == before
     assert EXECUTOR_KEY_VARIABLE in caplog.text
+
+
+def _worker_job(run_dir: Path) -> tuple[ServeState, Job]:
+    state = ServeState(config=None, runs_dir=run_dir.parent, cwd=run_dir.parent.parent)
+    return state, Job(
+        cmd=["x"], run_id=run_dir.name, provenance={"source": "upload", "sha256": "z"}
+    )
+
+
+def test_a_job_that_rewrites_the_manifest_signs_it_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path / "runs")
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, format_executor_key(credential))
+    assert attest_in_place(run)
+    state, job = _worker_job(run)
+
+    _record_provenance(state, job)
+
+    manifest = json.loads((run / "manifest.json").read_text())
+    assert manifest["provenance"]["sha256"] == "z"
+    assert check_attestation(manifest, run, public, org_id="acme", deployment="prod") is None
+
+
+def test_a_job_on_a_machine_without_the_key_drops_the_stale_attestation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    credential, _ = _credential()
+    run = real_run(tmp_path / "runs")
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, format_executor_key(credential))
+    assert attest_in_place(run)
+    monkeypatch.delenv(EXECUTOR_KEY_VARIABLE)
+    state, job = _worker_job(run)
+
+    _record_provenance(state, job)
+
+    manifest = json.loads((run / "manifest.json").read_text())
+    assert ATTESTATION_KEY not in manifest["provenance"]
+
+
+def test_an_api_key_signature_survives_what_serve_stamps_on_an_attestation(
+    tmp_path: Path,
+) -> None:
+    credential, _ = _credential()
+    run = real_run(tmp_path)
+    stored = attest_run(run, credential)
+    stored["provenance"][ATTESTATION_KEY].update({"trust": "attested", "executorName": "ci-box"})
+    (run / "manifest.json").write_text(json.dumps(stored))
+    seed, public = generate_signing_pair()
+
+    signed = sign_run(run, key_id="0123456789abcdef", seed=seed)
+    # Serve stamps its verdict after the signature was made, as it does on every import.
+    signed["provenance"][ATTESTATION_KEY].update({"trust": "attested", "executorName": "renamed"})
+
+    assert check_signature(signed, run, public) is None

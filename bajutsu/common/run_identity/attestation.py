@@ -23,14 +23,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-from bajutsu.common.run_identity.executor import EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY, UPLOADER_KEY
+from bajutsu.common.run_identity.executor import (
+    ATTESTATION_KEY,
+    EXECUTOR_KEY,
+    ORIGINAL_EXECUTOR_KEY,
+    SERVE_SET_ATTESTATION_FIELDS,
+    UPLOADER_KEY,
+)
 from bajutsu.common.run_identity.run_signature import MANIFEST, content_digest
 from bajutsu.common.run_identity.signing import sign, valid_key_id, verify
 from bajutsu.common.run_meta.files import RunArtifactReader
 
 _logger = logging.getLogger(__name__)
 
-ATTESTATION_KEY: Final = "attestation"
 EXECUTOR_TOKEN_PREFIX: Final = "bajutsuexec1"  # noqa: S105 - a format marker, not a password
 # Where `bajutsu run` reads the token: an environment variable, never an argument, so the seed stays
 # out of shell history and process listings.
@@ -39,7 +44,7 @@ EXECUTOR_KEY_VARIABLE: Final = "BAJUTSU_EXECUTOR_KEY"
 # What serve sets on import, or what another signer rewrites, so none of it is signed: the `executor`
 # and `uploader` blocks change after the run (BE-0576), and `trust` and `executorName` are the
 # server's verdict on the block, not the signer's claim.
-UNSIGNED_BLOCK_FIELDS: Final = ("signature", "trust", "executorName")
+UNSIGNED_BLOCK_FIELDS: Final = ("signature", *SERVE_SET_ATTESTATION_FIELDS)
 
 
 @dataclass(frozen=True)

@@ -19,12 +19,12 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from bajutsu.common.run_identity.attestation import (
-    ATTESTATION_KEY,
     attestation_block,
     attestation_executor_id,
     check_attestation,
 )
 from bajutsu.common.run_identity.executor import (
+    ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
     UPLOADER_KEY,
@@ -222,7 +222,9 @@ def _executor_vetting(
     whose signature cannot be checked.
 
     A signature that holds from a key of the caller's org stores `verified`. Without one the claim is
-    stored as `declared`, whatever trust the upload wrote. The uploader is always the authenticated
+    stored as `declared`, whatever trust the upload wrote. A registered executor's attestation (BE-0581)
+    stores `attested`, as the executor when nothing else signed, and refuses the run when it does
+    not hold. The uploader is always the authenticated
     caller, never what the zip says, and is kept beside an executor it differs from.
     """
 
