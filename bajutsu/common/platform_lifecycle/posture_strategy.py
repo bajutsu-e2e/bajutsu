@@ -25,11 +25,11 @@ class PostureStrategy(Protocol):
         Raises:
             base.UnsupportedAction: The route cannot run on this device or toolchain.
         """
-        ...
+        raise NotImplementedError
 
     def get(self) -> float:
         """The hinge angle in degrees, as the route reads it back."""
-        ...
+        raise NotImplementedError
 
 
 class XcuitestHingeStrategy:
