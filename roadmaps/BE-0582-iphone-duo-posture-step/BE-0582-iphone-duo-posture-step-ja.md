@@ -1,14 +1,14 @@
-[English](BE-XXXX-iphone-duo-posture-step.md) · **日本語**
+[English](BE-0582-iphone-duo-posture-step.md) · **日本語**
 
-# BE-XXXX — setPosture ステップで iPhone Duo シミュレータの姿勢を再現する
+# BE-0582 — setPosture ステップで iPhone Duo シミュレータの姿勢を再現する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-iphone-duo-posture-step-ja.md) |
+| 提案 | [BE-0582](BE-0582-iphone-duo-posture-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
