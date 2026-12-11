@@ -24,7 +24,8 @@ from bajutsu.common.assertions import (
     VisualEvidence,
 )
 from bajutsu.common.backends import (
-    capabilities_for_run,
+    RunCapabilities,
+    capabilities_for_run_report,
     device_replacement_supported,
     erase_precondition_supported,
 )
@@ -40,8 +41,22 @@ from bajutsu.common.capability.capability_preflight import steps_for_target
 from bajutsu.common.capability.command_policy import COMMAND_EXECUTIONS_KEY
 from bajutsu.common.capability.route_tokens import HOOKS_KEY
 from bajutsu.common.capability.settings_support import check_settings
-from bajutsu.common.config import Effective, HookPhases, resolve_preconditions, web_engine
+from bajutsu.common.capability.version_floors import (
+    Axis,
+    FloorMiss,
+    device_floor_problems,
+)
+from bajutsu.common.config import (
+    Effective,
+    HookPhases,
+    resolve_preconditions,
+    web_engine,
+    xcuitest_targets_real_device,
+)
 from bajutsu.common.devices import errors as device_errors
+from bajutsu.common.devices import os as device_os
+from bajutsu.common.devices.toolchain import ToolchainFacts, current_toolchain_facts
+from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.base import BackendCrashError
 from bajutsu.common.evidence import Artifact
@@ -285,6 +300,23 @@ def _started_monotonic(entry: tuple[NetworkExchange, float]) -> float:
     return received - (ex.duration_ms or 0.0) / 1000.0
 
 
+def _device_version(lease: Lease, eff: Effective) -> tuple[Axis | None, Version | None]:
+    """The version axis of the lease's device and what it reads there, each None when unknown.
+
+    An iOS device's runtime label is `iOS 18.6`; an Android one is `Android 14`, which names a
+    release, not the API level the floors count in, so Android reads the level its driver read.
+    """
+    if eff.platform == "ios":
+        parsed = device_os.parse(lease.device_runtime)
+        if parsed is None or parsed.platform != "ios":
+            return None, None
+        return Axis.IOS, Version(parsed.major, parsed.minor)
+    if eff.platform == "android":
+        level = getattr(lease.driver, "api_level", None)
+        return Axis.ANDROID_API, Version(level) if isinstance(level, int) else None
+    return None, None
+
+
 @dataclass(frozen=True)
 class _ScenarioRunner:
     """One run's shared context, applied to each scenario in turn (BE-0172).
@@ -304,6 +336,12 @@ class _ScenarioRunner:
     mailbox: MailboxReader | None
     caps: frozenset[str] | None
     total: int
+    # What the toolchain narrowing removed from `caps` and why (BE-0583), so a reason can name the
+    # floor and the version found. Empty when nothing was narrowed.
+    dropped: Mapping[str, FloorMiss] = field(default_factory=dict)
+    # Reads the Mac's Xcode when a run's capability set is judged against it; None reads nothing, so
+    # the set stays as the route advertises it.
+    host_toolchain: Callable[[], ToolchainFacts | None] | None = None
     # Every target any scenario in this run declares, brought up by the caller (BE-0428). Read-only
     # and whole-run: two scenarios can declare different subsets, so which of these entries a given
     # scenario touches is decided per scenario in `_run_one_impl`, never stored back here. Empty on
@@ -455,7 +493,8 @@ class _ScenarioRunner:
         grouped = {name for g in s.device_groups if len(g) >= 2 for name in g}
         for name in self._routed(s):
             pool = self.targets[name]
-            caps = capabilities_for_run(pool.actuator, pool.eff, pool.udid_spec)
+            report = self._run_capabilities(pool.actuator, pool.eff, pool.udid_spec)
+            caps = report.capabilities
             if name in grouped and base.Capability.DEVICE_GROUP not in caps:
                 # Refused before any device is leased: sharing a device needs the backend to start a
                 # second app beside the first (BE-0447).
@@ -463,13 +502,54 @@ class _ScenarioRunner:
                     f"unsupported on backend '{pool.actuator}' (target '{name}'): a device group "
                     "(this backend cannot share a device between two apps yet)"
                 )
-            if reasons := capability_preflight.unsupported(steps_for_target(s, name), caps):
+            routed_steps = steps_for_target(s, name)
+            reasons = capability_preflight.unsupported(routed_steps, caps, report.dropped)
+            reasons += capability_preflight.declared_version_reasons(routed_steps, pool.eff)
+            if reasons:
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {'; '.join(reasons)}"
             if problems := _settings_problems(pool.actuator, pool.eff, s, pool.udid_spec):
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
             if problems := _step_value_problems(pool.actuator, steps_for_target(s, name)):
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
         return self._group_erase_problem(s)
+
+    def _run_capabilities(self, actuator: str, eff: Effective, udid_spec: str) -> RunCapabilities:
+        """One target's capability set for this run, narrowed by the Xcode the Mac and runner have."""
+        return capabilities_for_run_report(actuator, eff, udid_spec, host=self.host_toolchain)
+
+    def _device_floor_problem_of(
+        self, lz: Lease, others: Mapping[str, Lease], s: Scenario
+    ) -> str | None:
+        """The first scenario-level floor problem across the primary lease and every other target's."""
+        routed = self._routed(s)
+        held = [(routed[0] if routed else None, lz), *others.items()]
+        for name, lease in held:
+            pool = self.targets[name] if name is not None and name in self.targets else None
+            eff = pool.eff if pool is not None else self.eff
+            if (problem := self._device_floor_problem(lease, s, eff, name)) is not None:
+                return problem
+        return None
+
+    def _device_floor_problem(
+        self, lease: Lease, s: Scenario, eff: Effective, routed_name: str | None
+    ) -> str | None:
+        """Why the device the pool handed out is too old for the scenario, or None (BE-0583).
+
+        The version comes from what the lease already knows: an iOS runtime label, or an Android
+        driver that read its API level. A device whose version is unknown passes, and the step's own
+        run-time check stays as the backstop.
+        """
+        axis, found = _device_version(lease, eff)
+        if axis is None or found is None:
+            return None
+        steps = steps_for_target(s, routed_name) if routed_name else s
+        problems = device_floor_problems(
+            capability_preflight.requirements(steps),
+            axis,
+            found,
+            real_device=xcuitest_targets_real_device(eff),
+        )
+        return "; ".join(problems) or None
 
     def _group_erase_problem(self, s: Scenario) -> str | None:
         """A Simulator group member that erases while the member preparing the device does not.
@@ -1050,6 +1130,7 @@ class _ScenarioRunner:
         # actuator can't run *before* any device is leased (BE-0082 fail-fast).
         actuator = self.actuator
         caps = self.caps
+        dropped = self.dropped
         if routed := self._routed(s):
             # Each declared target is preflighted against its own backend's capability set, over
             # only the steps routed to it (BE-0428). Sharing one set would reject a construct the
@@ -1084,8 +1165,11 @@ class _ScenarioRunner:
                 return RunResult(
                     scenario=s.name, ok=False, steps=[], backend="", sid=sid, failure=str(exc)
                 )
-            caps = capabilities_for_run(actuator, self.eff, self.udid_spec)
-        reasons = capability_preflight.unsupported(s, caps) if caps is not None else []
+            report = self._run_capabilities(actuator, self.eff, self.udid_spec)
+            caps, dropped = report.capabilities, report.dropped
+        reasons = capability_preflight.unsupported(s, caps, dropped) if caps is not None else []
+        if not routed:
+            reasons += capability_preflight.declared_version_reasons(s, self.eff)
         # The settings check (BE-0467) needs only the route, so it runs even where no capability set
         # was resolved; the routed path above already ran it per target.
         if not routed and (problems := _settings_problems(actuator, self.eff, s, self.udid_spec)):
@@ -1867,7 +1951,7 @@ class _ScenarioRunner:
             locale=s.preconditions.resolved_locale(pool.eff.locale, pool.eff.platform),
             capture=list(pool.eff.capture),
             channel=collector,
-            caps=capabilities_for_run(pool.actuator, pool.eff, pool.udid_spec),
+            caps=self._run_capabilities(pool.actuator, pool.eff, pool.udid_spec).capabilities,
         )
 
     def _attach_app_crash(self, lz: Lease, result: RunResult, s: Scenario, sid: str) -> None:
@@ -1922,6 +2006,15 @@ class _ScenarioRunner:
         outcome — pass, assertion failure, unsupported action — comes back as a `RunResult`.
         """
         try:
+            if (problem := self._device_floor_problem_of(lz, others, s)) is not None:
+                return RunResult(
+                    scenario=s.name,
+                    ok=False,
+                    steps=[],
+                    backend=actuator or "",
+                    sid=sid,
+                    failure=f"unsupported on backend '{actuator}': {problem}",
+                )
             # Hand the backend this scenario's own answer for a prompt that interrupts one of its
             # interactions, before any of them run. The resident runner outlives a scenario, so this
             # is set per scenario rather than per lease — including to *empty* when the scenario
@@ -2588,6 +2681,7 @@ def run_all(
     evidence_prefix: str = "",
     pattern_counter: PatternCounter | None = None,
     patterns: Sequence[RedactPattern] | None = None,
+    host_toolchain: Callable[[], ToolchainFacts | None] | None = None,
 ) -> list[RunResult]:
     """Run every scenario, each on a freshly leased device, and return one result per scenario.
 
@@ -2691,6 +2785,9 @@ def run_all(
             to the step it happened during. False (the default) writes nothing; diagnostic only,
             never on the verdict path.
         pattern_counter: The run's `redact.patterns` match counter (BE-0539).
+        host_toolchain: Reads the Mac's Xcode and Simulator SDK, for the preflight that refuses a
+            capability the Xcode is too old for (BE-0583). None reads the real tools, once per process;
+            a test that wants no narrowing passes `lambda: None`.
         patterns: The `redact.patterns` rules to apply instead of the union of `targets`' own,
             for a run that never started and so pooled no target.
         step_gate: `bajutsu run --step`: the pause hook the step loop calls at each step boundary.
@@ -2764,7 +2861,13 @@ def run_all(
     # (BE-0082). `capabilities_for_run` applies the run's one config-driven narrowing (real-device
     # XCUITest). Skipped when no actuator is passed (tests that drive a lease directly), so the
     # gesture handler's own check still backstops it.
-    caps = capabilities_for_run(actuator, eff, lease_udid_spec) if actuator is not None else None
+    host = host_toolchain if host_toolchain is not None else current_toolchain_facts
+    report = (
+        capabilities_for_run_report(actuator, eff, lease_udid_spec, host=host)
+        if actuator is not None
+        else None
+    )
+    caps = report.capabilities if report is not None else None
 
     # None means "read the lane's `BAJUTSU_RUN_CRASH_RECOVERY_BUDGET` (else unbounded)"; an explicit
     # value (a test, or a caller that pins it) wins. Resolved once, ahead of the `_ScenarioRunner` that
@@ -2781,6 +2884,8 @@ def run_all(
         redactor=redactor,
         mailbox=mailbox,
         caps=caps,
+        dropped=report.dropped if report is not None else {},
+        host_toolchain=host,
         total=len(scenarios),
         targets=dict(targets or {}),
         clock=clock,

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from urllib.parse import urlsplit
 
+from bajutsu.common.capability.version_floors import APP_LOCALE_MIN_API
 from bajutsu.common.config.effective import AndroidConfig, Effective, IosConfig, WebConfig
 from bajutsu.common.config.schema.platform import accepts_field, schema_for
 from bajutsu.common.devices.runs import condition_path
@@ -276,7 +277,7 @@ def check_preconditions(
 
 
 # The first API level whose `cmd locale` sets a per-app language (`adb.APP_LOCALES_MIN_API`).
-_APP_LOCALES_MIN_API = 33
+_APP_LOCALES_MIN_API = APP_LOCALE_MIN_API
 
 
 def _app_locale_api_problem(eff: Effective, merged: ResolvedPreconditions) -> str | None:

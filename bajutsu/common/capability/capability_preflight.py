@@ -76,10 +76,11 @@ Deliberately **not** gated (an audit of what each construct actually depends on,
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence, Set
+from collections.abc import Callable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from bajutsu.common.capability.version_floors import Axis, FloorMiss, declared_range_problems
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario import (
     PRESS_KEYS,
@@ -93,6 +94,7 @@ from bajutsu.common.scenario import (
 
 if TYPE_CHECKING:
     from bajutsu.common.capability.worker_capability import WorkerCapability
+    from bajutsu.common.config import Effective
 
 
 # A construct the capability set can gate: the capability it needs, a human label, and a
@@ -578,22 +580,57 @@ def steps_for_target(s: Scenario, target: str) -> Scenario:
     )
 
 
-def unsupported(scenario: Scenario, capabilities: Set[str]) -> list[str]:
+def unsupported(
+    scenario: Scenario,
+    capabilities: Set[str],
+    dropped: Mapping[str, FloorMiss] | None = None,
+) -> list[str]:
     """The reasons `scenario` can't run on a backend with `capabilities`.
 
     One reason per unsupported construct occurrence (with its scenario path), empty when it is
     runnable. Pure: no device, no clock, no network. `capabilities` is any set type (the runner
     passes the driver's frozen `CAPABILITIES` directly).
+
+    Args:
+        scenario: The scenario to judge.
+        capabilities: The set the run's route advertises, after any narrowing.
+        dropped: The capabilities the toolchain narrowing removed (`narrow_by_toolchain`, BE-0583).
+            A construct needing one is worded with the floor and the version found, so the reader
+            learns which tool to update instead of a token to look up.
     """
     reasons = [f"running needs '{cap}'" for cap in _BASELINE if cap not in capabilities]
     for req in _REQUIREMENTS:
         if req.capability not in capabilities:
-            reasons.extend(
-                f"{path}: {req.label} needs '{req.capability}'" for path in req.locations(scenario)
-            )
+            miss = dropped.get(req.capability) if dropped is not None else None
+            need = f"'{req.capability}'" if miss is None else miss.reason
+            reasons.extend(f"{path}: {req.label} needs {need}" for path in req.locations(scenario))
     # No capability set satisfies a location rule, so it fails on every backend alike.
     reasons.extend(_press_in_web(scenario))
     return reasons
+
+
+# The axis a platform's device version lives on, and the `runsOn` condition that declares its range.
+DEVICE_AXIS: dict[str, tuple[Axis, str]] = {
+    "ios": (Axis.IOS, "os"),
+    "android": (Axis.ANDROID_API, "apiLevel"),
+}
+
+
+def declared_version_reasons(scenario: Scenario, eff: Effective) -> list[str]:
+    """Why *eff*'s declared `runsOn` version range admits a device *scenario* can't use (BE-0583).
+
+    Judged from config alone, before the pool leases a device. The acquired device is checked
+    against the same table once it is known.
+    """
+    axis, key = DEVICE_AXIS.get(eff.platform, (None, ""))
+    declared = eff.conditions.get(key)
+    if axis is None or not isinstance(declared, str):
+        return []
+    from bajutsu.common.config import xcuitest_targets_real_device
+
+    return declared_range_problems(
+        requirements(scenario), axis, declared, real_device=xcuitest_targets_real_device(eff)
+    )
 
 
 def requirements(scenario: Scenario) -> dict[str, list[str]]:

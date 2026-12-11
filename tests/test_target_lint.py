@@ -205,3 +205,25 @@ def test_dispatch_routes_an_unreadable_scenario_as_before(tmp_path: Path) -> Non
     assert scenario_route_needs(tmp_path / "absent.yaml", "sim", "", _LOCATION, None) == {}
     needs = scenario_route_needs(config, "sim", "", _LOCATION, None, exclude="x")
     assert "cap:ios-simulator:deviceControl.setLocation" in needs
+
+
+def test_a_declared_range_below_a_floor_is_a_finding_on_its_line(tmp_path: Path) -> None:
+    # The declared `runsOn` range is read from config alone, so lint reports it before `run` does.
+    config = """\
+targets:
+  old:
+    platform: ios
+    subject: {id: com.x}
+    runsOn: {ios: {os: ">=15"}}
+"""
+    scenario = """\
+- name: link
+  steps:
+    - openUrl: "app://x"
+"""
+    findings = lint_against_targets(
+        scenario, _write(tmp_path, scenario), lambda n: resolve(load_config(config), n), "old"
+    )
+    assert [f.target for f in findings] == ["old"]
+    assert "needs iOS 16.4 or later" in findings[0].message
+    assert findings[0].line == 3

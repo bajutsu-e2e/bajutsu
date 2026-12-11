@@ -24,6 +24,7 @@ from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
 from bajutsu.common.config import XcuitestConfig
+from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
     bundled_products_dir,
@@ -877,6 +878,38 @@ def bundled_runner_toolchain_note(
         return None
     host_xcode, host_sdk = host_toolchain()
     return bundled_runner_toolchain_warning(bundled_runner_build_info(), host_xcode, host_sdk)
+
+
+def runner_build_xcode(
+    xcfg: XcuitestConfig | None, device_type: str, host_xcode: Version | None
+) -> Version | None:
+    """The Xcode that built the runner this target will run, or None when nothing says (BE-0583).
+
+    The runner's toolchain decides what it compiled in (`setLocation` is compiled out below Swift
+    6.1), and it is not always the Mac's Xcode:
+
+    - a device runner is built from source before the run, by the Mac's Xcode;
+    - a bundled runner a checkout has to rebuild (stale or absent) is rebuilt by the Mac's Xcode too,
+      unless `BAJUTSU_SKIP_RUNNER_BUNDLE=1` keeps the staged one;
+    - a current bundled runner carries its own record (`build-info.json`);
+    - a runner named by `testRunner` has no record, so its toolchain is unknown.
+
+    An unknown version narrows nothing, so a refusal never rests on a guess.
+    """
+    tier, _, _ = _classify_runner(xcfg, device_type)
+    if tier == "device":
+        return host_xcode
+    if tier != "bundled":
+        return None
+    if bundled_runner_is_stale() and os.environ.get("BAJUTSU_SKIP_RUNNER_BUNDLE") != "1":
+        return host_xcode
+    recorded = (bundled_runner_build_info() or {}).get("xcode")
+    if not recorded:
+        return None
+    try:
+        return Version.parse(recorded)
+    except ValueError:
+        return None
 
 
 def bundled_runner_staleness_note(xcfg: XcuitestConfig | None, device_type: str) -> str | None:

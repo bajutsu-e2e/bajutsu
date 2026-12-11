@@ -8,6 +8,7 @@ and releases is checkable without a Simulator.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -16,6 +17,7 @@ import pytest
 from _runner import _eff, _el
 
 from bajutsu.common import backends
+from bajutsu.common.backends import RunCapabilities
 from bajutsu.common.config import Effective, IosConfig, require_ios
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
@@ -26,6 +28,19 @@ from bajutsu.common.runner.types import LeaseFn, TargetPool
 from bajutsu.common.scenario import Scenario
 
 
+def _as_report(
+    caps: Callable[[str, Effective, str], frozenset[str]],
+) -> Callable[..., RunCapabilities]:
+    """Wrap a capability-set double as the report the pipeline now reads."""
+
+    def report(
+        actuator: str, eff: Effective, udid: str = "booted", *, host: object = None
+    ) -> RunCapabilities:
+        return RunCapabilities(caps(actuator, eff, udid), {})
+
+    return report
+
+
 @pytest.fixture(autouse=True)
 def _fake_foregrounds(monkeypatch: pytest.MonkeyPatch) -> None:
     # The fake driver advertises no app-lifecycle control (its environment's control is simctl's),
@@ -33,7 +48,9 @@ def _fake_foregrounds(monkeypatch: pytest.MonkeyPatch) -> None:
     def caps(actuator: str, eff: Effective, udid: str = "booted") -> frozenset[str]:
         return backends.capabilities_for_run(actuator, eff, udid) | {base.Capability.DC_FOREGROUND}
 
-    monkeypatch.setattr("bajutsu.common.runner.pipeline.capabilities_for_run", caps)
+    monkeypatch.setattr(
+        "bajutsu.common.runner.pipeline.capabilities_for_run_report", _as_report(caps)
+    )
 
 
 _SCREEN = [
@@ -512,7 +529,9 @@ def test_a_background_step_passes_though_its_evidence_read_finds_another_app(
             base.Capability.DC_BACKGROUND,
         }
 
-    monkeypatch.setattr("bajutsu.common.runner.pipeline.capabilities_for_run", caps)
+    monkeypatch.setattr(
+        "bajutsu.common.runner.pipeline.capabilities_for_run_report", _as_report(caps)
+    )
     bundles = {"app": "com.example.app", "auth": "com.example.auth"}
     results = _run(
         _HomingDevice(bundles, tmp_path),
@@ -761,7 +780,9 @@ def test_a_background_to_a_member_already_behind_passes_whatever_its_interrupts(
             base.Capability.DC_BACKGROUND,
         }
 
-    monkeypatch.setattr("bajutsu.common.runner.pipeline.capabilities_for_run", caps)
+    monkeypatch.setattr(
+        "bajutsu.common.runner.pipeline.capabilities_for_run_report", _as_report(caps)
+    )
     bundles = {"app": "com.example.app", "auth": "com.example.auth"}
     results = _run(
         _HomingDevice(bundles, tmp_path),
@@ -794,7 +815,9 @@ def test_a_background_keeps_its_verdict_under_a_screen_changed_policy(
             base.Capability.DC_BACKGROUND,
         }
 
-    monkeypatch.setattr("bajutsu.common.runner.pipeline.capabilities_for_run", caps)
+    monkeypatch.setattr(
+        "bajutsu.common.runner.pipeline.capabilities_for_run_report", _as_report(caps)
+    )
     bundles = {"app": "com.example.app", "auth": "com.example.auth"}
     results = _run(
         _HomingDevice(bundles, tmp_path),

@@ -47,12 +47,40 @@ Every run needs `query` and `elements` ([`capability.py`](../../bajutsu/common/d
 | Where | What happens |
 |---|---|
 | `bajutsu run` | The scenario fails without leasing a device. Its `failure` reads `unsupported on backend '<actuator>': <reasons>`, and the run exits 1 ([`pipeline.py`](../../bajutsu/common/runner/pipeline.py)). |
-| [`bajutsu lint <file> --config <cfg> --target <name>`](generated/cli.md#bajutsu-lint) | Prints the same reasons with file and line, and exits 1. |
+| [`bajutsu lint <file> --config <cfg> --target <name>`](generated/cli.md#bajutsu-lint) | Prints the same reasons with file and line, and exits 1. It reads no toolchain, so it does not report a capability that the Mac's Xcode or the runner build is too old for; `run` does ([version floors](#version-floors)). |
 | `bajutsu serve` and `bajutsu worker` | A job is routed only to a worker that advertises every token the scenario needs ([`route_tokens.py`](../../bajutsu/common/capability/route_tokens.py)). |
 
 Preflight also checks launch settings per route, such as `erase` and `launchArgs`. The [generated table](generated/capabilities.md) marks each as supported or unsupported. An unsupported setting fails the scenario before device work. To run without it, declare it under `runsOn.ignoredSettings` with a reason. Declaring a supported setting is an error ([`settings_support.py`](../../bajutsu/common/capability/settings_support.py)).
 
 A capture kind that no eligible backend can supply lands in `skipped_captures`. The scenario does not fail ([`capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py)).
+
+## Version floors
+
+A capability says what a backend can do. A feature can also need a newer toolchain or operating system than the one on hand. [`version_floors.py`](../../bajutsu/common/capability/version_floors.py) holds one floor per feature, and preflight reads it on three axes:
+
+| Axis | Source | When it is known |
+|---|---|---|
+| Xcode on the Mac | `xcodebuild -version` | Before a device is chosen |
+| Xcode that built the runner | The bundled runner's `build-info.json`, or the Mac's Xcode for a runner built from source | Before a device is chosen |
+| Device version | `runsOn.ios.os` or `runsOn.android.apiLevel`, then the leased device | From config, then after the lease |
+
+| Feature | Floor |
+|---|---|
+| `openUrl` | iOS 16.4 |
+| `setLocation` on a real device | iOS 16.4 and a runner built with Xcode 16.3 |
+| `push`, `clearKeychain` | Xcode 11.4 on the Mac |
+| `selectPhotos` | Android API level 33 |
+| A per-app `runsOn.android.locale` | Android API level 33 |
+
+Preflight checks each axis at the earliest step that has a version to compare:
+
+1. A run drops a capability whose Xcode floor the Mac or the runner build misses. The reason names the floor and the version found. For example: `needs Xcode 16.3 or later; the runner was built with Xcode 16.2`.
+2. A declared `runsOn` range that admits a version below a floor fails before any lease. The reason names the range to narrow. `bajutsu lint` reports it too.
+3. The leased device meets the same table before its first step. A device with an unknown version passes. The step's own run-time check stays as the backstop.
+
+A version that no tool reported never refuses a scenario. A `driver.runner.testRunner` runner has no toolchain record, so it passes the Xcode check. The `setLocation` floors bind a real device. A Simulator below them falls back to `simctl`.
+
+`bajutsu doctor` prints the Mac's Xcode and Simulator SDK. It also lists each capability the Xcode is too old for. For an Android target, it also names each virtual device whose image the emulator cannot start. The table is in [`emulator_floor.py`](../../bajutsu/common/devices/emulator_floor.py).
 
 ## iOS and Android behavior
 
@@ -83,5 +111,7 @@ A web target reads ids from `data-testid` by default. `driver.idAttributes` list
 - [`bajutsu/common/capability/`](../../bajutsu/common/capability/)
 - [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/)
 - [`capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py)
+- [`version_floors.py`](../../bajutsu/common/capability/version_floors.py)
+- [`toolchain.py`](../../bajutsu/common/devices/toolchain.py)
 - [`settings_support.py`](../../bajutsu/common/capability/settings_support.py)
 - [`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py)

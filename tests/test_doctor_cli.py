@@ -26,7 +26,6 @@ from typer.testing import CliRunner
 from bajutsu.cli import app
 from bajutsu.cli.commands.doctor import (
     _host_toolchain,
-    _tool_version,
     actuator_resolution_summary,
 )
 from bajutsu.common.capability.preflight import Check
@@ -353,40 +352,6 @@ def _run_returning(monkeypatch: pytest.MonkeyPatch, stdout: str = "", stderr: st
     monkeypatch.setattr(subprocess, "run", fake)
 
 
-def test_tool_version_reads_the_dotted_number(monkeypatch: pytest.MonkeyPatch) -> None:
-    _run_returning(monkeypatch, stdout="Xcode 16.0\nBuild version 16A242d\n")
-    assert _tool_version(["xcodebuild", "-version"]) == "16.0"
-
-
-def test_tool_version_reads_stderr_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    # `xcodebuild -version` can print to stderr, so a version there still counts.
-    _run_returning(monkeypatch, stderr="Xcode 26.6\n")
-    assert _tool_version(["xcodebuild", "-version"]) == "26.6"
-
-
-def test_tool_version_is_none_when_the_banner_carries_no_version(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # A stray number in an error banner must not be read as a version, so only a dotted one counts.
-    _run_returning(monkeypatch, stdout="error 7: no developer directory\n")
-    assert _tool_version(["xcodebuild", "-version"]) is None
-
-
-@pytest.mark.parametrize(
-    "exc", [OSError("no such tool"), subprocess.CalledProcessError(1, ["xcodebuild"])]
-)
-def test_tool_version_is_none_when_the_tool_fails(
-    monkeypatch: pytest.MonkeyPatch, exc: Exception
-) -> None:
-    # An absent tool (a non-macOS host) and a non-zero exit both mean "unavailable", never a crash:
-    # the bundled-runner mismatch note simply doesn't fire.
-    def fake(*_a: object, **_k: object) -> subprocess.CompletedProcess[str]:
-        raise exc
-
-    monkeypatch.setattr(subprocess, "run", fake)
-    assert _tool_version(["xcodebuild", "-version"]) is None
-
-
 def test_host_toolchain_reports_xcode_and_the_simulator_sdk(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -404,3 +369,73 @@ def test_host_toolchain_reports_xcode_and_the_simulator_sdk(
         ["xcodebuild", "-version"],
         ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"],
     ]
+
+
+def test_toolchain_summary_names_each_capability_the_xcode_is_too_old_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.cli.commands import doctor
+    from bajutsu.common.devices.toolchain import ToolchainFacts
+    from bajutsu.common.devices.version import Version
+
+    eff = resolve(
+        load_config(
+            "targets: { demo: { platform: ios, subject: { id: com.x },"
+            " runsOn: {ios: {kind: device}} } }"
+        ),
+        "demo",
+    )
+    facts = ToolchainFacts(xcode=Version(16, 2), xcode_build="16C5032a", sdk=Version(18, 2))
+    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: facts)
+    lines = doctor.toolchain_summary(eff, "xcuitest")
+    assert lines[0] == "toolchain: Xcode 16.2 (16C5032a), iphonesimulator SDK 18.2"
+    assert any("deviceControl.setLocation needs Xcode 16.3 or later" in line for line in lines)
+    assert doctor.toolchain_summary(eff, "adb") == []
+
+
+def test_toolchain_summary_says_so_when_there_is_no_xcode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.cli.commands import doctor
+
+    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: None)
+    eff = resolve(
+        load_config("targets: { demo: { platform: ios, subject: { id: com.x } } }"), "demo"
+    )
+    assert doctor.toolchain_summary(eff, "xcuitest") == [
+        "toolchain: no Xcode found (`xcodebuild -version` read nothing)"
+    ]
+
+
+def test_emulator_disclosure_is_silent_without_an_emulator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import shutil
+
+    from bajutsu.cli.commands import doctor
+
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.delenv("ANDROID_HOME", raising=False)
+    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
+    assert doctor.emulator_disclosure("adb") == []
+    assert doctor.emulator_disclosure("xcuitest") == []
+
+
+def test_host_toolchain_is_empty_without_xcode(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bajutsu.cli.commands import doctor
+
+    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: None)
+    assert doctor._host_toolchain() == (None, None)
+
+
+def test_toolchain_summary_omits_the_facts_the_probes_did_not_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.cli.commands import doctor
+    from bajutsu.common.devices.toolchain import ToolchainFacts
+
+    eff = resolve(
+        load_config("targets: { demo: { platform: ios, subject: { id: com.x } } }"), "demo"
+    )
+    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: ToolchainFacts(xcode=None))
+    assert doctor.toolchain_summary(eff, "xcuitest") == ["toolchain: Xcode unknown"]

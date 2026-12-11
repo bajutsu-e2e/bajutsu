@@ -4507,3 +4507,38 @@ def test_a_provisioned_app_crash_falls_back_to_the_unified_log_via_the_installed
     )
     env.start(eff, ResolvedPreconditions(reinstall="overwrite"))
     assert env.app_crash_artifacts() == [("unified-log.txt", b"Showcase: the crash reason\n")]
+
+
+# --- BE-0583: the Xcode that built the runner a target will run ---------------------------------
+
+
+def test_runner_build_xcode_follows_the_runner_tier(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bajutsu.common.config import XcuitestConfig
+    from bajutsu.common.devices.version import Version
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import (
+        _functions,
+        runner_build_xcode,
+    )
+
+    host = Version(27, 2)
+    monkeypatch.delenv("BAJUTSU_SKIP_RUNNER_BUNDLE", raising=False)
+    # A runner the user names has no record of its toolchain.
+    explicit = XcuitestConfig(testRunner="Runner.xctestrun", deviceType="simulator")
+    assert runner_build_xcode(explicit, "simulator", host) is None
+    # A device runner is built from source by the Mac's Xcode.
+    assert runner_build_xcode(XcuitestConfig(deviceType="device"), "device", host) == host
+    # A current bundle reports the Xcode it recorded.
+    monkeypatch.setattr(_functions, "bundled_runner_is_stale", lambda: False)
+    monkeypatch.setattr(_functions, "bundled_runner_build_info", lambda: {"xcode": "16.2"})
+    assert runner_build_xcode(None, "simulator", host) == Version(16, 2)
+    # A bundle without a readable record says nothing.
+    monkeypatch.setattr(_functions, "bundled_runner_build_info", lambda: {"xcode": "beta"})
+    assert runner_build_xcode(None, "simulator", host) is None
+    monkeypatch.setattr(_functions, "bundled_runner_build_info", lambda: None)
+    assert runner_build_xcode(None, "simulator", host) is None
+    # A stale bundle is rebuilt by the Mac's Xcode, unless the rebuild is skipped.
+    monkeypatch.setattr(_functions, "bundled_runner_is_stale", lambda: True)
+    assert runner_build_xcode(None, "simulator", host) == host
+    monkeypatch.setenv("BAJUTSU_SKIP_RUNNER_BUNDLE", "1")
+    monkeypatch.setattr(_functions, "bundled_runner_build_info", lambda: {"xcode": "16.2"})
+    assert runner_build_xcode(None, "simulator", host) == Version(16, 2)
