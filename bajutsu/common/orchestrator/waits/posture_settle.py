@@ -1,0 +1,67 @@
+"""The settle after `setPosture`: a read-back angle in tolerance, then a stable element tree (BE-0582).
+
+The runner's reply to a hinge request reads the angle straight after the assignment, so it lags: the
+hinge sweeps through intermediate angles after the step would otherwise return. This waits on two
+conditions instead of a fixed pause, and fails when they do not hold before the timeout.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from bajutsu.common.drivers import base
+from bajutsu.common.orchestrator.types import DeviceControl
+
+# The ends of the travel read back exactly in every report, so there the tolerance is only float noise.
+_END_TOLERANCE = 1e-6
+# Elsewhere the read-back can sit off the request (a report shows 128 to 138 for a 135 request on the
+# iOS 27.2 runtime). 10 degrees is the design's starting value; units 4 and 5 fix the final one.
+_MID_TOLERANCE = 10.0
+POSTURE_SETTLE_TIMEOUT_S = 10.0
+_POLL_S = 0.1
+
+
+def angle_tolerance(target: float) -> float:
+    """The read-back error, in degrees, that still counts as having reached *target*."""
+    return _END_TOLERANCE if target in (0.0, 180.0) else _MID_TOLERANCE
+
+
+def wait_posture_settled(
+    driver: base.Driver,
+    control: DeviceControl,
+    target: float,
+    *,
+    timeout: float = POSTURE_SETTLE_TIMEOUT_S,
+    now: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Wait until the hinge reads back within tolerance of *target* and the layout holds still.
+
+    A condition wait, with no fixed pause: it returns as soon as both hold. The layout holds still
+    when two consecutive element reads match, so a screen mid-reflow is not mistaken for the new pose.
+
+    Raises:
+        base.UnsupportedAction: The step's timeout passed. The message names the last read-back angle.
+    """
+    deadline = now() + timeout
+    tolerance = angle_tolerance(target)
+    last_angle = float("nan")
+    previous: object = None
+    while True:
+        last_angle = control.get_posture()
+        if abs(last_angle - target) <= tolerance:
+            layer = base.page_layer(driver.query())
+            if layer == previous:
+                return
+            previous = layer
+        else:
+            previous = None
+        if now() >= deadline:
+            reached = abs(last_angle - target) <= tolerance
+            why = "the layout kept changing" if reached else "the hinge never reached it"
+            raise base.UnsupportedAction(
+                f"setPosture {target:g}: {why} within {timeout:g}s "
+                f"(last read-back angle {last_angle:g} degrees)"
+            )
+        sleep(_POLL_S)

@@ -7,6 +7,7 @@ from __future__ import annotations
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.actions._registry import _handler, _need_control
 from bajutsu.common.orchestrator.types import DeviceControl, RelaunchFn
+from bajutsu.common.orchestrator.waits.posture_settle import wait_posture_settled
 from bajutsu.common.scenario import Step
 from bajutsu.common.scenario.models.actions.push import PUSH_PAYLOAD_LIMIT, push_payload_size
 
@@ -33,10 +34,14 @@ def _do_set_location(
 
 @_handler("set_posture")
 def _do_set_posture(
-    _d: object, step: Step, _r: object, control: DeviceControl | None, _b: object
+    driver: base.Driver, step: Step, _r: object, control: DeviceControl | None, _b: object
 ) -> None:
     assert step.set_posture is not None
-    _need_control(control, "setPosture").set_posture(step.set_posture.target_angle)
+    posture = _need_control(control, "setPosture")
+    target = step.set_posture.target_angle
+    posture.set_posture(target)
+    # The runner's reply lags the hinge, so the step returns only once it has arrived (BE-0582).
+    wait_posture_settled(driver, posture, target)
 
 
 @_handler("push")

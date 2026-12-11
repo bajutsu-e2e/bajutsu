@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
@@ -24,6 +24,8 @@ from bajutsu.common.drivers.xcuitest import (
     _Reply,
 )
 from bajutsu.common.orchestrator import run_scenario
+from bajutsu.common.orchestrator.types import DeviceControl
+from bajutsu.common.orchestrator.waits.posture_settle import angle_tolerance, wait_posture_settled
 from bajutsu.common.platform_lifecycle import posture_strategy
 from bajutsu.common.platform_lifecycle.device_control import (
     android_device_control,
@@ -217,3 +219,81 @@ def test_a_raised_call_is_a_channel_error_carrying_its_reason() -> None:
 def test_a_reply_without_the_angle_is_a_malformed_posture() -> None:
     with pytest.raises(XcuitestChannelError, match="malformed posture"):
         XcuitestDriver(transport=_Runner(raw=b'{"status":"ok"}')).get_posture()
+
+
+# --- the deterministic settle (BE-0582 unit 6) ---
+
+
+class _Hinge:
+    """A control whose read-back lags the request by a number of reads."""
+
+    def __init__(self, readings: list[float]) -> None:
+        self.readings = readings
+        self.reads = 0
+
+    def get_posture(self) -> float:
+        value = self.readings[min(self.reads, len(self.readings) - 1)]
+        self.reads += 1
+        return value
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, s: float) -> None:
+        self.t += s
+
+
+def _wait(control: _Hinge, target: float, timeout: float = 1.0) -> None:
+    clock = _Clock()
+    wait_posture_settled(
+        FakeDriver(),
+        cast("DeviceControl", control),
+        target,
+        timeout=timeout,
+        now=clock.now,
+        sleep=clock.sleep,
+    )
+
+
+def test_the_settle_waits_for_a_lagging_read_back() -> None:
+    hinge = _Hinge([0, 40, 90, 128])
+    _wait(hinge, 128)
+    assert hinge.reads >= 4
+
+
+def test_the_ends_of_travel_accept_no_slack() -> None:
+    assert angle_tolerance(0) < 1e-3
+    assert angle_tolerance(180) < 1e-3
+    with pytest.raises(base.UnsupportedAction, match="last read-back angle 179"):
+        _wait(_Hinge([179.0]), 180)
+
+
+def test_an_intermediate_angle_accepts_ten_degrees() -> None:
+    _wait(_Hinge([138.0]), 135)
+    with pytest.raises(base.UnsupportedAction, match="never reached"):
+        _wait(_Hinge([100.0]), 135)
+
+
+def test_a_layout_that_keeps_changing_fails_the_step() -> None:
+    class _Churn(FakeDriver):
+        n = 0
+
+        def query(self, *a: object, **k: object) -> list[base.Element]:
+            self.n += 1
+            return [cast("base.Element", {"identifier": f"e{self.n}"})]
+
+    clock = _Clock()
+    with pytest.raises(base.UnsupportedAction, match="layout kept changing"):
+        wait_posture_settled(
+            _Churn(),
+            cast("DeviceControl", _Hinge([90.0])),
+            90,
+            timeout=1.0,
+            now=clock.now,
+            sleep=clock.sleep,
+        )
