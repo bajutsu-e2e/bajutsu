@@ -404,10 +404,12 @@ def write_report(
             rerun=rerun,
         )
     )
-    # After redaction, from the files as written, so `bajutsu verify` recomputes what is on disk.
+    # Over the manifest as it lands on disk, which the value and credential-shape passes of the
+    # write can still rewrite, so a later recomputation from `manifest.json` reproduces it.
     prov = manifest.get("provenance")
     if isinstance(prov, dict):
-        prov[CHAIN_KEY] = compute_chain(manifest, run_dir).to_dict()
+        on_disk = sink.serialized_view("manifest.json", manifest)
+        prov[CHAIN_KEY] = compute_chain(on_disk, run_dir).to_dict()
 
     def write_manifest() -> Path:
         # `redactionRules` joins the already-redacted body, so no rule can rewrite a count and no

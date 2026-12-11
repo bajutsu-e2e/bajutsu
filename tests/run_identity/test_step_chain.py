@@ -172,3 +172,16 @@ def test_write_report_records_a_chain_that_verifies_from_disk(tmp_path: Path) ->
     assert check_chain(on_disk, tmp_path).ok
     (tmp_path / "s0.png").write_bytes(b"tampered")
     assert not check_chain(on_disk, tmp_path).ok
+
+
+def test_a_credential_the_write_masks_does_not_break_the_chain(tmp_path: Path) -> None:
+    # The credential-shape backstop rewrites the text after the structure is built; the chain must
+    # cover what reaches the disk.
+    secret = "AKIA" + "A" * 16
+    result = RunResult(
+        scenario="s", ok=False, steps=[StepOutcome(index=0, action="tap", ok=False, reason=secret)]
+    )
+    path = write_report(tmp_path, "r", [result], provenance={"toolVersion": "x"})
+    on_disk = json.loads(path.read_text())
+    assert secret not in path.read_text()
+    assert check_chain(on_disk, tmp_path).ok
