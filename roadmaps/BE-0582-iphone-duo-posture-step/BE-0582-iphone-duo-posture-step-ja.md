@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0582](BE-0582-iphone-duo-posture-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -40,7 +41,8 @@ iPhone Duo は 2026年11月に Xcode 27.1 とともに開発者へ届きまし�
   `XCUIHinge` クラスを挙げる。クラスは `XCUIDevice.shared.hinge` の先にあり、単位はラジアンである
   （[ideaxecution](https://www.ideaxecution.com/xcode-27-3-beta-aea-xcuihinge-ui-tests/)）。
   この記事は二次情報で、Apple のリファレンスとはまだ照合していない。
-- **回転も効かない。** `XCUIDevice.shared.orientation` は、Duo で成功を返しながら何も変えない。
+- **27.2 では回転も効かない。** `XCUIDevice.shared.orientation` は、Duo で成功を返しながら何も変えない。
+  27.3 ではアプリが回転する（*進捗* のログを参照）。
 - **証跡の経路が壊れる。** `simctl io screenshot` は、Duo で「Cannot choose between 2 displays」と失敗する。
   端末が開いているあいだは外側のディスプレイが暗く、閉じた姿勢では内側が暗い
   （[shaman #710](https://github.com/jake-tucker/shaman/issues/710)）。
@@ -75,8 +77,8 @@ Human Interface Device（HID）のレポートです。目標には届きます�
 手本にします。外部コマンドの duoctl と devicehubctl も加えます。
 
 ここに挙げる数値は、すべて第三者の報告に由来します。単位1で1つずつ確認します。`XCUIHinge` の名前と単位は
-Apple の SDK ヘッダから読みます。128度の姿勢、HID の usage の値、スイープの下限も確認します。回転が
-何も変えないことと、`screenConfig power` が SpringBoard を壊すことも確認します。
+Apple の SDK ヘッダから読みます。128度の姿勢、HID の usage の値、スイープの下限も確認します。iOS 27.2 のランタイムで回転が何も変えないことと、
+`screenConfig power` が SpringBoard を壊すことも確認します。
 
 **単位2：ステップ、設定、capability。** `setLocation` の隣に、`setPosture` をシナリオのモデルとして
 加えます。フィールドは次の2つから1つを取ります。
@@ -140,7 +142,8 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
 
 **単位6：決定的な待機。** 姿勢を決めたあと、ステップは条件を待ちます。読み戻した角度が要求の許容範囲に
 入ります。`query()` が返す要素の階層も、2回の読み取りで一致します。[BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) の render grid は、
-この用途に合いません。`XCUIScreen.main` を読むため、開いた姿勢で暗くなるからです。
+この用途から外しました。`XCUIScreen.main` を読み、報告では開いた姿勢で暗くなるからです。
+単位1は iOS 27.3 で逆の結果を測ったため、単位6は render grid を待機の信号として見直します。
 
 許容範囲は、0度と 180度でゼロです。報告はどれも、この2点で正確な値を示しています。それ以外は 10度で出発し、最終値は単位1で決めます。報告では、duoctl が iOS 27.2 で、135度の要求に 128度から 138度を返します。
 待機にはタイムアウトを置き、固定の待ちは置きません。タイムアウトを過ぎると、ステップは最後に読み戻した
@@ -171,8 +174,8 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
 - **AppleScript で Device Hub の窓を操作する。** 非公開の HID イベントは要らない。一方で、
   アクセシビリティの権限、ロック解除された画面、現在の Space にある窓が要る。ボタンのラベルが変わると
   壊れる。デフォルトの順序には入れず、`external-command` として使う余地を残す。
-- **`XCUIDevice.shared.orientation` か `devicectl` を使う。** Duo では、どちらも成功を返しながら何も
-  変えない。回転には別の手段が要る。本項目は回転を後続の項目に任せ、ヒンジだけを扱う。
+- **`XCUIDevice.shared.orientation` か `devicectl` を使う。** iOS 27.2 では、どちらも成功を返しながら何も
+  変えない。27.2 の回転には別の手段が要る。本項目は回転を後続の項目に任せ、ヒンジだけを扱う。
 - **Xcode 27.3 を待ち、ネイティブの API だけを使う。** 最終形としてはもっともきれいで、デフォルトの
   戦略もそこを指す。ただし Appium は、27.3 beta のネイティブな `XCUIHinge` の setter で、中間角度の
   誤差を報告している。HID による setter は 0.1度以内に読み戻せる。27.2 を使うチームにはほかの手段が
@@ -195,6 +198,61 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
 - [ ] 単位5：`external-command` 戦略
 - [ ] 単位6：決定的な待機
 - [ ] 単位7：点灯しているディスプレイの取得
+
+ログ：
+
+- [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（2026-12-11）：単位1の一部として、Xcode 27.3 のネイティブ手段と、iOS 27.2 でのその限界を測定しました。
+  使い捨ての XCUITest ハーネスを作りました。Xcode 27.3 から、新しく作った iPhone Duo シミュレータ
+  （iOS 27.3 と iOS 27.2 のランタイム）で実行しました。設計の前提と照らし合わせた結果は次のとおりです。
+  - **`XCUIHinge` の API は報告どおりでした。** Xcode 27.3 の SDK ヘッダによると、`XCUIDevice.hinge` は
+    ヒンジのない端末では `nil` です。`XCUIHinge.angle` の単位は
+    ラジアンです。XCUIAutomation のバンドル版数は 27.3 が 25517、27.2 が 25435 です。そのため
+    `canImport(XCUIAutomation, _version: 25511)` のガードは 27.3 を通し、27.2 を除外します。
+  - **ネイティブ手段には、Xcode 27.3 に加えて iOS 27.3 のランタイムが必要です。** iOS 27.2 の
+    ランタイムでも `hinge` は `nil` になりません。それでも角度の設定と読み取りのどちらも、
+    「Setting hinge angle is unsupported on this device」という XCTest の失敗を記録します。角度の
+    読み取りは利用可否の判定に使えないため、単位3の判定はランタイムの版で行う必要があります。
+  - **iOS 27.3 では読み戻しが正確でした。** 0、30、90、128、135、150、180度の要求は、どれも約0.4秒以内に
+    誤差0.00度で読み戻せました。Simulator と Device Hub の窓を開かず、アクセシビリティ権限も
+    与えずに動きました。
+  - **iOS 27.3 では、瞬間的なジャンプでもシミュレータは取り残されませんでした。** 0度と180度のあいだを
+    双方向に一気に動かしても、シミュレータは応答し続けました。
+  - **点灯するディスプレイは角度だけでは決まりません。** 10度刻みで開くと、160度まで外側のディスプレイが
+    点灯したままで、170度で切り替わります。10度刻みで閉じると、20度まで内側のディスプレイが点灯したままで、
+    10度で切り替わります。0度から128度、135度、150度へ直接動かすと内側が点灯します。90度から128度へ
+    動かしたときは切り替わりませんでした。そのため `pose` には近づけ方の定義が必要で、単位4のゆっくりした
+    スイープでは外側のディスプレイが点灯したままになる可能性があります。この結果は、シナリオは角度ではなく
+    アプリの UI を確かめるという設計の方針を裏付けます。
+  - **`app.screenshot()` と `XCUIScreen.main` は、どの姿勢でも点灯中のディスプレイを撮りました。**
+    開いた姿勢でも暗い画像にはならず、内側のディスプレイを返しました。大きさは951×669ポイント、
+    ビットマップは2006×2852の縦長で、`imageOrientation` は `.right` でした。単位7の Runner 側は、
+    向きの補正だけで足りる可能性があります。単位6は、`XCUIScreen.main` が開いた姿勢で暗くなることを
+    理由に [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) の render grid を外しました。27.3 ではこの前提が成り立たないため、
+    単位6は render grid を待機の信号として見直します。XCUITest から非点灯のディスプレイを撮ろうとすると、
+    「Cannot screenshot inactive display」でテストが失敗します。
+  - **`simctl io screenshot` は報告どおり失敗し、ディスプレイ番号も一致しました。** 失敗時のメッセージは
+    「Cannot choose between 2 displays」です。`--display=1` が外側（1398×2034）、`--display=3` が内側
+    （2007×2853）です。`simctl io enumerate` はどの姿勢でも両方の電源を「On」と報告するため、点灯中の
+    ディスプレイを特定できません。非点灯のディスプレイは真っ黒（平均輝度0）で撮れます。したがって単位7には、
+    列挙とは別の点灯判定が必要です。
+  - **iOS 27.3 では回転が効きました。** 開いた姿勢で `XCUIDevice.shared.orientation` に
+    `.landscapeLeft` を設定しました。アプリのレイアウトは951×669ポイントから669×951ポイントに変わりました。「回転は何も変えない」
+    という前提は 27.3 では成り立ちません。ウィンドウの frame とスクリーンショットの大きさは回転に
+    従いましたが、`app.frame` は縦向きでも横向きでも669×951のままでした。軸がレイアウトに
+    従わないため、単位7は `app.frame` から撮影の大きさを決めてはいけません。
+
+  - **iOS 27.2 では、閉じた姿勢で回転は報告どおり何も変えませんでした。**
+    `XCUIDevice.shared.orientation` に左横向き、右横向き、上下逆さを設定すると、どれも成功し、
+    報告される向きも更新されました。それでもレイアウトは466×678ポイントのままで、ウィンドウの frame、
+    スクリーンショット、`app.frame` も変わりませんでした。そのランタイムではヒンジの設定が使えず、
+    開いた姿勢にできないため、27.2 の開いた姿勢での回転は測定していません。
+
+  測定していない項目は、27.1 と 27.2 向けの `runner-hid` の手段と外部コマンドです。そのため単位1は
+  未完了のままです。Xcode 27.2 と 27.3 のホスト側フレームワーク（DeviceHub、DeviceKit、SimulatorKit）には、
+  読み取れるヒンジのシンボルがありませんでした。iOS 27.2 のランタイムイメージは封印されていて読めません。
+  HID の送信を試作するには、非公開インタフェースの解析が必要です。duoctl と devicehubctl は第三者の
+  バイナリで、今回の測定ではインストールしていません。`screenConfig power` は、共有のシミュレータを
+  壊さないように試していません。
 
 ## 参考
 
