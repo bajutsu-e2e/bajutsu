@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部） |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -254,7 +254,7 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
   バイナリで、今回の測定ではインストールしていません。`screenConfig power` は、共有のシミュレータを
   壊さないように試していません。
 
-- （2026-12-11）：単位2と単位3として、`setPosture` ステップ、`targets.<name>.posture.strategy` の設定、
+- [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（2026-12-11）：単位2と単位3として、`setPosture` ステップ、`targets.<name>.posture.strategy` の設定、
   `deviceControl.posture` capability、`DeviceControl` の背後で動く `xcuitest-hinge` 戦略を実装しました。
   - Runner に `/posture` ルートを加えました（`POST` で設定、`GET` で読み取り）。設定時の XCTest の失敗を
     収集するので、iOS 27.2 のランタイムは理由つきの `unsupported` を返します。この挙動は単位1で測った

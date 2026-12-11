@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -246,7 +246,7 @@ Log:
   devicehubctl are third-party binaries that this measurement did not install. `screenConfig
   power` was not tried, so that it could not break a shared simulator.
 
-- (2026-12-11) — Units 2 and 3: the `setPosture` step, the `targets.<name>.posture.strategy` config, the
+- [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (2026-12-11) — Units 2 and 3: the `setPosture` step, the `targets.<name>.posture.strategy` config, the
   `deviceControl.posture` capability, and the `xcuitest-hinge` strategy behind `DeviceControl`.
   - The Runner gained `/posture` routes (`POST` sets, `GET` reads). The setter's XCTest failure is
     collected, so an iOS 27.2 runtime answers `unsupported` with its reason. This rests on the unit 1
