@@ -58,8 +58,8 @@ def ci_attestation(
     if repository is None or not ci_job:
         return None, None
     workload = workload_of(repository, ci_job)
-    claim = _claimed_job(manifest)
-    if claim is not None and claim.lower() != _job_id(workload).lower():
+    wanted = _job_id(workload).lower()
+    if any(claim.lower() != wanted for claim in _claimed_jobs(manifest)):
         return None, _MISMATCH
     if not _commit_agrees(manifest, workload.sha):
         return None, _COMMIT_MISMATCH
@@ -73,16 +73,17 @@ def _job_id(workload: WorkloadClaims) -> str:
     return ci_job_executor(workload.repository, workload.check_run_id, run_id=workload.run_id).id
 
 
-def _claimed_job(manifest: dict[str, Any]) -> str | None:
-    """The CI job id the run says it ran in, from the executor it carries or the one it replaced."""
+def _claimed_jobs(manifest: dict[str, Any]) -> list[str]:
+    """Every CI job id the run names: on the executor it carries and on the one it replaced."""
     prov = manifest.get("provenance")
     if not isinstance(prov, dict):
-        return None
+        return []
+    found: list[str] = []
     for key in (EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY):
         executor = Executor.parse(prov.get(key))
         if executor is not None and executor.kind == "ciJob":
-            return executor.id
-    return None
+            found.append(executor.id)
+    return found
 
 
 def _commit_agrees(manifest: dict[str, Any], sha: str | None) -> bool:

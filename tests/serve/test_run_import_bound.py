@@ -165,6 +165,19 @@ def test_a_job_claim_on_the_replaced_executor_is_checked_too(
     assert "CI job claim" in body["error"]
 
 
+def test_a_matching_executor_does_not_hide_a_foreign_original_claim(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    state, _ = _hosted(serve_engine, tmp_path, [{**REGISTERED, "attest": True}])
+    this_job = {"kind": "ciJob", "id": "acme/app#42", "label": "x", "trust": "declared"}
+    foreign = {"kind": "ciJob", "id": "other/repo#1", "label": "x", "trust": "declared"}
+
+    body, status = _import(state, _zip(tmp_path, executor=this_job, originalExecutor=foreign))
+
+    assert status == 400
+    assert "CI job claim" in body["error"]
+
+
 def test_a_refused_job_is_audited(serve_engine: Callable[..., Engine], tmp_path: Path) -> None:
     from sqlalchemy import select
     from sqlalchemy.orm import Session
