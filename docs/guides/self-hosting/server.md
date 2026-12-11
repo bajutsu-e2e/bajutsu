@@ -210,7 +210,7 @@ A script uploads a finished run with an org's or a person's API key, with no bro
 A CI job has no browser. It trades its platform's OIDC token for a short-lived machine login ([`oidc.py`](../../../bajutsu/serve/oidc.py), [`operations/oidc.py`](../../../bajutsu/serve/operations/oidc.py)).
 
 1. Set `BAJUTSU_OIDC_AUDIENCE` on the server. Unset turns the exchange off. Optional: `BAJUTSU_OIDC_PROVIDER` (default `github-actions`), `BAJUTSU_OIDC_ISSUER`. Optional: `BAJUTSU_OIDC_MAX_TOKEN_AGE` (300 seconds), `BAJUTSU_OIDC_SESSION_TTL` (900 seconds).
-2. List the repositories an org trusts in `allowedRepositories`. An entry is `owner/repo`. It can also be an object that adds `environment`, `ref`, or `workflowRef` bounds. An object with `attest: true` also marks the runs that workflow uploads `bound`. It needs a `workflowRef` and a `ref` or `environment`. See [bound runs](executors.md#bind-a-run-to-a-ci-job).
+2. List the repositories an org trusts in `allowedRepositories`. An entry is `owner/repo`. It can also be an object that adds `environment`, `ref`, or `workflowRef` bounds. An object with `attest: true` also marks every run that workflow uploads as `bound`. It needs a `workflowRef` and a `ref` or `environment`. See [bound runs](executors.md#bind-a-run-to-a-ci-job).
 3. In the job, `POST /api/oidc/exchange` with `{"token": "<oidc token>", "org": "<slug>"}`. The reply sets the login Cookie.
 
 The exchange needs the `oauth` extra (it ships `joserfc`), a database, and a configured token. A token is single use. A machine login reaches these calls, scoped to its org, and no others ([`_MACHINE_PATHS`](../../../bajutsu/serve/gate.py)).

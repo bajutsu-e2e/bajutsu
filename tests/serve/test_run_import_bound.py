@@ -193,9 +193,7 @@ def test_a_refused_job_is_audited(serve_engine: Callable[..., Engine], tmp_path:
         assert "CI job claim" in row.detail["reason"]
 
 
-def test_a_stored_signed_run_from_a_job_exports_and_imports_again(
-    serve_engine: Callable[..., Engine], tmp_path: Path
-) -> None:
+def test_the_stored_block_sits_outside_both_signatures(tmp_path: Path) -> None:
     from bajutsu.common.run_identity.attestation import (
         ExecutorCredential,
         attest_run,
@@ -218,6 +216,19 @@ def test_a_stored_signed_run_from_a_job_exports_and_imports_again(
     assert (
         check_attestation(attested, run, public_key, org_id="default", deployment="default") is None
     )
+
+
+def test_a_stored_run_that_carries_its_block_imports_again(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    state, _ = _hosted(serve_engine, tmp_path, [{**REGISTERED, "attest": True}])
+    carried = {"repository": "someone/else", "bound": False, "sha": "0"}
+
+    body, status = _import(state, _zip(tmp_path, ciAttestation=carried))
+
+    assert status == 200, body
+    block = _stored(state)["ciAttestation"]
+    assert (block["repository"], block["bound"]) == ("acme/app", True)
 
 
 def test_a_run_claiming_this_job_is_accepted(
