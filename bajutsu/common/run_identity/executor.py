@@ -10,16 +10,26 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
-ExecutorKind = Literal["user", "apiKey", "ciJob", "local"]
-Trust = Literal["verified", "authenticated", "declared", "unknown"]
+ExecutorKind = Literal["user", "apiKey", "ciJob", "local", "executor"]
+Trust = Literal["attested", "verified", "authenticated", "declared", "unknown"]
 
 EXECUTOR_KEY: Final = "executor"
 ORIGINAL_EXECUTOR_KEY: Final = "originalExecutor"
 # Set by the server that authenticated an import, never by the upload (BE-0576).
 UPLOADER_KEY: Final = "uploader"
+# An executor environment's signature block (BE-0581), and the fields serve stamps on it on import,
+# which no signature covers so that a stored run can be exported and imported again.
+ATTESTATION_KEY: Final = "attestation"
+SERVE_SET_ATTESTATION_FIELDS: Final = ("trust", "executorName")
 
-KINDS: Final[tuple[ExecutorKind, ...]] = ("user", "apiKey", "ciJob", "local")
-TRUSTS: Final[tuple[Trust, ...]] = ("verified", "authenticated", "declared", "unknown")
+KINDS: Final[tuple[ExecutorKind, ...]] = ("user", "apiKey", "ciJob", "local", "executor")
+TRUSTS: Final[tuple[Trust, ...]] = (
+    "attested",
+    "verified",
+    "authenticated",
+    "declared",
+    "unknown",
+)
 
 # What the CLI stamps on a run it executed. A run recorded before this item carries no executor.
 LOCAL_ID: Final = "local"
@@ -83,6 +93,11 @@ def user_executor(user_id: str, label: str) -> Executor:
 
 def api_key_executor(key_id: str, name: str, *, trust: Trust = "authenticated") -> Executor:
     return Executor("apiKey", key_id, name, trust)
+
+
+def registered_executor(executor_id: str, name: str) -> Executor:
+    """An execution environment the org registered (BE-0581), vouched for by its own key."""
+    return Executor("executor", executor_id, name, "attested")
 
 
 def ci_job_executor(

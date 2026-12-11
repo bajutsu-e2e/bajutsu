@@ -18,20 +18,29 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
+from bajutsu.common.run_identity.attestation import (
+    attestation_block,
+    attestation_executor_id,
+    check_attestation,
+)
 from bajutsu.common.run_identity.executor import (
+    ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
     UPLOADER_KEY,
     Executor,
+    Trust,
+    registered_executor,
 )
 from bajutsu.common.run_identity.run_signature import check_signature, signature_key_id
 from bajutsu.common.run_identity.signing import valid_key_id
 from bajutsu.common.run_meta.object_store import ObjectStore, upload_tree
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, api_key_user
-from bajutsu.serve.executors import executor_for
+from bajutsu.serve.executors import deployment_id, executor_for
 from bajutsu.serve.jobs import record_run_row
 from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.server.db import RunExecutorRecord
 from bajutsu.serve.sessions import api_key_id
 from bajutsu.serve.state import ServeState
 from bajutsu.serve.uploads import BundleError
@@ -213,7 +222,9 @@ def _executor_vetting(
     whose signature cannot be checked.
 
     A signature that holds from a key of the caller's org stores `verified`. Without one the claim is
-    stored as `declared`, whatever trust the upload wrote. The uploader is always the authenticated
+    stored as `declared`, whatever trust the upload wrote. A registered executor's attestation (BE-0581)
+    stores `attested`, as the executor when nothing else signed, and refuses the run when it does
+    not hold. The uploader is always the authenticated
     caller, never what the zip says, and is kept beside an executor it differs from.
     """
 
@@ -227,15 +238,32 @@ def _executor_vetting(
             EXECUTOR_KEY: None,
             ORIGINAL_EXECUTOR_KEY: None,
             UPLOADER_KEY: None,
+            ATTESTATION_KEY: None,
         }
+        attested = None
+        if attestation_block(manifest) is not None:
+            attested, reason = _attestation_check(state, org, manifest, run_dir)
+            if reason is not None:
+                _audit_refusal(state, org, actor, manifest, reason)
+                raise BundleError(reason)
         if executor is not None and executor.signature is not None:
             reason = _signature_refusal(state, org, manifest, run_dir)
             if reason is not None:
                 _audit_refusal(state, org, actor, manifest, reason)
                 raise BundleError(reason)
-            updates[EXECUTOR_KEY] = replace(executor, trust="verified").to_dict()
+            trust: Trust = "attested" if attested is not None else "verified"
+            updates[EXECUTOR_KEY] = replace(executor, trust=trust).to_dict()
+        elif attested is not None:
+            # The registered environment vouches for the run under its own name, and the claim the
+            # manifest carried stays on record as the claim it is.
+            updates[EXECUTOR_KEY] = registered_executor(attested.id, attested.name).to_dict()
+            if executor is not None and original is None:
+                original = executor
         elif executor is not None:
             updates[EXECUTOR_KEY] = replace(executor.unsigned(), trust="declared").to_dict()
+        if attested is not None:
+            block = attestation_block(manifest) or {}
+            updates[ATTESTATION_KEY] = {**block, "trust": "attested", "executorName": attested.name}
         if original is not None:
             # The key's holder wrote it, so it is a claim even on a run the key signed.
             updates[ORIGINAL_EXECUTOR_KEY] = replace(
@@ -247,6 +275,32 @@ def _executor_vetting(
         return updates
 
     return vet
+
+
+def _attestation_check(
+    state: ServeState, org: str, manifest: dict[str, Any], run_dir: Path
+) -> tuple[RunExecutorRecord | None, str | None]:
+    """The registered executor whose attestation holds for this run, or why it is refused (BE-0581).
+
+    An unknown executor, another organization's, and a revoked one share one answer, so the reply
+    does not tell a caller which executors exist.
+    """
+    repo = state.repository
+    if repo is None:
+        return None, "this server keeps no executors, so it cannot check an attested run"
+    ident = attestation_executor_id(manifest)
+    record = repo.get_run_executor(ident) if valid_key_id(ident) and ident is not None else None
+    if record is None or record.org_id != org or record.revoked_at is not None:
+        return None, "the run's executor is not registered for this organization"
+    problem = check_attestation(
+        manifest, run_dir, record.public_key, org_id=org, deployment=deployment_id()
+    )
+    if problem is not None:
+        return None, problem
+    # Like a signed run, an attested one names its own id: the directory name is not signed.
+    if manifest.get("runId") != run_dir.name:
+        return None, "an attested run must name its own run id in manifest.json"
+    return record, None
 
 
 def _signature_refusal(

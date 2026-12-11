@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0581](BE-0581-run-execution-attestation-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
+| 実装 PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933) |
 | トピック | セキュリティ強化 |
 <!-- /BE-METADATA -->
 
@@ -170,11 +171,15 @@ serve は API キーを自分のデータベースで引くので、別のデプ
 > 作業の進行に合わせて更新する。チェックリストは「詳細設計」の作業分解（MECE）に対応し、1作業単位に
 > つき1項目とする。ログには変更の内容と日付を古い順に記録し、PR へリンクする。
 
-- [ ] ユニット1 — 実行環境の鍵: 登録、run での署名、取り込み時の検証
+- [x] ユニット1 — 実行環境の鍵: 登録、run での署名、取り込み時の検証
 - [ ] ユニット2 — CI の OIDC 証明: セッションのクレームを読み、登録済みワークフローを確かめ、クレームを保存
 - [ ] ユニット3 — ステップのハッシュチェーン: runner で計算し、各ハッシュを serve へ報告し、取り込み時に比較
 - [ ] ユニット4 — `attested` のレベルと `bound` のマークの表示、絞り込み、`bajutsu verify`
-- [ ] ユニット5 — リプレイ対策: 実行環境の署名を組織とデプロイに束縛し、別のダイジェストを拒否
+- [x] ユニット5 — リプレイ対策: 実行環境の署名を組織とデプロイに束縛し、別のダイジェストを拒否
+
+ログ：
+
+- [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)：ユニット1と5を実装しました。実行環境は自分で鍵ペアを作り（`bajutsu executor-key new`）、公開鍵だけを登録します。シードは serve を通りません。`bajutsu run` が読むトークンは、シード、登録の応答、デプロイ名（`BAJUTSU_DEPLOYMENT_ID`、既定は `default`）から組み立てます。デプロイ名の決め方は提案書が未定でした。署名は runner ではなく run の CLI に置きました。runner は `cryptography` を import できないためです。リースされたジョブは run のあとにマニフェストを書き換えるので、run を実行したマシンが鍵を持つときは署名し直し、持たないときは古いブロックを捨てます。[BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance-ja.md) の署名は、serve が証明に付ける `trust` と `executorName` を対象にしません。取り込み済みの run ID はもともと 409 を返していたため、リプレイ対策のユニットでは組織とデプロイへの束縛とテストを加えました。
 
 ## 参考
 

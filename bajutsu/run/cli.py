@@ -100,6 +100,7 @@ from bajutsu.common.report.manifest import (
     not_found_name,
     run_ok,
 )
+from bajutsu.common.run_identity.attestation import attest_in_place
 from bajutsu.common.run_identity.stamp import RunIdentity, read_run_identity
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.id import new_run_id
@@ -3573,6 +3574,10 @@ def _finish(
     record is not applicable executed nothing, so it fails with "no run executed" rather than report
     green.
     """
+    # Before the zip and the evidence store, so they carry it. A machine that holds an executor key
+    # signs what it ran once the report has finished rewriting the manifest (BE-0581); it never
+    # changes a result.
+    attest_in_place(manifest.parent)
     for record in not_applicable:
         typer.echo(render_not_applicable(record))
     for missing in plan.rerun.not_found if plan.rerun is not None else ():

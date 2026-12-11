@@ -103,9 +103,9 @@ const BADGE={video:'video',network:'network',deviceLog:'log',crash:'crash'};
 function thumbURL(id,path){
   return '/runs/'+encodeURIComponent(id)+'/'+String(path).split('/').map(encodeURIComponent).join('/');
 }
-// How far an executor claim can be believed (BE-0576): ✓ a key of the org signed it, ● serve
-// authenticated the caller, ~ the run or an uploader only claims it, – the run predates the stamp.
-const TRUST={verified:['✓','signed by a key of this organization'],authenticated:['●','recorded by serve from the caller it authenticated'],declared:['~','a claim, not checked'],unknown:['–','recorded before executors were stamped']};
+// How far an executor claim can be believed (BE-0576, BE-0581): ✓✓ a registered environment signed it,
+// ✓ a key of the org signed it, ● serve authenticated the caller, ~ the run or an uploader only claims it, – the run predates the stamp.
+const TRUST={attested:['✓✓','signed by an execution environment this organization registered'],verified:['✓','signed by a key of this organization'],authenticated:['●','recorded by serve from the caller it authenticated'],declared:['~','a claim, not checked'],unknown:['–','recorded before executors were stamped']};
 function execMark(b){const t=TRUST[b&&b.trust]||TRUST.unknown;return `<span class="evtrust" title="${esc(t[1])}">${t[0]}</span>`;}
 function execText(b){return b?`${b.label} (${b.kind}) ${(TRUST[b.trust]||TRUST.unknown)[0]}`:'';}
 function runRow(r){

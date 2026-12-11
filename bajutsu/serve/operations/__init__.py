@@ -120,6 +120,11 @@ from bajutsu.serve.operations.reads import (
     trashed_runs_payload,
     usage_html,
 )
+from bajutsu.serve.operations.run_executors import (
+    create_run_executor,
+    list_run_executors,
+    revoke_run_executor,
+)
 from bajutsu.serve.operations.run_import import import_run, sweep_stale_imports
 from bajutsu.serve.operations.runs import (
     bulk_delete_runs,
@@ -225,6 +230,7 @@ __all__ = [
     "create_api_key",
     "create_collection",
     "create_org",
+    "create_run_executor",
     "create_user_api_key",
     "declared_secret_names",
     "delete_collection",
@@ -250,6 +256,7 @@ __all__ = [
     "list_collections",
     "list_environments",
     "list_orgs_view",
+    "list_run_executors",
     "list_scenarios",
     "list_stored_binaries",
     "list_targets_payload",
@@ -275,6 +282,7 @@ __all__ = [
     "restore_uploaded_config",
     "revoke_api_key",
     "revoke_machine_sessions",
+    "revoke_run_executor",
     "revoke_user_api_key",
     "role_allows",
     "role_for",

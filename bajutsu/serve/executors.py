@@ -6,7 +6,8 @@ payload, so a worker cannot name a different executor. It is metadata only and n
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import os
+from typing import TYPE_CHECKING, Final
 
 from bajutsu.common.run_identity.executor import (
     Executor,
@@ -18,6 +19,18 @@ from bajutsu.serve.sessions.principal import api_key_id, machine_repository
 
 if TYPE_CHECKING:
     from bajutsu.serve.state.serve_state import ServeState
+
+DEPLOYMENT_VARIABLE: Final = "BAJUTSU_DEPLOYMENT_ID"
+DEFAULT_DEPLOYMENT: Final = "default"
+
+
+def deployment_id() -> str:
+    """The name this deployment gives itself, which an executor's attestation is bound to (BE-0581).
+
+    Two deployments that share one executor key accept each other's signed runs only when they carry
+    the same name, so an operator who runs more than one sets it on each.
+    """
+    return os.environ.get(DEPLOYMENT_VARIABLE, "").strip() or DEFAULT_DEPLOYMENT
 
 
 def executor_for(

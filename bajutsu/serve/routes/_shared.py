@@ -159,6 +159,11 @@ ROUTES: tuple[Route, ...] = (
     ),
     Route(
         "GET",
+        "/api/orgs/{slug}/executors",
+        lambda state, ctx: ops.list_run_executors(state, ctx.path_param("slug")),
+    ),
+    Route(
+        "GET",
         "/api/metrics/targets",
         lambda state, ctx: ops.target_metrics_view(state, actor=ctx.actor(), session=ctx.session()),
     ),
@@ -490,6 +495,21 @@ ROUTES: tuple[Route, ...] = (
         "/api/orgs/{slug}/keys/{key_id}",
         lambda state, ctx: ops.revoke_api_key(
             state, ctx.path_param("slug"), ctx.path_param("key_id"), actor=ctx.actor()
+        ),
+    ),
+    # Registered execution environments (BE-0581), admin-gated like the keys above.
+    Route(
+        "POST",
+        "/api/orgs/{slug}/executors",
+        lambda state, ctx: ops.create_run_executor(
+            state, ctx.path_param("slug"), ctx.body(), actor=ctx.actor()
+        ),
+    ),
+    Route(
+        "DELETE",
+        "/api/orgs/{slug}/executors/{executor_id}",
+        lambda state, ctx: ops.revoke_run_executor(
+            state, ctx.path_param("slug"), ctx.path_param("executor_id"), actor=ctx.actor()
         ),
     ),
     Route(

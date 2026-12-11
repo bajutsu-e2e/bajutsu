@@ -137,6 +137,35 @@ Check the environment is runnable, then score the app's current screen.
 | `--capabilities-only` | flag | `false` |  |
 | `--worker-config` | path |  | the worker capability file (worker.yaml) this machine runs under, used in place of the shipped default; its environment is `local`, or `appium` to drive one platform's targets on the grid it names |
 
+## bajutsu executor-key
+
+Make the signing key of a registered execution environment.
+
+## bajutsu executor-key new
+
+Make a key pair: write the seed to a file only you can read, and print the public key.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `-o`, `--output` | text | `"executor-seed.key"` | where to write the private seed |
+| `--force` | flag | `false` | overwrite the output file if it exists |
+
+## bajutsu executor-key token
+
+Print the token `bajutsu run` reads from $BAJUTSU_EXECUTOR_KEY.
+
+✅ required.
+
+| Argument | Type | Required |
+|---|---|---|
+| `SEED_FILE` | text | ✅ |
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `--id` | text |  | the id serve returned at registration |
+| `--org` | text |  | the org the environment is registered in |
+| `--deployment` | text |  | the deployment name serve returned |
+
 ## bajutsu export
 
 Archive an existing run, or with `--collection` a whole evidence collection, into one `.zip` for sharing / CI / offline viewing.
