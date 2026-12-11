@@ -955,8 +955,8 @@ def job_view(
     they belong to. Membership rather than the active org alone, because a job's org is frozen at
     dispatch while `set_active_org` rewrites the active one: scoping by the active org would 404 a
     member on a run they started seconds earlier merely because they switched org. A job of any
-    other org is answered **404, not 403**: a job id is sequential, so "forbidden" would confirm that
-    this particular id exists, the one thing the refusal is there to withhold.
+    other org is answered **404, not 403**: it costs nothing, and it is already what each of these
+    endpoints answers for an id that names no job.
     """
     job = state.jobs.get(job_id)
     if job is None or not may_read_org(state, job.org, actor, machine_org):

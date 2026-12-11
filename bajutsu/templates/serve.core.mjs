@@ -106,8 +106,9 @@ async function cancelJob(id,stop){
 // onNotice receives a queued job's no-worker notice (BE-0449): its text while no worker can take
 // the job, then null once one does. onArtifact receives a live artifact snapshot the job's worker
 // posted ({name, data}, or {name, truncated} once the job's live budget is spent) — crawl's
-// growing screen map (BE-0449 unit 8).
-function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact){
+// growing screen map (BE-0449 unit 8). onFatal runs once when the browser gives up on the stream
+// (a refused or untracked job), so the caller can drop its busy state.
+function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact,onFatal){
   const es=new EventSource('/api/jobs/'+id+'/events');
   es.addEventListener('log',e=>onLog(e.data));
   es.addEventListener('notice',e=>{if(onNotice)onNotice(JSON.parse(e.data).notice)});
@@ -116,10 +117,15 @@ function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact){
   // onHuman; run/crawl never emit it.
   es.addEventListener('human-request',e=>{if(onHuman)onHuman(JSON.parse(e.data))});
   es.addEventListener('done',e=>{es.close();onDone(JSON.parse(e.data))});
-  // The server answers 404 before the first frame for a job outside the caller's orgs (BE-0425); an
-  // EventSource would retry it forever, so a stream that never opened ends here and says why.
+  // The server answers 404 before the first frame for a job outside the caller's orgs (BE-0425),
+  // and the same 404 once it no longer tracks the id at all (a restart, another replica). An
+  // EventSource retries forever, so a stream the browser gave up on ends here, without naming a
+  // cause it cannot tell apart. onFatal lets the caller return its panel to idle: no `done` frame
+  // will ever arrive to do it.
   es.addEventListener('error',()=>{
-    if(es.readyState===EventSource.CLOSED&&onNotice)onNotice('This job is not reachable from the active org.');
+    if(es.readyState!==EventSource.CLOSED)return;
+    if(onNotice)onNotice('The live log stopped: this job is not reachable from this server.');
+    if(onFatal)onFatal();
   });
   return es;
 }
@@ -268,7 +274,7 @@ async function startJob(o){
   if(data.error)return fail(data.error);
   if(!data.jobId)return fail('no job started');  // a non-2xx without an {error} field still can't stream
   if(o.onStart)o.onStart(data);
-  return streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>setStatus(o.status,n||'',n?'ng':'run'),o.onArtifact);
+  return streamJob(data.jobId,o.onLog,o.onDone,o.onHuman,n=>setStatus(o.status,n||'',n?'ng':'run'),o.onArtifact,()=>setBusy(o.btn,o.stop,false));
 }
 
 // ---- determinism audit badge (BE-0145): shared by the Author editor and the Replay views ----

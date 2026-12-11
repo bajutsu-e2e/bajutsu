@@ -6,14 +6,22 @@ the reads, which answered any caller for any job id.
 
 from __future__ import annotations
 
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterator
 from pathlib import Path
+
+import pytest
+from _shared import _serve
+from fastapi.testclient import TestClient
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
+from bajutsu.serve.server.app import make_app
 from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.db._functions import engine_from_url
 from bajutsu.serve.server.models import Base
-from bajutsu.serve.state import Job
+from bajutsu.serve.state import Job, SessionManager
 
 
 def _state(tmp_path: Path) -> tuple[srv.ServeState, SqlRepository]:
@@ -75,3 +83,66 @@ def test_both_stream_entry_points_refuse_another_orgs_job(tmp_path: Path) -> Non
     state.logbus.close(job.id, "{}")
     assert ops.job_log_events(state, job.id, actor="alice") is not None
     assert ops.job_sse(state, job.id, keepalive=1.0, actor="alice") is not None
+
+
+# --- the wiring, on both transports ---------------------------------------------------------------
+
+Call = Callable[[str, str], tuple[int, bytes]]
+
+
+class _OAuth:
+    def authorize_url(self, state: str) -> str:
+        return ""
+
+    def fetch_identity(self, code: str) -> None:
+        return None
+
+
+@pytest.fixture(params=["stdlib", "fastapi"])
+def served(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[srv.ServeState, Call]]:
+    state, repo = _state(tmp_path)
+    repo.ensure_org("default", slug="default", name="default")
+    state.auth = SessionManager(token="s3cret", oauth=_OAuth())
+    if request.param == "fastapi":
+        client = TestClient(make_app(state))
+
+        def fastapi_call(path: str, login: str) -> tuple[int, bytes]:
+            cookie = {"Cookie": f"bajutsu_session={state.auth.issue_session(login)}"}
+            r = client.get(path, headers=cookie)
+            return r.status_code, r.content
+
+        yield state, fastapi_call
+        return
+    server, port = _serve(state)
+
+    def stdlib_call(path: str, login: str) -> tuple[int, bytes]:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}{path}",
+            headers={"Cookie": f"bajutsu_session={state.auth.issue_session(login)}"},
+        )
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    try:
+        yield state, stdlib_call
+    finally:
+        server.shutdown()
+
+
+def test_the_routes_refuse_another_orgs_job_on_both_transports(
+    served: tuple[srv.ServeState, Call],
+) -> None:
+    state, call = served
+    job = _register(state, "acme")
+    state.logbus.close(job.id, "{}")  # so an admitted stream ends instead of waiting for lines
+    unknown = call("/api/jobs/nope", "bob")
+    assert unknown[0] == 404
+    # bob is signed in to globex: both reads answer exactly as for an id that names nothing.
+    assert call(f"/api/jobs/{job.id}", "bob") == unknown
+    assert call(f"/api/jobs/{job.id}/events", "bob") == unknown
+    assert call(f"/api/jobs/{job.id}", "alice")[0] == 200
+    status, body = call(f"/api/jobs/{job.id}/events", "alice")
+    assert status == 200 and b"event: done" in body
