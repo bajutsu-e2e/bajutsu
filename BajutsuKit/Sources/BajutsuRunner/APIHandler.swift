@@ -513,6 +513,35 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .json(locationReply(result))))
     }
 
+    /// Pose the hinge (BE-0582). An angle outside 0…180 is the caller's error, so it answers 400
+    /// rather than reaching `XCUIDevice`.
+    func setPosture(
+        _ input: Operations.setPosture.Input
+    ) async throws -> Operations.setPosture.Output {
+        let request: Components.Schemas.PostureRequest
+        switch input.body { case .json(let body): request = body }
+        let angle = request.angle
+        guard (0.0...180.0).contains(angle) else {
+            return .badRequest(
+                .init(body: .json(.init(status: .error, message: "angle out of range")))
+            )
+        }
+        let result = await caught(PostureResult.failed("the hinge call raised")) {
+            self.provider.setPosture(angle: angle)
+        }
+        return .ok(.init(body: .json(postureReply(result))))
+    }
+
+    /// Read the hinge angle (BE-0582).
+    func getPosture(
+        _ input: Operations.getPosture.Input
+    ) async throws -> Operations.getPosture.Output {
+        let result = await caught(
+            PostureResult.failed("the hinge call raised"), self.provider.readPosture
+        )
+        return .ok(.init(body: .json(postureReply(result))))
+    }
+
     /// Make a named app the base every following route addresses, without activating it (BE-0447).
     func targetApp(
         _ input: Operations.targetApp.Input
@@ -585,6 +614,14 @@ final class APIHandler: APIProtocol {
         switch result {
         case .ok: return .init(status: .ok)
         case .notForeground: return .init(status: .not_hyphen_foreground)
+        }
+    }
+
+    private func postureReply(_ result: PostureResult) -> Components.Schemas.PostureReply {
+        switch result {
+        case .ok(let angle): return .init(status: .ok, angle: angle)
+        case .unsupported(let reason): return .init(status: .unsupported, reason: reason)
+        case .failed(let reason): return .init(status: .error, reason: reason)
         }
     }
 

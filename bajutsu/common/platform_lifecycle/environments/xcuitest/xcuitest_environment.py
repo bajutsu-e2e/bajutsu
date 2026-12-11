@@ -33,6 +33,7 @@ from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import _products_digest
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
+from bajutsu.common.platform_lifecycle.posture_strategy import select_posture_strategy
 from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 from bajutsu.common.scenario import Relaunch, Scenario
 from bajutsu.crawl import Reset
@@ -1771,12 +1772,15 @@ class XcuitestEnvironment(_DeviceEnvironment):
         super().end_member(driver, eff)
 
     def controller(self, eff: Effective) -> DeviceControl | None:
+        posture = select_posture_strategy(eff.posture.strategy, driver=lambda: self._lease_driver)
         return device_control(
             self._udid,
             require_ios(eff).bundle_id,
             self._run,
             foreground=lambda: self._foreground(eff),
             set_location=self._set_location,
+            set_posture=posture.set,
+            get_posture=posture.get,
         )
 
     def _set_location(self, lat: float, lon: float) -> None:

@@ -11,6 +11,8 @@ answer system alerts. The last two switch the UI context to a WebView or another
   names each unsupported step ([`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)). Tokens are in [backend capabilities](../generated/capabilities.md).
 - The device-control steps need a real device environment. Without one they fail with
   `requires a real device environment` ([`_registry.py`](../../../bajutsu/common/orchestrator/actions/_registry.py)).
+- `setPosture` runs on an iOS Simulator. The device type must be a foldable, on the iOS 27.3 runtime or later. Any other device fails the step with `unsupported` and the reason the runner gives.
+  The step returns before the hinge stops moving, so assert on the app's own UI afterward. A physical device and a live Appium endpoint do not advertise `deviceControl.posture`.
 - A physical iOS device keeps `setLocation` alone of the device-control family. A device-farm
   managed Simulator also loses the clipboard steps, `background`, `foreground`, and
   `clearKeychain` ([`backends.py`](../../../bajutsu/common/backends.py)).
@@ -71,6 +73,7 @@ Keys: [Relaunch](../generated/scenario-steps.md#relaunch),
 | Form | Behavior | Platforms |
 |---|---|---|
 | `setLocation: { lat, lon }` | Overrides the GPS location. `lat` is -90 to 90, `lon` is -180 to 180 ([`set_location.py`](../../../bajutsu/common/scenario/models/actions/set_location.py)). | iOS, Android |
+| `setPosture: { pose }` or `{ angle }` | Poses the hinge of a foldable Simulator. `pose` is `closed` (0 degrees), `partiallyOpen` (128), or `open` (180); `angle` is 0 to 180 degrees. Exactly one of the two is set ([`set_posture.py`](../../../bajutsu/common/scenario/models/actions/set_posture.py)). | iOS Simulator |
 | `push: { payload }` | Delivers a simulated push notification to the app. | iOS, Android |
 | `overrideStatusBar: { ... }` | Pins the status bar for stable screenshots. Fields you omit stay unchanged. | iOS, Android |
 | `clearStatusBar: {}` | Restores the live status bar. | iOS, Android |
@@ -79,6 +82,7 @@ Keys: [SetLocation](../generated/scenario-steps.md#setlocation),
 [Push](../generated/scenario-steps.md#push),
 [OverrideStatusBar](../generated/scenario-steps.md#overridestatusbar),
 [ClearStatusBar](../generated/scenario-steps.md#clearstatusbar).
+The hinge step has its own key list: [SetPosture](../generated/scenario-steps.md#setposture).
 
 - `push` `payload` is an APNs payload and needs an `aps` object. `aps.alert` is a string or an
   object whose `title` and `body` are strings. The payload's JSON text is at most 4096

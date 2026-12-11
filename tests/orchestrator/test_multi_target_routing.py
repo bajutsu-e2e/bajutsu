@@ -379,6 +379,12 @@ class _FakeControl:
     def set_location(self, lat: float, lon: float) -> None:  # pragma: no cover — unused here
         raise NotImplementedError
 
+    def set_posture(self, angle: float) -> None:  # pragma: no cover — unused here
+        raise NotImplementedError
+
+    def get_posture(self) -> float:  # pragma: no cover — unused here
+        raise NotImplementedError
+
     def push(self, payload: dict[str, object]) -> None:  # pragma: no cover — unused here
         raise NotImplementedError
 

@@ -168,9 +168,16 @@ class _RecordingControl:
         self.clipboards: list[str] = []
         self.clipboard_value: str = ""
         self.foreground_calls: int = 0
+        self.postures: list[float] = []
 
     def set_location(self, lat: float, lon: float) -> None:
         self.locations.append((lat, lon))
+
+    def set_posture(self, angle: float) -> None:
+        self.postures.append(angle)
+
+    def get_posture(self) -> float:
+        return self.postures[-1]
 
     def push(self, payload: dict[str, object]) -> None:
         self.pushes.append(payload)

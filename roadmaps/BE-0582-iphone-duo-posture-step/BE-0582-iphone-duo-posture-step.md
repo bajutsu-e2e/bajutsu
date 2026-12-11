@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -61,7 +61,7 @@ cannot pose a device.
 ## Detailed design
 
 The work splits into seven units that do not overlap. Unit 1 comes first. Its measurements set the
-allow-list of unit 4 and the tolerance of unit 6.
+native route's behavior. Units 4 and 5 measure their own routes, and unit 6 sets the tolerance.
 
 **Unit 1: measure the routes on a Mac.** Run each route on Xcode 27.2 and 27.3 on a fresh Duo
 simulator. Record the results in this item's *Progress* log.
@@ -85,8 +85,7 @@ Every figure here comes from third-party reports. Unit 1 re-checks each one. It 
 
 The poses map to 0, 128, and 180 degrees, the values reports give for the simulator. The same unit
 adds the config model `targets.<name>.posture` with its `strategy` field. It also adds the strategy
-selection. A target without a `strategy` uses `xcuitest-hinge`. It fails with an error when that strategy is unavailable. The other strategies run when the config names them, and not otherwise. The run's evidence records
-the strategy that posed the device.
+selection. A target without a `strategy` uses `xcuitest-hinge`. It fails with an error when that strategy is unavailable. The other strategies run when the config names them, and not otherwise.
 
 The capability token `deviceControl.posture` joins the per-operation tokens of
 [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md).
@@ -110,16 +109,19 @@ probe reports the strategy as unavailable instead of crashing.
 **Unit 4: the `runner-hid` strategy.** It serves Xcode 27.1 and 27.2. It adds its own route pair, the
 same way unit 3 does. The Runner sends the HID event that Device Hub sends (usage page `0xFF61`,
 usage `0x5B`). It reads the angle back through the motion service. Apple can change this private
-interface in any Xcode update.
+interface in any Xcode update. This unit measures the route first, on Xcode 27.1 and 27.2: the
+read-back error, the effect of an instant jump, and whether it needs a Device Hub window. That measurement sets this unit's own version allow-list. The run's evidence records the strategy that posed the device. Unit 2
+ships one strategy, so the record lands here, with the second.
 
-The strategy needs an explicit opt-in. It carries a version allow-list from unit 1. Outside the
+The strategy needs an explicit opt-in. It carries a version allow-list from its own measurement. Outside the
 list, it warns. The warning names the verified versions. A request that jumps between closed and
 open becomes a sweep. The sweep lasts 0.4 seconds or more, and it adds no fixed pause. Reports say
 an instant jump on iOS 27.1 can strand the simulator on one screen. Recreating the simulator
 recovers it.
 
 **Unit 5: the `external-command` strategy.** The target config names a command template. A team can
-use duoctl, devicehubctl, or an in-house tool. Bajutsu ships no private interface.
+use duoctl, devicehubctl, or an in-house tool. Bajutsu ships no private interface. This unit measures the read-back error of each command on the
+iOS 27.2 runtime, and unit 6 fixes its tolerance from that measurement.
 
 ```yaml
 targets:
@@ -140,7 +142,7 @@ directive requires.
 must fall within a tolerance of the request. The element hierarchy from `query()` must also match across two reads. The render grid
 [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) was set aside because it reads `XCUIScreen.main`, which reports said is dark in the open pose. Unit 1 measured the opposite on iOS 27.3, so unit 6 reconsiders the grid as its settle signal.
 
-The tolerance is zero at 0 and 180 degrees. Every report shows exact values there. Elsewhere it starts at 10 degrees, and unit 1 sets the final value. Reports show duoctl returning 128 to 138 for a request of 135 on iOS 27.2. The wait has a timeout and no fixed pause. When the timeout passes, the step
+The tolerance is zero at 0 and 180 degrees. Every report shows exact values there. Elsewhere it starts at 10 degrees, and unit 6 fixes the final value from the measurements of units 1, 4, and 5. Reports show duoctl returning 128 to 138 for a request of 135 on iOS 27.2. The wait has a timeout and no fixed pause. When the timeout passes, the step
 fails and names the last read-back angle. The scenario then asserts on the app's own UI. Apple
 advises against inferring layout from the angle alone.
 
@@ -183,9 +185,12 @@ the display rule land in `docs/internals/drivers.md`.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: measure the routes on Xcode 27.2 and 27.3
-- [ ] Unit 2: step, config, capability
-- [ ] Unit 3: the `xcuitest-hinge` strategy
+- [x] Unit 1: measure the routes on Xcode 27.2 and 27.3
+  - The native route is measured. The `runner-hid` route on 27.1 and 27.2 and the external commands
+    are not, and they move to units 4 and 5, which build those routes and measure them with the
+    real implementation.
+- [x] Unit 2: step, config, capability
+- [x] Unit 3: the `xcuitest-hinge` strategy
 - [ ] Unit 4: the `runner-hid` strategy
 - [ ] Unit 5: the `external-command` strategy
 - [ ] Unit 6: the deterministic settle
@@ -239,12 +244,30 @@ Log:
     the screenshot, and `app.frame`. The open pose cannot be reached on that runtime, because the
     hinge setter is unsupported there, so rotation in the open pose on 27.2 is unmeasured.
 
-  Not measured, which keeps unit 1 open: the `runner-hid` route on 27.1 and 27.2, and the external
+  Not measured, and moved to units 4 and 5 when unit 1 closed: the `runner-hid` route on 27.1 and 27.2, and the external
   commands. Neither the Xcode 27.2 nor the 27.3 host frameworks (DeviceHub, DeviceKit,
   SimulatorKit) carry a readable hinge symbol, and the iOS 27.2 runtime image is sealed against
   reading. Prototyping the HID send means reverse-engineering a private interface. duoctl and
   devicehubctl are third-party binaries that this measurement did not install. `screenConfig
   power` was not tried, so that it could not break a shared simulator.
+
+- [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (2026-12-11) — Units 2 and 3: the `setPosture` step, the `targets.<name>.posture.strategy` config, the
+  `deviceControl.posture` capability, and the `xcuitest-hinge` strategy behind `DeviceControl`.
+  - The Runner gained `/posture` routes (`POST` sets, `GET` reads). The setter's XCTest failure is
+    collected, so an iOS 27.2 runtime answers `unsupported` with its reason. This rests on the unit 1
+    measurement of that failure message, and no run on the 27.2 runtime re-checked it here.
+  - On an iPhone Duo on iOS 27.3, the built Runner served both verbs. A request of 90 degrees read back
+    90 once it landed, and 200 answered 400. **The angle in a `POST` reply is read straight after the
+    assignment, so it lags.** A request of 128 read back 0, then swept through the intermediate
+    angles. Unit 6's read-back wait is what makes a scenario safe to assert on after the step.
+  - The protocol number is unchanged: `/posture` is additive, and an older runner answers
+    `unknown endpoint` to it alone, which the driver reports as a rebuild hint.
+  - The evidence record of the posing strategy moved to unit 4's design. With one strategy there is
+    nothing to tell apart, so it lands with the second.
+
+- [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (2026-12-11) — Unit 1 closed. Its unmeasured routes moved to the units that build them: the
+  `runner-hid` route to unit 4, and the external commands to unit 5. Measuring them needs a private HID
+  interface or third-party binaries, and the real implementation measures them better.
 
 ## References
 
