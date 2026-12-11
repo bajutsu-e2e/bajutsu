@@ -17,8 +17,9 @@ from _shared import FakeObjectStore
 from sqlalchemy import Engine, text
 
 from bajutsu.common.report.archive import archive_run_dir
+from bajutsu.common.run_identity.digest_scope import DIGEST_SUFFIXES
 from bajutsu.common.run_identity.executor import Executor
-from bajutsu.common.run_identity.run_signature import DIGEST_SUFFIXES, check_signature, sign_run
+from bajutsu.common.run_identity.run_signature import check_signature, sign_run
 from bajutsu.common.run_identity.signing import parse_signing_key
 from bajutsu.serve import api_keys
 from bajutsu.serve import operations as ops
