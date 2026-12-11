@@ -17,9 +17,9 @@ Every path below starts from this page's folder; the files sit in its `ultraarm-
 |---|---|
 | [`ultraarm-bridge/arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It calls the vendor's SDK and answers the scenario over HTTP. `--fake` emulates the arm. |
 | [`ultraarm-bridge/arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
-| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an out-of-range target, and stops the bridge. |
+| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an angle outside an axis range, releases the servos, and stops the bridge. |
 
-The bridge holds the arm's SDK calls and workspace limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
+The bridge holds the arm's SDK calls and axis limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
 
 ## Run it against the emulator
 
@@ -41,7 +41,9 @@ The bridge holds the arm's SDK calls and workspace limits. The `http` steps run 
 
 Run these once with the bridge started by hand. Keep the arm clear of the phone and the stand.
 
-1. Start the bridge on the arm's port.
+1. Start the bridge on the arm's port. It opens the port at 115200 baud, the P340's speed.
+   `--port auto` picks the first `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*` port.
+   `ARM_SERIAL_PORT=auto` does the same for the scenario.
 
    ```bash
    python3 arm_bridge.py --port /dev/cu.usbserial-110
@@ -54,19 +56,23 @@ Run these once with the bridge started by hand. Keep the arm clear of the phone 
    curl localhost:8790/status
    ```
 
-   `/home` must return 200. `/status` must return `idle` with a pose. A 504 means the arm did not answer in time.
+   `/home` must return 200. `/status` must return `idle` with the axis angles. A 504 means the arm did not answer in time.
 
 3. Confirm each point the bridge assumes about your arm.
    - Opening the port does not move the arm.
-   - `/status` reports `moving` right after a `/move` and `idle` once the arm stops.
+   - `/status` reports `moving` right after a `/move_angles` and `idle` once the arm stops.
    - `/stop` halts a queued move. The cleanup rule depends on it.
-   - `LIMITS` matches what the arm can reach without hitting the phone or the stand. Tighten it.
+   - `JOINT_LIMITS` keeps the arm clear of the phone and the stand. Tighten it where it does not.
 
 ## Run the scenario against the arm
 
 Export the port and run the same command. The runner passes the variable to the `beforeScenario` script.
+The bridge runs under `python3` unless `ARM_PYTHON` names another interpreter.
+Set `ARM_PYTHON` to the interpreter that has `pymycobot` when `bajutsu` runs in another environment.
+Without it the bridge exits on its import, and the script reports that the bridge did not answer.
 
 ```bash
+ARM_PYTHON=/path/to/venv/bin/python \
 ARM_SERIAL_PORT=/dev/cu.usbserial-110 \
   bajutsu run --config arm.config.yaml --target arm-rig --scenario scenarios/arm-move.yaml
 ```
@@ -90,7 +96,8 @@ hooks:
         port=8790
         curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1 && exit 0
         if [ -n "${ARM_SERIAL_PORT:-}" ]; then link="--port $ARM_SERIAL_PORT"; else link=--fake; fi
-        nohup setsid python3 ../arm_bridge.py --http-port "$port" $link \
+        detach=$(command -v setsid || true)
+        nohup $detach "${ARM_PYTHON:-python3}" ../arm_bridge.py --http-port "$port" $link \
           >"$BAJUTSU_SCRATCH_DIR/arm-bridge.log" 2>&1 &
         echo $! >"$BAJUTSU_SCRATCH_DIR/arm-bridge.pid"
         for _ in $(seq 1 50); do
@@ -102,17 +109,25 @@ hooks:
         '
   afterScenario:
     - name: armbridge_down
+      timeout: 30
       cmd: |
         bash -c '
-        kill "$(cat "$BAJUTSU_SCRATCH_DIR/arm-bridge.pid")" 2>/dev/null || true
+        pidfile="$BAJUTSU_SCRATCH_DIR/arm-bridge.pid"
+        [ -f "$pidfile" ] || exit 0
+        pid=$(cat "$pidfile")
+        kill "$pid" 2>/dev/null || true
+        for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+        kill -9 "$pid" 2>/dev/null || true
+        echo "--- arm-bridge.log"
+        cat "$BAJUTSU_SCRATCH_DIR/arm-bridge.log" 2>/dev/null || true
         '
 steps:
   - http: { method: POST, url: "http://127.0.0.1:8790/home", status: 200, requestTimeout: 60 }
   - http:
       method: POST
-      url: http://127.0.0.1:8790/move
+      url: http://127.0.0.1:8790/move_angles
       headers: { Content-Type: application/json }
-      body: '{"x": 150, "y": 0, "z": 60, "speed": 80}'
+      body: '{"j1": 0, "j2": -14, "j3": 10, "speed": 80}'
       status: 202
   - http:
       method: GET
@@ -124,6 +139,7 @@ cleanup:
   - on: always
     steps:
       - http: { method: POST, url: "http://127.0.0.1:8790/stop", status: 200 }
+      - http: { method: POST, url: "http://127.0.0.1:8790/release", status: 200 }
 ```
 
 ## Bridge API
@@ -134,12 +150,29 @@ cleanup:
 |---|---|---|---|
 | `GET /health` | none | ❌ | 200 `{"ok": true}` |
 | `POST /home` | `go_zero` | ✅ | 200 after homing |
+| `POST /move_angles` with `j1`, `j2`, `j3`, optional `speed` | `set_angles` | ❌ | 202 `{"queued": true}` |
 | `POST /move` with `x`, `y`, `z`, optional `speed` | `set_coords` | ❌ | 202 `{"queued": true}` |
-| `GET /status` | `is_moving_end`, `get_coords_info` | ❌ | 200 `{"state": "idle" or "moving", "pose": [x, y, z]}` |
-| `POST /stop` | `M15` written to the SDK's port | ❌ | 200 once the line is written |
+| `GET /status` | `get_angles_info`, `get_coords_info` | ❌ | 200 `{"state": "idle" or "moving", "angles": [j1, j2, j3], "pose": [x, y, z]}`, or 409 |
+| `POST /stop` | `set_jog_stop` | ✅ | 200 once the jog stop is sent |
+| `POST /release` | `release_all_servos` | ✅ | 200 once the servos are released |
 
-- `x`, `y`, and `z` are millimetres. `speed` is 1 to 200 mm/s and defaults to 50.
-- A coordinate outside `LIMITS`, or a malformed body, answers 400 with the reason.
+- `j1`, `j2`, and `j3` are degrees. `x`, `y`, and `z` are millimetres.
+- `speed` is 1 to 100 and defaults to 50. The SDK accepts up to 200.
+- A real P340 made a noise at speed 150. It stayed quiet up to 100.
+- The angle ranges are -150 to 170 for `j1`, -20 to 90 for `j2`, and -5 to 110 for `j3`.
+- The point ranges are -360 to 365.55 for `x`, -365.55 to 365.55 for `y`, and -140 to 130 for `z`.
+- A value outside its range, or a malformed body, answers 400 with the reason.
+- The point box is wider than what the arm reaches.
+- The firmware turns a point into angles. It does not refuse a point that needs an angle outside its range.
+- `x=150, y=0, z=60` needs `j2` of -36.8, below the -20 limit.
+- Each `/status` read checks the angles.
+- An angle more than 0.5 degrees outside its range makes the bridge stop the arm and answer 409.
+- The arm presses on its stop until that read arrives.
+- Prefer `/move_angles`, which checks the angles before the arm moves.
+- An arm that stands still for 3 seconds short of its target gets the same 409.
+- The bridge stops the arm first.
+- The firmware halts a move without an error when the pose is mechanically impossible.
+- The 409 message names the angles where the arm stopped.
 - A silent arm, or a port that refuses a write, answers 504.
 - The bridge binds to `127.0.0.1` and has no authentication. Keep it on the loopback address.
 
@@ -149,21 +182,43 @@ The bridge calls the vendor's `ultraArmP340` class in `pymycobot`. The SDK talks
 
 | Purpose | SDK call | Result the bridge reads |
 |---|---|---|
+| Coordinate mode | `set_mode(0)` | Absolute coordinates. The bridge sends it when it opens the port. |
+| Speed mode | `set_speed_mode(0)` | One speed, with no acceleration. The bridge sends it when it opens the port. |
 | Home | `go_zero()` | Returns once the arm reports it is home. |
-| Move | `set_coords([x, y, z], speed)` | Returns once the arm has the command. |
+| Move | `set_angles([j1, j2, j3], speed)` | Returns once the arm has the command. |
+| Move to a point | `set_coords([x, y, z], speed)` | Returns once the arm has the command. |
+| Angles | `get_angles_info()` | A list of angles, or nothing. The bridge also decides from it that a move ended. |
 | Position | `get_coords_info()` | A list of coordinates, or nothing. |
-| Move ended | `is_moving_end()` | `1` after the arm stops, `0` while it moves. |
-| Stop jog | `M15` written to the SDK's port | Returns once the line is written. |
+| Stop jog | `set_jog_stop()` | Returns once the arm acknowledges the stop. |
+| Release | `release_all_servos()` | The arm goes limp and sags under its own weight. |
+| Close | `close()` | Closes the serial port. |
 
-`set_coords` returns when the arm takes the command, not when it stops. The bridge polls `is_moving_end`, and the scenario waits on `/status`.
+`set_angles` and `set_coords` return when the arm takes the command, not when it stops. The scenario waits on `/status`.
+The bridge calls the arm idle once the angles of two reads in a row agree to 0.1 degrees.
+After `/move_angles` every axis must also be within 1 degree of its target.
+After `/move` the position must be within 1 mm of the point.
+The SDK's `is_moving_end()` answers 0 on a P340, moving or at rest.
+The bridge does not use it.
+An axis that cannot reach its target never ends the move, for example when an obstacle blocks it.
+The wait then times out.
 
 ## Behavior to know
 
 - The SDK has no timeout, so a silent arm would block a call for ever. The bridge runs each SDK call on one worker thread under a deadline: 5 seconds, and 60 for `/home`.
 - A call that misses its deadline answers 504 and stays blocked. Every later call answers 504 until you restart the bridge.
-- `/stop` skips the SDK. It writes the stop line to the SDK's port. The line reaches the arm after a 504 and during a long `/home`. Send it before you restart the bridge. A restart does not halt a moving arm.
+- Every arm command goes through the SDK, `/stop` included.
+- `/stop` waits behind a call that is still running. It answers 504 during a long `/home` or after another 504.
+- Restarting the bridge does not halt a moving arm.
 - One SDK call talks to the arm at a time.
+- The firmware keeps the two modes across sessions, so the bridge sets them each time it starts.
+- Each scenario homes the arm first. Each ends with `/stop` and `/release` in its `cleanup`.
+- The bridge releases the servos and closes the port on SIGTERM or SIGINT.
+  A scenario that never started still leaves the arm limp.
+- A released arm sags under its own weight. Keep the area under it clear.
 - The `beforeScenario` script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
+- The `afterScenario` script ends the bridge and prints the bridge's log.
+- It sends `kill -9` when the bridge does not exit in 10 seconds.
+- The log lands in the run's `hooks/afterScenario` evidence, so a stuck SDK call leaves its trace.
 - The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
 - The runner starts each `hooks` command in its own process group and sends output to files. A bridge left running does not hold the run open.
 - A `cleanup` rule runs on every path, including a cancelled scenario ([phases](../../reference/scenario/phases.md)).
