@@ -237,7 +237,7 @@ def _assemble(tmp_path: Path, *, ios: bool, android: bool) -> tuple[bool, Path]:
         "ios": _platform_dir(tmp_path, "ios", built=ios),
         "android": _platform_dir(tmp_path, "android", built=android),
     }
-    return release.assemble(dirs, tmp_path / "release"), tmp_path / "release"
+    return release.assemble(dirs, tmp_path / "release", "f" * 40), tmp_path / "release"
 
 
 def test_nothing_built_means_no_release(tmp_path: Path) -> None:
@@ -260,8 +260,9 @@ def test_a_release_holds_both_archives_and_says_which_was_built(tmp_path: Path) 
     assert set(manifest["platforms"]) == {"ios", "android"}
     assert "built" not in manifest["platforms"]["ios"]
     notes = (out / "notes.md").read_text()
-    assert "`driver.runner.testRunner` | 1 | built |" in notes
-    assert "`driver.runner.apkDir` | 1 | copied |" in notes
+    assert "`driver.runner.testRunner` | 1 | built | abc |" in notes
+    assert "`driver.runner.apkDir` | 1 | copied | abc |" in notes
+    assert f"Published from commit {'f' * 40}" in notes
 
 
 def test_publish_creates_the_release_without_taking_latest(tmp_path: Path) -> None:

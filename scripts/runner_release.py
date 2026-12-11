@@ -215,8 +215,11 @@ def release_tag(root: Path = ROOT) -> str:
     return f"{TAG_PREFIX}{date}-{commit}"
 
 
-def assemble(dirs: dict[str, Path], out: Path) -> bool:
-    """Gather the assets, manifest, and notes into *out*; False when no platform was built."""
+def assemble(dirs: dict[str, Path], out: Path, commit: str) -> bool:
+    """Gather the assets, manifest, and notes into *out*; False when no platform was built.
+
+    *commit* is the commit this run published from, which the notes name.
+    """
     entries = {
         platform: json.loads((dirs[platform] / ENTRY_NAME).read_text(encoding="utf-8"))
         for platform in PLATFORMS
@@ -235,20 +238,22 @@ def assemble(dirs: dict[str, Path], out: Path) -> bool:
         shutil.copy(archive.with_name(f"{archive.name}.sha256"), assets)
     manifest = {"platforms": entries}
     (assets / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    (out / "notes.md").write_text(release_notes(entries, built), encoding="utf-8")
+    (out / "notes.md").write_text(release_notes(entries, built, commit), encoding="utf-8")
     return True
 
 
-def release_notes(entries: dict[str, dict[str, Any]], built: dict[str, bool]) -> str:
+def release_notes(entries: dict[str, dict[str, Any]], built: dict[str, bool], commit: str) -> str:
+    # GitHub links a bare commit SHA in release notes, so no repository URL is needed here.
     rows = "\n".join(
         f"| {platform} | `{entry['file']}` | `{_CONFIG_KEYS[platform]}` | {entry['protocol']} "
-        f"| {'built' if built[platform] else 'copied'} |"
+        f"| {'built' if built[platform] else 'copied'} | {entry['sourceCommit']} |"
         for platform, entry in entries.items()
     )
     return (
         "Prebuilt on-device runners. Unpack an archive and name it in your config.\n\n"
-        "| Platform | Archive | Config key | Protocol | This release |\n"
-        "|---|---|---|---|---|\n"
+        f"Published from commit {commit}. A copied runner keeps the commit it was built from.\n\n"
+        "| Platform | Archive | Config key | Protocol | This release | Built from |\n"
+        "|---|---|---|---|---|---|\n"
         f"{rows}\n"
     )
 
@@ -329,7 +334,11 @@ def main(argv: list[str] | None = None) -> None:
             versions=toolchain(args.platform),
         )
     elif args.command == "assemble":
-        publishing_needed = assemble({"ios": args.ios, "android": args.android}, args.out)
+        publishing_needed = assemble(
+            {"ios": args.ios, "android": args.android},
+            args.out,
+            _output(["git", "rev-parse", "HEAD"]),
+        )
         _set_output("publish", str(publishing_needed).lower())
         _set_output("tag", release_tag())
     else:
