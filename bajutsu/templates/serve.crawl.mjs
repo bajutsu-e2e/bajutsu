@@ -135,7 +135,8 @@ function streamCrawl(jobId){
   return streamJob(jobId,line=>{
     appendLine($('#crawl-out'),line);
     if(crawlPollFile&&crawlRunId)loadGraph(crawlRunId);  // no live snapshot yet, or past the budget
-  },crawlDone,null,n=>setStatus($('#crawl-status'),n||'',n?'ng':'run'),onCrawlArtifact);
+  },crawlDone,null,n=>setStatus($('#crawl-status'),n||'',n?'ng':'run'),onCrawlArtifact,
+    ()=>{crawlJobId=null;setBusy($('#crawl-go'),$('#crawl-stop'),false)});
 }
 // The exploration-plan tree (right column), a separate view from the transition graph: each screen
 // branches into its operations, marked explored (✅, already traversed) or pending (⏳, the frontier

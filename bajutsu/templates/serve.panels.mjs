@@ -459,7 +459,8 @@ async function runTriage(id){
   state.triageJobId=d.jobId;
   // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
   streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
-    n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''});
+    n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''},
+    undefined,()=>{state.triageJobId=null;setBusy(tq('#triage-go'),tq('#triage-stop'),false)});
 }
 function triageDone(id,target,scenario,j){
   state.triageJobId=null;
@@ -852,7 +853,8 @@ function initPanels(){
     if(error){setStatus($('#rec-runstatus'),error,'ng');setBusy($('#rec-run'),$('#rec-runstop'),false);return;}
     state.recRunJobId=jobId;
     state.recRunPoll=streamJob(jobId,line=>appendLine($('#rec-out'),line),recRunDone,null,
-      n=>{const el=$('#rec-runstatus');if(el)setStatus(el,n||'',n?'ng':'run')});
+      n=>{const el=$('#rec-runstatus');if(el)setStatus(el,n||'',n?'ng':'run')},
+      undefined,()=>setBusy($('#rec-run'),$('#rec-runstop'),false));
   };
   const saveRecYaml=async()=>{
     if(!$('#rec-yaml').value.trim())return;
