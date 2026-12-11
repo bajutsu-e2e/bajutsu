@@ -11,7 +11,8 @@ answer system alerts. The last two switch the UI context to a WebView or another
   names each unsupported step ([`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)). Tokens are in [backend capabilities](../generated/capabilities.md).
 - The device-control steps need a real device environment. Without one they fail with
   `requires a real device environment` ([`_registry.py`](../../../bajutsu/common/orchestrator/actions/_registry.py)).
-- `setPosture` runs on an iOS Simulator. The device type must be a foldable, on the iOS 27.3 runtime or later. Any other device fails the step with `unsupported` and the reason the runner gives. A physical device and a live Appium endpoint do not advertise `deviceControl.posture`.
+- `setPosture` runs on an iOS Simulator. The device type must be a foldable, on the iOS 27.3 runtime or later. Any other device fails the step with `unsupported` and the reason the runner gives.
+  The step returns before the hinge stops moving, so assert on the app's own UI afterward. A physical device and a live Appium endpoint do not advertise `deviceControl.posture`.
 - A physical iOS device keeps `setLocation` alone of the device-control family. A device-farm
   managed Simulator also loses the clipboard steps, `background`, `foreground`, and
   `clearKeychain` ([`backends.py`](../../../bajutsu/common/backends.py)).

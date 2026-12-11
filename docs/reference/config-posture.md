@@ -10,9 +10,11 @@ The target key `posture` picks how `setPosture` poses a foldable Simulator's hin
 
 Any other value fails when the config loads. The step never falls back to a route the config did not name.
 
+The step returns right after it sets the angle, before the hinge finishes moving. A request of 128 degrees reads back 0 at first, then sweeps through the intermediate angles. Assert on the app's own UI after the step, not on the angle.
+
 ## When the step fails
 
-The step fails and quotes the runner's reason when the runner answers `unsupported`. It does so in three cases.
+The runner answers `unsupported` in three cases. The step then fails and quotes the runner's reason.
 
 - The device has no hinge.
 - The runtime predates iOS 27.3.

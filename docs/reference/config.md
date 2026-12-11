@@ -79,7 +79,7 @@ It refuses `runsOn.ignoredSettings`, which belongs to one target ([`defaults.py`
 
 ## Target keys
 
-A target accepts these twelve keys alone ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)). Any other key fails the load. The `posture` key is in [posture config](config-posture.md).
+A target accepts these twelve keys alone ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)). Any other key fails the load.
 
 ### platform
 
@@ -193,9 +193,9 @@ Chooses the provider for `record`, `crawl`, and `triage --ai` ([`ai_settings.py`
 
 A missing credential exits 2; an AI path never falls back to a hosted default.
 
-### renderSettle and cycleSettle
+### renderSettle, cycleSettle, and posture
 
-Both decide when the screen counts as settled. See [settle config](config-settle.md).
+The first two decide when the screen counts as settled ([settle config](config-settle.md)). `posture` picks how `setPosture` poses a foldable Simulator's hinge ([posture config](config-posture.md)).
 
 ## notify
 

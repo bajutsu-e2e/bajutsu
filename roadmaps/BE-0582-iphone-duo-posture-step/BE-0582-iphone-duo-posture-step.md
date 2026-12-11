@@ -85,8 +85,7 @@ Every figure here comes from third-party reports. Unit 1 re-checks each one. It 
 
 The poses map to 0, 128, and 180 degrees, the values reports give for the simulator. The same unit
 adds the config model `targets.<name>.posture` with its `strategy` field. It also adds the strategy
-selection. A target without a `strategy` uses `xcuitest-hinge`. It fails with an error when that strategy is unavailable. The other strategies run when the config names them, and not otherwise. The run's evidence records
-the strategy that posed the device.
+selection. A target without a `strategy` uses `xcuitest-hinge`. It fails with an error when that strategy is unavailable. The other strategies run when the config names them, and not otherwise.
 
 The capability token `deviceControl.posture` joins the per-operation tokens of
 [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md).
@@ -110,7 +109,8 @@ probe reports the strategy as unavailable instead of crashing.
 **Unit 4: the `runner-hid` strategy.** It serves Xcode 27.1 and 27.2. It adds its own route pair, the
 same way unit 3 does. The Runner sends the HID event that Device Hub sends (usage page `0xFF61`,
 usage `0x5B`). It reads the angle back through the motion service. Apple can change this private
-interface in any Xcode update.
+interface in any Xcode update. The run's evidence records the strategy that posed the device. Unit 2
+ships one strategy, so the record lands here, with the second.
 
 The strategy needs an explicit opt-in. It carries a version allow-list from unit 1. Outside the
 list, it warns. The warning names the verified versions. A request that jumps between closed and
@@ -257,8 +257,8 @@ Log:
     angles. Unit 6's read-back wait is what makes a scenario safe to assert on after the step.
   - The protocol number is unchanged: `/posture` is additive, and an older runner answers
     `unknown endpoint` to it alone, which the driver reports as a rebuild hint.
-  - The run's evidence does not yet record which strategy posed the device. Unit 2 asks for it, and
-    only one strategy exists, so it waits for unit 4.
+  - The evidence record of the posing strategy moved to unit 4's design. With one strategy there is
+    nothing to tell apart, so it lands with the second.
 
 ## References
 

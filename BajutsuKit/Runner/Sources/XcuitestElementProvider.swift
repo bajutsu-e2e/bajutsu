@@ -567,6 +567,11 @@ final class XcuitestElementProvider: ElementProviding {
         guard let hinge = XCUIDevice.shared.hinge else {
             return .unsupported("the device has no hinge")
         }
+        // `hinge` is not nil on the iOS 27.2 runtime, whose setter and getter both record a failure,
+        // so the runtime version decides availability and the failure only backs it up.
+        guard #available(iOS 27.3, *) else {
+            return .unsupported("the iOS runtime predates the hinge setter (it needs 27.3)")
+        }
         // A runtime without the setter records an XCTest failure instead of raising, and the
         // resident runner keeps going after it; collect it so the reply does not read as success.
         let issues = RecordedIssues.shared.collect { hinge.angle = CGFloat(angle * .pi / 180) }
@@ -583,6 +588,9 @@ final class XcuitestElementProvider: ElementProviding {
         #if canImport(XCUIAutomation, _version: 25511)
         guard let hinge = XCUIDevice.shared.hinge else {
             return .unsupported("the device has no hinge")
+        }
+        guard #available(iOS 27.3, *) else {
+            return .unsupported("the iOS runtime predates the hinge getter (it needs 27.3)")
         }
         var degrees = 0.0
         let issues = RecordedIssues.shared.collect { degrees = Double(hinge.angle) * 180 / .pi }
