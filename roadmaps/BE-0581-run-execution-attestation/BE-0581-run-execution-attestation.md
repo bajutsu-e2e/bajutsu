@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-run-execution-attestation-ja.md)
+**English** · [日本語](BE-0581-run-execution-attestation-ja.md)
 
-# BE-XXXX — Attested runs through executor keys, CI identity, and a step hash chain
+# BE-0581 — Attested runs through executor keys, CI identity, and a step hash chain
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-run-execution-attestation.md) |
+| Proposal | [BE-0581](BE-0581-run-execution-attestation.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 

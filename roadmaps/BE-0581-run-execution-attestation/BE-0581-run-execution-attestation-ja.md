@@ -1,14 +1,14 @@
-[English](BE-XXXX-run-execution-attestation.md) · **日本語**
+[English](BE-0581-run-execution-attestation.md) · **日本語**
 
-# BE-XXXX — 実行環境の鍵、CI の身元、ステップのハッシュチェーンによる run の実行証明
+# BE-0581 — 実行環境の鍵、CI の身元、ステップのハッシュチェーンによる run の実行証明
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-run-execution-attestation-ja.md) |
+| 提案 | [BE-0581](BE-0581-run-execution-attestation-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
 | トピック | セキュリティ強化 |
 <!-- /BE-METADATA -->
 
