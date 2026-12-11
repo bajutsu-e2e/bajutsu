@@ -460,7 +460,13 @@ async function runTriage(id){
   // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
   streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
     n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''},
-    undefined,()=>{state.triageJobId=null;setBusy(tq('#triage-go'),tq('#triage-stop'),false)});
+    undefined,()=>{
+      // A later Diagnose owns the panel now, or it was torn down (the user selected another run).
+      if(state.triageJobId!==d.jobId)return;
+      state.triageJobId=null;
+      const go=tq('#triage-go'),stop=tq('#triage-stop');
+      if(go&&stop)setBusy(go,stop,false);
+    });
 }
 function triageDone(id,target,scenario,j){
   state.triageJobId=null;
