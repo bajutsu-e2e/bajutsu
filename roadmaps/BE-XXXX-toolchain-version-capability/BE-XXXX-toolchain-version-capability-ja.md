@@ -16,7 +16,7 @@
 
 capability は、バックエンドが何をできるかを表します。ただし、その機能にどのツールチェインや OS のバージョンが要るかは表しません。`setLocation` と `openUrl` は iOS 16.4 を要し、`setLocation` はさらに Xcode 16.3 以降でビルドしたランナーを要します。Bajutsu がそれを知るのは、ステップが走って失敗したときだけです。Android にも同じ隙間があります。`selectPhotos` とアプリ単位のロケールは API レベル 33 を要します。
 
-本項目は、機能が要するバージョンを capability のモデルに加え、デバイスを使う前に検査します。Mac の Xcode と Simulator SDK を読みます。ランナーをビルドした Xcode は、ランナー自身の記録から取ります。デバイスの iOS バージョンと API レベルも読みます。capability ごとの下限は 1 つの表に集めます。この表が、定数やリテラルとして散らばる下限を置き換えます。環境が持たない機能を要するシナリオは、preflight で失敗します。理由には、下限と見つかったバージョンを書きます。
+本項目は、機能が要するバージョンを capability のモデルに加えます。Mac とランナーのバージョンは、デバイスを使う前に検査します。デバイスのバージョンも、宣言された範囲に対してこの時点で検査します。デバイスそのものへの検査は、プールがデバイスを渡した後に行います。Mac の Xcode と Simulator SDK を読みます。ランナーをビルドした Xcode は、ランナー自身の記録から取ります。デバイスの iOS バージョンと API レベルも読みます。capability ごとの下限は 1 つの表に集めます。この表が、定数やリテラルとして散らばる下限を置き換えます。環境が持たない機能を要するシナリオは、preflight で失敗します。理由には、下限と見つかったバージョンを書きます。
 
 範囲は、iOS の toolchain 表と Android の API レベル表を 1 つの下限表に統合するところまでです。Xcode のバージョンでジョブをワーカーへルーティングする部分は、後続の項目とします。
 
@@ -52,19 +52,20 @@ Android のホスト側ツールを調べた結果、足すべきものはほと
 
 ### 単位 1: ツールチェインの事実を読む
 
-純粋な読み取り関数が `ToolchainFacts` を作ります。中身は、Xcode のバージョンとビルド番号、Simulator SDK のバージョンです。`xcodebuild -version` と `xcrun --sdk iphonesimulator --show-sdk-version` を、差し替え可能な実行関数で呼んで解析します。バージョンは `devices/version.py` の `Version` を再利用します。Xcode のないホストでは、推測せずに事実なしを返します。probe はプロセスを 1 つ使います。そこで 1 回の実行は事実を一度だけ読み、`capabilities_for_run` を呼ぶ全員へ渡します。実行を持たない lint と record は、何も読みません。`doctor` はすでに同じ 2 つのコマンドを呼んでいます（`_host_toolchain`）。この単位は、その probe を capability の層へ移し、`doctor` からも呼べるようにします。
+純粋な読み取り関数が `ToolchainFacts` を作ります。中身は、Xcode のバージョンとビルド番号、Simulator SDK のバージョンです。`xcodebuild -version` と `xcrun --sdk iphonesimulator --show-sdk-version` を、差し替え可能な実行関数で呼んで解析します。バージョンは `devices/version.py` の `Version` を再利用します。Xcode のないホストでは、推測せずに事実なしを返します。probe はプロセスを 1 つ使います。そこで 1 回の実行は事実を一度だけ読み、`capabilities_for_run` を呼ぶ全員へ渡します。lint（`target_lint.py`）と record（`record/cli.py`）もその関数を呼びます。lint は純粋でなければならないので、どちらも事実を渡さず、何も絞られていない集合を読みます。ツールチェインで絞る capability では、lint が通っても preflight が通るとは予測できなくなります。単位 6 は、この限界を、lint と実行の一致を述べるページに記録します。`doctor` はすでに同じ 2 つのコマンドを呼んでいます（`_host_toolchain`）。この単位は、その probe を capability の層へ移し、`doctor` からも呼べるようにします。
 
 `xcodebuild -version` の出力形式と、ベータ版やリリース候補版の表記は、まだ確認できていません。Mac で実測して両方を確定してから、解析関数を固定します。解析関数のテストには、実測した文字列を使います。
 
 ### 単位 2: 下限を 1 つの表にする
 
-表は、capability のトークンごとに、必要な最小バージョンを対応づけます。1 行には、Xcode、iOS runtime、Android の API レベルの 3 つまで下限を置きます。下限が空なら、その軸の制約はありません。表はデータで、純粋です。設定表（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)）と同じく、preflight、実行、`doctor` が同じ表を読みます。
+表は、capability のトークンごとに、必要な最小バージョンを対応づけます。1 行は、軸の名前を、その軸の最小バージョンへ対応づけます。行が省いた軸には、制約がありません。軸は今のところ Xcode、iOS runtime、Android の API レベルの 3 つです。後続のバックエンドは、全行の列ではなく、行の値として自分の軸を足します。表はデータで、純粋です。設定表（[BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)）と同じく、preflight、実行、`doctor` が同じ表を読みます。
 
 表は、既存の次の下限を引き取ります。
 
 - コメントやメッセージに書かれた、`openUrl` と `setLocation` の iOS 16.4 の下限、`setLocation` の Xcode 16.3 の下限
-- ランナーの `#available` と `#if compiler` のガードは対象外で、実行時の最後の備えとして残る
 - `_PHOTO_PICKER_MIN_API`、`APP_LOCALES_MIN_API`（と `preconditions.py` にあるその写し）
+
+ランナーの `#available` と `#if compiler` のガードは、表の対象外です。実行時の最後の備えとして残します。
 
 行は、根拠があるときだけ表に入れます。根拠は、ベンダーの文書か、実機ホストでの測定です。測定の場合は、コメントにその出典を書きます。本項目の調査では、次を確認できました。
 
@@ -75,7 +76,7 @@ Android のホスト側ツールを調べた結果、足すべきものはほと
 
 ### 単位 3: ホストのツールチェインとランナーのビルドで絞る
 
-`capabilities_for_run` は、環境が Xcode の下限を満たさない capability を外します。検査に使う事実は 2 つです。
+`capabilities_for_run` は、環境が Xcode の下限を満たさない capability を外します。外すだけでは理由が失われます。集合は `frozenset[str]` で、`unsupported()` は理由をすべて自前の要件表から作るので、preflight は足りないトークンの名前しか言えません。そこで絞り込みは、外した capability を、下限と見つかったバージョンとともに、集合とは別に報告します。単位 6 の理由は、この報告から preflight が作ります。検査に使う事実は 2 つです。
 
 - ホストの Xcode。ホスト自身のツールが提供する capability（`simctl` の操作）に使う
 - ランナーのビルドツールチェイン。ランナーがコンパイルして持つ capability（`setLocation`）に使う
@@ -112,7 +113,7 @@ Android のホスト側ツールを調べた結果、足すべきものはほと
 
 preflight の理由は、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) の形を保ち、下限と見つかったバージョンを加えます。例は `setLocation needs Xcode 16.3 or later; the runner was built with Xcode 16.2` です。理由は軸の名前を含むので、読者は Xcode を更新するのか、ランナーをビルドし直すのか、新しいデバイスを選ぶのかを判断できます。
 
-`doctor` は、ツールチェインの事実を表示し、同梱ランナーとのずれの注意書きも同じ表に統合します。振る舞いを述べるドキュメントのページは、同じコミットで直します。`make docs-reference` でリファレンスを再生成します。
+`doctor` は、ツールチェインの事実を表示し、同梱ランナーとのずれの注意書きも同じ表に統合します。振る舞いを述べるドキュメントのページは、同じコミットで直します。lint と実行の一致を述べるページには、ツールチェインで絞る capability の限界を書きます。`make docs-reference` でリファレンスを再生成します。
 
 ### 範囲外
 

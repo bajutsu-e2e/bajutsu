@@ -16,7 +16,7 @@
 
 A capability says what a backend can do. It does not say which toolchain or OS version the feature needs. `setLocation` needs iOS 16.4 and a runner built with Xcode 16.3 or later. `openUrl` needs iOS 16.4. Bajutsu learns this when the step runs and fails. Android has the same gap: `selectPhotos` and per-app locales need API level 33.
 
-This item adds the version a feature needs to the capability model. It checks that version before any device work. Bajutsu reads the Xcode and Simulator SDK on the Mac. It takes the Xcode that built the runner from the runner's own record. It reads the device's iOS version or API level.
+This item adds the version a feature needs to the capability model. It checks the Mac and runner versions before any device work. It checks the device's version against the declared range there too. It checks the device itself once the pool hands one out. Bajutsu reads the Xcode and Simulator SDK on the Mac. It takes the Xcode that built the runner from the runner's own record. It reads the device's iOS version or API level.
 
 One table holds one floor per capability. It replaces the floors now scattered across constants and literals. A scenario that needs a missing feature fails in preflight. The reason names the floor and the version found.
 
@@ -54,7 +54,7 @@ The first two answer before a device exists. `capabilities_for_run` can narrow t
 
 ### Unit 1: Read the toolchain facts
 
-A pure reader produces `ToolchainFacts`. It holds the Xcode version, its build number, and the Simulator SDK version. It parses `xcodebuild -version` and `xcrun --sdk iphonesimulator --show-sdk-version`. The caller injects the function that runs them. It reuses `Version` from `devices/version.py`. Without Xcode, it returns no facts and never a guess. Each probe spawns a process. One run reads the facts once. It hands them to every caller of `capabilities_for_run`. Lint and record have no run, so they read nothing.
+A pure reader produces `ToolchainFacts`. It holds the Xcode version, its build number, and the Simulator SDK version. It parses `xcodebuild -version` and `xcrun --sdk iphonesimulator --show-sdk-version`. The caller injects the function that runs them. It reuses `Version` from `devices/version.py`. Without Xcode, it returns no facts and never a guess. Each probe spawns a process. One run reads the facts once. It hands them to every caller of `capabilities_for_run`. Lint (`target_lint.py`) and record (`record/cli.py`) call that function too. Lint must stay pure, so both pass no facts and read the set that nothing narrowed. A passing lint then stops predicting a passing preflight for a capability the toolchain gates. Unit 6 records that limit on the page that states lint's agreement with the run.
 
 `doctor` already runs the same two commands (`_host_toolchain`). This unit moves that probe into the capability layer, and `doctor` calls it from there.
 
@@ -62,7 +62,7 @@ Two details are not verified yet. One is the output format of `xcodebuild -versi
 
 ### Unit 2: One table of floors
 
-The table maps a capability token to the versions it needs. A row holds up to three floors: Xcode, iOS runtime, and Android API level. An empty floor means no constraint on that axis. The table is pure data. Preflight, the run, and `doctor` all read it, as they read the settings table ([BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).
+The table maps a capability token to the versions it needs. A row maps an axis name to the lowest version on that axis. An axis the row omits puts no constraint on it. Three axes exist today: Xcode, iOS runtime, and Android API level. A later backend adds its own axis as a row value, not as a column on every row. The table is pure data. Preflight, the run, and `doctor` all read it, as they read the settings table ([BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).
 
 The table takes over these floors from the code:
 
@@ -81,7 +81,7 @@ The survey could not confirm the `XCUIDevice.location` floor. Apple's documentat
 
 ### Unit 3: Narrow by the toolchain and the runner build
 
-`capabilities_for_run` removes a capability when the environment misses its Xcode floor. Two facts feed the check:
+`capabilities_for_run` removes a capability when the environment misses its Xcode floor. Removal alone drops the reason. The set is a `frozenset[str]`, and `unsupported()` words every reason from its own table. Preflight could then name the missing token and nothing else. The narrowing needs a second output that reports each dropped capability beside the set. The report carries the floor and the version found. Preflight words the Unit 6 reason from it. Two facts feed the check:
 
 - the Xcode on the Mac, for capabilities that its own tools provide (the `simctl` operations);
 - the Xcode that built the runner, for capabilities the runner compiles in (`setLocation`).
@@ -118,7 +118,7 @@ An image with no confirmed floor adds no row. A gap in the table never blocks a 
 
 The preflight reason keeps the form of [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md). It adds the floor and the version found. Example: `setLocation needs Xcode 16.3 or later; the runner was built with Xcode 16.2`. The reason names the axis. The reader can then tell whether to update Xcode, rebuild the runner, or pick a newer device.
 
-`doctor` prints the toolchain facts. It folds the bundled-runner mismatch note into the same table. The docs pages that state the behavior change in the same commit. `make docs-reference` regenerates the reference.
+`doctor` prints the toolchain facts. It folds the bundled-runner mismatch note into the same table. The docs pages that state the behavior change in the same commit. The page that states lint's agreement with the run names the limit for toolchain-gated capabilities. `make docs-reference` regenerates the reference.
 
 ### Out of scope
 
