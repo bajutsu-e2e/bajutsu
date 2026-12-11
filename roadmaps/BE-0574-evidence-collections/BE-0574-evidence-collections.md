@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Proposal | [BE-0574](BE-0574-evidence-collections.md) |
-| Author | [@handle](https://github.com/handle) |
+| Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0574") |
 | Implementing PR | [#2916](https://github.com/bajutsu-e2e/bajutsu/pull/2916) |

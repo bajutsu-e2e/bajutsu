@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Proposal | [BE-0441](BE-0441-step-level-visual-assertions.md) |
-| Author | [@handle](https://github.com/handle) |
+| Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0441") |
 | Implementing PR | [#2069](https://github.com/bajutsu-e2e/bajutsu/pull/2069) |
