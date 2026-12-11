@@ -52,6 +52,7 @@ from bajutsu.common.scenario.models.actions import (
     SetClipboard,
     SetLocation,
     SetPickerValue,
+    SetPosture,
     SetPrimaryTarget,
     SetViewport,
     Sleep,
@@ -221,6 +222,11 @@ class Step(_Model):
     )
     set_location: SetLocation | None = Field(
         default=None, alias="setLocation", description="Override the device's GPS location."
+    )
+    set_posture: SetPosture | None = Field(
+        default=None,
+        alias="setPosture",
+        description="Pose the hinge of a foldable simulator by a named pose or an angle in degrees.",
     )
     push: Push | None = Field(
         default=None, description="Deliver a simulated push notification to the app under test."

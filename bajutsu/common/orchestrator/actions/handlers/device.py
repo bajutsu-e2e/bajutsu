@@ -31,6 +31,14 @@ def _do_set_location(
     _need_control(control, "setLocation").set_location(step.set_location.lat, step.set_location.lon)
 
 
+@_handler("set_posture")
+def _do_set_posture(
+    _d: object, step: Step, _r: object, control: DeviceControl | None, _b: object
+) -> None:
+    assert step.set_posture is not None
+    _need_control(control, "setPosture").set_posture(step.set_posture.target_angle)
+
+
 @_handler("push")
 def _do_push(_d: object, step: Step, _r: object, control: DeviceControl | None, _b: object) -> None:
     assert step.push is not None

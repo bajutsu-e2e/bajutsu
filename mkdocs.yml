@@ -145,6 +145,7 @@ nav:
       - Config: reference/config.md
       - Config hooks: reference/config-hooks.md
       - Settle config: reference/config-settle.md
+      - Posture config: reference/config-posture.md
       - Outputs: reference/outputs.md
       - Platform support: reference/platform-support.md
       - Generated:

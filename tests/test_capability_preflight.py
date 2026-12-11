@@ -27,6 +27,7 @@ _LEAN_IOS = (
         base.Capability.QUERY,
         base.Capability.ELEMENTS,
         base.Capability.SCREENSHOT,
+        base.Capability.DC_POSTURE,
     }
     | base.DEVICE_CONTROL_ALL
     # A simctl-backed iOS backend honors every permission service but `notifications` (BE-0276) — the
@@ -42,7 +43,12 @@ _FULL = _LEAN_IOS | {
 # `_LEAN_IOS` minus the whole device-control family (including permissions) — a backend that advertises no
 # device-control token (e.g. Playwright, or a future backend without a real DeviceControl wired),
 # used to prove device-control steps are gated.
-_NO_CONTROL = _LEAN_IOS - base.DEVICE_CONTROL_ALL - base.IOS_PERMISSION_CAPABILITIES
+_NO_CONTROL = (
+    _LEAN_IOS
+    - base.DEVICE_CONTROL_ALL
+    - {base.Capability.DC_POSTURE}
+    - base.IOS_PERMISSION_CAPABILITIES
+)
 # A synthetic backend that supports only part of the family (setLocation + clipboard, plus the whole
 # permission vocabulary) — used to prove preflight admits the supported subset and fails fast for the
 # rest. It models no real backend, so it stays fixed as real backends grow.
@@ -211,6 +217,7 @@ def test_aggregates_every_unsupported_construct() -> None:
 # excluded: it is gated by the injected RelaunchFn, not DeviceControl.
 _DEVICE_CONTROL_STEPS: tuple[tuple[dict[str, object], str], ...] = (
     ({"setLocation": {"lat": 35.0, "lon": 139.0}}, base.Capability.DC_SET_LOCATION),
+    ({"setPosture": {"pose": "open"}}, base.Capability.DC_POSTURE),
     ({"push": {"payload": {"aps": {"alert": "hi"}}}}, base.Capability.DC_PUSH),
     ({"clearKeychain": {}}, base.Capability.DC_CLEAR_KEYCHAIN),
     ({"clearClipboard": {}}, base.Capability.DC_CLIPBOARD),

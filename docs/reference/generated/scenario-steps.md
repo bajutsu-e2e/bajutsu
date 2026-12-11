@@ -41,6 +41,7 @@ One action plus optional modifiers (capture / name / extract).
 | `assert` | list of [Assertion](scenario-assertions.md#assertion) |  |  | Assertions checked at this point in the run; the step fails when one does not hold. |
 | `relaunch` | [Relaunch](#relaunch) |  |  | Restart the app process, optionally overriding its launch environment and arguments. |
 | `setLocation` | [SetLocation](#setlocation) |  |  | Override the device's GPS location. |
+| `setPosture` | [SetPosture](#setposture) |  |  | Pose the hinge of a foldable simulator by a named pose or an angle in degrees. |
 | `push` | [Push](#push) |  |  | Deliver a simulated push notification to the app under test. |
 | `use` | [Use](#use) |  |  | Expand a reusable component with its params filled in, before the run. |
 | `http` | [HttpRequest](#httprequest) |  |  | Issue an HTTP request, for test-data setup, webhook triggers, or API calls. |
@@ -371,6 +372,17 @@ Override the device's GPS location.
 |---|---|---|---|---|
 | `lat` | number | ✅ |  | Latitude in degrees. |
 | `lon` | number | ✅ |  | Longitude in degrees. |
+
+## SetPosture
+
+Pose the hinge of a foldable simulator, by a named pose or by an angle in degrees.
+
+✅ required.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `pose` | `"closed"` or `"partiallyOpen"` or `"open"` |  |  | Named pose: `closed` is 0 degrees, `partiallyOpen` 128, `open` 180. |
+| `angle` | number |  |  | Hinge angle in degrees, 0 (closed) to 180 (fully open). |
 
 ## Push
 

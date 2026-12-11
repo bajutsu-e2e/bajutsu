@@ -26,6 +26,7 @@ The capability tokens each backend declares and the launch settings each route a
 | `deviceControl.permissions.microphone` | ✅ | ✅ | ❌ | ❌ |
 | `deviceControl.permissions.notifications` | ❌ | ✅ | ❌ | ❌ |
 | `deviceControl.permissions.photos` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.posture` | ✅ | ❌ | ❌ | ❌ |
 | `deviceControl.push` | ✅ | ✅ | ❌ | ❌ |
 | `deviceControl.setLocation` | ✅ | ✅ | ❌ | ❌ |
 | `deviceControl.statusBar` | ✅ | ✅ | ❌ | ❌ |

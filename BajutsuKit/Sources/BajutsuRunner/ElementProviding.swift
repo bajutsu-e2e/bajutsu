@@ -66,6 +66,18 @@ public enum LocationResult: Sendable, Equatable {
     case failed
 }
 
+/// The result of posing, or reading, the hinge of a foldable Simulator (BE-0582).
+public enum PostureResult: Sendable, Equatable {
+    /// The hinge was set or read; `angle` is what `XCUIDevice.shared.hinge` reports, in degrees.
+    case ok(angle: Double)
+    /// The device has no hinge, the runtime predates the hinge setter (iOS 27.3), or the runner
+    /// was built with a toolchain that does not declare `XCUIHinge`. Carries the reason.
+    case unsupported(String)
+    /// The call raised or recorded a failure. Kept apart from `unsupported`, so the host does not
+    /// blame the runtime floor for a runner fault. Carries the reason.
+    case failed(String)
+}
+
 /// The result of a tap attempt, or of an `isHittable` query reusing the same resolution outcomes.
 public enum TapResult: Sendable {
     case ok
@@ -190,6 +202,13 @@ public protocol ElementProviding: AnyObject {
 
     /// Stop simulating the device's location by assigning `nil` (BE-0475).
     func clearLocation() -> LocationResult
+
+    /// Pose the hinge at `angle` degrees through `XCUIDevice.shared.hinge` and report the angle read
+    /// back (BE-0582). The setter jumps instantly; the host waits on the read-back, not a pause.
+    func setPosture(angle: Double) -> PostureResult
+
+    /// Read the hinge angle in degrees, without posing it (BE-0582).
+    func readPosture() -> PostureResult
 
     /// The target app's own process state, so the driver can tell a crash from a missing element.
     ///

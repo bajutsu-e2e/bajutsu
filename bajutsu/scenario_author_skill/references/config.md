@@ -79,7 +79,7 @@ It refuses `runsOn.ignoredSettings`, which belongs to one target ([`defaults.py`
 
 ## Target keys
 
-A target accepts these eleven keys alone ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)). Any other key fails the load.
+A target accepts these twelve keys alone ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)). Any other key fails the load. The `posture` key is in [posture config](config-posture.md).
 
 ### platform
 

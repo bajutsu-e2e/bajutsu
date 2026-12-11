@@ -562,6 +562,39 @@ final class XcuitestElementProvider: ElementProviding {
         assignLocation(nil)
     }
 
+    func setPosture(angle: Double) -> PostureResult {
+        #if canImport(XCUIAutomation, _version: 25511)
+        guard let hinge = XCUIDevice.shared.hinge else {
+            return .unsupported("the device has no hinge")
+        }
+        // A runtime without the setter records an XCTest failure instead of raising, and the
+        // resident runner keeps going after it; collect it so the reply does not read as success.
+        let issues = RecordedIssues.shared.collect { hinge.angle = CGFloat(angle * .pi / 180) }
+        if let first = issues.first {
+            return first.contains("unsupported") ? .unsupported(first) : .failed(first)
+        }
+        return .ok(angle: Double(hinge.angle) * 180 / .pi)
+        #else
+        return .unsupported("the runner was built without XCUIHinge")
+        #endif
+    }
+
+    func readPosture() -> PostureResult {
+        #if canImport(XCUIAutomation, _version: 25511)
+        guard let hinge = XCUIDevice.shared.hinge else {
+            return .unsupported("the device has no hinge")
+        }
+        var degrees = 0.0
+        let issues = RecordedIssues.shared.collect { degrees = Double(hinge.angle) * 180 / .pi }
+        if let first = issues.first {
+            return first.contains("unsupported") ? .unsupported(first) : .failed(first)
+        }
+        return .ok(angle: degrees)
+        #else
+        return .unsupported("the runner was built without XCUIHinge")
+        #endif
+    }
+
     /// `XCUIDevice.location` arrived with the iOS 16.4 SDK (Xcode 16.3). The runner builds in Swift
     /// 5.9 language mode, so `#if swift(>=6.1)` would compile the call out on every toolchain; the
     /// compiler check tracks the toolchain itself (BE-0475).

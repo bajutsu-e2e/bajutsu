@@ -346,6 +346,7 @@ def resolve(config: Config, target: str) -> Effective:
         webcam=a.evidence.webcam,
         render_settle=a.render_settle,
         cycle_settle=a.cycle_settle,
+        posture=a.posture,
         run_defaults=RunDefaults(
             system_alerts=system_alert_entries(a.hooks.interrupts),
             network=a.evidence.collect_network,

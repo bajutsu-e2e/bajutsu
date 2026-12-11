@@ -70,6 +70,9 @@ final class FakeElementProvider: ElementProviding {
     // `clearLocation` call records nil (BE-0475).
     var locationResult: LocationResult = .ok
     var locationCalls: [[Double]?] = []
+    // What the posture routes report, and the angles `setPosture` was called with (BE-0582).
+    var postureResult: PostureResult = .ok(angle: 0)
+    var postureCalls: [Double] = []
 
     func queryElements() -> [ElementSnapshot] {
         beforeQueryElements?()
@@ -193,6 +196,16 @@ final class FakeElementProvider: ElementProviding {
     func setLocation(lat: Double, lon: Double) -> LocationResult {
         locationCalls.append([lat, lon])
         return locationResult
+    }
+
+    func setPosture(angle: Double) -> PostureResult {
+        postureCalls.append(angle)
+        if case .ok = postureResult { return .ok(angle: angle) }
+        return postureResult
+    }
+
+    func readPosture() -> PostureResult {
+        postureResult
     }
 
     func clearLocation() -> LocationResult {
