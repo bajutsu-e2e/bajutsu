@@ -2,6 +2,8 @@
 
 Drive physical hardware from a scenario, such as a robot arm that touches a phone. The device protocol lives in a separate process. The scenario talks to that process with `http` steps. The runner and the drivers learn nothing about the device.
 
+> **Use at your own risk.** The hardware guides are provided as is, with no warranty. Bajutsu does not guarantee that they work or that they are safe. You take full responsibility for what the hardware does.
+
 | Page | Covers |
 |---|---|
 | [ultraArm](ultraarm.md) | Moving an Elephant Robotics ultraArm P340 through a local HTTP bridge, with the bridge code, config, and scenario. |

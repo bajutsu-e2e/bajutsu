@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Serve an Elephant Robotics ultraArm P340 over HTTP so a scenario can drive it with `http` steps.
 
+Use at your own risk: this sample comes with no warranty, and it can move real hardware.
+
 The bridge drives the arm through the vendor's SDK, `pymycobot`, and owns the joint limits and the
 end-of-move check. Bajutsu knows none of it. Run it against hardware with `--port`, or with
 `--fake` for an emulator that needs no SDK and no arm.

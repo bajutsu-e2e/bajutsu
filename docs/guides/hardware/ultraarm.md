@@ -2,6 +2,8 @@
 
 Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge drives the arm through the vendor's SDK. The scenario calls the bridge with `http` steps. The scenario starts and stops the bridge itself. The page covers the bridge and the scenario that moves the arm. It also lists the checks to run on a real arm first.
 
+> **Use at your own risk.** This guide and its bridge are provided as is, with no warranty. Bajutsu does not guarantee that they work, or that they are safe for your arm, your phone, or the people around them. Test with `--fake` first, keep the emergency stop within reach, and take full responsibility for what the arm does.
+
 ## Prerequisites
 
 - Bajutsu installed, on a machine with the arm connected over USB.
