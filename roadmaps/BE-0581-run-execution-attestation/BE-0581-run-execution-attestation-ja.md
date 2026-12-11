@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
+| 実装 PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933) |
 | トピック | セキュリティ強化 |
 <!-- /BE-METADATA -->
 
@@ -175,6 +176,10 @@ serve は API キーを自分のデータベースで引くので、別のデプ
 - [ ] ユニット3 — ステップのハッシュチェーン: runner で計算し、各ハッシュを serve へ報告し、取り込み時に比較
 - [ ] ユニット4 — `attested` のレベルと `bound` のマークの表示、絞り込み、`bajutsu verify`
 - [x] ユニット5 — リプレイ対策: 実行環境の署名を組織とデプロイに束縛し、別のダイジェストを拒否
+
+ログ：
+
+- [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)：ユニット1と5を実装しました。実行環境は自分で鍵ペアを作り（`bajutsu executor-key new`）、公開鍵だけを登録します。シードは serve を通りません。`bajutsu run` が読むトークンは、シード、登録の応答、デプロイ名（`BAJUTSU_DEPLOYMENT_ID`、既定は `default`）から組み立てます。デプロイ名の決め方は提案書が未定でした。署名は runner ではなく run の CLI に置きました。runner は `cryptography` を import できないためです。リースされたジョブは run のあとにマニフェストを書き換えるので、serve が鍵を持つときは署名し直し、持たないときは古いブロックを捨てます。BE-0576 の署名は、serve が証明に付ける `trust` と `executorName` を対象にしません。取り込み済みの run ID はもともと 409 を返していたため、リプレイ対策のユニットでは組織とデプロイへの束縛とテストを加えました。
 
 ## 参考
 

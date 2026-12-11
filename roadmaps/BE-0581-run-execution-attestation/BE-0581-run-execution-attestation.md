@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -191,6 +192,17 @@ attestation never stores the identity token.
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
 - [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
+
+Log:
+
+- [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933): units 1 and 5 landed. An environment makes its own key pair
+  (`bajutsu executor-key new`) and registers only the public key, so the seed never reaches serve. The
+  token `bajutsu run` reads is built from the seed, the registration reply, and the deployment name
+  (`BAJUTSU_DEPLOYMENT_ID`, default `default`), which the proposal left open. Signing sits in the run
+  CLI, since the runner may not import `cryptography`. A leased job rewrites the manifest after the run,
+  so serve signs again when it holds the key and otherwise drops the stale block. The BE-0576 signature
+  ignores the `trust` and `executorName` fields serve stamps on an attestation. A taken run id already
+  answered 409, so the replay unit adds the org and deployment binding and a test.
 
 ## References
 
