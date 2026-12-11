@@ -110,9 +110,11 @@ same way unit 3 does. The Runner sends the HID event that Device Hub sends (usag
 usage `0x5B`). It reads the angle back through the motion service. Apple can change this private
 interface in any Xcode update.
 
-The strategy needs an explicit opt-in. It carries a version allow-list from unit 1. It warns with the
-verified versions. A request that jumps between closed and open turns into a sweep of at least 0.4
-seconds. The sweep acts like a swipe's duration and adds no fixed pause. Reports say an instant jump on iOS 27.1 can strand the simulator on one screen. Recreating the simulator recovers it.
+The strategy needs an explicit opt-in. It carries a version allow-list from unit 1. Outside the
+list, it warns. The warning names the verified versions. A request that jumps between closed and
+open becomes a sweep. The sweep lasts 0.4 seconds or more, and it adds no fixed pause. Reports say
+an instant jump on iOS 27.1 can strand the simulator on one screen. Recreating the simulator
+recovers it.
 
 **Unit 5: the `external-command` strategy.** The target config names a command template. A team can
 use duoctl, devicehubctl, or an in-house tool. Bajutsu ships no private interface.
@@ -144,12 +146,12 @@ advises against inferring layout from the angle alone.
 screen.
 
 - `app.screenshot()` and its `XCUIScreen.main` fallback in the Runner, plus the render grid.
-- `screenshot_cmd` and `record_video_cmd` in `bajutsu/common/backend_cli/simctl/_functions.py`. The
-  first passes no display today.
+- `screenshot_cmd` and `record_video_cmd` in `bajutsu/common/backend_cli/simctl/_functions.py`.
+- The separate `record_video_cmd` that interval video evidence spawns.
 
-Each place picks the display from the read-back pose. It enumerates the displays and does not
-hard-code an index. Unit 1 records the indices that reports give today, display 1 when closed and
-display 3 when open. Code that reads pixels applies the image orientation. The inner display's bitmap has a different rotation from its reported size. Bajutsu never issues
+None of the three passes a display today.
+
+Each place enumerates the displays and reads which one is lit. A pose-to-index map would hard-code an index. The rule forbids that map. Unit 1 records the enumeration output. It sits next to the indices that reports give today: display 1 when closed, display 3 when open. The indices cross-check the lit-display probe. Code that reads pixels applies the image orientation. The inner display's bitmap has a different rotation from its reported size. Bajutsu never issues
 `simctl io screenConfig power` on a Duo, and the docs warn readers off it.
 
 **Tests and docs.** A recording `DeviceControl` test double captures `setPosture` calls. The other device-control tests do the same. The gate then covers the model, preflight, and strategy selection. It
