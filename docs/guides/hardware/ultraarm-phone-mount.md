@@ -1,6 +1,6 @@
 # Print a phone mount for the ultraArm P340
 
-Hold a phone upright at the tip of an Elephant Robotics ultraArm P340 with two 3D-printed parts. The screen faces the arm. The mount slides into the slot on the arm's tip and carries a spring phone holder.
+Hold a phone upright at the tip of an Elephant Robotics ultraArm P340 with two 3D-printed parts. The screen faces the arm, whose tip then [hides the middle of it](#load-and-limits). The mount slides into the slot on the arm's tip and carries a spring phone holder.
 
 **Fit and strength are unverified on a real arm.** [Measure your parts](#measure-before-you-print) first.
 
@@ -11,7 +11,7 @@ To move the arm from a scenario, see [ultraArm](ultraarm.md).
 - An ultraArm P340 with nothing in the slot on its tip.
 - A phone 70 to 73 mm wide. The design assumes at most 250 g with its case.
 - A 3D printer.
-- Filament of Poly Ethylene Terephthalate Glycol (PETG).
+- Poly Ethylene Terephthalate Glycol (PETG) filament.
 - A spring phone holder that measures 65 × 36 × 25 mm when closed.
 - Two 1/4-inch threads on that holder. One sits in the middle of its back, the other in the end of its fixed jaw.
 - The fasteners in this table.
@@ -46,7 +46,7 @@ Compare your parts with the values below. Edit the design when a value differs.
 | Dimension | Design value | Source |
 |---|---|---|
 | Slot in the arm's tip: width, thickness, depth | 30, 8, and 17.9 mm | [Vendor drawing](https://docs.elephantrobotics.com/docs/ultraArm-en/1-BriefIntroduction/2-Product/1-UltraArmP340/1-IntroductionToProductParameters.html) |
-| Slot opening: width | 8 mm | [Vendor drawing](https://docs.elephantrobotics.com/docs/ultraArm-en/1-BriefIntroduction/2-Product/1-UltraArmP340/1-IntroductionToProductParameters.html) |
+| Gap in the tip's front face that leads into the slot: width | 8 mm | [Vendor drawing](https://docs.elephantrobotics.com/docs/ultraArm-en/1-BriefIntroduction/2-Product/1-UltraArmP340/1-IntroductionToProductParameters.html) |
 | Front face of the tip to the slot | 5.8 mm | Scaled from the drawing |
 | Height of the tip | 22 mm | Scaled from the drawing |
 | Holder's back thread to its fixed-jaw end | 32.5 mm, adjustable by 3 mm each way | Photo |
@@ -55,7 +55,7 @@ Compare your parts with the values below. Edit the design when a value differs.
 
 ## Print the parts
 
-1. Print `fit-gauge.stl` and slide it into the arm's slot from above. It must go in by hand and seat on top of the tip without play.
+1. Print `fit-gauge.stl` and slide it into the arm's slot from above. It must go in by hand and seat on top of the tip without play. When it binds or leaves play, correct the slot's dimensions in the design. Export all three parts again, then reprint the gauge.
 2. Print `bracket.stl` and `foot.stl` with five or six walls and an infill of 40 percent or more. Keep the orientation in the files. The layers then run along the load and not across it.
 
 The design aims to print without supports. Check the slicer's preview over the bolt slots.
@@ -75,7 +75,7 @@ The design aims to print without supports. Check the slicer's preview over the b
 ## Load and limits
 
 - The arm [carries 650 g](https://docs.elephantrobotics.com/docs/ultraArm-en/1-BriefIntroduction/2-Product/1-UltraArmP340/1-IntroductionToProductParameters.html). The two printed parts weigh about 125 g when solid, in PETG. With a 250 g phone, the holder and the fasteners can weigh about 275 g.
-- A hand calculation puts the peak stress at about 16 MPa, in the neck of the plug. It assumes a load of 500 g and six times gravity.
-- PETG holds about 40 MPa along its layers. The margin is about 2.5. Treat the margin as unverified: no simulation or load test backs it.
+- A hand calculation puts the peak stress at about 21 MPa, in the neck of the plug. It assumes the full 650 g and six times gravity.
+- PETG holds about 40 MPa along its layers. The margin is about 1.9. Treat the margin as unverified: no simulation or load test backs it.
 - The arm's tip and the bracket hide the middle of the screen from the arm's side.
 - The phone reaches about 70 mm below the arm's tip. The [bridge](ultraarm.md)'s workspace limits do not account for the phone. Raise the lower `z` limit, then make the first moves at low speed.
