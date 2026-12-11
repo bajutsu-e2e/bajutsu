@@ -20,6 +20,7 @@ from .org import Org
 from .provider_settings_row import ProviderSettingsRow
 from .run import Run
 from .run_app_version import RunAppVersion
+from .run_executor import RunExecutor
 from .secret import Secret
 from .session_record import SessionRecord
 from .user import User
@@ -39,6 +40,7 @@ __all__ = [
     "ProviderSettingsRow",
     "Run",
     "RunAppVersion",
+    "RunExecutor",
     "Secret",
     "SessionRecord",
     "User",

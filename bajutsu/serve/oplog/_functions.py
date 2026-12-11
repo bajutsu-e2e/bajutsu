@@ -60,6 +60,8 @@ EVENTS: frozenset[str] = frozenset(
         "apikey.issue",
         "apikey.revoke",
         "apikey.use",
+        "executor.register",
+        "executor.revoke",
         # An org's membership is seeded from `orgs:` once and then owned by the database (BE-0375);
         # this reports a config entry whose membership fields are consequently no longer read. It
         # fires at a config rebind as well as at boot, so it can't ride on `server.startup_warning`.

@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0581](BE-0581-run-execution-attestation.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
@@ -186,11 +186,11 @@ attestation never stores the identity token.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — Executor-held keys: register, sign on run, verify on import
+- [x] Unit 1 — Executor-held keys: register, sign on run, verify on import
 - [ ] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
 - [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
-- [ ] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
+- [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 
 ## References
 

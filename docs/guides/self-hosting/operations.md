@@ -35,6 +35,7 @@ Alert on the `event` field, not on message text. The names come from [`EVENTS`](
 | `oauth.store_unavailable` | Sign-in answered 503 because the org database was unreadable. |
 | `oidc.exchange`, `oidc.denied`, `oidc.audit_failed` | A CI token exchange, a refusal with its cause, or a lost audit entry. |
 | `apikey.issue`, `apikey.revoke` | Issuing or revoking an API key, an org's or a person's |
+| `executor.register`, `executor.revoke` | Registering or revoking a signing environment. |
 | `apikey.use`, `apikey.denied` | An API key used, or turned down. |
 | `org.switch`, `org.membership.ignored` | An org move, or a stale `orgs:` entry. |
 | `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |

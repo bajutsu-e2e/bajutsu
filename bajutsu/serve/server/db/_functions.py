@@ -10,12 +10,13 @@ from typing import TYPE_CHECKING, Any
 
 from .api_key_record import ApiKeyRecord
 from .org_record import OrgRecord
+from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Engine
 
-    from bajutsu.serve.server.models import ApiKey, Org, Run
+    from bajutsu.serve.server.models import ApiKey, Org, Run, RunExecutor
 
     from .sql_repository import SqlRepository
 
@@ -37,6 +38,19 @@ def _to_org(row: Org) -> OrgRecord:
         deleted_at=row.deleted_at,
         created_at=row.created_at,
         config_source=dict(row.config_source) if row.config_source is not None else None,
+    )
+
+
+def _to_run_executor(row: RunExecutor) -> RunExecutorRecord:
+    return RunExecutorRecord(
+        id=row.id,
+        org_id=row.org_id,
+        name=row.name,
+        kind=row.kind,
+        public_key=row.public_key,
+        created_by=row.created_by,
+        created_at=_as_utc(row.created_at),
+        revoked_at=_as_utc(row.revoked_at) if row.revoked_at is not None else None,
     )
 
 

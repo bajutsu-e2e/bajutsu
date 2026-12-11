@@ -1,0 +1,143 @@
+"""BE-0581: an executor key signs what its machine ran, bound to an org and a deployment."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from _run_import import real_run
+
+from bajutsu.common.run_identity.attestation import (
+    ATTESTATION_KEY,
+    EXECUTOR_KEY_VARIABLE,
+    ExecutorCredential,
+    attest_in_place,
+    attest_run,
+    check_attestation,
+    format_executor_key,
+    parse_executor_key,
+)
+from bajutsu.common.run_identity.signing import generate_signing_pair
+
+_ID = "0123456789abcdef"
+
+
+def _credential(org: str = "acme", deployment: str = "prod") -> tuple[ExecutorCredential, str]:
+    seed, public = generate_signing_pair()
+    return ExecutorCredential(_ID, org, deployment, seed), public
+
+
+def test_the_executor_token_round_trips() -> None:
+    credential, _ = _credential()
+    assert parse_executor_key(format_executor_key(credential)) == credential
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "bajutsuexec1", "bajutsuexec1.!!", "other.eyJ9", "bajutsuexec1.W10", "bajutsu_x_y"],
+)
+def test_a_string_without_the_token_shape_does_not_parse(value: str) -> None:
+    assert parse_executor_key(value) is None
+
+
+def test_an_attestation_holds_for_its_org_deployment_and_files(tmp_path: Path) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path)
+    manifest = attest_run(run, credential)
+    assert check_attestation(manifest, run, public, org_id="acme", deployment="prod") is None
+
+
+def test_an_attestation_is_refused_on_another_org_or_deployment(tmp_path: Path) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path)
+    manifest = attest_run(run, credential)
+    other_org = check_attestation(manifest, run, public, org_id="rival", deployment="prod")
+    other_site = check_attestation(manifest, run, public, org_id="acme", deployment="staging")
+    assert other_org is not None and "another organization or deployment" in other_org
+    assert other_site is not None and "another organization or deployment" in other_site
+
+
+def test_an_attestation_fails_when_a_file_or_the_manifest_changes(tmp_path: Path) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path)
+    manifest = attest_run(run, credential)
+    manifest["ok"] = not manifest["ok"]
+    assert "does not verify" in str(
+        check_attestation(manifest, run, public, org_id="acme", deployment="prod")
+    )
+    manifest["ok"] = not manifest["ok"]
+    (run / "extra.json").write_text("{}")
+    assert "do not match" in str(
+        check_attestation(manifest, run, public, org_id="acme", deployment="prod")
+    )
+
+
+def test_an_attestation_fails_for_another_public_key(tmp_path: Path) -> None:
+    credential, _ = _credential()
+    _, stranger = generate_signing_pair()
+    run = real_run(tmp_path)
+    manifest = attest_run(run, credential)
+    reason = check_attestation(manifest, run, stranger, org_id="acme", deployment="prod")
+    assert reason is not None and "does not verify" in reason
+
+
+def test_what_serve_rewrites_after_the_run_is_not_signed(tmp_path: Path) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path)
+    manifest = attest_run(run, credential)
+    prov = manifest["provenance"]
+    prov["executor"] = {"kind": "local", "id": "x", "label": "x", "trust": "declared"}
+    prov["uploader"] = {"kind": "user", "id": "u", "label": "u", "trust": "authenticated"}
+    prov["source"] = "import"
+    prov[ATTESTATION_KEY].update({"trust": "attested", "executorName": "ci-box"})
+    assert check_attestation(manifest, run, public, org_id="acme", deployment="prod") is None
+
+
+def test_an_incomplete_attestation_is_refused(tmp_path: Path) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path)
+    manifest = attest_run(run, credential)
+    del manifest["provenance"][ATTESTATION_KEY]["signature"]
+    reason = check_attestation(manifest, run, public, org_id="acme", deployment="prod")
+    assert reason == "the run's attestation is incomplete"
+
+
+def test_attesting_leaves_the_run_on_disk_as_it_ran(tmp_path: Path) -> None:
+    credential, _ = _credential()
+    run = real_run(tmp_path)
+    before = (run / "manifest.json").read_bytes()
+    attest_run(run, credential)
+    assert (run / "manifest.json").read_bytes() == before
+
+
+def test_a_machine_with_an_executor_key_attests_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    credential, public = _credential()
+    run = real_run(tmp_path)
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, format_executor_key(credential))
+    assert attest_in_place(run) is True
+    manifest = json.loads((run / "manifest.json").read_text())
+    assert check_attestation(manifest, run, public, org_id="acme", deployment="prod") is None
+
+
+def test_a_machine_without_a_key_leaves_the_manifest_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = real_run(tmp_path)
+    before = (run / "manifest.json").read_bytes()
+    monkeypatch.delenv(EXECUTOR_KEY_VARIABLE, raising=False)
+    assert attest_in_place(run) is False
+    assert (run / "manifest.json").read_bytes() == before
+
+
+def test_an_unusable_key_is_logged_and_the_run_stays_unsigned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    run = real_run(tmp_path)
+    before = (run / "manifest.json").read_bytes()
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, "not-a-token")
+    assert attest_in_place(run) is False
+    assert (run / "manifest.json").read_bytes() == before
+    assert EXECUTOR_KEY_VARIABLE in caplog.text

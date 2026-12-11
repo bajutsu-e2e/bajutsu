@@ -15,6 +15,7 @@ from .leased_job import LeasedJob
 from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
+from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
 
@@ -259,6 +260,18 @@ class Repository(Protocol):
 
     def get_api_key(self, key_id: str) -> ApiKeyRecord | None:
         """The key with identifier *key_id*, revoked ones included, or None if there is none."""
+
+    def create_run_executor(self, executor: RunExecutorRecord) -> None:
+        """Register an execution environment (BE-0581)."""
+
+    def list_run_executors(self, org_id: str) -> list[RunExecutorRecord]:
+        """The org's unrevoked executors, oldest first."""
+
+    def get_run_executor(self, executor_id: str) -> RunExecutorRecord | None:
+        """The executor with identifier *executor_id*, revoked ones included, or None."""
+
+    def revoke_run_executor(self, executor_id: str, *, org_id: str, at: datetime) -> bool:
+        """Revoke the org's executor. False when the org has no unrevoked one by that identifier."""
 
     def revoke_api_key(self, key_id: str, *, org_id: str, at: datetime) -> bool:
         """Revoke the org's key *key_id* at *at*. False when the org has no unrevoked key by that

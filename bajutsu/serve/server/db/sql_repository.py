@@ -10,7 +10,15 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from ._functions import _age_seconds, _as_utc, _rowcount, _to_api_key, _to_org, _to_record
+from ._functions import (
+    _age_seconds,
+    _as_utc,
+    _rowcount,
+    _to_api_key,
+    _to_org,
+    _to_record,
+    _to_run_executor,
+)
 from ._shared import (
     DEFAULT_LEASE_MAX_ATTEMPTS,
     DEFAULT_RUN_LIMIT,
@@ -28,6 +36,7 @@ from .leased_job import LeasedJob
 from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
+from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 
 if TYPE_CHECKING:
@@ -844,6 +853,68 @@ class SqlRepository:
         stmt = (
             update(ApiKey)
             .where(ApiKey.id == key_id, ApiKey.org_id == org_id, ApiKey.revoked_at.is_(None))
+            .values(revoked_at=at)
+        )
+        with Session(self._engine) as session:
+            revoked = _rowcount(session.execute(stmt))
+            session.commit()
+        return revoked == 1
+
+    def create_run_executor(self, executor: RunExecutorRecord) -> None:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunExecutor
+
+        fields: dict[str, Any] = {
+            "id": executor.id,
+            "org_id": executor.org_id,
+            "name": executor.name,
+            "kind": executor.kind,
+            "public_key": executor.public_key,
+            "created_by": executor.created_by,
+        }
+        if executor.created_at is not None:
+            fields["created_at"] = executor.created_at
+        with Session(self._engine) as session:
+            session.add(RunExecutor(**fields))
+            session.commit()
+
+    def list_run_executors(self, org_id: str) -> list[RunExecutorRecord]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunExecutor
+
+        stmt = (
+            select(RunExecutor)
+            .where(RunExecutor.org_id == org_id, RunExecutor.revoked_at.is_(None))
+            .order_by(RunExecutor.created_at, RunExecutor.id)
+        )
+        with Session(self._engine) as session:
+            return [_to_run_executor(row) for row in session.scalars(stmt)]
+
+    def get_run_executor(self, executor_id: str) -> RunExecutorRecord | None:
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunExecutor
+
+        with Session(self._engine) as session:
+            row = session.get(RunExecutor, executor_id)
+            return None if row is None else _to_run_executor(row)
+
+    def revoke_run_executor(self, executor_id: str, *, org_id: str, at: datetime) -> bool:
+        from sqlalchemy import update
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunExecutor
+
+        stmt = (
+            update(RunExecutor)
+            .where(
+                RunExecutor.id == executor_id,
+                RunExecutor.org_id == org_id,
+                RunExecutor.revoked_at.is_(None),
+            )
             .values(revoked_at=at)
         )
         with Session(self._engine) as session:

@@ -91,16 +91,19 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ### Executor
 
-`provenance.executor` names who the run belongs to. It holds `kind`, `id`, `label`, and `trust`. The `kind` is `user`, `apiKey`, `ciJob`, or `local`. The `id` is stable. The label is a display name or a key name, never an email address. The block never enters the scenario hash or a verdict.
+`provenance.executor` names who the run belongs to. It holds `kind`, `id`, `label`, and `trust`. The `kind` is `user`, `apiKey`, or `ciJob`. A CLI run is `local`, and a registered environment is `executor`. The `id` is stable. The label is a display name or a key name, never an email address. The block never enters the scenario hash or a verdict.
 
 | `trust` | Web UI mark | Meaning |
 |---|---|---|
+| `attested` | ✓✓ | A registered environment signed the manifest and its files. |
 | `verified` | ✓ | A key of the org signed the manifest and its files. |
 | `authenticated` | ● | Serve recorded the caller it authenticated. |
 | `declared` | ~ | A CLI run or an unsigned import stated it. Read it as a claim. |
 | `unknown` | – | The run has no `executor`. |
 
 A signed run also carries `originalExecutor`, the identity it ran under. Its `executor` then names the signing key and holds `keyId`, `contentDigest`, and `signature`. The key's holder wrote `originalExecutor`, so it stays a claim. An import adds `uploader` when the authenticated uploader differs from the executor. See [sign a run](../guides/self-hosting/api-keys.md#sign-a-run).
+
+A run signed on a registered environment carries `provenance.attestation`. It names the signer with `executorId`, `orgId`, and `deployment`. A `contentDigest` and a `signature` follow. Serve adds `trust` and `executorName` on import. Serve may rewrite `executor` and `originalExecutor`. It may rewrite `uploader` and `source` too. The signature omits all four. See [registered environments](../guides/self-hosting/executors.md).
 
 ### Scenario entry
 

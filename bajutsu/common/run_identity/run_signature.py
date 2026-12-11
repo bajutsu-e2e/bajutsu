@@ -74,6 +74,11 @@ def canonical_manifest(manifest: dict[str, Any]) -> bytes:
     if isinstance(prov, dict):
         prov.pop(UPLOADER_KEY, None)
         prov.pop("source", None)
+        # Serve stamps its verdict on an attestation (BE-0581), which a later re-export must survive.
+        attestation = prov.get("attestation")
+        if isinstance(attestation, dict):
+            for field in ("trust", "executorName"):
+                attestation.pop(field, None)
         for key, fields in (
             (EXECUTOR_KEY, _UNSIGNED_EXECUTOR_FIELDS),
             (ORIGINAL_EXECUTOR_KEY, _UNSIGNED_ORIGINAL_FIELDS),

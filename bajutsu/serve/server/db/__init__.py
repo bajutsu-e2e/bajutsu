@@ -34,6 +34,7 @@ from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
 from .repository import Repository
+from .run_executor_record import RunExecutorRecord
 from .run_record import RunRecord
 from .sql_repository import (
     DEFAULT_DECLINE_WINDOW_SECONDS,
@@ -58,6 +59,7 @@ __all__ = [
     "OrgRecord",
     "QueuedJob",
     "Repository",
+    "RunExecutorRecord",
     "RunRecord",
     "SqlRepository",
     "cancelled_job_result",
