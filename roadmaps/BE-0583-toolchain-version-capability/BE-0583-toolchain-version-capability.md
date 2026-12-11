@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-toolchain-version-capability-ja.md)
+**English** · [日本語](BE-0583-toolchain-version-capability-ja.md)
 
-# BE-XXXX — Gate capabilities on the toolchain and OS version a feature needs
+# BE-0583 — Gate capabilities on the toolchain and OS version a feature needs
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-toolchain-version-capability.md) |
+| Proposal | [BE-0583](BE-0583-toolchain-version-capability.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0583%22) |
 | Topic | Driver & backend architecture |
 <!-- /BE-METADATA -->
 

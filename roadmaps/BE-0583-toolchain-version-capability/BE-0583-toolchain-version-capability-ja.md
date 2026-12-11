@@ -1,14 +1,14 @@
-[English](BE-XXXX-toolchain-version-capability.md) · **日本語**
+[English](BE-0583-toolchain-version-capability.md) · **日本語**
 
-# BE-XXXX — 機能が要するツールチェインと OS のバージョンで capability を絞る
+# BE-0583 — 機能が要するツールチェインと OS のバージョンで capability を絞る
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-toolchain-version-capability-ja.md) |
+| 提案 | [BE-0583](BE-0583-toolchain-version-capability-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0583%22) |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 <!-- /BE-METADATA -->
 
