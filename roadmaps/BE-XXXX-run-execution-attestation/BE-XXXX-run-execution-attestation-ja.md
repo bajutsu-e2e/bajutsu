@@ -1,6 +1,6 @@
 [English](BE-XXXX-run-execution-attestation.md) · **日本語**
 
-# BE-XXXX — run が実際に実行されたことを証明する: 実行環境の鍵、CI の OIDC、ステップのハッシュチェーン
+# BE-XXXX — 実行環境の鍵、CI の身元、ステップのハッシュチェーンによる run の実行証明
 
 <!-- BE-METADATA -->
 | 項目 | 値 |

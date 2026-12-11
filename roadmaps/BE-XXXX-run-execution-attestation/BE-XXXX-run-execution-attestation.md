@@ -1,6 +1,6 @@
 **English** · [日本語](BE-XXXX-run-execution-attestation-ja.md)
 
-# BE-XXXX — Attest that a run actually happened: executor-held keys, CI OIDC, and a step hash chain
+# BE-XXXX — Attested runs through executor keys, CI identity, and a step hash chain
 
 <!-- BE-METADATA -->
 | Field | Value |
