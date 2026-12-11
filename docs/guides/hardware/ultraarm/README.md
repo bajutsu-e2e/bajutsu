@@ -2,6 +2,8 @@
 
 Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge drives the arm through the vendor's SDK. The scenario calls the bridge with `http` steps. The scenario starts and stops the bridge itself. The page covers the bridge and the scenario that moves the arm. It also lists the checks to run on a real arm first.
 
+To hold a phone at the arm's tip, see [the phone mount](phone-mount.md).
+
 > **Use at your own risk.** This guide and its bridge are provided as is, with no warranty. Bajutsu does not guarantee that they work, or that they are safe for your arm, your phone, or the people around them. Test with `--fake` first, keep the emergency stop within reach, and take full responsibility for what the arm does.
 
 ## Prerequisites
@@ -9,26 +11,26 @@ Move an Elephant Robotics ultraArm P340 from a scenario. A small HTTP bridge dri
 - Bajutsu installed, on a machine with the arm connected over USB.
 - For a real arm: Python 3 with the vendor's SDK (`pip install pymycobot`). The emulator needs neither the SDK nor an arm.
 - The serial port name your operating system gives the arm.
-- Chromium, which the guide's web target launches before the first step. See [quickstart](../../start/quickstart.md#if-chromium-is-not-found).
+- Chromium, which the guide's web target launches before the first step. See [quickstart](../../../start/quickstart.md#if-chromium-is-not-found).
 
 ## What is in the folder
 
-Every path below starts from this page's folder; the files sit in its `ultraarm-bridge/` subfolder.
+Every path below starts from this page's folder; the files sit in its `bridge/` subfolder.
 
 | File | Role |
 |---|---|
-| [`ultraarm-bridge/arm_bridge.py`](ultraarm-bridge/arm_bridge.py) | The bridge. It calls the vendor's SDK and answers the scenario over HTTP. `--fake` emulates the arm. |
-| [`ultraarm-bridge/arm.config.yaml`](ultraarm-bridge/arm.config.yaml) | The target the scenarios run on. |
-| [`ultraarm-bridge/scenarios/arm-move.yaml`](ultraarm-bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an angle outside an axis range, releases the servos, and stops the bridge. |
+| [`bridge/arm_bridge.py`](bridge/arm_bridge.py) | The bridge. It calls the vendor's SDK and answers the scenario over HTTP. `--fake` emulates the arm. |
+| [`bridge/arm.config.yaml`](bridge/arm.config.yaml) | The target the scenarios run on. |
+| [`bridge/scenarios/arm-move.yaml`](bridge/scenarios/arm-move.yaml) | Carries the bridge's start and stop as inline scripts. Starts the bridge, homes, moves, waits for idle, checks that the bridge refuses an angle outside an axis range, releases the servos, and stops the bridge. |
 
-The bridge holds the arm's SDK calls and axis limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../reference/scenario/steps-data.md)). The same scenario works on any target.
+The bridge holds the arm's SDK calls and axis limits. The `http` steps run in the runner process and need no capability from the target ([steps-data](../../../reference/scenario/steps-data.md)). The same scenario works on any target.
 
 ## Run it against the emulator
 
 1. Change to the folder.
 
    ```bash
-   cd docs/guides/hardware/ultraarm-bridge
+   cd docs/guides/hardware/ultraarm/bridge
    ```
 
 2. Run the scenario file. Without `ARM_SERIAL_PORT`, the `beforeScenario` script launches the bridge with `--fake`.
@@ -88,7 +90,7 @@ A physical arm serves one scenario at a time. Run these scenarios without `--wor
 
 ## The scenario
 
-The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative path in `cmd` resolves against the scenario file's directory. The runner splits a `cmd` with shell quoting rules and runs it without a shell. `bash -c '...'` passes a multi-line script as one argument. That script cannot hold a single quote. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes. A 409 from the bridge fails the step at once through `failOn` ([steps-data](../../reference/scenario/steps-data.md#http)).
+The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative path in `cmd` resolves against the scenario file's directory. The runner splits a `cmd` with shell quoting rules and runs it without a shell. `bash -c '...'` passes a multi-line script as one argument. That script cannot hold a single quote. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes. A 409 from the bridge fails the step at once through `failOn` ([steps-data](../../../reference/scenario/steps-data.md#http)).
 
 ```yaml
 hooks:
@@ -226,9 +228,9 @@ The scenarios' `failOn` makes that 409 fail the step.
 - The `afterScenario` script ends the bridge and prints the bridge's log.
 - It sends `kill -9` when the bridge does not exit in 10 seconds.
 - The log lands in the run's `hooks/afterScenario` evidence, so a stuck SDK call leaves its trace.
-- The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../reference/config-hooks.md#running-a-command)).
+- The runner copies each command's log into the run's `hooks/` evidence ([config hooks](../../../reference/config-hooks.md#running-a-command)).
 - The runner starts each `hooks` command in its own process group and sends output to files. A bridge left running does not hold the run open.
-- A `cleanup` rule runs on every path, including a cancelled scenario ([phases](../../reference/scenario/phases.md)).
+- A `cleanup` rule runs on every path, including a cancelled scenario ([phases](../../../reference/scenario/phases.md)).
 - The `afterScenario` commands run after `cleanup`. The `/stop` call reaches the bridge before the `afterScenario` script ends it.
 - A failing `beforeScenario` command fails the scenario before any step. The `afterScenario` commands still run.
 
@@ -236,6 +238,6 @@ The scenarios' `failOn` makes that 409 fail the step.
 
 - [`pymycobot`](https://pypi.org/project/pymycobot/): the vendor's Python SDK that the bridge calls.
 - [ultraArm P340](https://robots.ros.org/ultraarm-p340/): the arm.
-- [Scenario steps: data](../../reference/scenario/steps-data.md): the `http` step and its wait form.
-- [Config hooks](../../reference/config-hooks.md): `beforeRun`, `afterRun`, and how a command runs.
-- [Scenario phases](../../reference/scenario/phases.md): the `cleanup` rules.
+- [Scenario steps: data](../../../reference/scenario/steps-data.md): the `http` step and its wait form.
+- [Config hooks](../../../reference/config-hooks.md): `beforeRun`, `afterRun`, and how a command runs.
+- [Scenario phases](../../../reference/scenario/phases.md): the `cleanup` rules.

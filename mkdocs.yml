@@ -112,8 +112,8 @@ nav:
           - Device cloud: guides/device-cloud.md
           - Hardware:
               - Overview: guides/hardware/README.md
-              - ultraArm: guides/hardware/ultraarm.md
-              - ultraArm phone mount: guides/hardware/ultraarm-phone-mount.md
+              - ultraArm: guides/hardware/ultraarm/README.md
+              - ultraArm phone mount: guides/hardware/ultraarm/phone-mount.md
           - Self-hosting:
               - Overview: guides/self-hosting/README.md
               - On one machine: guides/self-hosting/single-machine.md

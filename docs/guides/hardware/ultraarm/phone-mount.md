@@ -4,7 +4,7 @@ Hold a phone upright at the tip of an Elephant Robotics ultraArm P340 with two 3
 
 **Fit and strength are unverified on a real arm.** [Measure your parts](#measure-before-you-print) first.
 
-To move the arm from a scenario, see [ultraArm](ultraarm.md).
+To move the arm from a scenario, see [ultraArm](README.md).
 
 ## Prerequisites
 
@@ -34,19 +34,19 @@ Every part except the holder comes from one shop in Akihabara, Tokyo: the [Sengo
 
 ## What is in the folder
 
-The files sit in the `ultraarm-phone-mount/` subfolder. Each `.stl` file is already in its print orientation.
+The files sit in the `phone-mount/` subfolder. Each `.stl` file is already in its print orientation.
 
 | File | Role |
 |---|---|
-| [`fit-gauge.stl`](ultraarm-phone-mount/fit-gauge.stl) | A small test piece for the arm's slot. Print it first. |
-| [`bracket.stl`](ultraarm-phone-mount/bracket.stl) | The bracket. It plugs into the arm and reaches around the phone to the holder. |
-| [`foot.stl`](ultraarm-phone-mount/foot.stl) | The plate under the arm's tip. It keeps the bracket from lifting out. |
-| [`phone-mount.f3d`](ultraarm-phone-mount/phone-mount.f3d) | The editable design, as an Autodesk Fusion archive. |
-| [`phone-mount.step`](ultraarm-phone-mount/phone-mount.step) | The same design for other modeling tools. |
+| [`fit-gauge.stl`](phone-mount/fit-gauge.stl) | A small test piece for the arm's slot. Print it first. |
+| [`bracket.stl`](phone-mount/bracket.stl) | The bracket. It plugs into the arm and reaches around the phone to the holder. |
+| [`foot.stl`](phone-mount/foot.stl) | The plate under the arm's tip. It keeps the bracket from lifting out. |
+| [`phone-mount.f3d`](phone-mount/phone-mount.f3d) | The editable design, as an Autodesk Fusion archive. |
+| [`phone-mount.step`](phone-mount/phone-mount.step) | The same design for other modeling tools. |
 
 Both design files also hold reference shapes for the arm's tip, the holder, and the phone. Do not print those shapes.
 
-![The bracket on the arm's tip, with the phone and the holder drawn transparent](ultraarm-phone-mount/assembly.jpg)
+![The bracket on the arm's tip, with the phone and the holder drawn transparent](phone-mount/assembly.jpg)
 
 ## Measure before you print
 
@@ -75,7 +75,7 @@ The design aims to print without supports. Check the slicer's preview over the b
 2. Slide the bracket into the arm's slot from above, until its top plate rests on the tip.
 3. Hold the foot under the tip. Drive one M4 bolt up into each nut.
 
-   ![The foot under the arm's tip, with its two bolt openings](ultraarm-phone-mount/below.jpg)
+   ![The foot under the arm's tip, with its two bolt openings](phone-mount/below.jpg)
 
 4. Set the holder in the corner of the bracket, with its upper edge against the lip.
 5. Fasten the holder with one 1/4-inch bolt and washer through the back, and one through the side. When a bolt bottoms out before it grips, add a second washer.
@@ -87,4 +87,4 @@ The design aims to print without supports. Check the slicer's preview over the b
 - A hand calculation puts the peak stress at about 21 MPa, in the neck of the plug. It assumes the full 650 g and six times gravity.
 - PETG holds about 40 MPa along its layers. The margin is about 1.9. Treat the margin as unverified: no simulation or load test backs it.
 - The arm's tip and the bracket hide the middle of the screen from the arm's side.
-- The phone reaches about 70 mm below the arm's tip. The [bridge](ultraarm.md)'s workspace limits do not account for the phone. Raise the lower `z` limit, then make the first moves at low speed.
+- The phone reaches about 70 mm below the arm's tip. The [bridge](README.md)'s workspace limits do not account for the phone. Raise the lower `z` limit, then make the first moves at low speed.

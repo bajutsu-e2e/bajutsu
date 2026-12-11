@@ -1,4 +1,4 @@
-"""The ultraArm bridge in docs/guides/hardware/ultraarm-bridge answers its HTTP contract."""
+"""The ultraArm bridge in docs/guides/hardware/ultraarm/bridge answers its HTTP contract."""
 
 import importlib.util
 import json
@@ -16,7 +16,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-BRIDGE = Path(__file__).resolve().parents[1] / "docs/guides/hardware/ultraarm-bridge/arm_bridge.py"
+BRIDGE = Path(__file__).resolve().parents[1] / "docs/guides/hardware/ultraarm/bridge/arm_bridge.py"
 
 
 def _load() -> ModuleType:
@@ -87,7 +87,7 @@ def test_check_move_refuses_a_non_number(body: dict[str, object]) -> None:
 
 
 def test_the_joint_ranges_are_the_ones_the_guide_documents() -> None:
-    # A change here must also land in docs/guides/hardware/ultraarm.md's Bridge API list.
+    # A change here must also land in docs/guides/hardware/ultraarm/README.md's Bridge API list.
     assert arm.JOINT_LIMITS == {"j1": (-150.0, 170.0), "j2": (-20.0, 90.0), "j3": (-5.0, 110.0)}
 
 

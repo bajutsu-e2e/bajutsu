@@ -6,8 +6,8 @@ Drive physical hardware from a scenario, such as a robot arm that touches a phon
 
 | Page | Covers |
 |---|---|
-| [ultraArm](ultraarm.md) | Moving an Elephant Robotics ultraArm P340 through a local HTTP bridge, with the bridge code, config, and scenario. |
-| [ultraArm phone mount](ultraarm-phone-mount.md) | Printing a mount that holds a phone at the arm's tip, with the model files. |
+| [ultraArm](ultraarm/README.md) | Moving an Elephant Robotics ultraArm P340 through a local HTTP bridge, with the bridge code, config, and scenario. |
+| [ultraArm phone mount](ultraarm/phone-mount.md) | Printing a mount that holds a phone at the arm's tip, with the model files. |
 
 ## The pattern
 
