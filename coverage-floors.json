@@ -1,4 +1,7 @@
 {
+  "bajutsu/common/capability/version_floors.py": 95.45,
+  "bajutsu/common/devices/emulator_floor.py": 92.3,
+  "bajutsu/common/devices/toolchain.py": 97.87,
   "files": {
     ".github/actions/post-evidence/post_evidence.py": 96.01,
     "bajutsu/analysis/audit/__init__.py": 100.0,
