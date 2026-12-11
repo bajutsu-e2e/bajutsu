@@ -25,6 +25,7 @@ from typing import Any, Final
 
 from bajutsu.common.run_identity.executor import (
     ATTESTATION_KEY,
+    CI_ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
     SERVE_SET_ATTESTATION_FIELDS,
@@ -113,7 +114,13 @@ def canonical_attested_manifest(manifest: dict[str, Any]) -> bytes:
     doc = copy.deepcopy(manifest)
     prov = doc.get("provenance")
     if isinstance(prov, dict):
-        for key in (EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY, UPLOADER_KEY, "source"):
+        for key in (
+            EXECUTOR_KEY,
+            ORIGINAL_EXECUTOR_KEY,
+            UPLOADER_KEY,
+            CI_ATTESTATION_KEY,
+            "source",
+        ):
             prov.pop(key, None)
         block = prov.get(ATTESTATION_KEY)
         if isinstance(block, dict):

@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -188,7 +188,7 @@ attestation never stores the identity token.
 > (oldest first), linking the PRs.
 
 - [x] Unit 1 — Executor-held keys: register, sign on run, verify on import
-- [ ] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
+- [x] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
 - [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
@@ -203,6 +203,11 @@ Log:
   so the machine that ran it signs again when it holds the key and otherwise drops the stale block. The [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) signature
   ignores the `trust` and `executorName` fields serve stamps on an attestation. A taken run id already
   answered 409, so the replay unit adds the org and deployment binding and a test.
+- [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942): unit 2 landed. The registry of workflows that may reach `bound` is an `attest: true` flag on an
+  `allowedRepositories` entry, which the proposal left open. It needs a `workflowRef` and a `ref` or `environment`, and it
+  adds no table or migration. The session's job record and its identity are compared with the run's `ciJob` executor
+  claim and its recorded source commits, and serve stores the verified claims under `provenance.ciAttestation`, outside
+  both signatures so a stored run exports and imports again. Without a claim or a commit, nothing contradicts the job.
 
 ## References
 

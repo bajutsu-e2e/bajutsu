@@ -607,7 +607,13 @@ def test_the_machine_roster_is_audited_and_listed(
 
     listed = next(o for o in ops.list_orgs_view(state, actor=admin)[0] if o["slug"] == "initech")
     assert listed["allowedRepositories"] == [
-        {"repository": "initech/app", "environment": None, "ref": None, "workflowRef": None}
+        {
+            "repository": "initech/app",
+            "environment": None,
+            "ref": None,
+            "workflowRef": None,
+            "attest": False,
+        }
     ]
     detail = _audit_detail(state.repository, "org.membership.update")
     assert detail["allowedRepositories"][0]["repository"] == "initech/app"

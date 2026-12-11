@@ -25,6 +25,7 @@ from bajutsu.common.run_identity.attestation import (
 )
 from bajutsu.common.run_identity.executor import (
     ATTESTATION_KEY,
+    CI_ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
     UPLOADER_KEY,
@@ -39,7 +40,8 @@ from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit, api_key_user
 from bajutsu.serve.executors import deployment_id, executor_for
 from bajutsu.serve.jobs import record_run_row
-from bajutsu.serve.orgs import DEFAULT_ORG
+from bajutsu.serve.operations.run_bound import ci_attestation
+from bajutsu.serve.orgs import DEFAULT_ORG, orgs_from_db
 from bajutsu.serve.server.db import RunExecutorRecord
 from bajutsu.serve.sessions import api_key_id
 from bajutsu.serve.state import ServeState
@@ -187,7 +189,12 @@ def _staging_root(state: ServeState) -> Path:
 
 
 def import_run(
-    state: ServeState, zip_path: Path, *, actor: str | None, machine_org: str | None = None
+    state: ServeState,
+    zip_path: Path,
+    *,
+    actor: str | None,
+    machine_org: str | None = None,
+    ci_job: dict[str, str] | None = None,
 ) -> tuple[Any, int]:
     """Check the run zip at *zip_path*, store the run, and record it for the caller's organization.
 
@@ -203,7 +210,9 @@ def import_run(
         with tempfile.TemporaryDirectory(dir=root, ignore_cleanup_errors=True) as staging:
             try:
                 run = unpack_run(
-                    zip_path, Path(staging), vet=_executor_vetting(state, org=org, actor=actor)
+                    zip_path,
+                    Path(staging),
+                    vet=_executor_vetting(state, org=org, actor=actor, ci_job=ci_job),
                 )
             except BundleError as e:
                 return {"error": str(e)}, 400
@@ -216,7 +225,7 @@ def import_run(
 
 
 def _executor_vetting(
-    state: ServeState, *, org: str, actor: str | None
+    state: ServeState, *, org: str, actor: str | None, ci_job: dict[str, str] | None = None
 ) -> Callable[[Path, dict[str, Any]], dict[str, Any]]:
     """The provenance an import stores for the run's executor (BE-0576), and the refusal of a run
     whose signature cannot be checked.
@@ -225,7 +234,9 @@ def _executor_vetting(
     stored as `declared`, whatever trust the upload wrote. A registered executor's attestation (BE-0581)
     stores `attested`, as the executor when nothing else signed, and refuses the run when it does
     not hold. The uploader is always the authenticated
-    caller, never what the zip says, and is kept beside an executor it differs from.
+    caller, never what the zip says, and is kept beside an executor it differs from. A CI job's
+    upload is compared with the session's verified claims and stores them (BE-0581), and `bound` only
+    when the org registered that workflow.
     """
 
     def vet(run_dir: Path, manifest: dict[str, Any]) -> dict[str, Any]:
@@ -239,7 +250,9 @@ def _executor_vetting(
             ORIGINAL_EXECUTOR_KEY: None,
             UPLOADER_KEY: None,
             ATTESTATION_KEY: None,
+            CI_ATTESTATION_KEY: None,
         }
+        updates[CI_ATTESTATION_KEY] = _ci_binding(state, org, actor, ci_job, manifest)
         attested = None
         if attestation_block(manifest) is not None:
             attested, reason = _attestation_check(state, org, manifest, run_dir)
@@ -275,6 +288,22 @@ def _executor_vetting(
         return updates
 
     return vet
+
+
+def _ci_binding(
+    state: ServeState,
+    org: str,
+    actor: str | None,
+    ci_job: dict[str, str] | None,
+    manifest: dict[str, Any],
+) -> dict[str, Any] | None:
+    """The block that binds the run to the CI job that uploaded it, or a refusal when they disagree."""
+    configured = orgs_from_db(state.repository).get(org) if state.repository else None
+    block, refusal = ci_attestation(configured, actor, ci_job, manifest)
+    if refusal is not None:
+        _audit_refusal(state, org, actor, manifest, refusal)
+        raise BundleError(refusal)
+    return block
 
 
 def _attestation_check(
