@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -210,6 +210,11 @@ Log:
   adds no table or migration. The session's job record and its identity are compared with the run's `ciJob` executor
   claim and its recorded source commits, and serve stores the verified claims under `provenance.ciAttestation`, outside
   both signatures so a stored run exports and imports again. Without a claim or a commit, nothing contradicts the job.
+- [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946): the first half of unit 3 landed. The chain is computed in `write_report`, over the manifest as it is
+  written, and stored under `provenance.chain` with SHA-256 as its algorithm, which the proposal left open. It covers each scenario's
+  `setup`, `steps`, `expect`, and `cleanup` records in run order, so an edited failed assertion changes the head. The runner does not
+  yet hash each step as it finishes: reporting the hashes to serve needs a record that is reproducible at step time (the scenario id
+  in place of its final index, and the redaction known then), which the second half settles first.
 
 ## References
 
