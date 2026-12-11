@@ -234,15 +234,39 @@ def test_an_attested_run_must_name_its_own_run_id(
     state, _ = _hosted(serve_engine, tmp_path)
     credential = _register(state)
     run = real_run(tmp_path / "ci")
+    # The bundle reader refuses a *different* id before the attestation is checked, so the
+    # attestation's own check is reached only by a manifest that names no run at all.
+    unnamed = json.loads((run / "manifest.json").read_text())
+    del unnamed["runId"]
+    (run / "manifest.json").write_text(json.dumps(unnamed))
     manifest = attest_run(run, credential)
+    zip_path = tmp_path / "run.zip"
+    zip_path.write_bytes(
+        archive_run_dir(run, replace={"manifest.json": json.dumps(manifest).encode()})
+    )
+
+    body, status = ops.import_run(state, zip_path, actor="editor")
+
+    assert status == 400, body
+    assert body == {"error": "an attested run must name its own run id in manifest.json"}
+
+
+def test_an_attested_run_naming_another_id_is_refused_by_the_bundle_reader(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    state, _ = _hosted(serve_engine, tmp_path)
+    run = real_run(tmp_path / "ci")
+    manifest = attest_run(run, _register(state))
     manifest["runId"] = "someone-elses-run"
     zip_path = tmp_path / "run.zip"
     zip_path.write_bytes(
         archive_run_dir(run, replace={"manifest.json": json.dumps(manifest).encode()})
     )
-    # A changed id also changes the signed bytes, so it is the signature that refuses it.
+
     body, status = ops.import_run(state, zip_path, actor="editor")
+
     assert status == 400, body
+    assert body == {"error": "manifest.json names a different run than its directory"}
 
 
 def test_the_registry_lists_revokes_and_validates(

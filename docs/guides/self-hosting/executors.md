@@ -43,7 +43,7 @@ bajutsu run ...
 
 The signature names the org and the deployment. `BAJUTSU_DEPLOYMENT_ID` sets a server's name for itself, and the default is `default`. Give each deployment its own name. A zip signed for one then fails on the others.
 
-A worker that serve leases a bundle run to rewrites the manifest after the run. Serve signs it again when serve holds the key. Otherwise it drops the stale block, and the run keeps the level its other evidence earns.
+Serve leases a bundle run to a worker, and the machine that ran it rewrites the manifest afterwards. That machine signs the manifest again when it holds the key. Otherwise it drops the stale block, and the run keeps the level its other evidence earns.
 
 ## What an import does
 
@@ -54,5 +54,6 @@ A worker that serve leases a bundle run to rewrites the manifest after the run. 
 | No attestation | The level its other evidence earns |
 | A bad signature, a changed file, another org or deployment, or no run id in the manifest | Refused with 400 |
 | An unknown, foreign, or revoked environment | Refused with 400, with one answer for all three |
+| An attested run sent to a serve with no database | Refused with 400: a serve without a database keeps no registry to check it against |
 
 The server audits each refusal as `run.import.refused`. An import never overwrites a stored run: a taken run id answers 409. See [`attestation.py`](../../../bajutsu/common/run_identity/attestation.py).

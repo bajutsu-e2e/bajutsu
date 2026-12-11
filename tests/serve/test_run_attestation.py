@@ -201,3 +201,21 @@ def test_an_api_key_signature_survives_what_serve_stamps_on_an_attestation(
     signed["provenance"][ATTESTATION_KEY].update({"trust": "attested", "executorName": "renamed"})
 
     assert check_signature(signed, run, public) is None
+
+
+def test_a_broken_signing_install_never_reaches_the_verdict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    credential, _ = _credential()
+    run = real_run(tmp_path)
+    before = (run / "manifest.json").read_bytes()
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, format_executor_key(credential))
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise ImportError("cryptography is half installed")
+
+    monkeypatch.setattr("bajutsu.common.run_identity.attestation.attest_run", broken)
+
+    assert attest_in_place(run) is False
+    assert (run / "manifest.json").read_bytes() == before
+    assert "could not attest" in caplog.text

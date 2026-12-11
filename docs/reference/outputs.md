@@ -103,7 +103,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 A signed run also carries `originalExecutor`, the identity it ran under. Its `executor` then names the signing key and holds `keyId`, `contentDigest`, and `signature`. The key's holder wrote `originalExecutor`, so it stays a claim. An import adds `uploader` when the authenticated uploader differs from the executor. See [sign a run](../guides/self-hosting/api-keys.md#sign-a-run).
 
-A run signed on a registered environment carries `provenance.attestation`. It names the signer with `executorId`, `orgId`, and `deployment`. A `contentDigest` and a `signature` follow. Serve adds `trust` and `executorName` on import. Serve may rewrite `executor` and `originalExecutor`. It may rewrite `uploader` and `source` too. The signature omits all four. See [registered environments](../guides/self-hosting/executors.md).
+A run signed on a registered environment carries `provenance.attestation`. It names the signer with `executorId`, `orgId`, and `deployment`. A `contentDigest` and a `signature` follow. Serve adds `trust` and `executorName` on import. It may also rewrite `executor`, `originalExecutor`, `uploader`, and `source`. The signature covers none of these six fields. See [registered environments](../guides/self-hosting/executors.md).
 
 ### Scenario entry
 

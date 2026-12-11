@@ -200,7 +200,7 @@ Log:
   token `bajutsu run` reads is built from the seed, the registration reply, and the deployment name
   (`BAJUTSU_DEPLOYMENT_ID`, default `default`), which the proposal left open. Signing sits in the run
   CLI, since the runner may not import `cryptography`. A leased job rewrites the manifest after the run,
-  so serve signs again when it holds the key and otherwise drops the stale block. The [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) signature
+  so the machine that ran it signs again when it holds the key and otherwise drops the stale block. The [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) signature
   ignores the `trust` and `executorName` fields serve stamps on an attestation. A taken run id already
   answered 409, so the replay unit adds the org and deployment binding and a test.
 

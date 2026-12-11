@@ -179,7 +179,7 @@ serve は API キーを自分のデータベースで引くので、別のデプ
 
 ログ：
 
-- [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)：ユニット1と5を実装しました。実行環境は自分で鍵ペアを作り（`bajutsu executor-key new`）、公開鍵だけを登録します。シードは serve を通りません。`bajutsu run` が読むトークンは、シード、登録の応答、デプロイ名（`BAJUTSU_DEPLOYMENT_ID`、既定は `default`）から組み立てます。デプロイ名の決め方は提案書が未定でした。署名は runner ではなく run の CLI に置きました。runner は `cryptography` を import できないためです。リースされたジョブは run のあとにマニフェストを書き換えるので、serve が鍵を持つときは署名し直し、持たないときは古いブロックを捨てます。[BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance-ja.md) の署名は、serve が証明に付ける `trust` と `executorName` を対象にしません。取り込み済みの run ID はもともと 409 を返していたため、リプレイ対策のユニットでは組織とデプロイへの束縛とテストを加えました。
+- [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)：ユニット1と5を実装しました。実行環境は自分で鍵ペアを作り（`bajutsu executor-key new`）、公開鍵だけを登録します。シードは serve を通りません。`bajutsu run` が読むトークンは、シード、登録の応答、デプロイ名（`BAJUTSU_DEPLOYMENT_ID`、既定は `default`）から組み立てます。デプロイ名の決め方は提案書が未定でした。署名は runner ではなく run の CLI に置きました。runner は `cryptography` を import できないためです。リースされたジョブは run のあとにマニフェストを書き換えるので、run を実行したマシンが鍵を持つときは署名し直し、持たないときは古いブロックを捨てます。[BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance-ja.md) の署名は、serve が証明に付ける `trust` と `executorName` を対象にしません。取り込み済みの run ID はもともと 409 を返していたため、リプレイ対策のユニットでは組織とデプロイへの束縛とテストを加えました。
 
 ## 参考
 
