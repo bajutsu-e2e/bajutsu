@@ -163,7 +163,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v31 (BE-0576): provenance carries "executor", who the run is attributed to and how far that claim
 # can be believed, and a signed run also "originalExecutor". Neither enters the scenario hash. Absent
 # on every older run, which a reader treats as an unknown executor.
-SCHEMA_VERSION = 31
+# v32 (BE-0581): provenance carries "chain", the step hash chain's algorithm, length, and head hash.
+# It never enters the scenario hash or a verdict. Absent on every older run, which a reader treats as
+# a run with no chain.
+SCHEMA_VERSION = 32
 
 REDACTION_RULES_KEY = "redactionRules"
 

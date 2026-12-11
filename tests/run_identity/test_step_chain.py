@@ -1,0 +1,174 @@
+"""The step hash chain (BE-0581 unit 3): computed over the manifest's steps and evidence files."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+from bajutsu.common.evidence import Artifact
+from bajutsu.common.orchestrator import RunResult, StepOutcome
+from bajutsu.common.report import manifest_dict, write_report
+from bajutsu.common.run_identity.step_chain import (
+    MISSING,
+    SEED,
+    check_chain,
+    compute_chain,
+    file_digest,
+    next_hash,
+    step_hashes,
+)
+
+
+def _manifest(run_dir: Path, *, shots: int = 2) -> dict[str, object]:
+    steps = []
+    for i in range(shots):
+        (run_dir / f"s{i}.png").write_bytes(b"png%d" % i)
+        steps.append(
+            StepOutcome(index=i, action="tap", artifacts=[Artifact(f"s{i}.png", "screenshot", "t")])
+        )
+    result = RunResult(scenario="s", ok=True, steps=steps)
+    return manifest_dict("r", [result], provenance={})
+
+
+def _with_chain(manifest: dict[str, object], run_dir: Path) -> dict[str, object]:
+    manifest["provenance"] = {"chain": compute_chain(manifest, run_dir).to_dict()}
+    return manifest
+
+
+def test_an_empty_run_heads_at_the_seed(tmp_path: Path) -> None:
+    chain = compute_chain(manifest_dict("r", [], provenance={}), tmp_path)
+    assert (chain.algorithm, chain.length, chain.head) == ("sha256", 0, SEED)
+
+
+def test_each_hash_covers_the_one_before_it() -> None:
+    first = next_hash(SEED, {"a": 1}, [])
+    assert next_hash(first, {"a": 2}, []) != next_hash(SEED, {"a": 2}, [])
+
+
+def test_key_order_does_not_change_a_hash() -> None:
+    assert next_hash(SEED, {"a": 1, "b": 2}, []) == next_hash(SEED, {"b": 2, "a": 1}, [])
+
+
+def test_the_chain_is_deterministic(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    assert compute_chain(m, tmp_path) == compute_chain(copy.deepcopy(m), tmp_path)
+
+
+def test_every_phase_is_chained_in_run_order(tmp_path: Path) -> None:
+    result = RunResult(
+        scenario="s",
+        ok=True,
+        before_outcomes=[StepOutcome(index=0, action="launch")],
+        steps=[StepOutcome(index=0, action="tap")],
+        after_outcomes=[StepOutcome(index=0, action="terminate")],
+    )
+    assert len(step_hashes(manifest_dict("r", [result], provenance={}), tmp_path)) == 3
+
+
+def test_a_dropped_step_changes_the_head(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    before = compute_chain(m, tmp_path)
+    m["scenarios"][0]["steps"].pop(0)  # type: ignore[index]
+    after = compute_chain(m, tmp_path)
+    assert after.length == before.length - 1
+    assert after.head != before.head
+
+
+def test_an_edited_step_changes_every_later_hash(tmp_path: Path) -> None:
+    m = _manifest(tmp_path, shots=3)
+    before = step_hashes(m, tmp_path)
+    m["scenarios"][0]["steps"][1]["action"] = "swipe"  # type: ignore[index]
+    after = step_hashes(m, tmp_path)
+    assert after[0] == before[0]
+    assert after[1] != before[1] and after[2] != before[2]
+
+
+def test_a_reordered_step_changes_the_head(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    head = compute_chain(m, tmp_path).head
+    m["scenarios"][0]["steps"].reverse()  # type: ignore[index]
+    assert compute_chain(m, tmp_path).head != head
+
+
+def test_a_changed_evidence_file_changes_the_head(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    head = compute_chain(m, tmp_path).head
+    (tmp_path / "s0.png").write_bytes(b"swapped")
+    assert compute_chain(m, tmp_path).head != head
+
+
+def test_a_missing_evidence_file_is_recorded_not_skipped(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    head = compute_chain(m, tmp_path).head
+    (tmp_path / "s1.png").unlink()
+    assert compute_chain(m, tmp_path).head != head
+
+
+def test_a_name_outside_the_run_directory_reads_as_missing(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    run.mkdir()
+    (tmp_path / "secret").write_text("x")
+    assert file_digest(run, "../secret") == MISSING
+    assert file_digest(run, "") == MISSING
+    assert file_digest(run, None) == MISSING
+
+
+def test_a_failed_expect_is_part_of_the_chain(tmp_path: Path) -> None:
+    from bajutsu.common.assertions import AssertionResult
+
+    ok = RunResult(scenario="s", ok=True, steps=[])
+    bad = RunResult(
+        scenario="s",
+        ok=False,
+        steps=[],
+        expect_results=[AssertionResult(kind="visible", ok=False, detail="gone")],
+    )
+    assert (
+        compute_chain(manifest_dict("r", [ok], provenance={}), tmp_path).head
+        != compute_chain(manifest_dict("r", [bad], provenance={}), tmp_path).head
+    )
+
+
+def test_check_accepts_a_matching_chain(tmp_path: Path) -> None:
+    assert check_chain(_with_chain(_manifest(tmp_path), tmp_path), tmp_path).ok
+
+
+def test_check_names_a_manifest_without_a_chain(tmp_path: Path) -> None:
+    check = check_chain(_manifest(tmp_path), tmp_path)
+    assert not check.ok and "no step chain" in check.reason
+
+
+def test_check_rejects_an_unknown_algorithm(tmp_path: Path) -> None:
+    m = _with_chain(_manifest(tmp_path), tmp_path)
+    m["provenance"]["chain"]["algorithm"] = "md5"  # type: ignore[index]
+    assert "unsupported" in check_chain(m, tmp_path).reason
+
+
+def test_check_rejects_a_step_added_after_the_chain(tmp_path: Path) -> None:
+    m = _with_chain(_manifest(tmp_path), tmp_path)
+    m["scenarios"][0]["steps"].append({"index": 9, "action": "tap", "artifacts": []})  # type: ignore[index]
+    assert "steps" in check_chain(m, tmp_path).reason
+
+
+def test_check_rejects_an_edited_step(tmp_path: Path) -> None:
+    m = _with_chain(_manifest(tmp_path), tmp_path)
+    m["scenarios"][0]["steps"][0]["ok"] = False  # type: ignore[index]
+    assert "head hash" in check_chain(m, tmp_path).reason
+
+
+def test_write_report_records_a_chain_that_verifies_from_disk(tmp_path: Path) -> None:
+    (tmp_path / "s0.png").write_bytes(b"png")
+    result = RunResult(
+        scenario="s",
+        ok=True,
+        steps=[
+            StepOutcome(index=0, action="tap", artifacts=[Artifact("s0.png", "screenshot", "t")])
+        ],
+    )
+    path = write_report(tmp_path, "r", [result], provenance={"toolVersion": "x"})
+    on_disk = json.loads(path.read_text())
+    assert on_disk["provenance"]["chain"]["length"] == 1
+    assert check_chain(on_disk, tmp_path).ok
+    (tmp_path / "s0.png").write_bytes(b"tampered")
+    assert not check_chain(on_disk, tmp_path).ok

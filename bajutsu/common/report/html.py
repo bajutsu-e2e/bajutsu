@@ -41,6 +41,7 @@ from bajutsu.common.report.manifest import (
     run_ok,
 )
 from bajutsu.common.report.panels import _scenario_data
+from bajutsu.common.run_identity.step_chain import CHAIN_KEY, compute_chain
 from bajutsu.common.scenario import Scenario, declared_name, dump_scenarios, scenario_dict
 
 
@@ -403,6 +404,10 @@ def write_report(
             rerun=rerun,
         )
     )
+    # After redaction, from the files as written, so `bajutsu verify` recomputes what is on disk.
+    prov = manifest.get("provenance")
+    if isinstance(prov, dict):
+        prov[CHAIN_KEY] = compute_chain(manifest, run_dir).to_dict()
 
     def write_manifest() -> Path:
         # `redactionRules` joins the already-redacted body, so no rule can rewrite a count and no

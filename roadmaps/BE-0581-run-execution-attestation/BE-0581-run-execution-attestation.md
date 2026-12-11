@@ -190,6 +190,8 @@ attestation never stores the identity token.
 - [x] Unit 1 — Executor-held keys: register, sign on run, verify on import
 - [x] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
+  - [x] Compute the chain and record it under `provenance.chain`
+  - [ ] Report each hash to serve while the run executes, and compare on import
 - [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 

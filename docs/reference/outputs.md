@@ -66,7 +66,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 31. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 32. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -104,6 +104,8 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 A signed run also carries `originalExecutor`, the identity it ran under. Its `executor` then names the signing key and holds `keyId`, `contentDigest`, and `signature`. The key's holder wrote `originalExecutor`, so it stays a claim. An import adds `uploader` when the authenticated uploader differs from the executor. See [sign a run](../guides/self-hosting/api-keys.md#sign-a-run).
 
 A run signed on a registered environment carries `provenance.attestation`. It names the signer with `executorId`, `orgId`, and `deployment`. A `contentDigest` and a `signature` follow. Serve adds `trust` and `executorName` on import. It may also rewrite `executor`, `originalExecutor`, `uploader`, and `source`. The signature covers none of these six fields. See [registered environments](../guides/self-hosting/executors.md).
+
+`provenance.chain` records the step hash chain with `algorithm` (`sha256`), `length`, and `head`. A step's hash covers the previous hash and the step's manifest record. It also covers the digest of each evidence file the record lists. The chain runs through every scenario's `setup`, `steps`, `expect`, and `cleanup` records in run order. A listed file that is absent hashes as `missing`. Changing, dropping, or reordering a record changes `head`. A chain that one party computed alone shows that the manifest and its files agree. A signer who omits a step can compute the chain over the shorter list. The block never enters the scenario hash or a verdict.
 
 ### Scenario entry
 
