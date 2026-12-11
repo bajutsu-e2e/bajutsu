@@ -93,7 +93,7 @@ target は `xcuitest-hinge` を使います。この戦略が使えないとき�
 
 capability のトークン `deviceControl.posture` を、
 [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md)
-の操作別トークンの隣に加えます。このトークンは、静的な `xcuitest` の集合に入れます。すると `capabilities_for_route("ios-simulator")` がトークンを宣言し、姿勢のシナリオが iOS のワーカーに届きます。物理端末と live WebDriver の絞り込みは、デバイス制御のほかの操作と同じく、このトークンも落とします。preflight（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)）は、トークンのない route の実行を、端末へ触れる前に拒否します。Duo ではないシミュレータは、戦略の判定が使えないと報告する実行時に失敗します。トークンは `DEVICE_CONTROL_ALL` に入れません。
+の操作別トークンの隣に加えます。このトークンは、静的な `xcuitest` の集合に入れ、`DEVICE_CONTROL_ALL` には入れません。すると `capabilities_for_route("ios-simulator")` がトークンを宣言し、姿勢のシナリオが iOS のワーカーに届きます。`ios-live` の絞り込みは、この route が live ドライバ自身の許可リストを宣言するため、トークンを落とします。`ios-device` の絞り込みは、トークンを名前で引きます。この絞り込みは `DEVICE_CONTROL_ALL` を除く形で、トークンはその集合に入っていないためです。preflight（[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)）は、トークンのない route の実行を、端末へ触れる前に拒否します。Duo ではないシミュレータは、戦略の判定が使えないと報告する実行時に失敗します。
 `DeviceControl` プロトコルに `set_posture(angle)` と `get_posture()` を加え、`make docs-reference` で
 参照ドキュメントを再生成します。
 
