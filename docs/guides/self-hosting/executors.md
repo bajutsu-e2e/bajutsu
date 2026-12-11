@@ -57,3 +57,13 @@ Serve leases a bundle run to a worker, and the machine that ran it rewrites the 
 | An attested run sent to a serve with no database | Refused with 400: a serve without a database keeps no registry to check it against |
 
 The server audits each refusal as `run.import.refused`. An import never overwrites a stored run: a taken run id answers 409. See [`attestation.py`](../../../bajutsu/common/run_identity/attestation.py).
+
+## Bind a run to a CI job
+
+A CI job uploads with the machine login from the OIDC exchange. Serve checked the identity token there and kept the job's claims on the login. On `POST /api/runs/import`, serve compares the run with those claims. It stores the claims in `provenance.ciAttestation`, and never the token.
+
+- A run whose executor or original executor is a `ciJob` must name the uploader's `repository#checkRunId`. Serve answers 400 on a mismatch.
+- Serve compares the source commits a run records with the job's commit, as prefixes. The commits are under `provenance.targets.<name>.appSource.commit`. Serve answers 400 when none matches.
+- `bound` is `true` when an `allowedRepositories` entry with `attest: true` admits the job. Any other job stores `bound: false`.
+
+`bound` sits beside the trust level and never raises it. A token proves who uploaded the run. It says nothing about the content, so an unsigned run stays `declared`. Serve drops a `ciAttestation` the zip carries. It does the same for `uploader`. Serve audits each refusal as `run.import.refused`.

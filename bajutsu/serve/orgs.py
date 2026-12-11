@@ -63,12 +63,17 @@ class AllowedRepository(_Model):
         workflow_ref: When set, the workflow definition the job must have run from — GitHub
             Actions' `job_workflow_ref` claim, named provider-neutrally here because the bound
             means the same thing on every platform that emits one.
+        attest: When true, a run this entry's pipeline uploads earns the `bound` mark (BE-0581).
+            The entry still admits the pipeline as before. It needs a `workflowRef` and a `ref` or
+            `environment`, because a token proves who uploaded and nothing about the content, so a
+            collaborator who pushes a new workflow must not reach `bound` by that alone.
     """
 
     repository: str
     environment: str | None = None
     ref: str | None = None
     workflow_ref: str | None = Field(default=None, alias="workflowRef")
+    attest: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -93,6 +98,12 @@ class AllowedRepository(_Model):
         ):
             if value is not None and not value.strip():
                 raise ValueError(f"an allowedRepositories {field} bound must not be empty")
+        if self.attest and (
+            self.workflow_ref is None or (self.ref is None and self.environment is None)
+        ):
+            raise ValueError(
+                "an allowedRepositories entry with attest needs a workflowRef and a ref or environment"
+            )
         return self
 
     def admits(self, workload: WorkloadClaims) -> bool:
@@ -212,6 +223,10 @@ class OrgConfig(_Model):
         shape outright.
         """
         return any(entry.admits(workload) for entry in self.allowed_repositories)
+
+    def attests_workload(self, workload: WorkloadClaims) -> bool:
+        """Whether an `attest` entry admits *workload*, so its uploads earn `bound` (BE-0581)."""
+        return any(entry.attest and entry.admits(workload) for entry in self.allowed_repositories)
 
 
 # The single tenant every unassigned user and target falls into.

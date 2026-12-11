@@ -667,7 +667,11 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 receiver.digest()  # closes the write handle before the zip is read back
                 self._json(
                     *ops.import_run(
-                        state, receiver.path, actor=self._actor(), machine_org=self._machine_org
+                        state,
+                        receiver.path,
+                        actor=self._actor(),
+                        machine_org=self._machine_org,
+                        ci_job=self._ci_job,
                     )
                 )
             except Exception as exc:

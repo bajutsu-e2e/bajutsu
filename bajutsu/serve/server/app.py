@@ -789,6 +789,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
                     received.path,
                     actor=_actor(request),
                     machine_org=_machine_org(request),
+                    ci_job=_ci_job(request),
                 )
             )
         finally:
