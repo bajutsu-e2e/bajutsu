@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| 実装 PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933) |
+| 実装 PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)、[#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942) |
 | トピック | セキュリティ強化 |
 <!-- /BE-METADATA -->
 
@@ -180,7 +180,7 @@ serve は API キーを自分のデータベースで引くので、別のデプ
 ログ：
 
 - [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)：ユニット1と5を実装しました。実行環境は自分で鍵ペアを作り（`bajutsu executor-key new`）、公開鍵だけを登録します。シードは serve を通りません。`bajutsu run` が読むトークンは、シード、登録の応答、デプロイ名（`BAJUTSU_DEPLOYMENT_ID`、既定は `default`）から組み立てます。デプロイ名の決め方は提案書が未定でした。署名は runner ではなく run の CLI に置きました。runner は `cryptography` を import できないためです。リースされたジョブは run のあとにマニフェストを書き換えるので、run を実行したマシンが鍵を持つときは署名し直し、持たないときは古いブロックを捨てます。[BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance-ja.md) の署名は、serve が証明に付ける `trust` と `executorName` を対象にしません。取り込み済みの run ID はもともと 409 を返していたため、リプレイ対策のユニットでは組織とデプロイへの束縛とテストを加えました。
-- PR 番号は未確定：ユニット2を実装しました。`bound` に届くワークフローの登録先は、提案書が未定でした。`allowedRepositories` のエントリに `attest: true` を付ける形にしました。`workflowRef` と、`ref` か `environment` が必須です。テーブルもマイグレーションも増えません。セッションのジョブ記録と identity を、run の `ciJob` 実行者の主張と記録済みソースコミットに突き合わせ、検証済みのクレームを `provenance.ciAttestation` に保存します。このブロックはどちらの署名の対象でもないため、保存した run を再びエクスポートして取り込めます。主張もコミットもない run は、ジョブと矛盾するものがないので受け入れます。
+- [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942)：ユニット2を実装しました。`bound` に届くワークフローの登録先は、提案書が未定でした。`allowedRepositories` のエントリに `attest: true` を付ける形にしました。`workflowRef` と、`ref` か `environment` が必須です。テーブルもマイグレーションも増えません。セッションのジョブ記録と identity を、run の `ciJob` 実行者の主張と記録済みソースコミットに突き合わせ、検証済みのクレームを `provenance.ciAttestation` に保存します。このブロックはどちらの署名の対象でもないため、保存した run を再びエクスポートして取り込めます。主張もコミットもない run は、ジョブと矛盾するものがないので受け入れます。
 
 ## 参考
 

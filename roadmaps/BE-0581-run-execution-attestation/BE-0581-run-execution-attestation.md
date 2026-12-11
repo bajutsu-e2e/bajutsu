@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -203,7 +203,7 @@ Log:
   so the machine that ran it signs again when it holds the key and otherwise drops the stale block. The [BE-0576](../BE-0576-run-executor-provenance/BE-0576-run-executor-provenance.md) signature
   ignores the `trust` and `executorName` fields serve stamps on an attestation. A taken run id already
   answered 409, so the replay unit adds the org and deployment binding and a test.
-- PR number pending: unit 2 landed. The registry of workflows that may reach `bound` is an `attest: true` flag on an
+- [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942): unit 2 landed. The registry of workflows that may reach `bound` is an `attest: true` flag on an
   `allowedRepositories` entry, which the proposal left open. It needs a `workflowRef` and a `ref` or `environment`, and it
   adds no table or migration. The session's job record and its identity are compared with the run's `ciJob` executor
   claim and its recorded source commits, and serve stores the verified claims under `provenance.ciAttestation`, outside
