@@ -217,7 +217,7 @@ Log:
     supports the design's rule that a scenario asserts on the app's UI, not on the angle.
   - **`app.screenshot()` and `XCUIScreen.main` capture the lit display in every pose.** The open
     pose returned the inner display, not a dark image: 951×669 points, a 2006×2852 portrait bitmap,
-    and `imageOrientation` `.right`. Unit 7's Runner part may need only the orientation fix. Unit 6 set BE-0547's render grid aside
+    and `imageOrientation` `.right`. Unit 7's Runner part may need only the orientation fix. Unit 6 set [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md)'s render grid aside
     because `XCUIScreen.main` "is dark in the open pose". That premise does not hold on 27.3, so
     unit 6 reconsiders the grid as its settle signal.
     Requesting the inactive display through XCUITest fails the test, "Cannot screenshot inactive
