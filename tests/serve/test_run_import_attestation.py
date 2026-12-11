@@ -20,7 +20,7 @@ from bajutsu.common.run_identity.attestation import (
     ExecutorCredential,
     attest_in_place,
     attest_run,
-    parse_executor_key,
+    format_executor_key,
 )
 from bajutsu.common.run_identity.run_signature import sign_run
 from bajutsu.common.run_identity.signing import generate_signing_pair
@@ -50,11 +50,14 @@ def _hosted(
 
 
 def _register(state: ServeState, org: str = "default") -> ExecutorCredential:
-    body, status = ops.create_run_executor(state, org, {"name": "ci box", "kind": "runner"})
+    """Register a new environment the way a machine does: it makes the pair, serve gets the public half."""
+    seed, public_key = generate_signing_pair()
+    body, status = ops.create_run_executor(
+        state, org, {"name": "ci box", "kind": "runner", "publicKey": public_key}
+    )
     assert status == 200, body
-    credential = parse_executor_key(body["executorKey"])
-    assert credential is not None
-    return credential
+    assert "seed" not in json.dumps(body) and "executorKey" not in body
+    return ExecutorCredential(body["id"], body["org"], body["deployment"], seed)
 
 
 def _zip(run: Path, out: Path, credential: ExecutorCredential) -> Path:
@@ -92,8 +95,8 @@ def test_a_machine_that_holds_the_key_attests_the_run_it_finished(
     serve_engine: Callable[..., Engine], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     state, repo = _hosted(serve_engine, tmp_path)
-    body, _ = ops.create_run_executor(state, "default", {"name": "worker", "kind": "worker"})
-    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, body["executorKey"])
+    credential = _register(state)
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, format_executor_key(credential))
     run = real_run(tmp_path / "worker")
     assert attest_in_place(run)
     zip_path = tmp_path / "run.zip"
@@ -246,16 +249,20 @@ def test_the_registry_lists_revokes_and_validates(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
     state, repo = _hosted(serve_engine, tmp_path)
-    assert ops.create_run_executor(state, "default", {"name": "", "kind": "runner"})[1] == 400
-    assert ops.create_run_executor(state, "default", {"name": "x", "kind": "laptop"})[1] == 400
-    assert ops.create_run_executor(state, "nope", {"name": "x", "kind": "runner"})[1] == 404
+    _, public = generate_signing_pair()
+    ok = {"name": "x", "kind": "runner", "publicKey": public}
+    assert ops.create_run_executor(state, "default", {**ok, "name": ""})[1] == 400
+    assert ops.create_run_executor(state, "default", {**ok, "kind": "laptop"})[1] == 400
+    assert ops.create_run_executor(state, "nope", ok)[1] == 404
+    for bad in (None, "", "zz" * 32, public[:-2], 7):
+        assert ops.create_run_executor(state, "default", {**ok, "publicKey": bad})[1] == 400
     credential = _register(state)
 
     listed, status = ops.list_run_executors(state, "default")
     assert status == 200
     assert [e["id"] for e in listed["executors"]] == [credential.executor_id]
     # Neither the public key nor the seed leaves the listing.
-    assert "executorKey" not in json.dumps(listed) and "publicKey" not in json.dumps(listed)
+    assert "publicKey" not in json.dumps(listed)
     stored = repo.get_run_executor(credential.executor_id)
     assert isinstance(stored, RunExecutorRecord) and stored.public_key
 
@@ -268,4 +275,6 @@ def test_the_registry_lists_revokes_and_validates(
 
 def test_the_registry_needs_a_database(tmp_path: Path) -> None:
     state = ServeState(runs_dir=tmp_path / "runs")
-    assert ops.create_run_executor(state, "default", {"name": "x", "kind": "runner"})[1] == 409
+    _, public = generate_signing_pair()
+    body = {"name": "x", "kind": "runner", "publicKey": public}
+    assert ops.create_run_executor(state, "default", body)[1] == 409

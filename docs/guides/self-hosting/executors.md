@@ -2,17 +2,31 @@
 
 An org registers a worker or a CI runner by name and gives it its own signing key. A run that machine signs imports as `attested`, above `verified`. The signer is a machine the org named, not any holder of an API key. For the `verified` level, see [sign a run](api-keys.md#sign-a-run).
 
+## Make a key
+
+Make the key pair on the machine that runs scenarios. The seed stays there and serve never sees it.
+
+```sh
+bajutsu executor-key new -o executor-seed.key
+```
+
+The command writes the seed to an owner-readable file and prints the public key.
+
 ## Register an environment
 
-An org admin registers one. The reply carries the token once. Serve keeps the public key.
+An org admin registers the environment and sends the public key.
 
 ```sh
 curl -X POST "$SERVE/api/orgs/<slug>/executors" \
   -H "Authorization: Bearer $ADMIN_KEY" \
-  -d '{"name": "ci box", "kind": "runner"}'
+  -d '{"name": "ci box", "kind": "runner", "publicKey": "<public key>"}'
 ```
 
-The `kind` is `worker` or `runner`. The reply holds `id`, `deployment`, and `executorKey`, a token that starts with `bajutsuexec1.`.
+The `kind` is `worker` or `runner`. The reply holds `id`, `org`, and `deployment`. Build the signing token from them:
+
+```sh
+bajutsu executor-key token executor-seed.key --id <id> --org <org> --deployment <deployment>
+```
 
 List the org's environments with `GET /api/orgs/{slug}/executors`. Revoke one with `DELETE /api/orgs/{slug}/executors/{id}`. Serve refuses its signatures on later imports. A stored run keeps its level.
 
@@ -28,6 +42,8 @@ bajutsu run ...
 `bajutsu run` signs the finished manifest and a digest of every file an import keeps. It writes the result to `provenance.attestation`. A malformed key logs a warning and leaves the run unsigned. Signing never changes a run's result.
 
 The signature names the org and the deployment. `BAJUTSU_DEPLOYMENT_ID` sets a server's name for itself, and the default is `default`. Give each deployment its own name. A zip signed for one then fails on the others.
+
+A worker that serve leases a bundle run to rewrites the manifest after the run. Serve signs it again when serve holds the key. Otherwise it drops the stale block, and the run keeps the level its other evidence earns.
 
 ## What an import does
 

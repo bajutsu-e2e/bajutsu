@@ -83,9 +83,20 @@ def parse_executor_key(value: str) -> ExecutorCredential | None:
     ident, org, deployment, seed = (doc.get(k) for k in ("id", "org", "deployment", "seed"))
     if not valid_key_id(ident) or not all(isinstance(v, str) and v for v in (org, deployment)):
         return None
-    if not isinstance(seed, str) or len(seed) != 64 or not _is_hex(seed):
+    if not isinstance(seed, str) or parse_seed(seed) is None:
         return None
     return ExecutorCredential(str(ident), str(org), str(deployment), seed)
+
+
+def parse_seed(value: str) -> str | None:
+    """The signing seed in *value* (64 hex characters, whitespace around it ignored), or None."""
+    seed = value.strip()
+    return seed if len(seed) == 64 and _is_hex(seed) else None
+
+
+def valid_public_key(value: object) -> bool:
+    """Whether *value* is an Ed25519 public key in hex, before serve stores it."""
+    return isinstance(value, str) and len(value) == 64 and _is_hex(value)
 
 
 def _is_hex(value: str) -> bool:

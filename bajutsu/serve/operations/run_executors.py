@@ -1,8 +1,8 @@
 """Register, list, and revoke an organization's execution environments (BE-0581).
 
 The `/api/orgs/{slug}/executors` trio, admin-only by their path (`authz.required_role`'s
-`/api/orgs/` branch) and audited. Serve stores only the public key: the seed is in the reply once,
-inside a token the machine that runs scenarios keeps.
+`/api/orgs/` branch) and audited. Serve stores only the public key the caller sends, so the seed stays on the machine
+that runs scenarios.
 """
 
 from __future__ import annotations
@@ -12,8 +12,7 @@ import secrets
 from datetime import UTC, datetime
 from typing import Any
 
-from bajutsu.common.run_identity.attestation import ExecutorCredential, format_executor_key
-from bajutsu.common.run_identity.signing import generate_signing_pair
+from bajutsu.common.run_identity.attestation import valid_public_key
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _record_audit
 from bajutsu.serve.executors import deployment_id
@@ -30,9 +29,10 @@ EXECUTOR_KINDS = ("worker", "runner")
 def create_run_executor(
     state: ServeState, slug: str, body: dict[str, Any], *, actor: str | None = None
 ) -> tuple[Any, int]:
-    """Register an executor for *slug* from ``{name, kind}``.
+    """Register an executor for *slug* from ``{name, kind, publicKey}``.
 
-    The reply is the only place the token with the private seed ever appears.
+    The caller makes the key pair (`bajutsu executor-key new`) and sends only the public half, so
+    the private seed never reaches serve.
     """
     repository = _org_repository(state, slug)
     if isinstance(repository, tuple):
@@ -44,31 +44,30 @@ def create_run_executor(
     kind = body.get("kind")
     if not isinstance(kind, str) or kind not in EXECUTOR_KINDS:
         return {"error": f"kind must be one of {', '.join(EXECUTOR_KINDS)}"}, 400
+    public_key = body.get("publicKey")
+    if not valid_public_key(public_key):
+        return {"error": "publicKey must be an Ed25519 public key in 64 hex characters"}, 400
     executor_id = secrets.token_hex(8)
-    seed, public_key = generate_signing_pair()
     repository.create_run_executor(
         RunExecutorRecord(
             id=executor_id,
             org_id=slug,
             name=name,
             kind=kind,
-            public_key=public_key,
+            public_key=str(public_key),
             created_by=actor,
             created_at=datetime.now(UTC),
         )
     )
     _audit(state, actor, "executor.register", slug, executor_id, {"name": name, "kind": kind})
-    deployment = deployment_id()
-    token = format_executor_key(ExecutorCredential(executor_id, slug, deployment, seed))
     return {
         "ok": True,
         "id": executor_id,
         "name": name,
         "kind": kind,
-        "deployment": deployment,
-        # Shown once like an API key's secret and never stored: `bajutsu run` reads it from
-        # $BAJUTSU_EXECUTOR_KEY.
-        "executorKey": token,
+        "org": slug,
+        # What `bajutsu executor-key token` needs beside the seed to build the signing token.
+        "deployment": deployment_id(),
     }, 200
 
 
