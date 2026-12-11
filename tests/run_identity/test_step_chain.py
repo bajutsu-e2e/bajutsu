@@ -11,6 +11,7 @@ from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report import manifest_dict, write_report
 from bajutsu.common.run_identity.step_chain import (
     MISSING,
+    NOT_RETAINED,
     SEED,
     check_chain,
     compute_chain,
@@ -185,3 +186,32 @@ def test_a_credential_the_write_masks_does_not_break_the_chain(tmp_path: Path) -
     on_disk = json.loads(path.read_text())
     assert secret not in path.read_text()
     assert check_chain(on_disk, tmp_path).ok
+
+
+def test_a_type_an_import_drops_digests_the_same_with_or_without_the_file(tmp_path: Path) -> None:
+    # An import deletes every type outside `DIGEST_SUFFIXES`; an untouched run must still verify.
+    (tmp_path / "hierarchy.raw.xml").write_text("<a/>")
+    m = _with_chain(
+        manifest_dict(
+            "r",
+            [
+                RunResult(
+                    scenario="s",
+                    ok=True,
+                    steps=[
+                        StepOutcome(
+                            index=0,
+                            action="tap",
+                            artifacts=[Artifact("hierarchy.raw.xml", "rawTree", "t")],
+                        )
+                    ],
+                )
+            ],
+            provenance={},
+        ),
+        tmp_path,
+    )
+    assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
+    (tmp_path / "hierarchy.raw.xml").unlink()
+    assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
+    assert check_chain(m, tmp_path).ok

@@ -17,6 +17,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from bajutsu.common.run_identity.run_signature import DIGEST_SUFFIXES
+
 CHAIN_KEY = "chain"
 ALGORITHM = "sha256"
 
@@ -27,6 +29,11 @@ SEED = hashlib.sha256(b"bajutsu.step-chain.v1").hexdigest()
 # What a file that cannot be read digests to. A missing file is recorded rather than skipped, so a
 # deleted screenshot changes the hash instead of leaving it unchanged.
 MISSING = "missing"
+
+# What a file of a type an import drops digests to. Serve keeps only `DIGEST_SUFFIXES`, so the bytes
+# of any other type are gone from a stored run; binding them would read an untouched run as
+# tampered after an ordinary import. The name stays in the record, which the hash still covers.
+NOT_RETAINED = "not-retained"
 
 # The order a scenario's phases ran in. `expect` is chained too: a step that vanished or a failed
 # assertion that was edited out would otherwise leave the chain intact.
@@ -72,7 +79,7 @@ def canonical_record(record: object) -> str:
 
 
 def file_digest(run_dir: Path, name: object) -> str:
-    """`sha256:<hex>` of the evidence file *name* under *run_dir*, or `MISSING`.
+    """`sha256:<hex>` of the evidence file *name* under *run_dir*, `NOT_RETAINED`, or `MISSING`.
 
     A name that leaves the run directory reads as missing: the manifest is untrusted input when a
     chain is checked, and must not make the checker read an arbitrary file.
@@ -81,7 +88,11 @@ def file_digest(run_dir: Path, name: object) -> str:
         return MISSING
     root = run_dir.resolve()
     path = (root / name).resolve()
-    if not path.is_relative_to(root) or not path.is_file():
+    if not path.is_relative_to(root):
+        return MISSING
+    if path.suffix.lower() not in DIGEST_SUFFIXES:
+        return NOT_RETAINED
+    if not path.is_file():
         return MISSING
     h = hashlib.sha256()
     try:
