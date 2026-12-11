@@ -184,8 +184,8 @@ the display rule land in `docs/internals/drivers.md`.
 > (oldest first), linking the PRs.
 
 - [ ] Unit 1: measure the routes on Xcode 27.2 and 27.3
-- [ ] Unit 2: step, config, capability
-- [ ] Unit 3: the `xcuitest-hinge` strategy
+- [x] Unit 2: step, config, capability
+- [x] Unit 3: the `xcuitest-hinge` strategy
 - [ ] Unit 4: the `runner-hid` strategy
 - [ ] Unit 5: the `external-command` strategy
 - [ ] Unit 6: the deterministic settle
@@ -245,6 +245,20 @@ Log:
   reading. Prototyping the HID send means reverse-engineering a private interface. duoctl and
   devicehubctl are third-party binaries that this measurement did not install. `screenConfig
   power` was not tried, so that it could not break a shared simulator.
+
+- (2026-12-11) — Units 2 and 3: the `setPosture` step, the `targets.<name>.posture.strategy` config, the
+  `deviceControl.posture` capability, and the `xcuitest-hinge` strategy behind `DeviceControl`.
+  - The Runner gained `/posture` routes (`POST` sets, `GET` reads). The setter's XCTest failure is
+    collected, so an iOS 27.2 runtime answers `unsupported` with its reason. This rests on the unit 1
+    measurement of that failure message, and no run on the 27.2 runtime re-checked it here.
+  - On an iPhone Duo on iOS 27.3, the built Runner served both verbs. A request of 90 degrees read back
+    90 once it landed, and 200 answered 400. **The angle in a `POST` reply is read straight after the
+    assignment, so it lags.** A request of 128 read back 0, then swept through the intermediate
+    angles. Unit 6's read-back wait is what makes a scenario safe to assert on after the step.
+  - The protocol number is unchanged: `/posture` is additive, and an older runner answers
+    `unknown endpoint` to it alone, which the driver reports as a rebuild hint.
+  - The run's evidence does not yet record which strategy posed the device. Unit 2 asks for it, and
+    only one strategy exists, so it waits for unit 4.
 
 ## References
 
