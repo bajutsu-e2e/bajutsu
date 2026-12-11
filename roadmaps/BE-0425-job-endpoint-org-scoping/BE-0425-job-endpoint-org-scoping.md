@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0425](BE-0425-job-endpoint-org-scoping.md) |
 | Author | [@paihu](https://github.com/paihu) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0425") |
+| Implementing PR | [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) |
 | Topic | Hosting the web UI |
 | Related | [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0375](../BE-0375-serve-org-lifecycle-management/BE-0375-serve-org-lifecycle-management.md) |
 <!-- /BE-METADATA -->
@@ -34,7 +35,7 @@ The role gate does not cover the gap. `required_role` marks the two writes edito
 
 The exposure does not require a caller who already knows an id. A job id is the decimal form of a single counter shared by every org. `JobRegistry._register` assigns `str(self._seq)`, and the counter is seeded across the whole jobs table at startup. Ids therefore run "1", "2", "3", and an editor of any tenant reaches every other tenant's jobs by walking the range. The gap is an open door, not a lock that needs a secret. Beyond the door lies more than disclosure. Cancelling another tenant's run destroys work in progress. Answering its handoff prompt injects input into a run that the tenant is watching.
 
-**Verifiable outcome.** Take an **editor** of org A who holds the id of a job dispatched by org B. While acting as org A, that editor is refused on all four endpoints. The refusal is a 404, not a 403, so the reply does not confirm that the id names a real job. A viewer is refused the two writes by the role gate ahead of this check, with a 403, which is unchanged. The same member switching to org B reaches the same job normally. The boundary follows the org the caller is acting as, and does not shut that member out permanently.
+**Verifiable outcome.** Take a member of org A who is not a member of org B and who holds the id of a job dispatched by org B. That member is refused on all four endpoints. The refusal is a 404, not a 403, so it is the reply an id that names no job gets. A viewer is refused the two writes by the role gate ahead of this check, with a 403, which is unchanged. A member of both orgs reaches the job from either org, whichever one is active. The boundary follows the orgs the caller belongs to, and does not shut a member out of a run they started.
 
 ## Detailed design
 
@@ -44,13 +45,13 @@ The work is mutually exclusive and collectively exhaustive (MECE) across three u
 - the streaming route each backend serves with its own plumbing
 - the tests and documentation
 
-### The rule: the org the caller is acting as
+### The rule: the orgs the caller belongs to
 
-Each of the four endpoints compares the job's own org against `state.org_for(actor, machine_org)`. [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) unit 3 introduced that resolver as the one place where a human's org and a machine session's org converge. A job carries the org it was dispatched for (`Job.org`). The dispatchers `start_run`, `start_run_set`, `start_record`, `start_crawl`, and `start_triage` stamp it, and it travels in the job spec to a worker. The comparison therefore needs no new state.
+Each of the four endpoints admits a caller who belongs to the job's own org. A machine principal is admitted only for the org its token was exchanged for. A caller with no signed-in identity keeps the unscoped read. The read endpoints share one helper, `may_read_org`, which `job_group_view` already used. A job carries the org it was dispatched for (`Job.org`). The dispatchers `start_run`, `start_run_set`, `start_record`, `start_crawl`, and `start_triage` stamp it, and it travels in the job spec to a worker. The comparison therefore needs no new state.
 
-**A caller who switches org loses sight of the job, and gets it back by switching back.** This follows from the rule. It is also the behaviour the rest of the interface already has: the run history, the scenario list, and the target list all re-scope when the active org changes. A job view that kept answering across a switch would be the odd one out.
+The two writes already followed this rule when this item was implemented ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)). `cancel_job` and `respond_human` check the caller's stored membership of the job's org and require editor there, because the route's role gate checked only the role in the active org. The reads use the same membership and ask for no role.
 
-The switch is fully reversible, which makes the rule safe for the two writes as well as the two reads. `set_active_org` rewrites `users.org_id` and `users.role` together. `user_role` therefore always reports the role held in the org the caller is acting as. Consider an editor who dispatches a run in org A, switches to org B to look at something, switches back to A, and cancels the run. The cancel works, because back in A the org comparison passes and the editor check runs against the role held in A. Visibility is a function of where the caller is now, never of where that caller has been.
+**A member who switches org keeps sight of the jobs they started.** A job's org is frozen at dispatch, while `set_active_org` rewrites the caller's active org. Scoping by the active org alone would answer 404 to a member about a run they started seconds earlier, merely because they looked at another org in between. Membership has no such failure, and it is the rule the writes already use.
 
 **Refuse with 404, not 403.** The reason is not that 404 withholds much. While ids are sequential, an enumerating caller learns which ids are live either way. The shared counter already leaks cross-tenant volume: a caller's own ids jumping from 41 to 58 discloses how many jobs other tenants dispatched in between. 404 is chosen for three reasons:
 
@@ -62,11 +63,11 @@ Nothing here argues for making job ids unguessable. An id is not a credential, a
 
 ### Unit 1 — The three uniform operations
 
-`job_view` (`bajutsu/serve/operations/reads.py`) already carries the check, but for a machine principal alone. It compares `job.org` against `machine_org` and takes no `actor` at all. This unit gives `job_view` the `actor` argument its sibling reads take. It then compares against `state.org_for(actor, machine_org)`, so the check runs on the resolved org whoever the caller is.
+`job_view` (`bajutsu/serve/operations/reads.py`) carried the check for a machine principal alone. It compared `job.org` against `machine_org` and took no `actor` at all. This unit gives `job_view` the `actor` argument its sibling reads take, and it checks through `may_read_org`, so the check runs whoever the caller is.
 
-`cancel_job` takes just `(state, job_id)` today, and `respond_human` takes just `(state, job_id, body)`. Neither takes an actor. Both gain the same `actor` and `machine_org` keyword arguments the sibling reads take. The route table (`bajutsu/serve/routes/_shared.py`) passes both `ctx.actor()` and `ctx.machine_org()` to all three operations. Today `job_view` receives the latter alone.
+`cancel_job` and `respond_human` already take `actor` and `machine_org` and scope by membership ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)), so the writes need no change. The route table (`bajutsu/serve/routes/_shared.py`) now passes `ctx.actor()` to `job_view` as well.
 
-A machine principal reaches neither write. The [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) allowlist names neither path, so `machine_org` arrives None for them in practice. The operations take the argument anyway, because the allowlist is a separate gate that could open a path later. An operation that resolves its own org correctly does not depend on which gate admitted the request.
+A machine principal reaches neither write. The [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) allowlist names neither path, so `machine_org` arrives None for them in practice. The operations take the argument anyway, because the allowlist is a separate gate that could open a path later.
 
 `job_view`'s docstring records the narrowing as deliberate and the widening as a separate change. This unit rewrites that docstring to state the rule above.
 
@@ -74,7 +75,7 @@ A machine principal reaches neither write. The [BE-0414](../BE-0414-ci-oidc-mach
 
 `GET /api/jobs/{job_id}/events` is `off_loop`. Each backend serves it with its own streaming plumbing: the stdlib handler through `_sse_job` → `ops.job_log_events`, and the FastAPI app through `ops.job_sse`. Neither entry point resolves an org, and neither takes an actor.
 
-Both entry points gain the same pair of arguments and the same check. The check runs **before the first frame**, not per frame. The caller's org is fixed for the request. Re-checking on every frame would cost a resolution per frame and still would not end a stream whose caller switched org mid-stream. A stream already open when its caller switches org keeps running to the job's end. This is consistent with the switch taking effect on the next request, not retroactively.
+Both entry points gain the same pair of arguments and the same check. The check runs **before the first frame**, not per frame. The caller's orgs are fixed for the request. Re-checking on every frame would cost a resolution per frame and still would not end a stream whose caller left an org mid-stream. A stream already open when its caller switches org keeps running to the job's end.
 
 Revocation is the case that this equivalence does not cover. `delete_org` drops every member's session at once. An admin may retire a tenant while someone holds an open stream on one of its long-running jobs. That stream then keeps delivering log lines until the job ends, because the once-only check never re-consults the session. This item accepts that bound and does not close it. Ending a live stream on revocation is a session-lifecycle change, and it belongs with the revocation path, not with the tenant check.
 
@@ -84,23 +85,23 @@ Refusing before the stream opens lets each backend answer with an ordinary 404. 
 
 The fast Python suite covers the following, with no Simulator and no browser:
 
-- An editor of org A is refused on all four endpoints for a job dispatched by org B, and the refusal is 404 on each. A viewer is refused the two writes by the role gate first, with a 403. That is the existing behaviour, asserted so the two gates stay distinguishable.
+- A member of org A who does not belong to org B is refused on all four endpoints for a job dispatched by org B, and the refusal is 404 on each. A viewer is refused the two writes by the role gate first, with a 403. That is the existing behaviour, asserted so the two gates stay distinguishable.
 - The refusal is indistinguishable from the answer for a job id that names nothing at all.
-- The same member, switched to org B, reaches the same job on all four endpoints.
-- A run dispatched in org A is still cancellable after switching to org B and back to A. The boundary is reversible, not a one-way loss.
+- A member of both orgs reaches the job on all four endpoints, whichever org is active.
+- A member who started a run in org A and then switched to org B still sees it. The boundary follows membership, not where the member last looked.
 - The editor gate still applies within the org: a viewer of org B is refused the two writes on org B's own job.
 - A machine principal reads its own org's job alone, as [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) unit 3 already established. Its allowlist still refuses the two writes and the stream.
 - A single-tenant deployment (local serve, no database) is unaffected. Every caller resolves the same `default` org, so all four endpoints behave exactly as before.
 - Both backends enforce the stream's check identically.
 - Two frontend call sites would otherwise pass a refusal silently. `cancelJob` discards the response, and `streamJob` has an `EventSource` with no `error` handler. Both now report the refusal. A Stop button in a tab left on the old org says the job is no longer reachable, instead of hanging on "Stopping…". A stream refused before its first frame does not leave the panel stuck on "running". The handoff reply already reports a non-ok status and needs no change.
 
-`docs/self-hosting.md` and its Japanese mirror gain a short note under the multi-tenancy material. The note says that the job endpoints follow the active org like every other read, and that switching org hides a running job until the caller switches back.
+`docs/guides/self-hosting/server.md` gains a short note under the multi-tenancy material. The note says that a job's status and live log follow the same rule as cancelling it, so a member reads a job of any org they belong to, and any other job answers 404.
 
 ## Alternatives considered
 
 | Alternative | Why we did not take it |
 |---|---|
-| Scope by membership (`eligible_orgs`) rather than the active org | Its one advantage over the active-org rule is that it never hides callers from their own jobs. That problem is already solved: a caller who switches away gets the job back by switching back, and `set_active_org` moves the role with the org, so the editor check already runs against the job's own org. What membership scoping adds is a second scoping rule beside the one every neighbouring read uses. A second rule with no remaining problem to solve is cost without benefit. |
+| Scope by the active org alone (`state.org_for`) | It is the rule most neighbouring reads use, and it needs no membership lookup. It would answer 404 to a member about a run they started, as soon as they switched org while it ran, because a job's org is frozen at dispatch and the active org is not. It would also narrow the two writes, which already admit any org the caller is an editor of ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)), or leave the reads and the writes on two different rules. |
 | Answer 403 rather than 404 | A 403 is more honest about why the request failed, but it discloses that the id names a real job in another tenant. The id is all the caller holds, so confirming it is exactly the leak worth avoiding. `job_view` already chose 404 under [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), and matching it keeps one answer across the four endpoints. |
 | Check the org inside `ServeState.jobs` / `JobRegistry` instead of per operation | This is appealing, because one guard would cover every caller at once. The registry already knows about orgs: `in_flight_by_org` aggregates by org for `/metrics`. But the registry is keyed by id, and the runner, the worker-result path, and the metrics reader all consult it without an actor. An org-aware lookup there would need an optional actor threaded through every one of them, and it would silently change what those internal callers see. Serve enforces tenancy per operation everywhere else, and this item follows that. |
 | Re-check the org on every frame of the live stream | This would end a stream whose caller switched org mid-stream. It costs an org resolution per frame, and the switch already takes effect on the caller's next request everywhere else. A stream that died halfway through would be a stricter rule than the rest of the interface applies, not a safer one. |
@@ -113,13 +114,13 @@ The fast Python suite covers the following, with no Simulator and no browser:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — `job_view` widened from a machine principal to every caller, and `cancel_job` /
-      `respond_human` given the same `actor` / `machine_org` arguments, the same org comparison, and
-      the same 404, wired through the shared route table; `job_view`'s docstring, which records the
+- [x] Unit 1 — `job_view` widened from a machine principal to every caller, with the same 404 the
+      writes answer, wired through the shared route table (`cancel_job` / `respond_human` already
+      carried it); `job_view`'s docstring, which records the
       narrowing as deliberate and the widening as a separate change, is rewritten to the rule above.
-- [ ] Unit 2 — The live log stream's two entry points (`job_log_events` on the stdlib backend,
+- [x] Unit 2 — The live log stream's two entry points (`job_log_events` on the stdlib backend,
       `job_sse` on the FastAPI one) given the same check, applied once before the first frame.
-- [ ] Unit 3 — Tests for each endpoint and both backends, including the switch-away-and-back case
+- [x] Unit 3 — Tests for each endpoint and both backends, including the case where a member switches org and still sees the job
       and the single-tenant no-op; `cancelJob` and `streamJob` changed to report a refusal instead of
       discarding it or leaving the stream hanging; plus the self-hosting note in both languages.
 
@@ -134,3 +135,13 @@ The fast Python suite covers the following, with no Simulator and no browser:
   — `set_active_org` and the membership roster behind the org a caller is acting as.
 - [BE-0370 — Finish a cancelled run gracefully so it is recorded as a failed run](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)
   — what a cancellation does once admitted, which this item only decides who may ask for.
+
+Log:
+
+- [#2929](https://github.com/bajutsu-e2e/bajutsu/pull/2929) — Units 1-3. By the time this was built, `cancel_job` and `respond_human` already took
+  `actor` / `machine_org` and scoped by membership with an editor check ([BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md)), so the writes
+  needed no change. The reads (`job_view`, `job_log_events`, `job_sse`) now share one membership rule
+  (`may_read_org`) instead of the active-org rule written above: it matches the shipped writes, and a
+  member who switches org keeps seeing the run they started. Refusal is 404, checked once before the
+  first stream frame. `cancelJob` and `streamJob` report a refusal; `docs/guides/self-hosting/server.md`
+  has the note.

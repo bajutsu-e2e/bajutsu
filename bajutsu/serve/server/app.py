@@ -583,7 +583,13 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
 
     @app.get("/api/jobs/{job_id}/events")
     async def job_events(job_id: str, request: Request) -> Response:
-        frames = ops.job_sse(state, job_id, keepalive=_SSE_KEEPALIVE)
+        frames = ops.job_sse(
+            state,
+            job_id,
+            keepalive=_SSE_KEEPALIVE,
+            actor=_actor(request),
+            machine_org=_machine_org(request),
+        )
         if frames is None:
             return _result(({"error": "no such job"}, 404))
 
