@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR) (unit 6) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -269,7 +269,7 @@ Log:
   `runner-hid` route to unit 4, and the external commands to unit 5. Measuring them needs a private HID
   interface or third-party binaries, and the real implementation measures them better.
 
-- [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR) (2026-12-12) — Unit 6: `setPosture` now waits on a condition before it returns. The read-back angle must
+- [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (2026-12-12) — Unit 6: `setPosture` now waits on a condition before it returns. The read-back angle must
   fall within tolerance of the request, and two consecutive element reads must match. On timeout the
   step fails and names the last read-back angle. The wait has no fixed pause.
   - The tolerance is float noise at 0 and 180 degrees and 10 degrees elsewhere. Units 4 and 5 have not

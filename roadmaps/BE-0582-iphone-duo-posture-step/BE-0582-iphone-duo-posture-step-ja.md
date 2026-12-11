@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR)（単位6） |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -277,7 +277,7 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
   `runner-hid` は単位4へ、外部コマンドは単位5へ移しています。測定には非公開の HID インタフェースか
   第三者のバイナリが要り、実装した手段のほうが正確に測れます。
 
-- [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR)（2026-12-12）：単位6として、`setPosture` が戻る前に条件を待つようにしました。読み戻した角度が要求の
+- [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（2026-12-12）：単位6として、`setPosture` が戻る前に条件を待つようにしました。読み戻した角度が要求の
   許容範囲に入り、続けて読んだ要素ツリーが2回一致するまで待ちます。時間切れではステップが失敗し、最後に
   読み戻した角度を示します。固定の待ちは入れていません。
   - 許容範囲は、0度と 180度では浮動小数の誤差だけを許し、それ以外は 10度です。単位4と単位5はまだ
