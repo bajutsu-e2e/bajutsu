@@ -83,3 +83,48 @@ def test_token_refuses_a_missing_seed_file_or_a_malformed_id(tmp_path: Path) -> 
     seed_file.write_text("not a seed")
     bad_seed = runner.invoke(app, ["executor-key", "token", str(seed_file), "--id", _ID, *args])
     assert bad_seed.exit_code == 2
+
+
+def test_force_over_a_loose_file_makes_it_owner_only(tmp_path: Path) -> None:
+    seed_file = tmp_path / "seed.key"
+    seed_file.write_text("old")
+    seed_file.chmod(0o644)
+
+    result = CliRunner().invoke(app, ["executor-key", "new", "-o", str(seed_file), "--force"])
+
+    assert result.exit_code == 0, result.output
+    assert stat.S_IMODE(seed_file.stat().st_mode) == 0o600
+
+
+def test_force_does_not_write_the_seed_through_a_symlink(tmp_path: Path) -> None:
+    target = tmp_path / "target.txt"
+    target.write_text("keep")
+    link = tmp_path / "seed.key"
+    link.symlink_to(target)
+
+    result = CliRunner().invoke(app, ["executor-key", "new", "-o", str(link), "--force"])
+
+    assert result.exit_code == 2
+    assert target.read_text() == "keep"
+
+
+def test_token_refuses_a_file_that_is_not_text(tmp_path: Path) -> None:
+    seed_file = tmp_path / "seed.key"
+    seed_file.write_bytes(b"\xff\xfe\x00\x80")
+    result = CliRunner().invoke(
+        app,
+        [
+            "executor-key",
+            "token",
+            str(seed_file),
+            "--id",
+            _ID,
+            "--org",
+            "acme",
+            "--deployment",
+            "p",
+        ],
+    )
+
+    assert result.exit_code == 2
+    assert "not text" in result.output

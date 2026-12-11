@@ -39,9 +39,17 @@ def new(
         typer.echo(f"refusing to overwrite {path} (pass --force)")
         raise typer.Exit(2)
     seed, public_key = generate_signing_pair()
-    # Created owner-only before the seed is written, so it is never readable by others.
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    # Never follows a symlink, which would put the seed in a file this command did not name.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except OSError as e:
+        typer.echo(f"cannot write {path}: {e.strerror}")
+        raise typer.Exit(2) from e
     with os.fdopen(fd, "w") as f:
+        # `os.open` honours its mode only when it creates the file, so `--force` over an existing
+        # one would otherwise keep that file's looser permissions.
+        os.fchmod(f.fileno(), 0o600)
         f.write(seed + "\n")
     typer.echo(f"wrote the seed to {path}")
     typer.echo(f"public key: {public_key}")
@@ -56,9 +64,12 @@ def token(
 ) -> None:
     """Print the token `bajutsu run` reads from $BAJUTSU_EXECUTOR_KEY."""
     try:
-        seed = parse_seed(Path(seed_file).read_text())
+        seed = parse_seed(Path(seed_file).read_text(encoding="utf-8"))
     except OSError as e:
         typer.echo(f"cannot read {seed_file}: {e.strerror}")
+        raise typer.Exit(2) from e
+    except UnicodeDecodeError as e:
+        typer.echo(f"cannot read {seed_file}: it is not text")
         raise typer.Exit(2) from e
     if seed is None or not valid_key_id(executor_id):
         typer.echo("the seed file or the executor id is malformed")
