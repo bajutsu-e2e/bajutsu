@@ -20,8 +20,9 @@ from bajutsu.common.run_identity.attestation import (
 from bajutsu.common.run_identity.executor import ATTESTATION_KEY
 from bajutsu.common.run_identity.run_signature import check_signature, sign_run
 from bajutsu.common.run_identity.signing import generate_signing_pair
-from bajutsu.serve.jobs import Job, _record_provenance
+from bajutsu.serve.jobs import _record_provenance
 from bajutsu.serve.state import ServeState
+from bajutsu.serve.state.job import Job
 
 _ID = "0123456789abcdef"
 
