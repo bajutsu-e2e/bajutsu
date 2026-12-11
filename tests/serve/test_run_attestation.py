@@ -226,7 +226,11 @@ def test_a_deeply_nested_token_is_a_malformed_key_not_a_crash(
 ) -> None:
     import base64
 
-    nested = base64.urlsafe_b64encode(b"[" * 5000 + b"]" * 5000).decode().rstrip("=")
+    raw = b"[" * 100_000 + b"]" * 100_000
+    # Pins the premise: at this depth the parser itself raises, so the fix is what returns None.
+    with pytest.raises(RecursionError):
+        json.loads(raw)
+    nested = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     token = f"bajutsuexec1.{nested}"
     assert parse_executor_key(token) is None
 
