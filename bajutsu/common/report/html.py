@@ -409,7 +409,9 @@ def write_report(
     prov = manifest.get("provenance")
     if isinstance(prov, dict):
         on_disk = sink.serialized_view("manifest.json", manifest)
-        prov[CHAIN_KEY] = compute_chain(on_disk, run_dir).to_dict()
+        # A copy: with no redaction configured `prov` is the caller's own stamp, which later
+        # callers read for other run directories.
+        manifest["provenance"] = {**prov, CHAIN_KEY: compute_chain(on_disk, run_dir).to_dict()}
 
     def write_manifest() -> Path:
         # `redactionRules` joins the already-redacted body, so no rule can rewrite a count and no

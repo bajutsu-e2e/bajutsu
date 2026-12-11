@@ -215,3 +215,47 @@ def test_a_type_an_import_drops_digests_the_same_with_or_without_the_file(tmp_pa
     (tmp_path / "hierarchy.raw.xml").unlink()
     assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
     assert check_chain(m, tmp_path).ok
+
+
+def test_a_visual_assertions_images_are_bound_by_content(tmp_path: Path) -> None:
+    from bajutsu.common.assertions import AssertionResult
+    from bajutsu.common.assertions.visual import VisualEvidence
+
+    for name in ("actual.png", "diff.png"):
+        (tmp_path / name).write_bytes(name.encode())
+    evidence = VisualEvidence(baseline_name="home", actual="actual.png", diff="diff.png")
+    result = RunResult(
+        scenario="s",
+        ok=False,
+        steps=[
+            StepOutcome(
+                index=0,
+                action="assert",
+                assertion_results=[
+                    AssertionResult(kind="visual", ok=False, detail="d", visual=evidence)
+                ],
+            )
+        ],
+        expect_results=[AssertionResult(kind="visual", ok=False, detail="d", visual=evidence)],
+    )
+    m = manifest_dict("r", [result], provenance={})
+    head = compute_chain(m, tmp_path).head
+    (tmp_path / "diff.png").write_bytes(b"swapped")
+    assert compute_chain(m, tmp_path).head != head
+
+
+def test_a_scenarios_own_evidence_is_bound_by_content(tmp_path: Path) -> None:
+    (tmp_path / "video.mp4").write_bytes(b"video")
+    result = RunResult(
+        scenario="s", ok=True, steps=[], artifacts=[Artifact("video.mp4", "video", "t")]
+    )
+    m = manifest_dict("r", [result], provenance={})
+    head = compute_chain(m, tmp_path).head
+    (tmp_path / "video.mp4").write_bytes(b"replaced")
+    assert compute_chain(m, tmp_path).head != head
+
+
+def test_write_report_leaves_the_callers_stamp_alone(tmp_path: Path) -> None:
+    stamp: dict[str, object] = {"toolVersion": "x"}
+    write_report(tmp_path, "r", [RunResult(scenario="s", ok=True, steps=[])], provenance=stamp)
+    assert "chain" not in stamp

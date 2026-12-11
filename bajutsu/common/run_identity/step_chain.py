@@ -17,7 +17,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from bajutsu.common.run_identity.run_signature import DIGEST_SUFFIXES
+from bajutsu.common.run_identity.digest_scope import DIGEST_SUFFIXES
 
 CHAIN_KEY = "chain"
 ALGORITHM = "sha256"
@@ -35,7 +35,7 @@ MISSING = "missing"
 # tampered after an ordinary import. The name stays in the record, which the hash still covers.
 NOT_RETAINED = "not-retained"
 
-# The order a scenario's phases ran in. `expect` is chained too: a step that vanished or a failed
+# The order a scenario's phases ran in, then its own evidence. `expect` is chained too: a step that vanished or a failed
 # assertion that was edited out would otherwise leave the chain intact.
 _PHASES = (
     ("setup", "before_outcomes"),
@@ -110,6 +110,21 @@ def next_hash(previous: str, record: object, evidence: list[str]) -> str:
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
+def _names(artifacts: object) -> list[object]:
+    """The evidence names in an `artifacts` list."""
+    if not isinstance(artifacts, list):
+        return []
+    return [a.get("name") for a in artifacts if isinstance(a, Mapping)]
+
+
+def _visual_names(record: object) -> list[object]:
+    """The images a visual assertion names outside `artifacts`: its capture, baseline, and diff."""
+    visual = record.get("visual") if isinstance(record, Mapping) else None
+    if not isinstance(visual, Mapping):
+        return []
+    return [shot for k in ("actual", "baseline", "diff") if (shot := visual.get(k))]
+
+
 def _records(manifest: Mapping[str, object]) -> Iterator[tuple[dict[str, object], list[object]]]:
     """Each chained record in run order, with the evidence names it wrote."""
     scenarios = manifest.get("scenarios")
@@ -119,13 +134,15 @@ def _records(manifest: Mapping[str, object]) -> Iterator[tuple[dict[str, object]
         for phase, key in _PHASES:
             items = scenario.get(key)
             for item in items if isinstance(items, list) else []:
-                artifacts = item.get("artifacts") if isinstance(item, Mapping) else None
-                names = (
-                    [a.get("name") for a in artifacts if isinstance(a, Mapping)]
-                    if (isinstance(artifacts, list))
-                    else []
-                )
+                record = item if isinstance(item, Mapping) else {}
+                names = _names(record.get("artifacts"))
+                names += _visual_names(record)
+                for result in record.get("assertion_results") or ():
+                    names += _visual_names(result)
                 yield {"scenario": index, "phase": phase, "record": item}, names
+        # The scenario's own evidence (its video, logs, network capture) belongs to no step.
+        if own := scenario.get("artifacts"):
+            yield {"scenario": index, "phase": "artifacts", "record": own}, _names(own)
 
 
 def step_hashes(manifest: Mapping[str, object], run_dir: Path) -> list[str]:
