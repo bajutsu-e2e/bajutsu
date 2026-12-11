@@ -2,6 +2,8 @@
 
 Hold a phone upright at the tip of an Elephant Robotics ultraArm P340 with two 3D-printed parts. The screen faces the arm, whose tip then [hides the middle of it](#load-and-limits). The mount slides into the slot on the arm's tip and carries a spring phone holder.
 
+> **Use at your own risk.** The [notice for the hardware guides](README.md) applies to this page and its models.
+
 **Fit and strength are unverified on a real arm.** [Measure your parts](#measure-before-you-print) first.
 
 To move the arm from a scenario, see [ultraArm](ultraarm.md).
@@ -87,4 +89,4 @@ The design aims to print without supports. Check the slicer's preview over the b
 - A hand calculation puts the peak stress at about 21 MPa, in the neck of the plug. It assumes the full 650 g and six times gravity.
 - PETG holds about 40 MPa along its layers. The margin is about 1.9. Treat the margin as unverified: no simulation or load test backs it.
 - The arm's tip and the bracket hide the middle of the screen from the arm's side.
-- The phone reaches about 70 mm below the arm's tip. The [bridge](ultraarm.md)'s workspace limits do not account for the phone. Raise the lower `z` limit, then make the first moves at low speed.
+- The phone reaches about 70 mm below the arm's tip. The limits in the [bridge](ultraarm-bridge/arm_bridge.py) do not account for the phone. Tighten `JOINT_LIMITS`, and raise the lower `z` value in `COORD_LIMITS`. A `move_angles` request never checks `COORD_LIMITS`. Homing checks neither, so clear the space around the arm first. Make the first moves at low speed.
