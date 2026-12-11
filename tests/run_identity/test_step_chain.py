@@ -259,3 +259,14 @@ def test_write_report_leaves_the_callers_stamp_alone(tmp_path: Path) -> None:
     stamp: dict[str, object] = {"toolVersion": "x"}
     write_report(tmp_path, "r", [RunResult(scenario="s", ok=True, steps=[])], provenance=stamp)
     assert "chain" not in stamp
+
+
+def test_a_malformed_manifest_yields_a_failed_check_not_an_exception(tmp_path: Path) -> None:
+    # The manifest is untrusted input when a chain is checked.
+    m = {
+        "provenance": {"chain": {"algorithm": "sha256", "length": 1, "head": "x"}},
+        "scenarios": [
+            {"steps": [{"assertion_results": 1, "artifacts": "x", "visual": 3}], "artifacts": 4}
+        ],
+    }
+    assert not check_chain(m, tmp_path).ok

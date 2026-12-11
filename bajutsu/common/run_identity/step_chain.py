@@ -137,7 +137,8 @@ def _records(manifest: Mapping[str, object]) -> Iterator[tuple[dict[str, object]
                 record = item if isinstance(item, Mapping) else {}
                 names = _names(record.get("artifacts"))
                 names += _visual_names(record)
-                for result in record.get("assertion_results") or ():
+                asserted = record.get("assertion_results")
+                for result in asserted if isinstance(asserted, list) else ():
                     names += _visual_names(result)
                 yield {"scenario": index, "phase": phase, "record": item}, names
         # The scenario's own evidence (its video, logs, network capture) belongs to no step.
