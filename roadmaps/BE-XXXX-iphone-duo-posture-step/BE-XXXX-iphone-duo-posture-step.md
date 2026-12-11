@@ -88,10 +88,7 @@ the strategy that posed the device.
 
 The capability token `deviceControl.posture` joins the per-operation tokens of
 [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md).
-`capabilities_for_run` adds the token when the target has a `posture` block on a simulator route.
-Preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md))
-then refuses the step before any device work on every other run. The token stays out of
-`DEVICE_CONTROL_ALL`. The `DeviceControl` protocol gains `set_posture(angle)` and `get_posture()`.
+The token joins the static `xcuitest` set. Then `capabilities_for_route("ios-simulator")` advertises it. A posture scenario then reaches an iOS worker. The real-device and live-WebDriver narrowings drop it, as they drop the rest of the family. Preflight ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) refuses a run on a route without the token. It does so before any device work. A simulator that is not a Duo fails at run time. The strategy probe reports it unavailable. The token stays out of `DEVICE_CONTROL_ALL`. The `DeviceControl` protocol gains `set_posture(angle)` and `get_posture()`.
 Then `make docs-reference` regenerates the reference.
 
 **Unit 3: the `xcuitest-hinge` strategy.** A `PostureStrategy` poses the device and reads its angle.
