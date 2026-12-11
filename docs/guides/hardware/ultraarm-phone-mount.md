@@ -8,20 +8,29 @@ To move the arm from a scenario, see [ultraArm](ultraarm.md).
 
 ## Prerequisites
 
-- An ultraArm P340 with nothing in the slot on its tip.
+- An [ultraArm P340](https://www.switch-science.com/products/8976) with nothing in the slot on its tip.
 - A phone 70 to 73 mm wide. The design assumes at most 250 g with its case.
 - A 3D printer.
-- Poly Ethylene Terephthalate Glycol (PETG) filament.
-- A spring phone holder that measures 65 × 36 × 25 mm when closed.
-- Two 1/4-inch threads on that holder. One sits in the middle of its back, the other in the end of its fixed jaw.
-- The fasteners in this table.
+- The parts in the bill of materials.
 
-| Fastener | Quantity | Joins |
-|---|---|---|
-| 1/4-20 × 1/2 inch bolt | 2 | The holder to the bracket |
-| 1/4-inch washer, at most 16 mm wide | 2 | The holder to the bracket |
-| M4 × 16 bolt | 2 | The foot to the bracket |
-| M4 hex nut | 2 | The foot to the bracket |
+## Bill of materials
+
+Every part except the holder comes from one shop in Akihabara, Tokyo: the [Sengoku Densho main store](https://www.sengoku.co.jp/shop_01.html). Each floor link opens the part in the shop's online store. Check the stock there before you go.
+
+| Part | Quantity | Use | Where to buy |
+|---|---|---|---|
+| Spring phone holder, 65 × 36 × 25 mm when closed | 1 | Grips the phone | [Online](https://amzn.asia/d/00Nn9pQf) |
+| 1/4-20 × 1/2 inch socket head bolt | 2 | Holder to bracket | [Floor 2, shelf 16](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6H4V) |
+| M6 washer, 13 mm wide and 1 mm thick | 2 | Holder to bracket | [Floor 2, shelf 6](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6EDM) |
+| M4 × 16 socket head bolt | 2 | Foot to bracket | [Floor 2](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6FSP) |
+| M4 hex nut | 2 | Foot to bracket | [Floor 2, shelf 6](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6EDB) |
+| Poly Ethylene Terephthalate Glycol (PETG) filament, 1 kg | 1 | Printed parts | [Floor 1](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6LTN) |
+| Hex key, 3/16 inch | 1 | Turns the 1/4-inch bolts | [Floor 2](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6TMK) |
+| Hex key that fits the M4 bolts | 1 | Turns the M4 bolts | Floor 2 |
+
+- The holder needs two 1/4-inch threads. One sits in the middle of its back, the other in the end of its fixed jaw.
+- The online store sells the M6 washer and the M4 hex nut in lots of ten or more.
+- Do not buy the hex bolts marked `W1/4-20`. Their Whitworth thread differs from the holder's.
 
 ## What is in the folder
 
@@ -51,7 +60,7 @@ Compare your parts with the values below. Edit the design when a value differs.
 | Height of the tip | 22 mm | Scaled from the drawing |
 | Holder's back thread to its fixed-jaw end | 32.5 mm, adjustable by 3 mm each way | Photo |
 | Holder's jaw thread to its back | 12 mm, adjustable by 3 mm each way | Photo |
-| Depth of the holder's threads | At least 5 mm | Assumed |
+| Depth of the holder's threads | At least 6 mm | Assumed |
 
 ## Print the parts
 
@@ -69,7 +78,7 @@ The design aims to print without supports. Check the slicer's preview over the b
    ![The foot under the arm's tip, with its two bolt openings](ultraarm-phone-mount/below.jpg)
 
 4. Set the holder in the corner of the bracket, with its upper edge against the lip.
-5. Fasten the holder with one 1/4-inch bolt and washer through the back, and one through the side.
+5. Fasten the holder with one 1/4-inch bolt and washer through the back, and one through the side. When a bolt bottoms out before it grips, add a second washer.
 6. Clamp the phone. Pull it by hand in each direction. Neither the phone nor the bracket must shift.
 
 ## Load and limits
