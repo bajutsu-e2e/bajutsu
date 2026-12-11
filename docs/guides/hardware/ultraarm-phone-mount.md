@@ -21,7 +21,7 @@ Every part except the holder comes from one shop in Akihabara, Tokyo: the [Sengo
 |---|---|---|---|
 | Spring phone holder, 65 × 36 × 25 mm when closed | 1 | Grips the phone | [Online](https://amzn.asia/d/00Nn9pQf) |
 | 1/4-20 × 1/2 inch socket head bolt | 2 | Holder to bracket | [Floor 2, shelf 16](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6H4V) |
-| M6 washer, 13 mm wide and 1 mm thick | 2 | Holder to bracket | [Floor 2, shelf 6](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6EDM) |
+| M6 washer, 13 mm wide and 1 mm thick | 4 | Holder to bracket, one or two per bolt | [Floor 2, shelf 6](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6EDM) |
 | M4 × 16 socket head bolt | 2 | Foot to bracket | [Floor 2](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6FSP) |
 | M4 hex nut | 2 | Foot to bracket | [Floor 2, shelf 6](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6EDB) |
 | Poly Ethylene Terephthalate Glycol (PETG) filament, 1 kg | 1 | Printed parts | [Floor 1](https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6LTN) |
