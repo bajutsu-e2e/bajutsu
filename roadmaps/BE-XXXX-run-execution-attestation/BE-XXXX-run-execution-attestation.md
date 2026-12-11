@@ -110,8 +110,8 @@ the run's `ciJob` claim, wherever the claim sits after export, and the commit wi
 [BE-0506](../BE-0506-run-code-identity/BE-0506-run-code-identity.md) records. A mismatch refuses the import.
 
 An org admin registers the workflows that may reach `bound`: a repository, a workflow reference,
-and a ref or environment. A job outside the list keeps the lower level, because a token proves who
-uploaded and nothing about the content. A collaborator who pushes a new workflow cannot reach
+and a ref or environment. A job outside the list gets no `bound` mark, because a token proves who
+uploaded and nothing about the content. Its ranked level does not change. A collaborator who pushes a new workflow cannot reach
 `bound` by that alone. Serve stores the verified claims next to the run as the attestation, so a
 reader sees them without trusting the manifest.
 
