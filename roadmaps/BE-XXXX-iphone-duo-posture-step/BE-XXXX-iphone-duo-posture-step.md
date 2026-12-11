@@ -147,9 +147,9 @@ screen.
 
 - `app.screenshot()` and its `XCUIScreen.main` fallback in the Runner, plus the render grid.
 - `screenshot_cmd` and `record_video_cmd` in `bajutsu/common/backend_cli/simctl/_functions.py`.
-- The separate `record_video_cmd` that interval video evidence spawns.
+- The separate `record_video_cmd` in `bajutsu/common/evidence/intervals/_functions.py`.
 
-None of the three passes a display today.
+Interval video evidence spawns that last one. None of the three passes a display today.
 
 Each place enumerates the displays and reads which one is lit. A pose-to-index map would hard-code an index. The rule forbids that map. Unit 1 records the enumeration output. It sits next to the indices that reports give today: display 1 when closed, display 3 when open. The indices cross-check the lit-display probe. Code that reads pixels applies the image orientation. The inner display's bitmap has a different rotation from its reported size. Bajutsu never issues
 `simctl io screenConfig power` on a Duo, and the docs warn readers off it.
