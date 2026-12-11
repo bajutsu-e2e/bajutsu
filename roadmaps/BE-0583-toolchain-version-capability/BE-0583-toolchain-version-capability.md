@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0583%22) |
+| Implementing PR | [#2947](https://github.com/bajutsu-e2e/bajutsu/pull/2947) |
 | Topic | Driver & backend architecture |
 <!-- /BE-METADATA -->
 
@@ -149,7 +150,7 @@ Routing a job to a worker by Xcode version is out of scope. Routing tokens match
 
 Log:
 
-- Units 1–6. `bajutsu/common/devices/toolchain.py` reads the Xcode and Simulator SDK through an
+- [#2947](https://github.com/bajutsu-e2e/bajutsu/pull/2947) — Units 1–6. `bajutsu/common/devices/toolchain.py` reads the Xcode and Simulator SDK through an
   injected probe, and `doctor` now reads them through it. `version_floors.py` holds one floor table for
   `openUrl`, `setLocation`, `push`, `clearKeychain`, `selectPhotos`, and the per-app locale, and the adb
   driver, the adb layer, and the locale precondition read it instead of their own constants. A run

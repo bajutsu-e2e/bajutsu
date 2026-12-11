@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0583%22) |
+| 実装 PR | [#2947](https://github.com/bajutsu-e2e/bajutsu/pull/2947) |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 <!-- /BE-METADATA -->
 
@@ -144,7 +145,7 @@ Xcode のバージョンによるジョブのワーカーへのルーティン�
 
 ログ：
 
-- 単位 1〜6。`bajutsu/common/devices/toolchain.py` が、注入したプローブ経由で Xcode と Simulator SDK を
+- [#2947](https://github.com/bajutsu-e2e/bajutsu/pull/2947) — 単位 1〜6。`bajutsu/common/devices/toolchain.py` が、注入したプローブ経由で Xcode と Simulator SDK を
   読みます。`doctor` もこのリーダ経由で読みます。`version_floors.py` が `openUrl`、`setLocation`、
   `push`、`clearKeychain`、`selectPhotos`、アプリ別ロケールの下限を 1 つの表にまとめます。adb ドライバ、
   adb 層、ロケールの前提条件は、それぞれが持っていた定数をやめて、この表を読みます。run は Mac の
