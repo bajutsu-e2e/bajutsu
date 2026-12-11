@@ -76,7 +76,8 @@ def parse_executor_key(value: str) -> ExecutorCredential | None:
         return None
     try:
         doc = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
-    except (binascii.Error, ValueError):
+    except (binascii.Error, ValueError, RecursionError):
+        # Deep nesting passes the base64 step and then exhausts the JSON parser.
         return None
     if not isinstance(doc, dict):
         return None

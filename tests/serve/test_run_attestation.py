@@ -219,3 +219,18 @@ def test_a_broken_signing_install_never_reaches_the_verdict(
     assert attest_in_place(run) is False
     assert (run / "manifest.json").read_bytes() == before
     assert "could not attest" in caplog.text
+
+
+def test_a_deeply_nested_token_is_a_malformed_key_not_a_crash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import base64
+
+    nested = base64.urlsafe_b64encode(b"[" * 5000 + b"]" * 5000).decode().rstrip("=")
+    token = f"bajutsuexec1.{nested}"
+    assert parse_executor_key(token) is None
+
+    run = real_run(tmp_path)
+    monkeypatch.setenv(EXECUTOR_KEY_VARIABLE, token)
+    assert attest_in_place(run) is False
+    assert EXECUTOR_KEY_VARIABLE in caplog.text
