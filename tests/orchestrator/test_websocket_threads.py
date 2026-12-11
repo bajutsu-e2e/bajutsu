@@ -1,0 +1,68 @@
+"""The websocket step's worker-thread edges, driven with a fake client so no timing decides them."""
+
+from __future__ import annotations
+
+import threading
+from typing import Any
+
+import pytest
+
+pytest.importorskip("websockets")
+
+from bajutsu.common.orchestrator.actions.handlers import websocket as ws
+
+
+class _Client:
+    """Stands in for `websockets.sync.client`; `connect` runs `behave` on the worker thread."""
+
+    def __init__(self, behave: Any) -> None:
+        self._behave = behave
+
+    def connect(self, *_a: Any, **_k: Any) -> Any:
+        return self._behave()
+
+
+class _Conn:
+    def __init__(self) -> None:
+        self.closed = threading.Event()
+
+    def close(self) -> None:
+        self.closed.set()
+
+
+def test_a_handshake_still_open_at_the_deadline_is_abandoned_and_closed_when_it_lands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+    conn = _Conn()
+
+    def behave() -> _Conn:
+        release.wait(5)
+        return conn
+
+    monkeypatch.setattr(ws, "_import_client", lambda: _Client(behave))
+    with pytest.raises(ws._WebsocketError, match="did not open before the deadline"):
+        ws._connect("ws://x", {}, lambda: 0.0, lambda: False)
+    release.set()
+    # The late connection is closed by the worker, not leaked.
+    assert conn.closed.wait(5)
+
+
+def test_a_handshake_error_is_re_raised_as_the_steps_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def behave() -> Any:
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(ws, "_import_client", lambda: _Client(behave))
+    with pytest.raises(ws._WebsocketError, match="cannot connect"):
+        ws._connect("ws://x", {}, lambda: 5.0, lambda: False)
+
+
+def test_a_send_that_raises_is_re_raised_to_the_waiting_step() -> None:
+    class _Boom:
+        def send(self, _payload: Any) -> None:
+            raise RuntimeError("send failed")
+
+    with pytest.raises(RuntimeError, match="send failed"):
+        ws._send_all(_Boom(), ["a"], ws._Exchange(), lambda: 5.0, lambda: False)

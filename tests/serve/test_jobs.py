@@ -1358,3 +1358,30 @@ def test_escalating_a_run_that_outlives_sigkill_says_so(caplog: pytest.LogCaptur
         srv_jobs._escalate(proc)
     assert proc.killed == 1
     assert "stuck in the kernel" in caplog.text
+
+
+def test_land_batch_run_leaves_an_unsafe_run_id_unlanded(tmp_path: Path) -> None:
+    # A remote run id that is not one safe path segment must never be moved under runs_root.
+    import json
+
+    from bajutsu.serve.jobs import _land_batch_run
+
+    download = tmp_path / "download"
+    bad = download / "runs" / "not a safe id"
+    bad.mkdir(parents=True)
+    (bad / "manifest.json").write_text(json.dumps({"ok": True, "scenarios": []}), encoding="utf-8")
+    runs_root = tmp_path / "runs"
+    runs_root.mkdir()
+
+    assert _land_batch_run(download, runs_root) is None
+    assert list(runs_root.iterdir()) == []
+
+
+def test_cancelling_a_finished_job_changes_nothing() -> None:
+    from bajutsu.serve import jobs
+
+    job = srv.Job(cmd=["x"])
+    job.status = "done"
+
+    assert jobs.cancel_job(job) is False
+    assert job.cancelled is False
