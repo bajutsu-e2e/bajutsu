@@ -61,7 +61,7 @@ cannot pose a device.
 ## Detailed design
 
 The work splits into seven units that do not overlap. Unit 1 comes first. Its measurements set the
-allow-list of unit 4 and the tolerance of unit 6.
+native route's behavior. Units 4 and 5 measure their own routes, and unit 6 sets the tolerance.
 
 **Unit 1: measure the routes on a Mac.** Run each route on Xcode 27.2 and 27.3 on a fresh Duo
 simulator. Record the results in this item's *Progress* log.
@@ -110,10 +110,10 @@ probe reports the strategy as unavailable instead of crashing.
 same way unit 3 does. The Runner sends the HID event that Device Hub sends (usage page `0xFF61`,
 usage `0x5B`). It reads the angle back through the motion service. Apple can change this private
 interface in any Xcode update. This unit measures the route first, on Xcode 27.1 and 27.2: the
-read-back error, the effect of an instant jump, and whether it needs a Device Hub window. The run's evidence records the strategy that posed the device. Unit 2
+read-back error, the effect of an instant jump, and whether it needs a Device Hub window. That measurement sets this unit's own version allow-list. The run's evidence records the strategy that posed the device. Unit 2
 ships one strategy, so the record lands here, with the second.
 
-The strategy needs an explicit opt-in. It carries a version allow-list from unit 1. Outside the
+The strategy needs an explicit opt-in. It carries a version allow-list from its own measurement. Outside the
 list, it warns. The warning names the verified versions. A request that jumps between closed and
 open becomes a sweep. The sweep lasts 0.4 seconds or more, and it adds no fixed pause. Reports say
 an instant jump on iOS 27.1 can strand the simulator on one screen. Recreating the simulator
@@ -121,7 +121,7 @@ recovers it.
 
 **Unit 5: the `external-command` strategy.** The target config names a command template. A team can
 use duoctl, devicehubctl, or an in-house tool. Bajutsu ships no private interface. This unit measures the read-back error of each command on the
-iOS 27.2 runtime before it fixes the tolerance.
+iOS 27.2 runtime, and unit 6 fixes its tolerance from that measurement.
 
 ```yaml
 targets:
@@ -142,7 +142,7 @@ directive requires.
 must fall within a tolerance of the request. The element hierarchy from `query()` must also match across two reads. The render grid
 [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) was set aside because it reads `XCUIScreen.main`, which reports said is dark in the open pose. Unit 1 measured the opposite on iOS 27.3, so unit 6 reconsiders the grid as its settle signal.
 
-The tolerance is zero at 0 and 180 degrees. Every report shows exact values there. Elsewhere it starts at 10 degrees, and unit 1 sets the final value. Reports show duoctl returning 128 to 138 for a request of 135 on iOS 27.2. The wait has a timeout and no fixed pause. When the timeout passes, the step
+The tolerance is zero at 0 and 180 degrees. Every report shows exact values there. Elsewhere it starts at 10 degrees, and unit 6 fixes the final value from the measurements of units 1 and 5. Reports show duoctl returning 128 to 138 for a request of 135 on iOS 27.2. The wait has a timeout and no fixed pause. When the timeout passes, the step
 fails and names the last read-back angle. The scenario then asserts on the app's own UI. Apple
 advises against inferring layout from the angle alone.
 
