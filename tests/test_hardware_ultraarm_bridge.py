@@ -86,7 +86,8 @@ def test_check_move_refuses_a_non_number(body: dict[str, object]) -> None:
         arm.check_move(body)
 
 
-def test_the_joint_ranges_match_the_ones_the_sdk_enforces() -> None:
+def test_the_joint_ranges_are_the_ones_the_guide_documents() -> None:
+    # A change here must also land in docs/guides/hardware/ultraarm.md's Bridge API list.
     assert arm.JOINT_LIMITS == {"j1": (-150.0, 170.0), "j2": (-20.0, 90.0), "j3": (-5.0, 110.0)}
 
 
@@ -316,6 +317,35 @@ def test_an_arm_standing_short_of_its_target_is_stopped_after_a_while(
     assert _StubSdk.calls[-1] == ("set_jog_stop", ())
 
 
+def test_a_stall_stays_latched_until_the_next_move(
+    sdk_arm: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [100.0]
+    monkeypatch.setattr(arm.time, "monotonic", lambda: clock[0])
+    sdk_arm.move_angles(0.0, -14.0, 10.0, 80)
+    _StubSdk.angles = (68.0, 6.5, 57.5, 0.0)
+    sdk_arm.is_idle()
+    sdk_arm.is_idle()
+    clock[0] += arm.STALL_SECONDS + 1.0
+    with pytest.raises(arm.StalledError):
+        sdk_arm.is_idle()
+    for _ in range(3):  # a standing arm must not read as a finished move
+        with pytest.raises(arm.StalledError):
+            sdk_arm.is_idle()
+    sdk_arm.move_angles(0.0, 0.0, 0.0, 80)  # a new move clears the fault
+    assert sdk_arm.is_idle() is False
+
+
+def test_a_joint_limit_stays_latched_after_the_joint_reads_in_range_again(sdk_arm: Any) -> None:
+    sdk_arm.move(150.0, 0.0, 60.0, 80)
+    _StubSdk.angles = (0.0, -36.8, 18.4, 0.0)
+    with pytest.raises(arm.JointLimitError):
+        sdk_arm.is_idle()
+    _StubSdk.angles = (0.0, 0.0, 0.0, 0.0)
+    with pytest.raises(arm.JointLimitError):
+        sdk_arm.is_idle()
+
+
 def test_a_slow_arm_that_keeps_moving_is_never_called_stalled(
     sdk_arm: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -404,10 +434,17 @@ def test_shutdown_closes_the_port_even_when_the_release_fails(sdk_arm: Any) -> N
     assert _StubSdk.calls[-1] == ("close", ())
 
 
-def test_find_port_returns_the_first_usb_serial_port(tmp_path: Path) -> None:
-    for name in ("cu.usbserial-2130", "cu.usbserial-1", "cu.wchusbserial9", "cu.Bluetooth"):
+def test_find_port_returns_the_one_usb_serial_port(tmp_path: Path) -> None:
+    for name in ("cu.wchusbserial9", "cu.Bluetooth"):
         (tmp_path / name).touch()
-    assert arm.find_port(tmp_path) == str(tmp_path / "cu.usbserial-1")
+    assert arm.find_port(tmp_path) == str(tmp_path / "cu.wchusbserial9")
+
+
+def test_find_port_refuses_when_more_than_one_port_matches(tmp_path: Path) -> None:
+    for name in ("cu.usbserial-2130", "cu.usbserial-1"):
+        (tmp_path / name).touch()
+    with pytest.raises(ValueError, match="more than one port"):
+        arm.find_port(tmp_path)
 
 
 def test_find_port_returns_none_without_a_port(tmp_path: Path) -> None:

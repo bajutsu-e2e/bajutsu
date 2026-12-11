@@ -60,8 +60,14 @@ PORT_GLOBS = ("cu.usbserial-*", "cu.wchusbserial*")  # the arm's USB serial on m
 
 
 def find_port(directory: Path = PORT_DIR) -> str | None:
-    """Return the first USB serial port that looks like the arm, or None."""
+    """Return the one USB serial port that looks like the arm, or None when none does.
+
+    Raises:
+        ValueError: More than one port matched, so none of them is unambiguously the arm.
+    """
     ports = sorted(str(p) for pattern in PORT_GLOBS for p in directory.glob(pattern))
+    if len(ports) > 1:
+        raise ValueError(f"--port auto matched more than one port: {', '.join(ports)}")
     return ports[0] if ports else None
 
 
@@ -149,6 +155,7 @@ class SdkArm:
         self._target_pose: list[float] | None = None  # or a point
         self._last_angles: list[float] | None = None
         self._stalled_since: float | None = None
+        self._fault: MoveError | None = None  # latched until the next move or home
         # The firmware keeps these two modes across sessions. Fix them, so that a point is absolute
         # and a move runs at one speed whatever an earlier program left behind.
         self._call(self._arm.set_mode, ABSOLUTE_MODE, timeout=timeout)
@@ -164,7 +171,7 @@ class SdkArm:
     def home(self) -> None:
         """Return to the zero position (SDK `go_zero`)."""
         self._call(self._arm.go_zero, timeout=self._home_timeout)
-        self._forget_move()
+        self._forget_move(fault=None)
 
     def move_angles(self, j1: float, j2: float, j3: float, speed: int) -> None:
         """Queue a move (SDK `set_angles`); the SDK's own range error becomes a ValueError."""
@@ -172,6 +179,7 @@ class SdkArm:
         self._send_move(self._arm.set_angles, angles, speed)
         with self._lock:
             self._target, self._target_pose, self._last_angles = angles, None, None
+            self._fault = None
 
     def move(self, x: float, y: float, z: float, speed: int) -> None:
         """Queue a move to a point (SDK `set_coords`); a bad range becomes a ValueError."""
@@ -179,6 +187,7 @@ class SdkArm:
         self._send_move(self._arm.set_coords, pose, speed)
         with self._lock:
             self._target, self._target_pose, self._last_angles = None, pose, None
+            self._fault = None
 
     def _send_move(self, fn: Callable[..., Any], target: list[float], speed: int) -> None:
         try:
@@ -186,20 +195,25 @@ class SdkArm:
         except self._data_error as exc:
             raise ValueError(str(exc)) from exc
 
-    def _forget_move(self) -> None:
+    def _forget_move(self, fault: MoveError | None = None) -> None:
+        """Drop the move state; `fault` stays latched so every later `/status` re-raises it."""
         with self._lock:
             self._target = self._target_pose = self._last_angles = self._stalled_since = None
+            self._fault = fault
 
     def _guard(self, angles: list[float]) -> None:
         """Stop the arm and raise when a joint reads past its range."""
         for name, value, (lo, hi) in zip(JOINT_LIMITS, angles, JOINT_LIMITS.values(), strict=True):
             if not lo - GUARD_DEG <= value <= hi + GUARD_DEG:
-                self._forget_move()
+                error = JointLimitError(
+                    f"{name}={value} is outside {lo}..{hi}; the arm was stopped"
+                )
+                self._forget_move(fault=error)
                 try:
                     self.stop()
                 except ArmError as exc:
                     sys.stderr.write(f"guard: the stop did not reach the arm: {exc}\n")
-                raise JointLimitError(f"{name}={value} is outside {lo}..{hi}; the arm was stopped")
+                raise error
 
     def is_idle(self) -> bool:
         """Report whether the arm reached its target and stood still between two reads.
@@ -207,6 +221,10 @@ class SdkArm:
         The P340's `is_moving_end()` answers 0 whether the arm moves or rests, so the bridge reads
         the joint angles instead, as measured on a real arm. A joint past its range stops the arm.
         """
+        with self._lock:
+            fault = self._fault
+        if fault is not None:
+            raise fault
         angles = self.angles()
         if angles is None:
             raise ArmError("the arm gave no joint angles")
@@ -214,9 +232,9 @@ class SdkArm:
         with self._lock:
             last, self._last_angles = self._last_angles, angles
             target, target_pose = self._target, self._target_pose
-        if last is None or not _near(angles, last, SETTLE_DEG):
-            self._stalled_since = None
-            return False
+            if last is None or not _near(angles, last, SETTLE_DEG):
+                self._stalled_since = None
+                return False
         if target is not None:
             reached = _near(angles, target, REACH_DEG)
         elif target_pose is not None:
@@ -225,7 +243,8 @@ class SdkArm:
         else:
             return True
         if reached:
-            self._stalled_since = None
+            with self._lock:
+                self._stalled_since = None
         else:
             self._check_stall(angles)
         return reached
@@ -233,17 +252,22 @@ class SdkArm:
     def _check_stall(self, angles: list[float]) -> None:
         """Stop the arm and raise once it has stood still short of its target for too long."""
         now = time.monotonic()
-        if self._stalled_since is None:
-            self._stalled_since = now
-        if now - self._stalled_since < STALL_SECONDS:
+        with self._lock:
+            if self._stalled_since is None:
+                self._stalled_since = now
+            since = self._stalled_since
+        if now - since < STALL_SECONDS:
             return
-        self._forget_move()
+        shown = ", ".join(f"{v:g}" for v in angles)
+        error = StalledError(
+            f"the arm stopped at [{shown}] short of its target; the arm was stopped"
+        )
+        self._forget_move(fault=error)
         try:
             self.stop()
         except ArmError as exc:
             sys.stderr.write(f"stall: the stop did not reach the arm: {exc}\n")
-        shown = ", ".join(f"{v:g}" for v in angles)
-        raise StalledError(f"the arm stopped at [{shown}] short of its target; the arm was stopped")
+        raise error
 
     def angles(self) -> list[float] | None:
         """Read the joint angles (SDK `get_angles_info`)."""
@@ -486,7 +510,10 @@ def main() -> None:
     if args.fake:
         arm = FakeArm()
     else:
-        port = find_port() if args.port == "auto" else args.port
+        try:
+            port = find_port() if args.port == "auto" else args.port
+        except ValueError as exc:
+            parser.error(str(exc))
         if not port:
             parser.error("--port auto found no USB serial port; check the cable and the power")
         arm = SdkArm(port)

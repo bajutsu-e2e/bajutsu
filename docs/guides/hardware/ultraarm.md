@@ -42,7 +42,7 @@ The bridge holds the arm's SDK calls and axis limits. The `http` steps run in th
 Run these once with the bridge started by hand. Keep the arm clear of the phone and the stand.
 
 1. Start the bridge on the arm's port. It opens the port at 115200 baud, the P340's speed.
-   `--port auto` picks the first `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*` port.
+   `--port auto` picks the one `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*` port. It refuses to start when two or more match.
    `ARM_SERIAL_PORT=auto` does the same for the scenario.
 
    ```bash
@@ -56,7 +56,10 @@ Run these once with the bridge started by hand. Keep the arm clear of the phone 
    curl localhost:8790/status
    ```
 
-   `/home` must return 200. `/status` must return `idle` with the axis angles. A 504 means the arm did not answer in time.
+   `/home` must return 200.
+   The first `/status` after it reports `moving`.
+   The bridge needs two matching reads, so the next one returns `idle`.
+   A 504 means the arm did not answer in time.
 
 3. Confirm each point the bridge assumes about your arm.
    - Opening the port does not move the arm.
@@ -165,15 +168,15 @@ cleanup:
 - The point box is wider than what the arm reaches.
 - The firmware turns a point into angles. It does not refuse a point that needs an angle outside its range.
 - `x=150, y=0, z=60` needs `j2` of -36.8, below the -20 limit.
-- Each `/status` read checks the angles.
-- An angle more than 0.5 degrees outside its range makes the bridge stop the arm and answer 409.
+- Every `/status` read checks the angles. An angle over 0.5 degrees out of range stops the arm and answers 409.
 - The arm presses on its stop until that read arrives.
-- Prefer `/move_angles`, which checks the angles before the arm moves.
-- An arm that stands still for 3 seconds short of its target gets the same 409.
-- The bridge stops the arm first.
-- The firmware halts a move without an error when the pose is mechanically impossible.
-- The 409 message names the angles where the arm stopped.
-- A silent arm, or a port that refuses a write, answers 504.
+  Prefer `/move_angles`, which checks the angles before the arm moves.
+- An arm still for 3 seconds short of its target gets the same 409.
+  The bridge stops it first.
+  The firmware halts a move without an error when the pose is mechanically impossible.
+  The 409 message names the angles where the arm stopped.
+- A 409 stays latched: every later `/status` answers it until the next `/move`, `/move_angles` or `/home`.
+- A silent arm answers 504.
 - The bridge binds to `127.0.0.1` and has no authentication. Keep it on the loopback address.
 
 ## The SDK calls
@@ -199,8 +202,9 @@ After `/move_angles` every axis must also be within 1 degree of its target.
 After `/move` the position must be within 1 mm of the point.
 The SDK's `is_moving_end()` answers 0 on a P340, moving or at rest.
 The bridge does not use it.
-An axis that cannot reach its target never ends the move, for example when an obstacle blocks it.
-The wait then times out.
+An obstacle holds an axis short of its target.
+The stall rule stops the arm. `/status` answers 409.
+The scenarios' `failOn` makes that 409 fail the step.
 
 ## Behavior to know
 
@@ -213,7 +217,7 @@ The wait then times out.
 - The firmware keeps the two modes across sessions, so the bridge sets them each time it starts.
 - Each scenario homes the arm first. Each ends with `/stop` and `/release` in its `cleanup`.
 - The bridge releases the servos and closes the port on SIGTERM or SIGINT.
-  A scenario that never started still leaves the arm limp.
+  The arm goes limp even when a scenario stops before its first step.
 - A released arm sags under its own weight. Keep the area under it clear.
 - The `beforeScenario` script writes the bridge's log and process id under `BAJUTSU_SCRATCH_DIR`. One scenario's `beforeScenario` and `afterScenario` commands share that directory.
 - The `afterScenario` script ends the bridge and prints the bridge's log.

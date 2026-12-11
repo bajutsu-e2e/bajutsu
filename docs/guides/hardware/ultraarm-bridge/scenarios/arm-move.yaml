@@ -71,6 +71,7 @@ scenarios:
           timeout: 60
           interval: 0.5
           until: { json: { path: state, equals: idle } }
+          failOn: { json: { path: error, matches: ".+" } }
     cleanup: &cleanup
       - on: always
         steps:
@@ -93,6 +94,7 @@ scenarios:
           timeout: 20
           interval: 0.5
           until: { json: { path: state, equals: idle } }
+          failOn: { json: { path: error, matches: ".+" } }
   - name: an angle outside a joint's range is refused
     hooks: *bridge
     cleanup: *cleanup
