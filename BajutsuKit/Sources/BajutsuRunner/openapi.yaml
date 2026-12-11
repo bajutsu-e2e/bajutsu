@@ -549,6 +549,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LocationReply"
+  /posture:
+    post:
+      operationId: setPosture
+      summary: Pose the hinge of a foldable Simulator through `XCUIDevice.hinge`.
+      description: >-
+        Assigns the requested angle, in degrees, to `XCUIDevice.shared.hinge.angle` and answers
+        with the angle read back (BE-0582). Reports `unsupported` when the device has no hinge,
+        when the iOS runtime predates the hinge setter (it needs 27.3), or when the runner was
+        built with a toolchain older than the one that declares `XCUIHinge`. An angle outside
+        0…180 answers 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostureRequest"
+      responses:
+        "200":
+          description: The assignment outcome and the angle read back.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostureReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    get:
+      operationId: getPosture
+      summary: Read the hinge angle of a foldable Simulator.
+      description: >-
+        Reads `XCUIDevice.shared.hinge.angle` in degrees (BE-0582). Reports `unsupported` under
+        the same conditions as `POST`.
+      responses:
+        "200":
+          description: The angle read back.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostureReply"
   /notificationBanner/query:
     post:
       operationId: queryNotificationBanner
@@ -1236,6 +1274,32 @@ components:
             `ok` when the assignment ran; `unsupported` when the device or the runner's toolchain
             predates `XCUIDevice.location` (iOS 16.4, Xcode 16.3); `error` when the assignment
             raised, which is a runner fault rather than a missing capability.
+    PostureRequest:
+      type: object
+      required: [angle]
+      properties:
+        angle:
+          type: number
+          format: double
+          description: The hinge angle to set, in degrees, 0…180.
+    PostureReply:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unsupported, error]
+          description: >-
+            `ok` when the hinge was set or read; `unsupported` when the device has no hinge, the
+            runtime predates the setter, or the runner's toolchain predates `XCUIHinge`; `error`
+            when the call raised, which is a runner fault rather than a missing capability.
+        angle:
+          type: number
+          format: double
+          description: The hinge angle read back, in degrees. Present when `status` is `ok`.
+        reason:
+          type: string
+          description: Why the call did not succeed. Present when `status` is not `ok`.
     AppRequest:
       type: object
       required: [bundleId]

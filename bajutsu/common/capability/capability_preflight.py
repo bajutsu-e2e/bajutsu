@@ -412,6 +412,7 @@ _DEVICE_CONTROL_OPS: tuple[tuple[str, str, Callable[[Step], bool]], ...] = (
         "clipboard step",
         lambda s: s.set_clipboard is not None or s.clear_clipboard is not None,
     ),
+    (base.Capability.DC_POSTURE, "setPosture", lambda s: s.set_posture is not None),
     (base.Capability.DC_PUSH, "push", lambda s: s.push is not None),
     (base.Capability.DC_CLEAR_KEYCHAIN, "clearKeychain", lambda s: s.clear_keychain is not None),
     (base.Capability.DC_BACKGROUND, "background", lambda s: s.background is not None),

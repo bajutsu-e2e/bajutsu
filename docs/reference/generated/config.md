@@ -52,6 +52,7 @@ A target of platform `ios`.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## AndroidTarget
@@ -73,6 +74,7 @@ A target of platform `android`.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## WebTarget
@@ -94,6 +96,7 @@ A target of platform `web`.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## FakeTarget
@@ -115,6 +118,7 @@ A target of platform `fake`.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## IosTemplate
@@ -136,6 +140,7 @@ A template of platform `ios`, every field optional.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## AndroidTemplate
@@ -157,6 +162,7 @@ A template of platform `android`, every field optional.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## WebTemplate
@@ -178,6 +184,7 @@ A template of platform `web`, every field optional.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## FakeTemplate
@@ -199,6 +206,7 @@ A template of platform `fake`, every field optional.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## PlatformlessTemplate
@@ -219,6 +227,7 @@ A template with no `platform`, which its targets supply.
 | `ai` | [AiSettings](#aisettings) |  |  | AI settings for this target, overriding `defaults.ai` field by field. |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  | Thresholds of the rendered-screen settle signal for this target. |
 | `cycleSettle` | [CycleSettle](#cyclesettle) |  |  | When a screen that repeats the same states counts as settled for this target. |
+| `posture` | [Posture](#posture) |  |  | The route the `setPosture` step poses a foldable Simulator's hinge through for this target. |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## NotifyEndpoint
@@ -534,6 +543,16 @@ When a screen that repeats the same states counts as settled.
 | `minRecurrences` | integer |  | `2` | Returns to an already-seen state needed after the last new one. |
 | `maxStates` | integer |  | `16` | Largest set of states kept, at least two. |
 
+## Posture
+
+How `setPosture` poses the device of this target.
+
+✅ required.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `strategy` | `"xcuitest-hinge"` |  | `"xcuitest-hinge"` | The route that poses the hinge. |
+
 ## AndroidApp
 
 `subject` on Android: the package under test, how to build and install it, and how to launch it.
@@ -693,6 +712,7 @@ One action plus optional modifiers (capture / name / extract).
 | `assert` | list of [Assertion](#assertion) |  |  | Assertions checked at this point in the run; the step fails when one does not hold. |
 | `relaunch` | [Relaunch](#relaunch) |  |  | Restart the app process, optionally overriding its launch environment and arguments. |
 | `setLocation` | [SetLocation](#setlocation) |  |  | Override the device's GPS location. |
+| `setPosture` | [SetPosture](#setposture) |  |  | Pose the hinge of a foldable simulator by a named pose or an angle in degrees. |
 | `push` | [Push](#push) |  |  | Deliver a simulated push notification to the app under test. |
 | `use` | [Use](#use) |  |  | Expand a reusable component with its params filled in, before the run. |
 | `http` | [HttpRequest](#httprequest) |  |  | Issue an HTTP request, for test-data setup, webhook triggers, or API calls. |
@@ -1229,6 +1249,17 @@ Override the device's GPS location.
 |---|---|---|---|---|
 | `lat` | number | ✅ |  | Latitude in degrees. |
 | `lon` | number | ✅ |  | Longitude in degrees. |
+
+## SetPosture
+
+Pose the hinge of a foldable simulator, by a named pose or by an angle in degrees.
+
+✅ required.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `pose` | `"closed"` or `"partiallyOpen"` or `"open"` |  |  | Named pose: `closed` is 0 degrees, `partiallyOpen` 128, `open` 180. |
+| `angle` | number |  |  | Hinge angle in degrees, 0 (closed) to 180 (fully open). |
 
 ## Push
 

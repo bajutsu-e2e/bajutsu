@@ -4542,3 +4542,38 @@ def test_runner_build_xcode_follows_the_runner_tier(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("BAJUTSU_SKIP_RUNNER_BUNDLE", "1")
     monkeypatch.setattr(_functions, "bundled_runner_build_info", lambda: {"xcode": "16.2"})
     assert runner_build_xcode(None, "simulator", host) == Version(16, 2)
+
+
+# --- setPosture reaches the lease driver through the configured strategy (BE-0582) ---
+
+
+class _HingeRunner:
+    def __init__(self) -> None:
+        self.angles: list[float] = []
+
+    def set_posture(self, angle: float) -> float:
+        self.angles.append(angle)
+        return angle
+
+    def get_posture(self) -> float:
+        return self.angles[-1]
+
+
+def test_set_posture_reaches_the_lease_drivers_runner() -> None:
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=_no_simctl)
+    runner = _HingeRunner()
+    env._lease_driver = cast(base.Driver, runner)
+    control = env.controller(_sim_eff(test_runner="Runner.xctestrun"))
+    assert control is not None
+    control.set_posture(128)
+    assert runner.angles == [128]
+    assert control.get_posture() == 128
+
+
+def test_set_posture_without_a_runner_driver_is_unsupported() -> None:
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=_no_simctl)
+    env._lease_driver = cast(base.Driver, object())
+    control = env.controller(_sim_eff(test_runner="Runner.xctestrun"))
+    assert control is not None
+    with pytest.raises(base.UnsupportedAction, match="XCUITest runner"):
+        control.set_posture(0)

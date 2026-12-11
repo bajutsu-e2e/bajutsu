@@ -34,8 +34,9 @@ _ANDROID_SERVER = (
 )
 
 # An edit to the iOS contract has to decide whether `IOS_RUNNER_PROTOCOL` rises. After deciding,
-# replace this with the new digest.
-_PINNED_CONTRACT_DIGEST = "af7e57329fbfea633e2b617ce2c42005211e9c3c71ea1e5f48cbcc2326ddfd08"
+# replace this with the new digest. `/posture` (BE-0582) is additive: an older runner answers
+# `unknown endpoint` to it alone, and the driver turns that into a rebuild hint, so the number stays.
+_PINNED_CONTRACT_DIGEST = "9533640fd68d4e465401d8c771b9a4f5b08c549b8c558c51da13f4dfc4252057"
 
 
 def _number(path: Path, pattern: str) -> int:

@@ -12,6 +12,7 @@ from bajutsu.common.scenario import (
     Assertion,
     CycleSettle,
     Interrupt,
+    Posture,
     RenderSettle,
     find_css,
     find_tag,
@@ -29,7 +30,7 @@ from .platform.ios import IosDriver, IosRunsOn
 from .platform.registry import schema_for, validate_group
 from .services import Services
 
-# The eleven keys a target accepts, in the order the documentation lists them.
+# The twelve keys a target accepts, in the order the documentation lists them.
 TARGET_KEYS: tuple[str, ...] = (
     "platform",
     "subject",
@@ -42,6 +43,7 @@ TARGET_KEYS: tuple[str, ...] = (
     "ai",
     "renderSettle",
     "cycleSettle",
+    "posture",
 )
 
 # A key a target no longer accepts, and where its value goes now. The loader reads none of them, so
@@ -172,6 +174,12 @@ class TargetConfig(_Model):
         default_factory=CycleSettle,
         alias="cycleSettle",
         description="When a screen that repeats the same states counts as settled for this target.",
+    )
+
+    # How `setPosture` poses a foldable simulator (BE-0582), for this app alone.
+    posture: Posture = Field(
+        default_factory=Posture,
+        description="The route the `setPosture` step poses a foldable Simulator's hinge through for this target.",
     )
 
     @model_validator(mode="after")

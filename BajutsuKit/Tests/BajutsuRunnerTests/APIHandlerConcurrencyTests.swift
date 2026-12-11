@@ -76,6 +76,8 @@ final class APIHandlerConcurrencyTests: XCTestCase {
         func openUrl(_ url: String) -> AppOpenResult { .ok }
         func setLocation(lat: Double, lon: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
+        func setPosture(angle: Double) -> PostureResult { .ok(angle: angle) }
+        func readPosture() -> PostureResult { .ok(angle: 0) }
         func appState() -> AppRunState { .runningForeground }
     }
 
