@@ -86,7 +86,7 @@ A physical arm serves one scenario at a time. Run these scenarios without `--wor
 
 ## The scenario
 
-The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative path in `cmd` resolves against the scenario file's directory. The runner splits a `cmd` with shell quoting rules and runs it without a shell. `bash -c '...'` passes a multi-line script as one argument. That script cannot hold a single quote. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes ([steps-data](../../reference/scenario/steps-data.md#http)).
+The scenario's own `hooks` start the bridge before the scenario and stop it after. A relative path in `cmd` resolves against the scenario file's directory. The runner splits a `cmd` with shell quoting rules and runs it without a shell. `bash -c '...'` passes a multi-line script as one argument. That script cannot hold a single quote. The scenario waits for the end of the move with the `http` wait form. It repeats `GET /status` until `state` is `idle` or `timeout` passes. A 409 from the bridge fails the step at once through `failOn` ([steps-data](../../reference/scenario/steps-data.md#http)).
 
 ```yaml
 hooks:
@@ -138,6 +138,7 @@ steps:
       timeout: 20
       interval: 0.5
       until: { json: { path: state, equals: idle } }
+      failOn: { json: { path: error, matches: ".+" } }
 cleanup:
   - on: always
     steps:
