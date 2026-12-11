@@ -5,6 +5,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -128,3 +129,17 @@ def test_token_refuses_a_file_that_is_not_text(tmp_path: Path) -> None:
 
     assert result.exit_code == 2
     assert "not text" in result.output
+
+
+def test_a_failing_chmod_exits_cleanly_instead_of_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr("bajutsu.cli.commands.executor_key.os.fchmod", refuse)
+
+    result = CliRunner().invoke(app, ["executor-key", "new", "-o", str(tmp_path / "seed.key")])
+
+    assert result.exit_code == 2
+    assert "cannot write" in result.output

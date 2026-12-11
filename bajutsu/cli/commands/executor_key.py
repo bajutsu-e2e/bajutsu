@@ -43,14 +43,14 @@ def new(
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     try:
         fd = os.open(path, flags, 0o600)
+        with os.fdopen(fd, "w") as f:
+            # `os.open` honours its mode only when it creates the file, so `--force` over an
+            # existing one would otherwise keep that file's looser permissions.
+            os.fchmod(f.fileno(), 0o600)
+            f.write(seed + "\n")
     except OSError as e:
         typer.echo(f"cannot write {path}: {e.strerror}")
         raise typer.Exit(2) from e
-    with os.fdopen(fd, "w") as f:
-        # `os.open` honours its mode only when it creates the file, so `--force` over an existing
-        # one would otherwise keep that file's looser permissions.
-        os.fchmod(f.fileno(), 0o600)
-        f.write(seed + "\n")
     typer.echo(f"wrote the seed to {path}")
     typer.echo(f"public key: {public_key}")
 
