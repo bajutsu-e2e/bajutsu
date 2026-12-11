@@ -31,6 +31,7 @@ Option tables are in the [generated CLI options](generated/cli.md).
 | Serve | [`worker`](generated/cli.md#bajutsu-worker) | Lease and run queued jobs | ❌ | [`serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py) |
 | Serve | [`mcp`](generated/cli.md#bajutsu-mcp) | Start the Model Context Protocol (MCP) server for agents | ❌ | [`mcp/cli.py`](../../bajutsu/mcp/cli.py) |
 | Serve | [`bundle`](generated/cli.md#bajutsu-bundle) | Zip a project for a CI dispatch | ❌ | [`cli/commands/bundle.py`](../../bajutsu/cli/commands/bundle.py) |
+| Serve | [`executor-key`](generated/cli.md#bajutsu-executor-key-new) | Make a registered environment's signing key and its run token | ❌ | [`cli/commands/executor_key.py`](../../bajutsu/cli/commands/executor_key.py) |
 | Utility | [`doctor`](generated/cli.md#bajutsu-doctor) | Check the environment, then score the screen | ❌ | [`cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py) |
 | Utility | [`lint`](generated/cli.md#bajutsu-lint) | Validate a scenario file | ❌ | [`cli/commands/lint.py`](../../bajutsu/cli/commands/lint.py) |
 | Utility | [`schema`](generated/cli.md#bajutsu-schema) | Print the scenario JSON Schema | ❌ | [`cli/commands/schema.py`](../../bajutsu/cli/commands/schema.py) |
