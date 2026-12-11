@@ -2,7 +2,7 @@
 
 The network-calling glue (listing PRs, fetching content, pushing a fix branch, opening/commenting a
 PR) isn't covered here — it calls ``gh``/``git`` and never runs inside ``make check``, the same
-carve-out ``sync_roadmap_tracking_issues.py`` documents. These pin the parts that don't touch the
+carve-out ``refresh_pr.py`` documents. These pin the parts that don't touch the
 network: building the overlay tree, detecting drift against it, and computing mechanical fixes.
 """
 

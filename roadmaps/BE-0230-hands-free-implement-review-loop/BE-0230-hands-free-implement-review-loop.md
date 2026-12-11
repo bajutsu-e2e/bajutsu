@@ -16,7 +16,7 @@
 
 ## Introduction
 
-This item extends the [`implement-be`](../../.claude/skills/implement-be/SKILL.md) skill. Once an
+This item extends the [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) skill. Once an
 implementation passes the deterministic gate, the skill drives the whole tail of the change on its
 own. It opens a Draft pull request and compacts the session to free context. Then it loops the
 [`pr-followup`](../../.claude/skills/pr-followup/SKILL.md) skill at a paced interval until the PR is
@@ -66,7 +66,7 @@ Two changes remove the overhead:
   transcript. Token economy on long sessions is a standing concern for this project.
 
 The scope is deliberately narrow: **`implement-be` only**. The BE-authoring skills must *not*
-auto-PR. They are [`ideation`](../../.claude/skills/ideation/SKILL.md) and the proposal phase of
+auto-PR. They are [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) and the proposal phase of
 [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md). A proposal PR is a human
 review checkpoint. Its BE id is allocated only after a human merges it
 ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)). The
@@ -297,9 +297,9 @@ Log:
 
 ## References
 
-- [`implement-be`](../../.claude/skills/implement-be/SKILL.md) — the skill this item extends (steps 10–12).
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) — the skill this item extends (steps 10–12).
 - [`pr-followup`](../../.claude/skills/pr-followup/SKILL.md) — the skill the loop invokes each iteration.
-- [`ideation`](../../.claude/skills/ideation/SKILL.md) · [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md)
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) · [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md)
   — the BE-authoring skills explicitly excluded from auto-PR.
 - [`CLAUDE.md`](../../AGENTS.md) — the working agreement whose PR rules Unit 4 updates.
 - [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) — merge-time

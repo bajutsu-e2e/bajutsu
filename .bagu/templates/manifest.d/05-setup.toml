@@ -1,0 +1,7 @@
+# The skill that finishes and maintains the install.
+
+[[file]]
+id = "skill:bagu-setup"
+src = "skills/bagu-setup"
+dest = "@@skills.dir@@/bagu-setup"
+mode = "managed"

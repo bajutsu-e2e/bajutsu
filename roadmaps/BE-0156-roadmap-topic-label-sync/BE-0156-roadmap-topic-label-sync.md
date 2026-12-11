@@ -50,7 +50,7 @@ to help. The labeling has to track edits, not just additions.
 `Implemented` items are out of scope for the relabel side. Once an item has shipped, no open PR
 remains to triage by topic. Further prose edits to a shipped item's file are not the kind of
 routing decision this label exists to surface. This mirrors the open/shipped boundary that
-[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md))
+[`roadmap-tracking-issues.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml) ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md))
 already draws. That workflow keeps a tracking issue open for `Approved` / `In progress` items and
 closes it once an item ships. It never touches `Implemented` items.
 
@@ -147,7 +147,7 @@ stays labeled, even when another item is reclassified away from it.
   topic. The topic exists inside the file's metadata, which `actions/labeler` never reads.
   Rejected.
 - **Label the PR from the merge-time `roadmap-id` workflow instead of at PR-open time.**
-  [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) runs on `push: main` *after* merge.
+  [`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) runs on `push: main` *after* merge.
   Labeling there would arrive too late for the stated goal, a reviewer triaging which *open* PRs
   to look at. By then the PR is already closed. Rejected.
 - **Ask the item's author to add or update the label by hand** (document the convention, rely on
@@ -215,9 +215,9 @@ Log:
   `TOPICS` tuple and BE-METADATA parsing this item reuses.
 - `.github/workflows/roadmap-proposal-approvals.yml` —
   precedent for a roadmap-scoped PR workflow with the same no-op-when-out-of-scope shape.
-- [`.github/workflows/roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) —
+- [`.github/workflows/roadmap-tracking-issues.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml) —
   precedent ([BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues.md)) for the open/`Implemented` boundary this item reuses, and for reading
   metadata via the same parsing utilities.
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) — the
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) — the
   merge-time workflow considered and rejected as the labeling point (see *Alternatives
   considered*).

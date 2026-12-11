@@ -135,7 +135,7 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
    書き換えます。[`AGENTS.md`](../../AGENTS.md)、
    [`docs/ja/ai-development.md`](../../docs/contributing/README.md)と英語版、
    `docs/contributor-workflow-tutorial.md`と日本語版、
-   [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)のスキルへのリンクは、
+   [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md)のスキルへのリンクは、
    新しいパスへ移します。
 
 本項目が触れるのは、コントリビューター向けのツールとドキュメントだけです。`bajutsu/`と

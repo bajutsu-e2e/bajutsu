@@ -20,7 +20,7 @@
 素のGitHub Issueとは、ロードマップ（Bajutsu Evolution、BE）項目にするほどでもない小さな不具合、ちょっとした使い勝手の悪さ、範囲の定まった改善を指します。
 このスキルは、ロードマップのファイルには一切触れず、新しいラベルも必要としません。
 
-`fix-issue`は、[`implement-be`](../../.apm/skills/implement-be/SKILL.md)が番号付きのBE項目に対して担っている役割を、素のIssueに対して担います。
+`fix-issue`は、[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)が番号付きのBE項目に対して担っている役割を、素のIssueに対して担います。
 `implement-be`の実装、レビュー、フォローアップの各手順は、そのまま再利用します。
 異なるのは、素のIssueがBE項目と違う2点だけです。
 1つは担当をどう確保するか、もう1つは修正が取り込まれたときに何が完了を告げるかです。
@@ -50,7 +50,7 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
 「素の修正として仕上げてよい」と「提案が必要」の境界は、判断の問題です。
 その判断は、起票時点で下せるとは限りません。修正作業の途中で初めて明らかになることもあります。
 そのため、ラベルではなくスキル自身が判断を下します。
-[`ideation`](../../.apm/skills/ideation/SKILL.md)は、逆方向の境界をすでにこの形で判断しています。
+[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)は、逆方向の境界をすでにこの形で判断しています。
 提案ではなく実装を求めるユーザーを、ラベルに頼らずリダイレクトしているのです。
 
 ## 詳細設計
@@ -63,7 +63,7 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
    - [3つの基本原則](../../AGENTS.md#prime-directives-do-not-violate)と衝突しないこと。
 
    修正が、設計判断、横断的な変更、基本原則に触れるアイデアの再構成のいずれかを要すると判明した場合、スキルは止まります。
-   理由をユーザーに伝え、続行せずに[`ideation`](../../.apm/skills/ideation/SKILL.md)や
+   理由をユーザーに伝え、続行せずに[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)や
    [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md)を指し示します。
    このとき、詳細設計の2で確保した担当も解除します（`gh issue edit <N> --remove-assignee @me`）。
    委ねたIssueが作業中のまま残らないようにするためです。
@@ -82,7 +82,7 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
    計画には、触れるファイル、機械的に検証できる結果、追加するテストをまとめます。
    計画は、コードを書く前にユーザーと確認します。
    実装はコードベースの書き方に合わせます。
-   続いて、2つの役割による自己レビューが、[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)の契約に照らして差分を点検します
+   続いて、2つの役割による自己レビューが、[`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md)の契約に照らして差分を点検します
    （[BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)）。
    [Tier 2 ゲート](../../docs/reference/glossary.md)における唯一の判定者は、AIの呼び出しを一切経ない`make check`です。
    ここで手順を書き直す必要はありません。`fix-issue`は`implement-be`の手順をそのまま指し示します。
@@ -136,9 +136,9 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
 
 ## 参考
 
-- [`implement-be`](../../.apm/skills/implement-be/SKILL.md)：本スキルが素のIssueに対して
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md)：本スキルが素のIssueに対して
   写し取っているBE項目側の対であり、そのまま再利用する手順の出どころです。
-- [`ideation`](../../.apm/skills/ideation/SKILL.md)：本スキルがエスカレーション先として指す
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)：本スキルがエスカレーション先として指す
   スキルであり、スコープの境界をラベルではなくスキルの中で判断する先例です。
 - [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md)：もう1つのエスカ
   レーション先で、設計がすでに固まっており1つのPRで提案と実装を済ませられる小さなアイデア向けです。

@@ -23,7 +23,7 @@
 - メタデータブロック
 - Swift-Evolution 形式の 5 つの節（Introduction / Motivation / Detailed design / Alternatives considered / References）
 
-この形は、[`CLAUDE.md`](../../AGENTS.md)、[`roadmaps/README.md`](../README-ja.md)、[`ideation`](../../.claude/skills/ideation/SKILL.md) スキルの散文で説明されています。索引テーブルのほうは、すでに各項目のメタデータから生成され、ゲートで検査されています（[`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`tests/test_roadmap_index.py`）。
+この形は、[`CLAUDE.md`](../../AGENTS.md)、[`roadmaps/README.md`](../README-ja.md)、[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) スキルの散文で説明されています。索引テーブルのほうは、すでに各項目のメタデータから生成され、ゲートで検査されています（[`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`tests/test_roadmap_index.py`）。
 
 各項目ファイルの本体は、まだ何にも固定されていません。メタデータのラベル、見出しの文言、どの節を必須とするかが該当します。著者は人間も AI も、その都度近くのファイルから形を組み立て直しています。その結果、細かなばらつきが入り込んでいます。
 
@@ -131,7 +131,7 @@
 - フィールド名（`提案` / `提案者` / `状態` / `トラック` / `トピック`）、Status の値、節見出しは日本語です。
 - タイトル行は `BE-NNNN — <タイトル>` の形を保ちます。ここのダッシュは固定されたタイトル書式の一部であり、地の文ではありません。
 
-H1 のタイトル行は、両ファイルとも `# BE-NNNN — <タイトル>` とします。ID、空白、前後を空白で挟んだ em ダッシュ（`—`、U+2014）、タイトルの順です。番号が未確定の新規項目は、`ideation` スキルと [`README.md`](../README-ja.md) が説明するプレースホルダのディレクトリ名で起草します。CI（[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)）が、プレースホルダを実番号へ書き換えます。本テンプレートは、ファイルのそれ以外をすべて律します。
+H1 のタイトル行は、両ファイルとも `# BE-NNNN — <タイトル>` とします。ID、空白、前後を空白で挟んだ em ダッシュ（`—`、U+2014）、タイトルの順です。番号が未確定の新規項目は、`ideation` スキルと [`README.md`](../README-ja.md) が説明するプレースホルダのディレクトリ名で起草します。CI（[`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)）が、プレースホルダを実番号へ書き換えます。本テンプレートは、ファイルのそれ以外をすべて律します。
 
 ### メタデータのパーサ
 
@@ -194,7 +194,7 @@ H1 のタイトル行は、両ファイルとも `# BE-NNNN — <タイトル>` 
 
 - [`CLAUDE.md`](../../AGENTS.md)：本項目が機械検査にかけるロードマップ項目の規則です。
 - [`roadmaps/README.md`](../README-ja.md)：BE 書式と ID 規則の散文による説明です。
-- [`.claude/skills/ideation/SKILL.md`](../../.claude/skills/ideation/SKILL.md)：この形から新規項目を起草するスキルです。
+- [`.claude/skills/ideation/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md)：この形から新規項目を起草するスキルです。
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`scripts/promote_roadmap_items.py`、`tests/test_roadmap_index.py`：本項目が囲みブロックを軸に再定義するメタデータパーサと、本体に対して倣う索引への既存の「生成して検査する」扱いです。
 - [BE-0043：衝突に強いファイルフロー](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：「不変条件を機械検査にかける」を確立した、コントリビューターワークフローの兄弟項目です。
 - [BE-0069：実行可能なコントリビュータガードレール](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)：近縁の手続きのコマンド化の項目です。別物として保ちます。

@@ -15,9 +15,9 @@
 
 ## Introduction
 
-Bajutsu's roadmap workflow is deliberately two-staged. The [`ideation`](../../.claude/skills/ideation/SKILL.md)
+Bajutsu's roadmap workflow is deliberately two-staged. The [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md)
 skill *authors* a BE (Bajutsu Evolution) proposal and stops at the roadmap files. The
-[`implement-be`](../../.claude/skills/implement-be/SKILL.md) skill *ships* an already-numbered item
+[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) skill *ships* an already-numbered item
 from its id. The two are strictly serial by construction. A permanent `BE-NNNN` id is allocated only
 **after** the proposal PR merges to `main` ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)),
 so implementation cannot start under a real id until the proposal has landed.
@@ -70,7 +70,7 @@ First, the two finishing touches of an `implement-be` PR do **not** both need th
   A branch like `claude/<topic>` never does. A plain scoped title is correct
   here, exactly as it is for every proposal PR.
 
-Second, the allocator ([`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py))
+Second, the allocator ([`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py))
 rewrites `BE-XXXX` → `BE-NNNN` **only inside the item's own directory**. It does not sweep the
 repository. Merge-time allocation therefore imposes one constraint on this flow.
 The `BE-XXXX` placeholder must appear nowhere but the item's own files.
@@ -267,9 +267,9 @@ The other is the id-confinement invariant that the SKILL.md encodes.
 
 ## References
 
-- [`ideation`](../../.claude/skills/ideation/SKILL.md) — the upstream skill this composes for
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) — the upstream skill this composes for
   Phase A (authoring only, never implements).
-- [`implement-be`](../../.claude/skills/implement-be/SKILL.md) — the skill this composes for Phase B
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md) — the skill this composes for Phase B
   (steps 3–9); the deterministic counterpart that ships a numbered item.
 - [BE-0089 — Merge-time BE-ID allocation on main](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)
   — the constraint the single PR satisfies: the real id exists only after the PR merges, and the
@@ -282,7 +282,7 @@ The other is the id-confinement invariant that the SKILL.md encodes.
   defers the self-assign.
 - [BE-0103 — Right-size the model and reasoning effort per development task](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)
   — the default `model:` the SKILL.md's frontmatter carries.
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — the allocator whose
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) — the allocator whose
   item-only rewrite scope is the reason for the id-confinement invariant.
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py) · [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
   — the CI check that keeps a BE-creation branch on a plain scoped title; it fires only when a branch

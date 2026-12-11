@@ -1,8 +1,7 @@
 """Gate wrapper for the roadmap (BE) item format check.
 
 The checking logic lives in ``scripts/check_roadmap_format.py`` — a stdlib-only module so the
-merge-time allocator (``roadmap-id.yml``) can self-validate before pushing to ``main`` without the
-test toolchain (BE-0149). Here we just assert it finds nothing on the committed tree, so ``make
+roadmap drift re-check can run it without the test toolchain (BE-0149). Here we just assert it finds nothing on the committed tree, so ``make
 check`` fails on any drift, including a malformed ``BE-XXXX`` placeholder.
 """
 

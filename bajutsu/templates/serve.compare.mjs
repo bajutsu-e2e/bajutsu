@@ -99,7 +99,7 @@ function filterRuns(runs,f,now){
     if(cutoff!==null){const t=runTime(r.id);if(t===null||t<cutoff)return false;}
     if(q){
       const fs=r.failingStep||{};
-      const hay=[r.id,r.label,r.target,r.platform,...(r.scenarios||[]),fs.action,fs.reason].join('\n').toLowerCase();
+      const hay=[r.id,r.label,r.target,r.platform,(r.executor||{}).label,...(r.scenarios||[]),fs.action,fs.reason].join('\n').toLowerCase();
       if(!hay.includes(q))return false;
     }
     return true;

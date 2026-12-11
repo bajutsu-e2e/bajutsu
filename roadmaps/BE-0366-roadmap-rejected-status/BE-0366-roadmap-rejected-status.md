@@ -153,12 +153,12 @@ Rejecting it after the fact would misstate what happened.
     Exclude `Rejected` from the denominator. By this item's own definition, a rejected item never
     comes back, so it is not work the topic still owes. `Deferred` stays in the denominator, since a
     deferred item remains a live question the topic has yet to answer.
-- [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py): retire its own `STATUS_JA` copy
+- [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py): retire its own `STATUS_JA` copy
   of the same table in favour of a `_status_ja()` helper that imports `STATUS_PAIR`. The helper joins
   the sibling-import helpers the file already uses for topics and the tracking-issue URL. Deriving
   the table, rather than duplicating it, keeps `make new-roadmap-item STATUS=…` accepting exactly the
   values `check_roadmap_format.py` recognizes, for this addition and every later one.
-- [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py): no logic
+- [`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py): no logic
   change.
   - `OPEN_STATUSES = frozenset({"Proposal", "In progress"})` already treats anything else, `Rejected`
     included, as not open. It closes the tracking issue exactly as it already does for `Deferred`.
@@ -167,7 +167,7 @@ Rejecting it after the fact would misstate what happened.
     `Rejected` as the three non-open values, so the comments keep matching the code.
 - Six more surfaces name the literal `Proposal (deferred)` string and would go stale under the
   rename. All six rename it to `Deferred`.
-  - [`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md) keys an agent's
+  - [`.apm/skills/implement-be/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md) keys an agent's
     un-defer confirmation on the string, in the item's `Status` branch and again in the
     tracking-issue fallback note. The `Status` branch also gains a matching stop-and-confirm arm for
     `Rejected`. An agent asked to implement a rejected item then stops and confirms that a human has
@@ -176,7 +176,7 @@ Rejecting it after the fact would misstate what happened.
     guard: "(`Proposal (deferred)` is a deliberate human decision — never un-defer it here)". The
     guard renames to `Deferred` and gains `Rejected`, so the job never reopens either value.
     *Alternatives considered* below rests on exactly that guard.
-  - [`.apm/skills/roadmap-filter/SKILL.md`](../../.apm/skills/roadmap-filter/SKILL.md) lists the
+  - [`.apm/skills/roadmap-filter/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/roadmap-filter/SKILL.md) lists the
     string as a valid `STATUS` filter value. The list also gains `Rejected`.
   - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) and its
     [`docs/ja/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) mirror name the string in the

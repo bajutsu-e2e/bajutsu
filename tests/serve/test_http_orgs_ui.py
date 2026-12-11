@@ -226,6 +226,7 @@ def test_js_wires_the_api_key_routes_and_shows_the_secret_only_from_the_issue_re
     assert "method: 'DELETE'" in revoke  # the per-key revoke, not deleteOrg's DELETE
     issue = text.split("async function issueKey")[1].split("\n}")[0]
     assert "d.key" in issue and "orgs.key-value" in issue
+    assert "d.signingKey" in issue and "orgs.signing-key-value" in issue
     row = text.split("function keyRow")[1].split("\n}")[0]
     assert "k.key" not in row  # a listed key is never rendered with a secret
 

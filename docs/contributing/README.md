@@ -25,17 +25,18 @@ page that owns its rules. The prime directives in [`AGENTS.md`](../../AGENTS.md)
 ## Agent skills
 
 Skills live in `.apm/skills/<name>/SKILL.md`. `make skills` generates the deployed copies under
-`.claude/skills/`.
+`.claude/skills/`. The bagu kit generates some of the sources; [agent kit](agent-kit.md) lists which
+ones and how to change them.
 
 | Skill | Step it covers |
 |---|---|
 | `git-sync` | 1, 6: fetch, rebase on `origin/main`, prepare a topic worktree |
 | `cloud-fit`, `local-fit` | 1: decide whether the work runs in the cloud or locally |
 | `task-select` | 2: rank candidate Issues and roadmap items |
-| `roadmap-filter` | 2: find roadmap items by status, keyword, topic, or id |
+| `proposal-find` | 2: find roadmap items by status, keyword, topic, or id |
 | `record-issue` | 2: file a bounded finding as a GitHub Issue |
-| `ideation` | 3: author a roadmap proposal and stop |
-| `implement-be` | 4 to 7: implement a numbered roadmap item end to end |
+| `propose` | 3: author a roadmap proposal and stop |
+| `implement-proposal` | 4 to 7: implement a numbered roadmap item end to end |
 | `propose-and-build` | 3 to 7: author a small item and build it in one PR |
 | `fix-issue` | 4 to 7: ship a plain GitHub Issue end to end |
 | `document-writing`, `english-document-writing`, `japanese-document-writing` | 5: prose mechanics |
@@ -45,14 +46,17 @@ Skills live in `.apm/skills/<name>/SKILL.md`. `make skills` generates the deploy
 | `investigate-ci-failure` | 8: classify a failing check |
 | `investigate-scenario-flakiness` | Rank scenarios by cross-run flakiness |
 | `cleanup` | After merge: remove stale worktrees and merged branches |
+| `bagu-setup` | Finish or change the bagu kit's setup: labels, the review secret, an upgrade |
 
 Rules for editing a skill are in [`.apm/AGENTS.md`](../../.apm/AGENTS.md). After a source edit run
-`make skills` and commit both trees plus `apm.lock.yaml`. `make lint-skills` fails on drift.
+`make skills` and commit both trees plus `apm.lock.yaml`. `make lint-skills` fails on drift, and
+`make lint-bagu` fails on a hand-edited generated source.
 
 ## Pages
 
 | Page | Covers |
 |---|---|
+| [Agent kit](agent-kit.md) | The skills, hooks, and review contract the bagu kit generates, and how to change them. |
 | [Git workflow](git-workflow.md) | A worktree per agent, a topic per branch, rebasing, and secret handling. |
 | [Roadmap items](roadmap-items.md) | The file layout, placeholders, and lifecycle of a roadmap item. |
 | [Writing](writing.md) | The rules for inline comments, docstrings, and commit text. |

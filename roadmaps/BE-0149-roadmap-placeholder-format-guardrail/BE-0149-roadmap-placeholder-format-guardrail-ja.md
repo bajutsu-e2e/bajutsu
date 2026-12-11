@@ -59,8 +59,8 @@ PRで終始 green のままでした。プレースホルダー除外のせい�
 両方とも2026-07-03に、旧いテンプレートのままマージされました。
 
 その後、採番ワークフローが`BE-0149`を[`BE-0137`](../BE-0137-serve-codegen/BE-0137-serve-codegen-ja.md)と[`BE-0138`](../BE-0138-serve-lint/BE-0138-serve-lint-ja.md)にリネームし、インデックスを再構築しました。
-採番ワークフローは、[`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)が実行する
-[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)です。リネームは純粋に機械的で、
+採番ワークフローは、[`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml)が実行する
+[`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)です。リネームは純粋に機械的で、
 フォーマット検証を含みません。[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)自身の設計にも、リネームコミットが再トリガーする`roadmap-id`の実行は
 「プレースホルダーが見つからず no-op で終わる」と明記されています。フォーマット検査を呼び直すという発想は
 そもそもありません。
@@ -92,7 +92,7 @@ scaffold、レビュー、テンプレートの変化に取り残されるドリ
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)。すでに`NUMBERED_DIR_RE`、
   `ITEM_DIR_RE`、`TITLE_RE`という3種類の正規表現を抱えており、しかも`ITEM_DIR_RE`だけが`XXXX`を受け付ける
   というズレが、すでに生じています。
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)。
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)。
 - `scripts/promote_roadmap_items.py`。
 
 `test_roadmap_format.py`だけを直しても、残り3つは独立してズレ続けます。`promote_roadmap_items.py`の
@@ -167,7 +167,7 @@ push されると、branch protectionの「stale approvalの取り消し」が�
 ### 3. 採番ワークフローに、main へ着地する前の自己検証を持たせる
 
 `.github/workflows/roadmap-id.yml`は、採番コミットと push の間に、ガードを1つすでに実行しています。
-[`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py)です。このガードは、コミットの
+[`scripts/check_renumber_diff.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/check_renumber_diff.py)です。このガードは、コミットの
 影響範囲を`roadmaps/**`に限定します（[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation-ja.md)）。
 
 並行して2つ目のガードを追加するのではなく、この既存のガードを拡張します。`check_renumber_diff.py`の

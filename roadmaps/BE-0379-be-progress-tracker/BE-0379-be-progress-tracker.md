@@ -16,8 +16,8 @@
 ## Introduction
 
 This item adds **`be-progress-tracker`**, a small dedicated skill. The skills
-[`ideation`](../../.apm/skills/ideation/SKILL.md),
-[`implement-be`](../../.apm/skills/implement-be/SKILL.md), and
+[`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md),
+[`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md), and
 [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md) call it at their own step
 boundaries. It keeps one live status page per BE item.
 The page holds an overview, the implementation progress, and a work log. A human watching a long session can then see where an item stands without
@@ -42,7 +42,7 @@ Two points shape the design.
    has already made and needs no new judgment, so paying `opus` rates at every checkpoint would be
    wasteful. [BE-0103](../BE-0103-dev-model-effort-tiering/BE-0103-dev-model-effort-tiering.md)
    already established a lightweight default `model:` for a mechanical skill (see the `haiku` in
-   [`roadmap-filter`](../../.claude/skills/roadmap-filter/SKILL.md)). This item applies the same
+   [`roadmap-filter`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/roadmap-filter/SKILL.md)). This item applies the same
    pattern to a new, narrower job.
 2. **The three roadmap-authoring and implementing skills already share one checkpoint shape.** The
    checkpoints are a confirmed plan, a clean review pass, a green gate, and an opened PR. A single
@@ -129,9 +129,9 @@ Authored and implemented together in one change.
   task→model/effort convention this item reapplies to a new, narrower job.
 - [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) — precedent for
   dispatching distinct roles to distinct models through the Agent tool.
-- [`roadmap-filter`](../../.claude/skills/roadmap-filter/SKILL.md) — the existing `model: haiku`
+- [`roadmap-filter`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/roadmap-filter/SKILL.md) — the existing `model: haiku`
   skill this item's Claude adapter follows.
-- [`implement-be`](../../.apm/skills/implement-be/SKILL.md),
-  [`ideation`](../../.apm/skills/ideation/SKILL.md),
+- [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md),
+  [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md),
   [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md) — the three workflows
   that call this skill.

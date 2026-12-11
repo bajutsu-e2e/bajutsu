@@ -35,8 +35,8 @@ The list of discarded strays travels from the authoring job to ``publish`` throu
 newline-delimited file (``--strays-file``, handed over with the patch), never a shell-interpolated workflow value: the paths are AI-authored, so
 routing them through ``${{ }}`` into a ``run:`` block would be a script-injection sink.
 
-The git/``gh`` orchestration calls the network, so — like ``check_stale_roadmap_prs.py`` and
-``sync_roadmap_tracking_issues.py`` — it never runs inside ``make check``; the tests cover the pure
+The git/``gh`` orchestration calls the network, so — like ``check_stale_roadmap_prs.py`` — it
+never runs inside ``make check``; the tests cover the pure
 parts (porcelain parsing, allowlist partitioning, the clobber decision, the body text).
 
 Usage::

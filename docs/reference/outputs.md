@@ -66,7 +66,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 30. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 31. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -88,6 +88,19 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 | `redactionRules` | How often each `redact.patterns` rule matched, never what it matched |
 
 [`provenance`](../../bajutsu/common/run_identity/stamp.py) holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
+
+### Executor
+
+`provenance.executor` names who the run belongs to. It holds `kind`, `id`, `label`, and `trust`. The `kind` is `user`, `apiKey`, `ciJob`, or `local`. The `id` is stable. The label is a display name or a key name, never an email address. The block never enters the scenario hash or a verdict.
+
+| `trust` | Web UI mark | Meaning |
+|---|---|---|
+| `verified` | ✓ | A key of the org signed the manifest and its files. |
+| `authenticated` | ● | Serve recorded the caller it authenticated. |
+| `declared` | ~ | A CLI run or an unsigned import stated it. Read it as a claim. |
+| `unknown` | – | The run has no `executor`. |
+
+A signed run also carries `originalExecutor`, the identity it ran under. Its `executor` then names the signing key and holds `keyId`, `contentDigest`, and `signature`. The key's holder wrote `originalExecutor`, so it stays a claim. An import adds `uploader` when the authenticated uploader differs from the executor. See [sign a run](../guides/self-hosting/api-keys.md#sign-a-run).
 
 ### Scenario entry
 

@@ -30,7 +30,7 @@ Issueテンプレートから件名と本文を下書きします。起票者が
 ## 動機
 
 Bajutsuでは、アイデアの重みをすでに2段階に分けています。本格的な機能は
-[ロードマップ(BE)プロセス](../../.apm/skills/ideation/SKILL.md)を通ります。`ideation`は
+[ロードマップ(BE)プロセス](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)を通ります。`ideation`は
 動機と詳細設計を備えたスコープの定まった提案を起草し、人間がマージした後にCIが実際のBE番号を
 割り当てます。一方、軽微な不具合や小さな改善はこの重さを必要としません。
 [`feature_request.yml`](../../.github/ISSUE_TEMPLATE/feature_request.yml)自身が「軽量な要望や
@@ -119,7 +119,7 @@ pending-draftのフィールドへ、Issueではなくロードマップ項目�
 ただし、この除外によって、BE項目がすでにこの気づきをカバーしているという唯一の手がかりも消えます。
 そこでこの手順では、ロードマップ自体を、軽い検索から順に2回確認します。
 
-軽い検索とは、[`roadmap-filter`](../../.apm/skills/roadmap-filter/SKILL.md)本来のキーワード検索
+軽い検索とは、[`roadmap-filter`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/roadmap-filter/SKILL.md)本来のキーワード検索
 `make roadmap-find ARGS="--grep <キーワード>"`です。1回の実行で、全項目のid、タイトル、`Topic`、
 `## Introduction`の抜粋を、5つのstatusすべてにわたって照合します。軽い検索を先に置くのは、一致した
 項目のid、タイトル、`Topic`、statusまで返すからです。あとのgrepが返すのは、これから開くパスだけです。
@@ -306,7 +306,7 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
 - [`.github/ISSUE_TEMPLATE/bug_report.yml`](../../.github/ISSUE_TEMPLATE/bug_report.yml)と
   [`feature_request.yml`](../../.github/ISSUE_TEMPLATE/feature_request.yml)：このスキルの下書きが
   対応するテンプレート。
-- [`ideation`](../../.apm/skills/ideation/SKILL.md)と
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md)と
   [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md)：詳細設計が要るほど
   本格的なアイデアの受け皿。
 - [`task-select`](../../.apm/skills/task-select/SKILL.md)：開いているGitHub Issueを

@@ -1,0 +1,13 @@
+blank_issues_enabled: false
+@@if project.repo@@
+contact_links:
+@@if pack:proposals@@
+  - name: Design proposals
+    url: https://github.com/@@project.repo@@/tree/@@project.default_branch@@/@@proposals.dir@@
+    about: Substantial features are designed as proposals, not issues. Browse what is planned.
+@@endif@@
+  - name: Documentation
+    url: https://github.com/@@project.repo@@/tree/@@project.default_branch@@/@@docs.dir@@
+    about: Setup and usage. Check here before filing a usage question.
+@@ext contact-links@@
+@@endif@@

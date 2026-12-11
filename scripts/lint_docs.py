@@ -56,6 +56,9 @@ LINK_ONLY_SKIP_DIRS = frozenset(
         "scenario_author_skill",
     }
 )
+# The vendored bagu kit's templates and the project's extension fragments: their relative links
+# resolve only once `sync` renders them into place, and the rendered files are checked where they land.
+LINK_ONLY_SKIP_PREFIXES = (".bagu/templates/", ".bagu/ext/")
 
 _ROADMAP_ID_RE = re.compile(r"\bBE-\d{4}\b")
 _HISTORY_RE = re.compile(
@@ -250,6 +253,7 @@ def other_documents(root: Path) -> list[Path]:
         p
         for p in root.rglob("*.md")
         if not LINK_ONLY_SKIP_DIRS.intersection(p.relative_to(root).parts[:-1])
+        and not p.relative_to(root).as_posix().startswith(LINK_ONLY_SKIP_PREFIXES)
         and p.relative_to(root).as_posix() not in ROOT_DOCUMENTS
     )
 

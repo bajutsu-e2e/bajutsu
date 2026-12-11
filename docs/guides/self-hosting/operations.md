@@ -125,7 +125,7 @@ A script can hand a run made elsewhere to the server. Use it to publish a CI run
 
 The script uses the standard library alone, so you can copy it to any machine. It refuses `http://` to a non-loopback server.
 
-The server accepts at most 2 GiB per run ([`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)). It keeps passive file types alone: images and video, JSON and YAML, text and logs. It regenerates `report.html`, `junit.xml`, and `ctrf.json` itself. The verdict comes from the uploaded manifest. The run's provenance records the import. An id already taken answers 409 ([`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py)). Importing needs the editor role.
+The server accepts at most 2 GiB per run ([`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)). It keeps passive file types alone: images and video, JSON and YAML, text and logs. It regenerates `report.html`, `junit.xml`, and `ctrf.json` itself. The verdict comes from the uploaded manifest. The run's provenance records the import, the uploader, and the executor with its trust. The server checks a signed run first: see [sign a run](api-keys.md#sign-a-run). An id already taken answers 409 ([`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py)). Importing needs the editor role.
 
 An admin can index run trees already under the runs directory with `POST /api/runs/rescan` ([route](../../../bajutsu/serve/routes/_shared.py)). They appear under the `default` org.
 

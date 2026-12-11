@@ -172,6 +172,7 @@ nav:
           - Network: api/network.md
   - Contributing:
       - Overview: contributing/README.md
+      - Agent kit: contributing/agent-kit.md
       - Gate and CI: contributing/gate-and-ci.md
       - Git workflow: contributing/git-workflow.md
       - Pull requests: contributing/pull-requests.md

@@ -64,6 +64,17 @@ jobs:
       - name: Lint roadmap (cross-links + author handle)
         run: make lint-roadmap
 
+      # On a pull request the base commit is fetched too, so the check also fails an item numbered
+      # by hand in this PR (ids are allocated after the merge, by proposal-id.yml).
+      - name: Lint proposals (bagu format check)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+          fi
+          make lint-proposals BASE="$BASE"
+
       - name: Lint roadmap ids (every BE reference is a link)
         run: make lint-be-refs
 
@@ -73,6 +84,9 @@ jobs:
       # no separate install step, and no way for the check to skip (BE-0390).
       - name: Lint agent skills (apm audit)
         run: make lint-skills
+
+      - name: Lint bagu-generated files (sync check, skills audit)
+        run: make lint-bagu
 
       - name: Lint docs (rules in docs/AGENTS.md, generated reference drift)
         run: make lint-docs

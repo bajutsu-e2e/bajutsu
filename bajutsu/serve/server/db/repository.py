@@ -42,10 +42,13 @@ class Repository(Protocol):
         label: str | None = None,
         target: str | None = None,
         app_version: str | None = None,
+        executor: str | None = None,
         limit: int | None = DEFAULT_RUN_LIMIT,
         include_deleted: bool = False,
     ) -> list[RunRecord]:
         """An org's runs, newest first, capped at *limit*; ``None`` means unbounded.
+
+        *executor* keeps the runs whose executor, or whose original executor, has that id (BE-0576).
 
         A run still being imported (`IMPORTING_STATUS`) is not history yet and is never listed.
 

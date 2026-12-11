@@ -92,6 +92,7 @@ def issue_api_key(
             user_id=user_id,
             created_at=now,
             expires_at=expires_at,
+            public_key=key.public_key,
         )
     )
     _audit(
@@ -107,6 +108,9 @@ def issue_api_key(
         "ok": True,
         "id": key.id,
         "key": key.value,
+        # The seed of the key's signing pair (BE-0576): shown here once like `key`, never stored.
+        # `bajutsu export --sign` reads it; the bearer above never carries it.
+        "signingKey": key.signing_key,
         "name": name,
         "role": role,
         "userId": user_id,

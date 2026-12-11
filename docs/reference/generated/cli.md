@@ -153,6 +153,7 @@ Archive an existing run, or with `--collection` a whole evidence collection, int
 | `-o`, `--output` | text | `""` | output zip path (default: <id>.zip beside the run dir) |
 | `--force` | flag | `false` | overwrite the output file if it exists |
 | `--runs` | text | `"runs"` | runs root (used when <run> is an id, not a path) |
+| `--sign` | flag | `false` | sign the archive's executor claim with the signing key in $BAJUTSU_SIGNING_KEY |
 
 ## bajutsu flakiness
 

@@ -1,10 +1,12 @@
-"""Tests for the `Refs: BE-NNNN` trailer in .githooks/prepare-commit-msg.
+"""Tests for the `Refs: BE-NNNN` trailer that .githooks/prepare-commit-msg adds through its
+project script, .bagu/hooks/prepare-commit-msg.d/10-roadmap-refs.sh.
 
 The hook reads the roadmap id out of the branch name so a commit records which item it belongs to,
 which `git blame` and `git log -L` otherwise cannot recover: merges carry the pull-request number,
 so an ordinary commit has nothing to follow. The branch-name match is the part that can regress
 quietly — too loose and "describe-1234" stamps a wrong id, too tight and `be0378` stops working —
-so these tests drive the real hook script against a temporary repository.
+so these tests drive the real script against a temporary repository, which holds no copy of it
+for the generated hook to find.
 """
 
 from __future__ import annotations
@@ -16,7 +18,13 @@ from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parent.parent / ".githooks" / "prepare-commit-msg"
+HOOK = (
+    Path(__file__).resolve().parent.parent
+    / ".bagu"
+    / "hooks"
+    / "prepare-commit-msg.d"
+    / "10-roadmap-refs.sh"
+)
 
 pytestmark = pytest.mark.skipif(
     shutil.which("git") is None or not HOOK.exists(), reason="needs git and the tracked hook"
@@ -33,7 +41,7 @@ def _git_env() -> dict[str, str]:
 
 
 def _repo(tmp_path: Path, branch: str) -> Path:
-    """A repository on ``branch``, with one file staged for the hook's own gitleaks scan."""
+    """A repository on ``branch``, with one file staged."""
     repo = tmp_path / "repo"
     repo.mkdir()
     run = ["git", "-c", "user.email=t@example.com", "-c", "user.name=T"]
@@ -46,8 +54,7 @@ def _repo(tmp_path: Path, branch: str) -> Path:
 def _run_hook(repo: Path, message: str, source: str = "message") -> str:
     """Run the hook over ``message`` and return the file as the hook left it.
 
-    The hook's exit status is ignored: its second job is a gitleaks scan, which is absent on some
-    machines and irrelevant to the trailer this asserts on.
+    The exit status is ignored: the trailer is all this asserts on.
     """
     msg_file = repo / "COMMIT_EDITMSG"
     msg_file.write_text(message, encoding="utf-8")

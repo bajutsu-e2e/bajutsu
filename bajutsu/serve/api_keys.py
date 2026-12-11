@@ -4,7 +4,9 @@ A key is either the organization's (acts for nobody, within its own role) or a p
 set: acts for that user, capped by the role their last sign-in recorded for the org). Both
 are written `bajutsu_<id>_<secret>`. The identifier is random but not secret, so it finds the
 row; the secret is stored only as a SHA-256 hash. A fast hash is enough because the secret is
-random, not a password a person chose.
+random, not a password a person chose. A key also has an Ed25519 pair for signing an exported run
+(BE-0576): serve stores the public half, and the seed is issued once as a separate token, so the
+bearer value never carries it.
 
 `admit` is the one entry point both serve backends call, so they cannot disagree on who a key is
 (BE-0253). It must import without FastAPI or SQLAlchemy, like `gate`.
@@ -20,6 +22,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from bajutsu.common.run_identity.signing import format_signing_key, generate_signing_pair
 from bajutsu.serve import oplog
 from bajutsu.serve.authz import _ROLE_RANK, _record_audit
 from bajutsu.serve.gate import forbidden_for_api_key
@@ -49,6 +52,10 @@ class NewKey:
     id: str
     secret_hash: str
     value: str
+    # The public half of the key's signing pair, which serve stores, and the token carrying the seed,
+    # which is shown once beside `value` and never stored (BE-0576).
+    public_key: str = ""
+    signing_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -67,7 +74,14 @@ def new_key() -> NewKey:
     """Generate an identifier and a secret."""
     key_id = secrets.token_hex(_ID_BYTES)
     secret = secrets.token_urlsafe(_SECRET_BYTES)
-    return NewKey(id=key_id, secret_hash=hash_secret(secret), value=f"{_PREFIX}_{key_id}_{secret}")
+    seed, public_key = generate_signing_pair()
+    return NewKey(
+        id=key_id,
+        secret_hash=hash_secret(secret),
+        value=f"{_PREFIX}_{key_id}_{secret}",
+        public_key=public_key,
+        signing_key=format_signing_key(key_id, seed),
+    )
 
 
 def hash_secret(secret: str) -> str:

@@ -47,6 +47,11 @@ class RunRecord:
     # The API key the run was uploaded with. With `created_by` set it is that user's personal key;
     # with it unset, an organization key. None for a run not uploaded by key.
     uploaded_via_key: str | None = None
+    # Who executed the run (BE-0576), as the manifest's `executor` block, and the identity it had
+    # before a signing key took over (`originalExecutor`). None for a row recorded before the
+    # columns existed, which reads as an unknown executor. The ids are derived from the blocks.
+    executor: dict[str, Any] | None = None
+    original_executor: dict[str, Any] | None = None
     # The deployed version each web target of the run exercised, by target name (BE-0532): the rows
     # the history filter reads. Write-only: `record_run` stores these in `run_app_versions`, and a
     # record read back from the database always carries `{}`, which `record_run` in turn reads as

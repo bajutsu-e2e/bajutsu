@@ -1,0 +1,35 @@
+# Japanese vocabulary of the roadmap metadata block, on top of the ja pack's table. A topic may list
+# variants; `proposals.py new` writes the first. See docs/contributing/agent-kit.md.
+name = "日本語"
+
+[fields]
+"Superseded by" = "無効化"
+
+[statuses]
+Approved = "承認済み"
+"In progress" = "実装中"
+
+[topics]
+"Platform support" = "プラットフォーム対応"
+"Driver & backend architecture" = "ドライバとバックエンドのアーキテクチャ"
+"Device-cloud execution" = "デバイスクラウド実行"
+"Scenario authoring features" = ["シナリオ記述機能", "シナリオの記述機能", "シナリオ作成機能"]
+"Verification & coverage" = "検証とカバレッジ"
+"Authoring experience" = "オーサリング体験"
+"Autonomous crawl" = "自律クロール"
+"codegen coverage" = "codegen 網羅性"
+"Self-healing triage" = "自己修復トリアージ"
+"doctor / onboarding" = "doctor / オンボーディング"
+"Integration & automation" = "統合と自動化"
+"Integration with external services" = "外部サービスとの連携"
+"AI provider configuration" = "AI プロバイダ設定"
+"AI usage and cost observability" = "AI 使用量とコストの可観測性"
+"Surfacing CLI features in the serve Web UI" = "serve Web UI への CLI 機能の取り込み"
+"Hosting the web UI" = "Web UI のホスティング"
+"Configuration sourcing" = "config の取得元"
+"Security hardening" = "セキュリティ強化"
+"Dogfood fixtures (demo apps)" = "Dogfood フィクスチャ（デモアプリ）"
+"Dogfood fixtures (web UI)" = "Dogfood フィクスチャ（Web UI）"
+"Contributor workflow" = "コントリビューターワークフロー"
+"Codebase quality & technical debt" = "コードベース品質・技術的負債"
+"Miscellaneous / on hold" = "その他、保留"

@@ -21,12 +21,12 @@ Form: `[BE-NNNN] type(scope): summary`.
 | Part | Rule |
 |---|---|
 | `type` | `feat`, `fix`, `chore`, `ci`, `refactor`, `test`, `perf`, or `docs` ([`_SUBJECT_RE`](../../scripts/lint_pr.py)) |
-| `(scope)` | Lower-case words, digits, `,`, `_`, `-`. Required for every type except `docs` |
+| `(scope)` | Lower-case words, digits, `,`, `_`, `-` (the title check also accepts `.` and `/`). Required for every type except `docs` |
 | summary | Imperative, one line, no trailing full stop |
 | `[BE-NNNN] ` | Present only when the branch name carries `be-NNNN`, as in `claude/be-NNNN-<slug>` (the PR implements a numbered item, [`be_id_from_ref`](../../scripts/lint_pr.py)) |
 
-- A PR that creates a roadmap item has no prefix: CI allocates its id after merge ([`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)).
-- [`pr-title.yml`](../../.github/workflows/pr-title.yml) runs `scripts/lint_pr.py --title-only` on open, edit, reopen, and push.
+- A PR that creates a roadmap item has no prefix: CI allocates its id after merge ([`proposal-id.yml`](../../.github/workflows/proposal-id.yml)).
+- [`pr-title.yml`](../../.github/workflows/pr-title.yml) runs the kit's [`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only` on open, edit, reopen, and push. The `[pr]` settings in [`.bagu/config.toml`](../../.bagu/config.toml) hold its rules.
 - It fails a title that is not a scoped conventional subject.
 - It fails a missing or mismatched `[BE-NNNN]` prefix on a `be-NNNN` branch. The branch names the id.
 
@@ -52,8 +52,8 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 
 | Work | Opened by | State |
 |---|---|---|
-| Roadmap proposal (`ideation`, proposal phase of `propose-and-build`) | The human; the agent only pushes | Ready for review |
-| Implementation (`implement-be`, `fix-issue`) | The agent, right after the gate passes | Draft |
+| Roadmap proposal (`propose`, proposal phase of `propose-and-build`) | The human; the agent only pushes | Ready for review |
+| Implementation (`implement-proposal`, `fix-issue`) | The agent, right after the gate passes | Draft |
 | Documentation or prose only | The agent, when asked | Ready for review, with `--reviewer bajutsu-e2e/steering-committee` |
 | Anything else | The human, unless asked | Draft |
 
@@ -82,23 +82,25 @@ enough.
 
 ### The automated reviewer
 
-`claude-review.yml` reviews same-repository branches against
-[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md). The review is advisory
-and never a required check.
+The AI review workflow checks same-repository branches against the review contract. The
+[agent kit](agent-kit.md#the-review-contract) page lists the parts of that contract. The
+review is advisory and never a required check.
 
 | Pass | Reads | Posts |
 |---|---|---|
 | First | The full diff | Findings from every lens |
 | Later | Changes since the previous pass | Functional defects only |
 
-The pass logic lives in [`claude_review_pass.py`](../../scripts/claude_review_pass.py).
+The pass logic lives in the kit's [`review_ledger.py`](../../.bagu/lib/review_ledger.py). A
+Claude Code subscription token runs the review when the `claude-review` Environment holds one.
+Amazon Bedrock runs it otherwise ([agent kit](agent-kit.md#the-review-contract)).
 
 - Fix every finding, a real defect or not. Answer a `question` rather than fixing it. Decline a
   wrong finding, with a reason. Ask the human before a large change or a design change.
-- A comment starting a line with `@claude review full` forces another full pass ([`_FULL_REQUEST`](../../scripts/claude_review_pass.py)).
+- A comment starting a line with `@claude review full` forces another full pass ([`_FULL_REQUEST`](../../.bagu/lib/review_ledger.py)). The human posts it, never an agent.
 - `@claude review` requests a pass. The [workflow](../../.github/workflows/claude-review.yml) honors it for owners, members, and
   collaborators.
-- A request waits for a running review and a later push drops it. Check that the `claude review`
+- A request waits for a running review and a later push drops it. Check that the `ai review`
   job was not `skipped`; silence is not a clean review.
 
 ## Model and effort
@@ -108,16 +110,17 @@ Right-sizing is advisory and never touches the gate. Each skill sets its default
 
 | Tier | Model | Effort | Work |
 |---|---|---|---|
-| Heavy | `opus` | high | `implement-be`, `fix-issue`, `propose-and-build`, refactors, design, debugging a failing gate |
-| Medium | `sonnet` | moderate | `ideation`, `pr-followup`, `record-issue`, prose writing and review |
-| Light | `haiku` | low | `roadmap-filter`, `git-sync`, `cleanup`, status flips, link fixes, mechanical renames |
+| Heavy | `opus` | high | `implement-proposal`, `fix-issue`, `propose-and-build`, refactors, design, debugging a failing gate |
+| Medium | `sonnet` | moderate | `propose`, `pr-followup`, `record-issue`, prose writing and review |
+| Light | `haiku` | low | `proposal-find`, `git-sync`, `cleanup`, status flips, link fixes, mechanical renames |
 
 ## References
 
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
 - [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml)
-- [`scripts/claude_review_pass.py`](../../scripts/claude_review_pass.py)
+- [`.bagu/lib/review_ledger.py`](../../.bagu/lib/review_ledger.py)
+- [`.bagu/lib/pr_lint.py`](../../.bagu/lib/pr_lint.py)
 - [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)
 - [`.github/AGENTS.md`](../../.github/AGENTS.md)
 - [`.apm/skills/`](../../.apm/skills/)

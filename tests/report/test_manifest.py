@@ -16,6 +16,7 @@ from bajutsu.common.orchestrator import (
     StepOutcome,
 )
 from bajutsu.common.report import junit_xml, manifest_dict, write_report
+from bajutsu.common.run_identity.executor import local_executor
 
 
 def test_manifest_structure() -> None:
@@ -372,3 +373,19 @@ def test_manifest_records_dismissed_alerts() -> None:
         {"label": "Not Now", "kind": "alert", "unconfirmed": False}
     ]
     assert scenario["expect_alerts"] == [{"label": "Allow", "kind": "alert", "unconfirmed": False}]
+
+
+def test_run_provenance_carries_the_executor_without_changing_the_hash() -> None:
+    from bajutsu.common.report.manifest import run_provenance
+
+    yaml = "- name: s\n  steps:\n    - tap: { id: a }\n"
+    plain = run_provenance(yaml, git_revision=None)
+    stamped = run_provenance(yaml, git_revision=None, executor=local_executor())
+    assert "executor" not in plain
+    assert stamped["executor"] == {
+        "kind": "local",
+        "id": "local",
+        "label": "local CLI",
+        "trust": "declared",
+    }
+    assert stamped["scenarioHash"] == plain["scenarioHash"]

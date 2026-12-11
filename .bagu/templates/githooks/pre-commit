@@ -1,0 +1,40 @@
+#!/bin/bash
+# Block a staged secret before it is committed, with gitleaks (https://github.com/gitleaks/gitleaks).
+@@if hooks.require_gitleaks@@
+# Without gitleaks the hook fails: this project requires the scan (`hooks.require_gitleaks`).
+@@else@@
+# Without gitleaks the hook warns and lets the commit through; install it to get the scan.
+@@endif@@
+# Then run the project's own pre-commit scripts, if any.
+#
+# Enabled by `git config core.hooksPath .githooks`.
+set -euo pipefail
+
+# Project additions: every `.bagu/hooks/<hook>.d/*.sh`, in name order, run with bash and this
+# hook's arguments. A script that exits non-zero fails the hook.
+run_project_hooks() {
+	local hook=$1 script
+	shift
+	for script in .bagu/hooks/"$hook".d/*.sh; do
+		[ -f "$script" ] || continue
+		if ! BAGU_PYTHON="@@bagu.python@@" BAGU_KIT_DIR="@@bagu.kit_dir@@" bash "$script" "$@"; then
+			echo "$hook: $script failed." >&2
+			return 1
+		fi
+	done
+}
+
+if command -v gitleaks >/dev/null 2>&1; then
+	# --redact so a real match never prints in cleartext.
+	gitleaks git --pre-commit --staged --redact --no-banner
+else
+@@if hooks.require_gitleaks@@
+	echo "pre-commit: gitleaks is not installed, and this project requires the staged-secret scan." >&2
+	echo "pre-commit: install it (https://github.com/gitleaks/gitleaks#installing), then commit again." >&2
+	exit 1
+@@else@@
+	echo "pre-commit: gitleaks is not installed; the staged-secret scan was skipped." >&2
+@@endif@@
+fi
+
+run_project_hooks pre-commit "$@"

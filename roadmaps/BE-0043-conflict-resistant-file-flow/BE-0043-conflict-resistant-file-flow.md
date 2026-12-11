@@ -46,7 +46,7 @@ The repo also carries **no git-side defenses**:
 Long-lived branches drift and integrate late, so conflicts surface large.
 
 The BE-ID allocation race is already solved.
-The `BE-0043` placeholder and `scripts/allocate_roadmap_ids.py` do the work, run by the [`roadmap-id`](../../.github/workflows/roadmap-id.yml) workflow.
+The `BE-0043` placeholder and `scripts/allocate_roadmap_ids.py` do the work, run by the [`roadmap-id`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) workflow.
 The **index tables that carry those IDs are still hand-edited**, so they remain the single largest conflict source.
 This proposal closes that gap and generalizes the lesson.
 
@@ -118,6 +118,6 @@ Mechanisms 2 and 4 are reinforcement.
 ## References
 
 - [ai-development.md](../../docs/contributing/README.md) — parallel-work guide (worktrees, rebase, lanes)
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — the existing
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) — the existing
   ID-race fix this generalizes
 - [CLAUDE.md](../../AGENTS.md) — "Working in parallel without breaking each other"

@@ -10,8 +10,8 @@ Since BE-0159 every item lives directly under ``roadmaps/`` (the per-``Status`` 
 so the "which directories are items" walk is a single flat scan — :func:`iter_item_dirs` — shared
 here too, replacing the per-script four-folder ``CATEGORIES`` loops the flat layout collapsed.
 
-Stdlib-only on purpose: the merge-time allocator (``roadmap-id.yml``) reaches the format check
-through here and must not pull in third-party code alongside its bypass token (BE-0089).
+Stdlib-only on purpose: the roadmap drift re-check reaches the format check through here and must
+not pull in third-party code alongside its App token (BE-0149).
 """
 
 from __future__ import annotations

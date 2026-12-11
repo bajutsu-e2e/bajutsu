@@ -15,7 +15,7 @@
 
 ## はじめに
 
-ロードマップの各項目は、永続的で単調に増える `BE-NNNN` の ID を持ちます。この ID は、ideation スキルが残した `BE-XXXX` プレースホルダから、[`roadmap-id`](../../.github/workflows/roadmap-id.yml) ワークフローが PR の時点で割り当てます。書き手が番号を当て推量することはありません。
+ロードマップの各項目は、永続的で単調に増える `BE-NNNN` の ID を持ちます。この ID は、ideation スキルが残した `BE-XXXX` プレースホルダから、[`roadmap-id`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) ワークフローが PR の時点で割り当てます。書き手が番号を当て推量することはありません。
 
 従来の採番器は、`origin/main` にすでにある ID を避けていました。ベストエフォートで、他の open な PR の ID も避けていました。`ROADMAP_RESERVED_IDS` として渡されるリストを使います。加えて、`roadmap-id-repair` ワークフローが、ロードマップ PR の merge 後に、*`main` に対する*衝突を修復していました。
 
@@ -46,7 +46,7 @@ claim は、`refs/be-claims/<NNNN>` という名前の git ref です。GitHub �
 
 `roadmap-id` ワークフローは、claim の台帳を予約集合に畳み込み、採番し、割り当てた各 ID を原子的に claim します。別の PR が先んじて claim を取り損ねたら、勝ち取った ID を release し、状態を戻して、やり直します。勝った側の claim はもう見えているので、次の試行はそれを避けて進みます。
 
-採番は、同じ単調規則を保ちます。`max(used) + 1` で、予約済みと claim 済みの番号は飛ばします。[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) は**純粋なまま**です。予約集合を環境変数から受け取り、GitHub とは一切やり取りしません。API 呼び出しとリトライループは、ワークフロー側に置きます。既存の予約と、まったく同じ構えです。
+採番は、同じ単調規則を保ちます。`max(used) + 1` で、予約済みと claim 済みの番号は飛ばします。[`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) は**純粋なまま**です。予約集合を環境変数から受け取り、GitHub とは一切やり取りしません。API 呼び出しとリトライループは、ワークフロー側に置きます。既存の予約と、まったく同じ構えです。
 
 ### claim のライフサイクル
 
@@ -89,5 +89,5 @@ bot のトークンは、fork のブランチに push することも、この�
 
 - [BE-0043 — コンフリクトに強いファイル流動](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：ファイルから ID へと延長した、本項目の姉妹（自己修復するフック、生成される索引、マージドライバ）。
 - [CLAUDE.md](../../AGENTS.md)、[docs/ai-development.md](../../docs/contributing/README.md)：本項目が固める、ロードマップ ID のルールと、採番と修復の流れ。
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)（採番）、[`tests/test_allocate_roadmap_ids.py`](../../tests/test_allocate_roadmap_ids.py)。claim の台帳（`scripts/be_claims.sh`）と、open な PR のタイブレーク入力（`scripts/open_pr_be_map.sh`）は、予約層の撤去に伴い削除しました（*進捗*を参照）。
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)：マージ時の採番器。`roadmap-id-repair` と `roadmap-claims-gc` のワークフローは、予約層とともに削除しました。
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py)（採番）、[`tests/test_allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/tests/test_allocate_roadmap_ids.py)。claim の台帳（`scripts/be_claims.sh`）と、open な PR のタイブレーク入力（`scripts/open_pr_be_map.sh`）は、予約層の撤去に伴い削除しました（*進捗*を参照）。
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml)：マージ時の採番器。`roadmap-id-repair` と `roadmap-claims-gc` のワークフローは、予約層とともに削除しました。

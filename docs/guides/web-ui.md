@@ -52,7 +52,7 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 
 | Tab | Purpose | CLI equivalent |
 |---|---|---|
-| Evidence, Runs | List stored runs. Open a report, filter, compare two runs, delete. | `bajutsu report`, `bajutsu trace`, `bajutsu export` |
+| Evidence, Runs | List stored runs with each run's executor and trust mark ([marks](../reference/outputs.md#executor)). Open a report, filter, compare two runs, delete. | `bajutsu report`, `bajutsu trace`, `bajutsu export` |
 | Evidence, Collections | Group runs, scenarios, and steps into a named collection. Read its latest outcomes, share it, download it. Adding and editing need the editor role. | `bajutsu export --collection` |
 | Evidence, Crawls | List stored crawl maps. | `bajutsu crawl` output |
 | Evidence, review mode | Triage a run that did not pass. Approve screenshots as visual baselines. Editor role. | `bajutsu triage`, `bajutsu approve` |

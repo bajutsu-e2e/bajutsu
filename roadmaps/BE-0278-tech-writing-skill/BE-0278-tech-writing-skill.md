@@ -130,7 +130,7 @@ The work breaks down into four independent units.
      section that items follow `tech-writing`. The note sits next to the existing 敬体 /
      `japanese-tech-writing` note.
    - The authoring skills that draft BE prose point at `tech-writing` at the moment they write.
-     [`ideation`](../../.claude/skills/ideation/SKILL.md) (its drafting step) and Phase A of
+     [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md) (its drafting step) and Phase A of
      [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md) invoke the skill before
      drafting, beside their existing `japanese-tech-writing` pointer. The norm is then active at
      authoring time and not merely discoverable in the docs.

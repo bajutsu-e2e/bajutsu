@@ -186,7 +186,7 @@ Log:
   *Alternatives considered* already rejected writing a live issue number back into the metadata block.
 - [`scripts/build_roadmap_dashboard.py`](../../scripts/build_roadmap_dashboard.py) — the
   dashboard generator this item changes.
-- [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) — the scaffold this item
+- [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py) — the scaffold this item
   extends so every new item gets the field automatically.
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) — the per-item format
   check this item extends with the new field and its value check.

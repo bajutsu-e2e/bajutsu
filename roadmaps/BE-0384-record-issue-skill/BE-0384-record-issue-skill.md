@@ -30,7 +30,7 @@ whatever invoked it.
 ## Motivation
 
 Bajutsu already draws a line between two weights of idea. A substantial feature goes through the
-roadmap (BE) process. [`ideation`](../../.apm/skills/ideation/SKILL.md) drafts a scoped proposal
+roadmap (BE) process. [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md) drafts a scoped proposal
 with a Motivation and a Detailed design, and a human merges it before CI allocates a real BE ID. A
 minor defect or a small improvement needs none of that weight.
 [`feature_request.yml`](../../.github/ISSUE_TEMPLATE/feature_request.yml) already says as much: "Use
@@ -123,7 +123,7 @@ That exclusion also removes the sole signal that a BE item already covers the fi
 checks the roadmap itself, in two passes, cheap pass first.
 
 The cheap pass is the keyword lookup that
-[`roadmap-filter`](../../.apm/skills/roadmap-filter/SKILL.md) exists for: `make roadmap-find
+[`roadmap-filter`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/roadmap-filter/SKILL.md) exists for: `make roadmap-find
 ARGS="--grep <keyword>"`. One run matches the id, title, `Topic`, and `## Introduction` excerpt of
 every item, across all five statuses. It runs first because it answers with each match's id, title,
 `Topic`, and status, where the grep pass below returns a path still to open.
@@ -307,7 +307,7 @@ add process without adding information.
 - [`.github/ISSUE_TEMPLATE/bug_report.yml`](../../.github/ISSUE_TEMPLATE/bug_report.yml) and
   [`feature_request.yml`](../../.github/ISSUE_TEMPLATE/feature_request.yml) — the templates this
   skill's drafts mirror.
-- [`ideation`](../../.apm/skills/ideation/SKILL.md) and
+- [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/ideation/SKILL.md) and
   [`propose-and-build`](../../.apm/skills/propose-and-build/SKILL.md) — the counterparts
   for an idea substantial enough to need a Detailed design.
 - [`task-select`](../../.apm/skills/task-select/SKILL.md) — already surveys open GitHub

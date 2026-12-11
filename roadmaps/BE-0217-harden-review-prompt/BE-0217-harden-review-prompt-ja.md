@@ -18,7 +18,7 @@
 
 [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md) は、Claude Code を
 自動 PR レビュアーにしました。あわせて、このリポジトリ独自の契約
-[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) をレビュアーに与えています。
+[`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) をレビュアーに与えています。
 この契約がカバーするのは、次の三つです。
 
 - 三つの prime directive
@@ -242,7 +242,7 @@
 
 - [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review-ja.md)：Claude Code を
   自動 PR レビュアーにした項目で、この項目が強化する契約の出所
-- [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)：この項目が変更するファイル
+- [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md)：この項目が変更するファイル
 - [`pyproject.toml`](../../pyproject.toml)：項目 1 の「ゲートが見えないものをレビューする」原則が
   基準にする `ruff` の `select`/`ignore` 設定
 - このリポジトリ自身のレビューコメントの根拠として読んだプルリクエスト：

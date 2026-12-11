@@ -18,21 +18,27 @@ is a GitHub Issue. The prose rules in [`docs/AGENTS.md`](../AGENTS.md) apply too
 ## Create an item
 
 ```bash
-make new-roadmap-item SLUG=<slug> TITLE="<title>" [TOPIC="<topic>"] [STATUS=Approved] [HANDLE=<handle>]
+make new-roadmap-item SLUG=<slug> TITLE="<title>" TOPIC="<topic>" [STATUS=Approved] [HANDLE=<handle>]
 ```
 
-The command ([`new_roadmap_item.py`](../../scripts/new_roadmap_item.py)) writes both files with the literal id `BE-XXXX`. An unknown `TOPIC` prints the list of
-known ones. `HANDLE` defaults to `$GITHUB_ACTOR`, then `git config github.user`. Fill every section and mark unknowns `TBD`.
+The command wraps `uv run python .bagu/lib/proposals.py new`. It writes both files with the
+literal id `BE-XXXX`. The skeletons are [`roadmaps/TEMPLATE.md`](../../roadmaps/TEMPLATE.md) and
+[`roadmaps/TEMPLATE-ja.md`](../../roadmaps/TEMPLATE-ja.md). `TOPIC` is one of `proposals.topics` in
+[`.bagu/config.toml`](../../.bagu/config.toml), and `STATUS` defaults to `Approved`. `HANDLE`
+defaults to `$GITHUB_ACTOR`, then `git config github.user`. Fill every section and mark unknowns
+`TBD`.
 
 ## Ids
 
 - A new item keeps `BE-XXXX` through authoring, review, and merge. Never pick a number by hand.
 - A proposal PR has no `[BE-NNNN]` title prefix and a topic-slug branch name.
-- After the PR merges, [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) runs [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) on `main`.
+- On a PR, `make lint-proposals` fails an item numbered by hand.
+- After the PR merges, [`proposal-id.yml`](../../.github/workflows/proposal-id.yml) runs
+  `proposals.py allocate` on `main`, with the token of the repository's GitHub App.
 - It renames each `BE-XXXX-<slug>` directory and its files to the next free `BE-NNNN`.
 - It rewrites the id inside them, commits to `main`, and comments the id on the PR.
-- [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py) stops that job when the commit touches a path outside `roadmaps/`.
-  It also stops the job when the renumbered tree does not pass the format check.
+- `proposals.py guard` stops that job unless the commit is a pure placeholder-to-id rename inside
+  `roadmaps/` and the renumbered tree passes the bagu format check.
 - The allocator rewrites the item's own directory and nothing else. Never reference a new item
   by `BE-XXXX` from another file.
 - Never write `BE-XXXX-<concrete-slug>` elsewhere.
@@ -118,9 +124,11 @@ The `-ja.md` file translates the metadata field names. `make test` checks their 
   `roadmap-tracking`, with the item's `BE-NNNN` in its title. Its Assignees record who works on the
   item, and nothing else does.
 - Before starting, search `label:roadmap-tracking BE-NNNN in:title` and self-assign it.
-- [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) runs [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) on every push to
-  `main` that touches `roadmaps/**`. It creates the missing issue for an open item and closes the
-  issue of an item that is `Implemented`, `Deferred`, or `Rejected`. It skips `BE-XXXX` items.
+- [`proposal-issues.yml`](../../.github/workflows/proposal-issues.yml) runs `issues.py sync`. It
+  runs on every push to `main` that touches `roadmaps/**`. It creates the missing issue for an open item and
+  reopens one whose item is open again. It closes the issue of an item that is `Implemented`,
+  `Deferred`, or `Rejected`. It keeps the title and the `topic:<Topic>` label current. It skips
+  `BE-XXXX` items. An issue carries a hidden `<!-- bagu-proposal: BE-NNNN -->` marker.
   Never close a tracking issue by hand.
 
 ## Enforcement
@@ -129,8 +137,9 @@ The `-ja.md` file translates the metadata field names. `make test` checks their 
 |---|---|
 | [`make lint-roadmap`](../../scripts/lint_roadmap.py) | Every relative link in an item resolves to an existing file; each `Author` is a handle link. `ARGS="--fix"` rewrites broken item links |
 | [`make lint-be-refs`](../../scripts/lint_be_refs.py) | No bare `BE-NNNN` in prose or headings of hand-written Markdown outside `docs/`. `ARGS="--fix"` wraps each in a link |
+| `make lint-proposals` | The bagu format check, `proposals.py check`: shape, metadata, `Status` and `Topic` values, the two languages agreeing, relative links, and dangling `BE-XXXX` links. The vocabulary of each language is in [`.bagu/metadata/`](../../.bagu/metadata/) |
 | `make test` | [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) runs [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py): header, title, metadata block, field set and order, `Status` values and pairing, section order, the rejection banner, dangling `BE-XXXX` references |
-| `make roadmap-find ARGS="--grep <word>"`, `make roadmap-status STATUS="Approved"` ([`roadmap_query.py`](../../scripts/roadmap_query.py)) | Find items by keyword or list by status |
+| `make roadmap-find ARGS="--grep <word>"`, `make roadmap-status STATUS="Approved"` | Find items by keyword or list by status, through `proposals.py find` |
 
 Review judges whether `Detailed design` is exhaustive and each `Progress` box honest.
 
@@ -139,11 +148,8 @@ Review judges whether `Detailed design` is exhaustive and each `Progress` box ho
 - [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py)
 - [`scripts/lint_roadmap.py`](../../scripts/lint_roadmap.py)
 - [`scripts/lint_be_refs.py`](../../scripts/lint_be_refs.py)
-- [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py)
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)
-- [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)
-- [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py)
-- [`scripts/roadmap_query.py`](../../scripts/roadmap_query.py)
-- [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)
-- [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)
+- [`.bagu/lib/proposals.py`](../../.bagu/lib/proposals.py)
+- [`.bagu/lib/issues.py`](../../.bagu/lib/issues.py)
+- [`proposal-id.yml`](../../.github/workflows/proposal-id.yml)
+- [`proposal-issues.yml`](../../.github/workflows/proposal-issues.yml)
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)

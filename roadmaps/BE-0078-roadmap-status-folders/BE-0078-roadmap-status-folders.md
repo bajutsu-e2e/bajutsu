@@ -127,7 +127,7 @@ This repository has **no link checker** in the gate. A stale `proposals/…` pat
 
 - `scripts/promote_roadmap_items.py` — `CATEGORIES` grows to four, and `expected_category(status)` returns the four-way mapping. The script's job is unchanged: it reconciles each item's folder with its `Status`. It now has four targets. Its gate counterpart `tests/test_promote_roadmap_items.py` follows.
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) — `CATEGORIES` grows to four, the `status_display` keys rename, `SECTIONS` is re-keyed by bucket, and `Track` parsing is removed (or repurposed under the alternative). Its gate counterpart `tests/test_roadmap_index.py` follows.
-- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — `CATEGORIES` grows to four, so the script counts existing IDs across all folders. `PLACEHOLDER_CATEGORY` stays `proposals`, because a brand-new item is always a live proposal first.
+- [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) — `CATEGORIES` grows to four, so the script counts existing IDs across all folders. `PLACEHOLDER_CATEGORY` stays `proposals`, because a brand-new item is always a live proposal first.
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) — `CATEGORIES` grows to four, `STATUS_PAIR` renames the middle pair, and `Track` leaves the required-field set and field order (recommended design).
 
 ### Prime-directive compliance
@@ -159,7 +159,7 @@ The change is documentation, two generator/checker scripts, and their gate tests
   table and the "moves its directory" lifecycle prose, both updated by this item.
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
   `scripts/promote_roadmap_items.py`,
-  [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — the three scripts
+  [`scripts/allocate_roadmap_ids.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/allocate_roadmap_ids.py) — the three scripts
   that hardcode the two-folder assumption, plus `tests/test_roadmap_format.py` /
   `tests/test_roadmap_index.py` / `tests/test_promote_roadmap_items.py` that gate it.
 - [BE-0074 — Standardize the BE item template](../BE-0074-be-template-standardization/BE-0074-be-template-standardization.md)

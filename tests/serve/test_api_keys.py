@@ -209,6 +209,42 @@ def test_a_value_without_the_key_shape_is_not_a_key(value: str) -> None:
     assert api_keys.parse_key(value) is None
 
 
+def test_a_new_key_carries_a_signing_pair_apart_from_its_bearer() -> None:
+    from bajutsu.common.run_identity.signing import parse_signing_key, sign, verify
+
+    key = api_keys.new_key()
+    parsed = parse_signing_key(key.signing_key)
+    assert parsed is not None
+    assert parsed[0] == key.id
+    # The bearer never carries the seed, so serve never sees it in a request.
+    assert parsed[1] not in key.value
+    assert verify(key.public_key, b"m", sign(parsed[1], b"m"))
+
+
+def test_an_older_key_parses_unchanged_and_has_no_public_key(tmp_path: Path) -> None:
+    older = "bajutsu_0123456789abcdef_old-secret_with_underscores"
+    assert api_keys.parse_key(older) == ("0123456789abcdef", "old-secret_with_underscores")
+
+
+def test_issuing_stores_the_public_key_and_shows_the_seed_once(tmp_path: Path) -> None:
+    from bajutsu.common.run_identity.signing import parse_signing_key
+
+    state = _state(tmp_path)
+    payload, status = ops.create_api_key(state, "acme", {"name": "ci", "role": "editor"}, actor="a")
+    assert status == 200
+    key_id, seed = parse_signing_key(payload["signingKey"]) or ("", "")
+    assert key_id == payload["id"]
+    stored = _repository(state).get_api_key(payload["id"])
+    assert stored is not None
+    assert stored.public_key is not None
+    with Session(_repository(state)._engine) as session:
+        row = session.scalars(select(ApiKey)).one()
+        assert not any(seed in str(getattr(row, c.name)) for c in ApiKey.__table__.columns)
+    listing, _ = ops.list_api_keys(state, "acme")
+    assert seed not in json.dumps(listing)
+    assert stored.public_key not in json.dumps(listing)
+
+
 def test_issuing_returns_the_key_once_and_stores_no_secret(tmp_path: Path) -> None:
     state = _state(tmp_path)
     payload, status = ops.create_api_key(

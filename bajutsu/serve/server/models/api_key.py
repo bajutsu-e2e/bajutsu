@@ -37,3 +37,6 @@ class ApiKey(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # The public half of the key's Ed25519 signing pair (BE-0576), hex. Null for a key issued before
+    # signing, which still admits a bearer but cannot sign a run.
+    public_key: Mapped[str | None] = mapped_column(default=None)

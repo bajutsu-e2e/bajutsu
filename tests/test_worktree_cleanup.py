@@ -113,19 +113,19 @@ def _run(
 def test_refuses_a_branch_that_never_delivered_work(repo: Path, tmp_path: Path) -> None:
     """The incident: a fresh branch sitting exactly at origin/main, with a live session on it."""
     tree = repo / "wt"
-    _git(repo, "worktree", "add", "-b", "claude/implement-be-0390", str(tree), "origin/main")
+    _git(repo, "worktree", "add", "-b", "claude/be-0390-skill-deploy", str(tree), "origin/main")
     _age(tree)
 
-    assert _git(repo, "branch", "--merged", "origin/main").count("claude/implement-be-0390") == 1, (
-        "precondition: git itself considers this branch merged"
-    )
+    assert (
+        _git(repo, "branch", "--merged", "origin/main").count("claude/be-0390-skill-deploy") == 1
+    ), "precondition: git itself considers this branch merged"
 
     result = _run(repo, "--remove", str(tree), env=_fake_gh(tmp_path, 0))
 
     assert result.returncode == 1
     assert "no merged pull request" in result.stderr
     assert tree.exists()
-    assert "claude/implement-be-0390" in _git(repo, "branch", "--list")
+    assert "claude/be-0390-skill-deploy" in _git(repo, "branch", "--list")
 
 
 def test_removes_a_branch_whose_pull_request_merged(repo: Path, tmp_path: Path) -> None:
@@ -279,11 +279,11 @@ def test_audit_reports_the_branch_not_the_directory_name(repo: Path, tmp_path: P
     merged while the worktree actually held an untouched branch.
     """
     tree = repo / "be-0369-implementation"
-    _git(repo, "worktree", "add", "-b", "claude/implement-be-0390", str(tree), "origin/main")
+    _git(repo, "worktree", "add", "-b", "claude/be-0390-skill-deploy", str(tree), "origin/main")
     _age(tree)
 
     result = _run(repo, env=_fake_gh(tmp_path, 0))
 
     assert result.returncode == 0, result.stderr
-    assert "branch: claude/implement-be-0390" in result.stdout
+    assert "branch: claude/be-0390-skill-deploy" in result.stdout
     assert "verdict: KEEP" in result.stdout

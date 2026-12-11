@@ -1,0 +1,150 @@
+# bagu configuration. Every setting and its default: docs/configuration.md in the bagu repository.
+# Change a value here, then run `python3 .bagu/sync.py sync` and commit the result.
+# What bagu generates here, what stays Bajutsu-owned, and why: docs/contributing/agent-kit.md.
+
+[bagu]
+version = "0.1.0"
+packs = ["ja", "proposals"]
+# The interpreter the Makefile runs every Python tool with.
+python = "uv run python"
+# Each id below keeps a Bajutsu-owned file in place of the generated one; the reason is in
+# docs/contributing/agent-kit.md.
+exclude = [
+  "workflow:bagu",
+  "workflow:proposal-check",
+]
+
+[project]
+name = "Bajutsu"
+repo = "bajutsu-e2e/bajutsu"
+default_branch = "main"
+
+[commands]
+setup = "make setup"
+gate = "make check"
+format = "make format"
+cleanup = "scripts/worktree_cleanup.sh"
+
+[skills]
+# APM deploys .apm/skills/ to .claude/skills/ (`make skills`); `make lint-skills` checks the pair.
+dir = ".apm/skills"
+
+[branches]
+prefix = "claude/"
+worktree_dir = ".claude/worktrees"
+worktree_command = "make worktree TOPIC={topic}"
+
+[pr]
+# The types scripts/lint_pr.py accepts; only `docs` may omit the scope.
+types = ["feat", "fix", "docs", "refactor", "test", "chore", "ci", "perf"]
+scope_optional = ["docs"]
+title_max = 0
+body_language = "en"
+# A branch `claude/be-NNNN-<slug>` implements a numbered roadmap item, so its title leads with
+# `[BE-NNNN] `.
+id_prefix = "BE"
+id_digits = 4
+docs_only_ready = true
+ready_reviewers = ["bajutsu-e2e/steering-committee"]
+
+[issues]
+bug_label = "bug"
+enhancement_label = "enhancement"
+
+[proposals]
+# Roadmap items are Bajutsu Evolution (BE) proposals; roadmaps/AGENTS.md holds the rules.
+dir = "roadmaps"
+prefix = "BE"
+digits = 4
+placeholder = "XXXX"
+statuses = ["Approved", "In progress", "Implemented", "Deferred", "Rejected"]
+closed_statuses = ["Implemented", "Deferred", "Rejected"]
+tracking_label = "roadmap-tracking"
+metadata_marker = "BE-METADATA"
+topic_label_prefix = "topic:"
+# Bajutsu labels by its own topic keys (roadmap-topic-labels.yml); bagu must leave labels alone.
+topic_labels = false
+allow_manual = false
+# The order of scripts/build_roadmap_index.py TOPICS, which the dashboard and the PR topic labeler
+# key on.
+topics = [
+  "Platform support",
+  "Driver & backend architecture",
+  "Device-cloud execution",
+  "Scenario authoring features",
+  "Verification & coverage",
+  "Authoring experience",
+  "Record (action capture)",
+  "Autonomous crawl",
+  "codegen coverage",
+  "Self-healing triage",
+  "doctor / onboarding",
+  "Integration & automation",
+  "Integration with external services",
+  "AI provider configuration",
+  "AI usage and cost observability",
+  "Surfacing CLI features in the serve Web UI",
+  "Hosting the web UI",
+  "Configuration sourcing",
+  "Security hardening",
+  "Dogfood fixtures (demo apps)",
+  "Dogfood fixtures (web UI)",
+  "Contributor workflow",
+  "CI / build infrastructure",
+  "Codebase quality & technical debt",
+  "Miscellaneous / on hold",
+]
+
+[languages]
+primary = "en"
+mirrors = ["ja"]
+mirror_suffix = "-ja"
+mirror_targets = ["proposals"]
+
+[docs]
+dir = "docs"
+max_lines = 250
+generated = ["docs/reference/generated"]
+nav = "mkdocs.yml"
+glossary = "docs/reference/glossary.md"
+lint_command = "make lint-docs"
+prose_lint_command = "make lint-prose"
+
+[review]
+model = "opus"
+# A Claude Code subscription token when set, else Amazon Bedrock over OIDC.
+provider = "auto"
+lenses = ["security", "design", "tests", "comments", "prose-en", "prose-ja", "proposals"]
+# The marker the review's status comments already carry on open pull requests.
+ledger_namespace = "bajutsu-claude-review"
+allowed_bots = ["bajutsu-automation-bot", "Copilot"]
+
+[app]
+# One App serves both roles here; its secrets are repository secrets, not Environment secrets.
+id_bot = true
+automation_bot = true
+environment = ""
+id_bot_secret_prefix = "AUTOMATION_BOT"
+automation_bot_secret_prefix = "AUTOMATION_BOT"
+
+[models]
+reviewer = "opus"
+doc_fixer = "sonnet"
+code_fixer = "opus"
+
+[hooks]
+# `make lint-tools` installs gitleaks; a commit never skips the secret scan.
+require_gitleaks = true
+
+[commit]
+# The same subject rule `make lint-pr` applies; `--no-sync` keeps a commit from touching the venv.
+msg_lint_command = "uv run --no-sync python scripts/lint_pr.py --commit-msg"
+
+[followup]
+max_ci_wait_rounds = 30
+max_review_wait_rounds = 20
+
+[workflow_files]
+# Keep the file names the repository's history and badges already use.
+"workflow:review" = "claude-review.yml"
+"workflow:pr-title" = "pr-title.yml"

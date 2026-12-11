@@ -187,7 +187,7 @@ Log:
 - [`roadmaps/README.md`](../README.md) — the BE ID / metadata conventions this extends.
 - `scripts/promote_roadmap_items.py` — the
   pure-function-of-current-state pattern that this item's sync script follows.
-- [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) — the
+- [`.github/workflows/roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) — the
   `push: main` roadmap workflow that this new one sits beside. Allocation runs there, so the sync's
   `BE-0109` skip depends on it.
 - [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) —

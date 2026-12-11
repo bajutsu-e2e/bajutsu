@@ -23,6 +23,7 @@ Run it with ``make lint-be-refs`` (in ``make check``). Pure and offline.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -78,15 +79,28 @@ def item_dirs(roadmap: Path) -> dict[str, Path]:
     return {d.name[:7]: d for d in iter_item_dirs(roadmap) if is_numbered_dir(d.name)}
 
 
+def bagu_generated(repo: Path) -> frozenset[str]:
+    """The files the bagu kit renders, listed in its lock file.
+
+    Their text comes from kit templates (a template may show an example id) and the extension files
+    under ``.bagu/ext/``, which this rule covers as ordinary Markdown, so a fix belongs there.
+    """
+    lock = repo / ".bagu" / "lock.json"
+    if not lock.is_file():
+        return frozenset()
+    return frozenset(json.loads(lock.read_text(encoding="utf-8")).get("files", {}))
+
+
 def tracked_markdown(repo: Path) -> list[Path]:
     """The hand-written Markdown this rule covers, as repo-relative paths."""
     out = subprocess.run(
         ["git", "ls-files", "*.md"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout
+    generated = bagu_generated(repo)
     return sorted(
         Path(name)
         for name in out.splitlines()
-        if not name.startswith(SKIP_PREFIXES) and (repo / name).is_file()
+        if not name.startswith(SKIP_PREFIXES) and name not in generated and (repo / name).is_file()
     )
 
 

@@ -33,7 +33,7 @@ PR's branch), which is a bounded surface — the fixer only ever rewrites metada
 via fixed regexes. Dynamically importing and running a PR's own copy of a ``.py`` file would instead
 *execute* PR-supplied bytes with this job's write-capable App token — arbitrary code execution, a
 strictly larger blast radius than parsing markdown with our own fixed logic, and exactly the kind of
-surface ``roadmap-id.yml``'s bypass identity is kept minimal to avoid (BE-0089). A roadmap PR that
+surface ``proposal-id.yml``'s bypass identity is kept minimal to avoid (BE-0089). A roadmap PR that
 also edits the checker is rare enough that item 1 (which runs the PR's *own* checker on every push to
 it) is an adequate backstop for that case.
 

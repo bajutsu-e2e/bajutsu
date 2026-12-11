@@ -12,7 +12,7 @@
 #
 # So the trigger is every PR, not just `roadmaps/**`. A shipped item (`Status: Implemented`) has no open
 # PR left to triage and is skipped by the script reading its Status — the open/shipped boundary
-# `roadmap-tracking-issues.yml` (BE-0109) also draws. A PR whose diff calls for no topic label produces
+# `proposal-issues.yml` (BE-0109) also draws. A PR whose diff calls for no topic label produces
 # no actions and the job is a green no-op.
 #
 # Pure PR-triage tooling: it never influences `run`, the deterministic gate, or any pass/fail verdict.

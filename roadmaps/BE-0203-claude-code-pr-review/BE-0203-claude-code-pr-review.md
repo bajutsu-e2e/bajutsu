@@ -50,7 +50,7 @@ reviewer, not a judge.
   Claude Code reviewing with a repo-authored prompt pulls the same way the runner does.
 - **The building blocks already exist; this item wires them to the PR.** Claude Code's built-in
   `code-review` skill already produces findings and, with `--comment`,
-  **posts them as inline PR comments**. [`implement-be`](../../.claude/skills/implement-be/SKILL.md)
+  **posts them as inline PR comments**. [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md)
   already codifies the review lenses this repo trusts: silent failure (*fail loudly*), type design
   under strict `mypy`, and test coverage of new logic. Today those lenses run only **author-side,
   inside a session before the PR exists**. They never reach a human-authored PR, an externally
@@ -285,11 +285,11 @@ Log:
 
 - Claude Code's built-in `code-review` skill — the author-side review pass this item complements.
   It is a built-in skill, not defined under [`.claude/skills`](../../.claude/skills) (which holds
-  only this repo's own skills); the repo's [`implement-be`](../../.claude/skills/implement-be/SKILL.md)
+  only this repo's own skills); the repo's [`implement-be`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/implement-be/SKILL.md)
   already uses it author-side (its review step, with the lenses and pr-review-toolkit). The CI
   workflow does **not** invoke that skill directly — it posts inline findings via the action's
   native `mcp__github_inline_comment__create_inline_comment` tool against the same repo contract.
-- [`docs/ai-development.md`](../../docs/ai-development.md) — the *Responding to PR review comments*
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the *Responding to PR review comments*
   rules (already naming AI reviewers) this item updates, and the required-status-check /
   admin-state constraints it mirrors.
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — the deterministic gate that stays

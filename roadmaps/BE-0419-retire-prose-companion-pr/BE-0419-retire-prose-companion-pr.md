@@ -66,7 +66,7 @@ request.
 
 ### What changes
 
-- [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) drops the "Mark a
+- [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) drops the "Mark a
   wording-only finding `(non-blocking, prose)`" bullet and the `(non-blocking, prose)` decoration
   itself.
   - A finding from either prose lens keeps the plain `(non-blocking)` decoration. Wherever the fix

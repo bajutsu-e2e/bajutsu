@@ -151,7 +151,7 @@ The work breaks down into six independent pieces:
    - [`AGENTS.md`](../../AGENTS.md);
    - [`docs/ai-development.md`](../../docs/contributing/README.md) and its Japanese mirror;
    - `docs/contributor-workflow-tutorial.md` and its Japanese mirror;
-   - [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md).
+   - [`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md).
 
 This item touches contributor tooling and documentation, and nothing else: no `bajutsu/`, no
 `BajutsuKit/`, and nothing on the `run` or CI verdict path. Prime directive 1 holds under the new

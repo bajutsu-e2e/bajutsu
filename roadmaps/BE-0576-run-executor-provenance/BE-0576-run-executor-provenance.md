@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0576](BE-0576-run-executor-provenance.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0576") |
+| Implementing PR | [#2924](https://github.com/bajutsu-e2e/bajutsu/pull/2924) |
 | Topic | Hosting the web UI |
 | Related | [BE-0509](../BE-0509-serve-org-api-keys/BE-0509-serve-org-api-keys.md), [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0460](../BE-0460-ci-job-audit-provenance/BE-0460-ci-job-audit-provenance.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md) |
 <!-- /BE-METADATA -->
@@ -107,9 +108,10 @@ manifest already carries one, in which case it keeps that value. It then rewrite
 the signing key (`kind: apiKey`, `id` equal to the key identifier). The
 key therefore vouches for the run under its own name, and the person, CI job, or local CLI that ran
 it stays on record. Then it writes `executor.contentDigest`, a digest over every other
-file in the directory (sorted by path), so a re-zipped run with swapped screenshots or reports no
-longer matches. It then writes `executor.keyId`, canonicalizes the manifest without the fields serve
-sets or the signer adds last (`trust`, `uploader`, and `signature`), signs that digest with the key's
+file in the directory that an import keeps (sorted by path), so a re-zipped run with swapped
+screenshots no longer matches. An import drops the other file types and regenerates the reports, so
+the digest leaves those out. It then writes `executor.keyId`, canonicalizes the manifest without the fields serve
+sets or the signer adds last (`trust`, `uploader`, and `signature`, plus `provenance.source` and the original executor's `trust`), signs that digest with the key's
 seed, and writes `executor.signature`. Serve may therefore rewrite `trust` on import without
 breaking a later re-export. The CLI reads the
 key from an environment variable, never from an argument. At `run.import`, serve looks up the key id's
@@ -163,12 +165,21 @@ display name or a key name, never an email address.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — The executor value and the manifest stamp
-- [ ] Unit 2 — Store it on the run row
-- [ ] Unit 3 — Stamp a server-dispatched run from the authenticated principal
-- [ ] Unit 4 — Signing keys
-- [ ] Unit 5 — Sign on export and verify on import
-- [ ] Unit 6 — Show it and filter by it
+- [x] Unit 1 — The executor value and the manifest stamp
+- [x] Unit 2 — Store it on the run row
+- [x] Unit 3 — Stamp a server-dispatched run from the authenticated principal
+- [x] Unit 4 — Signing keys
+- [x] Unit 5 — Sign on export and verify on import
+- [x] Unit 6 — Show it and filter by it
+
+Log:
+
+- [#2924](https://github.com/bajutsu-e2e/bajutsu/pull/2924): the six units landed in one change. The signing seed is a second token
+  (`bajutsusign1_<id>_<seed>`, returned as `signingKey`) rather than part of the bearer string, so the
+  bearer parses as before. The digest covers only the files an import keeps, and the canonical form
+  also leaves out `provenance.source` and the original executor's `trust`, so a stored signed run
+  exports and imports again. An API key cannot call `/api/run`, so an `apiKey` executor reaches a run
+  only through a signed import. The detail pane reads the list row, and `report.html` is unchanged.
 
 ## References
 

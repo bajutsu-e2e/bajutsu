@@ -1,0 +1,37 @@
+# Keep one tracking issue per proposal, and each issue's topic label, in step with the proposals.
+#
+# On every push to @@project.default_branch@@ that touches @@proposals.dir@@/, reconcile the issues labelled
+# `@@proposals.tracking_label@@`: open one for each open proposal that lacks it, reopen one whose proposal is open
+# again, and close the issue of a proposal that shipped or was shelved. GitHub owns who is assigned and
+# whether an issue exists, so nothing is written back to the repository and the default token is enough.
+#
+# A placeholder proposal has no permanent id yet; it gets its issue on the run after id allocation.
+name: "Proposals: sync tracking issues"
+
+on:
+  push:
+    branches: [@@project.default_branch@@]
+    paths:
+      - '@@proposals.dir@@/**'
+  workflow_dispatch: {}   # a one-time backfill or an ad-hoc reconcile
+
+permissions:
+  contents: read   # check out the tree
+  issues: write    # open, close, reopen, and label the tracking issues
+
+concurrency:
+  group: proposal-tracking-issues
+  cancel-in-progress: false   # serialize, so two runs cannot both create one issue
+
+jobs:
+  sync:
+    name: sync tracking issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Reconcile tracking issues with each proposal's Status and Topic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 @@bagu.kit_dir@@/lib/issues.py sync

@@ -103,7 +103,7 @@ Vitter の記事は、この英語側の空白をちょうど埋める、簡潔�
    - [`roadmaps/README.md`](../../roadmaps/README.md)（と `README-ja.md`）の BE 執筆節に、項目は
      `tech-writing` に従う旨を、既存の敬体と `japanese-tech-writing` の記述の隣に書きます。
    - BE の散文を起草するスキルは、書くその瞬間に `tech-writing` を指します。
-     [`ideation`](../../.claude/skills/ideation/SKILL.md)（起草の手順）と
+     [`ideation`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.claude/skills/ideation/SKILL.md)（起草の手順）と
      [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md) の Phase A が、既存の
      `japanese-tech-writing` ポインタの隣で、起草の前にこのスキルを呼び出します。規範がドキュメントで
      見つかるだけでなく、執筆時に能動的に働くようにするためです。

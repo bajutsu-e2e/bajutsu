@@ -1,0 +1,85 @@
+# Common skills: every project gets them. See docs/skills.md.
+
+[[file]]
+id = "skill:claude-review"
+src = "skills/claude-review"
+dest = "@@skills.dir@@/claude-review"
+mode = "managed"
+ext_scope = "claude-review"
+
+[[file]]
+id = "skill:pr-followup"
+src = "skills/pr-followup"
+dest = "@@skills.dir@@/pr-followup"
+mode = "managed"
+ext_scope = "pr-followup"
+
+[[file]]
+id = "skill:record-issue"
+src = "skills/record-issue"
+dest = "@@skills.dir@@/record-issue"
+mode = "managed"
+ext_scope = "record-issue"
+
+[[file]]
+id = "skill:fix-issue"
+src = "skills/fix-issue"
+dest = "@@skills.dir@@/fix-issue"
+mode = "managed"
+ext_scope = "fix-issue"
+
+[[file]]
+id = "skill:task-select"
+src = "skills/task-select"
+dest = "@@skills.dir@@/task-select"
+mode = "managed"
+ext_scope = "task-select"
+
+[[file]]
+id = "skill:git-sync"
+src = "skills/git-sync"
+dest = "@@skills.dir@@/git-sync"
+mode = "managed"
+ext_scope = "git-sync"
+
+[[file]]
+id = "skill:cleanup"
+src = "skills/cleanup"
+dest = "@@skills.dir@@/cleanup"
+mode = "managed"
+ext_scope = "cleanup"
+
+[[file]]
+id = "skill:document-writing"
+src = "skills/document-writing"
+dest = "@@skills.dir@@/document-writing"
+mode = "managed"
+ext_scope = "document-writing"
+
+[[file]]
+id = "skill:english-document-writing"
+src = "skills/english-document-writing"
+dest = "@@skills.dir@@/english-document-writing"
+mode = "managed"
+ext_scope = "english-document-writing"
+
+[[file]]
+id = "skill:cloud-fit"
+src = "skills/cloud-fit"
+dest = "@@skills.dir@@/cloud-fit"
+mode = "managed"
+ext_scope = "cloud-fit"
+
+[[file]]
+id = "skill:local-fit"
+src = "skills/local-fit"
+dest = "@@skills.dir@@/local-fit"
+mode = "managed"
+ext_scope = "local-fit"
+
+[[file]]
+id = "skill:investigate-ci-failure"
+src = "skills/investigate-ci-failure"
+dest = "@@skills.dir@@/investigate-ci-failure"
+mode = "managed"
+ext_scope = "investigate-ci-failure"

@@ -14,7 +14,7 @@ neither carries an index a session can read instead::
 Nothing is written: the map goes to standard output and is never committed. A committed index
 would drift from the tree it describes, and the drift is the expensive failure — a session that
 trusts a stale index searches in the wrong place and starts over. Generating the map on every run
-makes that impossible, and follows what ``roadmap_query.py`` and ``build_roadmap_dashboard.py``
+makes that impossible, and follows what ``proposals.py find`` and ``build_roadmap_dashboard.py``
 already do for the roadmap.
 
 ``--headings`` serves the reading discipline the map exists to support: find the heading whose

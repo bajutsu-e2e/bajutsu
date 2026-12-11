@@ -73,14 +73,17 @@ async function issueKey() {
   const reveal = $('#account-key-reveal');
   reveal.innerHTML = `<div class="fshint"><b>Copy this key now — it is not shown again.</b> It expires ${esc(d.expiresAt.slice(0, 10))}.</div>
     <div class="gitsrcrow"><code class="srvval" data-testid="account.key-value">${esc(d.key)}</code>
-    <button class="cfgbtn" type="button" data-action="key-copy" data-testid="account.key-copy">Copy</button></div>`;
+    <button class="cfgbtn" type="button" data-action="key-copy" data-testid="account.key-copy">Copy</button></div>${d.signingKey ? `
+    <div class="fshint">Its signing key, for <code>BAJUTSU_SIGNING_KEY</code> with <code>bajutsu export --sign</code>. It is not shown again either.</div>
+    <div class="gitsrcrow"><code class="srvval" data-testid="account.signing-key-value">${esc(d.signingKey)}</code>
+    <button class="cfgbtn" type="button" data-action="key-copy" data-testid="account.signing-key-copy">Copy</button></div>` : ''}`;
   reveal.hidden = false;
   await loadKeys();
 }
 
 async function copyKey(btn) {
   try {
-    await navigator.clipboard.writeText($('#account-key-reveal').querySelector('[data-testid="account.key-value"]').textContent);
+    await navigator.clipboard.writeText(btn.closest('.gitsrcrow').querySelector('code').textContent);
     btn.textContent = 'Copied';
   } catch (e) {
     btn.textContent = 'Select the key and copy it by hand';

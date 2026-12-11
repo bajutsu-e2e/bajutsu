@@ -72,7 +72,7 @@ principle's axis is whether an item's implementation exists, not whether the ite
 reviewed. `Approved` is a new name for the same status (no implementation yet), not a new axis.
 
 A freshly scaffolded item, before its proposal PR has seen any review, also carries
-`Status: Approved` under this rule. `roadmap-filter` ([`scripts/roadmap_query.py`](../../scripts/roadmap_query.py))
+`Status: Approved` under this rule. `roadmap-filter` ([`scripts/roadmap_query.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/roadmap_query.py))
 reads a `BE-0443` placeholder on a local branch exactly like a numbered item, so a session working
 on an unreviewed proposal can see that value before review. That is not a new failure mode. The
 scaffolder's previous default, `Proposal`, was visible the same way on a local branch before this
@@ -86,7 +86,7 @@ The gate takes two approvals, or one under the waiver label.
 The paragraph in `docs/ai-development.md` that states the principle itself names `Proposal`, so it
 is in scope for this item's documentation updates too. A few other surfaces call implementing a
 `Proposal` the moment it is *accepted*:
-[`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md),
+[`.apm/skills/implement-be/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md),
 [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md), and
 [`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md). This item's
 own premise is that acceptance already happened at the two-approval merge. Those surfaces are
@@ -102,9 +102,9 @@ accepts it (see *Detailed design*).
 | [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py) | Rename the `STATUS_PAIR` entry `"Proposal": "提案"` to `"Approved": "承認済み"`. `ORDER_EN` / `REQUIRED_EN` / `REQUIRED_JA` name the metadata table's separate `Proposal` / `提案` field and stay as they are. |
 | [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) | Rename the `STATUS_TO_BUCKET` entry `"Proposal": "Proposals"` to `"Approved": "Approved"`, and the `BUCKETS` tuple's `("Proposals", "proposals")` to `("Approved", "approved")`. Update the module docstring and the `STATUS_TO_BUCKET` comment, both of which name the `Proposals` bucket. |
 | [`scripts/build_roadmap_dashboard.py`](../../scripts/build_roadmap_dashboard.py) | Rename the `BUCKET_COLOR` key and the `BUCKET_LABEL` entry `"Proposals": "Proposal"` to `"Approved"` (key and badge value both), keeping the indigo swatch `#534AB7`. Update the stale "indigo as proposed" comment, the `OPEN_BUCKETS=['Proposals', 'In progress']` list, the module docstring (which doubles as the command-line interface (CLI) help text), and the two sentences in the page's own published introduction (`_INTRO`) that name `Proposal`. |
-| [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) | Rename `OPEN_STATUSES = frozenset({"Proposal", "In progress"})` to `frozenset({"Approved", "In progress"})`, and its docstring and comments naming `Proposal`. |
-| [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) | Rename the `--status` default from `"Proposal"` to `"Approved"`, its `--status` help string, and the docstring's `[STATUS=Proposal]` example. |
-| [`scripts/roadmap_query.py`](../../scripts/roadmap_query.py) | No literal to rename: `VALID_STATUSES` derives from `STATUS_TO_BUCKET`, so it follows the index change automatically. Update the two docstring usage examples that name `Proposal`. |
+| [`scripts/sync_roadmap_tracking_issues.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/sync_roadmap_tracking_issues.py) | Rename `OPEN_STATUSES = frozenset({"Proposal", "In progress"})` to `frozenset({"Approved", "In progress"})`, and its docstring and comments naming `Proposal`. |
+| [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py) | Rename the `--status` default from `"Proposal"` to `"Approved"`, its `--status` help string, and the docstring's `[STATUS=Proposal]` example. |
+| [`scripts/roadmap_query.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/roadmap_query.py) | No literal to rename: `VALID_STATUSES` derives from `STATUS_TO_BUCKET`, so it follows the index change automatically. Update the two docstring usage examples that name `Proposal`. |
 | [`scripts/sync_roadmap_topic_labels.py`](../../scripts/sync_roadmap_topic_labels.py) | Update the comment next to `SHIPPED_STATUS = "Implemented"` that lists `Proposal` among the other statuses; the value itself stays `"Implemented"`. |
 
 ### CI workflows
@@ -118,9 +118,9 @@ becomes `"Approved"` — the `::notice::` text at
 L98, and the `Status` value mentioned
 in comments at L12 and
 L59-60.
-[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)'s comment
+[`roadmap-tracking-issues.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml)'s comment
 naming `Status Proposal / In progress` at
-[L4](../../.github/workflows/roadmap-tracking-issues.yml#L4), and the `Status` transition described
+[L4](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml#L4), and the `Status` transition described
 in [`.github/roadmap-refresh-prompt.md`](../../.github/roadmap-refresh-prompt.md), rename the same
 way.
 
@@ -172,7 +172,7 @@ contradicting itself, so it becomes "Approved — reviewed, not yet started". Th
 `In progress` row reads "accepted, actively being built"; since acceptance now happens a row
 earlier, it drops the now-redundant "accepted," and reads "actively being built". The same fix
 carries into every other surface that calls the *start of implementation* the acceptance moment:
-[`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md) (whose step 1 says
+[`.apm/skills/implement-be/SKILL.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.apm/skills/implement-be/SKILL.md) (whose step 1 says
 "implementing it *accepts* it"), `docs/roadmap-workflow.md` and its Japanese mirror, and
 `docs/contributor-workflow-tutorial.md` and its Japanese mirror. Each becomes a variant of
 "implementing an `Approved` item **starts** it" — the acceptance already happened when the item's

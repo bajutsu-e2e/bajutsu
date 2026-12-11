@@ -49,7 +49,7 @@
 再ラベル付けの対象からは、`Implemented` の項目を外します。すでに出荷された項目には、トピックで
 トリアージすべきオープンな PR が残っていません。出荷済みの項目ファイルへの、その後の文章修正は、
 このラベルが助けようとしている「どこに注意を振り向けるか」という判断とは別の話です。この考え方は、
-[`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）が
+[`roadmap-tracking-issues.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml)（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）が
 すでに引いている、オープンと出荷済みの境界と同じです。あちらは、`Approved` / `In progress` の項目の
 あいだだけトラッキング issue を開いたままにし、出荷されたら閉じます。`Implemented` の項目には
 触れません。
@@ -152,7 +152,7 @@
   違いがありません。トピックはファイル内のメタデータにあり、`actions/labeler` はそこを読みません。
   不採用としました。
 - **マージ時に動く `roadmap-id` ワークフローでラベルを付ける案。**
-  [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) は、マージ後の `push: main` で動きます。
+  [`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) は、マージ後の `push: main` で動きます。
   この時点でラベルを付けても、本来の目的には間に合いません。目的は、オープン中のどの PR を見るかを
   レビュアーが判断することです。マージ済みの PR は、すでにクローズされています。不採用としました。
 - **項目の著者が手作業でラベルを付ける、あるいは付け替える案。** 規約として文書化し、
@@ -221,8 +221,8 @@
   再利用する正準の `TOPICS` と BE-METADATA のパース処理。
 - `roadmap-proposal-approvals.yml` —
   対象外の PR を無操作にする形を含め、ロードマップ限定の PR ワークフローの前例。
-- [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) —
+- [`roadmap-tracking-issues.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-tracking-issues.yml) —
   この項目が再利用するオープン / `Implemented` の境界の前例（[BE-0109](../BE-0109-roadmap-tracking-issues/BE-0109-roadmap-tracking-issues-ja.md)）であり、同じパース処理を
   メタデータの読み取りに使っている前例でもある。
-- [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) — ラベル付けのタイミング候補と
+- [`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) — ラベル付けのタイミング候補と
   して検討し、不採用とした（「検討した代替案」を参照）マージ時ワークフロー。

@@ -76,7 +76,7 @@ request, reviewable on its own small and cheap terms, does exactly that.
 
 ### Marking a wording-only finding on the advisory reviewer
 
-[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) names a Japanese
+[`.github/claude-review-prompt.md`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/claude-review-prompt.md) names a Japanese
 prose-quality lens today. It names no English counterpart. It has two other lenses: bilingual-docs
 (sync) and wording/terminology-consistency (naming drift). Neither judges English wording quality.
 
@@ -256,7 +256,7 @@ reviewer.
 [BE-0203](../BE-0203-claude-code-pr-review/BE-0203-claude-code-pr-review.md) (the advisory reviewer
 whose findings this item applies); [BE-0222](../BE-0222-daily-doc-freshness-pr/BE-0222-daily-doc-freshness-pr.md)
 (the rolling-branch clobber guard this item's companion branch reuses, and the scheduled-refresh
-alternative this item rejects); [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) and
+alternative this item rejects); [`roadmap-id.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/.github/workflows/roadmap-id.yml) and
 [`refresh.yml`](../../.github/workflows/refresh.yml) (the automation-App push-and-open-a-pull-request
 pattern this item's job reuses); [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)
 (the review-time, not-a-gate precedent for prose judgment this item's motivation draws on); the

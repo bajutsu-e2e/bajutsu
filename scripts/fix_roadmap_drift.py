@@ -29,7 +29,22 @@ from check_roadmap_format import (
     heading_positions,
     is_subsequence,
 )
-from new_roadmap_item import PROGRESS_BODY_EN, PROGRESS_BODY_JA
+
+_ROADMAP = Path(__file__).resolve().parent.parent / "roadmaps"
+
+
+def _template_section(template: Path, heading: str) -> str:
+    """The body of one ``## `` section of a roadmap template (what `proposals.py new` seeds)."""
+    text = template.read_text(encoding="utf-8")
+    start = text.index(f"\n## {heading}\n") + len(f"\n## {heading}\n")
+    end = text.find("\n## ", start)
+    return text[start : end if end != -1 else len(text)].strip("\n")
+
+
+# The living-checklist skeleton (BE-0100), read from the same templates new items are scaffolded
+# from, so a mechanically inserted Progress section matches a freshly scaffolded one.
+PROGRESS_BODY_EN = _template_section(_ROADMAP / "TEMPLATE.md", "Progress")
+PROGRESS_BODY_JA = _template_section(_ROADMAP / "TEMPLATE-ja.md", "進捗")
 
 
 def _drop_unknown_fields(text: str, order: list[str]) -> str:

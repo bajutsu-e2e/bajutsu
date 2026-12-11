@@ -186,7 +186,7 @@ Issue 番号をそのつど取得することはありません。ダッシュ�
   持ち、その検討した代替案で「実際の Issue 番号をメタデータへ書き戻す」案をすでに退けている項目。
 - [`scripts/build_roadmap_dashboard.py`](../../scripts/build_roadmap_dashboard.py)：本項目が
   変更するダッシュボードの生成器。
-- [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py)：本項目が拡張する、新規
+- [`scripts/new_roadmap_item.py`](https://github.com/bajutsu-e2e/bajutsu/blob/501ccdb7fa7bd92cdc32835918ce4c5ab2e1041c/scripts/new_roadmap_item.py)：本項目が拡張する、新規
   項目の生成コマンド。
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)：本項目が新しいフィールド
   とその値のチェックを追加する、項目ごとの形式チェック。

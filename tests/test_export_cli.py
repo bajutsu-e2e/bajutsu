@@ -6,6 +6,7 @@ import io
 import zipfile
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
@@ -58,6 +59,55 @@ def test_export_treats_a_slashed_value_as_a_path_not_a_run_id(tmp_path: Path) ->
     # "runs/r1" (a path, missing here) must not be silently re-rooted under --runs as an id.
     result = runner.invoke(app, ["export", "runs/r1", "--runs", str(tmp_path / "runs")])
     assert result.exit_code == 2 and "run not found: runs/r1" in result.output
+
+
+def test_export_sign_needs_a_signing_key_in_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run_dir(tmp_path)
+    monkeypatch.delenv("BAJUTSU_SIGNING_KEY", raising=False)
+    result = runner.invoke(app, ["export", str(run), "--sign"])
+    assert result.exit_code == 2
+    assert "BAJUTSU_SIGNING_KEY" in result.output
+    assert not (run.parent / f"{run.name}.zip").exists()
+
+
+def test_export_sign_packs_a_signed_manifest_and_leaves_the_run_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from bajutsu.serve import api_keys
+
+    key = api_keys.new_key()
+    monkeypatch.setenv("BAJUTSU_SIGNING_KEY", key.signing_key)
+    run = _run_dir(tmp_path)
+    before = (run / "manifest.json").read_bytes()
+
+    result = runner.invoke(app, ["export", str(run), "--sign"])
+
+    assert result.exit_code == 0, result.output
+    assert (run / "manifest.json").read_bytes() == before
+    with zipfile.ZipFile(io.BytesIO((run.parent / f"{run.name}.zip").read_bytes())) as zf:
+        executor = json.loads(zf.read(f"{run.name}/manifest.json"))["provenance"]["executor"]
+    assert (executor["kind"], executor["keyId"]) == ("apiKey", key.id)
+    assert executor["signature"]
+
+
+def test_export_sign_refuses_a_run_without_a_readable_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.serve import api_keys
+
+    monkeypatch.setenv("BAJUTSU_SIGNING_KEY", api_keys.new_key().signing_key)
+    run = _run_dir(tmp_path)
+    (run / "manifest.json").unlink()
+
+    result = runner.invoke(app, ["export", str(run), "--sign"])
+
+    assert result.exit_code == 2
+    assert "no readable manifest.json" in result.output
+    assert not (run.parent / f"{run.name}.zip").exists()
 
 
 def _collection(tmp_path: Path, slug: str, members: list[str]) -> None:

@@ -225,6 +225,10 @@ RUN_DOCUMENT = Scope(
             "configSource",
             "derived_secrets",
             "environment",
+            # The run's attribution and its signature (BE-0576): a base64 signature or a digest
+            # would read as a secret and be masked, which breaks the check that reads them back.
+            "executor",
+            "originalExecutor",
             "run_coordinates",
             "targets",
             "target_devices",
