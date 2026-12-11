@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0582](BE-0582-iphone-duo-posture-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
@@ -188,6 +188,52 @@ the display rule land in `docs/internals/drivers.md`.
 - [ ] Unit 5: the `external-command` strategy
 - [ ] Unit 6: the deterministic settle
 - [ ] Unit 7: capture the lit display
+
+Log:
+
+- 2026-12-11 — Unit 1, partial: the native route on Xcode 27.3, and its limits on iOS 27.2. A
+  throwaway XCUITest harness ran on fresh iPhone Duo simulators with Xcode 27.3 against the iOS
+  27.3 and iOS 27.2 runtimes. Findings, each checked against what the design assumed:
+  - **The `XCUIHinge` API matches the report.** The Xcode 27.3 SDK header declares
+    `XCUIDevice.hinge` as `nil` on a device without a hinge, and `XCUIHinge.angle` in radians.
+    XCUIAutomation's bundle version is 25517 on 27.3 and 25435 on 27.2, so the
+    `canImport(XCUIAutomation, _version: 25511)` guard admits 27.3 and refuses 27.2.
+  - **The native route needs the iOS 27.3 runtime, not only Xcode 27.3.** On the iOS 27.2 runtime
+    `hinge` is not `nil`, yet both a set and a get record an XCTest failure, "Setting hinge angle
+    is unsupported on this device". Reading the angle cannot serve as the availability probe, so
+    unit 3's probe must gate on the runtime version.
+  - **Read-back is exact on iOS 27.3.** Requests of 0, 30, 90, 128, 135, 150, and 180 degrees each
+    read back with an error of 0.00 degrees within about 0.4 seconds. The route ran with no
+    Simulator or Device Hub window open and with no accessibility permission.
+  - **An instant jump strands nothing on iOS 27.3.** Jumps between 0 and 180 degrees, both ways,
+    left the simulator responsive.
+  - **The angle alone does not decide the lit display.** Opening in 10-degree steps keeps the
+    outer display lit up to 160 degrees and switches at 170. Closing in 10-degree steps keeps the
+    inner display lit down to 20 degrees and switches at 10. A direct jump from 0 to 128, 135, or
+    150 degrees lights the inner display, and a step from 90 to 128 does not. A `pose` therefore
+    needs a defined approach path, and unit 4's slow sweep may leave the outer display lit. This
+    supports the design's rule that a scenario asserts on the app's UI, not on the angle.
+  - **`app.screenshot()` and `XCUIScreen.main` capture the lit display in every pose.** The open
+    pose returned the inner display, not a dark image: 951×669 points, a 2006×2852 portrait bitmap,
+    and `imageOrientation` `.right`. Unit 7's Runner part may need only the orientation fix.
+    Requesting the inactive display through XCUITest fails the test, "Cannot screenshot inactive
+    display".
+  - **`simctl io screenshot` fails as reported, and the display numbers match.** It fails with
+    "Cannot choose between 2 displays". `--display=1` is the outer display (1398×2034) and
+    `--display=3` the inner (2007×2853). `simctl io enumerate` reports both as powered on in every
+    pose, so it cannot identify the lit one. An unlit display captures as all black, with a mean
+    brightness of 0, so unit 7 needs a different lit-display probe than enumeration.
+  - **Rotation works on iOS 27.3.** `XCUIDevice.shared.orientation = .landscapeLeft` changed the app
+    from 951×669 to 669×951 points in the open pose, so the claim that rotation does nothing does
+    not hold on 27.3. `app.frame` reports the open pose as 669×951 while the app lays out at
+    951×669.
+
+  Not measured, which keeps unit 1 open: the `runner-hid` route on 27.1 and 27.2, and the external
+  commands. Neither the Xcode 27.2 nor the 27.3 host frameworks (DeviceHub, DeviceKit,
+  SimulatorKit) carry a readable hinge symbol, and the iOS 27.2 runtime image is sealed against
+  reading. Prototyping the HID send means reverse-engineering a private interface. duoctl and
+  devicehubctl are third-party binaries that this measurement did not install. `screenConfig
+  power` was not tried, so that it could not break a shared simulator.
 
 ## References
 
