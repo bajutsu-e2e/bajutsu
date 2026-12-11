@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -198,7 +199,7 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
 
 ログ：
 
-- 2026-12-11：単位1の一部として、Xcode 27.3 のネイティブ手段と、iOS 27.2 でのその限界を測定しました。
+- [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（2026-12-11）：単位1の一部として、Xcode 27.3 のネイティブ手段と、iOS 27.2 でのその限界を測定しました。
   使い捨ての XCUITest ハーネスを作りました。Xcode 27.3 から、新しく作った iPhone Duo シミュレータ
   （iOS 27.3 と iOS 27.2 のランタイム）で実行しました。設計の前提と照らし合わせた結果は次のとおりです。
   - **`XCUIHinge` の API は報告どおりでした。** Xcode 27.3 の SDK ヘッダによると、`XCUIDevice.hinge` は

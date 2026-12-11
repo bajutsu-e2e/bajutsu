@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -191,7 +192,7 @@ the display rule land in `docs/internals/drivers.md`.
 
 Log:
 
-- 2026-12-11 — Unit 1, partial: the native route on Xcode 27.3, and its limits on iOS 27.2. A
+- [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (2026-12-11) — Unit 1, partial: the native route on Xcode 27.3, and its limits on iOS 27.2. A
   throwaway XCUITest harness ran on fresh iPhone Duo simulators with Xcode 27.3 against the iOS
   27.3 and iOS 27.2 runtimes. Findings, each checked against what the design assumed:
   - **The `XCUIHinge` API matches the report.** The Xcode 27.3 SDK header declares
