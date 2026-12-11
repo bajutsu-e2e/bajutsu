@@ -74,7 +74,7 @@ simulator. Record the results in this item's *Progress* log.
 The candidates are `XCUIDevice.shared.hinge` on 27.3 and a Runner-side HID send. The Appium driver
 models the send. The external commands duoctl and devicehubctl complete the list.
 
-Every figure here comes from third-party reports. Unit 1 re-checks each one. It reads the `XCUIHinge` names and units from Apple's SDK headers. It confirms the 128-degree pose, the HID usage values, and the sweep limit. It also confirms that `screenConfig power` breaks SpringBoard.
+Every figure here comes from third-party reports. Unit 1 re-checks each one. It reads the `XCUIHinge` names and units from Apple's SDK headers. It confirms the 128-degree pose, the HID usage values, and the sweep limit. It also confirms that rotation does nothing on the iOS 27.2 runtime and that `screenConfig power` breaks SpringBoard.
 
 **Unit 2: step, config, capability.** Add `setPosture` beside `setLocation` in the scenario model. The step takes one of two fields.
 
@@ -232,6 +232,12 @@ Log:
     does not hold on 27.3. The window frame and the screenshot size followed the rotation, but
     `app.frame` reported 669×951 in portrait and in landscape alike, so its axes do not follow the
     layout. Unit 7 must not size a capture from `app.frame`.
+
+  - **Rotation does nothing on iOS 27.2, as reported, in the closed pose.** Setting
+    `XCUIDevice.shared.orientation` to landscape left, landscape right, and upside down succeeded and
+    updated the reported orientation. The layout stayed 466×678 points, and so did the window frame,
+    the screenshot, and `app.frame`. The open pose cannot be reached on that runtime, because the
+    hinge setter is unsupported there, so rotation in the open pose on 27.2 is unmeasured.
 
   Not measured, which keeps unit 1 open: the `runner-hid` route on 27.1 and 27.2, and the external
   commands. Neither the Xcode 27.2 nor the 27.3 host frameworks (DeviceHub, DeviceKit,
