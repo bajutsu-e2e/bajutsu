@@ -61,6 +61,8 @@ _MACHINE_PATHS = frozenset(
         ("POST", "/api/run"),
         ("POST", "/api/run-set"),
         ("GET", "/api/runs"),
+        # A finished run a CI job hands to serve, which binds it to the job (BE-0581).
+        ("POST", "/api/runs/import"),
     }
 )
 

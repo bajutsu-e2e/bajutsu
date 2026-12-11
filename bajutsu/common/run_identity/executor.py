@@ -21,7 +21,8 @@ UPLOADER_KEY: Final = "uploader"
 # which no signature covers so that a stored run can be exported and imported again.
 ATTESTATION_KEY: Final = "attestation"
 SERVE_SET_ATTESTATION_FIELDS: Final = ("trust", "executorName")
-# The CI job serve verified as the uploader (BE-0581). Serve alone writes it, so no signature covers it.
+# The CI job serve verified as the uploader (BE-0581). Serve alone writes it and no signature covers it,
+# so a manifest read anywhere else can carry any value here and a reader must not trust it.
 CI_ATTESTATION_KEY: Final = "ciAttestation"
 
 KINDS: Final[tuple[ExecutorKind, ...]] = ("user", "apiKey", "ciJob", "local", "executor")

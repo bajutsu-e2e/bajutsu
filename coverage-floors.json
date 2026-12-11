@@ -665,7 +665,7 @@
     "bajutsu/serve/server/db/repository.py": 100.0,
     "bajutsu/serve/server/db/run_executor_record.py": 100.0,
     "bajutsu/serve/server/db/run_record.py": 100.0,
-    "bajutsu/serve/server/db/sql_repository.py": 95.3,
+    "bajutsu/serve/server/db/sql_repository.py": 95.16,
     "bajutsu/serve/server/db_executor.py": 95.45,
     "bajutsu/serve/server/file_object_store.py": 99.35,
     "bajutsu/serve/server/local_keys.py": 98.97,

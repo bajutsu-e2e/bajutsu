@@ -152,6 +152,61 @@ def test_a_run_claiming_another_job_is_refused(
     assert "CI job claim" in body["error"]
 
 
+def test_a_job_claim_on_the_replaced_executor_is_checked_too(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    state, _ = _hosted(serve_engine, tmp_path, [{**REGISTERED, "attest": True}])
+    local = {"kind": "local", "id": "local", "label": "local CLI", "trust": "declared"}
+    replaced = {"kind": "ciJob", "id": "acme/app#41", "label": "x", "trust": "declared"}
+
+    body, status = _import(state, _zip(tmp_path, executor=local, originalExecutor=replaced))
+
+    assert status == 400
+    assert "CI job claim" in body["error"]
+
+
+def test_a_refused_job_is_audited(serve_engine: Callable[..., Engine], tmp_path: Path) -> None:
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from bajutsu.serve.server.models import AuditLog
+
+    state, repo = _hosted(serve_engine, tmp_path, [{**REGISTERED, "attest": True}])
+    executor = {"kind": "ciJob", "id": "acme/app#41", "label": "x", "trust": "declared"}
+    assert _import(state, _zip(tmp_path, executor=executor))[1] == 400
+
+    with Session(repo._engine) as session:
+        row = session.scalars(select(AuditLog).where(AuditLog.action == "run.import.refused")).one()
+        assert "CI job claim" in row.detail["reason"]
+
+
+def test_a_stored_signed_run_from_a_job_exports_and_imports_again(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    from bajutsu.common.run_identity.attestation import (
+        ExecutorCredential,
+        attest_run,
+        check_attestation,
+    )
+    from bajutsu.common.run_identity.run_signature import check_signature, sign_run
+    from bajutsu.common.run_identity.signing import generate_signing_pair
+
+    # The block serve stores sits outside both signatures, so a stored run still verifies.
+    block = {"ciAttestation": {"repository": "acme/app", "bound": True}}
+    run = real_run(tmp_path / "signed")
+    seed, public_key = generate_signing_pair()
+    signed = sign_run(run, key_id="k" * 16, seed=seed)
+    signed["provenance"].update(block)
+    assert check_signature(signed, run, public_key) is None
+
+    credential = ExecutorCredential("e" * 16, "default", "default", seed)
+    attested = attest_run(run, credential)
+    attested["provenance"].update(block)
+    assert (
+        check_attestation(attested, run, public_key, org_id="default", deployment="default") is None
+    )
+
+
 def test_a_run_claiming_this_job_is_accepted(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:

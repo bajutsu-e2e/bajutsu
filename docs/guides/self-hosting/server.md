@@ -218,6 +218,7 @@ The exchange needs the `oauth` extra (it ships `joserfc`), a database, and a con
 - `POST /api/artifacts/config`, `/scenarios`, `/binary`, and `/bundle`.
 - `GET /api/artifacts/exists`.
 - `POST /api/run` and `POST /api/run-set`.
+- `POST /api/runs/import`.
 - `GET /api/runs`, and the job and group status reads.
 
 To end a pipeline's logins, call `POST /api/orgs/{slug}/machine-sessions/revoke`. Do this after you change an `allowedRepositories` entry. It takes an optional body of the form `{"repository": "owner/repo"}`.

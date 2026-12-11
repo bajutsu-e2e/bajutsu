@@ -156,6 +156,54 @@ def test_both_backends_hand_the_signed_in_user_to_the_import(tmp_path: Path, bac
     assert (row.org_id, row.created_by) == ("acme", "ann")
 
 
+@pytest.mark.parametrize("backend", ["stdlib", "fastapi"])
+def test_both_backends_hand_the_job_of_a_machine_session_to_the_import(
+    tmp_path: Path, backend: str
+) -> None:
+    repo = queue_repository()
+    repo.ensure_org("default", slug="default", name="default")
+    workflow = "acme/app/.github/workflows/e2e.yml@refs/heads/main"
+    repo.set_org_membership(
+        "default",
+        members=[],
+        github_orgs=[],
+        github_teams=[],
+        editor_teams=[],
+        allowed_repositories=[
+            {
+                "repository": "acme/app",
+                "workflowRef": workflow,
+                "ref": "refs/heads/main",
+                "attest": True,
+            }
+        ],
+    )
+    state = _state(tmp_path, repository=repo, auth=SessionManager(token="s3cret"))
+    job = {"checkRunId": "42", "ref": "refs/heads/main", "workflowRef": workflow}
+    sid = state.auth.issue_session(
+        identity="repo:acme/app", org="default", kind="machine", ci_job=job
+    )
+    cookie = f"bajutsu_session={sid}"
+
+    if backend == "stdlib":
+        server, port = _serve(state)
+        try:
+            status, _ = _send(port, _body(tmp_path), {"Cookie": cookie})
+        finally:
+            server.shutdown()
+    else:
+        from fastapi.testclient import TestClient
+
+        client = TestClient(app_mod.make_app(state), base_url="http://127.0.0.1")
+        status = client.post(
+            "/api/runs/import", content=_body(tmp_path), headers={"Cookie": cookie}
+        ).status_code
+
+    assert status == 200
+    stored = json.loads((tmp_path / "runs" / RUN_ID / "manifest.json").read_text())
+    assert stored["provenance"]["ciAttestation"]["bound"] is True
+
+
 def test_an_unexpected_failure_answers_500_with_a_json_body(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
