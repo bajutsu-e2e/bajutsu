@@ -55,6 +55,7 @@ from .select_text import SelectText
 from .set_clipboard import SetClipboard
 from .set_location import SetLocation
 from .set_picker_value import SetPickerValue
+from .set_posture import SetPosture
 from .set_primary_target import SetPrimaryTarget
 from .set_viewport import SetViewport
 from .sleep import MAX_SLEEP_SECONDS, Sleep
@@ -129,6 +130,7 @@ __all__ = [
     "SetClipboard",
     "SetLocation",
     "SetPickerValue",
+    "SetPosture",
     "SetPrimaryTarget",
     "SetViewport",
     "Sleep",

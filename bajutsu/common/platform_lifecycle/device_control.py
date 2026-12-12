@@ -24,6 +24,26 @@ _WIFI_ICON_POLL = 0.1
 _WIFI_ICON_POLL_MAX = 0.5
 
 
+class _IosPosture:
+    """The iOS control's `setPosture` pair, backed by the environment's strategy (BE-0582)."""
+
+    def __init__(
+        self, set_: Callable[[float], None] | None, get: Callable[[], float] | None
+    ) -> None:
+        self._set = set_
+        self._get = get
+
+    def set(self, angle: float) -> None:
+        if self._set is None:
+            raise base.UnsupportedAction("setPosture needs the XCUITest runner")
+        self._set(angle)
+
+    def get(self) -> float:
+        if self._get is None:
+            raise base.UnsupportedAction("setPosture needs the XCUITest runner")
+        return self._get()
+
+
 def device_control(
     udid: str,
     bundle_id: str,
@@ -31,6 +51,8 @@ def device_control(
     *,
     foreground: Callable[[], None] | None = None,
     set_location: Callable[[float, float], None] | None = None,
+    set_posture: Callable[[float], None] | None = None,
+    get_posture: Callable[[], float] | None = None,
 ) -> DeviceControl:
     """A `DeviceControl` bound to one device.
 
@@ -46,14 +68,21 @@ def device_control(
             is not running; None resumes it with `simctl launch`, as before.
         set_location: The environment's own `setLocation`, which goes through the XCUITest runner
             (BE-0475); None sets it with `simctl location set`.
+        set_posture: The environment's strategy for posing a foldable's hinge (BE-0582); None
+            leaves `setPosture` unsupported, since simctl has no hinge control.
+        get_posture: The matching read-back, in degrees.
     """
     e = simctl.Env(udid, run=env_run)
     bring_forward = foreground or (lambda: e.foreground(bundle_id))
     locate = set_location or e.set_location
+    posture = _IosPosture(set_posture, get_posture)
 
     class _Control:
         def set_location(self, lat: float, lon: float) -> None:
             locate(lat, lon)
+
+        set_posture = posture.set
+        get_posture = posture.get
 
         def push(self, payload: dict[str, object]) -> None:
             e.push(bundle_id, payload)
@@ -96,6 +125,21 @@ def _android_push(e: adb.Env, package: str, payload: dict[str, object]) -> None:
         e.push(package, payload)
     except adb.DeviceError as exc:
         raise base.SelectorError(str(exc)) from None
+
+
+class _NoPosture:
+    """The Android control's `setPosture` pair: the emulator has no hinge to pose (BE-0582).
+
+    Preflight rejects the step up front from the adb backend's advertised subset, so the raise is
+    the runtime backstop, never a silent no-op.
+    """
+
+    def set_posture(self, angle: float) -> None:
+        del angle
+        raise base.UnsupportedAction("setPosture is not supported on Android")
+
+    def get_posture(self) -> float:
+        raise base.UnsupportedAction("setPosture is not supported on Android")
 
 
 def android_device_control(
@@ -144,7 +188,7 @@ def android_device_control(
     # The status bar fields pinned since the last clear, which a demo mode re-entry has to restore.
     pinned: dict[str, str | int] = {}
 
-    class _Control:
+    class _Control(_NoPosture):
         def set_location(self, lat: float, lon: float) -> None:
             set_location(lat, lon)
 

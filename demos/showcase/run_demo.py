@@ -113,10 +113,20 @@ def demo_secrets() -> None:
     print("  scenario definition still holds the token:", secret_step.type.text)  # type: ignore[union-attr]
 
 
+class _NoPosture:
+    """The device control's `setPosture` pair, which the demo's device scenario never runs."""
+
+    def set_posture(self, angle: float) -> None:
+        pass
+
+    def get_posture(self) -> float:
+        return 0.0
+
+
 def demo_device() -> None:
     print("\n=== Phase 5: device control (setLocation / push) ===")
 
-    class RecordingControl:
+    class RecordingControl(_NoPosture):
         def __init__(self) -> None:
             self.locations: list[tuple[float, float]] = []
             self.pushes: list[dict[str, object]] = []

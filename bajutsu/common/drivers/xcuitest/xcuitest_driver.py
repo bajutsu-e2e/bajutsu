@@ -155,6 +155,8 @@ class XcuitestDriver:
             }
         )
         | base.DEVICE_CONTROL_ALL
+        # The runner's `/posture` route (BE-0582); a Simulator that is not a foldable fails at run time.
+        | {base.Capability.DC_POSTURE}
         | base.IOS_PERMISSION_CAPABILITIES
         | base.SIMCTL_EVIDENCE_CAPABILITIES
         | IOS_PRESS_KEY_CAPABILITIES
@@ -1334,6 +1336,52 @@ class XcuitestDriver:
                 "rebuild the runner (make runner-build)"
             )
         raise XcuitestChannelError(f"runner error {verb} the location (status={reply.status})")
+
+    def set_posture(self, angle: float) -> float:
+        """Pose the hinge of a foldable Simulator through the runner's `XCUIDevice.hinge` (BE-0582).
+
+        Args:
+            angle: The hinge angle in degrees, 0 (closed) to 180 (fully open).
+
+        Returns:
+            The angle the runner read back after the assignment, in degrees.
+
+        Raises:
+            UnsupportedAction: The device has no hinge, its iOS runtime predates the hinge setter
+                (iOS 27.3), or the runner's toolchain predates `XCUIHinge`.
+            XcuitestChannelError: Any other reply, or a runner build that predates the route
+                (`XcuitestRouteMissingError`).
+        """
+        return self._posture("POST", {"angle": angle})
+
+    def get_posture(self) -> float:
+        """The hinge angle of a foldable Simulator in degrees, read through the runner (BE-0582).
+
+        Raises:
+            UnsupportedAction: As for `set_posture`.
+            XcuitestChannelError: As for `set_posture`.
+        """
+        return self._posture("GET", None)
+
+    def _posture(self, method: str, body: Mapping[str, Any] | None) -> float:
+        reply = self._transport(method, "/posture", body)
+        if reply.status == _OK:
+            try:
+                return float(json.loads(reply.raw or b"")["angle"])
+            except (ValueError, KeyError, TypeError) as exc:
+                raise XcuitestChannelError(f"runner answered a malformed posture: {exc}") from exc
+        if reply.status == _UNSUPPORTED:
+            raise base.UnsupportedAction(
+                "setPosture needs a foldable Simulator on the iOS 27.3 runtime and a runner built "
+                f"with Xcode 27.3 or later: {reply.reason or 'the runner gave no reason'}"
+            )
+        if reply.status == "error" and reply.raw and b"unknown endpoint" in reply.raw:
+            raise XcuitestRouteMissingError(
+                "runner error posing the hinge: the runner predates the /posture route; "
+                "rebuild the runner (make runner-build)"
+            )
+        reason = reply.reason or f"status={reply.status}"
+        raise XcuitestChannelError(f"runner error posing the hinge ({reason})")
 
     def _require_declared_scheme(self, url: str) -> None:
         # `http` and `https` reach an app through its associated domains, which no `Info.plist`

@@ -64,6 +64,7 @@ from bajutsu.common.scenario.models.actions import (
     SetClipboard,
     SetLocation,
     SetPickerValue,
+    SetPosture,
     SetPrimaryTarget,
     SetViewport,
     Sleep,
@@ -115,6 +116,7 @@ from bajutsu.common.scenario.models.evidence import (
 )
 from bajutsu.common.scenario.models.mocks import Mock, MockResponse
 from bajutsu.common.scenario.models.point_selector import PointSelector
+from bajutsu.common.scenario.models.posture import Posture, PostureStrategyName
 from bajutsu.common.scenario.models.render_settle import MAX_ONSET_TIMEOUT_SECONDS, RenderSettle
 from bajutsu.common.scenario.models.scenario import (
     Component,
@@ -228,6 +230,8 @@ __all__ = [
     "Pinch",
     "Point",
     "PointSelector",
+    "Posture",
+    "PostureStrategyName",
     "Preconditions",
     "Press",
     "Push",
@@ -250,6 +254,7 @@ __all__ = [
     "SetClipboard",
     "SetLocation",
     "SetPickerValue",
+    "SetPosture",
     "SetPrimaryTarget",
     "SetViewport",
     "Sleep",
