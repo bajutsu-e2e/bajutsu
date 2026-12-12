@@ -24,7 +24,6 @@ from bajutsu.common.drivers.xcuitest import (
     _Reply,
 )
 from bajutsu.common.orchestrator import run_scenario
-from bajutsu.common.orchestrator.types import DeviceControl
 from bajutsu.common.orchestrator.waits.posture_settle import angle_tolerance, wait_posture_settled
 from bajutsu.common.platform_lifecycle import posture_strategy
 from bajutsu.common.platform_lifecycle.device_control import (
@@ -252,7 +251,7 @@ def _wait(control: _Hinge, target: float, timeout: float = 1.0) -> None:
     clock = _Clock()
     wait_posture_settled(
         FakeDriver(),
-        cast("DeviceControl", control),
+        cast("Any", control),
         target,
         timeout=timeout,
         now=clock.now,
@@ -291,7 +290,7 @@ def test_a_layout_that_keeps_changing_fails_the_step() -> None:
     with pytest.raises(base.UnsupportedAction, match="layout kept changing"):
         wait_posture_settled(
             _Churn(),
-            cast("DeviceControl", _Hinge([90.0])),
+            cast("Any", _Hinge([90.0])),
             90,
             timeout=1.0,
             now=clock.now,

@@ -46,7 +46,6 @@ def wait_posture_settled(
     """
     deadline = now() + timeout
     tolerance = angle_tolerance(target)
-    last_angle = float("nan")
     previous: object = None
     while True:
         last_angle = control.get_posture()
