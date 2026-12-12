@@ -98,9 +98,10 @@ Android compares the `device_state` name with the pose:
 | 0 | `CLOSED` |
 | 128 | `HALF_OPENED` |
 | 180 | `OPENED` |
-| any other | the name unit 1's transition angles give for that angle |
+| any other | the name unit 1 measured at that angle, in the direction of the change |
 
-Unit 1 fixes the names and boundaries. The step passes when three conditions hold. The angle is
+`set_posture` reads the current angle first to learn the direction. An unchanged angle keeps the
+current name. Unit 1 fixes the names and boundaries. The step passes when three conditions hold. The angle is
 within tolerance, and the guest condition is true. The element tree also matches across two reads.
 The step uses no fixed pause.
 
