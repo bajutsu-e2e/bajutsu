@@ -128,6 +128,10 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - `/posture/hid`: the same pair for the `runner-hid` strategy. It sends the Human Interface Device (HID)
     event of Device Hub from inside the Simulator. The angle comes back through CoreMotion. It answers
     `unsupported` when the runtime lacks a symbol it needs.
+- **Foldable displays.** A foldable Simulator has two built-in displays. `simctl` captures neither without `--display`. `simctl io enumerate` reports both as powered on, so [`displays.py`](../../bajutsu/common/backend_cli/simctl/displays.py) picks the lit one from the pixels. Never run `simctl io screenConfig power` on such a device: it breaks SpringBoard.
+  - `/screenshot` applies the capture's orientation, which saves the inner display upright.
+  - A device records one display at a time. After `setPosture`, the video moves to the lit display. [`join_segments.swift`](../../bajutsu/common/evidence/intervals/join_segments.swift) then joins the segments into one `scenario.mp4` on one timeline. If the join fails, the segments stay beside it.
+  - A recording keeps each panel's native orientation, so the inner display appears on its side.
 - **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles.
 - **Limits.** A `stale` reply triggers one re-query and re-issue ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). The selector must still resolve to one element. Needs macOS and `xcodebuild`.
 

@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0582](BE-0582-iphone-duo-posture-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6）、[#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949)（単位4と単位5） |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6）、[#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949)（単位4と単位5）、[#2954](https://github.com/bajutsu-e2e/bajutsu/pull/2954)（単位7） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -208,7 +208,9 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
     のは、引数の分割、ポリシーによる判定、読み戻しの解析です。同じ HID イベントを送るコマンドの読み戻し
     誤差は、単位4で測定したものと同じです。許容範囲は、その測定と、単位6に引いた報告に基づきます。
 - [x] 単位6：決定的な待機
-- [ ] 単位7：点灯しているディスプレイの取得
+- [x] 単位7：点灯しているディスプレイの取得
+  - `simctl io enumerate` は両方のディスプレイを電源オンと報告します。そのため、列挙の結果から点灯側を
+    読むのではなく、撮影のたびに黒くない側を調べます。
 
 ログ：
 
@@ -318,6 +320,22 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
   - 設定が選んだ手段は、ステップの注記（`setPosture posed through the runner-hid strategy`）として
     残ります。あとで読み返した実行の証跡から、どの手段を使ったかがわかります。既定の手段は注記を
     付けません。何も選ばなければ使う手段だからです。
+
+- [#2954](https://github.com/bajutsu-e2e/bajutsu/pull/2954)（2026-12-12）：単位7として、スクリーンショットと動画を、点灯しているディスプレイへ追従させました。
+  iOS 27.3 ランタイムの iPhone Duo と Xcode 27.3 で測定しました。
+  - **点灯側は画素から判定します。** 消灯しているディスプレイは、色のバイトがすべて 0 で撮れます。
+    列挙の出力には、点灯側と区別できる項目がありません。
+  - **開いた姿勢では、Runner のスクリーンショットが横倒しで保存されていました。** `pngRepresentation` が
+    画像の向きを捨てるためです。回転している撮影結果は、正しい向きへ描き直します。
+  - **端末が同時に録画できるディスプレイは1つです。** そこで `setPosture` は録画をいったん止め、新しく
+    点灯した側で録画を始めます。Swift のスクリプトが区間を1本の動画につなぎ、各区間を元の時刻に置きます。
+    `AVAssetExportSession` は録画末尾の静止した部分を落とすため、スクリプトは各区間の最後のフレームを
+    本来の長さまで保ちます。閉じる、開く、90 度、閉じるの順で実行すると、4つの姿勢がすべて映った1本の
+    動画になりました。
+  - **動画は各パネル本来の向きのままです。** 内側のディスプレイは横倒しに映ります。端末を回転させた
+    `simctl` の録画と同じ挙動です。
+  - **停止の診断は、すべてのディスプレイを撮ります。** 停止が疑われる端末に、判定のための撮影を追加
+    しないためです。
 
 ## 参考
 

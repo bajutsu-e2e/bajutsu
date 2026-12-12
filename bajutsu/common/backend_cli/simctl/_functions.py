@@ -232,8 +232,13 @@ def openurl_cmd(udid: str, url: str) -> list[str]:
     return ["xcrun", "simctl", "openurl", validated_udid(udid), url]
 
 
-def screenshot_cmd(udid: str, path: str) -> list[str]:
-    return ["xcrun", "simctl", "io", validated_udid(udid), "screenshot", path]
+def screenshot_cmd(udid: str, path: str, display: int | None = None) -> list[str]:
+    chosen = [] if display is None else [f"--display={display}"]
+    return ["xcrun", "simctl", "io", validated_udid(udid), "screenshot", *chosen, path]
+
+
+def enumerate_cmd(udid: str) -> list[str]:
+    return ["xcrun", "simctl", "io", validated_udid(udid), "enumerate"]
 
 
 def record_video_cmd(udid: str, path: str) -> list[str]:

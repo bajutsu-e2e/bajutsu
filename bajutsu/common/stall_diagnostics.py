@@ -75,6 +75,7 @@ _CAPTURE_BUDGET = 10.0
 # read timeout is 15s, so a `simctl` path still unanswered at 5s has already told us the render service
 # is not answering, and waiting the remaining 10s only spends someone else's budget to learn it twice.
 _SCREENSHOT_TIMEOUT = 5.0
+_ENUMERATE_TIMEOUT = 2.0
 _SNAPSHOT_TIMEOUT = 10.0
 _SAMPLE_TIMEOUT = 15.0
 
@@ -315,13 +316,27 @@ def _slug(reason: str) -> str:
 
 def _screenshot(capture: Capture, udid: str) -> None:
     """Time a `simctl` screenshot. Its duration answers hypothesis (1) whether or not the png lands."""
-    png = capture.path("screenshot.png")
+    listing = capture.path("displays.txt")
     try:
-        argv = simctl.screenshot_cmd(udid, str(png))
+        enumerate_argv = simctl.enumerate_cmd(udid)
     except (simctl.DeviceError, ValueError) as exc:
         capture.note(f"screenshot: refused the device id ({exc})")
         return
-    capture.probe("screenshot", argv, _SCREENSHOT_TIMEOUT, writes=png)
+    # Short on purpose: a wedged CoreSimulator must not spend the screenshot's share of the budget
+    # here, since the screenshot's own duration is what this capture is for.
+    capture.probe("enumerate", enumerate_argv, _ENUMERATE_TIMEOUT, output=listing)
+    displays = (
+        simctl.integrated_display_ids(listing.read_text(errors="replace"))
+        if listing.is_file()
+        else []
+    )
+    # A foldable has two and simctl picks neither. Every one is captured rather than only the lit
+    # one: finding that would take captures of its own from a device already suspected of stalling.
+    for display in displays if len(displays) > 1 else [None]:
+        stem = "screenshot" if display is None else f"screenshot-display{display}"
+        png = capture.path(f"{stem}.png")
+        argv = simctl.screenshot_cmd(udid, str(png), display)
+        capture.probe(stem, argv, _SCREENSHOT_TIMEOUT, writes=png)
 
 
 def _sample_processes(capture: Capture) -> None:

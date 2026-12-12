@@ -8,10 +8,12 @@ rather than in the per-platform environment modules.
 from __future__ import annotations
 
 import logging
+import subprocess
 from collections.abc import Callable
 
 from bajutsu.common.backend_cli import adb, simctl
 from bajutsu.common.drivers import base
+from bajutsu.common.evidence import intervals
 from bajutsu.common.orchestrator import DeviceControl
 
 _logger = logging.getLogger(__name__)
@@ -42,6 +44,14 @@ class _IosPosture:
         if self._get is None:
             raise base.UnsupportedAction("setPosture needs the XCUITest runner")
         return self._get()
+
+
+def _follow_display(udid: str) -> None:
+    # Evidence only: a recording that cannot move is a warning, never a failed step.
+    try:
+        intervals.follow_lit_display(udid)
+    except (OSError, subprocess.SubprocessError, simctl.DeviceError) as exc:
+        _logger.warning("the recording could not follow the lit display: %s", exc)
 
 
 def device_control(
@@ -87,6 +97,10 @@ def device_control(
 
         set_posture = posture.set
         get_posture = posture.get
+
+        def follow_display(self) -> None:
+            _follow_display(udid)
+
         # Read by the run loop, never by the step: the strategy is the host's fact, not the scenario's.
         posture_strategy_name: str | None = posture_strategy
         posture_settle_timeout: float | None = posture_settle_timeout_s
@@ -150,6 +164,9 @@ class _NoPosture:
 
     def get_posture(self) -> float:
         raise base.UnsupportedAction("setPosture is not supported on Android")
+
+    def follow_display(self) -> None:
+        """Nothing to follow: a control that cannot pose never changes the lit display."""
 
 
 def android_device_control(

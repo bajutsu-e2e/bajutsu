@@ -119,6 +119,9 @@ class _NoPosture:
     posture_strategy_name: str | None = None
     posture_settle_timeout: float | None = None
 
+    def follow_display(self) -> None:  # pragma: no cover — unused here
+        pass
+
     def set_posture(self, angle: float) -> None:
         pass
 

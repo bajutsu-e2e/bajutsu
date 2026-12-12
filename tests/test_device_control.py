@@ -176,6 +176,9 @@ class _RecordingControl:
     def set_location(self, lat: float, lon: float) -> None:
         self.locations.append((lat, lon))
 
+    def follow_display(self) -> None:  # pragma: no cover — unused here
+        pass
+
     def set_posture(self, angle: float) -> None:
         self.postures.append(angle)
 

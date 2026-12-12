@@ -472,9 +472,22 @@ final class XcuitestElementProvider: ElementProviding {
         // A device-group member that is not in front still gets the screen as it is (BE-0447): the
         // evidence for its `AppNotInFront` failure is whatever app was in front instead.
         guard app.state == .runningForeground else {
-            return XCUIScreen.main.screenshot().pngRepresentation
+            return Self.uprightPNG(XCUIScreen.main.screenshot())
         }
-        return app.screenshot().pngRepresentation
+        return Self.uprightPNG(app.screenshot())
+    }
+
+    // `pngRepresentation` drops the image's orientation, so a foldable's inner display, whose bitmap
+    // is rotated, would be saved on its side (BE-0582). An upright capture is passed through as is.
+    private static func uprightPNG(_ screenshot: XCUIScreenshot) -> Data {
+        let image = screenshot.image
+        guard image.imageOrientation != .up else { return screenshot.pngRepresentation }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: image.size, format: format).pngData { _ in
+            image.draw(at: .zero)
+        }
     }
 
     func renderGrid(cellPoints: Int) -> RenderGridCapture? {

@@ -47,6 +47,7 @@ from ._functions import (
 from ._shared import _LANGUAGES_KEY, _LOCALE_KEY, RunFn
 from .device_error import DeviceError
 from .device_timeout import DeviceTimeout
+from .displays import lit_display
 
 # The one permission-vocabulary service (BE-0276) with no simctl privacy TCC (Transparency,
 # Consent, and Control) equivalent — iOS notification authorization is not part of TCC. Every other
@@ -235,7 +236,8 @@ class Env:
         self._run(openurl_cmd(self.udid, url), None)
 
     def screenshot(self, path: str) -> None:
-        self._run(screenshot_cmd(self.udid, path), None)
+        display = lit_display(self.udid, self._run)
+        self._run(screenshot_cmd(self.udid, path, display), None)
 
     def set_location(self, lat: float, lon: float) -> None:
         self._run(set_location_cmd(self.udid, lat, lon), None)
