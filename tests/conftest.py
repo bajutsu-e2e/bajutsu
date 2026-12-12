@@ -251,6 +251,10 @@ def _no_ambient_toolchain(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     monkeypatch.setattr("bajutsu.common.runner.pipeline.current_toolchain_facts", lambda: None)
     monkeypatch.setattr("bajutsu.cli.commands.doctor.current_toolchain_facts", lambda: None)
+    # `doctor` also names AVDs from the developer's SDK; no emulator keeps its output host-independent.
+    monkeypatch.setattr(
+        "bajutsu.cli.commands.doctor._locate_emulator", lambda: (None, Path("/nonexistent"))
+    )
 
 
 class VirtualClock:

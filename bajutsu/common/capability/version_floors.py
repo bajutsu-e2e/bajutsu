@@ -52,17 +52,24 @@ _C = base.Capability
 # per-app locale command are built in from Android 13, API level 33.
 FLOORS: Mapping[str, Mapping[Axis, Version]] = {
     _C.OPEN_URL: {Axis.IOS: Version(16, 4)},
-    _C.DC_SET_LOCATION: {Axis.IOS: Version(16, 4), Axis.RUNNER_XCODE: Version(16, 3)},
+    _C.DC_SET_LOCATION: {
+        Axis.IOS: Version(16, 4),
+        Axis.RUNNER_XCODE: Version(16, 3),
+        Axis.HOST_XCODE: Version(14),
+    },
     _C.DC_PUSH: {Axis.HOST_XCODE: Version(11, 4)},
     _C.DC_CLEAR_KEYCHAIN: {Axis.HOST_XCODE: Version(11, 4)},
     _C.SELECT_PHOTOS: {Axis.ANDROID_API: Version(33)},
     APP_LOCALE: {Axis.ANDROID_API: Version(33)},
 }
 
-# Features whose floors bind a real device only. A Simulator whose runtime or runner predates
-# `XCUIDevice.location` falls back to `simctl location set`, so refusing `setLocation` there would
-# reject a scenario that runs today.
-REAL_DEVICE_ONLY = frozenset({_C.DC_SET_LOCATION})
+# The axes whose floors bind a real device only. A Simulator whose runtime or runner predates
+# `XCUIDevice.location` falls back to `simctl location set`, so refusing `setLocation` there on those
+# axes would reject a scenario that runs today. The fallback's own floor, `simctl location` from
+# Xcode 14, is the `hostXcode` row and binds every target.
+REAL_DEVICE_ONLY: Mapping[str, frozenset[Axis]] = {
+    _C.DC_SET_LOCATION: frozenset({Axis.IOS, Axis.RUNNER_XCODE})
+}
 
 # The lowest API level that can set a per-app locale. The adb layer reads this one value instead of
 # keeping a copy of its own.
@@ -77,9 +84,6 @@ _AXIS_NAME = {
     Axis.IOS: "iOS",
     Axis.ANDROID_API: "API level",
 }
-
-# The field a user narrows when a declared range admits a version below the floor.
-_AXIS_FIELD = {Axis.IOS: "runsOn.ios.os", Axis.ANDROID_API: "runsOn.android.apiLevel"}
 
 _TOOLCHAIN_AXES = (Axis.HOST_XCODE, Axis.RUNNER_XCODE)
 
@@ -142,7 +146,7 @@ class FloorMiss:
 
 def _floor(capability: str, axis: Axis, real_device: bool) -> Version | None:
     """The floor of *capability* on *axis*, or None when the row has none that binds this target."""
-    if capability in REAL_DEVICE_ONLY and not real_device:
+    if axis in REAL_DEVICE_ONLY.get(capability, frozenset()) and not real_device:
         return None
     return FLOORS.get(capability, {}).get(axis)
 
@@ -218,7 +222,12 @@ def _admits_below(spec: VersionSpec, floor: Version) -> bool:
 
 
 def declared_range_problems(
-    needs: Mapping[str, list[str]], axis: Axis, declared: str | None, *, real_device: bool = False
+    needs: Mapping[str, list[str]],
+    axis: Axis,
+    declared: str | None,
+    *,
+    field: str,
+    real_device: bool = False,
 ) -> list[str]:
     """Every construct whose floor a declared `runsOn` range admits a version below.
 
@@ -229,10 +238,11 @@ def declared_range_problems(
         needs: As for `device_floor_problems`.
         axis: `Axis.IOS` or `Axis.ANDROID_API`.
         declared: The target's `runsOn.ios.os` or `runsOn.android.apiLevel`; None declares none.
+        field: The `runsOn` path *declared* was read from, named in the reason so a user knows what to
+            narrow (`devices.runs.condition_path` owns the layout).
         real_device: Whether the target drives a physical device; see `narrow_by_toolchain`.
     """
-    field = _AXIS_FIELD.get(axis)
-    if declared is None or field is None:
+    if declared is None or axis not in (Axis.IOS, Axis.ANDROID_API):
         return []
     spec = VersionSpec.parse(declared)
     problems: list[str] = []

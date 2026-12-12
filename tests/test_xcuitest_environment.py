@@ -4577,3 +4577,17 @@ def test_set_posture_without_a_runner_driver_is_unsupported() -> None:
     assert control is not None
     with pytest.raises(base.UnsupportedAction, match="XCUITest runner"):
         control.set_posture(0)
+
+
+def test_runner_build_xcode_is_unknown_when_the_source_tree_is_unreadable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.common.devices.version import Version
+    from bajutsu.common.platform_lifecycle.environments import xcuitest as xc
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import _functions
+
+    def broken() -> bool:
+        raise FileNotFoundError("renamed source path")
+
+    monkeypatch.setattr(_functions, "bundled_runner_is_stale", broken)
+    assert xc.runner_build_xcode(None, "simulator", Version(16, 0)) is None

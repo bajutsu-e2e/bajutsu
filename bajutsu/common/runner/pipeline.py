@@ -342,6 +342,11 @@ class _ScenarioRunner:
     # Reads the Mac's Xcode when a run's capability set is judged against it; None reads nothing, so
     # the set stays as the route advertises it.
     host_toolchain: Callable[[], ToolchainFacts | None] | None = None
+    # A target's narrowed capabilities cannot change mid-run, and resolving them hashes the runner's
+    # source tree, so each (actuator, target, device spec) is resolved once.
+    _capabilities_memo: dict[tuple[str, int, str], RunCapabilities] = field(
+        default_factory=dict, repr=False, compare=False
+    )
     # Every target any scenario in this run declares, brought up by the caller (BE-0428). Read-only
     # and whole-run: two scenarios can declare different subsets, so which of these entries a given
     # scenario touches is decided per scenario in `_run_one_impl`, never stored back here. Empty on
@@ -515,7 +520,11 @@ class _ScenarioRunner:
 
     def _run_capabilities(self, actuator: str, eff: Effective, udid_spec: str) -> RunCapabilities:
         """One target's capability set for this run, narrowed by the Xcode the Mac and runner have."""
-        return capabilities_for_run_report(actuator, eff, udid_spec, host=self.host_toolchain)
+        key = (actuator, id(eff), udid_spec)
+        if (hit := self._capabilities_memo.get(key)) is None:
+            hit = capabilities_for_run_report(actuator, eff, udid_spec, host=self.host_toolchain)
+            self._capabilities_memo[key] = hit
+        return hit
 
     def _device_floor_problem_of(
         self, lz: Lease, others: Mapping[str, Lease], s: Scenario

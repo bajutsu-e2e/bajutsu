@@ -67,18 +67,18 @@ A capability says what a backend can do. A feature can also need a newer toolcha
 | Feature | Floor |
 |---|---|
 | `openUrl` | iOS 16.4 |
-| `setLocation` on a real device | iOS 16.4 and a runner built with Xcode 16.3 |
+| `setLocation` | Xcode 14; on a real device, iOS 16.4 and a runner built with Xcode 16.3 |
 | `push`, `clearKeychain` | Xcode 11.4 on the Mac |
 | `selectPhotos` | Android API level 33 |
 | A per-app `runsOn.android.locale` | Android API level 33 |
 
-Preflight checks each axis at the earliest step that has a version to compare:
+Preflight checks each axis as soon as it has a version to compare:
 
 1. A run drops a capability whose Xcode floor the Mac or the runner build misses. The reason names the floor and the version found. For example: `needs Xcode 16.3 or later; the runner was built with Xcode 16.2`.
 2. A declared `runsOn` range that admits a version below a floor fails before any lease. The reason names the range to narrow. `bajutsu lint` reports it too.
 3. The leased device meets the same table before its first step. A device with an unknown version passes. The step's own run-time check stays as the backstop.
 
-A version that no tool reported never refuses a scenario. A `driver.runner.testRunner` runner has no toolchain record, so it passes the Xcode check. The `setLocation` floors bind a real device. A Simulator below them falls back to `simctl`.
+A version that no tool reported never refuses a scenario. A `driver.runner.testRunner` runner has no toolchain record, so it passes the Xcode check. The iOS and runner floors of `setLocation` bind a real device. A Simulator below them falls back to `simctl`, which needs Xcode 14.
 
 `bajutsu doctor` prints the Mac's Xcode and Simulator SDK. It also lists each capability the Xcode is too old for. For an Android target, it also names each virtual device whose image the emulator cannot start. The table is in [`emulator_floor.py`](../../bajutsu/common/devices/emulator_floor.py).
 

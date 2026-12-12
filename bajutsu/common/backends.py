@@ -350,6 +350,9 @@ def capabilities_for_run_report(
     facts = host()
     if facts is None:
         return RunCapabilities(caps, {})
+    if eff.platform != "ios":
+        # `doctor` asks every candidate actuator about one target, so a non-iOS target can reach here.
+        return RunCapabilities(caps, {})
     xcfg = require_ios(eff).xcuitest
     env = ToolchainEnv(
         host_xcode=facts.xcode,

@@ -33,6 +33,8 @@ from bajutsu.common.config import Effective, load_config, resolve
 
 runner = CliRunner()
 
+from bajutsu.cli.commands.doctor import _locate_emulator as _real_locate_emulator  # noqa: E402
+
 
 def _config(tmp_path: Path, body: str) -> Path:
     cfg = tmp_path / "bajutsu.config.yaml"
@@ -355,20 +357,13 @@ def _run_returning(monkeypatch: pytest.MonkeyPatch, stdout: str = "", stderr: st
 def test_host_toolchain_reports_xcode_and_the_simulator_sdk(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    seen: list[list[str]] = []
+    from bajutsu.cli.commands import doctor
+    from bajutsu.common.devices.toolchain import ToolchainFacts
+    from bajutsu.common.devices.version import Version
 
-    def fake(cmd: list[str], **_k: object) -> subprocess.CompletedProcess[str]:
-        seen.append(cmd)
-        return subprocess.CompletedProcess(
-            cmd, 0, "26.6" if "xcrun" in cmd[0] else "Xcode 16.0", ""
-        )
-
-    monkeypatch.setattr(subprocess, "run", fake)
+    facts = ToolchainFacts(xcode=Version(16, 0), sdk=Version(26, 6))
+    monkeypatch.setattr(doctor, "current_toolchain_facts", lambda: facts)
     assert _host_toolchain() == ("16.0", "26.6")
-    assert seen == [
-        ["xcodebuild", "-version"],
-        ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"],
-    ]
 
 
 def test_toolchain_summary_names_each_capability_the_xcode_is_too_old_for(
@@ -386,7 +381,7 @@ def test_toolchain_summary_names_each_capability_the_xcode_is_too_old_for(
         "demo",
     )
     facts = ToolchainFacts(xcode=Version(16, 2), xcode_build="16C5032a", sdk=Version(18, 2))
-    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: facts)
+    monkeypatch.setattr(doctor, "current_toolchain_facts", lambda: facts)
     lines = doctor.toolchain_summary(eff, "xcuitest")
     assert lines[0] == "toolchain: Xcode 16.2 (16C5032a), iphonesimulator SDK 18.2"
     assert any("deviceControl.setLocation needs Xcode 16.3 or later" in line for line in lines)
@@ -398,7 +393,7 @@ def test_toolchain_summary_says_so_when_there_is_no_xcode(
 ) -> None:
     from bajutsu.cli.commands import doctor
 
-    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: None)
+    monkeypatch.setattr(doctor, "current_toolchain_facts", lambda: None)
     eff = resolve(
         load_config("targets: { demo: { platform: ios, subject: { id: com.x } } }"), "demo"
     )
@@ -410,21 +405,33 @@ def test_toolchain_summary_says_so_when_there_is_no_xcode(
 def test_emulator_disclosure_is_silent_without_an_emulator(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import shutil
 
     from bajutsu.cli.commands import doctor
 
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    monkeypatch.delenv("ANDROID_HOME", raising=False)
-    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
-    assert doctor.emulator_disclosure("adb") == []
+    assert doctor.emulator_disclosure("adb", lambda: (None, Path("/x"))) == []
     assert doctor.emulator_disclosure("xcuitest") == []
+
+
+def test_locate_emulator_reads_the_sdk_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import shutil
+
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setenv("ANDROID_HOME", str(tmp_path))
+    monkeypatch.setenv("ANDROID_AVD_HOME", str(tmp_path / "avd"))
+    assert _real_locate_emulator() == (f"{tmp_path}/emulator/emulator", tmp_path / "avd")
+    monkeypatch.delenv("ANDROID_HOME")
+    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
+    monkeypatch.delenv("ANDROID_AVD_HOME")
+    monkeypatch.setenv("ANDROID_USER_HOME", str(tmp_path / "u"))
+    assert _real_locate_emulator() == (None, tmp_path / "u" / "avd")
 
 
 def test_host_toolchain_is_empty_without_xcode(monkeypatch: pytest.MonkeyPatch) -> None:
     from bajutsu.cli.commands import doctor
 
-    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: None)
+    monkeypatch.setattr(doctor, "current_toolchain_facts", lambda: None)
     assert doctor._host_toolchain() == (None, None)
 
 
@@ -437,5 +444,23 @@ def test_toolchain_summary_omits_the_facts_the_probes_did_not_read(
     eff = resolve(
         load_config("targets: { demo: { platform: ios, subject: { id: com.x } } }"), "demo"
     )
-    monkeypatch.setattr(doctor, "read_toolchain_facts", lambda: ToolchainFacts(xcode=None))
+    monkeypatch.setattr(doctor, "current_toolchain_facts", lambda: ToolchainFacts(xcode=None))
     assert doctor.toolchain_summary(eff, "xcuitest") == ["toolchain: Xcode unknown"]
+
+
+def test_emulator_disclosure_summarizes_a_located_emulator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.cli.commands import doctor
+
+    seen: list[tuple[str, Path]] = []
+
+    def summary(emulator: str, avd_home: Path, _probe: object) -> list[str]:
+        seen.append((emulator, avd_home))
+        return ["avd: too old"]
+
+    monkeypatch.setattr(doctor, "emulator_summary", summary)
+    assert doctor.emulator_disclosure("adb", lambda: ("/sdk/emulator", Path("/avd"))) == [
+        "avd: too old"
+    ]
+    assert seen == [("/sdk/emulator", Path("/avd"))]

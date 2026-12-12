@@ -276,7 +276,7 @@ def check_preconditions(
     return problems
 
 
-# The first API level whose `cmd locale` sets a per-app language (`adb.APP_LOCALES_MIN_API`).
+# The first API level whose `cmd locale` sets a per-app language (the floor table, BE-0583).
 _APP_LOCALES_MIN_API = APP_LOCALE_MIN_API
 
 

@@ -55,7 +55,6 @@ from bajutsu.common.devices.emulator_floor import emulator_summary
 from bajutsu.common.devices.facts import DeviceFacts
 from bajutsu.common.devices.toolchain import (
     current_toolchain_facts,
-    read_toolchain_facts,
     run_probe,
 )
 from bajutsu.common.devices.version import Version
@@ -187,7 +186,7 @@ def _host_toolchain() -> tuple[str | None, str | None]:
     Read through the capability layer's own reader (BE-0583), so `doctor` and preflight judge the
     same facts.
     """
-    facts = read_toolchain_facts()
+    facts = current_toolchain_facts()
     if facts is None:
         return None, None
     return (
@@ -204,7 +203,7 @@ def toolchain_summary(eff: Effective, actuator: str, udid: str = "booted") -> li
     """
     if actuator != "xcuitest":
         return []
-    facts = read_toolchain_facts()
+    facts = current_toolchain_facts()
     if facts is None:
         return ["toolchain: no Xcode found (`xcodebuild -version` read nothing)"]
     parts = [f"Xcode {_dotted(facts.xcode)}" if facts.xcode is not None else "Xcode unknown"]
@@ -218,19 +217,27 @@ def toolchain_summary(eff: Effective, actuator: str, udid: str = "booted") -> li
     return lines
 
 
-def emulator_disclosure(actuator: str) -> list[str]:
+def _locate_emulator() -> tuple[str | None, Path]:
+    """This machine's emulator binary (None when absent) and AVD home, from the SDK environment."""
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    emulator = shutil.which("emulator") or (f"{sdk}/emulator/emulator" if sdk else None)
+    user = os.environ.get("ANDROID_USER_HOME") or str(Path.home() / ".android")
+    return emulator, Path(os.environ.get("ANDROID_AVD_HOME") or Path(user) / "avd")
+
+
+def emulator_disclosure(
+    actuator: str, locate: Callable[[], tuple[str | None, Path]] | None = None
+) -> list[str]:
     """AVDs the installed Android Emulator is too old to start (BE-0583), else nothing.
 
     Reads nothing when there is no emulator or no AVD, so a host that only drives devices is silent.
+    *locate* finds the emulator and AVD home, so a test never reads the developer's machine.
     """
     if actuator != "adb":
         return []
-    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
-    emulator = shutil.which("emulator") or (f"{sdk}/emulator/emulator" if sdk else None)
+    emulator, avd_home = (locate or _locate_emulator)()
     if emulator is None:
         return []
-    user = os.environ.get("ANDROID_USER_HOME") or str(Path.home() / ".android")
-    avd_home = Path(os.environ.get("ANDROID_AVD_HOME") or Path(user) / "avd")
     return emulator_summary(emulator, avd_home, run_probe)
 
 

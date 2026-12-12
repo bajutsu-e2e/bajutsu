@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from _runner import _eff, _fake_driver, _ios_eff, _lease
+from _runner import _eff, _fake_driver, _ios_eff, _lease, _web_eff
 
 from bajutsu.common.backends import capabilities_for_run, capabilities_for_run_report
 from bajutsu.common.config import AndroidConfig, Effective, XcuitestConfig
@@ -205,3 +205,86 @@ def test_a_driver_built_with_an_api_level_reports_it() -> None:
 
     assert AdbDriver("emulator-5554", api_level=34).api_level == 34
     assert AdbDriver("emulator-5554").api_level is None
+
+
+def _runtime_lease(runtime: str) -> object:
+    def lease(eff: Effective, s: Scenario) -> Lease:
+        return Lease(
+            driver=_fake_driver(),
+            sink=NullSink(),
+            relaunch=None,
+            control=None,
+            collector=None,
+            release=lambda: None,
+            device_runtime=runtime,
+        )
+
+    return lease
+
+
+def test_a_second_targets_old_device_fails_the_scenario_naming_its_step() -> None:
+    from bajutsu.common.runner.types import TargetPool
+
+    scenario = Scenario.model_validate(
+        {
+            "name": "two",
+            "targets": ["a", "b"],
+            "primaryTarget": "a",
+            "steps": [
+                {"tap": {"id": "ok"}},
+                {"target": "b", "openUrl": "app://x"},
+            ],
+        }
+    )
+    targets = {
+        "a": TargetPool(_ios_eff(), _runtime_lease("iOS 17.0"), "fake"),  # type: ignore[arg-type]
+        "b": TargetPool(_ios_eff(), _runtime_lease("iOS 15.4"), "fake"),  # type: ignore[arg-type]
+    }
+    results = run_all(
+        _ios_eff(),
+        [scenario],
+        _runtime_lease("iOS 17.0"),  # type: ignore[arg-type]
+        targets=targets,
+        host_toolchain=lambda: None,
+    )
+    assert not results[0].ok
+    failure = results[0].failure or ""
+    assert "openUrl" in failure
+    assert "the device runs iOS 15.4" in failure
+
+
+def test_a_step_on_another_target_is_not_charged_to_the_old_device() -> None:
+    from bajutsu.common.runner.types import TargetPool
+
+    scenario = Scenario.model_validate(
+        {
+            "name": "two",
+            "targets": ["a", "b"],
+            "primaryTarget": "a",
+            "steps": [{"target": "a", "openUrl": "app://x"}, {"target": "b", "tap": {"id": "ok"}}],
+        }
+    )
+    targets = {
+        "a": TargetPool(_ios_eff(), _runtime_lease("iOS 17.0"), "fake"),  # type: ignore[arg-type]
+        "b": TargetPool(_ios_eff(), _runtime_lease("iOS 15.4"), "fake"),  # type: ignore[arg-type]
+    }
+    results = run_all(
+        _ios_eff(),
+        [scenario],
+        _runtime_lease("iOS 17.0"),  # type: ignore[arg-type]
+        targets=targets,
+        host_toolchain=lambda: None,
+    )
+    assert "needs iOS" not in (results[0].failure or "")
+
+
+def test_a_simulator_below_the_simctl_floor_loses_set_location() -> None:
+    # `simctl location` is the Simulator's fallback, so its Xcode 14 floor binds a Simulator target.
+    eff = _ios_eff(xcuitest=XcuitestConfig(testRunner="Runner.xctestrun", deviceType="simulator"))
+    report = capabilities_for_run_report("xcuitest", eff, host=_host("13.4"))  # type: ignore[arg-type]
+    assert "deviceControl.setLocation" in report.dropped
+
+
+def test_a_non_ios_target_is_left_alone_by_the_toolchain() -> None:
+    report = capabilities_for_run_report("xcuitest", _web_eff(), host=_host("1.0"))  # type: ignore[arg-type]
+    assert report.dropped == {}

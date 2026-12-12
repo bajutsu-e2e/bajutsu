@@ -628,9 +628,14 @@ def declared_version_reasons(scenario: Scenario, eff: Effective) -> list[str]:
     if axis is None or not isinstance(declared, str):
         return []
     from bajutsu.common.config import xcuitest_targets_real_device
+    from bajutsu.common.devices.runs import condition_path
 
     return declared_range_problems(
-        requirements(scenario), axis, declared, real_device=xcuitest_targets_real_device(eff)
+        requirements(scenario),
+        axis,
+        declared,
+        field=condition_path(eff.platform, key),
+        real_device=xcuitest_targets_real_device(eff),
     )
 
 

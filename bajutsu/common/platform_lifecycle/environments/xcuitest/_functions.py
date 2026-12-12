@@ -901,7 +901,12 @@ def runner_build_xcode(
         return host_xcode
     if tier != "bundled":
         return None
-    if bundled_runner_is_stale() and os.environ.get("BAJUTSU_SKIP_RUNNER_BUNDLE") != "1":
+    try:
+        stale = bundled_runner_is_stale()
+    except OSError:
+        # `source_hash` raises on a renamed source path; a version read must not fail a run.
+        return None
+    if stale and os.environ.get("BAJUTSU_SKIP_RUNNER_BUNDLE") != "1":
         return host_xcode
     recorded = (bundled_runner_build_info() or {}).get("xcode")
     if not recorded:

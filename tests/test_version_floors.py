@@ -113,21 +113,30 @@ def test_a_declared_ios_range_is_judged_against_the_floor(
     declared: str, admits_below: bool
 ) -> None:
     problems = declared_range_problems(
-        {_C.DC_SET_LOCATION: ["steps[0]: setLocation"]}, Axis.IOS, declared, real_device=True
+        {_C.DC_SET_LOCATION: ["steps[0]: setLocation"]},
+        Axis.IOS,
+        declared,
+        field="runsOn.ios.os",
+        real_device=True,
     )
     assert bool(problems) is admits_below
 
 
 def test_a_declared_range_problem_tells_the_user_what_to_narrow() -> None:
     (problem,) = declared_range_problems(
-        {_C.SELECT_PHOTOS: ["steps[0]: selectPhotos"]}, Axis.ANDROID_API, ">=31"
+        {_C.SELECT_PHOTOS: ["steps[0]: selectPhotos"]},
+        Axis.ANDROID_API,
+        ">=31",
+        field="runsOn.android.apiLevel",
     )
     assert "runsOn.android.apiLevel" in problem
     assert '">=33"' in problem
 
 
 def test_an_undeclared_range_has_nothing_to_judge() -> None:
-    assert declared_range_problems({_C.OPEN_URL: ["x"]}, Axis.IOS, None) == []
+    assert (
+        declared_range_problems({_C.OPEN_URL: ["x"]}, Axis.IOS, None, field="runsOn.ios.os") == []
+    )
 
 
 def test_preflight_words_a_dropped_capability_with_its_floor() -> None:
@@ -146,16 +155,37 @@ def test_preflight_words_a_dropped_capability_with_its_floor() -> None:
 @pytest.mark.parametrize("declared", ["16.3.1", "~16.3.1", ">16.3.0", "16.3.1 - 16.3.5"])
 def test_a_range_between_patch_releases_below_the_floor_is_still_below(declared: str) -> None:
     needs = {_C.DC_SET_LOCATION: ["steps[0]: setLocation"]}
-    assert declared_range_problems(needs, Axis.IOS, declared, real_device=True)
+    assert declared_range_problems(
+        needs, Axis.IOS, declared, field="runsOn.ios.os", real_device=True
+    )
 
 
 def test_set_location_floors_bind_a_real_device_only() -> None:
     # A Simulator below the floors falls back to `simctl location set`, so it still runs the step.
     needs = {_C.DC_SET_LOCATION: ["steps[0]: setLocation"]}
-    assert declared_range_problems(needs, Axis.IOS, ">=15", real_device=False) == []
+    assert (
+        declared_range_problems(needs, Axis.IOS, ">=15", field="runsOn.ios.os", real_device=False)
+        == []
+    )
     assert device_floor_problems(needs, Axis.IOS, Version(16, 2)) == []
     assert device_floor_problems(needs, Axis.IOS, Version(16, 2), real_device=True)
     env = ToolchainEnv(host_xcode=Version(16, 2), runner_xcode=Version(16, 2))
     caps = frozenset({_C.DC_SET_LOCATION})
     assert narrow_by_toolchain(caps, env) == (caps, {})
     assert narrow_by_toolchain(caps, env, real_device=True)[0] == frozenset()
+
+
+def test_a_toolchain_env_knows_only_its_own_axes() -> None:
+    env = ToolchainEnv(Version(16), Version(15))
+    assert env.found(Axis.IOS) is None
+    assert env.found(Axis.RUNNER_XCODE) == Version(15)
+
+
+@pytest.mark.parametrize(
+    ("declared", "admits_below"), [("<17", True), ("<=15 || >=17", True), ("<16.4", True)]
+)
+def test_an_open_lower_bound_admits_below_the_floor(declared: str, admits_below: bool) -> None:
+    problems = declared_range_problems(
+        {_C.OPEN_URL: ["steps[0]: openUrl"]}, Axis.IOS, declared, field="runsOn.ios.os"
+    )
+    assert bool(problems) is admits_below

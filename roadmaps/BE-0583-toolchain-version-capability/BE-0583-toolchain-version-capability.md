@@ -158,7 +158,10 @@ Log:
   range, and checks the leased device before its first step; each reason names the floor and the version
   found. `doctor` prints the toolchain facts and reports an installed AVD the emulator cannot start.
   Deviations from the design: the table has two Xcode axes (`hostXcode`, `runnerXcode`) because the
-  source differs by feature, and the emulator table holds only the confirmed API 34 row. The
+  source differs by feature, the emulator table holds only the confirmed API 34 row, and `doctor`
+  prints the toolchain facts beside the bundled-runner mismatch note instead of folding the two into
+  one table. The `setLocation` iOS and runner floors bind a real device only, because a Simulator
+  falls back to `simctl location`, which carries its own Xcode 14 floor. The
   measurement pass read the `ios(16.4)` annotations on `XCUIDevice.location` and
   `XCUIApplication.openURL` in the Xcode 27.2 SDK headers. The Xcode 16.3 floor stays tied to the
   runner's `#if compiler(>=6.1)` guard, which the headers do not show.
