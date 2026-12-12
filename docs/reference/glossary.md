@@ -1,6 +1,12 @@
 # Glossary
 
-The Bajutsu CLI, config, and scenario files use these terms. They appear in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
+The Bajutsu CLI, config, and scenario files use these terms. This page holds the core terms in alphabetical order. The category pages below cover the concepts, architecture, and features behind them. Each entry gives a short definition and links to the page that owns the topic.
+
+## Categories
+
+Eight category pages follow this one in the navigation. They cover concepts, the scenario language, and drivers. They cover evidence and AI authoring. They also cover configuration, the server, and tooling. The reference index lists them.
+
+## Core terms
 
 - **Actuator**: The concrete driver implementation of a platform: `xcuitest`, `adb`, `playwright`, or `fake`. See [`backends.py`](../../bajutsu/common/backends.py) and [platform support](platform-support.md#backends).
 - **Assertion**: One machine check of the screen, tree, or network log, such as `exists` or `request`. See [assertions](scenario/assertions.md).
