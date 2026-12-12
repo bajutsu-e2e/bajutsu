@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6）、[#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949)（単位4と単位5） |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6）、[#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949)（単位4と単位5）、[#2954](https://github.com/bajutsu-e2e/bajutsu/pull/2954)（単位7） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -321,7 +321,7 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
     残ります。あとで読み返した実行の証跡から、どの手段を使ったかがわかります。既定の手段は注記を
     付けません。何も選ばなければ使う手段だからです。
 
-- （2026-12-12）：単位7として、スクリーンショットと動画を、点灯しているディスプレイへ追従させました。
+- [#2954](https://github.com/bajutsu-e2e/bajutsu/pull/2954)（2026-12-12）：単位7として、スクリーンショットと動画を、点灯しているディスプレイへ追従させました。
   iOS 27.3 ランタイムの iPhone Duo と Xcode 27.3 で測定しました。
   - **点灯側は画素から判定します。** 消灯しているディスプレイは、色のバイトがすべて 0 で撮れます。
     列挙の出力には、点灯側と区別できる項目がありません。

@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6), [#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949) (units 4 and 5) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6), [#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949) (units 4 and 5), [#2954](https://github.com/bajutsu-e2e/bajutsu/pull/2954) (unit 7) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -316,7 +316,7 @@ Log:
     strategy`), so the evidence of a run read back later names it. The default route adds no note,
     since it is what a run does anyway.
 
-- (2026-12-12) — Unit 7: captures and the video follow the lit display. Measured on an iPhone Duo
+- [#2954](https://github.com/bajutsu-e2e/bajutsu/pull/2954) (2026-12-12) — Unit 7: captures and the video follow the lit display. Measured on an iPhone Duo
   on the iOS 27.3 runtime with Xcode 27.3.
   - **The lit display is read from pixels.** An unlit display captures with every colour byte at
     zero, and nothing in the enumeration output separates it from the lit one.
