@@ -125,3 +125,27 @@ def test_a_redacted_field_name_does_not_split_the_runtime_view_from_the_manifest
     [reported] = _reported(capsys.readouterr().out).values()
     data = json.loads(manifest.read_text(encoding="utf-8"))["scenarios"][0]
     assert first_difference(reported, record_hashes(data, manifest.parent)) is None
+
+
+def test_a_matrix_pass_reports_the_key_the_manifest_files_its_chain_under(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from bajutsu.common.run_identity.step_chain import scenario_key
+    from bajutsu.common.runner import run_all, run_matrix_and_report
+
+    monkeypatch.setenv(REPORT_ENV, "1")
+    scenarios = _scenarios()
+
+    def run_pass(engine: str, run_dir: Path) -> list:  # type: ignore[type-arg]
+        return run_all(_eff(), scenarios, _lease, run_dir=run_dir, evidence_prefix=engine)
+
+    _, manifest = run_matrix_and_report(
+        _eff(), scenarios, ["chrome"], run_pass, tmp_path / "runs", "run1"
+    )
+    reported = _reported(capsys.readouterr().out)
+    scenario = json.loads(manifest.read_text(encoding="utf-8"))["scenarios"][0]
+    assert list(reported) == [scenario_key(scenario)]
+    assert (
+        first_difference(reported[scenario_key(scenario)], record_hashes(scenario, manifest.parent))
+        is None
+    )

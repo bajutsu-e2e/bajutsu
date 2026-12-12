@@ -22,6 +22,7 @@ leaf, and over free text line by line.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import logging
@@ -201,11 +202,12 @@ class RunArtifactWriter:
         The step chain hashes each record while the run executes, and the manifest's own chain is
         computed over the document as written (BE-0581). Both sides must see the same text, so
         this runs the structural rules too, on a copy that leaves the run's counts alone.
+        `mask_tree` reads the document root at depth 1, so a step's own `target` is masked through
+        `RUN_DOCUMENT.leaves` here, as it is nested in the manifest.
         """
-        quiet = self._redactor.without_accounting()
-        masked = quiet.mask_tree(quiet.redact_structure(data), RUN_DOCUMENT)
-        body = json.dumps(masked, ensure_ascii=False, indent=2)
-        return json.loads(self._scrub(name, quiet.redact_values(body)))
+        quiet = copy.copy(self)
+        quiet._redactor = self._redactor.without_accounting()  # noqa: SLF001  # this class's own copy
+        return quiet.serialized_view(name, quiet.redact_document(data))
 
     def write_redacted_document(self, name: str, data: Any) -> Path:
         """Serialize what `redact_document` returned, without running its rules a second time.

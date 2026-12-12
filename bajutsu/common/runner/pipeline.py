@@ -96,6 +96,7 @@ from bajutsu.common.run_identity.step_chain import (
     ScenarioChainEmitter,
     StdoutChainReporter,
     reporter_from_env,
+    scenario_key,
 )
 from bajutsu.common.runner.conditions import (
     ConditionContext,
@@ -1891,7 +1892,7 @@ class _ScenarioRunner:
             return None
         writer = RunArtifactWriter(self.run_dir, self.result_redactor)
         return ScenarioChainEmitter(
-            f"{self.evidence_prefix}/{sid}",
+            scenario_key({"evidence_prefix": self.evidence_prefix, "sid": sid}),
             writer.run_dir,
             lambda item: writer.chain_view("manifest.json", item),
             self.chain_reporter.send,

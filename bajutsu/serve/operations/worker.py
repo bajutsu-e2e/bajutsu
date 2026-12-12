@@ -10,7 +10,7 @@ from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS
 from bajutsu.common.evidence.redaction import mask_credential_shapes
 from bajutsu.common.handoff import DEFAULT_TIMEOUT_SECONDS, REQUEST_LINE_PREFIX, request_from_json
 from bajutsu.common.run_identity.executor import Executor
-from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX
+from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX, RESTART
 from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
@@ -596,7 +596,7 @@ def _chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
             or len(key) > _CHAIN_KEY_MAX
             or not isinstance(index, int)
             or isinstance(index, bool)
-            or not 0 <= index <= _CHAIN_INDEX_MAX
+            or not RESTART <= index <= _CHAIN_INDEX_MAX
             or not isinstance(digest, str)
             or not valid_sha256(digest)
         ):

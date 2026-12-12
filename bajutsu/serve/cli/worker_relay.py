@@ -288,6 +288,10 @@ class ChainRelay:
                 if code == 409 or code in _ROUTE_ABSENT:
                     self._done.set()
                     return
+                if code != 200:
+                    _logger.warning(
+                        "the server did not take %d step hashes (HTTP %s)", len(batch), code
+                    )
 
     def _run(self, interval: float) -> None:
         while not self._stop.wait(interval):

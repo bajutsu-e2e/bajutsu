@@ -161,7 +161,7 @@ def test_the_chain_route_validates_each_record(
     bad: list[Any] = [
         "x",
         ["not a record"],
-        [{"key": "/a", "i": -1, "h": HASH}],
+        [{"key": "/a", "i": -2, "h": HASH}],
         [{"key": "/a", "i": True, "h": HASH}],
         [{"key": "/a", "i": 0, "h": "nothex"}],
         [{"key": 3, "i": 0, "h": HASH}],
@@ -280,3 +280,16 @@ def test_a_server_with_no_database_checks_nothing() -> None:
     from bajutsu.serve.operations.worker import _check_chain
 
     _check_chain(ServeState(runs_dir=Path("runs")), "job", RUN_ID, "default")
+
+
+def test_a_restart_marker_posted_through_the_route_replaces_the_last_attempt(
+    serve_engine: Callable[..., Engine], tmp_path: Path, monkeypatch: Any
+) -> None:
+    state, repo = _state(serve_engine, tmp_path)
+    monkeypatch.setattr(repo, "holds_lease", lambda job, worker: True)
+    first = [{"key": "/a", "i": i, "h": HASH} for i in (0, 1)]
+    retry = [{"key": "/a", "i": -1, "h": HASH}, {"key": "/a", "i": 0, "h": HASH}]
+    assert _chain(state, records=first)[1] == 200
+    assert _chain(state, records=retry)[1] == 200
+    repo.link_run_chain("job", "r1", "default")
+    assert repo.get_run_chain_hashes("r1", "default") == {"/a": {0: HASH}}

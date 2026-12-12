@@ -221,7 +221,7 @@ Log:
 - [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950): the second half of unit 3 landed for a dispatched worker. The run prints each hash as its step ends, when a
   worker asks for it through `BAJUTSU_REPORT_CHAIN`, and the worker relays them to a new `POST /api/worker/chain` route.
   Serve keeps them in `run_chain_hashes`, keyed by the job because it learns the run id only when the run ends. A record
-  at index 0 starts its scenario's chain again, so a crash retry replaces the first attempt. The hook is the outcome list
+  at a negative index starts its scenario's chain again, so a crash retry replaces the last attempt. The hook is the outcome list
   itself, since every handler appends through it, so a step kind added later needs no wiring. The closing record is not
   reported: a scenario's own evidence is complete only when it ends, so the comparison leaves that record to the manifest.
   Serve compares on import and refuses at the first record that differs, and a run with no reported hashes passes. A run
