@@ -113,7 +113,7 @@ Serve compares the manifest's chain with those hashes when a run arrives through
 
 A run with no reported hashes passes. That covers a run no worker supervised and a run whose hashes serve never received.
 
-A worker's run has finished before serve sees it, so serve cannot refuse it. Serve compares when the run's files sit on the server's own disk. It audits a mismatch as `run.chain.mismatch`. A CI job that runs `bajutsu run` itself does not report hashes yet.
+A dispatched worker's run never arrives through import, so serve has nothing to refuse. Serve compares when the run's files sit on the server's own disk. It audits a mismatch as `run.chain.mismatch`. A CI job that runs `bajutsu run` itself reports no hashes.
 
 The block never enters the scenario hash or a verdict.
 
