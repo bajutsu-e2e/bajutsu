@@ -303,7 +303,10 @@ def _target_findings(
                 message=reason,
                 line=_line_of(reason, kept, step_lines),
             )
-            for reason in capability_preflight.unsupported(narrowed, caps)
+            for reason in (
+                *capability_preflight.unsupported(narrowed, caps),
+                *capability_preflight.declared_version_reasons(narrowed, eff),
+            )
         ]
     check = check_settings(
         actuator, eff, resolve_preconditions(eff, s.preconditions), s.permissions

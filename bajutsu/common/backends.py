@@ -16,10 +16,12 @@ See `docs/reference/platform-support.md` for the per-platform actuator/environme
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from bajutsu.common.capability.version_floors import FloorMiss, ToolchainEnv, narrow_by_toolchain
 from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
@@ -29,6 +31,7 @@ from bajutsu.common.scenario.models.web_context import WebContext
 if TYPE_CHECKING:
     from bajutsu.common.config import Effective
     from bajutsu.common.devices.os import DeviceOS
+    from bajutsu.common.devices.toolchain import ToolchainFacts
     from bajutsu.common.drivers.adb import (
         ActFn,
         ChannelRecovery,
@@ -296,7 +299,83 @@ def current_host_os(platform: str | None = None) -> str:
     return p
 
 
+@dataclass(frozen=True)
+class RunCapabilities:
+    """A run's capability set and why the toolchain removed each capability it removed (BE-0583)."""
+
+    capabilities: frozenset[str]
+    dropped: Mapping[str, FloorMiss]
+
+
+def capabilities_for_run_report(
+    actuator: str,
+    eff: Effective,
+    udid_spec: str = "booted",
+    *,
+    host: Callable[[], ToolchainFacts | None] | None = None,
+) -> RunCapabilities:
+    """`capabilities_for_run`, narrowed again by the Xcode the Mac and the runner build have (BE-0583).
+
+    A capability whose Xcode floor (`version_floors.FLOORS`) the Mac or the runner build misses is
+    removed, and the report says which floor and which version, for the preflight reason. The device
+    axes cannot narrow here: no config field carries a device's iOS version, so they are checked from
+    the declared range and from the device itself once the pool hands one out.
+
+    Args:
+        actuator: The run's actuator; only `xcuitest` has an Xcode.
+        eff: The resolved target.
+        udid_spec: The run's udid spec; a WebDriver endpoint drives a remote device, so the Mac's
+            Xcode says nothing about it.
+        host: Reads the Mac's toolchain, called only when it matters. None narrows nothing: lint and
+            record pass none, so they stay pure and read the set no toolchain narrowed.
+    """
+    caps = _capabilities_for_target(actuator, eff, udid_spec)
+    if actuator != "xcuitest" or host is None:
+        return RunCapabilities(caps, {})
+    from bajutsu.common.config import require_ios, xcuitest_targets_real_device
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import (
+        effective_device_type,
+        runner_build_xcode,
+    )
+    from bajutsu.common.platform_lifecycle.environments.xcuitest_live import (
+        is_webdriver_endpoint,
+    )
+
+    provider = eff.device_provider
+    spec = udid_spec
+    if provider is not None and provider.kind == "appium" and provider.endpoint:
+        spec = provider.endpoint.strip()
+    if is_webdriver_endpoint(spec):
+        return RunCapabilities(caps, {})
+    facts = host()
+    if facts is None:
+        return RunCapabilities(caps, {})
+    if eff.platform != "ios":
+        # `doctor` asks every candidate actuator about one target, so a non-iOS target can reach here.
+        return RunCapabilities(caps, {})
+    xcfg = require_ios(eff).xcuitest
+    env = ToolchainEnv(
+        host_xcode=facts.xcode,
+        runner_xcode=runner_build_xcode(xcfg, effective_device_type(xcfg), facts.xcode),
+    )
+    narrowed, dropped = narrow_by_toolchain(
+        caps, env, real_device=xcuitest_targets_real_device(eff)
+    )
+    return RunCapabilities(narrowed, dropped)
+
+
 def capabilities_for_run(
+    actuator: str,
+    eff: Effective,
+    udid_spec: str = "booted",
+    *,
+    host: Callable[[], ToolchainFacts | None] | None = None,
+) -> frozenset[str]:
+    """The capability set for one run (`capabilities_for_run_report` without the drop report)."""
+    return capabilities_for_run_report(actuator, eff, udid_spec, host=host).capabilities
+
+
+def _capabilities_for_target(
     actuator: str, eff: Effective, udid_spec: str = "booted"
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
@@ -405,9 +484,9 @@ def capabilities_for_route(route: str) -> frozenset[str]:
     if route == "ios-device":
         # simctl cannot reach a physical device, and nothing installs a second build on a real
         # iPhone, so it cannot share it either. `setLocation` stays: the runner sets it through
-        # `XCUIDevice.location` (BE-0475). Nothing here knows the device's iOS version, so a device
-        # below the iOS 16.4 / Xcode 16.3 floor advertises it and fails the step at run time, as
-        # `openUrl` already does below the same floor.
+        # `XCUIDevice.location` (BE-0475). This set cannot know the device's iOS version, so a device
+        # below the iOS 16.4 / Xcode 16.3 floor still advertises it; the version-floor checks
+        # (`version_floors`) refuse it from the declared range, the Xcode, and the leased device.
         return (
             capabilities_for("xcuitest")
             - (base.DEVICE_CONTROL_ALL - {base.Capability.DC_SET_LOCATION})

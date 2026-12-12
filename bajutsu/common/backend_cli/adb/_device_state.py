@@ -13,6 +13,8 @@ import shlex
 from collections.abc import Mapping
 from datetime import datetime
 
+from bajutsu.common.capability.version_floors import APP_LOCALE_MIN_API
+
 from ._functions import _adb
 from ._shared import KEYCODE_HOME
 from .device_error import DeviceError
@@ -184,7 +186,7 @@ def status_bar_exit_cmd(serial: str) -> list[str]:
 # --- runsOn.android.locale: per-app language preferences (API level 33 and later) ---
 
 # The first API level whose `cmd locale` sets a per-app language.
-APP_LOCALES_MIN_API = 33
+APP_LOCALES_MIN_API = APP_LOCALE_MIN_API
 
 # The `runsOn.ios.locale` spelling (`ja_JP`, `en-US`), with an optional ICU keyword suffix the
 # language tag drops. Never leads with `-`, so the value cannot read as an option.

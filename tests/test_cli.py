@@ -8,7 +8,6 @@ an unknown backend explicitly rather than leaning on the host's toolchain.
 from __future__ import annotations
 
 import re
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -1756,41 +1755,6 @@ def _device_target(runner: str = "") -> Effective:
         ),
         "demo",
     )
-
-
-def test_tool_version_degrades_on_failure_and_reads_stderr(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # BE-0292: the host toolchain probe must degrade to None on any failure (so the mismatch note
-    # doesn't fire on a non-macOS host) and must read stderr (xcodebuild -version prints there).
-    import subprocess as sp
-
-    from bajutsu.cli.commands import doctor
-
-    def _raise(*args: object, **kwargs: Any) -> object:
-        raise OSError("no such tool")
-
-    monkeypatch.setattr(subprocess, "run", _raise)
-    assert doctor._tool_version(["missing-tool"]) is None
-
-    def _nonzero(*args: object, **kwargs: Any) -> object:
-        # check=True turns this into CalledProcessError; a stray "1.2" must NOT be read as a version.
-        raise sp.CalledProcessError(1, "cmd", output="error near 1.2", stderr="")
-
-    monkeypatch.setattr(subprocess, "run", _nonzero)
-    assert doctor._tool_version(["failing-tool"]) is None
-
-    def _junk(*args: object, **kwargs: Any) -> sp.CompletedProcess[str]:
-        return sp.CompletedProcess([], 0, stdout="no version here", stderr="")
-
-    monkeypatch.setattr(subprocess, "run", _junk)
-    assert doctor._tool_version(["quiet-tool"]) is None
-
-    def _stderr_only(*args: object, **kwargs: Any) -> sp.CompletedProcess[str]:
-        return sp.CompletedProcess([], 0, stdout="", stderr="Xcode 16.0")
-
-    monkeypatch.setattr(subprocess, "run", _stderr_only)
-    assert doctor._tool_version(["xcodebuild"]) == "16.0"
 
 
 def test_xcuitest_runner_summary_warns_on_a_bundled_toolchain_mismatch(

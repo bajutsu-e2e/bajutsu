@@ -806,3 +806,26 @@ def test_cost_first_raises_when_nothing_available() -> None:
     # None available reuses `select_actuator`'s precise error (raised, not swallowed).
     with pytest.raises(RuntimeError, match="no available actuator"):
         select_actuator_cost_first(["multi"], available=lambda a: False)
+
+
+def test_an_appium_provider_endpoint_is_not_narrowed_by_the_macs_xcode() -> None:
+    # BE-0583: the provider's endpoint routes the run to a remote device before any udid is known, so
+    # the Mac's Xcode (and an Xcode too old for `setLocation`) says nothing about it.
+    from bajutsu.common.backends import capabilities_for_run_report
+    from bajutsu.common.devices.toolchain import ToolchainFacts
+    from bajutsu.common.devices.version import Version
+
+    eff = _ios_eff(device_provider=DeviceProvider(kind="appium", endpoint=_LIVE_ENDPOINT))
+    report = capabilities_for_run_report(
+        "xcuitest", eff, host=lambda: ToolchainFacts(xcode=Version(1))
+    )
+    assert report.dropped == {}
+
+
+def test_an_unreadable_xcode_leaves_the_capability_set_alone() -> None:
+    from bajutsu.common.backends import capabilities_for_run_report
+
+    eff = _ios_eff(xcuitest=XcuitestConfig(deviceType="device"))
+    report = capabilities_for_run_report("xcuitest", eff, host=lambda: None)
+    assert report.dropped == {}
+    assert report.capabilities == capabilities_for_run("xcuitest", eff)

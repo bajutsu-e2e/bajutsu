@@ -242,6 +242,21 @@ def _fresh_checkout_bundled_runner_gate(monkeypatch: pytest.MonkeyPatch) -> None
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_ambient_toolchain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep a run from probing this machine's Xcode unless a test injects its own facts.
+
+    `run_all` reads the real toolchain by default, so a test driving an `xcuitest` actuator would
+    otherwise pass or fail by the Xcode the developer happens to have installed.
+    """
+    monkeypatch.setattr("bajutsu.common.runner.pipeline.current_toolchain_facts", lambda: None)
+    monkeypatch.setattr("bajutsu.cli.commands.doctor.current_toolchain_facts", lambda: None)
+    # `doctor` also names AVDs from the developer's SDK; no emulator keeps its output host-independent.
+    monkeypatch.setattr(
+        "bajutsu.cli.commands.doctor._locate_emulator", lambda: (None, Path("/nonexistent"))
+    )
+
+
 class VirtualClock:
     """A stand-in for a module's `time`: `sleep` advances `monotonic` instead of blocking.
 

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import re
+import os
+import shutil
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -28,12 +29,14 @@ from bajutsu.common.backend_cli import adb as _adb
 from bajutsu.common.backend_cli import simctl as _simctl
 from bajutsu.common.backends import (
     capabilities_for_run,
+    capabilities_for_run_report,
     resolve_actuators,
     select_actuator,
     select_actuator_for_scenario,
 )
 from bajutsu.common.capability import capability_preflight, preflight, webcam_preflight
 from bajutsu.common.capability.settings_support import check_settings
+from bajutsu.common.capability.version_floors import FloorMiss
 from bajutsu.common.config import (
     Effective,
     android_package,
@@ -48,7 +51,13 @@ from bajutsu.common.config.preconditions import (
     resolve_preconditions,
 )
 from bajutsu.common.devices import errors as device_errors
+from bajutsu.common.devices.emulator_floor import emulator_summary
 from bajutsu.common.devices.facts import DeviceFacts
+from bajutsu.common.devices.toolchain import (
+    current_toolchain_facts,
+    run_probe,
+)
+from bajutsu.common.devices.version import Version
 from bajutsu.common.doctor import DoctorProbeError, probe_screen, render, score
 from bajutsu.common.drivers import base
 from bajutsu.common.platform_lifecycle.environments.xcuitest import (
@@ -74,6 +83,7 @@ def check_scenarios(
     capabilities: frozenset[str],
     *,
     route: tuple[str, Effective, str] | None = None,
+    dropped: Mapping[str, FloorMiss] | None = None,
 ) -> list[str]:
     """Check every scenario in *scenario_path* against a backend capability set.
 
@@ -87,7 +97,10 @@ def check_scenarios(
         capabilities: The run-narrowed capability set.
         route: The actuator, target, and udid spec the run would use. When given, each scenario's
             settings are also judged by the route's settings table (BE-0467), the check that took
-            `permissions` over from the capability set, so `doctor` keeps reporting them.
+            `permissions` over from the capability set, so `doctor` keeps reporting them. The
+            target's declared `runsOn` version range is judged against the floor table too.
+        dropped: The capabilities the toolchain narrowing removed, so a reason names the floor and
+            the version found (BE-0583).
 
     Note:
         This is a best-effort pre-check on the raw scenario tree. ``use`` components and
@@ -104,10 +117,13 @@ def check_scenarios(
     reasons: list[str] = []
     for sc in scenarios:
         reasons.extend(
-            f"[{sc.name}] {r}" for r in capability_preflight.unsupported(sc, capabilities)
+            f"[{sc.name}] {r}" for r in capability_preflight.unsupported(sc, capabilities, dropped)
         )
         if route is not None:
             actuator, eff, udid_spec = route
+            reasons.extend(
+                f"[{sc.name}] {r}" for r in capability_preflight.declared_version_reasons(sc, eff)
+            )
             check = check_settings(
                 actuator,
                 eff,
@@ -144,7 +160,7 @@ def actuator_resolution_summary(
     # Narrow per actuator to the run's device target (BE-0238): on a real iOS device the resolver
     # sees the same reduced set `run` does, so it doesn't route a simctl-only scenario to xcuitest.
     def caps(actuator: str) -> frozenset[str]:
-        return capabilities_for_run(actuator, eff, udid_spec)
+        return capabilities_for_run(actuator, eff, udid_spec, host=current_toolchain_facts)
 
     tally: dict[str, list[str]] = {}
     for path in sorted(scenarios_dir.glob("*.yaml")):
@@ -159,32 +175,70 @@ def actuator_resolution_summary(
     return lines
 
 
-# The dotted version number in a tool's `--version` banner, e.g. `16.0` in `Xcode 16.0`.
-_VERSION_RE = re.compile(r"\d+(?:\.\d+)+")
-
-
-def _tool_version(cmd: list[str]) -> str | None:
-    """Run a version-printing tool and return its dotted version, or `None` when unavailable.
-
-    Pulls the number out of e.g. `Xcode 16.0`, and reads stderr as well as stdout because
-    `xcodebuild -version` can print there. Any failure — an absent tool on a non-macOS host, no
-    Xcode, or a non-zero exit (`check=True` raises `CalledProcessError`, a `SubprocessError`) —
-    yields `None` so a stray number in an error banner can't be read as a version, and the
-    bundled-runner mismatch note (BE-0292) simply doesn't fire.
-    """
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15, check=True)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    m = _VERSION_RE.search(proc.stdout + proc.stderr)
-    return m.group(0) if m else None
+def _dotted(version: Version) -> str:
+    """A version as the tool prints it: `16.0`, never `16`."""
+    return str(version) if version.patch else f"{version.major}.{version.minor}"
 
 
 def _host_toolchain() -> tuple[str | None, str | None]:
-    """The host's active Xcode version and Simulator SDK version, each `None` when unavailable."""
-    xcode = _tool_version(["xcodebuild", "-version"])
-    sdk = _tool_version(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"])
-    return xcode, sdk
+    """The host's active Xcode version and Simulator SDK version, each `None` when unavailable.
+
+    Read through the capability layer's own reader (BE-0583), so `doctor` and preflight judge the
+    same facts.
+    """
+    facts = current_toolchain_facts()
+    if facts is None:
+        return None, None
+    return (
+        _dotted(facts.xcode) if facts.xcode is not None else None,
+        _dotted(facts.sdk) if facts.sdk is not None else None,
+    )
+
+
+def toolchain_summary(eff: Effective, actuator: str, udid: str = "booted") -> list[str]:
+    """The Xcode this target's run is judged against, and each capability it is too old for (BE-0583).
+
+    Informational: the same facts and floor table preflight reads, so `doctor` names a missing floor
+    before a scenario needs it. Empty for any actuator other than `xcuitest`.
+    """
+    if actuator != "xcuitest":
+        return []
+    facts = current_toolchain_facts()
+    if facts is None:
+        return ["toolchain: no Xcode found (`xcodebuild -version` read nothing)"]
+    parts = [f"Xcode {_dotted(facts.xcode)}" if facts.xcode is not None else "Xcode unknown"]
+    if facts.xcode_build:
+        parts[0] += f" ({facts.xcode_build})"
+    if facts.sdk is not None:
+        parts.append(f"iphonesimulator SDK {_dotted(facts.sdk)}")
+    lines = [f"toolchain: {', '.join(parts)}"]
+    report = capabilities_for_run_report(actuator, eff, udid, host=lambda: facts)
+    lines.extend(f"  ⚠ {cap} needs {miss.reason}" for cap, miss in sorted(report.dropped.items()))
+    return lines
+
+
+def _locate_emulator() -> tuple[str | None, Path]:
+    """This machine's emulator binary (None when absent) and AVD home, from the SDK environment."""
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    emulator = shutil.which("emulator") or (f"{sdk}/emulator/emulator" if sdk else None)
+    user = os.environ.get("ANDROID_USER_HOME") or str(Path.home() / ".android")
+    return emulator, Path(os.environ.get("ANDROID_AVD_HOME") or Path(user) / "avd")
+
+
+def emulator_disclosure(
+    actuator: str, locate: Callable[[], tuple[str | None, Path]] | None = None
+) -> list[str]:
+    """AVDs the installed Android Emulator is too old to start (BE-0583), else nothing.
+
+    Reads nothing when there is no emulator or no AVD, so a host that only drives devices is silent.
+    *locate* finds the emulator and AVD home, so a test never reads the developer's machine.
+    """
+    if actuator != "adb":
+        return []
+    emulator, avd_home = (locate or _locate_emulator)()
+    if emulator is None:
+        return []
+    return emulator_summary(emulator, avd_home, run_probe)
 
 
 def xcuitest_runner_summary(eff: Effective, actuator: str) -> list[str]:
@@ -261,8 +315,9 @@ def _capability_preflight(scenario: str, actuator: str, eff: Effective, udid: st
     """
     if not scenario:
         return False
+    report = capabilities_for_run_report(actuator, eff, udid, host=current_toolchain_facts)
     cap_reasons = check_scenarios(
-        Path(scenario), capabilities_for_run(actuator, eff, udid), route=(actuator, eff, udid)
+        Path(scenario), report.capabilities, route=(actuator, eff, udid), dropped=report.dropped
     )
     if not cap_reasons:
         return False
@@ -292,6 +347,13 @@ def _print_disclosures(
     # Which runner tier an xcuitest target resolves to (BE-0292): bundled, testRunner, or build.
     if runner_summary := xcuitest_runner_summary(eff, actuator):
         for line in runner_summary:
+            typer.echo(line)
+        typer.echo("")
+
+    # The Xcode the run is judged against, beside the runner note above: both say whether the tools
+    # on this Mac are new enough for what the bundled runner and the scenarios need (BE-0583).
+    if toolchain := [*toolchain_summary(eff, actuator, udid), *emulator_disclosure(actuator)]:
+        for line in toolchain:
             typer.echo(line)
         typer.echo("")
 

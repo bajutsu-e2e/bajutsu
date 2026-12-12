@@ -49,6 +49,7 @@ from ._functions import (
     bundled_runner_toolchain_note,
     bundled_runner_toolchain_warning,
     effective_device_type,
+    runner_build_xcode,
     runner_source,
 )
 from ._host_address import HOST_ADDRESS_ENV, HostAddressError, HostCandidates, host_candidates
@@ -77,5 +78,6 @@ __all__ = [
     "effective_device_type",
     "host_candidates",
     "real_device_check",
+    "runner_build_xcode",
     "runner_source",
 ]

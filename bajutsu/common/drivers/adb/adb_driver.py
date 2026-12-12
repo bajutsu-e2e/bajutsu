@@ -16,6 +16,7 @@ from xml.etree import ElementTree as ET
 
 from bajutsu.common import stall_diagnostics
 from bajutsu.common.backend_cli import adb
+from bajutsu.common.capability.version_floors import PHOTO_PICKER_MIN_API
 from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.drivers.coordinate_tree import CoordinateTreeDriver, StableKey
@@ -116,7 +117,7 @@ _APP_FRONT_POLL_MAX = 1.0
 # get it only through a Google system update, and older versions fall back to a Play services backport
 # or the document picker — trees `selectPhotos` has not surveyed, so it refuses below this floor.
 # Re-reads of the picker while waiting are spaced by the poll interval.
-_PHOTO_PICKER_MIN_API = 33
+_PHOTO_PICKER_MIN_API = PHOTO_PICKER_MIN_API
 _PHOTO_PICKER_POLL_S = 0.25
 
 
@@ -885,6 +886,11 @@ class AdbDriver(CoordinateTreeDriver):
         # `_read_settled_tree`'s transient-empty retry exists to ride out — so "cannot tell", not
         # "another app": raising here would escape that retry on its first read.
         return None if not shown or self._front_package in shown else shown
+
+    @property
+    def api_level(self) -> int | None:
+        """The device's API level, or None when the driver was built without one (BE-0583)."""
+        return self._api_level
 
     @property
     def _front_package(self) -> str | None:

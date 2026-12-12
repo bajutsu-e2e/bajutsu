@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0583](BE-0583-toolchain-version-capability.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0583%22) |
+| Implementing PR | [#2947](https://github.com/bajutsu-e2e/bajutsu/pull/2947) |
 | Topic | Driver & backend architecture |
 <!-- /BE-METADATA -->
 
@@ -140,12 +141,30 @@ Routing a job to a worker by Xcode version is out of scope. Routing tokens match
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: Read the toolchain facts
-- [ ] Unit 2: One table of floors, with a measurement pass on a Mac
-- [ ] Unit 3: Narrow by the toolchain and the runner build
-- [ ] Unit 4: Check the device axis (declared range and acquired device)
-- [ ] Unit 5: The emulator floor
-- [ ] Unit 6: Reasons, `doctor`, and documentation
+- [x] Unit 1: Read the toolchain facts
+- [x] Unit 2: One table of floors, with a measurement pass on a Mac
+- [x] Unit 3: Narrow by the toolchain and the runner build
+- [x] Unit 4: Check the device axis (declared range and acquired device)
+- [x] Unit 5: The emulator floor
+- [x] Unit 6: Reasons, `doctor`, and documentation
+
+Log:
+
+- [#2947](https://github.com/bajutsu-e2e/bajutsu/pull/2947) — Units 1–6. `bajutsu/common/devices/toolchain.py` reads the Xcode and Simulator SDK through an
+  injected probe, and `doctor` now reads them through it. `version_floors.py` holds one floor table for
+  `openUrl`, `setLocation`, `push`, `clearKeychain`, `selectPhotos`, and the per-app locale, and the adb
+  driver, the adb layer, and the locale precondition read it instead of their own constants. A run
+  narrows the capability set by the Mac's Xcode and the runner's build, checks the declared `runsOn`
+  range, and checks the leased device before its first step; each reason names the floor and the version
+  found. `doctor` prints the toolchain facts and reports an installed AVD the emulator cannot start.
+  Deviations from the design: the table has two Xcode axes (`hostXcode`, `runnerXcode`) because the
+  source differs by feature, the emulator table holds only the confirmed API 34 row, and `doctor`
+  prints the toolchain facts beside the bundled-runner mismatch note instead of folding the two into
+  one table. The `setLocation` iOS and runner floors bind a real device only, because a Simulator
+  falls back to `simctl location`, which carries its own Xcode 14 floor. The
+  measurement pass read the `ios(16.4)` annotations on `XCUIDevice.location` and
+  `XCUIApplication.openURL` in the Xcode 27.2 SDK headers. The Xcode 16.3 floor stays tied to the
+  runner's `#if compiler(>=6.1)` guard, which the headers do not show.
 
 ## References
 
