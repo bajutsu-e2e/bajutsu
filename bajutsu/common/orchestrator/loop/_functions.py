@@ -107,6 +107,7 @@ from bajutsu.common.scenario import (
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
+from bajutsu.common.scenario.models.posture import DEFAULT_POSTURE_STRATEGY
 from bajutsu.common.scenario.step_walk import nested_steps
 from bajutsu.common.totp import TOTP_PERIOD_SECONDS
 
@@ -800,6 +801,9 @@ def _run_step_body(
         # Here rather than in the handler, like `sleep`: the wait needs the clock and the cancel
         # source, which the action-handler signature carries neither of (BE-0474).
         _align_step_window(step, bindings, clock, cancelled, warnings)
+        # Noted before the action, since a step that fails to pose the device is the one whose
+        # evidence most needs the route it tried.
+        _note_posture_strategy(step, control, warnings)
         # A `scroll`, or a `tap`'s scroll recovery, judges the rendered screen by this (BE-0547).
         with render_settle_scope(render_settle):
             _do_action(
@@ -823,6 +827,23 @@ def _run_step_body(
     ) as e:
         _note_refusal(resolving, e)
         return False, str(e), [], None
+
+
+def _note_posture_strategy(
+    step: Step, control: DeviceControl | None, notes: list[str] | None
+) -> None:
+    """Record which strategy posed the device, so a run read back later shows the route (BE-0582).
+
+    A route the config opted into (a private HID event, a team's own command) can behave differently
+    across Xcode versions, so a report that shows a layout in a pose must also show what posed it. The
+    default native route adds no note. Evidence only.
+    """
+    if step.set_posture is None or notes is None:
+        return
+    name = control.posture_strategy_name if control is not None else None
+    # The default route is what a run does anyway; only a route the config opted into is provenance.
+    if name is not None and name != DEFAULT_POSTURE_STRATEGY:
+        notes.append(f"setPosture posed through the {name} strategy")
 
 
 def _action_driver(driver: base.Driver, resolving: ResolvingReads | None) -> base.Driver:

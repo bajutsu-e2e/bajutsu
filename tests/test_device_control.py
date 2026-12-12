@@ -159,6 +159,9 @@ def test_env_apply_permissions_validates_action_before_touching_the_device() -> 
 
 
 class _RecordingControl:
+    posture_strategy_name: str | None = None
+    posture_settle_timeout: float | None = None
+
     def __init__(self) -> None:
         self.locations: list[tuple[float, float]] = []
         self.pushes: list[dict[str, object]] = []

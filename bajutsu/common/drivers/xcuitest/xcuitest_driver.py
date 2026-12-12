@@ -1352,7 +1352,7 @@ class XcuitestDriver:
             XcuitestChannelError: Any other reply, or a runner build that predates the route
                 (`XcuitestRouteMissingError`).
         """
-        return self._posture("POST", {"angle": angle})
+        return self._posture("POST", "/posture", {"angle": angle})
 
     def get_posture(self) -> float:
         """The hinge angle of a foldable Simulator in degrees, read through the runner (BE-0582).
@@ -1361,23 +1361,57 @@ class XcuitestDriver:
             UnsupportedAction: As for `set_posture`.
             XcuitestChannelError: As for `set_posture`.
         """
-        return self._posture("GET", None)
+        return self._posture("GET", "/posture", None)
 
-    def _posture(self, method: str, body: Mapping[str, Any] | None) -> float:
-        reply = self._transport(method, "/posture", body)
+    def set_posture_hid(self, angle: float) -> float:
+        """Pose the hinge by sending the HID event Device Hub sends, from inside the Simulator (BE-0582).
+
+        For the runtimes whose `XCUIDevice.hinge` setter is unsupported. A long jump is swept by
+        the runner, so the reply can come back before the layout has followed.
+
+        Args:
+            angle: The hinge angle in degrees, 0 (closed) to 180 (fully open).
+
+        Returns:
+            The angle CoreMotion read back once the event was sent, in degrees.
+
+        Raises:
+            UnsupportedAction: The device has no hinge, or the runtime lacks a symbol the private
+                interface needs.
+            XcuitestChannelError: Any other reply, or a runner build that predates the route
+                (`XcuitestRouteMissingError`).
+        """
+        return self._posture("POST", "/posture/hid", {"angle": angle})
+
+    def get_posture_hid(self) -> float:
+        """The hinge angle in degrees as CoreMotion's angle manager reports it (BE-0582).
+
+        Raises:
+            UnsupportedAction: As for `set_posture_hid`.
+            XcuitestChannelError: As for `set_posture_hid`.
+        """
+        return self._posture("GET", "/posture/hid", None)
+
+    def _posture(self, method: str, path: str, body: Mapping[str, Any] | None) -> float:
+        reply = self._transport(method, path, body)
         if reply.status == _OK:
             try:
                 return float(json.loads(reply.raw or b"")["angle"])
             except (ValueError, KeyError, TypeError) as exc:
                 raise XcuitestChannelError(f"runner answered a malformed posture: {exc}") from exc
         if reply.status == _UNSUPPORTED:
+            needs = (
+                "a foldable Simulator on a runtime that exposes the HID events"
+                if path == "/posture/hid"
+                else "a foldable Simulator on the iOS 27.3 runtime and a runner built with "
+                "Xcode 27.3 or later"
+            )
             raise base.UnsupportedAction(
-                "setPosture needs a foldable Simulator on the iOS 27.3 runtime and a runner built "
-                f"with Xcode 27.3 or later: {reply.reason or 'the runner gave no reason'}"
+                f"setPosture needs {needs}: {reply.reason or 'the runner gave no reason'}"
             )
         if reply.status == "error" and reply.raw and b"unknown endpoint" in reply.raw:
             raise XcuitestRouteMissingError(
-                "runner error posing the hinge: the runner predates the /posture route; "
+                f"runner error posing the hinge: the runner predates the {path} route; "
                 "rebuild the runner (make runner-build)"
             )
         reason = reply.reason or f"status={reply.status}"
