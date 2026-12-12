@@ -181,6 +181,15 @@ class RunArtifactWriter:
         """The structure `write_json` would serialize, for a caller that writes it more than once."""
         return self._redactor.mask_tree(self._redactor.redact_structure(data), RUN_DOCUMENT)
 
+    def serialized_view(self, name: str, data: Any) -> Any:
+        """The document as `write_redacted_document` would leave it on disk, parsed back.
+
+        A caller that hashes the document needs the bytes' content, not the structure before the
+        value and credential-shape passes, which can still rewrite text a rule missed.
+        """
+        body = json.dumps(data, ensure_ascii=False, indent=2)
+        return json.loads(self._scrub(name, self._redactor.redact_values(body)))
+
     def write_redacted_document(self, name: str, data: Any) -> Path:
         """Serialize what `redact_document` returned, without running its rules a second time.
 

@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -190,6 +190,8 @@ attestation never stores the identity token.
 - [x] Unit 1 — Executor-held keys: register, sign on run, verify on import
 - [x] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
+  - [x] Compute the chain and record it under `provenance.chain`
+  - [ ] Report each hash to serve while the run executes, and compare on import
 - [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 
@@ -208,6 +210,13 @@ Log:
   adds no table or migration. The session's job record and its identity are compared with the run's `ciJob` executor
   claim and its recorded source commits, and serve stores the verified claims under `provenance.ciAttestation`, outside
   both signatures so a stored run exports and imports again. Without a claim or a commit, nothing contradicts the job.
+- [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946): the first half of unit 3 landed. Each scenario run has its own chain, keyed by its evidence prefix and `sid`,
+  because a matrix pass repeats the `sid`. A hash covers the previous hash and a record that is fixed when the step finishes:
+  the step's kind, target, and verdict, the kind and result of each assertion, and the digest of each evidence file. Free text is
+  left out, since redaction can rewrite it after the run, and evidence binds by content, since a matrix pass renames files. A
+  closing record holds the scenario's verdict and its own evidence. One function builds the record from a manifest entry and from
+  `dataclasses.asdict` of a finished step, so the runner and a checker agree. SHA-256 is the algorithm, which the proposal left
+  open. Left for the second half: the runner's per-step hook, the serve table and endpoint, and the compare on import.
 
 ## References
 

@@ -66,7 +66,7 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 
 ## manifest.json
 
-`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 31. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 32. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -104,6 +104,8 @@ Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/eviden
 A signed run also carries `originalExecutor`, the identity it ran under. Its `executor` then names the signing key and holds `keyId`, `contentDigest`, and `signature`. The key's holder wrote `originalExecutor`, so it stays a claim. An import adds `uploader` when the authenticated uploader differs from the executor. See [sign a run](../guides/self-hosting/api-keys.md#sign-a-run).
 
 A run signed on a registered environment carries `provenance.attestation`. It names the signer with `executorId`, `orgId`, and `deployment`. A `contentDigest` and a `signature` follow. Serve adds `trust` and `executorName` on import. It may also rewrite `executor`, `originalExecutor`, `uploader`, and `source`. The signature covers none of these six fields. See [registered environments](../guides/self-hosting/executors.md).
+
+`provenance.chain` records the step hash chain. It holds `algorithm` (`sha256`) and a `scenarios` list with one entry per scenario run. Each entry has a `key` (the evidence prefix and the `sid`), a `length`, and a `head`. A scenario's chain starts from a seed that depends on its key. Each hash covers the previous hash and one record. A record holds a step's kind, target, and verdict. It also holds the kind and result of each assertion and the digest of each evidence file. It holds no free text, because a later masking pass can rewrite text. Records run through `setup`, `steps`, `expect`, and `cleanup` in order. A last record holds the scenario's verdict and its own evidence, such as its video. Evidence binds by content and not by file name. An absent file of a type that serve keeps on import hashes as `missing`. A file of any other type hashes as `not-retained` when it exists and when it does not. An imported run still verifies. Changing, dropping, or reordering a record changes `head`. A chain that one party computed alone shows that the manifest and its files agree. A signer who omits a step can compute the chain over the shorter list. The block never enters the scenario hash or a verdict.
 
 ### Scenario entry
 

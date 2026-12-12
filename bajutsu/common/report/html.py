@@ -41,6 +41,7 @@ from bajutsu.common.report.manifest import (
     run_ok,
 )
 from bajutsu.common.report.panels import _scenario_data
+from bajutsu.common.run_identity.step_chain import CHAIN_KEY, compute_chain
 from bajutsu.common.scenario import Scenario, declared_name, dump_scenarios, scenario_dict
 
 
@@ -403,6 +404,14 @@ def write_report(
             rerun=rerun,
         )
     )
+    # Over the manifest as it lands on disk, which the value and credential-shape passes of the
+    # write can still rewrite, so a later recomputation from `manifest.json` reproduces it.
+    prov = manifest.get("provenance")
+    if isinstance(prov, dict):
+        on_disk = sink.serialized_view("manifest.json", manifest)
+        # A copy: with no redaction configured `prov` is the caller's own stamp, which later
+        # callers read for other run directories.
+        manifest["provenance"] = {**prov, CHAIN_KEY: compute_chain(on_disk, run_dir).to_dict()}
 
     def write_manifest() -> Path:
         # `redactionRules` joins the already-redacted body, so no rule can rewrite a count and no
