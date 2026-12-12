@@ -140,7 +140,7 @@ directive requires.
 
 **Unit 6: a deterministic settle.** After posing, the step waits on a condition. The read-back angle
 must fall within a tolerance of the request. The element hierarchy from `query()` must also match across two reads. The render grid
-[BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) was set aside because it reads `XCUIScreen.main`, which reports said is dark in the open pose. Unit 1 measured the opposite on iOS 27.3, so unit 6 reconsiders the grid as its settle signal.
+[BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) was set aside because it reads `XCUIScreen.main`, which reports said is dark in the open pose. Unit 1 measured the opposite on iOS 27.3, and unit 6 still chose the element-tree match: it needs no backend capability, while the grid needs a backend that captures one.
 
 The tolerance is zero at 0 and 180 degrees. Every report shows exact values there. Elsewhere it starts at 10 degrees, and unit 6 fixes the final value from the measurements of units 1, 4, and 5. Reports show duoctl returning 128 to 138 for a request of 135 on iOS 27.2. The wait has a timeout and no fixed pause. When the timeout passes, the step
 fails and names the last read-back angle. The scenario then asserts on the app's own UI. Apple

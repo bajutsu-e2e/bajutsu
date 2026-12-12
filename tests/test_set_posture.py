@@ -99,6 +99,26 @@ def test_the_step_hands_its_angle_to_the_strategy() -> None:
     assert control.get_posture() == 128.0
 
 
+class _LaggingRecorder(_Recorder):
+    """A hinge whose read-back trails the request, as the runner's does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reads = 0
+
+    def get(self) -> float:
+        self.reads += 1
+        return 0.0 if self.reads < 3 else self.set_calls[-1]
+
+
+def test_the_step_does_not_return_until_the_read_back_arrives() -> None:
+    strategy = _LaggingRecorder()
+    control = device_control("U", "com.demo", set_posture=strategy.set, get_posture=strategy.get)
+    scn = Scenario(name="s", steps=[Step(setPosture=SetPosture(pose="partiallyOpen"))])
+    assert run_scenario(FakeDriver(), scn, control=control).ok
+    assert strategy.reads >= 3
+
+
 def test_an_ios_control_without_a_strategy_reports_the_runner_it_needs() -> None:
     control = device_control("U", "com.demo")
     with pytest.raises(base.UnsupportedAction, match="XCUITest runner"):

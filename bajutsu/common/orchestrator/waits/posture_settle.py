@@ -42,7 +42,8 @@ def wait_posture_settled(
     when two consecutive element reads match, so a screen mid-reflow is not mistaken for the new pose.
 
     Raises:
-        base.UnsupportedAction: The step's timeout passed. The message names the last read-back angle.
+        base.UnsupportedAction: Both conditions did not hold within *timeout*. The message names
+            the last read-back angle.
     """
     deadline = now() + timeout
     tolerance = angle_tolerance(target)
