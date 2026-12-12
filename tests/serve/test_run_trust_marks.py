@@ -18,7 +18,7 @@ from bajutsu.common.report.manifest import executor_summary, history_summary
 from bajutsu.common.run_identity.step_chain import record_hashes
 from bajutsu.serve import operations as ops
 from bajutsu.serve.operations import runs_payload
-from bajutsu.serve.operations.run_chain import chain_reported
+from bajutsu.serve.operations.run_chain import chain_reported, link_ci_chain
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 from bajutsu.serve.server.db import RunRecord, SqlRepository
 from bajutsu.serve.server.models import Base
@@ -169,6 +169,11 @@ def test_only_a_machine_session_reports_hashes_for_its_org(
     assert _ci_chain(state, "editor", runId=RUN_ID, records=records)[1] == 403
     assert _ci_chain(state, None, runId=RUN_ID, records=records)[1] == 403
     assert _ci_chain(state, "repo:acme/app", runId=RUN_ID, records=records) == ({"ok": True}, 200)
+    # Filed under the repository, and the run's own only once that repository's import links them.
+    assert repo.get_run_chain_hashes(RUN_ID, "default") == {}
+    link_ci_chain(state, "default", "repo:other/app", RUN_ID)
+    assert repo.get_run_chain_hashes(RUN_ID, "default") == {}
+    link_ci_chain(state, "default", "repo:acme/app", RUN_ID)
     assert repo.get_run_chain_hashes(RUN_ID, "default") == {"/a": {0: HASH}}
     assert repo.get_run_chain_hashes(RUN_ID, "other") == {}
 
@@ -206,10 +211,25 @@ def test_a_ci_job_that_dropped_a_step_after_reporting_it_is_refused(
         archive_run_dir(run, replace={"manifest.json": json.dumps(manifest).encode()})
     )
 
-    body, status = ops.import_run(state, zip_path, actor=None)
+    body, status = ops.import_run(state, zip_path, actor="repo:acme/app", machine_org="default")
 
     assert status == 400
     assert "record 0 of scenario" in body["error"]
+
+
+def test_hashes_another_repository_reported_never_refuse_this_jobs_import(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    state, _ = _state(serve_engine, tmp_path)
+    run = real_run(tmp_path / "src")
+    planted = [{"key": "/x", "i": 0, "h": HASH}]
+    assert _ci_chain(state, "repo:evil/app", runId=RUN_ID, records=planted)[1] == 200
+
+    body, status = ops.import_run(
+        state, _zip(run, tmp_path / "d.zip"), actor="repo:acme/app", machine_org="default"
+    )
+
+    assert status == 200, body
 
 
 def test_a_serve_with_no_database_keeps_no_step_hashes() -> None:
