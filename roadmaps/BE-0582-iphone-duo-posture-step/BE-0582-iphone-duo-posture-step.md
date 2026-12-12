@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -140,7 +140,7 @@ directive requires.
 
 **Unit 6: a deterministic settle.** After posing, the step waits on a condition. The read-back angle
 must fall within a tolerance of the request. The element hierarchy from `query()` must also match across two reads. The render grid
-[BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) was set aside because it reads `XCUIScreen.main`, which reports said is dark in the open pose. Unit 1 measured the opposite on iOS 27.3, so unit 6 reconsiders the grid as its settle signal.
+[BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) was set aside because it reads `XCUIScreen.main`, which reports said is dark in the open pose. Unit 1 measured the opposite on iOS 27.3, and unit 6 still chose the element-tree match: it needs no backend capability, while the grid needs a backend that captures one.
 
 The tolerance is zero at 0 and 180 degrees. Every report shows exact values there. Elsewhere it starts at 10 degrees, and unit 6 fixes the final value from the measurements of units 1, 4, and 5. Reports show duoctl returning 128 to 138 for a request of 135 on iOS 27.2. The wait has a timeout and no fixed pause. When the timeout passes, the step
 fails and names the last read-back angle. The scenario then asserts on the app's own UI. Apple
@@ -193,7 +193,7 @@ the display rule land in `docs/internals/drivers.md`.
 - [x] Unit 3: the `xcuitest-hinge` strategy
 - [ ] Unit 4: the `runner-hid` strategy
 - [ ] Unit 5: the `external-command` strategy
-- [ ] Unit 6: the deterministic settle
+- [x] Unit 6: the deterministic settle
 - [ ] Unit 7: capture the lit display
 
 Log:
@@ -268,6 +268,15 @@ Log:
 - [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (2026-12-11) — Unit 1 closed. Its unmeasured routes moved to the units that build them: the
   `runner-hid` route to unit 4, and the external commands to unit 5. Measuring them needs a private HID
   interface or third-party binaries, and the real implementation measures them better.
+
+- [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (2026-12-12) — Unit 6: `setPosture` now waits on a condition before it returns. The read-back angle must
+  fall within tolerance of the request, and two consecutive element reads must match. On timeout the
+  step fails and names the last read-back angle. The wait has no fixed pause.
+  - The tolerance is float noise at 0 and 180 degrees and 10 degrees elsewhere. Units 4 and 5 have not
+    measured their routes yet, so the 10 degrees stays the starting value, and those units adjust it
+    from their measurements.
+  - The render grid of [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) is not the settle signal. The element-tree match meets the design's
+    condition on every backend, while the grid needs a backend that captures one.
 
 ## References
 
