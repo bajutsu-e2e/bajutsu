@@ -77,7 +77,7 @@ A dispatched worker relays the step hashes its run prints (see [run outputs](../
 | `BAJUTSU_CHAIN_SERVER` | The serve base URL, `http` or `https` |
 | `BAJUTSU_CHAIN_COOKIE` | The Cookie the exchange set, as `name=value` |
 
-The run posts to `POST /api/runs/chain`, which a machine login alone reaches. Serve files the hashes under the login's org and the run id. It compares them when the job uploads the run. The run sends a post that does not land again at the next flush, and goes on. A refused login ends the posting.
+The run posts to `POST /api/runs/chain`, which a machine login alone reaches. Serve files the hashes under the login's org, repository, and the run id. It compares them when a job of the same repository uploads the run. No other job's hashes reach that comparison. The run sends a post that does not land again at the next flush, and goes on. A refused login ends the posting.
 
 ## Read a run's marks
 

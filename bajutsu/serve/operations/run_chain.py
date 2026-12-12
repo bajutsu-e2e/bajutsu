@@ -113,16 +113,30 @@ def chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
     return records
 
 
+def ci_chain_job(org: str, repository: str, run_id: str) -> str:
+    """The job key a CI repository's reported hashes of *run_id* are filed under."""
+    return f"ci:{org}:{repository}:{run_id}"
+
+
+def link_ci_chain(state: ServeState, org: str, actor: str | None, run_id: str) -> None:
+    """Make the hashes the uploading session's repository reported the run's, ahead of the comparison."""
+    repository = machine_repository(actor)
+    if repository is not None and state.repository is not None:
+        state.repository.link_run_chain(ci_chain_job(org, repository, run_id), run_id, org)
+
+
 def ci_chain(
     state: ServeState, body: dict[str, Any], *, actor: str | None, machine_org: str | None
 ) -> tuple[dict[str, Any], int]:
     """Keep the step hashes a CI job's own `bajutsu run` reports while it executes (BE-0581).
 
     Only a machine session may post, since the hashes it sends are what the job's later upload is
-    compared with. They are filed under the session's org and the run id they name, so one org
-    cannot reach another's run, and they are stored as they came, never read back into the run.
+    compared with. They are filed under the session's org, repository, and the run id they name, and the
+    import of that repository's job links them, so no other job can make them its run's hashes.
+    They are stored as they came, never read back into the run.
     """
-    if machine_repository(actor) is None:
+    repository = machine_repository(actor)
+    if repository is None:
         return {"error": "only a CI job's machine session reports step hashes"}, 403
     if state.repository is None:
         return {"error": "this server keeps no step hashes"}, 503
@@ -133,7 +147,7 @@ def ci_chain(
     if records is None:
         return {"error": "records must be a list of {key, i, h} within the route's bounds"}, 400
     org = state.org_for(actor, machine_org)
-    job = f"ci:{org}:{run_id}"
-    state.repository.put_run_chain_hashes(job, records)
-    state.repository.link_run_chain(job, run_id, org)
+    # Not linked to the run yet: only the import of the job that reported them links and compares
+    # them, so another repository's job cannot plant hashes that a run of its own would meet.
+    state.repository.put_run_chain_hashes(ci_chain_job(org, repository, run_id), records)
     return {"ok": True}, 200

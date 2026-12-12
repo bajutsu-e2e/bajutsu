@@ -42,7 +42,7 @@ from bajutsu.serve.authz import _record_audit, api_key_user
 from bajutsu.serve.executors import deployment_id, executor_for
 from bajutsu.serve.jobs import record_run_row
 from bajutsu.serve.operations.run_bound import ci_attestation
-from bajutsu.serve.operations.run_chain import chain_mismatch, chain_reported
+from bajutsu.serve.operations.run_chain import chain_mismatch, chain_reported, link_ci_chain
 from bajutsu.serve.orgs import DEFAULT_ORG, orgs_from_db
 from bajutsu.serve.server.db import RunExecutorRecord
 from bajutsu.serve.sessions import api_key_id
@@ -303,6 +303,7 @@ def _refuse_chain_mismatch(
 
     Returns the note that the comparison ran and agreed, or None when no hashes were reported.
     """
+    link_ci_chain(state, org, actor, run_dir.name)
     reason = chain_mismatch(state, org, run_dir.name, manifest, run_dir)
     if reason is not None:
         _audit_refusal(state, org, actor, manifest, reason)
