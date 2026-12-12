@@ -16,6 +16,7 @@ from pathlib import Path
 
 from bajutsu.common.devices.id import is_valid_device_id
 
+from ._functions import enumerate_cmd
 from ._shared import RunFn
 from .device_error import DeviceError
 
@@ -41,13 +42,17 @@ def integrated_display_ids(enumeration: str) -> list[int]:
 
 
 def is_black_bitmap(data: bytes) -> bool:
-    """Whether a 32-bit BMP capture holds no light at all, ignoring its alpha channel."""
+    """Whether a 32-bit BMP capture holds no light this can read, ignoring its alpha channel.
+
+    A capture too short to parse, or whose pixel offset falls outside it, counts as black: the probe
+    established nothing, and reading that as light would pick a display nobody saw lit, silently.
+    """
     if len(data) < _BMP_PIXEL_OFFSET_AT + 4:
-        return False
+        return True
     offset = struct.unpack_from("<I", data, _BMP_PIXEL_OFFSET_AT)[0]
     pixels = data[offset:]
     if not pixels:
-        return False
+        return True
     # Alpha is opaque on every capture, so an all-black frame is three zero bytes in every four.
     return pixels.count(0) >= len(pixels) // 4 * 3
 
@@ -81,7 +86,7 @@ def lit_display(udid: str, run: RunFn, prefer: int | None = None) -> int | None:
     if not is_valid_device_id(udid):
         raise DeviceError(f"invalid device id: {udid!r}")
     try:
-        displays = integrated_display_ids(run(["xcrun", "simctl", "io", udid, "enumerate"], None))
+        displays = integrated_display_ids(run(enumerate_cmd(udid), None))
         if len(displays) < 2:
             return None
         for display in sorted(displays, key=lambda d: d != prefer):

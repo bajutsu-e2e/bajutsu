@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import itertools
 import struct
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -111,6 +113,11 @@ def test_the_lit_display_is_the_one_that_is_not_black(lit: int) -> None:
     assert simctl.lit_display(UDID, _Device(lit=lit).run) == lit
 
 
+@pytest.mark.parametrize("capture", [b"", b"BM" + b"\x00" * 8 + struct.pack("<I", 14)])
+def test_a_capture_that_cannot_be_read_is_not_taken_as_lit(capture: bytes) -> None:
+    assert simctl.displays.is_black_bitmap(capture)
+
+
 def test_the_preferred_display_is_probed_first() -> None:
     device = _Device(lit=3)
     assert simctl.lit_display(UDID, device.run, prefer=3) == 3
@@ -147,6 +154,9 @@ def test_recording_follows_the_lit_display_and_joins_the_segments(
     spawn = _Spawn()
     device = _Device(lit=1)
     _stub_join(monkeypatch, device)
+    # A clock that ticks once per read, so the segments' offsets cannot round to the same instant.
+    clock = SimpleNamespace(monotonic=itertools.count().__next__)
+    monkeypatch.setattr(intervals._functions, "time", clock)
     video = intervals.start_video(UDID, tmp_path / "v.mp4", spawn, env_run=device.run)
     intervals.follow_lit_display(UDID)  # pose unchanged: the recording stays
     device.lit = 3
@@ -158,6 +168,8 @@ def test_recording_follows_the_lit_display_and_joins_the_segments(
     join = next(cmd for cmd in device.commands if cmd[:2] == ["xcrun", "swift"])
     assert join[4::3] == [str(tmp_path / "v.seg0.mp4"), str(tmp_path / "v.seg1.mp4")]
     assert join[5] == "0.000"
+    # The second segment sits past the first one's footage, which keeps the report's step offsets.
+    assert float(join[8]) > float(join[6])
     assert (tmp_path / "v.mp4").read_bytes() == b"joined"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["v.mp4"]
 

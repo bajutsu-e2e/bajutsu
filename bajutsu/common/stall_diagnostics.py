@@ -75,6 +75,7 @@ _CAPTURE_BUDGET = 10.0
 # read timeout is 15s, so a `simctl` path still unanswered at 5s has already told us the render service
 # is not answering, and waiting the remaining 10s only spends someone else's budget to learn it twice.
 _SCREENSHOT_TIMEOUT = 5.0
+_ENUMERATE_TIMEOUT = 2.0
 _SNAPSHOT_TIMEOUT = 10.0
 _SAMPLE_TIMEOUT = 15.0
 
@@ -321,7 +322,9 @@ def _screenshot(capture: Capture, udid: str) -> None:
     except (simctl.DeviceError, ValueError) as exc:
         capture.note(f"screenshot: refused the device id ({exc})")
         return
-    capture.probe("enumerate", enumerate_argv, _SNAPSHOT_TIMEOUT, output=listing)
+    # Short on purpose: a wedged CoreSimulator must not spend the screenshot's share of the budget
+    # here, since the screenshot's own duration is what this capture is for.
+    capture.probe("enumerate", enumerate_argv, _ENUMERATE_TIMEOUT, output=listing)
     displays = (
         simctl.integrated_display_ids(listing.read_text(errors="replace"))
         if listing.is_file()
