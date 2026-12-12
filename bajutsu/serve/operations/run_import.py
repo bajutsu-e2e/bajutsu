@@ -41,6 +41,7 @@ from bajutsu.serve.authz import _record_audit, api_key_user
 from bajutsu.serve.executors import deployment_id, executor_for
 from bajutsu.serve.jobs import record_run_row
 from bajutsu.serve.operations.run_bound import ci_attestation
+from bajutsu.serve.operations.run_chain import chain_mismatch
 from bajutsu.serve.orgs import DEFAULT_ORG, orgs_from_db
 from bajutsu.serve.server.db import RunExecutorRecord
 from bajutsu.serve.sessions import api_key_id
@@ -253,6 +254,9 @@ def _executor_vetting(
             CI_ATTESTATION_KEY: None,
         }
         updates[CI_ATTESTATION_KEY] = _ci_binding(state, org, actor, ci_job, manifest)
+        # Against the hashes the runner reported while it ran, which a signer cannot rewrite after
+        # the fact. A run with none to compare passes, as an unsupervised run always has.
+        _refuse_chain_mismatch(state, org, actor, run_dir, manifest)
         attested = None
         if attestation_block(manifest) is not None:
             attested, reason = _attestation_check(state, org, manifest, run_dir)
@@ -288,6 +292,16 @@ def _executor_vetting(
         return updates
 
     return vet
+
+
+def _refuse_chain_mismatch(
+    state: ServeState, org: str, actor: str | None, run_dir: Path, manifest: dict[str, Any]
+) -> None:
+    """Refuse a run whose manifest disagrees with the step hashes reported while it ran (BE-0581)."""
+    reason = chain_mismatch(state, org, run_dir.name, manifest, run_dir)
+    if reason is not None:
+        _audit_refusal(state, org, actor, manifest, reason)
+        raise BundleError(reason)
 
 
 def _ci_binding(

@@ -273,6 +273,19 @@ class Repository(Protocol):
     def revoke_run_executor(self, executor_id: str, *, org_id: str, at: datetime) -> bool:
         """Revoke the org's executor. False when the org has no unrevoked one by that identifier."""
 
+    def put_run_chain_hashes(self, job_id: str, records: list[tuple[str, int, str]]) -> None:
+        """Store the ``(scenario key, index, hash)`` records a supervised run reported (BE-0581).
+
+        A negative index marks a new attempt of the scenario, as a crash retry starts, and drops the
+        records the key already held for the job.
+        """
+
+    def link_run_chain(self, job_id: str, run_id: str, org_id: str) -> None:
+        """Record which run, in which org, the job's reported hashes belong to once the run ends."""
+
+    def get_run_chain_hashes(self, run_id: str, org_id: str) -> dict[str, dict[int, str]]:
+        """The hashes reported for *run_id* of *org_id*, by scenario key then index; empty when none were."""
+
     def revoke_api_key(self, key_id: str, *, org_id: str, at: datetime) -> bool:
         """Revoke the org's key *key_id* at *at*. False when the org has no unrevoked key by that
         identifier, so another org's key is untouched."""

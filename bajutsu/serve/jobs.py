@@ -53,6 +53,7 @@ from bajutsu.common.run_identity.executor import (
     UPLOADER_KEY,
     Executor,
 )
+from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX, REPORT_ENV
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR, RunArtifactReader
 from bajutsu.run import PARENT_FD_ENV
 from bajutsu.serve.helpers import unsafe_env_name, valid_run_id, warn_unsafe_env_name
@@ -104,6 +105,8 @@ def _spawn_env(job: Job) -> dict[str, str]:
         e.update(job.env_overlay)
     # Last, so a borrowed device stays reachable whatever the process inherited (BE-0511).
     e.update(job.lease_env)
+    if job.report_chain:
+        e[REPORT_ENV] = "1"
     if not job.keep_caller_path:
         bindir = str(Path(sys.executable).parent)
         e["PATH"] = bindir + os.pathsep + e.get("PATH", "")
@@ -1121,6 +1124,13 @@ def _take_line(job: Job, line: str, *, produces_run: bool) -> None:
     if line.startswith(ARTIFACT_LINE_PREFIX):
         # Only the server publishes an artifact snapshot (BE-0449); a child's line shaped like one
         # would otherwise reach the page as a forged screen map.
+        return
+    if line.startswith(CHAIN_LINE_PREFIX):
+        # A step hash (BE-0581): the supervising worker relays it to the control plane, so it goes
+        # to the bus alone, never into the transcript. A run nobody supervises prints none, so a
+        # line shaped like one there is dropped.
+        if job.kind == "run" and job.report_chain and job.bus is not None:
+            job.bus.publish(job.id, line)
         return
     if line.startswith(_HANDOFF_REQUEST_PREFIX):
         # A handoff request (BE-0179): mark the job awaiting-human and relay the line to the bus

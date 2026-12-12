@@ -15,8 +15,9 @@ from bajutsu.common.orchestrator.types import DeviceControl
 
 # The ends of the travel read back exactly in every report, so there the tolerance is only float noise.
 _END_TOLERANCE = 1e-6
-# Elsewhere the read-back can sit off the request (a report shows 128 to 138 for a 135 request on the
-# iOS 27.2 runtime). 10 degrees is the design's starting value; units 4 and 5 fix the final one.
+# Elsewhere the read-back settles off the request. The `runner-hid` route measured up to 4 degrees on
+# the iOS 27.2 runtime (BE-0582 unit 4), and a report has 128 to 138 for a 135 request on a route
+# that sends the same event. 10 degrees clears both with room, so the starting value stays.
 _MID_TOLERANCE = 10.0
 POSTURE_SETTLE_TIMEOUT_S = 10.0
 _POLL_S = 0.1

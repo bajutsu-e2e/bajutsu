@@ -652,6 +652,9 @@ def execute_job_spec(
         keep_caller_path=keep_caller_path,
         cwd=job_cwd,
         secret_env=dict(secret_env or {}),
+        # A worker that relays the log relays the run's step hashes too. A one-shot run
+        # inherits the caller's terminal, where a printed hash would be noise and nobody posts it.
+        report_chain=not one_shot,
         batch_checkpoint=batch_checkpoint,
         lease_lost=lease_lost,
         batch_dir=batch_dir,

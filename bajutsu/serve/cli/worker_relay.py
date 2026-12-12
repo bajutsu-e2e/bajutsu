@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from bajutsu.common.handoff import DEFAULT_TIMEOUT_SECONDS, REQUEST_LINE_PREFIX
+from bajutsu.common.run_identity.step_chain import parse_chain_line
 from bajutsu.serve.jobs import send_response
 from bajutsu.serve.operations.worker import WORKER_ARTIFACT_MAX_BYTES
 
@@ -220,6 +221,83 @@ class ArtifactStreamer:
     def _run(self, interval: float) -> None:
         while not self._stop.wait(interval):
             self.check()
+
+
+# Records one post carries, and records held while the control plane is slow: a run of a few hundred
+# steps stays well under both, and a run past the cap loses its oldest hashes, which serve reads as
+# an index nobody reported rather than as a difference.
+_CHAIN_BATCH = 500
+_CHAIN_MAX_PENDING = 20_000
+
+
+class ChainRelay:
+    """Posts the step hashes a supervised run prints to the server while the run executes (BE-0581).
+
+    `offer` takes one printed line from the job's log bus and queues its record; a thread posts the
+    queue to ``/api/worker/chain`` every interval, in order. Best effort like the live log: a post
+    that fails is logged and dropped, since a missing index only means serve compares less, and
+    nothing here can hold up the run. Posting stops for good on a lost lease (409) or a route the
+    control plane lacks.
+    """
+
+    def __init__(self, post: Callable[[str, dict[str, Any]], tuple[int | None, Any]]) -> None:
+        self._post = post
+        self._lock = threading.Lock()
+        self._flushing = threading.Lock()
+        self._pending: list[dict[str, Any]] = []
+        self._done = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def offer(self, line: str) -> None:
+        """Queue the record a printed chain *line* carries; a malformed line is ignored."""
+        parsed = parse_chain_line(line)
+        if parsed is None or self._done.is_set():
+            return
+        key, index, digest = parsed
+        with self._lock:
+            self._pending.append({"key": key, "i": index, "h": digest})
+            overflow = len(self._pending) - _CHAIN_MAX_PENDING
+            if overflow > 0:
+                del self._pending[:overflow]
+
+    def start(self, interval: float) -> None:
+        """Flush every *interval* seconds on a background thread until `stop`."""
+        self._thread = threading.Thread(target=self._run, args=(interval,), daemon=True)
+        self._thread.start()
+
+    def stop(self, *, final: bool) -> None:
+        """End the background flushes, then post what is still queued when *final* is True."""
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join()
+        if final:
+            self.flush()
+
+    def flush(self) -> None:
+        """Post every queued record, in order, in batches."""
+        with self._flushing:
+            if self._done.is_set():
+                return
+            with self._lock:
+                batch, self._pending = self._pending, []
+            for start in range(0, len(batch), _CHAIN_BATCH):
+                code, _ = self._post(
+                    "/api/worker/chain", {"records": batch[start : start + _CHAIN_BATCH]}
+                )
+                if code == 409 or code in _ROUTE_ABSENT:
+                    self._done.set()
+                    return
+                if code != 200:
+                    _logger.warning(
+                        "the server did not take %d step hashes (HTTP %s)",
+                        len(batch[start : start + _CHAIN_BATCH]),
+                        code,
+                    )
+
+    def _run(self, interval: float) -> None:
+        while not self._stop.wait(interval):
+            self.flush()
 
 
 def _out_dir(cmd: list[str]) -> Path | None:

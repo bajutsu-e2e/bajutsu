@@ -587,6 +587,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostureReply"
+  /posture/hid:
+    post:
+      operationId: setPostureHID
+      summary: Pose the hinge of a foldable Simulator by sending the Device Hub HID event.
+      description: >-
+        For the runtimes whose `XCUIDevice.hinge` setter is unsupported (BE-0582 unit 4). Sends the
+        vendor-defined HID event Device Hub sends, sweeping a long jump over at least 0.4 seconds,
+        then answers with the angle CoreMotion reports. It rests on a private interface, so it
+        reports `unsupported` when the runtime lacks a symbol it needs. An angle outside 0…180
+        answers 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostureRequest"
+      responses:
+        "200":
+          description: The assignment outcome and the angle read back.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostureReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    get:
+      operationId: getPostureHID
+      summary: Read the hinge angle of a foldable Simulator through CoreMotion.
+      description: >-
+        Reads the angle CoreMotion's angle manager reports, in degrees (BE-0582 unit 4). Reports
+        `unsupported` under the same conditions as `POST`.
+      responses:
+        "200":
+          description: The angle read back.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostureReply"
   /notificationBanner/query:
     post:
       operationId: queryNotificationBanner

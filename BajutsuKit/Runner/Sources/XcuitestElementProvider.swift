@@ -603,6 +603,30 @@ final class XcuitestElementProvider: ElementProviding {
         #endif
     }
 
+    func setPostureHID(angle: Double) -> PostureResult {
+        do {
+            // The sweep starts where the hinge reads now, so a jump across the travel is walked. A
+            // read that fails assumes the far end, so the move is still swept rather than jumped.
+            let from = (try? HingeHID.readAngle()) ?? (angle < 90 ? 180 : 0)
+            try HingeHID.send(angles: HingeSweep.angles(from: from, to: angle))
+            return .ok(angle: try HingeHID.readAngle())
+        } catch let failure as HingeHID.Failure {
+            return .unsupported(failure.description)
+        } catch {
+            return .failed("\(error)")
+        }
+    }
+
+    func readPostureHID() -> PostureResult {
+        do {
+            return .ok(angle: try HingeHID.readAngle())
+        } catch let failure as HingeHID.Failure {
+            return .unsupported(failure.description)
+        } catch {
+            return .failed("\(error)")
+        }
+    }
+
     /// `XCUIDevice.location` arrived with the iOS 16.4 SDK (Xcode 16.3). The runner builds in Swift
     /// 5.9 language mode, so `#if swift(>=6.1)` would compile the call out on every toolchain; the
     /// compiler check tracks the toolchain itself (BE-0475).

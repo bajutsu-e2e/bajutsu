@@ -1772,7 +1772,13 @@ class XcuitestEnvironment(_DeviceEnvironment):
         super().end_member(driver, eff)
 
     def controller(self, eff: Effective) -> DeviceControl | None:
-        posture = select_posture_strategy(eff.posture.strategy, driver=lambda: self._lease_driver)
+        posture = select_posture_strategy(
+            eff.posture.strategy,
+            driver=lambda: self._lease_driver,
+            device_os=self._device_os,
+            config=eff.posture,
+            udid=self._udid,
+        )
         return device_control(
             self._udid,
             require_ios(eff).bundle_id,
@@ -1781,6 +1787,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
             set_location=self._set_location,
             set_posture=posture.set,
             get_posture=posture.get,
+            posture_strategy=posture.name,
+            posture_settle_timeout_s=eff.posture.settle_timeout_s,
         )
 
     def _set_location(self, lat: float, lon: float) -> None:

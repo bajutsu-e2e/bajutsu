@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946), [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -191,7 +191,8 @@ attestation never stores the identity token.
 - [x] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
 - [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
   - [x] Compute the chain and record it under `provenance.chain`
-  - [ ] Report each hash to serve while the run executes, and compare on import
+  - [x] Report each hash to serve while the run executes, and compare on import, for a run a dispatched worker supervises
+  - [ ] Report the hashes of a CI job that runs `bajutsu run` itself, which needs a serve URL and a session on `run`
 - [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 
@@ -217,6 +218,16 @@ Log:
   closing record holds the scenario's verdict and its own evidence. One function builds the record from a manifest entry and from
   `dataclasses.asdict` of a finished step, so the runner and a checker agree. SHA-256 is the algorithm, which the proposal left
   open. Left for the second half: the runner's per-step hook, the serve table and endpoint, and the compare on import.
+- [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950): the second half of unit 3 landed for a dispatched worker. The run prints each hash as its step ends, when a
+  worker asks for it through `BAJUTSU_REPORT_CHAIN`, and the worker relays them to a new `POST /api/worker/chain` route.
+  Serve keeps them in `run_chain_hashes`, keyed by the job because it learns the run id only when the run ends. A record
+  at a negative index starts its scenario's chain again, so a crash retry replaces the last attempt. The hook is the outcome list
+  itself, since every handler appends through it, so a step kind added later needs no wiring. The closing record is not
+  reported: a scenario's own evidence is complete only when it ends, so the comparison leaves that record to the manifest.
+  Serve compares on import and refuses at the first record that differs, and a run with no reported hashes passes. A run
+  a worker already finished cannot be refused, and its files are not on the control plane unless the deployment keeps its
+  runs on that host, so serve compares there only when the files are local and audits a mismatch as `run.chain.mismatch`.
+  A CI job that runs `bajutsu run` itself has no channel to serve yet, which stays a separate box above.
 
 ## References
 

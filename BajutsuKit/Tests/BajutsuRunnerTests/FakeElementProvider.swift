@@ -73,6 +73,7 @@ final class FakeElementProvider: ElementProviding {
     // What the posture routes report, and the angles `setPosture` was called with (BE-0582).
     var postureResult: PostureResult = .ok(angle: 0)
     var postureCalls: [Double] = []
+    var postureHIDCalls: [Double] = []
 
     func queryElements() -> [ElementSnapshot] {
         beforeQueryElements?()
@@ -205,6 +206,16 @@ final class FakeElementProvider: ElementProviding {
     }
 
     func readPosture() -> PostureResult {
+        postureResult
+    }
+
+    func setPostureHID(angle: Double) -> PostureResult {
+        postureHIDCalls.append(angle)
+        if case .ok = postureResult { return .ok(angle: angle) }
+        return postureResult
+    }
+
+    func readPostureHID() -> PostureResult {
         postureResult
     }
 

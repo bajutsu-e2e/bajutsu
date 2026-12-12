@@ -107,6 +107,12 @@ from bajutsu.common.report import (
 )
 from bajutsu.common.run_identity.executor import local_executor
 from bajutsu.common.run_identity.stamp import RunIdentity
+from bajutsu.common.run_identity.step_chain import (
+    ScenarioChainEmitter,
+    StdoutChainReporter,
+    reporter_from_env,
+    scenario_key,
+)
 from bajutsu.common.runner.conditions import (
     ConditionContext,
     SkippedBlock,
@@ -382,6 +388,10 @@ class _ScenarioRunner:
     # The evidence subdirectory this pass writes under (`<engine>/` in a cross-browser matrix), so
     # one pass's hook logs never overwrite another's. Empty for a single-engine run.
     evidence_prefix: str = ""
+    # Where each finished step's chain hash goes while the run executes (BE-0581 unit 3): a worker
+    # that supervises this run asks for it through the environment, and serve keeps what it receives
+    # as a second holder of the hashes. None for every ordinary run, which prints nothing extra.
+    chain_reporter: StdoutChainReporter | None = field(default_factory=reporter_from_env)
     # Which worker each thread is, for `BAJUTSU_WORKER`: assigned on a thread's first scenario and
     # kept for the run, since the pool carries no worker number of its own.
     worker_index: WorkerIndex = field(default_factory=WorkerIndex)
@@ -1963,6 +1973,24 @@ class _ScenarioRunner:
             caps=self._run_capabilities(pool.actuator, pool.eff, pool.udid_spec).capabilities,
         )
 
+    def _chain_emitter(self, sid: str) -> ScenarioChainEmitter | None:
+        """The emitter that reports this scenario run's step hashes, when a worker asked for them.
+
+        One per attempt: it opens with a restart marker, so a crash retry replaces what the last
+        attempt reported. The key is the one the manifest files the chain under. Records are viewed
+        through the redactor the manifest itself is written with (`result_redactor`), not the
+        evidence writer's wider one, so a runtime hash and the manifest's hash see the same text.
+        """
+        if self.chain_reporter is None or self.run_dir is None:
+            return None
+        writer = RunArtifactWriter(self.run_dir, self.result_redactor)
+        return ScenarioChainEmitter(
+            scenario_key({"evidence_prefix": self.evidence_prefix, "sid": sid}),
+            writer.run_dir,
+            lambda item: writer.chain_view("manifest.json", item),
+            self.chain_reporter.send,
+        )
+
     def _attach_app_crash(self, lz: Lease, result: RunResult, s: Scenario, sid: str) -> None:
         """Write the confirmed app crash's evidence and point the scenario's failure at it (BE-0424)."""
         crashed = next(
@@ -2164,6 +2192,7 @@ class _ScenarioRunner:
                         s, lz, others, handler, writer, sid, primary_ctx, primary_target
                     ),
                     derived_secrets=derived,
+                    chain=self._chain_emitter(sid),
                 )
             result.sid = sid  # the evidence-dir slug, so the matrix links to the real dir (BE-0076)
             if multi:

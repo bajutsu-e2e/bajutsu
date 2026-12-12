@@ -20,6 +20,10 @@ class DeviceControl(Protocol):
         """The hinge angle in degrees, as the backing route reads it (BE-0582)."""
         raise NotImplementedError
 
+    # Declared here so a rename or a wrong type on one side is a type error, not a silent default.
+    posture_strategy_name: str | None
+    posture_settle_timeout: float | None
+
     def push(self, payload: dict[str, object]) -> None: ...
     def clear_keychain(self) -> None: ...
     def clear_clipboard(self) -> None: ...

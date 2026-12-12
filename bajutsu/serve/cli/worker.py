@@ -47,6 +47,7 @@ from bajutsu.common.cloud.devicefarm import RunInterrupted
 from bajutsu.common.evidence.redaction import LineCredentialMasker, Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.handoff import REQUEST_LINE_PREFIX
+from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.common.runner.device_provider.lease_command import LeaseDeclinedError
@@ -67,7 +68,7 @@ from bajutsu.serve.capabilities import (
     worker_capabilities,
 )
 from bajutsu.serve.cli.worker_devices import JobDevices
-from bajutsu.serve.cli.worker_relay import ArtifactStreamer, HandoffRelay
+from bajutsu.serve.cli.worker_relay import ArtifactStreamer, ChainRelay, HandoffRelay
 from bajutsu.serve.helpers import unsafe_env_name, valid_sha256, warn_unsafe_env_name
 from bajutsu.serve.jobs import _runs_dir_of
 from bajutsu.serve.operations.composition import materialize_composition, place_overrides
@@ -1782,14 +1783,28 @@ class _TeeLogBus(InMemoryLogBus):
         # Set by `_run_with_heartbeat` once the job's handoff relay exists; until then, and for a
         # job with no relay, a request line is dropped.
         self.on_request: Callable[[str], None] | None = None
+        # The relay of a supervised run's step hashes (BE-0581): a chain line goes there and nowhere
+        # else, so it neither reaches the live log nor fills `console.log`.
+        self.on_chain: Callable[[str], None] | None = None
 
     def publish(self, job_id: str, line: str) -> None:
+        if self._relay_chain(line):
+            return
         super().publish(job_id, line)
         self._tee([line])
 
     def publish_many(self, job_id: str, lines: list[str]) -> None:
+        lines = [line for line in lines if not self._relay_chain(line)]
         super().publish_many(job_id, lines)
         self._tee(lines)
+
+    def _relay_chain(self, line: str) -> bool:
+        """Hand a step-hash line to the chain relay; whether *line* was one (BE-0581)."""
+        if not line.startswith(CHAIN_LINE_PREFIX):
+            return False
+        if self.on_chain is not None:
+            self.on_chain(line)
+        return True
 
     def _tee(self, lines: list[str]) -> None:
         for line in lines:
@@ -1928,8 +1943,10 @@ def _run_with_heartbeat(
     relay_post = functools.partial(_post_relay, url, wid, job_id, auth_token)
     handoff = HandoffRelay(relay_post, cancel=cancel)
     artifacts = ArtifactStreamer(relay_post)
+    chain = ChainRelay(relay_post)
     if isinstance(bus, _TeeLogBus):
         bus.on_request = handoff.offer
+        bus.on_chain = chain.offer
 
     def on_job(job: Job) -> None:
         cancel.bind(job)
@@ -2016,6 +2033,7 @@ def _run_with_heartbeat(
     runner = threading.Thread(target=_run, daemon=True)
     runner.start()
     artifacts.start(log_flush_interval)
+    chain.start(log_flush_interval)
     try:
         abandoned = _beat_and_stream(
             runner,
@@ -2029,6 +2047,8 @@ def _run_with_heartbeat(
         handoff.stop()
         # The last snapshot goes out ahead of the result, which closes the job's event stream.
         artifacts.stop(final=not lost.is_set())
+        # Before the result, so serve holds every hash the run reported when it compares them.
+        chain.stop(final=not lost.is_set())
 
     if holder.get("transient"):
         return None, abandoned, holder["work"]

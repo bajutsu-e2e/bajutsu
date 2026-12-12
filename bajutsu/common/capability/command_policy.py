@@ -154,7 +154,7 @@ class NamedCommand(BaseModel):
 # What the run does with one governed command: run it on the host, run it in a container, refuse it,
 # or skip it (a build the mode does not run).
 Action = Literal["host", "sandbox", "refuse", "skip"]
-CommandKind = Literal["command", "build", "named"]
+CommandKind = Literal["command", "build", "named", "posture"]
 
 _TABLE: dict[CommandKind, dict[CommandMode, Action]] = {
     # A command line the config spells out (a `hooks.*` entry's `cmd`).
@@ -162,6 +162,11 @@ _TABLE: dict[CommandKind, dict[CommandMode, Action]] = {
     # `subject.build` / `driver.runner.build`: an iOS build needs the macOS toolchain, which no
     # Linux container provides, so neither runs under `sandbox`.
     "build": {"allow": "host", "sandbox": "skip", "named": "skip", "deny": "skip"},
+    # `posture.command` / `posture.readback` (BE-0582): a host tool that reaches the Simulator
+    # through the Mac, so no Linux container can run it. It is never skipped, because a step that
+    # silently did not pose the device would assert on the wrong layout; a mode that does not run it
+    # fails the step instead.
+    "posture": {"allow": "host", "sandbox": "refuse", "named": "refuse", "deny": "refuse"},
     # A named command's code is the operator's own, so it runs on the host under every mode but deny.
     "named": {"allow": "host", "sandbox": "host", "named": "host", "deny": "refuse"},
 }
