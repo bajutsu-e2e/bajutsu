@@ -6,7 +6,7 @@ import json
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from typing import Any, cast
 
 from bajutsu.common import assertions
@@ -89,6 +89,7 @@ from bajutsu.common.orchestrator.waits import (
     settle_after_alert_dismiss,
     wait_for_system_alert,
 )
+from bajutsu.common.run_identity.step_chain import ScenarioChainEmitter
 from bajutsu.common.scenario import (
     Assertion,
     CleanupRule,
@@ -110,6 +111,7 @@ from bajutsu.common.scenario.models.actions import Otp, Totp
 from bajutsu.common.scenario.step_walk import nested_steps
 from bajutsu.common.totp import TOTP_PERIOD_SECONDS
 
+from ._emitting_outcomes import _EmittingOutcomes
 from ._loop_config import _LoopConfig
 from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
@@ -1094,6 +1096,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     derived_secrets: DerivedSecrets | None = None,
     render_settle: RenderSettle | None = None,
     cycle_settle: CycleSettle | None = None,
+    chain: ScenarioChainEmitter | None = None,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1218,9 +1221,9 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
         for name, rt in extra_runtimes.items()
     }
     wants_screen_changed = any(r.on.event == "screenChanged" for r in scenario.capture_policy)
-    outcomes: list[StepOutcome] = []
-    before_outcomes: list[StepOutcome] = []
-    after_outcomes: list[StepOutcome] = []
+    outcomes: list[StepOutcome] = _EmittingOutcomes(emitter=chain, phase="steps")
+    before_outcomes: list[StepOutcome] = _EmittingOutcomes(emitter=chain, phase="setup")
+    after_outcomes: list[StepOutcome] = _EmittingOutcomes(emitter=chain, phase="cleanup")
     after_verdict = ""
     # One counter for the whole `cleanup` phase: it runs one `run_phase` call per dispatched rule, and
     # a per-call counter would restart each rule at zero, colliding their evidence `step_id`s.
@@ -1471,6 +1474,11 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                 # report and the manifest are written exactly as they are for any other failure
                 # (BE-0370).
                 failure = CANCELLED_FAILURE
+            if chain is not None:
+                # After `expect` settles, so a retry's earlier results are not chained, and before
+                # `cleanup`, the order the manifest's chain walks the phases in.
+                for verdict in expect_results:
+                    chain.record("expect", asdict(verdict))
             if scenario.cleanup:
                 # Reached on every path out of `steps`/`expect`, the cancelled one included — the same
                 # reason the `finally` below finalizes unconditionally.

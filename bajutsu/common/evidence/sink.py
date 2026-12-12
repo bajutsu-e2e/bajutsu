@@ -105,6 +105,11 @@ class RunArtifactWriter:
         self.unmasked: list[str] = []
 
     @property
+    def run_dir(self) -> Path:
+        """The directory this sink writes under, for a caller that reads back what it wrote."""
+        return self._dir
+
+    @property
     def redactor(self) -> Redactor:
         """The run's redactor, for a caller that must scrub content it streams itself."""
         return self._redactor

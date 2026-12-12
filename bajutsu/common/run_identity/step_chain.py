@@ -19,7 +19,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator, Mapping
+import logging
+import os
+import sys
+import threading
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +31,16 @@ from bajutsu.common.run_identity.digest_scope import DIGEST_SUFFIXES
 
 CHAIN_KEY = "chain"
 ALGORITHM = "sha256"
+
+# Marks one chain hash on the run's stdout, for the worker that supervises it to lift out of the log
+# and post to serve while the run executes (BE-0581). The control characters keep it from colliding
+# with narration; serve drops a log line that starts with it, so a run cannot forge one into the log.
+CHAIN_LINE_PREFIX = "\x1eBAJUTSU-CHAIN\x1e"
+
+# Set by the worker that supervises a run. Off by default, so an ordinary `run` prints nothing extra.
+REPORT_ENV = "BAJUTSU_REPORT_CHAIN"
+
+_logger = logging.getLogger(__name__)
 
 # What a file that cannot be read digests to. A missing file is recorded rather than skipped, so a
 # deleted screenshot changes the hash instead of leaving it unchanged.
@@ -209,14 +223,21 @@ def _scenario_records(scenario: Mapping[str, object], run_dir: Path) -> Iterator
     yield closing_record(scenario, run_dir)
 
 
+def record_hashes(scenario: Mapping[str, object], run_dir: Path) -> list[str]:
+    """The hash after each record of one scenario's chain, in order, the closing record last."""
+    head = seed(scenario_key(scenario))
+    hashes: list[str] = []
+    for record in _scenario_records(scenario, run_dir):
+        head = next_hash(head, record)
+        hashes.append(head)
+    return hashes
+
+
 def scenario_chain(scenario: Mapping[str, object], run_dir: Path) -> ScenarioChain:
     """The chain of one scenario run, from its manifest entry and the files under *run_dir*."""
     key = scenario_key(scenario)
-    head, length = seed(key), 0
-    for record in _scenario_records(scenario, run_dir):
-        head = next_hash(head, record)
-        length += 1
-    return ScenarioChain(key, length, head)
+    hashes = record_hashes(scenario, run_dir)
+    return ScenarioChain(key, len(hashes), hashes[-1] if hashes else seed(key))
 
 
 def compute_chain(manifest: Mapping[str, object], run_dir: Path) -> Chain:
@@ -250,3 +271,97 @@ def check_chain(manifest: Mapping[str, object], run_dir: Path) -> ChainCheck:
                 False, f"the chain of scenario {now.key!r} does not match its steps and evidence"
             )
     return ChainCheck(True)
+
+
+def first_difference(reported: Mapping[int, str], expected: list[str]) -> int | None:
+    """The lowest index where what the runner reported disagrees with what the manifest yields.
+
+    *reported* maps a record's index to the hash a second holder received while the run executed;
+    *expected* is `record_hashes` of the manifest. An index the manifest no longer reaches means a
+    step was dropped after the runner reported it, which reads as a difference at that index. An
+    index nobody reported is not compared: a report is best effort, so a gap proves nothing.
+    """
+    for index in sorted(reported):
+        if index >= len(expected) or expected[index] != reported[index]:
+            return index
+    return None
+
+
+class ScenarioChainEmitter:
+    """Hashes one scenario run's records as they finish and hands each to *send* (BE-0581).
+
+    *view* returns a record's source as it will read once the run's redaction has rewritten it, the
+    same view the manifest's own chain is computed over. The closing record is left to the manifest:
+    the scenario's own evidence is complete only when it ends.
+
+    A step's outcome decides nothing here, and a failure to hash or send is logged and dropped: the
+    chain is metadata about a finished step and must never change its result.
+    """
+
+    def __init__(
+        self,
+        key: str,
+        run_dir: Path,
+        view: Callable[[Mapping[str, object]], Mapping[str, object]],
+        send: Callable[[str, int, str], None],
+    ) -> None:
+        self._key = key
+        self._run_dir = run_dir
+        self._view = view
+        self._send = send
+        self._head = seed(key)
+        self._index = 0
+
+    def record(self, phase: str, item: Mapping[str, object]) -> None:
+        """Chain one finished step (or one `expect` assertion) of *phase*."""
+        try:
+            self._head = next_hash(self._head, step_record(phase, self._view(item), self._run_dir))
+            self._send(self._key, self._index, self._head)
+            self._index += 1
+        except Exception:  # metadata only: never let it reach the step
+            _logger.warning("could not chain a %s record of %s", phase, self._key, exc_info=True)
+
+
+class StdoutChainReporter:
+    """Prints each chain hash as a prefixed line for the supervising worker to relay."""
+
+    def __init__(self, out: Callable[[str], None] | None = None) -> None:
+        self._out = out or self._write
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _write(line: str) -> None:
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+
+    def send(self, key: str, index: int, digest: str) -> None:
+        payload = json.dumps({"key": key, "i": index, "h": digest}, separators=(",", ":"))
+        with self._lock:
+            self._out(CHAIN_LINE_PREFIX + payload)
+
+
+def reporter_from_env() -> StdoutChainReporter | None:
+    """The reporter a supervising worker asked for through `REPORT_ENV`, else None."""
+    return StdoutChainReporter() if os.environ.get(REPORT_ENV) == "1" else None
+
+
+def parse_chain_line(line: str) -> tuple[str, int, str] | None:
+    """The ``(key, index, hash)`` a reporter printed, or None for any other line or a malformed one."""
+    if not line.startswith(CHAIN_LINE_PREFIX):
+        return None
+    try:
+        data = json.loads(line[len(CHAIN_LINE_PREFIX) :])
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    key, index, digest = data.get("key"), data.get("i"), data.get("h")
+    if (
+        isinstance(key, str)
+        and isinstance(index, int)
+        and not isinstance(index, bool)
+        and index >= 0
+        and isinstance(digest, str)
+    ):
+        return key, index, digest
+    return None
