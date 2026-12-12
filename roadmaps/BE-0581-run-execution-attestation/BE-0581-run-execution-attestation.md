@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946), [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -218,7 +218,7 @@ Log:
   closing record holds the scenario's verdict and its own evidence. One function builds the record from a manifest entry and from
   `dataclasses.asdict` of a finished step, so the runner and a checker agree. SHA-256 is the algorithm, which the proposal left
   open. Left for the second half: the runner's per-step hook, the serve table and endpoint, and the compare on import.
-- PR_LINK: the second half of unit 3 landed for a dispatched worker. The run prints each hash as its step ends, when a
+- [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950): the second half of unit 3 landed for a dispatched worker. The run prints each hash as its step ends, when a
   worker asks for it through `BAJUTSU_REPORT_CHAIN`, and the worker relays them to a new `POST /api/worker/chain` route.
   Serve keeps them in `run_chain_hashes`, keyed by the job because it learns the run id only when the run ends. A record
   at index 0 starts its scenario's chain again, so a crash retry replaces the first attempt. The hook is the outcome list
