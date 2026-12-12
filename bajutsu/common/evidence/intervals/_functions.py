@@ -13,6 +13,7 @@ import signal
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -26,6 +27,14 @@ from .proc import Proc
 
 _logger = logging.getLogger(__name__)
 ADB_PROVIDER = "adb"
+_JOIN_SCRIPT = Path(__file__).with_name("join_segments.swift")
+# The recording that can change display, by device: a Simulator records one at a time, and the step
+# that poses it reaches the recording by nothing but the udid.
+_following: dict[str, _FollowingRecorder] = {}
+# The join compiles a Swift script and then re-encodes the whole clip, so its deadline grows with
+# the footage instead of taking the flat one a `simctl` call gets.
+_JOIN_COMPILE_ALLOWANCE = 120.0
+_JOIN_SECONDS_PER_SECOND = 4.0
 _VIDEO_FINALIZE_TIMEOUT = 120.0
 # How long `confirm_started` waits for a recording's start signal — simctl's `Recording started` on
 # stderr, or the Android device-side process appearing — before giving up. Generous versus reported
@@ -109,7 +118,7 @@ _BEGIN = re.compile(r"^(?P<name>.+?) (?:started|begin)$")
 _END = re.compile(r"^(?P<name>.+?) (?:finished|ended|done|end)$")
 
 
-def record_video_cmd(udid: str, path: str) -> list[str]:
+def record_video_cmd(udid: str, path: str, display: int | None = None) -> list[str]:
     """Build the simctl command that records the screen to `path` (h264)."""
     # Validate the udid inline — as simctl's own builders and adb's `screenrecord_cmd`
     # (via `checked_serial`) do — so this evidence-capture argv can't carry an option-injecting
@@ -122,6 +131,7 @@ def record_video_cmd(udid: str, path: str) -> list[str]:
         "recordVideo",
         "--codec",
         "h264",
+        *([] if display is None else [f"--display={display}"]),
         path,
     ]
 
@@ -255,6 +265,126 @@ def _measured_start(path: Path, ended_at: float, spawned_at: float | None) -> fl
     return origin
 
 
+@dataclass
+class _Segment:
+    path: Path
+    origin: float
+    duration: float
+
+
+def _run_join(argv: list[str], timeout: float) -> None:
+    """Run the join in its own process group, so a timeout also ends the compiler it started."""
+    proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, start_new_session=True)
+    try:
+        returncode = proc.wait(timeout)
+    except BaseException:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        raise
+    if returncode:
+        raise subprocess.CalledProcessError(returncode, argv)
+
+
+class _FollowingRecorder:
+    """A screen recording that moves between a foldable's displays, finalized as one clip.
+
+    A device records one display at a time, so following the lit one means stopping and starting
+    again. `stop()` joins the segments at the recording's own path, each at its own instant, so the
+    report's step offsets hold across the joins.
+    """
+
+    def __init__(
+        self,
+        udid: str,
+        path: Path,
+        display: int,
+        proc: Proc,
+        spawned_at: float,
+        spawn: Spawn,
+        env_run: simctl.RunFn,
+    ) -> None:
+        self._udid = udid
+        self._path = path
+        self._display = display
+        self._proc: Proc | None = proc
+        self._current = path
+        self._spawned_at = spawned_at
+        self._spawn = spawn
+        self._env_run = env_run
+        self._segments: list[_Segment] = []
+        _following[udid] = self
+
+    def await_stderr(self, needle: str, timeout: float) -> float | None:
+        return self._proc.await_stderr(needle, timeout) if self._proc else None
+
+    def await_stdout(self, timeout: float) -> float | None:
+        return self._proc.await_stdout(timeout) if self._proc else None
+
+    def follow(self) -> None:
+        display = simctl.lit_display(self._udid, self._env_run, prefer=self._display)
+        if display is None or display == self._display or self._proc is None:
+            return
+        self._finish_segment(signal.SIGINT, _VIDEO_FINALIZE_TIMEOUT)
+        self._display = display
+        self._current = self._path.with_name(
+            f"{self._path.stem}.seg{len(self._segments)}{self._path.suffix}"
+        )
+        self._spawned_at = time.monotonic()
+        try:
+            self._proc = self._spawn(
+                record_video_cmd(self._udid, str(self._current), display), None
+            )
+        except OSError as exc:
+            _logger.warning("could not record display %d: %s", display, exc)
+            return
+        if self._proc.await_stderr(_RECORDING_STARTED, _video_start_timeout()) is None:
+            _logger.warning("recordVideo on display %d did not confirm its start", display)
+
+    def _finish_segment(self, sig: int, timeout: float) -> None:
+        if self._proc is None:
+            return
+        ended_at = time.monotonic()
+        self._proc.stop(sig, timeout)
+        self._proc = None
+        if not self._current.is_file():
+            _logger.warning("recordVideo wrote no file at %s", self._current)
+            return
+        duration = media.duration_seconds(self._current)
+        origin = self._spawned_at if duration is None else ended_at - duration
+        self._segments.append(_Segment(self._current, origin, duration or ended_at - origin))
+
+    def stop(self, sig: int, timeout: float) -> None:
+        if _following.get(self._udid) is self:
+            del _following[self._udid]
+        self._finish_segment(sig, timeout)
+        if len(self._segments) < 2:
+            # The only footage can be a later segment, when the first recording wrote no file.
+            for segment in self._segments:
+                if segment.path != self._path:
+                    segment.path.rename(self._path)
+            return
+        first = self._segments[0]
+        head = self._path.with_name(f"{self._path.stem}.seg0{self._path.suffix}")
+        first.path.rename(head)
+        first.path = head
+        argv = ["xcrun", "swift", str(_JOIN_SCRIPT), str(self._path)]
+        for segment in self._segments:
+            offset = max(0.0, segment.origin - first.origin)
+            argv += [str(segment.path), f"{offset:.3f}", f"{segment.duration:.3f}"]
+        footage = sum(segment.duration for segment in self._segments)
+        try:
+            _run_join(argv, _JOIN_COMPILE_ALLOWANCE + _JOIN_SECONDS_PER_SECOND * footage)
+        except (subprocess.SubprocessError, OSError) as exc:
+            # The first segment stands in for the clip and the rest stay beside it: a partial
+            # recording is still evidence, and nothing captured is thrown away.
+            _logger.warning("could not join the recording's segments: %s", exc)
+            shutil.copyfile(head, self._path)
+            return
+        for segment in self._segments:
+            segment.path.unlink(missing_ok=True)
+
+
 def adopt(interval: Interval, target: Path) -> Interval:
     """Wrap an already-running interval so `stop()` finalizes it, then relocates its file to `target`.
 
@@ -289,8 +419,23 @@ def adopt(interval: Interval, target: Path) -> Interval:
     )
 
 
+def follow_lit_display(udid: str) -> None:
+    """Move `udid`'s running recording to the display that is lit now (BE-0582).
+
+    A no-op unless a recording is running on a device with several displays.
+    """
+    recorder = _following.get(udid)
+    if recorder is not None:
+        recorder.follow()
+
+
 def start_video(
-    udid: str, path: Path, spawn: Spawn = spawn, *, confirm_started: bool = False
+    udid: str,
+    path: Path,
+    spawn: Spawn = spawn,
+    *,
+    confirm_started: bool = False,
+    env_run: simctl.RunFn = simctl.real_run,
 ) -> Interval:
     """Begin recording the screen to `path`; stop() (SIGINT) finalizes the mp4.
 
@@ -302,8 +447,11 @@ def start_video(
     is a bounded, opt-in side effect: a dead video pipeline is evidence about the device, not just
     about this clip.
     """
+    display = simctl.lit_display(udid, env_run)
     spawned_at = time.monotonic()
-    proc = spawn(record_video_cmd(udid, str(path)), None)
+    proc: Proc = spawn(record_video_cmd(udid, str(path), display), None)
+    if display is not None:
+        proc = _FollowingRecorder(udid, path, display, proc, spawned_at, spawn, env_run)
     # Resolved per call, not bound as a parameter default: a default binds at import time and so
     # could never see `BAJUTSU_VIDEO_START_TIMEOUT` (BE-0348).
     true_start = (

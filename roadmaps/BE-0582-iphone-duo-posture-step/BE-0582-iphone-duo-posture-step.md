@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0582](BE-0582-iphone-duo-posture-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
 | Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6), [#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949) (units 4 and 5) |
 | Topic | Platform support |
@@ -201,7 +201,9 @@ the display rule land in `docs/internals/drivers.md`.
     parse. The read-back error of a command that sends the same HID event is the one unit 4
     measured, so the tolerance rests on that measurement and on the report quoted in unit 6.
 - [x] Unit 6: the deterministic settle
-- [ ] Unit 7: capture the lit display
+- [x] Unit 7: capture the lit display
+  - `simctl io enumerate` reports both displays as powered on, so each capture probes for the one
+    that is not black instead of reading the lit one from the enumeration.
 
 Log:
 
@@ -313,6 +315,22 @@ Log:
   - A route the config chose is a note on the step (`setPosture posed through the runner-hid
     strategy`), so the evidence of a run read back later names it. The default route adds no note,
     since it is what a run does anyway.
+
+- (2026-12-12) — Unit 7: captures and the video follow the lit display. Measured on an iPhone Duo
+  on the iOS 27.3 runtime with Xcode 27.3.
+  - **The lit display is read from pixels.** An unlit display captures with every colour byte at
+    zero, and nothing in the enumeration output separates it from the lit one.
+  - **The Runner's screenshot was saved on its side in the open pose**, because
+    `pngRepresentation` drops the image orientation. It now redraws a rotated capture upright.
+  - **A device records one display at a time**, so `setPosture` stops the recording and starts it
+    on the newly lit display. A Swift script joins the segments into one clip that keeps each at
+    its own instant. It holds each segment's last frame to the stated duration, because an
+    `AVAssetExportSession` dropped a recording's still tail. A closed, open, 90-degree, closed run
+    produced one clip that showed all four poses.
+  - **The video keeps each panel's native orientation**, so the inner display appears on its side,
+    as any rotated `simctl` recording does.
+  - **The stall diagnostics capture every display** instead of choosing one, so a device already
+    suspected of stalling takes no extra probes.
 
 ## References
 

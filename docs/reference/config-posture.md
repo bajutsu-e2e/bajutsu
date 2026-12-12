@@ -16,6 +16,8 @@ A `setPosture` step notes the strategy that posed the device, except for the def
 
 The step waits for two conditions. The hinge must read back within tolerance of the request. Two consecutive element reads must also match. The wait is a condition, with no fixed pause.
 
+Screenshots and the video follow the display that is lit after the step ([foldable displays](../internals/drivers.md#xcuitest-ios-simulator-and-device)).
+
 Assert on the app's own UI after the step, not on the angle. `posture.settleTimeoutS` bounds the wait at 10 seconds by default. Raise it for a route whose read-back is slow.
 
 ### `runner-hid`

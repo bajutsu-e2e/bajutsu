@@ -42,10 +42,14 @@ def _do_set_posture(
     posture.set_posture(target)
     # The runner's reply lags the hinge, so the step returns only once it has arrived (BE-0582).
     bound = posture.posture_settle_timeout
-    if bound is not None:
-        wait_posture_settled(driver, posture, target, timeout=float(bound))
-    else:
-        wait_posture_settled(driver, posture, target)
+    try:
+        if bound is not None:
+            wait_posture_settled(driver, posture, target, timeout=float(bound))
+        else:
+            wait_posture_settled(driver, posture, target)
+    finally:
+        # Also on a failed settle: the hinge may have moved, and the failure is what the clip is for.
+        posture.follow_display()
 
 
 @_handler("push")

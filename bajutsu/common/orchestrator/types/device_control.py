@@ -20,6 +20,10 @@ class DeviceControl(Protocol):
         """The hinge angle in degrees, as the backing route reads it (BE-0582)."""
         raise NotImplementedError
 
+    def follow_display(self) -> None:
+        """Point any running screen recording at the display that is lit after posing (BE-0582)."""
+        raise NotImplementedError
+
     # Declared here so a rename or a wrong type on one side is a type error, not a silent default.
     posture_strategy_name: str | None
     posture_settle_timeout: float | None

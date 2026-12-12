@@ -31,6 +31,7 @@ from ._functions import (
     device_error,
     device_type_label,
     device_type_of,
+    enumerate_cmd,
     erase_cmd,
     export_globals_cmd,
     foreground_cmd,
@@ -72,6 +73,7 @@ from ._shared import _LOCALE_KEY as _LOCALE_KEY
 from ._shared import RunFn
 from .device_error import DeviceError
 from .device_timeout import DeviceTimeout
+from .displays import integrated_display_ids, lit_display
 from .env import _NO_TCC_SERVICE as _NO_TCC_SERVICE
 from .env import _PBCOPY_MAX_ATTEMPTS as _PBCOPY_MAX_ATTEMPTS
 from .env import _PBCOPY_RETRY_DELAY_S as _PBCOPY_RETRY_DELAY_S
@@ -101,12 +103,14 @@ __all__ = [
     "device_error",
     "device_type_label",
     "device_type_of",
+    "enumerate_cmd",
     "erase_cmd",
     "export_globals_cmd",
     "foreground_cmd",
     "get_app_container_cmd",
     "home_cmd",
     "install_cmd",
+    "integrated_display_ids",
     "keychain_reset_cmd",
     "language_of",
     "launch_cmd",
@@ -115,6 +119,7 @@ __all__ = [
     "list_booted_cmd",
     "list_devices_cmd",
     "list_devicetypes_cmd",
+    "lit_display",
     "locale_args",
     "openurl_cmd",
     "pbcopy_cmd",
