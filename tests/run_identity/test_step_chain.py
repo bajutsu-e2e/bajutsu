@@ -1,23 +1,27 @@
-"""The step hash chain (BE-0581 unit 3): computed over the manifest's steps and evidence files."""
+"""The step hash chain (BE-0581 unit 3): one chain per scenario, over fixed step records."""
 
 from __future__ import annotations
 
 import copy
 import json
+from dataclasses import asdict
 from pathlib import Path
 
+from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.assertions.visual import VisualEvidence
 from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report import manifest_dict, write_report
 from bajutsu.common.run_identity.step_chain import (
     MISSING,
     NOT_RETAINED,
-    SEED,
     check_chain,
     compute_chain,
     file_digest,
     next_hash,
-    step_hashes,
+    scenario_key,
+    seed,
+    step_record,
 )
 
 
@@ -28,7 +32,7 @@ def _manifest(run_dir: Path, *, shots: int = 2) -> dict[str, object]:
         steps.append(
             StepOutcome(index=i, action="tap", artifacts=[Artifact(f"s{i}.png", "screenshot", "t")])
         )
-    result = RunResult(scenario="s", ok=True, steps=steps)
+    result = RunResult(scenario="s", ok=True, steps=steps, sid="00-s")
     return manifest_dict("r", [result], provenance={})
 
 
@@ -37,18 +41,30 @@ def _with_chain(manifest: dict[str, object], run_dir: Path) -> dict[str, object]
     return manifest
 
 
-def test_an_empty_run_heads_at_the_seed(tmp_path: Path) -> None:
+def _steps(m: dict[str, object]) -> list[dict[str, object]]:
+    return m["scenarios"][0]["steps"]  # type: ignore[index,no-any-return]
+
+
+def _head(m: dict[str, object], run_dir: Path) -> str:
+    return compute_chain(m, run_dir).scenarios[0].head
+
+
+def test_a_run_without_scenarios_has_an_empty_chain(tmp_path: Path) -> None:
     chain = compute_chain(manifest_dict("r", [], provenance={}), tmp_path)
-    assert (chain.algorithm, chain.length, chain.head) == ("sha256", 0, SEED)
+    assert (chain.algorithm, chain.scenarios) == ("sha256", ())
 
 
 def test_each_hash_covers_the_one_before_it() -> None:
-    first = next_hash(SEED, {"a": 1}, [])
-    assert next_hash(first, {"a": 2}, []) != next_hash(SEED, {"a": 2}, [])
+    first = next_hash(seed("k"), {"a": 1})
+    assert next_hash(first, {"a": 2}) != next_hash(seed("k"), {"a": 2})
 
 
 def test_key_order_does_not_change_a_hash() -> None:
-    assert next_hash(SEED, {"a": 1, "b": 2}, []) == next_hash(SEED, {"b": 2, "a": 1}, [])
+    assert next_hash(seed("k"), {"a": 1, "b": 2}) == next_hash(seed("k"), {"b": 2, "a": 1})
+
+
+def test_the_seed_binds_the_scenario_key() -> None:
+    assert seed("a/00-x") != seed("b/00-x")
 
 
 def test_the_chain_is_deterministic(tmp_path: Path) -> None:
@@ -56,54 +72,65 @@ def test_the_chain_is_deterministic(tmp_path: Path) -> None:
     assert compute_chain(m, tmp_path) == compute_chain(copy.deepcopy(m), tmp_path)
 
 
-def test_every_phase_is_chained_in_run_order(tmp_path: Path) -> None:
-    result = RunResult(
-        scenario="s",
-        ok=True,
-        before_outcomes=[StepOutcome(index=0, action="launch")],
-        steps=[StepOutcome(index=0, action="tap")],
-        after_outcomes=[StepOutcome(index=0, action="terminate")],
-    )
-    assert len(step_hashes(manifest_dict("r", [result], provenance={}), tmp_path)) == 3
-
-
 def test_a_dropped_step_changes_the_head(tmp_path: Path) -> None:
     m = _manifest(tmp_path)
-    before = compute_chain(m, tmp_path)
-    m["scenarios"][0]["steps"].pop(0)  # type: ignore[index]
-    after = compute_chain(m, tmp_path)
+    before = compute_chain(m, tmp_path).scenarios[0]
+    _steps(m).pop(0)
+    after = compute_chain(m, tmp_path).scenarios[0]
     assert after.length == before.length - 1
     assert after.head != before.head
 
 
-def test_an_edited_step_changes_every_later_hash(tmp_path: Path) -> None:
-    m = _manifest(tmp_path, shots=3)
-    before = step_hashes(m, tmp_path)
-    m["scenarios"][0]["steps"][1]["action"] = "swipe"  # type: ignore[index]
-    after = step_hashes(m, tmp_path)
-    assert after[0] == before[0]
-    assert after[1] != before[1] and after[2] != before[2]
+def test_an_edited_step_changes_the_head(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    head = _head(m, tmp_path)
+    _steps(m)[1]["action"] = "swipe"
+    assert _head(m, tmp_path) != head
+
+
+def test_a_flipped_verdict_changes_the_head(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    head = _head(m, tmp_path)
+    m["scenarios"][0]["ok"] = False  # type: ignore[index]
+    assert _head(m, tmp_path) != head
 
 
 def test_a_reordered_step_changes_the_head(tmp_path: Path) -> None:
     m = _manifest(tmp_path)
-    head = compute_chain(m, tmp_path).head
-    m["scenarios"][0]["steps"].reverse()  # type: ignore[index]
-    assert compute_chain(m, tmp_path).head != head
+    head = _head(m, tmp_path)
+    _steps(m).reverse()
+    assert _head(m, tmp_path) != head
+
+
+def test_free_text_does_not_enter_the_chain(tmp_path: Path) -> None:
+    # A later redaction pass may rewrite a reason, so the chain must not depend on it.
+    m = _manifest(tmp_path)
+    head = _head(m, tmp_path)
+    _steps(m)[0]["reason"] = "rewritten by a later pass"
+    assert _head(m, tmp_path) == head
 
 
 def test_a_changed_evidence_file_changes_the_head(tmp_path: Path) -> None:
     m = _manifest(tmp_path)
-    head = compute_chain(m, tmp_path).head
+    head = _head(m, tmp_path)
     (tmp_path / "s0.png").write_bytes(b"swapped")
-    assert compute_chain(m, tmp_path).head != head
+    assert _head(m, tmp_path) != head
+
+
+def test_a_renamed_evidence_file_keeps_the_head(tmp_path: Path) -> None:
+    # A matrix pass renames evidence after the run; the content is what the chain binds.
+    m = _manifest(tmp_path)
+    head = _head(m, tmp_path)
+    (tmp_path / "s0.png").rename(tmp_path / "moved.png")
+    _steps(m)[0]["artifacts"][0]["name"] = "moved.png"  # type: ignore[index]
+    assert _head(m, tmp_path) == head
 
 
 def test_a_missing_evidence_file_is_recorded_not_skipped(tmp_path: Path) -> None:
     m = _manifest(tmp_path)
-    head = compute_chain(m, tmp_path).head
+    head = _head(m, tmp_path)
     (tmp_path / "s1.png").unlink()
-    assert compute_chain(m, tmp_path).head != head
+    assert _head(m, tmp_path) != head
 
 
 def test_a_name_outside_the_run_directory_reads_as_missing(tmp_path: Path) -> None:
@@ -115,20 +142,94 @@ def test_a_name_outside_the_run_directory_reads_as_missing(tmp_path: Path) -> No
     assert file_digest(run, None) == MISSING
 
 
-def test_a_failed_expect_is_part_of_the_chain(tmp_path: Path) -> None:
-    from bajutsu.common.assertions import AssertionResult
+def test_a_type_an_import_drops_digests_the_same_with_or_without_the_file(tmp_path: Path) -> None:
+    (tmp_path / "hierarchy.raw.xml").write_text("<a/>")
+    assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
+    (tmp_path / "hierarchy.raw.xml").unlink()
+    assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
 
-    ok = RunResult(scenario="s", ok=True, steps=[])
+
+def test_a_failed_expect_is_part_of_the_chain(tmp_path: Path) -> None:
+    ok = RunResult(scenario="s", ok=True, steps=[], sid="00-s")
     bad = RunResult(
         scenario="s",
-        ok=False,
+        ok=True,
         steps=[],
+        sid="00-s",
         expect_results=[AssertionResult(kind="visible", ok=False, detail="gone")],
     )
-    assert (
-        compute_chain(manifest_dict("r", [ok], provenance={}), tmp_path).head
-        != compute_chain(manifest_dict("r", [bad], provenance={}), tmp_path).head
+    assert _head(manifest_dict("r", [ok], provenance={}), tmp_path) != _head(
+        manifest_dict("r", [bad], provenance={}), tmp_path
     )
+
+
+def test_a_visual_assertions_images_are_bound_by_content(tmp_path: Path) -> None:
+    for name in ("actual.png", "diff.png"):
+        (tmp_path / name).write_bytes(name.encode())
+    evidence = VisualEvidence(baseline_name="home", actual="actual.png", diff="diff.png")
+    result = RunResult(
+        scenario="s",
+        ok=False,
+        sid="00-s",
+        steps=[
+            StepOutcome(
+                index=0,
+                action="assert",
+                assertion_results=[
+                    AssertionResult(kind="visual", ok=False, detail="d", visual=evidence)
+                ],
+            )
+        ],
+        expect_results=[AssertionResult(kind="visual", ok=False, detail="d", visual=evidence)],
+    )
+    m = manifest_dict("r", [result], provenance={})
+    head = _head(m, tmp_path)
+    (tmp_path / "diff.png").write_bytes(b"swapped")
+    assert _head(m, tmp_path) != head
+
+
+def test_a_scenarios_own_evidence_is_bound_by_content(tmp_path: Path) -> None:
+    (tmp_path / "video.mp4").write_bytes(b"video")
+    result = RunResult(
+        scenario="s", ok=True, steps=[], sid="00-s", artifacts=[Artifact("video.mp4", "video", "t")]
+    )
+    m = manifest_dict("r", [result], provenance={})
+    head = _head(m, tmp_path)
+    (tmp_path / "video.mp4").write_bytes(b"replaced")
+    assert _head(m, tmp_path) != head
+
+
+def test_two_passes_of_one_scenario_keep_separate_chains(tmp_path: Path) -> None:
+    a = RunResult(scenario="s", ok=True, steps=[], sid="00-s", evidence_prefix="chromium")
+    b = RunResult(scenario="s", ok=True, steps=[], sid="00-s", evidence_prefix="firefox")
+    chain = compute_chain(manifest_dict("r", [a, b], provenance={}), tmp_path)
+    assert [s.key for s in chain.scenarios] == ["chromium/00-s", "firefox/00-s"]
+    assert chain.scenarios[0].head != chain.scenarios[1].head
+
+
+def test_a_finished_step_builds_the_record_the_manifest_does(tmp_path: Path) -> None:
+    # The runner builds a record from the step it just finished; a checker builds it from the
+    # manifest. Both must produce the same bytes.
+    (tmp_path / "s0.png").write_bytes(b"png")
+    outcome = StepOutcome(
+        index=3,
+        action="assert",
+        target="app",
+        ok=False,
+        reason="gone",
+        artifacts=[Artifact("s0.png", "screenshot", "t")],
+        assertion_results=[AssertionResult(kind="visible", ok=False, detail="gone")],
+    )
+    in_manifest = _steps(
+        manifest_dict("r", [RunResult(scenario="s", ok=False, steps=[outcome])], provenance={})
+    )[0]
+    assert step_record("steps", asdict(outcome), tmp_path) == step_record(
+        "steps", in_manifest, tmp_path
+    )
+
+
+def test_scenario_key_tolerates_a_missing_prefix_and_sid() -> None:
+    assert scenario_key({}) == "/"
 
 
 def test_check_accepts_a_matching_chain(tmp_path: Path) -> None:
@@ -146,16 +247,26 @@ def test_check_rejects_an_unknown_algorithm(tmp_path: Path) -> None:
     assert "unsupported" in check_chain(m, tmp_path).reason
 
 
-def test_check_rejects_a_step_added_after_the_chain(tmp_path: Path) -> None:
+def test_check_rejects_a_dropped_scenario(tmp_path: Path) -> None:
     m = _with_chain(_manifest(tmp_path), tmp_path)
-    m["scenarios"][0]["steps"].append({"index": 9, "action": "tap", "artifacts": []})  # type: ignore[index]
-    assert "steps" in check_chain(m, tmp_path).reason
+    m["scenarios"] = []
+    assert "scenarios" in check_chain(m, tmp_path).reason
 
 
-def test_check_rejects_an_edited_step(tmp_path: Path) -> None:
+def test_check_names_the_scenario_whose_chain_differs(tmp_path: Path) -> None:
     m = _with_chain(_manifest(tmp_path), tmp_path)
-    m["scenarios"][0]["steps"][0]["ok"] = False  # type: ignore[index]
-    assert "head hash" in check_chain(m, tmp_path).reason
+    _steps(m)[0]["ok"] = False
+    assert "'/00-s'" in check_chain(m, tmp_path).reason
+
+
+def test_a_malformed_manifest_yields_a_failed_check_not_an_exception(tmp_path: Path) -> None:
+    m = {
+        "provenance": {"chain": {"algorithm": "sha256", "scenarios": [{"key": "x"}]}},
+        "scenarios": [
+            {"steps": [{"assertion_results": 1, "artifacts": "x", "visual": 3}], "artifacts": 4}
+        ],
+    }
+    assert not check_chain(m, tmp_path).ok
 
 
 def test_write_report_records_a_chain_that_verifies_from_disk(tmp_path: Path) -> None:
@@ -163,110 +274,33 @@ def test_write_report_records_a_chain_that_verifies_from_disk(tmp_path: Path) ->
     result = RunResult(
         scenario="s",
         ok=True,
+        sid="00-s",
         steps=[
             StepOutcome(index=0, action="tap", artifacts=[Artifact("s0.png", "screenshot", "t")])
         ],
     )
     path = write_report(tmp_path, "r", [result], provenance={"toolVersion": "x"})
     on_disk = json.loads(path.read_text())
-    assert on_disk["provenance"]["chain"]["length"] == 1
+    assert on_disk["provenance"]["chain"]["scenarios"][0]["length"] == 2
     assert check_chain(on_disk, tmp_path).ok
     (tmp_path / "s0.png").write_bytes(b"tampered")
     assert not check_chain(on_disk, tmp_path).ok
 
 
 def test_a_credential_the_write_masks_does_not_break_the_chain(tmp_path: Path) -> None:
-    # The credential-shape backstop rewrites the text after the structure is built; the chain must
-    # cover what reaches the disk.
     secret = "AKIA" + "A" * 16
-    result = RunResult(
-        scenario="s", ok=False, steps=[StepOutcome(index=0, action="tap", ok=False, reason=secret)]
-    )
-    path = write_report(tmp_path, "r", [result], provenance={"toolVersion": "x"})
-    on_disk = json.loads(path.read_text())
-    assert secret not in path.read_text()
-    assert check_chain(on_disk, tmp_path).ok
-
-
-def test_a_type_an_import_drops_digests_the_same_with_or_without_the_file(tmp_path: Path) -> None:
-    # An import deletes every type outside `DIGEST_SUFFIXES`; an untouched run must still verify.
-    (tmp_path / "hierarchy.raw.xml").write_text("<a/>")
-    m = _with_chain(
-        manifest_dict(
-            "r",
-            [
-                RunResult(
-                    scenario="s",
-                    ok=True,
-                    steps=[
-                        StepOutcome(
-                            index=0,
-                            action="tap",
-                            artifacts=[Artifact("hierarchy.raw.xml", "rawTree", "t")],
-                        )
-                    ],
-                )
-            ],
-            provenance={},
-        ),
-        tmp_path,
-    )
-    assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
-    (tmp_path / "hierarchy.raw.xml").unlink()
-    assert file_digest(tmp_path, "hierarchy.raw.xml") == NOT_RETAINED
-    assert check_chain(m, tmp_path).ok
-
-
-def test_a_visual_assertions_images_are_bound_by_content(tmp_path: Path) -> None:
-    from bajutsu.common.assertions import AssertionResult
-    from bajutsu.common.assertions.visual import VisualEvidence
-
-    for name in ("actual.png", "diff.png"):
-        (tmp_path / name).write_bytes(name.encode())
-    evidence = VisualEvidence(baseline_name="home", actual="actual.png", diff="diff.png")
     result = RunResult(
         scenario="s",
         ok=False,
-        steps=[
-            StepOutcome(
-                index=0,
-                action="assert",
-                assertion_results=[
-                    AssertionResult(kind="visual", ok=False, detail="d", visual=evidence)
-                ],
-            )
-        ],
-        expect_results=[AssertionResult(kind="visual", ok=False, detail="d", visual=evidence)],
+        sid="00-s",
+        steps=[StepOutcome(index=0, action="tap", ok=False, reason=secret)],
     )
-    m = manifest_dict("r", [result], provenance={})
-    head = compute_chain(m, tmp_path).head
-    (tmp_path / "diff.png").write_bytes(b"swapped")
-    assert compute_chain(m, tmp_path).head != head
-
-
-def test_a_scenarios_own_evidence_is_bound_by_content(tmp_path: Path) -> None:
-    (tmp_path / "video.mp4").write_bytes(b"video")
-    result = RunResult(
-        scenario="s", ok=True, steps=[], artifacts=[Artifact("video.mp4", "video", "t")]
-    )
-    m = manifest_dict("r", [result], provenance={})
-    head = compute_chain(m, tmp_path).head
-    (tmp_path / "video.mp4").write_bytes(b"replaced")
-    assert compute_chain(m, tmp_path).head != head
+    path = write_report(tmp_path, "r", [result], provenance={"toolVersion": "x"})
+    assert secret not in path.read_text()
+    assert check_chain(json.loads(path.read_text()), tmp_path).ok
 
 
 def test_write_report_leaves_the_callers_stamp_alone(tmp_path: Path) -> None:
     stamp: dict[str, object] = {"toolVersion": "x"}
     write_report(tmp_path, "r", [RunResult(scenario="s", ok=True, steps=[])], provenance=stamp)
     assert "chain" not in stamp
-
-
-def test_a_malformed_manifest_yields_a_failed_check_not_an_exception(tmp_path: Path) -> None:
-    # The manifest is untrusted input when a chain is checked.
-    m = {
-        "provenance": {"chain": {"algorithm": "sha256", "length": 1, "head": "x"}},
-        "scenarios": [
-            {"steps": [{"assertion_results": 1, "artifacts": "x", "visual": 3}], "artifacts": 4}
-        ],
-    }
-    assert not check_chain(m, tmp_path).ok

@@ -210,11 +210,13 @@ Log:
   adds no table or migration. The session's job record and its identity are compared with the run's `ciJob` executor
   claim and its recorded source commits, and serve stores the verified claims under `provenance.ciAttestation`, outside
   both signatures so a stored run exports and imports again. Without a claim or a commit, nothing contradicts the job.
-- [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946): the first half of unit 3 landed. The chain is computed in `write_report`, over the manifest as it is
-  written, and stored under `provenance.chain` with SHA-256 as its algorithm, which the proposal left open. It covers each scenario's
-  `setup`, `steps`, `expect`, and `cleanup` records in run order, so an edited failed assertion changes the head. The runner does not
-  yet hash each step as it finishes: reporting the hashes to serve needs a record that is reproducible at step time (the scenario id
-  in place of its final index, and the redaction known then), which the second half settles first.
+- [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946): the first half of unit 3 landed. Each scenario run has its own chain, keyed by its evidence prefix and `sid`,
+  because a matrix pass repeats the `sid`. A hash covers the previous hash and a record that is fixed when the step finishes:
+  the step's kind, target, and verdict, the kind and result of each assertion, and the digest of each evidence file. Free text is
+  left out, since redaction can rewrite it after the run, and evidence binds by content, since a matrix pass renames files. A
+  closing record holds the scenario's verdict and its own evidence. One function builds the record from a manifest entry and from
+  `dataclasses.asdict` of a finished step, so the runner and a checker agree. SHA-256 is the algorithm, which the proposal left
+  open. Left for the second half: the runner's per-step hook, the serve table and endpoint, and the compare on import.
 
 ## References
 
