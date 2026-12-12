@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6) |
+| Implementing PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944) (unit 1, partial), [#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945) (units 2 and 3), [#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948) (unit 6), [#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949) (units 4 and 5) |
 | Topic | Platform support |
 | Related | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -285,7 +285,7 @@ Log:
   - The render grid of [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) is not the settle signal. The element-tree match meets the design's
     condition on every backend, while the grid needs a backend that captures one.
 
-- (2026-12-12) — Units 4 and 5: the `runner-hid` and `external-command` strategies, and the strategy
+- [#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949) (2026-12-12) — Units 4 and 5: the `runner-hid` and `external-command` strategies, and the strategy
   name in each step's evidence.
   - **A runner process can send the HID event.** On a fresh iPhone Duo on the iOS 27.2 runtime with
     Xcode 27.2, a harness and then the built runner sent the vendor event (usage page `0xFF61`, usage

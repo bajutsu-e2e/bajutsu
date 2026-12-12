@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0582%22) |
-| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6） |
+| 実装 PR | [#2944](https://github.com/bajutsu-e2e/bajutsu/pull/2944)（単位1の一部）、[#2945](https://github.com/bajutsu-e2e/bajutsu/pull/2945)（単位2と単位3）、[#2948](https://github.com/bajutsu-e2e/bajutsu/pull/2948)（単位6）、[#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949)（単位4と単位5） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) |
 <!-- /BE-METADATA -->
@@ -291,7 +291,7 @@ Bajutsu は、設定にあるこれらのコマンドを走らせます。その
   - [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md) の render grid は待機の信号にしませんでした。要素ツリーの一致は、どのバックエンドでも設計の条件を
     満たします。render grid は、取得できるバックエンドでしか使えません。
 
-- （2026-12-12）：単位4と単位5として、`runner-hid` 戦略と `external-command` 戦略を入れ、各ステップの
+- [#2949](https://github.com/bajutsu-e2e/bajutsu/pull/2949)（2026-12-12）：単位4と単位5として、`runner-hid` 戦略と `external-command` 戦略を入れ、各ステップの
   証跡に戦略名を記録するようにしました。
   - **Runner のプロセスから HID イベントを送れます。** iOS 27.2 ランタイムの新しい iPhone Duo と
     Xcode 27.2 で、測定用のハーネスとビルドした Runner が、非公開の HID と IOKit のフレームワーク
