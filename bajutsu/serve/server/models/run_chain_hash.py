@@ -13,7 +13,7 @@ class RunChainHash(Base):
 
     Keyed by the job, because the run id is not known to serve until the run ends; `run_id` is
     filled in once it is. Plain strings with no foreign key: a hash can arrive before any row of
-    the run exists. Purging or releasing a run removes its rows; rows of a job that ends without a
+    the run exists. Purging a run removes its rows, but releasing a failed import keeps them, since a retry still compares against them; rows of a job that ends without a
     run keep a NULL `run_id` and stay until the database is pruned.
     """
 

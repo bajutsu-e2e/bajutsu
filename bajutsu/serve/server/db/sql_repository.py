@@ -299,7 +299,7 @@ class SqlRepository:
         from sqlalchemy import delete
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import Run, RunAppVersion, RunChainHash
+        from bajutsu.serve.server.models import Run, RunAppVersion
 
         stmt = delete(Run).where(
             Run.id == run_id,
@@ -311,7 +311,6 @@ class SqlRepository:
             result = session.execute(stmt)
             if _rowcount(result) == 1:
                 session.execute(delete(RunAppVersion).where(RunAppVersion.run_id == run_id))
-                session.execute(delete(RunChainHash).where(RunChainHash.run_id == run_id))
             session.commit()
             return _rowcount(result) == 1
 

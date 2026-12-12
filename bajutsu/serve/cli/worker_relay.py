@@ -290,7 +290,9 @@ class ChainRelay:
                     return
                 if code != 200:
                     _logger.warning(
-                        "the server did not take %d step hashes (HTTP %s)", len(batch), code
+                        "the server did not take %d step hashes (HTTP %s)",
+                        len(batch[start : start + _CHAIN_BATCH]),
+                        code,
                     )
 
     def _run(self, interval: float) -> None:
