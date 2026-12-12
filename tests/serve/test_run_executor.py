@@ -148,7 +148,7 @@ def test_the_worker_run_is_recorded_from_the_spec_not_the_payload(
     forged = {"kind": "user", "id": "mallory", "label": "mallory", "trust": "authenticated"}
     _write_manifest(state.base_cwd / state.runs_dir, "r5", {"executor": forged})
     info = {"org_id": "default", "spec": {"actor": "alice", "executor": _ALICE}}
-    _persist_worker_run(state, info, {"runId": "r5", "executor": forged}, ok=True)
+    _persist_worker_run(state, info, {"runId": "r5", "executor": forged}, ok=True, job_id="j5")
 
     rec = repo.get_run("r5")
     assert rec is not None

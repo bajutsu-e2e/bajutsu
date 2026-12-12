@@ -675,6 +675,14 @@ ROUTES: tuple[Route, ...] = (
         lambda state, ctx: ops.worker_artifact(state, ctx.body(), from_worker=_worker_caller(ctx)),
         max_body=WORKER_ARTIFACT_MAX_BODY_BYTES,
     ),
+    # The step hashes a supervised run prints while it executes (BE-0581), kept as a second copy a
+    # run's manifest is later compared with. Worker only, like the relays around it.
+    Route(
+        "POST",
+        "/api/worker/chain",
+        lambda state, ctx: ops.worker_chain(state, ctx.body(), from_worker=_worker_caller(ctx)),
+        max_body=WORKER_LOG_MAX_BODY_BYTES,
+    ),
     Route(
         "POST",
         "/api/worker/handoff",
