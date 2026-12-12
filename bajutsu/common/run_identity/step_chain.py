@@ -166,6 +166,7 @@ def step_record(phase: str, item: Mapping[str, object], run_dir: Path) -> dict[s
         return {
             "phase": phase,
             "kind": item.get("kind"),
+            "target": item.get("target"),
             "ok": item.get("ok"),
             "evidence": _digests(run_dir, _visual_names(item)),
         }

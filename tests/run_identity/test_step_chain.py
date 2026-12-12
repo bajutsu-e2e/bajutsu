@@ -304,3 +304,23 @@ def test_write_report_leaves_the_callers_stamp_alone(tmp_path: Path) -> None:
     stamp: dict[str, object] = {"toolVersion": "x"}
     write_report(tmp_path, "r", [RunResult(scenario="s", ok=True, steps=[])], provenance=stamp)
     assert "chain" not in stamp
+
+
+def test_swapping_the_target_of_an_expect_assertion_changes_the_head(tmp_path: Path) -> None:
+    # Two failed assertions that differ only in the target they ran against must not be
+    # interchangeable.
+    result = RunResult(
+        scenario="s",
+        ok=False,
+        sid="00-s",
+        steps=[],
+        expect_results=[
+            AssertionResult(kind="visible", ok=False, detail="d", target="iphone"),
+            AssertionResult(kind="visible", ok=True, detail="d", target="ipad"),
+        ],
+    )
+    m = manifest_dict("r", [result], provenance={})
+    head = _head(m, tmp_path)
+    expect = m["scenarios"][0]["expect_results"]  # type: ignore[index]
+    expect[0]["target"], expect[1]["target"] = expect[1]["target"], expect[0]["target"]
+    assert _head(m, tmp_path) != head
