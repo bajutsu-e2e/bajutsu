@@ -13,6 +13,8 @@ from bajutsu import __version__
 from bajutsu.common.assertions import AssertionResult
 from bajutsu.common.orchestrator import RunResult, StepOutcome, scenario_slug
 from bajutsu.common.run_identity.executor import (
+    CHAIN_CHECK_KEY,
+    CI_ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
     UPLOADER_KEY,
@@ -497,12 +499,16 @@ def executor_summary(manifest: Mapping[str, object], *, vetted: bool = False) ->
     A run recorded before the stamp has none, which a reader treats as an unknown executor.
     `uploader` is set only on an import, by the server that authenticated the uploader. A manifest
     no import vetted is only a claim, so its blocks read as `declared` and carry no signature or
-    uploader, as the stored row does.
+    uploader, as the stored row does. The same holds for the two notes serve writes on an import
+    (BE-0581): the verified CI job (`ciAttestation`, which carries the `bound` mark) and whether
+    the step chain was compared with the reported hashes (`chainCheck`).
     """
     prov = manifest.get("provenance")
     if not isinstance(prov, Mapping):
         return {}
     shown: dict[str, object] = {}
+    if vetted:
+        shown.update(_serve_notes(prov))
     for key in (EXECUTOR_KEY, ORIGINAL_EXECUTOR_KEY, UPLOADER_KEY):
         if key == UPLOADER_KEY and not vetted:
             continue
@@ -511,6 +517,31 @@ def executor_summary(manifest: Mapping[str, object], *, vetted: bool = False) ->
             continue
         shown[key] = (block if vetted else replace(block.unsigned(), trust="declared")).to_dict()
     return shown
+
+
+_CI_NOTE_FIELDS = (
+    "repository",
+    "workflowRef",
+    "ref",
+    "environment",
+    "sha",
+    "runId",
+    "checkRunId",
+)
+
+
+def _serve_notes(prov: Mapping[str, object]) -> dict[str, object]:
+    """The `ciAttestation` and `chainCheck` blocks, each only when well formed."""
+    notes: dict[str, object] = {}
+    ci = prov.get(CI_ATTESTATION_KEY)
+    if isinstance(ci, Mapping) and isinstance(ci.get("repository"), str):
+        shown: dict[str, object] = {k: ci[k] for k in _CI_NOTE_FIELDS if isinstance(ci.get(k), str)}
+        shown["bound"] = ci.get("bound") is True
+        notes[CI_ATTESTATION_KEY] = shown
+    chain = prov.get(CHAIN_CHECK_KEY)
+    if isinstance(chain, Mapping) and chain.get("compared") is True:
+        notes[CHAIN_CHECK_KEY] = {"compared": True}
+    return notes
 
 
 def result_test_name(r: RunResult) -> str:

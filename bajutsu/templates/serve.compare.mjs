@@ -94,6 +94,8 @@ function filterRuns(runs,f,now){
     if(f.verdict==='pass'&&!r.ok)return false;
     if(f.verdict==='fail'&&r.ok)return false;
     if(f.platform&&r.platform!==f.platform)return false;
+    if(f.trust==='bound'){if(!(r.ciAttestation&&r.ciAttestation.bound))return false;}
+    else if(f.trust&&((r.executor&&r.executor.trust)||'unknown')!==f.trust)return false;
     const have=new Set(r.evidence||[]);
     if((f.evidence||[]).some(k=>!have.has(k)))return false;
     if(cutoff!==null){const t=runTime(r.id);if(t===null||t<cutoff)return false;}

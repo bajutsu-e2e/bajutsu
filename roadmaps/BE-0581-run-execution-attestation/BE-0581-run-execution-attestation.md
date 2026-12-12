@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0581](BE-0581-run-execution-attestation.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946), [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946), [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950), [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -189,11 +189,11 @@ attestation never stores the identity token.
 
 - [x] Unit 1 — Executor-held keys: register, sign on run, verify on import
 - [x] Unit 2 — CI OIDC attestation: read the session claims, check the registered workflows, store the claims
-- [ ] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
+- [x] Unit 3 — Step hash chain: compute in the runner, report each hash to serve, compare on import
   - [x] Compute the chain and record it under `provenance.chain`
   - [x] Report each hash to serve while the run executes, and compare on import, for a run a dispatched worker supervises
-  - [ ] Report the hashes of a CI job that runs `bajutsu run` itself, which needs a serve URL and a session on `run`
-- [ ] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
+  - [x] Report the hashes of a CI job that runs `bajutsu run` itself, which needs a serve URL and a session on `run`
+- [x] Unit 4 — Show the `attested` level and the `bound` mark, filter by them, and add `bajutsu verify`
 - [x] Unit 5 — Replay protection: bind the executor signature to the org and deployment, refuse a changed digest
 
 Log:
@@ -228,6 +228,15 @@ Log:
   a worker already finished cannot be refused, and its files are not on the control plane unless the deployment keeps its
   runs on that host, so serve compares there only when the files are local and audits a mismatch as `run.chain.mismatch`.
   A CI job that runs `bajutsu run` itself has no channel to serve yet, which stays a separate box above.
+- [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR): the rest of unit 3 and unit 4 landed. A CI job that runs `bajutsu run` itself names its serve and
+  session through `BAJUTSU_CHAIN_SERVER` and `BAJUTSU_CHAIN_COOKIE`, which the proposal left open, and the run posts its hashes to a
+  new `POST /api/runs/chain` that only a machine session reaches. Serve files them under the session's org and the run id, so the
+  import compares them as it does a worker's. A run reports through a background thread that flushes every two seconds and once
+  at exit, and the run sends a post that does not land again at the next flush. Serve writes `provenance.chainCheck` when it compared reported hashes and they agreed, so the page can
+  say which runs were compared, and no signature covers the block. The history row carries it and the verified `ciAttestation`, which
+  holds the `bound` mark. The list filters by `attested`, `verified`, `bound`, or any other level in the UI and through
+  `GET /api/runs?trust=`. `bajutsu verify` checks the digest, an API key signature, an attestation, and the chain offline. A key
+  the caller does not supply reports `skip`, never a pass, and `--org` and `--deployment` pin where an attestation was made.
 
 ## References
 

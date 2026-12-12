@@ -21,6 +21,7 @@ from typing import Any, Final
 from bajutsu.common.run_identity.digest_scope import DIGEST_SUFFIXES
 from bajutsu.common.run_identity.executor import (
     ATTESTATION_KEY,
+    CHAIN_CHECK_KEY,
     CI_ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
@@ -70,6 +71,7 @@ def canonical_manifest(manifest: dict[str, Any]) -> bytes:
     if isinstance(prov, dict):
         prov.pop(UPLOADER_KEY, None)
         prov.pop(CI_ATTESTATION_KEY, None)
+        prov.pop(CHAIN_CHECK_KEY, None)
         prov.pop("source", None)
         # Serve stamps its verdict on an attestation (BE-0581), which a later re-export must survive.
         attestation = prov.get(ATTESTATION_KEY)

@@ -10,13 +10,13 @@ from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS
 from bajutsu.common.evidence.redaction import mask_credential_shapes
 from bajutsu.common.handoff import DEFAULT_TIMEOUT_SECONDS, REQUEST_LINE_PREFIX, request_from_json
 from bajutsu.common.run_identity.executor import Executor
-from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX, RESTART
+from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX
 from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
 from bajutsu.serve.operations.dispatch import dispatch_admitted
-from bajutsu.serve.operations.run_chain import audit_mismatch, chain_mismatch
+from bajutsu.serve.operations.run_chain import audit_mismatch, chain_mismatch, chain_records
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
@@ -576,35 +576,6 @@ def worker_artifact(
     return {"ok": True, "truncated": True}, 200
 
 
-# What one chain post may carry: a run of a few hundred steps flushes in a handful of posts.
-WORKER_CHAIN_MAX_RECORDS = 500
-_CHAIN_KEY_MAX = 512
-_CHAIN_INDEX_MAX = 1_000_000
-
-
-def _chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
-    """The ``(key, index, hash)`` triples of a chain post, or None when any record is malformed."""
-    if not isinstance(raw, list) or len(raw) > WORKER_CHAIN_MAX_RECORDS:
-        return None
-    records: list[tuple[str, int, str]] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            return None
-        key, index, digest = item.get("key"), item.get("i"), item.get("h")
-        if (
-            not isinstance(key, str)
-            or len(key) > _CHAIN_KEY_MAX
-            or not isinstance(index, int)
-            or isinstance(index, bool)
-            or not RESTART <= index <= _CHAIN_INDEX_MAX
-            or not isinstance(digest, str)
-            or not valid_sha256(digest)
-        ):
-            return None
-        records.append((key, index, digest))
-    return records
-
-
 def worker_chain(
     state: ServeState, body: dict[str, Any], *, from_worker: bool = True
 ) -> tuple[dict[str, Any], int]:
@@ -619,7 +590,7 @@ def worker_chain(
     _worker_id, job_id, refused = _lease_owner(state, body)
     if refused is not None:
         return refused
-    records = _chain_records(body.get("records"))
+    records = chain_records(body.get("records"))
     if records is None:
         return {"error": "records must be a list of {key, i, h} within the route's bounds"}, 400
     assert state.repository is not None  # `_lease_owner` answered 503 without one

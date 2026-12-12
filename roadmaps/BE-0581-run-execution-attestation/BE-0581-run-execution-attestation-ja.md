@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0581](BE-0581-run-execution-attestation-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| 実装 PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)、[#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942)、[#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946)、[#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950) |
+| 実装 PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933)、[#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942)、[#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946)、[#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950)、[#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR) |
 | トピック | セキュリティ強化 |
 <!-- /BE-METADATA -->
 
@@ -173,11 +173,11 @@ serve は API キーを自分のデータベースで引くので、別のデプ
 
 - [x] ユニット1 — 実行環境の鍵: 登録、run での署名、取り込み時の検証
 - [x] ユニット2 — CI の OIDC 証明: セッションのクレームを読み、登録済みワークフローを確かめ、クレームを保存
-- [ ] ユニット3 — ステップのハッシュチェーン: runner で計算し、各ハッシュを serve へ報告し、取り込み時に比較
+- [x] ユニット3 — ステップのハッシュチェーン: runner で計算し、各ハッシュを serve へ報告し、取り込み時に比較
   - [x] チェーンを計算し、`provenance.chain` に記録する
   - [x] ワーカーが監督する run について、実行中に各ハッシュを serve へ報告し、取り込み時に比較する
-  - [ ] `bajutsu run` を自分で動かす CI ジョブのハッシュを報告する。`run` に serve の URL とセッションを渡す仕組みが要る
-- [ ] ユニット4 — `attested` のレベルと `bound` のマークの表示、絞り込み、`bajutsu verify`
+  - [x] `bajutsu run` を自分で動かす CI ジョブのハッシュを報告する。`run` に serve の URL とセッションを渡す仕組みが要る
+- [x] ユニット4 — `attested` のレベルと `bound` のマークの表示、絞り込み、`bajutsu verify`
 - [x] ユニット5 — リプレイ対策: 実行環境の署名を組織とデプロイに束縛し、別のダイジェストを拒否
 
 ログ：
@@ -186,6 +186,7 @@ serve は API キーを自分のデータベースで引くので、別のデプ
 - [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942)：ユニット2を実装しました。`bound` に届くワークフローの登録先は、提案書が未定でした。`allowedRepositories` のエントリに `attest: true` を付ける形にしました。`workflowRef` と、`ref` か `environment` が必須です。テーブルもマイグレーションも増えません。セッションのジョブ記録と identity を、run の `ciJob` 実行者の主張と記録済みソースコミットに突き合わせ、検証済みのクレームを `provenance.ciAttestation` に保存します。このブロックはどちらの署名の対象でもないため、保存した run を再びエクスポートして取り込めます。主張もコミットもない run は、ジョブと矛盾するものがないので受け入れます。
 - [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946)：ユニット3の前半を実装しました。シナリオの実行ごとに独立したチェーンを持ち、鍵は証跡のプレフィックスと `sid` です。行列実行の各 pass が同じ `sid` を繰り返すためです。ハッシュは、直前のハッシュと、ステップの終了時に確定するレコードを対象にします。レコードには、ステップの種別、`target`、成否、各アサーションの種類と結果、各証跡ファイルのダイジェストが入ります。自由文は、実行後のマスクで書き換わりうるので除きました。証跡は、行列実行の pass がファイルを改名するので、名前ではなく内容で束縛します。末尾のレコードに、シナリオの成否と、そのシナリオ自身の証跡を入れます。レコードは、マニフェストのエントリからも、終わったステップを `dataclasses.asdict` した値からも、同じ関数で作ります。runner と検査側が同じ値を得るためです。アルゴリズムは提案書が未定だったため SHA-256 にしました。後半に残すのは、runner のステップごとのフック、serve のテーブルとエンドポイント、取り込み時の比較です。
 - [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950)：ユニット3の後半を、ディスパッチされたワーカーについて実装しました。ワーカーが `BAJUTSU_REPORT_CHAIN` で求めると、run はステップが終わるたびにそのハッシュを出力します。ワーカーはそれを新設の `POST /api/worker/chain` に中継します。serve は run ID を run の終了時まで知らないため、`run_chain_hashes` にジョブを鍵として保存します。負のインデックスのレコードはそのシナリオのチェーンを最初からやり直す印なので、クラッシュ後の再試行が直前の試行を置き換えます。フックは結果リストそのものです。どのハンドラもそこへ追加するので、あとから足すステップ種別にも配線がいりません。末尾のレコードは報告しません。シナリオ自身の証跡は終了時にそろうため、そのレコードの比較はマニフェストに任せます。serve は取り込み時に比較し、最初に食い違うレコードで拒否します。報告されたハッシュがない run は通します。ワーカーがすでに終えた run は拒否できず、ファイルがコントロールプレーンにあるのは run をそのホストに置く構成だけです。そのため serve は、ファイルが手元にあるときだけ比較し、食い違いを `run.chain.mismatch` として監査に残します。`bajutsu run` を自分で動かす CI ジョブには、serve へのチャネルがまだありません。上の別のチェックボックスとして残します。
+- [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR)：ユニット3の残りとユニット4を実装しました。`bajutsu run` を自分で動かす CI ジョブは、serve の場所とセッションを環境変数 `BAJUTSU_CHAIN_SERVER` と `BAJUTSU_CHAIN_COOKIE` で受け取ります。提案書が未定だった点です。run は各ハッシュを、マシンセッションだけが届く新しい `POST /api/runs/chain` へ送ります。serve はそれをセッションの組織と run ID の下に保存し、取り込み時にワーカーのハッシュと同じ方法で比較します。報告はバックグラウンドのスレッドが2秒おきと終了時に流し、届かなかった送信は次の送信で再送します。serve は、報告済みのハッシュと比べて一致したときに `provenance.chainCheck` を書きます。ページはこれで、比較した run を示せます。このブロックはどの署名にも含まれません。履歴の行は、これと、検証済みの `ciAttestation`（`bound` のマークの出どころ）を持ちます。一覧は UI でも `GET /api/runs?trust=` でも、`attested`、`verified`、`bound`、その他の水準で絞り込めます。`bajutsu verify` は、ダイジェスト、API キーの署名、実行環境の証明、チェーンをオフラインで検査します。鍵を渡さなかった署名は成功にせず `skip` と表示します。`--org` と `--deployment` で、証明が作られた場所を固定できます。
 
 ## 参考
 

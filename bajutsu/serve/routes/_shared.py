@@ -143,6 +143,7 @@ ROUTES: tuple[Route, ...] = (
             ran_target=ctx.query("ranTarget"),
             app_version=ctx.query("appVersion"),
             executor=ctx.query("executor"),
+            trust=ctx.query("trust"),
             machine_org=ctx.machine_org(),
         ),
     ),
@@ -677,6 +678,16 @@ ROUTES: tuple[Route, ...] = (
     ),
     # The step hashes a supervised run prints while it executes (BE-0581), kept as a second copy a
     # run's manifest is later compared with. Worker only, like the relays around it.
+    # The step hashes a CI job's own `bajutsu run` reports under its machine session (BE-0581). The
+    # operation refuses any other principal, and the gate admits only a machine session here.
+    Route(
+        "POST",
+        "/api/runs/chain",
+        lambda state, ctx: ops.ci_chain(
+            state, ctx.body(), actor=ctx.actor(), machine_org=ctx.machine_org()
+        ),
+        max_body=WORKER_LOG_MAX_BODY_BYTES,
+    ),
     Route(
         "POST",
         "/api/worker/chain",

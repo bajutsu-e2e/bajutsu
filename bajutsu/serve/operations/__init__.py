@@ -120,6 +120,7 @@ from bajutsu.serve.operations.reads import (
     trashed_runs_payload,
     usage_html,
 )
+from bajutsu.serve.operations.run_chain import ci_chain
 from bajutsu.serve.operations.run_executors import (
     create_run_executor,
     list_run_executors,
@@ -219,6 +220,7 @@ __all__ = [
     "bulk_delete_runs",
     "cancel_job",
     "cancel_job_group",
+    "ci_chain",
     "claude_code_token_info",
     "close_capture",
     "collection_archive",
