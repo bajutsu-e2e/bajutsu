@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,12 +14,19 @@ from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report import manifest_dict, write_report
 from bajutsu.common.run_identity.step_chain import (
+    CHAIN_LINE_PREFIX,
     MISSING,
     NOT_RETAINED,
+    RESTART,
+    ScenarioChainEmitter,
+    StdoutChainReporter,
     check_chain,
     compute_chain,
     file_digest,
+    first_difference,
     next_hash,
+    parse_chain_line,
+    record_hashes,
     scenario_key,
     seed,
     step_record,
@@ -324,3 +332,70 @@ def test_swapping_the_target_of_an_expect_assertion_changes_the_head(tmp_path: P
     expect = m["scenarios"][0]["expect_results"]  # type: ignore[index]
     expect[0]["target"], expect[1]["target"] = expect[1]["target"], expect[0]["target"]
     assert _head(m, tmp_path) != head
+
+
+def test_record_hashes_end_at_the_scenarios_head(tmp_path: Path) -> None:
+    m = _manifest(tmp_path)
+    scenario = m["scenarios"][0]  # type: ignore[index]
+    hashes = record_hashes(scenario, tmp_path)
+    assert len(hashes) == compute_chain(m, tmp_path).scenarios[0].length
+    assert hashes[-1] == _head(m, tmp_path)
+
+
+def test_first_difference_names_the_lowest_index_that_disagrees() -> None:
+    assert first_difference({0: "a", 1: "b"}, ["a", "b", "c"]) is None
+    assert first_difference({0: "a", 1: "x", 2: "c"}, ["a", "b", "c"]) == 1
+
+
+def test_a_dropped_record_reads_as_a_difference_where_the_chain_ends() -> None:
+    assert first_difference({0: "a", 1: "b", 2: "c"}, ["a", "b"]) == 2
+
+
+def test_an_index_nobody_reported_is_not_compared() -> None:
+    assert first_difference({0: "a", 2: "c"}, ["a", "b", "c"]) is None
+
+
+def test_a_printed_chain_line_parses_back_and_a_forged_one_does_not() -> None:
+    lines: list[str] = []
+    StdoutChainReporter(lines.append).send("/00-a", 3, "ff" * 32)
+    assert parse_chain_line(lines[0]) == ("/00-a", 3, "ff" * 32)
+    assert parse_chain_line("plain") is None
+    assert parse_chain_line(CHAIN_LINE_PREFIX + '{"key":"k","i":-2,"h":"x"}') is None
+    assert parse_chain_line(CHAIN_LINE_PREFIX + "[1]") is None
+
+
+def test_a_failing_send_never_reaches_the_step(tmp_path: Path) -> None:
+    def boom(_k: str, _i: int, _h: str) -> None:
+        raise RuntimeError("serve is down")
+
+    emitter = ScenarioChainEmitter("/k", tmp_path, lambda item: item, boom)
+    emitter.record("steps", {"index": 0, "action": "tap"})
+
+
+def test_an_app_crash_outcome_with_raw_bytes_keeps_the_chain_in_step() -> None:
+    from bajutsu.common.orchestrator.loop._emitting_outcomes import _EmittingOutcomes
+
+    sent: list[tuple[str, int, str]] = []
+    emitter = ScenarioChainEmitter(
+        "/k", Path(), lambda item: json.loads(json.dumps(item)), lambda *a: sent.append(a)
+    )
+    outcomes = _EmittingOutcomes(emitter=emitter, phase="steps")
+    crashed = StepOutcome(index=0, action="tap", ok=False)
+    crashed.app_crash_artifacts = (("crash.ips", b"\x00raw"),)
+    outcomes.append(crashed)
+    outcomes.append(StepOutcome(index=1, action="tap"))
+    assert [i for _, i, _ in sent] == [RESTART, 0, 1]
+
+
+def test_a_record_that_cannot_be_hashed_ends_the_scenarios_chain_instead_of_skewing_it() -> None:
+    sent: list[int] = []
+
+    def view(item: Mapping[str, object]) -> Mapping[str, object]:
+        if item.get("index") == 1:
+            raise TypeError("not JSON")
+        return item
+
+    emitter = ScenarioChainEmitter("/k", Path(), view, lambda _k, i, _h: sent.append(i))
+    for index in range(3):
+        emitter.record("steps", {"index": index})
+    assert sent == [RESTART, 0]

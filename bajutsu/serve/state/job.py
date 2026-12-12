@@ -198,6 +198,9 @@ class Job:
     secret_env: dict[str, str] = field(default_factory=dict, repr=False)
     # What the run's device tools need to reach devices a `leased` worker borrowed (BE-0511).
     lease_env: dict[str, str] = field(default_factory=dict, repr=False)
+    # Whether a worker supervises this run and relays the step hashes it prints to the control plane
+    # (BE-0581). `_spawn_env` then asks the child to print them, and `_take_line` lets them through.
+    report_chain: bool = False
     # The `run-set` group this job belongs to and what a worker may share between its jobs (BE-0484);
     # both None for a job any other route registers. The jobs table stores them, not the spec; a slot
     # worker reads them from the lease, and its batch provider shares uploads under them.

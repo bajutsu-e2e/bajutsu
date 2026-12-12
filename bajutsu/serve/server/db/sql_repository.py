@@ -860,6 +860,57 @@ class SqlRepository:
             session.commit()
         return revoked == 1
 
+    def put_run_chain_hashes(self, job_id: str, records: list[tuple[str, int, str]]) -> None:
+        from sqlalchemy import delete
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunChainHash
+
+        with Session(self._engine) as session:
+            for key, index, digest in records:
+                if index < 0:  # a new attempt of the scenario: drop what the last one reported
+                    session.execute(
+                        delete(RunChainHash).where(
+                            RunChainHash.job_id == job_id, RunChainHash.scenario_key == key
+                        )
+                    )
+                    session.flush()
+                    continue
+                session.merge(
+                    RunChainHash(job_id=job_id, scenario_key=key, idx=index, digest=digest)
+                )
+            session.commit()
+
+    def link_run_chain(self, job_id: str, run_id: str, org_id: str) -> None:
+        from sqlalchemy import update
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunChainHash
+
+        with Session(self._engine) as session:
+            session.execute(
+                update(RunChainHash)
+                .where(RunChainHash.job_id == job_id)
+                .values(run_id=run_id, org_id=org_id)
+            )
+            session.commit()
+
+    def get_run_chain_hashes(self, run_id: str, org_id: str) -> dict[str, dict[int, str]]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunChainHash
+
+        held: dict[str, dict[int, str]] = {}
+        with Session(self._engine) as session:
+            for row in session.scalars(
+                select(RunChainHash).where(
+                    RunChainHash.run_id == run_id, RunChainHash.org_id == org_id
+                )
+            ):
+                held.setdefault(row.scenario_key, {})[row.idx] = row.digest
+        return held
+
     def create_run_executor(self, executor: RunExecutorRecord) -> None:
         from sqlalchemy.orm import Session
 

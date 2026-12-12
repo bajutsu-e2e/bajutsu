@@ -32,6 +32,9 @@ from bajutsu.common.run_identity.digest_scope import DIGEST_SUFFIXES
 CHAIN_KEY = "chain"
 ALGORITHM = "sha256"
 
+# The index a restart marker is sent under, ahead of a scenario attempt's first record.
+RESTART = -1
+
 # Marks one chain hash on the run's stdout, for the worker that supervises it to lift out of the log
 # and post to serve while the run executes (BE-0581). The control characters keep it from colliding
 # with narration; serve drops a log line that starts with it, so a run cannot forge one into the log.
@@ -311,15 +314,35 @@ class ScenarioChainEmitter:
         self._send = send
         self._head = seed(key)
         self._index = 0
+        self._broken = False
+        # Tells the second holder to forget what an earlier attempt of this scenario reported.
+        self._guarded(lambda: self._send(key, RESTART, self._head))
 
     def record(self, phase: str, item: Mapping[str, object]) -> None:
         """Chain one finished step (or one `expect` assertion) of *phase*."""
-        try:
-            self._head = next_hash(self._head, step_record(phase, self._view(item), self._run_dir))
-            self._send(self._key, self._index, self._head)
+
+        def chain() -> None:
+            head = next_hash(self._head, step_record(phase, self._view(item), self._run_dir))
+            self._send(self._key, self._index, head)
+            self._head = head
             self._index += 1
-        except Exception:  # metadata only: never let it reach the step
-            _logger.warning("could not chain a %s record of %s", phase, self._key, exc_info=True)
+
+        self._guarded(chain)
+
+    def _guarded(self, act: Callable[[], None]) -> None:
+        """Run *act* unless the chain already broke; a failure ends it for the scenario.
+
+        After a record that could not be hashed, every later hash would cover a head the manifest
+        never had, so the chain stops and leaves a gap instead of reporting wrong hashes. Metadata
+        only: nothing here reaches the step.
+        """
+        if self._broken:
+            return
+        try:
+            act()
+        except Exception:
+            self._broken = True
+            _logger.warning("the step chain of %s stopped", self._key, exc_info=True)
 
 
 class StdoutChainReporter:
@@ -360,7 +383,7 @@ def parse_chain_line(line: str) -> tuple[str, int, str] | None:
         isinstance(key, str)
         and isinstance(index, int)
         and not isinstance(index, bool)
-        and index >= 0
+        and index >= RESTART
         and isinstance(digest, str)
     ):
         return key, index, digest

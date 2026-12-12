@@ -142,6 +142,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/worker/heartbeat"),
         ("POST", "/api/worker/log"),
         ("POST", "/api/worker/artifact"),
+        ("POST", "/api/worker/chain"),
         ("POST", "/api/worker/handoff"),
         ("POST", "/api/worker/handoff-response"),
         ("POST", "/api/worker/batch-run"),

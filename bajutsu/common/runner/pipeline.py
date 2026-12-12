@@ -1879,19 +1879,21 @@ class _ScenarioRunner:
             caps=capabilities_for_run(pool.actuator, pool.eff, pool.udid_spec),
         )
 
-    def _chain_emitter(self, sink: RunArtifactWriter | None, sid: str) -> ScenarioChainEmitter | None:
+    def _chain_emitter(self, sid: str) -> ScenarioChainEmitter | None:
         """The emitter that reports this scenario run's step hashes, when a worker asked for them.
 
-        One per attempt: a crash retry replays the scenario and starts its chain again at index 0,
-        which serve reads as a restart of the same key. The key is the one the manifest files the
-        chain under, so serve can match the two.
+        One per attempt: it opens with a restart marker, so a crash retry replaces what the last
+        attempt reported. The key is the one the manifest files the chain under. Records are viewed
+        through the redactor the manifest itself is written with (`result_redactor`), not the
+        evidence writer's wider one, so a runtime hash and the manifest's hash see the same text.
         """
-        if self.chain_reporter is None or sink is None:
+        if self.chain_reporter is None or self.run_dir is None:
             return None
+        writer = RunArtifactWriter(self.run_dir, self.result_redactor)
         return ScenarioChainEmitter(
             f"{self.evidence_prefix}/{sid}",
-            sink.run_dir,
-            lambda item: sink.serialized_view("manifest.json", item),
+            writer.run_dir,
+            lambda item: writer.chain_view("manifest.json", item),
             self.chain_reporter.send,
         )
 
@@ -2087,7 +2089,7 @@ class _ScenarioRunner:
                         s, lz, others, handler, writer, sid, primary_ctx, primary_target
                     ),
                     derived_secrets=derived,
-                    chain=self._chain_emitter(writer, sid),
+                    chain=self._chain_emitter(sid),
                 )
             result.sid = sid  # the evidence-dir slug, so the matrix links to the real dir (BE-0076)
             if multi:

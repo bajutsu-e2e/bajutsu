@@ -15,6 +15,7 @@ from _runner import _eff, _lease
 from bajutsu.common.run_identity.step_chain import (
     CHAIN_LINE_PREFIX,
     REPORT_ENV,
+    RESTART,
     first_difference,
     parse_chain_line,
     record_hashes,
@@ -42,7 +43,8 @@ def _reported(out: str) -> dict[str, dict[int, str]]:
     for line in out.split("\n"):
         if (parsed := parse_chain_line(line)) is not None:
             key, index, digest = parsed
-            held.setdefault(key, {})[index] = digest
+            if index != RESTART:  # serve keeps no marker, only what follows it
+                held.setdefault(key, {})[index] = digest
     return held
 
 
@@ -95,3 +97,31 @@ def test_an_expect_assertion_and_a_matrix_pass_are_chained_under_their_own_key(
     # The step, the `expect` assertion, and the closing record only the manifest holds.
     assert (len(reported), len(expected)) == (2, 3)
     assert first_difference(reported, expected) is None
+
+
+def test_an_attempt_starts_with_a_restart_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(REPORT_ENV, "1")
+    run_and_report(_eff(), _scenarios(), _lease, tmp_path / "runs", "run1")
+    parsed = [parse_chain_line(line) for line in capsys.readouterr().out.split("\n")]
+    assert [p[1] for p in parsed if p is not None][:2] == [RESTART, 0]
+
+
+def test_a_redacted_field_name_does_not_split_the_runtime_view_from_the_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # `redact.fields` masks every key of that name in the manifest, `target` included; the runtime
+    # hash has to see the same masked record or serve would refuse an honest run.
+    monkeypatch.setenv(REPORT_ENV, "1")
+    scenario = Scenario.model_validate(
+        {
+            "name": "r",
+            "redact": {"fields": ["target"]},
+            "steps": [{"tap": {"id": "ok"}}],
+        }
+    )
+    _, manifest = run_and_report(_eff(), [scenario], _lease, tmp_path / "runs", "run1")
+    [reported] = _reported(capsys.readouterr().out).values()
+    data = json.loads(manifest.read_text(encoding="utf-8"))["scenarios"][0]
+    assert first_difference(reported, record_hashes(data, manifest.parent)) is None

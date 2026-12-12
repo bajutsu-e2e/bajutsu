@@ -10,11 +10,13 @@ from bajutsu.common.capability.worker_capability import BATCH_PROVIDERS
 from bajutsu.common.evidence.redaction import mask_credential_shapes
 from bajutsu.common.handoff import DEFAULT_TIMEOUT_SECONDS, REQUEST_LINE_PREFIX, request_from_json
 from bajutsu.common.run_identity.executor import Executor
+from bajutsu.common.run_identity.step_chain import CHAIN_LINE_PREFIX
 from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
 from bajutsu.serve.operations.dispatch import dispatch_admitted
+from bajutsu.serve.operations.run_chain import audit_mismatch, chain_mismatch
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
@@ -62,7 +64,7 @@ HANDOFF_ANSWER_TTL_SECONDS = int(DEFAULT_TIMEOUT_SECONDS)
 # relay carries a person's handoff answer and the page's live view, so only a worker may use it.
 _WORKER_ONLY = ({"error": "this route is for workers"}, 403)
 # The line prefixes only the relay routes may publish.
-_RELAY_PREFIXES = (REQUEST_LINE_PREFIX, ARTIFACT_LINE_PREFIX)
+_RELAY_PREFIXES = (REQUEST_LINE_PREFIX, ARTIFACT_LINE_PREFIX, CHAIN_LINE_PREFIX)
 
 
 def _clean_capabilities(raw: Any) -> list[str]:
@@ -374,7 +376,7 @@ def worker_decline(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, A
         result.setdefault("ok", False)
         state.logbus.publish(job_id, f"error: {result.get('error', reason)}")
     # The lease check above found the row, so `info` is there to record the run under.
-    _persist_worker_run(state, info or {}, result, ok=False)
+    _persist_worker_run(state, info or {}, result, ok=False, job_id=job_id)
     state.logbus.close(job_id, json.dumps(result))
     close_cancelled(state, stopped)
     return {"status": status}, 200
@@ -499,7 +501,7 @@ def worker_result(state: ServeState, body: dict[str, Any]) -> tuple[dict[str, An
         # The lease was reclaimed (and maybe re-leased) or the job already finished — this is a stale
         # worker's result, so drop it rather than clobber the winning run, and leave its log stream be.
         return {"error": "job is no longer leased by this worker; result ignored"}, 409
-    _persist_worker_run(state, info, result, ok=not failed)
+    _persist_worker_run(state, info, result, ok=not failed, job_id=job_id)
     state.logbus.close(job_id, json.dumps(result))
     close_cancelled(state, stopped)
     state.live_log_budget.forget(job_id)
@@ -572,6 +574,57 @@ def worker_artifact(
             job_id, ARTIFACT_LINE_PREFIX + json.dumps({"name": name, "truncated": True})
         )
     return {"ok": True, "truncated": True}, 200
+
+
+# What one chain post may carry: a run of a few hundred steps flushes in a handful of posts.
+WORKER_CHAIN_MAX_RECORDS = 500
+_CHAIN_KEY_MAX = 512
+_CHAIN_INDEX_MAX = 1_000_000
+
+
+def _chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
+    """The ``(key, index, hash)`` triples of a chain post, or None when any record is malformed."""
+    if not isinstance(raw, list) or len(raw) > WORKER_CHAIN_MAX_RECORDS:
+        return None
+    records: list[tuple[str, int, str]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        key, index, digest = item.get("key"), item.get("i"), item.get("h")
+        if (
+            not isinstance(key, str)
+            or len(key) > _CHAIN_KEY_MAX
+            or not isinstance(index, int)
+            or isinstance(index, bool)
+            or not 0 <= index <= _CHAIN_INDEX_MAX
+            or not isinstance(digest, str)
+            or not valid_sha256(digest)
+        ):
+            return None
+        records.append((key, index, digest))
+    return records
+
+
+def worker_chain(
+    state: ServeState, body: dict[str, Any], *, from_worker: bool = True
+) -> tuple[dict[str, Any], int]:
+    """Keep the step hashes a supervised run reported, in the order they arrived (BE-0581).
+
+    Accepted only from the lease holder and only from a worker, as the artifact route is. The
+    hashes are what `chain_mismatch` later compares a run's manifest with, so they are stored as
+    they came and never read back into the run.
+    """
+    if not from_worker:
+        return _WORKER_ONLY
+    _worker_id, job_id, refused = _lease_owner(state, body)
+    if refused is not None:
+        return refused
+    records = _chain_records(body.get("records"))
+    if records is None:
+        return {"error": "records must be a list of {key, i, h} within the route's bounds"}, 400
+    assert state.repository is not None  # `_lease_owner` answered 503 without one
+    state.repository.put_run_chain_hashes(job_id, records)
+    return {"ok": True}, 200
 
 
 def worker_handoff(
@@ -661,7 +714,7 @@ def worker_handoff_response(
 
 
 def _persist_worker_run(
-    state: ServeState, info: dict[str, Any], result: dict[str, Any], *, ok: bool
+    state: ServeState, info: dict[str, Any], result: dict[str, Any], *, ok: bool, job_id: str
 ) -> None:
     """Record the run a worker just finished into the system of record (BE-0015 history list).
 
@@ -682,12 +735,39 @@ def _persist_worker_run(
     label = spec.get("label")
     # From the spec the control plane wrote at enqueue, never from the worker's payload (BE-0576).
     executor = Executor.parse(spec.get("executor"))
+    org = info.get("org_id") or DEFAULT_ORG
+    _check_chain(state, job_id, run_id, org)
     persist_run(
         state,
         run_id=run_id,
-        org=info.get("org_id") or DEFAULT_ORG,
+        org=org,
         actor=actor if isinstance(actor, str) else None,
         label=label if isinstance(label, str) else None,
         ok=ok,
         executor=executor.to_dict() if executor is not None else None,
     )
+
+
+def _check_chain(state: ServeState, job_id: str, run_id: str, org: str) -> None:
+    """Tie the hashes a job reported to its run, and compare them where the run's files are here.
+
+    The comparison reads the evidence files the digests cover, so it runs only on a deployment that
+    keeps its runs on this host. A run finished before its reports are checked cannot be refused, so
+    a mismatch is audited. Never raises: it must not strand the job's finalization.
+    """
+    if state.repository is None:
+        return
+    try:
+        state.repository.link_run_chain(job_id, run_id, org)
+        run_dir = (state.base_cwd / state.runs_dir / run_id).resolve()
+        manifest_path = run_dir / "manifest.json"
+        if not manifest_path.is_file():
+            return
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            return
+        reason = chain_mismatch(state, org, run_id, manifest, run_dir)
+        if reason is not None:
+            audit_mismatch(state, org, run_id, reason)
+    except Exception:
+        _logger.warning("could not check the step chain of run %s", run_id, exc_info=True)

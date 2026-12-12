@@ -195,6 +195,18 @@ class RunArtifactWriter:
         body = json.dumps(data, ensure_ascii=False, indent=2)
         return json.loads(self._scrub(name, self._redactor.redact_values(body)))
 
+    def chain_view(self, name: str, data: Any) -> Any:
+        """*data* as `redact_document` and the write would leave it, without counting a match.
+
+        The step chain hashes each record while the run executes, and the manifest's own chain is
+        computed over the document as written (BE-0581). Both sides must see the same text, so
+        this runs the structural rules too, on a copy that leaves the run's counts alone.
+        """
+        quiet = self._redactor.without_accounting()
+        masked = quiet.mask_tree(quiet.redact_structure(data), RUN_DOCUMENT)
+        body = json.dumps(masked, ensure_ascii=False, indent=2)
+        return json.loads(self._scrub(name, quiet.redact_values(body)))
+
     def write_redacted_document(self, name: str, data: Any) -> Path:
         """Serialize what `redact_document` returned, without running its rules a second time.
 

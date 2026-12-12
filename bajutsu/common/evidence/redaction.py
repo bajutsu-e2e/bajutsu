@@ -299,6 +299,17 @@ class Redactor:
         self._derived: list[str] = []
         self._derived_terms: list[str] = []
 
+    def without_accounting(self) -> Redactor:
+        """A copy that masks the same but counts no match and numbers no placeholder.
+
+        For a pass that only reads what a later write will produce, such as the step chain
+        (BE-0581): its matches must not count twice nor shift the placeholders the write assigns.
+        """
+        clone = copy.copy(self)
+        clone._counter = None  # noqa: SLF001  # this class's own copy
+        clone._placeholders = None  # noqa: SLF001
+        return clone
+
     def with_values(self, extra: Sequence[str]) -> Redactor:
         """A new redactor that also masks *extra*, values derived mid-scenario (BE-0472).
 

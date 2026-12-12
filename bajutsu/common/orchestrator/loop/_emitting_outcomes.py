@@ -31,4 +31,7 @@ class _EmittingOutcomes(list[StepOutcome]):
     def append(self, outcome: StepOutcome) -> None:
         super().append(outcome)
         if self._emitter is not None:
-            self._emitter.record(self._phase, asdict(outcome))
+            item = asdict(outcome)
+            # Dropped from the manifest too (`_scenario_dict`): raw bytes have no JSON form.
+            item.pop("app_crash_artifacts", None)
+            self._emitter.record(self._phase, item)
