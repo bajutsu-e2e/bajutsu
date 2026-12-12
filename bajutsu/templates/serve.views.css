@@ -1591,6 +1591,7 @@ main.is-entering,.insightpanel.is-entering,.tile-root.is-entering,.tile-root.is-
 .evline{display:flex;align-items:center;gap:.4rem;min-width:0}
 
 .evplat,.evtime,.evexec{color:var(--mut);font-size:var(--fs-xs)}
+.evbound{margin-left:.3rem;padding:0 .3rem;border:1px solid var(--mut);border-radius:var(--r-sm,3px);color:var(--mut);font-size:var(--fs-xs)}
 
 .evfail{color:var(--ng);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

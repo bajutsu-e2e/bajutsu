@@ -13,7 +13,7 @@ import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare
 const lib={
   kind:'runs',
   runs:[], crawls:[],
-  filter:{q:'',verdict:'',evidence:[],platform:'',since:''},
+  filter:{q:'',verdict:'',evidence:[],platform:'',since:'',trust:''},
   // A Stats or run-set link's run ids (BE-0241, BE-0465): {ids, label, group}, or null.
   drill:null,
   selected:null,   // the open run's or crawl's id
@@ -107,6 +107,10 @@ function thumbURL(id,path){
 // ✓ a key of the org signed it, ● serve authenticated the caller, ~ the run or an uploader only claims it, – the run predates the stamp.
 const TRUST={attested:['✓✓','signed by an execution environment this organization registered'],verified:['✓','signed by a key of this organization'],authenticated:['●','recorded by serve from the caller it authenticated'],declared:['~','a claim, not checked'],unknown:['–','recorded before executors were stamped']};
 function execMark(b){const t=TRUST[b&&b.trust]||TRUST.unknown;return `<span class="evtrust" title="${esc(t[1])}">${t[0]}</span>`;}
+// `bound` is not a rank (BE-0581): a registered CI workflow uploaded the run over a session serve verified.
+function boundMark(r){const c=r&&r.ciAttestation;return c&&c.bound?`<span class="evbound" data-testid="evidence.bound" title="uploaded by ${esc(ciText(c))}, a workflow this organization registered">bound</span>`:'';}
+function ciText(c){return [c.repository,c.workflowRef,c.sha?c.sha.slice(0,7):'',c.checkRunId?'job '+c.checkRunId:''].filter(Boolean).join(' · ');}
+function chainText(r){return r&&r.chainCheck&&r.chainCheck.compared?'compared with the hashes the runner reported while it ran':r&&r.uploader?'not compared: no hashes were reported while the run executed':'';}
 function execText(b){return b?`${b.label} (${b.kind}) ${(TRUST[b.trust]||TRUST.unknown)[0]}`:'';}
 function runRow(r){
   const fs=r.failingStep;
@@ -118,7 +122,7 @@ function runRow(r){
     +`<span class="bj-thumb evthumb">${thumb}</span>`
     +`<span class="evmain"><span class="evline"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span>`
     +(r.platform?`<span class="evplat">${esc(r.platform)}</span>`:'')
-    +`<span class="evexec" data-testid="evidence.executor">${r.executor?esc(r.executor.label)+' ':''}${execMark(r.executor)}</span></span>`
+    +`<span class="evexec" data-testid="evidence.executor">${r.executor?esc(r.executor.label)+' ':''}${execMark(r.executor)}${boundMark(r)}</span></span>`
     +`<span class="hsum">${sum}</span>`
     +(fs?`<span class="evfail" data-testid="evidence.failing-step" title="${esc(fs.reason||'')}">✗ ${esc(fs.scenario)} · ${esc(fs.step)} ${esc(fs.action)}${fs.reason?' — '+esc(fs.reason):''}</span>`:'')
     +(badges?`<span class="evbadges">${badges}</span>`:'')
@@ -194,7 +198,7 @@ function toggleFilter(input){
   syncFilterCount();
   renderRuns();
 }
-function filterCount(){const f=lib.filter;return (f.verdict?1:0)+f.evidence.length+(f.since?1:0)+(f.platform?1:0)}
+function filterCount(){const f=lib.filter;return (f.verdict?1:0)+f.evidence.length+(f.since?1:0)+(f.platform?1:0)+(f.trust?1:0)}
 function syncFilterCount(){
   const n=filterCount(),c=$('#ev-filtercount');
   c.textContent=String(n);c.hidden=!n;
@@ -206,7 +210,7 @@ function openFilters(open){
 }
 function closeFilters(){openFilters(false)}
 function clearFilters(){
-  const f=lib.filter;f.verdict='';f.evidence=[];f.since='';f.platform='';
+  const f=lib.filter;f.verdict='';f.evidence=[];f.since='';f.platform='';f.trust='';
   document.querySelectorAll('#ev-filtermenu input[data-filter]').forEach(i=>{i.checked=false});
   syncFilterCount();renderRuns();
 }
@@ -321,6 +325,9 @@ function renderActions(){
     // The key's holder wrote this one, so it is shown as their claim even on a signed run.
     ['ran as (claimed)',r&&r.originalExecutor?execText(r.originalExecutor):''],
     ['uploaded by',r&&r.uploader?execText(r.uploader):''],
+    ['bound to',r&&r.ciAttestation&&r.ciAttestation.bound?ciText(r.ciAttestation):''],
+    ['CI job (verified)',r&&r.ciAttestation&&!r.ciAttestation.bound?ciText(r.ciAttestation):''],
+    ['step chain',chainText(r)],
   ]);
   if(lib.compare){
     h+=`<div class="evact-head">Comparing</div>`+kv([['with',lib.compare]])

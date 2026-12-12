@@ -24,6 +24,9 @@ SERVE_SET_ATTESTATION_FIELDS: Final = ("trust", "executorName")
 # The CI job serve verified as the uploader (BE-0581). Serve alone writes it and no signature covers it,
 # so a manifest read anywhere else can carry any value here and a reader must not trust it.
 CI_ATTESTATION_KEY: Final = "ciAttestation"
+# Serve's note that it compared the run's step chain with the hashes the runner reported while it ran
+# (BE-0581). Serve alone writes it and no signature covers it, for the reason `ciAttestation` is not.
+CHAIN_CHECK_KEY: Final = "chainCheck"
 
 KINDS: Final[tuple[ExecutorKind, ...]] = ("user", "apiKey", "ciJob", "local", "executor")
 TRUSTS: Final[tuple[Trust, ...]] = (

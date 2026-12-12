@@ -475,7 +475,9 @@ _RESCAN_PATH = "/api/runs/rescan"
 # Importing a finished run (BE-0510) adds to the history, as triggering one does.
 _IMPORT_PATH = "/api/runs/import"
 # POSTs under `/api/runs/` that name no single run, so the path sets below decide their role.
-_RUN_COLLECTION_PATHS = (_RESCAN_PATH, _IMPORT_PATH)
+# A CI job's own run reports its step hashes here (BE-0581), which adds to a run's evidence as an import does.
+_CHAIN_PATH = "/api/runs/chain"
+_RUN_COLLECTION_PATHS = (_RESCAN_PATH, _IMPORT_PATH, _CHAIN_PATH)
 _ADMIN_PATHS = frozenset(
     {
         "/api/config",
@@ -528,6 +530,7 @@ _EDITOR_PATHS = frozenset(
         "/api/capture/mark",
         "/api/capture/finish",
         _IMPORT_PATH,
+        _CHAIN_PATH,
     }
 )
 

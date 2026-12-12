@@ -67,3 +67,32 @@ A CI job uploads with the machine login from the OIDC exchange. Serve checked th
 - `bound` is `true` when an `allowedRepositories` entry with `attest: true` admits the job. Any other job stores `bound: false`.
 
 `bound` sits beside the trust level and never raises it. A token proves who uploaded the run. It says nothing about the content, so an unsigned run stays `declared`. Serve drops a `ciAttestation` the zip carries, as it does `uploader`.
+
+## Report a CI job's step hashes
+
+A dispatched worker relays the step hashes its run prints (see [run outputs](../../reference/outputs.md)). A CI job that runs `bajutsu run` itself reports them under its machine login instead. Set both variables in the job after the OIDC exchange:
+
+| Variable | Value |
+|---|---|
+| `BAJUTSU_CHAIN_SERVER` | The serve base URL, `http` or `https` |
+| `BAJUTSU_CHAIN_COOKIE` | The Cookie the exchange set, as `name=value` |
+
+The run posts to `POST /api/runs/chain`, which a machine login alone reaches. Serve files the hashes under the login's org and the run id. It compares them when the job uploads the run. The run sends a post that does not land again at the next flush, and goes on. A refused login ends the posting.
+
+## Read a run's marks
+
+The run list and the detail page show the ranked trust level. The `bound` mark appears beside it when a registered workflow uploaded the run. It names the repository, workflow, commit, and job that serve verified. The detail page also says whether serve compared the run's step chain with the hashes it received.
+
+The filter menu narrows the list to `attested`, `verified`, or `bound`. `GET /api/runs?trust=<level>` does the same. `trust=bound` selects the mark. Any other value selects a trust level, including `unknown`.
+
+## Check a run without serve
+
+`bajutsu verify <run>` repeats the checks from the run directory with the public keys you supply:
+
+```bash
+bajutsu verify runs/20260101-120000 --executor-public <hex> --org acme --deployment prod
+```
+
+It checks the content digest and an API key signature (`--api-key-public`). It checks an environment's attestation (`--executor-public`) and the step chain. A signature whose key you did not supply reports `skip`, never `ok`. `--org` and `--deployment` pin the place an attestation must name. Without them the attestation answers to the values it names itself.
+
+The chain check proves that the manifest and its files agree. Serve alone can compare the chain with the hashes a runner reported. The command exits 1 when a check fails and 2 when the run has no manifest. See [`verify.py`](../../../bajutsu/common/run_identity/verify.py).

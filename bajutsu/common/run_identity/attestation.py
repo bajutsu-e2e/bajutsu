@@ -25,6 +25,7 @@ from typing import Any, Final
 
 from bajutsu.common.run_identity.executor import (
     ATTESTATION_KEY,
+    CHAIN_CHECK_KEY,
     CI_ATTESTATION_KEY,
     EXECUTOR_KEY,
     ORIGINAL_EXECUTOR_KEY,
@@ -119,6 +120,7 @@ def canonical_attested_manifest(manifest: dict[str, Any]) -> bytes:
             ORIGINAL_EXECUTOR_KEY,
             UPLOADER_KEY,
             CI_ATTESTATION_KEY,
+            CHAIN_CHECK_KEY,
             "source",
         ):
             prov.pop(key, None)

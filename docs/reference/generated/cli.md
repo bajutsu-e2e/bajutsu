@@ -449,6 +449,24 @@ Diagnose a failed run and suggest a minimal fix (advisory — never the pass/fai
 | `--config` | text | `"bajutsu.config.yaml"` | config path, for --rerun |
 | `--worker-config` | path |  | worker capability file for --rerun, passed to the run it starts |
 
+## bajutsu verify
+
+Check a run's content digest, signature, attestation, and step chain.
+
+✅ required.
+
+| Argument | Type | Required |
+|---|---|---|
+| `RUN` | text | ✅ |
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `--api-key-public` | text | `""` | the org API key's public key (hex), to check its signature |
+| `--executor-public` | text | `""` | the execution environment's public key (hex) |
+| `--org` | text | `""` | the org an attestation must have been made for |
+| `--deployment` | text | `""` | the deployment an attestation must have been made for |
+| `--runs` | text | `"runs"` | runs root (used for a bare run id) |
+
 ## bajutsu worker
 
 Run a worker that leases queued `bajutsu run` jobs from the control plane over HTTP.

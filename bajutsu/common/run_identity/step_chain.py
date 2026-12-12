@@ -26,6 +26,7 @@ import threading
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from bajutsu.common.run_identity.digest_scope import DIGEST_SUFFIXES
 
@@ -345,6 +346,14 @@ class ScenarioChainEmitter:
             _logger.warning("the step chain of %s stopped", self._key, exc_info=True)
 
 
+class ChainReporter(Protocol):
+    """Where a run's step hashes go while it executes."""
+
+    def bind(self, run_id: str) -> Callable[[str, int, str], None]:
+        """The sender that reports one run's records."""
+        ...
+
+
 class StdoutChainReporter:
     """Prints each chain hash as a prefixed line for the supervising worker to relay."""
 
@@ -357,15 +366,27 @@ class StdoutChainReporter:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
 
+    def bind(self, run_id: str) -> Callable[[str, int, str], None]:  # noqa: ARG002 - a worker knows the job
+        """The sender for a run. A printed line names no run, since the worker knows the job."""
+        return self.send
+
     def send(self, key: str, index: int, digest: str) -> None:
         payload = json.dumps({"key": key, "i": index, "h": digest}, separators=(",", ":"))
         with self._lock:
             self._out(CHAIN_LINE_PREFIX + payload)
 
 
-def reporter_from_env() -> StdoutChainReporter | None:
-    """The reporter a supervising worker asked for through `REPORT_ENV`, else None."""
-    return StdoutChainReporter() if os.environ.get(REPORT_ENV) == "1" else None
+def reporter_from_env() -> ChainReporter | None:
+    """The reporter the environment asks for, else None.
+
+    A supervising worker asks for the printing one through `REPORT_ENV`; a CI job that runs
+    `bajutsu run` itself names its serve and machine session instead.
+    """
+    if os.environ.get(REPORT_ENV) == "1":
+        return StdoutChainReporter()
+    from bajutsu.common.run_identity.chain_http import from_env
+
+    return from_env()
 
 
 def parse_chain_line(line: str) -> tuple[str, int, str] | None:
