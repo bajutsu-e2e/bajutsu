@@ -23,7 +23,7 @@ proposal phase. The tracker never gates this workflow; skip a checkpoint rather 
 coins or leans on: a new concept, a named component, a config block, a CLI command, a step or
 assertion kind, an evidence kind, or a server or worker role. Check each against
 [`docs/reference/glossary.md`](../../../docs/reference/glossary.md) and its category pages
-(`docs/reference/glossary-*.md`) with `make repo-map ARGS="--docs --grep <term>"`, and reuse the
+(`docs/reference/glossary-*.md`) with `grep -ri '<term>' docs/reference/glossary*.md`, and reuse the
 existing name and meaning instead of inventing a synonym. List every new term in the proposal's
 detailed design under a short "Glossary" note: the term, a one-sentence definition, and the
 glossary category page that should hold it. The glossary itself describes only what has shipped, so

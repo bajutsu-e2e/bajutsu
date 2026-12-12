@@ -47,7 +47,6 @@ These terms belong to `bajutsu serve`, `bajutsu worker`, and the self-hosted con
 ## Web UI areas
 
 - **Authoring tab**: The area where a person builds a scenario. Capture appends steps from taps on the live screen. Edit picks a selector from the screen. Enrich proposes assertions that the person accepts or declines. It never gates a run. See [web UI](../guides/web-ui.md#tabs) and [`operations/`](../../bajutsu/serve/operations/).
-- **Evidence collection**: A named set of runs, scenarios, and steps. It has one address, one zip archive, and one JSON API. It holds references, not copies. See [web UI](../guides/web-ui.md#evidence-collections) and [`collections.py`](../../bajutsu/serve/operations/collections.py).
 - **Workers view**: The Admin section that lists connected workers and the jobs they hold. It shows when the server has a queue. See [web UI](../guides/web-ui.md#tabs) and [`worker.py`](../../bajutsu/serve/operations/worker.py).
 
 ## References

@@ -51,7 +51,7 @@ This page defines the terms of the scenario language. Entries sit under topic he
 - **`permissions`**: The scenario field that grants or revokes an OS permission before launch. No prompt appears. See [phases](scenario/phases.md#permissions) and [`scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py).
 - **Primary target**: In a multi-target scenario, the first name in `targets`, or the `primaryTarget`. A step that omits `target` runs on it. See [multi-target](scenario/multi-target.md#keys) and [`_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py).
 - **Schema version gate**: The `schema` key, default 1. A version the tool does not read fails the load. See [scenario file](scenario/README.md#schema-version-gate) and [`load.py`](../../bajutsu/common/scenario/load.py).
-- **System alert entry**: An `interrupts` entry shaped `systemAlert: <prompt>` with a `choice`. It answers an OS prompt by name and ignores any other prompt. See [interrupts](scenario/interrupts.md#system-alert-entries) and [`alert_guard_config.py`](../../bajutsu/common/orchestrator/types/alert_guard_config.py).
+- **System alert entry**: An `interrupts` entry shaped `systemAlert: <prompt>` with a `choice`. It answers an OS prompt by kind, such as `notifications` or `tracking`, and never matches button text. It works in any language the label table covers. It ignores any other prompt. See [interrupts](scenario/interrupts.md#system-alert-entries) and [`alert_guard_config.py`](../../bajutsu/common/orchestrator/types/alert_guard_config.py).
 
 ## References
 

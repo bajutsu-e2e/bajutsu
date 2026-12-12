@@ -83,7 +83,7 @@
     },
     ".apm/skills/propose/SKILL.md": {
       "src": "packs/proposals/skills/propose/SKILL.md",
-      "sha256": "344e8e31e469ec09dca5057fcaa4a9b97d24f76b82a2e5d49d8c5e6a0f8659f0"
+      "sha256": "374497320f17fa18368b541da2d1bc14776b72c1d1bdf75a3913127515394a31"
     },
     ".apm/skills/record-issue/SKILL.md": {
       "src": "skills/record-issue/SKILL.md",

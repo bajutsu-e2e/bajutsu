@@ -22,7 +22,6 @@ This page defines the layer, runner, and determinism terms of Bajutsu in alphabe
 - **Settle config**: The target keys `renderSettle` and `cycleSettle`. They decide when the screen counts as settled for `until: renderSettled` and `until: settled`. A step cannot override them. See [settle config](config-settle.md).
 - **Stability ladder**: The grade the audit gives a selector from its strongest field. `id` or `idMatches` without `index` is stable. Fields such as `label`, `traits`, and `within` are moderate. `index` or `css` is fragile. See [selectors](scenario/selectors.md#stability-ladder). Code: [`audit`](../../bajutsu/analysis/audit/_functions.py).
 - **Stall diagnostics**: A bounded capture of simulator, device, and machine state when a backend stalls. `BAJUTSU_STALL_DIAGNOSTICS` turns it on. It writes files and never changes a verdict. See [run pipeline](../internals/run-pipeline.md). Code: [`stall_diagnostics.py`](../../bajutsu/common/stall_diagnostics.py).
-- **System alert by role**: A `systemAlert` interrupt answers an OS prompt by kind and a `choice`. Kinds include `notifications` and `tracking`. It never matches button text. It works in any language the label table covers. See [interrupts](scenario/interrupts.md#system-alert-entries). Code: [`alert_guard_config.py`](../../bajutsu/common/orchestrator/types/alert_guard_config.py).
 
 ## References
 
