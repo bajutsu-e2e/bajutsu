@@ -4,16 +4,7 @@ The Bajutsu CLI, config, and scenario files use these terms. This page holds the
 
 ## Categories
 
-| Page | Covers |
-|---|---|
-| [Concepts and architecture](glossary-concepts-architecture.md) | The tiers, the layers, and how the runner stays deterministic |
-| [Scenario language](glossary-scenario.md) | Steps, assertions, selectors, waits, and control flow |
-| [Drivers and platforms](glossary-drivers-platforms.md) | Backends, drivers, and platform-specific machinery |
-| [Evidence and reporting](glossary-evidence-reporting.md) | What a run captures and how reports are built |
-| [AI authoring and triage](glossary-ai-authoring.md) | The AI paths that author scenarios and diagnose broken runs |
-| [Configuration](glossary-configuration.md) | Config layers, targets, and settings |
-| [Server and workers](glossary-server-workers.md) | The serve API, queues, workers, and hosting |
-| [CLI and contributor tooling](glossary-tooling.md) | Commands and the contributor workflow |
+Eight category pages follow this one in the navigation. They cover concepts, the scenario language, and drivers. They cover evidence and AI authoring. They also cover configuration, the server, and tooling. The reference index lists them.
 
 ## Core terms
 
