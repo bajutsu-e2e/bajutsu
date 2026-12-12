@@ -1,6 +1,6 @@
 [English](BE-XXXX-android-emulator-posture-step.md) · **日本語**
 
-# BE-XXXX — Pose a foldable Android emulator with the setPosture step
+# BE-XXXX — setPosture ステップで Android のフォルダブルエミュレータの姿勢を再現する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
 | トピック | プラットフォーム対応 |
-| 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md) |
+| 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -69,9 +69,11 @@ Android のアプリは、フォルダブル端末の閉じた状態、半開き
 `set_posture` は `adb emu sensor set hinge-angle0` を送ります。`get_posture` は `sensor get` の
 応答を解析します。エミュレータコンソールがない、AVD にヒンジがない、コンソールが `KO` を返す場合は、
 理由を添えた `UnsupportedAction` を送出します。adb バックエンドは `deviceControl.posture` を
-宣言し、`android-device` の経路はこの能力を除きます。能力には、`cmd device_state` が使える
-API レベル 31 の下限を設けます。フォルダブルでないエミュレータは、Duo でないシミュレータと同じく
-実行時に失敗します。
+宣言し、`android-device` の経路はこの能力を除きます。能力の下限は、
+[BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability-ja.md) の
+バージョン下限の表に行として追加します（`androidApi` が 31 以上で、`cmd device_state` が使えます）。
+フォルダブルでないエミュレータは、Duo でないシミュレータと
+同じく実行時に失敗します。
 
 `targets.<name>.posture.strategy` は iOS の設定のままです。Android の経路は 1 つで、strategy を
 読みません。ステップのモデルと 0 度から 180 度の範囲は変えません。
@@ -80,7 +82,8 @@ API レベル 31 の下限を設けます。フォルダブルでないエミュ
 コンソールは要求した角度をすぐに返すので、角度の確認だけでは古いレイアウトのまま成功します。
 そこで `DeviceControl` に、ゲストが姿勢を反映したかを返す条件を追加します。iOS は常に真を返します。
 Android は `device_state` の状態名を姿勢と照合し、0 度は `CLOSED`、180 度は `OPENED`、128 度は
-`HALF_OPENED` を要求します。ほかの角度では、状態名が 2 回続けて同じであることを要求します。
+`HALF_OPENED` を要求します。ほかの角度では、単位 1 で測る
+切り替わり角度から決まる状態名を要求します。
 状態名と境界値は単位 1 で確定します。角度が許容誤差内で、ゲストの条件が成り立ち、要素ツリーが
 2 回の読み取りで一致すれば、ステップは成功します。固定の待ち時間は使いません。
 

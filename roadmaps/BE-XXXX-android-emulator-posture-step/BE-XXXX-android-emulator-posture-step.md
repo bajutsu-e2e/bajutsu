@@ -10,7 +10,7 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
 | Topic | Platform support |
-| Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) |
+| Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -58,7 +58,7 @@ device. Run each both headless and with a window. Record these points in *Progre
 
 - Whether the hinge sensor alone changes the guest's `cmd device_state print-state`.
 - The state names and transition angles, including any gap between opening and closing.
-- The read-back at both ends and at 30, 90, 128 and 150 degrees.
+- The read-back at both ends and at 30, 90, 128, and 150 degrees.
 - The physical displays, the lit one, and a way to find it without a fixed index.
 - Whether `wm size` and `wm density` follow the lit screen.
 - Whether `uiautomator dump` and the resident server follow it too.
@@ -78,8 +78,10 @@ The step raises `UnsupportedAction` with a reason in three cases:
 - The console answers `KO`.
 
 The adb backend advertises `deviceControl.posture`. The `android-device` route subtracts it. The
-capability gets a floor of API level 31, where `cmd device_state` exists. A non-foldable emulator
-fails at run time, as a non-Duo simulator does.
+capability gets a row in the version floor table of
+[BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability.md). The
+row sets an `androidApi` floor of 31, where `cmd device_state` exists. A non-foldable emulator fails at run
+time, as a non-Duo simulator does.
 
 `targets.<name>.posture.strategy` stays an iOS setting. Android has one route and reads no strategy.
 The step model and its range of 0 to 180 degrees do not change.
@@ -96,17 +98,17 @@ Android compares the `device_state` name with the pose:
 | 0 | `CLOSED` |
 | 128 | `HALF_OPENED` |
 | 180 | `OPENED` |
-| any other | the same name on two consecutive reads |
+| any other | the name unit 1's transition angles give for that angle |
 
 Unit 1 fixes the names and boundaries. The step passes when three conditions hold. The angle is
 within tolerance, and the guest condition is true. The element tree also matches across two reads.
 The step uses no fixed pause.
 
-**Unit 4: keep the app in front after closing.** A lease starts with no saved setting. Before its first
-pose, the Android control saves the fold lock setting and changes it. After each pose it wakes the device and dismisses the
-keyguard. At the end of the lease it restores the setting and the starting hinge angle. The next
-scenario finds the device as before. A restore error logs a warning. The mock
-location follows the same rule.
+**Unit 4: keep the app in front after closing.** A lease starts with
+nothing saved. Before its first pose, the Android control saves and changes the fold lock setting. After each
+pose it wakes the device and dismisses the keyguard. At the end of the lease it restores the setting
+and the starting hinge angle. The next scenario finds the device as before. A restore error logs a
+warning and leaves the verdict alone, as a mock location restore does.
 
 **Unit 5: drop the cached geometry.** After a pose, `AdbDriver` forgets the screen size and display
 scale. It also forgets its settled cache. It reads each again at the next use.
