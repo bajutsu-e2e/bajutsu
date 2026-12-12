@@ -810,6 +810,7 @@ def _run_step_body(
                 bindings,
                 selection,
             )
+        _note_posture_strategy(step, control, warnings)
         # Four branches return from this block; hoisting only the last into an `else` would suggest
         # the other three are not on the success path.
         return True, "", [], None  # noqa: TRY300
@@ -823,6 +824,23 @@ def _run_step_body(
     ) as e:
         _note_refusal(resolving, e)
         return False, str(e), [], None
+
+
+def _note_posture_strategy(
+    step: Step, control: DeviceControl | None, notes: list[str] | None
+) -> None:
+    """Record which strategy posed the device, so a run read back later shows the route (BE-0582).
+
+    A route the config opted into (a private HID event, a team's own command) can behave differently
+    across Xcode versions, so a report that shows a layout in a pose must also show what posed it. The
+    default native route adds no note. Evidence only.
+    """
+    if step.set_posture is None or notes is None:
+        return
+    name = getattr(control, "posture_strategy_name", None)
+    # The default route is what a run does anyway; only a route the config opted into is provenance.
+    if isinstance(name, str) and name != "xcuitest-hinge":
+        notes.append(f"setPosture posed through the {name} strategy")
 
 
 def _action_driver(driver: base.Driver, resolving: ResolvingReads | None) -> base.Driver:

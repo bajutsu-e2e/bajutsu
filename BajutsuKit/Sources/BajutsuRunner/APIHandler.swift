@@ -542,6 +542,34 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .json(postureReply(result))))
     }
 
+    /// Pose the hinge through the HID route (BE-0582 unit 4). The range check matches `setPosture`.
+    func setPostureHID(
+        _ input: Operations.setPostureHID.Input
+    ) async throws -> Operations.setPostureHID.Output {
+        let request: Components.Schemas.PostureRequest
+        switch input.body { case .json(let body): request = body }
+        let angle = request.angle
+        guard (0.0...180.0).contains(angle) else {
+            return .badRequest(
+                .init(body: .json(.init(status: .error, message: "angle out of range")))
+            )
+        }
+        let result = await caught(PostureResult.failed("the hinge call raised")) {
+            self.provider.setPostureHID(angle: angle)
+        }
+        return .ok(.init(body: .json(postureReply(result))))
+    }
+
+    /// Read the hinge angle through the HID route's read-back (BE-0582 unit 4).
+    func getPostureHID(
+        _ input: Operations.getPostureHID.Input
+    ) async throws -> Operations.getPostureHID.Output {
+        let result = await caught(
+            PostureResult.failed("the hinge call raised"), self.provider.readPostureHID
+        )
+        return .ok(.init(body: .json(postureReply(result))))
+    }
+
     /// Make a named app the base every following route addresses, without activating it (BE-0447).
     func targetApp(
         _ input: Operations.targetApp.Input

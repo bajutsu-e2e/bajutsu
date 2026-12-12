@@ -191,8 +191,15 @@ the display rule land in `docs/internals/drivers.md`.
     real implementation.
 - [x] Unit 2: step, config, capability
 - [x] Unit 3: the `xcuitest-hinge` strategy
-- [ ] Unit 4: the `runner-hid` strategy
-- [ ] Unit 5: the `external-command` strategy
+- [x] Unit 4: the `runner-hid` strategy
+  - Measured on the iOS 27.2 runtime only: the iOS 27.1 runtime and Xcode 27.1 are not installed on
+    the measuring host, so the allow-list holds iOS 27.2 alone.
+- [x] Unit 5: the `external-command` strategy
+  - ~~Measure the read-back error of the external commands.~~ Not run, and Bajutsu does not
+    depend on any particular tool. The strategy runs whatever command the config names, so its
+    behavior is the contract the tests pin: argument splitting, the policy gate, and the read-back
+    parse. The read-back error of a command that sends the same HID event is the one unit 4
+    measured, so the tolerance rests on that measurement and on the report quoted in unit 6.
 - [x] Unit 6: the deterministic settle
 - [ ] Unit 7: capture the lit display
 
@@ -277,6 +284,35 @@ Log:
     from their measurements.
   - The render grid of [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) is not the settle signal. The element-tree match meets the design's
     condition on every backend, while the grid needs a backend that captures one.
+
+- (2026-12-12) — Units 4 and 5: the `runner-hid` and `external-command` strategies, and the strategy
+  name in each step's evidence.
+  - **A runner process can send the HID event.** On a fresh iPhone Duo on the iOS 27.2 runtime with
+    Xcode 27.2, a harness and then the built runner sent the vendor event (usage page `0xFF61`, usage
+    `0x5B`) through the private HID and IOKit frameworks. The route needed no Device Hub window and no
+    accessibility permission.
+  - **The ends read back exactly, the middle settles a few degrees off.** 0 and 180 degrees read back
+    with an error of 0.0 degrees in about 0.3 seconds. A request settles at a steady error that
+    depends on the approach: 28.5 for 30, 86.9 for 90, 126.0 for 128, 131.7 for 135, and 148.9 for 150
+    in the harness; 124.6 for 128, 146.0 for 150, and 93.1 for 90 through the runner. The largest
+    error is 4.0 degrees, inside unit 6's 10-degree tolerance, which stays.
+  - **The reply of `POST /posture/hid` lags, like the native route's.** It reads straight after the
+    event, so a request of 128 degrees first reads back about 60. Unit 6's settle absorbs this.
+  - **An instant jump strands nothing on iOS 27.2.** Two round trips between 0 and 180 degrees left
+    the device answering. The sweep stays for a jump across more than 90 degrees, because reports have
+    iOS 27.1 stranded by an instant jump, and 27.1 is not measured here.
+  - **`external-command` runs the config's commands under [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md).** `posture` is a new command kind.
+    It runs only under `allow`, since a container has no Mac to pose a Simulator on, and the other
+    modes fail the step instead of skipping it. The refusal lands when the step reaches the command,
+    not in preflight, because the command is only known once the config is loaded.
+  - **Two keys beyond the design.** `readbackPattern` captures the angle from a read-back that is not
+    a bare number. A tool's state can be JSON that carries the device identifier, where reading the
+    first number would take a digit of the identifier for the angle, so the default accepts a bare
+    number only. `settleTimeoutS` bounds
+    unit 6's wait per target, for a route whose read-back is slow.
+  - A route the config chose is a note on the step (`setPosture posed through the runner-hid
+    strategy`), so the evidence of a run read back later names it. The default route adds no note,
+    since it is what a run does anyway.
 
 ## References
 

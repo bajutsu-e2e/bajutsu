@@ -79,3 +79,57 @@ final class PostureTests: XCTestCase {
         XCTAssertEqual(try object(body)["angle"] as? Double, 180)
     }
 }
+
+/// The `runner-hid` route pair (BE-0582 unit 4): the same reply shapes as `/posture`, handed to the
+/// provider's HID methods, and the sweep that keeps a long jump from stranding the device.
+final class PostureHIDTests: XCTestCase {
+    func testSetPostureHIDReachesTheHIDProviderOnly() async throws {
+        let provider = FakeElementProvider()
+        let reply = try await APIHandler(provider: provider).setPostureHID(
+            .init(body: .json(.init(angle: 128))))
+        guard case .ok(let ok) = reply, case .json(let body) = ok.body else {
+            return XCTFail("expected a 200 reply")
+        }
+        XCTAssertEqual(body.angle, 128)
+        XCTAssertEqual(provider.postureHIDCalls, [128])
+        XCTAssertEqual(provider.postureCalls, [])
+    }
+
+    func testAnAngleOutsideTheSweepAnswersBadRequest() async throws {
+        let provider = FakeElementProvider()
+        for angle in [-1.0, 181.0] {
+            let reply = try await APIHandler(provider: provider).setPostureHID(
+                .init(body: .json(.init(angle: angle))))
+            guard case .badRequest = reply else { return XCTFail("expected 400 for \(angle)") }
+        }
+        XCTAssertEqual(provider.postureHIDCalls, [])
+    }
+
+    func testGetPostureHIDCarriesAnUnsupportedReason() async throws {
+        let provider = FakeElementProvider()
+        provider.postureResult = .unsupported("the runtime has no CMAngleManager")
+        let reply = try await APIHandler(provider: provider).getPostureHID(.init())
+        guard case .ok(let ok) = reply, case .json(let body) = ok.body else {
+            return XCTFail("expected a 200 reply")
+        }
+        XCTAssertEqual(body.status, .unsupported)
+        XCTAssertEqual(body.reason, "the runtime has no CMAngleManager")
+    }
+
+    func testAShortMoveIsOneEvent() {
+        XCTAssertEqual(HingeSweep.angles(from: 90, to: 128), [128])
+        XCTAssertEqual(HingeSweep.angles(from: 0, to: 90), [90])
+    }
+
+    func testALongMoveSweepsForAtLeastTheMinimumAndLandsOnTheTarget() {
+        for (from, to) in [(0.0, 180.0), (180.0, 0.0), (0.0, 128.0)] {
+            let angles = HingeSweep.angles(from: from, to: to)
+            XCTAssertEqual(angles.last, to)
+            XCTAssertGreaterThanOrEqual(
+                Double(angles.count) * HingeSweep.stepInterval, HingeSweep.minimumSeconds - 1e-9)
+            // Monotone toward the target, so the sweep never doubles back.
+            let sign = to > from ? 1.0 : -1.0
+            XCTAssertTrue(zip(angles, angles.dropFirst()).allSatisfy { ($1 - $0) * sign >= 0 })
+        }
+    }
+}

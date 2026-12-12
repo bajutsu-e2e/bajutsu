@@ -41,7 +41,11 @@ def _do_set_posture(
     target = step.set_posture.target_angle
     posture.set_posture(target)
     # The runner's reply lags the hinge, so the step returns only once it has arrived (BE-0582).
-    wait_posture_settled(driver, posture, target)
+    bound = getattr(posture, "posture_settle_timeout", None)
+    if isinstance(bound, float):
+        wait_posture_settled(driver, posture, target, timeout=bound)
+    else:
+        wait_posture_settled(driver, posture, target)
 
 
 @_handler("push")

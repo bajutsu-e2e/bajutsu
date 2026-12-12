@@ -170,7 +170,7 @@ With none, the fetch is anonymous.
 
 ## Command policy
 
-A config can declare commands that run on the worker ([`command_policy.py`](../../../bajutsu/common/capability/command_policy.py)). They are `hooks` commands, `subject.build`, and `driver.runner.build`. The worker's own `worker.yaml` decides whether each runs, by the source of the config.
+A config can declare commands that run on the worker ([`command_policy.py`](../../../bajutsu/common/capability/command_policy.py)). They are `hooks` commands, `subject.build`, and `driver.runner.build`. The `external-command` posture strategy adds `posture.command` and `posture.readback`. The worker's own `worker.yaml` decides whether each runs, by the source of the config.
 
 | Source | The config came from |
 |---|---|
@@ -188,6 +188,8 @@ Set one mode per source under `commandExecution` in `worker.yaml`:
 | `deny` | Refused. | Skipped. |
 
 Defaults: `uploaded: sandbox`, `remote: sandbox`, `operator: allow` ([`CommandExecution`](../../../bajutsu/common/capability/command_policy.py)). A `named` command is a script the worker's operator installed under `namedCommands` in `worker.yaml`. It runs on the worker's machine in every mode except `deny`. A config reaches it by name and may set the variables the entry lists, and no others. The worker refuses a script inside the config's own directory.
+
+A posture command runs under `allow` alone. A container has no Mac to pose a Simulator on. Under any other mode the `setPosture` step fails and names the source and the mode ([posture config](../../reference/config-posture.md#external-command)).
 
 A worker that sets `sandbox` itself exits at startup when `docker` is missing from its path ([`worker.py`](../../../bajutsu/serve/cli/worker.py)). A default `sandbox` without Docker leaves that source unadvertised. Such a job waits for a worker that can run it. A `hooks` component file from a stricter source applies the stricter mode. The run manifest records each decision, and the report prints it.
 

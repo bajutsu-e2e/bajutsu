@@ -125,6 +125,9 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - `/systemAlert/query`, `/systemAlert/tap`, `/notificationBanner/query`
   - `/posture`: `POST` sets the hinge angle and `GET` reads it. It answers `unsupported` without a hinge
     or below the iOS 27.3 runtime.
+  - `/posture/hid`: the same pair for the `runner-hid` strategy. It sends the Human Interface Device (HID)
+    event of Device Hub from inside the Simulator. The angle comes back through CoreMotion. It answers
+    `unsupported` when the runtime lacks a symbol it needs.
 - **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles.
 - **Limits.** A `stale` reply triggers one re-query and re-issue ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). The selector must still resolve to one element. Needs macOS and `xcodebuild`.
 

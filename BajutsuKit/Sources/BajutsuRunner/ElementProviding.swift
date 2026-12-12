@@ -210,6 +210,14 @@ public protocol ElementProviding: AnyObject {
     /// Read the hinge angle in degrees, without posing it (BE-0582).
     func readPosture() -> PostureResult
 
+    /// Pose the hinge by sending the HID event Device Hub sends, for the runtimes whose
+    /// `XCUIDevice.hinge` setter is unsupported (BE-0582 unit 4). The angle in the reply is read
+    /// back through CoreMotion's angle manager once the sweep has been sent.
+    func setPostureHID(angle: Double) -> PostureResult
+
+    /// Read the hinge angle through CoreMotion's angle manager, without posing it (BE-0582 unit 4).
+    func readPostureHID() -> PostureResult
+
     /// The target app's own process state, so the driver can tell a crash from a missing element.
     ///
     /// `XCUIApplication.state` answers this directly, which the element tree cannot: an empty or

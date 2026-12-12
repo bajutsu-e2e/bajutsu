@@ -551,7 +551,11 @@ How `setPosture` poses the device of this target.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `strategy` | `"xcuitest-hinge"` |  | `"xcuitest-hinge"` | The route that poses the hinge. |
+| `strategy` | `"xcuitest-hinge"` or `"runner-hid"` or `"external-command"` |  | `"xcuitest-hinge"` | The route that poses the hinge. |
+| `command` | string |  |  | `external-command` only: the command line that poses the device. |
+| `readback` | string |  |  | `external-command` only: the command line that prints the hinge angle. |
+| `readbackPattern` | string |  |  | `external-command` only: a regular expression with one group that captures the angle in degrees from the `readback` output. |
+| `settleTimeoutS` | number |  | `10.0` | How long the step waits for the hinge to read back within tolerance and the layout to hold still, in seconds, up to 300. |
 
 ## AndroidApp
 

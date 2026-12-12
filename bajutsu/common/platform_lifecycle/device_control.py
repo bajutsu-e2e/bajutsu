@@ -53,6 +53,8 @@ def device_control(
     set_location: Callable[[float, float], None] | None = None,
     set_posture: Callable[[float], None] | None = None,
     get_posture: Callable[[], float] | None = None,
+    posture_strategy: str | None = None,
+    posture_settle_timeout_s: float | None = None,
 ) -> DeviceControl:
     """A `DeviceControl` bound to one device.
 
@@ -71,6 +73,8 @@ def device_control(
         set_posture: The environment's strategy for posing a foldable's hinge (BE-0582); None
             leaves `setPosture` unsupported, since simctl has no hinge control.
         get_posture: The matching read-back, in degrees.
+        posture_strategy: The name of that strategy, which the step's evidence records (BE-0582).
+        posture_settle_timeout_s: The target's bound on the settle after posing; None keeps the default.
     """
     e = simctl.Env(udid, run=env_run)
     bring_forward = foreground or (lambda: e.foreground(bundle_id))
@@ -83,6 +87,9 @@ def device_control(
 
         set_posture = posture.set
         get_posture = posture.get
+        # Read by the run loop, never by the step: the strategy is the host's fact, not the scenario's.
+        posture_strategy_name = posture_strategy
+        posture_settle_timeout = posture_settle_timeout_s
 
         def push(self, payload: dict[str, object]) -> None:
             e.push(bundle_id, payload)
