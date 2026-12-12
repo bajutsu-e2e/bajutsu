@@ -625,6 +625,39 @@ def test_an_allowed_command_is_recorded_once_per_phase() -> None:
     assert all(r["decision"] == "ran" for r in gate.records)
 
 
+def test_a_failed_step_still_names_the_route_it_tried() -> None:
+    class _Stuck(_Recorder):
+        def get(self) -> float:
+            return 0.0
+
+    strategy = _Stuck()
+    control = device_control(
+        "U",
+        "com.demo",
+        set_posture=strategy.set,
+        get_posture=strategy.get,
+        posture_strategy="runner-hid",
+        posture_settle_timeout_s=0.2,
+    )
+    scn = Scenario(name="s", steps=[Step(setPosture=SetPosture(pose="open"))])
+    step = run_scenario(FakeDriver(), scn, control=control).steps[0]
+    assert not step.ok
+    assert "setPosture posed through the runner-hid strategy" in step.warnings
+
+
+def test_a_whole_number_bound_still_reaches_the_wait() -> None:
+    control = device_control(
+        "U",
+        "com.demo",
+        set_posture=_Recorder().set,
+        get_posture=lambda: 0.0,
+        posture_settle_timeout_s=1,
+    )
+    scn = Scenario(name="s", steps=[Step(setPosture=SetPosture(pose="open"))])
+    result = run_scenario(FakeDriver(), scn, control=control)
+    assert "within 1s" in result.steps[0].reason
+
+
 def test_a_target_bound_on_the_settle_reaches_the_wait() -> None:
     class _Stuck(_Recorder):
         def get(self) -> float:

@@ -134,8 +134,8 @@ _READBACK_FIELD = "posture.readback"
 # number" of a JSON state would take a digit out of the device's UDID for the angle.
 _DEFAULT_ANGLE = re.compile(r"\A\s*(-?\d+(?:\.\d+)?)\s*\Z")
 
-# argv, the seconds it is bounded by, and the directory it runs in -> the finished process. Injected in
-# tests, so no test spawns.
+# argv, the seconds it is bounded by, and the directory it runs in -> the finished process. Injected
+# so no strategy test spawns; `_run_argv`'s own tests spawn, since the bound is what they pin.
 CommandRunFn = Callable[[Sequence[str], float, "Path | None"], "subprocess.CompletedProcess[str]"]
 
 

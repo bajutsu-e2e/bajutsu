@@ -107,6 +107,7 @@ from bajutsu.common.scenario import (
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
+from bajutsu.common.scenario.models.posture import DEFAULT_POSTURE_STRATEGY
 from bajutsu.common.scenario.step_walk import nested_steps
 from bajutsu.common.totp import TOTP_PERIOD_SECONDS
 
@@ -800,6 +801,9 @@ def _run_step_body(
         # Here rather than in the handler, like `sleep`: the wait needs the clock and the cancel
         # source, which the action-handler signature carries neither of (BE-0474).
         _align_step_window(step, bindings, clock, cancelled, warnings)
+        # Noted before the action, since a step that fails to pose the device is the one whose
+        # evidence most needs the route it tried.
+        _note_posture_strategy(step, control, warnings)
         # A `scroll`, or a `tap`'s scroll recovery, judges the rendered screen by this (BE-0547).
         with render_settle_scope(render_settle):
             _do_action(
@@ -810,7 +814,6 @@ def _run_step_body(
                 bindings,
                 selection,
             )
-        _note_posture_strategy(step, control, warnings)
         # Four branches return from this block; hoisting only the last into an `else` would suggest
         # the other three are not on the success path.
         return True, "", [], None  # noqa: TRY300
@@ -837,9 +840,9 @@ def _note_posture_strategy(
     """
     if step.set_posture is None or notes is None:
         return
-    name = getattr(control, "posture_strategy_name", None)
+    name = control.posture_strategy_name if control is not None else None
     # The default route is what a run does anyway; only a route the config opted into is provenance.
-    if isinstance(name, str) and name != "xcuitest-hinge":
+    if name is not None and name != DEFAULT_POSTURE_STRATEGY:
         notes.append(f"setPosture posed through the {name} strategy")
 
 

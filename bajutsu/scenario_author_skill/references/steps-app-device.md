@@ -12,7 +12,7 @@ answer system alerts. The last two switch the UI context to a WebView or another
 - The device-control steps need a real device environment. Without one they fail with
   `requires a real device environment` ([`_registry.py`](../../../bajutsu/common/orchestrator/actions/_registry.py)).
 - `setPosture` runs on an iOS Simulator whose device type is a foldable. The target's `posture.strategy` picks the route and its runtime floor ([posture config](../config-posture.md)). The native route needs iOS 27.3 or later. A device the route cannot pose fails the step with `unsupported` and the route's reason.
-  The step waits for the hinge to read back within tolerance of the request. Two consecutive element-tree reads must also match. The tolerance is zero at 0 and 180 degrees, and 10 degrees elsewhere. When these do not hold within 10 seconds, the step fails and names the last read-back angle. Assert on the app's own UI afterward: the angle alone does not say which layout is showing.
+  The step waits for the hinge to read back within tolerance of the request. Two consecutive element-tree reads must also match. The tolerance is zero at 0 and 180 degrees, and 10 degrees elsewhere. The wait lasts `posture.settleTimeoutS`, 10 seconds by default. When it runs out, the step fails and names the last read-back angle. Assert on the app's own UI afterward: the angle alone does not say which layout is showing.
   A physical device and a live Appium endpoint do not advertise `deviceControl.posture`.
 - A physical iOS device keeps `setLocation` alone of the device-control family. A device-farm
   managed Simulator also loses the clipboard steps, `background`, `foreground`, and

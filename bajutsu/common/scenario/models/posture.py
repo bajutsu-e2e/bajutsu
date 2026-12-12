@@ -18,6 +18,10 @@ from ._base import _Model
 # by a fallback.
 PostureStrategyName = Literal["xcuitest-hinge", "runner-hid", "external-command"]
 
+# The route a target runs when its config names none. The evidence note leaves it out, since it is
+# what a run does anyway, so the note reads this one value.
+DEFAULT_POSTURE_STRATEGY: PostureStrategyName = "xcuitest-hinge"
+
 # The settle wait's default bound, in seconds. A route that is slow to read back raises it with
 # `posture.settleTimeoutS` instead of the step waiting a fixed pause.
 DEFAULT_SETTLE_TIMEOUT_S = 10.0
@@ -27,7 +31,7 @@ class Posture(_Model):
     """How `setPosture` poses the device of this target."""
 
     strategy: PostureStrategyName = Field(
-        default="xcuitest-hinge",
+        default=DEFAULT_POSTURE_STRATEGY,
         description=(
             "The route that poses the hinge. `xcuitest-hinge` sets `XCUIDevice.hinge` through "
             "the runner and needs the iOS 27.3 simulator runtime. `runner-hid` sends the HID event "

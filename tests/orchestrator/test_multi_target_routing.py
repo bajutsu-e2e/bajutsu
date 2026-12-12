@@ -370,6 +370,9 @@ def test_a_step_inside_a_web_block_stays_on_its_blocks_own_target() -> None:
 class _FakeControl:
     """A `DeviceControl` double that reports one fixed clipboard value."""
 
+    posture_strategy_name: str | None = None
+    posture_settle_timeout: float | None = None
+
     def __init__(self, clipboard: str) -> None:
         self._clipboard = clipboard
 

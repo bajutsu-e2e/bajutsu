@@ -88,8 +88,8 @@ def device_control(
         set_posture = posture.set
         get_posture = posture.get
         # Read by the run loop, never by the step: the strategy is the host's fact, not the scenario's.
-        posture_strategy_name = posture_strategy
-        posture_settle_timeout = posture_settle_timeout_s
+        posture_strategy_name: str | None = posture_strategy
+        posture_settle_timeout: float | None = posture_settle_timeout_s
 
         def push(self, payload: dict[str, object]) -> None:
             e.push(bundle_id, payload)
@@ -140,6 +140,9 @@ class _NoPosture:
     Preflight rejects the step up front from the adb backend's advertised subset, so the raise is
     the runtime backstop, never a silent no-op.
     """
+
+    posture_strategy_name: str | None = None
+    posture_settle_timeout: float | None = None
 
     def set_posture(self, angle: float) -> None:
         del angle
