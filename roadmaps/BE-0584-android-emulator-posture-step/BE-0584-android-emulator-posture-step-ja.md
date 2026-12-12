@@ -1,14 +1,14 @@
-[English](BE-XXXX-android-emulator-posture-step.md) · **日本語**
+[English](BE-0584-android-emulator-posture-step.md) · **日本語**
 
-# BE-XXXX — setPosture ステップで Android のフォルダブルエミュレータの姿勢を再現する
+# BE-0584 — setPosture ステップで Android のフォルダブルエミュレータの姿勢を再現する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-android-emulator-posture-step-ja.md) |
+| 提案 | [BE-0584](BE-0584-android-emulator-posture-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0584%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability-ja.md) |
 <!-- /BE-METADATA -->

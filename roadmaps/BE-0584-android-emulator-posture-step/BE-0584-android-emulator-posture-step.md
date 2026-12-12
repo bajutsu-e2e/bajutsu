@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-android-emulator-posture-step-ja.md)
+**English** · [日本語](BE-0584-android-emulator-posture-step-ja.md)
 
-# BE-XXXX — Pose a foldable Android emulator with the setPosture step
+# BE-0584 — Pose a foldable Android emulator with the setPosture step
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-android-emulator-posture-step.md) |
+| Proposal | [BE-0584](BE-0584-android-emulator-posture-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0584%22) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability.md) |
 <!-- /BE-METADATA -->
