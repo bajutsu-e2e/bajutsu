@@ -125,7 +125,16 @@ nav:
   - Reference:
       - Overview: reference/README.md
       - Cheatsheet: reference/cheatsheet.md
-      - Glossary: reference/glossary.md
+      - Glossary:
+          - Core terms: reference/glossary.md
+          - Concepts and architecture: reference/glossary-concepts-architecture.md
+          - Scenario language: reference/glossary-scenario.md
+          - Drivers and platforms: reference/glossary-drivers-platforms.md
+          - Evidence and reporting: reference/glossary-evidence-reporting.md
+          - AI authoring and triage: reference/glossary-ai-authoring.md
+          - Configuration: reference/glossary-configuration.md
+          - Server and workers: reference/glossary-server-workers.md
+          - CLI and contributor tooling: reference/glossary-tooling.md
       - Scenario:
           - Overview and file keys: reference/scenario/README.md
           - Selectors: reference/scenario/selectors.md

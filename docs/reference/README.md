@@ -14,5 +14,13 @@ Exact behavior of the scenario language, the command line, the config, and the o
 | [Config: posture](config-posture.md) | The `posture` key that picks the route `setPosture` poses a foldable Simulator's hinge through. |
 | [Outputs](outputs.md) | The run directory tree, the `manifest.json` fields, the JUnit, Common Test Report Format, and HTML exports, and the exit codes. |
 | [Platform support](platform-support.md) | The backends, the operating system each needs, and capability preflight. |
-| [Glossary](glossary.md) | Short definitions of the terms the CLI, config, and scenario files use. |
+| [Glossary](glossary.md) | Definitions of the terms the CLI, config, and scenario files use, with category pages for concepts, architecture, and features. |
+| [Glossary: concepts and architecture](glossary-concepts-architecture.md) | The tiers, the layers, and how the runner stays deterministic. |
+| [Glossary: scenario language](glossary-scenario.md) | Steps, assertions, selectors, waits, and control flow. |
+| [Glossary: drivers and platforms](glossary-drivers-platforms.md) | Backends, drivers, and platform-specific machinery. |
+| [Glossary: evidence and reporting](glossary-evidence-reporting.md) | What a run captures and how reports are built. |
+| [Glossary: AI authoring and triage](glossary-ai-authoring.md) | The AI paths that author scenarios and diagnose broken runs. |
+| [Glossary: configuration](glossary-configuration.md) | Config layers, targets, and settings. |
+| [Glossary: server and workers](glossary-server-workers.md) | The serve API, queues, workers, and hosting. |
+| [Glossary: CLI and contributor tooling](glossary-tooling.md) | Commands and the contributor workflow. |
 | [Generated reference](generated/README.md) | Key, option, and capability tables built from the code. |

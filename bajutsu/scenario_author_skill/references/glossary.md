@@ -1,6 +1,21 @@
 # Glossary
 
-The Bajutsu CLI, config, and scenario files use these terms. They appear in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
+The Bajutsu CLI, config, and scenario files use these terms. This page holds the core terms in alphabetical order. The category pages below cover the concepts, architecture, and features behind them. Each entry gives a short definition and links to the page that owns the topic.
+
+## Categories
+
+| Page | Covers |
+|---|---|
+| [Concepts and architecture](glossary-concepts-architecture.md) | The tiers, the layers, and how the runner stays deterministic |
+| [Scenario language](glossary-scenario.md) | Steps, assertions, selectors, waits, and control flow |
+| [Drivers and platforms](glossary-drivers-platforms.md) | Backends, drivers, and platform-specific machinery |
+| [Evidence and reporting](glossary-evidence-reporting.md) | What a run captures and how reports are built |
+| [AI authoring and triage](glossary-ai-authoring.md) | The AI paths that author scenarios and diagnose broken runs |
+| [Configuration](glossary-configuration.md) | Config layers, targets, and settings |
+| [Server and workers](glossary-server-workers.md) | The serve API, queues, workers, and hosting |
+| [CLI and contributor tooling](glossary-tooling.md) | Commands and the contributor workflow |
+
+## Core terms
 
 - **Actuator**: The concrete driver implementation of a platform: `xcuitest`, `adb`, `playwright`, or `fake`. See [`backends.py`](../../bajutsu/common/backends.py) and [platform support](platform-support.md#backends).
 - **Assertion**: One machine check of the screen, tree, or network log, such as `exists` or `request`. See [assertions](scenario/assertions.md).

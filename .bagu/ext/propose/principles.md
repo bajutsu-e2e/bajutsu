@@ -18,3 +18,15 @@ is green. Invoke it through the Agent tool with `model: "haiku"` passed explicit
 subagent call does not inherit that skill's frontmatter model. Hand over no roadmap path: the id
 is allocated only after the merge, so the tracker's roadmap link stays dropped for the whole
 proposal phase. The tracker never gates this workflow; skip a checkpoint rather than block on it.
+
+**Keep the glossary current as the idea takes shape.** While you ideate, note every term the idea
+coins or leans on: a new concept, a named component, a config block, a CLI command, a step or
+assertion kind, an evidence kind, or a server or worker role. Check each against
+[`docs/reference/glossary.md`](../../../docs/reference/glossary.md) and its category pages
+(`docs/reference/glossary-*.md`) with `make repo-map ARGS="--docs --grep <term>"`, and reuse the
+existing name and meaning instead of inventing a synonym. List every new term in the proposal's
+detailed design under a short "Glossary" note: the term, a one-sentence definition, and the
+glossary category page that should hold it. The glossary itself describes only what has shipped, so
+the entry is written by the implementation pull request, in the same commit as the behavior and
+the docs page that owns it ([`docs/AGENTS.md`](../../../docs/AGENTS.md)). When the proposal changes
+the meaning of an existing entry, name that entry in the note too.

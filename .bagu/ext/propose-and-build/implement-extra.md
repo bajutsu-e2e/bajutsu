@@ -12,3 +12,6 @@
   checkpoints that `propose` and `implement-proposal` define, on the `BE-XXXX` placeholder
   throughout. Hand over no roadmap path in either phase: the id exists only after this PR merges.
   Dispatch each with `model: "haiku"` passed explicitly; a skipped checkpoint is advisory only.
+- **Write the glossary entries.** List each term the idea coins in the proposal's "Glossary" note,
+  and add its entry to the matching `docs/reference/glossary-*.md` page in this same PR, with no
+  proposal id in the entry.

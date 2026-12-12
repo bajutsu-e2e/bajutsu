@@ -222,6 +222,12 @@ Always break it into numbered units, each worth seeing as progress: neither "the
   [`docs/AGENTS.md`](../../../docs/AGENTS.md).
 - **Honor the directives in the code itself:** condition waits, ambiguous selectors that fail, new
   knobs in `targets.<name>` config, and no model anywhere on the `run` or CI path.
+- **Write the glossary entries.** Add every term the proposal's "Glossary" note lists to the
+  matching category page `docs/reference/glossary-*.md` (or to
+  [`docs/reference/glossary.md`](../../../docs/reference/glossary.md) for a core CLI, config, or
+  scenario term), in the same commit as the behavior. Write the entry for what the code does when
+  it ships, link the page that owns the topic, and cite no proposal id. Also add a term the
+  implementation introduced that the note missed.
 
 ### Review your diff
 
