@@ -20,7 +20,8 @@ public enum HingeSweep {
     /// `minimumSeconds`, and its last step lands exactly on *to*.
     public static func angles(from: Double, to: Double) -> [Double] {
         guard abs(to - from) > directJumpDegrees else { return [to] }
-        let steps = max(1, Int((minimumSeconds * eventsPerSecond).rounded(.up)))
+        // n events span n - 1 intervals, so one more event than the floor's own count.
+        let steps = max(2, Int((minimumSeconds * eventsPerSecond).rounded(.up)) + 1)
         return (1...steps).map { step in
             let t = Double(step) / Double(steps)
             let eased = t * t * (3 - 2 * t)

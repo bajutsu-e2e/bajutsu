@@ -126,7 +126,7 @@ final class PostureHIDTests: XCTestCase {
             let angles = HingeSweep.angles(from: from, to: to)
             XCTAssertEqual(angles.last, to)
             XCTAssertGreaterThanOrEqual(
-                Double(angles.count) * HingeSweep.stepInterval, HingeSweep.minimumSeconds - 1e-9)
+                Double(angles.count - 1) * HingeSweep.stepInterval, HingeSweep.minimumSeconds - 1e-9)
             // Monotone toward the target, so the sweep never doubles back.
             let sign = to > from ? 1.0 : -1.0
             XCTAssertTrue(zip(angles, angles.dropFirst()).allSatisfy { ($1 - $0) * sign >= 0 })

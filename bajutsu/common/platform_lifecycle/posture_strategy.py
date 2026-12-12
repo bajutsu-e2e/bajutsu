@@ -77,7 +77,7 @@ class XcuitestHingeStrategy:
 
 
 class RunnerHidStrategy:
-    """Pose the hinge by sending Device Hub's HID event from the runner (iOS 27.1 and 27.2).
+    """Pose the hinge by sending Device Hub's HID event from the runner (measured on iOS 27.2).
 
     It needs the opt-in `posture.strategy: runner-hid`, since it rests on a private interface.
     """
@@ -161,7 +161,10 @@ def _run_argv(
     except subprocess.TimeoutExpired:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(proc.pid, signal.SIGKILL)
-        proc.communicate()
+        # A helper that made its own session escapes the group and still holds the pipes, so the
+        # reap is bounded as well: the command's bound has to end the wait even then.
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.communicate(timeout=1.0)
         raise
     return subprocess.CompletedProcess(list(argv), proc.returncode, out, err)
 

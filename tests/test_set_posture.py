@@ -542,6 +542,17 @@ def test_a_command_that_leaves_a_helper_running_still_ends_at_its_bound() -> Non
     assert time.monotonic() - started < 5
 
 
+def test_a_helper_in_its_own_session_cannot_outlive_the_bound() -> None:
+    import sys
+    import time
+
+    helper = "import subprocess,time;subprocess.Popen(['sleep','30'],start_new_session=True);time.sleep(30)"
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        posture_strategy._run_argv([sys.executable, "-c", helper], 0.5, None)
+    assert time.monotonic() - started < 8
+
+
 def test_a_command_runs_in_the_configs_directory(tmp_path: Any) -> None:
     done = posture_strategy._run_argv(["pwd"], 5, tmp_path)
     assert done.stdout.strip() == str(tmp_path.resolve())
