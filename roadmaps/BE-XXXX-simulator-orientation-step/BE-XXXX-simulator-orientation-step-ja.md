@@ -1,0 +1,181 @@
+[English](BE-XXXX-simulator-orientation-step.md) · **日本語**
+
+# BE-XXXX — Rotate simulators and emulators with a setOrientation step
+
+<!-- BE-METADATA -->
+| 項目 | 値 |
+|---|---|
+| 提案 | [BE-XXXX](BE-XXXX-simulator-orientation-step-ja.md) |
+| 提案者 | [@0x0c](https://github.com/0x0c) |
+| 状態 | **承認済み** |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トピック | プラットフォーム対応 |
+| 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) |
+<!-- /BE-METADATA -->
+
+## はじめに
+
+`setOrientation` ステップを追加します。iOS Simulator と Android Emulator を 4 つの向きのいずれかに
+回転させ、シナリオがアプリの横向きレイアウトを検証できるようにします。
+
+```yaml
+- setOrientation: landscapeLeft   # portrait | portraitUpsideDown | landscapeLeft | landscapeRight
+- wait: { for: { id: sidebar }, timeout: 5 }
+- setOrientation: portrait
+```
+
+ステップは、アプリの画面がデバイスの向きに追従すると成功します。追従しなければ失敗します。
+また、どのシナリオも `portrait` の状態で始まります。
+
+次の項目は対象外です。
+
+- **Web**：ブラウザには回転させるデバイスがありません。preflight がステップを拒否します。
+- **実機**：`ios-device` と `android-device` は preflight でステップを拒否します。
+- **画面が固定されていることの検証**：固定された画面ではステップが失敗するため、この期待は書けません。
+- **録画の向きの補正**：録画は、各プラットフォームの録画機能が出力する向きのまま保存します。
+
+## 動機
+
+現在のシナリオはデバイスを回転できないため、横向きレイアウトはどの実行でも検査されません。
+確認するには、人がシミュレータを手で回して目視することになります。
+[BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md) は折りたたみシミュレータの姿勢指定を追加し、回転は後続の項目に残しました。
+[BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) の Maestro 実行も、`setOrientation` を使うフローを未対応として報告します。
+
+実現後の成果は次の形で確認できます。シナリオが `landscapeLeft` を指定し、横向きレイアウトにしかない
+要素を待つと、両プラットフォームで成功します。縦固定のアプリで同じシナリオを実行すると、
+`setOrientation` ステップで失敗します。
+
+## 詳細設計
+
+作業は重複のない 8 つの単位に分かれます。後続の単位が頼る判定材料を確定させるため、単位 1 を最初に
+実施します。
+
+### ステップの意味
+
+値はデバイスの向きを表し、意味は `XCUIDevice` に合わせます。`landscapeLeft` はホームインジケータが
+右に来る向きです。Android の回転番号は、デバイス本来の向きを起点に数えます。本来の向きは、
+スマートフォンでは縦、多くのタブレットでは横です。そのため Android の実装は本来の画面サイズを読み、
+そこから番号を導きます。
+
+### 単位 1：Mac での実測
+
+iPhone、iPad、iPhone Duo の各シミュレータと、スマートフォンおよびタブレットのエミュレータで次を測り、
+結果を *進捗* に記録します。
+
+- 対応する各 iOS ランタイムで、`XCUIDevice.shared.orientation` がアプリを回転させるかどうか。
+  [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md) の実測では、iOS 27.2 の iPhone Duo では成功扱いのまま何も変わらず、
+  iOS 27.3 では動作しました。
+- iOS で 4 つの向きを区別できる情報。ウィンドウの縦横比は縦と横を区別できますが、半回転は区別できません。
+- 4 つの値それぞれに対応する Android の回転番号。
+- 回転後のスクリーンショットと録画の向き。
+
+完了条件は、各結果がログに記載されていることです。
+
+### 単位 2：ステップ、capability、preflight
+
+シナリオモデルの `setPosture` の隣に、スカラー値の `setOrientation` ステップを追加します。
+capability トークン `deviceControl.orientation` と、preflight の表の行も追加します。
+このトークンを持つのは iOS Simulator と `android-emulator` の経路です。`ios-device`、`ios-live`、
+`android-device`、`web` は持ちません。現在は `android-emulator` と `android-device` が同じ capability
+集合を共有するため、後者からは明示的に除きます。`DeviceControl` プロトコルには `set_orientation` と
+`get_orientation` を追加します。
+
+完了条件は、次の 2 点をユニットテストで示すことです。未知の値は読み込み時に失敗します。対象外の経路は
+デバイスを操作する前にステップを拒否します。
+
+### 単位 3：iOS
+
+Runner の `openapi.yaml` に `/orientation` の経路を追加します。`POST` が向きを設定し、`GET` が読み取り
+ます。XCUITest のドライバと環境は呼び出しを中継します。古い Runner は `unknown endpoint` を返し、
+ドライバは `/posture` と同じく再ビルドを促します。
+
+Runner はアプリのフレームを初回の読み取りでキャッシュします
+（`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`）。回転すると幅と高さが入れ替わるため、
+この経路でキャッシュを破棄します。破棄しないと、ヒットテストとスクロールが古い画面サイズを使います。
+
+完了条件は、シミュレータで回転後の画面サイズが横長になり、右端付近の要素をタップできることです。
+
+### 単位 4：Android
+
+`settings put system accelerometer_rotation 0` で自動回転を切ってから、`user_rotation` を設定します。
+適用された回転は window manager から読み戻します。
+
+adb ドライバは `wm size` を viewport としてキャッシュし、実行中は変わらないものとして扱います。
+`wm size` が返すのは本来の向きのサイズなので、回転中の viewport は幅と高さを入れ替える必要があります。
+
+完了条件は、次の 3 点をユニットテストで固定することです。発行するコマンド、2 種類の本来の向きでの番号の
+対応、回転後の viewport です。
+
+### 単位 5：完了待ちと初期化
+
+向きを設定した後、ステップは固定の待ち時間を使わず、タイムアウト付きで次の条件を待ちます。
+
+1. デバイスから、指定した向きが読み戻せる。
+2. アプリの画面がその向きと一致する（判定には単位 1 の情報を使う）。
+3. 要素の読み取りが 2 回続けて一致する。
+
+タイムアウトするとステップは失敗し、最後に読み取った状態を示します。単位 1 で半回転を区別する情報が
+iOS に見つからない場合があります。その場合、iOS の `portraitUpsideDown` と、左右の横向き同士の切り替えは
+条件 1 と 3 だけを確認し、その旨をステップのドキュメントに記載します。
+
+各シナリオがアプリを起動する前に、runner は capability を持つ経路を `portrait` にします。この初期化が
+確認するのはデバイスの向きだけで、アプリの画面は確認しません。そのため横向き専用のアプリも起動できます。
+初期化の後、エミュレータの自動回転は切れたままになります。
+
+完了条件は、記録用の `DeviceControl` テストダブルで次を確認することです。成功、条件ごとのタイムアウト、
+横向きのまま失敗したシナリオの次の初期化です。
+
+### 単位 6：codegen
+
+XCUITest の出力は `XCUIDevice.shared.orientation` へ代入します。UI Automator の出力は、対応する
+freeze 定数を渡して `uiAutomation.setRotation` を呼びます。完了条件は、両方の出力で 4 つの値を
+codegen のテストが固定していることです。
+
+### 単位 7：Maestro
+
+変換器は `PORTRAIT`、`UPSIDE_DOWN`、`LANDSCAPE_LEFT`、`LANDSCAPE_RIGHT` を 4 つの値に対応させます。
+左右の名前が同じ向きを指すことは、単位 1 の実測で確認します。完了条件は、変換器のテストが通り、
+フローが `setOrientation` を未対応と報告しなくなることです。
+
+### 単位 8：サンプルアプリとドキュメント
+
+showcase の iOS アプリは縦向きしか許可していないため、横向きを追加します。
+シナリオ `demos/showcase/scenarios/orientation.yaml` も追加します。
+
+ステップの説明は
+`docs/reference/scenario/steps-app-device.md` に書きます。
+プラットフォーム固有の事項は `docs/internals/drivers.md` に書き、`make docs-reference` を実行します。
+
+完了条件は、新しいシナリオが
+iOS Simulator と Android Emulator の両方で成功し、`make check` が通ることです。
+
+## 検討した代替案
+
+| 案 | 採らなかった理由 |
+|---|---|
+| `portrait` と `landscape` の 2 値 | センサーハウジングが左右どちらにあるかの確認には、横向きの 2 値が要ります。Maestro のフローも 4 値を使います。 |
+| デバイスの向きが変われば成功とする | 縦のままの画面が、横向きの検証として気付かれずに通ります。 |
+| 固定された画面を許容するオプション | 必要とするシナリオがまだありません。スカラー形式を壊さずに後から追加できます。 |
+| 回転したシナリオの終了時に戻す | プロセスが強制終了されると戻らず、次の実行が横向きで始まります。 |
+| エミュレータコンソールの `rotate` | 現在の状態からの相対回転なので、結果が直前までの操作に依存します。 |
+| viewport の入れ替えによる Web 対応 | 変わるのはサイズだけで、`setViewport` 相当の操作で足ります。デバイスの回転は発生しません。 |
+
+## 進捗
+
+> 開発の進行に合わせて常に最新の状態に保ってください。チェックリストは *詳細設計* の MECE な
+> 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
+> ともに記録します。
+
+- [ ] 単位 1：Mac での実測
+- [ ] 単位 2：ステップ、capability、preflight
+- [ ] 単位 3：iOS
+- [ ] 単位 4：Android
+- [ ] 単位 5：完了待ちと初期化
+- [ ] 単位 6：codegen
+- [ ] 単位 7：Maestro
+- [ ] 単位 8：サンプルアプリとドキュメント
+
+## 参考
+
+- [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md)：折りたたみシミュレータの姿勢指定と、iPhone Duo での回転の実測。
+- [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md)：Maestro フローの実行。
