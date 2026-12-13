@@ -79,7 +79,7 @@ Log:
 - 2026-07-20 — Documented the manual runbook of Unit 5 ([#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)) on the [AWS Device Farm](../../docs/guides/device-cloud.md) page and its Japanese mirror.
   - The new section "iOS device-signing proof of concept (manual)" walks through creating the project and the device pool, building the two device-signed artifacts, and submitting one scenario with `--platform ios`.
   - The box of Unit 5 stays unchecked, because the empirical on-hardware proof still awaits an Apple Developer and an AWS account. The runbook is now in place for whoever runs the proof.
-- 2026-12-14 — Confirmed that the build works on AWS Device Farm, which completes Unit 5. The item is now `Implemented`.
+- 2026-12-14 — Ran one scenario end to end on AWS Device Farm hardware, which completes Unit 5. The item is now `Implemented`.
 
 ## References
 
