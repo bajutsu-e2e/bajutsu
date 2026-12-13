@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0581") |
-| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946), [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950), [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR) |
+| Implementing PR | [#2933](https://github.com/bajutsu-e2e/bajutsu/pull/2933), [#2942](https://github.com/bajutsu-e2e/bajutsu/pull/2942), [#2946](https://github.com/bajutsu-e2e/bajutsu/pull/2946), [#2950](https://github.com/bajutsu-e2e/bajutsu/pull/2950), [#2955](https://github.com/bajutsu-e2e/bajutsu/pull/2955) |
 | Topic | Security hardening |
 <!-- /BE-METADATA -->
 
@@ -228,7 +228,7 @@ Log:
   a worker already finished cannot be refused, and its files are not on the control plane unless the deployment keeps its
   runs on that host, so serve compares there only when the files are local and audits a mismatch as `run.chain.mismatch`.
   A CI job that runs `bajutsu run` itself has no channel to serve yet, which stays a separate box above.
-- [#PR](https://github.com/bajutsu-e2e/bajutsu/pull/PR): the rest of unit 3 and unit 4 landed. A CI job that runs `bajutsu run` itself names its serve and
+- [#2955](https://github.com/bajutsu-e2e/bajutsu/pull/2955): the rest of unit 3 and unit 4 landed. A CI job that runs `bajutsu run` itself names its serve and
   session through `BAJUTSU_CHAIN_SERVER` and `BAJUTSU_CHAIN_COOKIE`, which the proposal left open, and the run posts its hashes to a
   new `POST /api/runs/chain` that only a machine session reaches. Serve files them under the session's org, repository, and the run id, and the
   import of a job from that repository links and compares them, so no other job's hashes reach the comparison. A run reports through a background thread that flushes every two seconds and once
