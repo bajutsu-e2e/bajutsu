@@ -146,6 +146,19 @@ def test_a_server_that_is_not_http_is_ignored(monkeypatch: pytest.MonkeyPatch) -
     assert chain_http.from_env() is None
 
 
+def test_the_queue_cap_drops_ordinary_records_and_keeps_restart_markers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chain_http, "_MAX_PENDING", 3)
+    reporter = HttpChainReporter("http://127.0.0.1:9", "sid=x", interval=60)
+    send = reporter.bind("r1")
+    send("/a", -1, HASH)
+    for index in range(4):
+        send("/a", index, HASH)
+    assert [rec["i"] for _, rec in reporter._pending] == [-1, 2, 3]
+    reporter.close()
+
+
 def test_a_server_error_is_retried_and_a_bad_request_is_not() -> None:
     erroring = _Serve(status=503)
     try:
@@ -155,6 +168,14 @@ def test_a_server_error_is_retried_and_a_bad_request_is_not() -> None:
         assert len(reporter._pending) == 1
     finally:
         erroring.close()
+    throttling = _Serve(status=429)
+    try:
+        reporter = HttpChainReporter(throttling.url, "sid=x", interval=60)
+        reporter.bind("r1")("/a", 0, HASH)
+        reporter.flush()
+        assert len(reporter._pending) == 1
+    finally:
+        throttling.close()
     rejecting = _Serve(status=400)
     try:
         reporter = HttpChainReporter(rejecting.url, "sid=x", interval=60)

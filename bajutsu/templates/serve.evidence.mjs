@@ -110,7 +110,7 @@ function execMark(b){const t=TRUST[b&&b.trust]||TRUST.unknown;return `<span clas
 // `bound` is not a rank (BE-0581): a registered CI workflow uploaded the run over a session serve verified.
 function boundMark(r){const c=r&&r.ciAttestation;return c&&c.bound?`<span class="evbound" data-testid="evidence.bound" title="uploaded by ${esc(ciText(c))}, a workflow this organization registered">bound</span>`:'';}
 function ciText(c){return [c.repository,c.workflowRef,c.sha?c.sha.slice(0,7):'',c.checkRunId?'job '+c.checkRunId:''].filter(Boolean).join(' · ');}
-function chainText(r){return r&&r.chainCheck&&r.chainCheck.compared?'compared with the hashes the runner reported while it ran':r&&r.uploader?'not compared: no hashes were reported while the run executed':'';}
+function chainText(r){return r&&r.chainCheck&&r.chainCheck.compared?'compared with '+(r.chainCheck.records?r.chainCheck.records+' hashes':'the hashes')+' the runner reported while it ran':r&&r.uploader?'not compared: no hashes were reported while the run executed':'';}
 function execText(b){return b?`${b.label} (${b.kind}) ${(TRUST[b.trust]||TRUST.unknown)[0]}`:'';}
 function runRow(r){
   const fs=r.failingStep;

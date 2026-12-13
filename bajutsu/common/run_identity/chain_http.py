@@ -4,8 +4,10 @@ A dispatched worker relays the hashes its run prints. A CI job has no worker bes
 posts them under the machine session the job obtained from the OIDC exchange. Serve keeps them as
 a second holder, and compares a run's manifest with them when the job later uploads the run.
 
-Best effort and off the run's path: a post that fails is logged and dropped, since a missing index
-only means serve compares less. Nothing here reads a clock a step waits on or changes a verdict.
+Best effort and off the run's path: a post that fails for a transient reason is kept in order and
+sent again at the next flush, because losing a restart marker would leave a retried scenario's
+stale hashes and make the import refuse a sound run. A post serve refuses for good is dropped, and
+a refused session ends the reporting. Nothing here reads a clock a step waits on or changes a verdict.
 """
 
 from __future__ import annotations
@@ -35,6 +37,19 @@ _INTERVAL_S: Final = 2.0
 _TIMEOUT_S: Final = 10.0
 
 
+def _trim(pending: list[tuple[str, dict[str, Any]]]) -> None:
+    """Cut the queue to its cap by dropping ordinary records, never a restart marker.
+
+    An index nobody reported is not compared, while a lost marker leaves the last attempt's stale
+    hashes and makes the import refuse a sound run.
+    """
+    while len(pending) > _MAX_PENDING:
+        spare = next((i for i, (_, rec) in enumerate(pending) if rec["i"] >= 0), None)
+        if spare is None:
+            return
+        del pending[spare]
+
+
 class HttpChainReporter:
     """Queues the hashes of the runs a process executes and posts them to serve in order."""
 
@@ -62,9 +77,7 @@ class HttpChainReporter:
             return
         with self._lock:
             self._pending.append((run_id, record))
-            overflow = len(self._pending) - _MAX_PENDING
-            if overflow > 0:
-                del self._pending[:overflow]
+            _trim(self._pending)
         self._ensure_thread()
 
     def _ensure_thread(self) -> None:
@@ -104,7 +117,8 @@ class HttpChainReporter:
 
     def _requeue(self, batch: list[tuple[str, dict[str, Any]]]) -> None:
         with self._lock:
-            self._pending = [*batch, *self._pending][-_MAX_PENDING:]
+            self._pending = [*batch, *self._pending]
+            _trim(self._pending)
 
     def _post(self, run_id: str, records: list[dict[str, Any]]) -> bool:
         """Whether the batch is settled: taken, or refused for good. False means try it again."""
@@ -124,7 +138,7 @@ class HttpChainReporter:
                 # The session expired or serve lacks the route: later posts would meet the same answer.
                 self._dead = True
                 return True
-            return e.code < 500
+            return e.code < 500 and e.code not in (408, 429)
         except (urllib.error.URLError, OSError) as e:
             _logger.warning("could not post %d step hashes: %s", len(records), e)
             return False

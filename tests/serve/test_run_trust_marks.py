@@ -38,14 +38,14 @@ def test_a_vetted_manifest_shows_the_ci_job_and_the_chain_note_and_an_unvetted_o
 ):
     prov = {
         "ciAttestation": {**CI, "token": "must-not-show", "sha": 5},
-        "chainCheck": {"compared": True},
+        "chainCheck": {"compared": True, "records": 7},
     }
     manifest = {"scenarios": [], "provenance": prov}
 
     shown = executor_summary(manifest, vetted=True)
 
     assert shown["ciAttestation"] == CI
-    assert shown["chainCheck"] == {"compared": True}
+    assert shown["chainCheck"] == {"compared": True, "records": 7}
     assert "ciAttestation" not in history_summary(manifest)
     assert "chainCheck" not in history_summary(manifest)
 
@@ -137,7 +137,9 @@ def test_an_import_notes_that_it_compared_the_reported_hashes(
     body, status = ops.import_run(state, _zip(run, tmp_path / "a.zip"), actor=None)
 
     assert status == 200, body
-    assert _stored_provenance(state)["chainCheck"] == {"compared": True}
+    reported = sum(len(h) for h in repo.get_run_chain_hashes(RUN_ID, "default").values())
+    assert reported > 0
+    assert _stored_provenance(state)["chainCheck"] == {"compared": True, "records": reported}
 
 
 def test_an_import_with_no_reported_hashes_notes_no_comparison(
@@ -237,3 +239,14 @@ def test_a_serve_with_no_database_keeps_no_step_hashes() -> None:
     body, status = ops.ci_chain(state, {}, actor="repo:acme/app", machine_org="default")
     assert status == 503, body
     assert not chain_reported(state, "default", RUN_ID)
+
+
+def test_a_chain_note_keeps_only_a_positive_integer_count() -> None:
+    def shown(records: object) -> object:
+        note = {"chainCheck": {"compared": True, "records": records}}
+        return executor_summary({"provenance": note}, vetted=True)["chainCheck"]
+
+    assert shown(3) == {"compared": True, "records": 3}
+    assert shown(True) == {"compared": True}
+    assert shown(0) == {"compared": True}
+    assert shown("3") == {"compared": True}

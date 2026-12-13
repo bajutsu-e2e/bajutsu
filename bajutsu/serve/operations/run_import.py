@@ -298,7 +298,7 @@ def _executor_vetting(
 
 def _refuse_chain_mismatch(
     state: ServeState, org: str, actor: str | None, run_dir: Path, manifest: dict[str, Any]
-) -> dict[str, bool] | None:
+) -> dict[str, Any] | None:
     """Refuse a run whose manifest disagrees with the step hashes reported while it ran (BE-0581).
 
     Returns the note that the comparison ran and agreed, or None when no hashes were reported.
@@ -308,7 +308,8 @@ def _refuse_chain_mismatch(
     if reason is not None:
         _audit_refusal(state, org, actor, manifest, reason)
         raise BundleError(reason)
-    return {"compared": True} if chain_reported(state, org, run_dir.name) else None
+    reported = chain_reported(state, org, run_dir.name)
+    return {"compared": True, "records": reported} if reported else None
 
 
 def _ci_binding(

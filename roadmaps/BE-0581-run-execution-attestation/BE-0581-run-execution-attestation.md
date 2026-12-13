@@ -232,7 +232,7 @@ Log:
   session through `BAJUTSU_CHAIN_SERVER` and `BAJUTSU_CHAIN_COOKIE`, which the proposal left open, and the run posts its hashes to a
   new `POST /api/runs/chain` that only a machine session reaches. Serve files them under the session's org, repository, and the run id, and the
   import of a job from that repository links and compares them, so no other job's hashes reach the comparison. A run reports through a background thread that flushes every two seconds and once
-  at exit, and the run sends a post that does not land again at the next flush. Serve writes `provenance.chainCheck` when it compared reported hashes and they agreed, so the page can
+  at exit, and a post that does not land is sent again at the next flush. Serve writes `provenance.chainCheck` when it compared reported hashes and they agreed, so the page can
   say which runs were compared, and no signature covers the block. The history row carries it and the verified `ciAttestation`, which
   holds the `bound` mark. The list filters by `attested`, `verified`, `bound`, or any other level in the UI and through
   `GET /api/runs?trust=`. `bajutsu verify` checks the digest, an API key signature, an attestation, and the chain offline. A key

@@ -63,11 +63,12 @@ def chain_mismatch(
     return None
 
 
-def chain_reported(state: ServeState, org: str, run_id: str) -> bool:
-    """Whether serve holds hashes the runner reported for *run_id*, so a comparison means something."""
+def chain_reported(state: ServeState, org: str, run_id: str) -> int:
+    """How many hashes the runner reported for *run_id*, so a reader sees how much was compared."""
     if state.repository is None:
-        return False
-    return bool(state.repository.get_run_chain_hashes(run_id, org))
+        return 0
+    held = state.repository.get_run_chain_hashes(run_id, org)
+    return sum(len(hashes) for hashes in held.values())
 
 
 def _failed_before_any_step(scenario: dict[str, Any]) -> bool:
