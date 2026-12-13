@@ -108,8 +108,8 @@ from bajutsu.common.report import (
 from bajutsu.common.run_identity.executor import local_executor
 from bajutsu.common.run_identity.stamp import RunIdentity
 from bajutsu.common.run_identity.step_chain import (
+    ChainReporter,
     ScenarioChainEmitter,
-    StdoutChainReporter,
     reporter_from_env,
     scenario_key,
 )
@@ -388,10 +388,11 @@ class _ScenarioRunner:
     # The evidence subdirectory this pass writes under (`<engine>/` in a cross-browser matrix), so
     # one pass's hook logs never overwrite another's. Empty for a single-engine run.
     evidence_prefix: str = ""
-    # Where each finished step's chain hash goes while the run executes (BE-0581 unit 3): a worker
-    # that supervises this run asks for it through the environment, and serve keeps what it receives
-    # as a second holder of the hashes. None for every ordinary run, which prints nothing extra.
-    chain_reporter: StdoutChainReporter | None = field(default_factory=reporter_from_env)
+    # Where each finished step's chain hash goes while the run executes (BE-0581 unit 3): a supervising
+    # worker (`REPORT_ENV`) or a CI job that names its serve and machine session
+    # (`BAJUTSU_CHAIN_SERVER`, `BAJUTSU_CHAIN_COOKIE`) asks for it through the environment, and serve
+    # keeps what it receives as a second holder of the hashes. None for every ordinary run, which prints nothing extra.
+    chain_reporter: ChainReporter | None = field(default_factory=reporter_from_env)
     # Which worker each thread is, for `BAJUTSU_WORKER`: assigned on a thread's first scenario and
     # kept for the run, since the pool carries no worker number of its own.
     worker_index: WorkerIndex = field(default_factory=WorkerIndex)
@@ -1974,7 +1975,7 @@ class _ScenarioRunner:
         )
 
     def _chain_emitter(self, sid: str) -> ScenarioChainEmitter | None:
-        """The emitter that reports this scenario run's step hashes, when a worker asked for them.
+        """The emitter that reports this scenario run's step hashes, when the environment asked for them.
 
         One per attempt: it opens with a restart marker, so a crash retry replaces what the last
         attempt reported. The key is the one the manifest files the chain under. Records are viewed
@@ -1988,7 +1989,7 @@ class _ScenarioRunner:
             scenario_key({"evidence_prefix": self.evidence_prefix, "sid": sid}),
             writer.run_dir,
             lambda item: writer.chain_view("manifest.json", item),
-            self.chain_reporter.send,
+            self.chain_reporter.bind(writer.run_dir.name),
         )
 
     def _attach_app_crash(self, lz: Lease, result: RunResult, s: Scenario, sid: str) -> None:

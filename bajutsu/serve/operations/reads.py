@@ -21,6 +21,7 @@ from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
 from bajutsu.common.report.manifest import is_rerun
+from bajutsu.common.run_identity.executor import TRUSTS
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
@@ -215,6 +216,16 @@ def apply_label_filter(
     return matching or runs
 
 
+def _has_trust(summary: dict[str, Any], wanted: str) -> bool:
+    """Whether a run summary carries the trust level *wanted*, or the `bound` mark (BE-0581)."""
+    if wanted == "bound":
+        ci = summary.get("ciAttestation")
+        return isinstance(ci, dict) and ci.get("bound") is True
+    block = summary.get("executor")
+    level = block.get("trust") if isinstance(block, dict) else None
+    return (level or "unknown") == wanted
+
+
 def _executor_ids(summary: dict[str, Any]) -> set[Any]:
     """The ids of a run summary's executor and original executor, the two the filter matches."""
     return {
@@ -235,12 +246,15 @@ def runs_payload(
     ran_target: str | None = None,
     app_version: str | None = None,
     executor: str | None = None,
+    trust: str | None = None,
     machine_org: str | None = None,
 ) -> tuple[Any, int]:
     """The run history for the actor's org, newest first.
 
     *app_version* keeps the runs where any web target exercised that deployed version (BE-0532).
     *executor* keeps the runs whose executor or original executor has that id (BE-0576).
+    *trust* keeps the runs at that trust level (`attested`, `verified`, ...), or with the `bound`
+    mark when it is `bound` (BE-0581). It is a post-filter on the summary, so the window is lifted.
 
     Two different target filters, deliberately named apart. *target* scopes to the runs whose
     scenarios belong to that target's suite — the Coverage picker's question, answered from the
@@ -248,6 +262,9 @@ def runs_payload(
     read from the `runs.target` stamp (BE-0404 unit 3), which is what the cross-target comparison's
     drill-down needs so its list cannot contradict the row that opened it.
     """
+    if trust is not None and trust not in (*TRUSTS, "bound"):
+        # A closed value space: a typo answered with an empty list would read as "no such run".
+        return {"error": "trust must be a trust level or `bound`"}, 400
     # Opportunistically purge trash past the retention window before listing (BE-0239) — the lazy
     # sweep, on the history read rather than a background daemon (SqlSessionStore's expiry-on-read
     # precedent). A no-op when retention is disabled; scoped to the actor's org.
@@ -266,7 +283,7 @@ def runs_payload(
     # default history list) bounded, and keeps the comparison's drill-down reading the same
     # newest-N window of one target the ranking row beside it was computed over.
     org = state.org_for(actor, machine_org)
-    scoped = scenario is not None or target is not None
+    scoped = scenario is not None or target is not None or trust is not None
     if state.repository is not None:
         partition = effective_label(state, label, session, org)
         limit = None if scoped else RUN_WINDOW
@@ -304,6 +321,8 @@ def runs_payload(
             runs = [r for r in runs if app_version in (r.get("appVersions") or {}).values()]
         if executor is not None:
             runs = [r for r in runs if executor in _executor_ids(r)]
+    if trust is not None:
+        runs = [r for r in runs if _has_trust(r, trust)]
     # Scope the Author run picker to the loaded scenario (BE-0262): a chosen run's step ids only line
     # up with a scenario of the same name, so a run that never executed it can't feed the picker.
     # Scenario name is the step-id compatibility key the run-backed resolve already keys on (a run's

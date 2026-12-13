@@ -31,6 +31,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/runs/{rel:path}"),
         # --- POST: run import (off_loop) ---
         ("POST", "/api/runs/import"),
+        ("POST", "/api/runs/chain"),
         # --- GET: index (off_loop) ---
         ("GET", "/"),
         ("GET", "/index.html"),

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import Index
 from sqlalchemy.orm import Mapped, mapped_column
 
+from ._functions import _created_at
 from .base import Base
 
 
@@ -26,3 +29,4 @@ class RunChainHash(Base):
     digest: Mapped[str]
     run_id: Mapped[str | None] = mapped_column(default=None)
     org_id: Mapped[str | None] = mapped_column(default=None)
+    reported_at: Mapped[datetime] = _created_at()

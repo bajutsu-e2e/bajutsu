@@ -10,11 +10,19 @@ through: the hashes only ever add a refusal.
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from bajutsu.common.run_identity.step_chain import first_difference, record_hashes, scenario_key
+from bajutsu.common.run_identity.step_chain import (
+    RESTART,
+    first_difference,
+    record_hashes,
+    scenario_key,
+)
 from bajutsu.serve.authz import _record_audit
+from bajutsu.serve.helpers import valid_run_id, valid_sha256
+from bajutsu.serve.sessions.principal import machine_repository
 from bajutsu.serve.state import ServeState
 
 _logger = logging.getLogger(__name__)
@@ -56,6 +64,14 @@ def chain_mismatch(
     return None
 
 
+def chain_reported(state: ServeState, org: str, run_id: str) -> int:
+    """How many hashes the runner reported for *run_id*, so a reader sees how much was compared."""
+    if state.repository is None:
+        return 0
+    held = state.repository.get_run_chain_hashes(run_id, org)
+    return sum(len(hashes) for hashes in held.values())
+
+
 def _failed_before_any_step(scenario: dict[str, Any]) -> bool:
     phases = ("before_outcomes", "steps", "expect_results", "after_outcomes")
     return scenario.get("ok") is False and not any(scenario.get(p) for p in phases)
@@ -68,3 +84,84 @@ def audit_mismatch(state: ServeState, org: str, run_id: str, reason: str) -> Non
         _record_audit(state, None, org, "run.chain.mismatch", run_id, {"reason": reason})
     except Exception:
         _logger.error("found a step chain mismatch but could not audit it", exc_info=True)
+
+
+# What one chain post may carry: a run of a few hundred steps flushes in a handful of posts.
+WORKER_CHAIN_MAX_RECORDS = 500
+_CHAIN_KEY_MAX = 512
+_CHAIN_INDEX_MAX = 1_000_000
+
+
+def chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
+    """The ``(key, index, hash)`` triples of a chain post, or None when any record is malformed."""
+    if not isinstance(raw, list) or len(raw) > WORKER_CHAIN_MAX_RECORDS:
+        return None
+    records: list[tuple[str, int, str]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        key, index, digest = item.get("key"), item.get("i"), item.get("h")
+        if (
+            not isinstance(key, str)
+            or len(key) > _CHAIN_KEY_MAX
+            or not isinstance(index, int)
+            or isinstance(index, bool)
+            or not RESTART <= index <= _CHAIN_INDEX_MAX
+            or not isinstance(digest, str)
+            or not valid_sha256(digest)
+        ):
+            return None
+        records.append((key, index, digest))
+    return records
+
+
+# A job that reports hashes no run ever claims leaves rows nothing will link; they go after this
+# long, which is well past any job's own length.
+UNLINKED_CHAIN_RETENTION = timedelta(days=7)
+
+
+def prune_unlinked_chain(state: ServeState) -> None:
+    """Drop the reported hashes no run ever claimed, as each report arrives."""
+    if state.repository is not None:
+        state.repository.prune_unlinked_chain_hashes(datetime.now(UTC) - UNLINKED_CHAIN_RETENTION)
+
+
+def ci_chain_job(org: str, repository: str, run_id: str) -> str:
+    """The job key a CI repository's reported hashes of *run_id* are filed under."""
+    return f"ci:{org}:{repository}:{run_id}"
+
+
+def link_ci_chain(state: ServeState, org: str, actor: str | None, run_id: str) -> None:
+    """Make the hashes the uploading session's repository reported the run's, ahead of the comparison."""
+    repository = machine_repository(actor)
+    if repository is not None and state.repository is not None:
+        state.repository.link_run_chain(ci_chain_job(org, repository, run_id), run_id, org)
+
+
+def ci_chain(
+    state: ServeState, body: dict[str, Any], *, actor: str | None, machine_org: str | None
+) -> tuple[dict[str, Any], int]:
+    """Keep the step hashes a CI job's own `bajutsu run` reports while it executes (BE-0581).
+
+    Only a machine session may post, since the hashes it sends are what the job's later upload is
+    compared with. They are filed under the session's org, repository, and the run id they name, and the
+    import of that repository's job links them, so no other job can make them its run's hashes.
+    They are stored as they came, never read back into the run.
+    """
+    repository = machine_repository(actor)
+    if repository is None:
+        return {"error": "only a CI job's machine session reports step hashes"}, 403
+    if state.repository is None:
+        return {"error": "this server keeps no step hashes"}, 503
+    run_id = body.get("runId")
+    if not isinstance(run_id, str) or not valid_run_id(run_id):
+        return {"error": "runId must be a run id"}, 400
+    records = chain_records(body.get("records"))
+    if records is None:
+        return {"error": "records must be a list of {key, i, h} within the route's bounds"}, 400
+    org = state.org_for(actor, machine_org)
+    # Not linked to the run yet: only the import of the job that reported them links and compares
+    # them, so another repository's job cannot plant hashes that a run of its own would meet.
+    state.repository.put_run_chain_hashes(ci_chain_job(org, repository, run_id), records)
+    prune_unlinked_chain(state)
+    return {"ok": True}, 200

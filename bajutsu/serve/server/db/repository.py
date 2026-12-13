@@ -283,6 +283,14 @@ class Repository(Protocol):
     def link_run_chain(self, job_id: str, run_id: str, org_id: str) -> None:
         """Record which run, in which org, the job's reported hashes belong to once the run ends."""
 
+    def prune_unlinked_chain_hashes(self, before: datetime) -> int:
+        """Drop the reported hashes no run was linked to that were reported before *before*.
+
+        Returns how many rows went. A row stays unlinked when no run ever claims it: a CI job that
+        uploads nothing, or a worker job that is cancelled or ends without a run.
+        Linked rows are never touched.
+        """
+
     def get_run_chain_hashes(self, run_id: str, org_id: str) -> dict[str, dict[int, str]]:
         """The hashes reported for *run_id* of *org_id*, by scenario key then index; empty when none were."""
 

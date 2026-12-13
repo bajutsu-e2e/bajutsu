@@ -67,3 +67,32 @@ A CI job uploads with the machine login from the OIDC exchange. Serve checked th
 - `bound` is `true` when an `allowedRepositories` entry with `attest: true` admits the job. Any other job stores `bound: false`.
 
 `bound` sits beside the trust level and never raises it. A token proves who uploaded the run. It says nothing about the content, so an unsigned run stays `declared`. Serve drops a `ciAttestation` the zip carries, as it does `uploader`.
+
+## Report a CI job's step hashes
+
+A dispatched worker relays the step hashes its run prints (see [run outputs](../../reference/outputs.md)). A CI job that runs `bajutsu run` itself reports them under its machine login instead. Set both variables in the job after the OIDC exchange:
+
+| Variable | Value |
+|---|---|
+| `BAJUTSU_CHAIN_SERVER` | The serve base URL, `http` or `https` |
+| `BAJUTSU_CHAIN_COOKIE` | The Cookie the exchange set, as `name=value` |
+
+The run posts to `POST /api/runs/chain`, which a machine login alone reaches. Serve files the hashes under the login's org, repository, and the run id. It compares them when a job of the same repository uploads the run. No other job's hashes reach that comparison. The run posts again at the next flush when a post does not land, and it never waits for the answer. A refused login ends the posting. Serve deletes hashes that no uploaded run claimed after seven days.
+
+## Read a run's marks
+
+The run list and the detail page show the ranked trust level. The `bound` mark appears beside it when a registered workflow uploaded the run. It names the repository, workflow, commit, and job that serve verified. The detail page of an imported run says if serve compared its step chain with the hashes it got.
+
+The filter menu narrows the runs the list already holds to `attested`, `verified`, or `bound`. `GET /api/runs?trust=<level>` asks the server instead. It searches the whole history, not the newest page. `trust=bound` selects the mark. Any other value selects a trust level, including `unknown`. A value that is no level answers 400.
+
+## Check a run without serve
+
+`bajutsu verify <run>` repeats the checks from the run directory with the public keys you supply:
+
+```bash
+bajutsu verify runs/20260101-120000 --executor-public <hex> --org acme --deployment prod
+```
+
+It checks the content digest and an API key signature (`--api-key-public`). It checks an environment's attestation (`--executor-public`) and the step chain. A signature whose key you did not supply reports `skip`, never `ok`. `--org` and `--deployment` pin the place an attestation must name. Without them the attestation answers to the values it names itself.
+
+The chain check proves that the manifest and its files agree. Serve alone can compare the chain with the hashes a runner reported. The command exits 1 when a check fails and 2 when the run has no manifest. See [`verify.py`](../../../bajutsu/common/run_identity/verify.py).
