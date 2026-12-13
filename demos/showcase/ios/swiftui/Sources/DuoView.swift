@@ -13,7 +13,7 @@ struct DuoView: View {
     var body: some View {
         GeometryReader { proxy in
             let fold = Fold(proxy)
-            let layout = DuoLayout(hinge: hinge, fold: fold, width: proxy.size.width)
+            let layout = DuoLayout(fold: fold, width: proxy.size.width)
             VStack(spacing: 0) {
                 statusBar(layout)
                 switch layout {
@@ -168,8 +168,9 @@ enum Fold {
 enum DuoLayout: String {
     case compact, split, book, tabletop
 
-    // The fold decides first, then the width. Apple advises against reading layout off the angle.
-    init(hinge: String, fold: Fold, width: CGFloat) {
+    // The fold decides, then the width. Apple advises against reading layout off the hinge angle,
+    // so the hinge status is mirrored for a scenario to read and never feeds this decision.
+    init(fold: Fold, width: CGFloat) {
         switch fold {
         case .horizontal: self = .tabletop
         case .vertical: self = .book

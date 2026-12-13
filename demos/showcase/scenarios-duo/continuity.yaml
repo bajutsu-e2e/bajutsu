@@ -26,6 +26,7 @@
     - setPosture: { pose: open }
     - wait: { for: { id: duo.layout, value: split }, timeout: 10 }
     - tap: { id: duo.row.4 }
+    - wait: { for: { id: duo.detail.title, label: "Horse 4" }, timeout: 5 }
     - setPosture: { pose: closed }
     - wait: { for: { id: duo.layout, value: compact }, timeout: 10 }
   expect:

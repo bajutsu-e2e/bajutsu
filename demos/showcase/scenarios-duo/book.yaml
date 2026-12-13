@@ -8,8 +8,10 @@
     - setPosture: { pose: open }
     - wait: { for: { id: duo.row.1 }, timeout: 10 }
     - tap: { id: duo.row.1 }
+    - wait: { for: { id: duo.detail.title, label: "Horse 1" }, timeout: 5 }
     - setPosture: { pose: partiallyOpen }
     - wait: { for: { id: duo.layout, value: book }, timeout: 10 }
+    - wait: { for: { id: duo.stage.title, label: "Horse 1" }, timeout: 5 }
     - tap: { id: duo.next }
     - wait: { for: { id: duo.stage.title, label: "Horse 2" }, timeout: 5 }
     - tap: { id: duo.favorite }
