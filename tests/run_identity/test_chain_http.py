@@ -234,7 +234,8 @@ def test_an_unexpected_flush_error_does_not_end_the_loop(monkeypatch: pytest.Mon
     reporter._thread = threading.Thread(target=reporter._loop, daemon=True)
     reporter._thread.start()
     assert calls.wait(2)
-    assert reporter._thread.is_alive()
+    calls.clear()
+    assert calls.wait(2)  # flushed again after the raise: the error did not end the loop
     reporter._stop.set()
 
 
