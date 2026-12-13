@@ -64,11 +64,24 @@ final class XcuitestElementProvider: ElementProviding {
     // on the very next call. Read live until a genuine frame is observed once, then fixed forever.
     private var _appFrame: CGRect?
     private var appFrame: CGRect {
+        // A foldable changes display and shape under a resident runner, and its `app.frame` keeps
+        // portrait axes on the open display (BE-0582's unit 1), so read the window there, live.
+        if isFoldable {
+            let window = app.windows.firstMatch
+            if window.exists, window.frame != .zero { return window.frame }
+        }
         if let cached = _appFrame { return cached }
         let frame = app.frame
         if frame != .zero { _appFrame = frame }
         return frame
     }
+
+    private lazy var isFoldable: Bool = {
+        #if canImport(XCUIAutomation, _version: 25511)
+        if #available(iOS 27.1, *) { return XCUIDevice.shared.hinge != nil }
+        #endif
+        return false
+    }()
 
     init(app: XCUIApplication) {
         self.appStack = [app]
