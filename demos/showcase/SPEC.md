@@ -112,6 +112,7 @@ The scenario sets these variables via `launchEnv` ([the design](../../docs/conce
 | `SHOWCASE_MOTION` | swap the tab UI for a screen whose off-target node never stops moving (§5.4; Android Compose only) | unset |
 | `SHOWCASE_CYCLE` | swap the tab UI for one repeating screen: `blink`, `pulse`, `progress`, or `fade` (§5.4; SwiftUI and Compose only) | unset |
 | `SHOWCASE_SAVED_NOTE` | swap the tab UI for the persisted saved-note screen (§5.6; SwiftUI and Compose only) | unset |
+| `SHOWCASE_DUO` | swap the tab UI for the foldable horse browser (§5.7; SwiftUI only) | unset |
 
 > The app has **no auth gate**: it launches straight into the tab UI, always on the Stable tab.
 > Every other tab is reached by tapping the native tab bar, which the XCUITest backend does by
@@ -387,6 +388,29 @@ a note, installs the current build over it, and reads the note back.
 - `saved.save` — button that persists the field's text
 - `saved.value` — the persisted note, mirrored (`none` until one is saved)
 
+### 5.7 Foldable horse browser — `duo` namespace (`SHOWCASE_DUO`, SwiftUI only)
+
+The fixture for the `setPosture` step ([BE-0582](../../roadmaps/BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md)).
+It runs on an iPhone Duo Simulator through the `showcase-duo` target, and its scenarios live in
+[`scenarios-duo/`](scenarios-duo/) so no other lane picks them up. The layout follows the fold's
+reserved region first and the window width second. The selection and the favorites survive every
+layout change.
+
+| Layout | When | What shows |
+|---|---|---|
+| `compact` | Closed | The list, or the detail with a button back to it |
+| `split` | Open | The list and the detail side by side |
+| `book` | Partially open, vertical fold | The horse on the left page, the controls on the right |
+| `tabletop` | Partially open, horizontal fold | The horse above the fold, the controls below. No scenario covers it, because a scenario cannot rotate the device |
+
+- `duo.layout`, `duo.hinge` — the current layout and hinge status, mirrored
+- `duo.row.<id>`, `duo.back` — the list rows and the compact detail's way back
+- `duo.detail.title`, `duo.detail.empty`, `duo.favorite`, `duo.favorite.value` — the detail
+- `duo.stage.title`, `duo.previous`, `duo.next` — the half-folded stage and its controls
+
+`make -C demos/showcase run-duo SIM=<udid>` runs the scenarios. It needs Xcode 27.3 or later and an
+iPhone Duo Simulator on iOS 27.3.
+
 ## 6. Networking
 
 The app uses the standard in-app collector integration (iOS: BajutsuKit; Android: BajutsuAndroid):
@@ -507,7 +531,7 @@ reserved (shared cross-screen) namespaces; the back control is the OS-provided s
 stable, horse, search, log, notice, perm, sys, net
 ```
 
-`showcase-swiftui` and `showcase-compose`, with their previous builds, also declare `saved` (§5.6).
+`showcase-swiftui` and `showcase-compose`, with their previous builds, also declare `saved` (§5.6). `showcase-duo` declares `duo` alone (§5.7).
 
 The `-noax` apps declare an **empty** `idNamespaces: []` — an honest declaration that the build
 exposes no identifiers, which is what makes `doctor --target showcase-…-noax` grade **Blocked** on

@@ -1,0 +1,22 @@
+# Half folded like a book, the picture takes one page and the controls take the other (SPEC §5.7).
+- name: partially open splits the screen at the fold
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_DUO: "1" }
+  steps:
+    - setPosture: { pose: open }
+    - wait: { for: { id: duo.row.1 }, timeout: 10 }
+    - tap: { id: duo.row.1 }
+    - wait: { for: { id: duo.detail.title, label: "Horse 1" }, timeout: 5 }
+    - setPosture: { pose: partiallyOpen }
+    - wait: { for: { id: duo.layout, value: book }, timeout: 10 }
+    - wait: { for: { id: duo.stage.title, label: "Horse 1" }, timeout: 5 }
+    - tap: { id: duo.next }
+    - wait: { for: { id: duo.stage.title, label: "Horse 2" }, timeout: 5 }
+    - tap: { id: duo.favorite }
+    - setPosture: { pose: open }
+    - wait: { for: { id: duo.layout, value: split }, timeout: 10 }
+  expect:
+    - label: { sel: { id: duo.detail.title }, equals: "Horse 2" }
+    - value: { sel: { id: duo.favorite.value }, equals: "on" }

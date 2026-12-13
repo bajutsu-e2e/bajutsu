@@ -62,13 +62,28 @@ final class XcuitestElementProvider: ElementProviding {
     // — locking in a `.zero` seen at the wrong moment would poison `screenSize()` and make
     // `isReachable` below refuse every tap for the rest of the lease, where a live read self-corrects
     // on the very next call. Read live until a genuine frame is observed once, then fixed forever.
+    // A foldable is the exception to the cache: it changes display and shape under a resident
+    // runner, and its `app.frame` keeps portrait axes on the open display (BE-0582's unit 1), so the
+    // window is read live there. The largest one, because an alert or a sheet can add windows.
     private var _appFrame: CGRect?
     private var appFrame: CGRect {
+        if isFoldable {
+            // Skip a window that left between the query and the read: reading it would fail the test.
+            let frames = app.windows.allElementsBoundByIndex
+                .compactMap { $0.exists ? $0.frame : nil }.filter { $0 != .zero }
+            if let widest = frames.max(by: { $0.width * $0.height < $1.width * $1.height }) {
+                return widest
+            }
+        }
         if let cached = _appFrame { return cached }
         let frame = app.frame
         if frame != .zero { _appFrame = frame }
         return frame
     }
+
+    // Two displays mark a foldable. The hinge API would miss a runner built before Xcode 27.3,
+    // which the `runner-hid` posture strategy serves.
+    private lazy var isFoldable = XCUIScreen.screens.count > 1
 
     init(app: XCUIApplication) {
         self.appStack = [app]

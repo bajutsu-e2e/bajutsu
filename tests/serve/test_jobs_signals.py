@@ -55,6 +55,21 @@ def test_escalating_an_already_finished_run_does_nothing(monkeypatch: pytest.Mon
     assert called == []
 
 
+def test_escalating_a_run_that_the_terminate_ends_never_kills_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _Unwinds(_Proc):
+        def wait(self, timeout: float) -> int:
+            return 0
+
+    proc = _Unwinds()
+    killed: list[Any] = []
+    monkeypatch.setattr(srv_jobs, "_terminate", lambda _: setattr(proc, "_running", False))
+    monkeypatch.setattr(srv_jobs, "_kill", killed.append)
+    srv_jobs._escalate(proc)
+    assert killed == []
+
+
 def test_a_graceful_stop_with_no_signal_channel_falls_back_to_terminating(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
