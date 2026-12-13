@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 import shutil
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from _run_import import RUN_ID, real_run
 from _shared import FakeObjectStore
 from sqlalchemy import Engine
@@ -16,6 +18,7 @@ from sqlalchemy import Engine
 from bajutsu.common.report.archive import archive_run_dir
 from bajutsu.common.run_identity.step_chain import record_hashes
 from bajutsu.serve import operations as ops
+from bajutsu.serve.operations import run_chain
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.models import Base
@@ -293,3 +296,32 @@ def test_a_restart_marker_posted_through_the_route_replaces_the_last_attempt(
     assert _chain(state, records=retry)[1] == 200
     repo.link_run_chain("job", "r1", "default")
     assert repo.get_run_chain_hashes("r1", "default") == {"/a": {0: HASH}}
+
+
+def test_pruning_drops_only_old_unlinked_ci_rows(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    _, repo = _state(serve_engine, tmp_path)
+    repo.put_run_chain_hashes("ci:default:acme/app:old", [("/a", 0, "x")])
+    repo.put_run_chain_hashes("ci:default:acme/app:kept", [("/a", 0, "y")])
+    repo.link_run_chain("ci:default:acme/app:kept", "r1", "default")
+    repo.put_run_chain_hashes("worker-job", [("/a", 0, "z")])
+    future = datetime.now(UTC) + timedelta(days=1)
+
+    assert repo.prune_ci_chain_hashes(datetime.now(UTC) - timedelta(days=1)) == 0
+    assert repo.prune_ci_chain_hashes(future) == 1
+    assert repo.get_run_chain_hashes("r1", "default") == {"/a": {0: "y"}}
+    repo.link_run_chain("worker-job", "r2", "default")
+    assert repo.get_run_chain_hashes("r2", "default") == {"/a": {0: "z"}}
+
+
+def test_a_ci_report_prunes_rows_older_than_the_retention(
+    serve_engine: Callable[..., Engine], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, repo = _state(serve_engine, tmp_path)
+    repo.put_run_chain_hashes("ci:default:acme/app:old", [("/a", 0, "x")])
+    monkeypatch.setattr(run_chain, "CI_CHAIN_RETENTION", timedelta(days=-1))
+    body = {"runId": RUN_ID, "records": [{"key": "/a", "i": 0, "h": "a" * 64}]}
+    assert ops.ci_chain(state, body, actor="repo:acme/app", machine_org="default")[1] == 200
+    repo.link_run_chain("ci:default:acme/app:old", "r9", "default")
+    assert repo.get_run_chain_hashes("r9", "default") == {}

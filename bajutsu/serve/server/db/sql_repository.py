@@ -896,6 +896,22 @@ class SqlRepository:
             )
             session.commit()
 
+    def prune_ci_chain_hashes(self, before: datetime) -> int:
+        from sqlalchemy import delete
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import RunChainHash
+
+        stmt = delete(RunChainHash).where(
+            RunChainHash.run_id.is_(None),
+            RunChainHash.job_id.startswith("ci:", autoescape=True),
+            RunChainHash.reported_at < before,
+        )
+        with Session(self._engine) as session:
+            removed = _rowcount(session.execute(stmt))
+            session.commit()
+        return removed
+
     def get_run_chain_hashes(self, run_id: str, org_id: str) -> dict[str, dict[int, str]]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session

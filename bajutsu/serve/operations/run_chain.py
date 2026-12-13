@@ -10,6 +10,7 @@ through: the hashes only ever add a refusal.
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -114,6 +115,11 @@ def chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
     return records
 
 
+# A CI job that reports hashes but never uploads its run leaves rows no import will link; they go
+# after this long, which is well past any job's own length.
+CI_CHAIN_RETENTION = timedelta(days=7)
+
+
 def ci_chain_job(org: str, repository: str, run_id: str) -> str:
     """The job key a CI repository's reported hashes of *run_id* are filed under."""
     return f"ci:{org}:{repository}:{run_id}"
@@ -151,4 +157,5 @@ def ci_chain(
     # Not linked to the run yet: only the import of the job that reported them links and compares
     # them, so another repository's job cannot plant hashes that a run of its own would meet.
     state.repository.put_run_chain_hashes(ci_chain_job(org, repository, run_id), records)
+    state.repository.prune_ci_chain_hashes(datetime.now(UTC) - CI_CHAIN_RETENTION)
     return {"ok": True}, 200
