@@ -115,13 +115,13 @@ def chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
     return records
 
 
-# A job that reports hashes but never reaches an import leaves rows nothing will link; they go
-# after this long, which is well past any job's own length.
+# A job that reports hashes no run ever claims leaves rows nothing will link; they go after this
+# long, which is well past any job's own length.
 UNLINKED_CHAIN_RETENTION = timedelta(days=7)
 
 
 def prune_unlinked_chain(state: ServeState) -> None:
-    """Drop the reported hashes of jobs that never reached an import, as each report arrives."""
+    """Drop the reported hashes no run ever claimed, as each report arrives."""
     if state.repository is not None:
         state.repository.prune_unlinked_chain_hashes(datetime.now(UTC) - UNLINKED_CHAIN_RETENTION)
 

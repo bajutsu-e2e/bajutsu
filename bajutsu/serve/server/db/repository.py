@@ -286,8 +286,8 @@ class Repository(Protocol):
     def prune_unlinked_chain_hashes(self, before: datetime) -> int:
         """Drop the reported hashes no run was linked to that were reported before *before*.
 
-        Returns how many rows went. A row stays unlinked when its job never reaches an import: a
-        CI job that uploads nothing, or a worker job that is cancelled or ends without a run.
+        Returns how many rows went. A row stays unlinked when no run ever claims it: a CI job that
+        uploads nothing, or a worker job that is cancelled or ends without a run.
         Linked rows are never touched.
         """
 
