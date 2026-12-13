@@ -317,9 +317,15 @@ def test_a_ci_report_prunes_rows_older_than_the_retention(
     serve_engine: Callable[..., Engine], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     state, repo = _state(serve_engine, tmp_path)
+    body = {"runId": RUN_ID, "records": [{"key": "/a", "i": 0, "h": "a" * 64}]}
+    repo.put_run_chain_hashes("ci:default:acme/app:kept", [("/a", 0, "x")])
+    # The real retention is far past the rows' age, so a report leaves another job's rows alone.
+    assert ops.ci_chain(state, body, actor="repo:acme/app", machine_org="default")[1] == 200
+    repo.link_run_chain("ci:default:acme/app:kept", "r8", "default")
+    assert repo.get_run_chain_hashes("r8", "default") == {"/a": {0: "x"}}
+
     repo.put_run_chain_hashes("ci:default:acme/app:old", [("/a", 0, "x")])
     monkeypatch.setattr(run_chain, "UNLINKED_CHAIN_RETENTION", timedelta(days=-1))
-    body = {"runId": RUN_ID, "records": [{"key": "/a", "i": 0, "h": "a" * 64}]}
     assert ops.ci_chain(state, body, actor="repo:acme/app", machine_org="default")[1] == 200
     repo.link_run_chain("ci:default:acme/app:old", "r9", "default")
     assert repo.get_run_chain_hashes("r9", "default") == {}
@@ -330,6 +336,11 @@ def test_a_worker_report_prunes_rows_of_a_job_that_never_linked(
 ) -> None:
     state, repo = _state(serve_engine, tmp_path)
     monkeypatch.setattr(repo, "holds_lease", lambda job, worker: True)
+    repo.put_run_chain_hashes("kept-job", [("/a", 0, "y")])
+    assert _chain(state, records=[{"key": "/a", "i": 0, "h": HASH}])[1] == 200
+    repo.link_run_chain("kept-job", "r8", "default")
+    assert repo.get_run_chain_hashes("r8", "default") == {"/a": {0: "y"}}
+
     repo.put_run_chain_hashes("cancelled-job", [("/a", 0, "x")])
     monkeypatch.setattr(run_chain, "UNLINKED_CHAIN_RETENTION", timedelta(days=-1))
     assert _chain(state, records=[{"key": "/a", "i": 0, "h": HASH}])[1] == 200
