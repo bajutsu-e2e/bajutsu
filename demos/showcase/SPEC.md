@@ -387,6 +387,29 @@ a note, installs the current build over it, and reads the note back.
 - `saved.save` — button that persists the field's text
 - `saved.value` — the persisted note, mirrored (`none` until one is saved)
 
+### 5.7 Foldable horse browser — `duo` namespace (`SHOWCASE_DUO`, SwiftUI only)
+
+The fixture for the `setPosture` step ([BE-0582](../../roadmaps/BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md)).
+It runs on an iPhone Duo Simulator through the `showcase-duo` target, and its scenarios live in
+[`scenarios-duo/`](scenarios-duo/) so no other lane picks them up. The layout follows the fold's
+reserved region first and the window width second. The selection and the favorites survive every
+layout change.
+
+| Layout | When | What shows |
+|---|---|---|
+| `compact` | Closed | The list, or the detail with a button back to it |
+| `split` | Open | The list and the detail side by side |
+| `book` | Partially open, vertical fold | The horse on the left page, the controls on the right |
+| `tabletop` | Partially open, horizontal fold | The horse above the fold, the controls below. No scenario covers it, because a scenario cannot rotate the device |
+
+- `duo.layout`, `duo.hinge` — the current layout and hinge status, mirrored
+- `duo.row.<id>`, `duo.back` — the list rows and the compact detail's way back
+- `duo.detail.title`, `duo.detail.empty`, `duo.favorite`, `duo.favorite.value` — the detail
+- `duo.stage.title`, `duo.previous`, `duo.next` — the half-folded stage and its controls
+
+`make -C demos/showcase run-duo SIM=<udid>` runs the scenarios. It needs Xcode 27.3 or later and an
+iPhone Duo Simulator on iOS 27.3.
+
 ## 6. Networking
 
 The app uses the standard in-app collector integration (iOS: BajutsuKit; Android: BajutsuAndroid):

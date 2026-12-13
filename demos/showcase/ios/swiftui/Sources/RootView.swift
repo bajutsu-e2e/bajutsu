@@ -11,7 +11,7 @@ struct RootView: View {
         // BE-0416: SHOWCASE_NOTIFICATION_BANNER swaps in the flat notification-banner target screen;
         // BE-0447: SHOWCASE_SAVED_NOTE swaps in the persisted saved-note screen; BE-0482:
         // SHOWCASE_WEBVIEW swaps in the hybrid WebView screen; BE-0562: SHOWCASE_CYCLE swaps in one
-        // repeating screen.
+        // repeating screen; SHOWCASE_DUO swaps in the foldable horse browser.
         // Otherwise the normal tab app (BE-0079) is untouched.
         if let identifiers = model.conformanceIDs {
             ConformanceView(identifiers: identifiers)
@@ -29,6 +29,8 @@ struct RootView: View {
             SavedNoteView()
         } else if model.webViewMode {
             HybridWebView()
+        } else if model.duoMode {
+            DuoView()
         } else if let kind = model.cycleKind {
             CycleView(kind: kind)
         } else {

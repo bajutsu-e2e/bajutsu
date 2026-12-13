@@ -154,6 +154,21 @@ targets:
     paths:
       scenarios: scenarios
 
+  # ---- SwiftUI on a foldable Simulator (SPEC §5.7) --------------------------------
+  # The same app as showcase-swiftui. Its scenarios launch it into the foldable screen (SHOWCASE_DUO). It needs an iPhone Duo
+  # Simulator on iOS 27.3 and Xcode 27.3, which `setPosture`'s default strategy requires.
+  showcase-duo:
+    platform: ios
+    extends: [showcase-app, local-runner]
+    subject:
+      id: com.bajutsu.showcase.ios.swiftui
+      idNamespaces: [duo]
+      startWhen: { exists: { id: duo.layout } }
+      path: ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app
+      build: make swiftui-build
+    paths:
+      scenarios: scenarios-duo
+
   # ---- SwiftUI, accessibility OFF (the `record` / `doctor`-Blocked target) -------
   showcase-swiftui-noax:
     platform: ios   # XCUITest, the sole iOS backend (BE-0290); its runner reaches labels

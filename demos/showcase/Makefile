@@ -5,7 +5,7 @@
 	swiftui-gen swiftui-build swiftui-noax-build swiftui-previous-build \
 	uikit-gen uikit-build uikit-noax-build runner-build \
 	swiftui-archive-device swiftui-ipa-device runner-build-device swiftui-ipa-simulator \
-	run-swiftui run-uikit run-swiftui-tabs run-uikit-tabs \
+	run-swiftui run-uikit run-duo run-swiftui-tabs run-uikit-tabs \
 	run-swiftui-noax run-uikit-noax doctor record ui-test ui-test-coverage \
 	vrt vrt-approve vrt-swiftui vrt-swiftui-approve vrt-uikit vrt-uikit-approve \
 	e2e-visual e2e-visual-approve e2e-network e2e-browser e2e-savepassword \
@@ -205,6 +205,11 @@ run-swiftui: swiftui-build runner-build
 	cd $(ROOT) && uv run bajutsu run --target showcase-swiftui --udid $(SIM) --backend ios --exclude xcuitest,systemalert,visual,android,browser,app,multi-target --config $(CONFIG) --touch-markers
 run-uikit: uikit-build runner-build
 	cd $(ROOT) && uv run bajutsu run --target showcase-uikit --udid $(SIM) --backend ios --exclude xcuitest,systemalert,visual,android,swiftui,browser,app,multi-target --config $(CONFIG) --touch-markers
+
+# The foldable scenarios (SPEC §5.7). SIM must be an iPhone Duo on iOS 27.3, and the active Xcode 27.3
+# or later, or `setPosture` answers `unsupported`.
+run-duo: swiftui-build runner-build
+	cd $(ROOT) && uv run bajutsu run --target showcase-duo --udid $(SIM) --backend ios --config $(CONFIG) --touch-markers
 
 # scenarios/tabs.yaml on its own, forced onto XCUITest (see the comment above run-swiftui/run-uikit).
 run-swiftui-tabs: swiftui-build runner-build

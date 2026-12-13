@@ -104,6 +104,9 @@ final class AppModel: ObservableObject {
     /// BE-0562), the screens a settle wait is checked and measured on.
     let cycleKind: String?
 
+    /// Swaps the whole UI for the foldable screen (`SHOWCASE_DUO`), which follows the hinge.
+    let duoMode: Bool
+
     private let env: [String: String]
 
     init(env: [String: String]) {
@@ -122,6 +125,7 @@ final class AppModel: ObservableObject {
         notificationBannerMode = env["SHOWCASE_NOTIFICATION_BANNER"] != nil
         tipKitMode = env["SHOWCASE_TIPKIT"] != nil
         cycleKind = env["SHOWCASE_CYCLE"]
+        duoMode = env["SHOWCASE_DUO"] != nil
         conformanceIDs = Self.conformanceIDs(env["SHOWCASE_CONFORMANCE"])
         if conformanceIDs != nil {
             startConformancePolling()

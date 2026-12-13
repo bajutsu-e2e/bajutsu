@@ -1,0 +1,33 @@
+# Folding and unfolding keeps what the user was doing (SPEC §5.7).
+- name: the selection and the favorite survive fold and unfold
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_DUO: "1" }
+  steps:
+    - setPosture: { pose: closed }
+    - wait: { for: { id: duo.layout, value: compact }, timeout: 10 }
+    - tap: { id: duo.row.2 }
+    - wait: { for: { id: duo.detail.title }, timeout: 5 }
+    - tap: { id: duo.favorite }
+    - setPosture: { pose: open }
+    - wait: { for: { id: duo.layout, value: split }, timeout: 10 }
+  expect:
+    - label: { sel: { id: duo.detail.title }, equals: "Horse 2" }
+    - exists: { id: duo.row.5 }
+    - value: { sel: { id: duo.favorite.value }, equals: "on" }
+
+- name: folding back keeps the selection made on the open display
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_DUO: "1" }
+  steps:
+    - setPosture: { pose: open }
+    - wait: { for: { id: duo.layout, value: split }, timeout: 10 }
+    - tap: { id: duo.row.4 }
+    - setPosture: { pose: closed }
+    - wait: { for: { id: duo.layout, value: compact }, timeout: 10 }
+  expect:
+    - label: { sel: { id: duo.detail.title }, equals: "Horse 4" }
+    - exists: { id: duo.back }
