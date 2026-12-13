@@ -351,6 +351,7 @@ class ChainReporter(Protocol):
 
     def bind(self, run_id: str) -> Callable[[str, int, str], None]:
         """The sender that reports one run's records."""
+        raise NotImplementedError
 
 
 class StdoutChainReporter:

@@ -14,6 +14,7 @@ from bajutsu.common.run_identity import chain_http
 from bajutsu.common.run_identity.chain_http import COOKIE_ENV, SERVER_ENV, HttpChainReporter
 from bajutsu.common.run_identity.step_chain import (
     REPORT_ENV,
+    ChainReporter,
     StdoutChainReporter,
     reporter_from_env,
 )
@@ -235,3 +236,8 @@ def test_an_unexpected_flush_error_does_not_end_the_loop(monkeypatch: pytest.Mon
     assert calls.wait(2)
     assert reporter._thread.is_alive()
     reporter._stop.set()
+
+
+def test_the_protocols_own_bind_fails_loudly_for_a_reporter_that_inherits_it() -> None:
+    with pytest.raises(NotImplementedError):
+        ChainReporter.bind(StdoutChainReporter(), "r1")
