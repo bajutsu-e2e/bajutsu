@@ -1,6 +1,6 @@
 [English](BE-XXXX-simulator-orientation-step.md) · **日本語**
 
-# BE-XXXX — Rotate simulators and emulators with a setOrientation step
+# BE-XXXX — setOrientation ステップでシミュレータとエミュレータを回転させる
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
@@ -75,9 +75,13 @@ iPhone、iPad、iPhone Duo の各シミュレータと、スマートフォン�
 
 シナリオモデルの `setPosture` の隣に、スカラー値の `setOrientation` ステップを追加します。
 capability トークン `deviceControl.orientation` と、preflight の表の行も追加します。
-このトークンを持つのは iOS Simulator と `android-emulator` の経路です。`ios-device`、`ios-live`、
-`android-device`、`web` は持ちません。現在は `android-emulator` と `android-device` が同じ capability
-集合を共有するため、後者からは明示的に除きます。`DeviceControl` プロトコルには `set_orientation` と
+このトークンを持つのは `ios-simulator` と `android-emulator` の経路です。`ios-device`、
+`ios-managed-simulator`、`ios-live`、`android-device`、`web` は持ちません。managed simulator は、
+ホストでの手動実行で確認できた device-control capability だけを宣言します。
+
+このトークンは `DEVICE_CONTROL_ALL` に含めないため、3 つの経路で名前を指定して除きます。
+`ios-device` と `ios-managed-simulator` は XCUITest の集合から派生します。2 つの Android 経路は
+現在同じ集合を共有するので、`android-device` が 3 つ目です。`DeviceControl` プロトコルには `set_orientation` と
 `get_orientation` を追加します。
 
 完了条件は、次の 2 点をユニットテストで示すことです。未知の値は読み込み時に失敗します。対象外の経路は
@@ -92,6 +96,8 @@ Runner の `openapi.yaml` に `/orientation` の経路を追加します。`POST
 Runner はアプリのフレームを初回の読み取りでキャッシュします
 （`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`）。回転すると幅と高さが入れ替わるため、
 この経路でキャッシュを破棄します。破棄しないと、ヒットテストとスクロールが古い画面サイズを使います。
+また `XcuitestDriver.viewport()` は `/screen` の結果を保持し続けるので、ステップはこの
+キャッシュも破棄します。破棄しないと、スクロールと画面内判定が縦向きのサイズを使い続けます。
 
 完了条件は、シミュレータで回転後の画面サイズが横長になり、右端付近の要素をタップできることです。
 
@@ -118,12 +124,16 @@ adb ドライバは `wm size` を viewport としてキャッシュし、実行�
 iOS に見つからない場合があります。その場合、iOS の `portraitUpsideDown` と、左右の横向き同士の切り替えは
 条件 1 と 3 だけを確認し、その旨をステップのドキュメントに記載します。
 
-各シナリオがアプリを起動する前に、runner は capability を持つ経路を `portrait` にします。この初期化が
-確認するのはデバイスの向きだけで、アプリの画面は確認しません。そのため横向き専用のアプリも起動できます。
-初期化の後、エミュレータの自動回転は切れたままになります。
+各シナリオがアプリを起動する前に、runner は capability を持つ経路を `portrait` にします。
+ただし `/orientation` 経路を持たないビルドの iOS Runner では、この初期化を省きます。ここで失敗
+させると、回転を使わないシナリオも含めて iOS の全シナリオが止まるためです。`setOrientation`
+ステップは、この場合も再ビルドを促して失敗します。
+
+この初期化が確認するのはデバイスの向きだけで、アプリの画面は確認しません。そのため横向き専用の
+アプリも起動できます。初期化の後、エミュレータの自動回転は切れたままになります。
 
 完了条件は、記録用の `DeviceControl` テストダブルで次を確認することです。成功、条件ごとのタイムアウト、
-横向きのまま失敗したシナリオの次の初期化です。
+横向きのまま失敗したシナリオの次の初期化です。古い Runner で初期化を省くことも確認します。
 
 ### 単位 6：codegen
 

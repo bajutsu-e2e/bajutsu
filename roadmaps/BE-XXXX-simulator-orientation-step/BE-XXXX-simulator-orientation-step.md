@@ -75,11 +75,15 @@ Done when the log states each result.
 ### Unit 2: step, capability, preflight
 
 Add the `setOrientation` scalar step beside `setPosture` in the scenario model. Add the capability
-token `deviceControl.orientation` and its row in the preflight table. The iOS Simulator route and
-the `android-emulator` route advertise it. The `ios-device`, `ios-live`, `android-device`, and `web`
-routes do not. The two Android routes share one capability set today.
-`android-device` needs an explicit subtraction. The `DeviceControl` protocol gains `set_orientation` and
-`get_orientation`.
+token `deviceControl.orientation` and its row in the preflight table. The `ios-simulator` and
+`android-emulator` routes advertise it. Five routes do not. They are `ios-device` and `ios-live`,
+`ios-managed-simulator`, `android-device`, and `web`. A managed simulator gains a
+device-control capability after a manual run measures it there.
+
+The token stays out of `DEVICE_CONTROL_ALL`, so three routes subtract it by name. `ios-device` and
+`ios-managed-simulator` derive from the XCUITest set. The two Android routes share one set today, so
+`android-device` needs the third subtraction. The `DeviceControl` protocol gains `set_orientation`
+and `get_orientation`.
 
 Done when unit tests show two results. An unknown value fails at load.
 Each excluded route refuses the step before any device work.
@@ -93,6 +97,8 @@ The Runner gains an `/orientation` route pair in `openapi.yaml`. `POST` sets the
 The Runner caches the app frame on first read.
 See `BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`. A rotation swaps width and height, so
 the route drops that cache. Without the drop, hit testing and scrolling use the old screen size.
+`XcuitestDriver.viewport()` also caches the `/screen` reply for a whole run. The step drops that
+cache too. Without that drop, scrolling and on-screen checks keep the portrait size.
 
 Done when a rotated simulator reports a landscape screen size.
 A tap must also land on a control near the right edge.
@@ -123,11 +129,14 @@ Unit 1 may find no iOS signal for a half turn. In that case, iOS checks items 1 
 The step's documentation says so.
 
 The runner sets `portrait` before each scenario launches its app. It does so on every route with
-the capability. This reset checks the device and ignores the app. An app that supports landscape alone
-still launches. The reset also leaves auto-rotation off on the emulator.
+the capability. An iOS runner build without the `/orientation` route skips the reset. Failing there
+would stop every iOS scenario, including those that never rotate. A `setOrientation` step still
+fails with the rebuild hint. This reset checks the device and ignores the app. An app that supports
+landscape alone still launches. The reset also leaves auto-rotation off on the emulator.
 
 Unit tests use a recording `DeviceControl` double. Done when they cover success and each timeout
 cause. They also cover the reset after a scenario that ended in landscape.
+They cover the skipped reset on an older runner too.
 
 ### Unit 6: codegen
 
