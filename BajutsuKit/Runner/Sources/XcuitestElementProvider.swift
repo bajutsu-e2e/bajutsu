@@ -68,7 +68,9 @@ final class XcuitestElementProvider: ElementProviding {
     private var _appFrame: CGRect?
     private var appFrame: CGRect {
         if isFoldable {
-            let frames = app.windows.allElementsBoundByIndex.map(\.frame).filter { $0 != .zero }
+            // Skip a window that left between the query and the read: reading it would fail the test.
+            let frames = app.windows.allElementsBoundByIndex
+                .filter { $0.exists }.map(\.frame).filter { $0 != .zero }
             if let widest = frames.max(by: { $0.width * $0.height < $1.width * $1.height }) {
                 return widest
             }
