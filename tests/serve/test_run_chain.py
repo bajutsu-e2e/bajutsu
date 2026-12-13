@@ -298,7 +298,7 @@ def test_a_restart_marker_posted_through_the_route_replaces_the_last_attempt(
     assert repo.get_run_chain_hashes("r1", "default") == {"/a": {0: HASH}}
 
 
-def test_pruning_drops_only_old_unlinked_ci_rows(
+def test_pruning_drops_only_old_unlinked_rows(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
     _, repo = _state(serve_engine, tmp_path)
@@ -308,11 +308,9 @@ def test_pruning_drops_only_old_unlinked_ci_rows(
     repo.put_run_chain_hashes("worker-job", [("/a", 0, "z")])
     future = datetime.now(UTC) + timedelta(days=1)
 
-    assert repo.prune_ci_chain_hashes(datetime.now(UTC) - timedelta(days=1)) == 0
-    assert repo.prune_ci_chain_hashes(future) == 1
+    assert repo.prune_unlinked_chain_hashes(datetime.now(UTC) - timedelta(days=1)) == 0
+    assert repo.prune_unlinked_chain_hashes(future) == 2  # the CI row and the worker's
     assert repo.get_run_chain_hashes("r1", "default") == {"/a": {0: "y"}}
-    repo.link_run_chain("worker-job", "r2", "default")
-    assert repo.get_run_chain_hashes("r2", "default") == {"/a": {0: "z"}}
 
 
 def test_a_ci_report_prunes_rows_older_than_the_retention(
@@ -320,8 +318,20 @@ def test_a_ci_report_prunes_rows_older_than_the_retention(
 ) -> None:
     state, repo = _state(serve_engine, tmp_path)
     repo.put_run_chain_hashes("ci:default:acme/app:old", [("/a", 0, "x")])
-    monkeypatch.setattr(run_chain, "CI_CHAIN_RETENTION", timedelta(days=-1))
+    monkeypatch.setattr(run_chain, "UNLINKED_CHAIN_RETENTION", timedelta(days=-1))
     body = {"runId": RUN_ID, "records": [{"key": "/a", "i": 0, "h": "a" * 64}]}
     assert ops.ci_chain(state, body, actor="repo:acme/app", machine_org="default")[1] == 200
     repo.link_run_chain("ci:default:acme/app:old", "r9", "default")
+    assert repo.get_run_chain_hashes("r9", "default") == {}
+
+
+def test_a_worker_report_prunes_rows_of_a_job_that_never_linked(
+    serve_engine: Callable[..., Engine], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, repo = _state(serve_engine, tmp_path)
+    monkeypatch.setattr(repo, "holds_lease", lambda job, worker: True)
+    repo.put_run_chain_hashes("cancelled-job", [("/a", 0, "x")])
+    monkeypatch.setattr(run_chain, "UNLINKED_CHAIN_RETENTION", timedelta(days=-1))
+    assert _chain(state, records=[{"key": "/a", "i": 0, "h": HASH}])[1] == 200
+    repo.link_run_chain("cancelled-job", "r9", "default")
     assert repo.get_run_chain_hashes("r9", "default") == {}

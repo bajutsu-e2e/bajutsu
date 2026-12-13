@@ -896,7 +896,7 @@ class SqlRepository:
             )
             session.commit()
 
-    def prune_ci_chain_hashes(self, before: datetime) -> int:
+    def prune_unlinked_chain_hashes(self, before: datetime) -> int:
         from sqlalchemy import delete
         from sqlalchemy.orm import Session
 
@@ -904,7 +904,6 @@ class SqlRepository:
 
         stmt = delete(RunChainHash).where(
             RunChainHash.run_id.is_(None),
-            RunChainHash.job_id.startswith("ci:", autoescape=True),
             RunChainHash.reported_at < before,
         )
         with Session(self._engine) as session:

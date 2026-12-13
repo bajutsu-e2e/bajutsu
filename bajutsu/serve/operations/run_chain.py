@@ -115,9 +115,15 @@ def chain_records(raw: Any) -> list[tuple[str, int, str]] | None:
     return records
 
 
-# A CI job that reports hashes but never uploads its run leaves rows no import will link; they go
+# A job that reports hashes but never reaches an import leaves rows nothing will link; they go
 # after this long, which is well past any job's own length.
-CI_CHAIN_RETENTION = timedelta(days=7)
+UNLINKED_CHAIN_RETENTION = timedelta(days=7)
+
+
+def prune_unlinked_chain(state: ServeState) -> None:
+    """Drop the reported hashes of jobs that never reached an import, as each report arrives."""
+    if state.repository is not None:
+        state.repository.prune_unlinked_chain_hashes(datetime.now(UTC) - UNLINKED_CHAIN_RETENTION)
 
 
 def ci_chain_job(org: str, repository: str, run_id: str) -> str:
@@ -157,5 +163,5 @@ def ci_chain(
     # Not linked to the run yet: only the import of the job that reported them links and compares
     # them, so another repository's job cannot plant hashes that a run of its own would meet.
     state.repository.put_run_chain_hashes(ci_chain_job(org, repository, run_id), records)
-    state.repository.prune_ci_chain_hashes(datetime.now(UTC) - CI_CHAIN_RETENTION)
+    prune_unlinked_chain(state)
     return {"ok": True}, 200

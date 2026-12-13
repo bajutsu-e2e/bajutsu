@@ -16,7 +16,12 @@ from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
 from bajutsu.serve.operations.dispatch import dispatch_admitted
-from bajutsu.serve.operations.run_chain import audit_mismatch, chain_mismatch, chain_records
+from bajutsu.serve.operations.run_chain import (
+    audit_mismatch,
+    chain_mismatch,
+    chain_records,
+    prune_unlinked_chain,
+)
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
@@ -595,6 +600,7 @@ def worker_chain(
         return {"error": "records must be a list of {key, i, h} within the route's bounds"}, 400
     assert state.repository is not None  # `_lease_owner` answered 503 without one
     state.repository.put_run_chain_hashes(job_id, records)
+    prune_unlinked_chain(state)
     return {"ok": True}, 200
 
 
