@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
@@ -200,5 +201,37 @@ def test_the_background_flush_posts_without_a_call_to_close(serve: _Serve) -> No
         if serve.posts:
             break
         threading.Event().wait(0.05)
+    assert len(serve.posts) == 1  # the thread posted on its own, with no `close`
     reporter.close()
-    assert len(serve.posts) == 1
+
+
+def test_a_malformed_reply_keeps_the_batch_and_the_loop_alive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import http.client
+
+    reporter = HttpChainReporter("http://127.0.0.1:9", "sid=x", interval=60)
+
+    def bad(*args: Any, **kwargs: Any) -> Any:
+        raise http.client.BadStatusLine("nonsense")
+
+    monkeypatch.setattr(urllib.request, "urlopen", bad)
+    reporter.bind("r1")("/a", 0, HASH)
+    reporter.flush()
+    assert len(reporter._pending) == 1
+
+
+def test_an_unexpected_flush_error_does_not_end_the_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    reporter = HttpChainReporter("http://127.0.0.1:9", "sid=x", interval=0.01)
+    calls = threading.Event()
+
+    def boom() -> None:
+        calls.set()
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(reporter, "flush", boom)
+    reporter._thread = threading.Thread(target=reporter._loop, daemon=True)
+    reporter._thread.start()
+    assert calls.wait(2)
+    assert reporter._thread.is_alive()
+    reporter._stop.set()

@@ -142,7 +142,7 @@ def test_an_import_notes_that_it_compared_the_reported_hashes(
     assert _stored_provenance(state)["chainCheck"] == {"compared": True, "records": reported}
 
 
-def test_an_import_with_no_reported_hashes_notes_no_comparison(
+def test_an_import_with_no_reported_hashes_notes_that_nothing_was_compared(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
     state, _ = _state(serve_engine, tmp_path)
@@ -155,7 +155,7 @@ def test_an_import_with_no_reported_hashes_notes_no_comparison(
     )
 
     assert ops.import_run(state, zip_path, actor=None)[1] == 200
-    assert "chainCheck" not in _stored_provenance(state)
+    assert _stored_provenance(state)["chainCheck"] == {"compared": False}
 
 
 def _ci_chain(state: ServeState, actor: str | None, **body: Any) -> tuple[Any, int]:
@@ -250,3 +250,23 @@ def test_a_chain_note_keeps_only_a_positive_integer_count() -> None:
     assert shown(True) == {"compared": True}
     assert shown(0) == {"compared": True}
     assert shown("3") == {"compared": True}
+
+
+def test_an_unknown_trust_value_is_refused(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    scn_dir, cfg, runs = project(tmp_path)
+    state = srv.ServeState(
+        scenarios_dir=scn_dir,
+        config=cfg,
+        runs_dir=runs,
+        cwd=tmp_path,
+        repository=_repo(serve_engine),
+    )
+    body, status = runs_payload(state, trust="atested")
+    assert status == 400 and "trust" in body["error"]
+
+
+def test_a_chain_note_that_compared_nothing_is_kept() -> None:
+    note = {"chainCheck": {"compared": False}}
+    assert executor_summary({"provenance": note}, vetted=True)["chainCheck"] == {"compared": False}

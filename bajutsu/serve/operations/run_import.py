@@ -301,7 +301,8 @@ def _refuse_chain_mismatch(
 ) -> dict[str, Any] | None:
     """Refuse a run whose manifest disagrees with the step hashes reported while it ran (BE-0581).
 
-    Returns the note that the comparison ran and agreed, or None when no hashes were reported.
+    Returns the note: `compared` with the count when reported hashes agreed, and `compared: false`
+    when none were reported, so a vetted run always says which.
     """
     link_ci_chain(state, org, actor, run_dir.name)
     reason = chain_mismatch(state, org, run_dir.name, manifest, run_dir)
@@ -309,7 +310,7 @@ def _refuse_chain_mismatch(
         _audit_refusal(state, org, actor, manifest, reason)
         raise BundleError(reason)
     reported = chain_reported(state, org, run_dir.name)
-    return {"compared": True, "records": reported} if reported else None
+    return {"compared": True, "records": reported} if reported else {"compared": False}
 
 
 def _ci_binding(

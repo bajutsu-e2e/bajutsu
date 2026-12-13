@@ -539,7 +539,9 @@ def _serve_notes(prov: Mapping[str, object]) -> dict[str, object]:
         shown["bound"] = ci.get("bound") is True
         notes[CI_ATTESTATION_KEY] = shown
     chain = prov.get(CHAIN_CHECK_KEY)
-    if isinstance(chain, Mapping) and chain.get("compared") is True:
+    if isinstance(chain, Mapping) and chain.get("compared") is False:
+        notes[CHAIN_CHECK_KEY] = {"compared": False}
+    elif isinstance(chain, Mapping) and chain.get("compared") is True:
         records = chain.get("records")
         shown_chain: dict[str, object] = {"compared": True}
         if isinstance(records, int) and not isinstance(records, bool) and records > 0:

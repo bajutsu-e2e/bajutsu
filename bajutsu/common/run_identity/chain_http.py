@@ -13,6 +13,7 @@ a refused session ends the reporting. Nothing here reads a clock a step waits on
 from __future__ import annotations
 
 import atexit
+import http.client
 import json
 import logging
 import os
@@ -90,7 +91,11 @@ class HttpChainReporter:
 
     def _loop(self) -> None:
         while not self._stop.wait(self._interval):
-            self.flush()
+            try:
+                self.flush()
+            except Exception:
+                # An error `_post` does not name must not end the reporting for the process.
+                _logger.warning("could not post step hashes", exc_info=True)
 
     def close(self) -> None:
         """Stop the background flushes and post what is still queued."""
@@ -139,7 +144,7 @@ class HttpChainReporter:
                 self._dead = True
                 return True
             return e.code < 500 and e.code not in (408, 429)
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             _logger.warning("could not post %d step hashes: %s", len(records), e)
             return False
         except ValueError as e:

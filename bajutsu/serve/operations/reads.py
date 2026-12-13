@@ -21,6 +21,7 @@ from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
 from bajutsu.common.report.manifest import is_rerun
+from bajutsu.common.run_identity.executor import TRUSTS
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
@@ -261,6 +262,9 @@ def runs_payload(
     read from the `runs.target` stamp (BE-0404 unit 3), which is what the cross-target comparison's
     drill-down needs so its list cannot contradict the row that opened it.
     """
+    if trust is not None and trust not in (*TRUSTS, "bound"):
+        # A closed value space: a typo answered with an empty list would read as "no such run".
+        return {"error": "trust must be a trust level or `bound`"}, 400
     # Opportunistically purge trash past the retention window before listing (BE-0239) — the lazy
     # sweep, on the history read rather than a background daemon (SqlSessionStore's expiry-on-read
     # precedent). A no-op when retention is disabled; scoped to the actor's org.

@@ -117,7 +117,9 @@ A dispatched worker's run never arrives through import, so serve has nothing to 
 
 A CI job that runs `bajutsu run` itself reports its hashes under its machine login. See [the registered environments guide](../guides/self-hosting/executors.md#report-a-ci-jobs-step-hashes).
 
-Serve writes `provenance.chainCheck` when it held reported hashes and they agreed. The block reads `{"compared": true, "records": N}`, where `N` counts them. No signature covers the block.
+Serve writes `provenance.chainCheck` on an import. It reads `{"compared": true, "records": N}` when `N` hashes agreed. It reads `{"compared": false}` when the runner sent none.
+
+A dispatched worker's run carries no block. Serve compares it and records a mismatch, and nothing else. No signature covers the block.
 
 The block never enters the scenario hash or a verdict.
 

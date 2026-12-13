@@ -81,9 +81,9 @@ The run posts to `POST /api/runs/chain`, which a machine login alone reaches. Se
 
 ## Read a run's marks
 
-The run list and the detail page show the ranked trust level. The `bound` mark appears beside it when a registered workflow uploaded the run. It names the repository, workflow, commit, and job that serve verified. The detail page also says whether serve compared the run's step chain with the hashes it received.
+The run list and the detail page show the ranked trust level. The `bound` mark appears beside it when a registered workflow uploaded the run. It names the repository, workflow, commit, and job that serve verified. The detail page of an imported run says if serve compared its step chain with the hashes it got.
 
-The filter menu narrows the list to `attested`, `verified`, or `bound`. `GET /api/runs?trust=<level>` does the same. `trust=bound` selects the mark. Any other value selects a trust level, including `unknown`.
+The filter menu narrows the runs the list already holds to `attested`, `verified`, or `bound`. `GET /api/runs?trust=<level>` asks the server instead. It searches the whole history, not the newest page. `trust=bound` selects the mark. Any other value selects a trust level, including `unknown`. A value that is no level answers 400.
 
 ## Check a run without serve
 
