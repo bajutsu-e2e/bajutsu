@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-simulator-orientation-step-ja.md)
+**English** · [日本語](BE-0585-simulator-orientation-step-ja.md)
 
-# BE-XXXX — Rotate simulators and emulators with a setOrientation step
+# BE-0585 — Rotate simulators and emulators with a setOrientation step
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-simulator-orientation-step.md) |
+| Proposal | [BE-0585](BE-0585-simulator-orientation-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run.md) |
 <!-- /BE-METADATA -->

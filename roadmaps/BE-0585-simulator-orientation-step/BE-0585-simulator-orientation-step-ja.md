@@ -1,14 +1,14 @@
-[English](BE-XXXX-simulator-orientation-step.md) · **日本語**
+[English](BE-0585-simulator-orientation-step.md) · **日本語**
 
-# BE-XXXX — setOrientation ステップでシミュレータとエミュレータを回転させる
+# BE-0585 — setOrientation ステップでシミュレータとエミュレータを回転させる
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-simulator-orientation-step-ja.md) |
+| 提案 | [BE-0585](BE-0585-simulator-orientation-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) |
 <!-- /BE-METADATA -->
