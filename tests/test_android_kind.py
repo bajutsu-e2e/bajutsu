@@ -231,8 +231,12 @@ def test_the_two_android_routes_differ_only_in_rotation() -> None:
     def rest(route: Route) -> set[str]:
         return {t.split(":", 2)[2] for t in route_tokens(route) if not t.startswith("route:")}
 
-    # Rotating a physical device would turn a screen nobody can see (BE-0585).
-    assert rest("android-emulator") - rest("android-device") == {"deviceControl.orientation"}
+    # Rotating a physical device would turn a screen nobody can see (BE-0585), and only an emulator
+    # has a console to move a hinge with (BE-0584).
+    assert rest("android-emulator") - rest("android-device") == {
+        "deviceControl.orientation",
+        "deviceControl.posture",
+    }
     assert rest("android-device") <= rest("android-emulator")
     assert all(
         t.split(":")[1] == "android-device"

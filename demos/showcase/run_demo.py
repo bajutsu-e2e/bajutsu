@@ -128,6 +128,10 @@ class _NoPosture:
     def get_posture(self) -> float:
         return 0.0
 
+    def posture_pending(self, angle: float) -> str | None:  # pragma: no cover — unused here
+        del angle
+        return None
+
     def set_orientation(self, orientation: str) -> None:
         pass
 

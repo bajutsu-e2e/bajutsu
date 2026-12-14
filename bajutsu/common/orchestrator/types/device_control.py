@@ -22,6 +22,10 @@ class DeviceControl(Protocol):
         """The hinge angle in degrees, as the backing route reads it (BE-0582)."""
         raise NotImplementedError
 
+    def posture_pending(self, angle: float) -> str | None:
+        """Why the device has not applied the pose *angle* yet, or None once it has (BE-0584)."""
+        raise NotImplementedError
+
     def set_orientation(self, orientation: str) -> None:
         """Rotate the device to *orientation*, one of the four `setOrientation` values (BE-0585)."""
 

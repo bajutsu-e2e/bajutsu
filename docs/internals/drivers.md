@@ -161,6 +161,11 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 - **Transport.** Two read paths. `uiautomator dump` runs per read. The resident UI Automator server serves `GET /source`, `POST /keys`, and `POST /type`. It listens on device port 6790 ([`RESIDENT_DEVICE_PORT`](../../bajutsu/common/backend_cli/adb/_functions.py)), and `adb forward` reaches it.
 - **On-device part.** [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer/). The controlling machine installs it. It needs no app change.
 - **Tree.** Elements are coordinate based ([`coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)); the mapping is in [`adb/__init__.py`](../../bajutsu/common/drivers/adb/__init__.py). `resource-id` becomes `identifier`, `text` becomes `label`, and `content-desc` becomes `value`. Class plus clickable become `traits`.
+- **Foldable emulators.** `setPosture` sets the console's hinge sensor ([`_posture.py`](../../bajutsu/common/backend_cli/adb/_posture.py)). The console echoes the angle at once. So the step also waits for `dumpsys device_state` to name the state.
+  - The first pose of a lease saves the hinge angle and the fold lock setting. It keeps the app running on the outer screen. The lease's end puts both back.
+  - Each pose wakes the screen and dismisses the keyguard. It drops the cached screen size, display scale, and settled tree.
+  - A rotation lock counts from the screen's natural orientation. The two screens differ there. The step pins the previous orientation again after a fold.
+  - With two or more displays, the screenshot passes `screencap -d` with the lit display's id. A screen recording does not follow a fold.
 - **Limits.** No native `NETWORK` capability. Network observation needs the in-app library.
 
 ### playwright (web)

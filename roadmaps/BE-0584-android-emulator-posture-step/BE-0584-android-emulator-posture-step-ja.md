@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0584](BE-0584-android-emulator-posture-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0584%22) |
+| 実装 PR | [#2962](https://github.com/bajutsu-e2e/bajutsu/pull/2962) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability-ja.md) |
 <!-- /BE-METADATA -->
@@ -128,13 +129,39 @@ Android は `device_state` の状態名を姿勢と照合し、0 度は `CLOSED`
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：Mac で実測する
-- [ ] 単位 2：姿勢を設定して読み戻す
-- [ ] 単位 3：ゲストの状態で待つ
-- [ ] 単位 4：閉じた後もアプリを前面に保つ
-- [ ] 単位 5：画面情報のキャッシュを捨てる
-- [ ] 単位 6：点灯中の画面を撮る
-- [ ] 単位 7：テストと文書
+- [x] 単位 1：Mac で実測する
+- [x] 単位 2：姿勢を設定して読み戻す
+- [x] 単位 3：ゲストの状態で待つ
+- [x] 単位 4：閉じた後もアプリを前面に保つ
+- [x] 単位 5：画面情報のキャッシュを捨てる
+- [x] 単位 6：点灯中の画面を撮る
+- [x] 単位 7：テストと文書
+
+単位 1 はウィンドウなしの Pixel Fold（API 34 と 35）と 7.6in Foldable（API 35）で実測しました。
+
+| 項目 | 結果 |
+|---|---|
+| ヒンジセンサー単独の効果 | どちらのプロファイルも、0.3 秒以内に `cmd device_state print-state` が変わります。コンソールの `posture` コマンドは不要です。 |
+| 状態と境界 | 30 度以下が `CLOSED`、150 度超が `OPENED`、その間が `HALF_OPENED` です。開くときと閉じるときで境界は同じです。150 度ちょうどは Pixel Fold では `OPENED`、7.6in Foldable では `HALF_OPENED` です。状態 ID はプロファイルごとに違い、名前は共通です。 |
+| 読み戻し | コンソールは 128.7 や 200 を含め、指定した値をそのまま返します。ヒンジのない仮想デバイスは `KO` と答え、終了ステータスは 0 です。 |
+| ディスプレイ | Pixel Fold は物理ディスプレイが 2 枚あり、`dumpsys display` の `state ON` が点灯中の画面です。ウィンドウなしの 7.6in Foldable は 1 枚で、サイズは変わりません。 |
+| `wm size` と `uiautomator dump` | どちらも点灯中の画面に追従します。 |
+| `screencap` | API 34 で `-d` を省くと、PNG の前に警告文が出てファイルが壊れます。 |
+| アプリの前面維持 | どちらのイメージにも fold lock の設定はありません。閉じた後もアプリは resumed のままで、キーガードは出ません。 |
+| 回転 | 内側の画面で固定した縦向きは、外側の画面では横向きになります。 |
+
+ウィンドウありのエミュレータと Android 16 の fold lock は未計測です。開閉をまたぐ `screenrecord` と、API 33 の Pixel Fold も未計測です。API 33 のシステムイメージは、折りたたみのプロファイルに対応していません。
+
+実装が *詳細設計* と異なる点は次のとおりです。
+
+- 境界にヒステリシスがないため、直前に動かした方向は追跡しません。
+- fold lock の設定は、キーがなくても書き込み、リース終了時に削除します。一度も変更していないデバイスにはキーがなく、ロックするデフォルトの動作になるのはそのときです。
+- 開閉の後は、直前の向きを新しい画面の自然な向きに合わせて固定し直します。
+- 手動の確認は showcase のシナリオではなく、システムの設定アプリで行いました。2 つの仮想デバイスですべての姿勢を通しています。
+
+ログ：
+
+- [#2962](https://github.com/bajutsu-e2e/bajutsu/pull/2962) で単位 1 から 7 を実装しました。
 
 ## 参考
 

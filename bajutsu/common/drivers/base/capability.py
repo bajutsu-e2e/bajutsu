@@ -124,8 +124,9 @@ class Capability:
     DC_BACKGROUND = "deviceControl.background"
     DC_FOREGROUND = "deviceControl.foreground"
     DC_STATUS_BAR = "deviceControl.statusBar"  # overrideStatusBar / clearStatusBar
-    # `setPosture` (BE-0582) poses a foldable simulator's hinge. It stays out of `DEVICE_CONTROL_ALL`:
-    # only the iOS Simulator route backs it, so a route that drops the whole family does not name it.
+    # `setPosture` (BE-0582) poses a foldable simulator or emulator's hinge. It stays out of `DEVICE_CONTROL_ALL`:
+    # only the iOS Simulator and Android emulator routes back it (BE-0584), so a route that drops the
+    # whole family does not name it.
     DC_POSTURE = "deviceControl.posture"
     # `setOrientation` (BE-0585) rotates a simulator or emulator. Outside `DEVICE_CONTROL_ALL` for
     # the same reason: only the routes that can rotate name it.

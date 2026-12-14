@@ -163,6 +163,8 @@ class AndroidEnvironment:
         # and the lease's end clears and revokes it. Written before the grant, so a failed broadcast
         # is still undone.
         self._mock_locations: dict[str, tuple[float, float]] = {}
+        # Undoes this lease's `setPosture` moves (BE-0584); None until the first pose.
+        self._posture_restore: Callable[[], None] | None = None
         # Override the resident-server construction in tests; None uses the real, env-gated default.
         self._resident_factory = resident_factory
         self._resident: ResidentServerLike | None = None
@@ -690,6 +692,8 @@ class AndroidEnvironment:
             background=lambda: self._background(eff),
             record_mock_location=record_mock_location,
             on_rotate=self._forget_viewports,
+            on_posed=self._forget_geometry,
+            record_posture_restore=self._record_posture_restore,
         )
 
     def _forget_viewports(self) -> None:
@@ -698,6 +702,20 @@ class AndroidEnvironment:
         for driver in [*self._group_drivers, *self._drivers.values()]:
             if isinstance(driver, base.ViewportCache):
                 driver.forget_viewport()
+
+    def _forget_geometry(self) -> None:
+        """Drop everything the drivers cached about a screen the hinge replaced (BE-0584)."""
+        # The other screen of a foldable has its own natural orientation.
+        self._natural_landscape = None
+        self._forget_viewports()
+        for driver in [*self._group_drivers, *self._drivers.values()]:
+            if isinstance(driver, base.SettledCacheInvalidator):
+                driver.invalidate_settled_cache()
+
+    def _record_posture_restore(self, restore: Callable[[], None]) -> None:
+        # The first record holds the lease's starting posture; a later control saw a posed one.
+        if self._posture_restore is None:
+            self._posture_restore = restore
 
     def _can_rotate(self, eff: Effective) -> bool:
         """Whether this route advertises `setOrientation`, so a scenario starts it in portrait (BE-0585)."""
@@ -870,6 +888,9 @@ class AndroidEnvironment:
             self._resident.stop()
             self._resident = None
         e = adb.Env(self._serial, run=self._run)
+        if self._posture_restore is not None:
+            restore, self._posture_restore = self._posture_restore, None
+            restore()
         # Every package still recorded, while its process lives (BE-0481): a device-group member
         # whose `end_member` already ran has left the record. Each is stopped too, since the clear
         # may have launched it.

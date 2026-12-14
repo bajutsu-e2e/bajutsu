@@ -11,9 +11,14 @@ answer system alerts. The last two switch the UI context to a WebView or another
   names each unsupported step ([`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)). Tokens are in [backend capabilities](../generated/capabilities.md).
 - The device-control steps need a real device environment. Without one they fail with
   `requires a real device environment` ([`_registry.py`](../../../bajutsu/common/orchestrator/actions/_registry.py)).
-- `setPosture` runs on an iOS Simulator whose device type is a foldable. The target's `posture.strategy` picks the route and its runtime floor ([posture config](../config-posture.md)). The native route needs iOS 27.3 or later. A device the route cannot pose fails the step with `unsupported` and the route's reason.
-  The step waits for the hinge to read back within tolerance of the request. Two consecutive element-tree reads must also match. The tolerance is zero at 0 and 180 degrees, and 10 degrees elsewhere. The wait lasts `posture.settleTimeoutS`, 10 seconds by default. When it runs out, the step fails and names the last read-back angle. Assert on the app's own UI afterward: the angle alone does not say which layout is showing.
-  A physical device and a live Appium endpoint do not advertise `deviceControl.posture`.
+- `setPosture` runs on a foldable iOS Simulator and a book-style foldable Android emulator. A physical device and a live Appium endpoint do not advertise `deviceControl.posture`.
+  - On iOS the target's `posture.strategy` picks the route and its runtime floor ([posture config](../config-posture.md)). The native route needs iOS 27.3 or later. A device the route cannot pose fails the step with `unsupported` and the route's reason.
+  - On Android the step moves the console's hinge sensor. It reads no `posture` config. It needs API level 31. A virtual device without a hinge fails the step with the console's reply.
+  - The step waits for the hinge to read back within tolerance of the request. Two consecutive element-tree reads must also match. The tolerance is zero at 0 and 180 degrees, and 10 degrees elsewhere.
+  - The wait lasts 10 seconds, or `posture.settleTimeoutS` on iOS. When it runs out, the step fails and names the reason and the last read-back angle.
+  - Android also waits for the guest's fold state. It expects `CLOSED` up to 30 degrees and `OPENED` above 150. Between them it expects `HALF_OPENED`.
+  - At 150 degrees, either `HALF_OPENED` or `OPENED` counts, since profiles differ there.
+  - Assert on the app's own UI afterward: the angle alone does not say which layout is showing.
 - `setOrientation` runs on a local iOS Simulator and an Android emulator. Preflight refuses it on every route without `deviceControl.orientation`.
   The step waits until the device reads back the value and the app's screen takes that shape. Two consecutive element-tree reads must also match. The wait ends after 10 seconds, so the step fails on an app locked to another orientation.
   On iOS, `portraitUpsideDown` skips the screen check. A half turn keeps the shape, and an iPhone keeps its UI unchanged.
@@ -79,7 +84,7 @@ Keys: [Relaunch](../generated/scenario-steps.md#relaunch),
 | Form | Behavior | Platforms |
 |---|---|---|
 | `setLocation: { lat, lon }` | Overrides the GPS location. `lat` is -90 to 90, `lon` is -180 to 180 ([`set_location.py`](../../../bajutsu/common/scenario/models/actions/set_location.py)). | iOS, Android |
-| `setPosture: { pose }` or `{ angle }` | Poses the hinge of a foldable Simulator. `pose` is `closed` (0 degrees), `partiallyOpen` (128), or `open` (180); `angle` is 0 to 180 degrees. Exactly one of the two is set ([`set_posture.py`](../../../bajutsu/common/scenario/models/actions/set_posture.py)). | iOS Simulator |
+| `setPosture: { pose }` or `{ angle }` | Poses the hinge of a foldable Simulator or emulator. `pose` is `closed` (0 degrees), `partiallyOpen` (128), or `open` (180); `angle` is 0 to 180 degrees. Exactly one of the two is set ([`set_posture.py`](../../../bajutsu/common/scenario/models/actions/set_posture.py)). | iOS Simulator, Android emulator |
 | `setOrientation: <value>` | Rotates the device to `portrait`, `portraitUpsideDown`, `landscapeLeft`, or `landscapeRight`, with the meaning `XCUIDevice` gives each: `landscapeLeft` puts the home button on the right ([`set_orientation.py`](../../../bajutsu/common/scenario/models/actions/set_orientation.py)). | iOS Simulator, Android emulator |
 | `push: { payload }` | Delivers a simulated push notification to the app. | iOS, Android |
 | `overrideStatusBar: { ... }` | Pins the status bar for stable screenshots. Fields you omit stay unchanged. | iOS, Android |

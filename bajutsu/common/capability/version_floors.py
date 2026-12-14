@@ -60,6 +60,8 @@ FLOORS: Mapping[str, Mapping[Axis, Version]] = {
     _C.DC_PUSH: {Axis.HOST_XCODE: Version(11, 4)},
     _C.DC_CLEAR_KEYCHAIN: {Axis.HOST_XCODE: Version(11, 4)},
     _C.SELECT_PHOTOS: {Axis.ANDROID_API: Version(33)},
+    # `dumpsys device_state`, which `setPosture` settles on, exists from API level 31 (BE-0584).
+    _C.DC_POSTURE: {Axis.ANDROID_API: Version(31)},
     APP_LOCALE: {Axis.ANDROID_API: Version(33)},
 }
 
