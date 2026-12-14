@@ -92,8 +92,6 @@ struct ExecutorTuning: Equatable {
     /// Reads through `ElementProviding.queryResolvableElements()`, which may ask for fewer attributes
     /// than `queryElements()`.
     var leanRead = false
-    /// A tap resolves against the previous step's last read when nothing actuated since.
-    var reuseSnapshot = false
     /// The cadence of a wait's reads for `fastPollWindowMs` after an actuation; nil keeps
     /// `pollInterval` throughout.
     var fastPollInterval: Double?
@@ -104,7 +102,6 @@ struct ExecutorTuning: Equatable {
     init(mode: TapSynthesisMode) {
         guard mode != .public else { return }
         leanRead = true
-        reuseSnapshot = true
         // Measured on an iPhone 17 Pro Simulator (BE-0409): the landmark of a tab switch shows within
         // a few reads of the tap, so polling at 5 ms for the first second finds it a cadence sooner.
         fastPollInterval = 0.005

@@ -31,16 +31,38 @@ enum ScenarioEndpoint {
                 .init(
                     status: wireStatus(outcome.status),
                     message: outcome.message,
+                    element: outcome.element.map(wireElement),
+                    resolution: outcome.resolution.map(wireResolution),
+                    synthesisId: outcome.synthesisId,
                     timing: .init(
                         totalMs: outcome.timing.totalMs, snapshotMs: outcome.timing.snapshotMs,
                         resolveMs: outcome.timing.resolveMs, actuateMs: outcome.timing.actuateMs,
-                        sleepMs: outcome.timing.sleepMs, polls: outcome.timing.polls,
-                        reused: outcome.timing.reused
+                        sleepMs: outcome.timing.sleepMs, polls: outcome.timing.polls
                     )
                 )
             },
-            timing: .init(queueMs: queueMs, totalMs: totalMs)
+            timing: .init(queueMs: queueMs, totalMs: totalMs),
+            labels: [],
+            unmatched: []
         )
+    }
+
+    /// *element* as `GET /elements` writes it, an absent key standing for nil.
+    static func wireElement(_ element: ResolvableElement) -> Components.Schemas.ScenarioResolvedElement {
+        .init(
+            identifier: element.identifier, label: element.label, value: element.value,
+            traits: element.traits, frame: element.frame
+        )
+    }
+
+    /// *failure* in the contract's vocabulary. The `notFound` message is the host's own wording up
+    /// to its selector (`resolve_unique`), which the driver completes with its selector's repr.
+    static func wireResolution(_ failure: SelectorFailure) -> Components.Schemas.ScenarioResolutionFailure {
+        switch failure {
+        case .notFound(let message): return .init(kind: .notFound, message: message)
+        case .ambiguous(let count): return .init(kind: .ambiguous, candidates: count)
+        case .invalidPattern(let pattern): return .init(kind: .invalidPattern, message: pattern)
+        }
     }
 
     /// *status* in the contract's vocabulary. `StepStatusMirrorTests` pins the two enums together; a

@@ -89,9 +89,11 @@ final class APIHandlerParityTests: XCTestCase {
         guard case .ok(let ok) = new, case .json(let payload) = ok.body else {
             return XCTFail("unexpected health output")
         }
-        // `tapSynthesis` (BE-0409) is the generated reply's alone; `Router` never gains it.
+        // `tapSynthesis` and `stepExecutor` (BE-0409) are the generated reply's alone; `Router` never
+        // gains them.
         var reply = try generated(payload)
         XCTAssertEqual(reply.removeValue(forKey: "tapSynthesis") as? String, "public")
+        XCTAssertEqual(reply.removeValue(forKey: "stepExecutor") as? Int, StepExecutor.revision)
         assertSame(try legacy("GET", "/health", provider: provider), reply, "/health")
     }
 

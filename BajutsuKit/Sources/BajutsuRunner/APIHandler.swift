@@ -134,7 +134,8 @@ final class APIHandler: APIProtocol {
         // must stay answerable while a long gesture holds the main thread.
         .ok(.init(body: .json(.init(
             status: .ready, _protocol: RunnerProtocol.version,
-            tapSynthesis: .init(rawValue: tapSynthesis.rawValue)
+            tapSynthesis: .init(rawValue: tapSynthesis.rawValue),
+            stepExecutor: StepExecutor.revision
         ))))
     }
 
@@ -316,7 +317,7 @@ final class APIHandler: APIProtocol {
 
     // MARK: - Bundled steps
 
-    /// BE-0408 stage 4 on the BE-0409 executor (PoC).
+    /// BE-0408 stage 4 on the BE-0409 executor.
     func runScenarioSegment(
         _ input: Operations.runScenarioSegment.Input
     ) async throws -> Operations.runScenarioSegment.Output {
@@ -327,19 +328,31 @@ final class APIHandler: APIProtocol {
         do { steps = try ScenarioEndpoint.steps(request) } catch {
             return .badRequest(.init(body: .json(.init(status: .error, message: "\(error)"))))
         }
-        let (outcomes, queueMs) = await runBundled(steps)
+        let (outcomes, queueMs, drained) = await runBundled(steps)
         let totalMs = Double(DispatchTime.now().uptimeNanoseconds - entered) / 1e6
-        return .ok(.init(body: .json(ScenarioEndpoint.reply(outcomes, queueMs: queueMs, totalMs: totalMs))))
+        var reply = ScenarioEndpoint.reply(outcomes, queueMs: queueMs, totalMs: totalMs)
+        // The fold `withDrain` gives `/tap`, taken inside the bundle's own hold of the queue.
+        reply.labels = drained.tapped
+        reply.unmatched = drained.declined
+        reply.banners = drained.banners
+        reply.tappedAlerts = drained.tappedAlerts
+        reply.tappedSurfaces = drained.tappedSurfaces.map(surfacePayload)
+        reply.unidentified = drained.unidentified
+        reply.gaveUp = drained.gaveUp.map(gaveUpPayload)
+        reply.tappedSynthesisIds = drained.tappedSynthesisIds
+        reply.bannerSynthesisIds = drained.bannerSynthesisIds
+        return .ok(.init(body: .json(reply)))
     }
 
     /// Runs *steps* holding `operations` for the whole bundle, so no other XCUITest operation
     /// interleaves with it, while each provider call hops to main on its own. The executor sleeps
     /// between polls on `operations`' thread, never on main, so the app and the interruption
     /// monitor keep running during a bundled wait.
-    private func runBundled(_ steps: [ExecutorStep]) async -> ([StepOutcome], Double) {
+    private func runBundled(_ steps: [ExecutorStep]) async -> ([StepOutcome], Double, InterruptionRecords) {
         let provider = provider
         let policyStore = policyStore
         let ledger = ledger
+        let store = store
         let enqueued = DispatchTime.now().uptimeNanoseconds
         let tuning = ExecutorTuning(mode: tapSynthesis)
         // The same fallbacks `/elements`, `/tap` and `/type` give a raised XCUITest call.
@@ -347,11 +360,22 @@ final class APIHandler: APIProtocol {
             snapshot: tuning.leanRead
                 ? { Self.onMain([], ledger) { provider.queryResolvableElements() } }
                 : { Self.onMain([], ledger) { provider.queryElements() } },
-            tapPoint: { x, y, taps, duration in
-                Self.onMain(.stale, ledger) {
-                    let (result, _) = ledger.collect { provider.tapPoint(x: x, y: y, taps: taps, duration: duration) }
+            // `GET /elements`' read and `POST /tap`'s handle path, so a bundled tap resolves and acts
+            // exactly as the two requests it replaces.
+            tapSnapshot: {
+                let elements = Self.onMain([], ledger) { provider.queryElements() }
+                // Re-minted as `GET /elements` does, so a handle the driver read before the bundle
+                // goes stale exactly when it would have after the read this replaces.
+                _ = store.refreshSnapshot(elements: elements)
+                return elements
+            },
+            tap: { element, taps, duration in
+                Self.onMain(TapDelivered(result: .stale), ledger) {
+                    let (result, synthesisId) = ledger.collect {
+                        provider.tap(backingElement: element.backingElement, taps: taps, duration: duration)
+                    }
                     policyStore.actuationCompleted(result)
-                    return result
+                    return TapDelivered(result: result, synthesisId: synthesisId)
                 }
             },
             typeText: { text in
@@ -365,8 +389,8 @@ final class APIHandler: APIProtocol {
         return await withCheckedContinuation { continuation in
             operations.async {
                 let queueMs = Double(DispatchTime.now().uptimeNanoseconds - enqueued) / 1e6
-                continuation.resume(
-                    returning: (StepExecutor(actuators: actuators, tuning: tuning).run(steps), queueMs))
+                let outcomes = StepExecutor(actuators: actuators, tuning: tuning).run(steps)
+                continuation.resume(returning: (outcomes, queueMs, policyStore.drain()))
             }
         }
     }

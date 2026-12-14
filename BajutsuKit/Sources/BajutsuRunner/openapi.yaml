@@ -749,15 +749,15 @@ paths:
     post:
       operationId: runScenarioSegment
       summary: >-
-        BE-0408 stage 4, BE-0409 PoC. Run a bundled sequence of tap / type / wait / assert steps
-        in one call, resolving every selector on the runner.
+        Run a bundled sequence of tap / type / wait / assert steps in one call, resolving every
+        selector on the runner (BE-0408 stage 4, BE-0409).
       description: >-
-        Merged from the BE-0408 draft
-        (`roadmaps/BE-0408-step-latency-device-executor-protocol/protocol/`). Execution stops at
-        the first step whose status is not `ok`, so `results` may be shorter than `steps`. A
-        bundled `wait` blocks to its own `timeoutMs`; `pollBudgetMs` is accepted but not honored
-        (the README's Stage 4 reading). The bundle holds the runner's serial operation queue for
-        its whole duration, so every other XCUITest-touching request waits behind it.
+        The driver sends one `tap` step here under `driver.runner.stepExecution: device`. Execution
+        stops at the first step whose status is not `ok`, so `results` may be shorter than `steps`.
+        A bundled `wait` blocks to its own `timeoutMs`; `pollBudgetMs` is accepted but not honored
+        (the BE-0408 README's Stage 4 reading). The bundle holds the runner's serial operation
+        queue for its whole duration, so every other XCUITest-touching request waits behind it.
+        The reply folds the interruption monitor's drain in, as `/tap`'s does.
       requestBody:
         required: true
         content:
@@ -804,6 +804,13 @@ components:
             ready to deliver taps the way `BAJUTSU_TAP_SYNTHESIS` asked never answers `/health` at
             all, so a present value is always the one in effect. Absent from a runner that predates
             it.
+        stepExecutor:
+          type: integer
+          description: >-
+            The revision of the `/scenario` executor this runner serves (BE-0409): 1 resolves a tap
+            against the `GET /elements` tree and acts on it as `POST /tap` with its handle does, and
+            folds the interruption drain into the reply. Absent from a runner without it, which the
+            driver refuses under `driver.runner.stepExecution: device` before sending a step.
     RenderGridReply:
       type: object
       required: [columns, rows, capturedAt, luma]
@@ -1518,7 +1525,7 @@ components:
           type: integer
           description: Times to press the key; must be positive, else the runner answers 400.
 
-    # --- BE-0408 stage 4 (POST /scenario), merged by the BE-0409 PoC ---
+    # --- BE-0408 stage 4 (POST /scenario), the BE-0409 executor ---
     Selector:
       type: object
       additionalProperties: false
@@ -1589,8 +1596,10 @@ components:
       additionalProperties: false
       required: [selector]
       description: >-
-        Resolves `selector` fresh when the step runs and taps the element's frame center by
-        coordinate (BE-0409 unit 2), `taps` times, each touch held `duration` seconds.
+        Resolves `selector` against a fresh read of the same tree `GET /elements` returns, then
+        taps the resolved element exactly as `POST /tap` with its handle does (hit point,
+        reachability refusal, tap synthesis route), `taps` times, the touch held `duration`
+        seconds.
       properties:
         selector:
           $ref: "#/components/schemas/Selector"
@@ -1650,7 +1659,11 @@ components:
           minimum: 0
     ScenarioReply:
       type: object
-      required: [results]
+      required: [results, labels, unmatched]
+      description: >-
+        `labels` through `gaveUp` fold the interruption monitor's drain in after the bundle, with
+        the meaning `ActuationReply` gives each, so a bundle that tapped skips the separate
+        `/interruptionPolicy/drain` round trip as `/tap` does. They are always present.
       properties:
         results:
           type: array
@@ -1658,6 +1671,52 @@ components:
             $ref: "#/components/schemas/ScenarioStepResult"
         timing:
           $ref: "#/components/schemas/ScenarioTiming"
+        labels:
+          type: array
+          items:
+            type: string
+        unmatched:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        banners:
+          type: array
+          items:
+            type: string
+        tappedAlerts:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        tappedSynthesisIds:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        bannerSynthesisIds:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        tappedSurfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertSurface"
+        unidentified:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        gaveUp:
+          type: array
+          items:
+            $ref: "#/components/schemas/GaveUpRecord"
     ScenarioStepResult:
       type: object
       required: [status]
@@ -1674,14 +1733,62 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Element"
-          description: Reserved for the step's evidence tree; the PoC never sends it.
+          description: Reserved for the step's evidence tree; the executor never sends it.
+        element:
+          $ref: "#/components/schemas/ScenarioResolvedElement"
+        resolution:
+          $ref: "#/components/schemas/ScenarioResolutionFailure"
+        synthesisId:
+          type: string
+          description: The id of the touch a `tap` step synthesized, as `ActuationReply.synthesisId`.
         timing:
           $ref: "#/components/schemas/ScenarioStepTiming"
+    ScenarioResolvedElement:
+      type: object
+      required: [traits, frame]
+      description: >-
+        The element a `tap` step's selector resolved to, as `GET /elements` reports it, so the
+        host records what it actuated. Set whenever the selector resolved, whatever the tap's
+        status.
+      properties:
+        identifier:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        traits:
+          type: array
+          items:
+            type: string
+        frame:
+          type: array
+          items:
+            type: number
+          minItems: 4
+          maxItems: 4
+    ScenarioResolutionFailure:
+      type: object
+      required: [kind]
+      description: >-
+        Why a step's selector did not resolve to one element, set with a `not-found` or `failed`
+        status, so the host raises its own error type. `notFound`: nothing matched, or `index` is
+        outside the candidates, with `message` the host's own wording up to its selector;
+        `ambiguous`: several content-distinct candidates and no `index`, counted in `candidates`;
+        `invalidPattern`: a `labelMatches` pattern that does not compile.
+      properties:
+        kind:
+          type: string
+          enum: [notFound, ambiguous, invalidPattern]
+        message:
+          type: string
+        candidates:
+          type: integer
     ScenarioStepTiming:
       type: object
       description: >-
-        PoC-only instrumentation (BE-0409), in milliseconds on a monotonic clock, to compare
-        against BE-0409's latency estimate. Not part of the BE-0408 contract.
+        Where the step's time went (BE-0409), in milliseconds on a monotonic clock. Not part of
+        the BE-0408 contract.
       required: [totalMs, snapshotMs, resolveMs, actuateMs, sleepMs, polls]
       properties:
         totalMs:
@@ -1701,15 +1808,9 @@ components:
         polls:
           type: integer
           description: Element-tree reads this step made.
-        reused:
-          type: integer
-          description: >-
-            1 when a tap resolved against the previous step's read instead of a fresh one, which the
-            executor does only under a tap synthesis other than `public` and never across an
-            actuation.
     ScenarioTiming:
       type: object
-      description: PoC-only instrumentation (BE-0409) for the whole bundle, in milliseconds.
+      description: Where the whole bundle's time went (BE-0409), in milliseconds.
       required: [queueMs, totalMs]
       properties:
         queueMs:

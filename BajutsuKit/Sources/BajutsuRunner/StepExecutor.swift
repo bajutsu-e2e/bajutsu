@@ -35,7 +35,7 @@ enum StepStatus: String, Equatable {
     case valueNotFound = "value-not-found"
 }
 
-/// BE-0409 PoC instrumentation, in milliseconds.
+/// Where one step's time went, in milliseconds.
 struct StepTiming: Equatable {
     var totalMs = 0.0
     var snapshotMs = 0.0
@@ -43,41 +43,60 @@ struct StepTiming: Equatable {
     var actuateMs = 0.0
     var sleepMs = 0.0
     var polls = 0
-    /// 1 when a tap resolved against the previous step's last read instead of a fresh snapshot.
-    var reused = 0
 }
 
 struct StepOutcome: Equatable {
     var status: StepStatus
     var message: String?
     var timing: StepTiming
+    /// The element a tap's selector resolved to, whatever the tap's own status.
+    var element: ResolvableElement?
+    /// Why a selector did not resolve to one element, for the host to raise its own error.
+    var resolution: SelectorFailure?
+    /// The touch a tap synthesized (BE-0462); nil when it synthesized none.
+    var synthesisId: String?
+}
+
+/// A tap's outcome and the id of the touch it synthesized, if it synthesized one.
+struct TapDelivered: Equatable {
+    var result: TapResult
+    var synthesisId: String?
 }
 
 /// The provider calls the executor makes, each already wrapped by the caller in whatever main-thread
 /// hop and exception catch its context needs. `APIHandler` supplies the serialized hop; a unit test
 /// can call a fake provider directly.
 struct StepActuators {
+    /// The read a wait or an assertion polls.
     var snapshot: () -> [ElementSnapshot]
-    var tapPoint: (_ x: Double, _ y: Double, _ taps: Int, _ duration: Double) -> TapResult
+    /// The read a tap resolves against: the tree `GET /elements` returns, whatever the tuning.
+    var tapSnapshot: () -> [ElementSnapshot]
+    /// Taps one element of a `tapSnapshot` read as `POST /tap` with its handle does.
+    var tap: (_ element: ElementSnapshot, _ taps: Int, _ duration: Double) -> TapDelivered
     var typeText: (String) -> TapResult
 
     /// Calls *provider* on the current thread, with no hop and no catch; *tuning* picks the read.
     static func direct(_ provider: ElementProviding, tuning: ExecutorTuning = ExecutorTuning()) -> StepActuators {
         StepActuators(
             snapshot: tuning.leanRead ? { provider.queryResolvableElements() } : { provider.queryElements() },
-            tapPoint: { provider.tapPoint(x: $0, y: $1, taps: $2, duration: $3) },
+            tapSnapshot: { provider.queryElements() },
+            tap: { TapDelivered(result: provider.tap(backingElement: $0.backingElement, taps: $1, duration: $2)) },
             typeText: { provider.typeText($0) }
         )
     }
 }
 
-/// Runs bundled steps on the runner itself (BE-0409): selectors resolve against one
-/// `queryElements()` snapshot, a tap lands by coordinate at the frame center (unit 2), and a wait
-/// is a snapshot loop at `pollInterval` rather than the host's HTTP poll.
+/// Runs bundled steps on the runner itself (BE-0409): selectors resolve against one snapshot, a tap
+/// acts on the resolved element as `POST /tap` does with its handle, and a wait is a snapshot loop
+/// at `pollInterval` rather than the host's HTTP poll.
 ///
 /// Runs synchronously on its caller's thread and sleeps there between polls, so the caller must not
 /// be the main thread: the actuators hop to it themselves.
 struct StepExecutor {
+    /// What `GET /health` states as `stepExecutor`; raise it whenever a step's meaning on the wire
+    /// changes, so a driver can refuse a runner it would misread.
+    static let revision = 1
+
     var actuators: StepActuators
     /// The BE-0409 snapshot cadence; only the remainder after each read is slept, like the host's
     /// `_adaptive_sleep`.
@@ -86,10 +105,9 @@ struct StepExecutor {
     var sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }
     var tuning = ExecutorTuning()
 
-    /// What the previous read saw, for `ExecutorTuning.reuseSnapshot`, and when the last actuation
-    /// happened, for the fast poll window. A class so the non-mutating step functions can update it.
+    /// When the last actuation happened, for the fast poll window. A class so the non-mutating step
+    /// functions can update it.
     private final class Memory {
-        var lastRead: [ResolvableElement]?
         var lastActuation: UInt64?
     }
     private let memory = Memory()
@@ -110,9 +128,11 @@ struct StepExecutor {
         let start = now()
         var timing = StepTiming()
         var outcome: (StepStatus, String?)
+        var tapped = TapReport()
         switch step {
         case let .tap(selector, taps, duration):
-            outcome = tap(selector, taps: taps, duration: duration, &timing)
+            tapped = tap(selector, taps: taps, duration: duration, &timing)
+            outcome = (tapped.status, tapped.message)
         case let .type(text):
             let result = measured(&timing.actuateMs) { actuators.typeText(text) }
             actuated()
@@ -124,34 +144,40 @@ struct StepExecutor {
             outcome = measured(&timing.resolveMs) { evaluate(spec, tree) }
         }
         timing.totalMs = ms(now() - start)
-        return StepOutcome(status: outcome.0, message: outcome.1, timing: timing)
+        return StepOutcome(
+            status: outcome.0, message: outcome.1, timing: timing, element: tapped.element,
+            resolution: tapped.resolution, synthesisId: tapped.synthesisId)
+    }
+
+    /// What a tap step reports beyond its status.
+    private struct TapReport {
+        var status = StepStatus.ok
+        var message: String?
+        var element: ResolvableElement?
+        var resolution: SelectorFailure?
+        var synthesisId: String?
     }
 
     // MARK: - Steps
 
+    /// Always a fresh read of the `GET /elements` tree, never one from before: the host resolves a
+    /// tap that way, and an app can change its screen with nothing actuating it.
     private func tap(
         _ selector: SelectorSpec, taps: Int, duration: Double, _ timing: inout StepTiming
-    ) -> (StepStatus, String?) {
-        // A read since the last actuation already shows the screen a tap would resolve against,
-        // since nothing the runner did can have changed it; a read across an actuation never is.
-        let tree: [ResolvableElement]
-        if tuning.reuseSnapshot, let last = memory.lastRead {
-            tree = last
-            timing.reused = 1
-        } else {
-            tree = read(&timing)
-        }
+    ) -> TapReport {
+        timing.polls += 1
+        let snapshots = measured(&timing.snapshotMs) { actuators.tapSnapshot() }
+        let tree = measured(&timing.resolveMs) { snapshots.map(Self.resolvable) }
         let resolved = measured(&timing.resolveMs) { SelectorResolver.resolveUnique(tree, selector) }
         switch resolved {
         case .failure(let failure):
-            return failed(failure)
+            let (status, message) = failed(failure)
+            return TapReport(status: status, message: message, resolution: failure)
         case .success(let index):
-            let frame = tree[index].frame
-            let x = frame[0] + frame[2] / 2
-            let y = frame[1] + frame[3] / 2
-            let result = measured(&timing.actuateMs) { actuators.tapPoint(x, y, taps, duration) }
+            let delivered = measured(&timing.actuateMs) { actuators.tap(snapshots[index], taps, duration) }
             actuated()
-            return (status(result), nil)
+            return TapReport(
+                status: status(delivered.result), element: tree[index], synthesisId: delivered.synthesisId)
         }
     }
 
@@ -178,7 +204,8 @@ struct StepExecutor {
         case .settled:
             // The host's tree-diff rule (`_wait_settled`, `_SETTLE_POLLS = 2`): two consecutive reads
             // unchanged from the previous one, with an identified element, and a deadline that passes
-            // rather than fails. The BE-0310 transition signal is outside the PoC.
+            // rather than fails. It never reads the BE-0310 transition signal, so the driver keeps
+            // every wait on the host.
             var previous = read(&timing)
             var stable = 0
             return poll(deadline, &timing) { current in
@@ -269,8 +296,8 @@ struct StepExecutor {
         case .equals(let e): (name, expected, holds) = ("equals", e, actual.map { sameText($0, e) } ?? false)
         case .contains(let e): (name, expected, holds) = ("contains", e, actual.map { codePointsContain($0, e) } ?? false)
         case .matches(let e):
-            // NSRegularExpression is ICU, not Python `re`; close enough for the PoC's measurements,
-            // not a parity claim (the selector resolver owns that for `labelMatches`).
+            // NSRegularExpression is ICU, not Python `re`, so this is no parity claim; the driver
+            // never sends an assertion here (BE-0409).
             guard let regex = try? NSRegularExpression(pattern: e) else {
                 return (.failed, "invalid pattern: \(e)")
             }
@@ -286,23 +313,21 @@ struct StepExecutor {
     // MARK: - Plumbing
 
     private func actuated() {
-        memory.lastRead = nil
         memory.lastActuation = now()
     }
 
     private func read(_ timing: inout StepTiming) -> [ResolvableElement] {
         timing.polls += 1
         let snapshots = measured(&timing.snapshotMs) { actuators.snapshot() }
-        let tree = measured(&timing.resolveMs) {
-            snapshots.map {
-                ResolvableElement(
-                    identifier: $0.identifier, label: $0.label, value: $0.value, traits: $0.traits,
-                    frame: [$0.frame.x, $0.frame.y, $0.frame.width, $0.frame.height]
-                )
-            }
-        }
-        memory.lastRead = tree
-        return tree
+        return measured(&timing.resolveMs) { snapshots.map(Self.resolvable) }
+    }
+
+    private static func resolvable(_ snapshot: ElementSnapshot) -> ResolvableElement {
+        ResolvableElement(
+            identifier: snapshot.identifier, label: snapshot.label, value: snapshot.value,
+            traits: snapshot.traits,
+            frame: [snapshot.frame.x, snapshot.frame.y, snapshot.frame.width, snapshot.frame.height]
+        )
     }
 
     private func measured<T>(_ bucket: inout Double, _ work: () -> T) -> T {

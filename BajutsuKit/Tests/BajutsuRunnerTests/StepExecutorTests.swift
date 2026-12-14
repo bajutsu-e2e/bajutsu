@@ -2,8 +2,7 @@ import Foundation
 import XCTest
 @testable import BajutsuRunner
 
-/// The BE-0409 PoC executor over the fake provider, plus one `POST /scenario` through the live
-/// server.
+/// The BE-0409 executor over the fake provider, plus `POST /scenario` through the live server.
 final class StepExecutorTests: XCTestCase {
     private var provider: FakeElementProvider!
 
@@ -27,34 +26,85 @@ final class StepExecutorTests: XCTestCase {
         .wait(WaitSpec(mode: mode, selector: id.map { SelectorSpec(id: [$0]) }, timeoutMs: timeoutMs))
     }
 
-    func testTapBySelectorTapsTheFrameCenterOnceFromOneSnapshot() {
-        provider.elementsToReturn = [element("other"), element("settings.open", frame: (10, 20, 100, 40))]
+    func testTapBySelectorActsOnTheResolvedElementAsTheHandlePathDoes() {
+        let target = element("settings.open", frame: (10, 20, 100, 40))
+        provider.elementsToReturn = [element("other"), target]
 
         let outcomes = executor().run([.tap(selector: SelectorSpec(id: ["settings.open"]), taps: 1, duration: 0)])
 
         XCTAssertEqual(outcomes.map(\.status), [.ok])
-        XCTAssertEqual(provider.tapPointCalls.count, 1)
-        XCTAssertEqual(provider.tapPointCalls.first?.x, 60)
-        XCTAssertEqual(provider.tapPointCalls.first?.y, 40)
+        XCTAssertEqual(provider.tapCalls.count, 1)
+        XCTAssertTrue(provider.tapCalls.first?.backingElement === target.backingElement)
+        XCTAssertTrue(provider.tapPointCalls.isEmpty, "a tap never falls back to a coordinate")
         XCTAssertEqual(provider.queryElementsCalls, 1)
         XCTAssertEqual(outcomes[0].timing.polls, 1)
+        XCTAssertEqual(outcomes[0].element?.identifier, "settings.open")
+        XCTAssertEqual(outcomes[0].element?.frame, [10, 20, 100, 40])
+        XCTAssertNil(outcomes[0].resolution)
+    }
+
+    func testATapResolvesAgainstTheFullTreeEvenUnderALeanTuning() {
+        provider.elementsToReturn = [element("full")]
+        provider.resolvableElementsToReturn = [element("lean")]
+
+        let outcomes = StepExecutor(actuators: .direct(provider, tuning: ExecutorTuning(mode: .hid)))
+            .run([.tap(selector: SelectorSpec(id: ["full"]), taps: 1, duration: 0)])
+
+        XCTAssertEqual(outcomes.map(\.status), [.ok])
+        XCTAssertEqual(provider.queryResolvableElementsCalls, 0)
+    }
+
+    func testAnUnreachableElementIsNotHittableAndKeepsWhatItResolved() {
+        provider.elementsToReturn = [element("covered")]
+        provider.tapResult = .notHittable
+
+        let outcome = executor().runOne(.tap(selector: SelectorSpec(id: ["covered"]), taps: 1, duration: 0))
+
+        XCTAssertEqual(outcome.status, .notHittable)
+        XCTAssertEqual(outcome.element?.identifier, "covered")
     }
 
     func testTapOnAMissingElementIsNotFoundAndTapsNothing() {
         let outcomes = executor().run([.tap(selector: SelectorSpec(id: ["absent"]), taps: 1, duration: 0)])
 
         XCTAssertEqual(outcomes.map(\.status), [.notFound])
-        XCTAssertTrue(provider.tapPointCalls.isEmpty)
+        XCTAssertEqual(outcomes[0].resolution, .notFound("no match"))
+        XCTAssertNil(outcomes[0].element)
+        XCTAssertTrue(provider.tapCalls.isEmpty)
     }
 
-    func testAnAmbiguousTapFails() {
+    func testAnAmbiguousTapFailsWithItsCandidateCount() {
         // Distinct frames: identical duplicates collapse to one, as `resolve_unique` does.
         provider.elementsToReturn = [element("row", frame: (0, 0, 10, 10)), element("row", frame: (0, 50, 10, 10))]
 
         let outcomes = executor().run([.tap(selector: SelectorSpec(id: ["row"]), taps: 1, duration: 0)])
 
         XCTAssertEqual(outcomes.map(\.status), [.failed])
-        XCTAssertTrue(provider.tapPointCalls.isEmpty)
+        XCTAssertEqual(outcomes[0].resolution, .ambiguous(count: 2))
+        XCTAssertTrue(provider.tapCalls.isEmpty)
+    }
+
+    func testTheReplyCarriesWhatTheHostRaisesFrom() {
+        let resolved = ResolvableElement(identifier: "a", label: "A", value: nil, traits: ["button"], frame: [1, 2, 3, 4])
+        let reply = ScenarioEndpoint.reply(
+            [
+                StepOutcome(status: .ok, message: nil, timing: StepTiming(), element: resolved, synthesisId: "n/1"),
+                StepOutcome(status: .failed, message: "x", timing: StepTiming(), resolution: .ambiguous(count: 3)),
+            ],
+            queueMs: 0, totalMs: 0)
+
+        XCTAssertEqual(reply.results[0].element?.identifier, "a")
+        XCTAssertEqual(reply.results[0].element?.frame, [1, 2, 3, 4])
+        XCTAssertNil(reply.results[0].element?.value)
+        XCTAssertEqual(reply.results[0].synthesisId, "n/1")
+        XCTAssertEqual(reply.results[1].resolution?.kind, .ambiguous)
+        XCTAssertEqual(reply.results[1].resolution?.candidates, 3)
+        XCTAssertEqual(
+            ScenarioEndpoint.wireResolution(.notFound("index 4 is out of range for 2 candidates")).message,
+            "index 4 is out of range for 2 candidates")
+        XCTAssertEqual(ScenarioEndpoint.wireResolution(.invalidPattern("(")).kind, .invalidPattern)
+        XCTAssertEqual(reply.labels, [])
+        XCTAssertEqual(reply.unmatched, [])
     }
 
     func testWaitForSucceedsOnThePollTheElementAppears() {
@@ -170,8 +220,8 @@ final class StepExecutorTests: XCTestCase {
         ])
 
         XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
-        XCTAssertEqual(provider.tapPointVariants.map(\.taps), [2, 1])
-        XCTAssertEqual(provider.tapPointVariants.map(\.duration), [0, 0.8])
+        XCTAssertEqual(provider.tapCalls.map(\.taps), [2, 1])
+        XCTAssertEqual(provider.tapCalls.map(\.duration), [0, 0.8])
     }
 
     func testTextAssertionsCompareCodePointsAsTheHostDoes() {
@@ -216,48 +266,14 @@ final class StepExecutorTests: XCTestCase {
 
     // MARK: - Tuning per tap synthesis mode
 
-    func testReuseResolvesATapAgainstTheWaitsLastReadWithoutANewSnapshot() {
-        provider.elementsToReturn = [element("ready", frame: (0, 0, 20, 20)), element("next", frame: (0, 40, 20, 20))]
-        var executor = executor()
-        executor.tuning.reuseSnapshot = true
-
-        let outcomes = executor.run([
+    func testATapAlwaysReadsAfreshEvenRightAfterAWaitsRead() {
+        provider.elementsToReturn = [element("ready"), element("next", frame: (0, 40, 20, 20))]
+        let outcomes = StepExecutor(actuators: .direct(provider)).run([
             wait(.for, "ready", timeoutMs: 1000),
             .tap(selector: SelectorSpec(id: ["next"]), taps: 1, duration: 0),
         ])
 
         XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
-        XCTAssertEqual(provider.queryElementsCalls, 1)
-        XCTAssertEqual(outcomes[1].timing.reused, 1)
-        XCTAssertEqual(provider.tapPointCalls.first?.y, 50)
-    }
-
-    func testReuseNeverCrossesAnActuation() {
-        provider.elementsToReturn = [element("a"), element("b", frame: (0, 40, 10, 10))]
-        var executor = executor()
-        executor.tuning.reuseSnapshot = true
-
-        let outcomes = executor.run([
-            .tap(selector: SelectorSpec(id: ["a"]), taps: 1, duration: 0),
-            .tap(selector: SelectorSpec(id: ["b"]), taps: 1, duration: 0),
-        ])
-
-        XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
-        XCTAssertEqual(provider.queryElementsCalls, 2)
-        XCTAssertEqual(outcomes.map(\.timing.reused), [0, 0])
-    }
-
-    func testReuseNeverCrossesTyping() {
-        provider.elementsToReturn = [element("a")]
-        var executor = executor()
-        executor.tuning.reuseSnapshot = true
-
-        _ = executor.run([
-            wait(.for, "a", timeoutMs: 1000),
-            .type(text: "x"),
-            .tap(selector: SelectorSpec(id: ["a"]), taps: 1, duration: 0),
-        ])
-
         XCTAssertEqual(provider.queryElementsCalls, 2)
     }
 
@@ -286,12 +302,10 @@ final class StepExecutorTests: XCTestCase {
     func testPublicKeepsTodaysExecutorAndEveryOtherModeTunesTogether() {
         XCTAssertEqual(ExecutorTuning(mode: .public), ExecutorTuning())
         XCTAssertFalse(ExecutorTuning().leanRead)
-        XCTAssertFalse(ExecutorTuning().reuseSnapshot)
         XCTAssertNil(ExecutorTuning().fastPollInterval)
         for mode in [TapSynthesisMode.hid, .inApp] {
             let tuning = ExecutorTuning(mode: mode)
             XCTAssertTrue(tuning.leanRead, "\(mode)")
-            XCTAssertTrue(tuning.reuseSnapshot, "\(mode)")
             XCTAssertEqual(tuning.fastPollInterval, 0.005, "\(mode)")
             XCTAssertEqual(tuning.fastPollWindowMs, 1000, "\(mode)")
         }
@@ -308,14 +322,6 @@ final class StepExecutorTests: XCTestCase {
         XCTAssertEqual(full.map(\.status), [.ok])
         XCTAssertEqual(lean.map(\.status), [.ok])
         XCTAssertEqual(provider.queryResolvableElementsCalls, 1)
-    }
-
-    func testReusedRidesInTheReplyTiming() {
-        var timing = StepTiming()
-        timing.reused = 1
-        let reply = ScenarioEndpoint.reply([StepOutcome(status: .ok, message: nil, timing: timing)], queueMs: 0, totalMs: 0)
-        XCTAssertEqual(reply.results[0].timing?.reused, 1)
-        XCTAssertNil(reply.results[0].message)
     }
 
     // MARK: - Over the wire
@@ -335,7 +341,7 @@ final class StepExecutorTests: XCTestCase {
         var tapped = false
         let p = provider!
         p.beforeQueryElements = {
-            if !tapped, !p.tapPointCalls.isEmpty {
+            if !tapped, !p.tapCalls.isEmpty {
                 tapped = true
                 p.elementsToReturn = [self.element("settings.reindex", frame: (0, 40, 200, 40))]
             }
@@ -362,12 +368,15 @@ final class StepExecutorTests: XCTestCase {
         let reply = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let results = try XCTUnwrap(reply["results"] as? [[String: Any]])
         XCTAssertEqual(results.map { $0["status"] as? String }, ["ok", "ok", "ok"])
-        XCTAssertEqual(provider.tapPointCalls.count, 1)
-        XCTAssertEqual(provider.tapPointCalls.first?.x, 5)
+        XCTAssertEqual(provider.tapCalls.count, 1)
+        XCTAssertEqual((results[0]["element"] as? [String: Any])?["identifier"] as? String, "settings.open")
         let timing = try XCTUnwrap(results[1]["timing"] as? [String: Any])
-        XCTAssertEqual(Set(timing.keys), ["totalMs", "snapshotMs", "resolveMs", "actuateMs", "sleepMs", "polls", "reused"])
+        XCTAssertEqual(Set(timing.keys), ["totalMs", "snapshotMs", "resolveMs", "actuateMs", "sleepMs", "polls"])
         XCTAssertNotNil((reply["timing"] as? [String: Any])?["queueMs"])
-        XCTAssertNil(results[1]["elements"], "the PoC keeps the tree off the reply")
+        XCTAssertNil(results[1]["elements"], "the executor keeps the tree off the reply")
+        // The interruption drain folds in as on `/tap`, present and empty when nothing was tapped.
+        XCTAssertEqual(reply["labels"] as? [String], [])
+        XCTAssertEqual(reply["unmatched"] as? [[String]], [])
     }
 
     func testAMismatchedPayloadIsABadRequest() throws {
