@@ -15,7 +15,8 @@ import UIKit
 ///   it serves.
 /// - `tap X Y TAPS HOLD`: TAPS touches at screen point (X, Y), each held HOLD seconds, delivered on
 ///   through UIKit's own HID event queue. `sent` once every press is in UIKit's queue, just before the
-///   last lift goes there, then `ok` once UIKit has dispatched the lift: an app that exits
+///   last lift goes there, then `ok` once UIKit has dispatched the lift, or once the bounded wait
+///   for that ends, since an event in UIKit's queue is UIKit's to deliver: an app that exits
 ///   between the two died handling the touch, as a tap on a control that crashes the app does. `out
 ///   <reason>` when nothing was delivered because the touch would not reach a view this app draws:
 ///   the app is not the active app (a system alert is up), or the point falls on a window or view
@@ -236,11 +237,14 @@ enum InAppTouchSynthesis {
     /// The gap between the touches of a multi-tap, the runner's `multiTapGap`.
     private static let multiTapGap: TimeInterval = 0.06
 
-    /// How long UIKit has to take an enqueued event off its queue before the tap counts as failed.
+    /// How long a lift waits for UIKit to take it off its queue.
     private static let deliveryTimeout: TimeInterval = 2
 
-    /// Enqueues one phase and, with *awaitDispatch*, returns once UIKit has dispatched it, so `ok`
-    /// means delivered: the app's touches event carries the event's own time once UIKit has handled it.
+    /// Enqueues one phase and, with *awaitDispatch*, returns once UIKit has dispatched it: the app's
+    /// touches event carries the event's own time once UIKit has handled it. The wait orders what
+    /// follows after the touch; it is no proof the other way. A lift UIKit dispatched at once has
+    /// missed it, so a wait that ends unconfirmed is logged and still answers `ok`: an `err` would
+    /// have the tap sent again, on top of the one already in UIKit's queue.
     private static func deliver(
         _ point: CGPoint, touching: Bool, contextID: UInt32, awaitDispatch: Bool, beforeEnqueue: () -> Void = {}
     ) -> String {
@@ -263,7 +267,8 @@ enum InAppTouchSynthesis {
             // A bounded condition wait on UIKit's own queue, which runs on the main run loop.
             Thread.sleep(forTimeInterval: 0.002)
         }
-        return "err UIKit did not dispatch the touch within \(Int(deliveryTimeout))s"
+        NSLog("bajutsu: in-app tap: UIKit's dispatch of the enqueued touch was not seen within %ds", Int(deliveryTimeout))
+        return "ok"
     }
 
     private static func lastTouchTime() -> TimeInterval {

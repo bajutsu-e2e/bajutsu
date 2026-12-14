@@ -69,37 +69,20 @@ final class InAppTapClient {
     }
 
     /// Asks the app to tap (*x*, *y*), interface points, *taps* times, each touch held *duration*
-    /// seconds. `delivered` once the app reports every touch sent through its own event dispatch;
-    /// `outOfReach` when the app declined before sending anything, because the point is not on a
-    /// view it draws or it is not the active app.
+    /// seconds. `delivered` once the app has handed the tap's last lift to UIKit's queue, by the rule
+    /// `InAppTapAnswer` states; `outOfReach` when the app declined before sending anything, because
+    /// the point is not on a view it draws or it is not the active app.
     func tap(x: Double, y: Double, taps: Int, duration: Double) -> TapDelivery {
         let reply = request(
             String(format: "tap %.2f %.2f %d %.3f", x, y, max(taps, 1), max(duration, 0)),
             holding: Double(max(taps, 1)) * (max(duration, 0) + multiTapGap))
-        if reply == nil, lastHandedOver, lastPeerClosed {
-            // The press was in UIKit's queue and the lift was going there when the app's end of the
-            // channel closed, which only its process ending does: the touch crashed it, as a tap on
-            // a crashing control does under `public`, whose tap has returned by then. The next step
-            // meets the stopped app; XCUITest may still see it running while its crash report is
-            // written, so its state is not waited for here.
-            log("the app stopped while UIKit handled the tap's lift")
-            return .delivered
-        }
-        if reply == nil, !lastRequestSent, !appRunning() {
-            // Nothing was written: the app is gone from the foreground (crashed, terminated), and
-            // what a tap does then is XCUITest's to say, as under `public`.
-            return .outOfReach("the app is not running in the foreground")
-        }
-        switch reply {
-        case "ok":
-            return .delivered
-        case let out? where out.hasPrefix("out "):
-            return .outOfReach(String(out.dropFirst(4)))
-        default:
-            let reason = "the app answered the tap with \(reply.map { "\"\($0)\"" } ?? "nothing")"
-            log(reason)
-            return .failed(reason)
-        }
+        // A touch that stopped the app is not waited on here: XCUITest may still see the app running
+        // while its crash report is written, and the next step meets the stopped app.
+        let answer = InAppTapAnswer.read(
+            reply: reply, requestSent: lastRequestSent, handedOver: lastHandedOver,
+            peerClosed: lastPeerClosed, appRunning: appRunning)
+        if let note = answer.note { log(note) }
+        return answer.delivery
     }
 
     /// How long the app has to answer, past any hold the request itself asks for. An app whose main

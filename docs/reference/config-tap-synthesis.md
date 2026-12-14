@@ -54,7 +54,7 @@ The runner picks the route for each tap before it sends anything. It never sends
 - **Executor reads.** In these modes, the executor on the device reads a leaner tree for waits and checks. That tree leaves out the elements of an in-app browser. A tap under [`stepExecution: device`](config-step-execution.md) reads the full tree.
 - **`hid` drop check.** The check counts a drop that the system logs while the runner sends the touch. The event system sends no answer back.
 - **`hid` answer.** A `hid` tap returns once the runner has sent the touch. The app can take the touch later. A read right after the tap can then see the screen from before it.
-- **`inApp` app exit during a tap.** The app can exit after the touch is down and before it answers. The tap then counts as delivered, the same as under `public`. The app sends no answer after it exits.
+- **`inApp` hand-over.** A tap counts as delivered once the app puts its last lift in UIKit's queue. That holds whatever the app answers next, and Bajutsu never sends the tap again. The app can exit before it answers, as under `public`. Its own check that UIKit took the lift can also miss a lift that UIKit did take.
 - **`inApp` port.** The app listens on a loopback port that bajutsu draws for each runner. On a physical device, a port that another process holds stops the run at startup.
 
 ## When a mode is unavailable
