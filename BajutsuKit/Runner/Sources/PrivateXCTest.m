@@ -168,4 +168,34 @@ static __weak id gLeanApplication;
     return orientation == 0 ? 1 : orientation;
 }
 
++ (NSString *)snapshotNoRetryUnavailableReason {
+    Class element = NSClassFromString(@"XCUIElement");
+    Class query = NSClassFromString(@"XCUIElementQuery");
+    if (![element instancesRespondToSelector:NSSelectorFromString(@"query")]) {
+        return BJMissing(@"-[XCUIElement query]");
+    }
+    if (![element instancesRespondToSelector:NSSelectorFromString(@"setLastSnapshot:")]) {
+        return BJMissing(@"-[XCUIElement setLastSnapshot:]");
+    }
+    if (![query instancesRespondToSelector:NSSelectorFromString(@"uniqueMatchingSnapshotWithError:")]) {
+        return BJMissing(@"-[XCUIElementQuery uniqueMatchingSnapshotWithError:]");
+    }
+    return nil;
+}
+
++ (id)snapshotNoRetryOf:(id)element {
+    @try {
+        id query = ((id (*)(id, SEL))objc_msgSend)(element, NSSelectorFromString(@"query"));
+        NSError *error = nil;
+        id snapshot = ((id (*)(id, SEL, NSError **))objc_msgSend)(
+            query, NSSelectorFromString(@"uniqueMatchingSnapshotWithError:"), &error);
+        if (snapshot) {
+            ((void (*)(id, SEL, id))objc_msgSend)(element, NSSelectorFromString(@"setLastSnapshot:"), snapshot);
+        }
+        return snapshot;
+    } @catch (NSException *exception) {
+        return nil;
+    }
+}
+
 @end

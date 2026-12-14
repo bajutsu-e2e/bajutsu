@@ -928,7 +928,7 @@ final class XcuitestElementProvider: ElementProviding {
         // this compares against `backing.recorded`: a snapshot throws exactly where `exists` would
         // read false, and its properties are already in hand rather than each its own round trip —
         // the ~7 XCUITest round trips this resolution used to cost on every normal-path actuation.
-        if let snapshot = try? el.snapshot(), attributesMatch(
+        if let snapshot = pathSnapshot(el), attributesMatch(
             recorded: backing.recorded,
             current: recordedAttributes(of: snapshot, includingValue: false)
         ) {
@@ -937,6 +937,20 @@ final class XcuitestElementProvider: ElementProviding {
         return uniquelyIdentifiedElement(matching: backing.recorded, in: root)
     }
 
+    /// *el*'s snapshot, or nil when its position path reaches no element.
+    ///
+    /// Read once, without the two one-second resolution retries `snapshot()` spends on a query that
+    /// matches nothing: the path comes from a tree read moments ago, so a miss is a path XCUITest's
+    /// query walks differently, which waiting does not change, and the identity fallback after it
+    /// finds the element. Measured on an iPhone 17 Pro Simulator, every tap on a presented sheet's
+    /// Close button paid those 2 s before it. An Xcode without the single read keeps `snapshot()`.
+    private func pathSnapshot(_ el: XCUIElement) -> (any XCUIElementSnapshot)? {
+        guard Self.canSnapshotWithoutRetry else { return try? el.snapshot() }
+        return BJPrivateXCTest.snapshotNoRetry(of: el) as? any XCUIElementSnapshot
+    }
+
+    private static let canSnapshotWithoutRetry = BJPrivateXCTest.snapshotNoRetryUnavailableReason() == nil
+
     /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
     /// and hit point without a second round trip (BE-0409).
     private func liveElementWithSnapshot(
@@ -944,7 +958,7 @@ final class XcuitestElementProvider: ElementProviding {
     ) -> (element: XCUIElement, snapshot: any XCUIElementSnapshot)? {
         let root = application(for: backing.root)
         let el = element(at: backing.path, from: root)
-        if let snapshot = try? el.snapshot(), attributesMatch(
+        if let snapshot = pathSnapshot(el), attributesMatch(
             recorded: backing.recorded,
             current: recordedAttributes(of: snapshot, includingValue: false)
         ) {
