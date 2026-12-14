@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0584%22) |
+| Implementing PR | [#2962](https://github.com/bajutsu-e2e/bajutsu/pull/2962) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability.md) |
 <!-- /BE-METADATA -->
@@ -183,7 +184,7 @@ Where the implementation differs from *Detailed design*:
 
 Log:
 
-- Implemented units 1 to 7.
+- [#2962](https://github.com/bajutsu-e2e/bajutsu/pull/2962) implemented units 1 to 7.
 
 ## References
 

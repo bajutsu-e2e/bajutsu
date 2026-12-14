@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0584%22) |
+| 実装 PR | [#2962](https://github.com/bajutsu-e2e/bajutsu/pull/2962) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability-ja.md) |
 <!-- /BE-METADATA -->
@@ -160,7 +161,7 @@ Android は `device_state` の状態名を姿勢と照合し、0 度は `CLOSED`
 
 ログ：
 
-- 単位 1 から 7 を実装しました。
+- [#2962](https://github.com/bajutsu-e2e/bajutsu/pull/2962) で単位 1 から 7 を実装しました。
 
 ## 参考
 
