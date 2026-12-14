@@ -53,6 +53,7 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _AttemptFailure,
     _await_cold_runner,
     _destination,
+    _device_set_args,
     _diagnostic_reports_dir,
     _Recovery,
     _recovery_timeout,
@@ -131,6 +132,17 @@ class _NamedDriver(FakeDriver):
     def __init__(self, name: str = "spawned") -> None:
         super().__init__([])
         self.name = name
+
+
+def test_a_named_device_set_reaches_xcodebuild_for_a_simulator_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("BAJUTSU_SIMULATOR_DEVICE_SET", raising=False)
+    assert _device_set_args("simulator") == []
+    monkeypatch.setenv("BAJUTSU_SIMULATOR_DEVICE_SET", "/sets/ios")
+    assert _device_set_args("simulator") == ["-DVTSimulatorSetLocation=/sets/ios"]
+    # A real device is not in any Simulator device set.
+    assert _device_set_args("device") == []
 
 
 def test_destination_targets_the_simulator_by_default() -> None:

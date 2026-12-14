@@ -71,6 +71,16 @@ Each target lives in the [showcase Makefile](../../demos/showcase/Makefile).
 | `run-swiftui-noax` | the SwiftUI app with no identifiers, by visible label |
 | `run-uikit-noax` | the UIKit app with no identifiers, by visible label |
 
+## A Simulator outside the default device set
+
+Plain `xcrun simctl` and `xcodebuild -destination id=` look in the default device set alone. Two
+environment variables point a run at a Simulator in another set. Unset, both change nothing.
+
+| Variable | Effect |
+|---|---|
+| `BAJUTSU_SIMCTL` | The command run in place of `xcrun simctl`, split like a shell line. It must end in a `simctl` word, for example a wrapper that adds the set ([`simctl/_functions.py`](../../bajutsu/common/backend_cli/simctl/_functions.py)). |
+| `BAJUTSU_SIMULATOR_DEVICE_SET` | The device set's path. The runner's `xcodebuild` looks the `--udid` up there ([`xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)). |
+
 ## Draft from source with Claude Code
 
 `record` needs a running app. Before the app runs, a coding agent can draft from its source instead. Copy Bajutsu's Claude Code skill into the app's repository, then ask Claude Code to draft scenarios.
@@ -90,6 +100,7 @@ A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill insta
 ## References
 
 - [`demos/showcase/Makefile`](../../demos/showcase/Makefile)
+- [`bajutsu/common/backend_cli/simctl/_functions.py`](../../bajutsu/common/backend_cli/simctl/_functions.py)
 - [`Makefile`](../../Makefile)
 - [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest/)
 - [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)

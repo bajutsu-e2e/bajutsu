@@ -662,6 +662,19 @@ def _destination(device_type: str, udid: str) -> str:
     return f"platform={platform},id={simctl.validated_udid(udid)}"
 
 
+# The Simulator device set `xcodebuild` looks the destination up in, for a Simulator outside the
+# default set; the `BAJUTSU_SIMCTL` wrapper reaches the same set for every simctl call.
+SIMULATOR_DEVICE_SET_ENV = "BAJUTSU_SIMULATOR_DEVICE_SET"
+
+
+def _device_set_args(device_type: str) -> list[str]:
+    """`-DVTSimulatorSetLocation=<set>` when `BAJUTSU_SIMULATOR_DEVICE_SET` names a set, else none."""
+    device_set = os.environ.get(SIMULATOR_DEVICE_SET_ENV, "").strip()
+    if device_type == "device" or not device_set:
+        return []
+    return [f"-DVTSimulatorSetLocation={device_set}"]
+
+
 def effective_device_type(xcfg: XcuitestConfig | None) -> str:
     """The target's `runsOn.ios.kind`, defaulting to `"simulator"` when unconfigured.
 

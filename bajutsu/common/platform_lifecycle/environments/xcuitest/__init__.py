@@ -24,6 +24,7 @@ from ._functions import _allocate_port as _allocate_port
 from ._functions import _await_cold_runner as _await_cold_runner
 from ._functions import _classify_runner as _classify_runner
 from ._functions import _destination as _destination
+from ._functions import _device_set_args as _device_set_args
 from ._functions import _diagnostic_reports_dir as _diagnostic_reports_dir
 from ._functions import _forwarded_launch as _forwarded_launch
 from ._functions import _major as _major

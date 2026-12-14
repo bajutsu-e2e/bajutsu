@@ -51,6 +51,7 @@ from ._functions import (
     _bundle_executable,
     _declared_url_schemes,
     _destination,
+    _device_set_args,
     _diagnostic_reports_dir,
     _forwarded_launch,
     _forwarded_tap_synthesis,
@@ -1024,6 +1025,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     # Simulator vs real device (BE-0238); `_destination` validates the udid inline
                     # before it lands on the argv, the same defense-in-depth simctl applies.
                     _destination(device_type, self._udid),
+                    *_device_set_args(device_type),
                     *(
                         (
                             "-resultBundlePath",
