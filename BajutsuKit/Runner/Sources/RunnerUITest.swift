@@ -25,6 +25,9 @@ final class RunnerUITest: XCTestCase {
         // regardless of this flag; `serve` contains that interruption (`ResidentLoop`).
         continueAfterFailure = true
 
+        // BE-0409 PoC experiment (private API): a no-op unless a BAJUTSU_POC_* variable is set.
+        QuiescenceBypass.installIfRequested()
+
         // Take the answer to an out-of-process system prompt away from XCUITest. Before it
         // synthesizes any element interaction — and before some application-level queries — XCUITest
         // resolves whatever alert is interrupting; with no monitor registered it falls back to its

@@ -303,6 +303,76 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .json(reply)))
     }
 
+    // MARK: - Bundled steps
+
+    /// BE-0408 stage 4 on the BE-0409 executor (PoC).
+    func runScenarioSegment(
+        _ input: Operations.runScenarioSegment.Input
+    ) async throws -> Operations.runScenarioSegment.Output {
+        let entered = DispatchTime.now().uptimeNanoseconds
+        let request: Components.Schemas.ScenarioRequest
+        switch input.body { case .json(let body): request = body }
+        let steps: [ExecutorStep]
+        do { steps = try ScenarioEndpoint.steps(request) } catch {
+            return .badRequest(.init(body: .json(.init(status: .error, message: "\(error)"))))
+        }
+        let (outcomes, queueMs) = await runBundled(steps)
+        let totalMs = Double(DispatchTime.now().uptimeNanoseconds - entered) / 1e6
+        return .ok(.init(body: .json(ScenarioEndpoint.reply(outcomes, queueMs: queueMs, totalMs: totalMs))))
+    }
+
+    /// Runs *steps* holding `operations` for the whole bundle, so no other XCUITest operation
+    /// interleaves with it, while each provider call hops to main on its own. The executor sleeps
+    /// between polls on `operations`' thread, never on main, so the app and the interruption
+    /// monitor keep running during a bundled wait.
+    private func runBundled(_ steps: [ExecutorStep]) async -> ([StepOutcome], Double) {
+        let provider = provider
+        let policyStore = policyStore
+        let ledger = ledger
+        let enqueued = DispatchTime.now().uptimeNanoseconds
+        // The same fallbacks `/elements`, `/tap` and `/type` give a raised XCUITest call.
+        let actuators = StepActuators(
+            snapshot: { Self.onMain([], ledger) { provider.queryElements() } },
+            tapPoint: { x, y in
+                Self.onMain(.stale, ledger) {
+                    let (result, _) = ledger.collect { provider.tapPoint(x: x, y: y) }
+                    policyStore.actuationCompleted(result)
+                    return result
+                }
+            },
+            typeText: { text in
+                Self.onMain(.stale, ledger) {
+                    let result = provider.typeText(text)
+                    policyStore.actuationCompleted(result)
+                    return result
+                }
+            }
+        )
+        return await withCheckedContinuation { continuation in
+            operations.async {
+                let queueMs = Double(DispatchTime.now().uptimeNanoseconds - enqueued) / 1e6
+                continuation.resume(returning: (StepExecutor(actuators: actuators).run(steps), queueMs))
+            }
+        }
+    }
+
+    /// `caught`'s main hop and exception catch, for a caller already on `operations`.
+    private static func onMain<T>(_ fallback: T, _ ledger: SynthesisLedger, _ work: () -> T) -> T {
+        var result = fallback
+        DispatchQueue.main.sync {
+            do {
+                try ObjCExceptionCatcher.catchException { result = work() }
+            } catch {
+                ledger.abandonOpenWindows()
+                result = fallback
+                FileHandle.standardError.write(
+                    Data("bajutsu runner: bundled step raised, reporting fallback: \(error.localizedDescription)\n".utf8)
+                )
+            }
+        }
+        return result
+    }
+
     // MARK: - Text editing
 
     func typeText(_ input: Operations.typeText.Input) async throws -> Operations.typeText.Output {

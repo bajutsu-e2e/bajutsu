@@ -37,8 +37,9 @@ _ANDROID_SERVER = (
 # replace this with the new digest. `/posture` and `/posture/hid` (BE-0582) are additive: an older
 # runner answers `unknown endpoint` to them alone, and the driver turns that into a rebuild hint,
 # so the number stays. `/orientation` (BE-0585) is additive the same way, and its pre-launch
-# reset skips on an older runner, so the number stays for it too.
-_PINNED_CONTRACT_DIGEST = "19b1ebc7ac64dd76d53cf17355d54347ca68d1427977767e98ff0a87db5cb6f9"
+# reset skips on an older runner, so the number stays for it too. `/scenario` (BE-0409) is additive
+# and no driver calls it yet, so the number stays.
+_PINNED_CONTRACT_DIGEST = "b0f5b2c8688be698df19bd4a5ab343a42efdb3c261959a5bd0ca0dd096db601f"
 
 
 def _number(path: Path, pattern: str) -> int:

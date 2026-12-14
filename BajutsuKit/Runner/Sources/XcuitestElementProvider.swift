@@ -209,12 +209,14 @@ final class XcuitestElementProvider: ElementProviding {
             ? coordinate(Double(el.frame.midX), Double(el.frame.midY))
             : el
         synthesize {
-            if duration > 0 {
-                target.press(forDuration: duration)
-            } else if taps >= 2 {
-                target.doubleTap()
-            } else {
-                target.tap()
+            QuiescenceBypass.timedTap("element") {  // BE-0409 PoC timing; a passthrough when off
+                if duration > 0 {
+                    target.press(forDuration: duration)
+                } else if taps >= 2 {
+                    target.doubleTap()
+                } else {
+                    target.tap()
+                }
             }
         }
         return .ok
@@ -227,7 +229,17 @@ final class XcuitestElementProvider: ElementProviding {
     }
 
     func tapPoint(x: Double, y: Double) -> TapResult {
-        synthesize { coordinate(x, y).tap() }
+        // BE-0409 PoC: BAJUTSU_POC_TAP=eventpath swaps in a raw private-API event record.
+        if QuiescenceBypass.eventPathTap {
+            var delivered = false
+            synthesize {
+                QuiescenceBypass.timedTap("eventpath") {
+                    delivered = QuiescenceBypass.eventPathTap(x: x, y: y)
+                }
+            }
+            return delivered ? .ok : .stale
+        }
+        synthesize { QuiescenceBypass.timedTap("point") { coordinate(x, y).tap() } }
         return .ok
     }
 

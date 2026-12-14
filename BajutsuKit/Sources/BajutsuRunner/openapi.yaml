@@ -745,6 +745,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InterruptionsReply"
+  /scenario:
+    post:
+      operationId: runScenarioSegment
+      summary: >-
+        BE-0408 stage 4, BE-0409 PoC. Run a bundled sequence of tap / type / wait / assert steps
+        in one call, resolving every selector on the runner.
+      description: >-
+        Merged from the BE-0408 draft
+        (`roadmaps/BE-0408-step-latency-device-executor-protocol/protocol/`). Execution stops at
+        the first step whose status is not `ok`, so `results` may be shorter than `steps`. A
+        bundled `wait` blocks to its own `timeoutMs`; `pollBudgetMs` is accepted but not honored
+        (the README's Stage 4 reading). The bundle holds the runner's serial operation queue for
+        its whole duration, so every other XCUITest-touching request waits behind it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScenarioRequest"
+      responses:
+        "200":
+          description: One result per step that ran, in step order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScenarioReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 components:
   responses:
     BadRequest:
@@ -1478,3 +1506,199 @@ components:
         count:
           type: integer
           description: Times to press the key; must be positive, else the runner answers 400.
+
+    # --- BE-0408 stage 4 (POST /scenario), merged by the BE-0409 PoC ---
+    Selector:
+      type: object
+      additionalProperties: false
+      description: >-
+        The wire form of the host's `Selector` (`bajutsu/common/drivers/base/selector.py`),
+        resolved on the runner by `SelectorResolver` exactly as `find_all` / `resolve_unique` do
+        (BE-0408, pinned by `tests/fixtures/be0408/`).
+      properties:
+        id:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+              minItems: 1
+          description: A single id, or a list of OR candidates (BE-0221).
+        idMatches:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+              minItems: 1
+          description: '`fnmatch.fnmatchcase` glob(s): fully anchored, case-sensitive.'
+        label:
+          type: string
+        labelMatches:
+          type: string
+          description: '`re.search` semantics: unanchored, case-sensitive.'
+        traits:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+        within:
+          $ref: "#/components/schemas/Selector"
+        index:
+          type: integer
+    ScenarioRequest:
+      type: object
+      additionalProperties: false
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ScenarioStep"
+    ScenarioStep:
+      type: object
+      additionalProperties: false
+      required: [kind, payload]
+      description: >-
+        `payload`'s shape follows `kind`: `ScenarioTapRequest`, `TypeRequest`, `WaitRequest`, or
+        `AssertRequest`. The BE-0408 draft ties them with `allOf` / `if` / `then`, which Swift
+        OpenAPI Generator does not support: it drops the object's own properties and generates one
+        untyped container per `allOf` entry. So this document states the tie in prose, `payload`
+        generates as an untyped value, and the runner decodes it against the schema `kind` names,
+        answering 400 when it does not match.
+      properties:
+        kind:
+          type: string
+          enum: [tap, type, wait, assert]
+        payload: {}
+    ScenarioTapRequest:
+      type: object
+      additionalProperties: false
+      required: [selector]
+      description: >-
+        Resolves `selector` fresh when the step runs and taps the element's frame center by
+        coordinate (BE-0409 unit 2). The PoC fails a step that asks for `taps` above 1 or a
+        positive `duration` rather than silently tapping once.
+      properties:
+        selector:
+          $ref: "#/components/schemas/Selector"
+        taps:
+          type: integer
+          minimum: 1
+        duration:
+          type: number
+          minimum: 0
+    WaitRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, timeoutMs, pollBudgetMs]
+      description: >-
+        `selector` is required for `for` / `gone` and absent for `screenChanged` / `settled`. The
+        draft's `allOf` / `if` / `then` for that rule is left out for the reason `ScenarioStep`
+        gives; the runner checks it while decoding.
+      properties:
+        mode:
+          type: string
+          enum: [for, gone, screenChanged, settled]
+        selector:
+          $ref: "#/components/schemas/Selector"
+        timeoutMs:
+          type: integer
+          minimum: 1
+        pollBudgetMs:
+          type: integer
+          minimum: 1
+          description: Required by the schema; not honored inside a `/scenario` bundle (BE-0408 Stage 4).
+    AssertRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, selector]
+      properties:
+        kind:
+          type: string
+          enum: [exists, value, label, count, enabled, disabled, selected]
+        selector:
+          $ref: "#/components/schemas/Selector"
+        negate:
+          type: boolean
+        equals:
+          oneOf:
+            - type: string
+            - type: integer
+          description: '`value` / `label` as a string; `count` as an integer.'
+        contains:
+          type: string
+        matches:
+          type: string
+        atLeast:
+          type: integer
+          minimum: 0
+        atMost:
+          type: integer
+          minimum: 0
+    ScenarioReply:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScenarioStepResult"
+        timing:
+          $ref: "#/components/schemas/ScenarioTiming"
+    ScenarioStepResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, stale, not-found, not-hittable, value-not-found, timeout, failed]
+        message:
+          type: string
+          description: >-
+            Why a step that is not `ok` failed, in the host's own wording where one exists. Not
+            in the BE-0408 draft.
+        elements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Element"
+          description: Reserved for the step's evidence tree; the PoC never sends it.
+        timing:
+          $ref: "#/components/schemas/ScenarioStepTiming"
+    ScenarioStepTiming:
+      type: object
+      description: >-
+        PoC-only instrumentation (BE-0409), in milliseconds on a monotonic clock, to compare
+        against BE-0409's latency estimate. Not part of the BE-0408 contract.
+      required: [totalMs, snapshotMs, resolveMs, actuateMs, sleepMs, polls]
+      properties:
+        totalMs:
+          type: number
+        snapshotMs:
+          type: number
+          description: Time inside `queryElements`, main-thread hop included, summed over every read.
+        resolveMs:
+          type: number
+          description: Mapping the snapshot and resolving or evaluating selectors, summed.
+        actuateMs:
+          type: number
+          description: Time inside the tap or type call, main-thread hop included.
+        sleepMs:
+          type: number
+          description: Time a wait slept between reads.
+        polls:
+          type: integer
+          description: Element-tree reads this step made.
+    ScenarioTiming:
+      type: object
+      description: PoC-only instrumentation (BE-0409) for the whole bundle, in milliseconds.
+      required: [queueMs, totalMs]
+      properties:
+        queueMs:
+          type: number
+          description: Time spent waiting for the runner's serial operation queue before the first step.
+        totalMs:
+          type: number
+          description: From the handler's entry to the last step's end, decode included.
