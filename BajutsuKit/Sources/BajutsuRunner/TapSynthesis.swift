@@ -2,16 +2,13 @@ import Foundation
 
 /// How the runner delivers a tap (BE-0409), chosen once at startup from `BAJUTSU_TAP_SYNTHESIS`.
 ///
-/// `public` is XCUITest's own `tap()`. The other three bypass the test daemon's post-delivery wait,
+/// `public` is XCUITest's own `tap()`. The other two bypass the test daemon's post-delivery wait,
 /// which is most of a tap's cost, through private API or through the app itself, so each one can
 /// break on an Xcode or iOS update and each one is opt-in. The host sends the variable only for a
 /// mode other than `public`, so an older host keeps today's behavior.
 public enum TapSynthesisMode: String, CaseIterable, Sendable {
     /// `XCUIElement.tap()` / `XCUICoordinate.tap()`, the public API only.
     case `public`
-    /// A raw touch record handed to the test daemon's event synthesizer, answered before the daemon
-    /// confirms it; the next touch waits for that confirmation, so two touches never overlap.
-    case eventPath
     /// Digitizer events dispatched into the Simulator's HID event system from the runner.
     case hid
     /// A touch the app synthesizes inside its own process, asked for over a loopback channel that
@@ -49,15 +46,11 @@ public protocol TapSynthesizing: AnyObject {
     /// ledger as far as the route can vouch for its delivery (BE-0462); a route that cannot leaves
     /// it unmarked, so the reply carries no `synthesisId` and the host does not judge it.
     func tap(x: Double, y: Double) -> TapResult
-
-    /// Returns once no touch this route started is still being delivered. Called before every
-    /// other synthesis, so a touch never overlaps the next one.
-    func drain()
 }
 
 /// The `/scenario` executor's own share of a step, set by the tap synthesis mode (BE-0409).
 ///
-/// The three non-public routes already trade XCUITest's guarantees for speed, so the executor's
+/// The non-public routes already trade XCUITest's guarantees for speed, so the executor's
 /// timing-sensitive shortcuts ride with them rather than behind switches of their own; `public`
 /// keeps today's executor exactly.
 struct ExecutorTuning: Equatable {

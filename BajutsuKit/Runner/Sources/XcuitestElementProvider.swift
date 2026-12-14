@@ -128,9 +128,6 @@ final class XcuitestElementProvider: ElementProviding {
         return synthesizer
     }
 
-    /// Lets the previous fast tap finish before any other actuation, so two touches never overlap.
-    private func drainTaps() { synthesizer.drain() }
-
     func queryResolvableElements() -> [ElementSnapshot] {
         // Only the attributes a selector reads, in one request, for the executor's polls (BE-0409).
         // An in-app browser's tree lives in another process this read does not visit, which the
@@ -238,7 +235,6 @@ final class XcuitestElementProvider: ElementProviding {
 
     func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
-        drainTaps()
         if synthesizer.mode != .public, taps < 2, duration <= 0, backing.root == .app {
             // The point XCUITest's own `tap()` would aim at, behind the same reachability refusal,
             // delivered through the chosen route (BE-0409).
@@ -324,7 +320,6 @@ final class XcuitestElementProvider: ElementProviding {
     }
 
     func tapPoint(x: Double, y: Double) -> TapResult {
-        drainTaps()
         return pointSynthesizer.tap(x: x, y: y)
     }
 
@@ -337,9 +332,9 @@ final class XcuitestElementProvider: ElementProviding {
         switch kind {
         case "pinch":
             // velocity sign must match the scale direction (zoom in vs out) or XCUITest rejects it.
-            actuate = { self.synthesize { el.pinch(withScale: CGFloat(scale), velocity: scale >= 1 ? 1 : -1) } }
+            actuate = { synthesize { el.pinch(withScale: CGFloat(scale), velocity: scale >= 1 ? 1 : -1) } }
         case "rotate":
-            actuate = { self.synthesize { el.rotate(CGFloat(radians), withVelocity: 1) } }
+            actuate = { synthesize { el.rotate(CGFloat(radians), withVelocity: 1) } }
         default:
             return .notFound
         }
@@ -420,7 +415,6 @@ final class XcuitestElementProvider: ElementProviding {
     }
 
     func typeText(_ text: String) -> TapResult {
-        drainTaps()
         // BE-0407 Unit 15 proposed pasting via the system pasteboard instead of per-character
         // synthesis. An on-device run of `text_editing.yaml` (the scenario pairing `type` with
         // `copy`/`clipboard`) showed why not: `app.typeKey("v", modifierFlags: .command)` triggers
@@ -436,7 +430,6 @@ final class XcuitestElementProvider: ElementProviding {
     }
 
     func deleteText(count: Int) -> TapResult {
-        drainTaps()
         // Type the delete key `count` times on the focused field; XCUITest maps `.delete` to a real
         // backspace, so this is agnostic to what the field held (BE-0265). The orchestrator focuses
         // the field first, so the deletes land in it.
@@ -448,7 +441,6 @@ final class XcuitestElementProvider: ElementProviding {
         // Typed on the app, like `deleteText`: the orchestrator taps a `press` step's `into` first,
         // so the key lands on whatever that left focused (BE-0527).
         guard let mapped = Self.pressKeys[key] else { return .notFound }
-        drainTaps()
         app.typeText(String(repeating: mapped.rawValue, count: count))
         return .ok
     }
@@ -1063,14 +1055,10 @@ private func typeName(_ t: XCUIElement.ElementType) -> String {
     }
 }
 
-extension XcuitestElementProvider {
-    /// Marks *touch* as one synthesis in the process-wide ledger the interruption monitor also marks
-    /// into, so the host can verify the Simulator delivered it (BE-0462), once the previous fast tap
-    /// has finished (BE-0409).
-    fileprivate func synthesize(_ touch: () -> Void) {
-        drainTaps()
-        SynthesisLedger.shared.mark(touch)
-    }
+/// Marks *touch* as one synthesis in the process-wide ledger the interruption monitor also marks
+/// into, so the host can verify the Simulator delivered it (BE-0462).
+private func synthesize(_ touch: () -> Void) {
+    SynthesisLedger.shared.mark(touch)
 }
 
 /// The selector-facing attributes of a raw `XCElementSnapshot`, read by key, for the reduced

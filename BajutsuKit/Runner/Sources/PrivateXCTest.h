@@ -10,22 +10,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface BJPrivateXCTest : NSObject
 
-/// Why a raw touch record cannot be handed to the daemon's event synthesizer, or nil.
-+ (nullable NSString *)eventPathUnavailableReason;
-
 /// Why XCUITest's own hit point cannot be read off an element snapshot, or nil.
 + (nullable NSString *)hitPointUnavailableReason;
 
 /// Why the reduced-attribute snapshot cannot be requested, or nil.
 + (nullable NSString *)leanSnapshotUnavailableReason;
-
-/// Hands one tap at *point* (screen points in *orientation*, a `UIInterfaceOrientation`) to the
-/// daemon and returns at once; *completion* runs, on whatever thread the daemon answers on, once
-/// the daemon confirms or refuses it. NO when the record could not be handed over at all, in which
-/// case *completion* never runs.
-+ (BOOL)synthesizeTapAt:(CGPoint)point
-            orientation:(NSInteger)orientation
-             completion:(void (^)(BOOL delivered, NSString *_Nullable failure))completion;
 
 /// XCUITest's hit point for *snapshot* (an `XCElementSnapshot`) and whether it is hittable, the
 /// pair `XCUIElement.isHittable` and `tap()` compute. NO, with *failure* set, when it cannot say.

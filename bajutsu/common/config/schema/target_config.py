@@ -342,7 +342,7 @@ class TargetConfig(_Model):
             raise ValueError(
                 "driver.runner.tapSynthesis hid injects touches into the Simulator's HID event "
                 "system, which a target whose runsOn.ios.kind is any or includes device cannot "
-                "declare: use eventPath or inApp on a real device"
+                "declare: use inApp on a real device"
             )
         return self
 

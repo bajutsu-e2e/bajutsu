@@ -798,7 +798,7 @@ components:
             The runner's protocol number (BE-0563). The driver requires an exact match with its own.
         tapSynthesis:
           type: string
-          enum: [public, eventPath, hid, inApp]
+          enum: [public, hid, inApp]
           description: >-
             How this runner delivers a tap (BE-0409), fixed when it started. A runner that is not
             ready to deliver taps the way `BAJUTSU_TAP_SYNTHESIS` asked never answers `/health` at

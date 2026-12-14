@@ -96,26 +96,6 @@ final class SynthesisLedgerTests: XCTestCase {
         XCTAssertFalse(sink.lines.dropFirst(4).contains { $0.contains("abort") })
     }
 
-    func testAnOpenedWindowStaysOpenUntilItsConfirmationClosesIt() {
-        // An `eventPath` tap answers before the daemon confirms it (BE-0409); the reply still names
-        // the window, and the end marker waits for the confirmation.
-        let collected = ledger.collect { ledger.open() }
-        XCTAssertEqual(collected.synthesisId, "n0/1")
-        XCTAssertEqual(sink.lines, ["bajutsu.synthesis begin n0/1"])
-        ledger.close(collected.value)
-        ledger.close(collected.value)
-        XCTAssertEqual(sink.lines, [
-            "bajutsu.synthesis begin n0/1", "bajutsu.synthesis end n0/1", "bajutsu.synthesis fence n0/1",
-        ])
-    }
-
-    func testAnAbandonedOpenWindowIsNotClosedAgainByALateConfirmation() {
-        let id = ledger.open()
-        ledger.abandonOpenWindows()
-        ledger.close(id)
-        XCTAssertEqual(sink.lines, ["bajutsu.synthesis begin n0/1", "bajutsu.synthesis abort n0/1"])
-    }
-
     // MARK: - Collection
 
     func testCollectReportsTheLastActuationAndNilWhenNoneRan() {

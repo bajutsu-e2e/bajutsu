@@ -187,7 +187,7 @@ class IosRunner(_Model):
     tap_synthesis: TapSynthesis = Field(
         default=DEFAULT_TAP_SYNTHESIS,
         alias="tapSynthesis",
-        description="How the runner delivers a tap: `public` through the public XCUITest API; `eventPath`, `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update.",
+        description="How the runner delivers a tap: `public` through the public XCUITest API; `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update.",
     )
 
 

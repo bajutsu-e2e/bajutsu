@@ -247,7 +247,7 @@ final class StepExecutorTests: XCTestCase {
         XCTAssertFalse(ExecutorTuning().leanRead)
         XCTAssertFalse(ExecutorTuning().reuseSnapshot)
         XCTAssertNil(ExecutorTuning().fastPollInterval)
-        for mode in [TapSynthesisMode.eventPath, .hid, .inApp] {
+        for mode in [TapSynthesisMode.hid, .inApp] {
             let tuning = ExecutorTuning(mode: mode)
             XCTAssertTrue(tuning.leanRead, "\(mode)")
             XCTAssertTrue(tuning.reuseSnapshot, "\(mode)")
@@ -261,7 +261,7 @@ final class StepExecutorTests: XCTestCase {
         provider.resolvableElementsToReturn = [element("lean")]
 
         let full = StepExecutor(actuators: .direct(provider)).run([wait(.for, "a", timeoutMs: 100)])
-        let lean = StepExecutor(actuators: .direct(provider, tuning: ExecutorTuning(mode: .eventPath)))
+        let lean = StepExecutor(actuators: .direct(provider, tuning: ExecutorTuning(mode: .hid)))
             .run([wait(.for, "lean", timeoutMs: 100)])
 
         XCTAssertEqual(full.map(\.status), [.ok])

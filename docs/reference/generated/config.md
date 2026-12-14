@@ -375,7 +375,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `testRunner` | string |  |  | Path of a prebuilt `.xctestrun`, relative to the config file. |
 | `build` | string |  |  | Command that builds the runner. |
 | `hostAddress` | string |  |  | Comma-separated host addresses a real device reaches the network collector on; every routable address when unset. |
-| `tapSynthesis` | `"public"` or `"eventPath"` or `"hid"` or `"inApp"` |  | `"public"` | How the runner delivers a tap: `public` through the public XCUITest API; `eventPath`, `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update. |
+| `tapSynthesis` | `"public"` or `"hid"` or `"inApp"` |  | `"public"` | How the runner delivers a tap: `public` through the public XCUITest API; `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update. |
 
 ## AndroidLaunch
 

@@ -12,15 +12,15 @@ final class TapSynthesisModeTests: XCTestCase {
         for mode in TapSynthesisMode.allCases {
             XCTAssertEqual(try TapSynthesisMode.from(environment: ["BAJUTSU_TAP_SYNTHESIS": mode.rawValue]), mode)
         }
-        XCTAssertEqual(TapSynthesisMode.allCases.map(\.rawValue), ["public", "eventPath", "hid", "inApp"])
+        XCTAssertEqual(TapSynthesisMode.allCases.map(\.rawValue), ["public", "hid", "inApp"])
     }
 
     func testAnUnknownValueIsRefusedByName() {
-        for raw in ["eventpath", "", "fast", "PUBLIC"] {
+        for raw in ["eventPath", "eventpath", "", "fast", "PUBLIC"] {
             XCTAssertThrowsError(try TapSynthesisMode.from(environment: ["BAJUTSU_TAP_SYNTHESIS": raw])) { error in
                 let message = "\(error)"
                 XCTAssertTrue(message.contains("BAJUTSU_TAP_SYNTHESIS=\(raw) is not a tap synthesis mode"), message)
-                XCTAssertTrue(message.contains("public, eventPath, hid, inApp"), message)
+                XCTAssertTrue(message.contains("public, hid, inApp"), message)
             }
         }
     }

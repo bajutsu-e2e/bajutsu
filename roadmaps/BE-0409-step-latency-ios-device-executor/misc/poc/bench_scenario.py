@@ -25,7 +25,7 @@ Usage (from the repository root):
       --device-set /Users/akiramatsuda/.simlock/devices/ios \\
       --mode both --iterations 20 --json /tmp/be0409-samples.json
 
-`--tap-synthesis MODE` (`public`, `eventPath`, `hid`, `inApp`) starts the runner the way
+`--tap-synthesis MODE` (`public`, `hid`, `inApp`) starts the runner the way
 `driver.runner.tapSynthesis` does: `BAJUTSU_TAP_SYNTHESIS` for the runner and, for `inApp`, the
 channel's port and token in the app's launch env. `--omit-in-app-env` leaves the latter out, so an
 `inApp` runner must refuse to start. `--runner-env KEY=VALUE` (repeatable) reaches the runner
@@ -877,7 +877,7 @@ def main() -> int:
         default="both",
     )
     ap.add_argument(
-        "--tap-synthesis", choices=["public", "eventPath", "hid", "inApp"], default="public"
+        "--tap-synthesis", choices=["public", "hid", "inApp"], default="public"
     )
     ap.add_argument(
         "--omit-in-app-env",

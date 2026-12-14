@@ -4763,7 +4763,7 @@ def test_the_cold_spawn_forwards_a_non_default_tap_synthesis(
     monkeypatch.setattr(subprocess, "Popen", _recording_popen)
     runner = str(_write_runner(tmp_path))
     XcuitestEnvironment("xcuitest", "UDID", env_run=run).start(
-        _sim_eff(test_runner=runner, tap_synthesis="eventPath"), ResolvedPreconditions()
+        _sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions()
     )
     XcuitestEnvironment("xcuitest", "UDID", env_run=run).start(
         _sim_eff(test_runner=runner, tap_synthesis="public"), ResolvedPreconditions()
@@ -4772,7 +4772,7 @@ def test_the_cold_spawn_forwards_a_non_default_tap_synthesis(
         _sim_eff(test_runner=runner), ResolvedPreconditions()
     )
 
-    assert _env_of(patched[0])["BAJUTSU_TAP_SYNTHESIS"] == "eventPath"
+    assert _env_of(patched[0])["BAJUTSU_TAP_SYNTHESIS"] == "hid"
     # `public` and an unset option leave the runner's environment as it was.
     assert "BAJUTSU_TAP_SYNTHESIS" not in _env_of(patched[1])
     assert "BAJUTSU_TAP_SYNTHESIS" not in _env_of(patched[2])
@@ -4784,11 +4784,11 @@ def test_the_attach_start_forwards_a_non_default_tap_synthesis(
     _, popen_envs, _, run = _attach_toolchain(monkeypatch)
     env = _attach_env(run)
     env.start(
-        _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="eventPath"),
+        _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="hid"),
         ResolvedPreconditions(),
     )
 
-    assert popen_envs[0]["BAJUTSU_TAP_SYNTHESIS"] == "eventPath"
+    assert popen_envs[0]["BAJUTSU_TAP_SYNTHESIS"] == "hid"
 
 
 def test_a_tap_synthesis_change_forces_a_cold_respawn_rather_than_a_stale_warm_reuse(
@@ -4801,11 +4801,11 @@ def test_a_tap_synthesis_change_forces_a_cold_respawn_rather_than_a_stale_warm_r
     runner = str(_write_runner(tmp_path))
 
     env.start(_sim_eff(test_runner=runner), ResolvedPreconditions())
-    env.start(_sim_eff(test_runner=runner, tap_synthesis="eventPath"), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions())
     assert len(popen_argvs) == 2
 
     # The same mode still resumes warm.
-    env.start(_sim_eff(test_runner=runner, tap_synthesis="eventPath"), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions())
     assert len(popen_argvs) == 2
 
 
@@ -4853,7 +4853,7 @@ def test_only_in_app_opens_the_channel_and_each_spawn_draws_a_fresh_token() -> N
     from bajutsu.common.platform_lifecycle.environments.xcuitest._functions import _in_app_tap_env
 
     assert _in_app_tap_env(None) == {}
-    for mode in ("public", "eventPath", "hid"):
+    for mode in ("public", "hid"):
         assert _in_app_tap_env(XcuitestConfig(tapSynthesis=mode)) == {}
     first = _in_app_tap_env(XcuitestConfig(tapSynthesis="inApp"))
     second = _in_app_tap_env(XcuitestConfig(tapSynthesis="inApp"))

@@ -625,7 +625,7 @@ class _ScenarioRunner:
             if len(group) >= 2 and "inApp" in modes.values():
                 return (
                     "driver.runner.tapSynthesis inApp taps through the one app the runner launched, "
-                    "which a device group's other apps are not: use eventPath or hid in a device group"
+                    "which a device group's other apps are not: use hid in a device group"
                 )
         return None
 

@@ -86,33 +86,6 @@ public final class SynthesisLedger: @unchecked Sendable {
         return (value, id)
     }
 
-    /// Opens a window for a touch whose delivery is confirmed later, on another thread, and returns
-    /// its id; `close` ends it. For a route that answers before the touch has landed (BE-0409's
-    /// `eventPath`): the window has to stay open until the confirmation, because a drop line logged
-    /// after an end marker would be judged against no window at all. The id is the collection's at
-    /// once, so the reply that started the touch names it.
-    public func open(actuation: Bool = true) -> String {
-        let id = nextID()
-        lock.lock()
-        _open.append(id)
-        if actuation { _lastActuation = id }
-        lock.unlock()
-        sink("bajutsu.synthesis begin \(id)")
-        return id
-    }
-
-    /// Ends a window `open` started, with the same end and fence `mark` writes. A window
-    /// `abandonOpenWindows` already aborted stays aborted.
-    public func close(_ id: String) {
-        lock.lock()
-        let wasOpen = _open.contains(id)
-        _open.removeAll { $0 == id }
-        lock.unlock()
-        guard wasOpen else { return }
-        sink("bajutsu.synthesis end \(id)")
-        sink("bajutsu.synthesis fence \(id)")
-    }
-
     /// Runs *work* and returns the id of the last actuation it synthesized, nil when it synthesized
     /// none (a stale handle, a refused element, an endpoint that types rather than touches).
     ///

@@ -18,12 +18,6 @@ static id BJSharedDevice(void) {
     return ((id (*)(id, SEL))objc_msgSend)((id)device, shared);
 }
 
-static id BJEventSynthesizer(void) {
-    id device = BJSharedDevice();
-    SEL getter = NSSelectorFromString(@"eventSynthesizer");
-    return [device respondsToSelector:getter] ? ((id (*)(id, SEL))objc_msgSend)(device, getter) : nil;
-}
-
 static id BJAccessibilityInterface(void) {
     id device = BJSharedDevice();
     SEL getter = NSSelectorFromString(@"accessibilityInterface");
@@ -41,29 +35,6 @@ static NSArray<NSString *> *BJLeanAttributes(void) {
 }
 
 @implementation BJPrivateXCTest
-
-+ (NSString *)eventPathUnavailableReason {
-    Class path = NSClassFromString(@"XCPointerEventPath");
-    Class record = NSClassFromString(@"XCSynthesizedEventRecord");
-    if (!path) return BJMissing(@"XCPointerEventPath");
-    if (!record) return BJMissing(@"XCSynthesizedEventRecord");
-    for (NSString *sel in @[ @"initForTouchAtPoint:offset:", @"liftUpAtOffset:" ]) {
-        if (![path instancesRespondToSelector:NSSelectorFromString(sel)]) {
-            return BJMissing([@"-[XCPointerEventPath " stringByAppendingFormat:@"%@]", sel]);
-        }
-    }
-    for (NSString *sel in @[ @"initWithName:interfaceOrientation:", @"addPointerEventPath:" ]) {
-        if (![record instancesRespondToSelector:NSSelectorFromString(sel)]) {
-            return BJMissing([@"-[XCSynthesizedEventRecord " stringByAppendingFormat:@"%@]", sel]);
-        }
-    }
-    id synthesizer = BJEventSynthesizer();
-    if (!synthesizer) return BJMissing(@"-[XCUIDevice eventSynthesizer]");
-    if (![synthesizer respondsToSelector:NSSelectorFromString(@"synthesizeEvent:completion:")]) {
-        return BJMissing(@"-[XCUIEventSynthesizing synthesizeEvent:completion:]");
-    }
-    return nil;
-}
 
 + (NSString *)hitPointUnavailableReason {
     Class snapshot = NSClassFromString(@"XCElementSnapshot");
@@ -88,36 +59,6 @@ static NSArray<NSString *> *BJLeanAttributes(void) {
         return BJMissing(@"-[XCUIAccessibilityInterface requestSnapshotForElement:attributes:parameters:error:]");
     }
     return nil;
-}
-
-+ (BOOL)synthesizeTapAt:(CGPoint)point
-            orientation:(NSInteger)orientation
-             completion:(void (^)(BOOL, NSString *))completion {
-    Class pathClass = NSClassFromString(@"XCPointerEventPath");
-    Class recordClass = NSClassFromString(@"XCSynthesizedEventRecord");
-    id synthesizer = BJEventSynthesizer();
-    if (!pathClass || !recordClass || !synthesizer) return NO;
-    // Down and up at the same offset: a longer hold measured no more reliable over 400 taps, and
-    // the up is what the app acts on.
-    id path = ((id (*)(id, SEL, CGPoint, double))objc_msgSend)(
-        [pathClass alloc], NSSelectorFromString(@"initForTouchAtPoint:offset:"), point, 0.0);
-    ((void (*)(id, SEL, double))objc_msgSend)(path, NSSelectorFromString(@"liftUpAtOffset:"), 0.0);
-    id record = ((id (*)(id, SEL, id, long long))objc_msgSend)(
-        [recordClass alloc], NSSelectorFromString(@"initWithName:interfaceOrientation:"), @"bajutsu tap",
-        (long long)orientation);
-    ((void (*)(id, SEL, id))objc_msgSend)(record, NSSelectorFromString(@"addPointerEventPath:"), path);
-    // The reply's error is only compared with nil and described, never retained past the call, in
-    // case this Xcode's block signature differs in what it owns.
-    void (^reply)(BOOL, __unsafe_unretained NSError *) = ^(BOOL ok, __unsafe_unretained NSError *error) {
-        completion(error == nil, error ? [error localizedDescription] : nil);
-    };
-    @try {
-        ((void (*)(id, SEL, id, id))objc_msgSend)(
-            synthesizer, NSSelectorFromString(@"synthesizeEvent:completion:"), record, reply);
-    } @catch (NSException *exception) {
-        return NO;
-    }
-    return YES;
 }
 
 + (BOOL)hitPointOf:(id)snapshot point:(CGPoint *)point hittable:(BOOL *)hittable failure:(NSString **)failure {

@@ -1120,10 +1120,10 @@ def _tap_synthesis_cfg(runner: str) -> str:
 def test_tap_synthesis_resolves_on_its_own() -> None:
     # The option alone must produce a resolved block, not fall into the all-unset None.
     xcuitest = _ios(
-        resolve(load_config(_tap_synthesis_cfg("{tapSynthesis: eventPath}")), "s")
+        resolve(load_config(_tap_synthesis_cfg("{tapSynthesis: hid}")), "s")
     ).xcuitest
     assert xcuitest is not None
-    assert xcuitest.tap_synthesis == "eventPath"
+    assert xcuitest.tap_synthesis == "hid"
 
 
 def test_tap_synthesis_defaults_to_public() -> None:
@@ -1140,11 +1140,16 @@ def test_tap_synthesis_defaults_to_public() -> None:
 def test_tap_synthesis_rejects_an_unknown_value_naming_the_accepted_ones() -> None:
     with pytest.raises(ValidationError) as exc:
         load_config(_tap_synthesis_cfg("{tapSynthesis: fast}"))
-    for mode in ("public", "eventPath", "hid", "inApp"):
+    for mode in ("public", "hid", "inApp"):
         assert f"'{mode}'" in str(exc.value)
 
 
-@pytest.mark.parametrize("mode", ["eventPath", "hid", "inApp"])
+def test_tap_synthesis_rejects_the_withdrawn_event_path_mode() -> None:
+    with pytest.raises(ValidationError, match="'public', 'hid' or 'inApp'"):
+        load_config(_tap_synthesis_cfg("{tapSynthesis: eventPath}"))
+
+
+@pytest.mark.parametrize("mode", ["hid", "inApp"])
 def test_every_private_tap_synthesis_resolves(mode: str) -> None:
     xcuitest = _ios(
         resolve(load_config(_tap_synthesis_cfg(f"{{tapSynthesis: {mode}}}")), "s")
@@ -1168,10 +1173,9 @@ def test_hid_tap_synthesis_is_refused_where_a_real_device_can_run(kind: str) -> 
         load_config(_tap_synthesis_on(kind, "hid"))
 
 
-def test_hid_tap_synthesis_is_accepted_on_a_simulator_and_the_others_on_a_device() -> None:
+def test_hid_tap_synthesis_is_accepted_on_a_simulator_and_in_app_on_a_device() -> None:
     load_config(_tap_synthesis_on("simulator", "hid"))
-    for mode in ("eventPath", "inApp"):
-        load_config(_tap_synthesis_on("device", mode))
+    load_config(_tap_synthesis_on("device", "inApp"))
 
 
 def test_xcuitest_config_defaults_to_none() -> None:

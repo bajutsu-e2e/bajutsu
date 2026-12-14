@@ -10,7 +10,7 @@ from ._model import _Model
 
 # How the runner synthesizes a tap. The one place the accepted values live: the schema, the resolved
 # block, and the forwarding all read it, so a new mode is added here.
-TapSynthesis = Literal["public", "eventPath", "hid", "inApp"]
+TapSynthesis = Literal["public", "hid", "inApp"]
 DEFAULT_TAP_SYNTHESIS: TapSynthesis = "public"
 
 
