@@ -27,6 +27,7 @@ class DeviceControl(Protocol):
 
     def get_orientation(self) -> base.OrientationReading:
         """The device's orientation and the app screen's size, as the backend reads them."""
+        raise NotImplementedError
 
     def follow_display(self) -> None:
         """Point any running screen recording at the display that is lit after posing (BE-0582)."""

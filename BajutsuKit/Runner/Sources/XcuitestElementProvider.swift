@@ -490,6 +490,7 @@ final class XcuitestElementProvider: ElementProviding {
         // portrait bitmap, keeping a corner of the UI on a black canvas (BE-0585). The window's
         // shape decides, since a half turn can leave the app in landscape. A foldable's open display
         // held in portrait is wide too, and the screen capture saves it upright as well.
+        _appFrame = nil  // an app that rotates itself moves the window with no `/orientation` call
         guard app.state == .runningForeground, appFrame.width <= appFrame.height else {
             return Self.uprightPNG(XCUIScreen.main.screenshot())
         }
