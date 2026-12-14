@@ -20,6 +20,7 @@ from ._functions import _RUN_ENDED_OVERLAP as _RUN_ENDED_OVERLAP
 from ._functions import _RUNNER_STARTUP_TIMEOUT as _RUNNER_STARTUP_TIMEOUT
 from ._functions import _RUNNER_STARTUP_TIMEOUT_ENV as _RUNNER_STARTUP_TIMEOUT_ENV
 from ._functions import RUNNER_PROCESS_ENV_PREFIX as RUNNER_PROCESS_ENV_PREFIX
+from ._functions import UNAVAILABLE_REASON_PREFIX as UNAVAILABLE_REASON_PREFIX
 from ._functions import _allocate_port as _allocate_port
 from ._functions import _await_cold_runner as _await_cold_runner
 from ._functions import _classify_runner as _classify_runner
