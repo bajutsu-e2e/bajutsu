@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the two gate tools that uv cannot provide: gitleaks and actionlint.
+# Install the gate tools that uv cannot provide: gitleaks and actionlint, plus SwiftLint on macOS.
 #
 # `make lint-secrets` and `make lint-actions` fail when either is missing, so a fresh machine, a
 # worktree, or a cloud session needs this once. It is idempotent and installs only what is absent.
@@ -46,6 +46,7 @@ install_macos() {
 	have brew || { log "Homebrew is absent; install it from https://brew.sh, then rerun"; exit 1; }
 	have gitleaks || brew install gitleaks
 	have actionlint || brew install actionlint
+	have swiftlint || brew install swiftlint
 }
 
 install_linux() {
@@ -101,8 +102,9 @@ install_linux() {
 	esac
 }
 
-if have gitleaks && have actionlint; then
-	log "gitleaks and actionlint already installed"
+# SwiftLint only on macOS: `make lint-swift` skips elsewhere.
+if have gitleaks && have actionlint && { [ "$(uname -s)" != "Darwin" ] || have swiftlint; }; then
+	log "lint tools already installed"
 	exit 0
 fi
 

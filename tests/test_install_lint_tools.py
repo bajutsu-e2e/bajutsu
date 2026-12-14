@@ -79,9 +79,16 @@ def _run(
     return proc, log
 
 
-def test_noop_when_both_tools_are_present(tmp_path: Path) -> None:
-    bin_dir = _bin_dir(tmp_path, gitleaks="#!/bin/bash\n", actionlint="#!/bin/bash\n")
-    proc, _ = _run(tmp_path, bin_dir, os_name="Linux", arch="x86_64")
+@pytest.mark.parametrize(
+    ("os_name", "extra_tools"),
+    [("Linux", []), ("Darwin", ["swiftlint"])],
+)
+def test_noop_when_every_tool_is_present(
+    tmp_path: Path, os_name: str, extra_tools: list[str]
+) -> None:
+    present = dict.fromkeys(["gitleaks", "actionlint", *extra_tools], "#!/bin/bash\n")
+    bin_dir = _bin_dir(tmp_path, uname=_FAKE_UNAME, **present)
+    proc, _ = _run(tmp_path, bin_dir, os_name=os_name, arch="x86_64")
     assert proc.returncode == 0
     assert "already installed" in proc.stderr
 
