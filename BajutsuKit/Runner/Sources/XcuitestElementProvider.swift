@@ -342,6 +342,9 @@ final class XcuitestElementProvider: ElementProviding {
             },
             isHittable: { el.isHittable },
             exists: { el.exists },
+            inOwnFrame: { own, point in
+                (own as? any XCUIElementSnapshot)?.frame.contains(CGPoint(x: point.x, y: point.y)) ?? false
+            },
             hitPoint: { resolved in
                 var point = CGPoint.zero
                 var hittable: ObjCBool = false

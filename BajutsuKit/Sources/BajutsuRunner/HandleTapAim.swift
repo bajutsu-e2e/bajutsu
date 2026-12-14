@@ -27,18 +27,26 @@ public enum HandleTapAim: Equatable, Sendable {
     /// Simulator, the edit menu a Select All tap raised came up between a text field's snapshot and
     /// its `isHittable`, the field's position path then reached nothing, and the copy step failed
     /// as not hittable where `public` passed.
+    ///
+    /// *inOwnFrame* says whether a point lies in *own*'s frame, in the app's points the fast routes
+    /// take. The resolved snapshot's hit point can be in the portrait screen's points instead:
+    /// measured on the same Simulator turned to landscape, a control whose own hit point was
+    /// (627.75, 364.75) had a resolved one of (10.25, 627.75), with both frames alike. A hit point
+    /// outside the element's own frame sends the tap through XCUITest.
     public static func decide<Snapshot>(
         own: Snapshot,
         resolved: () -> Snapshot?,
         centerInApp: (Snapshot) -> Bool,
         isHittable: () -> Bool,
         exists: () -> Bool,
+        inOwnFrame: (_ own: Snapshot, _ point: (x: Double, y: Double)) -> Bool,
         hitPoint: (Snapshot) -> (x: Double, y: Double)?
     ) -> HandleTapAim {
         guard centerInApp(own) else { return .unreachable }
         guard isHittable() else { return exists() ? .unreachable : .gone }
         guard let resolved = resolved() else { return .unreadable("XCUITest resolved no snapshot") }
         guard let point = hitPoint(resolved), point != (0, 0) else { return .unreadable("no hit point") }
+        guard inOwnFrame(own, point) else { return .unreadable("the hit point \(point) is outside the element's frame") }
         return .at(x: point.x, y: point.y)
     }
 }
