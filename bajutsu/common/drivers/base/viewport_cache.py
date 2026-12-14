@@ -13,4 +13,5 @@ class ViewportCache(Protocol):
     each. Not implementing this means "no cached size to drop".
     """
 
-    def forget_viewport(self) -> None: ...
+    def forget_viewport(self) -> None:
+        """Drop the cached screen size, so the next read asks the device."""
