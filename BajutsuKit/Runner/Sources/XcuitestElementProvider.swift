@@ -713,7 +713,11 @@ final class XcuitestElementProvider: ElementProviding {
         case .landscapeRight: name = DeviceOrientationName.landscapeRight.rawValue
         default: name = "unknown"
         }
-        let frame = appFrame
+        // A warm runner's pre-launch reset rotates while the app is not running, and reading a
+        // stopped app's frame records a test failure ("Failed to get matching snapshot") that ends
+        // the request. The size is then unknown and answered as zero; only the orientation is read.
+        let running = app.state == .runningForeground || app.state == .runningBackground
+        let frame = running ? appFrame : .zero
         _appFrame = nil
         return .ok(
             orientation: name, width: Double(frame.width), height: Double(frame.height),
