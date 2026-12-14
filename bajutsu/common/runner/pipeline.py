@@ -602,12 +602,12 @@ class _ScenarioRunner:
         return None
 
     def _group_tap_synthesis_problem(self, s: Scenario) -> str | None:
-        """A device group whose iOS members disagree on `driver.runner.tapSynthesis`, or use `inApp`.
+        """A device group whose iOS members disagree on `driver.runner.tapSynthesis`.
 
         The group shares the lease's one runner, which reads the value from its launch environment
         once, so a member could not get its own; refusing before any lease beats silently running
-        it under another member's mode. `inApp` reaches only the app the runner launched, so the
-        other members' taps could not take it (BE-0409).
+        it under another member's mode. Under `inApp` the runner itself sends a tap on another
+        member's app through XCUITest, by its routing rule (BE-0409).
         """
         for group in s.device_groups:
             modes = {
@@ -621,11 +621,6 @@ class _ScenarioRunner:
                 return (
                     "targets in one device group share a runner, so they must agree on "
                     f"driver.runner.tapSynthesis ({listed})"
-                )
-            if len(group) >= 2 and "inApp" in modes.values():
-                return (
-                    "driver.runner.tapSynthesis inApp taps through the one app the runner launched, "
-                    "which a device group's other apps are not: use hid in a device group"
                 )
         return None
 

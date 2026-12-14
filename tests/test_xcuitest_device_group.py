@@ -626,7 +626,6 @@ def test_a_device_group_whose_members_disagree_on_tap_synthesis_is_refused() -> 
     message = problem(pool(), pool(tapSynthesis="hid"))
     assert message is not None
     assert "tapSynthesis" in message and "'b' is hid" in message
-    # `inApp` reaches only the app the runner launched, so even agreeing members are refused.
-    message = problem(pool(tapSynthesis="inApp"), pool(tapSynthesis="inApp"))
-    assert message is not None
-    assert "tapSynthesis inApp" in message
+    # Agreeing `inApp` members run: the runner taps the other members' apps through XCUITest by its
+    # own routing rule, since the channel lives in the launched app alone.
+    assert problem(pool(tapSynthesis="inApp"), pool(tapSynthesis="inApp")) is None

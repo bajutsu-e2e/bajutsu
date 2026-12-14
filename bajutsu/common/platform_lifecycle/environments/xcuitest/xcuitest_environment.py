@@ -522,8 +522,13 @@ class XcuitestEnvironment(_DeviceEnvironment):
         forwarded_base.update(_forwarded_tap_synthesis(ios.xcuitest))
         if running:
             # An attached app already started with whatever env it has; there is nothing to forward.
+            # Under `inApp` the runner then refuses the mode at startup, since the app never got the
+            # channel's port and token (BE-0409).
             forwarded_base["BAJUTSU_ATTACH"] = "1"
         else:
+            # The fallback launch is bajutsu's own, so it carries the `inApp` channel like any other.
+            in_app_env = _in_app_tap_env(ios.xcuitest)
+            self._in_app_tap = (ios.bundle_id, in_app_env) if in_app_env else None
             launch_env, launch_args = self._launch_params(eff, pre, extra_env)
             forwarded_base.update(_forwarded_launch(launch_env, launch_args))
             self._app_launched_at = time.time()

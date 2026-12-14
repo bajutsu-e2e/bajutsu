@@ -49,6 +49,7 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _RUNNER_STARTUP_TIMEOUT_ENV,
     _WARM_HEALTH_TIMEOUT,
     RUNNER_PROCESS_ENV_PREFIX,
+    UNAVAILABLE_REASON_PREFIX,
     XcuitestEnvironment,
     _AttemptFailure,
     _await_cold_runner,
@@ -2443,6 +2444,59 @@ def test_spawn_cold_does_not_retry_after_a_timeout() -> None:
     assert "health never ready" in str(excinfo.value)
 
 
+_REFUSAL_LINE = (
+    b"RunnerUITest.swift:372: error: -[BajutsuRunnerUITests.RunnerUITest testRun] : failed - "
+    b"bajutsu runner: tapSynthesis inApp is unavailable: the app did not answer the in-app tap "
+    b"channel on 127.0.0.1:50123 within 10s\n"
+)
+
+
+def test_run_ended_probe_names_the_runner_refusing_its_tap_synthesis(tmp_path: Path) -> None:
+    log = tmp_path / "runner.log"
+    log.write_bytes(b"Running tests...\n" + _REFUSAL_LINE[:40])
+    probe = _run_ended_probe(log)
+    # Half a line is no verdict: the reason is the runner's whole line.
+    assert probe() is None
+    with log.open("ab") as fh:
+        fh.write(_REFUSAL_LINE[40:])
+    reason = probe()
+    assert reason == (
+        UNAVAILABLE_REASON_PREFIX + "tapSynthesis inApp is unavailable: the app did not answer the "
+        "in-app tap channel on 127.0.0.1:50123 within 10s"
+    )
+
+
+def test_spawn_cold_fails_at_once_when_the_runner_refuses_its_tap_synthesis() -> None:
+    # A mode the build or the app cannot serve fails the same way on every attempt and every
+    # device, so a retry or a reboot would only delay the one line that names it (BE-0409).
+    spawns = 0
+    recoveries: list[object] = []
+
+    def spawn() -> _Spawned:
+        nonlocal spawns
+        spawns += 1
+        return _fake_spawned(
+            ready=lambda: False,
+            run_ended=lambda: UNAVAILABLE_REASON_PREFIX + "tapSynthesis hid is unavailable: x",
+        )
+
+    def recover(failure: object) -> None:
+        recoveries.append(failure)
+
+    with pytest.raises(XcuitestChannelError) as excinfo:
+        _spawn_cold_with_retry(
+            spawn,
+            timeout=60.0,
+            recover=recover,
+            poll=0.0,
+            sleep=lambda _s: None,
+            clock=lambda: 0.0,
+        )
+    assert spawns == 1
+    assert recoveries == []
+    assert str(excinfo.value) == UNAVAILABLE_REASON_PREFIX + "tapSynthesis hid is unavailable: x"
+
+
 def test_spawn_cold_retries_after_an_ended_run_because_it_leaves_budget() -> None:
     # The residual BE-0319 left behind, closed. A Simulator app-launch timeout used to hold the wait
     # at the ceiling with the process alive, spending the shared budget and so making the retry
@@ -3902,6 +3956,20 @@ def test_attach_launches_an_installed_app_that_is_not_running(
     assert "BAJUTSU_ATTACH" not in popen_envs[0]
     assert "BAJUTSU_LAUNCH_ARGS" in popen_envs[0]
     _assert_read_only(simctl_calls)
+
+
+def test_attach_launching_an_app_carries_the_in_app_channel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The fallback launch is bajutsu's own, so `inApp` works there as on a cold spawn (BE-0409).
+    _, popen_envs, _, run = _attach_toolchain(monkeypatch, running=False)
+    env = _attach_env(run)
+    env.start(
+        _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp"), _RICH_PRE
+    )
+    launch_env = _encoded_launch_env(popen_envs[0])
+    assert int(launch_env["BAJUTSU_IN_APP_TAP_PORT"]) > 0
+    assert launch_env["BAJUTSU_IN_APP_TAP_TOKEN"]
 
 
 def test_attach_fails_before_spawning_when_the_app_is_not_installed(
