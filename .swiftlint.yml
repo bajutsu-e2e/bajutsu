@@ -1,0 +1,25 @@
+# Every SwiftLint rule is on. A rule is disabled only when it cannot hold at the same time as
+# swift-format (.swift-format) or needs a dependency this package does not take.
+strict: true
+opt_in_rules:
+  - all
+disabled_rules:
+  # Demands the opening brace on its own line, which contradicts swift-format and `opening_brace`.
+  - contrasted_opening_brace
+  # Demands Nimble matchers; the tests use XCTest and Swift Testing, with no third-party matcher.
+  - prefer_nimble
+included:
+  - BajutsuKit
+  - Package.swift
+# swift-format writes a trailing comma on every multi-line collection literal.
+trailing_comma:
+  mandatory_comma: true
+# A type the initializer already spells out (`let x = Foo()`) needs no second spelling, which
+# `redundant_type_annotation` rejects.
+explicit_type_interface:
+  allow_redundancy: true
+# swift-format breaks a multi-line header's opening brace onto its own line.
+opening_brace:
+  ignore_multiline_type_headers: true
+  ignore_multiline_statement_conditions: true
+  ignore_multiline_function_signatures: true

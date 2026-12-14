@@ -11,7 +11,7 @@ import OpenAPIRuntime
 ///
 /// The module defines its own `HTTPRequest` and `HTTPResponse` (`HTTPServer.swift`), which shadow
 /// HTTPTypes' inside this file, so every generated-side use below is written `HTTPTypes.`-qualified.
-final class LegacyBackedTransport: ServerTransport {
+internal final class LegacyBackedTransport: ServerTransport {
     private struct Route: Hashable {
         let method: HTTPTypes.HTTPRequest.Method
         let path: String
@@ -21,17 +21,19 @@ final class LegacyBackedTransport: ServerTransport {
         let path: String
     }
 
-    private typealias Handler = @Sendable (
-        HTTPTypes.HTTPRequest, HTTPBody?, ServerRequestMetadata
-    ) async throws -> (HTTPTypes.HTTPResponse, HTTPBody?)
+    private typealias Handler =
+        @Sendable (
+            HTTPTypes.HTTPRequest, HTTPBody?, ServerRequestMetadata
+        ) async throws -> (HTTPTypes.HTTPResponse, HTTPBody?)
 
     private let lock = NSLock()
     private var routes: [Route: Handler] = [:]
 
-    func register(
-        _ handler: @Sendable @escaping (
-            HTTPTypes.HTTPRequest, HTTPBody?, ServerRequestMetadata
-        ) async throws -> (HTTPTypes.HTTPResponse, HTTPBody?),
+    internal func register(
+        _ handler:
+            @Sendable @escaping (
+                HTTPTypes.HTTPRequest, HTTPBody?, ServerRequestMetadata
+            ) async throws -> (HTTPTypes.HTTPResponse, HTTPBody?),
         method: HTTPTypes.HTTPRequest.Method,
         path: String
     ) throws {
@@ -47,7 +49,7 @@ final class LegacyBackedTransport: ServerTransport {
     /// Registration is one generated call covering every operation at once, so a route that silently
     /// went missing would surface only as a 404 on a device. Reading the table back is what lets a
     /// test assert every operation `openapi.yaml` declares is here.
-    var registeredRoutes: Set<String> {
+    internal var registeredRoutes: Set<String> {
         lock.withLock { Set(routes.keys.map { "\($0.method.rawValue) \($0.path)" }) }
     }
 
@@ -55,17 +57,20 @@ final class LegacyBackedTransport: ServerTransport {
     ///
     /// The 404 is the legacy router's own: an unknown path — and an unknown *method* on a known
     /// path, which fails to resolve a route just the same — was its `default` case.
-    func respond(to request: HTTPRequest) -> HTTPResponse {
+    internal func respond(to request: HTTPRequest) -> HTTPResponse {
         // The route table is keyed by path alone, so a query string (`/elements?resolveAlerts=true`,
         // BE-0461) is matched without it and handed on whole for the generated server to parse.
-        let route = request.path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? ""
+        let route: String = request.path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? ""
         guard let method = HTTPTypes.HTTPRequest.Method(rawValue: request.method),
-              let handler = lock.withLock({ routes[Route(method: method, path: route)] })
+            let handler = lock.withLock({ routes[Route(method: method, path: route)] })
         else {
             return .error(404, "unknown endpoint")
         }
         let generated = HTTPTypes.HTTPRequest(
-            method: method, scheme: nil, authority: nil, path: request.path
+            method: method,
+            scheme: nil,
+            authority: nil,
+            path: request.path
         )
         // The request's own Content-Type is deliberately dropped rather than forwarded. `Router`
         // never read it, so a driver that sent the wrong one was served anyway; forwarding it here
@@ -87,8 +92,8 @@ final class LegacyBackedTransport: ServerTransport {
     /// Internal rather than `private` so `LegacyBackedTransportTests` can pin the declared priority
     /// below from a lower-QoS caller — the check BE-0362 asks for, since an inherited priority looks
     /// identical while the caller declares the same one.
-    func blocking(_ work: @escaping @Sendable () async -> HTTPResponse) -> HTTPResponse {
-        let outcome = Outcome()
+    internal func blocking(_ work: @escaping @Sendable () async -> HTTPResponse) -> HTTPResponse {
+        let outcome: LegacyBackedTransport.Outcome = Outcome()
         let finished = DispatchSemaphore(value: 0)
         // Declared, not inherited, for the reason BE-0362 gives for the server's own queues: the
         // driver is blocked on every reply this task produces. Today the caller is `HTTPServer`'s
@@ -112,11 +117,15 @@ final class LegacyBackedTransport: ServerTransport {
     }
 
     private static func serve(
-        _ handler: @escaping Handler, _ request: HTTPTypes.HTTPRequest, _ body: Data?
+        _ handler: Handler,
+        _ request: HTTPTypes.HTTPRequest,
+        _ body: Data?
     ) async -> HTTPResponse {
         do {
             let (response, replyBody) = try await handler(
-                request, body.map { HTTPBody($0) }, ServerRequestMetadata()
+                request,
+                body.map { HTTPBody($0) },
+                ServerRequestMetadata()
             )
             var bytes = Data()
             if let replyBody {
@@ -145,7 +154,10 @@ final class LegacyBackedTransport: ServerTransport {
             // where they do not — an error the runtime cannot classify leaves `causeDescription`
             // as the literal string "Unknown", and then it is the only account of what went wrong.
             FileHandle.standardError.write(
-                Data("bajutsu runner: \(request.method.rawValue) \(request.path ?? "") failed: \(error.causeDescription): \(error.underlyingError)\n".utf8)
+                Data(
+                    "bajutsu runner: \(request.method.rawValue) \(request.path ?? "") failed: \(error.causeDescription): \(error.underlyingError)\n"
+                        .utf8
+                )
             )
             return .error(error.httpStatus.code, error.httpStatus.reasonPhrase)
         } catch {

@@ -17,7 +17,10 @@ public struct InterruptionRule: Sendable, Equatable {
     public let surface: AlertSurface
 
     public init(
-        identify: [String], tap: String, exclude: [String] = [], surface: AlertSurface = .native
+        identify: [String],
+        tap: String,
+        exclude: [String] = [],
+        surface: AlertSurface = .native
     ) {
         self.identify = identify
         self.tap = tap
@@ -29,7 +32,7 @@ public struct InterruptionRule: Sendable, Equatable {
     ///
     /// "Exactly once", not merely present, so a screen with two identically labelled buttons never
     /// resolves to whichever matched first (determinism first).
-    func matches(_ labels: [String]) -> Bool {
+    internal func matches(_ labels: [String]) -> Bool {
         identify.allSatisfy { label in labels.filter { $0 == label }.count == 1 }
             && !exclude.contains(where: labels.contains)
     }
@@ -52,7 +55,9 @@ public struct AlertPacing: Sendable, Equatable {
     public var giveUp: TimeInterval
 
     public init(
-        pollInterval: TimeInterval = 1.0, retapDelay: TimeInterval = 1.0, maxTaps: Int = 3,
+        pollInterval: TimeInterval = 1.0,
+        retapDelay: TimeInterval = 1.0,
+        maxTaps: Int = 3,
         giveUp: TimeInterval = 2.0
     ) {
         self.pollInterval = pollInterval
@@ -66,7 +71,7 @@ public struct AlertPacing: Sendable, Equatable {
 ///
 /// Mirrors `bajutsu.common.scenario.system_alerts.TITLE_MARKER`; the two must stay byte-identical,
 /// since the Python side resolves the rules and this side matches them.
-public let alertTitleMarkerPrefix = "title: "
+public let alertTitleMarkerPrefix: String = "title: "
 
 /// The label-like entry an alert's title contributes: the title reduced to Apple's own template.
 ///
@@ -75,7 +80,10 @@ public let alertTitleMarkerPrefix = "title: "
 public func alertTitleMarker(_ title: String) -> String {
     alertTitleMarkerPrefix
         + title.replacingOccurrences(
-            of: "“[^”]*”", with: "“%@”", options: .regularExpression)
+            of: "“[^”]*”",
+            with: "“%@”",
+            options: .regularExpression
+        )
 }
 
 /// Which button to press on an out-of-process alert that interrupts an XCUITest interaction.
@@ -140,7 +148,7 @@ public struct InterruptionPolicy: Sendable, Equatable {
 
 /// The identifier `querySystemAlertButtons` gives the untappable entry carrying an alert's title,
 /// which every reader keeps out of the button list (the Python driver's `_ALERT_TITLE_ID`).
-public let systemAlertTitleIdentifier = "bajutsu.systemAlert.title"
+public let systemAlertTitleIdentifier: String = "bajutsu.systemAlert.title"
 
 /// The identifier SpringBoard gives a foreground notification banner (BE-0416 Unit 1).
 ///
@@ -148,7 +156,7 @@ public let systemAlertTitleIdentifier = "bajutsu.systemAlert.title"
 /// notification's own text as its label and a single descendant button — `ShortLook.Platter.Content
 /// .Seamless` — whose label is that same text. That button is the *open the notification's app*
 /// affordance, so nothing here may tap it; a banner is cleared by an upward swipe instead.
-public let notificationBannerIdentifier = "NotificationShortLookView"
+public let notificationBannerIdentifier: String = "NotificationShortLookView"
 
 /// Whether an interrupting element is a foreground notification banner rather than an alert.
 ///
@@ -179,7 +187,7 @@ public func isNotificationBanner(identifier: String) -> Bool {
 
 /// SpringBoard's own bundle identifier, shared by every site that opens an `XCUIApplication` handle
 /// onto it — the system-alert query, the banner query, and the banner's own dismiss swipe.
-public let springboardBundleID = "com.apple.springboard"
+public let springboardBundleID: String = "com.apple.springboard"
 
 /// A showing the runner stopped pressing (BE-0461): the rule's identifying labels, its surface, and
 /// the button it chose but could not clear the alert with.
@@ -213,7 +221,7 @@ public struct InterruptionRecords: Sendable, Equatable {
 }
 
 /// What the pacing memo lets a resolving read do with a showing it found.
-enum PressDecision: Equatable {
+internal enum PressDecision: Equatable {
     case press
     /// Pressed inside the re-tap delay already; leave it for a later request.
     case withhold
@@ -227,32 +235,32 @@ enum PressDecision: Equatable {
 /// An in-tree showing is keyed on the tapped label rather than the rule because `savePassword`'s
 /// nested shapes all tap "Not Now", and a fading sheet read with a subset of its buttons matches the
 /// narrower sibling — a per-rule key would tap that sibling again inside the re-tap delay (BE-0461).
-struct ShowingKey: Hashable {
-    let surface: AlertSurface
-    let name: [String]
+internal struct ShowingKey: Hashable {
+    internal let surface: AlertSurface
+    internal let name: [String]
 
-    static func of(_ rule: InterruptionRule) -> ShowingKey {
+    internal static func of(_ rule: InterruptionRule) -> Self {
         switch rule.surface {
-        case .native: return ShowingKey(surface: .native, name: rule.identify.sorted())
-        case .inTree: return ShowingKey(surface: .inTree, name: [rule.tap])
+        case .native: return Self(surface: .native, name: rule.identify.sorted())
+        case .inTree: return Self(surface: .inTree, name: [rule.tap])
         }
     }
 }
 
 /// A screen's identity for the changed-screen decline: labels and identifiers, not frames, so an
 /// animation settling a few pixels does not read as a new screen.
-struct TreeSignatureEntry: Equatable {
-    let label: String?
-    let identifier: String?
+internal struct TreeSignatureEntry: Equatable {
+    internal let label: String?
+    internal let identifier: String?
 }
 
 private struct ShowingMemo {
     let rule: InterruptionRule
-    var answered = false
-    var taps = 0
+    var answered: Bool = false
+    var taps: Int = 0
     var lastPress: TimeInterval?
-    var gaveUp = false
-    var declined = false
+    var gaveUp: Bool = false
+    var declined: Bool = false
     var signature: [TreeSignatureEntry]?
     var notHittableSince: TimeInterval?
     /// Where this showing's *answered* entry sits while it is still undrained, so a re-press lands
@@ -288,10 +296,11 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     private var _lastSpringboardCheck: TimeInterval?
     /// Bumped whenever `_records` is replaced, so a memo's `entry` from an earlier drain is never
     /// mistaken for an index into the current one.
-    private var _generation = 0
+    private var _generation: Int = 0
 
     /// *now* is injectable so the pacing can be tested without sleeping; the runner uses uptime,
     /// which a wall-clock change cannot move.
+    @preconcurrency
     public init(now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.now = now
     }
@@ -323,7 +332,10 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     }
 
     public func record(
-        _ label: String, alert: [String] = [], surface: AlertSurface = .native, synthesisIds: [String] = []
+        _ label: String,
+        alert: [String] = [],
+        surface: AlertSurface = .native,
+        synthesisIds: [String] = []
     ) {
         lock.lock()
         defer { lock.unlock() }
@@ -358,7 +370,7 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
 
     /// Records a SpringBoard alert a resolving read found and no rule identified — on every check,
     /// since it is what keeps the blocked-screen note alive on the Python side.
-    func recordUnidentified(_ buttons: [String]) {
+    internal func recordUnidentified(_ buttons: [String]) {
         lock.lock()
         defer { lock.unlock() }
         _records.unidentified.append(buttons)
@@ -373,12 +385,14 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     /// Returns whether the press was recorded.
     @discardableResult
     public func recordMonitorPress(
-        _ rule: InterruptionRule, alert: [String], synthesisId: String? = nil
+        _ rule: InterruptionRule,
+        alert: [String],
+        synthesisId: String? = nil
     ) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         let key = ShowingKey.of(rule)
-        let first = !(_memo[key]?.answered ?? false)
+        let first: Bool = !(_memo[key]?.answered ?? false)
         notePressLocked(key, rule: rule, alert: alert, signature: nil, synthesisId: synthesisId)
         return first
     }
@@ -387,10 +401,10 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     ///
     /// *force* skips the rate limit — the recovery read after a refused actuation or a failed check
     /// (BE-0461 Unit 5), and the in-tree re-check in a request whose own check just ran.
-    func claimSpringboardCheck(force: Bool) -> Bool {
+    internal func claimSpringboardCheck(force: Bool) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        let at = now()
+        let at: TimeInterval = now()
         if !force, let last = _lastSpringboardCheck, at - last < _policy.pacing.pollInterval {
             return false
         }
@@ -404,7 +418,7 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     /// *signature* is the in-tree screen the read sees. Past the re-tap delay, a label that still
     /// matches on a changed screen is an application button the sheet was covering, so the showing
     /// is declined for good and records no *gave up*.
-    func decide(_ rule: InterruptionRule, signature: [TreeSignatureEntry]? = nil) -> PressDecision {
+    internal func decide(_ rule: InterruptionRule, signature: [TreeSignatureEntry]? = nil) -> PressDecision {
         lock.lock()
         defer { lock.unlock() }
         let key = ShowingKey.of(rule)
@@ -425,25 +439,31 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     }
 
     /// A resolving read pressed *rule*'s button: records *answered* on the showing's first press.
-    func notePress(
-        _ rule: InterruptionRule, alert: [String], signature: [TreeSignatureEntry]? = nil,
+    internal func notePress(
+        _ rule: InterruptionRule,
+        alert: [String],
+        signature: [TreeSignatureEntry]? = nil,
         synthesisId: String? = nil
     ) {
         lock.lock()
         defer { lock.unlock() }
         notePressLocked(
-            ShowingKey.of(rule), rule: rule, alert: alert, signature: signature, synthesisId: synthesisId
+            ShowingKey.of(rule),
+            rule: rule,
+            alert: alert,
+            signature: signature,
+            synthesisId: synthesisId
         )
     }
 
     /// A resolving read tried to press *rule*'s button and the press did not happen (the button was
     /// gone or refused). It counts toward the tap ceiling, so a press that keeps failing ends in
     /// *gave up* rather than being retried for the rest of the wait; it records no *answered*.
-    func noteFailedPress(_ rule: InterruptionRule) {
+    internal func noteFailedPress(_ rule: InterruptionRule) {
         lock.lock()
         defer { lock.unlock() }
         let key = ShowingKey.of(rule)
-        var memo = _memo[key] ?? ShowingMemo(rule: rule)
+        var memo: ShowingMemo = _memo[key] ?? ShowingMemo(rule: rule)
         memo.taps += 1
         memo.lastPress = now()
         _memo[key] = memo
@@ -451,23 +471,23 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
 
     /// *rule*'s showing cannot be pressed at all (its button is not on screen exactly once), so it
     /// records *gave up* now instead of guessing which match to press.
-    func giveUp(_ rule: InterruptionRule) {
+    internal func giveUp(_ rule: InterruptionRule) {
         lock.lock()
         defer { lock.unlock() }
         let key = ShowingKey.of(rule)
-        var memo = _memo[key] ?? ShowingMemo(rule: rule)
+        var memo: ShowingMemo = _memo[key] ?? ShowingMemo(rule: rule)
         giveUpLocked(key, &memo)
         _memo[key] = memo
     }
 
     /// An in-tree button was present but not hittable (a scrim mid-animation). Past the give-up
     /// bound from the first such refusal, the showing records *gave up*.
-    func noteNotHittable(_ rule: InterruptionRule) {
+    internal func noteNotHittable(_ rule: InterruptionRule) {
         lock.lock()
         defer { lock.unlock() }
         let key = ShowingKey.of(rule)
-        var memo = _memo[key] ?? ShowingMemo(rule: rule)
-        let at = now()
+        var memo: ShowingMemo = _memo[key] ?? ShowingMemo(rule: rule)
+        let at: TimeInterval = now()
         if let since = memo.notHittableSince {
             if at - since >= _policy.pacing.giveUp { giveUpLocked(key, &memo) }
         } else {
@@ -477,17 +497,17 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     }
 
     /// Re-arms every native key but *kept*: a check that no longer finds a showing ends it.
-    func rearmNative(keeping kept: InterruptionRule? = nil) {
+    internal func rearmNative(keeping kept: InterruptionRule? = nil) {
         lock.lock()
         defer { lock.unlock() }
-        let keep = kept.map(ShowingKey.of)
+        let keep: ShowingKey? = kept.map(ShowingKey.of)
         _memo = _memo.filter { $0.key.surface != .native || $0.key == keep }
     }
 
     /// Re-arms every in-tree key no rule matching the tree still taps (`_reset_tree_showing` in the
     /// Python gate): the showing is gone even when an application button carrying the same label
     /// stays, so the sheet returning over it is a new showing.
-    func rearmInTree(armed labels: Set<String>) {
+    internal func rearmInTree(armed labels: Set<String>) {
         lock.lock()
         defer { lock.unlock() }
         _memo = _memo.filter { $0.key.surface != .inTree || $0.key.name.allSatisfy(labels.contains) }
@@ -501,10 +521,11 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     /// SpringBoard alert's own button, which never comes here, since XCUITest synthesizes that while
     /// the alert is still up. An in-tree key is never re-armed this way: an in-tree alert does not
     /// block synthesis.
-    func actuationCompleted(_ result: TapResult) {
+    internal func actuationCompleted(_ result: TapResult) {
         switch result {
         case .ok, .valueNotFound:
             rearmNative()
+
         case .stale, .notFound, .notHittable:
             break
         }
@@ -514,7 +535,7 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     public func drain() -> InterruptionRecords {
         lock.lock()
         defer { lock.unlock() }
-        let drained = _records
+        let drained: InterruptionRecords = _records
         _records = InterruptionRecords()
         _generation += 1
         return drained
@@ -523,7 +544,10 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     /// Appends an *answered* entry and returns its index in the current records.
     @discardableResult
     private func appendAnswered(
-        _ label: String, alert: [String], surface: AlertSurface, synthesisIds: [String]
+        _ label: String,
+        alert: [String],
+        surface: AlertSurface,
+        synthesisIds: [String]
     ) -> Int {
         _records.tapped.append(label)
         _records.tappedAlerts.append(alert)
@@ -533,14 +557,17 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     }
 
     private func notePressLocked(
-        _ key: ShowingKey, rule: InterruptionRule, alert: [String], signature: [TreeSignatureEntry]?,
+        _ key: ShowingKey,
+        rule: InterruptionRule,
+        alert: [String],
+        signature: [TreeSignatureEntry]?,
         synthesisId: String?
     ) {
-        var memo = _memo[key] ?? ShowingMemo(rule: rule)
-        let ids = synthesisId.map { [$0] } ?? []
+        var memo: ShowingMemo = _memo[key] ?? ShowingMemo(rule: rule)
+        let ids: [String] = synthesisId.map { [$0] } ?? []
         if !memo.answered {
             memo.answered = true
-            let index = appendAnswered(rule.tap, alert: alert, surface: rule.surface, synthesisIds: ids)
+            let index: Int = appendAnswered(rule.tap, alert: alert, surface: rule.surface, synthesisIds: ids)
             memo.entry = (_generation, index)
         } else if let entry = memo.entry, entry.generation == _generation {
             _records.tappedSynthesisIds[entry.index].append(contentsOf: ids)
@@ -552,7 +579,7 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
         _memo[key] = memo
     }
 
-    private func giveUpLocked(_ key: ShowingKey, _ memo: inout ShowingMemo) {
+    private func giveUpLocked(_: ShowingKey, _ memo: inout ShowingMemo) {
         guard !memo.gaveUp else { return }
         memo.gaveUp = true
         _records.gaveUp.append(

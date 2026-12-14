@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
 /// The XCUITest-operation serialization guard: no two operations may run — or *re-enter* — at once.
@@ -12,12 +13,12 @@ import XCTest
 /// on the connection side so the second operation never enqueues onto main while the first is in
 /// flight. This exercises that off the main thread (the connection path the direct-call RouterTests
 /// never reach), with a provider that spins the run loop on entry so a missing lock *would* re-enter.
-final class RouterConcurrencyTests: XCTestCase {
+internal final class RouterConcurrencyTests: XCTestCase {
     /// A provider whose read spins the main run loop on entry, recording the peak overlap. Run through
     /// the Router's off-main path, a second concurrent read re-enters here iff nothing serializes them.
     private final class ReentrancyProbe: ElementProviding {
-        private(set) var maxConcurrent = 0
-        private var current = 0  // main-thread-confined: every call runs on main via the Router
+        private(set) var maxConcurrent: Int = 0
+        private var current: Int = 0  // main-thread-confined: every call runs on main via the Router
         let spin: TimeInterval
 
         init(spin: TimeInterval) { self.spin = spin }
@@ -32,29 +33,31 @@ final class RouterConcurrencyTests: XCTestCase {
             return []
         }
 
-        func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult { .ok }
-        func isHittable(backingElement: AnyObject) -> TapResult { .ok }
-        func tapPoint(x: Double, y: Double) -> TapResult { .ok }
-        func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult { .ok }
-        func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult { .ok }
-        func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult { .ok }
+        func tap(backingElement _: AnyObject, taps _: Int, duration _: TimeInterval) -> TapResult { .ok }
+        func isHittable(backingElement _: AnyObject) -> TapResult { .ok }
+        func tapPoint(x _: Double, y _: Double) -> TapResult { .ok }
+        func gesture(backingElement _: AnyObject, kind _: String, scale _: Double, radians _: Double) -> TapResult {
+            .ok
+        }
+        func swipe(fromX _: Double, fromY _: Double, toX _: Double, toY _: Double) -> TapResult { .ok }
+        func scroll(fromX _: Double, fromY _: Double, toX _: Double, toY _: Double) -> TapResult { .ok }
         func screenSize() -> (width: Double, height: Double) { (390, 844) }
-        func typeText(_ text: String) -> TapResult { .ok }
-        func deleteText(count: Int) -> TapResult { .ok }
-        func pressKey(_ key: String, count: Int) -> TapResult { .ok }
-        func setPickerValue(backingElement: AnyObject, value: String) -> TapResult { .ok }
+        func typeText(_: String) -> TapResult { .ok }
+        func deleteText(count _: Int) -> TapResult { .ok }
+        func pressKey(_: String, count _: Int) -> TapResult { .ok }
+        func setPickerValue(backingElement _: AnyObject, value _: String) -> TapResult { .ok }
         func querySystemAlertButtons() -> [ElementSnapshot] { [] }
-        func tapSystemAlertButton(backingElement: AnyObject) -> TapResult { .ok }
+        func tapSystemAlertButton(backingElement _: AnyObject) -> TapResult { .ok }
         func queryNotificationBanner() -> [ElementSnapshot] { [] }
         func screenshot() -> Data? { nil }
-        func renderGrid(cellPoints: Int) -> RenderGridCapture? { nil }
-        func enterApp(bundleId: String) -> AppActivationResult { .ok }
+        func renderGrid(cellPoints _: Int) -> RenderGridCapture? { nil }
+        func enterApp(bundleId _: String) -> AppActivationResult { .ok }
         func leaveApp() -> AppActivationResult { .ok }
-        func targetApp(bundleId: String) {}
-        func openUrl(_ url: String) -> AppOpenResult { .ok }
-        func setLocation(lat: Double, lon: Double) -> LocationResult { .ok }
+        func targetApp(bundleId _: String) {}
+        func openUrl(_: String) -> AppOpenResult { .ok }
+        func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
-        func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+        func setOrientation(_: DeviceOrientationName) -> OrientationResult {
             readOrientation()
         }
         func readOrientation() -> OrientationResult {
@@ -67,8 +70,8 @@ final class RouterConcurrencyTests: XCTestCase {
         func appState() -> AppRunState { .runningForeground }
     }
 
-    func testConcurrentReadsAreSerializedNotReentrant() {
-        let probe = ReentrancyProbe(spin: 0.2)
+    internal func testConcurrentReadsAreSerializedNotReentrant() {
+        let probe: RouterConcurrencyTests.ReentrancyProbe = ReentrancyProbe(spin: 0.2)
         let router = Router(provider: probe)
         let both = XCTestExpectation(description: "both reads returned")
         both.expectedFulfillmentCount = 2
@@ -88,10 +91,10 @@ final class RouterConcurrencyTests: XCTestCase {
         XCTAssertEqual(probe.maxConcurrent, 1, "XCUITest operations must never run or re-enter concurrently")
     }
 
-    func testHealthIsAnswerableWhileAReadHoldsTheLock() {
+    internal func testHealthIsAnswerableWhileAReadHoldsTheLock() {
         // The lock must not wedge the server: `/health` touches no XCUITest state, takes no lock, and
         // must answer while a read holds it — the "runner busy, not dead" signal the driver relies on.
-        let probe = ReentrancyProbe(spin: 0.3)
+        let probe: RouterConcurrencyTests.ReentrancyProbe = ReentrancyProbe(spin: 0.3)
         let router = Router(provider: probe)
         let readReturned = XCTestExpectation(description: "read returned")
         DispatchQueue.global().async {
@@ -100,8 +103,8 @@ final class RouterConcurrencyTests: XCTestCase {
         }
         // `/health` never routes through `onMain`, so it returns on the calling thread regardless of
         // the lock — a direct call answers immediately even as the read above holds it.
-        let health = router.handle(HTTPRequest(method: "GET", path: "/health", body: nil))
-        let json = try? JSONSerialization.jsonObject(with: health.body) as? [String: Any]
+        let health: HTTPResponse = router.handle(HTTPRequest(method: "GET", path: "/health", body: nil))
+        let json: [String: Any]? = try? JSONSerialization.jsonObject(with: health.body) as? [String: Any]
         XCTAssertEqual(json?["status"] as? String, "ready")
         wait(for: [readReturned], timeout: 5)
     }

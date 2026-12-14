@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
 /// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path
@@ -26,7 +27,7 @@ import XCTest
 ///
 /// A listener swap is the one change these assertions are blind to: they would have to be re-pointed
 /// at whatever serializes there.
-final class APIHandlerConcurrencyTests: XCTestCase {
+internal final class APIHandlerConcurrencyTests: XCTestCase {
     /// A provider that parks the operation on the main thread until the test releases it, standing in
     /// for the run-loop spin a real `app.snapshot()` or interaction performs while it waits on the app.
     private final class HoldingProvider: ElementProviding {
@@ -46,37 +47,39 @@ final class APIHandlerConcurrencyTests: XCTestCase {
             return []
         }
 
-        func tapPoint(x: Double, y: Double) -> TapResult {
+        func tapPoint(x _: Double, y _: Double) -> TapResult {
             hold()
             return .ok
         }
 
-        func typeText(_ text: String) -> TapResult {
+        func typeText(_: String) -> TapResult {
             hold()
             return .ok
         }
 
-        func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult { .ok }
-        func isHittable(backingElement: AnyObject) -> TapResult { .ok }
-        func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult { .ok }
-        func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult { .ok }
-        func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult { .ok }
+        func tap(backingElement _: AnyObject, taps _: Int, duration _: TimeInterval) -> TapResult { .ok }
+        func isHittable(backingElement _: AnyObject) -> TapResult { .ok }
+        func gesture(backingElement _: AnyObject, kind _: String, scale _: Double, radians _: Double) -> TapResult {
+            .ok
+        }
+        func swipe(fromX _: Double, fromY _: Double, toX _: Double, toY _: Double) -> TapResult { .ok }
+        func scroll(fromX _: Double, fromY _: Double, toX _: Double, toY _: Double) -> TapResult { .ok }
         func screenSize() -> (width: Double, height: Double) { (390, 844) }
-        func deleteText(count: Int) -> TapResult { .ok }
-        func pressKey(_ key: String, count: Int) -> TapResult { .ok }
-        func setPickerValue(backingElement: AnyObject, value: String) -> TapResult { .ok }
+        func deleteText(count _: Int) -> TapResult { .ok }
+        func pressKey(_: String, count _: Int) -> TapResult { .ok }
+        func setPickerValue(backingElement _: AnyObject, value _: String) -> TapResult { .ok }
         func querySystemAlertButtons() -> [ElementSnapshot] { [] }
-        func tapSystemAlertButton(backingElement: AnyObject) -> TapResult { .ok }
+        func tapSystemAlertButton(backingElement _: AnyObject) -> TapResult { .ok }
         func queryNotificationBanner() -> [ElementSnapshot] { [] }
         func screenshot() -> Data? { nil }
-        func renderGrid(cellPoints: Int) -> RenderGridCapture? { nil }
-        func enterApp(bundleId: String) -> AppActivationResult { .ok }
+        func renderGrid(cellPoints _: Int) -> RenderGridCapture? { nil }
+        func enterApp(bundleId _: String) -> AppActivationResult { .ok }
         func leaveApp() -> AppActivationResult { .ok }
-        func targetApp(bundleId: String) {}
-        func openUrl(_ url: String) -> AppOpenResult { .ok }
-        func setLocation(lat: Double, lon: Double) -> LocationResult { .ok }
+        func targetApp(bundleId _: String) {}
+        func openUrl(_: String) -> AppOpenResult { .ok }
+        func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
-        func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+        func setOrientation(_: DeviceOrientationName) -> OrientationResult {
             readOrientation()
         }
         func readOrientation() -> OrientationResult {
@@ -89,19 +92,19 @@ final class APIHandlerConcurrencyTests: XCTestCase {
         func appState() -> AppRunState { .runningForeground }
     }
 
-    func testAReadOccupiesTheQueue() {
+    internal func testAReadOccupiesTheQueue() {
         assertOccupiesTheQueue("/elements") { handler in
             _ = try await handler.queryElements(.init())
         }
     }
 
-    func testAnActuationOccupiesTheQueue() {
+    internal func testAnActuationOccupiesTheQueue() {
         assertOccupiesTheQueue("/tap") { handler in
             _ = try await handler.tap(.init(body: .json(.init(point: [12, 34]))))
         }
     }
 
-    func testATextEditOccupiesTheQueue() {
+    internal func testATextEditOccupiesTheQueue() {
         assertOccupiesTheQueue("/type") { handler in
             _ = try await handler.typeText(.init(body: .json(.init(text: "hello"))))
         }
@@ -113,16 +116,17 @@ final class APIHandlerConcurrencyTests: XCTestCase {
     /// `operations` cannot run — then that it runs once the operation returns, so a probe that never
     /// ran for an unrelated reason cannot pass this by accident.
     private func assertOccupiesTheQueue(
-        _ name: String, _ operation: @escaping @Sendable (APIHandler) async throws -> Void
+        _ name: String,
+        _ operation: @escaping @Sendable (APIHandler) async throws -> Void
     ) {
-        let provider = HoldingProvider()
+        let provider: APIHandlerConcurrencyTests.HoldingProvider = HoldingProvider()
         let handler = APIHandler(provider: provider)
         let probeRan = DispatchSemaphore(value: 0)
         let probed = XCTestExpectation(description: "probe dispatched during \(name)")
         let returned = XCTestExpectation(description: "\(name) returned")
         // `@unchecked Sendable` box: written on the probing thread before `probed` is fulfilled, read
         // on main after `wait(for:)` returns.
-        final class Observed: @unchecked Sendable { var ranWhileHeld = true }
+        final class Observed: @unchecked Sendable { var ranWhileHeld: Bool = true }
         let observed = Observed()
 
         // Off the main thread throughout: the main thread's job is to spin the run loop that services
@@ -152,7 +156,8 @@ final class APIHandlerConcurrencyTests: XCTestCase {
         // this signal, and re-checking it would report a second, misleading failure.
         if !observed.ranWhileHeld {
             XCTAssertEqual(
-                probeRan.wait(timeout: .now() + 5), .success,
+                probeRan.wait(timeout: .now() + 5),
+                .success,
                 "the probe must run once \(name) releases the queue"
             )
         }

@@ -1,5 +1,5 @@
-import Foundation
 import BajutsuRunner
+import Foundation
 import ObjectiveC
 
 /// Pose and read the hinge of a foldable Simulator without `XCUIDevice.hinge` (BE-0582).
@@ -10,12 +10,14 @@ import ObjectiveC
 /// frameworks. It is a private interface, so every symbol is looked up at run time and a missing
 /// one answers `unsupported` instead of crashing the runner; Apple may change it in any Xcode
 /// update, which the host's version allow-list guards.
-enum HingeHID {
-    enum Failure: Error, CustomStringConvertible {
+internal enum HingeHID {
+    internal enum Failure: Error, CustomStringConvertible {
         case unavailable(String)
 
-        var description: String {
-            switch self { case .unavailable(let why): return why }
+        internal var description: String {
+            switch self {
+            case .unavailable(let why): return why
+            }
         }
     }
 
@@ -25,16 +27,17 @@ enum HingeHID {
     private static let simpleClient: Int32 = 4
     // Device Hub's provider name differs between CoreSimulator versions. Every event carries an
     // absolute value, so sending it under both names is harmless and each version takes its own.
-    private static let providers = [
+    private static let providers: [String] = [
         "com.apple.Virtualization.VirtualMachines", "com.apple.Virtualization",
     ]
     private static let angleTimeout: TimeInterval = 2
 
     private typealias CreateClient = @convention(c) (CFAllocator?, Int32, CFDictionary?) -> UnsafeMutableRawPointer?
     private typealias Dispatch = @convention(c) (UnsafeMutableRawPointer, UnsafeMutableRawPointer) -> Void
-    private typealias CreateVendor = @convention(c) (
-        CFAllocator?, UInt64, UInt32, UInt32, UInt32, UnsafePointer<UInt8>?, CFIndex, UInt32
-    ) -> UnsafeMutableRawPointer?
+    private typealias CreateVendor =
+        @convention(c) (
+            CFAllocator?, UInt64, UInt32, UInt32, UInt32, UnsafePointer<UInt8>?, CFIndex, UInt32
+        ) -> UnsafeMutableRawPointer?
     private typealias Release = @convention(c) (UnsafeMutableRawPointer) -> Void
     private typealias Serialize = @convention(c) (CFTypeRef, UInt) -> Unmanaged<CFData>?
 
@@ -63,12 +66,13 @@ enum HingeHID {
             dispatch: try find("IOHIDEventSystemClientDispatchEvent", as: Dispatch.self),
             createVendor: try find("IOHIDEventCreateVendorDefinedEvent", as: CreateVendor.self),
             serialize: try find("IOCFSerialize", as: Serialize.self),
-            release: try find("CFRelease", as: Release.self))
+            release: try find("CFRelease", as: Release.self)
+        )
     }
 
     /// Send the hinge to each of *angles* in turn, pacing the events by `HingeSweep.stepInterval`.
-    static func send(angles: [Double]) throws {
-        let sym = try symbols()
+    internal static func send(angles: [Double]) throws {
+        let sym: Self.Symbols = try symbols()
         guard let client = sym.createClient(nil, simpleClient, nil) else {
             throw Failure.unavailable("a HID event system client cannot be created")
         }
@@ -85,8 +89,15 @@ enum HingeHID {
                 guard
                     let event = bytes.withUnsafeBufferPointer({ buffer in
                         sym.createVendor(
-                            nil, mach_absolute_time(), usagePage, usage, 0, buffer.baseAddress,
-                            CFIndex(buffer.count), 0)
+                            nil,
+                            mach_absolute_time(),
+                            usagePage,
+                            usage,
+                            0,
+                            buffer.baseAddress,
+                            CFIndex(buffer.count),
+                            0
+                        )
                     })
                 else { throw Failure.unavailable("the hinge event cannot be created") }
                 sym.dispatch(client, event)
@@ -98,34 +109,38 @@ enum HingeHID {
 
     /// The hinge angle in degrees as CoreMotion's private angle manager reports it, the source
     /// UIKit's `UIHinge` reads. It delivers the current value as soon as updates start.
-    static func readAngle() throws -> Double {
+    internal static func readAngle() throws -> Double {
         guard let managerClass = NSClassFromString("CMAngleManager") else {
             throw Failure.unavailable("the runtime has no CMAngleManager")
         }
         typealias IsAvailable = @convention(c) (AnyClass, Selector) -> Bool
-        typealias Start = @convention(c) (
-            AnyObject, Selector, OperationQueue, @escaping @convention(block) (AnyObject?) -> Void
-        ) -> Void
+        typealias Start =
+            @convention(c) (
+                AnyObject, Selector, OperationQueue, @escaping @convention(block) (AnyObject?) -> Void
+            ) -> Void
         typealias Stop = @convention(c) (AnyObject, Selector) -> Void
         typealias Degrees = @convention(c) (AnyObject, Selector) -> Float
         func imp<T>(_ method: Method?, as _: T.Type) throws -> T {
             guard let method else { throw Failure.unavailable("CMAngleManager changed shape") }
             return unsafeBitCast(method_getImplementation(method), to: T.self)
         }
-        let availableSel = NSSelectorFromString("isAvailable")
-        let startSel = NSSelectorFromString("startAngleUpdatesToQueue:handler:")
-        let stopSel = NSSelectorFromString("stopAngleUpdates")
-        let degreesSel = NSSelectorFromString("angleDegrees")
-        let isAvailable = try imp(class_getClassMethod(managerClass, availableSel), as: IsAvailable.self)
+        let availableSel: Selector = NSSelectorFromString("isAvailable")
+        let startSel: Selector = NSSelectorFromString("startAngleUpdatesToQueue:handler:")
+        let stopSel: Selector = NSSelectorFromString("stopAngleUpdates")
+        let degreesSel: Selector = NSSelectorFromString("angleDegrees")
+        let isAvailable: IsAvailable = try imp(class_getClassMethod(managerClass, availableSel), as: IsAvailable.self)
         guard isAvailable(managerClass, availableSel) else {
             throw Failure.unavailable("this Simulator reports no hinge")
         }
         guard let object = (managerClass as? NSObject.Type)?.init() else {
             throw Failure.unavailable("CMAngleManager cannot be created")
         }
-        let start = try imp(class_getInstanceMethod(managerClass, startSel), as: Start.self)
-        let stop = try imp(class_getInstanceMethod(managerClass, stopSel), as: Stop.self)
-        let degrees = try imp(class_getInstanceMethod(NSClassFromString("CMAngle"), degreesSel), as: Degrees.self)
+        let start: Start = try imp(class_getInstanceMethod(managerClass, startSel), as: Start.self)
+        let stop: Stop = try imp(class_getInstanceMethod(managerClass, stopSel), as: Stop.self)
+        let degrees: Degrees = try imp(
+            class_getInstanceMethod(NSClassFromString("CMAngle"), degreesSel),
+            as: Degrees.self
+        )
 
         let done = DispatchSemaphore(value: 0)
         let lock = NSLock()

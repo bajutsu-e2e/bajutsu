@@ -23,7 +23,7 @@ public final class BajutsuScreenTransitionStore: ObservableObject {
 
     private init() {}
 
-    func record(_ transition: BajutsuScreenTransition) {
+    internal func record(_ transition: BajutsuScreenTransition) {
         if Thread.isMainThread {
             transitions.append(transition)
         } else {

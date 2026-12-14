@@ -103,7 +103,7 @@ public func flattenSnapshot(
     var out: [ElementSnapshot] = []
     func appendDescendants(of node: SnapshotNode, at path: PositionPath) {
         for (index, child) in node.nodeChildren.enumerated() where !prune(child) {
-            let childPath = path + [index]
+            let childPath: [Int] = path + [index]
             let recorded = RecordedAttributes(
                 identifier: child.nodeIdentifier,
                 label: child.nodeLabel,
@@ -119,7 +119,9 @@ public func flattenSnapshot(
                     traits: recorded.traits,
                     frame: recorded.frame,
                     backingElement: PositionPathBacking(
-                        path: childPath, recorded: recorded, root: elementRoot
+                        path: childPath,
+                        recorded: recorded,
+                        root: elementRoot
                     )
                 )
             )
@@ -201,7 +203,7 @@ public func resolvableMatchingIndex(
     recorded: RecordedAttributes,
     candidates: [RecordedAttributes]
 ) -> Int? {
-    let matched = candidates.enumerated().filter {
+    let matched: [EnumeratedSequence<[RecordedAttributes]>.Element] = candidates.enumerated().filter {
         attributesMatch(recorded: recorded, current: $0.element)
     }
     guard let first = matched.first else { return nil }

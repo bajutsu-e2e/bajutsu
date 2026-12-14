@@ -4,8 +4,8 @@ import Foundation
 /// the bajutsu collector. Registered globally (covers `URLSession.shared` and
 /// default-config sessions); `installIntoDefaultConfigurations` swizzles
 /// `URLSessionConfiguration` so app-created sessions are covered too.
-final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
-    private static let handledKey = "BajutsuHandled"
+internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
+    private static let handledKey: String = "BajutsuHandled"
 
     private var inner: URLSession?
     private var innerTask: URLSessionDataTask?
@@ -18,11 +18,11 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     // auto-follow), so its delegate callbacks keep arriving after `client` has moved on to that
     // new instance; this flag stops them from reaching `client` or `BajutsuNet.report` a second
     // (and racy — 3xx-response-delivered vs. `stopLoading()`-cancelled) time.
-    private var didRedirect = false
+    private var didRedirect: Bool = false
 
     // MARK: URLProtocol
 
-    override class func canInit(with request: URLRequest) -> Bool {
+    override internal class func canInit(with request: URLRequest) -> Bool {
         if URLProtocol.property(forKey: handledKey, in: request) != nil { return false }
         guard let url = request.url else { return false }
         // Never intercept the loopback (the collector + any local stub server). Matched on the whole
@@ -30,7 +30,7 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         // a nil host, and a guard that reads only `host` waves it through — which is exactly how the
         // collector's own POSTs came to be intercepted and re-reported in an amplifying loop. The
         // string test costs nothing and holds whether or not the URL parsed the way it should have.
-        let text = url.absoluteString
+        let text: String = url.absoluteString
         for loopback in ["127.0.0.1", "localhost", "[::1]"]
         where url.host == loopback || text.contains("/\(loopback):") || text.contains("/\(loopback)/") {
             return false
@@ -47,9 +47,9 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         return (url.scheme == "http" || url.scheme == "https")
     }
 
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override internal class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
-    override func startLoading() {
+    override internal func startLoading() {
         guard let (forwarded, body) = Self.forwardedRequest(for: request) else {
             client?.urlProtocolDidFinishLoading(self)
             return
@@ -75,17 +75,29 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
 
     private func serveStub(_ rule: BajutsuMockRule) {
         guard let url = request.url,
-              let response = HTTPURLResponse(
-                  url: url, statusCode: rule.status, httpVersion: "HTTP/1.1", headerFields: rule.headers)
-        else { client?.urlProtocolDidFinishLoading(self); return }
-        let deliver = { [weak self] in
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: rule.status,
+                httpVersion: "HTTP/1.1",
+                headerFields: rule.headers
+            )
+        else {
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        let deliver: () -> Void = { [weak self] in
             guard let self else { return }
-            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            self.client?.urlProtocol(self, didLoad: rule.body)
-            self.client?.urlProtocolDidFinishLoading(self)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: rule.body)
+            client?.urlProtocolDidFinishLoading(self)
             BajutsuNet.report(
-                request: self.request, requestBody: self.capturedRequestBody, response: response,
-                body: rule.body, startedAt: self.startedAt, error: nil, mocked: true
+                request: request,
+                requestBody: capturedRequestBody,
+                response: response,
+                body: rule.body,
+                startedAt: startedAt,
+                error: nil,
+                mocked: true
             )
         }
         if rule.delaySeconds > 0 {
@@ -105,7 +117,7 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     /// retry can re-send it. Only `httpBody` is set: `NSMutableURLRequest` keeps it and
     /// `httpBodyStream` mutually exclusive, so assigning either (even `nil`) clears the other, which
     /// is how a trailing `httpBodyStream = nil` used to empty the forwarded request.
-    static func forwardedRequest(for request: URLRequest) -> (URLRequest, Data?)? {
+    internal static func forwardedRequest(for request: URLRequest) -> (URLRequest, Data?)? {
         guard let mutable = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
             return nil
         }
@@ -114,7 +126,7 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             return (mutable as URLRequest, body)
         }
         guard let stream = request.httpBodyStream else { return (mutable as URLRequest, nil) }
-        let body = drain(stream)
+        let body: Data = drain(stream)
         mutable.httpBody = body
         return (mutable as URLRequest, body)
     }
@@ -125,47 +137,59 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         stream.open()
         defer { stream.close() }
         var data = Data()
-        var buf = [UInt8](repeating: 0, count: 4096)
+        var buf = [UInt8](repeating: 0, count: 4_096)
         while true {
-            let n = stream.read(&buf, maxLength: buf.count)
+            let n: Int = stream.read(&buf, maxLength: buf.count)
             if n <= 0 { break }
             data.append(buf, count: n)
         }
         return data
     }
 
-    override func stopLoading() {
+    override internal func stopLoading() {
         innerTask?.cancel()
         inner?.invalidateAndCancel()
     }
 
     // MARK: URLSessionDataDelegate (forward to the client, accumulate for the report)
 
-    func urlSession(
-        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    internal func urlSession(
+        _: URLSession,
+        dataTask _: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: (URLSession.ResponseDisposition) -> Void
     ) {
-        guard !didRedirect else { completionHandler(.cancel); return }
+        guard !didRedirect else {
+            completionHandler(.cancel)
+            return
+        }
         capturedResponse = response
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         completionHandler(.allow)
     }
 
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+    internal func urlSession(_: URLSession, dataTask _: URLSessionDataTask, didReceive data: Data) {
         responseData.append(data)
         client?.urlProtocol(self, didLoad: data)
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard !didRedirect else { inner?.finishTasksAndInvalidate(); return }
+    internal func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
+        guard !didRedirect else {
+            inner?.finishTasksAndInvalidate()
+            return
+        }
         if let error {
             client?.urlProtocol(self, didFailWithError: error)
         } else {
             client?.urlProtocolDidFinishLoading(self)
         }
         BajutsuNet.report(
-            request: request, requestBody: capturedRequestBody, response: capturedResponse,
-            body: responseData, startedAt: startedAt, error: error
+            request: request,
+            requestBody: capturedRequestBody,
+            response: capturedResponse,
+            body: responseData,
+            startedAt: startedAt,
+            error: error
         )
         inner?.finishTasksAndInvalidate()
     }
@@ -181,13 +205,15 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     // also carries the `BajutsuHandled` marker `startLoading()` set on the request the inner
     // task issued, so it is stripped here — left in place, `canInit` would refuse the new load
     // and the redirect target would go unobserved entirely.
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
+    internal func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: (URLRequest?) -> Void
     ) {
         didRedirect = true
-        var next = request
+        var next: URLRequest = request
         if let mutable = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest {
             URLProtocol.removeProperty(forKey: Self.handledKey, in: mutable)
             next = mutable as URLRequest
@@ -201,7 +227,7 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     /// `URLProtocol.registerClass` only affects `shared` / default sessions. Apps that
     /// build their own `URLSessionConfiguration` need our protocol prepended to
     /// `protocolClasses`; swizzle the getter to do that automatically.
-    static func installIntoDefaultConfigurations() {
+    internal static func installIntoDefaultConfigurations() {
         let cls: AnyClass = URLSessionConfiguration.self
         guard
             let original = class_getInstanceMethod(cls, #selector(getter: URLSessionConfiguration.protocolClasses)),
@@ -214,7 +240,7 @@ final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
 extension URLSessionConfiguration {
     @objc fileprivate func bajutsu_protocolClasses() -> [AnyClass]? {
         // After the swizzle this calls the original getter.
-        var classes = self.bajutsu_protocolClasses() ?? []
+        var classes: [AnyClass] = self.bajutsu_protocolClasses() ?? []
         if !classes.contains(where: { $0 == BajutsuURLProtocol.self }) {
             classes.insert(BajutsuURLProtocol.self, at: 0)
         }

@@ -8,11 +8,11 @@ import Foundation
 /// settles on a condition after the route returns.
 public enum HingeSweep {
     /// The shortest sweep. Reports have a jump survive at 0.4 seconds and strand the device below it.
-    public static let minimumSeconds = 0.4
+    public static let minimumSeconds: Double = 0.4
     /// Events per second while sweeping, the rate the Device Hub slider drags at.
-    public static let eventsPerSecond = 60.0
+    public static let eventsPerSecond: Double = 60.0
     /// A jump of at most this many degrees is sent as one event; the end-to-end travel is 180.
-    public static let directJumpDegrees = 90.0
+    public static let directJumpDegrees: Double = 90.0
 
     /// The angles to send, in order, to move from *from* to *to*.
     ///
@@ -21,10 +21,10 @@ public enum HingeSweep {
     public static func angles(from: Double, to: Double) -> [Double] {
         guard abs(to - from) > directJumpDegrees else { return [to] }
         // n events span n - 1 intervals, so one more event than the floor's own count.
-        let steps = max(2, Int((minimumSeconds * eventsPerSecond).rounded(.up)) + 1)
+        let steps: Int = max(2, Int((minimumSeconds * eventsPerSecond).rounded(.up)) + 1)
         return (1...steps).map { step in
-            let t = Double(step) / Double(steps)
-            let eased = t * t * (3 - 2 * t)
+            let t: Double = Double(step) / Double(steps)
+            let eased: Double = t * t * (3 - 2 * t)
             return step == steps ? to : from + (to - from) * eased
         }
     }

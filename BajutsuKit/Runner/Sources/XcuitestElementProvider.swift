@@ -1,6 +1,6 @@
+import BajutsuRunner
 import CoreLocation
 import XCTest
-import BajutsuRunner
 
 /// The concrete `ElementProviding` (BE-0019): the only XCTest-touching piece of the runner.
 ///
@@ -36,7 +36,7 @@ private final class SystemAlertTitleBacking {}
 /// resolved from this snapshot — but `ElementSnapshot.backingElement` still needs some identity.
 private final class NotificationBannerBacking {}
 
-final class XcuitestElementProvider: ElementProviding {
+internal final class XcuitestElementProvider: ElementProviding {
     // The app every other method addresses: the test target, seeded in `init`, with one more
     // `XCUIApplication` pushed for each `enterApp` not yet matched by a `leaveApp`. `targetApp`
     // swaps the base for a device-group member's app (BE-0447); `enterApp`/`leaveApp` are the only
@@ -51,7 +51,7 @@ final class XcuitestElementProvider: ElementProviding {
     // the same reason: a run that never opens a browser never touches it.
     private lazy var safariViewService = XCUIApplication(bundleIdentifier: Self.safariViewServiceID)
 
-    private static let safariViewServiceID = "com.apple.SafariViewService"
+    private static let safariViewServiceID: String = "com.apple.SafariViewService"
 
     // The application window's frame, in points, read once and cached (BE-0407 Unit 7). The window
     // fills the screen for the whole resident lease — see `screenSize()`'s own rationale — so only a
@@ -85,11 +85,11 @@ final class XcuitestElementProvider: ElementProviding {
     // which the `runner-hid` posture strategy serves.
     private lazy var isFoldable = XCUIScreen.screens.count > 1
 
-    init(app: XCUIApplication) {
+    internal init(app: XCUIApplication) {
         self.appStack = [app]
     }
 
-    func queryElements() -> [ElementSnapshot] {
+    internal func queryElements() -> [ElementSnapshot] {
         // One accessibility round-trip for the whole attribute-bearing tree; the tabs a coordinate backend collapses
         // into an opaque "Tab Bar" group surface here as individual buttons, the point of the richer
         // actuator. A snapshot failure yields an empty screen rather than a crash — the run fails
@@ -123,7 +123,8 @@ final class XcuitestElementProvider: ElementProviding {
         // `normalizeBrowserChrome` repairs so a scenario's selector travels between them (BE-0396).
         let browser = SnapshotNodeAdapter(browserRoot)
         let browserElements = normalizeBrowserChrome(
-            flattenSnapshot(root: browser, in: .safariViewService), root: browser
+            flattenSnapshot(root: browser, in: .safariViewService),
+            root: browser
         )
         // An alert the *app* raises over the browser — iOS's "Save Password" offer after a web
         // sign-in is the one that matters — is drawn by the app process and mirrored into the
@@ -152,7 +153,7 @@ final class XcuitestElementProvider: ElementProviding {
         ].joined(separator: "\u{1F}")
     }
 
-    func screenSize() -> (width: Double, height: Double) {
+    internal func screenSize() -> (width: Double, height: Double) {
         // The application window's frame in points — the coordinate space the snapshot frames use — so
         // an on-screen element's frame center falls within it (BE-0326). The window fills the screen
         // and its frame is stable regardless of a scroll view's buffered off-screen children, unlike
@@ -184,7 +185,7 @@ final class XcuitestElementProvider: ElementProviding {
         return appFrame.contains(CGPoint(x: f.midX, y: f.midY)) && el.isHittable
     }
 
-    func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
+    internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }
         guard isReachable(el) else { return .notHittable }
@@ -205,7 +206,8 @@ final class XcuitestElementProvider: ElementProviding {
         // silent `.ok` for a tap that actually landed on whatever covers the center, on an element
         // whose real hit point was clear. Reverted to the Safari-only route pending a design that
         // reconciles the two points, rather than risking a silent mis-tap on every element.
-        let target: Tappable = backing.root == .safariViewService
+        let target: Tappable =
+            backing.root == .safariViewService
             ? coordinate(Double(el.frame.midX), Double(el.frame.midY))
             : el
         synthesize {
@@ -220,18 +222,18 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
-    func isHittable(backingElement: AnyObject) -> TapResult {
+    internal func isHittable(backingElement: AnyObject) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }
         return isReachable(el) ? .ok : .notHittable
     }
 
-    func tapPoint(x: Double, y: Double) -> TapResult {
+    internal func tapPoint(x: Double, y: Double) -> TapResult {
         synthesize { coordinate(x, y).tap() }
         return .ok
     }
 
-    func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
+    internal func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }
         let actuate: () -> Void
@@ -241,8 +243,10 @@ final class XcuitestElementProvider: ElementProviding {
         case "pinch":
             // velocity sign must match the scale direction (zoom in vs out) or XCUITest rejects it.
             actuate = { synthesize { el.pinch(withScale: CGFloat(scale), velocity: scale >= 1 ? 1 : -1) } }
+
         case "rotate":
             actuate = { synthesize { el.rotate(CGFloat(radians), withVelocity: 1) } }
+
         default:
             return .notFound
         }
@@ -271,9 +275,9 @@ final class XcuitestElementProvider: ElementProviding {
 
     /// The most times `gesture` re-issues a dropped pinch/rotate before giving up (a genuinely
     /// no-op gesture then still returns, and the run's `expect` fails loudly rather than looping).
-    private static let maxGestureAttempts = 4
+    private static let maxGestureAttempts: Int = 4
 
-    func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
+    internal func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
         synthesize { coordinate(fromX, fromY).press(forDuration: 0.1, thenDragTo: coordinate(toX, toY)) }
         return .ok
     }
@@ -303,7 +307,7 @@ final class XcuitestElementProvider: ElementProviding {
     /// has always used: dropping it to zero measurably widened the shortfall below (BE-0400).
     private static let scrollPressDuration: TimeInterval = 0.1
 
-    func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
+    internal func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
         // Unlike `swipe` (a plain press-and-drag traversed at `.default`, which lifts with residual
         // velocity so iOS flings the scroll view onward), traverse slowly enough that the content
         // stops where the gesture ended. The content still falls ~10 points short of the request —
@@ -322,7 +326,7 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
-    func typeText(_ text: String) -> TapResult {
+    internal func typeText(_ text: String) -> TapResult {
         // BE-0407 Unit 15 proposed pasting via the system pasteboard instead of per-character
         // synthesis. An on-device run of `text_editing.yaml` (the scenario pairing `type` with
         // `copy`/`clipboard`) showed why not: `app.typeKey("v", modifierFlags: .command)` triggers
@@ -337,7 +341,7 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
-    func deleteText(count: Int) -> TapResult {
+    internal func deleteText(count: Int) -> TapResult {
         // Type the delete key `count` times on the focused field; XCUITest maps `.delete` to a real
         // backspace, so this is agnostic to what the field held (BE-0265). The orchestrator focuses
         // the field first, so the deletes land in it.
@@ -345,7 +349,7 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
-    func pressKey(_ key: String, count: Int) -> TapResult {
+    internal func pressKey(_ key: String, count: Int) -> TapResult {
         // Typed on the app, like `deleteText`: the orchestrator taps a `press` step's `into` first,
         // so the key lands on whatever that left focused (BE-0527).
         guard let mapped = Self.pressKeys[key] else { return .notFound }
@@ -373,7 +377,7 @@ final class XcuitestElementProvider: ElementProviding {
         "PageDown": .pageDown,
     ]
 
-    func setPickerValue(backingElement: AnyObject, value: String) -> TapResult {
+    internal func setPickerValue(backingElement: AnyObject, value: String) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }
         // `liveElement(for:)` deliberately excludes `value` from its identity check, precisely because
@@ -387,8 +391,9 @@ final class XcuitestElementProvider: ElementProviding {
         // read the wheel back, bounded, and decide here — otherwise a wheel with no such row would
         // answer `ok` and the run would assert against whatever value it happened to stop on.
         let landed = settlesTo(
-            value, maxSamples: Self.maxPickerValueSamples, sample: { el.value as? String }
-        )
+            value,
+            maxSamples: Self.maxPickerValueSamples
+        ) { el.value as? String }
         return landed ? .ok : .valueNotFound
     }
 
@@ -397,9 +402,9 @@ final class XcuitestElementProvider: ElementProviding {
     /// confirming the value holds, so the cap leaves room for a few passing rows before the run that
     /// counts. Each read is a real query, so this bounds observations rather than standing in for a
     /// sleep (BE-0356).
-    private static let maxPickerValueSamples = 5
+    private static let maxPickerValueSamples: Int = 5
 
-    func appState() -> AppRunState {
+    internal func appState() -> AppRunState {
         // One property read, no query: `XCUIApplication.state` is the process's own state, which is
         // why it distinguishes what an element tree cannot. A `background` step leaves the app in one
         // of the two background cases, never `notRunning` (BE-0424).
@@ -412,7 +417,7 @@ final class XcuitestElementProvider: ElementProviding {
         }
     }
 
-    func querySystemAlertButtons() -> [ElementSnapshot] {
+    internal func querySystemAlertButtons() -> [ElementSnapshot] {
         // Read the buttons of whatever SpringBoard alert is up, in order; empty when no alert is
         // present, which the Python driver polls against the step's timeout. `alerts.buttons.count`
         // alone is already a full SpringBoard query, paid on every poll regardless of whether one is
@@ -454,7 +459,7 @@ final class XcuitestElementProvider: ElementProviding {
         return snapshots + titles
     }
 
-    func tapSystemAlertButton(backingElement: AnyObject) -> TapResult {
+    internal func tapSystemAlertButton(backingElement: AnyObject) -> TapResult {
         guard let backing = backingElement as? SystemAlertButtonBacking else { return .notFound }
         let button = springboard.alerts.buttons.element(boundBy: backing.ordinal)
         guard button.exists else { return .stale }  // the alert dismissed itself between query and tap
@@ -462,7 +467,7 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
-    func queryNotificationBanner() -> [ElementSnapshot] {
+    internal func queryNotificationBanner() -> [ElementSnapshot] {
         // The identifier the interruption monitor already recognizes (`InterruptionPolicy.swift`),
         // matched against SpringBoard's whole tree rather than `alerts` — a banner is not an alert
         // element, so `querySystemAlertButtons`'s query never matches one. `firstMatch` alone is a
@@ -483,7 +488,7 @@ final class XcuitestElementProvider: ElementProviding {
         ]
     }
 
-    func screenshot() -> Data? {
+    internal func screenshot() -> Data? {
         // A device-group member that is not in front still gets the screen as it is (BE-0447): the
         // evidence for its `AppNotInFront` failure is whatever app was in front instead.
         // A landscape app is captured from the screen too: `app.screenshot()` crops it against the
@@ -510,7 +515,7 @@ final class XcuitestElementProvider: ElementProviding {
         }
     }
 
-    func renderGrid(cellPoints: Int) -> RenderGridCapture? {
+    internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {
         let capturedAt = RunnerClock.nowMs()
         // The whole screen, whichever app is in front: the wait judges what a user sees.
         let image = XCUIScreen.main.screenshot().image
@@ -523,10 +528,14 @@ final class XcuitestElementProvider: ElementProviding {
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard
                 let context = CGContext(
-                    data: buffer.baseAddress, width: width, height: height,
-                    bitsPerComponent: 8, bytesPerRow: bytesPerRow,
+                    data: buffer.baseAddress,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: bytesPerRow,
                     space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                )
             else { return false }
             // UIKit draws top-down; a bitmap context counts from the bottom.
             context.translateBy(x: 0, y: CGFloat(height))
@@ -540,13 +549,22 @@ final class XcuitestElementProvider: ElementProviding {
         let cell = max(1, Int((CGFloat(cellPoints) * image.scale).rounded()))
         guard
             let grid = LumaGrid.compute(
-                pixels: pixels, width: width, height: height, bytesPerRow: bytesPerRow, cell: cell)
+                pixels: pixels,
+                width: width,
+                height: height,
+                bytesPerRow: bytesPerRow,
+                cell: cell
+            )
         else { return nil }
         return RenderGridCapture(
-            columns: grid.columns, rows: grid.rows, luma: grid.luma, capturedAt: capturedAt)
+            columns: grid.columns,
+            rows: grid.rows,
+            luma: grid.luma,
+            capturedAt: capturedAt
+        )
     }
 
-    func enterApp(bundleId: String) -> AppActivationResult {
+    internal func enterApp(bundleId: String) -> AppActivationResult {
         let target = XCUIApplication(bundleIdentifier: bundleId)
         target.activate()
         guard waitForForeground(target) else {
@@ -561,20 +579,20 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
-    func leaveApp() -> AppActivationResult {
+    internal func leaveApp() -> AppActivationResult {
         guard appStack.count > 1 else { return .ok }  // no matching enterApp; see the protocol doc
         appStack.removeLast()
         app.activate()
         return waitForForeground(app) ? .ok : .notForeground
     }
 
-    func targetApp(bundleId: String) {
+    internal func targetApp(bundleId: String) {
         // The base only: an open `enterApp` block keeps addressing its own app above it, and
         // nothing is activated, so the app in front is still whatever the scenario put there.
         appStack[0] = XCUIApplication(bundleIdentifier: bundleId)
     }
 
-    func openUrl(_ url: String) -> AppOpenResult {
+    internal func openUrl(_ url: String) -> AppOpenResult {
         guard let parsed = URL(string: url) else { return .notOpened("not a URL: \(url)") }
         guard #available(iOS 16.4, *) else { return .unsupported }
         // Mid-scenario `app` is usually in front already, so the foreground wait below cannot show
@@ -587,15 +605,15 @@ final class XcuitestElementProvider: ElementProviding {
         return waitForForeground(target) ? .ok : .notForeground
     }
 
-    func setLocation(lat: Double, lon: Double) -> LocationResult {
+    internal func setLocation(lat: Double, lon: Double) -> LocationResult {
         assignLocation(CLLocation(latitude: lat, longitude: lon))
     }
 
-    func clearLocation() -> LocationResult {
+    internal func clearLocation() -> LocationResult {
         assignLocation(nil)
     }
 
-    func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+    internal func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
         let target: UIDeviceOrientation
         switch orientation {
         case .portrait: target = .portrait
@@ -608,7 +626,7 @@ final class XcuitestElementProvider: ElementProviding {
         return readOrientation()
     }
 
-    func readOrientation() -> OrientationResult {
+    internal func readOrientation() -> OrientationResult {
         // Dropped on every read, not only after the assignment: a read taken mid-rotation would
         // otherwise pin the old size for the rest of the lease (BE-0585).
         _appFrame = nil
@@ -620,56 +638,58 @@ final class XcuitestElementProvider: ElementProviding {
         case .landscapeRight: name = DeviceOrientationName.landscapeRight.rawValue
         default: name = "unknown"
         }
-        let frame = appFrame
+        let frame: CGRect = appFrame
         _appFrame = nil
         return .ok(
-            orientation: name, width: Double(frame.width), height: Double(frame.height),
+            orientation: name,
+            width: Double(frame.width),
+            height: Double(frame.height),
             foldable: isFoldable
         )
     }
 
-    func setPosture(angle: Double) -> PostureResult {
+    internal func setPosture(angle: Double) -> PostureResult {
         #if canImport(XCUIAutomation, _version: 25511)
-        guard let hinge = XCUIDevice.shared.hinge else {
-            return .unsupported("the device has no hinge")
-        }
-        // `hinge` is not nil on the iOS 27.2 runtime, whose setter and getter both record a failure,
-        // so the runtime version decides availability and the failure only backs it up.
-        guard #available(iOS 27.3, *) else {
-            return .unsupported("the iOS runtime predates the hinge setter (it needs 27.3)")
-        }
-        // A runtime without the setter records an XCTest failure instead of raising, and the
-        // resident runner keeps going after it; collect it so the reply does not read as success.
-        let issues = RecordedIssues.shared.collect { hinge.angle = CGFloat(angle * .pi / 180) }
-        if let first = issues.first {
-            return first.contains("unsupported") ? .unsupported(first) : .failed(first)
-        }
-        return .ok(angle: Double(hinge.angle) * 180 / .pi)
+            guard let hinge = XCUIDevice.shared.hinge else {
+                return .unsupported("the device has no hinge")
+            }
+            // `hinge` is not nil on the iOS 27.2 runtime, whose setter and getter both record a failure,
+            // so the runtime version decides availability and the failure only backs it up.
+            guard #available(iOS 27.3, *) else {
+                return .unsupported("the iOS runtime predates the hinge setter (it needs 27.3)")
+            }
+            // A runtime without the setter records an XCTest failure instead of raising, and the
+            // resident runner keeps going after it; collect it so the reply does not read as success.
+            let issues = RecordedIssues.shared.collect { hinge.angle = CGFloat(angle * .pi / 180) }
+            if let first = issues.first {
+                return first.contains("unsupported") ? .unsupported(first) : .failed(first)
+            }
+            return .ok(angle: Double(hinge.angle) * 180 / .pi)
         #else
-        return .unsupported("the runner was built without XCUIHinge")
+            return .unsupported("the runner was built without XCUIHinge")
         #endif
     }
 
-    func readPosture() -> PostureResult {
+    internal func readPosture() -> PostureResult {
         #if canImport(XCUIAutomation, _version: 25511)
-        guard let hinge = XCUIDevice.shared.hinge else {
-            return .unsupported("the device has no hinge")
-        }
-        guard #available(iOS 27.3, *) else {
-            return .unsupported("the iOS runtime predates the hinge getter (it needs 27.3)")
-        }
-        var degrees = 0.0
-        let issues = RecordedIssues.shared.collect { degrees = Double(hinge.angle) * 180 / .pi }
-        if let first = issues.first {
-            return first.contains("unsupported") ? .unsupported(first) : .failed(first)
-        }
-        return .ok(angle: degrees)
+            guard let hinge = XCUIDevice.shared.hinge else {
+                return .unsupported("the device has no hinge")
+            }
+            guard #available(iOS 27.3, *) else {
+                return .unsupported("the iOS runtime predates the hinge getter (it needs 27.3)")
+            }
+            var degrees = 0.0
+            let issues = RecordedIssues.shared.collect { degrees = Double(hinge.angle) * 180 / .pi }
+            if let first = issues.first {
+                return first.contains("unsupported") ? .unsupported(first) : .failed(first)
+            }
+            return .ok(angle: degrees)
         #else
-        return .unsupported("the runner was built without XCUIHinge")
+            return .unsupported("the runner was built without XCUIHinge")
         #endif
     }
 
-    func setPostureHID(angle: Double) -> PostureResult {
+    internal func setPostureHID(angle: Double) -> PostureResult {
         do {
             // The sweep starts where the hinge reads now, so a jump across the travel is walked. A
             // read that fails assumes the far end, so the move is still swept rather than jumped.
@@ -683,7 +703,7 @@ final class XcuitestElementProvider: ElementProviding {
         }
     }
 
-    func readPostureHID() -> PostureResult {
+    internal func readPostureHID() -> PostureResult {
         do {
             return .ok(angle: try HingeHID.readAngle())
         } catch let failure as HingeHID.Failure {
@@ -698,11 +718,11 @@ final class XcuitestElementProvider: ElementProviding {
     /// compiler check tracks the toolchain itself (BE-0475).
     private func assignLocation(_ location: CLLocation?) -> LocationResult {
         #if compiler(>=6.1)
-        guard #available(iOS 16.4, *) else { return .unsupported }
-        XCUIDevice.shared.location = location.map { XCUILocation(location: $0) }
-        return .ok
+            guard #available(iOS 16.4, *) else { return .unsupported }
+            XCUIDevice.shared.location = location.map { XCUILocation(location: $0) }
+            return .ok
         #else
-        return .unsupported
+            return .unsupported
         #endif
     }
 
@@ -742,10 +762,12 @@ final class XcuitestElementProvider: ElementProviding {
         // this compares against `backing.recorded`: a snapshot throws exactly where `exists` would
         // read false, and its properties are already in hand rather than each its own round trip —
         // the ~7 XCUITest round trips this resolution used to cost on every normal-path actuation.
-        if let snapshot = try? el.snapshot(), attributesMatch(
-            recorded: backing.recorded,
-            current: recordedAttributes(of: snapshot, includingValue: false)
-        ) {
+        if let snapshot = try? el.snapshot(),
+            attributesMatch(
+                recorded: backing.recorded,
+                current: recordedAttributes(of: snapshot, includingValue: false)
+            )
+        {
             return el
         }
         return uniquelyIdentifiedElement(matching: backing.recorded, in: root)
@@ -764,7 +786,8 @@ final class XcuitestElementProvider: ElementProviding {
 
     /// Resolve one semantic identity without depending on snapshot hierarchy shape.
     private func uniquelyIdentifiedElement(
-        matching recorded: RecordedAttributes, in root: XCUIApplication
+        matching recorded: RecordedAttributes,
+        in root: XCUIApplication
     ) -> XCUIElement? {
         guard recorded.identifier != nil || recorded.label != nil else { return nil }
         var query = root.descendants(matching: .any)
@@ -774,7 +797,7 @@ final class XcuitestElementProvider: ElementProviding {
         if let label = recorded.label {
             query = query.matching(NSPredicate(format: "label == %@", label))
         }
-        let candidates = query.allElementsBoundByIndex.filter { $0.exists }
+        let candidates = query.allElementsBoundByIndex.filter(\.exists)
         let attributes = candidates.map { recordedAttributes(of: $0, includingValue: true) }
         guard let index = resolvableMatchingIndex(recorded: recorded, candidates: attributes) else {
             return nil
@@ -800,14 +823,17 @@ final class XcuitestElementProvider: ElementProviding {
     /// path since it runs only on a position-path miss, unlike the overload below that the common,
     /// normal-path resolution uses instead.
     private func recordedAttributes(
-        of el: XCUIElement, includingValue: Bool
+        of el: XCUIElement,
+        includingValue: Bool
     ) -> RecordedAttributes {
         RecordedAttributes(
             identifier: nonEmpty(el.identifier),
             label: nonEmpty(el.label),
             value: includingValue ? el.value as? String : nil,
             traits: traitTokens(
-                elementType: el.elementType, isEnabled: el.isEnabled, isSelected: el.isSelected
+                elementType: el.elementType,
+                isEnabled: el.isEnabled,
+                isSelected: el.isSelected
             ),
             frame: frameTuple(el.frame)
         )
@@ -822,7 +848,8 @@ final class XcuitestElementProvider: ElementProviding {
     /// on this path to ask for — unlike the flat-query recovery overload above, this one is never
     /// called with `true`.
     private func recordedAttributes(
-        of snapshot: any XCUIElementSnapshot, includingValue: Bool
+        of snapshot: any XCUIElementSnapshot,
+        includingValue: Bool
     ) -> RecordedAttributes {
         RecordedAttributes(
             identifier: nonEmpty(snapshot.identifier),
@@ -847,7 +874,7 @@ final class XcuitestElementProvider: ElementProviding {
 
     /// An absolute screen point as an `XCUICoordinate` (offset from the app's origin).
     private func coordinate(_ x: Double, _ y: Double) -> XCUICoordinate {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        app.coordinate(withNormalizedOffset: CGVector.zero)
             .withOffset(CGVector(dx: x, dy: y))
     }
 }
@@ -884,11 +911,13 @@ private struct SnapshotNodeAdapter: SnapshotNode {
     var nodeValue: String? { snapshot.value as? String }
     var nodeTraits: [String] {
         traitTokens(
-            elementType: snapshot.elementType, isEnabled: snapshot.isEnabled, isSelected: snapshot.isSelected
+            elementType: snapshot.elementType,
+            isEnabled: snapshot.isEnabled,
+            isSelected: snapshot.isSelected
         )
     }
     var nodeFrame: (x: Double, y: Double, width: Double, height: Double) { frameTuple(snapshot.frame) }
-    var nodeChildren: [SnapshotNode] { snapshot.children.map(SnapshotNodeAdapter.init) }
+    var nodeChildren: [SnapshotNode] { snapshot.children.map(Self.init) }
 }
 
 // MARK: - Attribute normalization (shared by the snapshot walk and the tap-time re-check)
@@ -902,7 +931,9 @@ private func frameTuple(_ f: CGRect) -> (x: Double, y: Double, width: Double, he
 }
 
 private func traitTokens(
-    elementType: XCUIElement.ElementType, isEnabled: Bool, isSelected: Bool
+    elementType: XCUIElement.ElementType,
+    isEnabled: Bool,
+    isSelected: Bool
 ) -> [String] {
     var out = [typeName(elementType)]
     if !isEnabled { out.append("notEnabled") }  // base.Trait.NOT_ENABLED

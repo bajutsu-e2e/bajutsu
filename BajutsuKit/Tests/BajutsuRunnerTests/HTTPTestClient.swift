@@ -2,8 +2,8 @@ import Dispatch
 import Foundation
 
 /// A blocking loopback GET, shared by the tests that drive a live `HTTPServer`.
-enum HTTPTestClient {
-    static func get(port: UInt16, path: String) -> (status: Int?, data: Data?) {
+internal enum HTTPTestClient {
+    internal static func get(port: UInt16, path: String) -> (status: Int?, data: Data?) {
         let sem = DispatchSemaphore(value: 0)
         var status: Int?
         var payload: Data?

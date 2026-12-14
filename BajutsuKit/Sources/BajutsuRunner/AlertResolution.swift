@@ -1,7 +1,7 @@
 import Foundation
 
 /// How much of the alert resolution a `GET /elements` runs (BE-0461 Unit 2).
-enum AlertResolutionMode {
+internal enum AlertResolutionMode {
     /// SpringBoard check, snapshot, in-tree pass.
     case full
     /// Snapshot and in-tree pass only: a `handleSystemAlert` step's own reads, which must leave the
@@ -10,13 +10,13 @@ enum AlertResolutionMode {
 }
 
 /// What a resolving read returns besides the records it drains.
-struct AlertResolutionOutcome {
-    var elements: [ElementSnapshot]
+internal struct AlertResolutionOutcome {
+    internal var elements: [ElementSnapshot]
     /// This request's own SpringBoard check ran and found no alert, and the in-tree pass's re-check,
     /// when it ran, found none either.
-    var springboardChecked = false
+    internal var springboardChecked: Bool = false
     /// The pacing memo kept this request from pressing a showing that already holds a key.
-    var withheld = false
+    internal var withheld: Bool = false
 }
 
 // `ElementSnapshot` holds an opaque `AnyObject` backing that is only ever touched on the main
@@ -28,17 +28,17 @@ extension AlertResolutionOutcome: @unchecked Sendable {}
 /// record arises inside one, and the reply drains it.
 ///
 /// Runs on the main thread inside one serialized operation, like every other XCUITest call.
-struct AlertResolver {
-    let provider: ElementProviding
-    let store: InterruptionPolicyStore
+internal struct AlertResolver {
+    internal let provider: ElementProviding
+    internal let store: InterruptionPolicyStore
     /// Where the provider marks each press it synthesizes (BE-0462). A press here is answered in the
     /// records, never as the request's own touch, so it is collected apart from the request.
-    var ledger: SynthesisLedger = .shared
+    internal var ledger: SynthesisLedger = .shared
 
-    func run(mode: AlertResolutionMode, forceCheck: Bool) -> AlertResolutionOutcome {
-        let policy = store.policy
+    internal func run(mode: AlertResolutionMode, forceCheck: Bool) -> AlertResolutionOutcome {
+        let policy: InterruptionPolicy = store.policy
         var outcome = AlertResolutionOutcome(elements: [])
-        var checkedThisRequest = false
+        var checkedThisRequest: Bool = false
         if mode == .full, store.claimSpringboardCheck(force: forceCheck) {
             checkedThisRequest = true
             outcome.springboardChecked = resolveSpringboard(policy, &outcome)
@@ -51,14 +51,15 @@ struct AlertResolver {
     /// Step 1: answer the SpringBoard alert a native rule names. Returns whether the check found no
     /// alert at all.
     private func resolveSpringboard(
-        _ policy: InterruptionPolicy, _ outcome: inout AlertResolutionOutcome
+        _ policy: InterruptionPolicy,
+        _ outcome: inout AlertResolutionOutcome
     ) -> Bool {
         let alert = SpringboardAlert(provider.querySystemAlertButtons())
         if alert.buttons.isEmpty {
             store.rearmNative()
             return true
         }
-        let labels = alert.buttons.map { $0.label ?? "" }
+        let labels: [String] = alert.buttons.map { $0.label ?? "" }
         // The alert lost the race with its own dismissal between the existence check and the label
         // reads — the same benign race the monitor guards (`RunnerUITest.swift`). Nothing to answer,
         // and no evidence the screen is clear either.
@@ -66,7 +67,7 @@ struct AlertResolver {
         // Every title joins as a marker, as the Python probe adds them: with two alerts up, dropping
         // one title could let a rule its marker excludes (notifications vs. Local Network) match
         // their shared buttons.
-        let matched = labels + alert.titles.map(alertTitleMarker)
+        let matched: [String] = labels + alert.titles.map(alertTitleMarker)
         guard let rule = policy.rule(for: matched, surface: .native) else {
             store.rearmNative()
             if policy.governs { store.recordUnidentified(labels) }
@@ -86,20 +87,20 @@ struct AlertResolver {
     ///
     /// Shares step 1's per-showing key and pacing memo, so a showing step 1 or the monitor already
     /// answered is re-pressed only after the re-tap delay and up to the ceiling.
-    func resolveSystemAlert(expecting expected: [String]) -> SystemAlertResolution {
-        let policy = store.policy
+    internal func resolveSystemAlert(expecting expected: [String]) -> SystemAlertResolution {
+        let policy: InterruptionPolicy = store.policy
         let alert = SpringboardAlert(provider.querySystemAlertButtons())
         if alert.buttons.isEmpty {
             store.rearmNative()
             return .absent
         }
-        let labels = alert.buttons.map { $0.label ?? "" }
+        let labels: [String] = alert.buttons.map { $0.label ?? "" }
         // A multiset comparison over the labelled buttons, the ones the driver's read reports: a
         // label offered twice is a different alert from one offering it once. An all-empty read (the
         // alert racing its own dismissal) never equals what the step saw.
-        let named = labels.filter { !$0.isEmpty }
+        let named: [String] = labels.filter { !$0.isEmpty }
         guard !named.isEmpty, named.sorted() == expected.sorted() else { return .changed }
-        let matched = labels + alert.titles.map(alertTitleMarker)
+        let matched: [String] = labels + alert.titles.map(alertTitleMarker)
         guard let rule = policy.rule(for: matched, surface: .native) else {
             store.rearmNative()
             if policy.governs { store.recordUnidentified(labels) }
@@ -114,14 +115,17 @@ struct AlertResolver {
 
     /// Press *rule*'s button on *alert* if the pacing memo lets it, recording the outcome in the memo.
     private func press(
-        _ rule: InterruptionRule, on alert: SpringboardAlert, labels: [String], matched: [String]
+        _ rule: InterruptionRule,
+        on alert: SpringboardAlert,
+        labels: [String],
+        matched: [String]
     ) -> PressOutcome {
         switch store.decide(rule) {
         case .press:
             // The tap label must be on the alert exactly once, like every identifying label: two
             // would leave the press to whichever matched first.
             guard labels.filter({ $0 == rule.tap }).count == 1,
-                  let ordinal = labels.firstIndex(of: rule.tap)
+                let ordinal = labels.firstIndex(of: rule.tap)
             else {
                 store.giveUp(rule)
                 return .notPressed
@@ -135,8 +139,10 @@ struct AlertResolver {
             }
             store.noteFailedPress(rule)
             return .notPressed
+
         case .withhold:
             return .withheld
+
         case .stop:
             return .notPressed
         }
@@ -147,32 +153,35 @@ struct AlertResolver {
     /// It taps only after re-checking SpringBoard: an XCUITest tap made while a SpringBoard alert is
     /// up would let the monitor answer that alert first, the order today's Python gate enforces.
     private func resolveInTree(
-        _ policy: InterruptionPolicy, checkedThisRequest: Bool,
+        _ policy: InterruptionPolicy,
+        checkedThisRequest: Bool,
         _ outcome: inout AlertResolutionOutcome
     ) {
         defer {
-            let labels = treeButtons(outcome.elements).map(\.label)
-            let armed = policy.rules.filter { $0.surface == .inTree && $0.matches(labels) }
+            let labels: [String] = treeButtons(outcome.elements).map(\.label)
+            let armed: [InterruptionRule] = policy.rules.filter { $0.surface == .inTree && $0.matches(labels) }
             store.rearmInTree(armed: Set(armed.map(\.tap)))
         }
-        let buttons = treeButtons(outcome.elements)
-        let labels = buttons.map(\.label)
+        let buttons: [(label: String, element: ElementSnapshot)] = treeButtons(outcome.elements)
+        let labels: [String] = buttons.map(\.label)
         guard let rule = policy.rule(for: labels, surface: .inTree) else { return }
-        let targets = buttons.filter { $0.label == rule.tap }
+        let targets: [(label: String, element: ElementSnapshot)] = buttons.filter { $0.label == rule.tap }
         // Two buttons carrying the tap label would leave the press to whichever matched first, so
         // this read presses neither. Unlike a SpringBoard alert's, an in-tree screen with a passing
         // duplicate (a fading sheet over its replacement) usually settles, so it gives up nothing —
         // as the Python gate's own in-tree pass skips just that poll.
         guard targets.count == 1 else { return }
-        let signature = outcome.elements.map {
+        let signature: [TreeSignatureEntry] = outcome.elements.map {
             TreeSignatureEntry(label: $0.label, identifier: $0.identifier)
         }
         switch store.decide(rule, signature: signature) {
         case .withhold:
             outcome.withheld = true
             return
+
         case .stop:
             return
+
         case .press:
             break
         }
@@ -192,8 +201,10 @@ struct AlertResolver {
             store.notePress(rule, alert: rule.identify, signature: signature, synthesisId: synthesisId)
             store.actuationCompleted(result)
             outcome.elements = provider.queryElements()
+
         case .notHittable:
             store.noteNotHittable(rule)
+
         case .stale, .notFound, .valueNotFound:
             store.noteFailedPress(rule)
         }
@@ -203,8 +214,8 @@ struct AlertResolver {
     private func treeButtons(_ elements: [ElementSnapshot]) -> [(label: String, element: ElementSnapshot)] {
         elements.compactMap { element in
             guard let label = element.label, !label.isEmpty,
-                  element.identifier?.isEmpty ?? true,
-                  element.traits.contains("button")  // base.Trait.BUTTON
+                element.identifier?.isEmpty ?? true,
+                element.traits.contains("button")  // base.Trait.BUTTON
             else { return nil }
             return (label, element)
         }
@@ -212,7 +223,7 @@ struct AlertResolver {
 }
 
 /// What `POST /systemAlert/resolve` did with the alert showing (BE-0461 Unit 3).
-enum SystemAlertResolution: String, Sendable {
+internal enum SystemAlertResolution: String, Sendable {
     /// A native rule identified the alert and the runner pressed its button.
     case answered
     /// The alert showing no longer offers the label set the step read, so nothing was pressed.

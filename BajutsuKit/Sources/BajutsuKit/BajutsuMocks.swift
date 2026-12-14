@@ -4,28 +4,28 @@ import Foundation
 /// request matches, BajutsuURLProtocol returns the canned response instead of hitting the
 /// network (so a test does not depend on a live server). The match fields mirror bajutsu's
 /// request matcher (method / url / urlMatches / path / pathMatches / bodyMatches).
-struct BajutsuMockRule {
-    let method: String?
-    let url: String?
-    let urlMatches: String?
-    let path: String?
-    let pathMatches: String?
-    let bodyMatches: String?
-    let status: Int
-    let headers: [String: String]
-    let body: Data
-    let delaySeconds: TimeInterval
+internal struct BajutsuMockRule {
+    internal let method: String?
+    internal let url: String?
+    internal let urlMatches: String?
+    internal let path: String?
+    internal let pathMatches: String?
+    internal let bodyMatches: String?
+    internal let status: Int
+    internal let headers: [String: String]
+    internal let body: Data
+    internal let delaySeconds: TimeInterval
 
-    func matches(_ request: URLRequest, body: Data?) -> Bool {
+    internal func matches(_ request: URLRequest, body: Data?) -> Bool {
         if let method, method.uppercased() != (request.httpMethod ?? "GET").uppercased() { return false }
-        let urlString = request.url?.absoluteString ?? ""
+        let urlString: String = request.url?.absoluteString ?? ""
         if let url, url != urlString { return false }
         if let urlMatches, !Self.hit(urlMatches, urlString) { return false }
-        let requestPath = request.url?.path ?? ""
+        let requestPath: String = request.url?.path ?? ""
         if let path, path != requestPath { return false }
         if let pathMatches, !Self.hit(pathMatches, requestPath) { return false }
         if let bodyMatches {
-            let text = body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            let text: String = body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             if !Self.hit(bodyMatches, text) { return false }
         }
         return true
@@ -43,29 +43,29 @@ struct BajutsuMockRule {
 /// Locked because the two sides run on different threads: `stub(for:body:)` is called from
 /// URLProtocol's loading threads while a replacement lands on the main thread, and a request must
 /// see either the old table or the new one, never a torn read.
-final class BajutsuMocks {
-    static let shared = BajutsuMocks()
+internal final class BajutsuMocks {
+    internal static let shared = BajutsuMocks()
     private let lock = NSLock()
     private var storage: [BajutsuMockRule] = []
 
-    var rules: [BajutsuMockRule] {
+    internal var rules: [BajutsuMockRule] {
         lock.lock()
         defer { lock.unlock() }
         return storage
     }
 
-    func load(_ environment: [String: String] = ProcessInfo.processInfo.environment) {
+    internal func load(_ environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let raw = environment["BAJUTSU_MOCKS"],
-              let data = raw.data(using: .utf8),
-              let array = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            let data = raw.data(using: .utf8),
+            let array = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         else { return }
         replace(with: array)
     }
 
     /// Replace the whole table — never merge — so the rules after the call are exactly `objects`,
     /// in the same wire shape `BAJUTSU_MOCKS` carries; an empty array removes every stub.
-    func replace(with objects: [[String: Any]]) {
-        let parsed = objects.compactMap(Self.parse)
+    internal func replace(with objects: [[String: Any]]) {
+        let parsed: [BajutsuMockRule] = objects.compactMap(Self.parse)
         lock.lock()
         defer { lock.unlock() }
         storage = parsed
@@ -78,7 +78,7 @@ final class BajutsuMocks {
     /// has to mean the rules the scenario wrote: a missing `match` would otherwise install a stub
     /// answering every request, and a pattern ICU cannot compile would never match, both reported
     /// as success (BE-0365 unit 4).
-    static func problem(in objects: [[String: Any]]) -> String? {
+    internal static func problem(in objects: [[String: Any]]) -> String? {
         for (index, object) in objects.enumerated() {
             if let reason = problem(inRule: object) { return "mocks[\(index)]: \(reason)" }
         }
@@ -109,13 +109,13 @@ final class BajutsuMocks {
         return nil
     }
 
-    func stub(for request: URLRequest, body: Data?) -> BajutsuMockRule? {
+    internal func stub(for request: URLRequest, body: Data?) -> BajutsuMockRule? {
         rules.first { $0.matches(request, body: body) }
     }
 
     private static func parse(_ object: [String: Any]) -> BajutsuMockRule? {
-        let match = object["match"] as? [String: Any] ?? [:]
-        let respond = object["respond"] as? [String: Any] ?? [:]
+        let match: [String: Any] = object["match"] as? [String: Any] ?? [:]
+        let respond: [String: Any] = object["respond"] as? [String: Any] ?? [:]
         return BajutsuMockRule(
             method: match["method"] as? String,
             url: match["url"] as? String,
@@ -126,7 +126,7 @@ final class BajutsuMocks {
             status: (respond["status"] as? NSNumber)?.intValue ?? 200,
             headers: respond["headers"] as? [String: String] ?? [:],
             body: Data((respond["body"] as? String ?? "").utf8),
-            delaySeconds: ((respond["delayMs"] as? NSNumber)?.doubleValue ?? 0) / 1000.0
+            delaySeconds: ((respond["delayMs"] as? NSNumber)?.doubleValue ?? 0) / 1_000.0
         )
     }
 }

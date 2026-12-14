@@ -1,9 +1,10 @@
 import XCTest
+
 @testable import BajutsuRunner
 
 /// `/location` (BE-0475) exercised against a fake `ElementProviding` conformer: each provider outcome
 /// becomes its own reply status, and an out-of-range coordinate answers 400 without reaching it.
-final class LocationTests: XCTestCase {
+internal final class LocationTests: XCTestCase {
     private enum UnexpectedShape: Error { case output }
 
     private func status(_ reply: Components.Schemas.LocationReply) throws -> String? {
@@ -17,7 +18,7 @@ final class LocationTests: XCTestCase {
         try await APIHandler(provider: provider).setLocation(.init(body: .json(.init(lat: lat, lon: lon))))
     }
 
-    func testSetLocationHandsTheCoordinateToTheProviderAndReportsOk() async throws {
+    internal func testSetLocationHandsTheCoordinateToTheProviderAndReportsOk() async throws {
         let provider = FakeElementProvider()
         guard case .ok(let ok) = try await set(provider, 35.6812, 139.7671), case .json(let body) = ok.body else {
             XCTFail("expected a 200 reply")
@@ -27,7 +28,7 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(provider.locationCalls, [[35.6812, 139.7671]])
     }
 
-    func testUnsupportedKeepsItsOwnStatusOnBothRoutes() async throws {
+    internal func testUnsupportedKeepsItsOwnStatusOnBothRoutes() async throws {
         let provider = FakeElementProvider()
         provider.locationResult = .unsupported
         guard case .ok(let setOk) = try await set(provider, 0, 0), case .json(let setBody) = setOk.body else {
@@ -44,7 +45,7 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(provider.locationCalls, [[0, 0], nil])
     }
 
-    func testARaisedAssignmentIsAnErrorRatherThanUnsupported() async throws {
+    internal func testARaisedAssignmentIsAnErrorRatherThanUnsupported() async throws {
         let provider = FakeElementProvider()
         provider.locationResult = .failed
         guard case .ok(let ok) = try await set(provider, 1, 2), case .json(let body) = ok.body else {
@@ -54,7 +55,7 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(try status(body), "error")
     }
 
-    func testClearLocationAssignsNil() async throws {
+    internal func testClearLocationAssignsNil() async throws {
         let provider = FakeElementProvider()
         let cleared = try await APIHandler(provider: provider).clearLocation(.init())
         guard case .ok(let ok) = cleared, case .json(let body) = ok.body else {
@@ -65,7 +66,7 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(provider.locationCalls, [nil])
     }
 
-    func testOutOfRangeCoordinatesAnswer400WithoutReachingTheProvider() async throws {
+    internal func testOutOfRangeCoordinatesAnswer400WithoutReachingTheProvider() async throws {
         let provider = FakeElementProvider()
         let cases: [(Double, Double)] = [
             (90.5, 0.0), (-91.0, 0.0), (0.0, 180.5), (0.0, -181.0),
@@ -80,7 +81,7 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(provider.locationCalls, [])
     }
 
-    func testTheBoundaryCoordinatesAreAccepted() async throws {
+    internal func testTheBoundaryCoordinatesAreAccepted() async throws {
         let provider = FakeElementProvider()
         for (lat, lon) in [(90.0, 180.0), (-90.0, -180.0)] {
             guard case .ok = try await set(provider, lat, lon) else {

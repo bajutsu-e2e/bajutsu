@@ -1,9 +1,10 @@
 import XCTest
+
 @testable import BajutsuRunner
 
 /// `/posture` (BE-0582) exercised against a fake `ElementProviding` conformer: each provider outcome
 /// becomes its own reply status, and an out-of-range angle answers 400 without reaching it.
-final class PostureTests: XCTestCase {
+internal final class PostureTests: XCTestCase {
     private enum UnexpectedShape: Error { case output }
 
     private func object(_ reply: Components.Schemas.PostureReply) throws -> [String: Any] {
@@ -17,7 +18,7 @@ final class PostureTests: XCTestCase {
         try await APIHandler(provider: provider).setPosture(.init(body: .json(.init(angle: angle))))
     }
 
-    func testSetPostureHandsTheAngleToTheProviderAndReportsTheReadBack() async throws {
+    internal func testSetPostureHandsTheAngleToTheProviderAndReportsTheReadBack() async throws {
         let provider = FakeElementProvider()
         guard case .ok(let ok) = try await set(provider, 128), case .json(let body) = ok.body else {
             XCTFail("expected a 200 reply")
@@ -29,7 +30,7 @@ final class PostureTests: XCTestCase {
         XCTAssertEqual(provider.postureCalls, [128])
     }
 
-    func testUnsupportedCarriesItsReasonOnBothVerbs() async throws {
+    internal func testUnsupportedCarriesItsReasonOnBothVerbs() async throws {
         let provider = FakeElementProvider()
         provider.postureResult = .unsupported("the device has no hinge")
         guard case .ok(let setOk) = try await set(provider, 0), case .json(let setBody) = setOk.body else {
@@ -47,7 +48,7 @@ final class PostureTests: XCTestCase {
         XCTAssertEqual(try object(readBody)["status"] as? String, "unsupported")
     }
 
-    func testARaisedCallIsAnErrorRatherThanUnsupported() async throws {
+    internal func testARaisedCallIsAnErrorRatherThanUnsupported() async throws {
         let provider = FakeElementProvider()
         provider.postureResult = .failed("boom")
         guard case .ok(let ok) = try await set(provider, 90), case .json(let body) = ok.body else {
@@ -57,7 +58,7 @@ final class PostureTests: XCTestCase {
         XCTAssertEqual(try object(body)["status"] as? String, "error")
     }
 
-    func testAnAngleOutsideTheSweepAnswersBadRequestWithoutReachingTheProvider() async throws {
+    internal func testAnAngleOutsideTheSweepAnswersBadRequestWithoutReachingTheProvider() async throws {
         let provider = FakeElementProvider()
         for angle in [-1.0, 180.5] {
             guard case .badRequest = try await set(provider, angle) else {
@@ -68,7 +69,7 @@ final class PostureTests: XCTestCase {
         XCTAssertEqual(provider.postureCalls, [])
     }
 
-    func testGetPostureReportsTheCurrentAngle() async throws {
+    internal func testGetPostureReportsTheCurrentAngle() async throws {
         let provider = FakeElementProvider()
         provider.postureResult = .ok(angle: 180)
         let read = try await APIHandler(provider: provider).getPosture(.init())
@@ -82,53 +83,62 @@ final class PostureTests: XCTestCase {
 
 /// The `runner-hid` route pair (BE-0582 unit 4): the same reply shapes as `/posture`, handed to the
 /// provider's HID methods, and the sweep that keeps a long jump from stranding the device.
-final class PostureHIDTests: XCTestCase {
-    func testSetPostureHIDReachesTheHIDProviderOnly() async throws {
+internal final class PostureHIDTests: XCTestCase {
+    internal func testSetPostureHIDReachesTheHIDProviderOnly() async throws {
         let provider = FakeElementProvider()
         let reply = try await APIHandler(provider: provider).setPostureHID(
-            .init(body: .json(.init(angle: 128))))
+            .init(body: .json(.init(angle: 128)))
+        )
         guard case .ok(let ok) = reply, case .json(let body) = ok.body else {
-            return XCTFail("expected a 200 reply")
+            XCTFail("expected a 200 reply")
+            return
         }
         XCTAssertEqual(body.angle, 128)
         XCTAssertEqual(provider.postureHIDCalls, [128])
         XCTAssertEqual(provider.postureCalls, [])
     }
 
-    func testAnAngleOutsideTheSweepAnswersBadRequest() async throws {
+    internal func testAnAngleOutsideTheSweepAnswersBadRequest() async throws {
         let provider = FakeElementProvider()
         for angle in [-1.0, 181.0] {
             let reply = try await APIHandler(provider: provider).setPostureHID(
-                .init(body: .json(.init(angle: angle))))
-            guard case .badRequest = reply else { return XCTFail("expected 400 for \(angle)") }
+                .init(body: .json(.init(angle: angle)))
+            )
+            guard case .badRequest = reply else {
+                XCTFail("expected 400 for \(angle)")
+                return
+            }
         }
         XCTAssertEqual(provider.postureHIDCalls, [])
     }
 
-    func testGetPostureHIDCarriesAnUnsupportedReason() async throws {
+    internal func testGetPostureHIDCarriesAnUnsupportedReason() async throws {
         let provider = FakeElementProvider()
         provider.postureResult = .unsupported("the runtime has no CMAngleManager")
         let reply = try await APIHandler(provider: provider).getPostureHID(.init())
         guard case .ok(let ok) = reply, case .json(let body) = ok.body else {
-            return XCTFail("expected a 200 reply")
+            XCTFail("expected a 200 reply")
+            return
         }
         XCTAssertEqual(body.status, .unsupported)
         XCTAssertEqual(body.reason, "the runtime has no CMAngleManager")
     }
 
-    func testAShortMoveIsOneEvent() {
+    internal func testAShortMoveIsOneEvent() {
         XCTAssertEqual(HingeSweep.angles(from: 90, to: 128), [128])
         XCTAssertEqual(HingeSweep.angles(from: 0, to: 90), [90])
     }
 
-    func testALongMoveSweepsForAtLeastTheMinimumAndLandsOnTheTarget() {
+    internal func testALongMoveSweepsForAtLeastTheMinimumAndLandsOnTheTarget() {
         for (from, to) in [(0.0, 180.0), (180.0, 0.0), (0.0, 128.0)] {
             let angles = HingeSweep.angles(from: from, to: to)
             XCTAssertEqual(angles.last, to)
             XCTAssertGreaterThanOrEqual(
-                Double(angles.count - 1) * HingeSweep.stepInterval, HingeSweep.minimumSeconds - 1e-9)
+                Double(angles.count - 1) * HingeSweep.stepInterval,
+                HingeSweep.minimumSeconds - 1e-9
+            )
             // Monotone toward the target, so the sweep never doubles back.
-            let sign = to > from ? 1.0 : -1.0
+            let sign: Double = to > from ? 1.0 : -1.0
             XCTAssertTrue(zip(angles, angles.dropFirst()).allSatisfy { ($1 - $0) * sign >= 0 })
         }
     }

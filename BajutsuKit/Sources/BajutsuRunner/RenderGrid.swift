@@ -22,7 +22,7 @@ public struct RenderGridCapture {
 /// The monotonic clock the host marks an actuation on and captures are stamped with.
 public enum RunnerClock {
     public static func nowMs() -> Int64 {
-        Int64(ProcessInfo.processInfo.systemUptime * 1000)
+        Int64(ProcessInfo.processInfo.systemUptime * 1_000)
     }
 }
 
@@ -38,10 +38,14 @@ public enum LumaGrid {
     ///     pixels that exist.
     /// - Returns: nil when the luminance conversion fails.
     public static func compute(
-        pixels: [UInt8], width: Int, height: Int, bytesPerRow: Int, cell: Int
+        pixels: [UInt8],
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        cell: Int
     ) -> (columns: Int, rows: Int, luma: Data)? {
-        let columns = (width + cell - 1) / cell
-        let rows = (height + cell - 1) / cell
+        let columns: Int = (width + cell - 1) / cell
+        let rows: Int = (height + cell - 1) / cell
         var plane = [UInt8](repeating: 0, count: width * height)
         guard convert(pixels, into: &plane, width: width, height: height, bytesPerRow: bytesPerRow)
         else { return nil }
@@ -53,20 +57,30 @@ public enum LumaGrid {
             band.withUnsafeMutableBufferPointer { bandBuffer in
                 line.withUnsafeMutableBufferPointer { lineBuffer in
                     for row in 0..<rows {
-                        let top = row * cell
-                        let bandHeight = min(cell, height - top)
+                        let top: Int = row * cell
+                        let bandHeight: Int = min(cell, height - top)
                         vDSP_vclr(bandBuffer.baseAddress!, 1, vDSP_Length(width))
                         for y in top..<(top + bandHeight) {
                             vDSP_vfltu8(
-                                planeBuffer.baseAddress! + y * width, 1,
-                                lineBuffer.baseAddress!, 1, vDSP_Length(width))
+                                planeBuffer.baseAddress! + y * width,
+                                1,
+                                lineBuffer.baseAddress!,
+                                1,
+                                vDSP_Length(width)
+                            )
                             vDSP_vadd(
-                                lineBuffer.baseAddress!, 1, bandBuffer.baseAddress!, 1,
-                                bandBuffer.baseAddress!, 1, vDSP_Length(width))
+                                lineBuffer.baseAddress!,
+                                1,
+                                bandBuffer.baseAddress!,
+                                1,
+                                bandBuffer.baseAddress!,
+                                1,
+                                vDSP_Length(width)
+                            )
                         }
                         for column in 0..<columns {
-                            let left = column * cell
-                            let span = min(cell, width - left)
+                            let left: Int = column * cell
+                            let span: Int = min(cell, width - left)
                             var sum: Float = 0
                             vDSP_sve(bandBuffer.baseAddress! + left, 1, &sum, vDSP_Length(span))
                             luma[row * columns + column] = UInt8(Int(sum) / (span * bandHeight))
@@ -79,21 +93,36 @@ public enum LumaGrid {
     }
 
     private static func convert(
-        _ pixels: [UInt8], into plane: inout [UInt8], width: Int, height: Int, bytesPerRow: Int
+        _ pixels: [UInt8],
+        into plane: inout [UInt8],
+        width: Int,
+        height: Int,
+        bytesPerRow: Int
     ) -> Bool {
         pixels.withUnsafeBytes { source in
             plane.withUnsafeMutableBytes { destination in
                 var input = vImage_Buffer(
                     data: UnsafeMutableRawPointer(mutating: source.baseAddress!),
-                    height: vImagePixelCount(height), width: vImagePixelCount(width),
-                    rowBytes: bytesPerRow)
+                    height: vImagePixelCount(height),
+                    width: vImagePixelCount(width),
+                    rowBytes: bytesPerRow
+                )
                 var output = vImage_Buffer(
                     data: destination.baseAddress!,
-                    height: vImagePixelCount(height), width: vImagePixelCount(width),
-                    rowBytes: width)
+                    height: vImagePixelCount(height),
+                    width: vImagePixelCount(width),
+                    rowBytes: width
+                )
                 let weights: [Int16] = [77, 150, 29, 0]
                 return vImageMatrixMultiply_ARGB8888ToPlanar8(
-                    &input, &output, weights, 256, nil, 0, vImage_Flags(kvImageNoFlags))
+                    &input,
+                    &output,
+                    weights,
+                    256,
+                    nil,
+                    0,
+                    vImage_Flags(kvImageNoFlags)
+                )
                     == kvImageNoError
             }
         }

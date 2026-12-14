@@ -27,7 +27,7 @@ public final class BajutsuExchangeStore: ObservableObject {
 
     private init() {}
 
-    func record(_ exchange: BajutsuExchange) {
+    internal func record(_ exchange: BajutsuExchange) {
         if Thread.isMainThread {
             exchanges.append(exchange)
         } else {

@@ -10,55 +10,61 @@ import XCTest
 /// environment. That one character parsed to a nil host, disarmed the loopback guard, and turned
 /// every collector report into an intercepted request that was reported again: ~1,200 exchanges a
 /// second, ~1.6 GB/s of growth in the app under test.
-final class BajutsuCollectorURLTests: XCTestCase {
-    func testAForwardedURLStrippedOfItsAuthorityIsRepaired() {
+internal final class BajutsuCollectorURLTests: XCTestCase {
+    internal func testAForwardedURLStrippedOfItsAuthorityIsRepaired() {
         XCTAssertEqual(
-            BajutsuNet.repairedURL("http:/127.0.0.1:51168"), "http://127.0.0.1:51168")
+            BajutsuNet.repairedURL("http:/127.0.0.1:51168"),
+            "http://127.0.0.1:51168"
+        )
         XCTAssertEqual(
-            BajutsuNet.repairedURL("https:/127.0.0.1:8443"), "https://127.0.0.1:8443")
+            BajutsuNet.repairedURL("https:/127.0.0.1:8443"),
+            "https://127.0.0.1:8443"
+        )
     }
 
-    func testAWellFormedURLIsLeftAlone() {
+    internal func testAWellFormedURLIsLeftAlone() {
         for raw in ["http://127.0.0.1:51168", "https://example.com/x", "http://localhost:1/a//b"] {
             XCTAssertEqual(BajutsuNet.repairedURL(raw), raw)
         }
     }
 
-    func testARepairedURLParsesWithTheHostTheGuardNeeds() {
-        let url = URL(string: BajutsuNet.repairedURL("http:/127.0.0.1:51168"))
+    internal func testARepairedURLParsesWithTheHostTheGuardNeeds() {
+        let url: URL? = URL(string: BajutsuNet.repairedURL("http:/127.0.0.1:51168"))
         XCTAssertEqual(url?.host, "127.0.0.1")
-        XCTAssertEqual(url?.port, 51168)
+        XCTAssertEqual(url?.port, 51_168)
     }
 
-    func testTheLoopbackGuardHoldsEvenForAnUnrepairedURL() {
+    internal func testTheLoopbackGuardHoldsEvenForAnUnrepairedURL() {
         // Defence in depth: the repair above is the fix, this is the backstop. A hostless loopback
         // URL must still be refused, or a future forwarding quirk re-opens the same loop.
         for raw in ["http:/127.0.0.1:51168", "http://127.0.0.1:51168", "http:/localhost:9/report"] {
             let request = URLRequest(url: URL(string: raw)!)
             XCTAssertFalse(
-                BajutsuURLProtocol.canInit(with: request), "must not intercept \(raw)")
+                BajutsuURLProtocol.canInit(with: request),
+                "must not intercept \(raw)"
+            )
         }
     }
 
-    func testAnOrdinaryRequestIsStillIntercepted() {
+    internal func testAnOrdinaryRequestIsStillIntercepted() {
         let request = URLRequest(url: URL(string: "https://example.com/api")!)
         XCTAssertTrue(BajutsuURLProtocol.canInit(with: request))
     }
 
     // MARK: - a real device's candidate collectors
 
-    func testEveryCandidateIsSplitAndRepairedOnItsOwn() {
-        let urls = BajutsuNet.candidateURLs("http:/192.0.2.7:4100, http:/[fd00::1]:4100")
+    internal func testEveryCandidateIsSplitAndRepairedOnItsOwn() {
+        let urls: [URL] = BajutsuNet.candidateURLs("http:/192.0.2.7:4100, http:/[fd00::1]:4100")
         XCTAssertEqual(urls.map(\.host), ["192.0.2.7", "fd00::1"])
-        XCTAssertEqual(urls.map(\.port), [4100, 4100])
+        XCTAssertEqual(urls.map(\.port), [4_100, 4_100])
     }
 
-    func testASingleHostAddressIsStillProbed() {
+    internal func testASingleHostAddressIsStillProbed() {
         // A real device offered one address (Device Farm's explicit one) is not the Simulator's
         // shared loopback, so it is confirmed like any other before reports go to it.
         let url = URL(string: "http://192.0.2.7:4100")!
         var probed: [URL] = []
-        let chosen = BajutsuNet.reachableCollector([url], credential: .bearer("t")) { candidate, _, done in
+        let chosen: URL? = BajutsuNet.reachableCollector([url], credential: .bearer("t")) { candidate, _, done in
             probed.append(candidate)
             done(true)
         }
@@ -66,21 +72,24 @@ final class BajutsuCollectorURLTests: XCTestCase {
         XCTAssertEqual(chosen, url)
     }
 
-    func testTheLoopbackCollectorIsTakenWithoutAProbe() {
+    internal func testTheLoopbackCollectorIsTakenWithoutAProbe() {
         let url = URL(string: "http://127.0.0.1:4100")!
-        let chosen = BajutsuNet.reachableCollector([url], credential: .bearer("t")) { _, _, _ in
+        let chosen: URL? = BajutsuNet.reachableCollector([url], credential: .bearer("t")) { _, _, _ in
             XCTFail("the Simulator's one collector must not be probed")
         }
         XCTAssertEqual(chosen, url)
     }
 
-    func testTheFirstCandidateInTheHostsOrderThatAnswersIsKept() {
+    internal func testTheFirstCandidateInTheHostsOrderThatAnswersIsKept() {
         // The later candidate answers first; the host's order still decides, so the choice does
         // not depend on which probe happened to return sooner.
         let first = URL(string: "http://192.0.2.7:4100")!
         let second = URL(string: "http://198.51.100.9:4100")!
         let third = URL(string: "http://203.0.113.4:4100")!
-        let chosen = BajutsuNet.reachableCollector([first, second, third], credential: .bearer("t")) { url, credential, done in
+        let chosen: URL? = BajutsuNet.reachableCollector([first, second, third], credential: .bearer("t")) {
+            url,
+            credential,
+            done in
             XCTAssertEqual(credential?.token, "t")
             if url == third {
                 done(true)
@@ -93,21 +102,21 @@ final class BajutsuCollectorURLTests: XCTestCase {
         XCTAssertEqual(chosen, second)
     }
 
-    func testNoAnswerWithinTheBoundLeavesNoCollector() {
-        let urls = [URL(string: "http://192.0.2.7:4100")!, URL(string: "http://192.0.2.8:4100")!]
+    internal func testNoAnswerWithinTheBoundLeavesNoCollector() {
+        let urls: [URL] = [URL(string: "http://192.0.2.7:4100")!, URL(string: "http://192.0.2.8:4100")!]
         let started = Date()
-        let chosen = BajutsuNet.reachableCollector(urls, credential: nil, timeout: 0.1) { _, _, _ in }
+        let chosen: URL? = BajutsuNet.reachableCollector(urls, credential: nil, timeout: 0.1) { _, _, _ in }
         XCTAssertNil(chosen)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1)
     }
 
-    func testAnUnreachableLaterCandidateDoesNotDelayTheLaunch() {
+    internal func testAnUnreachableLaterCandidateDoesNotDelayTheLaunch() {
         // The first candidate answers and the second never returns (a dropped packet): the choice is
         // settled the moment the first answers, so the launch does not wait out the timeout.
         let first = URL(string: "http://192.0.2.7:4100")!
         let silent = URL(string: "http://198.51.100.9:4100")!
         let started = Date()
-        let chosen = BajutsuNet.reachableCollector([first, silent], credential: nil, timeout: 5) { url, _, done in
+        let chosen: URL? = BajutsuNet.reachableCollector([first, silent], credential: nil, timeout: 5) { url, _, done in
             if url == first { done(true) }
         }
         XCTAssertEqual(chosen, first)

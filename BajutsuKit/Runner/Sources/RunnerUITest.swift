@@ -1,17 +1,17 @@
+import BajutsuRunner
 import Foundation
 import XCTest
-import BajutsuRunner
 
 /// The resident XCUITest runner (BE-0019). Python's `XcuitestEnvironment` starts this via
 /// `xcodebuild test-without-building`; it launches the app under test by the forwarded bundle id,
 /// serves the loopback actuation endpoints, and stays alive until the Python side tears it down.
-final class RunnerUITest: XCTestCase {
+internal final class RunnerUITest: XCTestCase {
     // Set once the server has bound its port. Before that, any recorded failure is a *startup*
     // failure (see `record(_:)`); after it, a recorded soft failure is an operational blip that
     // `continueAfterFailure` tolerates.
-    private var serving = false
+    private var serving: Bool = false
 
-    override func setUpWithError() throws {
+    override internal func setUpWithError() throws {
         // The runner is a resident server handling many operations over one long-lived test method,
         // so a single soft XCUITest failure (e.g. a pinch/rotate on a small element that XCUITest
         // flags but still performs) must not end the test and tear the server down — that would
@@ -130,7 +130,9 @@ final class RunnerUITest: XCTestCase {
         // decline rather than claim an interruption nothing here can confirm.
         let current = remaining.firstMatch
         guard current.exists else {
-            logBanner("the identifier query could not see the interrupting banner — declining to XCUITest's own handler")
+            logBanner(
+                "the identifier query could not see the interrupting banner — declining to XCUITest's own handler"
+            )
             return false
         }
         // Read before the swipe: once the banner is gone its label resolves to empty, and the label
@@ -138,7 +140,10 @@ final class RunnerUITest: XCTestCase {
         let label = current.label
         guard let frame = settledFrame(of: remaining.firstMatch) else {
             return awaitBannerClearance(
-                remaining, label: label, swiped: false, unconfirmed: "the banner never settled on screen"
+                remaining,
+                label: label,
+                swiped: false,
+                unconfirmed: "the banner never settled on screen"
             )
         }
         // The outcome itself, not only its proxy: a settled frame implies an upward swipe of at least
@@ -148,7 +153,9 @@ final class RunnerUITest: XCTestCase {
         let endY = max(bannerSwipeTopMargin, frame.minY - bannerSwipeTravel)
         guard frame.midY - endY >= bannerSwipeTravel else {
             return awaitBannerClearance(
-                remaining, label: label, swiped: false,
+                remaining,
+                label: label,
+                swiped: false,
                 unconfirmed: "the settled frame left the swipe shorter than \(bannerSwipeTravel) points"
             )
         }
@@ -162,14 +169,20 @@ final class RunnerUITest: XCTestCase {
         // asked for. A banner already gone is cleared, so it is confirmed rather than declined.
         guard remaining.firstMatch.exists else {
             return awaitBannerClearance(
-                remaining, label: label, swiped: false, unconfirmed: "the banner disappeared before the swipe"
+                remaining,
+                label: label,
+                swiped: false,
+                unconfirmed: "the banner disappeared before the swipe"
             )
         }
         let swipe = SynthesisLedger.shared.mark(actuation: false) {
             from.press(forDuration: bannerSwipePressDuration, thenDragTo: to)
         }
         return awaitBannerClearance(
-            remaining, label: label, swiped: true, synthesisId: swipe.id,
+            remaining,
+            label: label,
+            swiped: true,
+            synthesisId: swipe.id,
             unconfirmed: "the swipe did not clear the banner"
         )
     }
@@ -197,7 +210,8 @@ final class RunnerUITest: XCTestCase {
             // of a point would otherwise never count as settled, and the gesture depends only on
             // `minY` and `height`.
             if let previous, frame.height > 0, frame.minY >= 0,
-               abs(frame.minY - previous.minY) < 1, abs(frame.height - previous.height) < 1 {
+                abs(frame.minY - previous.minY) < 1, abs(frame.height - previous.height) < 1
+            {
                 return frame
             }
             previous = frame
@@ -211,13 +225,16 @@ final class RunnerUITest: XCTestCase {
     /// it went only after `bannerSwipeClearanceWindow`, since it is cleared either way; both cases are
     /// logged so the path that cleared it stays observable.
     private static func awaitBannerClearance(
-        _ remaining: XCUIElementQuery, label: String, swiped: Bool, synthesisId: String? = nil,
+        _ remaining: XCUIElementQuery,
+        label: String,
+        swiped: Bool,
+        synthesisId: String? = nil,
         unconfirmed reason: String
     ) -> Bool {
         let start = Date()
         repeat {
             if !remaining.firstMatch.exists {
-                let elapsed = Date().timeIntervalSince(start)
+                let elapsed: TimeInterval = Date().timeIntervalSince(start)
                 if !swiped || elapsed > bannerSwipeClearanceWindow {
                     logBanner("\(reason); it cleared on its own after \(String(format: "%.1f", elapsed))s")
                 }
@@ -227,7 +244,8 @@ final class RunnerUITest: XCTestCase {
                     logBanner("cleared, but its label read empty, so the report records nothing")
                 } else {
                     InterruptionPolicyStore.shared.recordBanner(
-                        label, synthesisIds: synthesisId.map { [$0] } ?? []
+                        label,
+                        synthesisIds: synthesisId.map { [$0] } ?? []
                     )
                 }
                 return true
@@ -289,7 +307,7 @@ final class RunnerUITest: XCTestCase {
     /// (`_ACTUATION_TIMEOUT_SECONDS` in `bajutsu/common/drivers/xcuitest/_functions.py`).
     private static let bannerClearanceTimeout: TimeInterval = 10
 
-    override func record(_ issue: XCTIssue) {
+    override internal func record(_ issue: XCTIssue) {
         super.record(issue)
         // A route that must report a soft failure as its outcome collects it here (BE-0487).
         RecordedIssues.shared.record(issue.compactDescription)
@@ -305,12 +323,15 @@ final class RunnerUITest: XCTestCase {
         // runner (`APIHandler` already contains it at each handler boundary).
         guard !serving else { return }
         FileHandle.standardError.write(
-            Data("bajutsu runner: startup failure before the server bound — exiting for a fresh cold spawn: \(issue.compactDescription)\n".utf8)
+            Data(
+                "bajutsu runner: startup failure before the server bound — exiting for a fresh cold spawn: \(issue.compactDescription)\n"
+                    .utf8
+            )
         )
         _exit(EXIT_FAILURE)
     }
 
-    func testServeUntilTornDown() throws {
+    internal func testServeUntilTornDown() throws {
         let app: XCUIApplication
         if let bundleId = RunnerServer.forwardedBundleId {
             app = XCUIApplication(bundleIdentifier: bundleId)
@@ -324,7 +345,9 @@ final class RunnerUITest: XCTestCase {
             // a healthy runner; failing before the server binds exits through `record(_:)` instead,
             // so the one attach spawn fails loudly with this line in its log tail.
             guard app.state == .runningForeground else {
-                XCTFail("bajutsu attach: \(RunnerServer.forwardedBundleId ?? "the app") is not running in the foreground (XCUIApplication.State \(app.state.rawValue))")
+                XCTFail(
+                    "bajutsu attach: \(RunnerServer.forwardedBundleId ?? "the app") is not running in the foreground (XCUIApplication.State \(app.state.rawValue))"
+                )
                 return
             }
             try serve(app)
@@ -382,14 +405,14 @@ final class RunnerUITest: XCTestCase {
 /// returns, so a healthy launch (well under the ceiling) never trips it.
 private final class LaunchWatchdog {
     private let lock = NSLock()
-    private var completed = false
+    private var completed: Bool = false
 
     init(timeout: TimeInterval) {
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in
             guard let self else { return }
-            self.lock.lock()
-            let done = self.completed
-            self.lock.unlock()
+            lock.lock()
+            let done: Bool = completed
+            lock.unlock()
             guard !done else { return }
             FileHandle.standardError.write(
                 Data("bajutsu runner: app.launch() exceeded \(Int(timeout))s — exiting for a fresh cold spawn\n".utf8)

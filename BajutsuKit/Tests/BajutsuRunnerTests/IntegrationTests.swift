@@ -1,20 +1,21 @@
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
-final class IntegrationTests: XCTestCase {
+internal final class IntegrationTests: XCTestCase {
     private var server: RunnerServer!
     private var provider: FakeElementProvider!
     private var port: UInt16!
 
-    override func setUpWithError() throws {
+    override internal func setUpWithError() throws {
         try super.setUpWithError()
         provider = FakeElementProvider()
         server = RunnerServer(provider: provider)
         port = try server.start()
     }
 
-    override func tearDown() {
+    override internal func tearDown() {
         server.stop()
         super.tearDown()
     }
@@ -51,31 +52,35 @@ final class IntegrationTests: XCTestCase {
     }
 
     private func parseJSON(_ data: Data?) -> [String: Any]? {
-        guard let data = data else { return nil }
+        guard let data else { return nil }
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    func testHealthEndpoint() {
+    internal func testHealthEndpoint() {
         let (data, response) = get("/health")
         XCTAssertEqual(response?.statusCode, 200)
         XCTAssertEqual(parseJSON(data)?["status"] as? String, "ready")
     }
 
-    func testElementsAndTapRoundTrip() {
+    internal func testElementsAndTapRoundTrip() {
         let backing = NSObject()
         provider.elementsToReturn = [
             ElementSnapshot(
-                identifier: "submit", label: "Submit", value: nil,
-                traits: ["button"], frame: (10, 20, 80, 44), backingElement: backing
-            ),
+                identifier: "submit",
+                label: "Submit",
+                value: nil,
+                traits: ["button"],
+                frame: (10, 20, 80, 44),
+                backingElement: backing
+            )
         ]
 
         let (elemData, _) = get("/elements")
-        let elemJSON = parseJSON(elemData)
-        let elements = elemJSON?["elements"] as? [[String: Any]]
+        let elemJSON: [String: Any]? = parseJSON(elemData)
+        let elements: [[String: Any]]? = elemJSON?["elements"] as? [[String: Any]]
         XCTAssertEqual(elements?.count, 1)
 
-        let handle = elements?.first?["handle"] as? String
+        let handle: String? = elements?.first?["handle"] as? String
         XCTAssertNotNil(handle)
         XCTAssertEqual(elements?.first?["identifier"] as? String, "submit")
         XCTAssertEqual(elements?.first?["frame"] as? [Double], [10, 20, 80, 44])
@@ -87,21 +92,30 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(provider.tapCalls[0].backingElement === backing)
     }
 
-    func testStaleHandleAfterRefresh() {
+    internal func testStaleHandleAfterRefresh() {
         provider.elementsToReturn = [
             ElementSnapshot(
-                identifier: "a", label: nil, value: nil,
-                traits: [], frame: (0, 0, 1, 1), backingElement: NSObject()
-            ),
+                identifier: "a",
+                label: nil,
+                value: nil,
+                traits: [],
+                frame: (0, 0, 1, 1),
+                backingElement: NSObject()
+            )
         ]
         let (firstData, _) = get("/elements")
-        let firstHandle = ((parseJSON(firstData)?["elements"] as? [[String: Any]])?.first?["handle"] as? String)!
+        let firstHandle: String =
+            ((parseJSON(firstData)?["elements"] as? [[String: Any]])?.first?["handle"] as? String)!
 
         provider.elementsToReturn = [
             ElementSnapshot(
-                identifier: "b", label: nil, value: nil,
-                traits: [], frame: (0, 0, 1, 1), backingElement: NSObject()
-            ),
+                identifier: "b",
+                label: nil,
+                value: nil,
+                traits: [],
+                frame: (0, 0, 1, 1),
+                backingElement: NSObject()
+            )
         ]
         _ = get("/elements")
 
@@ -109,7 +123,7 @@ final class IntegrationTests: XCTestCase {
         XCTAssertEqual(parseJSON(tapData)?["status"] as? String, "stale")
     }
 
-    func testScreenshotReturnsRawPNG() {
+    internal func testScreenshotReturnsRawPNG() {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         provider.screenshotData = png
 

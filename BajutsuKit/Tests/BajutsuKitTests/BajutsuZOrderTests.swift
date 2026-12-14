@@ -9,33 +9,33 @@ import XCTest
 /// The responder is a listener inside the app under test, and iOS loopback is not isolated between
 /// apps, so "answers only the host that launched this run" is a property worth a test rather than a
 /// comment. What it measures needs UIKit and a rendered screen, so that half is covered on device.
-final class BajutsuZOrderTests: XCTestCase {
-    override func tearDown() {
+internal final class BajutsuZOrderTests: XCTestCase {
+    override internal func tearDown() {
         BajutsuZOrder.stop()
         super.tearDown()
     }
 
-    func testItStaysOffWithoutAPort() throws {
-        let port = try freePort()
+    internal func testItStaysOffWithoutAPort() throws {
+        let port: UInt16 = try freePort()
         BajutsuZOrder.startIfEnabled(environment: ["BAJUTSU_ZORDER_TOKEN": "t"])
         XCTAssertNil(status(port: port, token: "t"), "nothing should be listening")
     }
 
-    func testItStaysOffWithoutAToken() throws {
-        let port = try freePort()
+    internal func testItStaysOffWithoutAToken() throws {
+        let port: UInt16 = try freePort()
         BajutsuZOrder.startIfEnabled(environment: ["BAJUTSU_ZORDER_PORT": String(port)])
         XCTAssertNil(status(port: port, token: nil), "an unauthenticated responder must not start")
     }
 
-    func testItStaysOffForAnEmptyToken() throws {
-        let port = try freePort()
+    internal func testItStaysOffForAnEmptyToken() throws {
+        let port: UInt16 = try freePort()
         BajutsuZOrder.startIfEnabled(
             environment: ["BAJUTSU_ZORDER_PORT": String(port), "BAJUTSU_ZORDER_TOKEN": ""])
         XCTAssertNil(status(port: port, token: ""), "an empty secret is no secret")
     }
 
-    func testItAnswersOnlyTheTokenItWasLaunchedWith() throws {
-        let port = try freePort()
+    internal func testItAnswersOnlyTheTokenItWasLaunchedWith() throws {
+        let port: UInt16 = try freePort()
         BajutsuZOrder.startIfEnabled(
             environment: ["BAJUTSU_ZORDER_PORT": String(port), "BAJUTSU_ZORDER_TOKEN": "secret"])
         XCTAssertEqual(status(port: port, token: "secret"), 200)
@@ -43,8 +43,8 @@ final class BajutsuZOrderTests: XCTestCase {
         XCTAssertEqual(status(port: port, token: nil), 401)
     }
 
-    func testItRefusesAPathItDoesNotServe() throws {
-        let port = try freePort()
+    internal func testItRefusesAPathItDoesNotServe() throws {
+        let port: UInt16 = try freePort()
         BajutsuZOrder.startIfEnabled(
             environment: ["BAJUTSU_ZORDER_PORT": String(port), "BAJUTSU_ZORDER_TOKEN": "secret"])
         XCTAssertEqual(status(port: port, token: "secret", path: "/elements"), 404)
@@ -56,7 +56,7 @@ final class BajutsuZOrderTests: XCTestCase {
     /// socket pair whose other end is closed reaches that path on every run rather than on the
     /// attempts where a reset wins a race. Without the flag this test does not fail — it kills the
     /// test process.
-    func testAReplyToAClosedPeerDoesNotRaiseSigpipe() throws {
+    internal func testAReplyToAClosedPeerDoesNotRaiseSigpipe() throws {
         var fds: [Int32] = [-1, -1]
         try XCTSkipIf(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) != 0, "no socket pair available")
         close(fds[1])
@@ -72,7 +72,7 @@ final class BajutsuZOrderTests: XCTestCase {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)\(path)")!)
         request.timeoutInterval = 5
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let done = expectation(description: "responded")
+        let done: XCTestExpectation = expectation(description: "responded")
         var code: Int?
         URLSession.shared.dataTask(with: request) { _, response, _ in
             code = (response as? HTTPURLResponse)?.statusCode
@@ -84,7 +84,7 @@ final class BajutsuZOrderTests: XCTestCase {
 
     /// An ephemeral loopback port, closed again so the responder can bind it.
     private func freePort() throws -> UInt16 {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        let fd: Int32 = socket(AF_INET, SOCK_STREAM, 0)
         try XCTSkipIf(fd < 0, "no socket available")
         defer { close(fd) }
         var addr = sockaddr_in()
@@ -92,7 +92,7 @@ final class BajutsuZOrderTests: XCTestCase {
         addr.sin_family = sa_family_t(AF_INET)
         addr.sin_port = 0
         addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let bound = withUnsafePointer(to: &addr) { ptr in
+        let bound: Int32 = withUnsafePointer(to: &addr) { ptr in
             ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }

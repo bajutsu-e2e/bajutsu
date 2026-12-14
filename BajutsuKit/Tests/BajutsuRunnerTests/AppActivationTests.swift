@@ -1,11 +1,12 @@
 import XCTest
+
 @testable import BajutsuRunner
 
 /// `/app/enter` and `/app/leave` are new — there is no legacy `Router` twin to keep in
 /// parity, the way `TapDrainFoldTests` explains for `/tap`'s interruption-drain fold — so these
 /// assertions exercise `APIHandler` directly against a fake `ElementProviding` conformer, no
 /// XCUITest or Simulator involved.
-final class AppActivationTests: XCTestCase {
+internal final class AppActivationTests: XCTestCase {
     private enum UnexpectedShape: Error { case output }
 
     private func statusJSON(_ output: Operations.enterApp.Output) throws -> String {
@@ -32,11 +33,11 @@ final class AppActivationTests: XCTestCase {
         )["status"] as? String ?? "missing"
     }
 
-    func testEnterAppSendsTheBundleIdToTheProviderAndReportsOk() async throws {
+    internal func testEnterAppSendsTheBundleIdToTheProviderAndReportsOk() async throws {
         let provider = FakeElementProvider()
         let handler = APIHandler(provider: provider)
 
-        let output = try await handler.enterApp(
+        let output: Operations.enterApp.Output = try await handler.enterApp(
             .init(body: .json(.init(bundleId: "com.apple.mobilesafari")))
         )
 
@@ -44,34 +45,34 @@ final class AppActivationTests: XCTestCase {
         XCTAssertEqual(provider.enterAppCalls, ["com.apple.mobilesafari"])
     }
 
-    func testEnterAppReportsNotForegroundWhenActivationNeverReachesTheForeground() async throws {
+    internal func testEnterAppReportsNotForegroundWhenActivationNeverReachesTheForeground() async throws {
         let provider = FakeElementProvider()
         provider.enterAppResult = .notForeground
         let handler = APIHandler(provider: provider)
 
-        let output = try await handler.enterApp(
+        let output: Operations.enterApp.Output = try await handler.enterApp(
             .init(body: .json(.init(bundleId: "com.example.uninstalled")))
         )
 
         XCTAssertEqual(try statusJSON(output), "not-foreground")
     }
 
-    func testLeaveAppCallsTheProviderAndReportsOk() async throws {
+    internal func testLeaveAppCallsTheProviderAndReportsOk() async throws {
         let provider = FakeElementProvider()
         let handler = APIHandler(provider: provider)
 
-        let output = try await handler.leaveApp(.init(body: .json(.init())))
+        let output: Operations.leaveApp.Output = try await handler.leaveApp(.init(body: .json(.init())))
 
         XCTAssertEqual(try statusJSON(output), "ok")
         XCTAssertEqual(provider.leaveAppCalls, 1)
     }
 
-    func testLeaveAppReportsNotForegroundWhenReactivationNeverReachesTheForeground() async throws {
+    internal func testLeaveAppReportsNotForegroundWhenReactivationNeverReachesTheForeground() async throws {
         let provider = FakeElementProvider()
         provider.leaveAppResult = .notForeground
         let handler = APIHandler(provider: provider)
 
-        let output = try await handler.leaveApp(.init(body: .json(.init())))
+        let output: Operations.leaveApp.Output = try await handler.leaveApp(.init(body: .json(.init())))
 
         XCTAssertEqual(try statusJSON(output), "not-foreground")
     }
@@ -90,11 +91,11 @@ final class AppActivationTests: XCTestCase {
 
     /// BE-0447: a device-group member retargets the shared runner to its own app; the route only
     /// hands the bundle id to the provider, which activates nothing.
-    func testTargetAppSendsTheBundleIdToTheProviderAndReportsOk() async throws {
+    internal func testTargetAppSendsTheBundleIdToTheProviderAndReportsOk() async throws {
         let provider = FakeElementProvider()
         let handler = APIHandler(provider: provider)
 
-        let output = try await handler.targetApp(
+        let output: Operations.targetApp.Output = try await handler.targetApp(
             .init(body: .json(.init(bundleId: "com.example.authenticator")))
         )
 

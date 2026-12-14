@@ -29,7 +29,7 @@ public final class RunnerServer {
         // type's initializer is part of the public surface BE-0381 keeps unchanged. It runs before
         // the socket binds, so no connection can arrive at an empty route table.
         try handler.registerHandlers(on: transport)
-        let bound = try httpServer.start(port: port)
+        let bound: UInt16 = try httpServer.start(port: port)
         // Only once the socket is bound: the host reads this marker as proof that its log stream
         // sees a runner able to synthesize, so it must not precede a bind that could still throw
         // (BE-0462). Written once, and `log stream` delivers only what follows its attach, so the
@@ -77,12 +77,13 @@ public final class RunnerServer {
         launchEnvironment(from: ProcessInfo.processInfo.environment)
     }
 
-    static func launchEnvironment(from environment: [String: String]) -> [String: String] {
+    internal static func launchEnvironment(from environment: [String: String]) -> [String: String] {
         if let data = decodedForwarded(environment["BAJUTSU_ENCODED_LAUNCH_ENV"]),
-           let map = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+            let map = try? JSONSerialization.jsonObject(with: data) as? [String: String]
+        {
             return map
         }
-        let prefix = "BAJUTSU_LAUNCH_ENV_"
+        let prefix: String = "BAJUTSU_LAUNCH_ENV_"
         var result: [String: String] = [:]
         for (key, value) in environment where key.hasPrefix(prefix) {
             result[String(key.dropFirst(prefix.count))] = value
@@ -99,13 +100,15 @@ public final class RunnerServer {
         launchArguments(from: ProcessInfo.processInfo.environment)
     }
 
-    static func launchArguments(from environment: [String: String]) -> [String] {
+    internal static func launchArguments(from environment: [String: String]) -> [String] {
         if let data = decodedForwarded(environment["BAJUTSU_ENCODED_LAUNCH_ARGS"]),
-           let array = try? JSONSerialization.jsonObject(with: data) as? [String] {
+            let array = try? JSONSerialization.jsonObject(with: data) as? [String]
+        {
             return array
         }
         guard let data = environment["BAJUTSU_LAUNCH_ARGS"]?.data(using: .utf8),
-              let array = try? JSONSerialization.jsonObject(with: data) as? [String] else {
+            let array = try? JSONSerialization.jsonObject(with: data) as? [String]
+        else {
             return []
         }
         return array
@@ -114,7 +117,7 @@ public final class RunnerServer {
     // base64url (RFC 4648 §5), padded, as Python's `base64.urlsafe_b64encode` writes it.
     private static func decodedForwarded(_ raw: String?) -> Data? {
         guard let raw else { return nil }
-        let standard = raw.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let standard: String = raw.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         return Data(base64Encoded: standard)
     }
 

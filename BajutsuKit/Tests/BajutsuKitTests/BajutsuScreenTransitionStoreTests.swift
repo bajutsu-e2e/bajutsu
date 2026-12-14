@@ -7,8 +7,8 @@ import XCTest
 /// Foundation and needs no Simulator (mirrors `BajutsuMocksTests`). The appearance hook
 /// itself (`BajutsuScreen`'s `viewDidAppear` swizzle) needs a live view-controller
 /// transition, so it is confirmed on-device instead (BE-0310 Unit 5).
-final class BajutsuScreenTransitionStoreTests: XCTestCase {
-    func testRecordAppendsInOrder() {
+internal final class BajutsuScreenTransitionStoreTests: XCTestCase {
+    internal func testRecordAppendsInOrder() {
         let store = BajutsuScreenTransitionStore.shared
         let before = store.transitions.count
         store.record(BajutsuScreenTransition(kind: "screenChanged", seq: 1))
@@ -17,7 +17,7 @@ final class BajutsuScreenTransitionStoreTests: XCTestCase {
         XCTAssertEqual(store.latest?.seq, 2)
     }
 
-    func testRecordFromBackgroundThreadIsMarshaledToMain() {
+    internal func testRecordFromBackgroundThreadIsMarshaledToMain() {
         let store = BajutsuScreenTransitionStore.shared
         let before = store.transitions.count
         let expectation = expectation(description: "recorded")

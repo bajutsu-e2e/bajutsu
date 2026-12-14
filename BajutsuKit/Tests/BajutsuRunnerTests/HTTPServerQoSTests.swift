@@ -2,6 +2,7 @@ import Darwin
 import Dispatch
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
 /// BE-0362: the server's two queues declare their quality of service instead of
@@ -13,26 +14,28 @@ import XCTest
 /// the XCUITest test method's main thread, which is exactly why the declaration
 /// needs a test: without one, removing it costs nothing today and moves every
 /// handler's priority the moment someone starts the server from somewhere else.
-final class HTTPServerQoSTests: XCTestCase {
+internal final class HTTPServerQoSTests: XCTestCase {
     /// Each queue is pinned separately, because a handler's priority stays
     /// `.userInitiated` as long as *either* queue declares it — losing one
     /// declaration is invisible to the behavioural test below.
-    func testBothQueuesDeclareUserInitiated() {
+    internal func testBothQueuesDeclareUserInitiated() {
         let server = HTTPServer { _ in .json(200, ["status": "ok"]) }
 
         XCTAssertEqual(
-            server.declaredQoS.accept.qosClass, .userInitiated,
+            server.declaredQoS.accept.qosClass,
+            .userInitiated,
             "the accept loop's queue should declare .userInitiated"
         )
         XCTAssertEqual(
-            server.declaredQoS.connections.qosClass, .userInitiated,
+            server.declaredQoS.connections.qosClass,
+            .userInitiated,
             "the connection queue should declare .userInitiated"
         )
     }
 
     /// The guarantee the declaration buys: a start from a lower-QoS context no
     /// longer drags the handlers down with it.
-    func testHandlerRunsAtUserInitiatedWhenStartedFromALowerQoSContext() throws {
+    internal func testHandlerRunsAtUserInitiatedWhenStartedFromALowerQoSContext() throws {
         let handled = XCTestExpectation(description: "handler ran")
         var handlerQoS: DispatchQoS.QoSClass?
         let server = HTTPServer { _ in
@@ -61,7 +64,8 @@ final class HTTPServerQoSTests: XCTestCase {
         wait(for: [handled], timeout: 5)
 
         XCTAssertEqual(
-            handlerQoS, .userInitiated,
+            handlerQoS,
+            .userInitiated,
             "a handler should run at the queue's declared class, not the class its start inherited"
         )
     }

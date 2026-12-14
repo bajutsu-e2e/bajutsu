@@ -16,22 +16,22 @@ import Foundation
 public enum BajutsuNet {
     /// The collector this app reports to: the one URL on the Simulator, or on a real device the
     /// candidate that answered (nil while the search runs, and after it gives up).
-    static var collectorURL: URL? { resolution.url }
+    internal static var collectorURL: URL? { resolution.url }
     /// Every collector URL this run was offered, so the interceptor never reports a probe or a
     /// report sent to one of them, whichever the search ends up choosing.
-    static private(set) var collectorCandidates: [URL] = []
+    internal private(set) static var collectorCandidates: [URL] = []
     /// Where reports go, or wait while a real device's collector is still being found.
-    static let resolution = CollectorResolution { payload, url in
+    internal static let resolution = CollectorResolution { payload, url in
         postJSON(payload, to: url, credential: collectorCredential, session: reportSession)
     }
     /// The per-run token (`BAJUTSU_COLLECTOR_TOKEN`) every request to the collector proves, so the
     /// collector accepts only this run's app — signed when the host announces it
     /// (`BAJUTSU_COLLECTOR_AUTH`, BE-0459), else as a bearer header; nil unless bajutsu injected one.
-    static private(set) var collectorCredential: CollectorCredential?
+    internal private(set) static var collectorCredential: CollectorCredential?
 
     /// One JSON line per exchange is POSTed to the collector. The reporting session
     /// is kept separate so the report POST is never itself intercepted.
-    static let reportSession = URLSession(configuration: .ephemeral)
+    internal static let reportSession = URLSession(configuration: .ephemeral)
 
     /// Restore the `//` that `xcodebuild` strips out of a forwarded collector URL.
     ///
@@ -46,7 +46,7 @@ public enum BajutsuNet {
     /// addressed collects nothing either way. A current runner forwards the launch environment
     /// base64url-encoded and so hands the app the URL intact; this stays for an app driven by a runner
     /// built before that (`RunnerServer.forwardedLaunchEnvironment`).
-    static func repairedURL(_ raw: String) -> String {
+    internal static func repairedURL(_ raw: String) -> String {
         for scheme in ["http", "https"] where raw.hasPrefix("\(scheme):/") && !raw.hasPrefix("\(scheme)://") {
             return "\(scheme)://" + raw.dropFirst(scheme.count + 2)
         }
@@ -67,7 +67,7 @@ public enum BajutsuNet {
         BajutsuZOrder.startIfEnabled(environment: environment)
         if let raw = environment["BAJUTSU_COLLECTOR"] {
             collectorCredential = CollectorCredential(environment: environment)
-            let candidates = candidateURLs(raw)
+            let candidates: [URL] = candidateURLs(raw)
             collectorCandidates = candidates
             if !onLoopback(candidates) {
                 // A real device, even with one host address: found in the background, so the launch
@@ -75,11 +75,13 @@ public enum BajutsuNet {
                 // while that prompt holds the connection wait in order (`CollectorResolution`).
                 resolution.search(candidates, credential: collectorCredential) { url in
                     #if BAJUTSU_ENABLE_CONTROL_CHANNEL
-                    BajutsuControlChannel.startIfEnabled(
-                        environment: environment, collector: url, credential: collectorCredential
-                    )
+                        BajutsuControlChannel.startIfEnabled(
+                            environment: environment,
+                            collector: url,
+                            credential: collectorCredential
+                        )
                     #else
-                    _ = url
+                        _ = url
                     #endif
                 }
             } else {
@@ -87,12 +89,14 @@ public enum BajutsuNet {
             }
         }
         #if BAJUTSU_ENABLE_CONTROL_CHANNEL
-        // The one inbound direction (BE-0365), and the only feature here that a compilation
-        // condition has to select before its launch-env key can reach it. It polls the collector
-        // resolved just above, so it is started after that and is inert without it.
-        BajutsuControlChannel.startIfEnabled(
-            environment: environment, collector: collectorURL, credential: collectorCredential
-        )
+            // The one inbound direction (BE-0365), and the only feature here that a compilation
+            // condition has to select before its launch-env key can reach it. It polls the collector
+            // resolved just above, so it is started after that and is inert without it.
+            BajutsuControlChannel.startIfEnabled(
+                environment: environment,
+                collector: collectorURL,
+                credential: collectorCredential
+            )
         #endif
         // Register the interceptor if there is anything to do: observe and/or stub.
         guard resolution.isExpected || !BajutsuMocks.shared.rules.isEmpty else { return }
@@ -102,22 +106,29 @@ public enum BajutsuNet {
         BajutsuScreen.startIfEnabled()
     }
 
-    static func report(
-        request: URLRequest, requestBody: Data?, response: URLResponse?, body: Data,
-        startedAt: Date, error: Error?, mocked: Bool = false
+    internal static func report(
+        request: URLRequest,
+        requestBody: Data?,
+        response: URLResponse?,
+        body: Data,
+        startedAt: Date,
+        error: Error?,
+        mocked: Bool = false
     ) {
         guard resolution.isExpected else { return }
-        let http = response as? HTTPURLResponse
-        let durationMs = Date().timeIntervalSince(startedAt) * 1000
+        let http: HTTPURLResponse? = response as? HTTPURLResponse
+        let durationMs: Double = Date().timeIntervalSince(startedAt) * 1_000
         // Surface the exchange to the host app's UI (same data POSTed below).
-        BajutsuExchangeStore.shared.record(BajutsuExchange(
-            method: request.httpMethod ?? "GET",
-            url: request.url?.absoluteString ?? "",
-            path: request.url?.path ?? "",
-            status: http?.statusCode,
-            durationMs: durationMs,
-            error: error.map { String(describing: $0) }
-        ))
+        BajutsuExchangeStore.shared.record(
+            BajutsuExchange(
+                method: request.httpMethod ?? "GET",
+                url: request.url?.absoluteString ?? "",
+                path: request.url?.path ?? "",
+                status: http?.statusCode,
+                durationMs: durationMs,
+                error: error.map { String(describing: $0) }
+            )
+        )
         var payload: [String: Any] = [
             "method": request.httpMethod ?? "GET",
             "url": request.url?.absoluteString ?? "",
@@ -154,20 +165,20 @@ public enum BajutsuNet {
     ///
     /// One URL on the Simulator; one per host address on a real device. Each is repaired on its own,
     /// since `xcodebuild` collapses the `//` of every URL in the value, not only the first.
-    static func candidateURLs(_ raw: String) -> [URL] {
+    internal static func candidateURLs(_ raw: String) -> [URL] {
         raw.split(separator: ",").compactMap { piece in
             URL(string: repairedURL(piece.trimmingCharacters(in: .whitespaces)))
         }
     }
 
     /// Whether every candidate is the loopback: the Simulator's one collector, shared with the Mac.
-    static func onLoopback(_ candidates: [URL]) -> Bool {
+    internal static func onLoopback(_ candidates: [URL]) -> Bool {
         candidates.allSatisfy { ["127.0.0.1", "localhost", "::1"].contains($0.host ?? "") }
     }
 
     /// Asks one candidate whether it is this run's collector: `completion(true)` on a 204 that, for
     /// a signed probe, carries the collector's signature over this probe's nonce.
-    typealias CollectorProbe = (
+    internal typealias CollectorProbe = (
         _ url: URL, _ credential: CollectorCredential?, _ completion: @escaping (Bool) -> Void
     ) -> Void
 
@@ -178,8 +189,10 @@ public enum BajutsuNet {
     /// returns as soon as the choice is settled: a candidate has answered and every one ahead of it
     /// has failed. An unreachable address later in the list therefore costs nothing; one ahead of
     /// the answer costs up to `timeout`. Nil means no candidate answered this round.
-    static func reachableCollector(
-        _ candidates: [URL], credential: CollectorCredential?, timeout: TimeInterval = 2,
+    internal static func reachableCollector(
+        _ candidates: [URL],
+        credential: CollectorCredential?,
+        timeout: TimeInterval = 2,
         probe: CollectorProbe = pingCollector
     ) -> URL? {
         guard !onLoopback(candidates) else { return candidates.first }
@@ -196,16 +209,18 @@ public enum BajutsuNet {
     /// Signed, each candidate gets its own nonce: one shared nonce would let whichever copy reached
     /// the collector first win, and arrival order would replace the host's preference order. The
     /// nonce is also the challenge — only the collector can sign an answer bound to it (BE-0459).
-    static func pingCollector(
-        _ url: URL, _ credential: CollectorCredential?, _ completion: @escaping (Bool) -> Void
+    internal static func pingCollector(
+        _ url: URL,
+        _ credential: CollectorCredential?,
+        _ completion: @escaping (Bool) -> Void
     ) {
         var req = URLRequest(url: url.appendingPathComponent("ping"), timeoutInterval: 2)
         // A cached answer would carry a signature over an earlier probe's nonce and fail every round.
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        let nonce = credential?.authorize(&req)
+        let nonce: String? = credential?.authorize(&req)
         reportSession.dataTask(with: req) { data, response, _ in
-            let http = response as? HTTPURLResponse
-            let answered = probeAnswered(http, body: data, credential: credential, nonce: nonce)
+            let http: HTTPURLResponse? = response as? HTTPURLResponse
+            let answered: Bool = probeAnswered(http, body: data, credential: credential, nonce: nonce)
             if !answered, http?.statusCode == 204 {
                 // Otherwise indistinguishable from an unreachable address once the search gives up.
                 NSLog("BajutsuKit: %@ answered the probe without a valid collector signature", url.absoluteString)
@@ -218,8 +233,11 @@ public enum BajutsuNet {
     ///
     /// A 409 means a copy of this probe reached the collector first; like any other miss, the
     /// search's next round asks again with a fresh nonce.
-    static func probeAnswered(
-        _ response: HTTPURLResponse?, body: Data?, credential: CollectorCredential?, nonce: String?
+    internal static func probeAnswered(
+        _ response: HTTPURLResponse?,
+        body: Data?,
+        credential: CollectorCredential?,
+        nonce: String?
     ) -> Bool {
         guard response?.statusCode == 204 else { return false }
         return credential?.accepts(response, body: body, nonce: nonce) ?? true
@@ -238,8 +256,11 @@ public enum BajutsuNet {
     /// around.
     ///
     /// The collector's answer is signed too, but nothing here acts on it, so it goes unverified.
-    static func postJSON(
-        _ payload: [String: Any], to url: URL, credential: CollectorCredential?, session: URLSession
+    internal static func postJSON(
+        _ payload: [String: Any],
+        to url: URL,
+        credential: CollectorCredential?,
+        session: URLSession
     ) {
         DispatchQueue.global(qos: .utility).async {
             guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
@@ -259,7 +280,7 @@ private final class ProbeAnswers: @unchecked Sendable {
     private let lock = NSLock()
     private let settled = DispatchSemaphore(value: 0)
     private var results: [Bool?]
-    private var signalled = false
+    private var signalled: Bool = false
 
     init(count: Int) { results = Array(repeating: nil, count: count) }
 

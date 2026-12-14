@@ -16,7 +16,7 @@ import OpenAPIRuntime
 /// serves these operations through `LegacyBackedTransport`, which accepts nothing of its own, so
 /// `HTTPServer`'s `DispatchSemaphore(value: 8)` still bounds exactly what it always bounded. A
 /// listener that accepts its own connections would have to re-establish the bound deliberately.
-final class APIHandler: APIProtocol {
+internal final class APIHandler: APIProtocol {
     private let provider: ElementProviding
     private let store = SnapshotStore()
     /// A separate handle store for SpringBoard alert buttons (BE-0316), so their handles never
@@ -47,7 +47,7 @@ final class APIHandler: APIProtocol {
     /// this invariant that is observable in-process — that the queue admits a single operation at a
     /// time. A probe on the provider side cannot see it: the work runs inside
     /// `DispatchQueue.main.sync`, which serializes whether or not this queue does.
-    let operations = DispatchQueue(label: "bajutsu.runner.operations", qos: .userInitiated)
+    internal let operations = DispatchQueue(label: "bajutsu.runner.operations", qos: .userInitiated)
 
     /// The interruption policy and its records. Injectable so a test can drive the pacing on its
     /// own clock; the runner uses the process-wide store the interruption monitor also reads.
@@ -58,8 +58,9 @@ final class APIHandler: APIProtocol {
     /// interruption monitor also marks into.
     private let ledger: SynthesisLedger
 
-    init(
-        provider: ElementProviding, policyStore: InterruptionPolicyStore = .shared,
+    internal init(
+        provider: ElementProviding,
+        policyStore: InterruptionPolicyStore = .shared,
         ledger: SynthesisLedger = .shared
     ) {
         self.provider = provider
@@ -73,10 +74,10 @@ final class APIHandler: APIProtocol {
     /// touches no XCUITest state, only the shared store the monitor reads, and it must stay
     /// answerable while a long interaction is in flight — that interaction is exactly the one an
     /// alert may be interrupting.
-    func setInterruptionPolicy(
+    internal func setInterruptionPolicy(
         _ input: Operations.setInterruptionPolicy.Input
-    ) async throws -> Operations.setInterruptionPolicy.Output {
-        guard case let .json(body) = input.body else {
+    ) -> Operations.setInterruptionPolicy.Output {
+        guard case .json(let body) = input.body else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "expected a JSON body")))
             )
@@ -86,7 +87,9 @@ final class APIHandler: APIProtocol {
             InterruptionPolicy(
                 rules: body.rules.map {
                     InterruptionRule(
-                        identify: $0.identify, tap: $0.tap, exclude: $0.exclude ?? [],
+                        identify: $0.identify,
+                        tap: $0.tap,
+                        exclude: $0.exclude ?? [],
                         surface: $0.surface.map(alertSurface) ?? .native
                     )
                 },
@@ -107,12 +110,14 @@ final class APIHandler: APIProtocol {
     /// driver can report them — a tapped label as an `AlertEvent`, a declined button list as an
     /// `UndeclaredInterruption` (BE-0406 Unit 2b), a swiped banner as an `AlertEvent` of its own
     /// kind (BE-0416).
-    func drainInterruptions(
-        _ input: Operations.drainInterruptions.Input
-    ) async throws -> Operations.drainInterruptions.Output {
-        let drained = policyStore.drain()
+    internal func drainInterruptions(
+        _: Operations.drainInterruptions.Input
+    ) -> Operations.drainInterruptions.Output {
+        let drained: InterruptionRecords = policyStore.drain()
         let reply = Components.Schemas.InterruptionsReply(
-            labels: drained.tapped, unmatched: drained.declined, banners: drained.banners,
+            labels: drained.tapped,
+            unmatched: drained.declined,
+            banners: drained.banners,
             tappedAlerts: drained.tappedAlerts,
             tappedSynthesisIds: drained.tappedSynthesisIds,
             bannerSynthesisIds: drained.bannerSynthesisIds,
@@ -125,36 +130,37 @@ final class APIHandler: APIProtocol {
 
     // MARK: - Reads
 
-    func health(_ input: Operations.health.Input) async throws -> Operations.health.Output {
+    internal func health(_: Operations.health.Input) -> Operations.health.Output {
         // Deliberately does not touch `operations`: it reports whether the runner is serving, which
         // must stay answerable while a long gesture holds the main thread.
         .ok(.init(body: .json(.init(status: .ready, _protocol: RunnerProtocol.version))))
     }
 
-    func queryElements(
+    internal func queryElements(
         _ input: Operations.queryElements.Input
-    ) async throws -> Operations.queryElements.Output {
+    ) async -> Operations.queryElements.Output {
         // A raised snapshot failure (UI in flux) maps to an empty screen, the same as the provider's
         // `try? app.snapshot()` handles a *thrown* one (BE-0105): the run fails loudly downstream
         // when nothing resolves, and the runner keeps serving rather than aborting on the raise.
         let mode: AlertResolutionMode
         switch input.query.resolveAlerts {
         case nil, ._false:
-            let elements = await caught([]) { self.provider.queryElements() }
+            let elements: [ElementSnapshot] = await caught([]) { self.provider.queryElements() }
             return .ok(.init(body: .json(elementsReply(store: store, elements: elements))))
+
         case ._true: mode = .full
         case .inTree: mode = .inTree
         }
-        let force = input.query.forceCheck ?? false
+        let force: Bool = input.query.forceCheck ?? false
         let resolver = AlertResolver(provider: provider, store: policyStore, ledger: ledger)
-        let outcome = await caught(AlertResolutionOutcome(elements: [])) {
+        let outcome: AlertResolutionOutcome = await caught(AlertResolutionOutcome(elements: [])) {
             resolver.run(mode: mode, forceCheck: force)
         }
         // The whole store drains into this reply, so the driver can treat it as current the way it
         // treats a `/tap` reply (BE-0407 Unit 6). The record fields are always present, empty
         // included: their absence is how the driver tells a runner predating BE-0461.
-        var reply = elementsReply(store: store, elements: outcome.elements)
-        let drained = policyStore.drain()
+        var reply: Components.Schemas.ElementsReply = elementsReply(store: store, elements: outcome.elements)
+        let drained: InterruptionRecords = policyStore.drain()
         reply.labels = drained.tapped
         reply.unmatched = drained.declined
         reply.banners = drained.banners
@@ -169,14 +175,14 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .json(reply)))
     }
 
-    func screen(_ input: Operations.screen.Input) async throws -> Operations.screen.Output {
-        let size = await serialized { self.provider.screenSize() }
+    internal func screen(_: Operations.screen.Input) async -> Operations.screen.Output {
+        let size: (width: Double, height: Double) = await serialized { self.provider.screenSize() }
         return .ok(.init(body: .json(.init(width: size.width, height: size.height))))
     }
 
-    func screenshot(
-        _ input: Operations.screenshot.Input
-    ) async throws -> Operations.screenshot.Output {
+    internal func screenshot(
+        _: Operations.screenshot.Input
+    ) async -> Operations.screenshot.Output {
         guard let png = await caught(Data?.none, self.provider.screenshot) else {
             return .internalServerError(
                 .init(body: .json(.init(status: .error, message: "screenshot failed")))
@@ -185,19 +191,22 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .png(.init(png))))
     }
 
-    func renderGrid(
+    internal func renderGrid(
         _ input: Operations.renderGrid.Input
-    ) async throws -> Operations.renderGrid.Output {
-        let cell = input.query.cell
+    ) async -> Operations.renderGrid.Output {
+        let cell: Int = input.query.cell
         guard cell >= 1 else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "no usable cell")))
             )
         }
         guard
-            let grid = await caught(RenderGridCapture?.none, {
-                self.provider.renderGrid(cellPoints: cell)
-            })
+            let grid = await caught(
+                RenderGridCapture?.none,
+                {
+                    self.provider.renderGrid(cellPoints: cell)
+                }
+            )
         else {
             return .internalServerError(
                 .init(body: .json(.init(status: .error, message: "render grid failed")))
@@ -207,7 +216,9 @@ final class APIHandler: APIProtocol {
             .init(
                 body: .json(
                     .init(
-                        columns: grid.columns, rows: grid.rows, capturedAt: grid.capturedAt,
+                        columns: grid.columns,
+                        rows: grid.rows,
+                        capturedAt: grid.capturedAt,
                         luma: grid.luma.base64EncodedString()
                     )
                 )
@@ -215,7 +226,7 @@ final class APIHandler: APIProtocol {
         )
     }
 
-    func clock(_ input: Operations.clock.Input) async throws -> Operations.clock.Output {
+    internal func clock(_: Operations.clock.Input) -> Operations.clock.Output {
         // Off the `operations` queue, like `health`: reading a clock touches no UI, and the mark the
         // host takes after a gesture must not wait behind one.
         .ok(.init(body: .json(.init(ms: RunnerClock.nowMs()))))
@@ -223,21 +234,25 @@ final class APIHandler: APIProtocol {
 
     // MARK: - Actuation
 
-    func tap(_ input: Operations.tap.Input) async throws -> Operations.tap.Output {
+    internal func tap(_ input: Operations.tap.Input) async -> Operations.tap.Output {
         let request: Components.Schemas.TapRequest
-        switch input.body { case .json(let body): request = body }
+        switch input.body {
+        case .json(let body): request = body
+        }
         // `point` wins over `handle`, matching the hand-rolled router: a coordinate tap is the one
         // actuation path with no element handle.
         if let point = request.point, point.count == 2 {
-            let reply = await touchActuation { self.provider.tapPoint(x: point[0], y: point[1]) }
+            let reply: Components.Schemas.ActuationReply = await touchActuation {
+                self.provider.tapPoint(x: point[0], y: point[1])
+            }
             return .ok(.init(body: .json(withDrain(reply))))
         }
         guard let handle = request.handle else {
             return .badRequest(.init(body: .json(.init(status: .error, message: "missing handle or point"))))
         }
-        let taps = max(request.taps ?? 1, 1)
-        let duration = max(request.duration ?? 0, 0)
-        let reply = await actOnHandle(store, handle, rearms: true) { snapshot in
+        let taps: Int = max(request.taps ?? 1, 1)
+        let duration: Double = max(request.duration ?? 0, 0)
+        let reply: Components.Schemas.ActuationReply = await actOnHandle(store, handle, rearms: true) { snapshot in
             self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
         }
         return .ok(.init(body: .json(withDrain(reply))))
@@ -246,58 +261,85 @@ final class APIHandler: APIProtocol {
     /// A pure query, unlike `tap`: it reuses the same handle-resolution outcomes but reports
     /// `.ok`/`.notHittable` for a still-live handle without acting on it, so the driver's
     /// `scroll_until_tappable` stop condition can poll it repeatedly with no side effects.
-    func isHittable(
+    internal func isHittable(
         _ input: Operations.isHittable.Input
-    ) async throws -> Operations.isHittable.Output {
+    ) async -> Operations.isHittable.Output {
         let request: Components.Schemas.HandleRequest
-        switch input.body { case .json(let body): request = body }
-        return .ok(.init(body: .json(await actOnHandle(store, request.handle) { snapshot in
-            self.provider.isHittable(backingElement: snapshot.backingElement)
-        })))
-    }
-
-    func gesture(_ input: Operations.gesture.Input) async throws -> Operations.gesture.Output {
-        let request: Components.Schemas.GestureRequest
-        switch input.body { case .json(let body): request = body }
-        let scale = request.scale ?? 1.0
-        let radians = request.radians ?? 0.0
-        let kind = request.kind.rawValue
-        return .ok(.init(body: .json(await actOnHandle(store, request.handle, rearms: true) { snapshot in
-            self.provider.gesture(
-                backingElement: snapshot.backingElement, kind: kind, scale: scale, radians: radians
+        switch input.body {
+        case .json(let body): request = body
+        }
+        return .ok(
+            .init(
+                body: .json(
+                    await actOnHandle(store, request.handle) { snapshot in
+                        self.provider.isHittable(backingElement: snapshot.backingElement)
+                    }
+                )
             )
-        })))
+        )
     }
 
-    func swipe(_ input: Operations.swipe.Input) async throws -> Operations.swipe.Output {
+    internal func gesture(_ input: Operations.gesture.Input) async -> Operations.gesture.Output {
+        let request: Components.Schemas.GestureRequest
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let scale: Double = request.scale ?? 1.0
+        let radians: Double = request.radians ?? 0.0
+        let kind: String = request.kind.rawValue
+        return .ok(
+            .init(
+                body: .json(
+                    await actOnHandle(store, request.handle, rearms: true) { snapshot in
+                        self.provider.gesture(
+                            backingElement: snapshot.backingElement,
+                            kind: kind,
+                            scale: scale,
+                            radians: radians
+                        )
+                    }
+                )
+            )
+        )
+    }
+
+    internal func swipe(_ input: Operations.swipe.Input) async -> Operations.swipe.Output {
         let request: Components.Schemas.DragRequest
-        switch input.body { case .json(let body): request = body }
+        switch input.body {
+        case .json(let body): request = body
+        }
         guard request.from.count == 2, request.to.count == 2 else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "missing or invalid from/to coordinates")))
             )
         }
-        let reply = await touchActuation {
+        let reply: Components.Schemas.ActuationReply = await touchActuation {
             self.provider.swipe(
-                fromX: request.from[0], fromY: request.from[1],
-                toX: request.to[0], toY: request.to[1]
+                fromX: request.from[0],
+                fromY: request.from[1],
+                toX: request.to[0],
+                toY: request.to[1]
             )
         }
         return .ok(.init(body: .json(reply)))
     }
 
-    func scroll(_ input: Operations.scroll.Input) async throws -> Operations.scroll.Output {
+    internal func scroll(_ input: Operations.scroll.Input) async -> Operations.scroll.Output {
         let request: Components.Schemas.DragRequest
-        switch input.body { case .json(let body): request = body }
+        switch input.body {
+        case .json(let body): request = body
+        }
         guard request.from.count == 2, request.to.count == 2 else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "missing or invalid from/to coordinates")))
             )
         }
-        let reply = await touchActuation {
+        let reply: Components.Schemas.ActuationReply = await touchActuation {
             self.provider.scroll(
-                fromX: request.from[0], fromY: request.from[1],
-                toX: request.to[0], toY: request.to[1]
+                fromX: request.from[0],
+                fromY: request.from[1],
+                toX: request.to[0],
+                toY: request.to[1]
             )
         }
         return .ok(.init(body: .json(reply)))
@@ -305,59 +347,73 @@ final class APIHandler: APIProtocol {
 
     // MARK: - Text editing
 
-    func typeText(_ input: Operations.typeText.Input) async throws -> Operations.typeText.Output {
+    internal func typeText(_ input: Operations.typeText.Input) async -> Operations.typeText.Output {
         let request: Components.Schemas.TypeRequest
-        switch input.body { case .json(let body): request = body }
-        let text = request.text
-        let result = await appActuation { self.provider.typeText(text) }
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let text: String = request.text
+        let result: TapResult = await appActuation { self.provider.typeText(text) }
         return .ok(.init(body: .json(actuationReply(result))))
     }
 
-    func deleteText(
+    internal func deleteText(
         _ input: Operations.deleteText.Input
-    ) async throws -> Operations.deleteText.Output {
+    ) async -> Operations.deleteText.Output {
         let request: Components.Schemas.DeleteTextRequest
-        switch input.body { case .json(let body): request = body }
-        let count = request.count
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let count: Int = request.count
         guard count > 0 else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "missing or non-positive count")))
             )
         }
-        let result = await appActuation { self.provider.deleteText(count: count) }
+        let result: TapResult = await appActuation { self.provider.deleteText(count: count) }
         return .ok(.init(body: .json(actuationReply(result))))
     }
 
-    func pressKey(
+    internal func pressKey(
         _ input: Operations.pressKey.Input
-    ) async throws -> Operations.pressKey.Output {
+    ) async -> Operations.pressKey.Output {
         let request: Components.Schemas.PressKeyRequest
-        switch input.body { case .json(let body): request = body }
-        let key = request.key
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let key: String = request.key
         guard PressKeys.names.contains(key) else {
             return .badRequest(.init(body: .json(.init(status: .error, message: "missing or unknown key"))))
         }
-        let count = request.count
+        let count: Int = request.count
         guard count > 0 else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "missing or non-positive count")))
             )
         }
-        let result = await appActuation { self.provider.pressKey(key, count: count) }
+        let result: TapResult = await appActuation { self.provider.pressKey(key, count: count) }
         return .ok(.init(body: .json(actuationReply(result))))
     }
 
     /// Move a picker wheel to the row carrying `value` (BE-0356). Unlike the other actuations this
     /// can report `value-not-found`: the wheel resolved and moved, but never showed the value.
-    func setPickerValue(
+    internal func setPickerValue(
         _ input: Operations.setPickerValue.Input
-    ) async throws -> Operations.setPickerValue.Output {
+    ) async -> Operations.setPickerValue.Output {
         let request: Components.Schemas.PickerValueRequest
-        switch input.body { case .json(let body): request = body }
-        let value = request.value
-        return .ok(.init(body: .json(await actOnHandle(store, request.handle, rearms: true) { snapshot in
-            self.provider.setPickerValue(backingElement: snapshot.backingElement, value: value)
-        })))
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let value: String = request.value
+        return .ok(
+            .init(
+                body: .json(
+                    await actOnHandle(store, request.handle, rearms: true) { snapshot in
+                        self.provider.setPickerValue(backingElement: snapshot.backingElement, value: value)
+                    }
+                )
+            )
+        )
     }
 
     // MARK: - System alerts
@@ -365,20 +421,20 @@ final class APIHandler: APIProtocol {
     /// The SpringBoard system-alert query (BE-0316): the same element+handle contract as
     /// `queryElements`, but sourced from the out-of-process permission prompt and keyed into
     /// `alertStore`. Empty when no alert is up, so the driver polls it against the step's timeout.
-    func querySystemAlert(
-        _ input: Operations.querySystemAlert.Input
-    ) async throws -> Operations.querySystemAlert.Output {
-        let buttons = await caught([]) { self.provider.querySystemAlertButtons() }
+    internal func querySystemAlert(
+        _: Operations.querySystemAlert.Input
+    ) async -> Operations.querySystemAlert.Output {
+        let buttons: [ElementSnapshot] = await caught([]) { self.provider.querySystemAlertButtons() }
         return .ok(.init(body: .json(elementsReply(store: alertStore, elements: buttons))))
     }
 
-    func queryAppState(
-        _ input: Operations.queryAppState.Input
-    ) async throws -> Operations.queryAppState.Output {
+    internal func queryAppState(
+        _: Operations.queryAppState.Input
+    ) async -> Operations.queryAppState.Output {
         // `.unknown` as the fallback, not `.notRunning`: a handler that raised tells us nothing about
         // the app, and answering "it crashed" on that would be the exact misdiagnosis this route
         // exists to remove (BE-0424).
-        let state = await caught(AppRunState.unknown) { self.provider.appState() }
+        let state: AppRunState = await caught(AppRunState.unknown) { self.provider.appState() }
         return .ok(.init(body: .json(.init(status: .ok, state: appStatePayload(state)))))
     }
 
@@ -394,14 +450,22 @@ final class APIHandler: APIProtocol {
         }
     }
 
-    func tapSystemAlert(
+    internal func tapSystemAlert(
         _ input: Operations.tapSystemAlert.Input
-    ) async throws -> Operations.tapSystemAlert.Output {
+    ) async -> Operations.tapSystemAlert.Output {
         let request: Components.Schemas.HandleRequest
-        switch input.body { case .json(let body): request = body }
-        return .ok(.init(body: .json(await actOnHandle(alertStore, request.handle) { snapshot in
-            self.provider.tapSystemAlertButton(backingElement: snapshot.backingElement)
-        })))
+        switch input.body {
+        case .json(let body): request = body
+        }
+        return .ok(
+            .init(
+                body: .json(
+                    await actOnHandle(alertStore, request.handle) { snapshot in
+                        self.provider.tapSystemAlertButton(backingElement: snapshot.backingElement)
+                    }
+                )
+            )
+        )
     }
 
     /// Applies the pushed policy to the SpringBoard alert a `handleSystemAlert` step judged not to be
@@ -410,19 +474,23 @@ final class APIHandler: APIProtocol {
     /// A raised handler reports `pending`, never `answered`: the step must not read a failed call as
     /// a press. The store drains into the reply either way, so whatever the call recorded before it
     /// raised still reaches the driver.
-    func resolveSystemAlert(
+    internal func resolveSystemAlert(
         _ input: Operations.resolveSystemAlert.Input
-    ) async throws -> Operations.resolveSystemAlert.Output {
+    ) async -> Operations.resolveSystemAlert.Output {
         let request: Components.Schemas.SystemAlertResolveRequest
-        switch input.body { case .json(let body): request = body }
+        switch input.body {
+        case .json(let body): request = body
+        }
         let resolver = AlertResolver(provider: provider, store: policyStore, ledger: ledger)
-        let status = await caught(SystemAlertResolution.pending) {
+        let status: SystemAlertResolution = await caught(SystemAlertResolution.pending) {
             resolver.resolveSystemAlert(expecting: request.labels)
         }
-        let drained = policyStore.drain()
+        let drained: InterruptionRecords = policyStore.drain()
         let reply = Components.Schemas.SystemAlertResolveReply(
             status: resolvePayload(status),
-            labels: drained.tapped, unmatched: drained.declined, banners: drained.banners,
+            labels: drained.tapped,
+            unmatched: drained.declined,
+            banners: drained.banners,
             tappedAlerts: drained.tappedAlerts,
             tappedSynthesisIds: drained.tappedSynthesisIds,
             bannerSynthesisIds: drained.bannerSynthesisIds,
@@ -437,23 +505,25 @@ final class APIHandler: APIProtocol {
 
     /// Activate a named app and make it the target of every following route until a matching
     /// `/app/leave`.
-    func enterApp(
+    internal func enterApp(
         _ input: Operations.enterApp.Input
-    ) async throws -> Operations.enterApp.Output {
+    ) async -> Operations.enterApp.Output {
         let request: Components.Schemas.AppRequest
-        switch input.body { case .json(let body): request = body }
-        let bundleId = request.bundleId
-        let result = await caught(AppActivationResult.notForeground) {
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let bundleId: String = request.bundleId
+        let result: AppActivationResult = await caught(AppActivationResult.notForeground) {
             self.provider.enterApp(bundleId: bundleId)
         }
         return .ok(.init(body: .json(appActivationReply(result))))
     }
 
     /// Leave the most recently entered app and re-activate the one beneath it.
-    func leaveApp(
-        _ input: Operations.leaveApp.Input
-    ) async throws -> Operations.leaveApp.Output {
-        let result = await caught(AppActivationResult.notForeground, self.provider.leaveApp)
+    internal func leaveApp(
+        _: Operations.leaveApp.Input
+    ) async -> Operations.leaveApp.Output {
+        let result: AppActivationResult = await caught(AppActivationResult.notForeground, self.provider.leaveApp)
         return .ok(.init(body: .json(appActivationReply(result))))
     }
 
@@ -461,12 +531,14 @@ final class APIHandler: APIProtocol {
     ///
     /// Not routed through `caught`, whose fallback drops the raised message: here that message is
     /// the step's failure reason, so a raise becomes `not-opened` carrying it.
-    func openUrl(
+    internal func openUrl(
         _ input: Operations.openUrl.Input
-    ) async throws -> Operations.openUrl.Output {
+    ) async -> Operations.openUrl.Output {
         let request: Components.Schemas.OpenUrlRequest
-        switch input.body { case .json(let body): request = body }
-        let url = request.url
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let url: String = request.url
         let result: AppOpenResult = await serialized {
             var result = AppOpenResult.notOpened("open(_:) did not return")
             do {
@@ -488,123 +560,137 @@ final class APIHandler: APIProtocol {
 
     /// Simulate the device's location (BE-0475). An out-of-range coordinate is the caller's error,
     /// so it answers 400 rather than reaching `XCUIDevice`.
-    func setLocation(
+    internal func setLocation(
         _ input: Operations.setLocation.Input
-    ) async throws -> Operations.setLocation.Output {
+    ) async -> Operations.setLocation.Output {
         let request: Components.Schemas.LocationRequest
-        switch input.body { case .json(let body): request = body }
-        let lat = request.lat, lon = request.lon
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let lat: Double = request.lat
+        let lon: Double = request.lon
         guard (-90.0...90.0).contains(lat), (-180.0...180.0).contains(lon) else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "latitude or longitude out of range")))
             )
         }
-        let result = await caught(LocationResult.failed) {
+        let result: LocationResult = await caught(LocationResult.failed) {
             self.provider.setLocation(lat: lat, lon: lon)
         }
         return .ok(.init(body: .json(locationReply(result))))
     }
 
     /// Stop simulating the device's location (BE-0475); the host's lease-start reset.
-    func clearLocation(
-        _ input: Operations.clearLocation.Input
-    ) async throws -> Operations.clearLocation.Output {
-        let result = await caught(LocationResult.failed, self.provider.clearLocation)
+    internal func clearLocation(
+        _: Operations.clearLocation.Input
+    ) async -> Operations.clearLocation.Output {
+        let result: LocationResult = await caught(LocationResult.failed, self.provider.clearLocation)
         return .ok(.init(body: .json(locationReply(result))))
     }
 
     /// Rotate the device (BE-0585). An unknown name never decodes, so it cannot reach `XCUIDevice`.
-    func setOrientation(
+    internal func setOrientation(
         _ input: Operations.setOrientation.Input
-    ) async throws -> Operations.setOrientation.Output {
+    ) async -> Operations.setOrientation.Output {
         let request: Components.Schemas.OrientationRequest
-        switch input.body { case .json(let body): request = body }
+        switch input.body {
+        case .json(let body): request = body
+        }
         guard let orientation = DeviceOrientationName(rawValue: request.orientation.rawValue) else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "unknown orientation")))
             )
         }
-        let result = await caught(OrientationResult.failed("the rotation call raised")) {
+        let result: OrientationResult = await caught(OrientationResult.failed("the rotation call raised")) {
             self.provider.setOrientation(orientation)
         }
         return .ok(.init(body: .json(orientationReply(result))))
     }
 
     /// Read the orientation and window size (BE-0585).
-    func getOrientation(
-        _ input: Operations.getOrientation.Input
-    ) async throws -> Operations.getOrientation.Output {
-        let result = await caught(
-            OrientationResult.failed("the rotation call raised"), self.provider.readOrientation
+    internal func getOrientation(
+        _: Operations.getOrientation.Input
+    ) async -> Operations.getOrientation.Output {
+        let result: OrientationResult = await caught(
+            OrientationResult.failed("the rotation call raised"),
+            self.provider.readOrientation
         )
         return .ok(.init(body: .json(orientationReply(result))))
     }
 
     /// Pose the hinge (BE-0582). An angle outside 0…180 is the caller's error, so it answers 400
     /// rather than reaching `XCUIDevice`.
-    func setPosture(
+    internal func setPosture(
         _ input: Operations.setPosture.Input
-    ) async throws -> Operations.setPosture.Output {
+    ) async -> Operations.setPosture.Output {
         let request: Components.Schemas.PostureRequest
-        switch input.body { case .json(let body): request = body }
-        let angle = request.angle
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let angle: Double = request.angle
         guard (0.0...180.0).contains(angle) else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "angle out of range")))
             )
         }
-        let result = await caught(PostureResult.failed("the hinge call raised")) {
+        let result: PostureResult = await caught(PostureResult.failed("the hinge call raised")) {
             self.provider.setPosture(angle: angle)
         }
         return .ok(.init(body: .json(postureReply(result))))
     }
 
     /// Read the hinge angle (BE-0582).
-    func getPosture(
-        _ input: Operations.getPosture.Input
-    ) async throws -> Operations.getPosture.Output {
-        let result = await caught(
-            PostureResult.failed("the hinge call raised"), self.provider.readPosture
+    internal func getPosture(
+        _: Operations.getPosture.Input
+    ) async -> Operations.getPosture.Output {
+        let result: PostureResult = await caught(
+            PostureResult.failed("the hinge call raised"),
+            self.provider.readPosture
         )
         return .ok(.init(body: .json(postureReply(result))))
     }
 
     /// Pose the hinge through the HID route (BE-0582 unit 4). The range check matches `setPosture`.
-    func setPostureHID(
+    internal func setPostureHID(
         _ input: Operations.setPostureHID.Input
-    ) async throws -> Operations.setPostureHID.Output {
+    ) async -> Operations.setPostureHID.Output {
         let request: Components.Schemas.PostureRequest
-        switch input.body { case .json(let body): request = body }
-        let angle = request.angle
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let angle: Double = request.angle
         guard (0.0...180.0).contains(angle) else {
             return .badRequest(
                 .init(body: .json(.init(status: .error, message: "angle out of range")))
             )
         }
-        let result = await caught(PostureResult.failed("the hinge call raised")) {
+        let result: PostureResult = await caught(PostureResult.failed("the hinge call raised")) {
             self.provider.setPostureHID(angle: angle)
         }
         return .ok(.init(body: .json(postureReply(result))))
     }
 
     /// Read the hinge angle through the HID route's read-back (BE-0582 unit 4).
-    func getPostureHID(
-        _ input: Operations.getPostureHID.Input
-    ) async throws -> Operations.getPostureHID.Output {
-        let result = await caught(
-            PostureResult.failed("the hinge call raised"), self.provider.readPostureHID
+    internal func getPostureHID(
+        _: Operations.getPostureHID.Input
+    ) async -> Operations.getPostureHID.Output {
+        let result: PostureResult = await caught(
+            PostureResult.failed("the hinge call raised"),
+            self.provider.readPostureHID
         )
         return .ok(.init(body: .json(postureReply(result))))
     }
 
     /// Make a named app the base every following route addresses, without activating it (BE-0447).
-    func targetApp(
+    internal func targetApp(
         _ input: Operations.targetApp.Input
-    ) async throws -> Operations.targetApp.Output {
+    ) async -> Operations.targetApp.Output {
         let request: Components.Schemas.AppRequest
-        switch input.body { case .json(let body): request = body }
-        let bundleId = request.bundleId
-        let result = await caught(AppActivationResult.notForeground) {
+        switch input.body {
+        case .json(let body): request = body
+        }
+        let bundleId: String = request.bundleId
+        let result: AppActivationResult = await caught(AppActivationResult.notForeground) {
             self.provider.targetApp(bundleId: bundleId)
             return AppActivationResult.ok
         }
@@ -617,10 +703,10 @@ final class APIHandler: APIProtocol {
     /// `/systemAlert/query`, sourced from a different SpringBoard element and keyed into its own
     /// store. Empty when no banner is up, so the proactive guard polls it opportunistically between
     /// interactions rather than against any step's own timeout.
-    func queryNotificationBanner(
-        _ input: Operations.queryNotificationBanner.Input
-    ) async throws -> Operations.queryNotificationBanner.Output {
-        let banner = await caught([]) { self.provider.queryNotificationBanner() }
+    internal func queryNotificationBanner(
+        _: Operations.queryNotificationBanner.Input
+    ) async -> Operations.queryNotificationBanner.Output {
+        let banner: [ElementSnapshot] = await caught([]) { self.provider.queryNotificationBanner() }
         return .ok(.init(body: .json(elementsReply(store: bannerStore, elements: banner))))
     }
 
@@ -629,7 +715,8 @@ final class APIHandler: APIProtocol {
     /// Serialize a fresh element snapshot into the `{status, elements:[…handle…]}` reply both the
     /// app tree and the SpringBoard alert query share (BE-0316).
     private func elementsReply(
-        store: SnapshotStore, elements: [ElementSnapshot]
+        store: SnapshotStore,
+        elements: [ElementSnapshot]
     ) -> Components.Schemas.ElementsReply {
         .init(
             status: .ok,
@@ -660,7 +747,7 @@ final class APIHandler: APIProtocol {
     }
 
     private func actuationReply(_ outcome: Synthesized) -> Components.Schemas.ActuationReply {
-        var reply = actuationReply(outcome.result)
+        var reply: Components.Schemas.ActuationReply = actuationReply(outcome.result)
         reply.synthesisId = outcome.synthesisId
         return reply
     }
@@ -678,9 +765,13 @@ final class APIHandler: APIProtocol {
         switch result {
         case .ok(let orientation, let width, let height, let foldable):
             return .init(
-                status: .ok, orientation: orientation, width: width, height: height,
+                status: .ok,
+                orientation: orientation,
+                width: width,
+                height: height,
                 foldable: foldable
             )
+
         case .failed(let reason): return .init(status: .error, reason: reason)
         }
     }
@@ -720,8 +811,8 @@ final class APIHandler: APIProtocol {
     private func withDrain(
         _ reply: Components.Schemas.ActuationReply
     ) -> Components.Schemas.ActuationReply {
-        let drained = policyStore.drain()
-        var reply = reply
+        let drained: InterruptionRecords = policyStore.drain()
+        var reply: Components.Schemas.ActuationReply = reply
         reply.labels = drained.tapped
         reply.unmatched = drained.declined
         reply.banners = drained.banners
@@ -739,20 +830,26 @@ final class APIHandler: APIProtocol {
     ///
     /// *rearms* marks an actuation XCUITest synthesizes on the application (see `appActuation`).
     private func actOnHandle(
-        _ store: SnapshotStore, _ handle: String, rearms: Bool = false,
+        _ store: SnapshotStore,
+        _ handle: String,
+        rearms: Bool = false,
         _ work: @escaping @Sendable (ElementSnapshot) -> TapResult
     ) async -> Components.Schemas.ActuationReply {
         switch store.lookup(handle: handle) {
         case .found(let snapshot):
-            let policyStore = policyStore
-            let ledger = ledger
-            return actuationReply(await caught(Synthesized(result: .stale, synthesisId: nil)) {
-                let (result, synthesisId) = ledger.collect { work(snapshot) }
-                if rearms { policyStore.actuationCompleted(result) }
-                return Synthesized(result: result, synthesisId: synthesisId)
-            })
+            let policyStore: InterruptionPolicyStore = policyStore
+            let ledger: SynthesisLedger = ledger
+            return actuationReply(
+                await caught(Synthesized(result: .stale, synthesisId: nil)) {
+                    let (result, synthesisId) = ledger.collect { work(snapshot) }
+                    if rearms { policyStore.actuationCompleted(result) }
+                    return Synthesized(result: result, synthesisId: synthesisId)
+                }
+            )
+
         case .stale:
             return .init(status: .stale)
+
         case .notFound:
             return .init(status: .not_hyphen_found)
         }
@@ -784,11 +881,12 @@ final class APIHandler: APIProtocol {
     /// fallback the caller turns into a normal reply. The caught reason goes to the runner's stderr,
     /// which `BAJUTSU_XCUITEST_RUNNER_LOG` captures.
     private func caught<T: Sendable>(
-        _ fallback: T, _ work: @escaping @Sendable () -> T
+        _ fallback: T,
+        _ work: @escaping @Sendable () -> T
     ) async -> T {
-        let ledger = ledger
+        let ledger: SynthesisLedger = ledger
         return await serialized {
-            var result = fallback
+            var result: T = fallback
             do {
                 try ObjCExceptionCatcher.catchException { result = work() }
             } catch {
@@ -821,9 +919,9 @@ final class APIHandler: APIProtocol {
     /// The re-arm runs inside the serialized operation, so no resolving read can slip in between the
     /// actuation and it and have its fresh key wiped.
     private func appActuation(_ work: @escaping @Sendable () -> TapResult) async -> TapResult {
-        let policyStore = policyStore
+        let policyStore: InterruptionPolicyStore = policyStore
         return await caughtActuation {
-            let result = work()
+            let result: TapResult = work()
             policyStore.actuationCompleted(result)
             return result
         }
@@ -836,13 +934,15 @@ final class APIHandler: APIProtocol {
     private func touchActuation(
         _ work: @escaping @Sendable () -> TapResult
     ) async -> Components.Schemas.ActuationReply {
-        let policyStore = policyStore
-        let ledger = ledger
-        return actuationReply(await caught(Synthesized(result: .stale, synthesisId: nil)) {
-            let (result, synthesisId) = ledger.collect(work)
-            policyStore.actuationCompleted(result)
-            return Synthesized(result: result, synthesisId: synthesisId)
-        })
+        let policyStore: InterruptionPolicyStore = policyStore
+        let ledger: SynthesisLedger = ledger
+        return actuationReply(
+            await caught(Synthesized(result: .stale, synthesisId: nil)) {
+                let (result, synthesisId) = ledger.collect(work)
+                policyStore.actuationCompleted(result)
+                return Synthesized(result: result, synthesisId: synthesisId)
+            }
+        )
     }
 
     // MARK: - Alert payloads

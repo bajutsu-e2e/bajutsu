@@ -1,6 +1,7 @@
 import Foundation
+
 #if canImport(os)
-import os
+    import os
 #endif
 
 /// Brackets every touch the runner synthesizes with unified-log markers, so the host can tell a
@@ -19,20 +20,21 @@ public final class SynthesisLedger: @unchecked Sendable {
 
     /// The unified-log subsystem and category the markers go to, which the host's `log stream`
     /// predicate selects.
-    public static let subsystem = "bajutsu.runner"
-    public static let category = "synthesis"
+    public static let subsystem: String = "bajutsu.runner"
+    public static let category: String = "synthesis"
 
     public let nonce: String
 
     private let lock = NSLock()
     private let sink: @Sendable (String) -> Void
-    private var _counter = 0
+    private var _counter: Int = 0
     private var _lastActuation: String?
     /// Windows whose touch has begun and not yet returned, innermost last.
     private var _open: [String] = []
 
     /// *nonce* and *sink* are injectable so the markers can be asserted without a unified log; the
     /// runner draws a random nonce and writes to `os_log`.
+    @preconcurrency
     public init(
         nonce: String = String(format: "%08x", UInt32.random(in: .min ... .max)),
         sink: (@Sendable (String) -> Void)? = nil
@@ -61,7 +63,7 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// the host needs one to know no drop line for the window is still in flight.
     @discardableResult
     public func mark<T>(actuation: Bool = true, _ touch: () throws -> T) rethrows -> (value: T, id: String) {
-        let id = nextID()
+        let id: String = nextID()
         lock.lock()
         _open.append(id)
         lock.unlock()
@@ -95,7 +97,7 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// collection as it found it.
     public func collect<T>(_ work: () throws -> T) rethrows -> (value: T, synthesisId: String?) {
         lock.lock()
-        let outer = _lastActuation
+        let outer: String? = _lastActuation
         _lastActuation = nil
         lock.unlock()
         defer {
@@ -103,9 +105,9 @@ public final class SynthesisLedger: @unchecked Sendable {
             _lastActuation = outer
             lock.unlock()
         }
-        let value = try work()
+        let value: T = try work()
         lock.lock()
-        let id = _lastActuation
+        let id: String? = _lastActuation
         lock.unlock()
         return (value, id)
     }
@@ -118,7 +120,7 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// open for good, which the host could otherwise read as swallowing every later drop line.
     public func abandonOpenWindows() {
         lock.lock()
-        let open = _open
+        let open: [String] = _open
         _open = []
         lock.unlock()
         for id in open.reversed() { sink("bajutsu.synthesis abort \(id)") }
@@ -136,10 +138,10 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// unified log redacts an interpolated string by default and the host must read the id.
     private static let unifiedLog: @Sendable (String) -> Void = {
         #if canImport(os)
-        let logger = Logger(subsystem: subsystem, category: category)
-        return { message in logger.notice("\(message, privacy: .public)") }
+            let logger = Logger(subsystem: subsystem, category: category)
+            return { message in logger.notice("\(message, privacy: .public)") }
         #else
-        return { _ in }
+            return { _ in }
         #endif
     }()
 }

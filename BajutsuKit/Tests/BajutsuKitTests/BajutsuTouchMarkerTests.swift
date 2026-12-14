@@ -7,12 +7,12 @@ import XCTest
 /// Foundation and needs no Simulator (mirrors `BajutsuScreenTransitionStoreTests`). The
 /// `UIWindow.sendEvent(_:)` hook and the `CALayer` drawing need a live UIKit app, so they are
 /// confirmed on-device instead.
-final class BajutsuTouchMarkerTests: XCTestCase {
+internal final class BajutsuTouchMarkerTests: XCTestCase {
     private func point(_ x: Double, _ y: Double) -> BajutsuTouchPoint {
         BajutsuTouchPoint(x: x, y: y)
     }
 
-    func testTapMarkSurvivesTheTouchLifting() {
+    internal func testTapMarkSurvivesTheTouchLifting() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(10, 10))
         model.apply(id: 1, phase: .ended, at: point(10, 10))
@@ -24,30 +24,30 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertFalse(model.hasActiveTouch)
     }
 
-    func testNextGestureClearsThePreviousMarks() {
+    internal func testNextGestureClearsThePreviousMarks() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(10, 10))
         model.apply(id: 1, phase: .ended, at: point(10, 10))
 
-        let cleared = model.apply(id: 2, phase: .began, at: point(50, 50))
+        let cleared: [Int] = model.apply(id: 2, phase: .began, at: point(50, 50))
 
         XCTAssertEqual(cleared, [1])
-        XCTAssertEqual(model.visibleMarks.map { $0.id }, [2])
+        XCTAssertEqual(model.visibleMarks.map(\.id), [2])
     }
 
-    func testSecondFingerDoesNotEraseTheFirst() {
+    internal func testSecondFingerDoesNotEraseTheFirst() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(10, 10))
 
         // A pinch's second contact begins while the first is still down, so it joins the gesture
         // in progress rather than starting a new one.
-        let cleared = model.apply(id: 2, phase: .began, at: point(90, 90))
+        let cleared: [Int] = model.apply(id: 2, phase: .began, at: point(90, 90))
 
         XCTAssertEqual(cleared, [])
-        XCTAssertEqual(model.visibleMarks.map { $0.id }, [1, 2])
+        XCTAssertEqual(model.visibleMarks.map(\.id), [1, 2])
     }
 
-    func testMovementIsRecordedAsATrail() {
+    internal func testMovementIsRecordedAsATrail() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 1, phase: .moved, at: point(0, 30))
@@ -61,7 +61,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertEqual(model.mark(for: 1)?.point, point(0, 90))
     }
 
-    func testMovesCloserThanTheSpacingAreNotRecorded() {
+    internal func testMovesCloserThanTheSpacingAreNotRecorded() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 1, phase: .moved, at: point(0, 1))
@@ -72,7 +72,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertEqual(model.mark(for: 1)?.point, point(0, 1.5))
     }
 
-    func testTrailIsBounded() {
+    internal func testTrailIsBounded() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         for step in 1...(BajutsuTouchMarker.maximumTrailPoints + 50) {
@@ -82,7 +82,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertEqual(model.mark(for: 1)?.trail.count, BajutsuTouchMarker.maximumTrailPoints)
     }
 
-    func testStationaryTouchKeepsItsMarkInPlace() {
+    internal func testStationaryTouchKeepsItsMarkInPlace() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(20, 20))
         model.apply(id: 1, phase: .stationary, at: point(20, 20))
@@ -91,7 +91,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertTrue(model.hasActiveTouch)
     }
 
-    func testEventsForAnUnknownTouchAreIgnored() {
+    internal func testEventsForAnUnknownTouchAreIgnored() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .moved, at: point(5, 5))
         model.apply(id: 1, phase: .ended, at: point(5, 5))
@@ -99,7 +99,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertTrue(model.visibleMarks.isEmpty)
     }
 
-    func testATouchMissingFromTheEventIsEnded() {
+    internal func testATouchMissingFromTheEventIsEnded() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         // The touch's `.ended` never arrives — a window torn down mid-gesture stops delivering
@@ -110,7 +110,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertEqual(model.visibleMarks.count, 1, "the mark stays visible; only its touch ended")
     }
 
-    func testATouchStillInTheEventStaysActive() {
+    internal func testATouchStillInTheEventStaysActive() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 2, phase: .began, at: point(9, 9))
@@ -119,7 +119,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertTrue(model.hasActiveTouch)
     }
 
-    func testAGestureClearsAgainAfterALostTouchEnd() {
+    internal func testAGestureClearsAgainAfterALostTouchEnd() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.endTouchesMissing(from: [])
@@ -127,7 +127,7 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertEqual(model.apply(id: 2, phase: .began, at: point(5, 5)), [1])
     }
 
-    func testClearAllReportsEverythingItRemoved() {
+    internal func testClearAllReportsEverythingItRemoved() {
         var model = BajutsuTouchModel<Int>()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 2, phase: .began, at: point(1, 1))

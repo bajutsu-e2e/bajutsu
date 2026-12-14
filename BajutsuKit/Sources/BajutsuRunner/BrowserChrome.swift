@@ -23,11 +23,11 @@ import Foundation
 public enum BrowserChrome {
     /// The browser's root view. Prefix-matched: the identifier encodes live state, as in
     /// `BrowserView?IsPageLoaded=true&WebViewProcessID=8840`.
-    public static let browserViewIDPrefix = "BrowserView"
+    public static let browserViewIDPrefix: String = "BrowserView"
     /// The bar holding the dismiss control and the address field.
-    public static let topBarIdentifier = "TopBrowserBar"
+    public static let topBarIdentifier: String = "TopBrowserBar"
     /// The dismiss control's identifier — iOS 26's own, adopted as the cross-version one.
-    public static let dismissIdentifier = "Close"
+    public static let dismissIdentifier: String = "Close"
 }
 
 /// Report the browser's dismiss control under `BrowserChrome.dismissIdentifier` on the iOS versions
@@ -42,12 +42,14 @@ public enum BrowserChrome {
 ///   - root: the same tree, unflattened — the dismiss control is recognized by where it sits, not by
 ///     its label, because the label is localized and the identifier is what is missing.
 public func normalizeBrowserChrome(
-    _ elements: [ElementSnapshot], root: SnapshotNode
+    _ elements: [ElementSnapshot],
+    root: SnapshotNode
 ) -> [ElementSnapshot] {
     guard let dismissPath = unidentifiedDismissPath(in: root) else { return elements }
     return elements.map { element in
         guard let backing = element.backingElement as? PositionPathBacking,
-              backing.path == dismissPath else { return element }
+            backing.path == dismissPath
+        else { return element }
         return ElementSnapshot(
             identifier: BrowserChrome.dismissIdentifier,
             label: element.label,
@@ -67,13 +69,19 @@ public func normalizeBrowserChrome(
 /// adding a second unidentified button to that bar must not have one of them silently renamed into
 /// the control a scenario taps to leave the browser.
 private func unidentifiedDismissPath(in root: SnapshotNode) -> PositionPath? {
-    guard let (bar, barPath) = firstNode(in: root, at: [], where: {
-        $0.nodeIdentifier == BrowserChrome.topBarIdentifier
-    }) else { return nil }
-    let children = Array(bar.nodeChildren.enumerated())
+    guard
+        let (bar, barPath) = firstNode(
+            in: root,
+            at: [],
+            where: {
+                $0.nodeIdentifier == BrowserChrome.topBarIdentifier
+            }
+        )
+    else { return nil }
+    let children: [EnumeratedSequence<[any SnapshotNode]>.Element] = Array(bar.nodeChildren.enumerated())
     guard !children.contains(where: { $0.element.nodeIdentifier == BrowserChrome.dismissIdentifier })
     else { return nil }
-    let unidentifiedButtons = children.filter {
+    let unidentifiedButtons: [EnumeratedSequence<[any SnapshotNode]>.Element] = children.filter {
         $0.element.nodeIdentifier == nil && $0.element.nodeTraits.contains("button")
     }
     guard unidentifiedButtons.count == 1, let dismiss = unidentifiedButtons.first else { return nil }
@@ -83,10 +91,12 @@ private func unidentifiedDismissPath(in root: SnapshotNode) -> PositionPath? {
 /// Pre-order search returning the first matching node with its root-relative position path — the
 /// same path `flattenSnapshot` records, so the two can be matched up.
 private func firstNode(
-    in node: SnapshotNode, at path: PositionPath, where matches: (SnapshotNode) -> Bool
+    in node: SnapshotNode,
+    at path: PositionPath,
+    where matches: (SnapshotNode) -> Bool
 ) -> (node: SnapshotNode, path: PositionPath)? {
     for (index, child) in node.nodeChildren.enumerated() {
-        let childPath = path + [index]
+        let childPath: [Int] = path + [index]
         if matches(child) { return (child, childPath) }
         if let found = firstNode(in: child, at: childPath, where: matches) { return found }
     }

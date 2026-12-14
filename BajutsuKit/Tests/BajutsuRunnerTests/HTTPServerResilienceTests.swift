@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
 /// The runner's HTTP server must survive what a driver-side timeout routinely does to it.
@@ -11,13 +12,14 @@ import XCTest
 /// connections still succeed and are never answered), a reply to a peer that vanished first, which
 /// raised `SIGPIPE` and killed the XCTest host outright, and a peer that connects without ever
 /// sending a request, which held one of the eight connection slots for the life of the process.
-final class HTTPServerResilienceTests: XCTestCase {
+internal final class HTTPServerResilienceTests: XCTestCase {
     // MARK: - The accept loop
 
-    func testPerConnectionAcceptFailuresRetryWhileListenerFailuresEndTheLoop() {
+    internal func testPerConnectionAcceptFailuresRetryWhileListenerFailuresEndTheLoop() {
         for code in [EINTR, ECONNABORTED, EAGAIN, EPROTO] {
             XCTAssertEqual(
-                HTTPServer.acceptRetryDelay(code), 0,
+                HTTPServer.acceptRetryDelay(code),
+                0,
                 "errno \(code) concerns one connection, so the loop must retry at once"
             )
         }
@@ -27,7 +29,9 @@ final class HTTPServerResilienceTests: XCTestCase {
                 continue
             }
             XCTAssertGreaterThan(
-                delay, 0, "errno \(code) needs a pause, or the retry spins against the exhaustion"
+                delay,
+                0,
+                "errno \(code) needs a pause, or the retry spins against the exhaustion"
             )
         }
         XCTAssertNil(
@@ -39,16 +43,17 @@ final class HTTPServerResilienceTests: XCTestCase {
 
     // MARK: - Socket options
 
-    func testAcceptedConnectionsSuppressSigpipeAndBoundBothBlockingCalls() throws {
+    internal func testAcceptedConnectionsSuppressSigpipeAndBoundBothBlockingCalls() throws {
         let server = HTTPServer(receiveTimeout: 3, sendTimeout: 7) { _ in .json(200, [:]) }
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        let fd: Int32 = socket(AF_INET, SOCK_STREAM, 0)
         try XCTSkipIf(fd < 0, "could not create a socket to configure")
         defer { close(fd) }
 
         server.configureConnection(fd)
 
         XCTAssertEqual(
-            Self.intOption(fd, SO_NOSIGPIPE), 1,
+            Self.intOption(fd, SO_NOSIGPIPE),
+            1,
             "SO_NOSIGPIPE is the backstop beside sendAll's MSG_NOSIGNAL for a reply to a departed peer"
         )
         XCTAssertEqual(Self.timeoutOption(fd, SO_RCVTIMEO), 3, accuracy: 0.01)
@@ -62,7 +67,7 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// XCTest host. That is exactly the shape of a driver-side socket timeout landing on a handler
     /// still queued behind the main-thread lock, so this is the routine case rather than the exotic
     /// one. Without the fix this test does not fail — it kills the test process.
-    func testServerKeepsServingAfterAPeerVanishesMidReply() throws {
+    internal func testServerKeepsServingAfterAPeerVanishesMidReply() throws {
         let release = DispatchSemaphore(value: 0)
         let entered = XCTestExpectation(description: "the slow handler was entered")
         // Large enough that the reply needs more than one `send`, so a write meets the vanished peer
@@ -74,13 +79,13 @@ final class HTTPServerResilienceTests: XCTestCase {
             release.wait()
             return .png(bulk)
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer {
             release.signal()
             server.stop()
         }
 
-        let abandoned = try Self.connect(port: port)
+        let abandoned: Int32 = try Self.connect(port: port)
         Self.write(abandoned, "GET /slow HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         wait(for: [entered], timeout: 5)
         Self.resetAndClose(abandoned)  // an abortive close, as an abandoned connection looks
@@ -89,7 +94,8 @@ final class HTTPServerResilienceTests: XCTestCase {
 
         // Reaching this line at all is most of the assertion; the server must also still be serving.
         XCTAssertEqual(
-            Self.get(port: port, path: "/fast"), 200,
+            Self.get(port: port, path: "/fast"),
+            200,
             "the server must keep serving after a peer vanished mid-reply"
         )
     }
@@ -100,7 +106,7 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// that socket. Writing straight to a socket pair whose other end is closed reaches that path on
     /// every run rather than on the attempts where a reset wins a race. Without the flag this test
     /// does not fail — it kills the test process.
-    func testAReplyToAClosedPeerDoesNotRaiseSigpipe() throws {
+    internal func testAReplyToAClosedPeerDoesNotRaiseSigpipe() throws {
         let server = HTTPServer { _ in .json(200, [:]) }
         var fds: [Int32] = [-1, -1]
         try XCTSkipIf(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) != 0, "no socket pair available")
@@ -115,11 +121,11 @@ final class HTTPServerResilienceTests: XCTestCase {
 
     /// Nine silent peers — one more than the eight concurrent handler slots — so an unbounded read
     /// would occupy every slot and leave `/health` unanswerable for as long as they stayed connected.
-    func testSilentPeersCannotStarveTheServerOfConnectionSlots() throws {
+    internal func testSilentPeersCannotStarveTheServerOfConnectionSlots() throws {
         let server = HTTPServer(receiveTimeout: 0.3, sendTimeout: 1) { _ in
             .json(200, ["status": "ready"])
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
         var silent: [Int32] = []
@@ -130,35 +136,38 @@ final class HTTPServerResilienceTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.2)
 
         XCTAssertEqual(
-            Self.get(port: port, path: "/health", timeout: 10), 200,
+            Self.get(port: port, path: "/health", timeout: 10),
+            200,
             "a bounded read must free each slot so /health stays answerable"
         )
     }
 
     /// A header that never terminates must not be parsed as though it had: the request line the
     /// client was still sending is not one the server may act on.
-    func testHeaderThatOverrunsTheCapIsRejectedWithoutReachingTheHandler() throws {
+    internal func testHeaderThatOverrunsTheCapIsRejectedWithoutReachingTheHandler() throws {
         let reached = DispatchSemaphore(value: 0)
         let server = HTTPServer(receiveTimeout: 3, sendTimeout: 3) { _ in
             reached.signal()
             return .json(200, ["status": "handled"])
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
-        let fd = try Self.connect(port: port)
+        let fd: Int32 = try Self.connect(port: port)
         defer { close(fd) }
         // No blank line anywhere, and exactly the 8 KiB header cap: the server consumes every byte
         // it was sent, so its close() sends a FIN rather than an RST that would discard the 400.
-        let head = "GET /tap HTTP/1.1\r\nX-Pad: "
-        Self.write(fd, head + String(repeating: "A", count: 8192 - head.utf8.count))
+        let head: String = "GET /tap HTTP/1.1\r\nX-Pad: "
+        Self.write(fd, head + String(repeating: "A", count: 8_192 - head.utf8.count))
 
         XCTAssertTrue(
             Self.readAll(fd).hasPrefix("HTTP/1.1 400 "),
             "an unterminated header must be answered 400, not parsed"
         )
         XCTAssertEqual(
-            reached.wait(timeout: .now()), .timedOut, "the handler must never see a partial request"
+            reached.wait(timeout: .now()),
+            .timedOut,
+            "the handler must never see a partial request"
         )
     }
 
@@ -167,16 +176,16 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// the loud `400 missing or invalid JSON body` the body-reading routes answer with. The receive
     /// timeout is what makes the case reachable from a peer that merely stalls mid-body, where
     /// before only a peer that closed got this far.
-    func testBodyThatStopsShortIsRejectedWithoutReachingTheHandler() throws {
+    internal func testBodyThatStopsShortIsRejectedWithoutReachingTheHandler() throws {
         let reached = DispatchSemaphore(value: 0)
         let server = HTTPServer(receiveTimeout: 0.3, sendTimeout: 3) { _ in
             reached.signal()
             return .json(200, ["status": "handled"])
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
-        let fd = try Self.connect(port: port)
+        let fd: Int32 = try Self.connect(port: port)
         defer { close(fd) }
         // A complete header declaring 64 bytes, then a body that stops short and never resumes.
         Self.write(fd, "POST /app/leave HTTP/1.1\r\nContent-Length: 64\r\n\r\n{\"partial\":")
@@ -186,7 +195,8 @@ final class HTTPServerResilienceTests: XCTestCase {
             "a body that stopped short must be answered 400, not dispatched"
         )
         XCTAssertEqual(
-            reached.wait(timeout: .now()), .timedOut,
+            reached.wait(timeout: .now()),
+            .timedOut,
             "/app/leave takes no body, so dispatching a truncated request would actuate the device"
         )
     }
@@ -194,17 +204,17 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// A declared length the server cannot honour must fail the request outright. Clamping it to the
     /// 64 KiB cap would satisfy the read after `maxBodySize` bytes and hand a handler a body the
     /// client never finished — the same defect as a short body, reached from the other direction.
-    func testUnreadableContentLengthIsRejectedWithoutReachingTheHandler() throws {
+    internal func testUnreadableContentLengthIsRejectedWithoutReachingTheHandler() throws {
         for declared in ["999999", "-1", "not-a-number"] {
             let reached = DispatchSemaphore(value: 0)
             let server = HTTPServer(receiveTimeout: 1, sendTimeout: 3) { _ in
                 reached.signal()
                 return .json(200, ["status": "handled"])
             }
-            let port = try server.start()
+            let port: UInt16 = try server.start()
             defer { server.stop() }
 
-            let fd = try Self.connect(port: port)
+            let fd: Int32 = try Self.connect(port: port)
             defer { close(fd) }
             Self.write(fd, "POST /app/leave HTTP/1.1\r\nContent-Length: \(declared)\r\n\r\n")
 
@@ -213,7 +223,8 @@ final class HTTPServerResilienceTests: XCTestCase {
                 "Content-Length '\(declared)' describes a body the server cannot read faithfully"
             )
             XCTAssertEqual(
-                reached.wait(timeout: .now()), .timedOut,
+                reached.wait(timeout: .now()),
+                .timedOut,
                 "Content-Length '\(declared)' must not reach a handler"
             )
         }
@@ -225,7 +236,7 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// unit. Pipelined (both written before either is read) rather than round-tripped one at a time,
     /// since the server itself still answers them strictly in order; pipelining only proves the
     /// second request did not have to wait for a fresh TCP handshake to arrive.
-    func testTwoRequestsAreServedOverOneKeptAliveConnection() throws {
+    internal func testTwoRequestsAreServedOverOneKeptAliveConnection() throws {
         // `seenPaths` is appended to from `HTTPServer`'s connection-handling queue (inside the
         // handler closure below) and read from this test thread once `readAll` returns — two
         // threads, with nothing but the kernel-level socket ordering between them, so an `NSLock`
@@ -239,10 +250,10 @@ final class HTTPServerResilienceTests: XCTestCase {
             record(request.path)
             return .json(200, ["status": "ok", "path": request.path])
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
-        let fd = try Self.connect(port: port)
+        let fd: Int32 = try Self.connect(port: port)
         defer { close(fd) }
         Self.write(fd, "GET /a HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         Self.write(fd, "GET /b HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
@@ -251,13 +262,15 @@ final class HTTPServerResilienceTests: XCTestCase {
         // reads both replies without the test racing the server's reply timing — and orders this
         // read of `seenPaths` after every append above, the same way `reached.wait` orders the
         // semaphore-based tests' own assertions.
-        let combined = Self.readAll(fd)
+        let combined: String = Self.readAll(fd)
         XCTAssertEqual(
-            seenPathsLock.withLock { seenPaths }, ["/a", "/b"],
+            seenPathsLock.withLock { seenPaths },
+            ["/a", "/b"],
             "one connection served both requests, in order"
         )
         XCTAssertEqual(
-            combined.components(separatedBy: "HTTP/1.1 200 OK").count - 1, 2,
+            combined.components(separatedBy: "HTTP/1.1 200 OK").count - 1,
+            2,
             "both replies arrived over the connection this test never reconnected"
         )
         XCTAssertTrue(
@@ -272,7 +285,7 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// to whatever the client already pipelined behind it — the exact desync a truncated write would
     /// otherwise cause, since the client is still reading toward the truncated reply's own
     /// `Content-Length` and would misparse the next reply's bytes as that reply's tail.
-    func testATruncatedWriteEndsTheConnectionInsteadOfServingWhatWasPipelinedBehindIt() throws {
+    internal func testATruncatedWriteEndsTheConnectionInsteadOfServingWhatWasPipelinedBehindIt() throws {
         // Asserted (non-inverted) first: without it, a scheduling delay that keeps this whole
         // scenario from ever reaching the handler would pass the inverted expectation below
         // vacuously — proving nothing about the behavior this test exists to pin.
@@ -290,10 +303,10 @@ final class HTTPServerResilienceTests: XCTestCase {
             if request.path == "/second" { secondRequestReached.fulfill() }
             return request.path == "/big" ? .png(bulk) : .json(200, ["status": "ok"])
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
-        let fd = try Self.connect(port: port)
+        let fd: Int32 = try Self.connect(port: port)
         defer { close(fd) }
         // Pipelined, and never read: the client's own receive buffer fills, then the server's send
         // buffer fills behind the unread reply, so the big reply's write blocks until it times out.
@@ -306,22 +319,23 @@ final class HTTPServerResilienceTests: XCTestCase {
 
     /// A malformed request arriving as the *second* one on an otherwise-good connection must still
     /// end it — the loop must not keep trying to resynchronize against whatever garbage follows.
-    func testAMalformedSecondRequestStillClosesTheConnection() throws {
+    internal func testAMalformedSecondRequestStillClosesTheConnection() throws {
         let server = HTTPServer(receiveTimeout: 1, sendTimeout: 3) { _ in
             .json(200, ["status": "ok"])
         }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
-        let fd = try Self.connect(port: port)
+        let fd: Int32 = try Self.connect(port: port)
         defer { close(fd) }
         Self.write(fd, "GET /a HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         Self.write(fd, "POST /b HTTP/1.1\r\nContent-Length: -1\r\n\r\n")
 
-        let combined = Self.readAll(fd)
+        let combined: String = Self.readAll(fd)
         XCTAssertTrue(combined.contains("HTTP/1.1 200 OK"), "the first, well-formed request still lands")
         guard let badReplyStart = combined.range(of: "HTTP/1.1 400 ") else {
-            return XCTFail("the second, malformed request must be answered 400")
+            XCTFail("the second, malformed request must be answered 400")
+            return
         }
         XCTAssertTrue(
             combined[badReplyStart.lowerBound...].contains("Connection: close"),
@@ -332,18 +346,19 @@ final class HTTPServerResilienceTests: XCTestCase {
     /// An idle keep-alive connection — nothing sent since the last reply — ends quietly on the
     /// receive timeout: `readRequest`'s `.connectionEnded`, not a spurious 400 for a request that
     /// was never sent.
-    func testAnIdleKeptAliveConnectionEndsWithoutAMalformedRequestReply() throws {
+    internal func testAnIdleKeptAliveConnectionEndsWithoutAMalformedRequestReply() throws {
         let server = HTTPServer(receiveTimeout: 0.3, sendTimeout: 3) { _ in .json(200, ["status": "ok"]) }
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
-        let fd = try Self.connect(port: port)
+        let fd: Int32 = try Self.connect(port: port)
         defer { close(fd) }
         Self.write(fd, "GET /a HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 
-        let combined = Self.readAll(fd)  // blocks until the idle timeout closes the connection
+        let combined: String = Self.readAll(fd)  // blocks until the idle timeout closes the connection
         XCTAssertEqual(
-            combined.components(separatedBy: "HTTP/1.1").count - 1, 1,
+            combined.components(separatedBy: "HTTP/1.1").count - 1,
+            1,
             "exactly the one reply — no 400 fabricated for a second request that was never sent"
         )
     }
@@ -353,14 +368,14 @@ final class HTTPServerResilienceTests: XCTestCase {
     private enum SocketFailure: Error { case create, connect }
 
     private static func connect(port: UInt16) throws -> Int32 {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        let fd: Int32 = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { throw SocketFailure.create }
         var target = sockaddr_in()
         target.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         target.sin_family = sa_family_t(AF_INET)
         target.sin_port = port.bigEndian
         target.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let result = withUnsafePointer(to: &target) { ptr in
+        let result: Int32 = withUnsafePointer(to: &target) { ptr in
             ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
                 Darwin.connect(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
@@ -379,15 +394,15 @@ final class HTTPServerResilienceTests: XCTestCase {
     }
 
     private static func write(_ fd: Int32, _ text: String) {
-        let bytes = Array(text.utf8)
+        let bytes: [String.UTF8View.Element] = Array(text.utf8)
         _ = bytes.withUnsafeBytes { send(fd, $0.baseAddress, bytes.count, 0) }
     }
 
     private static func readAll(_ fd: Int32) -> String {
         var received = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
+        var buffer = [UInt8](repeating: 0, count: 4_096)
         while true {
-            let n = recv(fd, &buffer, buffer.count, 0)
+            let n: Int = recv(fd, &buffer, buffer.count, 0)
             if n <= 0 { break }
             received.append(contentsOf: buffer[0..<n])
         }

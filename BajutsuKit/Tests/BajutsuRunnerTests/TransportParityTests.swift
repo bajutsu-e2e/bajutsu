@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
 /// Unit 4 points the runner's socket at the generated handlers (BE-0381), and this is the
@@ -12,7 +13,7 @@ import XCTest
 /// this suite can catch is what lives between them and the socket: an operation that never
 /// registered, a status code the transport dropped on the way out, or a reply framed with the wrong
 /// content type.
-final class TransportParityTests: XCTestCase {
+internal final class TransportParityTests: XCTestCase {
     private var provider: FakeElementProvider!
     private var server: RunnerServer!
     private var port: UInt16!
@@ -22,7 +23,7 @@ final class TransportParityTests: XCTestCase {
     private var legacyProvider: FakeElementProvider!
     private var legacyRouter: Router!
 
-    override func setUpWithError() throws {
+    override internal func setUpWithError() throws {
         try super.setUpWithError()
         provider = FakeElementProvider()
         legacyProvider = FakeElementProvider()
@@ -31,7 +32,7 @@ final class TransportParityTests: XCTestCase {
         port = try server.start()
     }
 
-    override func tearDown() {
+    override internal func tearDown() {
         server.stop()
         super.tearDown()
     }
@@ -78,10 +79,12 @@ final class TransportParityTests: XCTestCase {
     }
 
     private func reference(_ method: String, _ path: String, json: [String: Any]? = nil) throws -> Reply {
-        let body = try json.map { try JSONSerialization.data(withJSONObject: $0) }
-        let response = legacyRouter.handle(HTTPRequest(method: method, path: path, body: body))
+        let body: Data? = try json.map { try JSONSerialization.data(withJSONObject: $0) }
+        let response: HTTPResponse = legacyRouter.handle(HTTPRequest(method: method, path: path, body: body))
         return Reply(
-            statusCode: response.statusCode, contentType: response.contentType, body: response.body
+            statusCode: response.statusCode,
+            contentType: response.contentType,
+            body: response.body
         )
     }
 
@@ -92,21 +95,31 @@ final class TransportParityTests: XCTestCase {
     /// type is compared on its media type alone, for the reason
     /// `testJSONRepliesGainACharsetParameter` records.
     private func assertSame(
-        _ live: Reply, _ legacy: Reply, _ what: String,
+        _ live: Reply,
+        _ legacy: Reply,
+        _ what: String,
         ignoringKeys: Set<String> = [],
-        file: StaticString = #filePath, line: UInt = #line
+        file: StaticString = #filePath,
+        line: UInt = #line
     ) throws {
         XCTAssertEqual(live.statusCode, legacy.statusCode, "\(what): status code", file: file, line: line)
         XCTAssertEqual(
-            mediaType(live.contentType), mediaType(legacy.contentType),
-            "\(what): content type", file: file, line: line
+            mediaType(live.contentType),
+            mediaType(legacy.contentType),
+            "\(what): content type",
+            file: file,
+            line: line
         )
-        let liveBody = try JSONSerialization.jsonObject(
-            with: live.body, options: [.mutableContainers]
-        ) as? NSMutableDictionary
-        let legacyBody = try JSONSerialization.jsonObject(
-            with: legacy.body, options: [.mutableContainers]
-        ) as? NSMutableDictionary
+        let liveBody: NSMutableDictionary? =
+            try JSONSerialization.jsonObject(
+                with: live.body,
+                options: [.mutableContainers]
+            ) as? NSMutableDictionary
+        let legacyBody: NSMutableDictionary? =
+            try JSONSerialization.jsonObject(
+                with: legacy.body,
+                options: [.mutableContainers]
+            ) as? NSMutableDictionary
         for key in ignoringKeys {
             liveBody?.removeObject(forKey: key)
             legacyBody?.removeObject(forKey: key)
@@ -119,30 +132,38 @@ final class TransportParityTests: XCTestCase {
     }
 
     private static let sample = ElementSnapshot(
-        identifier: "submit", label: "Submit", value: "v",
-        traits: ["button"], frame: (10, 20, 80, 44), backingElement: NSObject()
+        identifier: "submit",
+        label: "Submit",
+        value: "v",
+        traits: ["button"],
+        frame: (10, 20, 80, 44),
+        backingElement: NSObject()
     )
 
     /// A handle minted by each stack's own `/elements`, since each keys into its own store.
     private func handles() throws -> (live: String, legacy: String) {
-        (try firstHandle(of: try wire("GET", "/elements")),
-         try firstHandle(of: try reference("GET", "/elements")))
+        (
+            try firstHandle(of: try wire("GET", "/elements")),
+            try firstHandle(of: try reference("GET", "/elements"))
+        )
     }
 
     private func alertHandles() throws -> (live: String, legacy: String) {
-        (try firstHandle(of: try wire("POST", "/systemAlert/query", json: [:])),
-         try firstHandle(of: try reference("POST", "/systemAlert/query", json: [:])))
+        (
+            try firstHandle(of: try wire("POST", "/systemAlert/query", json: [:])),
+            try firstHandle(of: try reference("POST", "/systemAlert/query", json: [:]))
+        )
     }
 
     private func firstHandle(of reply: Reply) throws -> String {
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
-        let elements = try XCTUnwrap(json["elements"] as? [[String: Any]])
+        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
+        let elements: [[String: Any]] = try XCTUnwrap(json["elements"] as? [[String: Any]])
         return try XCTUnwrap(elements.first?["handle"] as? String)
     }
 
     // MARK: - The eighteen endpoints
 
-    func testReadsServeIdenticallyOverTheWire() throws {
+    internal func testReadsServeIdenticallyOverTheWire() throws {
         script { $0.elementsToReturn = [Self.sample] }
         script { $0.screenSizeValue = (width: 393, height: 852) }
 
@@ -153,13 +174,17 @@ final class TransportParityTests: XCTestCase {
 
     /// An element carrying none of the three optional attributes: the reply must omit those keys
     /// rather than emit nulls, which is what tells the driver `None` from `""`.
-    func testElementsOmitsAbsentOptionalsOverTheWire() throws {
+    internal func testElementsOmitsAbsentOptionalsOverTheWire() throws {
         script {
             $0.elementsToReturn = [
                 ElementSnapshot(
-                    identifier: nil, label: nil, value: nil,
-                    traits: [], frame: (0, 0, 1, 1), backingElement: NSObject()
-                ),
+                    identifier: nil,
+                    label: nil,
+                    value: nil,
+                    traits: [],
+                    frame: (0, 0, 1, 1),
+                    backingElement: NSObject()
+                )
             ]
         }
         try assertSame(try wire("GET", "/elements"), try reference("GET", "/elements"), "/elements (bare)")
@@ -167,7 +192,7 @@ final class TransportParityTests: XCTestCase {
 
     /// The handle-addressed group, driven across the whole status vocabulary the driver matches as
     /// literals. A drifted string here is the exact failure the OpenAPI contract exists to prevent.
-    func testHandleAddressedActuationsServeIdenticallyOverTheWire() throws {
+    internal func testHandleAddressedActuationsServeIdenticallyOverTheWire() throws {
         for result in [TapResult.ok, .stale, .notFound, .notHittable, .valueNotFound] {
             script {
                 $0.elementsToReturn = [Self.sample]
@@ -175,7 +200,7 @@ final class TransportParityTests: XCTestCase {
                 $0.isHittableResult = result
                 $0.setPickerValueResult = result
             }
-            let handle = try handles()
+            let handle: (live: String, legacy: String) = try handles()
 
             try assertSame(
                 try wire("POST", "/tap", json: ["handle": handle.live, "taps": 2, "duration": 0.5]),
@@ -208,7 +233,7 @@ final class TransportParityTests: XCTestCase {
 
     /// The tap arguments have to survive the generated decoder, not just the reply shape: a `taps`
     /// or `duration` lost on the way in would still answer `ok`.
-    func testTapArgumentsReachTheProviderOverTheWire() throws {
+    internal func testTapArgumentsReachTheProviderOverTheWire() throws {
         script { $0.elementsToReturn = [Self.sample] }
         _ = try wire("POST", "/tap", json: ["handle": try handles().live, "taps": 2, "duration": 0.5])
         XCTAssertEqual(provider.tapCalls.count, 1)
@@ -216,15 +241,15 @@ final class TransportParityTests: XCTestCase {
         XCTAssertEqual(provider.tapCalls.first?.duration, 0.5)
     }
 
-    func testCoordinateAndDragActuationsServeIdenticallyOverTheWire() throws {
+    internal func testCoordinateAndDragActuationsServeIdenticallyOverTheWire() throws {
         try assertSame(
             try wire("POST", "/tap", json: ["point": [12.5, 34]]),
             try reference("POST", "/tap", json: ["point": [12.5, 34]]),
             "/tap (coordinate)",
             ignoringKeys: [
-                    "labels", "unmatched", "banners", "tappedAlerts", "tappedSurfaces", "unidentified",
-                    "gaveUp", "tappedSynthesisIds", "bannerSynthesisIds",
-                ]
+                "labels", "unmatched", "banners", "tappedAlerts", "tappedSurfaces", "unidentified",
+                "gaveUp", "tappedSynthesisIds", "bannerSynthesisIds",
+            ]
         )
         XCTAssertEqual(provider.tapPointCalls.count, 1, "the coordinate path must reach the provider")
         try assertSame(
@@ -241,7 +266,7 @@ final class TransportParityTests: XCTestCase {
         XCTAssertEqual(provider.scrollCalls.count, 1)
     }
 
-    func testTextEditingServesIdenticallyOverTheWire() throws {
+    internal func testTextEditingServesIdenticallyOverTheWire() throws {
         try assertSame(
             try wire("POST", "/type", json: ["text": "hello"]),
             try reference("POST", "/type", json: ["text": "hello"]),
@@ -264,14 +289,14 @@ final class TransportParityTests: XCTestCase {
 
     /// The alert pair resolves against a store of its own (BE-0316), so reading a handle minted by
     /// the query back through the tap is what would catch the wrong store surviving the port.
-    func testSystemAlertPairServesIdenticallyOverTheWire() throws {
+    internal func testSystemAlertPairServesIdenticallyOverTheWire() throws {
         script { $0.systemAlertButtons = [Self.sample] }
         try assertSame(
             try wire("POST", "/systemAlert/query", json: [:]),
             try reference("POST", "/systemAlert/query", json: [:]),
             "/systemAlert/query"
         )
-        let handle = try alertHandles()
+        let handle: (live: String, legacy: String) = try alertHandles()
         try assertSame(
             try wire("POST", "/systemAlert/tap", json: ["handle": handle.live]),
             try reference("POST", "/systemAlert/tap", json: ["handle": handle.legacy]),
@@ -282,7 +307,7 @@ final class TransportParityTests: XCTestCase {
 
     /// The banner query resolves against its own store too (BE-0416), keyed apart from the alert's
     /// and the app tree's — it has no tap counterpart, since Unit 3 dismisses by raw coordinate.
-    func testNotificationBannerQueryServesIdenticallyOverTheWire() throws {
+    internal func testNotificationBannerQueryServesIdenticallyOverTheWire() throws {
         script { $0.notificationBanner = [Self.sample] }
         try assertSame(
             try wire("POST", "/notificationBanner/query", json: [:]),
@@ -291,7 +316,7 @@ final class TransportParityTests: XCTestCase {
         )
     }
 
-    func testInterruptionPolicyPairServesIdenticallyOverTheWire() throws {
+    internal func testInterruptionPolicyPairServesIdenticallyOverTheWire() throws {
         // The `Router` half of this pair is hand-written rather than generated, so nothing else
         // holds the two stacks to the same answer for it. The policy the driver pushes decides
         // which button an interrupting alert receives, and a stack that quietly disagreed would
@@ -312,114 +337,120 @@ final class TransportParityTests: XCTestCase {
         )
     }
 
-    func testInterruptionPolicyDrainReportsWhatTheMonitorTapped() throws {
+    internal func testInterruptionPolicyDrainReportsWhatTheMonitorTapped() throws {
         // The drain is the only way a prompt answered at interruption time reaches the report, so an
         // empty drain and a lost one look alike from the driver — this pins that what the monitor
         // records comes back, once, and that a second drain is empty.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
         InterruptionPolicyStore.shared.record("Not Now")
-        let reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
+        let reply: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
         XCTAssertEqual(json["labels"] as? [String], ["Not Now"])
         XCTAssertEqual(json["unmatched"] as? [[String]], [])
-        let second = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let secondJSON = try XCTUnwrap(
+        let second: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let secondJSON: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: second.body) as? [String: Any]
         )
         XCTAssertEqual(secondJSON["labels"] as? [String], [])
     }
 
-    func testInterruptionPolicyDrainReportsWhatTheMonitorDeclined() throws {
+    internal func testInterruptionPolicyDrainReportsWhatTheMonitorDeclined() throws {
         // A decline is not a dismissal — nothing answered it — so it comes back through the separate
         // `unmatched` field, one button list per declined alert, letting the driver fail the step or
         // `expect` that met it by name instead of continuing as if nothing had happened (BE-0406
         // Unit 2b).
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
         InterruptionPolicyStore.shared.recordDeclined(["Save", "Not Now"])
-        let reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
+        let reply: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
         XCTAssertEqual(json["labels"] as? [String], [])
         XCTAssertEqual(json["unmatched"] as? [[String]], [["Save", "Not Now"]])
-        let second = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let secondJSON = try XCTUnwrap(
+        let second: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let secondJSON: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: second.body) as? [String: Any]
         )
         XCTAssertEqual(secondJSON["unmatched"] as? [[String]], [])
     }
 
-    func testInterruptionPolicyDrainReportsBannersApartFromTappedLabels() throws {
+    internal func testInterruptionPolicyDrainReportsBannersApartFromTappedLabels() throws {
         // A swiped banner is a dismissal, but not one any rule chose, so it comes back through its
         // own field rather than joining `labels` — where it would reach the report as a button that
         // was never pressed (BE-0416). It is reported whether or not the policy governs: a banner
         // offers nothing for a rule to identify, so nothing about it is the scenario's to declare.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: false))
         InterruptionPolicyStore.shared.recordBanner("Ready for Apple Intelligence")
-        let reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
+        let reply: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
         XCTAssertEqual(json["banners"] as? [String], ["Ready for Apple Intelligence"])
         XCTAssertEqual(json["labels"] as? [String], [])
         XCTAssertEqual(json["unmatched"] as? [[String]], [])
-        let second = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let secondJSON = try XCTUnwrap(
+        let second: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let secondJSON: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: second.body) as? [String: Any]
         )
         XCTAssertEqual(secondJSON["banners"] as? [String], [])
     }
 
-    func testInterruptionPolicyDrainReportsTheAlertEachTapAnswered() throws {
+    internal func testInterruptionPolicyDrainReportsTheAlertEachTapAnswered() throws {
         // Both transports carry each tap's matched alert beside its label, in the same order.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
-        let alert = ["Don’t Allow", "Allow", "title: Allow “%@” to find devices on local networks?"]
+        let alert: [String] = ["Don’t Allow", "Allow", "title: Allow “%@” to find devices on local networks?"]
         InterruptionPolicyStore.shared.record("Allow", alert: alert)
-        let reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
+        let reply: TransportParityTests.Reply = try wire("POST", "/interruptionPolicy/drain", json: [:])
+        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? [String: Any])
         XCTAssertEqual(json["labels"] as? [String], ["Allow"])
         XCTAssertEqual(json["tappedAlerts"] as? [[String]], [alert])
     }
 
-    func testScreenshotServesRawPNGOverTheWire() throws {
+    internal func testScreenshotServesRawPNGOverTheWire() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         script { $0.screenshotData = png }
-        let live = try wire("GET", "/screenshot")
+        let live: TransportParityTests.Reply = try wire("GET", "/screenshot")
         XCTAssertEqual(live.statusCode, 200)
         XCTAssertEqual(live.body, png, "the PNG must reach the driver byte for byte")
         XCTAssertEqual(mediaType(live.contentType), "image/png")
     }
 
-    func testScreenshotFailureServesIdenticallyOverTheWire() throws {
+    internal func testScreenshotFailureServesIdenticallyOverTheWire() throws {
         script { $0.screenshotData = nil }
         try assertSame(
-            try wire("GET", "/screenshot"), try reference("GET", "/screenshot"), "/screenshot (failure)"
+            try wire("GET", "/screenshot"),
+            try reference("GET", "/screenshot"),
+            "/screenshot (failure)"
         )
     }
 
     // MARK: - Rejections
 
-    func testUnknownPathIsStillA404() throws {
+    internal func testUnknownPathIsStillA404() throws {
         try assertSame(
-            try wire("GET", "/nope"), try reference("GET", "/nope"), "unknown path"
+            try wire("GET", "/nope"),
+            try reference("GET", "/nope"),
+            "unknown path"
         )
     }
 
     /// A known path reached by the wrong method resolves no route, which is the same `default` case
     /// the legacy switch fell into.
-    func testKnownPathWithTheWrongMethodIsStillA404() throws {
+    internal func testKnownPathWithTheWrongMethodIsStillA404() throws {
         try assertSame(
-            try wire("GET", "/tap"), try reference("GET", "/tap"), "wrong method"
+            try wire("GET", "/tap"),
+            try reference("GET", "/tap"),
+            "wrong method"
         )
     }
 
     /// A body the schema rejects is answered 400, as the legacy router answered its own parse
     /// failures — the message text differs, but the driver reads only `status`.
-    func testMalformedBodyIsRejectedAsAJSONError() throws {
+    internal func testMalformedBodyIsRejectedAsAJSONError() throws {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port!)/type")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(#"{"text": 42}"#.utf8)
-        let live = try send(request)
+        let live: TransportParityTests.Reply = try send(request)
 
         XCTAssertEqual(live.statusCode, 400)
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: live.body) as? [String: Any])
+        let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: live.body) as? [String: Any])
         XCTAssertEqual(json["status"] as? String, "error", "the driver decodes every reply as JSON")
         XCTAssertNotNil(json["message"] as? String)
         XCTAssertTrue(provider.typeCalls.isEmpty, "a rejected body must not reach the provider")
@@ -430,7 +461,7 @@ final class TransportParityTests: XCTestCase {
     /// `application/json`. It is safe because the driver never reads the header — `_decode` in
     /// `bajutsu/common/drivers/xcuitest.py` takes only the status code and the body — and `/screenshot`,
     /// the one reply whose type the driver does branch on by path, is unaffected.
-    func testJSONRepliesGainACharsetParameter() throws {
+    internal func testJSONRepliesGainACharsetParameter() throws {
         XCTAssertEqual(try wire("GET", "/health").contentType, "application/json; charset=utf-8")
         XCTAssertEqual(try reference("GET", "/health").contentType, "application/json")
     }

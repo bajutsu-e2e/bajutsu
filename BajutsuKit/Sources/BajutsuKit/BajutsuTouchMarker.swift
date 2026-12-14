@@ -25,7 +25,7 @@ public struct BajutsuTouchPoint: Equatable {
         self.y = y
     }
 
-    func distance(to other: BajutsuTouchPoint) -> Double {
+    internal func distance(to other: Self) -> Double {
         ((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y)).squareRoot()
     }
 }
@@ -51,11 +51,11 @@ public enum BajutsuTouchMarker {
     /// A `.moved` this close to the previous trail point records nothing. UIKit delivers moves far
     /// more finely than a drawn route needs, so the filter bounds a trail's density without
     /// shortening the route it shows.
-    static let minimumTrailSpacing: Double = 2
+    internal static let minimumTrailSpacing: Double = 2
     /// Hard ceiling on one trail, past which the oldest point is dropped. No real gesture comes
     /// near it; the ceiling exists because the hook also runs under the crawl and a long session,
     /// where an unbounded trail would grow without limit.
-    static let maximumTrailPoints = 2048
+    internal static let maximumTrailPoints: Int = 2_048
 }
 
 /// Tracks each touch's marks and decides when a new gesture clears the previous one's.
@@ -80,7 +80,7 @@ public struct BajutsuTouchModel<ID: Hashable> {
 
     /// True while at least one touch has not yet lifted.
     public var hasActiveTouch: Bool {
-        marks.values.contains { $0.isActive }
+        marks.values.contains(where: \.isActive)
     }
 
     /// Every mark that should currently be on screen, oldest contact first.
@@ -97,24 +97,29 @@ public struct BajutsuTouchModel<ID: Hashable> {
     /// one, so a renderer can treat it as its complete removal list.
     @discardableResult
     public mutating func apply(
-        id: ID, phase: BajutsuTouchPhase, at point: BajutsuTouchPoint
+        id: ID,
+        phase: BajutsuTouchPhase,
+        at point: BajutsuTouchPoint
     ) -> [ID] {
         switch phase {
         case .began:
-            let cleared = hasActiveTouch ? [] : clearAll()
+            let cleared: [ID] = hasActiveTouch ? [] : clearAll()
             if marks[id] == nil {
                 order.append(id)
             }
             marks[id] = BajutsuTouchMark(point: point, trail: [point], isActive: true)
             return cleared
+
         case .moved:
             guard var mark = marks[id] else { return [] }
             mark.point = point
             append(point, to: &mark)
             marks[id] = mark
             return []
+
         case .stationary:
             return []
+
         case .ended, .cancelled:
             guard var mark = marks[id] else { return [] }
             mark.point = point
@@ -135,7 +140,7 @@ public struct BajutsuTouchModel<ID: Hashable> {
     /// in one event, so a mark still marked active while its touch is absent from the event has
     /// certainly ended, and the model recovers by ending it here.
     public mutating func endTouchesMissing(from present: Set<ID>) {
-        let stale = marks.filter { $0.value.isActive && !present.contains($0.key) }.map(\.key)
+        let stale: [ID] = marks.filter { $0.value.isActive && !present.contains($0.key) }.map(\.key)
         for id in stale {
             marks[id]?.isActive = false
         }
@@ -144,7 +149,7 @@ public struct BajutsuTouchModel<ID: Hashable> {
     /// Drop every mark, as a teardown would. Returns what the renderer must remove.
     @discardableResult
     public mutating func clearAll() -> [ID] {
-        let cleared = order
+        let cleared: [ID] = order
         marks.removeAll()
         order.removeAll()
         return cleared

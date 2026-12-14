@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
 /// The transport is what Unit 4 inserts between the runner's socket and the generated handlers
@@ -15,13 +16,13 @@ import XCTest
 /// reports 1 even with that queue made `attributes: .concurrent` and genuinely running two
 /// operations at once, because the second operation's `DispatchQueue.main.sync` cannot be drained
 /// while the first's main block is executing. That suite's docstring carries the measurement.
-final class LegacyBackedTransportTests: XCTestCase {
+internal final class LegacyBackedTransportTests: XCTestCase {
     /// Registration is one generated call covering every operation in the contract, so an operation
     /// dropped from `openapi.yaml` — or a path renamed in it — would leave the driver with a 404
     /// discovered only on a device. Pinning the table against the contract's own paths catches it
     /// here. `/app/enter`, `/app/leave`, `/app/openUrl` (BE-0487), `/location` (BE-0475), `/orientation` (BE-0585), `/posture` and `/posture/hid` (BE-0582), and `/systemAlert/resolve` (BE-0461) are new to the
     /// generated path, with no legacy `Router` twin — see `AppActivationTests`'s own doc comment for why.
-    func testEveryContractOperationRegisters() throws {
+    internal func testEveryContractOperationRegisters() throws {
         let transport = LegacyBackedTransport()
         try APIHandler(provider: FakeElementProvider()).registerHandlers(on: transport)
 
@@ -55,7 +56,7 @@ final class LegacyBackedTransportTests: XCTestCase {
     /// decode of the request and the encode of the reply with it, the "scheduling delay
     /// indistinguishable from a dead runner" BE-0362 exists for. Driving `blocking` from a `.utility`
     /// queue is what tells the two apart.
-    func testTheReplyTaskDeclaresUserInitiatedRatherThanInheriting() {
+    internal func testTheReplyTaskDeclaresUserInitiatedRatherThanInheriting() {
         let transport = LegacyBackedTransport()
         final class Box: @unchecked Sendable { var priority: TaskPriority? }
         let box = Box()
@@ -71,7 +72,8 @@ final class LegacyBackedTransportTests: XCTestCase {
         wait(for: [replied], timeout: 10)
 
         XCTAssertEqual(
-            box.priority, .userInitiated,
+            box.priority,
+            .userInitiated,
             "the reply task must declare its priority, not inherit the caller's (BE-0362)"
         )
     }
@@ -79,12 +81,12 @@ final class LegacyBackedTransportTests: XCTestCase {
     /// A query string is the operation's input, not part of its route (BE-0461): matching the full
     /// path left `GET /elements?resolveAlerts=true` a 404 on a live runner, which the handler-level
     /// tests could not see.
-    func testAQueryStringReachesTheOperationOverTheWire() throws {
+    internal func testAQueryStringReachesTheOperationOverTheWire() throws {
         let provider = FakeElementProvider()
         // The public server reads the process-wide store; a scenario-start push leaves it clean.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(), scenarioStart: true)
         let server = RunnerServer(provider: provider)
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
         // Off the main thread, which has to spin for the operation's `DispatchQueue.main.sync`.
@@ -96,7 +98,7 @@ final class LegacyBackedTransportTests: XCTestCase {
         }
         wait(for: [replied], timeout: 10)
         XCTAssertEqual(reply.status, 200)
-        let body = try XCTUnwrap(
+        let body: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: XCTUnwrap(reply.data)) as? [String: Any]
         )
         XCTAssertNotNil(body["labels"], "the resolving read must carry its records")
@@ -111,10 +113,10 @@ final class LegacyBackedTransportTests: XCTestCase {
     /// operation through one serial queue and deliberately keeps `/health` off it; the transport
     /// blocks a connection thread per request, so it must not serialize them. Only a live server
     /// exercises both together.
-    func testHealthIsAnsweredWhileAnOperationHoldsTheMainThread() throws {
+    internal func testHealthIsAnsweredWhileAnOperationHoldsTheMainThread() throws {
         let provider = FakeElementProvider()
         let server = RunnerServer(provider: provider)
-        let port = try server.start()
+        let port: UInt16 = try server.start()
         defer { server.stop() }
 
         let mainThreadHeld = DispatchSemaphore(value: 0)

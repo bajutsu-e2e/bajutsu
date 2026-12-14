@@ -9,47 +9,47 @@ import Foundation
 /// up. So the search retries until a candidate answers or `deadline` passes, and reports made
 /// meanwhile wait in a buffer, sent in order once a collector is known. Without that buffer the
 /// launch's earliest exchanges would be lost, and a network assertion on them would fail.
-final class CollectorResolution: @unchecked Sendable {
+internal final class CollectorResolution: @unchecked Sendable {
     /// A report waiting for the collector: its JSON body and the path under the collector URL.
-    struct Pending {
-        let payload: [String: Any]
-        let path: String?
+    internal struct Pending {
+        internal let payload: [String: Any]
+        internal let path: String?
     }
 
-    typealias Post = (_ payload: [String: Any], _ url: URL) -> Void
+    internal typealias Post = (_ payload: [String: Any], _ url: URL) -> Void
 
     private let lock = NSLock()
     private var resolved: URL?
-    private var searching = false
+    private var searching: Bool = false
     private var buffer: [Pending] = []
     private let capacity: Int
     private let post: Post
 
     /// Reports dropped because the buffer was full: a long search loses the newest, and says so in
     /// the device log, where a partial network record would otherwise have no explanation.
-    private(set) var dropped = 0
+    internal private(set) var dropped: Int = 0
 
-    init(capacity: Int = 1000, post: @escaping Post) {
+    internal init(capacity: Int = 1_000, post: @escaping Post) {
         self.capacity = capacity
         self.post = post
     }
 
     /// The collector, once one answered.
-    var url: URL? {
+    internal var url: URL? {
         lock.lock()
         defer { lock.unlock() }
         return resolved
     }
 
     /// Whether a report made now will be delivered: a collector is known, or still being looked for.
-    var isExpected: Bool {
+    internal var isExpected: Bool {
         lock.lock()
         defer { lock.unlock() }
         return resolved != nil || searching
     }
 
     /// Take `url` as the collector at once, with no search (the Simulator's single URL).
-    func settle(_ url: URL?) {
+    internal func settle(_ url: URL?) {
         lock.lock()
         resolved = url
         searching = false
@@ -60,8 +60,11 @@ final class CollectorResolution: @unchecked Sendable {
     ///
     /// `onSettled` runs once with the chosen URL, or nil when the search gave up, after the buffer
     /// has been flushed or discarded.
-    func search(
-        _ candidates: [URL], credential: CollectorCredential?, deadline: TimeInterval = 120, retry: TimeInterval = 1,
+    internal func search(
+        _ candidates: [URL],
+        credential: CollectorCredential?,
+        deadline: TimeInterval = 120,
+        retry: TimeInterval = 1,
         probe: @escaping BajutsuNet.CollectorProbe = BajutsuNet.pingCollector,
         onSettled: @escaping (URL?) -> Void = { _ in }
     ) {
@@ -81,7 +84,7 @@ final class CollectorResolution: @unchecked Sendable {
     }
 
     /// Send `payload` to the collector now, hold it while one is being looked for, or drop it.
-    func send(_ payload: [String: Any], path: String?) {
+    internal func send(_ payload: [String: Any], path: String?) {
         lock.lock()
         if let resolved {
             lock.unlock()
@@ -105,8 +108,8 @@ final class CollectorResolution: @unchecked Sendable {
         lock.lock()
         resolved = url
         searching = false
-        let held = buffer
-        let lost = dropped
+        let held: [CollectorResolution.Pending] = buffer
+        let lost: Int = dropped
         buffer = []
         lock.unlock()
         guard let url else {

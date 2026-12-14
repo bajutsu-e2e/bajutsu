@@ -20,7 +20,7 @@ import ObjCExceptionCatcher
 /// after it, so XCTest tears the test down and the Python side respawns a fresh runner.
 public enum ResidentLoop {
     /// The exception XCTest raises for a deferred test interruption (`-[XCTestCase _interruptTest]`).
-    static let deferredInterruption = "_XCTestCaseInterruptionException"
+    internal static let deferredInterruption: String = "_XCTestCaseInterruptionException"
 
     /// Run one turn of the serve loop, containing XCTest's deferred test interruption.
     ///
@@ -34,20 +34,25 @@ public enum ResidentLoop {
     ///   was contained. Any other exception is raised again, with its name and reason.
     @discardableResult
     public static func runTurn(
-        _ turn: () -> Void, report: ((String) -> Void)? = nil
+        _ turn: () -> Void,
+        report: ((String) -> Void)? = nil
     ) -> Bool {
         do {
             try ObjCExceptionCatcher.catchException(turn)
             return true
         } catch {
-            let name = (error as NSError).userInfo["NSExceptionName"] as? String ?? "NSException"
+            let name: String = (error as NSError).userInfo["NSExceptionName"] as? String ?? "NSException"
             guard name == deferredInterruption else {
                 NSException(
-                    name: NSExceptionName(name), reason: error.localizedDescription, userInfo: nil
+                    name: NSExceptionName(name),
+                    reason: error.localizedDescription,
+                    userInfo: nil
                 ).raise()
                 return false
             }
-            (report ?? writeToStandardError)("bajutsu runner: the serve loop raised \(name), still serving: \(error.localizedDescription)\n")
+            (report ?? writeToStandardError)(
+                "bajutsu runner: the serve loop raised \(name), still serving: \(error.localizedDescription)\n"
+            )
             return false
         }
     }

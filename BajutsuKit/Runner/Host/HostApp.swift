@@ -5,8 +5,8 @@ import SwiftUI
 /// a different app at runtime via `XCUIApplication(bundleIdentifier:)` (BE-0019). This host
 /// is never the app under test; it only satisfies the build-time configuration.
 @main
-struct BajutsuRunnerHostApp: App {
-    var body: some Scene {
+internal struct BajutsuRunnerHostApp: App {
+    internal var body: some Scene {
         WindowGroup {
             Color.clear
         }

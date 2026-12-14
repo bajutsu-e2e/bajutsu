@@ -9,7 +9,7 @@ import ObjCExceptionCatcher
 /// `testGeneratedRequestTypesDecodeTheDriversBodies` is *not* part of it: it pins the generated
 /// request types against the bodies the Python driver sends and never touches this type, so it
 /// would outlive the comparisons.
-final class Router {
+internal final class Router {
     private let provider: ElementProviding
     private let store = SnapshotStore()
     // A separate handle store for SpringBoard alert buttons (BE-0316), so their handles never
@@ -30,40 +30,53 @@ final class Router {
     // state), so it stays answerable during a long operation — the concurrent server's whole purpose.
     private let actuationLock = NSLock()
 
-    init(provider: ElementProviding) {
+    internal init(provider: ElementProviding) {
         self.provider = provider
     }
 
-    func handle(_ request: HTTPRequest) -> HTTPResponse {
+    internal func handle(_ request: HTTPRequest) -> HTTPResponse {
         switch (request.method, request.path) {
         case ("GET", "/health"):
             return handleHealth()
+
         case ("GET", "/elements"):
             return handleElements()
+
         case ("GET", "/screen"):
             return handleScreen()
+
         case ("POST", "/tap"):
             return handleTap(request)
+
         case ("POST", "/isHittable"):
             return handleIsHittable(request)
+
         case ("POST", "/gesture"):
             return handleGesture(request)
+
         case ("POST", "/swipe"):
             return handleSwipe(request)
+
         case ("POST", "/scroll"):
             return handleScroll(request)
+
         case ("POST", "/type"):
             return handleType(request)
+
         case ("POST", "/deleteText"):
             return handleDeleteText(request)
+
         case ("POST", "/pressKey"):
             return handlePressKey(request)
+
         case ("POST", "/setPickerValue"):
             return handleSetPickerValue(request)
+
         case ("POST", "/interruptionPolicy"):
             return handleSetInterruptionPolicy(request)
+
         case ("POST", "/interruptionPolicy/drain"):
-            let drained = InterruptionPolicyStore.shared.drain()
+            let drained: InterruptionRecords = InterruptionPolicyStore.shared.drain()
             return .json(
                 200,
                 [
@@ -78,14 +91,19 @@ final class Router {
                     },
                 ]
             )
+
         case ("POST", "/systemAlert/query"):
             return handleSystemAlertQuery()
+
         case ("POST", "/systemAlert/tap"):
             return handleSystemAlertTap(request)
+
         case ("POST", "/notificationBanner/query"):
             return handleNotificationBannerQuery()
+
         case ("GET", "/screenshot"):
             return handleScreenshot()
+
         default:
             return .error(404, "unknown endpoint")
         }
@@ -96,7 +114,8 @@ final class Router {
     /// answerable while the interaction an alert is interrupting is still in flight.
     private func handleSetInterruptionPolicy(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         // `governs` decides whether a declined alert gets reported at all (BE-0406 Unit 2b), so a
@@ -112,7 +131,10 @@ final class Router {
                 return nil
             }
             return InterruptionRule(
-                identify: identify, tap: tap, exclude: $0["exclude"] as? [String] ?? [])
+                identify: identify,
+                tap: tap,
+                exclude: $0["exclude"] as? [String] ?? []
+            )
         }
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(rules: rules, governs: governs))
         return .json(200, ["status": "ok"])
@@ -126,7 +148,7 @@ final class Router {
     // element tree excludes the app window and can hold buffered off-screen ScrollView children, so
     // the Python side cannot infer the true viewport from the tree — it reads it here instead.
     private func handleScreen() -> HTTPResponse {
-        let size = onMain { self.provider.screenSize() }
+        let size: (width: Double, height: Double) = onMain { self.provider.screenSize() }
         return .json(200, ["width": size.width, "height": size.height])
     }
 
@@ -134,7 +156,7 @@ final class Router {
         // A raised snapshot failure (UI in flux) maps to an empty screen, the same as the provider's
         // `try? app.snapshot()` handles a *thrown* one (BE-0105): the run fails loudly downstream when
         // nothing resolves, and the runner keeps serving rather than aborting on the raise.
-        let elements = caughtOnMain([]) { self.provider.queryElements() }
+        let elements: [ElementSnapshot] = caughtOnMain([]) { self.provider.queryElements() }
         return elementsResponse(store: store, elements: elements)
     }
 
@@ -142,13 +164,14 @@ final class Router {
     // but sourced from the out-of-process permission prompt and keyed into `alertStore`. Empty when no
     // alert is up, so the Python driver polls it against the step's timeout — a condition wait.
     private func handleSystemAlertQuery() -> HTTPResponse {
-        let elements = caughtOnMain([]) { self.provider.querySystemAlertButtons() }
+        let elements: [ElementSnapshot] = caughtOnMain([]) { self.provider.querySystemAlertButtons() }
         return elementsResponse(store: alertStore, elements: elements)
     }
 
     private func handleSystemAlertTap(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let handle = json["handle"] as? String else {
@@ -156,12 +179,14 @@ final class Router {
         }
         switch alertStore.lookup(handle: handle) {
         case .found(let snapshot):
-            let result = onMainCatching {
+            let result: TapResult = onMainCatching {
                 self.provider.tapSystemAlertButton(backingElement: snapshot.backingElement)
             }
             return tapResultResponse(result)
+
         case .stale:
             return .json(200, ["status": "stale"])
+
         case .notFound:
             return .json(200, ["status": "not-found"])
         }
@@ -171,14 +196,14 @@ final class Router {
     // `/systemAlert/query`, sourced from a different SpringBoard element and keyed into its own
     // store. Empty when no banner is up.
     private func handleNotificationBannerQuery() -> HTTPResponse {
-        let elements = caughtOnMain([]) { self.provider.queryNotificationBanner() }
+        let elements: [ElementSnapshot] = caughtOnMain([]) { self.provider.queryNotificationBanner() }
         return elementsResponse(store: bannerStore, elements: elements)
     }
 
     /// Serialize a fresh element snapshot into the `{status, elements:[…handle…]}` reply both the app
     /// tree (`/elements`) and the SpringBoard alert (`/systemAlert/query`) share (BE-0316).
     private func elementsResponse(store: SnapshotStore, elements: [ElementSnapshot]) -> HTTPResponse {
-        let entries = store.refreshSnapshot(elements: elements)
+        let entries: [(handle: String, snapshot: ElementSnapshot)] = store.refreshSnapshot(elements: elements)
         let jsonElements: [[String: Any]] = entries.map { entry in
             var dict: [String: Any] = [
                 "traits": entry.snapshot.traits,
@@ -200,14 +225,16 @@ final class Router {
 
     private func handleTap(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
 
         if let rawPoint = json["point"] as? [Any], rawPoint.count == 2,
-           let px = (rawPoint[0] as? NSNumber)?.doubleValue,
-           let py = (rawPoint[1] as? NSNumber)?.doubleValue {
-            let result = onMainCatching { self.provider.tapPoint(x: px, y: py) }
+            let px = (rawPoint[0] as? NSNumber)?.doubleValue,
+            let py = (rawPoint[1] as? NSNumber)?.doubleValue
+        {
+            let result: TapResult = onMainCatching { self.provider.tapPoint(x: px, y: py) }
             return tapResultResponse(result)
         }
 
@@ -215,17 +242,19 @@ final class Router {
             return .error(400, "missing handle or point")
         }
 
-        let taps = max((json["taps"] as? NSNumber)?.intValue ?? 1, 1)
-        let duration = max((json["duration"] as? NSNumber)?.doubleValue ?? 0, 0)
+        let taps: Int = max((json["taps"] as? NSNumber)?.intValue ?? 1, 1)
+        let duration: Double = max((json["duration"] as? NSNumber)?.doubleValue ?? 0, 0)
 
         switch store.lookup(handle: handle) {
         case .found(let snapshot):
-            let result = onMainCatching {
+            let result: TapResult = onMainCatching {
                 self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
             }
             return tapResultResponse(result)
+
         case .stale:
             return .json(200, ["status": "stale"])
+
         case .notFound:
             return .json(200, ["status": "not-found"])
         }
@@ -237,7 +266,8 @@ final class Router {
     /// side effects.
     private func handleIsHittable(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let handle = json["handle"] as? String else {
@@ -245,12 +275,14 @@ final class Router {
         }
         switch store.lookup(handle: handle) {
         case .found(let snapshot):
-            let result = onMainCatching {
+            let result: TapResult = onMainCatching {
                 self.provider.isHittable(backingElement: snapshot.backingElement)
             }
             return tapResultResponse(result)
+
         case .stale:
             return .json(200, ["status": "stale"])
+
         case .notFound:
             return .json(200, ["status": "not-found"])
         }
@@ -260,7 +292,8 @@ final class Router {
 
     private func handleGesture(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let handle = json["handle"] as? String else {
@@ -269,19 +302,24 @@ final class Router {
         guard let kind = json["kind"] as? String, Self.knownGestureKinds.contains(kind) else {
             return .error(400, "missing or unknown gesture kind")
         }
-        let scale = (json["scale"] as? NSNumber)?.doubleValue ?? 1.0
-        let radians = (json["radians"] as? NSNumber)?.doubleValue ?? 0.0
+        let scale: Double = (json["scale"] as? NSNumber)?.doubleValue ?? 1.0
+        let radians: Double = (json["radians"] as? NSNumber)?.doubleValue ?? 0.0
 
         switch store.lookup(handle: handle) {
         case .found(let snapshot):
-            let result = onMainCatching {
+            let result: TapResult = onMainCatching {
                 self.provider.gesture(
-                    backingElement: snapshot.backingElement, kind: kind, scale: scale, radians: radians
+                    backingElement: snapshot.backingElement,
+                    kind: kind,
+                    scale: scale,
+                    radians: radians
                 )
             }
             return tapResultResponse(result)
+
         case .stale:
             return .json(200, ["status": "stale"])
+
         case .notFound:
             return .json(200, ["status": "not-found"])
         }
@@ -289,18 +327,20 @@ final class Router {
 
     private func handleSwipe(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let rawFrom = json["from"] as? [Any], rawFrom.count == 2,
-              let fx = (rawFrom[0] as? NSNumber)?.doubleValue,
-              let fy = (rawFrom[1] as? NSNumber)?.doubleValue,
-              let rawTo = json["to"] as? [Any], rawTo.count == 2,
-              let tx = (rawTo[0] as? NSNumber)?.doubleValue,
-              let ty = (rawTo[1] as? NSNumber)?.doubleValue else {
+            let fx = (rawFrom[0] as? NSNumber)?.doubleValue,
+            let fy = (rawFrom[1] as? NSNumber)?.doubleValue,
+            let rawTo = json["to"] as? [Any], rawTo.count == 2,
+            let tx = (rawTo[0] as? NSNumber)?.doubleValue,
+            let ty = (rawTo[1] as? NSNumber)?.doubleValue
+        else {
             return .error(400, "missing or invalid from/to coordinates")
         }
-        let result = onMainCatching { self.provider.swipe(fromX: fx, fromY: fy, toX: tx, toY: ty) }
+        let result: TapResult = onMainCatching { self.provider.swipe(fromX: fx, fromY: fy, toX: tx, toY: ty) }
         return tapResultResponse(result)
     }
 
@@ -309,36 +349,40 @@ final class Router {
     // left it, rather than flinging past the target with momentum.
     private func handleScroll(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let rawFrom = json["from"] as? [Any], rawFrom.count == 2,
-              let fx = (rawFrom[0] as? NSNumber)?.doubleValue,
-              let fy = (rawFrom[1] as? NSNumber)?.doubleValue,
-              let rawTo = json["to"] as? [Any], rawTo.count == 2,
-              let tx = (rawTo[0] as? NSNumber)?.doubleValue,
-              let ty = (rawTo[1] as? NSNumber)?.doubleValue else {
+            let fx = (rawFrom[0] as? NSNumber)?.doubleValue,
+            let fy = (rawFrom[1] as? NSNumber)?.doubleValue,
+            let rawTo = json["to"] as? [Any], rawTo.count == 2,
+            let tx = (rawTo[0] as? NSNumber)?.doubleValue,
+            let ty = (rawTo[1] as? NSNumber)?.doubleValue
+        else {
             return .error(400, "missing or invalid from/to coordinates")
         }
-        let result = onMainCatching { self.provider.scroll(fromX: fx, fromY: fy, toX: tx, toY: ty) }
+        let result: TapResult = onMainCatching { self.provider.scroll(fromX: fx, fromY: fy, toX: tx, toY: ty) }
         return tapResultResponse(result)
     }
 
     private func handleType(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let text = json["text"] as? String else {
             return .error(400, "missing text")
         }
-        let result = onMainCatching { self.provider.typeText(text) }
+        let result: TapResult = onMainCatching { self.provider.typeText(text) }
         return tapResultResponse(result)
     }
 
     private func handleDeleteText(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let count = (json["count"] as? NSNumber)?.intValue, count > 0 else {
@@ -349,7 +393,8 @@ final class Router {
 
     private func handlePressKey(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let key = json["key"] as? String, PressKeys.names.contains(key) else {
@@ -366,7 +411,8 @@ final class Router {
     // `text` — which resolves no handle of its own, since it types into whatever holds focus.
     private func handleSetPickerValue(_ request: HTTPRequest) -> HTTPResponse {
         guard let body = request.body,
-              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        else {
             return .error(400, "missing or invalid JSON body")
         }
         guard let handle = json["handle"] as? String else {
@@ -377,12 +423,14 @@ final class Router {
         }
         switch store.lookup(handle: handle) {
         case .found(let snapshot):
-            let result = onMainCatching {
+            let result: TapResult = onMainCatching {
                 self.provider.setPickerValue(backingElement: snapshot.backingElement, value: value)
             }
             return tapResultResponse(result)
+
         case .stale:
             return .json(200, ["status": "stale"])
+
         case .notFound:
             return .json(200, ["status": "not-found"])
         }
@@ -432,7 +480,7 @@ final class Router {
     /// shim preserves) goes to the runner's stderr, which `BAJUTSU_XCUITEST_RUNNER_LOG` captures.
     private func caughtOnMain<T>(_ fallback: T, _ work: @escaping () -> T) -> T {
         onMain {
-            var result = fallback
+            var result: T = fallback
             do {
                 try ObjCExceptionCatcher.catchException { result = work() }
             } catch {
