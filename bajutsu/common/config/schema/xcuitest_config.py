@@ -12,6 +12,10 @@ from ._model import _Model
 # block, and the forwarding all read it, so a new mode is added here.
 TapSynthesis = Literal["public", "hid", "inApp"]
 DEFAULT_TAP_SYNTHESIS: TapSynthesis = "public"
+# Where a tap's selector resolves and its touch is sent from (BE-0409): the host's two requests, or
+# one `POST /scenario` the runner executes. The same single home for its values as `TapSynthesis`.
+StepExecution = Literal["host", "device"]
+DEFAULT_STEP_EXECUTION: StepExecution = "host"
 
 
 class XcuitestConfig(_Model):
@@ -46,4 +50,9 @@ class XcuitestConfig(_Model):
         default=DEFAULT_TAP_SYNTHESIS,
         alias="tapSynthesis",
         description="How the runner synthesizes a tap, taken from `driver.runner.tapSynthesis`.",
+    )
+    step_execution: StepExecution = Field(
+        default=DEFAULT_STEP_EXECUTION,
+        alias="stepExecution",
+        description="Where a tap resolves its selector and sends its touch from, taken from `driver.runner.stepExecution`.",
     )

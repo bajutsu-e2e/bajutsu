@@ -1142,6 +1142,29 @@ def test_tap_synthesis_rejects_an_unknown_value_naming_the_accepted_ones() -> No
         assert f"'{mode}'" in str(exc.value)
 
 
+def test_step_execution_resolves_on_its_own_and_independently_of_tap_synthesis() -> None:
+    alone = _ios(resolve(load_config(_tap_synthesis_cfg("{stepExecution: device}")), "s")).xcuitest
+    assert alone is not None
+    assert (alone.step_execution, alone.tap_synthesis) == ("device", "public")
+    both = _ios(
+        resolve(load_config(_tap_synthesis_cfg("{stepExecution: device, tapSynthesis: hid}")), "s")
+    ).xcuitest
+    assert both is not None
+    assert (both.step_execution, both.tap_synthesis) == ("device", "hid")
+
+
+def test_step_execution_defaults_to_host_and_rejects_an_unknown_value() -> None:
+    xcuitest = _ios(resolve(load_config(_tap_synthesis_cfg("{build: make}")), "s")).xcuitest
+    assert xcuitest is not None
+    assert xcuitest.step_execution == "host"
+    assert (
+        _ios(resolve(load_config(_tap_synthesis_cfg("{stepExecution: host}")), "s")).xcuitest
+        is None
+    )
+    with pytest.raises(ValidationError, match="'host' or 'device'"):
+        load_config(_tap_synthesis_cfg("{stepExecution: runner}"))
+
+
 def test_tap_synthesis_rejects_the_withdrawn_event_path_mode() -> None:
     with pytest.raises(ValidationError, match="'public', 'hid' or 'inApp'"):
         load_config(_tap_synthesis_cfg("{tapSynthesis: eventPath}"))

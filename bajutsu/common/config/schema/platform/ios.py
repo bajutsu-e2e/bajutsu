@@ -7,7 +7,12 @@ from typing import Any, Literal, Self, cast, get_args
 from pydantic import Field, field_validator, model_validator
 
 from .._model import _Model
-from ..xcuitest_config import DEFAULT_TAP_SYNTHESIS, TapSynthesis
+from ..xcuitest_config import (
+    DEFAULT_STEP_EXECUTION,
+    DEFAULT_TAP_SYNTHESIS,
+    StepExecution,
+    TapSynthesis,
+)
 from ._shared import (
     ANY_KIND,
     AppCommon,
@@ -188,6 +193,13 @@ class IosRunner(_Model):
         default=DEFAULT_TAP_SYNTHESIS,
         alias="tapSynthesis",
         description="How the runner delivers a tap: `public` through the public XCUITest API; `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update.",
+    )
+    # Independent of `tap_synthesis`: this moves where a tap is resolved, that one how its touch is
+    # made, and every pairing works (BE-0409).
+    step_execution: StepExecution = Field(
+        default=DEFAULT_STEP_EXECUTION,
+        alias="stepExecution",
+        description="Where a single tap resolves its selector and sends its touch from: `host` in two requests (read the tree, then tap by handle), `device` in one request the runner executes. Any other step, and a tap `device` cannot match exactly, stays on the host.",
     )
 
 

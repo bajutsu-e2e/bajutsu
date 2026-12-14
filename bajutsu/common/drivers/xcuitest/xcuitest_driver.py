@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
+from bajutsu.common.config.schema.xcuitest_config import DEFAULT_STEP_EXECUTION, StepExecution
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
@@ -37,7 +38,15 @@ from ._reply import _Reply
 from ._shared import _OK, _TIPKIT_DISMISS_REGION, TouchVerdictSource, TransportFn, UrlSchemeSource
 from .paste_menu import COPY_MENU_LABELS, PASTE_MENU_LABELS, SELECT_ALL_MENU_LABELS
 from .runner_target import RunnerTarget
+from .step_execution import (
+    STEP_EXECUTOR_REVISION,
+    host_reason,
+    read_tap_step,
+    resolution_error,
+    tap_request,
+)
 from .xcuitest_channel_error import XcuitestChannelError
+from .xcuitest_protocol_error import XcuitestProtocolError
 from .xcuitest_route_missing_error import XcuitestRouteMissingError
 
 _logger = logging.getLogger(__name__)
@@ -60,6 +69,10 @@ _NOT_FOREGROUND = "not-foreground"
 # `reason`; and the system predates `open(_:)` (iOS 16.4).
 _NOT_OPENED = "not-opened"
 _UNSUPPORTED = "unsupported"
+
+# The replies the runner folds its interruption drain into after an actuation: `/tap` (BE-0407 Unit
+# 6) and the bundled tap of `/scenario` (BE-0409).
+_DRAIN_FOLDING_PATHS = frozenset({"/tap", "/scenario"})
 
 # A dropped touch is sent again at most twice (BE-0462).
 _MAX_REISSUES = 2
@@ -178,6 +191,7 @@ class XcuitestDriver:
         zorder: ZOrderSource | None = None,
         url_schemes: UrlSchemeSource | None = None,
         touch_monitor: TouchVerdictSource | None = None,
+        step_execution: StepExecution = DEFAULT_STEP_EXECUTION,
     ) -> None:
         # Whether this drives a real iPhone rather than a Simulator (`runsOn.ios.kind: device`).
         # Read only by `app_crash_signal`, which scopes itself out on one: a real device jetsam-kills
@@ -193,6 +207,10 @@ class XcuitestDriver:
         # Judges whether each synthesized touch reached the app (BE-0462); None on a real device,
         # whose log does not reach the host the same way.
         self._touch_monitor = touch_monitor
+        # Where a single tap resolves (BE-0409, `step_execution.py`). Whether this runner serves the
+        # executor that needs is asked once, on the first tap sent there, and kept.
+        self._step_execution = step_execution
+        self._runner_executes_taps: bool | None = None
         if transport is not None:
             # A test fake serves both roles: it has no BE-0207 retry to distinguish away.
             self._transport = transport
@@ -235,15 +253,15 @@ class XcuitestDriver:
                 carry.drained = carry.drained.merged_with(_parse_resolving_drain_fold(reply.raw))
                 carry.is_current = True
                 return reply
-            if path != "/tap":
+            if path not in _DRAIN_FOLDING_PATHS:
                 # This call may itself have let something new interrupt, or (the stale-retry
                 # re-resolution case) run *between* the tap the carry describes and its own retry, so
                 # the carry can no longer stand alone as the complete answer — but it is not
                 # discarded: `drain_interruptions()` still merges it with a fresh wire drain.
                 carry.is_current = False
                 return reply
-            # `withDrain` (BajutsuKit) folds the runner's own drain into *every* `/tap` reply,
-            # whatever its actuation status — a stale or not-hittable tap still ran the fold, since
+            # `withDrain` (BajutsuKit) folds the runner's own drain into *every* `/tap` reply, and
+            # `/scenario` folds it after its bundle (BE-0409), whatever its actuation status — a stale or not-hittable tap still ran the fold, since
             # an interruption can land mid-actuation regardless of whether the tap itself lands.
             # `None` (as opposed to a present-but-empty fold) means a runner that predates Unit 6 —
             # nothing to carry, and the wire must still be asked for this tap's own window too.
@@ -551,9 +569,12 @@ class XcuitestDriver:
 
     def _dropped(self, reply: _Reply) -> bool:
         """Whether the monitor saw this reply's touch dropped, noting the verdict on its record."""
-        if self._touch_monitor is None or reply.synthesis_id is None:
+        return self._touch_dropped(reply.synthesis_id)
+
+    def _touch_dropped(self, synthesis_id: str | None) -> bool:
+        if self._touch_monitor is None or synthesis_id is None:
             return False
-        verdict = self._touch_monitor.verdict(reply.synthesis_id)
+        verdict = self._touch_monitor.verdict(synthesis_id)
         self._actuations.judge(verdict)
         return verdict == "dropped"
 
@@ -667,19 +688,128 @@ class XcuitestDriver:
         *,
         timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
     ) -> None:
+        if self._runner_resolves(sel):
+            self._tap_on_runner(sel)
+            return
         handle, el = self._resolve_handle(sel)
         try:
             self._actuate("/tap", {"handle": handle}, sel, gesture="tap", element=el)
         except base.ElementNotTappable as refused:
-            # The runner also refuses a target whose center sits past the screen edge. A scroll fixes
-            # that shape, so it goes straight to the orchestrator's recovery: redirecting to a child
-            # still visible above the fold would tap a different control than the one the selector
-            # named (the redirect is for a container inflated over an on-screen control, BE-0373).
-            cx, cy = base.frame_center(el["frame"])
-            vw, vh = self.viewport()
-            if not (0.0 <= cx <= vw and 0.0 <= cy <= vh):
-                raise
-            self._tap_sole_reachable_descendant(sel, refused)
+            self._recover_refused_tap(sel, el, refused)
+
+    def _recover_refused_tap(
+        self, sel: base.Selector, el: base.Element, refused: base.ElementNotTappable
+    ) -> None:
+        # The runner also refuses a target whose center sits past the screen edge. A scroll fixes
+        # that shape, so it goes straight to the orchestrator's recovery: redirecting to a child
+        # still visible above the fold would tap a different control than the one the selector
+        # named (the redirect is for a container inflated over an on-screen control, BE-0373).
+        cx, cy = base.frame_center(el["frame"])
+        vw, vh = self.viewport()
+        if not (0.0 <= cx <= vw and 0.0 <= cy <= vh):
+            raise refused
+        self._tap_sole_reachable_descendant(sel, refused)
+
+    def _runner_resolves(self, sel: base.Selector) -> bool:
+        """Whether this tap goes to the runner as one `POST /scenario` (BE-0409).
+
+        Decided from the configuration, the driver's own state, and *sel* alone, before anything is
+        sent. A device-group member and an open `app:` block stay on the host: the member's front
+        check runs on the host's read, and the executor reads the base app's tree alone.
+        """
+        if self._step_execution != "device":
+            return False
+        if self._member_bundle is not None or self._entered_apps:
+            return False
+        if host_reason(sel) is not None:
+            return False
+        self._require_step_executor()
+        return True
+
+    def _require_step_executor(self) -> None:
+        """Refuse a runner whose `/scenario` predates the tap this driver sends it.
+
+        Asked once per driver through `GET /health`, which touches no XCUITest state. A crash
+        recovery restarts the same build, so the answer holds for the driver's life.
+
+        Raises:
+            XcuitestProtocolError: The runner states no `stepExecutor`, or another revision.
+        """
+        if self._runner_executes_taps is None:
+            reply = self._transport("GET", "/health", None)
+            try:
+                revision = json.loads(reply.raw or b"{}").get("stepExecutor")
+            except (json.JSONDecodeError, AttributeError):
+                revision = None
+            self._runner_executes_taps = revision == STEP_EXECUTOR_REVISION
+        if not self._runner_executes_taps:
+            raise XcuitestProtocolError(
+                "driver.runner.stepExecution: device needs a runner whose /scenario taps as /tap "
+                f"does (stepExecutor {STEP_EXECUTOR_REVISION}), and this runner states none; "
+                "rebuild it (make runner-build) or set stepExecution: host"
+            )
+
+    def _tap_on_runner(self, sel: base.Selector) -> None:
+        """`tap` as one `POST /scenario`: the runner resolves *sel* and taps it by its own handle.
+
+        Every outcome raises what `_resolve_handle` and `_actuate` raise for it, with the same
+        message, and the stale retry and the drop re-issue run the same loop, each attempt resolving
+        afresh on the runner. A refused target takes the same redirect as the host path, which reads
+        the tree on the host again.
+        """
+        request = tap_request(sel)
+        attempt = 1
+        drops = 0
+        while True:
+            sent_at = self._actuations.now()
+            reply = self._transport("POST", "/scenario", request)
+            step = read_tap_step(reply.raw) if reply.status == _OK else None
+            if step is None:
+                raise XcuitestChannelError(
+                    f"runner error actuating /scenario (status={reply.status}): {sel!r}"
+                )
+            if (refused := resolution_error(step, sel)) is not None:
+                raise refused
+            el = step.element
+            if el is not None:
+                # Written once the runner names what it resolved, stamped with the send instant, so
+                # the record reads as the host path's written before its `/tap`.
+                self._actuations.record(
+                    Actuation(
+                        gesture="tap",
+                        via="handle",
+                        unit=_UNIT,
+                        frame=el["frame"],
+                        target=el["identifier"],
+                        at=sent_at,
+                    )
+                )
+                self._actuations.settle(step.status == _OK)
+            if step.status == _OK and el is not None:
+                if not self._touch_dropped(step.synthesis_id):
+                    return
+                drops += 1
+                self._raise_unless_reissuable("/tap", drops, {})
+                continue
+            if step.status == _STALE and el is not None:
+                if attempt == _STALE_MAX_ATTEMPTS:
+                    raise base.ElementNotFound(f"element vanished (stale handle): {sel!r}")
+                if attempt > 1:
+                    self._sleep(_STALE_BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
+                attempt += 1
+                continue
+            if step.status == _NOT_FOUND and el is not None:
+                raise base.ElementNotFound(f"no actuatable element for: {sel!r}")
+            if step.status == _NOT_HITTABLE and el is not None:
+                self._recover_refused_tap(
+                    sel,
+                    el,
+                    base.ElementNotTappable(f"element resolved but not hittable: {sel!r}"),
+                )
+                return
+            raise XcuitestChannelError(
+                f"runner error actuating /scenario (status={step.status}): {sel!r}"
+            )
 
     def _tap_sole_reachable_descendant(
         self, sel: base.Selector, refused: base.ElementNotTappable

@@ -25,7 +25,11 @@ from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
 from bajutsu.common.config import XcuitestConfig
-from bajutsu.common.config.schema.xcuitest_config import DEFAULT_TAP_SYNTHESIS
+from bajutsu.common.config.schema.xcuitest_config import (
+    DEFAULT_STEP_EXECUTION,
+    DEFAULT_TAP_SYNTHESIS,
+    StepExecution,
+)
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
@@ -1017,6 +1021,11 @@ TAP_SYNTHESIS_ENV = "BAJUTSU_TAP_SYNTHESIS"
 def _tap_synthesis_of(xcfg: XcuitestConfig | None) -> str:
     """The tap synthesis a target's runner block selects; `public` when it declares none."""
     return xcfg.tap_synthesis if xcfg is not None else DEFAULT_TAP_SYNTHESIS
+
+
+def _step_execution_of(xcfg: XcuitestConfig | None) -> StepExecution:
+    """Where a target's taps resolve (BE-0409); `host` when its runner block declares nothing."""
+    return xcfg.step_execution if xcfg is not None else DEFAULT_STEP_EXECUTION
 
 
 def _forwarded_tap_synthesis(xcfg: XcuitestConfig | None) -> dict[str, str]:

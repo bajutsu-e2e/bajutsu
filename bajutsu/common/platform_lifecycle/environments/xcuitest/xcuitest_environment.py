@@ -43,7 +43,11 @@ from ._attempt_failure import _AttemptFailure
 
 if TYPE_CHECKING:
     from bajutsu.common.drivers.xcuitest import RunnerTarget, XcuitestDriver
-from bajutsu.common.config.schema.xcuitest_config import DEFAULT_TAP_SYNTHESIS
+from bajutsu.common.config.schema.xcuitest_config import (
+    DEFAULT_STEP_EXECUTION,
+    DEFAULT_TAP_SYNTHESIS,
+    StepExecution,
+)
 
 from ._functions import (
     _allocate_port,
@@ -71,6 +75,7 @@ from ._functions import (
     _runner_process_env,
     _runner_startup_timeout,
     _spawn_cold_with_retry,
+    _step_execution_of,
     _tap_synthesis_of,
     _terminate_process_group,
     _zorder_client,
@@ -220,6 +225,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # The tap synthesis the live runner was spawned with. The runner reads it from its launch
         # environment once, so a warm reuse under a different value would keep the old behavior.
         self._spawned_tap_synthesis: str = DEFAULT_TAP_SYNTHESIS
+        # Where the current lease's taps resolve (BE-0409), read per `start`.
+        self._step_execution: StepExecution = DEFAULT_STEP_EXECUTION
         # The `inApp` channel's port and token for the live runner's app, keyed by that app's bundle
         # id (BE-0409). Every launch of that app re-applies them, since the runner holds them for its
         # whole life and the app opens the channel only when its launch env asks.
@@ -385,6 +392,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # real device: `notRunning` there can be an OS memory-pressure kill, and its crash reports
         # never land in this host's own `DiagnosticReports` to be attached.
         self._is_real_device = device_type == "device"
+        # Host-side alone, so a warm runner serves either value and needs no respawn for it.
+        self._step_execution = _step_execution_of(xcfg)
         self._own_app = (ios.bundle_id, ios.app_path)
         # The app answers `nativeZ` on the port this run injected, so the client is built from the
         # same launch env the app will read (BE-0355). Held on the environment rather than threaded
@@ -1094,6 +1103,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             zorder=self._zorder,
             url_schemes=self._url_schemes,
             touch_monitor=self._touch_monitor,
+            step_execution=self._step_execution,
         )
         # `log_tail` / `discard` reach live environment state (`self._runner_log` / `self._runner_proc`);
         # they are valid only until the next `spawn()` overwrites it, which the strictly sequential
@@ -1514,6 +1524,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             zorder=self._zorder,
             url_schemes=self._url_schemes,
             touch_monitor=self._touch_monitor,
+            step_execution=self._step_execution,
         )
         try:
             cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT)
@@ -1758,6 +1769,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             zorder=None,
             url_schemes=self._url_schemes,
             touch_monitor=self._touch_monitor,
+            step_execution=self._step_execution,
         )
         _bind_member(driver, ios.bundle_id, group)
         self._member_drivers[ios.bundle_id] = driver
