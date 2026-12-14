@@ -8,13 +8,15 @@ import UIKit
 /// synthesis). It exists only in Debug builds and starts only when the launch environment carries
 /// the port and token bajutsu sets for that mode; a Release build compiles to the no-op below.
 ///
-/// Line protocol, one request and one reply line per round trip, on a connection that must first
-/// send `hello <token>`, since any app on the device can reach the loopback port:
+/// Line protocol, one request and one final reply line per round trip, on a connection that must
+/// first send `hello <token>`, since any app on the device can reach the loopback port:
 ///
 /// - `ping`: `ok <version>`, so the runner knows the channel is up, and speaks its dialect, before
 ///   it serves.
 /// - `tap X Y TAPS HOLD`: TAPS touches at screen point (X, Y), each held HOLD seconds, delivered on
-///   the main thread; `ok` once `UIApplication.sendEvent` has returned for every phase. `out
+///   through UIKit's own HID event queue. `sent` once every press is in UIKit's queue, just before the
+///   last lift goes there, then `ok` once UIKit has dispatched the lift: an app that exits
+///   between the two died handling the touch, as a tap on a control that crashes the app does. `out
 ///   <reason>` when nothing was delivered because the touch would not reach a view this app draws:
 ///   the app is not the active app (a system alert is up), or the point falls on a window or view
 ///   the system or another process draws (the keyboard, a remote view). The runner sends such a tap
@@ -37,7 +39,7 @@ public enum BajutsuInAppTap {
         else { return }
         let s = InAppTapLineServer(token: token)
         do {
-            try s.start(port: port) { line in handle(line) }
+            try s.start(port: port) { line, interim in handle(line, interim: interim) }
             server = s
         } catch {
             NSLog("bajutsu: the in-app tap channel could not listen on 127.0.0.1:%d: %@", Int(port), "\(error)")
@@ -47,7 +49,7 @@ public enum BajutsuInAppTap {
     /// Runs on the channel's queue. Each touch phase hops to main on its own, so the hold and the
     /// gap between taps pass with the main run loop free: a long-press or double-tap recognizer
     /// runs its timers there.
-    static func handle(_ line: String) -> String {
+    static func handle(_ line: String, interim: (String) -> Void) -> String {
         let parts = line.split(separator: " ").map(String.init)
         switch parts.first {
         case "ping":
@@ -56,7 +58,7 @@ public enum BajutsuInAppTap {
             guard parts.count == 5, let x = Double(parts[1]), let y = Double(parts[2]),
                   let taps = Int(parts[3]), taps >= 1, let hold = Double(parts[4]), hold >= 0
             else { return "err usage: tap X Y TAPS HOLD" }
-            return InAppTouchSynthesis.tap(at: CGPoint(x: x, y: y), taps: taps, hold: hold)
+            return InAppTouchSynthesis.tap(at: CGPoint(x: x, y: y), taps: taps, hold: hold) { interim("sent") }
         default:
             return "err unknown request \(parts.first ?? "")"
         }
@@ -191,8 +193,10 @@ enum InAppTouchSynthesis {
         return nil
     }
 
-    /// *taps* touches at screen *point*, each held *hold* seconds. Called off the main thread.
-    static func tap(at point: CGPoint, taps: Int, hold: TimeInterval) -> String {
+    /// *taps* touches at screen *point*, each held *hold* seconds. Called off the main thread;
+    /// *handedOver* runs just before the last lift goes to UIKit, which may dispatch it, and run
+    /// the app's handler for it, before the enqueue returns.
+    static func tap(at point: CGPoint, taps: Int, hold: TimeInterval, handedOver: () -> Void) -> String {
         if let missing = missingSymbol { return "err no \(missing)" }
         var decision = "err"
         var contextID: UInt32 = 0
@@ -222,7 +226,8 @@ enum InAppTouchSynthesis {
             guard down == "ok" else { return down }
             // The hold is the gesture itself, the press duration a step asks for, not a wait on state.
             if hold > 0 { Thread.sleep(forTimeInterval: hold) }
-            let up = deliver(point, touching: false, contextID: contextID, awaitDispatch: true)
+            let up = deliver(point, touching: false, contextID: contextID, awaitDispatch: true,
+                             beforeEnqueue: index == taps - 1 ? handedOver : {})
             guard up == "ok" else { return up }
         }
         return "ok"
@@ -236,12 +241,15 @@ enum InAppTouchSynthesis {
 
     /// Enqueues one phase and, with *awaitDispatch*, returns once UIKit has dispatched it, so `ok`
     /// means delivered: the app's touches event carries the event's own time once UIKit has handled it.
-    private static func deliver(_ point: CGPoint, touching: Bool, contextID: UInt32, awaitDispatch: Bool) -> String {
+    private static func deliver(
+        _ point: CGPoint, touching: Bool, contextID: UInt32, awaitDispatch: Bool, beforeEnqueue: () -> Void = {}
+    ) -> String {
         // Read before the event is stamped, so the event's own time is never earlier than this.
         let sent = mach_absolute_time()
         guard let hid = hidEvent(point, touching: touching, contextID: contextID) else {
             return "err the IOHIDEvent could not be built"
         }
+        beforeEnqueue()
         DispatchQueue.main.sync {
             _ = UIApplication.shared.perform(NSSelectorFromString("_enqueueHIDEvent:"), with: Unmanaged<AnyObject>.fromOpaque(hid).takeUnretainedValue())
         }
@@ -281,7 +289,8 @@ final class InAppTapLineServer {
 
     init(token: String) { self.token = token }
 
-    func start(port: UInt16, handler: @escaping (String) -> String) throws {
+    /// *handler* answers one request line; the closure it is given writes an interim line first.
+    func start(port: UInt16, handler: @escaping (String, (String) -> Void) -> String) throws {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { throw NSError(domain: "bajutsu.in-app-tap", code: Int(errno)) }
         var reuse: Int32 = 1
@@ -313,7 +322,7 @@ final class InAppTapLineServer {
 
     /// Serves one persistent connection: newline-terminated requests, one reply line each, after a
     /// first line carrying the token. A wrong token closes the connection unanswered.
-    private static func serve(_ fd: Int32, token: String, _ handler: (String) -> String) {
+    private static func serve(_ fd: Int32, token: String, _ handler: (String, (String) -> Void) -> String) {
         defer { close(fd) }
         var authenticated = false
         var pending = Data()
@@ -327,22 +336,27 @@ final class InAppTapLineServer {
                 pending.removeSubrange(pending.startIndex...nl)
                 let answer: String
                 if authenticated {
-                    answer = handler(line)
+                    answer = handler(line) { interim in _ = writeLine(fd, interim) }
                 } else if line == "hello \(token)" {
                     authenticated = true
                     answer = "ok"
                 } else {
                     return
                 }
-                let reply = Array((answer + "\n").utf8)
-                var sent = 0
-                while sent < reply.count {
-                    let w = reply[sent...].withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count) }
-                    guard w > 0 else { return }
-                    sent += w
-                }
+                guard writeLine(fd, answer) else { return }
             }
         }
+    }
+
+    private static func writeLine(_ fd: Int32, _ line: String) -> Bool {
+        let bytes = Array((line + "\n").utf8)
+        var sent = 0
+        while sent < bytes.count {
+            let w = bytes[sent...].withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count) }
+            guard w > 0 else { return false }
+            sent += w
+        }
+        return true
     }
 }
 

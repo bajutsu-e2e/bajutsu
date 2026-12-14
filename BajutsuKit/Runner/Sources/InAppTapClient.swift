@@ -76,6 +76,15 @@ final class InAppTapClient {
         let reply = request(
             String(format: "tap %.2f %.2f %d %.3f", x, y, max(taps, 1), max(duration, 0)),
             holding: Double(max(taps, 1)) * (max(duration, 0) + multiTapGap))
+        if reply == nil, lastHandedOver, lastPeerClosed {
+            // The press was in UIKit's queue and the lift was going there when the app's end of the
+            // channel closed, which only its process ending does: the touch crashed it, as a tap on
+            // a crashing control does under `public`, whose tap has returned by then. The next step
+            // meets the stopped app; XCUITest may still see it running while its crash report is
+            // written, so its state is not waited for here.
+            log("the app stopped while UIKit handled the tap's lift")
+            return .delivered
+        }
         if reply == nil, !lastRequestSent, !appRunning() {
             // Nothing was written: the app is gone from the foreground (crashed, terminated), and
             // what a tap does then is XCUITest's to say, as under `public`.
@@ -105,6 +114,13 @@ final class InAppTapClient {
     /// from one after the app may have acted on it.
     private var lastRequestSent = false
 
+    /// Whether the app's end of the connection closed during the last request.
+    private var lastPeerClosed = false
+
+    /// Whether the app said `sent` for the last request: every press was in UIKit's queue and the
+    /// last lift was going there.
+    private var lastHandedOver = false
+
     /// Sends *line* and returns the app's reply, or nil.
     ///
     /// A connection the app's old process left behind (a relaunch, a crash) is found closed before
@@ -113,6 +129,8 @@ final class InAppTapClient {
     /// written, a connection that closes or a reply that does not come in time is the answer.
     private func request(_ line: String, holding hold: TimeInterval = 0) -> String? {
         lastRequestSent = false
+        lastHandedOver = false
+        lastPeerClosed = false
         if fd >= 0, Self.peerClosed(fd) {
             close(fd)
             fd = -1
@@ -121,10 +139,11 @@ final class InAppTapClient {
         guard fd >= 0 else { return nil }
         Self.setReplyTimeout(fd, Self.replyTimeout + hold)
         lastRequestSent = true
-        switch Self.exchange(fd, line) {
+        switch Self.exchange(fd, line, handedOver: &lastHandedOver) {
         case .reply(let reply):
             return reply
         case .closed:
+            lastPeerClosed = true
             log("the app closed the channel before answering \"\(line)\"")
         case .timedOut:
             log("the app did not answer \"\(line)\" within \(Int(Self.replyTimeout + hold))s")
@@ -175,7 +194,8 @@ final class InAppTapClient {
                 connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        guard connected == 0, case .reply("ok") = Self.exchange(s, "hello \(token)") else {
+        var ignored = false
+        guard connected == 0, case .reply("ok") = Self.exchange(s, "hello \(token)", handedOver: &ignored) else {
             close(s)
             return -1
         }
@@ -190,7 +210,9 @@ final class InAppTapClient {
         case timedOut
     }
 
-    private static func exchange(_ fd: Int32, _ line: String) -> Exchange {
+    /// Writes *line* and reads its final reply, past the interim `sent` a tap answers first, which
+    /// sets *handedOver*.
+    private static func exchange(_ fd: Int32, _ line: String, handedOver: inout Bool) -> Exchange {
         let bytes = Array((line + "\n").utf8)
         var sent = 0
         while sent < bytes.count {
@@ -198,19 +220,27 @@ final class InAppTapClient {
             guard written > 0 else { return .closed }
             sent += written
         }
-        var reply = Data()
+        var pending = Data()
         var buffer = [UInt8](repeating: 0, count: 256)
-        while !reply.contains(0x0A) {
+        while true {
+            while let nl = pending.firstIndex(of: 0x0A) {
+                let reply = String(decoding: pending[pending.startIndex..<nl], as: UTF8.self)
+                pending.removeSubrange(pending.startIndex...nl)
+                if reply == "sent" {
+                    handedOver = true
+                    continue
+                }
+                return .reply(reply)
+            }
             let count = read(fd, &buffer, buffer.count)
             if count > 0 {
-                reply.append(contentsOf: buffer[0..<count])
+                pending.append(contentsOf: buffer[0..<count])
             } else if count == 0 || (errno != EAGAIN && errno != EWOULDBLOCK) {
-                return reply.isEmpty ? .closed : .timedOut
+                return pending.isEmpty ? .closed : .timedOut
             } else {
                 return .timedOut
             }
         }
-        return .reply(String(decoding: reply.prefix { $0 != 0x0A }, as: UTF8.self))
     }
 
     private func log(_ message: String) {
