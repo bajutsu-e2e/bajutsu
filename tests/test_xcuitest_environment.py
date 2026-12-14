@@ -1958,8 +1958,14 @@ def test_runner_output_is_captured_by_default_and_is_ephemeral(
     log = env._runner_log
     assert log is not None and log.exists()  # captured even with the env var unset
     assert env._runner_log_ephemeral  # a default capture is marked for pruning
+    # The touch monitor's journal sits beside the capture and is pruned with it (BE-0462). The gate's
+    # fake monitor writes none, so the test creates it.
+    journal = log.with_suffix(".touch.log")
+    assert env._touch_monitor is not None and env._touch_monitor.journal == journal  # type: ignore[attr-defined]
+    journal.write_text("verdict\n")
     env.teardown(driver, _sim_eff(test_runner=str(_write_runner(tmp_path))))
     assert not log.exists()  # teardown pruned the ephemeral default capture
+    assert not journal.exists()
 
 
 def test_an_explicit_capture_directory_is_kept_on_teardown(

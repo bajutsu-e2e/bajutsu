@@ -238,6 +238,7 @@
     "bajutsu/common/drivers/xcuitest/_functions.py": 98.6,
     "bajutsu/common/drivers/xcuitest/_reply.py": 100.0,
     "bajutsu/common/drivers/xcuitest/_shared.py": 100.0,
+    "bajutsu/common/drivers/xcuitest/touch_journal.py": 95.83,
     "bajutsu/common/drivers/xcuitest/touch_log.py": 97.91,
     "bajutsu/common/drivers/xcuitest/touch_monitor.py": 96.11,
     "bajutsu/common/drivers/xcuitest/xcuitest_driver.py": 96.97,

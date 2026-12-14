@@ -561,11 +561,17 @@ class XcuitestDriver:
         # The verdict covers a double tap's whole window, so one of its two taps may already have
         # reached the app, and sending it again would act once more (BE-0462).
         multi_tap = int(body.get("taps", 1) or 1) > 1
-        if path in _REISSUABLE_PATHS and not multi_tap and drops <= _MAX_REISSUES:
+        # A held finger is delivered before the drop can follow it, so the app's long press may have
+        # fired by the time the touch is cancelled (BE-0462).
+        held = body.get("duration") is not None
+        reissuable = path in _REISSUABLE_PATHS and not multi_tap and not held
+        if reissuable and drops <= _MAX_REISSUES:
             _logger.warning("the Simulator dropped the touch of %s; sending it again", path)
             return
         if multi_tap:
             sent = "and a double tap is not sent twice"
+        elif held:
+            sent = "and a long press is not sent twice"
         elif path in _REISSUABLE_PATHS:
             sent = f"{drops} times in a row"
         else:

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -173,6 +174,44 @@ def test_the_monitor_judges_a_touch_from_its_stream() -> None:
     assert not monitor.alive
 
 
+def test_the_journal_keeps_what_the_stream_delivered_and_the_verdict(tmp_path: Path) -> None:
+    journal = tmp_path / "touch.log"
+    lost = "log: Messages dropped during live streaming"
+    monitor = TouchMonitor(
+        _stream(
+            _marker(1, "begin"),
+            _backboardd(1.2, "init: an ordinary touch line"),
+            _backboardd(1.5, SKIPPING),
+            lost,
+            _marker(2, "end"),
+            _marker(2.1, "fence"),
+        ),
+        bound=10,
+        attach_bound=_ATTACH,
+        journal=journal,
+    )
+    monitor.start()
+    try:
+        assert monitor.verdict("ab12/1") == "dropped"
+    finally:
+        monitor.stop()
+    kept = journal.read_text()
+    assert "skipping event" in kept and lost in kept
+    assert "ordinary touch line" not in kept
+    assert "verdict ab12/1 dropped after 6 lines" in kept
+
+
+def test_a_journal_that_cannot_be_opened_keeps_the_verdicts(tmp_path: Path) -> None:
+    monitor = TouchMonitor(
+        _stream(), bound=1, attach_bound=_ATTACH, journal=tmp_path / "missing" / "touch.log"
+    )
+    monitor.start()
+    try:
+        assert monitor.verdict("ab12/1") == "unverified"
+    finally:
+        monitor.stop()
+
+
 def test_a_stalled_stream_reads_as_unverified() -> None:
     monitor = TouchMonitor(_stream(), bound=1, attach_bound=_ATTACH)
     monitor.start()
@@ -321,11 +360,12 @@ def test_a_dropped_double_tap_fails_without_a_second_send() -> None:
     assert runner.posts == ["/tap"]
 
 
-def test_a_dropped_long_press_is_sent_again() -> None:
+def test_a_dropped_long_press_fails_without_a_second_send() -> None:
     runner = _Runner()
     driver = _driver(runner, **{"n/1": "dropped"})
-    driver.long_press({"id": "go"}, 1.0)
-    assert runner.posts == ["/tap", "/tap"]
+    with pytest.raises(base.TouchNotDelivered, match="long press is not sent twice"):
+        driver.long_press({"id": "go"}, 1.0)
+    assert runner.posts == ["/tap"]
 
 
 def test_a_driver_without_a_monitor_asks_nothing() -> None:

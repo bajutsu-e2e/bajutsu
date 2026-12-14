@@ -59,8 +59,11 @@ class FakeTouchMonitor:
     `verdicts` answers each synthesis id; an id it does not name is `delivered`.
     """
 
-    def __init__(self, command: list[str] | None = None, **verdicts: str) -> None:
+    def __init__(
+        self, command: list[str] | None = None, journal: Path | None = None, **verdicts: str
+    ) -> None:
         self.command = command
+        self.journal = journal
         self.verdicts = dict(verdicts)
         self.asked: list[str] = []
         self.started = self.stopped = False

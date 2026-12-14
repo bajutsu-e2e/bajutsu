@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5) |
+| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5), [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) (Unit 1) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
@@ -297,7 +297,10 @@ shows up in the report with its drop, not as an ordinary tap.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — measure the marker path on the CI host
+- [x] Unit 1 — measure the marker path on the CI host
+  - Closed without seeing a dropped pinch or rotate. A drag showed that a continuous touch drops
+    after its touch-down is delivered, so no continuous gesture joins the re-issue, and which drop
+    lines a two-finger gesture logs no longer decides that scope.
 - [x] Unit 2 — runner markers and `synthesisId`
 - [x] Unit 3 — host log monitor
 - [x] Unit 4 — driver re-issue and `TouchNotDelivered`
@@ -397,6 +400,18 @@ Log:
     a later read finds no alert up.
   - A dropped double tap fails at once instead of being re-issued, because one of its two taps may
     already have reached the app.
+- [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) — Unit 1 result, and two findings from 100 recordings taken after #2827, covering 1,622 touches. One
+  conformance drag
+  ([run 48899067770](https://github.com/bajutsu-e2e/bajutsu/actions/runs/48899067770)) logged
+  170 `skipping event` lines.
+  - The app received the touch-down, no movement followed, and the finger stayed down for about
+    2.8 seconds until the cancel. Continuous gestures therefore stay out of the re-issue.
+  - The drag did not raise `TouchNotDelivered`, and the test passed. The recorded lines replay to
+    `dropped`, so what the live stream delivered is the open question. The monitor now keeps a
+    journal beside the runner log to answer it. Unit 6 stays open until this is explained.
+  - A long press now fails instead of being re-issued, which departs from the design. A finger held
+    by a dropped touch can fire the app's long press before the cancel, so a second send could act
+    twice. This is inferred from the drag above, not observed on a long press.
 - Two limits remain. The startup marker proves that the stream sees the runner, not that it sees
   `backboardd`, so a renamed message or category would pass every touch as `delivered`. A re-press
   made after its showing's record was drained is not added to that record, which then stays
