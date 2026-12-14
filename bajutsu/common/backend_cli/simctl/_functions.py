@@ -82,14 +82,14 @@ def simctl_command() -> list[str]:
     """The argv prefix every simctl call starts with: `xcrun simctl` unless `BAJUTSU_SIMCTL` names one.
 
     Raises:
-        DeviceError: `BAJUTSU_SIMCTL` is set but does not end in a `simctl` word, which the
+        DeviceError: `BAJUTSU_SIMCTL` is set but does not end in the literal word `simctl`, which the
             per-subcommand deadline and every caller reading the subcommand rely on.
     """
     raw = os.environ.get(SIMCTL_COMMAND_ENV, "").strip()
     if not raw:
         return ["xcrun", "simctl"]
     words = shlex.split(raw)
-    if words[-1].rsplit("/", 1)[-1] != "simctl":
+    if words[-1] != "simctl":
         raise DeviceError(
             f"{SIMCTL_COMMAND_ENV}={raw!r} must end in a simctl command, e.g. `xcrun simctl`"
         )

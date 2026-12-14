@@ -1001,6 +1001,8 @@ def test_an_unset_or_blank_bajutsu_simctl_keeps_xcrun_simctl(
 def test_a_bajutsu_simctl_that_is_not_a_simctl_command_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, "xcrun devicectl")
-    with pytest.raises(simctl.DeviceError, match="must end in a simctl command"):
-        simctl.boot_cmd("U")
+    # A path ending in simctl is refused too: the per-subcommand deadline finds the literal word.
+    for value in ("xcrun devicectl", "/opt/tools/bin/simctl"):
+        monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, value)
+        with pytest.raises(simctl.DeviceError, match="must end in a simctl command"):
+            simctl.boot_cmd("U")
