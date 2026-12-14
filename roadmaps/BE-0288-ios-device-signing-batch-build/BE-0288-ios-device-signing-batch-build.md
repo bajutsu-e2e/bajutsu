@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0288](BE-0288-ios-device-signing-batch-build.md) |
 | Author | [@hirosassa](https://github.com/hirosassa) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0288") |
-| Implementing PR | [#1209](https://github.com/bajutsu-e2e/bajutsu/pull/1209), [#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213) |
+| Implementing PR | [#1209](https://github.com/bajutsu-e2e/bajutsu/pull/1209), [#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213), [#2957](https://github.com/bajutsu-e2e/bajutsu/pull/2957) |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -66,7 +66,7 @@ The work divides into four build-tooling units plus one manual verification unit
 - [x] Unit 2 — signed device app build (`swiftui-archive-device` / `swiftui-ipa-device`, `ExportOptions.plist`)
 - [x] Unit 3 — signed device runner build (`runner-build-device`)
 - [x] Unit 4 — credential hygiene (`require_team` guard, placeholder template, gitignored output)
-- [ ] Unit 5 — end-to-end Device Farm submission proof of concept (needs Apple Developer + AWS accounts; manual, outside `make check`)
+- [x] Unit 5 — end-to-end Device Farm submission proof of concept (needs Apple Developer + AWS accounts; manual, outside `make check`)
 
 Log:
 
@@ -79,6 +79,7 @@ Log:
 - 2026-07-20 — Documented the manual runbook of Unit 5 ([#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)) on the [AWS Device Farm](../../docs/guides/device-cloud.md) page and its Japanese mirror.
   - The new section "iOS device-signing proof of concept (manual)" walks through creating the project and the device pool, building the two device-signed artifacts, and submitting one scenario with `--platform ios`.
   - The box of Unit 5 stays unchecked, because the empirical on-hardware proof still awaits an Apple Developer and an AWS account. The runbook is now in place for whoever runs the proof.
+- 2026-12-14 — Ran one scenario end to end on AWS Device Farm hardware, which completes Unit 5. The item is now `Implemented`.
 
 ## References
 

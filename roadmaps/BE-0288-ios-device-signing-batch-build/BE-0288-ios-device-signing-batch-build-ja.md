@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0288](BE-0288-ios-device-signing-batch-build-ja.md) |
 | 提案者 | [@hirosassa](https://github.com/hirosassa) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0288") |
-| 実装 PR | [#1209](https://github.com/bajutsu-e2e/bajutsu/pull/1209), [#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213) |
+| 実装 PR | [#1209](https://github.com/bajutsu-e2e/bajutsu/pull/1209), [#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213), [#2957](https://github.com/bajutsu-e2e/bajutsu/pull/2957) |
 | トピック | デバイスクラウド実行 |
 <!-- /BE-METADATA -->
 
@@ -17,7 +17,7 @@
 
 本項目は、AWS Device Farm のバッチ経路が必要とする、署名済み iOS デバイス成果物をビルドします。[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) が唯一残していた欠落を埋めます。
 
-[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) は、XCUITest バックエンドに実機を駆動させました。Device Farm のサブミッターにも、iOS 向けの投入を生成させました。しかし、その投入がアップロードするビルド自体の生成には、踏み込みませんでした。未署名の Simulator 用 `.app` は、実機にインストールできません。そのため、バッチ経路には、アップロードすべきアプリ `.ipa` もテストランナー `.xctestrun` も存在しなかったのです。
+[BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md) は、XCUITest バックエンドに実機を駆動させました。Device Farm のサブミッターにも、iOS 向けの投入を生成させました。しかし、その投入がアップロードするビルド自体は、生成しないままでした。未署名の Simulator 用 `.app` は、実機にインストールできません。そのため、バッチ経路には、アップロードすべき 2 つの成果物（アプリ `.ipa` とテストランナー `.xctestrun`）が存在しなかったのです。
 
 本項目の貢献は、この 2 つの成果物を生成するビルド導線です。
 
@@ -26,7 +26,7 @@
 
 あわせて、2 つの成果物を予約デバイスに結び付ける、Device Farm 用 iOS 設定を用意します。
 
-署名は、環境変数で渡す Apple Developer チームでパラメータ化します。そのため、認証情報はツリーに入りません。Simulator 用のレシピと `make check` は、未署名のまま変更しません。
+署名は、Apple Developer チームを環境変数として受け取り、パラメータ化します。そのため、認証情報はツリーに入りません。Simulator 用のレシピと `make check` は、未署名のまま変更しません。
 
 ## 動機
 
@@ -40,9 +40,9 @@
 
 作業は、ビルド導線の 4 ユニットと、手動の検証ユニット 1 つに分かれます。ユニット 1〜4 は自己完結し、クラウドアカウントを必要としません。ユニット 5 は実機での実証で、意図的にゲートの外に置きます。
 
-1. **Device Farm 用 iOS 設定。** `demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml` は、ローカルの `showcase-swiftui` [ターゲット](../../docs/reference/glossary.md)を写します。`xcuitest.deviceType: device` を持ち、`appPath` と `build` は持ちません。Device Farm がアップロードした `.ipa` をインストールするため、実行はインストール済みのビルドを駆動します。設定の `testRunner` は、アップロードパッケージ内のデバイスランナーを指します。この設定は、すでに出荷済みの Android 用 Device Farm 設定を写したものです。[`docs/ja/ios-device-cloud.md`](../../docs/guides/device-cloud.md) に記載されたライブ経路のパターンにも従います。
-2. **署名済みデバイスアプリビルド。** `demos/showcase/Makefile` の 2 つのターゲットで、アプリをビルドします。`swiftui-archive-device`（`generic/platform=iOS` に対する `xcodebuild archive`）と、`swiftui-ipa-device`（`xcodebuild -exportArchive`）です。署名は、ここでだけ有効化します。コマンドラインのビルド設定（`CODE_SIGN_STYLE=Automatic`、`DEVELOPMENT_TEAM=…`）と `-allowProvisioningUpdates` を使います。これらのターゲットの上にある Simulator 用レシピは、無変更のままです。
-3. **署名済みデバイスランナービルド。** `runner-build-device` は、`generic/platform=iOS` に対して `xcodebuild build-for-testing` を実行します。`CODE_SIGNING_ALLOWED=YES` により、ランナープロジェクトにある Simulator 専用の既定値 `NO` を、コマンドラインで上書きします。`project.yml` は変更しません。専用の `derivedData` パスにより、デバイス `.xctestrun` が、コピー用の glob の下で Simulator 用のものと衝突しないようにします。
+1. **Device Farm 用 iOS 設定。** `demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml` が設定ファイルです。ローカルの `showcase-swiftui` [ターゲット](../../docs/reference/glossary.md)を写します。`xcuitest.deviceType: device` を持ち、`appPath` と `build` は持ちません。Device Farm がアップロードした `.ipa` をインストールするため、実行はインストール済みのビルドを駆動します。設定の `testRunner` は、アップロードパッケージ内のデバイスランナーを指します。この設定は、すでに出荷済みの Android 用 Device Farm 設定を写したものです。ライブ経路のパターンにも従います（[`docs/ja/ios-device-cloud.md`](../../docs/guides/device-cloud.md) を参照）。
+2. **署名済みデバイスアプリビルド。** `demos/showcase/Makefile` の 2 つのターゲットで、アプリをビルドします。1 つは `swiftui-archive-device`（`generic/platform=iOS` に対する `xcodebuild archive`）です。もう 1 つは `swiftui-ipa-device`（`xcodebuild -exportArchive`）です。署名は、ここでだけ有効化します。使うのは `-allowProvisioningUpdates` と、コマンドラインのビルド設定です。ビルド設定は `CODE_SIGN_STYLE=Automatic` と `DEVELOPMENT_TEAM=…` です。これらのターゲットの上にある Simulator 用レシピは、無変更のままです。
+3. **署名済みデバイスランナービルド。** `runner-build-device` がターゲットです。`generic/platform=iOS` に対して `xcodebuild build-for-testing` を実行します。ランナープロジェクトには、Simulator 専用のデフォルト値 `NO` があります。コマンドラインの `CODE_SIGNING_ALLOWED=YES` で上書きします。`project.yml` は変更しません。専用の `derivedData` パスにより、コピー用の glob でデバイス `.xctestrun` と Simulator 用が衝突するのを防ぎます。
 4. **認証情報の衛生。** 3 つの仕組みで、認証情報をツリーの外に置きます。
    - `ExportOptions.plist` テンプレートが `__DEVELOPMENT_TEAM__` プレースホルダーを持ち、Makefile がビルド時に差し込みます。Team ID はコミットされません。
    - `require_team` ガードは、`DEVELOPMENT_TEAM` が未設定のとき、デバイスビルドを明確なメッセージで即座に失敗させます。
@@ -66,19 +66,21 @@
 - [x] ユニット 2 — 署名済みデバイスアプリビルド（`swiftui-archive-device` / `swiftui-ipa-device`、`ExportOptions.plist`）
 - [x] ユニット 3 — 署名済みデバイスランナービルド（`runner-build-device`）
 - [x] ユニット 4 — 認証情報の衛生（`require_team` ガード、プレースホルダーテンプレート、gitignore 済み出力）
-- [ ] ユニット 5 — Device Farm 投入のエンドツーエンド実証（Apple Developer と AWS のアカウントが必要。`make check` の外の手動手順）
+- [x] ユニット 5 — Device Farm 投入のエンドツーエンド実証（Apple Developer と AWS のアカウントが必要。`make check` の外の手動手順）
 
 ログ:
 
 - 2026-07-20 — ビルド導線の 4 ユニット（1〜4）を、1 つの変更でまとめて実装しました（[#1209](https://github.com/bajutsu-e2e/bajutsu/pull/1209)）。
   - Device Farm 用 iOS 設定（`showcase.devicefarm.ios.config.yaml`）。
-  - `demos/showcase/Makefile` の、署名済みデバイスアプリとランナーのターゲット（`swiftui-archive-device`、`swiftui-ipa-device`、`runner-build-device`）。
+  - `demos/showcase/Makefile` の、署名済みデバイスアプリとランナーのターゲット。
+    `swiftui-archive-device`、`swiftui-ipa-device`、`runner-build-device` の 3 つです。
   - それらを取り巻く認証情報の衛生。`__DEVELOPMENT_TEAM__` の `ExportOptions.plist` テンプレートと、`require_team` ガードです。
   - 署名はデバイス向けのコマンドラインでだけ有効化するため、Simulator 用のレシピと `make check` は未署名のまま変わりません。
   - ユニット 5（実機での Device Farm 投入）は残します。Apple Developer と AWS のアカウントを要するため、ゲートの外の手動の実証として据え置きます。
 - 2026-07-20 — ユニット 5 の手動手順書を、[AWS Device Farm](../../docs/guides/device-cloud.md) のページと日本語ミラーに記載しました（[#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)）。
-  - 新しい節「iOS のデバイス署名の実証（手動）」が、プロジェクトとデバイスプールの作成、署名済みデバイス成果物 2 つのビルド、`--platform ios` でのシナリオ 1 件の投入までを、順に案内します。
+  - 新しい節「iOS のデバイス署名の実証（手動）」が、プロジェクトとデバイスプールの作成、署名済みデバイス成果物 2 つのビルドを順に案内します。最後は `--platform ios` でのシナリオ 1 件の投入です。
   - ユニット 5 のチェックは、未完のままです。実機での経験的な実証には、依然として Apple Developer と AWS のアカウントが必要です。実施する担当者のための手順書は、そろいました。
+- 2026-12-14 — AWS Device Farm の実機で、1 シナリオをエンドツーエンドに最後まで実行し、ユニット 5 を完了しました。本項目は「実装済み」です。
 
 ## 参考
 
