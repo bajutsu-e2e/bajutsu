@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0462](BE-0462-ios-dropped-touch-retry-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| 実装 PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169)（ユニット 2）、[#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267)（ユニット 1 の計測の仕組み）、[#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)（ユニット 3 から 5）、[#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963)（ユニット 1） |
+| 実装 PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169)（ユニット 2）、[#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267)（ユニット 1 の計測の仕組み）、[#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)（ユニット 3 から 5）、[#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963)（ユニット 1）、[#2965](https://github.com/bajutsu-e2e/bajutsu/pull/2965)（ユニット 6） |
 | トピック | Platform support |
 <!-- /BE-METADATA -->
 
@@ -288,7 +288,7 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
 - [x] ユニット 3 — ホストのログモニター
 - [x] ユニット 4 — ドライバーの打ち直しと `TouchNotDelivered`
 - [x] ユニット 5 — ドキュメント
-- [ ] ユニット 6 — CI で確かめる
+- [x] ユニット 6 — CI で確かめる
 
 ログ：
 
@@ -394,9 +394,19 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
     `dropped` になるため、実行中の読み取りに何が届いていたのかが未解決です。原因を追えるように、
     モニターは runner のログの隣に記録を残すようにしました。原因がわかるまで、ユニット 6 は開けた
     ままにします。
-  - 長押しは打ち直さずに失敗させるようにしました。ここは設計と異なります。取りこぼしで指が置かれた
-    ままになると、キャンセルより前にアプリの長押しが反応する可能性があり、送り直すと 2 回実行されます。
+  - 長押しは打ち直さず、失敗とするようにしました。ここは設計と異なります。取りこぼしで指が置かれた
+    ままだと、キャンセルより前にアプリは長押しとして反応する可能性があります。送り直した場合は 2 回実行されます。
     これは上のドラッグの例からの推論で、長押しでは観測していません。
+- [#2965](https://github.com/bajutsu-e2e/bajutsu/pull/2965)：ユニット 6。見逃したドラッグの原因がわかりました。テストスイート全体に自動で適用するスタブが、
+  実機向けの pytest ジョブでも `TouchMonitor` を差し替えていました。そのため `conformance (xcuitest)` と
+  `fault-injection (xcuitest)` は、すべてのタッチを `delivered` と判定していました。実機向けのテストは、
+  本物のモニターを使うように改めました。
+  - `actuation (xcuitest)` と `app-crash (xcuitest)` のジョブは CLI を実行するため、スタブの影響を
+    受けません。#2827 より後で診断証跡が残っていた実行は、どちらも 6 回ずつです。
+  - `actuation` ではタップが 1 回落ちました（[実行 48337401186](https://github.com/bajutsu-e2e/bajutsu/actions/runs/48337401186)）。ドライバーは取りこぼしを
+    記録してタップを送り直し、ステップは成功しました。
+  - `app-crash` では取りこぼしが起きず、打ち直しは試されていません。6 回とも、クラッシュを理由として
+    示して失敗しました。タイムアウトなど別の原因に取り違えた実行はありません。
 - 制約が 2 つ残ります。起動マーカーが示すのは runner の行が読めることだけで、`backboardd` の行が
   読めることではありません。メッセージやカテゴリの名前が変わると、すべてのタッチが `delivered` に
   なります。また、記録が drain された後の押し直しは元の記録に加わりません。アラートの消失を理由に
