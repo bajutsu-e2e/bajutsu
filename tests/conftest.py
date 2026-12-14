@@ -86,12 +86,22 @@ class FakeTouchMonitor:
         self.stopped = True
 
 
-@pytest.fixture(autouse=True)
-def _no_real_touch_monitor(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep every environment test from spawning a real `log stream`."""
+def stub_touch_monitor(node: pytest.Item, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the log stream for *node*, unless *node* drives a real Simulator.
+
+    An on-device test keeps the real monitor: the stub would answer `delivered` for every touch.
+    """
+    if node.get_closest_marker("ondevice") is not None:
+        return
     from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment
 
     monkeypatch.setattr(xcuitest_environment, "TouchMonitor", FakeTouchMonitor)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_touch_monitor(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every environment test from spawning a real `log stream`."""
+    stub_touch_monitor(request.node, monkeypatch)
 
 
 def pytest_configure(config: pytest.Config) -> None:

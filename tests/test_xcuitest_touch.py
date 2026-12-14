@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from conftest import FakeTouchMonitor
+from conftest import FakeTouchMonitor, stub_touch_monitor
 
 from bajutsu.analysis.trace import _actuation_summary
 from bajutsu.common.backend_cli import simctl
@@ -607,3 +607,15 @@ def test_a_runner_whose_stream_died_is_not_reused_warm() -> None:
     env._touch_monitor.stop()
     env._runner_proc = SimpleNamespace(poll=lambda: None)  # type: ignore[assignment]
     assert env._healthy_resident_driver() is None
+
+
+@pytest.mark.parametrize(("marker", "stubbed"), [("ondevice", False), (None, True)])
+def test_only_an_off_device_test_gets_the_stub_monitor(
+    monkeypatch: pytest.MonkeyPatch, marker: str | None, stubbed: bool
+) -> None:
+    monkeypatch.setattr(xcuitest_environment, "TouchMonitor", TouchMonitor)
+    node = SimpleNamespace(get_closest_marker=lambda name: marker if name == marker else None)
+
+    stub_touch_monitor(node, monkeypatch)  # type: ignore[arg-type]
+
+    assert xcuitest_environment.TouchMonitor is (FakeTouchMonitor if stubbed else TouchMonitor)
