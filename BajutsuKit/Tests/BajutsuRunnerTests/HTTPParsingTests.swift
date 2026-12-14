@@ -6,7 +6,7 @@ import XCTest
 internal final class HTTPParsingTests: XCTestCase {
     internal func testJsonResponseProducesValidJSON() throws {
         let response = HTTPResponse.json(200, ["status": "ready"])
-        let parsed: [String: Any]? = try JSONSerialization.jsonObject(with: response.body) as? [String: Any]
+        let parsed: JSONObject? = try JSONSerialization.jsonObject(with: response.body) as? JSONObject
         XCTAssertEqual(parsed?["status"] as? String, "ready")
         XCTAssertEqual(response.statusCode, 200)
         XCTAssertEqual(response.contentType, "application/json")
@@ -21,7 +21,7 @@ internal final class HTTPParsingTests: XCTestCase {
 
     internal func testErrorResponseIncludesMessage() throws {
         let response = HTTPResponse.error(404, "unknown endpoint")
-        let parsed: [String: Any]? = try JSONSerialization.jsonObject(with: response.body) as? [String: Any]
+        let parsed: JSONObject? = try JSONSerialization.jsonObject(with: response.body) as? JSONObject
         XCTAssertEqual(parsed?["status"] as? String, "error")
         XCTAssertEqual(parsed?["message"] as? String, "unknown endpoint")
         XCTAssertEqual(response.statusCode, 404)
@@ -31,30 +31,31 @@ internal final class HTTPParsingTests: XCTestCase {
         let server = HTTPServer { _ in .json(200, ["status": "ready"]) }
         let port: UInt16 = try server.start()
         defer { server.stop() }
-        XCTAssertTrue(port > 0)
+        XCTAssertGreaterThan(port, 0)
 
         let expectation = XCTestExpectation(description: "HTTP response received")
-        let url = URL(string: "http://127.0.0.1:\(port)/health")!
+        let url: URL = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/health"))
         URLSession.shared.dataTask(with: url) { data, response, error in
             let http: HTTPURLResponse? = response as? HTTPURLResponse
             XCTAssertNil(error)
             XCTAssertEqual(http?.statusCode, 200)
             if let data,
-                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let json = try? JSONSerialization.jsonObject(with: data) as? JSONObject
             {
                 XCTAssertEqual(json["status"] as? String, "ready")
             } else {
                 XCTFail("expected JSON body")
             }
             expectation.fulfill()
-        }.resume()
+        }
+        .resume()
         wait(for: [expectation], timeout: 5)
     }
 
     internal func testServerHandlesPostWithBody() throws {
         let server = HTTPServer { request in
             guard let body = request.body,
-                let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+                let json = try? JSONSerialization.jsonObject(with: body) as? JSONObject,
                 let handle = json["handle"] as? String
             else {
                 return .error(400, "bad body")
@@ -65,7 +66,7 @@ internal final class HTTPParsingTests: XCTestCase {
         defer { server.stop() }
 
         let expectation = XCTestExpectation(description: "POST response received")
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/tap")!)
+        var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/tap")))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["handle": "h-1-0"])
@@ -73,7 +74,7 @@ internal final class HTTPParsingTests: XCTestCase {
         URLSession.shared.dataTask(with: request) { data, _, error in
             XCTAssertNil(error)
             if let data,
-                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let json = try? JSONSerialization.jsonObject(with: data) as? JSONObject
             {
                 XCTAssertEqual(json["status"] as? String, "ok")
                 XCTAssertEqual(json["handle"] as? String, "h-1-0")
@@ -81,7 +82,12 @@ internal final class HTTPParsingTests: XCTestCase {
                 XCTFail("expected JSON body")
             }
             expectation.fulfill()
-        }.resume()
+        }
+        .resume()
         wait(for: [expectation], timeout: 5)
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

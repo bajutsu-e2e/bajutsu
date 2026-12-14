@@ -2,13 +2,21 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The banner half of the interruption monitor (BE-0416). Recognition is what keeps a notification
-/// banner off the alert path entirely — reaching `label(for:)` is what used to fail an otherwise
-/// passing step — and the store is what carries the swipe into the run's report.
+/// The banner half of the interruption monitor (BE-0416).
+///
+/// Recognition is what keeps a notification banner off the alert path entirely — reaching
+/// `label(for:)` is what used to fail an otherwise passing step — and the store is what carries the
+/// swipe into the run's report.
 internal final class NotificationBannerTests: XCTestCase {
     override internal func setUp() {
         super.setUp()
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy())
+    }
+
+    override internal func tearDown() {
+        // Leaves the process-wide store clean for whichever test runs next.
+        InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy())
+        super.tearDown()
     }
 
     internal func testRecognizesSpringBoardsBannerIdentifier() {
@@ -33,7 +41,7 @@ internal final class NotificationBannerTests: XCTestCase {
     }
 
     internal func testDrainReportsSwipedBannersApartFromTappedLabels() {
-        let store = InterruptionPolicyStore.shared
+        let store: InterruptionPolicyStore = .shared
         store.record("Not Now")
         store.recordBanner("Ready for Apple Intelligence")
         let drained: InterruptionRecords = store.drain()
@@ -43,7 +51,7 @@ internal final class NotificationBannerTests: XCTestCase {
     }
 
     internal func testDrainClearsTheBannersItReported() {
-        let store = InterruptionPolicyStore.shared
+        let store: InterruptionPolicyStore = .shared
         store.recordBanner("first")
         XCTAssertEqual(store.drain().banners, ["first"])
         XCTAssertTrue(store.drain().banners.isEmpty)
@@ -52,16 +60,20 @@ internal final class NotificationBannerTests: XCTestCase {
     internal func testSettingAPolicyDropsBannersQueuedUnderThePreviousOne() {
         // Same reason the tapped and declined queues are cleared: what is pending belongs to
         // whichever scenario set the policy it happened under.
-        let store = InterruptionPolicyStore.shared
+        let store: InterruptionPolicyStore = .shared
         store.recordBanner("from the previous scenario")
         store.setPolicy(InterruptionPolicy(rules: [], governs: true))
         XCTAssertTrue(store.drain().banners.isEmpty)
     }
 
     internal func testBannersAreOrderedOldestFirst() {
-        let store = InterruptionPolicyStore.shared
+        let store: InterruptionPolicyStore = .shared
         store.recordBanner("first")
         store.recordBanner("second")
         XCTAssertEqual(store.drain().banners, ["first", "second"])
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

@@ -2,18 +2,18 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// `/app/openUrl` (BE-0487) exercised against a fake `ElementProviding` conformer: each provider
-/// outcome becomes its own reply status, and a `not-opened` carries the provider's reason.
+/// `/app/openUrl` (BE-0487) exercised against a fake `ElementProviding` conformer: each provider outcome becomes its
+/// own reply status, and a `not-opened` carries the provider's reason.
 internal final class OpenUrlTests: XCTestCase {
     private enum UnexpectedShape: Error { case output }
 
     private func reply(_ output: Operations.openUrl.Output) throws -> [String: Any] {
-        guard case .ok(let ok) = output, case .json(let payload) = ok.body else {
+        guard case .ok(let success) = output, case .json(let payload) = success.body else {
             XCTFail("unexpected openUrl output: \(output)")
             throw UnexpectedShape.output
         }
         return try XCTUnwrap(
-            JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? JSONObject
         )
     }
 
@@ -45,5 +45,9 @@ internal final class OpenUrlTests: XCTestCase {
         provider.openUrlResult = .unsupported
         let unsupported: [String: Any] = try await open(provider, "myapp://x")
         XCTAssertEqual(unsupported["status"] as? String, "unsupported")
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

@@ -49,4 +49,8 @@ internal final class BajutsuURLProtocolBodyTests: XCTestCase {
         XCTAssertTrue(BajutsuURLProtocol.canInit(with: req as URLRequest))
         XCTAssertFalse(BajutsuURLProtocol.canInit(with: forwarded))
     }
+
+    deinit {
+        // XCTest requires no teardown of the instance itself.
+    }
 }

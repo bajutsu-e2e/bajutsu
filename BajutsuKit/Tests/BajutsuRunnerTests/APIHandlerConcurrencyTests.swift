@@ -3,10 +3,11 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path
-/// (BE-0381). `APIHandler.operations` is what carries BE-0323 now — no two XCUITest operations may
-/// run, or *re-enter*, at once — and this suite is what would keep guarding it if
-/// `Router` and `RouterConcurrencyTests` were deleted together.
+/// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path (BE-0381).
+///
+/// `APIHandler.operations` is what carries BE-0323 now — no two XCUITest operations may run, or
+/// *re-enter*, at once — and this suite is what would keep guarding it if `Router` and
+/// `RouterConcurrencyTests` were deleted together.
 ///
 /// The regression it has to catch is an operation that stops routing through the queue, not someone
 /// typing `attributes: .concurrent`. So each case holds one operation on the main thread and then
@@ -28,8 +29,8 @@ import XCTest
 /// A listener swap is the one change these assertions are blind to: they would have to be re-pointed
 /// at whatever serializes there.
 internal final class APIHandlerConcurrencyTests: XCTestCase {
-    /// A provider that parks the operation on the main thread until the test releases it, standing in
-    /// for the run-loop spin a real `app.snapshot()` or interaction performs while it waits on the app.
+    /// A provider that parks the operation on the main thread until the test releases it, standing in for the run-loop
+    /// spin a real `app.snapshot()` or interaction performs while it waits on the app.
     private final class HoldingProvider: ElementProviding {
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
@@ -75,7 +76,9 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
         func renderGrid(cellPoints _: Int) -> RenderGridCapture? { nil }
         func enterApp(bundleId _: String) -> AppActivationResult { .ok }
         func leaveApp() -> AppActivationResult { .ok }
-        func targetApp(bundleId _: String) {}
+        func targetApp(bundleId _: String) {
+            // Nothing to hold: the probe never retargets.
+        }
         func openUrl(_: String) -> AppOpenResult { .ok }
         func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
@@ -90,6 +93,10 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
         func setPostureHID(angle: Double) -> PostureResult { .ok(angle: angle) }
         func readPostureHID() -> PostureResult { .ok(angle: 0) }
         func appState() -> AppRunState { .runningForeground }
+
+        deinit {
+            // Declared for `required_deinit`; there is nothing to release by hand.
+        }
     }
 
     internal func testAReadOccupiesTheQueue() {
@@ -112,21 +119,27 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
 
     // MARK: - Helper
 
-    /// Runs *operation*, and while it is parked on the main thread checks that a block dispatched onto
-    /// `operations` cannot run — then that it runs once the operation returns, so a probe that never
-    /// ran for an unrelated reason cannot pass this by accident.
+    /// Runs *operation*, and while it is parked on the main thread checks that a block dispatched onto `operations`
+    /// cannot run — then that it runs once the operation returns, so a probe that never ran for an unrelated reason
+    /// cannot pass this by accident.
     private func assertOccupiesTheQueue(
         _ name: String,
         _ operation: @escaping @Sendable (APIHandler) async throws -> Void
     ) {
-        let provider: APIHandlerConcurrencyTests.HoldingProvider = HoldingProvider()
+        let provider: HoldingProvider = .init()
         let handler = APIHandler(provider: provider)
         let probeRan = DispatchSemaphore(value: 0)
         let probed = XCTestExpectation(description: "probe dispatched during \(name)")
         let returned = XCTestExpectation(description: "\(name) returned")
         // `@unchecked Sendable` box: written on the probing thread before `probed` is fulfilled, read
         // on main after `wait(for:)` returns.
-        final class Observed: @unchecked Sendable { var ranWhileHeld: Bool = true }
+        final class Observed: @unchecked Sendable {
+            var ranWhileHeld: Bool = true
+
+            deinit {
+                // Declared for `required_deinit`; there is nothing to release by hand.
+            }
+        }
         let observed = Observed()
 
         // Off the main thread throughout: the main thread's job is to spin the run loop that services
@@ -161,5 +174,9 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
                 "the probe must run once \(name) releases the queue"
             )
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

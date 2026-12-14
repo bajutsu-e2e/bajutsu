@@ -3,9 +3,13 @@ import Foundation
 @testable import BajutsuRunner
 
 internal final class FakeElementProvider: ElementProviding {
+    private static let pngLeadByte: UInt8 = 0x89
+    private static let width: Double = 390
+    private static let height: Double = 844
+
     internal var elementsToReturn: [ElementSnapshot] = []
     internal var tapResult: TapResult = .ok
-    internal var screenshotData: Data? = Data([0x89, 0x50, 0x4E, 0x47])
+    internal var screenshotData: Data? = Data([FakeElementProvider.pngLeadByte] + Array("PNG".utf8))
     // When set, `tap` raises this NSException instead of returning — standing in for the XCUITest
     // "No matches found" interaction failure the runner must survive (the Router catches it as stale).
     internal var tapRaises: NSException?
@@ -14,25 +18,27 @@ internal final class FakeElementProvider: ElementProviding {
     internal var queryRaises: NSException?
     // When set, the SpringBoard query raises this, as an alert torn down mid-read can.
     internal var systemAlertQueryRaises: NSException?
-    /// Runs at the top of `queryElements`, on the main thread the operation has already taken. A
-    /// test holds it there to check what the runner still answers meanwhile (BE-0287).
+    /// Runs at the top of `queryElements`, on the main thread the operation has already taken.
+    ///
+    /// A test holds it there to check what the runner still answers meanwhile (BE-0287).
     internal var beforeQueryElements: (() -> Void)?
 
     internal var isHittableResult: TapResult = .ok
 
-    /// When set, every touch actuation that lands marks itself here, as the real provider does
-    /// (BE-0462). Nil by default, so the parity tests' replies carry no `synthesisId` the legacy
-    /// `Router` could never produce.
+    /// When set, every touch actuation that lands marks itself here, as the real provider does (BE-0462).
+    ///
+    /// Nil by default, so the parity tests' replies carry no `synthesisId` the legacy `Router`
+    /// could never produce.
     internal var ledger: SynthesisLedger?
     /// How many times `gesture` synthesizes per call, standing in for the opt-in retry's attempts.
     internal var gestureAttempts: Int = 1
 
-    internal var tapCalls: [(backingElement: AnyObject, taps: Int, duration: TimeInterval)] = []
+    internal var tapCalls: [TapCall] = []
     internal var isHittableCalls: [AnyObject] = []
     internal var tapPointCalls: [(x: Double, y: Double)] = []
-    internal var gestureCalls: [(backingElement: AnyObject, kind: String, scale: Double, radians: Double)] = []
-    internal var swipeCalls: [(fromX: Double, fromY: Double, toX: Double, toY: Double)] = []
-    internal var scrollCalls: [(fromX: Double, fromY: Double, toX: Double, toY: Double)] = []
+    internal var gestureCalls: [GestureCall] = []
+    internal var swipeCalls: [DragCall] = []
+    internal var scrollCalls: [DragCall] = []
     internal var typeCalls: [String] = []
     internal var deleteTextCalls: [Int] = []
     internal var pressKeyCalls: [(key: String, count: Int)] = []
@@ -70,12 +76,12 @@ internal final class FakeElementProvider: ElementProviding {
     // What the location routes report, and the coordinates `setLocation` was called with; a
     // `clearLocation` call records nil (BE-0475).
     internal var locationResult: LocationResult = .ok
-    internal var locationCalls: [[Double]?] = []
+    internal var locationCalls: [RecordedCoordinate?] = []
     // What the orientation routes report, and what `setOrientation` was called with (BE-0585).
     internal var orientationResult: OrientationResult = .ok(
         orientation: "portrait",
-        width: 390,
-        height: 844,
+        width: FakeElementProvider.width,
+        height: FakeElementProvider.height,
         foldable: false
     )
     internal var orientationCalls: [DeviceOrientationName] = []
@@ -83,6 +89,13 @@ internal final class FakeElementProvider: ElementProviding {
     internal var postureResult: PostureResult = .ok(angle: 0)
     internal var postureCalls: [Double] = []
     internal var postureHIDCalls: [Double] = []
+
+    internal var screenSizeValue: (width: Double, height: Double) = (
+        FakeElementProvider.width, FakeElementProvider.height
+    )
+    /// What `renderGrid` returns, and the cell sizes it was asked for.
+    internal var renderGridResult: RenderGridCapture?
+    internal private(set) var renderGridCalls: [Int] = []
 
     internal func queryElements() -> [ElementSnapshot] {
         beforeQueryElements?()
@@ -92,10 +105,14 @@ internal final class FakeElementProvider: ElementProviding {
     }
 
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
-        tapCalls.append((backingElement, taps, duration))
+        tapCalls.append(TapCall(backingElement: backingElement, taps: taps, duration: duration))
         if let exception = tapRaises {
             // Raised inside the marked touch when a ledger is set, as XCUITest raises mid-interaction.
-            if let ledger { ledger.mark { exception.raise() } } else { exception.raise() }
+            if let ledger {
+                ledger.mark { exception.raise() }
+            } else {
+                exception.raise()
+            }
         }
         touched(tapResult)
         afterTap?()
@@ -107,31 +124,31 @@ internal final class FakeElementProvider: ElementProviding {
         return isHittableResult
     }
 
-    internal func tapPoint(x: Double, y: Double) -> TapResult {
-        tapPointCalls.append((x, y))
+    internal func tapPoint(x pointX: Double, y pointY: Double) -> TapResult {
+        tapPointCalls.append((pointX, pointY))
         touched(tapResult)
         return tapResult
     }
 
     internal func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
-        gestureCalls.append((backingElement, kind, scale, radians))
+        gestureCalls.append(
+            GestureCall(backingElement: backingElement, kind: kind, scale: scale, radians: radians)
+        )
         for _ in 0..<gestureAttempts { touched(tapResult) }
         return tapResult
     }
 
     internal func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
-        swipeCalls.append((fromX, fromY, toX, toY))
+        swipeCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
         touched(tapResult)
         return tapResult
     }
 
     internal func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
-        scrollCalls.append((fromX, fromY, toX, toY))
+        scrollCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
         touched(tapResult)
         return tapResult
     }
-
-    internal var screenSizeValue: (width: Double, height: Double) = (390, 844)
 
     internal func screenSize() -> (width: Double, height: Double) { screenSizeValue }
 
@@ -175,10 +192,6 @@ internal final class FakeElementProvider: ElementProviding {
 
     internal func screenshot() -> Data? { screenshotData }
 
-    /// What `renderGrid` returns, and the cell sizes it was asked for.
-    internal var renderGridResult: RenderGridCapture?
-    internal private(set) var renderGridCalls: [Int] = []
-
     internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {
         renderGridCalls.append(cellPoints)
         return renderGridResult
@@ -219,7 +232,9 @@ internal final class FakeElementProvider: ElementProviding {
 
     internal func setPosture(angle: Double) -> PostureResult {
         postureCalls.append(angle)
-        if case .ok = postureResult { return .ok(angle: angle) }
+        if case .ok = postureResult {
+            return .ok(angle: angle)
+        }
         return postureResult
     }
 
@@ -229,7 +244,9 @@ internal final class FakeElementProvider: ElementProviding {
 
     internal func setPostureHID(angle: Double) -> PostureResult {
         postureHIDCalls.append(angle)
-        if case .ok = postureResult { return .ok(angle: angle) }
+        if case .ok = postureResult {
+            return .ok(angle: angle)
+        }
         return postureResult
     }
 
@@ -247,8 +264,15 @@ internal final class FakeElementProvider: ElementProviding {
     /// Marks one synthesis unless *result* is one the real provider returns before touching anything.
     private func touched(_ result: TapResult) {
         switch result {
-        case .ok, .valueNotFound: ledger?.mark {}
-        case .stale, .notFound, .notHittable: break
+        case .ok, .valueNotFound:
+            ledger?.mark(noTouch)
+
+        case .stale, .notFound, .notHittable:
+            break
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

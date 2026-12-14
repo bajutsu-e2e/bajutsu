@@ -3,8 +3,7 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// BE-0287: a handler blocked mid-request must not stop the server from
-/// answering a concurrent one.
+/// BE-0287: a handler blocked mid-request must not stop the server from answering a concurrent one.
 ///
 /// The multi-touch flake was a wedged loopback server, not a dead process: a
 /// long two-finger gesture held the single-threaded accept loop, so a `/health`
@@ -36,5 +35,9 @@ internal final class HTTPServerConcurrencyTests: XCTestCase {
         // While /slow is blocked, a concurrent /fast must still be answered.
         let status: Int? = HTTPTestClient.get(port: port, path: "/fast").status
         XCTAssertEqual(status, 200, "a concurrent request should be served while another handler is blocked")
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

@@ -10,15 +10,29 @@ import Foundation
 /// meanwhile wait in a buffer, sent in order once a collector is known. Without that buffer the
 /// launch's earliest exchanges would be lost, and a network assertion on them would fail.
 internal final class CollectorResolution: @unchecked Sendable {
+    internal typealias Post = (_ payload: [String: Any], _ url: URL) -> Void
+
     /// A report waiting for the collector: its JSON body and the path under the collector URL.
     internal struct Pending {
         internal let payload: [String: Any]
         internal let path: String?
     }
 
-    internal typealias Post = (_ payload: [String: Any], _ url: URL) -> Void
+    /// How long a search runs, how often it retries, and what it asks each candidate.
+    internal struct SearchPolicy {
+        private static let appDeadline: TimeInterval = 120
+        private static let appRetry: TimeInterval = 1
 
-    private let lock = NSLock()
+        /// What the app runs: the real probe, retried each second for two minutes.
+        internal static let app = Self(deadline: appDeadline, retry: appRetry, probe: BajutsuNet.pingCollector)
+
+        internal let deadline: TimeInterval
+        internal let retry: TimeInterval
+        internal let probe: BajutsuNet.CollectorProbe
+    }
+
+    private static let defaultCapacity: Int = 1_000
+    private let lock: NSLock = .init()
     private var resolved: URL?
     private var searching: Bool = false
     private var buffer: [Pending] = []
@@ -28,11 +42,6 @@ internal final class CollectorResolution: @unchecked Sendable {
     /// Reports dropped because the buffer was full: a long search loses the newest, and says so in
     /// the device log, where a partial network record would otherwise have no explanation.
     internal private(set) var dropped: Int = 0
-
-    internal init(capacity: Int = 1_000, post: @escaping Post) {
-        self.capacity = capacity
-        self.post = post
-    }
 
     /// The collector, once one answered.
     internal var url: URL? {
@@ -48,6 +57,19 @@ internal final class CollectorResolution: @unchecked Sendable {
         return resolved != nil || searching
     }
 
+    internal init(capacity: Int, post: @escaping Post) {
+        self.capacity = capacity
+        self.post = post
+    }
+
+    internal convenience init(post: @escaping Post) {
+        self.init(capacity: Self.defaultCapacity, post: post)
+    }
+
+    private static func target(_ url: URL, _ path: String?) -> URL {
+        path.map { url.appendingPathComponent($0) } ?? url
+    }
+
     /// Take `url` as the collector at once, with no search (the Simulator's single URL).
     internal func settle(_ url: URL?) {
         lock.lock()
@@ -56,27 +78,27 @@ internal final class CollectorResolution: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// Search `candidates` in the background until one answers or `deadline` seconds pass.
+    /// Search `candidates` in the background until one answers or the policy's `deadline` passes.
     ///
     /// `onSettled` runs once with the chosen URL, or nil when the search gave up, after the buffer
     /// has been flushed or discarded.
     internal func search(
         _ candidates: [URL],
         credential: CollectorCredential?,
-        deadline: TimeInterval = 120,
-        retry: TimeInterval = 1,
-        probe: @escaping BajutsuNet.CollectorProbe = BajutsuNet.pingCollector,
-        onSettled: @escaping (URL?) -> Void = { _ in }
+        policy: SearchPolicy,
+        onSettled: @escaping (URL?) -> Void
     ) {
         lock.lock()
         searching = true
         lock.unlock()
         DispatchQueue.global(qos: .utility).async { [self] in
-            let end = Date().addingTimeInterval(deadline)
+            let end: Date = .init().addingTimeInterval(policy.deadline)
             var found: URL?
             repeat {
-                found = BajutsuNet.reachableCollector(candidates, credential: credential, probe: probe)
-                if found == nil, Date() < end { Thread.sleep(forTimeInterval: retry) }
+                found = BajutsuNet.reachableCollector(candidates, credential: credential, probe: policy.probe)
+                if found == nil, Date() < end {
+                    Thread.sleep(forTimeInterval: policy.retry)
+                }
             } while found == nil && Date() < end
             finish(found)
             onSettled(found)
@@ -124,7 +146,7 @@ internal final class CollectorResolution: @unchecked Sendable {
         }
     }
 
-    private static func target(_ url: URL, _ path: String?) -> URL {
-        path.map { url.appendingPathComponent($0) } ?? url
+    deinit {
+        // `BajutsuNet.resolution` lives as long as the process; a search retains its own instance.
     }
 }

@@ -3,17 +3,18 @@ import XCTest
 
 @testable import BajutsuKit
 
-/// Unit tests for the touch-marker model — the part of the touch visualization that is pure
-/// Foundation and needs no Simulator (mirrors `BajutsuScreenTransitionStoreTests`). The
-/// `UIWindow.sendEvent(_:)` hook and the `CALayer` drawing need a live UIKit app, so they are
-/// confirmed on-device instead.
+/// Unit tests for the touch-marker model — the part of the touch visualization that is pure Foundation and
+/// needs no Simulator (mirrors `BajutsuScreenTransitionStoreTests`).
+///
+/// The `UIWindow.sendEvent(_:)` hook and the `CALayer` drawing need a live UIKit app, so they are confirmed
+/// on-device instead.
 internal final class BajutsuTouchMarkerTests: XCTestCase {
-    private func point(_ x: Double, _ y: Double) -> BajutsuTouchPoint {
-        BajutsuTouchPoint(x: x, y: y)
+    private func point(_ horizontal: Double, _ vertical: Double) -> BajutsuTouchPoint {
+        BajutsuTouchPoint(x: horizontal, y: vertical)
     }
 
     internal func testTapMarkSurvivesTheTouchLifting() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(10, 10))
         model.apply(id: 1, phase: .ended, at: point(10, 10))
 
@@ -25,7 +26,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testNextGestureClearsThePreviousMarks() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(10, 10))
         model.apply(id: 1, phase: .ended, at: point(10, 10))
 
@@ -36,7 +37,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testSecondFingerDoesNotEraseTheFirst() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(10, 10))
 
         // A pinch's second contact begins while the first is still down, so it joins the gesture
@@ -48,7 +49,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testMovementIsRecordedAsATrail() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 1, phase: .moved, at: point(0, 30))
         model.apply(id: 1, phase: .moved, at: point(0, 60))
@@ -62,7 +63,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testMovesCloserThanTheSpacingAreNotRecorded() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 1, phase: .moved, at: point(0, 1))
         model.apply(id: 1, phase: .moved, at: point(0, 1.5))
@@ -73,7 +74,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testTrailIsBounded() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         for step in 1...(BajutsuTouchMarker.maximumTrailPoints + 50) {
             model.apply(id: 1, phase: .moved, at: point(0, Double(step) * 10))
@@ -83,7 +84,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testStationaryTouchKeepsItsMarkInPlace() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(20, 20))
         model.apply(id: 1, phase: .stationary, at: point(20, 20))
 
@@ -92,7 +93,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testEventsForAnUnknownTouchAreIgnored() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .moved, at: point(5, 5))
         model.apply(id: 1, phase: .ended, at: point(5, 5))
 
@@ -100,7 +101,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testATouchMissingFromTheEventIsEnded() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         // The touch's `.ended` never arrives — a window torn down mid-gesture stops delivering
         // events. Without recovery `hasActiveTouch` would latch true and never clear again.
@@ -111,7 +112,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testATouchStillInTheEventStaysActive() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 2, phase: .began, at: point(9, 9))
         model.endTouchesMissing(from: [1, 2])
@@ -120,7 +121,7 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testAGestureClearsAgainAfterALostTouchEnd() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.endTouchesMissing(from: [])
 
@@ -128,11 +129,15 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
     }
 
     internal func testClearAllReportsEverythingItRemoved() {
-        var model = BajutsuTouchModel<Int>()
+        var model: BajutsuTouchModel<Int> = .init()
         model.apply(id: 1, phase: .began, at: point(0, 0))
         model.apply(id: 2, phase: .began, at: point(1, 1))
 
         XCTAssertEqual(model.clearAll(), [1, 2])
         XCTAssertTrue(model.visibleMarks.isEmpty)
+    }
+
+    deinit {
+        // XCTest requires no teardown of the instance itself.
     }
 }

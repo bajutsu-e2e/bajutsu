@@ -1,6 +1,8 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+// SwiftPM tooling that edits a manifest looks for a top-level constant named `package`.
+// swiftlint:disable:next prefixed_toplevel_constant
 internal let package = Package(
     name: "BajutsuKit",
     platforms: [.iOS(.v15), .macOS(.v11)],

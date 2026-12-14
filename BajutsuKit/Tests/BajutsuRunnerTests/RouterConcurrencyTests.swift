@@ -14,8 +14,10 @@ import XCTest
 /// flight. This exercises that off the main thread (the connection path the direct-call RouterTests
 /// never reach), with a provider that spins the run loop on entry so a missing lock *would* re-enter.
 internal final class RouterConcurrencyTests: XCTestCase {
-    /// A provider whose read spins the main run loop on entry, recording the peak overlap. Run through
-    /// the Router's off-main path, a second concurrent read re-enters here iff nothing serializes them.
+    /// A provider whose read spins the main run loop on entry, recording the peak overlap.
+    ///
+    /// Run through the Router's off-main path, a second concurrent read re-enters here iff nothing
+    /// serializes them.
     private final class ReentrancyProbe: ElementProviding {
         private(set) var maxConcurrent: Int = 0
         private var current: Int = 0  // main-thread-confined: every call runs on main via the Router
@@ -53,7 +55,9 @@ internal final class RouterConcurrencyTests: XCTestCase {
         func renderGrid(cellPoints _: Int) -> RenderGridCapture? { nil }
         func enterApp(bundleId _: String) -> AppActivationResult { .ok }
         func leaveApp() -> AppActivationResult { .ok }
-        func targetApp(bundleId _: String) {}
+        func targetApp(bundleId _: String) {
+            // Nothing to record: these tests never retarget.
+        }
         func openUrl(_: String) -> AppOpenResult { .ok }
         func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
@@ -68,6 +72,10 @@ internal final class RouterConcurrencyTests: XCTestCase {
         func setPostureHID(angle: Double) -> PostureResult { .ok(angle: angle) }
         func readPostureHID() -> PostureResult { .ok(angle: 0) }
         func appState() -> AppRunState { .runningForeground }
+
+        deinit {
+            // Declared for `required_deinit`; there is nothing to release by hand.
+        }
     }
 
     internal func testConcurrentReadsAreSerializedNotReentrant() {
@@ -104,8 +112,12 @@ internal final class RouterConcurrencyTests: XCTestCase {
         // `/health` never routes through `onMain`, so it returns on the calling thread regardless of
         // the lock — a direct call answers immediately even as the read above holds it.
         let health: HTTPResponse = router.handle(HTTPRequest(method: "GET", path: "/health", body: nil))
-        let json: [String: Any]? = try? JSONSerialization.jsonObject(with: health.body) as? [String: Any]
+        let json: JSONObject? = try? JSONSerialization.jsonObject(with: health.body) as? JSONObject
         XCTAssertEqual(json?["status"] as? String, "ready")
         wait(for: [readReturned], timeout: 5)
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

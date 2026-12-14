@@ -21,8 +21,8 @@ import Foundation
 internal final class SnapshotStore {
     internal enum LookupResult {
         case found(ElementSnapshot)
-        case stale
         case notFound
+        case stale
     }
 
     // The HTTP server handles connections concurrently (BE-0287), so /elements
@@ -58,9 +58,9 @@ internal final class SnapshotStore {
             var occurrence: [String: Int] = [:]
             return elements.map { snapshot in
                 let base: String = contentHandle(for: snapshot)
-                let n: Int = occurrence[base, default: 0]
-                occurrence[base] = n + 1
-                let handle: String = n == 0 ? base : "\(base)-\(n)"
+                let seen: Int = occurrence[base, default: 0]
+                occurrence[base] = seen + 1
+                let handle: String = seen == 0 ? base : "\(base)-\(seen)"
                 currentElements[handle] = snapshot
                 everIssuedHandles.insert(handle)
                 return (handle, snapshot)
@@ -75,5 +75,9 @@ internal final class SnapshotStore {
             }
             return everIssuedHandles.contains(handle) ? .stale : .notFound
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

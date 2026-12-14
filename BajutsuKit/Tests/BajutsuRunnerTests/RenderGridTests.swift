@@ -9,20 +9,34 @@ internal final class RenderGridTests: XCTestCase {
     /// An RGBA image whose pixel at (x, y) is the grey `value(x, y)`.
     private func image(width: Int, height: Int, value: (Int, Int) -> UInt8) -> [UInt8] {
         var pixels: [UInt8] = []
-        for y in 0..<height {
-            for x in 0..<width {
-                let grey: UInt8 = value(x, y)
+        for row in 0..<height {
+            for column in 0..<width {
+                let grey: UInt8 = value(column, row)
                 pixels += [grey, grey, grey, 255]
             }
         }
         return pixels
     }
 
+    private func compute(pixels: [UInt8], width: Int, height: Int, bytesPerRow: Int, cell: Int) throws -> Grid {
+        guard
+            let result = LumaGrid.compute(
+                pixels: pixels,
+                width: width,
+                height: height,
+                bytesPerRow: bytesPerRow,
+                cell: cell
+            )
+        else {
+            XCTFail("expected a luminance grid")
+            throw UnexpectedShape.output
+        }
+        return Grid(columns: result.columns, rows: result.rows, luma: result.luma)
+    }
+
     internal func testEachCellIsTheMeanOfItsOwnPixels() throws {
-        let pixels: [UInt8] = image(width: 4, height: 2) { x, _ in x < 2 ? 10 : 200 }
-        let grid: (columns: Int, rows: Int, luma: Data) = try XCTUnwrap(
-            LumaGrid.compute(pixels: pixels, width: 4, height: 2, bytesPerRow: 16, cell: 2)
-        )
+        let pixels: [UInt8] = image(width: 4, height: 2) { column, _ in column < 2 ? 10 : 200 }
+        let grid: Grid = try compute(pixels: pixels, width: 4, height: 2, bytesPerRow: 16, cell: 2)
         XCTAssertEqual(grid.columns, 2)
         XCTAssertEqual(grid.rows, 1)
         XCTAssertEqual([UInt8](grid.luma), [10, 200])
@@ -30,10 +44,8 @@ internal final class RenderGridTests: XCTestCase {
 
     internal func testACellAtTheEdgeAveragesOnlyThePixelsThatExist() throws {
         // 3 x 3 with a 2-pixel cell: the right column and the bottom row are one pixel wide.
-        let pixels: [UInt8] = image(width: 3, height: 3) { x, y in x == 2 && y == 2 ? 90 : 30 }
-        let grid: (columns: Int, rows: Int, luma: Data) = try XCTUnwrap(
-            LumaGrid.compute(pixels: pixels, width: 3, height: 3, bytesPerRow: 12, cell: 2)
-        )
+        let pixels: [UInt8] = image(width: 3, height: 3) { column, row in column == 2 && row == 2 ? 90 : 30 }
+        let grid: Grid = try compute(pixels: pixels, width: 3, height: 3, bytesPerRow: 12, cell: 2)
         XCTAssertEqual(grid.columns, 2)
         XCTAssertEqual(grid.rows, 2)
         XCTAssertEqual([UInt8](grid.luma), [30, 30, 30, 90])
@@ -41,14 +53,12 @@ internal final class RenderGridTests: XCTestCase {
 
     internal func testLuminanceWeighsGreenAboveRedAboveBlue() throws {
         let values: [Int] = try [[255, 0, 0], [0, 255, 0], [0, 0, 255]].map { rgb in
-            let grid: (columns: Int, rows: Int, luma: Data) = try XCTUnwrap(
-                LumaGrid.compute(
-                    pixels: rgb.map { UInt8($0) } + [255],
-                    width: 1,
-                    height: 1,
-                    bytesPerRow: 4,
-                    cell: 1
-                )
+            let grid: Grid = try compute(
+                pixels: rgb.map { UInt8($0) } + [255],
+                width: 1,
+                height: 1,
+                bytesPerRow: 4,
+                cell: 1
             )
             return Int(grid.luma[0])
         }
@@ -71,7 +81,7 @@ internal final class RenderGridTests: XCTestCase {
             .init(query: .init(cell: 4))
         )
 
-        guard case .ok(let ok) = output, case .json(let body) = ok.body else {
+        guard case .ok(let success) = output, case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
@@ -106,11 +116,15 @@ internal final class RenderGridTests: XCTestCase {
     internal func testTheClockRouteReadsTheClockCapturesAreStampedWith() async throws {
         let before: Int64 = RunnerClock.nowMs()
         let output: Operations.clock.Output = try await APIHandler(provider: FakeElementProvider()).clock(.init())
-        guard case .ok(let ok) = output, case .json(let body) = ok.body else {
+        guard case .ok(let success) = output, case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
         XCTAssertGreaterThanOrEqual(body.ms, before)
         XCTAssertLessThanOrEqual(body.ms, RunnerClock.nowMs())
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

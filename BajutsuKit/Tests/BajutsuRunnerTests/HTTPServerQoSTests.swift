@@ -5,8 +5,7 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// BE-0362: the server's two queues declare their quality of service instead of
-/// inheriting it.
+/// BE-0362: the server's two queues declare their quality of service instead of inheriting it.
 ///
 /// The driver decides whether the runner is alive by polling `/health`, so a
 /// scheduling delay on the request path is indistinguishable from a dead runner.
@@ -15,9 +14,8 @@ import XCTest
 /// needs a test: without one, removing it costs nothing today and moves every
 /// handler's priority the moment someone starts the server from somewhere else.
 internal final class HTTPServerQoSTests: XCTestCase {
-    /// Each queue is pinned separately, because a handler's priority stays
-    /// `.userInitiated` as long as *either* queue declares it — losing one
-    /// declaration is invisible to the behavioural test below.
+    /// Each queue is pinned separately, because a handler's priority stays `.userInitiated` as long as *either* queue
+    /// declares it — losing one declaration is invisible to the behavioural test below.
     internal func testBothQueuesDeclareUserInitiated() {
         let server = HTTPServer { _ in .json(200, ["status": "ok"]) }
 
@@ -33,8 +31,7 @@ internal final class HTTPServerQoSTests: XCTestCase {
         )
     }
 
-    /// The guarantee the declaration buys: a start from a lower-QoS context no
-    /// longer drags the handlers down with it.
+    /// The guarantee the declaration buys: a start from a lower-QoS context no longer drags the handlers down with it.
     internal func testHandlerRunsAtUserInitiatedWhenStartedFromALowerQoSContext() throws {
         let handled = XCTestExpectation(description: "handler ran")
         var handlerQoS: DispatchQoS.QoSClass?
@@ -68,5 +65,9 @@ internal final class HTTPServerQoSTests: XCTestCase {
             .userInitiated,
             "a handler should run at the queue's declared class, not the class its start inherited"
         )
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

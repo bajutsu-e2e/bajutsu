@@ -3,8 +3,8 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The launch environment and arguments the host forwards through the `.xctestrun`, where
-/// `xcodebuild` collapses the `//` of a URL in a plain value; the encoded form must survive intact.
+/// The launch environment and arguments the host forwards through the `.xctestrun`, where `xcodebuild` collapses the
+/// `//` of a URL in a plain value; the encoded form must survive intact.
 internal final class ForwardedLaunchTests: XCTestCase {
     private func encoded(_ object: Any) throws -> String {
         let json: Data = try JSONSerialization.data(withJSONObject: object)
@@ -56,5 +56,9 @@ internal final class ForwardedLaunchTests: XCTestCase {
     internal func testPlainArgumentsAreTheFallback() {
         XCTAssertEqual(RunnerServer.launchArguments(from: ["BAJUTSU_LAUNCH_ARGS": #"["-reset"]"#]), ["-reset"])
         XCTAssertEqual(RunnerServer.launchArguments(from: [:]), [])
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

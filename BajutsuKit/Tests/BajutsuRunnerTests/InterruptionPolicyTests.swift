@@ -2,11 +2,14 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// `InterruptionPolicy.label(for:)` is the sole tap-vs-decline decider since BE-0406 Unit 2b
-/// removed the built-in dismissive-candidate fallback: `nil` now escalates from "quietly tap a
-/// dismissive word" to "fail the step", so a regression here either taps an unnamed button or
-/// fails every governed step. It needs no Simulator — a pure function on a `public struct`.
+/// `InterruptionPolicy.label(for:)` is the sole tap-vs-decline decider since BE-0406 Unit 2b removed the built-in
+/// dismissive-candidate fallback: `nil` now escalates from "quietly tap a dismissive word" to "fail the step", so a
+/// regression here either taps an unnamed button or fails every governed step.
+///
+/// It needs no Simulator — a pure function on a `public struct`.
 internal final class InterruptionPolicyTests: XCTestCase {
+    private static let localNetworkMarker: String = "title: Allow “%@” to find devices on local networks?"
+
     internal func testMatchesARuleWhoseIdentifyingLabelsAreAllPresentExactlyOnce() {
         let policy = InterruptionPolicy(
             rules: [InterruptionRule(identify: ["Allow", "Don't Allow"], tap: "Don't Allow")],
@@ -63,8 +66,6 @@ internal final class InterruptionPolicyTests: XCTestCase {
 
     // MARK: - Local Network and notifications: same buttons, told apart by the title marker
 
-    private static let localNetworkMarker: String = "title: Allow “%@” to find devices on local networks?"
-
     internal func testTheTitleReducesToApplesTemplate() {
         XCTAssertEqual(
             alertTitleMarker("Allow “Showcase SwiftUI” to find devices on local networks?"),
@@ -96,7 +97,8 @@ internal final class InterruptionPolicyTests: XCTestCase {
         // A notification prompt (another title) meets the notification rule.
         XCTAssertEqual(
             policy.label(
-                for: ["Don’t Allow", "Allow", "title: “%@” Would Like to Send You Notifications"]),
+                for: ["Don’t Allow", "Allow", "title: “%@” Would Like to Send You Notifications"]
+            ),
             "Allow"
         )
     }
@@ -110,5 +112,9 @@ internal final class InterruptionPolicyTests: XCTestCase {
         XCTAssertEqual(drained.tapped, ["Allow", "Not Now"])
         XCTAssertEqual(drained.tappedAlerts, [["Don’t Allow", "Allow", Self.localNetworkMarker], []])
         XCTAssertTrue(store.drain().tappedAlerts.isEmpty)
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

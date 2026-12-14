@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 #if canImport(UIKit)
@@ -21,33 +20,12 @@ import Foundation
 ///   identified WKWebView and return normalized elements as JSON.
 /// - `POST /webview/tap` — tap a point inside a WKWebView (body: `{"id": ..., "point": [x, y]}`).
 public enum BajutsuWebView {
-    private static var server: _BridgeServer?
-
-    /// Start the bridge if `BAJUTSU_WEBVIEW_PORT` is present. Call from
-    /// `BajutsuNet.startIfEnabled()`.
-    internal static func startIfEnabled(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) {
-        guard let raw = environment["BAJUTSU_WEBVIEW_PORT"],
-            let port = UInt16(raw)
-        else { return }
-        let srv = _BridgeServer()
-        do {
-            try srv.start(port: port)
-            server = srv
-        } catch {
-            // Non-fatal: the bridge is test infrastructure, not app functionality.
-        }
-    }
-
-    internal static func stop() {
-        server?.stop()
-        server = nil
-    }
+    private static var server: BridgeServer?
 
     // MARK: - JS
 
     /// The same page-walk JavaScript the Playwright backend uses (bajutsu/common/drivers/dom.py QUERY_JS).
+    ///
     /// Kept byte-for-byte equal to it, IIFE wrapper aside; tests/test_dom_query_js_sync.py enforces that.
     internal static let queryJS: String = """
         ((idAttrs) => {
@@ -181,15 +159,51 @@ public enum BajutsuWebView {
         })()
         """
 
+    /// Start the bridge if `BAJUTSU_WEBVIEW_PORT` is present.
+    ///
+    /// Call from `BajutsuNet.startIfEnabled()`.
+    internal static func startIfEnabled(
+        environment: [String: String]
+    ) {
+        guard let raw = environment["BAJUTSU_WEBVIEW_PORT"],
+            let port = UInt16(raw)
+        else {
+            return
+        }
+        let srv: BridgeServer = .init()
+        do {
+            try srv.start(port: port)
+            server = srv
+        } catch {
+            // Non-fatal: the bridge is test infrastructure, not app functionality.
+        }
+    }
+
+    internal static func stop() {
+        server?.stop()
+        server = nil
+    }
+
+    // A bare string is a JSON fragment: without `.fragmentsAllowed`, `JSONSerialization` raises an
+    // Objective-C exception, which `try?` cannot catch, and the app aborts on every type or scroll.
+    private static func jsonEncode(_ text: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: text, options: .fragmentsAllowed),
+            let json = String(data: data, encoding: .utf8)
+        else {
+            return "\"\""
+        }
+        return json
+    }
+
     /// JavaScript template to click a point inside the WebView.
     ///
     /// A script `click()` moves no focus, unlike a finger, so a field tapped here would leave
     /// `typeJS` with nothing focused; focusing the element first lets `type: { into: }` work, as it
     /// does on Android, where the tap is a real touch (BE-0482).
-    internal static func tapJS(x: Double, y: Double) -> String {
+    internal static func tapJS(x pointX: Double, y pointY: Double) -> String {
         """
         (() => {
-          const el = document.elementFromPoint(\(x), \(y));
+          const el = document.elementFromPoint(\(pointX), \(pointY));
           if (!el) return 'not-found';
           if (typeof el.focus === 'function') el.focus();
           el.click();
@@ -200,7 +214,7 @@ public enum BajutsuWebView {
 
     /// JavaScript template to type text into the currently focused element.
     internal static func typeJS(text: String) -> String {
-        let json: String = _jsonEncode(text)
+        let json: String = jsonEncode(text)
         return """
             (() => {
               const el = document.activeElement;
@@ -215,7 +229,7 @@ public enum BajutsuWebView {
 
     /// JavaScript template to scroll an element with the given data-testid into view.
     internal static func scrollJS(elementId: String) -> String {
-        let json: String = _jsonEncode(elementId)
+        let json: String = jsonEncode(elementId)
         return """
             (() => {
               const el = document.querySelector('[data-testid="' + CSS.escape(\(json)) + '"]');
@@ -226,15 +240,6 @@ public enum BajutsuWebView {
             """
     }
 
-    // A bare string is a JSON fragment: without `.fragmentsAllowed`, `JSONSerialization` raises an
-    // Objective-C exception, which `try?` cannot catch, and the app aborts on every type or scroll.
-    private static func _jsonEncode(_ s: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: s, options: .fragmentsAllowed),
-            let json = String(data: data, encoding: .utf8)
-        else { return "\"\"" }
-        return json
-    }
-
     // MARK: - View hierarchy
 
     #if canImport(UIKit) && canImport(WebKit)
@@ -243,17 +248,19 @@ public enum BajutsuWebView {
         internal static func findWebView(id: String) -> WKWebView? {
             guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
                 let window = scene.windows.first(where: \.isKeyWindow)
-            else { return nil }
-            return _findWebView(in: window, id: id)
+            else {
+                return nil
+            }
+            return findWebView(in: window, id: id)
         }
 
         @MainActor
-        private static func _findWebView(in view: UIView, id: String) -> WKWebView? {
-            if let wv = view as? WKWebView, wv.accessibilityIdentifier == id {
-                return wv
+        private static func findWebView(in view: UIView, id: String) -> WKWebView? {
+            if let webView = view as? WKWebView, webView.accessibilityIdentifier == id {
+                return webView
             }
             for child in view.subviews {
-                if let found = _findWebView(in: child, id: id) {
+                if let found = findWebView(in: child, id: id) {
                     return found
                 }
             }
@@ -262,343 +269,26 @@ public enum BajutsuWebView {
     #elseif canImport(AppKit) && canImport(WebKit)
         @MainActor
         internal static func findWebView(id: String) -> WKWebView? {
-            guard let window = NSApplication.shared.keyWindow else { return nil }
-            return _findWebView(in: window.contentView, id: id)
+            guard let window = NSApplication.shared.keyWindow else {
+                return nil
+            }
+            return findWebView(in: window.contentView, id: id)
         }
 
         @MainActor
-        private static func _findWebView(in view: NSView?, id: String) -> WKWebView? {
-            guard let view else { return nil }
-            if let wv = view as? WKWebView, wv.accessibilityIdentifier() == id {
-                return wv
+        private static func findWebView(in view: NSView?, id: String) -> WKWebView? {
+            guard let view else {
+                return nil
+            }
+            if let webView = view as? WKWebView, webView.accessibilityIdentifier() == id {
+                return webView
             }
             for child in view.subviews {
-                if let found = _findWebView(in: child, id: id) {
+                if let found = findWebView(in: child, id: id) {
                     return found
                 }
             }
             return nil
         }
     #endif
-}
-
-// MARK: - Minimal HTTP server (self-contained, no dependency on BajutsuRunner)
-
-private final class _BridgeServer {
-    private var listenFD: Int32 = -1
-    private let lock = NSLock()
-    private let queue = DispatchQueue(label: "bajutsu.webview.bridge")
-
-    @discardableResult
-    func start(port: UInt16) throws -> UInt16 {
-        let fd: Int32 = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw _Error.socketFailed }
-
-        var reuse: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
-
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = port.bigEndian
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-
-        let result: Int32 = withUnsafePointer(to: &addr) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                bind(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        guard result == 0 else {
-            close(fd)
-            throw _Error.bindFailed
-        }
-        guard listen(fd, 4) == 0 else {
-            close(fd)
-            throw _Error.listenFailed
-        }
-
-        listenFD = fd
-        queue.async { [weak self] in self?._acceptLoop() }
-        return port
-    }
-
-    func stop() {
-        let fd: Int32 = lock.withLock { () -> Int32 in
-            let old: Int32 = listenFD
-            listenFD = -1
-            return old
-        }
-        guard fd >= 0 else { return }
-        close(fd)
-    }
-
-    private func _acceptLoop() {
-        while true {
-            let fd: Int32 = lock.withLock { listenFD }
-            guard fd >= 0 else { break }
-            var clientAddr = sockaddr_in()
-            var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let clientFD: Int32 = withUnsafeMutablePointer(to: &clientAddr) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                    accept(fd, sockPtr, &addrLen)
-                }
-            }
-            guard clientFD >= 0 else { break }
-            _handleConnection(clientFD)
-            close(clientFD)
-        }
-    }
-
-    private func _handleConnection(_ fd: Int32) {
-        guard let (method, path, body) = _readRequest(fd) else {
-            _writeJSON(fd, status: 400, object: ["status": "error", "message": "bad request"])
-            return
-        }
-        _route(fd, method: method, path: path, body: body)
-    }
-
-    // MARK: - Routing
-
-    private func _route(_ fd: Int32, method: String, path: String, body: Data?) {
-        if method == "GET", path.hasPrefix("/webview/dom") {
-            _handleDOM(fd, path: path)
-        } else if method == "POST", path == "/webview/tap" {
-            _handleTap(fd, body: body)
-        } else if method == "POST", path == "/webview/type" {
-            _handleType(fd, body: body)
-        } else if method == "POST", path == "/webview/scroll" {
-            _handleScroll(fd, body: body)
-        } else if method == "GET", path == "/health" {
-            _writeJSON(fd, status: 200, object: ["status": "ready"])
-        } else {
-            _writeJSON(fd, status: 404, object: ["status": "error", "message": "not found"])
-        }
-    }
-
-    private func _handleDOM(_ fd: Int32, path: String) {
-        guard let id = _queryParam(path, key: "id") else {
-            _writeJSON(fd, status: 400, object: ["status": "error", "message": "missing id param"])
-            return
-        }
-
-        #if canImport(WebKit)
-            let semaphore = DispatchSemaphore(value: 0)
-            var elements: [[String: Any]] = []
-            var found: Bool = false
-
-            DispatchQueue.main.async {
-                guard let wv = BajutsuWebView.findWebView(id: id) else {
-                    semaphore.signal()
-                    return
-                }
-                found = true
-                wv.evaluateJavaScript(BajutsuWebView.queryJS) { result, _ in
-                    if let records = result as? [[String: Any]] {
-                        elements = records
-                    }
-                    semaphore.signal()
-                }
-            }
-            semaphore.wait()
-            // A missing view is an error, not an empty page: an empty list would surface only later, as
-            // "element not found", without naming the identifier `within` asked for.
-            guard found else {
-                _writeJSON(
-                    fd,
-                    status: 404,
-                    object: [
-                        "status": "error", "message": "no WKWebView with accessibilityIdentifier '\(id)'",
-                    ]
-                )
-                return
-            }
-            _writeJSON(fd, status: 200, object: ["elements": elements])
-        #else
-            _writeJSON(fd, status: 200, object: ["elements": []])
-        #endif
-    }
-
-    private func _handleTap(_ fd: Int32, body: Data?) {
-        guard let body,
-            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-            let id = json["id"] as? String,
-            let rawPoint = json["point"] as? [Any],
-            rawPoint.count == 2,
-            let x = (rawPoint[0] as? NSNumber)?.doubleValue,
-            let y = (rawPoint[1] as? NSNumber)?.doubleValue
-        else {
-            _writeJSON(fd, status: 400, object: ["status": "error", "message": "invalid body"])
-            return
-        }
-
-        #if canImport(WebKit)
-            let semaphore = DispatchSemaphore(value: 0)
-            var tapResult: String = "error"
-
-            DispatchQueue.main.async {
-                guard let wv = BajutsuWebView.findWebView(id: id) else {
-                    semaphore.signal()
-                    return
-                }
-                wv.evaluateJavaScript(BajutsuWebView.tapJS(x: x, y: y)) { result, _ in
-                    if let r = result as? String { tapResult = r }
-                    semaphore.signal()
-                }
-            }
-            semaphore.wait()
-            _writeJSON(fd, status: 200, object: ["status": tapResult == "ok" ? "ok" : "not-found"])
-        #else
-            _writeJSON(fd, status: 200, object: ["status": "error", "message": "WebKit not available"])
-        #endif
-    }
-
-    private func _handleType(_ fd: Int32, body: Data?) {
-        guard let body,
-            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-            let id = json["id"] as? String,
-            let text = json["text"] as? String
-        else {
-            _writeJSON(fd, status: 400, object: ["status": "error", "message": "invalid body"])
-            return
-        }
-
-        #if canImport(WebKit)
-            let semaphore = DispatchSemaphore(value: 0)
-            var typeResult: String = "error"
-
-            DispatchQueue.main.async {
-                guard let wv = BajutsuWebView.findWebView(id: id) else {
-                    semaphore.signal()
-                    return
-                }
-                wv.evaluateJavaScript(BajutsuWebView.typeJS(text: text)) { result, _ in
-                    if let r = result as? String { typeResult = r }
-                    semaphore.signal()
-                }
-            }
-            semaphore.wait()
-            _writeJSON(fd, status: 200, object: ["status": typeResult == "ok" ? "ok" : typeResult])
-        #else
-            _writeJSON(fd, status: 200, object: ["status": "error", "message": "WebKit not available"])
-        #endif
-    }
-
-    private func _handleScroll(_ fd: Int32, body: Data?) {
-        guard let body,
-            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-            let id = json["id"] as? String,
-            let elementId = json["elementId"] as? String
-        else {
-            _writeJSON(fd, status: 400, object: ["status": "error", "message": "invalid body"])
-            return
-        }
-
-        #if canImport(WebKit)
-            let semaphore = DispatchSemaphore(value: 0)
-            var scrollResult: String = "error"
-
-            DispatchQueue.main.async {
-                guard let wv = BajutsuWebView.findWebView(id: id) else {
-                    semaphore.signal()
-                    return
-                }
-                wv.evaluateJavaScript(BajutsuWebView.scrollJS(elementId: elementId)) { result, _ in
-                    if let r = result as? String { scrollResult = r }
-                    semaphore.signal()
-                }
-            }
-            semaphore.wait()
-            _writeJSON(fd, status: 200, object: ["status": scrollResult == "ok" ? "ok" : scrollResult])
-        #else
-            _writeJSON(fd, status: 200, object: ["status": "error", "message": "WebKit not available"])
-        #endif
-    }
-
-    // MARK: - HTTP helpers
-
-    private func _queryParam(_ path: String, key: String) -> String? {
-        guard let qIndex = path.firstIndex(of: "?") else { return nil }
-        let query: String.SubSequence = path[path.index(after: qIndex)...]
-        for pair in query.split(separator: "&") {
-            let kv: [Substring.SubSequence] = pair.split(separator: "=", maxSplits: 1)
-            guard kv.count == 2, kv[0] == key else { continue }
-            return String(kv[1]).removingPercentEncoding
-        }
-        return nil
-    }
-
-    private func _readRequest(_ fd: Int32) -> (method: String, path: String, body: Data?)? {
-        var buf = Data()
-        var byte = [UInt8](repeating: 0, count: 1)
-        while buf.count < 8_192 {
-            let n: Int = recv(fd, &byte, 1, 0)
-            if n <= 0 { return nil }
-            buf.append(byte[0])
-            if buf.count >= 4, buf.suffix(4) == Data([0x0D, 0x0A, 0x0D, 0x0A]) { break }
-        }
-        guard let header = String(data: buf, encoding: .utf8) else { return nil }
-        let lines: [String] = header.components(separatedBy: "\r\n")
-        guard let first = lines.first else { return nil }
-        let parts: [String.SubSequence] = first.split(separator: " ", maxSplits: 2)
-        guard parts.count >= 2 else { return nil }
-
-        var contentLength: Int = 0
-        for line in lines.dropFirst() where line.lowercased().hasPrefix("content-length:") {
-            let val: String = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
-            contentLength = min(Int(val) ?? 0, 65_536)
-        }
-
-        var body: Data?
-        if contentLength > 0 {
-            var bodyBuf = Data(count: contentLength)
-            var total: Int = 0
-            bodyBuf.withUnsafeMutableBytes { ptr in
-                guard let base = ptr.baseAddress else { return }
-                while total < contentLength {
-                    let n: Int = recv(fd, base + total, contentLength - total, 0)
-                    if n <= 0 { break }
-                    total += n
-                }
-            }
-            if total == contentLength { body = bodyBuf }
-        }
-
-        return (String(parts[0]), String(parts[1]), body)
-    }
-
-    private func _writeJSON(_ fd: Int32, status: Int, object: [String: Any]) {
-        let data: Data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
-        let statusText: String
-        switch status {
-        case 200: statusText = "OK"
-        case 400: statusText = "Bad Request"
-        case 404: statusText = "Not Found"
-        default: statusText = "Error"
-        }
-        var header: String = "HTTP/1.1 \(status) \(statusText)\r\n"
-        header += "Content-Type: application/json\r\n"
-        header += "Content-Length: \(data.count)\r\n"
-        header += "Connection: close\r\n\r\n"
-        _sendAll(fd, Data(header.utf8))
-        _sendAll(fd, data)
-    }
-
-    private func _sendAll(_ fd: Int32, _ data: Data) {
-        data.withUnsafeBytes { ptr in
-            guard var base = ptr.baseAddress else { return }
-            var remaining: Int = data.count
-            while remaining > 0 {
-                let n: Int = send(fd, base, remaining, 0)
-                if n <= 0 { break }
-                base += n
-                remaining -= n
-            }
-        }
-    }
-
-    enum _Error: Error {
-        case socketFailed
-        case bindFailed
-        case listenFailed
-    }
 }

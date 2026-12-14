@@ -14,6 +14,12 @@ import Foundation
 /// that production never sets, and don't ship it in release builds. Activation is a
 /// no-op unless `BAJUTSU_COLLECTOR` is present.
 public enum BajutsuNet {
+    /// Asks one candidate whether it is this run's collector: `completion(true)` on a 204 that, for
+    /// a signed probe, carries the collector's signature over this probe's nonce.
+    internal typealias CollectorProbe = (
+        _ url: URL, _ credential: CollectorCredential?, _ completion: @escaping (Bool) -> Void
+    ) -> Void
+
     /// The collector this app reports to: the one URL on the Simulator, or on a real device the
     /// candidate that answered (nil while the search runs, and after it gives up).
     internal static var collectorURL: URL? { resolution.url }
@@ -21,7 +27,7 @@ public enum BajutsuNet {
     /// report sent to one of them, whichever the search ends up choosing.
     internal private(set) static var collectorCandidates: [URL] = []
     /// Where reports go, or wait while a real device's collector is still being found.
-    internal static let resolution = CollectorResolution { payload, url in
+    internal static let resolution: CollectorResolution = .init { payload, url in
         postJSON(payload, to: url, credential: collectorCredential, session: reportSession)
     }
     /// The per-run token (`BAJUTSU_COLLECTOR_TOKEN`) every request to the collector proves, so the
@@ -29,9 +35,14 @@ public enum BajutsuNet {
     /// (`BAJUTSU_COLLECTOR_AUTH`, BE-0459), else as a bearer header; nil unless bajutsu injected one.
     internal private(set) static var collectorCredential: CollectorCredential?
 
-    /// One JSON line per exchange is POSTed to the collector. The reporting session
-    /// is kept separate so the report POST is never itself intercepted.
-    internal static let reportSession = URLSession(configuration: .ephemeral)
+    /// One JSON line per exchange is POSTed to the collector.
+    ///
+    /// The reporting session is kept separate so the report POST is never itself intercepted.
+    internal static let reportSession: URLSession = .init(configuration: .ephemeral)
+
+    private static let millisecondsPerSecond: Double = 1_000
+    private static let pingTimeout: TimeInterval = 2
+    private static let pingSuccessStatus: Int = 204
 
     /// Restore the `//` that `xcodebuild` strips out of a forwarded collector URL.
     ///
@@ -48,13 +59,14 @@ public enum BajutsuNet {
     /// built before that (`RunnerServer.forwardedLaunchEnvironment`).
     internal static func repairedURL(_ raw: String) -> String {
         for scheme in ["http", "https"] where raw.hasPrefix("\(scheme):/") && !raw.hasPrefix("\(scheme)://") {
-            return "\(scheme)://" + raw.dropFirst(scheme.count + 2)
+            return "\(scheme)://" + raw.dropFirst("\(scheme):/".count)
         }
         return raw
     }
 
-    /// Activate capture if `BAJUTSU_COLLECTOR` is set. Call once, early (e.g. in the
-    /// app's `init` / `application(_:didFinishLaunchingWithOptions:)`).
+    /// Activate capture if `BAJUTSU_COLLECTOR` is set.
+    ///
+    /// Call once, early (e.g. in the app's `init` / `application(_:didFinishLaunchingWithOptions:)`).
     public static func startIfEnabled(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
@@ -73,7 +85,7 @@ public enum BajutsuNet {
                 // A real device, even with one host address: found in the background, so the launch
                 // never waits on the Local Network prompt the search itself raises, and reports made
                 // while that prompt holds the connection wait in order (`CollectorResolution`).
-                resolution.search(candidates, credential: collectorCredential) { url in
+                resolution.search(candidates, credential: collectorCredential, policy: .app) { url in
                     #if BAJUTSU_ENABLE_CONTROL_CHANNEL
                         BajutsuControlChannel.startIfEnabled(
                             environment: environment,
@@ -99,25 +111,22 @@ public enum BajutsuNet {
             )
         #endif
         // Register the interceptor if there is anything to do: observe and/or stub.
-        guard resolution.isExpected || !BajutsuMocks.shared.rules.isEmpty else { return }
+        guard resolution.isExpected || !BajutsuMocks.shared.rules.isEmpty else {
+            return
+        }
         URLProtocol.registerClass(BajutsuURLProtocol.self)
         BajutsuURLProtocol.installIntoDefaultConfigurations()
         BajutsuWebView.startIfEnabled(environment: environment)
         BajutsuScreen.startIfEnabled()
     }
 
-    internal static func report(
-        request: URLRequest,
-        requestBody: Data?,
-        response: URLResponse?,
-        body: Data,
-        startedAt: Date,
-        error: Error?,
-        mocked: Bool = false
-    ) {
-        guard resolution.isExpected else { return }
-        let http: HTTPURLResponse? = response as? HTTPURLResponse
-        let durationMs: Double = Date().timeIntervalSince(startedAt) * 1_000
+    internal static func report(_ exchange: CompletedExchange) {
+        guard resolution.isExpected else {
+            return
+        }
+        let request: URLRequest = exchange.request
+        let http: HTTPURLResponse? = exchange.response as? HTTPURLResponse
+        let durationMs: Double = Date().timeIntervalSince(exchange.startedAt) * millisecondsPerSecond
         // Surface the exchange to the host app's UI (same data POSTed below).
         BajutsuExchangeStore.shared.record(
             BajutsuExchange(
@@ -126,7 +135,7 @@ public enum BajutsuNet {
                 path: request.url?.path ?? "",
                 status: http?.statusCode,
                 durationMs: durationMs,
-                error: error.map { String(describing: $0) }
+                error: exchange.error.map { String(describing: $0) }
             )
         )
         var payload: [String: Any] = [
@@ -135,29 +144,39 @@ public enum BajutsuNet {
             "path": request.url?.path ?? "",
             "durationMs": durationMs,
         ]
-        if let http { payload["status"] = http.statusCode }
-        if mocked { payload["mocked"] = true }
-        if let error { payload["error"] = String(describing: error) }
+        if let http {
+            payload["status"] = http.statusCode
+        }
+        if exchange.mocked {
+            payload["mocked"] = true
+        }
+        if let error = exchange.error {
+            payload["error"] = String(describing: error)
+        }
         payload["requestHeaders"] = request.allHTTPHeaderFields ?? [:]
-        if let http { payload["responseHeaders"] = stringHeaders(http.allHeaderFields) }
+        if let http {
+            payload["responseHeaders"] = stringHeaders(http.allHeaderFields)
+        }
         // Reported whole, deliberately. A cap here looks like cheap insurance and is not: every
         // consumer of these bodies parses them — `responseSchema` and the `request.body` matcher both
         // run `json.loads`, so a body cut mid-object stops being JSON and the assertion fails with
         // "response body is not JSON" about a payload that was valid. That trades a memory bug for a
         // false verdict, which is the worse of the two. The memory this once cost came from the
         // report loop above, not from body size, and `repairedURL` closes that at the source.
-        if let reqBody = requestBody, let s = String(data: reqBody, encoding: .utf8), !s.isEmpty {
-            payload["requestBody"] = s
+        if let reqBody = exchange.requestBody, let text = String(data: reqBody, encoding: .utf8), !text.isEmpty {
+            payload["requestBody"] = text
         }
-        if let s = String(data: body, encoding: .utf8), !s.isEmpty {
-            payload["responseBody"] = s
+        if let text = String(data: exchange.body, encoding: .utf8), !text.isEmpty {
+            payload["responseBody"] = text
         }
         resolution.send(payload, path: nil)
     }
 
     private static func stringHeaders(_ headers: [AnyHashable: Any]) -> [String: String] {
         var out: [String: String] = [:]
-        for (k, v) in headers { out[String(describing: k)] = String(describing: v) }
+        for (key, value) in headers {
+            out[String(describing: key)] = String(describing: value)
+        }
         return out
     }
 
@@ -176,11 +195,14 @@ public enum BajutsuNet {
         candidates.allSatisfy { ["127.0.0.1", "localhost", "::1"].contains($0.host ?? "") }
     }
 
-    /// Asks one candidate whether it is this run's collector: `completion(true)` on a 204 that, for
-    /// a signed probe, carries the collector's signature over this probe's nonce.
-    internal typealias CollectorProbe = (
-        _ url: URL, _ credential: CollectorCredential?, _ completion: @escaping (Bool) -> Void
-    ) -> Void
+    /// `reachableCollector` as a production round runs it: the real probe and its per-round bound.
+    internal static func reachableCollector(
+        _ candidates: [URL],
+        credential: CollectorCredential?,
+        probe: CollectorProbe
+    ) -> URL? {
+        reachableCollector(candidates, credential: credential, timeout: pingTimeout, probe: probe)
+    }
 
     /// The first candidate, in the host's order, that answers an authenticated `GET /ping`.
     ///
@@ -192,13 +214,15 @@ public enum BajutsuNet {
     internal static func reachableCollector(
         _ candidates: [URL],
         credential: CollectorCredential?,
-        timeout: TimeInterval = 2,
-        probe: CollectorProbe = pingCollector
+        timeout: TimeInterval,
+        probe: CollectorProbe
     ) -> URL? {
-        guard !onLoopback(candidates) else { return candidates.first }
-        let answers = ProbeAnswers(count: candidates.count)
+        guard !onLoopback(candidates) else {
+            return candidates.first
+        }
+        let answers: ProbeAnswers = .init(count: candidates.count)
         for (index, url) in candidates.enumerated() {
-            probe(url, credential) { ok in answers.record(index, ok) }
+            probe(url, credential) { answered in answers.record(index, answered) }
         }
         answers.waitUntilSettled(timeout: timeout)
         return answers.firstAnswered().map { candidates[$0] }
@@ -214,19 +238,20 @@ public enum BajutsuNet {
         _ credential: CollectorCredential?,
         _ completion: @escaping (Bool) -> Void
     ) {
-        var req = URLRequest(url: url.appendingPathComponent("ping"), timeoutInterval: 2)
+        var req: URLRequest = .init(url: url.appendingPathComponent("ping"), timeoutInterval: pingTimeout)
         // A cached answer would carry a signature over an earlier probe's nonce and fail every round.
         req.cachePolicy = .reloadIgnoringLocalCacheData
         let nonce: String? = credential?.authorize(&req)
-        reportSession.dataTask(with: req) { data, response, _ in
+        let ping: URLSessionDataTask = reportSession.dataTask(with: req) { data, response, _ in
             let http: HTTPURLResponse? = response as? HTTPURLResponse
             let answered: Bool = probeAnswered(http, body: data, credential: credential, nonce: nonce)
-            if !answered, http?.statusCode == 204 {
+            if !answered, http?.statusCode == pingSuccessStatus {
                 // Otherwise indistinguishable from an unreachable address once the search gives up.
                 NSLog("BajutsuKit: %@ answered the probe without a valid collector signature", url.absoluteString)
             }
             completion(answered)
-        }.resume()
+        }
+        ping.resume()
     }
 
     /// Whether a probe's answer names its candidate as this run's collector.
@@ -239,13 +264,16 @@ public enum BajutsuNet {
         credential: CollectorCredential?,
         nonce: String?
     ) -> Bool {
-        guard response?.statusCode == 204 else { return false }
+        guard response?.statusCode == pingSuccessStatus else {
+            return false
+        }
         return credential?.accepts(response, body: body, nonce: nonce) ?? true
     }
 
-    /// POST a JSON payload to the collector, fire-and-forget, authenticated with the per-run
-    /// credential. Shared by `report` above and `BajutsuScreen`'s transition report, so the
-    /// request-construction boilerplate (headers, auth, serialization) is written once.
+    /// POST a JSON payload to the collector, fire-and-forget, authenticated with the per-run credential.
+    ///
+    /// Shared by `report` above and `BajutsuScreen`'s transition report, so the request-construction
+    /// boilerplate (headers, auth, serialization) is written once.
     ///
     /// Serialization and the `dataTask` handoff are dispatched off the caller's thread. `report`
     /// above already isn't guaranteed to run on the main thread, but `BajutsuScreen`'s caller,
@@ -263,8 +291,10 @@ public enum BajutsuNet {
         session: URLSession
     ) {
         DispatchQueue.global(qos: .utility).async {
-            guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
-            var req = URLRequest(url: url)
+            guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
+                return
+            }
+            var req: URLRequest = .init(url: url)
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             // The body is set first: a signature covers it.
@@ -272,49 +302,5 @@ public enum BajutsuNet {
             _ = credential?.authorize(&req)
             session.dataTask(with: req).resume()  // fire-and-forget
         }
-    }
-}
-
-/// Each candidate's probe result (nil until it returns), written from the probes' own queues.
-private final class ProbeAnswers: @unchecked Sendable {
-    private let lock = NSLock()
-    private let settled = DispatchSemaphore(value: 0)
-    private var results: [Bool?]
-    private var signalled: Bool = false
-
-    init(count: Int) { results = Array(repeating: nil, count: count) }
-
-    func record(_ index: Int, _ ok: Bool) {
-        lock.lock()
-        defer { lock.unlock() }
-        guard results[index] == nil else { return }
-        results[index] = ok
-        if !signalled, isSettled() {
-            signalled = true
-            settled.signal()
-        }
-    }
-
-    func waitUntilSettled(timeout: TimeInterval) {
-        _ = settled.wait(timeout: .now() + timeout)
-    }
-
-    /// The first candidate known to have answered, in the host's order.
-    func firstAnswered() -> Int? {
-        lock.lock()
-        defer { lock.unlock() }
-        return results.firstIndex(of: true)
-    }
-
-    /// Settled once the first unresolved-or-answered slot is an answer, or every probe has failed.
-    private func isSettled() -> Bool {
-        for result in results {
-            switch result {
-            case .some(true): return true
-            case .some(false): continue
-            case .none: return false
-            }
-        }
-        return true
     }
 }

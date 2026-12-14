@@ -3,10 +3,11 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The serve loop's containment of a test interruption XCTest raises as a run-loop turn returns
-/// (`ResidentLoop`). The real raise needs XCTest's UI-testing host; this stands in for it with the
-/// same exception name, raised the same way — out of the turn, after the operation that triggered
-/// it has already replied.
+/// The serve loop's containment of a test interruption XCTest raises as a run-loop turn returns (`ResidentLoop`).
+///
+/// The real raise needs XCTest's UI-testing host; this stands in for it with the same exception
+/// name, raised the same way — out of the turn, after the operation that triggered it has already
+/// replied.
 internal final class ResidentLoopTests: XCTestCase {
     private func interruption() -> NSException {
         NSException(
@@ -44,7 +45,9 @@ internal final class ResidentLoopTests: XCTestCase {
                     turns += 1
                     if index == 0 { exception.raise() }
                 },
-                report: { _ in }
+                report: { _ in
+                    // The log line is not under test here.
+                }
             )
         }
         XCTAssertEqual(turns, 3)
@@ -65,5 +68,9 @@ internal final class ResidentLoopTests: XCTestCase {
             XCTAssertEqual(error.localizedDescription, "corrupted")
         }
         XCTAssertEqual(reports, [])
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

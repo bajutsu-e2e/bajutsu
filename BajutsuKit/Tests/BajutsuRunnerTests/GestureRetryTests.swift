@@ -70,10 +70,17 @@ internal final class GestureRetryTests: XCTestCase {
             maxAttempts: 5,
             signature: {
                 switch actuations {
-                case 0: return "idle"  // before
-                case 1: return nil  // first post-actuation read transiently fails
-                case 2: return "idle"  // still dropped
-                default: return "pinched"  // landed on the third attempt
+                case 0:  // before
+                    return "idle"
+
+                case 1:  // first post-actuation read transiently fails
+                    return nil
+
+                case 2:  // still dropped
+                    return "idle"
+
+                default:  // landed on the third attempt
+                    return "pinched"
                 }
             },
             actuate: { actuations += 1 }
@@ -193,5 +200,9 @@ internal final class GestureRetryTests: XCTestCase {
         }
         XCTAssertTrue(landed)
         XCTAssertEqual(reads, 2)
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

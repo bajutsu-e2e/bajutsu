@@ -32,29 +32,81 @@ import Foundation
 /// **Test/debug only**, like `BajutsuNet`: the hook is installed only when `BAJUTSU_TOUCH_MARKERS`
 /// is `1`, which `bajutsu run --touch-markers` sets on the app's launch environment.
 public enum BajutsuTouch {
-    /// The launch environment variable that turns the visualization on. Off on any other value,
-    /// and on its absence, so an app that never sees it behaves exactly as it does today.
+    #if canImport(UIKit)
+        private struct MarkLayers {
+            let contact: CAShapeLayer
+            let trail: CAShapeLayer
+
+            func removeFromSuperlayer() {
+                contact.removeFromSuperlayer()
+                trail.removeFromSuperlayer()
+            }
+
+            func setHidden(_ hidden: Bool) {
+                contact.isHidden = hidden
+                trail.isHidden = hidden
+            }
+        }
+    #endif
+
+    /// The launch environment variable that turns the visualization on.
+    ///
+    /// Off on any other value, and on its absence, so an app that never sees it behaves exactly as it does
+    /// today.
     internal static let activationKey: String = "BAJUTSU_TOUCH_MARKERS"
 
     private static var installed: Bool = false
 
-    /// Whether the marks are currently drawn. Toggled through the control channel (BE-0365) so a
-    /// step whose verdict compares a screenshot can hide them for that one capture, rather than the
-    /// whole scenario giving the visualization up as it does today.
+    /// Whether the marks are currently drawn.
+    ///
+    /// Toggled through the control channel (BE-0365) so a step whose verdict compares a screenshot can hide
+    /// them for that one capture, rather than the whole scenario giving the visualization up as it does
+    /// today.
     internal private(set) static var markersVisible: Bool = true
 
-    /// Install the touch hook if `BAJUTSU_TOUCH_MARKERS` is `1`. Called from
-    /// `BajutsuNet.startIfEnabled()` *before* its collector/mocks guard: touch visualization needs
-    /// neither a collector nor a mock rule, and a plain recorded run with no network features at
-    /// all is the case it is for.
+    #if canImport(UIKit)
+        /// The marks that should be on screen.
+        ///
+        /// The model owns the rule that a new gesture clears the previous one's marks; this type owns only
+        /// the drawing.
+        private static var model: BajutsuTouchModel<ObjectIdentifier> = .init()
+        /// The layers drawn for each live touch, keyed the same way as the model.
+        private static var layers: [ObjectIdentifier: MarkLayers] = [:]
+
+        /// A touch that is still down.
+        ///
+        /// Green reads as "happening now" and, more practically, is a hue an app's own chrome rarely spends
+        /// on a control, so the mark stays picked out against it.
+        private static let activeTint: UIColor = .systemGreen
+        /// A touch that has lifted.
+        ///
+        /// Deliberately not a system-UI blue: a tint the app under test is likely to use for its own
+        /// controls is exactly the one a viewer cannot pick out of a frame.
+        private static let restingTint: UIColor = .systemRed
+
+        private static let contactFillAlpha: CGFloat = 0.6
+        private static let trailAlpha: CGFloat = 0.85
+        private static let liftedOpacity: Float = 0.7
+    #endif
+
+    /// Install the touch hook if `BAJUTSU_TOUCH_MARKERS` is `1`.
+    ///
+    /// Called from `BajutsuNet.startIfEnabled()` *before* its collector/mocks guard: touch visualization
+    /// needs neither a collector nor a mock rule, and a plain recorded run with no network features at all
+    /// is the case it is for.
     public static func startIfEnabled(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         #if canImport(UIKit)
-            guard !installed else { return }  // idempotent — a relaunch in-process calls this once
-            guard environment[activationKey] == "1" else { return }
+            // Idempotent — a relaunch in-process calls this once.
+            guard !installed else {
+                return
+            }
+            guard environment[activationKey] == "1" else {
+                return
+            }
             installed = true
-            UIWindow.bajutsu_installTouchHook()
+            UIWindow.bajutsuInstallTouchHook()
         #endif
     }
 
@@ -75,34 +127,6 @@ public enum BajutsuTouch {
     }
 
     #if canImport(UIKit)
-        /// The marks that should be on screen. The model owns the rule that a new gesture clears the
-        /// previous one's marks; this type owns only the drawing.
-        private static var model = BajutsuTouchModel<ObjectIdentifier>()
-        /// The layers drawn for each live touch, keyed the same way as the model.
-        private static var layers: [ObjectIdentifier: MarkLayers] = [:]
-
-        /// A touch that is still down. Green reads as "happening now" and, more practically, is a hue
-        /// an app's own chrome rarely spends on a control, so the mark stays picked out against it.
-        private static let activeTint = UIColor.systemGreen
-        /// A touch that has lifted. Deliberately not a system-UI blue: a tint the app under test is
-        /// likely to use for its own controls is exactly the one a viewer cannot pick out of a frame.
-        private static let restingTint = UIColor.systemRed
-
-        private struct MarkLayers {
-            let contact: CAShapeLayer
-            let trail: CAShapeLayer
-
-            func removeFromSuperlayer() {
-                contact.removeFromSuperlayer()
-                trail.removeFromSuperlayer()
-            }
-
-            func setHidden(_ hidden: Bool) {
-                contact.isHidden = hidden
-                trail.isHidden = hidden
-            }
-        }
-
         internal static func handle(_ event: UIEvent, in window: UIWindow) {
             // `sendEvent(_:)` is delivered on the main thread, which is what lets the model and the
             // layer table below go unsynchronized. Bail rather than race if that ever stops holding.
@@ -138,20 +162,32 @@ public enum BajutsuTouch {
 
         private static func phase(of touch: UITouch) -> BajutsuTouchPhase? {
             switch touch.phase {
-            case .began: return .began
-            case .moved: return .moved
-            case .stationary: return .stationary
-            case .ended: return .ended
-            case .cancelled: return .cancelled
+            case .began:
+                return .began
+
+            case .moved:
+                return .moved
+
+            case .stationary:
+                return .stationary
+
+            case .ended:
+                return .ended
+
+            case .cancelled:
+                return .cancelled
 
             // The hover and indirect-pointer region phases are not contacts, so they draw nothing.
-            default: return nil
+            default:
+                return nil
             }
         }
 
         private static func draw(_ identity: ObjectIdentifier, in window: UIWindow) {
-            guard let mark = model.mark(for: identity) else { return }
-            let marks = layers[identity] ?? makeLayers(in: window)
+            guard let mark = model.mark(for: identity) else {
+                return
+            }
+            let marks: MarkLayers = layers[identity] ?? makeLayers(in: window)
             layers[identity] = marks
 
             // Without this the layers animate toward each new position, so a marker would lag the
@@ -165,19 +201,21 @@ public enum BajutsuTouch {
             // Green while the touch is down, red once it has lifted. Colour, not opacity alone, carries
             // the distinction: a still frame of the recording then says on its own whether the contact
             // it shows is the gesture happening at that moment or the one it left behind.
-            let tint = mark.isActive ? Self.activeTint : Self.restingTint
-            marks.contact.fillColor = tint.withAlphaComponent(0.6).cgColor
+            let tint: UIColor = mark.isActive ? Self.activeTint : Self.restingTint
+            marks.contact.fillColor = tint.withAlphaComponent(contactFillAlpha).cgColor
             marks.contact.strokeColor = tint.cgColor
-            marks.trail.strokeColor = tint.withAlphaComponent(0.85).cgColor
+            marks.trail.strokeColor = tint.withAlphaComponent(trailAlpha).cgColor
             // The lifted value stays high because a step's screenshot only ever catches that state —
             // fading it far would leave every screenshot showing the faintest version of the mark.
-            marks.contact.opacity = mark.isActive ? 1.0 : 0.7
+            marks.contact.opacity = mark.isActive ? 1.0 : liftedOpacity
             marks.trail.path = trailPath(mark.trail)
             CATransaction.commit()
         }
 
         private static func trailPath(_ points: [BajutsuTouchPoint]) -> CGPath? {
-            guard let first = points.first, points.count > 1 else { return nil }
+            guard let first = points.first, points.count > 1 else {
+                return nil
+            }
             let path = CGMutablePath()
             path.move(to: CGPoint(x: first.x, y: first.y))
             for point in points.dropFirst() {
@@ -191,18 +229,18 @@ public enum BajutsuTouch {
 
             let contact = CAShapeLayer()
             contact.path = CGPath(
-                ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2),
+                ellipseIn: CGRect(x: -radius, y: -radius, width: radius + radius, height: radius + radius),
                 transform: nil
             )
             // `draw` sets the fill and the trail's stroke on every event, so the values here only cover
             // the instant before the first one lands.
-            contact.fillColor = restingTint.withAlphaComponent(0.6).cgColor
+            contact.fillColor = restingTint.withAlphaComponent(contactFillAlpha).cgColor
             contact.strokeColor = restingTint.cgColor
             contact.lineWidth = 1
 
             let trail = CAShapeLayer()
             trail.fillColor = nil
-            trail.strokeColor = restingTint.withAlphaComponent(0.85).cgColor
+            trail.strokeColor = restingTint.withAlphaComponent(trailAlpha).cgColor
             trail.lineWidth = 1
             trail.lineCap = .round
             trail.lineJoin = .round
@@ -220,20 +258,25 @@ public enum BajutsuTouch {
 #if canImport(UIKit)
     extension UIWindow {
         /// Swizzle `sendEvent(_:)` so every touch the app receives is drawn, mirroring the
-        /// `method_exchangeImplementations` idiom `BajutsuScreen` uses on `viewDidAppear`. Called once
-        /// (guarded by `BajutsuTouch.installed`); a second call would swap the implementations back.
-        internal static func bajutsu_installTouchHook() {
+        /// `method_exchangeImplementations` idiom `BajutsuScreen` uses on `viewDidAppear`.
+        ///
+        /// Called once (guarded by `BajutsuTouch.installed`); a second call would swap the implementations
+        /// back.
+        internal static func bajutsuInstallTouchHook() {
             guard
                 let original = class_getInstanceMethod(self, #selector(Self.sendEvent(_:))),
-                let replacement = class_getInstanceMethod(self, #selector(Self.bajutsu_sendEvent(_:)))
-            else { return }
+                let replacement = class_getInstanceMethod(self, #selector(Self.bajutsuSendEvent(_:)))
+            else {
+                return
+            }
             method_exchangeImplementations(original, replacement)
         }
 
-        @objc fileprivate func bajutsu_sendEvent(_ event: UIEvent) {
+        @objc
+        internal func bajutsuSendEvent(_ event: UIEvent) {
             // After the swizzle this calls the original `sendEvent`, so the app sees the event first
             // and the marker is drawn from what was actually delivered.
-            self.bajutsu_sendEvent(event)
+            self.bajutsuSendEvent(event)
             BajutsuTouch.handle(event, in: self)
         }
     }

@@ -8,27 +8,34 @@ import Foundation
 /// `collect` in progress keeps it (BE-0487). Every caller runs on the main thread, serialized by
 /// `APIHandler`, and the lock keeps a stray issue from another thread from racing the buffer.
 internal final class RecordedIssues: @unchecked Sendable {
-    internal static let shared = RecordedIssues()
+    internal static let shared: RecordedIssues = .init()
 
-    private let lock = NSLock()
-    private var buffer: [String]?
+    private let lock: NSLock = .init()
+    private var buffer: [String] = []
+    private var isCollecting: Bool = false
 
     /// Run *work* and return the description of every issue recorded meanwhile, oldest first.
     internal func collect(_ work: () -> Void) -> [String] {
-        locked { buffer = [] }
+        locked {
+            buffer = []
+            isCollecting = true
+        }
         work()
         // An NSException unwinding through *work* skips this reset, leaving the buffer collecting
         // until the next `collect` starts it afresh: bounded, and read by no one meanwhile.
         return locked {
-            let issues: [String] = buffer ?? []
-            buffer = nil
+            let issues: [String] = buffer
+            buffer = []
+            isCollecting = false
             return issues
         }
     }
 
     /// Keep *description* when a `collect` is in progress; drop it otherwise.
     internal func record(_ description: String) {
-        locked { buffer?.append(description) }
+        locked {
+            if isCollecting { buffer.append(description) }
+        }
     }
 
     // `NSLock.withLock` needs iOS 16; the runner deploys to iOS 15.
@@ -36,5 +43,9 @@ internal final class RecordedIssues: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return body()
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

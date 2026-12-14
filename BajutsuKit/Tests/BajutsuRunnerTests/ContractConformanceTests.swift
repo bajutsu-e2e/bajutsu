@@ -3,21 +3,22 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// The OpenAPI contract must describe the runner the Python driver already talks to, not a
-/// redesign of it. Each test here drives the *legacy* `Router` and decodes its real response
-/// bytes into the *generated* types, so a schema that drifts from shipped behaviour fails here
-/// rather than on a device. The request-side tests decode the exact JSON
-/// `bajutsu/common/drivers/xcuitest.py` sends today, which is the other half of the same contract.
+/// The OpenAPI contract must describe the runner the Python driver already talks to, not a redesign of it.
+///
+/// Each test here drives the *legacy* `Router` and decodes its real response bytes into the
+/// *generated* types, so a schema that drifts from shipped behaviour fails here rather than on a
+/// device. The request-side tests decode the exact JSON `bajutsu/common/drivers/xcuitest.py` sends
+/// today, which is the other half of the same contract.
 internal final class ContractConformanceTests: XCTestCase {
     private let decoder = JSONDecoder()
 
     private func route(
         _ method: String,
         _ path: String,
-        body: [String: Any]? = nil,
+        body: JSONObject? = nil,
         provider: FakeElementProvider = FakeElementProvider()
-    ) -> HTTPResponse {
-        let data: Data? = body.map { try! JSONSerialization.data(withJSONObject: $0) }
+    ) throws -> HTTPResponse {
+        let data: Data? = try body.map { try JSONSerialization.data(withJSONObject: $0) }
         return Router(provider: provider).handle(
             HTTPRequest(method: method, path: path, body: data)
         )
@@ -32,7 +33,7 @@ internal final class ContractConformanceTests: XCTestCase {
     internal func testHealthReplyDecodesFromTheRouter() throws {
         let reply: Components.Schemas.HealthReply = try decode(
             Components.Schemas.HealthReply.self,
-            from: route("GET", "/health")
+            from: try route("GET", "/health")
         )
         // The driver's readiness wait polls until this exact string comes back.
         XCTAssertEqual(reply.status, .ready)
@@ -43,20 +44,21 @@ internal final class ContractConformanceTests: XCTestCase {
         provider.screenSizeValue = (width: 393, height: 852)
         let reply: Components.Schemas.ScreenReply = try decode(
             Components.Schemas.ScreenReply.self,
-            from: route("GET", "/screen", provider: provider)
+            from: try route("GET", "/screen", provider: provider)
         )
         XCTAssertEqual(reply.width, 393)
         XCTAssertEqual(reply.height, 852)
     }
 
-    /// `/screen` carries no `status`; the driver reads a 200 as success (`_decode` in
-    /// `xcuitest.py` defaults the status). Pin that, so adding a `status` to the schema — which
-    /// would look harmless — is caught here.
+    /// `/screen` carries no `status`; the driver reads a 200 as success (`_decode` in `xcuitest.py` defaults the
+    /// status).
+    ///
+    /// Pin that, so adding a `status` to the schema — which would look harmless — is caught here.
     internal func testScreenReplyCarriesNoStatusField() throws {
-        let json: [String: Any]? =
+        let json: JSONObject? =
             try JSONSerialization.jsonObject(
-                with: route("GET", "/screen").body
-            ) as? [String: Any]
+                with: try route("GET", "/screen").body
+            ) as? JSONObject
         XCTAssertEqual(json?.keys.sorted(), ["height", "width"])
     }
 
@@ -74,7 +76,7 @@ internal final class ContractConformanceTests: XCTestCase {
         ]
         let reply: Components.Schemas.ElementsReply = try decode(
             Components.Schemas.ElementsReply.self,
-            from: route("GET", "/elements", provider: provider)
+            from: try route("GET", "/elements", provider: provider)
         )
         XCTAssertEqual(reply.status, .ok)
         let element: Components.Schemas.Element = try XCTUnwrap(reply.elements.first)
@@ -86,10 +88,11 @@ internal final class ContractConformanceTests: XCTestCase {
         XCTAssertFalse(element.handle.isEmpty)
     }
 
-    /// The runner *omits* `identifier` / `label` / `value` when the platform reports none — a
-    /// Swift dictionary drops a key assigned nil rather than emitting a null. So the schema must
-    /// make them optional-and-absent, never nullable; a `required` there would fail to decode a
-    /// perfectly ordinary unlabelled element.
+    /// The runner *omits* `identifier` / `label` / `value` when the platform reports none — a Swift dictionary drops a
+    /// key assigned nil rather than emitting a null.
+    ///
+    /// So the schema must make them optional-and-absent, never nullable; a `required` there would
+    /// fail to decode a perfectly ordinary unlabelled element.
     internal func testElementDecodesWhenOptionalFieldsAreAbsent() throws {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [
@@ -102,9 +105,9 @@ internal final class ContractConformanceTests: XCTestCase {
                 backingElement: NSObject()
             )
         ]
-        let response: HTTPResponse = route("GET", "/elements", provider: provider)
-        let raw: [String: Any]? = try JSONSerialization.jsonObject(with: response.body) as? [String: Any]
-        let rawElement: [String: Any] = try XCTUnwrap((raw?["elements"] as? [[String: Any]])?.first)
+        let response: HTTPResponse = try route("GET", "/elements", provider: provider)
+        let raw: JSONObject? = try JSONSerialization.jsonObject(with: response.body) as? JSONObject
+        let rawElement: [String: Any] = try XCTUnwrap((raw?["elements"] as? [JSONObject])?.first)
         XCTAssertNil(rawElement["identifier"], "expected the key to be absent, not null")
         XCTAssertNil(rawElement["label"])
         XCTAssertNil(rawElement["value"])
@@ -116,11 +119,12 @@ internal final class ContractConformanceTests: XCTestCase {
         XCTAssertNil(element.value)
     }
 
-    /// The five status strings the driver matches against its own `_OK` / `_STALE` /
-    /// `_NOT_FOUND` / `_NOT_HITTABLE` / `_VALUE_NOT_FOUND` constants. Every status the driver
-    /// compares as a literal is modelled as an enum — these five, plus `ready` and `/elements`' own
-    /// `ok` — which is the whole point of the contract: renaming one on either side stops compiling
-    /// instead of silently mismatching at run time.
+    /// The five status strings the driver matches against its own `_OK` / `_STALE` / `_NOT_FOUND` / `_NOT_HITTABLE` /
+    /// `_VALUE_NOT_FOUND` constants.
+    ///
+    /// Every status the driver compares as a literal is modelled as an enum — these five, plus
+    /// `ready` and `/elements`' own `ok` — which is the whole point of the contract: renaming one
+    /// on either side stops compiling instead of silently mismatching at run time.
     internal func testActuationReplyCoversEveryStatusTheRouterEmits() throws {
         let cases: [(TapResult, Components.Schemas.ActuationReply.statusPayload)] = [
             (.ok, .ok),
@@ -161,7 +165,7 @@ internal final class ContractConformanceTests: XCTestCase {
 
     internal func testErrorReplyDecodesFromTheRouter() throws {
         // A missing body is the Router's own 400 path.
-        let response: HTTPResponse = route("POST", "/type")
+        let response: HTTPResponse = try route("POST", "/type")
         XCTAssertEqual(response.statusCode, 400)
         let reply: Components.Schemas.ErrorReply = try decode(Components.Schemas.ErrorReply.self, from: response)
         XCTAssertEqual(reply.status, .error)
@@ -182,7 +186,7 @@ internal final class ContractConformanceTests: XCTestCase {
         ]
         let reply: Components.Schemas.ElementsReply = try decode(
             Components.Schemas.ElementsReply.self,
-            from: route("POST", "/systemAlert/query", body: [:], provider: provider)
+            from: try route("POST", "/systemAlert/query", body: [:], provider: provider)
         )
         XCTAssertEqual(reply.elements.first?.label, "Allow")
     }
@@ -201,16 +205,17 @@ internal final class ContractConformanceTests: XCTestCase {
         ]
         let reply: Components.Schemas.ElementsReply = try decode(
             Components.Schemas.ElementsReply.self,
-            from: route("POST", "/notificationBanner/query", body: [:], provider: provider)
+            from: try route("POST", "/notificationBanner/query", body: [:], provider: provider)
         )
         XCTAssertEqual(reply.elements.first?.label, "Test message")
     }
 
     // MARK: - Requests: the generated types must accept what the driver sends
 
-    /// Each literal below is the body `bajutsu/common/drivers/xcuitest.py` builds today. Decoding them
-    /// into the generated request types is what proves the schema did not tighten the contract
-    /// under the shipping driver.
+    /// Each literal below is the body `bajutsu/common/drivers/xcuitest.py` builds today.
+    ///
+    /// Decoding them into the generated request types is what proves the schema did not tighten the
+    /// contract under the shipping driver.
     internal func testGeneratedRequestTypesDecodeTheDriversBodies() throws {
         let tap: Components.Schemas.TapRequest = try decoder.decode(
             Components.Schemas.TapRequest.self,
@@ -257,6 +262,18 @@ internal final class ContractConformanceTests: XCTestCase {
         )
         XCTAssertEqual(rotate.kind, .rotate)
 
+        try assertDecodesTheDriversEditingBodies()
+
+        // `/app/leave`, `/systemAlert/query`, and `/notificationBanner/query` are sent an empty
+        // object, not an absent body, so the schema has to accept `{}`.
+        XCTAssertNoThrow(
+            try decoder.decode(Components.Schemas.EmptyRequest.self, from: Data("{}".utf8))
+        )
+    }
+
+    // MARK: - Helpers
+
+    private func assertDecodesTheDriversEditingBodies() throws {
         let drag: Components.Schemas.DragRequest = try decoder.decode(
             Components.Schemas.DragRequest.self,
             from: Data(#"{"from": [1.0, 2.0], "to": [3.0, 4.0]}"#.utf8)
@@ -282,15 +299,7 @@ internal final class ContractConformanceTests: XCTestCase {
         )
         XCTAssertEqual(press.key, "Escape")
         XCTAssertEqual(press.count, 2)
-
-        // `/app/leave`, `/systemAlert/query`, and `/notificationBanner/query` are sent an empty
-        // object, not an absent body, so the schema has to accept `{}`.
-        XCTAssertNoThrow(
-            try decoder.decode(Components.Schemas.EmptyRequest.self, from: Data("{}".utf8))
-        )
     }
-
-    // MARK: - Helpers
 
     private func handleFromFirstElement(_ router: Router) throws -> String {
         let response: HTTPResponse = router.handle(HTTPRequest(method: "GET", path: "/elements", body: nil))
@@ -299,5 +308,9 @@ internal final class ContractConformanceTests: XCTestCase {
             from: response.body
         )
         return try XCTUnwrap(reply.elements.first?.handle)
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

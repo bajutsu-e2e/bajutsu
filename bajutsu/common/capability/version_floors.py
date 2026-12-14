@@ -48,8 +48,8 @@ _C = base.Capability
 # Xcode release notes). `XCUIDevice.location` and `XCUIApplication.openURL` are annotated
 # `ios(16.4)` in the XCUIAutomation headers (measured on Xcode 27.2: `XCUIDevice.h`,
 # `XCUIApplication.h`). The runner compiles `setLocation` only under `#if compiler(>=6.1)`
-# (`XcuitestElementProvider.swift`), the Swift that ships with Xcode 16.3. The photo picker and the
-# per-app locale command are built in from Android 13, API level 33.
+# (`XcuitestElementProvider+Device.swift`), the Swift that ships with Xcode 16.3. The photo picker
+# and the per-app locale command are built in from Android 13, API level 33.
 FLOORS: Mapping[str, Mapping[Axis, Version]] = {
     _C.OPEN_URL: {Axis.IOS: Version(16, 4)},
     _C.DC_SET_LOCATION: {

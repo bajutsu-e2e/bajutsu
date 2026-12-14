@@ -35,21 +35,29 @@ public enum BajutsuScreen {
     private static var installed: Bool = false
     private static var seq: Int = 0
 
-    /// Install the appearance hook if `BAJUTSU_COLLECTOR` is set. Called from
-    /// `BajutsuNet.startIfEnabled()`, after it has parsed the collector URL/token — reads those
+    /// Install the appearance hook if `BAJUTSU_COLLECTOR` is set.
+    ///
+    /// Called from `BajutsuNet.startIfEnabled()`, after it has parsed the collector URL/token — reads those
     /// directly rather than re-parsing the launch environment itself.
     internal static func startIfEnabled() {
         #if canImport(UIKit)
-            guard !installed else { return }  // idempotent — a relaunch in-process calls this once
-            guard BajutsuNet.resolution.isExpected else { return }
+            // Idempotent — a relaunch in-process calls this once.
+            guard !installed else {
+                return
+            }
+            guard BajutsuNet.resolution.isExpected else {
+                return
+            }
             installed = true
-            UIViewController.bajutsu_installAppearanceHook()
+            UIViewController.bajutsuInstallAppearanceHook()
         #endif
     }
 
     #if canImport(UIKit)
         internal static func report() {
-            guard BajutsuNet.resolution.isExpected else { return }
+            guard BajutsuNet.resolution.isExpected else {
+                return
+            }
             seq += 1
             // Surface the transition to the host app's UI (same data POSTed below). `kind` stays
             // "screenChanged" — the semantic event, and the wire contract the Python collector reads —
@@ -72,19 +80,24 @@ public enum BajutsuScreen {
 #if canImport(UIKit)
     extension UIViewController {
         /// Swizzle `viewDidAppear(_:)` so every completed controller appearance reports a transition,
-        /// mirroring the `method_exchangeImplementations` idiom `BajutsuURLProtocol` already uses. Called
-        /// once (guarded by `BajutsuScreen.installed`); a second call would swap the implementations back.
-        internal static func bajutsu_installAppearanceHook() {
+        /// mirroring the `method_exchangeImplementations` idiom `BajutsuURLProtocol` already uses.
+        ///
+        /// Called once (guarded by `BajutsuScreen.installed`); a second call would swap the implementations
+        /// back.
+        internal static func bajutsuInstallAppearanceHook() {
             guard
                 let original = class_getInstanceMethod(self, #selector(Self.viewDidAppear(_:))),
-                let replacement = class_getInstanceMethod(self, #selector(Self.bajutsu_viewDidAppear(_:)))
-            else { return }
+                let replacement = class_getInstanceMethod(self, #selector(Self.bajutsuViewDidAppear(_:)))
+            else {
+                return
+            }
             method_exchangeImplementations(original, replacement)
         }
 
-        @objc fileprivate func bajutsu_viewDidAppear(_ animated: Bool) {
+        @objc
+        internal func bajutsuViewDidAppear(_ animated: Bool) {
             // After the swizzle this calls the original `viewDidAppear`, then reports the appearance.
-            self.bajutsu_viewDidAppear(animated)
+            self.bajutsuViewDidAppear(animated)
             BajutsuScreen.report()
         }
     }

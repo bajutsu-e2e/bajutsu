@@ -1,34 +1,27 @@
 import Darwin
 import Foundation
 
-internal struct HTTPRequest {
-    internal let method: String
-    internal let path: String
-    internal let body: Data?
-}
-
-internal struct HTTPResponse {
-    internal let statusCode: Int
-    internal let contentType: String
-    internal let body: Data
-
-    internal static func json(_ statusCode: Int = 200, _ object: [String: Any]) -> Self {
-        let data: Data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
-        return Self(statusCode: statusCode, contentType: "application/json", body: data)
-    }
-
-    internal static func png(_ data: Data) -> Self {
-        Self(statusCode: 200, contentType: "image/png", body: data)
-    }
-
-    internal static func error(_ statusCode: Int, _ message: String) -> Self {
-        json(statusCode, ["status": "error", "message": message])
-    }
-}
-
 internal typealias RequestHandler = (HTTPRequest) -> HTTPResponse
 
 internal final class HTTPServer {
+    internal enum ServerError: Error {
+        case bindFailed(Int32)
+        case listenFailed(Int32)
+        case socketCreationFailed
+    }
+
+    /// The result of `readRequest`.
+    ///
+    /// It distinguishes a genuinely empty read (the peer closed this
+    /// keep-alive connection between requests, or went idle) from a read that saw some bytes but
+    /// never formed a valid request — only the latter is a 400 (BE-0407 Unit 11): the former closed
+    /// the connection the ordinary way and has nothing to be told it did wrong.
+    internal enum ReadOutcome {
+        case connectionEnded
+        case malformed
+        case request(HTTPRequest)
+    }
+
     // Bounds two different reads (BE-0407 Unit 11 repurposed this timeout for the second): a
     // request's own bytes, which follow its connect over loopback within microseconds, so a read
     // that stalls this long on the *first* byte of a connection is a peer that died or never sent
@@ -43,6 +36,7 @@ internal final class HTTPServer {
     // closes it out from under a request; that constant is derived from this one and has to be
     // revisited whenever this value changes.
     internal static let defaultReceiveTimeout: TimeInterval = 10
+
     // A reply is written to a peer that is waiting for it, so only a peer that stopped reading — yet
     // left the connection open — stalls a send. The driver's own windows are 15s for a read and 30s
     // for an actuation (`_SOCKET_TIMEOUT_SECONDS` / `_ACTUATION_TIMEOUT_SECONDS` in
@@ -51,11 +45,25 @@ internal final class HTTPServer {
     // PNG, which travels the 15s read path; an actuation's reply is a few bytes of JSON.
     internal static let defaultSendTimeout: TimeInterval = 30
 
-    private let handler: RequestHandler
-    private let receiveTimeout: TimeInterval
-    private let sendTimeout: TimeInterval
-    private var listenFD: Int32 = -1
+    /// The kernel's queue of completed handshakes not yet accepted.
+    internal static let listenBacklog: Int32 = 16
+    /// The pause before retrying `accept()` after descriptor or memory exhaustion.
+    internal static let exhaustionBackoff: TimeInterval = 0.05
+    // Driver calls are sequential and health polls are sporadic, so the realistic
+    // peak is well under 8 simultaneous handlers; cap at 8 to bound concurrent
+    // handler execution if polls pile up during a long gesture.
+    private static let maxHandlers: Int = 8
+
+    internal let handler: RequestHandler
+
+    internal let receiveTimeout: TimeInterval
+
+    internal let sendTimeout: TimeInterval
+
+    private var listenDescriptor: Int32 = -1
+
     private let lock = NSLock()
+
     // .userInitiated is declared, not inherited (BE-0362). Every request exists because the
     // driver is blocked on the reply — the /health polls that decide whether the runner is
     // alive among them — which is what the class denotes. Propagation from the XCUITest test
@@ -63,6 +71,7 @@ internal final class HTTPServer {
     // priority; it stops the priority of the liveness-deciding path from moving silently when
     // someone later moves where start() is submitted from.
     private let queue = DispatchQueue(label: "bajutsu.runner.http", qos: .userInitiated)
+
     // Each accepted connection is handled here so the accept loop can return to
     // accept() at once. A long main-thread-bound gesture (BE-0287) must not wedge
     // the whole server: /health touches no shared state, so it has to stay
@@ -73,20 +82,23 @@ internal final class HTTPServer {
         qos: .userInitiated,
         attributes: .concurrent
     )
+
     // The declared classes, readable by the tests without handing out the queues themselves: the
     // accept loop owns `queue` for the server's lifetime, and `connections` may be entered only
     // through the accept loop, or the handler cap above stops bounding anything. A declaration
     // nothing reads back is the same silent drift the declaration itself guards against.
     internal var declaredQoS: (accept: DispatchQoS, connections: DispatchQoS) { (queue.qos, connections.qos) }
-    // Driver calls are sequential and health polls are sporadic, so the realistic
-    // peak is well under 8 simultaneous handlers; cap at 8 to bound concurrent
-    // handler execution if polls pile up during a long gesture.
-    private let connectionSemaphore = DispatchSemaphore(value: 8)
+
+    private let connectionSemaphore = DispatchSemaphore(value: HTTPServer.maxHandlers)
+
     internal private(set) var port: UInt16 = 0
 
+    internal let maxHeaderSize: Int = 8_192
+    internal let maxBodySize: Int = 65_536
+
     internal init(
-        receiveTimeout: TimeInterval = HTTPServer.defaultReceiveTimeout,
-        sendTimeout: TimeInterval = HTTPServer.defaultSendTimeout,
+        receiveTimeout: TimeInterval,
+        sendTimeout: TimeInterval,
         handler: @escaping RequestHandler
     ) {
         self.receiveTimeout = receiveTimeout
@@ -94,93 +106,13 @@ internal final class HTTPServer {
         self.handler = handler
     }
 
-    @discardableResult
-    internal func start(port requestedPort: UInt16 = 0) throws -> UInt16 {
-        let fd: Int32 = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw ServerError.socketCreationFailed }
-
-        var reuse: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
-
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = requestedPort.bigEndian
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-
-        let bindResult: Int32 = withUnsafePointer(to: &addr) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                bind(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        guard bindResult == 0 else {
-            close(fd)
-            throw ServerError.bindFailed(errno)
-        }
-
-        // Backlog of 1 was too small: a burst of driver + health-poll connections
-        // arriving while the accept loop was busy could exhaust it and refuse a
-        // poll outright (BE-0287). Give the kernel room to queue them.
-        guard listen(fd, 16) == 0 else {
-            close(fd)
-            throw ServerError.listenFailed(errno)
-        }
-
-        var boundAddr = sockaddr_in()
-        var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &boundAddr) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
-                getsockname(fd, sockPtr, &addrLen)
-            }
-        }
-        port = UInt16(bigEndian: boundAddr.sin_port)
-        listenFD = fd
-
-        queue.async { [weak self] in self?.acceptLoop() }
-        return port
-    }
-
-    internal func stop() {
-        let fd: Int32 = lock.withLock { () -> Int32 in
-            let fd: Int32 = listenFD
-            listenFD = -1
-            return fd
-        }
-        guard fd >= 0 else { return }
-        close(fd)
-    }
-
-    private func acceptLoop() {
-        while true {
-            let fd: Int32 = lock.withLock { listenFD }
-            guard fd >= 0 else { break }
-            var clientAddr = sockaddr_in()
-            var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-            var failure: Int32 = 0
-            let clientFD: Int32 = withUnsafeMutablePointer(to: &clientAddr) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr -> Int32 in
-                    let result: Int32 = accept(fd, sockPtr, &addrLen)
-                    failure = errno  // read before anything else can overwrite it
-                    return result
-                }
-            }
-            guard clientFD >= 0 else {
-                guard let backoff = Self.acceptRetryDelay(failure) else { break }
-                if backoff > 0 { Thread.sleep(forTimeInterval: backoff) }
-                continue
-            }
-            configureConnection(clientFD)
-            connections.async { [weak self] in
-                guard let self else {
-                    close(clientFD)
-                    return
-                }
-                connectionSemaphore.wait()
-                defer { connectionSemaphore.signal() }
-                handleConnection(clientFD)
-                close(clientFD)
-            }
-        }
+    /// A server with the default receive and send timeouts.
+    internal convenience init(handler: @escaping RequestHandler) {
+        self.init(
+            receiveTimeout: Self.defaultReceiveTimeout,
+            sendTimeout: Self.defaultSendTimeout,
+            handler: handler
+        )
     }
 
     /// How long to wait before retrying `accept()` after it failed with *code*, or `nil` when the
@@ -207,7 +139,7 @@ internal final class HTTPServer {
         // Descriptor or memory exhaustion: transient, but retrying at once would spin against a
         // condition that only time relieves, so pause briefly first.
         case EMFILE, ENFILE, ENOMEM, ENOBUFS:
-            return 0.05
+            return exhaustionBackoff
 
         // `EBADF` once `stop()` has closed the listening socket, plus anything unrecognised: the
         // socket will not serve again, so end the loop as before.
@@ -216,213 +148,112 @@ internal final class HTTPServer {
         }
     }
 
-    /// Apply the socket options every accepted connection needs, before any handler touches it.
-    ///
-    /// Suppressing `SIGPIPE` is the load-bearing part, and `sendAll`'s `MSG_NOSIGNAL` is what
-    /// guarantees it; `SO_NOSIGPIPE` here is the backstop. Darwin raises `SIGPIPE` on a write to a
-    /// socket whose peer has closed, and the signal's default disposition terminates the process —
-    /// so a driver-side timeout that closes the connection while the handler is still blocked on
-    /// the main thread would kill the whole XCTest host the moment that handler finally replied,
-    /// taking the runner down with it. That race is routine here rather than exotic: the driver's
-    /// read and actuation windows are tighter than a contended host's slowest operation, and
-    /// `APIHandler` deliberately queues handlers behind one main-thread lock. The option turns such
-    /// a write into a plain `EPIPE`, which `sendAll` already treats as "stop writing" — but only
-    /// where the option actually landed: `setsockopt` fails with `EINVAL` on a peer that already
-    /// reset, which is why `sendAll` passes `MSG_NOSIGNAL` on every write and this option is the
-    /// backstop, not the guarantee. The timeouts then bound the two blocking calls a handler makes,
-    /// so a peer that vanishes without closing cannot hold a connection slot for ever.
-    ///
-    /// Internal rather than private so a test can read the options back off a socket it owns, which
-    /// is the only way to assert the timeouts landed at all.
-    internal func configureConnection(_ fd: Int32) {
-        var enabled: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout<Int32>.size))
-        setTimeout(fd, SO_RCVTIMEO, receiveTimeout)
-        setTimeout(fd, SO_SNDTIMEO, sendTimeout)
+    /// Start on an ephemeral port.
+    @discardableResult
+    internal func start() throws -> UInt16 {
+        try start(port: 0)
     }
 
-    private func setTimeout(_ fd: Int32, _ option: Int32, _ seconds: TimeInterval) {
-        let whole: TimeInterval = seconds.rounded(.down)
-        var window = timeval(
-            tv_sec: Int(whole),
-            tv_usec: Int32((seconds - whole) * 1_000_000)
-        )
-        setsockopt(fd, SOL_SOCKET, option, &window, socklen_t(MemoryLayout<timeval>.size))
-    }
+    @discardableResult
+    internal func start(port requestedPort: UInt16) throws -> UInt16 {
+        let descriptor: Int32 = socket(AF_INET, SOCK_STREAM, 0)
+        guard descriptor >= 0 else {
+            throw ServerError.socketCreationFailed
+        }
 
-    /// One accepted connection, kept open across requests (BE-0407 Unit 11) rather than closed after
-    /// one: the Python driver opens exactly one persistent connection per lease and reuses it for
-    /// every call, so serving several requests here saves the TCP handshake — and this file's own
-    /// `SO_RCVTIMEO` (`receiveTimeout`, `configureConnection`) already bounds the idle wait between
-    /// them, so a driver that genuinely goes away for that long ends the loop exactly as it would
-    /// have ended a single-request connection.
-    private func handleConnection(_ fd: Int32) {
-        while true {
-            switch readRequest(fd) {
-            case .connectionEnded:
-                // Nothing arrived since the last request (or ever, on a fresh connection) — a clean
-                // keep-alive close or an idle timeout, not a malformed request there was never
-                // anything to answer.
-                return
+        var reuse: Int32 = 1
+        setsockopt(descriptor, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
 
-            case .malformed:
-                // The connection ends either way right below, so a truncated 400 changes nothing
-                // here — unlike the `.request` case, whose loop must not continue past one.
-                _ = writeResponse(fd, .error(400, "bad request"), keepAlive: false)
-                return
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = requestedPort.bigEndian
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
 
-            case .request(let request):
-                let response: HTTPResponse = handler(request)
-                // A reply that could not be fully written leaves this connection's stream
-                // desynchronized — the client is still blocked reading the truncated reply's
-                // declared `Content-Length` — so it must end here rather than loop into serving
-                // another request behind it (BE-0407 Unit 11).
-                guard writeResponse(fd, response, keepAlive: true) else { return }
+        let bindResult: Int32 = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                bind(descriptor, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
+        guard bindResult == 0 else {
+            close(descriptor)
+            throw ServerError.bindFailed(errno)
+        }
+
+        // Backlog of 1 was too small: a burst of driver + health-poll connections
+        // arriving while the accept loop was busy could exhaust it and refuse a
+        // poll outright (BE-0287). Give the kernel room to queue them.
+        guard listen(descriptor, Self.listenBacklog) == 0 else {
+            close(descriptor)
+            throw ServerError.listenFailed(errno)
+        }
+
+        var boundAddr = sockaddr_in()
+        var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &boundAddr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                getsockname(descriptor, sockPtr, &addrLen)
+            }
+        }
+        port = UInt16(bigEndian: boundAddr.sin_port)
+        listenDescriptor = descriptor
+
+        queue.async { [weak self] in self?.acceptLoop() }
+        return port
     }
 
-    // MARK: - HTTP parsing
-
-    private let maxHeaderSize: Int = 8_192
-    private let maxBodySize: Int = 65_536
-
-    /// `readRequest`'s result, distinguishing a genuinely empty read (the peer closed this
-    /// keep-alive connection between requests, or went idle) from a read that saw some bytes but
-    /// never formed a valid request — only the latter is a 400 (BE-0407 Unit 11): the former closed
-    /// the connection the ordinary way and has nothing to be told it did wrong.
-    private enum ReadOutcome {
-        case request(HTTPRequest)
-        case connectionEnded
-        case malformed
+    internal func stop() {
+        let descriptor: Int32 = lock.withLock { () -> Int32 in
+            let current: Int32 = listenDescriptor
+            listenDescriptor = -1
+            return current
+        }
+        guard descriptor >= 0 else {
+            return
+        }
+        close(descriptor)
     }
 
-    private func readRequest(_ fd: Int32) -> ReadOutcome {
-        var headerBuf = Data()
-        var singleByte = [UInt8](repeating: 0, count: 1)
-        var terminated: Bool = false
-
-        while headerBuf.count < maxHeaderSize {
-            // `recv` now returns -1 with `EAGAIN` once the receive timeout elapses, which lands here
-            // with the same verdict as a peer that closed: no more of a request arrived. Empty so
-            // far, this is the ordinary end of a keep-alive connection, not a malformed request.
-            let n: Int = recv(fd, &singleByte, 1, 0)
-            if n <= 0 { return headerBuf.isEmpty ? .connectionEnded : .malformed }
-            headerBuf.append(singleByte[0])
-            if headerBuf.count >= 4,
-                headerBuf.suffix(4) == Data([0x0D, 0x0A, 0x0D, 0x0A])
-            {
-                terminated = true
+    private func acceptLoop() {
+        while true {
+            let listener: Int32 = lock.withLock { listenDescriptor }
+            guard listener >= 0 else {
                 break
             }
-        }
-        // Reaching the cap without the blank-line terminator means the header was truncated or
-        // oversized. Parsing it anyway would act on a request line the client never finished sending,
-        // so report it as unparseable and let the caller answer 400.
-        guard terminated else { return .malformed }
-
-        guard let headerString = String(data: headerBuf, encoding: .utf8) else { return .malformed }
-        let lines: [String] = headerString.components(separatedBy: "\r\n")
-        guard let requestLine = lines.first else { return .malformed }
-        let parts: [String.SubSequence] = requestLine.split(separator: " ", maxSplits: 2)
-        guard parts.count >= 2 else { return .malformed }
-
-        let method = String(parts[0])
-        let path = String(parts[1])
-
-        // A length that does not parse, is negative, or exceeds the cap describes a body we cannot
-        // read faithfully. Clamping it to the cap — the earlier behaviour — would read the first
-        // `maxBodySize` bytes, find the count satisfied, and dispatch a truncated body as a complete
-        // one, so reject the request instead and let the caller answer 400.
-        var contentLength: Int = 0
-        for line in lines.dropFirst() where line.lowercased().hasPrefix("content-length:") {
-            let value: String = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
-            guard let declared = Int(value), declared >= 0, declared <= maxBodySize else {
-                return .malformed
-            }
-            contentLength = declared
-        }
-
-        var body: Data?
-        if contentLength > 0 {
-            var bodyBuf = Data(count: contentLength)
-            var totalRead: Int = 0
-            bodyBuf.withUnsafeMutableBytes { ptr in
-                guard let base = ptr.baseAddress else { return }
-                while totalRead < contentLength {
-                    let n: Int = recv(fd, base + totalRead, contentLength - totalRead, 0)
-                    if n <= 0 { break }
-                    totalRead += n
+            var clientAddr = sockaddr_in()
+            var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+            var failure: Int32 = 0
+            let clientFD: Int32 = withUnsafeMutablePointer(to: &clientAddr) { ptr in
+                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr -> Int32 in
+                    let result: Int32 = accept(listener, sockPtr, &addrLen)
+                    failure = errno  // read before anything else can overwrite it
+                    return result
                 }
             }
-            // The same invariant as the unterminated header above, applied to the body: a client that
-            // stopped short never finished sending this request, so it must not reach a handler.
-            // Returning it with a nil body would leave that call to each route, and `/app/leave`
-            // reads no body at all — it would actuate the device on a truncated request.
-            // The receive timeout above makes the short read reachable from a peer that merely
-            // stalls, not only from one that closed, which is what makes the guard load-bearing.
-            guard totalRead == contentLength else { return .malformed }
-            body = bodyBuf
-        }
-
-        return .request(HTTPRequest(method: method, path: path, body: body))
-    }
-
-    /// Writes the status line, headers, and body — returning whether the whole reply actually went
-    /// out. Before keep-alive (BE-0407 Unit 11) a truncated write didn't matter: this function
-    /// returned, the caller closed `fd`, and the client's `http.client` read the short body followed
-    /// by EOF and failed loudly. Now the caller loops back to serve another request on the same
-    /// connection, so a truncated write must be reported rather than silently treated as done — see
-    /// `sendAll`. Deliberately not `@discardableResult`: the one caller that has nothing further to
-    /// do with the outcome (`handleConnection`'s `.malformed` branch) says so with an explicit
-    /// `_ = `, so the compiler still flags a future call site that forgets to check it.
-    private func writeResponse(_ fd: Int32, _ response: HTTPResponse, keepAlive: Bool) -> Bool {
-        let statusText: String
-        switch response.statusCode {
-        case 200: statusText = "OK"
-        case 400: statusText = "Bad Request"
-        case 404: statusText = "Not Found"
-        case 500: statusText = "Internal Server Error"
-        default: statusText = "Unknown"
-        }
-
-        var header: String = "HTTP/1.1 \(response.statusCode) \(statusText)\r\n"
-        header += "Content-Type: \(response.contentType)\r\n"
-        header += "Content-Length: \(response.body.count)\r\n"
-        header += "Connection: \(keepAlive ? "keep-alive" : "close")\r\n"
-        header += "\r\n"
-
-        return sendAll(fd, Data(header.utf8)) && sendAll(fd, response.body)
-    }
-
-    /// Sends the whole buffer, or stops and reports failure the moment `send` stops making progress
-    /// (a `SO_SNDTIMEO` fire, `EPIPE`, or any other `n <= 0`). Returning `Bool` instead of swallowing
-    /// that outcome is what lets `writeResponse`/`handleConnection` tell a complete reply from a
-    /// truncated one — needed now that a connection serves more than one reply (BE-0407 Unit 11): a
-    /// caller that kept looping after a truncated write would desynchronize the stream, since the
-    /// client is still reading toward the truncated reply's own declared `Content-Length`. Not
-    /// `@discardableResult`, for the same reason as `writeResponse`: both its own callers use the
-    /// result (the `&&` in `writeResponse`), so nothing here should ever need to silence the check.
-    /// Internal rather than private so a test can write to a socket whose peer is already gone.
-    internal func sendAll(_ fd: Int32, _ data: Data) -> Bool {
-        guard !data.isEmpty else { return true }
-        return data.withUnsafeBytes { ptr in
-            guard var base = ptr.baseAddress else { return false }
-            var remaining: Int = data.count
-            while remaining > 0 {
-                // MSG_NOSIGNAL too: `configureConnection` says why SO_NOSIGPIPE alone is not enough.
-                let n: Int = send(fd, base, remaining, MSG_NOSIGNAL)
-                if n <= 0 { return false }
-                base += n
-                remaining -= n
+            guard clientFD >= 0 else {
+                guard let backoff = Self.acceptRetryDelay(failure) else {
+                    break
+                }
+                if backoff > 0 {
+                    Thread.sleep(forTimeInterval: backoff)
+                }
+                continue
             }
-            return true
+            configureConnection(clientFD)
+            connections.async { [weak self] in
+                guard let self else {
+                    close(clientFD)
+                    return
+                }
+                connectionSemaphore.wait()
+                defer { connectionSemaphore.signal() }
+                handleConnection(clientFD)
+                close(clientFD)
+            }
         }
     }
 
-    internal enum ServerError: Error {
-        case socketCreationFailed
-        case bindFailed(Int32)
-        case listenFailed(Int32)
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

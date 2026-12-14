@@ -1,18 +1,21 @@
 import Foundation
 
-/// Intercepts URLSession traffic, forwards it unchanged, and reports each exchange to
-/// the bajutsu collector. Registered globally (covers `URLSession.shared` and
-/// default-config sessions); `installIntoDefaultConfigurations` swizzles
-/// `URLSessionConfiguration` so app-created sessions are covered too.
+/// Intercepts URLSession traffic, forwards it unchanged, and reports each exchange to the bajutsu
+/// collector.
+///
+/// Registered globally (covers `URLSession.shared` and default-config sessions);
+/// `installIntoDefaultConfigurations` swizzles `URLSessionConfiguration` so app-created sessions are
+/// covered too.
 internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     private static let handledKey: String = "BajutsuHandled"
+    private static let drainChunkSize: Int = 4_096
 
     private var inner: URLSession?
     private var innerTask: URLSessionDataTask?
-    private var responseData = Data()
+    private var responseData: Data = .init()
     private var capturedResponse: URLResponse?
     private var capturedRequestBody: Data?
-    private var startedAt = Date()
+    private var startedAt: Date = .init()
     // Set once `willPerformHTTPRedirection` hands the load to a fresh protocol instance for the
     // redirected request. The inner task is not cancelled at that point (only told not to
     // auto-follow), so its delegate callbacks keep arriving after `client` has moved on to that
@@ -22,9 +25,13 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
 
     // MARK: URLProtocol
 
-    override internal class func canInit(with request: URLRequest) -> Bool {
-        if URLProtocol.property(forKey: handledKey, in: request) != nil { return false }
-        guard let url = request.url else { return false }
+    override internal static func canInit(with request: URLRequest) -> Bool {
+        if URLProtocol.property(forKey: handledKey, in: request) != nil {
+            return false
+        }
+        guard let url = request.url else {
+            return false
+        }
         // Never intercept the loopback (the collector + any local stub server). Matched on the whole
         // URL, not on `host` alone: a URL whose authority did not survive being forwarded parses with
         // a nil host, and a guard that reads only `host` waves it through — which is exactly how the
@@ -39,15 +46,77 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         // guard above does not cover it; the chosen collector is skipped by host and port instead.
         // Every offered candidate, not only the chosen one: the search probes them all, and a report
         // may be on its way to one before the choice is known.
-        if BajutsuNet.collectorCandidates.contains(where: {
-            $0.host != nil && $0.host == url.host && $0.port == url.port
+        if BajutsuNet.collectorCandidates.contains(where: { candidate in
+            candidate.host != nil && candidate.host == url.host && candidate.port == url.port
         }) {
             return false
         }
         return (url.scheme == "http" || url.scheme == "https")
     }
 
-    override internal class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override internal static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    /// The request to forward, carrying the handled marker and the app's body byte-for-byte, plus
+    /// that body for the report and mock matching.
+    ///
+    /// By the time a URLProtocol sees a request, URLSession has moved an `httpBody` into
+    /// `httpBodyStream`, and the copy shares that one-shot stream with the original — so it is read
+    /// once here and handed back as `httpBody`. Data rather than a fresh stream: URLSession derives
+    /// `Content-Length` from it instead of falling back to chunked encoding, and a redirect or auth
+    /// retry can re-send it. Only `httpBody` is set: `NSMutableURLRequest` keeps it and
+    /// `httpBodyStream` mutually exclusive, so assigning either (even `nil`) clears the other, which
+    /// is how a trailing `httpBodyStream = nil` used to empty the forwarded request.
+    internal static func forwardedRequest(for request: URLRequest) -> (URLRequest, Data?)? {
+        // `URLProtocol.setProperty` takes only an `NSMutableURLRequest`.
+        // swiftlint:disable:next legacy_objc_type
+        guard let mutable = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
+            return nil
+        }
+        URLProtocol.setProperty(true, forKey: handledKey, in: mutable)
+        if let body = request.httpBody {
+            return (mutable as URLRequest, body)
+        }
+        guard let stream = request.httpBodyStream else {
+            return (mutable as URLRequest, nil)
+        }
+        let body: Data = drain(stream)
+        mutable.httpBody = body
+        return (mutable as URLRequest, body)
+    }
+
+    // Reads to end of stream rather than while `hasBytesAvailable`: that flag may be false before
+    // the first read on a stream that has data, which used to leave the body empty.
+    private static func drain(_ stream: InputStream) -> Data {
+        stream.open()
+        defer { stream.close() }
+        var data: Data = .init()
+        var buf: [UInt8] = .init(repeating: 0, count: drainChunkSize)
+        while true {
+            let readCount: Int = stream.read(&buf, maxLength: buf.count)
+            if readCount <= 0 {
+                break
+            }
+            data.append(buf, count: readCount)
+        }
+        return data
+    }
+
+    // MARK: cover app-created sessions
+
+    /// `URLProtocol.registerClass` only affects `shared` / default sessions.
+    ///
+    /// Apps that build their own `URLSessionConfiguration` need our protocol prepended to
+    /// `protocolClasses`; swizzle the getter to do that automatically.
+    internal static func installIntoDefaultConfigurations() {
+        let cls: AnyClass = URLSessionConfiguration.self
+        guard
+            let original = class_getInstanceMethod(cls, #selector(getter: URLSessionConfiguration.protocolClasses)),
+            let replacement = class_getInstanceMethod(cls, #selector(URLSessionConfiguration.bajutsuProtocolClasses))
+        else {
+            return
+        }
+        method_exchangeImplementations(original, replacement)
+    }
 
     override internal func startLoading() {
         guard let (forwarded, body) = Self.forwardedRequest(for: request) else {
@@ -86,18 +155,22 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             return
         }
         let deliver: () -> Void = { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                return
+            }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: rule.body)
             client?.urlProtocolDidFinishLoading(self)
             BajutsuNet.report(
-                request: request,
-                requestBody: capturedRequestBody,
-                response: response,
-                body: rule.body,
-                startedAt: startedAt,
-                error: nil,
-                mocked: true
+                CompletedExchange(
+                    request: request,
+                    requestBody: capturedRequestBody,
+                    response: response,
+                    body: rule.body,
+                    startedAt: startedAt,
+                    error: nil,
+                    mocked: true
+                )
             )
         }
         if rule.delaySeconds > 0 {
@@ -105,45 +178,6 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         } else {
             deliver()
         }
-    }
-
-    /// The request to forward, carrying the handled marker and the app's body byte-for-byte, plus
-    /// that body for the report and mock matching.
-    ///
-    /// By the time a URLProtocol sees a request, URLSession has moved an `httpBody` into
-    /// `httpBodyStream`, and the copy shares that one-shot stream with the original — so it is read
-    /// once here and handed back as `httpBody`. Data rather than a fresh stream: URLSession derives
-    /// `Content-Length` from it instead of falling back to chunked encoding, and a redirect or auth
-    /// retry can re-send it. Only `httpBody` is set: `NSMutableURLRequest` keeps it and
-    /// `httpBodyStream` mutually exclusive, so assigning either (even `nil`) clears the other, which
-    /// is how a trailing `httpBodyStream = nil` used to empty the forwarded request.
-    internal static func forwardedRequest(for request: URLRequest) -> (URLRequest, Data?)? {
-        guard let mutable = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
-            return nil
-        }
-        URLProtocol.setProperty(true, forKey: handledKey, in: mutable)
-        if let body = request.httpBody {
-            return (mutable as URLRequest, body)
-        }
-        guard let stream = request.httpBodyStream else { return (mutable as URLRequest, nil) }
-        let body: Data = drain(stream)
-        mutable.httpBody = body
-        return (mutable as URLRequest, body)
-    }
-
-    // Reads to end of stream rather than while `hasBytesAvailable`: that flag may be false before
-    // the first read on a stream that has data, which used to leave the body empty.
-    private static func drain(_ stream: InputStream) -> Data {
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buf = [UInt8](repeating: 0, count: 4_096)
-        while true {
-            let n: Int = stream.read(&buf, maxLength: buf.count)
-            if n <= 0 { break }
-            data.append(buf, count: n)
-        }
-        return data
     }
 
     override internal func stopLoading() {
@@ -184,12 +218,15 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
             client?.urlProtocolDidFinishLoading(self)
         }
         BajutsuNet.report(
-            request: request,
-            requestBody: capturedRequestBody,
-            response: capturedResponse,
-            body: responseData,
-            startedAt: startedAt,
-            error: error
+            CompletedExchange(
+                request: request,
+                requestBody: capturedRequestBody,
+                response: capturedResponse,
+                body: responseData,
+                startedAt: startedAt,
+                error: error,
+                mocked: false
+            )
         )
         inner?.finishTasksAndInvalidate()
     }
@@ -214,6 +251,8 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
     ) {
         didRedirect = true
         var next: URLRequest = request
+        // `URLProtocol.removeProperty` takes only an `NSMutableURLRequest`.
+        // swiftlint:disable:next legacy_objc_type
         if let mutable = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest {
             URLProtocol.removeProperty(forKey: Self.handledKey, in: mutable)
             next = mutable as URLRequest
@@ -222,25 +261,17 @@ internal final class BajutsuURLProtocol: URLProtocol, URLSessionDataDelegate {
         completionHandler(nil)
     }
 
-    // MARK: cover app-created sessions
-
-    /// `URLProtocol.registerClass` only affects `shared` / default sessions. Apps that
-    /// build their own `URLSessionConfiguration` need our protocol prepended to
-    /// `protocolClasses`; swizzle the getter to do that automatically.
-    internal static func installIntoDefaultConfigurations() {
-        let cls: AnyClass = URLSessionConfiguration.self
-        guard
-            let original = class_getInstanceMethod(cls, #selector(getter: URLSessionConfiguration.protocolClasses)),
-            let replacement = class_getInstanceMethod(cls, #selector(URLSessionConfiguration.bajutsu_protocolClasses))
-        else { return }
-        method_exchangeImplementations(original, replacement)
+    deinit {
+        // The inner session is invalidated by `stopLoading` and task completion, not here.
     }
 }
 
 extension URLSessionConfiguration {
-    @objc fileprivate func bajutsu_protocolClasses() -> [AnyClass]? {
+    // The signature must match the `protocolClasses` getter this is exchanged with.
+    @objc
+    internal func bajutsuProtocolClasses() -> [AnyClass]? {  // swiftlint:disable:this discouraged_optional_collection
         // After the swizzle this calls the original getter.
-        var classes: [AnyClass] = self.bajutsu_protocolClasses() ?? []
+        var classes: [AnyClass] = self.bajutsuProtocolClasses() ?? []
         if !classes.contains(where: { $0 == BajutsuURLProtocol.self }) {
             classes.insert(BajutsuURLProtocol.self, at: 0)
         }

@@ -34,11 +34,11 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
         XCTAssertEqual(url?.port, 51_168)
     }
 
-    internal func testTheLoopbackGuardHoldsEvenForAnUnrepairedURL() {
+    internal func testTheLoopbackGuardHoldsEvenForAnUnrepairedURL() throws {
         // Defence in depth: the repair above is the fix, this is the backstop. A hostless loopback
         // URL must still be refused, or a future forwarding quirk re-opens the same loop.
         for raw in ["http:/127.0.0.1:51168", "http://127.0.0.1:51168", "http:/localhost:9/report"] {
-            let request = URLRequest(url: URL(string: raw)!)
+            let request: URLRequest = .init(url: try XCTUnwrap(URL(string: raw)))
             XCTAssertFalse(
                 BajutsuURLProtocol.canInit(with: request),
                 "must not intercept \(raw)"
@@ -46,8 +46,8 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
         }
     }
 
-    internal func testAnOrdinaryRequestIsStillIntercepted() {
-        let request = URLRequest(url: URL(string: "https://example.com/api")!)
+    internal func testAnOrdinaryRequestIsStillIntercepted() throws {
+        let request: URLRequest = .init(url: try XCTUnwrap(URL(string: "https://example.com/api")))
         XCTAssertTrue(BajutsuURLProtocol.canInit(with: request))
     }
 
@@ -59,10 +59,10 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
         XCTAssertEqual(urls.map(\.port), [4_100, 4_100])
     }
 
-    internal func testASingleHostAddressIsStillProbed() {
+    internal func testASingleHostAddressIsStillProbed() throws {
         // A real device offered one address (Device Farm's explicit one) is not the Simulator's
         // shared loopback, so it is confirmed like any other before reports go to it.
-        let url = URL(string: "http://192.0.2.7:4100")!
+        let url: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:4100"))
         var probed: [URL] = []
         let chosen: URL? = BajutsuNet.reachableCollector([url], credential: .bearer("t")) { candidate, _, done in
             probed.append(candidate)
@@ -72,24 +72,21 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
         XCTAssertEqual(chosen, url)
     }
 
-    internal func testTheLoopbackCollectorIsTakenWithoutAProbe() {
-        let url = URL(string: "http://127.0.0.1:4100")!
+    internal func testTheLoopbackCollectorIsTakenWithoutAProbe() throws {
+        let url: URL = try XCTUnwrap(URL(string: "http://127.0.0.1:4100"))
         let chosen: URL? = BajutsuNet.reachableCollector([url], credential: .bearer("t")) { _, _, _ in
             XCTFail("the Simulator's one collector must not be probed")
         }
         XCTAssertEqual(chosen, url)
     }
 
-    internal func testTheFirstCandidateInTheHostsOrderThatAnswersIsKept() {
+    internal func testTheFirstCandidateInTheHostsOrderThatAnswersIsKept() throws {
         // The later candidate answers first; the host's order still decides, so the choice does
         // not depend on which probe happened to return sooner.
-        let first = URL(string: "http://192.0.2.7:4100")!
-        let second = URL(string: "http://198.51.100.9:4100")!
-        let third = URL(string: "http://203.0.113.4:4100")!
-        let chosen: URL? = BajutsuNet.reachableCollector([first, second, third], credential: .bearer("t")) {
-            url,
-            credential,
-            done in
+        let first: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:4100"))
+        let second: URL = try XCTUnwrap(URL(string: "http://198.51.100.9:4100"))
+        let third: URL = try XCTUnwrap(URL(string: "http://203.0.113.4:4100"))
+        let probe: BajutsuNet.CollectorProbe = { url, credential, done in
             XCTAssertEqual(credential?.token, "t")
             if url == third {
                 done(true)
@@ -99,27 +96,41 @@ internal final class BajutsuCollectorURLTests: XCTestCase {
                 done(false)
             }
         }
+        let chosen: URL? = BajutsuNet.reachableCollector(
+            [first, second, third],
+            credential: .bearer("t"),
+            probe: probe
+        )
         XCTAssertEqual(chosen, second)
     }
 
-    internal func testNoAnswerWithinTheBoundLeavesNoCollector() {
-        let urls: [URL] = [URL(string: "http://192.0.2.7:4100")!, URL(string: "http://192.0.2.8:4100")!]
-        let started = Date()
-        let chosen: URL? = BajutsuNet.reachableCollector(urls, credential: nil, timeout: 0.1) { _, _, _ in }
+    internal func testNoAnswerWithinTheBoundLeavesNoCollector() throws {
+        let urls: [URL] = [
+            try XCTUnwrap(URL(string: "http://192.0.2.7:4100")),
+            try XCTUnwrap(URL(string: "http://192.0.2.8:4100")),
+        ]
+        let started: Date = .init()
+        let chosen: URL? = BajutsuNet.reachableCollector(urls, credential: nil, timeout: 0.1) { _, _, _ in
+            // No probe ever answers.
+        }
         XCTAssertNil(chosen)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1)
     }
 
-    internal func testAnUnreachableLaterCandidateDoesNotDelayTheLaunch() {
+    internal func testAnUnreachableLaterCandidateDoesNotDelayTheLaunch() throws {
         // The first candidate answers and the second never returns (a dropped packet): the choice is
         // settled the moment the first answers, so the launch does not wait out the timeout.
-        let first = URL(string: "http://192.0.2.7:4100")!
-        let silent = URL(string: "http://198.51.100.9:4100")!
-        let started = Date()
+        let first: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:4100"))
+        let silent: URL = try XCTUnwrap(URL(string: "http://198.51.100.9:4100"))
+        let started: Date = .init()
         let chosen: URL? = BajutsuNet.reachableCollector([first, silent], credential: nil, timeout: 5) { url, _, done in
             if url == first { done(true) }
         }
         XCTAssertEqual(chosen, first)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+    }
+
+    deinit {
+        // XCTest requires no teardown of the instance itself.
     }
 }

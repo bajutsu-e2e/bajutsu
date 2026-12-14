@@ -22,7 +22,7 @@ internal final class SnapshotStoreTests: XCTestCase {
             XCTFail("expected .found, got \(result)")
             return
         }
-        XCTAssertTrue(resolved.backingElement === backing)
+        XCTAssertIdentical(resolved.backingElement, backing)
     }
 
     internal func testOldHandlesBecomeStaleAfterRefresh() {
@@ -121,8 +121,9 @@ internal final class SnapshotStoreTests: XCTestCase {
             XCTFail("expected .found for the first refresh's handle after a redundant refresh, got \(result)")
             return
         }
-        XCTAssertTrue(
-            resolved.backingElement === backing2,
+        XCTAssertIdentical(
+            resolved.backingElement,
+            backing2,
             "a live handle must resolve to the latest query's backing reference"
         )
     }
@@ -159,8 +160,8 @@ internal final class SnapshotStoreTests: XCTestCase {
             XCTFail("both occurrence handles must resolve to .found")
             return
         }
-        XCTAssertTrue(first.backingElement === backingA)
-        XCTAssertTrue(second.backingElement === backingB)
+        XCTAssertIdentical(first.backingElement, backingA)
+        XCTAssertIdentical(second.backingElement, backingB)
     }
 
     internal func testMultipleElementsGetDistinctHandles() {
@@ -208,5 +209,9 @@ internal final class SnapshotStoreTests: XCTestCase {
                 _ = store.lookup(handle: "h-1-0")
             }
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

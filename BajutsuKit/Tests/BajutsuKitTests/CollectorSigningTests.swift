@@ -3,83 +3,61 @@ import XCTest
 
 @testable import BajutsuKit
 
-extension CollectorCredential {
-    /// The credential an older host yields: it announces no signed scheme.
-    internal static func bearer(_ token: String) -> CollectorCredential {
-        CollectorCredential(token: token, signs: false)
-    }
-}
-
 /// The app side of BE-0459's signed scheme: the canonical forms against the vectors the collector's
 /// own tests read, and the credential's request and answer handling.
 internal final class CollectorSigningTests: XCTestCase {
-    private struct Vectors: Decodable {
-        struct Request: Decodable {
-            let token, method, path, nonce, body, signature: String
-        }
-        struct Answer: Decodable {
-            let token, nonce, body, signature: String
-            let status: Int
-        }
-        struct Path: Decodable {
-            let target, path: String
-        }
-        let requests: [Request]
-        let answers: [Answer]
-        let paths: [Path]
-    }
-
     /// The fixture file the Python suite reads too, found from this source file's own location.
-    private func vectors() throws -> Vectors {
-        let root = URL(fileURLWithPath: #filePath)
+    private func vectors() throws -> CollectorSigningVectors {
+        let root: URL = .init(fileURLWithPath: #filePath)
             .deletingLastPathComponent()  // BajutsuKitTests
             .deletingLastPathComponent()  // Tests
             .deletingLastPathComponent()  // BajutsuKit
             .deletingLastPathComponent()  // the repository
         let url: URL = root.appendingPathComponent("tests/fixtures/be0459/collector_hmac_vectors.json")
-        return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        return try JSONDecoder().decode(CollectorSigningVectors.self, from: Data(contentsOf: url))
     }
 
     // --- the canonical forms ---
 
     internal func testRequestVectorsSignToTheSignatureTheCollectorPinned() throws {
-        for v in try vectors().requests {
+        for vector in try vectors().requests {
             XCTAssertEqual(
                 CollectorSigning.requestSignature(
-                    token: v.token,
-                    method: v.method,
-                    path: v.path,
-                    nonce: v.nonce,
-                    body: Data(v.body.utf8)
+                    token: vector.token,
+                    method: vector.method,
+                    path: vector.path,
+                    nonce: vector.nonce,
+                    body: Data(vector.body.utf8)
                 ),
-                v.signature,
-                "\(v.method) \(v.path)"
+                vector.signature,
+                "\(vector.method) \(vector.path)"
             )
         }
     }
 
     internal func testAnswerVectorsSignToTheSignatureTheCollectorPinned() throws {
-        for v in try vectors().answers {
+        for vector in try vectors().answers {
             XCTAssertEqual(
                 CollectorSigning.answerSignature(
-                    token: v.token,
-                    nonce: v.nonce,
-                    status: v.status,
-                    body: Data(v.body.utf8)
+                    token: vector.token,
+                    nonce: vector.nonce,
+                    status: vector.status,
+                    body: Data(vector.body.utf8)
                 ),
-                v.signature,
-                "\(v.status)"
+                vector.signature,
+                "\(vector.status)"
             )
         }
     }
 
     internal func testTheCanonicalPathMatchesTheCollectorsForEveryVectorTarget() throws {
-        for v in try vectors().paths where !v.target.isEmpty {
-            let url: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:6801\(v.target)"))
-            XCTAssertEqual(CollectorSigning.canonicalPath(url), v.path, v.target)
+        for vector in try vectors().paths where !vector.target.isEmpty {
+            let url: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:6801\(vector.target)"))
+            XCTAssertEqual(CollectorSigning.canonicalPath(url), vector.path, vector.target)
         }
         // The bare report URL a collector is offered as has no path at all.
-        XCTAssertEqual(CollectorSigning.canonicalPath(URL(string: "http://192.0.2.7:6801")!), "/")
+        let bare: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:6801"))
+        XCTAssertEqual(CollectorSigning.canonicalPath(bare), "/")
     }
 
     internal func testNoncesAreFreshSixteenBytesUnpadded() {
@@ -117,16 +95,16 @@ internal final class CollectorSigningTests: XCTestCase {
         XCTAssertNil(CollectorCredential(environment: ["BAJUTSU_COLLECTOR_AUTH": "hmac"]))
     }
 
-    internal func testTheKitSendsTheBearerHeaderWhenTheSchemeIsNotAnnounced() {
-        let credential = CollectorCredential(token: "run-token", auth: nil)!
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:6801/ping")!)
+    internal func testTheKitSendsTheBearerHeaderWhenTheSchemeIsNotAnnounced() throws {
+        let credential: CollectorCredential = try XCTUnwrap(CollectorCredential(token: "run-token", auth: nil))
+        var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:6801/ping")))
         XCTAssertNil(credential.authorize(&request))
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer run-token")
     }
 
     internal func testASignedRequestCarriesNoTokenAndASignatureOverItsBody() throws {
-        let credential = CollectorCredential(token: "run-token", signs: true)
-        var request = URLRequest(url: URL(string: "http://192.0.2.7:6801")!)
+        let credential: CollectorCredential = .init(token: "run-token", signs: true)
+        var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://192.0.2.7:6801")))
         request.httpMethod = "POST"
         request.httpBody = Data(#"{"url":"https://example.test"}"#.utf8)
         let nonce: String = try XCTUnwrap(credential.authorize(&request))
@@ -139,26 +117,24 @@ internal final class CollectorSigningTests: XCTestCase {
                 method: "POST",
                 path: "/",
                 nonce: nonce,
-                body: request.httpBody!
+                body: try XCTUnwrap(request.httpBody)
             )
         )
     }
 
     // --- the answers ---
 
-    private func answer(_ status: Int, signature: String?) -> HTTPURLResponse {
+    private func answer(_ status: Int, signature: String?) throws -> HTTPURLResponse {
         var headers: [String: String] = [:]
         if let signature { headers[CollectorSigning.answerHeader] = signature }
-        return HTTPURLResponse(
-            url: URL(string: "http://192.0.2.7:6801/ping")!,
-            statusCode: status,
-            httpVersion: "HTTP/1.1",
-            headerFields: headers
-        )!
+        let url: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:6801/ping"))
+        return try XCTUnwrap(
+            HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
+        )
     }
 
-    internal func testTheProbeTakesASignedAnswerBoundToItsNonce() {
-        let credential = CollectorCredential(token: "run-token", signs: true)
+    internal func testTheProbeTakesASignedAnswerBoundToItsNonce() throws {
+        let credential: CollectorCredential = .init(token: "run-token", signs: true)
         let signature: String = CollectorSigning.answerSignature(
             token: "run-token",
             nonce: "n1",
@@ -166,42 +142,63 @@ internal final class CollectorSigningTests: XCTestCase {
             body: Data()
         )
         XCTAssertTrue(
-            BajutsuNet.probeAnswered(answer(204, signature: signature), body: nil, credential: credential, nonce: "n1")
+            BajutsuNet.probeAnswered(
+                try answer(204, signature: signature),
+                body: nil,
+                credential: credential,
+                nonce: "n1"
+            )
         )
         // The same answer replayed against a later probe's nonce.
         XCTAssertFalse(
-            BajutsuNet.probeAnswered(answer(204, signature: signature), body: nil, credential: credential, nonce: "n2")
+            BajutsuNet.probeAnswered(
+                try answer(204, signature: signature),
+                body: nil,
+                credential: credential,
+                nonce: "n2"
+            )
         )
     }
 
-    internal func testTheProbeRejectsACandidateThatAnswersAnUnsigned204() {
-        let credential = CollectorCredential(token: "run-token", signs: true)
+    internal func testTheProbeRejectsACandidateThatAnswersAnUnsigned204() throws {
+        let credential: CollectorCredential = .init(token: "run-token", signs: true)
         XCTAssertFalse(
-            BajutsuNet.probeAnswered(answer(204, signature: nil), body: nil, credential: credential, nonce: "n1")
+            BajutsuNet.probeAnswered(try answer(204, signature: nil), body: nil, credential: credential, nonce: "n1")
         )
     }
 
-    internal func testTheProbeTreatsA409AsNotAnswered() {
-        let credential = CollectorCredential(token: "run-token", signs: true)
+    internal func testTheProbeTreatsA409AsNotAnswered() throws {
+        let credential: CollectorCredential = .init(token: "run-token", signs: true)
         XCTAssertFalse(
-            BajutsuNet.probeAnswered(answer(409, signature: nil), body: nil, credential: credential, nonce: "n1")
+            BajutsuNet.probeAnswered(try answer(409, signature: nil), body: nil, credential: credential, nonce: "n1")
         )
     }
 
-    internal func testASignedCredentialRejectsAnAnswerWhenTheNonceIsMissing() {
-        let credential = CollectorCredential(token: "run-token", signs: true)
+    internal func testASignedCredentialRejectsAnAnswerWhenTheNonceIsMissing() throws {
+        let credential: CollectorCredential = .init(token: "run-token", signs: true)
         let signature: String = CollectorSigning.answerSignature(
             token: "run-token",
             nonce: "n1",
             status: 204,
             body: Data()
         )
-        XCTAssertFalse(credential.accepts(answer(204, signature: signature), body: nil, nonce: nil))
+        XCTAssertFalse(credential.accepts(try answer(204, signature: signature), body: nil, nonce: nil))
     }
 
-    internal func testABearerProbeTakesAPlain204AsItAlwaysDid() {
+    internal func testABearerProbeTakesAPlain204AsItAlwaysDid() throws {
         XCTAssertTrue(
-            BajutsuNet.probeAnswered(answer(204, signature: nil), body: nil, credential: .bearer("t"), nonce: nil)
+            BajutsuNet.probeAnswered(try answer(204, signature: nil), body: nil, credential: .bearer("t"), nonce: nil)
         )
+    }
+
+    deinit {
+        // XCTest requires no teardown of the instance itself.
+    }
+}
+
+extension CollectorCredential {
+    /// The credential an older host yields: it announces no signed scheme.
+    internal static func bearer(_ token: String) -> CollectorCredential {
+        CollectorCredential(token: token, signs: false)
     }
 }

@@ -2,14 +2,14 @@ import XCTest
 
 @testable import BajutsuRunner
 
-/// `/orientation` (BE-0585) exercised against a fake `ElementProviding` conformer: the requested
-/// name reaches the provider, and each outcome becomes its own reply status.
+/// `/orientation` (BE-0585) exercised against a fake `ElementProviding` conformer: the requested name reaches the
+/// provider, and each outcome becomes its own reply status.
 internal final class OrientationTests: XCTestCase {
     private enum UnexpectedShape: Error { case output }
 
     private func object(_ reply: Components.Schemas.OrientationReply) throws -> [String: Any] {
         let data: Data = try JSONEncoder().encode(reply)
-        return (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        return (try JSONSerialization.jsonObject(with: data) as? JSONObject) ?? [:]
     }
 
     internal func testSetOrientationHandsTheNameToTheProviderAndReportsTheReadBack() async throws {
@@ -17,7 +17,7 @@ internal final class OrientationTests: XCTestCase {
         provider.orientationResult = .ok(orientation: "landscapeLeft", width: 844, height: 390, foldable: false)
         let output: Operations.setOrientation.Output = try await APIHandler(provider: provider)
             .setOrientation(.init(body: .json(.init(orientation: .landscapeLeft))))
-        guard case .ok(let ok) = output, case .json(let body) = ok.body else {
+        guard case .ok(let success) = output, case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
@@ -32,12 +32,16 @@ internal final class OrientationTests: XCTestCase {
         let provider = FakeElementProvider()
         provider.orientationResult = .failed("boom")
         let output: Operations.getOrientation.Output = try await APIHandler(provider: provider).getOrientation(.init())
-        guard case .ok(let ok) = output, case .json(let body) = ok.body else {
+        guard case .ok(let success) = output, case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
         let reply: [String: Any] = try object(body)
         XCTAssertEqual(reply["status"] as? String, "error")
         XCTAssertEqual(reply["reason"] as? String, "boom")
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

@@ -7,94 +7,21 @@ import Foundation
 /// re-walking the whole tree or re-resolving a predicate that could match a different element.
 public typealias PositionPath = [Int]
 
-/// The attributes recorded for an element at snapshot time, re-checked before actuation.
+/// Flatten a snapshot tree into the normalized `ElementSnapshot` list in pre-order.
 ///
-/// Re-deriving by position path alone could land on a different element after a sibling-order change,
-/// so these are the guard that keeps BE-0019's "never silently act on whatever now matches" true —
-/// upgrading stale detection from the generation-only handle scheme to a same-generation attribute match.
-/// `value` and `frame` are deliberately excluded from that match: a slider or text field's value, and an
-/// element's frame while the UI is still settling, both legitimately change between the snapshot and the
-/// tap, so matching on either would flag a still-valid element as stale (frame: BE-0287). Both are still
-/// carried here because the flat-query fallback needs them: `resolvableMatchingIndex` compares candidates
-/// *against one another* on value and frame to tell one control registered twice from two controls
-/// sharing an identity. It is only the recorded-against-live match `attributesMatch` performs that leaves
-/// them out.
-public struct RecordedAttributes {
-    public let identifier: String?
-    public let label: String?
-    public let value: String?
-    public let traits: [String]
-    public let frame: (x: Double, y: Double, width: Double, height: Double)
-
-    public init(
-        identifier: String?,
-        label: String?,
-        value: String?,
-        traits: [String],
-        frame: (x: Double, y: Double, width: Double, height: Double)
-    ) {
-        self.identifier = identifier
-        self.label = label
-        self.value = value
-        self.traits = traits
-        self.frame = frame
-    }
-}
-
-/// Which XCUITest application root an element's position path is relative to.
-///
-/// Almost every element belongs to the app under test. `SFSafariViewController` is the exception
-/// (BE-0396): its UI is drawn by the out-of-process `com.apple.SafariViewService`, so from iOS 26
-/// `app.snapshot()` stops at the remote-view boundary and the browser's own tree — chrome *and*
-/// rendered page content — is reachable only through that service's own application handle. An
-/// element read from there must also be re-derived and actuated there, so the backing records which
-/// root it came from rather than leaving the actuation side to guess.
-public enum ElementRoot {
-    case app
-    case safariViewService
-}
-
-/// The opaque `ElementSnapshot.backingElement` payload (BE-0105): where the element is (its position
-/// path) plus what it was (the recorded attributes) so a re-derivation can be verified before acting.
-public final class PositionPathBacking {
-    public let path: PositionPath
-    public let recorded: RecordedAttributes
-    /// The application root `path` is relative to; `.app` for everything but a presented browser.
-    public let root: ElementRoot
-
-    public init(path: PositionPath, recorded: RecordedAttributes, root: ElementRoot = .app) {
-        self.path = path
-        self.recorded = recorded
-        self.root = root
-    }
-}
-
-/// One node of an element tree, normalized so the flatten walk needs no XCTest.
-///
-/// `XcuitestElementProvider` conforms `XCUIElementSnapshot` to this over a single `app.snapshot()`;
-/// tests supply a plain in-memory tree. Fields are already normalized (traits mapped, empty strings
-/// dropped) so this file stays pure Foundation and testable on the `swift test` gate.
-public protocol SnapshotNode {
-    var nodeIdentifier: String? { get }
-    var nodeLabel: String? { get }
-    var nodeValue: String? { get }
-    var nodeTraits: [String] { get }
-    var nodeFrame: (x: Double, y: Double, width: Double, height: Double) { get }
-    var nodeChildren: [SnapshotNode] { get }
-}
-
-/// Flatten a snapshot tree into the normalized `ElementSnapshot` list in pre-order, excluding the
-/// root — matching BE-0019's `descendants(matching: .any)` shape so the `/elements` contract is
-/// unchanged. Each element carries a `PositionPathBacking` with its root-relative index path and the
+/// The root is excluded — matching BE-0019's `descendants(matching: .any)` shape so the `/elements`
+/// contract is unchanged. Each element carries a `PositionPathBacking` with its root-relative index path and the
 /// attributes recorded here, so a later tap re-derives exactly this node and verifies it.
 ///
 /// - Parameters:
+///   - root: the tree to flatten.
 ///   - elementRoot: recorded on every backing, so actuation re-derives the path against the same
 ///     application handle the tree was read from (BE-0396).
 ///   - prune: a node this answers `true` for contributes neither itself nor its descendants. It
 ///     drops a subtree one root reports that another root reports in full, without disturbing the
 ///     paths of anything else: a pruned child still consumes its own index, so its siblings keep
 ///     theirs.
+/// - Returns: every descendant of `root`, in pre-order.
 public func flattenSnapshot(
     root: SnapshotNode,
     in elementRoot: ElementRoot = .app,
@@ -169,7 +96,9 @@ public func uniqueMatchingIndex(
     var match: Int?
     for (index, candidate) in candidates.enumerated()
     where attributesMatch(recorded: recorded, current: candidate) {
-        guard match == nil else { return nil }
+        guard match == nil else {
+            return nil
+        }
         match = index
     }
     return match
@@ -203,15 +132,17 @@ public func resolvableMatchingIndex(
     recorded: RecordedAttributes,
     candidates: [RecordedAttributes]
 ) -> Int? {
-    let matched: [EnumeratedSequence<[RecordedAttributes]>.Element] = candidates.enumerated().filter {
-        attributesMatch(recorded: recorded, current: $0.element)
+    let matched: [EnumeratedSequence<[RecordedAttributes]>.Element] = candidates.enumerated().filter { candidate in
+        attributesMatch(recorded: recorded, current: candidate.element)
     }
-    guard let first = matched.first else { return nil }
+    guard let first = matched.first else {
+        return nil
+    }
     guard
         matched.allSatisfy({ candidate in
-            matched.allSatisfy {
-                candidate.element.value == $0.element.value
-                    && framesEqual(candidate.element.frame, $0.element.frame)
+            matched.allSatisfy { other in
+                candidate.element.value == other.element.value
+                    && framesEqual(candidate.element.frame, other.element.frame)
             }
         })
     else { return nil }
@@ -228,10 +159,7 @@ public func resolvableMatchingIndex(
 /// places on screen stay a decisive point apart. The caller compares every match against every other
 /// rather than against one anchor, so the spread across a group of three or more is held to a point
 /// too, and the verdict does not depend on the order `allElementsBoundByIndex` happened to return.
-private func framesEqual(
-    _ a: (x: Double, y: Double, width: Double, height: Double),
-    _ b: (x: Double, y: Double, width: Double, height: Double)
-) -> Bool {
-    abs(a.x - b.x) <= 1 && abs(a.y - b.y) <= 1
-        && abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
+private func framesEqual(_ lhs: ElementFrame, _ rhs: ElementFrame) -> Bool {
+    abs(lhs.x - rhs.x) <= 1 && abs(lhs.y - rhs.y) <= 1
+        && abs(lhs.width - rhs.width) <= 1 && abs(lhs.height - rhs.height) <= 1
 }
