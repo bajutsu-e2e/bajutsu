@@ -127,6 +127,9 @@ class Capability:
     # `setPosture` (BE-0582) poses a foldable simulator's hinge. It stays out of `DEVICE_CONTROL_ALL`:
     # only the iOS Simulator route backs it, so a route that drops the whole family does not name it.
     DC_POSTURE = "deviceControl.posture"
+    # `setOrientation` (BE-0585) rotates a simulator or emulator. Outside `DEVICE_CONTROL_ALL` for
+    # the same reason: only the routes that can rotate name it.
+    DC_ORIENTATION = "deviceControl.orientation"
     # `permissions` (BE-0276) is gated per-service, not by one token: iOS and Android honor
     # different subsets of the shared vocabulary (iOS has no TCC service for `notifications`), so a
     # single `deviceControl.permissions` token could not tell preflight which services are actually

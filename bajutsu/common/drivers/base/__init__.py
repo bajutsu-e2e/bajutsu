@@ -85,6 +85,7 @@ from .grid_comparison import ChangedArea, cell_edge, changed_area
 from .interruption_policy_target import InterruptionPolicyTarget
 from .manual_step_required import ManualStepRequired
 from .notification_banner_blocking import NotificationBannerBlocking
+from .orientation import OrientationReading
 from .queryable import Queryable
 from .raw_source import RawSource
 from .raw_source_provider import RawSourceProvider
@@ -155,6 +156,7 @@ __all__ = [
     "InterruptionPolicyTarget",
     "ManualStepRequired",
     "NotificationBannerBlocking",
+    "OrientationReading",
     "Point",
     "PressKeyName",
     "Queryable",

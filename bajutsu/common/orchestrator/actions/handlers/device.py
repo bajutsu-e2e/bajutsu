@@ -1,4 +1,4 @@
-"""Device-environment handlers (simctl-backed): relaunch, setLocation, push, clearKeychain,
+"""Device-environment handlers (simctl-backed): relaunch, setLocation, setOrientation, push, clearKeychain,
 clearClipboard, setClipboard, background, foreground, overrideStatusBar, clearStatusBar. Each needs
 the injected device control (or relauncher); without one — e.g. the fake driver — it fails clearly."""
 
@@ -7,6 +7,7 @@ from __future__ import annotations
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.actions._registry import _handler, _need_control
 from bajutsu.common.orchestrator.types import DeviceControl, RelaunchFn
+from bajutsu.common.orchestrator.waits.orientation_settle import wait_orientation_settled
 from bajutsu.common.orchestrator.waits.posture_settle import wait_posture_settled
 from bajutsu.common.scenario import Step
 from bajutsu.common.scenario.models.actions.push import PUSH_PAYLOAD_LIMIT, push_payload_size
@@ -50,6 +51,17 @@ def _do_set_posture(
     finally:
         # Also on a failed settle: the hinge may have moved, and the failure is what the clip is for.
         posture.follow_display()
+
+
+@_handler("set_orientation")
+def _do_set_orientation(
+    driver: base.Driver, step: Step, _r: object, control: DeviceControl | None, _b: object
+) -> None:
+    assert step.set_orientation is not None
+    device = _need_control(control, "setOrientation")
+    before = device.get_orientation()
+    device.set_orientation(step.set_orientation)
+    wait_orientation_settled(driver, device, step.set_orientation, before)
 
 
 @_handler("push")

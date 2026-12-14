@@ -114,7 +114,7 @@ def demo_secrets() -> None:
 
 
 class _NoPosture:
-    """The device control's `setPosture` pair, which the demo's device scenario never runs."""
+    """The device control's posture and orientation members, which the demo scenario never runs."""
 
     posture_strategy_name: str | None = None
     posture_settle_timeout: float | None = None
@@ -127,6 +127,12 @@ class _NoPosture:
 
     def get_posture(self) -> float:
         return 0.0
+
+    def set_orientation(self, orientation: str) -> None:
+        pass
+
+    def get_orientation(self) -> base.OrientationReading:
+        return base.OrientationReading("portrait", 0.0, 0.0)
 
 
 def demo_device() -> None:

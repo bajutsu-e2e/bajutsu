@@ -513,6 +513,33 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .json(locationReply(result))))
     }
 
+    /// Rotate the device (BE-0585). An unknown name never decodes, so it cannot reach `XCUIDevice`.
+    func setOrientation(
+        _ input: Operations.setOrientation.Input
+    ) async throws -> Operations.setOrientation.Output {
+        let request: Components.Schemas.OrientationRequest
+        switch input.body { case .json(let body): request = body }
+        guard let orientation = DeviceOrientationName(rawValue: request.orientation.rawValue) else {
+            return .badRequest(
+                .init(body: .json(.init(status: .error, message: "unknown orientation")))
+            )
+        }
+        let result = await caught(OrientationResult.failed("the rotation call raised")) {
+            self.provider.setOrientation(orientation)
+        }
+        return .ok(.init(body: .json(orientationReply(result))))
+    }
+
+    /// Read the orientation and window size (BE-0585).
+    func getOrientation(
+        _ input: Operations.getOrientation.Input
+    ) async throws -> Operations.getOrientation.Output {
+        let result = await caught(
+            OrientationResult.failed("the rotation call raised"), self.provider.readOrientation
+        )
+        return .ok(.init(body: .json(orientationReply(result))))
+    }
+
     /// Pose the hinge (BE-0582). An angle outside 0…180 is the caller's error, so it answers 400
     /// rather than reaching `XCUIDevice`.
     func setPosture(
@@ -642,6 +669,19 @@ final class APIHandler: APIProtocol {
         switch result {
         case .ok: return .init(status: .ok)
         case .notForeground: return .init(status: .not_hyphen_foreground)
+        }
+    }
+
+    private func orientationReply(
+        _ result: OrientationResult
+    ) -> Components.Schemas.OrientationReply {
+        switch result {
+        case .ok(let orientation, let width, let height, let foldable):
+            return .init(
+                status: .ok, orientation: orientation, width: width, height: height,
+                foldable: foldable
+            )
+        case .failed(let reason): return .init(status: .error, reason: reason)
         }
     }
 

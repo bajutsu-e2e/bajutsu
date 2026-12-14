@@ -391,6 +391,12 @@ class _FakeControl:
     def get_posture(self) -> float:  # pragma: no cover — unused here
         raise NotImplementedError
 
+    def set_orientation(self, orientation: str) -> None:  # pragma: no cover — unused here
+        raise NotImplementedError
+
+    def get_orientation(self) -> base.OrientationReading:  # pragma: no cover — unused here
+        raise NotImplementedError
+
     def push(self, payload: dict[str, object]) -> None:  # pragma: no cover — unused here
         raise NotImplementedError
 

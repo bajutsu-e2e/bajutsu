@@ -64,5 +64,22 @@ struct MainTabView: View {
                 .tabItem { Label("Permissions", systemImage: "lock.shield").accessibilityID("perm") }
                 .tag(AppModel.Tab.permissions)
         }
+        .overlay { LandscapeProbe() }
+    }
+}
+
+/// An element only the landscape layout has (BE-0585), at the trailing edge so that a tap on it also
+/// proves the runner and driver use the rotated screen size.
+struct LandscapeProbe: View {
+    @State private var tapped = false
+
+    var body: some View {
+        GeometryReader { screen in
+            if screen.size.width > screen.size.height {
+                Button(tapped ? "tapped" : "landscape") { tapped = true }
+                    .accessibilityID("layout.landscape")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+        }
     }
 }

@@ -70,6 +70,9 @@ final class FakeElementProvider: ElementProviding {
     // `clearLocation` call records nil (BE-0475).
     var locationResult: LocationResult = .ok
     var locationCalls: [[Double]?] = []
+    // What the orientation routes report, and what `setOrientation` was called with (BE-0585).
+    var orientationResult: OrientationResult = .ok(orientation: "portrait", width: 390, height: 844, foldable: false)
+    var orientationCalls: [DeviceOrientationName] = []
     // What the posture routes report, and the angles `setPosture` was called with (BE-0582).
     var postureResult: PostureResult = .ok(angle: 0)
     var postureCalls: [Double] = []
@@ -197,6 +200,15 @@ final class FakeElementProvider: ElementProviding {
     func setLocation(lat: Double, lon: Double) -> LocationResult {
         locationCalls.append([lat, lon])
         return locationResult
+    }
+
+    func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+        orientationCalls.append(orientation)
+        return orientationResult
+    }
+
+    func readOrientation() -> OrientationResult {
+        orientationResult
     }
 
     func setPosture(angle: Double) -> PostureResult {

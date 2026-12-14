@@ -54,6 +54,7 @@ from .select_photos import SelectPhotos
 from .select_text import SelectText
 from .set_clipboard import SetClipboard
 from .set_location import SetLocation
+from .set_orientation import Orientation
 from .set_picker_value import SetPickerValue
 from .set_posture import SetPosture
 from .set_primary_target import SetPrimaryTarget
@@ -107,6 +108,7 @@ __all__ = [
     "MultipartPart",
     "Navigate",
     "OpenUrl",
+    "Orientation",
     "Otp",
     "OverrideStatusBar",
     "ParseJson",

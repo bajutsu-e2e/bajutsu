@@ -36,8 +36,9 @@ _ANDROID_SERVER = (
 # An edit to the iOS contract has to decide whether `IOS_RUNNER_PROTOCOL` rises. After deciding,
 # replace this with the new digest. `/posture` and `/posture/hid` (BE-0582) are additive: an older
 # runner answers `unknown endpoint` to them alone, and the driver turns that into a rebuild hint,
-# so the number stays.
-_PINNED_CONTRACT_DIGEST = "74289640e748ffe93eba0d009e1d3b1ab4a4e82ece3cbd1a0e06b559711bbf81"
+# so the number stays. `/orientation` (BE-0585) is additive the same way, and its pre-launch
+# reset skips on an older runner, so the number stays for it too.
+_PINNED_CONTRACT_DIGEST = "19b1ebc7ac64dd76d53cf17355d54347ca68d1427977767e98ff0a87db5cb6f9"
 
 
 def _number(path: Path, pattern: str) -> int:

@@ -108,6 +108,7 @@ def test_nothing_is_translated_when_any_command_is_unsupported(tmp_path: Path) -
         ("somethingNew", "no Bajutsu equivalent"),
         ("eraseText: 500", "1 to 100"),
         ("setLocation: {latitude: north, longitude: 0}", "malformed"),
+        ("setOrientation: SIDEWAYS", "setOrientation takes one of"),
     ],
 )
 def test_each_refusal_names_its_reason(tmp_path: Path, command: str, reason: str) -> None:
@@ -225,6 +226,10 @@ def test_web_flows_resolve_their_url_against_the_target(tmp_path: Path) -> None:
         ),
         ("swipe: {start: '1,2', end: '3,4'}", IOS, {"swipe": {"from": [1, 2], "to": [3, 4]}}),
         ("waitForAnimationToEnd", IOS, {"wait": {"until": "settled", "timeout": 15.0}}),
+        ("setOrientation: PORTRAIT", IOS, {"setOrientation": "portrait"}),
+        ("setOrientation: UPSIDE_DOWN", IOS, {"setOrientation": "portraitUpsideDown"}),
+        ("setOrientation: LANDSCAPE_LEFT", IOS, {"setOrientation": "landscapeLeft"}),
+        ("setOrientation: LANDSCAPE_RIGHT", IOS, {"setOrientation": "landscapeRight"}),
     ],
 )
 def test_single_step_mappings(

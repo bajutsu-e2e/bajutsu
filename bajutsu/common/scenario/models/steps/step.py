@@ -36,6 +36,7 @@ from bajutsu.common.scenario.models.actions import (
     Manual,
     Navigate,
     OpenUrl,
+    Orientation,
     Otp,
     OverrideStatusBar,
     ParseJson,
@@ -227,6 +228,12 @@ class Step(_Model):
         default=None,
         alias="setPosture",
         description="Pose the hinge of a foldable simulator by a named pose or an angle in degrees.",
+    )
+    set_orientation: Orientation | None = Field(
+        default=None,
+        alias="setOrientation",
+        description="Rotate a simulator to `portrait`, `portraitUpsideDown`, `landscapeLeft`, "
+        "or `landscapeRight`, and wait for the app's screen to follow.",
     )
     push: Push | None = Field(
         default=None, description="Deliver a simulated push notification to the app under test."

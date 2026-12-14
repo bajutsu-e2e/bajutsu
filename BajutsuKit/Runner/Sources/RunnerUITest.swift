@@ -334,6 +334,9 @@ final class RunnerUITest: XCTestCase {
             app.launchEnvironment[key] = value
         }
         app.launchArguments += RunnerServer.forwardedLaunchArguments
+        if RunnerServer.forwardedOrientationReset {
+            XCUIDevice.shared.orientation = .portrait
+        }
 
         // Backstop for the rarer shape of the iOS 26 launch flake: a launch that hangs *silently* —
         // `launch()` never returns and never records a failure, so `record(_:)` above never fires and

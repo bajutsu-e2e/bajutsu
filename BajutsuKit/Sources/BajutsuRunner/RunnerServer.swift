@@ -140,6 +140,13 @@ public final class RunnerServer {
         ProcessInfo.processInfo.environment["BAJUTSU_ATTACH"] == "1"
     }
 
+    /// Whether to put the device back in `portrait` before launching the app, forwarded via
+    /// `BAJUTSU_RESET_ORIENTATION=1` (BE-0585). The host sets it on routes that can rotate, so a
+    /// scenario never starts in the orientation an earlier one left.
+    public static var forwardedOrientationReset: Bool {
+        ProcessInfo.processInfo.environment["BAJUTSU_RESET_ORIENTATION"] == "1"
+    }
+
     /// Stop the server and close the listening socket.
     public func stop() {
         httpServer.stop()

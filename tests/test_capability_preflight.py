@@ -28,6 +28,7 @@ _LEAN_IOS = (
         base.Capability.ELEMENTS,
         base.Capability.SCREENSHOT,
         base.Capability.DC_POSTURE,
+        base.Capability.DC_ORIENTATION,
     }
     | base.DEVICE_CONTROL_ALL
     # A simctl-backed iOS backend honors every permission service but `notifications` (BE-0276) — the
@@ -218,6 +219,7 @@ def test_aggregates_every_unsupported_construct() -> None:
 _DEVICE_CONTROL_STEPS: tuple[tuple[dict[str, object], str], ...] = (
     ({"setLocation": {"lat": 35.0, "lon": 139.0}}, base.Capability.DC_SET_LOCATION),
     ({"setPosture": {"pose": "open"}}, base.Capability.DC_POSTURE),
+    ({"setOrientation": "landscapeLeft"}, base.Capability.DC_ORIENTATION),
     ({"push": {"payload": {"aps": {"alert": "hi"}}}}, base.Capability.DC_PUSH),
     ({"clearKeychain": {}}, base.Capability.DC_CLEAR_KEYCHAIN),
     ({"clearClipboard": {}}, base.Capability.DC_CLIPBOARD),

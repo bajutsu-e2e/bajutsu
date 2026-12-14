@@ -388,6 +388,10 @@ a note, installs the current build over it, and reads the note back.
 - `saved.save` — button that persists the field's text
 - `saved.value` — the persisted note, mirrored (`none` until one is saved)
 
+The SwiftUI tab app shows one extra element in a landscape window, `layout.landscape`, at the bottom
+trailing corner, in its own `layout` namespace (§9). Tapping it changes its label from `landscape` to
+`tapped`. [`orientation.yaml`](scenarios/orientation.yaml) rotates the Simulator and asserts both.
+
 ### 5.7 Foldable horse browser — `duo` namespace (`SHOWCASE_DUO`, SwiftUI only)
 
 The fixture for the `setPosture` step ([BE-0582](../../roadmaps/BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md)).
@@ -531,7 +535,7 @@ reserved (shared cross-screen) namespaces; the back control is the OS-provided s
 stable, horse, search, log, notice, perm, sys, net
 ```
 
-`showcase-swiftui` and `showcase-compose`, with their previous builds, also declare `saved` (§5.6). `showcase-duo` declares `duo` alone (§5.7).
+`showcase-swiftui` and `showcase-compose`, with their previous builds, also declare `saved` (§5.6). `showcase-swiftui` and `showcase-swiftui-bundled` also declare `layout`, the landscape element (§5.6). `showcase-duo` declares `duo` alone (§5.7).
 
 The `-noax` apps declare an **empty** `idNamespaces: []` — an honest declaration that the build
 exposes no identifiers, which is what makes `doctor --target showcase-…-noax` grade **Blocked** on

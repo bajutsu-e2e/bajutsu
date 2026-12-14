@@ -73,6 +73,11 @@ class _Runner:
             return _Reply(status="ok", app_state=state)
         if path == "/elements":
             return _Reply(status="ok", elements=[_el("ok")])
+        if path == "/orientation":
+            return _Reply(
+                status="ok",
+                raw=b'{"status":"ok","orientation":"portrait","width":390,"height":844}',
+            )
         return _Reply(status="ok")
 
 

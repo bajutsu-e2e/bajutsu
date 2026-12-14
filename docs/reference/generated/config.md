@@ -717,6 +717,7 @@ One action plus optional modifiers (capture / name / extract).
 | `relaunch` | [Relaunch](#relaunch) |  |  | Restart the app process, optionally overriding its launch environment and arguments. |
 | `setLocation` | [SetLocation](#setlocation) |  |  | Override the device's GPS location. |
 | `setPosture` | [SetPosture](#setposture) |  |  | Pose the hinge of a foldable simulator by a named pose or an angle in degrees. |
+| `setOrientation` | `"portrait"` or `"portraitUpsideDown"` or `"landscapeLeft"` or `"landscapeRight"` |  |  | Rotate a simulator to `portrait`, `portraitUpsideDown`, `landscapeLeft`, or `landscapeRight`, and wait for the app's screen to follow. |
 | `push` | [Push](#push) |  |  | Deliver a simulated push notification to the app under test. |
 | `use` | [Use](#use) |  |  | Expand a reusable component with its params filled in, before the run. |
 | `http` | [HttpRequest](#httprequest) |  |  | Issue an HTTP request, for test-data setup, webhook triggers, or API calls. |

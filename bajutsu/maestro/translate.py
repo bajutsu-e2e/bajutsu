@@ -62,6 +62,14 @@ _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _PERCENT_POINT = re.compile(r"\s*(\d+(?:\.\d+)?)%\s*,\s*(\d+(?:\.\d+)?)%\s*")
 _PIXEL_POINT = re.compile(r"\s*(\d+)\s*,\s*(\d+)\s*")
 
+# Maestro's names for the four device orientations; both sides use `XCUIDevice`'s meaning.
+_ORIENTATIONS = {
+    "PORTRAIT": "portrait",
+    "UPSIDE_DOWN": "portraitUpsideDown",
+    "LANDSCAPE_LEFT": "landscapeLeft",
+    "LANDSCAPE_RIGHT": "landscapeRight",
+}
+
 _SCRIPT = "a script cannot be made into a checkable assertion"
 _MODEL = "a model may not judge a run"
 _TOLERANCE = "it is implicit tolerance, which would hide a failure"
@@ -200,6 +208,7 @@ class _Translator:
             "waitForAnimationToEnd": self._wait_for_animation,
             "openLink": self._open_link,
             "setLocation": self._set_location,
+            "setOrientation": self._set_orientation,
             "takeScreenshot": self._take_screenshot,
         }
 
@@ -716,6 +725,12 @@ class _Translator:
         if set(own) != {"latitude", "longitude"}:
             raise Unsupported("setLocation needs latitude and longitude")
         return [{"setLocation": {"lat": float(own["latitude"]), "lon": float(own["longitude"])}}]
+
+    def _set_orientation(self, args: Any) -> list[Step]:
+        value = str(args or "").upper()
+        if value not in _ORIENTATIONS:
+            raise Unsupported(f"setOrientation takes one of {', '.join(_ORIENTATIONS)}")
+        return [{"setOrientation": _ORIENTATIONS[value]}]
 
     def _take_screenshot(self, args: Any) -> list[Step]:
         if isinstance(args, dict):

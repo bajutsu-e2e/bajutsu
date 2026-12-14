@@ -157,6 +157,8 @@ class XcuitestDriver:
         | base.DEVICE_CONTROL_ALL
         # The runner's `/posture` route (BE-0582); a Simulator that is not a foldable fails at run time.
         | {base.Capability.DC_POSTURE}
+        # The runner's `/orientation` routes (BE-0585).
+        | {base.Capability.DC_ORIENTATION}
         | base.IOS_PERMISSION_CAPABILITIES
         | base.SIMCTL_EVIDENCE_CAPABILITIES
         | IOS_PRESS_KEY_CAPABILITIES
@@ -1336,6 +1338,58 @@ class XcuitestDriver:
                 "rebuild the runner (make runner-build)"
             )
         raise XcuitestChannelError(f"runner error {verb} the location (status={reply.status})")
+
+    def set_orientation(self, orientation: str) -> base.OrientationReading:
+        """Rotate the device through the runner's `XCUIDevice.orientation` (BE-0585).
+
+        Args:
+            orientation: One of the four `setOrientation` values.
+
+        Returns:
+            What the runner read back after the assignment. The app may not have followed yet.
+
+        Raises:
+            XcuitestChannelError: A failed reply, or a runner build that predates the route
+                (`XcuitestRouteMissingError`).
+        """
+        return self._orientation("POST", {"orientation": orientation})
+
+    def get_orientation(self) -> base.OrientationReading:
+        """The device orientation and app window size, read through the runner (BE-0585).
+
+        Raises:
+            XcuitestChannelError: As for `set_orientation`.
+        """
+        return self._orientation("GET", None)
+
+    def forget_viewport(self) -> None:
+        """Drop the cached screen size, which a rotation swaps (BE-0585)."""
+        self._screen = None
+
+    def _orientation(self, method: str, body: Mapping[str, Any] | None) -> base.OrientationReading:
+        reply = self._transport(method, "/orientation", body)
+        # Dropped on every reply: the rotation can still be running when an earlier one is read.
+        self.forget_viewport()
+        if reply.status == _OK:
+            try:
+                raw = json.loads(reply.raw or b"")
+                return base.OrientationReading(
+                    str(raw["orientation"]),
+                    float(raw["width"]),
+                    float(raw["height"]),
+                    bool(raw.get("foldable", False)),
+                )
+            except (ValueError, KeyError, TypeError) as exc:
+                raise XcuitestChannelError(
+                    f"runner answered a malformed orientation: {exc}"
+                ) from exc
+        if reply.status == "error" and reply.raw and b"unknown endpoint" in reply.raw:
+            raise XcuitestRouteMissingError(
+                "setOrientation failed: the runner predates the /orientation route; "
+                "rebuild the runner (make runner-build)"
+            )
+        reason = reply.reason or f"status={reply.status}"
+        raise XcuitestChannelError(f"runner error rotating the device ({reason})")
 
     def set_posture(self, angle: float) -> float:
         """Pose the hinge of a foldable Simulator through the runner's `XCUIDevice.hinge` (BE-0582).
