@@ -54,6 +54,12 @@ final class RouterConcurrencyTests: XCTestCase {
         func openUrl(_ url: String) -> AppOpenResult { .ok }
         func setLocation(lat: Double, lon: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
+        func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+            readOrientation()
+        }
+        func readOrientation() -> OrientationResult {
+            .ok(orientation: "portrait", width: 390, height: 844, foldable: false)
+        }
         func setPosture(angle: Double) -> PostureResult { .ok(angle: angle) }
         func readPosture() -> PostureResult { .ok(angle: 0) }
         func setPostureHID(angle: Double) -> PostureResult { .ok(angle: angle) }

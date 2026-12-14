@@ -514,6 +514,9 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
         return [
             f"// TODO: setLocation(lat: {loc.lat}, lon: {loc.lon}) — simctl location; not generated"
         ]
+    if step.set_orientation is not None:
+        # The four scenario names are `UIDeviceOrientation`'s own case names (BE-0585).
+        return [f"XCUIDevice.shared.orientation = .{step.set_orientation}"]
     if step.push is not None:
         return ["// TODO: push — simctl push (APNs payload); not generated"]
     if (todo := totp_todo(step)) is not None:

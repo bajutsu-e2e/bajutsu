@@ -165,7 +165,13 @@ _SCREEN_ACTIONS = frozenset(
 
 # The step kinds that can set the screen moving, so each leaves the mark a later `renderSettled`
 # wait opens its onset window at (BE-0547).
-_ACTUATING = _SCREEN_ACTIONS | {"handle_system_alert", "relaunch", "foreground", "background"}
+_ACTUATING = _SCREEN_ACTIONS | {
+    "handle_system_alert",
+    "relaunch",
+    "foreground",
+    "background",
+    "set_orientation",
+}
 
 # The screen actions that resolve no selector before they act — a `tapPoint`, a coordinate `swipe`,
 # `type` or `press` with no `into`, `back`, `navigate`, `openUrl`, `setViewport`, `copy` — so on a

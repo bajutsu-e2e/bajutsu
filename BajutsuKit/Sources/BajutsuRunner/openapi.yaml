@@ -549,6 +549,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LocationReply"
+  /orientation:
+    post:
+      operationId: setOrientation
+      summary: Rotate the device through `XCUIDevice.orientation`.
+      description: >-
+        Assigns the requested orientation to `XCUIDevice.shared.orientation`, drops the cached app
+        frame (a rotation swaps its width and height), and answers with what `GET` would read
+        (BE-0585). The app follows later, so the host waits on `GET`. An unknown orientation
+        answers 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrientationRequest"
+      responses:
+        "200":
+          description: The assignment outcome and what the device and the app window read back.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrientationReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    get:
+      operationId: getOrientation
+      summary: Read the device orientation and the app window's size.
+      description: >-
+        Reads `XCUIDevice.shared.orientation`, and the app window's size live rather than from the
+        cache, so a frame read while the rotation was still running is never kept (BE-0585).
+      responses:
+        "200":
+          description: The orientation and the window size read back.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrientationReply"
   /posture:
     post:
       operationId: setPosture
@@ -1312,6 +1349,44 @@ components:
             `ok` when the assignment ran; `unsupported` when the device or the runner's toolchain
             predates `XCUIDevice.location` (iOS 16.4, Xcode 16.3); `error` when the assignment
             raised, which is a runner fault rather than a missing capability.
+    DeviceOrientationName:
+      type: string
+      enum: [portrait, portraitUpsideDown, landscapeLeft, landscapeRight]
+    OrientationRequest:
+      type: object
+      required: [orientation]
+      properties:
+        orientation:
+          $ref: "#/components/schemas/DeviceOrientationName"
+    OrientationReply:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+          description: "`error` when the call raised, which is a runner fault."
+        orientation:
+          type: string
+          description: >-
+            The device orientation read back: one of the four names, or `unknown` for any other
+            value. Present when `status` is `ok`.
+        width:
+          type: number
+          format: double
+          description: The app window's width in points. Present when `status` is `ok`.
+        height:
+          type: number
+          format: double
+          description: The app window's height in points. Present when `status` is `ok`.
+        foldable:
+          type: boolean
+          description: >-
+            Whether the device has two displays. Its inner display is wider than tall in
+            portrait, so the host judges a rotation by the window's change of shape.
+        reason:
+          type: string
+          description: Why the call did not succeed. Present when `status` is not `ok`.
     PostureRequest:
       type: object
       required: [angle]

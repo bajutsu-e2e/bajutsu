@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from bajutsu.common.backend_cli import simctl
+from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import AlertGuardConfig, run_scenario
 from bajutsu.common.scenario import Foreground, Push, Scenario, SetClipboard, SetLocation, Step
@@ -184,6 +185,12 @@ class _RecordingControl:
 
     def get_posture(self) -> float:
         return self.postures[-1]
+
+    def set_orientation(self, orientation: str) -> None:  # pragma: no cover — unused here
+        raise NotImplementedError
+
+    def get_orientation(self) -> base.OrientationReading:  # pragma: no cover — unused here
+        raise NotImplementedError
 
     def push(self, payload: dict[str, object]) -> None:
         self.pushes.append(payload)

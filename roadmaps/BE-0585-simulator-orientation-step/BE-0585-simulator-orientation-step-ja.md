@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0585](BE-0585-simulator-orientation-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) |
@@ -178,12 +178,30 @@ iOS Simulator と Android Emulator の両方で成功し、`make check` が通�
 
 - [ ] 単位 1：Mac での実測
 - [ ] 単位 2：ステップ、capability、preflight
-- [ ] 単位 3：iOS
+- [x] 単位 3：iOS
 - [ ] 単位 4：Android
 - [ ] 単位 5：完了待ちと初期化
 - [ ] 単位 6：codegen
-- [ ] 単位 7：Maestro
+- [x] 単位 7：Maestro
 - [ ] 単位 8：サンプルアプリとドキュメント
+
+ログ：
+
+- iOS 側を実装しました。対象は単位 3 と単位 7、および単位 1、2、5、6、8 の iOS 分です。
+  `android-emulator` はまだ capability を宣言しないので、Android ではステップを preflight が
+  拒否します。UI Automator の出力、Android の初期化、Android の実測と実行は残っています。
+- 単位 1 の iOS の実測結果です（Xcode 27.2）。
+  - iOS 27.3 の iPhone 17、iPad Pro 11 インチ、iPhone Duo（閉じた状態と開いた状態）では、
+    `XCUIDevice.shared.orientation` でアプリが回転しました。iOS 27.2 の iPhone Duo では、
+    端末の読み戻し値だけが変わってアプリは動かないため、ステップは失敗します。
+  - 縦向きと横向きは、ウィンドウの縦横比で区別できます。ただし iPhone Duo の内側の画面は、
+    縦向きでも横長です。折りたたみ端末では、縦横比が入れ替わったかどうかで判定します。
+  - 半回転を示す画面上の手がかりはありません。iPhone の UI は元のまま変わらず、iPad の UI は
+    縦向きになります。
+  - 横向きのアプリを `app.screenshot()` で撮ると、黒い背景に画面の一部だけが残ります。Runner は
+    横向きのアプリを画面全体から撮ります。録画は縦向きの枠のままです。
+- コールドスタートは Runner 自身がアプリを起動するため、起動前の `portrait` への初期化も
+  Runner が受け持ちます。ウォーム再開ではホストが初期化します。
 
 ## 参考
 

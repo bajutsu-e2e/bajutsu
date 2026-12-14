@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0585](BE-0585-simulator-orientation-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run.md) |
@@ -179,12 +179,30 @@ emulator.
 
 - [ ] Unit 1: measure on a Mac
 - [ ] Unit 2: step, capability, preflight
-- [ ] Unit 3: iOS
+- [x] Unit 3: iOS
 - [ ] Unit 4: Android
 - [ ] Unit 5: settle and reset
 - [ ] Unit 6: codegen
-- [ ] Unit 7: Maestro
+- [x] Unit 7: Maestro
 - [ ] Unit 8: demo apps and documentation
+
+Log:
+
+- The iOS side landed. It covers units 3 and 7 and the iOS part of units 1, 2, 5, 6, and 8.
+  `android-emulator` does not advertise the capability yet, so preflight refuses the step there.
+  UI Automator output, the Android reset, and the Android measurement and run remain.
+- Unit 1 on iOS, measured with Xcode 27.2:
+  - `XCUIDevice.shared.orientation` rotates the app on an iPhone 17, an iPad Pro 11-inch, and an
+    iPhone Duo (closed and open) on iOS 27.3. On an iPhone Duo on iOS 27.2 the device reads back the
+    value and the app does not move, so the step fails.
+  - Portrait and landscape differ by the window's shape. The inner display of an iPhone Duo is wider
+    than tall in portrait, so a foldable is judged by the change of shape instead.
+  - A half turn gives no screen signal. An iPhone leaves its UI as it was, and an iPad turns to
+    portrait.
+  - `app.screenshot()` of a landscape app keeps one corner on a black canvas, so the runner captures
+    a landscape app from the screen. A recording keeps the portrait frame.
+- The runner sets `portrait` before a cold launch, since it launches the app itself. The host sets
+  it before a warm resume.
 
 ## References
 

@@ -4591,3 +4591,141 @@ def test_runner_build_xcode_is_unknown_when_the_source_tree_is_unreadable(
 
     monkeypatch.setattr(_functions, "bundled_runner_is_stale", broken)
     assert xc.runner_build_xcode(None, "simulator", Version(16, 0)) is None
+
+
+class _RotatingDriver:
+    """Wraps the fake toolchain's driver with the runner's `/orientation` route (BE-0585).
+
+    `state["device"]` is the orientation the device is in; `state["route"]` False models a runner
+    build that predates the route.
+    """
+
+    def __init__(self, inner: object, state: dict[str, Any], log: list[str]) -> None:
+        self._inner = inner
+        self._state = state
+        self._log = log
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def set_orientation(self, orientation: str) -> base.OrientationReading:
+        if not self._state["route"]:
+            raise XcuitestRouteMissingError("the runner predates the /orientation route")
+        self._log.append(f"rotate {orientation}")
+        self._state["device"] = orientation
+        return self.get_orientation()
+
+    def get_orientation(self) -> base.OrientationReading:
+        return base.OrientationReading(self._state["device"], 390, 844)
+
+
+def _rotating_toolchain(
+    monkeypatch: pytest.MonkeyPatch, state: dict[str, Any]
+) -> tuple[list[list[str]], simctl.RunFn, list[str]]:
+    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    log: list[str] = []
+    make = backends.make_driver
+
+    def _make_driver(*a: Any, **kw: Any) -> _RotatingDriver:
+        return _RotatingDriver(make(*a, **kw), state, log)
+
+    monkeypatch.setattr(backends, "make_driver", _make_driver)
+    return popen_argvs, run, log
+
+
+@pytest.mark.parametrize("route", [True, False])
+def test_a_warm_resume_returns_the_device_to_portrait_where_the_runner_can(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, route: bool
+) -> None:
+    # A scenario that ended in landscape leaves the device there, and the runner outlives it
+    # (BE-0585). A runner without the route skips the reset rather than failing the scenario.
+    state: dict[str, Any] = {"device": "portrait", "route": route}
+    popen_argvs, run, log = _rotating_toolchain(monkeypatch, state)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, ResolvedPreconditions())  # cold: the runner itself resets before launching
+    state["device"] = "landscapeLeft"
+
+    env.start(eff, ResolvedPreconditions())  # warm
+
+    assert len(popen_argvs) == 1
+    assert log == (["rotate portrait"] if route else [])
+    assert state["device"] == ("portrait" if route else "landscapeLeft")
+
+    # A route that cannot rotate resumes without asking the runner at all.
+    monkeypatch.setattr(xcuitest_env_impl, "_can_rotate", lambda _eff: False)
+    state["device"] = "landscapeLeft"
+    env.start(eff, ResolvedPreconditions())
+    assert state["device"] == "landscapeLeft"
+
+
+def test_the_cold_spawn_asks_the_runner_to_reset_the_orientation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, _, run = _fake_toolchain(monkeypatch)
+    patched: list[Path] = []
+    popen = subprocess.Popen
+
+    def _recording_popen(argv: list[str], *a: Any, **kw: Any) -> Any:
+        patched.append(Path(argv[argv.index("-xctestrun") + 1]))
+        return popen(argv, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", _recording_popen)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+
+    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path))), ResolvedPreconditions())
+
+    assert _env_of(patched[0])["BAJUTSU_RESET_ORIENTATION"] == "1"
+
+
+def test_a_route_that_cannot_rotate_gets_no_orientation_reset(tmp_path: Path) -> None:
+    runner = str(_write_runner(tmp_path))
+    assert xcuitest_env_impl._can_rotate(_sim_eff(test_runner=runner))
+    assert not xcuitest_env_impl._can_rotate(_device_eff())
+
+
+class _TurningDriver(FakeDriver):
+    """A runner-backed driver that reports *readings* in order, repeating the last."""
+
+    def __init__(self, *readings: str) -> None:
+        super().__init__([])
+        self.readings = list(readings)
+        self.forgotten = 0
+
+    def set_orientation(self, orientation: str) -> base.OrientationReading:
+        return self.get_orientation()
+
+    def get_orientation(self) -> base.OrientationReading:
+        value = self.readings.pop(0) if len(self.readings) > 1 else self.readings[0]
+        return base.OrientationReading(value, 390, 844)
+
+    def forget_viewport(self) -> None:
+        self.forgotten += 1
+
+
+def test_a_rotation_goes_through_the_lease_runner_and_clears_each_members_screen_size() -> None:
+    env = XcuitestEnvironment("xcuitest", "UDID")
+    env._lease_driver = _TurningDriver("landscapeLeft")
+    member = _TurningDriver("portrait")
+    env._member_drivers["com.other"] = member
+    env._member_drivers["com.plain"] = FakeDriver([])  # caches no screen size
+    env._set_orientation("landscapeLeft")
+    assert env._get_orientation().orientation == "landscapeLeft"
+    assert member.forgotten == 2
+
+
+def test_a_lease_without_a_runner_refuses_to_rotate() -> None:
+    env = XcuitestEnvironment("xcuitest", "UDID")
+    with pytest.raises(base.UnsupportedAction, match="XCUITest runner"):
+        env._get_orientation()
+
+
+def test_the_warm_reset_waits_for_the_device_and_fails_when_it_stays_turned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(xcuitest_env_impl, "ORIENTATION_SETTLE_TIMEOUT_S", 0.2)
+    env = XcuitestEnvironment("xcuitest", "UDID")
+    env._reset_orientation(_TurningDriver("landscapeLeft", "portrait"))
+    env._reset_orientation(FakeDriver([]))  # no runner, so nothing to reset
+    with pytest.raises(simctl.DeviceError, match="did not return to portrait"):
+        env._reset_orientation(_TurningDriver("landscapeLeft"))

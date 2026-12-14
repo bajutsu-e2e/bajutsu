@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from bajutsu.common.drivers import base
+
 
 class DeviceControl(Protocol):
     """Device-environment operations a step may trigger (simctl on iOS, adb on Android). Injected by
@@ -19,6 +21,11 @@ class DeviceControl(Protocol):
     def get_posture(self) -> float:
         """The hinge angle in degrees, as the backing route reads it (BE-0582)."""
         raise NotImplementedError
+
+    # Rotate to one of the four `setOrientation` values, and read the device's orientation with the
+    # app screen's size (BE-0585).
+    def set_orientation(self, orientation: str) -> None: ...
+    def get_orientation(self) -> base.OrientationReading: ...
 
     def follow_display(self) -> None:
         """Point any running screen recording at the display that is lit after posing (BE-0582)."""

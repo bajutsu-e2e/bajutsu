@@ -123,11 +123,17 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - `/screenshot`
   - `/interruptionPolicy`, `/interruptionPolicy/drain`
   - `/systemAlert/query`, `/systemAlert/tap`, `/notificationBanner/query`
+  - `/orientation`: `POST` rotates the device and `GET` reads it, with the app window's size.
   - `/posture`: `POST` sets the hinge angle and `GET` reads it. It answers `unsupported` without a hinge
     or below the iOS 27.3 runtime.
   - `/posture/hid`: the same pair for the `runner-hid` strategy. It sends the Human Interface Device (HID)
     event of Device Hub from inside the Simulator. The angle comes back through CoreMotion. It answers
     `unsupported` when the runtime lacks a symbol it needs.
+- **Rotation.** `setOrientation` goes through `XCUIDevice.orientation` ([`orientation_settle.py`](../../bajutsu/common/orchestrator/waits/orientation_settle.py)).
+  - The runner and the driver drop their cached screen size on every `/orientation` reply.
+  - A foldable's inner display is wider than tall in portrait. The step judges it by the window's change of shape. On the iOS 27.2 runtime a foldable reads back the new orientation but the app does not move. The step fails there.
+  - `/screenshot` captures a landscape app from the screen, upright. A recording keeps the portrait frame.
+  - The runner sets `portrait` before a cold launch. The CLI side sets it before a warm one, and skips that reset on a runner without the route.
 - **Foldable displays.** A foldable Simulator has two built-in displays. `simctl` captures neither without `--display`. `simctl io enumerate` reports both as powered on, so [`displays.py`](../../bajutsu/common/backend_cli/simctl/displays.py) picks the lit one from the pixels. Never run `simctl io screenConfig power` on such a device: it breaks SpringBoard.
   - `/screenshot` applies the capture's orientation, which saves the inner display upright.
   - A device records one display at a time. After `setPosture`, the video moves to the lit display. [`join_segments.swift`](../../bajutsu/common/evidence/intervals/join_segments.swift) then joins the segments into one `scenario.mp4` on one timeline. If the join fails, the segments stay beside it.

@@ -19,6 +19,7 @@ The capability tokens each backend declares and the launch settings each route a
 | `deviceControl.clearKeychain` | ✅ | ❌ | ❌ | ❌ |
 | `deviceControl.clipboard` | ✅ | ✅ | ❌ | ❌ |
 | `deviceControl.foreground` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.orientation` | ✅ | ❌ | ❌ | ❌ |
 | `deviceControl.permissions.calendar` | ✅ | ✅ | ❌ | ❌ |
 | `deviceControl.permissions.camera` | ✅ | ✅ | ❌ | ❌ |
 | `deviceControl.permissions.contacts` | ✅ | ✅ | ❌ | ❌ |

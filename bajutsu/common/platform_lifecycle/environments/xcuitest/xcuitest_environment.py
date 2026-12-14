@@ -18,7 +18,7 @@ from typing import IO, TYPE_CHECKING, Literal, cast
 
 from bajutsu.common import backends, stall_diagnostics
 from bajutsu.common.backend_cli import simctl
-from bajutsu.common.capability.settings_support import enforce_settings
+from bajutsu.common.capability.settings_support import enforce_settings, route_for
 from bajutsu.common.config import Effective, require_ios
 from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.devices import os as device_os
@@ -29,6 +29,7 @@ from bajutsu.common.drivers.xcuitest.touch_monitor_error import TouchMonitorErro
 from bajutsu.common.drivers.xcuitest.xcuitest_route_missing_error import XcuitestRouteMissingError
 from bajutsu.common.drivers.zorder import ZOrderResponder, ZOrderSource
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
+from bajutsu.common.orchestrator.waits.orientation_settle import ORIENTATION_SETTLE_TIMEOUT_S
 from bajutsu.common.platform_lifecycle import readiness
 from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import _products_digest
@@ -41,7 +42,7 @@ from bajutsu.crawl import Reset
 from ._attempt_failure import _AttemptFailure
 
 if TYPE_CHECKING:
-    from bajutsu.common.drivers.xcuitest import RunnerTarget
+    from bajutsu.common.drivers.xcuitest import RunnerTarget, XcuitestDriver
 from ._functions import (
     _allocate_port,
     _app_crash_reports,
@@ -74,6 +75,9 @@ from ._recovery import _Recovery
 from ._shared import _logger
 from ._spawned import _Spawned
 from ._usbmux import UsbmuxForwarder
+
+# How often the pre-launch orientation reset re-reads the device (BE-0585).
+_RESET_POLL_S = 0.1
 
 # Overrides the directory the runner subprocess's combined stdout/stderr is captured into, one file
 # per cold spawn. Capture is on by default (BE-0319 unit 1): a startup failure or mid-run crash is
@@ -566,6 +570,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         }
         if pre.deeplink is not None:
             forwarded_base["BAJUTSU_DEEPLINK"] = pre.deeplink
+        if _can_rotate(eff):
+            forwarded_base["BAJUTSU_RESET_ORIENTATION"] = "1"
 
         def spawn() -> _Spawned:
             return self._spawn_runner(runner_path, forwarded_base, device_type)
@@ -1162,6 +1168,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         e = simctl.Env(self._udid, run=self._run)
         try:
             e.terminate(ios.bundle_id)
+            if _can_rotate(eff):
+                self._reset_orientation(driver)
             # The cross-lease warm-reuse launch (BE-0291), and the fourth site this marker is stamped
             # at. Without it the marker would stay frozen at the original cold launch, so a scenario
             # resuming warm on this device would sweep back far enough to match an *earlier*
@@ -1789,6 +1797,51 @@ class XcuitestEnvironment(_DeviceEnvironment):
             get_posture=posture.get,
             posture_strategy=posture.name,
             posture_settle_timeout_s=eff.posture.settle_timeout_s,
+            set_orientation=self._set_orientation,
+            get_orientation=self._get_orientation,
+        )
+
+    def _set_orientation(self, orientation: str) -> None:
+        """`setOrientation` through the lease's runner (BE-0585)."""
+        _orientation_driver(self._lease_driver).set_orientation(orientation)
+        # The device turned for every group member, and each member's driver caches its own size.
+        self._forget_member_viewports()
+
+    def _get_orientation(self) -> base.OrientationReading:
+        reading = _orientation_driver(self._lease_driver).get_orientation()
+        self._forget_member_viewports()
+        return reading
+
+    def _forget_member_viewports(self) -> None:
+        for member in self._member_drivers.values():
+            forget = getattr(member, "forget_viewport", None)
+            if callable(forget):
+                forget()
+
+    def _reset_orientation(self, driver: base.Driver) -> None:
+        """Turn a warm runner's device back to `portrait` before the next app launch (BE-0585).
+
+        A cold spawn does this inside the runner, which launches the app itself. A runner build
+        without the route skips the reset: failing here would stop every scenario, including those
+        that never rotate, while a `setOrientation` step still fails with the rebuild hint.
+        """
+        rotate = getattr(driver, "set_orientation", None)
+        if not callable(rotate):
+            return
+        try:
+            reading = rotate("portrait")
+            for _ in base.deadline_ticks(
+                ORIENTATION_SETTLE_TIMEOUT_S, _RESET_POLL_S, _RESET_POLL_S
+            ):
+                if reading.orientation == "portrait":
+                    return
+                reading = driver.get_orientation()  # type: ignore[attr-defined]
+        except XcuitestRouteMissingError as exc:
+            _logger.debug("skipping the orientation reset: %s", exc)
+            return
+        raise simctl.DeviceError(
+            f"the device did not return to portrait before the scenario (it reads "
+            f"{reading.orientation})"
         )
 
     def _set_location(self, lat: float, lon: float) -> None:
@@ -2294,6 +2347,20 @@ def _retarget(driver: base.Driver, bundle_id: str) -> None:
     retarget = getattr(driver, "retarget", None)
     if callable(retarget):
         retarget(bundle_id)
+
+
+def _can_rotate(eff: Effective) -> bool:
+    """Whether this route advertises `setOrientation`, so a scenario starts it in portrait (BE-0585)."""
+    route = route_for("xcuitest", eff)
+    return route is not None and base.Capability.DC_ORIENTATION in backends.capabilities_for_route(
+        route
+    )
+
+
+def _orientation_driver(driver: base.Driver | None) -> XcuitestDriver:
+    if not callable(getattr(driver, "set_orientation", None)):
+        raise base.UnsupportedAction("setOrientation needs the XCUITest runner")
+    return cast("XcuitestDriver", driver)
 
 
 def _runner_set_location(driver: base.Driver | None) -> Callable[[float, float], None] | None:

@@ -46,6 +46,28 @@ class _IosPosture:
         return self._get()
 
 
+class _IosOrientation:
+    """The iOS control's `setOrientation` pair, backed by the runner (BE-0585)."""
+
+    def __init__(
+        self,
+        set_: Callable[[str], None] | None,
+        get: Callable[[], base.OrientationReading] | None,
+    ) -> None:
+        self._set = set_
+        self._get = get
+
+    def set(self, orientation: str) -> None:
+        if self._set is None:
+            raise base.UnsupportedAction("setOrientation needs the XCUITest runner")
+        self._set(orientation)
+
+    def get(self) -> base.OrientationReading:
+        if self._get is None:
+            raise base.UnsupportedAction("setOrientation needs the XCUITest runner")
+        return self._get()
+
+
 def _follow_display(udid: str) -> None:
     # Evidence only: a recording that cannot move is a warning, never a failed step.
     try:
@@ -65,6 +87,8 @@ def device_control(
     get_posture: Callable[[], float] | None = None,
     posture_strategy: str | None = None,
     posture_settle_timeout_s: float | None = None,
+    set_orientation: Callable[[str], None] | None = None,
+    get_orientation: Callable[[], base.OrientationReading] | None = None,
 ) -> DeviceControl:
     """A `DeviceControl` bound to one device.
 
@@ -85,11 +109,15 @@ def device_control(
         get_posture: The matching read-back, in degrees.
         posture_strategy: The name of that strategy, which the step's evidence records (BE-0582).
         posture_settle_timeout_s: The target's bound on the settle after posing; None keeps the default.
+        set_orientation: The environment's rotation through the XCUITest runner (BE-0585); None
+            leaves `setOrientation` unsupported, since simctl cannot rotate.
+        get_orientation: The matching read-back.
     """
     e = simctl.Env(udid, run=env_run)
     bring_forward = foreground or (lambda: e.foreground(bundle_id))
     locate = set_location or e.set_location
     posture = _IosPosture(set_posture, get_posture)
+    orientation = _IosOrientation(set_orientation, get_orientation)
 
     class _Control:
         def set_location(self, lat: float, lon: float) -> None:
@@ -97,6 +125,8 @@ def device_control(
 
         set_posture = posture.set
         get_posture = posture.get
+        set_orientation = orientation.set
+        get_orientation = orientation.get
 
         def follow_display(self) -> None:
             _follow_display(udid)
@@ -164,6 +194,13 @@ class _NoPosture:
 
     def get_posture(self) -> float:
         raise base.UnsupportedAction("setPosture is not supported on Android")
+
+    def set_orientation(self, orientation: str) -> None:
+        del orientation
+        raise base.UnsupportedAction("setOrientation is not supported on Android")
+
+    def get_orientation(self) -> base.OrientationReading:
+        raise base.UnsupportedAction("setOrientation is not supported on Android")
 
     def follow_display(self) -> None:
         """Nothing to follow: a control that cannot pose never changes the lit display."""

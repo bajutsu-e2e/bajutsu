@@ -388,6 +388,10 @@ a note, installs the current build over it, and reads the note back.
 - `saved.save` — button that persists the field's text
 - `saved.value` — the persisted note, mirrored (`none` until one is saved)
 
+The SwiftUI tab app shows one extra element in a landscape window, `layout.landscape`, at the bottom
+trailing corner. Tapping it changes its label from `landscape` to `tapped`.
+[`orientation.yaml`](scenarios/orientation.yaml) rotates the Simulator and asserts both.
+
 ### 5.7 Foldable horse browser — `duo` namespace (`SHOWCASE_DUO`, SwiftUI only)
 
 The fixture for the `setPosture` step ([BE-0582](../../roadmaps/BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md)).

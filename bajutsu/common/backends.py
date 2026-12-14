@@ -475,6 +475,7 @@ def capabilities_for_route(route: str) -> frozenset[str]:
             base.Capability.DC_BACKGROUND,
             base.Capability.DC_FOREGROUND,
             base.Capability.DC_CLEAR_KEYCHAIN,
+            base.Capability.DC_ORIENTATION,
             base.Capability.DEVICE_GROUP,
         }
     if route == "ios-live":
@@ -492,6 +493,8 @@ def capabilities_for_route(route: str) -> frozenset[str]:
             - (base.DEVICE_CONTROL_ALL - {base.Capability.DC_SET_LOCATION})
             # The hinge belongs to the Simulator's foldable device types (BE-0582).
             - {base.Capability.DC_POSTURE}
+            # Rotating a physical device would turn the screen nobody can see (BE-0585).
+            - {base.Capability.DC_ORIENTATION}
             - base.IOS_PERMISSION_CAPABILITIES
             - base.SIMCTL_EVIDENCE_CAPABILITIES
             - {base.Capability.DEVICE_GROUP}

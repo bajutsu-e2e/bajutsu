@@ -53,10 +53,10 @@ final class XcuitestElementProvider: ElementProviding {
 
     private static let safariViewServiceID = "com.apple.SafariViewService"
 
-    // The application window's frame, in points, read once and cached (BE-0407 Unit 7). The runner
-    // never rotates the device and the window fills the screen for the whole resident lease — see
-    // `screenSize()`'s own rationale — so this is stable for as long as this provider exists, and
-    // re-reading it live on every `tap` / `isHittable` bought nothing but a repeated round trip.
+    // The application window's frame, in points, read once and cached (BE-0407 Unit 7). The window
+    // fills the screen for the whole resident lease — see `screenSize()`'s own rationale — so only a
+    // rotation changes it, and the `/orientation` routes drop the cache (BE-0585). Re-reading it live
+    // on every `tap` / `isHittable` bought nothing but a repeated round trip.
     // Guarded against caching `.zero`, though: `app.frame` reads `.zero` while the app is not yet
     // (or no longer) foreground, and this provider outlives a warm resume's own terminate + launch
     // — locking in a `.zero` seen at the wrong moment would poison `screenSize()` and make
@@ -486,7 +486,11 @@ final class XcuitestElementProvider: ElementProviding {
     func screenshot() -> Data? {
         // A device-group member that is not in front still gets the screen as it is (BE-0447): the
         // evidence for its `AppNotInFront` failure is whatever app was in front instead.
-        guard app.state == .runningForeground else {
+        // A landscape app is captured from the screen too: `app.screenshot()` crops it against the
+        // portrait bitmap, keeping a corner of the UI on a black canvas (BE-0585). The window's
+        // shape decides, since a half turn can leave the app in landscape. A foldable's open display
+        // held in portrait is wide too, and the screen capture saves it upright as well.
+        guard app.state == .runningForeground, appFrame.width <= appFrame.height else {
             return Self.uprightPNG(XCUIScreen.main.screenshot())
         }
         return Self.uprightPNG(app.screenshot())
@@ -588,6 +592,39 @@ final class XcuitestElementProvider: ElementProviding {
 
     func clearLocation() -> LocationResult {
         assignLocation(nil)
+    }
+
+    func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+        let target: UIDeviceOrientation
+        switch orientation {
+        case .portrait: target = .portrait
+        case .portraitUpsideDown: target = .portraitUpsideDown
+        case .landscapeLeft: target = .landscapeLeft
+        case .landscapeRight: target = .landscapeRight
+        }
+        let issues = RecordedIssues.shared.collect { XCUIDevice.shared.orientation = target }
+        if let first = issues.first { return .failed(first) }
+        return readOrientation()
+    }
+
+    func readOrientation() -> OrientationResult {
+        // Dropped on every read, not only after the assignment: a read taken mid-rotation would
+        // otherwise pin the old size for the rest of the lease (BE-0585).
+        _appFrame = nil
+        let name: String
+        switch XCUIDevice.shared.orientation {
+        case .portrait: name = DeviceOrientationName.portrait.rawValue
+        case .portraitUpsideDown: name = DeviceOrientationName.portraitUpsideDown.rawValue
+        case .landscapeLeft: name = DeviceOrientationName.landscapeLeft.rawValue
+        case .landscapeRight: name = DeviceOrientationName.landscapeRight.rawValue
+        default: name = "unknown"
+        }
+        let frame = appFrame
+        _appFrame = nil
+        return .ok(
+            orientation: name, width: Double(frame.width), height: Double(frame.height),
+            foldable: isFoldable
+        )
     }
 
     func setPosture(angle: Double) -> PostureResult {

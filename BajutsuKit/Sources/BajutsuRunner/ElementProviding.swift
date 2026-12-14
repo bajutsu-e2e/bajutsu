@@ -66,6 +66,21 @@ public enum LocationResult: Sendable, Equatable {
     case failed
 }
 
+/// A device orientation a scenario can name, with `XCUIDevice`'s own meaning (BE-0585).
+public enum DeviceOrientationName: String, Sendable, Equatable {
+    case portrait, portraitUpsideDown, landscapeLeft, landscapeRight
+}
+
+/// The result of rotating, or reading, the device (BE-0585).
+public enum OrientationResult: Sendable, Equatable {
+    /// `orientation` is the device's, or `unknown` outside the four names; the size is the app
+    /// window's, in points. `foldable` marks a device whose inner display is wider than tall in
+    /// portrait, so the size alone does not say which way the device is held.
+    case ok(orientation: String, width: Double, height: Double, foldable: Bool)
+    /// The call raised or recorded a failure. Carries the reason.
+    case failed(String)
+}
+
 /// The result of posing, or reading, the hinge of a foldable Simulator (BE-0582).
 public enum PostureResult: Sendable, Equatable {
     /// The hinge was set or read; `angle` is what `XCUIDevice.shared.hinge` reports, in degrees.
@@ -202,6 +217,13 @@ public protocol ElementProviding: AnyObject {
 
     /// Stop simulating the device's location by assigning `nil` (BE-0475).
     func clearLocation() -> LocationResult
+
+    /// Rotate the device through `XCUIDevice.shared.orientation` (BE-0585). The app follows later,
+    /// so the host waits on `readOrientation`.
+    func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult
+
+    /// Read the device orientation and the app window's size, without rotating (BE-0585).
+    func readOrientation() -> OrientationResult
 
     /// Pose the hinge at `angle` degrees through `XCUIDevice.shared.hinge` and report the angle read
     /// back (BE-0582). The setter jumps instantly; the host waits on the read-back, not a pause.
