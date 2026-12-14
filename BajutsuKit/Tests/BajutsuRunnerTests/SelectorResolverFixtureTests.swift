@@ -45,16 +45,12 @@ final class SelectorResolverFixtureTests: XCTestCase {
                 for mismatch in mismatches { XCTFail("\(name): \(mismatch)") }
             }
         }
-        // A skip is a case the wire schema cannot carry; reporting it keeps the replay from
-        // claiming coverage it does not have.
-        for skip in skipped {
-            XCTContext.runActivity(named: "skipped \(skip)") { _ in }
-        }
-        print(
-            "SelectorResolverFixtureTests: \(cases.count) cases, \(passed) passed, "
-                + "\(failed.count) failed, \(skipped.count) skipped"
-                + (skipped.isEmpty ? "" : " [\(skipped.joined(separator: "; "))]"))
-        XCTAssertGreaterThan(passed, 0, "no fixture case was replayed")
+        // Every case must replay: a skip is a case the wire schema cannot carry, and the resolver
+        // would then claim parity on fewer cases than the host's suite checks.
+        XCTAssertEqual(skipped, [], "fixture cases the replay could not carry")
+        XCTAssertFalse(cases.isEmpty, "the fixture holds no cases")
+        XCTAssertEqual(passed + failed.count, cases.count, "every fixture case replays")
+        XCTAssertEqual(passed, cases.count, "failed: \(failed)")
     }
 
     /// The selector fields `matches` reads that the BE-0408 wire `Selector` cannot express.

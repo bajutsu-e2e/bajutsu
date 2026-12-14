@@ -268,8 +268,10 @@ struct StepExecutor {
         let (name, expected): (String, String)
         let holds: Bool
         switch op {
-        case .equals(let e): (name, expected, holds) = ("equals", e, actual == e)
-        case .contains(let e): (name, expected, holds) = ("contains", e, actual.map { $0.contains(e) } ?? false)
+        // Code points, as the host compares `str`: Swift's `==` and `contains` would call an NFC and
+        // an NFD spelling equal where the host does not.
+        case .equals(let e): (name, expected, holds) = ("equals", e, actual.map { sameText($0, e) } ?? false)
+        case .contains(let e): (name, expected, holds) = ("contains", e, actual.map { codePointsContain($0, e) } ?? false)
         case .matches(let e):
             // NSRegularExpression is ICU, not Python `re`; close enough for the PoC's measurements,
             // not a parity claim (the selector resolver owns that for `labelMatches`).

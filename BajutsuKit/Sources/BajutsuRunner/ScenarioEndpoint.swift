@@ -29,9 +29,7 @@ enum ScenarioEndpoint {
         .init(
             results: outcomes.map { outcome in
                 .init(
-                    status: Components.Schemas.ScenarioStepResult.statusPayload(
-                        rawValue: outcome.status.rawValue
-                    )!,
+                    status: wireStatus(outcome.status),
                     message: outcome.message,
                     timing: .init(
                         totalMs: outcome.timing.totalMs, snapshotMs: outcome.timing.snapshotMs,
@@ -43,6 +41,12 @@ enum ScenarioEndpoint {
             },
             timing: .init(queueMs: queueMs, totalMs: totalMs)
         )
+    }
+
+    /// *status* in the contract's vocabulary. `StepStatusMirrorTests` pins the two enums together; a
+    /// status the contract lacks still answers as a failed step rather than trapping the runner.
+    static func wireStatus(_ status: StepStatus) -> Components.Schemas.ScenarioStepResult.statusPayload {
+        Components.Schemas.ScenarioStepResult.statusPayload(rawValue: status.rawValue) ?? .failed
     }
 
     // MARK: - Decoding
@@ -61,7 +65,9 @@ enum ScenarioEndpoint {
             return .type(text: try decoder.decode(Components.Schemas.TypeRequest.self, from: json).text)
         case .wait:
             let wait = try decoder.decode(Components.Schemas.WaitRequest.self, from: json)
-            let mode = WaitSpec.Mode(rawValue: wait.mode.rawValue)!
+            guard let mode = WaitSpec.Mode(rawValue: wait.mode.rawValue) else {
+                throw Invalid(description: "wait mode \(wait.mode.rawValue) is not one the executor runs")
+            }
             // The rule the draft's `if` / `then` carried, which the live schema leaves to prose.
             switch (mode, wait.selector) {
             case (.for, nil), (.gone, nil):
@@ -77,7 +83,9 @@ enum ScenarioEndpoint {
     }
 
     private static func assertion(_ request: Components.Schemas.AssertRequest) throws -> AssertSpec {
-        let kind = AssertSpec.Kind(rawValue: request.kind.rawValue)!
+        guard let kind = AssertSpec.Kind(rawValue: request.kind.rawValue) else {
+            throw Invalid(description: "assert kind \(request.kind.rawValue) is not one the executor runs")
+        }
         var spec = AssertSpec(kind: kind, selector: selector(request.selector), negate: request.negate ?? false)
         switch kind {
         case .value, .label:

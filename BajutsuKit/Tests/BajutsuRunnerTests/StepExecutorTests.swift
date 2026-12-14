@@ -170,9 +170,46 @@ final class StepExecutorTests: XCTestCase {
         XCTAssertTrue(provider.tapPointCalls.isEmpty)
     }
 
-    // MARK: - Over the wire
+    func testTextAssertionsCompareCodePointsAsTheHostDoes() {
+        // An NFC "é" and an NFD "e\u{301}" are canonically equal in Swift and different on the host.
+        let nfc = "caf\u{E9}", nfd = "cafe\u{301}"
+        provider.elementsToReturn = [
+            ElementSnapshot(
+                identifier: "menu", label: "Le \(nfc) du coin", value: nfc,
+                traits: ["staticText"], frame: (0, 0, 1, 1), backingElement: NSObject()
+            ),
+        ]
+        let menu = SelectorSpec(id: ["menu"])
+        let cases: [(AssertSpec, StepStatus)] = [
+            (AssertSpec(kind: .value, selector: menu, text: .equals(nfc)), .ok),
+            (AssertSpec(kind: .value, selector: menu, text: .equals(nfd)), .failed),
+            (AssertSpec(kind: .label, selector: menu, text: .contains(nfc)), .ok),
+            (AssertSpec(kind: .label, selector: menu, text: .contains(nfd)), .failed),
+            (AssertSpec(kind: .label, selector: menu, text: .contains("")), .ok),
+        ]
+        for (spec, expected) in cases {
+            XCTAssertEqual(executor().runOne(.assert(spec)).status, expected, "\(spec)")
+        }
+    }
 
-    /// The request half of `tests/fixtures/be0408/protocol/scenario_tap_then_wait.json`.
+    func testScreenChangedSeesAnNFDRespellingAsAChange() {
+        let nfc = ElementSnapshot(
+            identifier: "t", label: "caf\u{E9}", value: nil, traits: [], frame: (0, 0, 1, 1), backingElement: NSObject())
+        let nfd = ElementSnapshot(
+            identifier: "t", label: "cafe\u{301}", value: nil, traits: [], frame: (0, 0, 1, 1), backingElement: NSObject())
+        provider.elementsToReturn = [nfc]
+        var reads = 0
+        let p = provider!
+        p.beforeQueryElements = {
+            reads += 1
+            if reads > 1 { p.elementsToReturn = [nfd] }
+        }
+
+        let outcomes = executor().run([wait(.screenChanged, timeoutMs: 500)])
+
+        XCTAssertEqual(outcomes.map(\.status), [.ok])
+    }
+
     // MARK: - Tuning per tap synthesis mode
 
     func testReuseResolvesATapAgainstTheWaitsLastReadWithoutANewSnapshot() {
@@ -277,6 +314,9 @@ final class StepExecutorTests: XCTestCase {
         XCTAssertNil(reply.results[0].message)
     }
 
+    // MARK: - Over the wire
+
+    /// Replays the request half of `tests/fixtures/be0408/protocol/scenario_tap_then_wait.json`.
     func testScenarioBundleOverTheLiveServer() throws {
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

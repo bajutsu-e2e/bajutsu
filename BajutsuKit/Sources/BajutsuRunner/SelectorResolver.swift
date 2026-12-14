@@ -54,6 +54,15 @@ public struct ResolvableElement: Equatable {
         self.traits = traits
         self.frame = frame
     }
+
+    /// Code-point equality, as the host's `Element` compares, so a wait that diffs two reads agrees
+    /// with the host on whether the screen changed.
+    public static func == (lhs: ResolvableElement, rhs: ResolvableElement) -> Bool {
+        sameText(lhs.identifier, rhs.identifier) && sameText(lhs.label, rhs.label)
+            && sameText(lhs.value, rhs.value) && lhs.frame == rhs.frame
+            && lhs.traits.count == rhs.traits.count
+            && zip(lhs.traits, rhs.traits).allSatisfy { sameText($0, $1) }
+    }
 }
 
 /// Why a selector did not resolve to exactly one element; mirrors the host's `ElementNotFound` and
@@ -138,7 +147,16 @@ public enum SelectorResolver {
 /// agree on what "exact" means.
 private func scalars(_ s: String) -> [UInt32] { s.unicodeScalars.map(\.value) }
 
-private func sameText(_ a: String?, _ b: String?) -> Bool {
+/// Whether *needle*'s code points occur, in order and adjacent, in *haystack*'s: Python's `in` on
+/// `str`, which Swift's `contains` answers by canonical equivalence instead.
+func codePointsContain(_ haystack: String, _ needle: String) -> Bool {
+    let h = scalars(haystack), n = scalars(needle)
+    guard !n.isEmpty else { return true }
+    guard n.count <= h.count else { return false }
+    return (0...(h.count - n.count)).contains { start in h[start..<(start + n.count)].elementsEqual(n) }
+}
+
+func sameText(_ a: String?, _ b: String?) -> Bool {
     switch (a, b) {
     case (nil, nil): return true
     case let (x?, y?): return x.unicodeScalars.elementsEqual(y.unicodeScalars)
