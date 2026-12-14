@@ -98,6 +98,7 @@ _PROTOCOLS: tuple[type, ...] = (
     base.ReadOrderProvider,
     base.RenderGridProvider,
     base.SettledCacheInvalidator,
+    base.ViewportCache,
     base.SettledReadProvider,
     base.TaggedReadProvider,
     base.ViewportProvider,

@@ -43,7 +43,7 @@ def wait_orientation_settled(
     target: str,
     before: base.OrientationReading,
     *,
-    timeout: float = ORIENTATION_SETTLE_TIMEOUT_S,
+    timeout: float | None = None,
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -55,6 +55,9 @@ def wait_orientation_settled(
         base.UnsupportedAction: The conditions did not all hold within *timeout*. The message names
             what was last read.
     """
+    if timeout is None:
+        # Read at call time, so the constant stays adjustable.
+        timeout = ORIENTATION_SETTLE_TIMEOUT_S
     deadline = now() + timeout
     previous: object = None
     while True:

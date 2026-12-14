@@ -694,10 +694,10 @@ class AndroidEnvironment:
 
     def _forget_viewports(self) -> None:
         """Drop every driver's cached screen size: the device turned for each one (BE-0585)."""
-        for driver in self._drivers.values():
-            forget = getattr(driver, "forget_viewport", None)
-            if callable(forget):
-                forget()
+        # A driver a new build displaced is still the one its own lease reads through (BE-0447).
+        for driver in [*self._group_drivers, *self._drivers.values()]:
+            if isinstance(driver, base.ViewportCache):
+                driver.forget_viewport()
 
     def _can_rotate(self, eff: Effective) -> bool:
         """Whether this route advertises `setOrientation`, so a scenario starts it in portrait (BE-0585)."""

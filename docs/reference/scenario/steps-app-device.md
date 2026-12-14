@@ -17,7 +17,7 @@ answer system alerts. The last two switch the UI context to a WebView or another
 - `setOrientation` runs on a local iOS Simulator and an Android emulator. Preflight refuses it on every route without `deviceControl.orientation`.
   The step waits until the device reads back the value and the app's screen takes that shape. Two consecutive element-tree reads must also match. The wait ends after 10 seconds, so the step fails on an app locked to another orientation.
   On iOS, `portraitUpsideDown` skips the screen check. A half turn keeps the shape, and an iPhone keeps its UI unchanged.
-  Android reads back the applied rotation. An app that refuses the half turn fails there.
+  Android reads back the applied rotation, so the step fails on an app that refuses the half turn.
   Every scenario starts in `portrait`. An Android emulator keeps auto-rotation off afterward.
 - A physical iOS device keeps `setLocation` alone of the device-control family. A device-farm
   managed Simulator also loses the clipboard steps, `background`, `foreground`, and

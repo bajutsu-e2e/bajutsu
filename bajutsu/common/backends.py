@@ -380,8 +380,8 @@ def _capabilities_for_target(
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
 
-    `capabilities_for` returns a backend's *static* capabilities. Three XCUITest device targets and
-    the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
+    `capabilities_for` returns a backend's *static* capabilities. Three XCUITest device targets, an
+    Android device target, and the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
     instead of failing late:
 
     - **A live WebDriver endpoint** drives a reserved device through Appium's XCUITest `mobile:`

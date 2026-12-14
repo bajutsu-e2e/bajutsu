@@ -368,6 +368,35 @@ def test_a_rooted_double_tap_leaves_sendevent_off_rotation_0(rotation: int, raw:
 def test_a_rooted_two_finger_gesture_fails_on_a_rotated_display() -> None:
     calls: list[list[str]] = []
     driver = AdbDriver("U", run=_rooted_run(calls, 1))
-    with pytest.raises(base.UnsupportedAction, match="rotated display"):
+    with pytest.raises(base.UnsupportedAction, match="rotated or unreadable"):
         driver.pinch({"id": "stable_refresh"}, 2.0)
+    assert not any("sendevent" in " ".join(c) for c in calls)
+
+
+def test_a_rotation_reaches_a_driver_a_newer_build_displaced() -> None:
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_Device())
+    displaced, current = AdbDriver("U", run=_Device()), AdbDriver("U", run=_Device())
+    displaced._screen = current._screen = (1080.0, 2424.0)
+    env._group_drivers = [displaced]
+    env._drivers = {"com.demo": current}
+    env._forget_viewports()
+    assert displaced._screen is None
+    assert current._screen is None
+
+
+@pytest.mark.parametrize("gesture", ["double_tap", "pinch"])
+def test_an_unreadable_rotation_keeps_raw_touches_off(gesture: str) -> None:
+    calls: list[list[str]] = []
+    rooted = _rooted_run(calls, 0)
+
+    def run(args: list[str]) -> str:
+        return "" if args[-2:] == ["window", "displays"] else rooted(args)
+
+    driver = AdbDriver("U", run=run)
+    if gesture == "double_tap":
+        driver.double_tap({"id": "stable_refresh"})
+        assert "input tap" in " ".join(calls[0])
+    else:
+        with pytest.raises(base.UnsupportedAction, match="unreadable"):
+            driver.pinch({"id": "stable_refresh"}, 2.0)
     assert not any("sendevent" in " ".join(c) for c in calls)

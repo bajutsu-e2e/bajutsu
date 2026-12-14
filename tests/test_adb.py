@@ -65,6 +65,12 @@ NULL_ROOT = "null root node returned by UiTestAutomationBridge.\n"
 # too — one more than the three leaf elements, unlike an accessibility-only set.
 FIXTURE_ELEMENT_COUNT = 4
 
+# The `dumpsys window displays` fields the rotation read needs, on an unturned display (BE-0585).
+UNTURNED_DUMP = (
+    "init=1080x2400 420dpi cur=1080x2400 app=1080x2400\n"
+    "mCurrentRotation=ROTATION_0\nmUserRotation=ROTATION_0\n"
+)
+
 # A target button with a later sibling ("covering.header") whose frame overlaps the button's center
 # without being a subset of it (wider: 400 vs. 200) — document order (the later sibling) reads as
 # drawn on top, and the frame relationship rules out reading it as the button's own descendant.
@@ -1405,7 +1411,7 @@ def _root_touch_run(calls: list[list[str]]) -> Callable[[list[str]], str]:
         if args[-2:] == ["id", "-u"]:
             return "0\n"
         if "displays" in args:
-            return ""  # the rotation read before a raw gesture (BE-0585)
+            return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         calls.append(args)
@@ -1465,7 +1471,7 @@ def test_two_finger_gesture_fails_on_degenerate_frame() -> None:
         if args[-2:] == ["id", "-u"]:
             return "0\n"
         if "displays" in args:
-            return ""  # the rotation read before a raw gesture (BE-0585)
+            return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         raise AssertionError(f"no actuation should run on a degenerate frame: {args}")
@@ -1500,7 +1506,7 @@ def _server_run(calls: list[list[str]], *, root: bool) -> Callable[[list[str]], 
         if args[-2:] == ["id", "-u"]:
             return "0\n" if root else "2000\n"
         if "displays" in args:
-            return ""  # the rotation read before a raw gesture (BE-0585)
+            return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         calls.append(args)
@@ -1645,7 +1651,7 @@ def test_pinch_fails_when_no_touch_node_even_if_root() -> None:
         if args[-2:] == ["id", "-u"]:
             return "0\n"
         if "displays" in args:
-            return ""  # the rotation read before a raw gesture (BE-0585)
+            return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return 'add device 1: /dev/input/event0\n  name: "gpio-keys"\n    KEY (0001): 0072\n'
         raise AssertionError(f"no actuation should run without a touch node: {args}")
@@ -1828,7 +1834,7 @@ def test_double_tap_uses_sendevent_when_root() -> None:
         if args[-2:] == ["id", "-u"]:
             return "0\n"
         if "displays" in args:
-            return ""  # the rotation read before a raw gesture (BE-0585)
+            return UNTURNED_DUMP  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         calls.append(args)

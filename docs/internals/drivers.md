@@ -142,8 +142,8 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - Before each scenario launches its app, the environment sets the portrait rotation. It checks `mUserRotation`, because the launcher in front may lock the display.
   - The reset waits up to 5 seconds for the window manager to take the value. A dump it cannot read skips the reset. The reset never touches a physical device.
   - `screencap` captures the rotated display upright. `screenrecord` keeps the frame it started with and letterboxes the turned content.
-  - The root `sendevent` path maps points against the natural touchscreen axes. Off rotation 0, a double tap falls back to `input tap`.
-  - A two-finger gesture off rotation 0 needs the resident gesture server. Without it, the step fails with `UnsupportedAction`.
+  - The root `sendevent` path maps points against the natural touchscreen axes. Off rotation 0 or on an unreadable dump, a double tap uses `input tap`.
+  - A two-finger gesture there needs the resident gesture server. Without it, the step fails with `UnsupportedAction`.
 - **Foldable displays.** A foldable Simulator has two built-in displays. `simctl` captures neither without `--display`. `simctl io enumerate` reports both as powered on, so [`displays.py`](../../bajutsu/common/backend_cli/simctl/displays.py) picks the lit one from the pixels. Never run `simctl io screenConfig power` on such a device: it breaks SpringBoard.
   - `/screenshot` applies the capture's orientation, which saves the inner display upright.
   - A device records one display at a time. After `setPosture`, the video moves to the lit display. [`join_segments.swift`](../../bajutsu/common/evidence/intervals/join_segments.swift) then joins the segments into one `scenario.mp4` on one timeline. If the join fails, the segments stay beside it.

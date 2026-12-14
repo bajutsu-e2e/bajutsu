@@ -109,6 +109,7 @@ from .touch_not_delivered import TouchNotDelivered
 from .trait import Trait
 from .unsupported_action import UnsupportedAction
 from .upload_file import UploadFile
+from .viewport_cache import ViewportCache
 from .viewport_provider import ViewportProvider
 
 __all__ = [
@@ -181,6 +182,7 @@ __all__ = [
     "Trait",
     "UnsupportedAction",
     "UploadFile",
+    "ViewportCache",
     "ViewportProvider",
     "cell_edge",
     "changed_area",
