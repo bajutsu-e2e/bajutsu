@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5) |
+| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5), [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) (Unit 1) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
@@ -400,7 +400,7 @@ Log:
     a later read finds no alert up.
   - A dropped double tap fails at once instead of being re-issued, because one of its two taps may
     already have reached the app.
-- Unit 1 result, and two findings from 100 recordings of 1,622 touches taken after #2827. One
+- [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) — Unit 1 result, and two findings from 100 recordings of 1,622 touches taken after #2827. One
   conformance drag
   ([run 48899067770](https://github.com/bajutsu-e2e/bajutsu/actions/runs/48899067770)) logged
   170 `skipping event` lines.

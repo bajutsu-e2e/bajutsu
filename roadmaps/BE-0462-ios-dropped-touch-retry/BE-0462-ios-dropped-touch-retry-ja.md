@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| 実装 PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169)（ユニット 2）、[#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267)（ユニット 1 の計測の仕組み）、[#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)（ユニット 3 から 5） |
+| 実装 PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169)（ユニット 2）、[#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267)（ユニット 1 の計測の仕組み）、[#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)（ユニット 3 から 5）、[#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963)（ユニット 1） |
 | トピック | Platform support |
 <!-- /BE-METADATA -->
 
@@ -384,7 +384,7 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
     アラートが表示されていなければ成功とします。
   - 取りこぼされたダブルタップは、打ち直さずにすぐに失敗させます。2 回のタップのうち 1 回が、すでに
     アプリに届いている可能性があるためです。
-- ユニット 1 の結果と、そこで見つかった 2 点です。#2827 の後に取った記録 100 本、タッチ 1,622 回を
+- [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963)：ユニット 1 の結果と、そこで見つかった 2 点です。#2827 の後に取った記録 100 本、タッチ 1,622 回を
   調べました。適合テストのドラッグ 1 回
   （[実行 48899067770](https://github.com/bajutsu-e2e/bajutsu/actions/runs/48899067770)）が、
   `skipping event` を 170 行出していました。
