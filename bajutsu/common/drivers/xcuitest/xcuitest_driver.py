@@ -108,6 +108,10 @@ _EDIT_MENU_AFTER_TAP = 1.0
 _EDIT_MENU_PRESS = 0.6
 # Every label an edit-menu item the driver taps can carry, in any language (see `paste_menu`).
 _EDIT_MENU_LABELS = PASTE_MENU_LABELS | SELECT_ALL_MENU_LABELS | COPY_MENU_LABELS
+# The trait of the element UIKit draws an edit-menu item's label in, the one counted and tapped. A
+# control that shares the label is not the menu's item: an iPad keyboard's shortcut bar shows Copy
+# and Paste buttons as soon as a field has a selection, before the menu animates in.
+_EDIT_MENU_ITEM_TRAIT = "staticText"
 
 
 # The `press` keys a Simulator measurement showed reaching the app through the runner's `/pressKey`
@@ -1708,11 +1712,12 @@ class XcuitestDriver:
     ) -> str | None:
         """Raise the edit menu on the field `sel` names, and return its new `item` label, if any.
 
-        `baseline` counts the labels on screen before any touch, so only an item the gesture
-        *added* counts as the menu's: app content that carries the same label is never mistaken for
-        it, and if it shares the menu's label the final tap resolves ambiguously and fails loudly
-        (prime directive 2). The tap also dismisses a menu an earlier step left up, so a lingering
-        item is no new one.
+        `baseline` counts the menu-item texts on screen before any touch, so only an item the
+        gesture *added* counts as the menu's: app text that carries the same label is never mistaken
+        for it, and if it shares the menu's label the final tap resolves ambiguously and fails loudly
+        (prime directive 2). A control with the label, such as a keyboard's shortcut button, is
+        neither counted nor tapped. The tap also dismisses a menu an earlier step left up, so a
+        lingering item is no new one.
         """
         self.tap(sel)
         # A tap on a field that already had focus raises the menu itself, and a further gesture
@@ -1742,11 +1747,12 @@ class XcuitestDriver:
                 showing no new item at all, since the two point at different causes.
         """
         refusal: base.ElementNotTappable | None = None
+        item_sel: base.Selector = {"label": label, "traits": [_EDIT_MENU_ITEM_TRAIT]}
         for _ in base.deadline_ticks(_EDIT_MENU_TIMEOUT, 0.1, 0.5):
-            if not self.is_tappable({"label": label}):
+            if not self.is_tappable(item_sel):
                 continue
             try:
-                self.tap({"label": label})
+                self.tap(item_sel)
             except base.ElementNotTappable as exc:
                 # The probe and the tap are two round trips, with a whole `/elements` dump between
                 # them, so the menu can refuse in that window. That is the same race the probe
@@ -1761,8 +1767,12 @@ class XcuitestDriver:
         ) from refusal
 
     def _edit_menu_label_counts(self) -> Counter[str]:
-        """How many on-screen elements carry each edit-menu label the driver taps, right now."""
-        return Counter(label for el in self.query() if (label := el["label"]) in _EDIT_MENU_LABELS)
+        """How many on-screen menu-item texts carry each edit-menu label the driver taps, right now."""
+        return Counter(
+            label
+            for el in self.query()
+            if (label := el["label"]) in _EDIT_MENU_LABELS and _EDIT_MENU_ITEM_TRAIT in el["traits"]
+        )
 
     def _edit_menu_labels_on_screen(self) -> list[str]:
         """The edit-menu labels on screen right now, named in a failure so an unmapped one shows."""
