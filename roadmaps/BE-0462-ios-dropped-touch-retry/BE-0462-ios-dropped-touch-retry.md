@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0462](BE-0462-ios-dropped-touch-retry.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5), [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) (Unit 1) |
+| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5), [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) (Unit 1), [#2965](https://github.com/bajutsu-e2e/bajutsu/pull/2965) (Unit 6) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
@@ -305,7 +305,7 @@ shows up in the report with its drop, not as an ordinary tap.
 - [x] Unit 3 — host log monitor
 - [x] Unit 4 — driver re-issue and `TouchNotDelivered`
 - [x] Unit 5 — documentation
-- [ ] Unit 6 — verify on CI
+- [x] Unit 6 — verify on CI
 
 Log:
 
@@ -412,6 +412,15 @@ Log:
   - A long press now fails instead of being re-issued, which departs from the design. A finger held
     by a dropped touch can fire the app's long press before the cancel, so a second send could act
     twice. This is inferred from the drag above, not observed on a long press.
+- [#2965](https://github.com/bajutsu-e2e/bajutsu/pull/2965) — Unit 6. The missed drag is explained. The test suite's autouse stub replaced `TouchMonitor`
+  in the on-device pytest lanes too. `conformance (xcuitest)` and `fault-injection (xcuitest)`
+  therefore judged every touch `delivered`. An on-device test now keeps the real monitor.
+  - The `actuation (xcuitest)` and `app-crash (xcuitest)` jobs run the CLI, so the stub never
+    reached them. Six runs of each since #2827 had artifacts.
+  - In `actuation`, one tap was dropped ([run 48337401186](https://github.com/bajutsu-e2e/bajutsu/actions/runs/48337401186)). The driver recorded the drop,
+    sent the tap again, and the step passed.
+  - `app-crash` saw no drop, so it did not exercise the re-issue. All six runs failed by naming the
+    crash, with no misattributed timeout.
 - Two limits remain. The startup marker proves that the stream sees the runner, not that it sees
   `backboardd`, so a renamed message or category would pass every touch as `delivered`. A re-press
   made after its showing's record was drained is not added to that record, which then stays
