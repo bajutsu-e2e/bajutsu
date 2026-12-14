@@ -35,6 +35,23 @@ public enum TapSynthesisMode: String, CaseIterable, Sendable {
         guard let mode = TapSynthesisMode(rawValue: raw) else { throw Unknown(value: raw) }
         return mode
     }
+
+    /// The identifier TipKit gives the scrim behind a tip, which the host's tip guard taps.
+    public static let tipDismissRegionID = "PopoverDismissRegion"
+
+    /// Whether a handle tap on the element with *identifier* may take this mode's own route; false
+    /// sends it through XCUITest, decided before any touch is sent.
+    ///
+    /// `hid` leaves out TipKit's scrim: the event system never answers once the app has taken a
+    /// touch, and the tip guard reads the screen again at once to retry the step the tip blocked,
+    /// which then still finds the tip. XCUITest's tap ends with the app's idle wait.
+    public func takesOwnRoute(forHandleTapOn identifier: String?) -> Bool {
+        switch self {
+        case .public: return false
+        case .hid: return identifier != Self.tipDismissRegionID
+        case .inApp: return true
+        }
+    }
 }
 
 /// What a tap route did with one tap.

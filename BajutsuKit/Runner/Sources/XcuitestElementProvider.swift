@@ -135,6 +135,7 @@ final class XcuitestElementProvider: ElementProviding {
     /// 3. `inApp` sends a tap only to a view the app itself draws, while it is the active app; the
     ///    app answers any other target (a system alert in front, the keyboard, a view another
     ///    process draws) as out of reach without delivering, and that tap goes through XCUITest.
+    /// 4. `hid` sends no tap on TipKit's dismiss scrim (`TapSynthesisMode.takesOwnRoute`).
     private var routeSynthesizer: TapSynthesizing {
         if synthesizer.mode == .inApp, appStack.count > 1 || !baseIsLaunchedApp { return publicTap }
         return synthesizer
@@ -270,7 +271,7 @@ final class XcuitestElementProvider: ElementProviding {
     func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         let route = routeSynthesizer
-        if route.mode != .public, backing.root == .app {
+        if backing.root == .app, route.mode.takesOwnRoute(forHandleTapOn: backing.recorded.identifier) {
             switch fastTap(backing, route: route, taps: taps, duration: duration) {
             case .done(let result): return result
             case .throughXCUITest: break

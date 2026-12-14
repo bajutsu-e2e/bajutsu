@@ -25,6 +25,19 @@ final class TapSynthesisModeTests: XCTestCase {
         }
     }
 
+    func testOnlyHidSendsTheTipScrimTapThroughXCUITest() {
+        let scrim = TapSynthesisMode.tipDismissRegionID
+        XCTAssertEqual(scrim, "PopoverDismissRegion")
+        XCTAssertFalse(TapSynthesisMode.hid.takesOwnRoute(forHandleTapOn: scrim))
+        XCTAssertTrue(TapSynthesisMode.hid.takesOwnRoute(forHandleTapOn: "stable.refresh"))
+        XCTAssertTrue(TapSynthesisMode.hid.takesOwnRoute(forHandleTapOn: nil))
+        XCTAssertTrue(TapSynthesisMode.inApp.takesOwnRoute(forHandleTapOn: scrim))
+        XCTAssertTrue(TapSynthesisMode.inApp.takesOwnRoute(forHandleTapOn: nil))
+        for identifier in [scrim, "stable.refresh", nil] {
+            XCTAssertFalse(TapSynthesisMode.public.takesOwnRoute(forHandleTapOn: identifier))
+        }
+    }
+
     func testTheServerAnswersHealthWithTheModeItWasStartedWith() throws {
         let server = RunnerServer(provider: FakeElementProvider(), tapSynthesis: .hid)
         let port = try server.start()
