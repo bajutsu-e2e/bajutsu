@@ -51,7 +51,7 @@ A device tap is one write request. It has the 30-second window of `POST /tap` an
 
 ## Speed
 
-A device tap saves one request and one transfer of the element tree. That is 10 to 25 ms on a Simulator. The evidence screenshots and the touch itself take most of a step's time. The difference per step stays small.
+A device tap saves one request, but the runner still reads the whole element tree. That read takes most of the time the saved request took. On a Simulator, a tap takes the same time under both values, within 5 ms.
 
 ## References
 
