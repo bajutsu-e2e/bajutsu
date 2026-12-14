@@ -232,7 +232,9 @@ enum InAppTouchSynthesis {
             let up = deliver(point, touching: false, contextID: contextID, awaitDispatch: true,
                              beforeEnqueue: index == taps - 1 ? handedOver : {})
             guard up.hasPrefix("ok") else { return up }
-            if up != "ok" { answer = up }
+            // The last lift alone says whether the next read is ordered: its dispatch proves every
+            // earlier event drained too.
+            answer = up
         }
         return answer
     }
