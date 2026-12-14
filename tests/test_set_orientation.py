@@ -19,10 +19,7 @@ from bajutsu.common.drivers.xcuitest import (
 from bajutsu.common.drivers.xcuitest import _Reply as Reply
 from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.waits.orientation_settle import wait_orientation_settled
-from bajutsu.common.platform_lifecycle.device_control import (
-    android_device_control,
-    device_control,
-)
+from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.scenario import Scenario, Step
 
 _VALUES = ["portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"]
@@ -47,12 +44,12 @@ def test_an_unknown_value_fails_at_load() -> None:
         ("ios-device", False),
         ("ios-live", False),
         ("ios-managed-simulator", False),
-        ("android-emulator", False),
+        ("android-emulator", True),
         ("android-device", False),
         ("web", False),
     ],
 )
-def test_only_the_local_simulator_advertises_it(route: str, advertised: bool) -> None:
+def test_only_a_local_simulator_or_emulator_advertises_it(route: str, advertised: bool) -> None:
     caps = backends.capabilities_for_route(route)
     assert (base.Capability.DC_ORIENTATION in caps) is advertised
 
@@ -221,11 +218,8 @@ def test_the_step_rotates_through_the_injected_control() -> None:
     assert run_scenario(FakeDriver([]), _ROTATE, control=control).ok
 
 
-@pytest.mark.parametrize(
-    "control",
-    [device_control("U", "com.demo"), android_device_control("S", "com.demo")],
-)
-def test_a_control_without_a_runner_refuses_both_halves(control: Any) -> None:
+def test_a_control_without_a_runner_refuses_both_halves() -> None:
+    control = device_control("U", "com.demo")
     for call in (lambda: control.set_orientation("portrait"), control.get_orientation):
         with pytest.raises(base.UnsupportedAction, match="setOrientation"):
             call()

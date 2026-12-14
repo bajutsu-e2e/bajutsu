@@ -1,6 +1,6 @@
 # Orientation (BE-0585): rotate to each landscape side, check the element only the landscape layout
-# has, tap it at the trailing edge, and come back. `swiftui`-tagged because only the SwiftUI app
-# carries that element; iOS only until the Android side of BE-0585 lands.
+# has, tap it at the trailing edge, and come back. `swiftui`-tagged because, of the iOS apps, only the
+# SwiftUI one carries that element; on Android the Compose app carries it and runs this file by name.
 - name: rotate and read the landscape layout
   tags: [swiftui]
   preconditions:

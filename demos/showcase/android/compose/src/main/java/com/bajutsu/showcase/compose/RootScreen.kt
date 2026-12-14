@@ -1,6 +1,7 @@
 package com.bajutsu.showcase.compose
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,12 +11,18 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -79,6 +86,14 @@ fun RootScreen(model: AppModel) {
         CycleScreen(kind)
         return
     }
+    Box(Modifier.fillMaxSize()) {
+        TabScaffold(model)
+        LandscapeProbe()
+    }
+}
+
+@Composable
+private fun TabScaffold(model: AppModel) {
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -114,4 +129,26 @@ private fun RowScope.tab(model: AppModel, tab: Tab, id: String, label: String, i
         icon = { Icon(icon, contentDescription = label) },
         label = { Text(label) },
     )
+}
+
+// An element only the landscape layout has (BE-0585, SPEC §5.6), at the trailing edge so that a tap
+// on it also proves the driver uses the rotated screen size. Mirrors the SwiftUI app's LandscapeProbe.
+@Composable
+private fun LandscapeProbe() {
+    var tapped by rememberSaveable { mutableStateOf(false) }
+    // No semantics on the box itself, so in portrait it adds no node that could read as covering the
+    // tab app.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) {
+            Button(
+                onClick = { tapped = true },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .enableTestTagsAsResourceId()
+                    .aid("layout.landscape"),
+            ) {
+                Text(if (tapped) "tapped" else "landscape")
+            }
+        }
+    }
 }

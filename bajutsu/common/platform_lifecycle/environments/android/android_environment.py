@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from bajutsu.common import backends
 from bajutsu.common.backend_cli import adb
-from bajutsu.common.capability.settings_support import enforce_settings
+from bajutsu.common.capability.settings_support import enforce_settings, route_for
 from bajutsu.common.config import Effective, require_android, resolve_preconditions
 from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.drivers import base
@@ -56,6 +56,11 @@ _LOGCAT_POLL = 0.25
 _BACKGROUND_TIMEOUT = 10.0
 _BACKGROUND_POLL = 0.1
 _BACKGROUND_POLL_MAX = 0.5
+
+# How long the pre-launch orientation reset waits for the window manager to hold the portrait
+# rotation, and how often it reads (BE-0585).
+_ROTATION_RESET_TIMEOUT = 5.0
+_ROTATION_RESET_POLL = 0.1
 
 
 def _reset_exit_info_poll(driver: base.Driver) -> None:
@@ -128,6 +133,9 @@ class AndroidEnvironment:
         self._serial = serial
         # Whether the device is an emulator, read on the first start (BE-0518).
         self._emulator: bool | None = None
+        # Whether the display is wider than tall in its natural orientation, read once per lease for
+        # the orientation reset (BE-0585): every scenario on this device shares it.
+        self._natural_landscape: bool | None = None
         self._run = adb_run
         # How pre-launch interval processes are spawned (adb screenrecord); injectable for tests.
         self._spawn = spawn
@@ -241,6 +249,7 @@ class AndroidEnvironment:
             if pre.reinstall != "overwrite":
                 e.clear(android.package)
             e.force_stop(android.package)  # clean start so readiness reflects the new launch
+            self._reset_orientation(e, eff)
             # Grant runtime permissions after `pm clear` (which resets grants) but before launch, so
             # a permission prompt never blocks the scenario — deterministic, no timing (BE-0210).
             e.grant_permissions(android.package, android.grant_permissions)
@@ -680,6 +689,53 @@ class AndroidEnvironment:
             foreground=lambda: self._foreground(eff),
             background=lambda: self._background(eff),
             record_mock_location=record_mock_location,
+            on_rotate=self._forget_viewports,
+        )
+
+    def _forget_viewports(self) -> None:
+        """Drop every driver's cached screen size: the device turned for each one (BE-0585)."""
+        for driver in self._drivers.values():
+            forget = getattr(driver, "forget_viewport", None)
+            if callable(forget):
+                forget()
+
+    def _can_rotate(self, eff: Effective) -> bool:
+        """Whether this route advertises `setOrientation`, so a scenario starts it in portrait (BE-0585)."""
+        route = route_for(self._actuator, eff)
+        return route is not None and (
+            base.Capability.DC_ORIENTATION in backends.capabilities_for_route(route)
+        )
+
+    def _reset_orientation(self, e: adb.Env, eff: Effective) -> None:
+        """Turn the device to `portrait` before the scenario launches its app (BE-0585).
+
+        Only on a route that advertises `setOrientation`. Checks the requested rotation, not the
+        applied one: the launcher in front may lock the display, and an app that supports landscape
+        alone must still launch. Auto-rotation stays off, so the device holds the orientation for the
+        scenario.
+        """
+        if not self._can_rotate(eff):
+            return
+        if self._natural_landscape is None:
+            try:
+                self._natural_landscape = e.display_rotation().natural_landscape
+            except adb.DeviceError as exc:
+                # A level whose dump this cannot read skips the reset: failing here would stop every
+                # scenario, including those that never rotate, while a `setOrientation` step still
+                # fails on the same read.
+                logger.debug("skipping the orientation reset: %s", exc)
+                return
+        wanted = adb.rotation_for("portrait", natural_landscape=self._natural_landscape)
+        e.lock_rotation(wanted)
+        # The window manager reads the setting through its own observer, after `settings put` returns.
+        held = -1
+        for _ in base.deadline_ticks(_ROTATION_RESET_TIMEOUT, _ROTATION_RESET_POLL):
+            held = e.display_rotation().user_rotation
+            if held == wanted:
+                return
+        raise adb.DeviceError(
+            f"the device did not take the portrait rotation before the scenario "
+            f"(user_rotation reads {held}, wanted {wanted})"
         )
 
     def _resend_mock_location(self, e: adb.Env, package: str) -> None:

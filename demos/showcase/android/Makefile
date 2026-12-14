@@ -164,7 +164,7 @@ SERIAL ?= booted
 # by count: the first half also carries the unrooted multitouch rerun. A new scenario joins whichever
 # half is shorter.
 E2E_COMPOSE_A_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components \
-	modals controls notices gestures gestures_multitouch
+	modals controls notices gestures gestures_multitouch orientation
 E2E_COMPOSE_B_SCENARIOS := permission device extract foreach interrupts text_entry_android \
 	text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single \
 	app_android location_android webview open_url_android push push_android

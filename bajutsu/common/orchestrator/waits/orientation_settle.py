@@ -70,7 +70,8 @@ def wait_orientation_settled(
             previous = None
         if now() >= deadline:
             if not device_there:
-                why = "the device never reached it"
+                # Android reads back the applied rotation, which the front app's lock decides.
+                why = "the device never reached it (is the app locked to another orientation?)"
             elif not screen_there:
                 why = "the app's screen did not follow (is the app locked to another orientation?)"
             else:

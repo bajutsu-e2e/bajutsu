@@ -1404,6 +1404,8 @@ def _root_touch_run(calls: list[list[str]]) -> Callable[[list[str]], str]:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if "displays" in args:
+            return ""  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         calls.append(args)
@@ -1462,6 +1464,8 @@ def test_two_finger_gesture_fails_on_degenerate_frame() -> None:
             return zero_frame
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if "displays" in args:
+            return ""  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         raise AssertionError(f"no actuation should run on a degenerate frame: {args}")
@@ -1495,6 +1499,8 @@ def _server_run(calls: list[list[str]], *, root: bool) -> Callable[[list[str]], 
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n" if root else "2000\n"
+        if "displays" in args:
+            return ""  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         calls.append(args)
@@ -1638,6 +1644,8 @@ def test_pinch_fails_when_no_touch_node_even_if_root() -> None:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if "displays" in args:
+            return ""  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return 'add device 1: /dev/input/event0\n  name: "gpio-keys"\n    KEY (0001): 0072\n'
         raise AssertionError(f"no actuation should run without a touch node: {args}")
@@ -1819,6 +1827,8 @@ def test_double_tap_uses_sendevent_when_root() -> None:
             return FIXTURE
         if args[-2:] == ["id", "-u"]:
             return "0\n"
+        if "displays" in args:
+            return ""  # the rotation read before a raw gesture (BE-0585)
         if "getevent" in args:
             return GETEVENT_LP
         calls.append(args)
