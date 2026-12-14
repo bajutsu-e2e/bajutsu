@@ -201,6 +201,7 @@ def launched_runner(args: argparse.Namespace, workdir: Path) -> Iterator[int]:
     try:
         deadline = time.monotonic() + args.startup_timeout
         t0 = time.monotonic()
+        last_error = "no answer yet"
         while True:
             if proc.poll() is not None:
                 tail = log_path.read_text(errors="replace")[-3000:]
@@ -214,11 +215,20 @@ def launched_runner(args: argparse.Namespace, workdir: Path) -> Iterator[int]:
                             f"/health reports tapSynthesis {reported!r}, not {args.tap_synthesis!r}"
                         )
                     break
-            except (OSError, http.client.HTTPException):
-                pass
+            except (
+                ConnectionRefusedError,
+                ConnectionResetError,
+                TimeoutError,
+                http.client.HTTPException,
+            ) as exc:
+                # The runner binds its port only once it is ready, so a refused or cut connection
+                # before then is the condition this loop waits out; kept as the last reason seen.
+                last_error = f"{type(exc).__name__}: {exc}"
             if time.monotonic() > deadline:
                 tail = log_path.read_text(errors="replace")[-3000:]
-                raise SystemExit(f"runner /health not ready in {args.startup_timeout}s:\n{tail}")
+                raise SystemExit(
+                    f"runner /health not ready in {args.startup_timeout}s (last: {last_error}):\n{tail}"
+                )
             time.sleep(0.5)
         log(
             f"runner ready on port {port} after {time.monotonic() - t0:.1f}s "
@@ -876,9 +886,7 @@ def main() -> int:
         choices=["baseline", "executor", "handle", "both", "executor+handle"],
         default="both",
     )
-    ap.add_argument(
-        "--tap-synthesis", choices=["public", "hid", "inApp"], default="public"
-    )
+    ap.add_argument("--tap-synthesis", choices=["public", "hid", "inApp"], default="public")
     ap.add_argument(
         "--omit-in-app-env",
         action="store_true",
