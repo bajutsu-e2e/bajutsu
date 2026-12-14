@@ -135,6 +135,11 @@ _APP_LOG_EXCERPT_BYTES = 256 * 1024
 _WARM_HEALTH_TIMEOUT = 10.0
 
 
+def _touch_journal_path(runner_log: Path) -> Path:
+    """The touch monitor's journal, kept and pruned beside the runner log it explains."""
+    return runner_log.with_suffix(".touch.log")
+
+
 class XcuitestEnvironment(_DeviceEnvironment):
     """The XCUITest lifecycle: simctl device prep then a resident runner on the Simulator, or the
     same runner without simctl prep on a real device (BE-0019, real-device targeting BE-0238).
@@ -1090,7 +1095,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._stop_touch_monitor()
         if device_type == "device":
             return
-        monitor = TouchMonitor(stream_command(self._udid))
+        journal = None if self._runner_log is None else _touch_journal_path(self._runner_log)
+        monitor = TouchMonitor(stream_command(self._udid), journal=journal)
         try:
             monitor.start()
         except TouchMonitorError as exc:
@@ -2261,6 +2267,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                 )
             else:
                 self._runner_log.unlink(missing_ok=True)
+                _touch_journal_path(self._runner_log).unlink(missing_ok=True)
         self._runner_log = None
 
     def collector_host(self, eff: Effective) -> CollectorHost:

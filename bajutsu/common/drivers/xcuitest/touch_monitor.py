@@ -8,9 +8,11 @@ import pty
 import select
 import subprocess
 import threading
+from pathlib import Path
 
 from bajutsu.common.backend_cli import simctl
 
+from .touch_journal import TouchJournal
 from .touch_log import TouchLog, TouchVerdict
 from .touch_monitor_error import TouchMonitorError
 
@@ -54,6 +56,7 @@ class TouchMonitor:
         *,
         bound: float = BOUND_SECONDS,
         attach_bound: float = BOUND_SECONDS,
+        journal: Path | None = None,
     ) -> None:
         """Hold the command; nothing runs until `start`.
 
@@ -62,11 +65,13 @@ class TouchMonitor:
             bound: How long a verdict or the startup marker is waited for.
             attach_bound: How long `start` waits for the stream to attach, kept apart from `bound`
                 because spawning the process can take longer than a short verdict bound allows.
+            journal: Where to keep what the stream delivered and what was judged from it.
         """
         self._command = command
         self._bound = bound
         self._attach_bound = attach_bound
         self._log = TouchLog()
+        self._journal = TouchJournal(journal)
         self._attached = threading.Event()
         self._stopping = threading.Event()
         self._process: subprocess.Popen[bytes] | None = None
@@ -82,9 +87,14 @@ class TouchMonitor:
         master, slave = pty.openpty()
         try:
             self._process = subprocess.Popen(
-                self._command, stdin=subprocess.DEVNULL, stdout=slave, stderr=subprocess.DEVNULL
+                self._command,
+                stdin=subprocess.DEVNULL,
+                stdout=slave,
+                # `log` reports the messages it could not deliver here.
+                stderr=self._journal.stderr,
             )
         except OSError as exc:
+            self._journal.close()
             os.close(master)
             os.close(slave)
             raise TouchMonitorError(f"touch monitor: could not start `log stream`: {exc}") from exc
@@ -125,7 +135,9 @@ class TouchMonitor:
             raise TouchMonitorError(
                 f"touch monitor: the log stream ended before touch {synthesis_id} could be judged"
             )
-        return self._log.verdict(synthesis_id)
+        verdict = self._log.verdict(synthesis_id)
+        self._journal.judged(synthesis_id, verdict)
+        return verdict
 
     def stop(self) -> None:
         """End the stream; safe to call more than once."""
@@ -139,6 +151,7 @@ class TouchMonitor:
                 self._process.wait()
         if self._reader is not None:
             self._reader.join(timeout=5)
+        self._journal.close()
 
     def _read(self, master: int, slave: int, process: subprocess.Popen[bytes]) -> None:
         buffer = b""
@@ -158,7 +171,9 @@ class TouchMonitor:
                     if line.startswith(_PREAMBLE):
                         self._attached.set()
                     else:
-                        self._log.feed(line.decode("utf-8", "replace"))
+                        text = line.decode("utf-8", "replace")
+                        self._journal.received(text)
+                        self._log.feed(text)
         finally:
             self._log.close()
             self._attached.set()  # releases `start`, which then sees the stream closed
