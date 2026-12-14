@@ -225,7 +225,12 @@ class _AndroidPosture:
         with _posture_errors():
             if not self._prepared:
                 self._prepare()
-            self._orientation = self._e.display_rotation().orientation
+            # The requested rotation, as `_keep_orientation` compares and writes it: the applied
+            # one is whatever the front app holds the screen at.
+            display = self._e.display_rotation()
+            self._orientation = adb.orientation_for(
+                display.user_rotation, natural_landscape=display.natural_landscape
+            )
             self._e.set_hinge_angle(angle)
         self._woken = False
         self._posed()

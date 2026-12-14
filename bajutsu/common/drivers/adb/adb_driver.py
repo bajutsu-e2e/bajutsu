@@ -616,7 +616,8 @@ class AdbDriver(CoordinateTreeDriver):
         # Latches the one note, per lease, that the banner guard is off while reads go through the
         # dump: the fallback already warns that it runs degraded, and this names one more consequence.
         self._banner_guard_off_noted = False
-        # `wm density` / 160, resolved once: the density is fixed for a run, like `wm size`.
+        # `wm density` / 160, cached until `forget_viewport`: a fold lands on a display with its own
+        # density, so the cache does not outlive one screen.
         self._display_scale: float | None = None
         # Whether the device has several physical displays, read at the first screenshot.
         self._multi_display: bool | None = None
@@ -3093,8 +3094,10 @@ class AdbDriver(CoordinateTreeDriver):
         except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
             logger.debug("listing the displays failed: %s", exc)
             return self._lit_display
-        if displays:
-            self._multi_display = len(displays) > 1
+        if not displays:
+            logger.debug("`dumpsys display` named no physical display")
+            return self._lit_display
+        self._multi_display = len(displays) > 1
         if len(displays) <= 1:
             return None
         lit = [display for display, on in displays.items() if on]

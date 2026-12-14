@@ -24,6 +24,7 @@ from bajutsu.common.drivers.xcuitest import (
     _Reply,
 )
 from bajutsu.common.orchestrator import run_scenario
+from bajutsu.common.orchestrator.types import DeviceControl
 from bajutsu.common.orchestrator.waits.posture_settle import angle_tolerance, wait_posture_settled
 from bajutsu.common.platform_lifecycle import posture_strategy
 from bajutsu.common.platform_lifecycle.device_control import device_control
@@ -312,6 +313,36 @@ def test_a_layout_that_keeps_changing_fails_the_step() -> None:
             now=clock.now,
             sleep=clock.sleep,
         )
+
+
+class _Committing(_Hinge):
+    """A hinge already at its angle whose device reports the pose only after some reads."""
+
+    def __init__(self, waits: int) -> None:
+        super().__init__([0.0])
+        self.waits = waits
+
+    def posture_pending(self, angle: float) -> str | None:
+        del angle
+        self.waits -= 1
+        return "the device state is OPENED" if self.waits >= 0 else None
+
+
+def test_the_settle_waits_for_the_device_to_apply_the_pose() -> None:
+    control = _Committing(waits=3)
+    _wait(control, 0)
+    # Three pending reads, then two matching element reads.
+    assert control.reads == 5
+
+
+def test_a_pose_the_device_never_applies_fails_with_its_reason() -> None:
+    with pytest.raises(base.UnsupportedAction, match="the device state is OPENED within 1s"):
+        _wait(_Committing(waits=1000), 0)
+
+
+def test_a_control_without_the_pose_check_is_loud() -> None:
+    with pytest.raises(NotImplementedError):
+        DeviceControl.posture_pending(cast("Any", object()), 0)
 
 
 # --- the runner-hid strategy (unit 4) ---

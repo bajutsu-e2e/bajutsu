@@ -46,6 +46,7 @@ class _Emulator:
         behavior: str = "null",
         states: list[str] | None = None,
         rotation: int = 3,
+        applied: int | None = None,
         recording: bool = False,
     ) -> None:
         self.angle = angle
@@ -54,6 +55,8 @@ class _Emulator:
         self.behavior = behavior
         self.states = states
         self.rotation = rotation
+        # An app that locks its orientation holds the screen off the requested rotation.
+        self.applied = applied
         self.recording = recording
         self.calls: list[str] = []
 
@@ -61,10 +64,11 @@ class _Emulator:
         # Folded, the outer screen is naturally portrait; opened, the inner one is landscape.
         folded = self.angle <= 30
         natural = (1080, 2092) if folded else (2208, 1840)
-        w, h = natural[::-1] if self.rotation % 2 else natural
+        applied = self.rotation if self.applied is None else self.applied
+        w, h = natural[::-1] if applied % 2 else natural
         return (
             f"  init={natural[0]}x{natural[1]} 420dpi cur={w}x{h} app={w}x{h}\n"
-            f"    mCurrentRotation=ROTATION_{self.rotation * 90}\n"
+            f"    mCurrentRotation=ROTATION_{applied * 90}\n"
             f"    mUserRotation=ROTATION_{self.rotation * 90}\n"
         )
 
@@ -174,6 +178,30 @@ def test_a_fold_keeps_the_orientation_on_the_other_screen() -> None:
     assert control.posture_pending(0) == "the screen has not taken the previous orientation"
     assert control.posture_pending(0) is None
     assert emulator.rotation == 0
+
+
+def test_a_fold_keeps_the_requested_rotation_not_the_apps() -> None:
+    # The lease holds portrait while a landscape-locked app draws the screen unrotated.
+    emulator = _Emulator(rotation=3, applied=0)
+    control = _control(emulator)
+    control.set_posture(0)
+    control.posture_pending(0)
+    assert control.posture_pending(0) is None
+    assert emulator.rotation == 0
+
+
+def test_a_dump_naming_no_display_keeps_the_last_lit_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: list[list[str]] = []
+    monkeypatch.setattr(
+        adb.Env, "_run_capture", staticmethod(lambda cmd, path: captured.append(cmd))
+    )
+    dumps = [_TWO, ""]
+    driver = AdbDriver(_SERIAL, run=lambda argv: dumps.pop(0))
+    for name in "ab":
+        driver.screenshot(str(tmp_path / f"{name}.png"))
+    assert [cmd[-1] for cmd in captured] == ["22", "22"]
 
 
 def test_a_pending_change_is_not_applied_yet() -> None:
