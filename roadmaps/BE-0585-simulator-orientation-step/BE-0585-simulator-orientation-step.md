@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
+| Implementing PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run.md) |
 <!-- /BE-METADATA -->
@@ -188,7 +189,7 @@ emulator.
 
 Log:
 
-- The iOS side landed. It covers units 3 and 7 and the iOS part of units 1, 2, 5, 6, and 8.
+- [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) landed the iOS side. It covers units 3 and 7 and the iOS part of units 1, 2, 5, 6, and 8.
   `android-emulator` does not advertise the capability yet, so preflight refuses the step there.
   UI Automator output, the Android reset, and the Android measurement and run remain.
 - Unit 1 on iOS, measured with Xcode 27.2:

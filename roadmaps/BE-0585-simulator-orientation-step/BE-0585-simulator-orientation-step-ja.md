@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
+| 実装 PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) |
 <!-- /BE-METADATA -->
@@ -187,7 +188,7 @@ iOS Simulator と Android Emulator の両方で成功し、`make check` が通�
 
 ログ：
 
-- iOS 側を実装しました。対象は単位 3 と単位 7、および単位 1、2、5、6、8 の iOS 分です。
+- [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) で iOS 側を実装しました。対象は単位 3 と単位 7、および単位 1、2、5、6、8 の iOS 分です。
   `android-emulator` はまだ capability を宣言しないので、Android ではステップを preflight が
   拒否します。UI Automator の出力、Android の初期化、Android の実測と実行は残っています。
 - 単位 1 の iOS の実測結果です（Xcode 27.2）。
