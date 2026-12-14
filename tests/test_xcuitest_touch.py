@@ -618,4 +618,6 @@ def test_only_an_off_device_test_gets_the_stub_monitor(
 
     stub_touch_monitor(node, monkeypatch)  # type: ignore[arg-type]
 
-    assert xcuitest_environment.TouchMonitor is (FakeTouchMonitor if stubbed else TouchMonitor)
+    assert vars(xcuitest_environment)["TouchMonitor"] is (
+        FakeTouchMonitor if stubbed else TouchMonitor
+    )
