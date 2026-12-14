@@ -620,6 +620,7 @@ class AdbDriver(CoordinateTreeDriver):
         self._display_scale: float | None = None
         # Whether the device has several physical displays, read at the first screenshot.
         self._multi_display: bool | None = None
+        self._lit_display: str | None = None
         # What this driver actually actuated, drained per step by the run loop. Android is the one
         # backend with two actuation channels, so the record's `via` is what tells a reader whether a
         # gesture went device-side (`identity`) or fell back to a host coordinate (`coordinate`).
@@ -3082,7 +3083,8 @@ class AdbDriver(CoordinateTreeDriver):
         """The lit display's id on a device with several, else None for `screencap`'s default.
 
         Without an id, `screencap` on a two-display foldable can capture the unlit screen, or print
-        a warning ahead of the PNG (BE-0584).
+        a warning ahead of the PNG (BE-0584). So a device with several always gets an id: while
+        none or both read as lit, the last lit one.
         """
         if self._multi_display is False:
             return None
@@ -3090,11 +3092,15 @@ class AdbDriver(CoordinateTreeDriver):
             displays = adb.Env(self.serial, run=self._run).display_devices()
         except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
             logger.debug("listing the displays failed: %s", exc)
-            return None
+            return self._lit_display
         if displays:
             self._multi_display = len(displays) > 1
+        if len(displays) <= 1:
+            return None
         lit = [display for display, on in displays.items() if on]
-        return lit[0] if len(displays) > 1 and len(lit) == 1 else None
+        if len(lit) == 1 or self._lit_display not in displays:
+            self._lit_display = (lit or list(displays))[0]
+        return self._lit_display
 
     def screenshot_in_background(self, path: str) -> Callable[[], None]:
         """Start `screenshot` on a worker thread; the returned join waits for the PNG to land.

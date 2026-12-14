@@ -160,10 +160,10 @@ def test_a_pose_waits_for_the_guest_then_wakes_it_once() -> None:
     control.set_posture(0)
     assert control.get_posture() == 0
     assert control.posture_pending(0) == "the device state is OPENED"
-    assert control.posture_pending(0) is None
+    assert control.posture_pending(0) == "the screen has not taken the previous orientation"
     assert control.posture_pending(0) is None
     assert emulator.calls.count("shell wm dismiss-keyguard") == 1
-    assert len(posed) == 3
+    assert len(posed) == 2
 
 
 def test_a_fold_keeps_the_orientation_on_the_other_screen() -> None:
@@ -171,6 +171,7 @@ def test_a_fold_keeps_the_orientation_on_the_other_screen() -> None:
     emulator = _Emulator(rotation=3)
     control = _control(emulator)
     control.set_posture(0)
+    assert control.posture_pending(0) == "the screen has not taken the previous orientation"
     assert control.posture_pending(0) is None
     assert emulator.rotation == 0
 
@@ -346,6 +347,21 @@ def test_the_screenshot_names_the_lit_display_only_when_there_are_several(
     assert captured[0] == adb.screencap_cmd(_SERIAL) + expected
     # A single display is asked about once; two are asked each time, since the lit one moves.
     assert len(calls) == (2 if expected else 1)
+
+
+def test_a_two_display_device_always_names_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: list[list[str]] = []
+    monkeypatch.setattr(
+        adb.Env, "_run_capture", staticmethod(lambda cmd, path: captured.append(cmd))
+    )
+    dark = _TWO.replace("state ON", "state OFF")
+    dumps = [dark, _TWO, dark]
+    driver = AdbDriver(_SERIAL, run=lambda argv: dumps.pop(0))
+    for name in "abc":
+        driver.screenshot(str(tmp_path / f"{name}.png"))
+    assert [cmd[-1] for cmd in captured] == ["11", "22", "22"]
 
 
 def test_posture_needs_the_api_level_of_device_state() -> None:

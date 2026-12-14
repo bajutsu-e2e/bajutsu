@@ -201,18 +201,6 @@ def _posture_errors() -> Iterator[None]:
         raise base.UnsupportedAction(f"setPosture: {exc}") from exc
 
 
-def _forgetting(
-    orientation: _AndroidOrientation, on_posed: Callable[[], None] | None
-) -> Callable[[], None]:
-    # A fold lands on a screen with its own natural orientation, which the control has cached.
-    def posed() -> None:
-        orientation.forget()
-        if on_posed is not None:
-            on_posed()
-
-    return posed
-
-
 class _AndroidPosture:
     """`setPosture` on a foldable emulator: pose the console's hinge sensor (BE-0584)."""
 
@@ -260,22 +248,32 @@ class _AndroidPosture:
             if not self._woken:
                 # Closing can put the screen to sleep, and the next step needs the app in front.
                 self._e.wake_and_dismiss_keyguard()
-                self._keep_orientation()
                 self._woken = True
+            turning = self._keep_orientation()
+        if turning is not None:
+            return turning
         # Told on every read: the displays may still be switching when an earlier read returns.
         self._posed()
         return None
 
-    def _keep_orientation(self) -> None:
-        # A rotation is pinned in quarter turns from the screen's natural orientation, which differs
-        # between a foldable's two screens: the lock that means portrait on one means landscape on
-        # the other (BE-0585).
+    def _keep_orientation(self) -> str | None:
+        """Why the previous orientation is not pinned on the new screen yet, or None once it is.
+
+        A rotation is pinned in quarter turns from the screen's natural orientation, which differs
+        between a foldable's two screens: the lock that means portrait on one means landscape on
+        the other (BE-0585). The natural orientation is read each time, since the displays may
+        still be switching when the fold state already names the new pose.
+        """
         if self._orientation is None:
-            return
-        natural_landscape = self._e.display_rotation().natural_landscape
-        self._e.lock_rotation(
-            adb.rotation_for(self._orientation, natural_landscape=natural_landscape)
-        )
+            return None
+        display = self._e.display_rotation()
+        wanted = adb.rotation_for(self._orientation, natural_landscape=display.natural_landscape)
+        # The requested rotation, not the applied one: an app locked to another orientation holds
+        # the screen there.
+        if display.user_rotation == wanted:
+            return None
+        self._e.lock_rotation(wanted)
+        return "the screen has not taken the previous orientation"
 
     def follow_display(self) -> None:
         if not self._prepared:
@@ -397,7 +395,7 @@ def android_device_control(
     send_home = background or e.home
     set_location = _AndroidLocation(e, package, record_mock_location)
     orientation = _AndroidOrientation(e, on_rotate)
-    posture = _AndroidPosture(e, _forgetting(orientation, on_posed), record_posture_restore)
+    posture = _AndroidPosture(e, on_posed, record_posture_restore)
     # The status bar fields pinned since the last clear, which a demo mode re-entry has to restore.
     pinned: dict[str, str | int] = {}
 
@@ -482,23 +480,16 @@ class _AndroidOrientation:
     def __init__(self, e: adb.Env, on_rotate: Callable[[], None] | None) -> None:
         self._e = e
         self._on_rotate = on_rotate
-        # The display's natural orientation changes only with a fold, after which `forget` drops it.
-        self._natural_landscape: bool | None = None
-
-    def forget(self) -> None:
-        self._natural_landscape = None
 
     def set(self, orientation: str) -> None:
-        if self._natural_landscape is None:
-            self._natural_landscape = self._e.display_rotation().natural_landscape
-        self._e.lock_rotation(
-            adb.rotation_for(orientation, natural_landscape=self._natural_landscape)
-        )
+        # Read on every call: a fold, possibly posed by another group member's control, lands on
+        # a screen with its own natural orientation.
+        natural_landscape = self._e.display_rotation().natural_landscape
+        self._e.lock_rotation(adb.rotation_for(orientation, natural_landscape=natural_landscape))
         self._turned()
 
     def get(self) -> base.OrientationReading:
         display = self._e.display_rotation()
-        self._natural_landscape = display.natural_landscape
         # Told on every read too: the rotation can still be running when an earlier read returns.
         self._turned()
         return base.OrientationReading(
