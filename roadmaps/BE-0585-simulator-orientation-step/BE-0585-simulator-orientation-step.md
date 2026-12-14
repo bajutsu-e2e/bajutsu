@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0585](BE-0585-simulator-orientation-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
-| Implementing PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) |
+| Implementing PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960), [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run.md) |
 <!-- /BE-METADATA -->
@@ -178,14 +178,14 @@ emulator.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: measure on a Mac
-- [ ] Unit 2: step, capability, preflight
+- [x] Unit 1: measure on a Mac
+- [x] Unit 2: step, capability, preflight
 - [x] Unit 3: iOS
-- [ ] Unit 4: Android
-- [ ] Unit 5: settle and reset
-- [ ] Unit 6: codegen
+- [x] Unit 4: Android
+- [x] Unit 5: settle and reset
+- [x] Unit 6: codegen
 - [x] Unit 7: Maestro
-- [ ] Unit 8: demo apps and documentation
+- [x] Unit 8: demo apps and documentation
 
 Log:
 
@@ -204,6 +204,26 @@ Log:
     a landscape app from the screen. A recording keeps the portrait frame.
 - The runner sets `portrait` before a cold launch, since it launches the app itself. The host sets
   it before a warm resume.
+- [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) landed the Android side. It completes units 1, 2, 4, 5, 6, and 8.
+  `android-emulator` advertises the capability, and `android-device` drops it. The UI Automator
+  output freezes the matching rotation. Before each scenario launches its app, the environment pins
+  the portrait rotation and waits for the window manager to hold it. The Compose showcase app shows
+  `layout.landscape`, and the Compose E2E lane runs `orientation.yaml`.
+- Unit 1 on Android, measured on a Pixel 9 and a Medium Tablet emulator (API 35):
+  - `wm size` keeps the natural size at every rotation. `dumpsys window displays` reports the
+    natural size as `init=`, the app area as `app=`, the applied rotation as `mCurrentRotation`, and
+    the requested one as `mUserRotation`.
+  - On the phone, the three-button navigation bar sits on the right at rotation 1, so
+    `landscapeLeft` is 1, `portraitUpsideDown` 2, and `landscapeRight` 3. The tablet is landscape
+    natural (2560x1600), and its window manager assigns portrait 270, upside down 90, landscape 0,
+    and seascape 180, which the code's mapping matches.
+  - The app turned to all four rotations, the half turn included. The launcher, which locks to
+    portrait, kept the applied rotation at 0 while `mUserRotation` changed, so the step judges the
+    applied rotation and the reset judges the requested one.
+  - `screencap` captures the rotated display upright (2424x1080). `screenrecord` keeps the
+    portrait frame it started with and letterboxes the turned content.
+  - `orientation.yaml` passed on both emulators. A rotation took 1.4 to 2.2 seconds on the
+    resident channel and about 6.7 seconds on the `uiautomator dump` path.
 
 ## References
 

@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0585](BE-0585-simulator-orientation-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
-| 実装 PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) |
+| 実装 PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960), [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) |
 <!-- /BE-METADATA -->
@@ -177,14 +177,14 @@ iOS Simulator と Android Emulator の両方で成功し、`make check` が通�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：Mac での実測
-- [ ] 単位 2：ステップ、capability、preflight
+- [x] 単位 1：Mac での実測
+- [x] 単位 2：ステップ、capability、preflight
 - [x] 単位 3：iOS
-- [ ] 単位 4：Android
-- [ ] 単位 5：完了待ちと初期化
-- [ ] 単位 6：codegen
+- [x] 単位 4：Android
+- [x] 単位 5：完了待ちと初期化
+- [x] 単位 6：codegen
 - [x] 単位 7：Maestro
-- [ ] 単位 8：サンプルアプリとドキュメント
+- [x] 単位 8：サンプルアプリとドキュメント
 
 ログ：
 
@@ -203,6 +203,26 @@ iOS Simulator と Android Emulator の両方で成功し、`make check` が通�
     横向きのアプリを画面全体から撮ります。録画は縦向きの枠のままです。
 - コールドスタートは Runner 自身がアプリを起動するため、起動前の `portrait` への初期化も
   Runner が受け持ちます。ウォーム再開ではホストが初期化します。
+- [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) で Android 側を実装し、単位 1、2、4、5、6、8 が完了しました。
+  `android-emulator` は capability を宣言し、`android-device` は宣言しません。UI Automator の出力は
+  対応する回転に固定します。各シナリオがアプリを起動する前に、環境は縦向きの回転を指定し、
+  ウィンドウマネージャがその値を保持するまで待ちます。Compose 版のショーケースアプリには
+  `layout.landscape` を追加し、Compose の E2E レーンで `orientation.yaml` を実行します。
+- 単位 1 の Android の実測結果です（Pixel 9 と Medium Tablet のエミュレータ、API 35）。
+  - `wm size` はどの回転でも自然な向きの寸法を返します。`dumpsys window displays` は、
+    自然な向きの寸法を `init=`、アプリの領域を `app=`、実際に適用された回転を
+    `mCurrentRotation`、指定された回転を `mUserRotation` として出力します。
+  - スマートフォンでは、回転 1 のとき 3 ボタンのナビゲーションバーが右側に来ます。したがって
+    `landscapeLeft` は 1、`portraitUpsideDown` は 2、`landscapeRight` は 3 です。タブレットは
+    自然な向きが横向き（2560x1600）で、ウィンドウマネージャは縦向きに 270、逆さまに 90、
+    横向きに 0、逆の横向きに 180 を割り当てます。実装の対応表はこれと一致します。
+  - アプリは半回転を含む 4 つの回転すべてに追従しました。一方、縦向きに固定されたランチャーが
+    前面にあるときは、`mUserRotation` が変わっても適用される回転は 0 のままでした。そのため
+    ステップは適用された回転で判定し、初期化は指定した回転で判定します。
+  - `screencap` は回転後の画面を正立した向き（2424x1080）で撮ります。`screenrecord` は開始時の
+    縦向きの枠を保ち、回転後の内容を余白付きで縮小して収めます。
+  - `orientation.yaml` は両方のエミュレータで成功しました。1 回の回転にかかった時間は、
+    resident チャネルで 1.4〜2.2 秒、`uiautomator dump` の経路で約 6.7 秒でした。
 
 ## 参考
 

@@ -380,8 +380,8 @@ def _capabilities_for_target(
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
 
-    `capabilities_for` returns a backend's *static* capabilities. Three XCUITest device targets and
-    the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
+    `capabilities_for` returns a backend's *static* capabilities. Three XCUITest device targets, an
+    Android device target, and the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
     instead of failing late:
 
     - **A live WebDriver endpoint** drives a reserved device through Appium's XCUITest `mobile:`
@@ -412,7 +412,8 @@ def _capabilities_for_target(
     the page or starts a lazy load, or one nothing measures (`chrome`, `edge`), cannot capture the
     image the assertion's tree describes.
 
-    The fake and adb backends are unchanged.
+    An adb target on `runsOn.android.kind: device` loses `setOrientation` (BE-0585), as the route
+    table does. The fake backend is unchanged.
     """
     # Lazy import: `bajutsu.common.config` imports this module (`resolve` -> `platform_of`), so a top-level
     # import would close the cycle. By call time config is fully loaded.
@@ -421,6 +422,12 @@ def _capabilities_for_target(
     from bajutsu.common.config.effective import WebConfig
 
     caps = capabilities_for(actuator)
+    if actuator == "adb":
+        from bajutsu.common.capability.settings_support import route_for
+
+        route = route_for(actuator, eff, udid_spec)
+        assert route is not None
+        return capabilities_for_route(route)
     provider = eff.device_provider
     if provider is not None and provider.kind == "appium" and provider.endpoint:
         udid_spec = provider.endpoint.strip()
@@ -504,8 +511,11 @@ def capabilities_for_route(route: str) -> frozenset[str]:
             # not shown them reaching an app, so it declares none until a measurement there does.
             - base.PRESS_KEY_CAPABILITIES
         )
-    if route in ("android-emulator", "android-device"):
+    if route == "android-emulator":
         return capabilities_for("adb")
+    if route == "android-device":
+        # Rotating a physical device would turn the screen nobody can see (BE-0585).
+        return capabilities_for("adb") - {base.Capability.DC_ORIENTATION}
     if route == "web":
         return capabilities_for("playwright")
     raise ValueError(f"unknown route: {route!r}")

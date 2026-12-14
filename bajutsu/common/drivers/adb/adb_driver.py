@@ -1896,7 +1896,9 @@ class AdbDriver(CoordinateTreeDriver):
         # raw range is an artifact of the injection method, and recording it would make two double-taps
         # on the same element look like different coordinates.
         self._log_coordinate("doubleTap", point, el)
-        dev = self._touch_device() if self._rooted() else None
+        # `input tap` follows the rotation; the raw touchscreen axes do not, so only a display read
+        # as unturned takes `sendevent` (BE-0585).
+        dev = self._touch_device() if self._rooted() and self._read_rotation() == 0 else None
         if dev is not None:
             raw_x, raw_y = adb.scale_to_touch(point, screen, dev)
             cmd = adb.sendevent_double_tap_cmd(self.serial, dev.path, raw_x, raw_y)
@@ -2025,10 +2027,27 @@ class AdbDriver(CoordinateTreeDriver):
         # a few buffered rows either side of the viewport in the a11y tree, so
         # `screen_size_from_elements` overshoots the screen and the `scroll` stop condition would
         # misjudge an off-screen center as on-screen; `wm size` reports the real display. Cached: the
-        # resolution is fixed for a run.
+        # resolution is fixed for a run, and `setOrientation` drops the cache (`forget_viewport`).
         if self._screen is None:
-            self._screen = _parse_wm_size(self._run(adb.wm_size_cmd(self.serial)))
+            w, h = _parse_wm_size(self._run(adb.wm_size_cmd(self.serial)))
+            # `wm size` keeps the natural orientation, while the tree's bounds follow the applied
+            # rotation, which an app locked to landscape turns even with no step asking (BE-0585).
+            self._screen = (h, w) if (self._read_rotation() or 0) % 2 else (w, h)
         return self._screen
+
+    def _read_rotation(self) -> int | None:
+        """The applied rotation in quarter turns, or None when the dump cannot be read."""
+        try:
+            return adb.Env(self.serial, run=self._run).display_rotation().rotation
+        except adb.DeviceError as exc:
+            # A level whose dump this cannot parse keeps the natural size, as before BE-0585: failing
+            # here would stop every scroll, including in runs that never rotate.
+            logger.debug("reading the display rotation failed: %s", exc)
+            return None
+
+    def forget_viewport(self) -> None:
+        """Drop the cached display size, which a rotation swaps (BE-0585)."""
+        self._screen = None
 
     def read_lag(self) -> float:
         # How long a read may describe the screen as it was before the last gesture (BE-0326). Android
@@ -2228,6 +2247,14 @@ class AdbDriver(CoordinateTreeDriver):
             return
         if not self._rooted():
             raise base.UnsupportedAction(self._no_two_finger_route(action))
+        if self._read_rotation() != 0:
+            # The raw touchscreen axes stay natural, so a scaled point would land elsewhere. An
+            # unreadable rotation refuses too, rather than guess a point (BE-0585).
+            raise base.UnsupportedAction(
+                f"{action} not possible on a rotated or unreadable display without the resident "
+                "gesture server "
+                "(sendevent maps points against the natural touchscreen axes)"
+            )
         dev = self._touch_device()
         if dev is None:
             raise base.UnsupportedAction(
@@ -3204,6 +3231,9 @@ class AdbDriver(CoordinateTreeDriver):
                 base.Capability.DEVICE_GROUP,
                 base.Capability.DC_BACKGROUND,
                 base.Capability.DC_STATUS_BAR,
+                # `settings put system user_rotation` on an emulator (BE-0585); `capabilities_for_run`
+                # drops it for a physical device.
+                base.Capability.DC_ORIENTATION,
                 # `am start` brings another installed package forward and UI Automator reads whichever
                 # window is in front, so the `app:` step needs nothing from the app under test.
                 base.Capability.APP_CONTEXT,

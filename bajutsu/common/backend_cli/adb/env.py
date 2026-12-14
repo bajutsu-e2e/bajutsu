@@ -65,6 +65,12 @@ from ._functions import (
     set_primary_clip_cmd,
     uninstall_cmd,
 )
+from ._rotation import (
+    DisplayRotation,
+    display_rotation_cmd,
+    lock_rotation_cmds,
+    parse_display_rotation,
+)
 from ._shared import RunFn
 from .device_error import DeviceError
 
@@ -383,6 +389,15 @@ class Env:
     def home(self) -> None:
         """Press Home, sending the app to the background with its process alive (BE-0478)."""
         self._run(home_cmd(self.serial))
+
+    def lock_rotation(self, rotation: int) -> None:
+        """Turn off auto-rotation and pin the display at *rotation* quarter turns (BE-0585)."""
+        for cmd in lock_rotation_cmds(self.serial, rotation):
+            self._run(cmd)
+
+    def display_rotation(self) -> DisplayRotation:
+        """The display's natural size, app area, and applied and requested rotations (BE-0585)."""
+        return parse_display_rotation(self._run(display_rotation_cmd(self.serial)))
 
     def resumed_packages(self) -> set[str]:
         """The packages holding a resumed activity now, the signal `background` waits on."""

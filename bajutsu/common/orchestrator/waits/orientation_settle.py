@@ -43,7 +43,7 @@ def wait_orientation_settled(
     target: str,
     before: base.OrientationReading,
     *,
-    timeout: float = ORIENTATION_SETTLE_TIMEOUT_S,
+    timeout: float | None = None,
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -55,6 +55,9 @@ def wait_orientation_settled(
         base.UnsupportedAction: The conditions did not all hold within *timeout*. The message names
             what was last read.
     """
+    if timeout is None:
+        # Read at call time, so the constant stays adjustable.
+        timeout = ORIENTATION_SETTLE_TIMEOUT_S
     deadline = now() + timeout
     previous: object = None
     while True:
@@ -70,7 +73,8 @@ def wait_orientation_settled(
             previous = None
         if now() >= deadline:
             if not device_there:
-                why = "the device never reached it"
+                # Android reads back the applied rotation, which the front app's lock decides.
+                why = "the device never reached it (is the app locked to another orientation?)"
             elif not screen_there:
                 why = "the app's screen did not follow (is the app locked to another orientation?)"
             else:

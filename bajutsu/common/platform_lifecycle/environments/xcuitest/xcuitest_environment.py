@@ -1814,9 +1814,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
 
     def _forget_member_viewports(self) -> None:
         for member in self._member_drivers.values():
-            forget = getattr(member, "forget_viewport", None)
-            if callable(forget):
-                forget()
+            if isinstance(member, base.ViewportCache):
+                member.forget_viewport()
 
     def _reset_orientation(self, driver: base.Driver) -> None:
         """Turn a warm runner's device back to `portrait` before the next app launch (BE-0585).

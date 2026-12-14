@@ -257,6 +257,16 @@ def _press(press: Press) -> list[str]:
     return lines
 
 
+# The freeze constants count quarter turns from the natural orientation, so these hold on a device
+# whose natural orientation is portrait, as on a phone (BE-0585). `run` reads the natural size first.
+_FREEZE_ROTATION = {
+    "portrait": "ROTATION_FREEZE_0",
+    "landscapeLeft": "ROTATION_FREEZE_90",
+    "portraitUpsideDown": "ROTATION_FREEZE_180",
+    "landscapeRight": "ROTATION_FREEZE_270",
+}
+
+
 # One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
@@ -368,6 +378,11 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
         return _emit_wait(step.wait)
     if step.relaunch is not None:
         return ["launch(extras)"]
+    if step.set_orientation is not None:
+        return [
+            "uiAutomation().setRotation(android.app.UiAutomation."
+            f"{_FREEZE_ROTATION[step.set_orientation]})"
+        ]
     if step.set_clipboard is not None:
         return [f'clipboard("set", {_s(step.set_clipboard.text)})']
     if step.clear_clipboard is not None:

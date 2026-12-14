@@ -178,6 +178,14 @@ from ._functions import _num as _num
 from ._functions import _Point as _Point
 from ._functions import _rotate_point as _rotate_point
 from ._functions import _tap_events as _tap_events
+from ._rotation import (
+    DisplayRotation,
+    display_rotation_cmd,
+    lock_rotation_cmds,
+    orientation_for,
+    parse_display_rotation,
+    rotation_for,
+)
 from ._shared import (
     KEYCODE_A,
     KEYCODE_BACK,
@@ -228,6 +236,7 @@ __all__ = [
     "SERVICE_TO_ANDROID_PERMISSIONS",
     "VIDEO_DEVICE_PATH",
     "DeviceError",
+    "DisplayRotation",
     "Env",
     "RunFn",
     "TouchDevice",
@@ -242,6 +251,7 @@ __all__ = [
     "device_catalog",
     "device_error",
     "devices_cmd",
+    "display_rotation_cmd",
     "double_tap_cmd",
     "dump_cmd",
     "dumpsys_surfaceflinger_latency_cmd",
@@ -275,6 +285,7 @@ __all__ = [
     "launch_marker_cmd",
     "launcher_component",
     "location_broadcast_cmd",
+    "lock_rotation_cmds",
     "logcat_app_trace_cmd",
     "logcat_cmd",
     "logcat_crash_dump_cmd",
@@ -283,10 +294,12 @@ __all__ = [
     "media_scan_cmd",
     "mock_location_appop_cmd",
     "newest_exit_info",
+    "orientation_for",
     "package_path_cmd",
     "parse_app_locales",
     "parse_clipboard_result",
     "parse_devices",
+    "parse_display_rotation",
     "parse_file_size",
     "parse_location_result",
     "parse_logcat_line",
@@ -312,6 +325,7 @@ __all__ = [
     "rm_cmd",
     "root_cmd",
     "rotate_contacts",
+    "rotation_for",
     "scale_to_touch",
     "screencap_cmd",
     "screenrecord_cmd",

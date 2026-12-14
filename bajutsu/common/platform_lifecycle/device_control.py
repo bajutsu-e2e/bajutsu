@@ -195,13 +195,6 @@ class _NoPosture:
     def get_posture(self) -> float:
         raise base.UnsupportedAction("setPosture is not supported on Android")
 
-    def set_orientation(self, orientation: str) -> None:
-        del orientation
-        raise base.UnsupportedAction("setOrientation is not supported on Android")
-
-    def get_orientation(self) -> base.OrientationReading:
-        raise base.UnsupportedAction("setOrientation is not supported on Android")
-
     def follow_display(self) -> None:
         """Nothing to follow: a control that cannot pose never changes the lit display."""
 
@@ -214,6 +207,7 @@ def android_device_control(
     foreground: Callable[[], None] | None = None,
     background: Callable[[], None] | None = None,
     record_mock_location: Callable[[float, float], None] | None = None,
+    on_rotate: Callable[[], None] | None = None,
 ) -> DeviceControl:
     """A `DeviceControl` for an Android emulator or device, backing only the operations it can honor.
 
@@ -240,6 +234,8 @@ def android_device_control(
         record_mock_location: Told the coordinates before the in-app route grants the mock-location
             app-op, so the environment can re-send them after a relaunch and undo them at teardown
             even when the broadcast that follows fails; None records nothing.
+        on_rotate: Told after every `setOrientation` set or read, so the environment can drop the
+            screen size its drivers cache (BE-0585); None tells nobody.
     """
     e = adb.Env(serial, run=env_run)
 
@@ -249,12 +245,16 @@ def android_device_control(
     bring_forward = _android_foreground(foreground)
     send_home = background or e.home
     set_location = _AndroidLocation(e, package, record_mock_location)
+    orientation = _AndroidOrientation(e, on_rotate)
     # The status bar fields pinned since the last clear, which a demo mode re-entry has to restore.
     pinned: dict[str, str | int] = {}
 
     class _Control(_NoPosture):
         def set_location(self, lat: float, lon: float) -> None:
             set_location(lat, lon)
+
+        set_orientation = orientation.set
+        get_orientation = orientation.get
 
         def set_clipboard(self, text: str) -> None:
             e.set_clipboard(package, text)
@@ -310,6 +310,41 @@ class _AndroidLocation:
         if self._record is not None:
             self._record(lat, lon)
         self._e.set_mock_location(self._package, lat, lon)
+
+
+class _AndroidOrientation:
+    """`setOrientation` on Android: pin `user_rotation`, then read the window manager (BE-0585).
+
+    The read-back is the applied rotation, not the requested one, so an app locked to another
+    orientation keeps the device short of the target and the step fails.
+    """
+
+    def __init__(self, e: adb.Env, on_rotate: Callable[[], None] | None) -> None:
+        self._e = e
+        self._on_rotate = on_rotate
+        # The display's natural orientation does not change within a lease.
+        self._natural_landscape: bool | None = None
+
+    def set(self, orientation: str) -> None:
+        if self._natural_landscape is None:
+            self._natural_landscape = self._e.display_rotation().natural_landscape
+        self._e.lock_rotation(
+            adb.rotation_for(orientation, natural_landscape=self._natural_landscape)
+        )
+        self._turned()
+
+    def get(self) -> base.OrientationReading:
+        display = self._e.display_rotation()
+        self._natural_landscape = display.natural_landscape
+        # Told on every read too: the rotation can still be running when an earlier read returns.
+        self._turned()
+        return base.OrientationReading(
+            display.orientation, float(display.app[0]), float(display.app[1])
+        )
+
+    def _turned(self) -> None:
+        if self._on_rotate is not None:
+            self._on_rotate()
 
 
 def _require_showable_status_bar(fields: dict[str, str | int]) -> None:
