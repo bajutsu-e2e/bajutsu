@@ -323,32 +323,36 @@ final class XcuitestElementProvider: ElementProviding {
         return isReachable(el) ? .ok : .notHittable
     }
 
-    private enum HitPoint {
-        case at(x: Double, y: Double)
-        case unreachable
-        case unreadable
-    }
-
-    /// XCUITest's hit point for `el` when `isReachable` would accept it (BE-0409).
+    /// XCUITest's hit point for `el` when `isReachable` would accept it (BE-0409), by the rule
+    /// `HandleTapAim.decide` states.
     ///
-    /// The frame-center rule is `isReachable`'s, read off *snapshot*, the one `liveElement` already
-    /// took. Occlusion is XCUITest's own `isHittable`: the hit point a snapshot computes alone does
-    /// not hit-test, and measured on an iPhone 17 Pro Simulator it called a list row under the tab
-    /// bar hittable where `isHittable` did not. The point is the snapshot's, the one `tap()` aims at.
-    private func reachableHitPoint(_ el: XCUIElement, snapshot: any XCUIElementSnapshot) -> HitPoint {
-        let frame = snapshot.frame
-        guard appFrame.contains(CGPoint(x: frame.midX, y: frame.midY)), el.isHittable else { return .unreachable }
-        var point = CGPoint.zero
-        var hittable: ObjCBool = false
-        var failure: NSString?
-        guard BJPrivateXCTest.hitPoint(of: snapshot as AnyObject, point: &point, hittable: &hittable, failure: &failure),
-              point != .zero
-        else {
+    /// *snapshot* is the one `liveElement` already took. Occlusion is XCUITest's own `isHittable`:
+    /// the hit point a snapshot computes alone does not hit-test, and measured on an iPhone 17 Pro
+    /// Simulator it called a list row under the tab bar hittable where `isHittable` did not.
+    private func reachableHitPoint(_ el: XCUIElement, snapshot: any XCUIElementSnapshot) -> HandleTapAim {
+        let aim = HandleTapAim.decide(
+            own: snapshot as AnyObject,
+            resolved: { BJPrivateXCTest.resolvedSnapshot(of: el) as AnyObject? },
+            centerInApp: { own in
+                guard let frame = (own as? any XCUIElementSnapshot)?.frame else { return false }
+                return self.appFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
+            },
+            isHittable: { el.isHittable },
+            hitPoint: { resolved in
+                var point = CGPoint.zero
+                var hittable: ObjCBool = false
+                var failure: NSString?
+                guard BJPrivateXCTest.hitPoint(of: resolved, point: &point, hittable: &hittable, failure: &failure) else {
+                    return nil
+                }
+                return (Double(point.x), Double(point.y))
+            }
+        )
+        if case .unreadable(let reason) = aim {
             FileHandle.standardError.write(
-                Data("bajutsu runner: no hit point for a hittable element (\(failure ?? "zero point")); tapping through XCUITest\n".utf8))
-            return .unreadable
+                Data("bajutsu runner: no hit point for a hittable element (\(reason)); tapping through XCUITest\n".utf8))
         }
-        return .at(x: Double(point.x), y: Double(point.y))
+        return aim
     }
 
     private enum FastTap {
