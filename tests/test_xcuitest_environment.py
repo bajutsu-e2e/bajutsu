@@ -3964,9 +3964,7 @@ def test_attach_launching_an_app_carries_the_in_app_channel(
     # The fallback launch is bajutsu's own, so `inApp` works there as on a cold spawn (BE-0409).
     _, popen_envs, _, run = _attach_toolchain(monkeypatch, running=False)
     env = _attach_env(run)
-    env.start(
-        _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp"), _RICH_PRE
-    )
+    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp"), _RICH_PRE)
     launch_env = _encoded_launch_env(popen_envs[0])
     assert int(launch_env["BAJUTSU_IN_APP_TAP_PORT"]) > 0
     assert launch_env["BAJUTSU_IN_APP_TAP_TOKEN"]

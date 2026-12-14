@@ -1119,9 +1119,7 @@ def _tap_synthesis_cfg(runner: str) -> str:
 
 def test_tap_synthesis_resolves_on_its_own() -> None:
     # The option alone must produce a resolved block, not fall into the all-unset None.
-    xcuitest = _ios(
-        resolve(load_config(_tap_synthesis_cfg("{tapSynthesis: hid}")), "s")
-    ).xcuitest
+    xcuitest = _ios(resolve(load_config(_tap_synthesis_cfg("{tapSynthesis: hid}")), "s")).xcuitest
     assert xcuitest is not None
     assert xcuitest.tap_synthesis == "hid"
 
