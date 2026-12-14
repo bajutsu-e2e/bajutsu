@@ -38,7 +38,8 @@ The runner picks the route for each tap before it sends anything. It never sends
 
 - a tap on a system alert's button, an in-app browser's element, or an element of another app;
 - a tap after the interruption check has answered an alert or left one unanswered;
-- a tap on an element whose hit point the runner cannot read.
+- a tap on an element whose hit point the runner cannot read;
+- a tap on the scrim behind a TipKit tip. The tip guard reads the screen at once after that tap. XCUITest's tap waits for the app to go idle after the touch.
 
 `inApp` delivers a touch to a view that the app draws itself, while the app is active. The app declines any other tap without delivering it. The runner then sends that tap through XCUITest. The app declines these taps:
 
@@ -46,7 +47,7 @@ The runner picks the route for each tap before it sends anything. It never sends
 - a tap on the keyboard, on a text menu, or on a view that another process draws;
 - a tap while the app is not running in the foreground.
 
-`hid` sends every touch through the Simulator's own touch path. A touch reaches whatever is in front at its point, the keyboard and system alerts included. A tap on the scrim behind a TipKit tip goes through XCUITest under `hid`. The tip guard reads the screen at once after that tap. XCUITest's tap waits for the app to go idle after the touch.
+`hid` sends every touch through the Simulator's own touch path. A touch reaches whatever is in front at its point, the keyboard and system alerts included.
 
 ## What the private modes give up
 

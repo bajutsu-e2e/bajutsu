@@ -42,14 +42,16 @@ public enum TapSynthesisMode: String, CaseIterable, Sendable {
     /// Whether a handle tap on the element with *identifier* may take this mode's own route; false
     /// sends it through XCUITest, decided before any touch is sent.
     ///
-    /// `hid` leaves out TipKit's scrim: the event system never answers once the app has taken a
-    /// touch, and the tip guard reads the screen again at once to retry the step the tip blocked,
-    /// which then still finds the tip. XCUITest's tap ends with the app's idle wait.
+    /// Both fast routes leave out TipKit's scrim: the tip guard reads the screen again at once to
+    /// retry the step the tip blocked, and neither route's answer waits for the tip to leave. The
+    /// event system never answers once the app has taken a touch, and the app answers `inApp` once
+    /// the lift is in UIKit's queue: measured on an iPhone SE (3rd generation) iOS 18.6 Simulator,
+    /// the re-read still found the tip in 4 of 10 `inApp` runs. XCUITest's tap ends with the app's
+    /// idle wait.
     public func takesOwnRoute(forHandleTapOn identifier: String?) -> Bool {
         switch self {
         case .public: return false
-        case .hid: return identifier != Self.tipDismissRegionID
-        case .inApp: return true
+        case .hid, .inApp: return identifier != Self.tipDismissRegionID
         }
     }
 }

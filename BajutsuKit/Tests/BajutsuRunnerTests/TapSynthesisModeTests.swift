@@ -25,14 +25,14 @@ final class TapSynthesisModeTests: XCTestCase {
         }
     }
 
-    func testOnlyHidSendsTheTipScrimTapThroughXCUITest() {
+    func testEveryFastModeSendsTheTipScrimTapThroughXCUITest() {
         let scrim = TapSynthesisMode.tipDismissRegionID
         XCTAssertEqual(scrim, "PopoverDismissRegion")
-        XCTAssertFalse(TapSynthesisMode.hid.takesOwnRoute(forHandleTapOn: scrim))
-        XCTAssertTrue(TapSynthesisMode.hid.takesOwnRoute(forHandleTapOn: "stable.refresh"))
-        XCTAssertTrue(TapSynthesisMode.hid.takesOwnRoute(forHandleTapOn: nil))
-        XCTAssertTrue(TapSynthesisMode.inApp.takesOwnRoute(forHandleTapOn: scrim))
-        XCTAssertTrue(TapSynthesisMode.inApp.takesOwnRoute(forHandleTapOn: nil))
+        for mode in [TapSynthesisMode.hid, .inApp] {
+            XCTAssertFalse(mode.takesOwnRoute(forHandleTapOn: scrim), "\(mode)")
+            XCTAssertTrue(mode.takesOwnRoute(forHandleTapOn: "stable.refresh"), "\(mode)")
+            XCTAssertTrue(mode.takesOwnRoute(forHandleTapOn: nil), "\(mode)")
+        }
         for identifier in [scrim, "stable.refresh", nil] {
             XCTAssertFalse(TapSynthesisMode.public.takesOwnRoute(forHandleTapOn: identifier))
         }
