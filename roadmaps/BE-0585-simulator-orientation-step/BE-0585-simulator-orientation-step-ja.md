@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
-| 実装 PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) |
+| 実装 PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960), [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step-ja.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run-ja.md) |
 <!-- /BE-METADATA -->
@@ -203,7 +203,7 @@ iOS Simulator と Android Emulator の両方で成功し、`make check` が通�
     横向きのアプリを画面全体から撮ります。録画は縦向きの枠のままです。
 - コールドスタートは Runner 自身がアプリを起動するため、起動前の `portrait` への初期化も
   Runner が受け持ちます。ウォーム再開ではホストが初期化します。
-- PR-PLACEHOLDER で Android 側を実装し、単位 1、2、4、5、6、8 が完了しました。
+- [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) で Android 側を実装し、単位 1、2、4、5、6、8 が完了しました。
   `android-emulator` は capability を宣言し、`android-device` は宣言しません。UI Automator の出力は
   対応する回転に固定します。各シナリオがアプリを起動する前に、環境は縦向きの回転を指定し、
   ウィンドウマネージャがその値を保持するまで待ちます。Compose 版のショーケースアプリには

@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0585%22) |
-| Implementing PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960) |
+| Implementing PR | [#2960](https://github.com/bajutsu-e2e/bajutsu/pull/2960), [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0567](../BE-0567-maestro-flow-run/BE-0567-maestro-flow-run.md) |
 <!-- /BE-METADATA -->
@@ -204,7 +204,7 @@ Log:
     a landscape app from the screen. A recording keeps the portrait frame.
 - The runner sets `portrait` before a cold launch, since it launches the app itself. The host sets
   it before a warm resume.
-- PR-PLACEHOLDER landed the Android side. It completes units 1, 2, 4, 5, 6, and 8.
+- [#2961](https://github.com/bajutsu-e2e/bajutsu/pull/2961) landed the Android side. It completes units 1, 2, 4, 5, 6, and 8.
   `android-emulator` advertises the capability, and `android-device` drops it. The UI Automator
   output freezes the matching rotation. Before each scenario launches its app, the environment pins
   the portrait rotation and waits for the window manager to hold it. The Compose showcase app shows
