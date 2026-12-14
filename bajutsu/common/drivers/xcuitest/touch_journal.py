@@ -20,13 +20,15 @@ class TouchJournal:
     """
 
     def __init__(self, path: Path | None) -> None:
-        """Open *path* for appending; None, or a path that cannot be opened, keeps nothing."""
+        """Open *path* truncated; None, or a path that cannot be opened, keeps nothing."""
         self._lock = threading.Lock()
         self._lines = 0
         self._file: IO[str] | None = None
         if path is not None:
             try:
-                self._file = path.open("a", encoding="utf-8", buffering=1)
+                # Truncated like the runner log beside it: a later spawn that draws the same port
+                # would otherwise leave two spawns in one journal.
+                self._file = path.open("w", encoding="utf-8", buffering=1)
             except OSError:
                 self._file = None
 

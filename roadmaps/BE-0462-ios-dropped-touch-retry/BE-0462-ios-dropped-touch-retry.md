@@ -299,8 +299,8 @@ shows up in the report with its drop, not as an ordinary tap.
 
 - [x] Unit 1 — measure the marker path on the CI host
   - Closed without seeing a dropped pinch or rotate. A drag showed that a continuous touch drops
-    after its touch-down is delivered, so no continuous gesture joins the re-issue, and the drop
-    lines of a two-finger gesture no longer decide anything.
+    after its touch-down is delivered, so no continuous gesture joins the re-issue, and which drop
+    lines a two-finger gesture logs no longer decides that scope.
 - [x] Unit 2 — runner markers and `synthesisId`
 - [x] Unit 3 — host log monitor
 - [x] Unit 4 — driver re-issue and `TouchNotDelivered`
@@ -400,7 +400,7 @@ Log:
     a later read finds no alert up.
   - A dropped double tap fails at once instead of being re-issued, because one of its two taps may
     already have reached the app.
-- [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) — Unit 1 result, and two findings from 100 recordings of 1,622 touches taken after #2827. One
+- [#2963](https://github.com/bajutsu-e2e/bajutsu/pull/2963) — Unit 1 result, and two findings from 100 recordings taken after #2827, covering 1,622 touches. One
   conformance drag
   ([run 48899067770](https://github.com/bajutsu-e2e/bajutsu/actions/runs/48899067770)) logged
   170 `skipping event` lines.
