@@ -939,17 +939,19 @@ final class XcuitestElementProvider: ElementProviding {
 
     /// *el*'s snapshot, or nil when its position path reaches no element.
     ///
-    /// Read once, without the two one-second resolution retries `snapshot()` spends on a query that
-    /// matches nothing: the path comes from a tree read moments ago, so a miss is a path XCUITest's
-    /// query walks differently, which waiting does not change, and the identity fallback after it
-    /// finds the element. Measured on an iPhone 17 Pro Simulator, every tap on a presented sheet's
-    /// Close button paid those 2 s before it. An Xcode without the single read keeps `snapshot()`.
+    /// `exists` answers from one resolution of the query, where `snapshot()` first retries a query
+    /// that matches nothing for about two seconds. The path comes from a tree read moments ago, so a
+    /// miss is a path XCUITest's query walks differently, which waiting does not change, and the
+    /// identity fallback after it finds the element: a presented sheet's Close button is one.
+    ///
+    /// Public API in every tap synthesis mode, so `public` calls no private symbol. The snapshot's hit
+    /// point is then in the app's own points, which the fast routes take: a snapshot read through
+    /// XCUITest's private query call reports it in the portrait screen's points instead, and a fast
+    /// tap on a rotated app would land elsewhere (BE-0409).
     private func pathSnapshot(_ el: XCUIElement) -> (any XCUIElementSnapshot)? {
-        guard Self.canSnapshotWithoutRetry else { return try? el.snapshot() }
-        return BJPrivateXCTest.snapshotNoRetry(of: el) as? any XCUIElementSnapshot
+        guard el.exists else { return nil }
+        return try? el.snapshot()
     }
-
-    private static let canSnapshotWithoutRetry = BJPrivateXCTest.snapshotNoRetryUnavailableReason() == nil
 
     /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
     /// and hit point without a second round trip (BE-0409).

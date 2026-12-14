@@ -47,14 +47,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// One snapshot of *application* holding only the attributes a selector reads, or nil.
 + (nullable id)leanSnapshotOf:(id)application;
 
-/// Why an element cannot be snapshotted without XCUITest's resolution retries, or nil.
-+ (nullable NSString *)snapshotNoRetryUnavailableReason;
-
-/// *element*'s snapshot from one resolution of its query, recorded as the element's last snapshot as
-/// `snapshot()` records it, or nil when the query matches nothing or the call raised: `snapshot()`
-/// first retries a query that matches nothing for about two seconds.
-+ (nullable id)snapshotNoRetryOf:(id)element NS_SWIFT_NAME(snapshotNoRetry(of:));
-
 /// The interface orientation XCUITest last saw *application* in, as a `UIInterfaceOrientation`.
 + (NSInteger)interfaceOrientationOf:(id)application;
 
