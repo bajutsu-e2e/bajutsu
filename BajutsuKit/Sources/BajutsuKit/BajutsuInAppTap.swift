@@ -15,8 +15,9 @@ import UIKit
 ///   it serves.
 /// - `tap X Y TAPS HOLD`: TAPS touches at screen point (X, Y), each held HOLD seconds, delivered on
 ///   through UIKit's own HID event queue. `sent` once every press is in UIKit's queue, just before the
-///   last lift goes there, then `ok` once UIKit has dispatched the lift, or once the bounded wait
-///   for that ends, since an event in UIKit's queue is UIKit's to deliver: an app that exits
+///   last lift goes there, then `ok` once UIKit has dispatched the lift. `ok unconfirmed` when the
+///   bounded wait for that ended first, and `ok unwaited` when the lift did not wait because earlier
+///   waits kept ending that way, since an event in UIKit's queue is UIKit's to deliver: an app that exits
 ///   between the two died handling the touch, as a tap on a control that crashes the app does. `out
 ///   <reason>` when nothing was delivered because the touch would not reach a view this app draws:
 ///   the app is not the active app (a system alert is up), or the point falls on a window or view
@@ -220,6 +221,7 @@ enum InAppTouchSynthesis {
             decision = contextID == 0 ? "err the window has no context id" : "ok"
         }
         guard decision == "ok" else { return decision }
+        var answer = "ok"
         for index in 0..<taps {
             if index > 0 { Thread.sleep(forTimeInterval: multiTapGap) }
             // UIKit takes HID events off its queue in order, so the lift's dispatch proves both.
@@ -229,9 +231,10 @@ enum InAppTouchSynthesis {
             if hold > 0 { Thread.sleep(forTimeInterval: hold) }
             let up = deliver(point, touching: false, contextID: contextID, awaitDispatch: true,
                              beforeEnqueue: index == taps - 1 ? handedOver : {})
-            guard up == "ok" else { return up }
+            guard up.hasPrefix("ok") else { return up }
+            if up != "ok" { answer = up }
         }
-        return "ok"
+        return answer
     }
 
     /// The gap between the touches of a multi-tap, the runner's `multiTapGap`.
@@ -240,11 +243,31 @@ enum InAppTouchSynthesis {
     /// How long a lift waits for UIKit to take it off its queue.
     private static let deliveryTimeout: TimeInterval = 2
 
+    /// How many waits in a row may end unconfirmed before later lifts stop waiting. One miss is a
+    /// lift UIKit took too fast for the check; a run of them is a system the check cannot read, where
+    /// every tap would pay the whole timeout for nothing.
+    private static let unconfirmedLimit = 2
+    private static let unconfirmedLock = NSLock()
+    private static var unconfirmedInARow = 0
+
+    private static func noteDispatch(confirmed: Bool) {
+        unconfirmedLock.lock()
+        unconfirmedInARow = confirmed ? 0 : unconfirmedInARow + 1
+        unconfirmedLock.unlock()
+    }
+
+    private static var dispatchUnreadable: Bool {
+        unconfirmedLock.lock()
+        defer { unconfirmedLock.unlock() }
+        return unconfirmedInARow >= unconfirmedLimit
+    }
+
     /// Enqueues one phase and, with *awaitDispatch*, returns once UIKit has dispatched it: the app's
     /// touches event carries the event's own time once UIKit has handled it. The wait orders what
     /// follows after the touch; it is no proof the other way. A lift UIKit dispatched at once has
-    /// missed it, so a wait that ends unconfirmed is logged and still answers `ok`: an `err` would
-    /// have the tap sent again, on top of the one already in UIKit's queue.
+    /// missed it, so a wait that ends unconfirmed still answers `ok`, as `ok unconfirmed`: an `err`
+    /// would have the tap sent again, on top of the one already in UIKit's queue. Once
+    /// `unconfirmedLimit` waits in a row have ended that way, a lift answers `ok unwaited` at once.
     private static func deliver(
         _ point: CGPoint, touching: Bool, contextID: UInt32, awaitDispatch: Bool, beforeEnqueue: () -> Void = {}
     ) -> String {
@@ -259,16 +282,20 @@ enum InAppTouchSynthesis {
         }
         Unmanaged<AnyObject>.fromOpaque(hid).release()
         guard awaitDispatch else { return "ok" }
+        guard !dispatchUnreadable else { return "ok unwaited" }
         let deadline = Date().addingTimeInterval(deliveryTimeout)
         while Date() < deadline {
             var handled = false
             DispatchQueue.main.sync { handled = lastTouchTime() >= machSeconds(sent) }
-            if handled { return "ok" }
+            if handled {
+                noteDispatch(confirmed: true)
+                return "ok"
+            }
             // A bounded condition wait on UIKit's own queue, which runs on the main run loop.
             Thread.sleep(forTimeInterval: 0.002)
         }
-        NSLog("bajutsu: in-app tap: UIKit's dispatch of the enqueued touch was not seen within %ds", Int(deliveryTimeout))
-        return "ok"
+        noteDispatch(confirmed: false)
+        return "ok unconfirmed"
     }
 
     private static func lastTouchTime() -> TimeInterval {

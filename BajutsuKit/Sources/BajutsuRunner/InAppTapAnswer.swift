@@ -21,6 +21,20 @@ public struct InAppTapAnswer: Equatable, Sendable {
         reply: String?, requestSent: Bool, handedOver: Bool, peerClosed: Bool, appRunning: () -> Bool
     ) -> InAppTapAnswer {
         if reply == "ok" { return InAppTapAnswer(delivery: .delivered, note: nil) }
+        // The lift is in UIKit's queue but the app did not see UIKit take it, so nothing orders the
+        // caller's next read after the touch. The run's log is the one place that shows it.
+        if reply == "ok unconfirmed" {
+            return InAppTapAnswer(
+                delivery: .delivered,
+                note: "the app did not see UIKit dispatch the tap's lift within its wait; "
+                    + "a read right after this tap can see the screen from before it")
+        }
+        if reply == "ok unwaited" {
+            return InAppTapAnswer(
+                delivery: .delivered,
+                note: "the app no longer waits for UIKit to dispatch a lift, since its earlier waits ended "
+                    + "unconfirmed; a read right after this tap can see the screen from before it")
+        }
         if let reply, reply.hasPrefix("out ") {
             return InAppTapAnswer(delivery: .outOfReach(String(reply.dropFirst(4))), note: nil)
         }

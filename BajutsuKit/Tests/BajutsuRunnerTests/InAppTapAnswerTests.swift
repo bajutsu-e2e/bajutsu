@@ -17,6 +17,16 @@ final class InAppTapAnswerTests: XCTestCase {
         XCTAssertEqual(read("ok", handedOver: true), InAppTapAnswer(delivery: .delivered, note: nil))
     }
 
+    func testAnUnconfirmedDispatchIsDeliveredAndSaysWhatARunLoses() {
+        for reply in ["ok unconfirmed", "ok unwaited"] {
+            let answer = read(reply, handedOver: true)
+            XCTAssertEqual(answer.delivery, .delivered)
+            XCTAssertTrue(
+                answer.note?.hasSuffix("a read right after this tap can see the screen from before it") == true, reply)
+        }
+        XCTAssertNotEqual(read("ok unconfirmed", handedOver: true).note, read("ok unwaited", handedOver: true).note)
+    }
+
     func testAnOutIsOutOfReachWithItsReason() {
         XCTAssertEqual(read("out the app is not the active app").delivery, .outOfReach("the app is not the active app"))
     }
