@@ -104,7 +104,7 @@ targets:
       id: com.bajutsu.showcase.ios.swiftui
       # `saved`: the SHOWCASE_SAVED_NOTE screen (SPEC §5.6), which this app and showcase-compose alone
       # implement.
-      idNamespaces: [stable, horse, search, log, notice, perm, sys, net, saved]
+      idNamespaces: [stable, horse, search, log, notice, perm, sys, net, saved, layout]
       # BE-0231: gate readiness on the first Stable row — the element the smoke scenario's opening
       # `wait` needs — not on any in-namespace node. On a cold-boot CI Simulator some other namespace
       # element can render first, letting `_await_ready` return early and the first step race the row.
@@ -137,7 +137,7 @@ targets:
     extends: showcase-app
     subject:
       id: com.bajutsu.showcase.ios.swiftui
-      idNamespaces: [stable, horse, search, log, notice, perm, sys, net]
+      idNamespaces: [stable, horse, search, log, notice, perm, sys, net, layout]
       startWhen: { exists: { id: [stable.row.1, stable_row_1] } }
       path: ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app
       build: make swiftui-build

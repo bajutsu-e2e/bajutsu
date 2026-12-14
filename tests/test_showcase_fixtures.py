@@ -84,7 +84,8 @@ def test_showcase_config_resolves() -> None:
     assert isinstance(ios, IosConfig)
     assert ios.bundle_id == "com.bajutsu.showcase.ios.swiftui"
     # BE-0447: plus `saved`, the SHOWCASE_SAVED_NOTE screen (SPEC §5.6) the menu scenarios never visit.
-    assert set(eff.id_namespaces) == NAMESPACES | {"saved"}
+    # BE-0585: plus `layout`, the landscape-only element orientation.yaml asserts on.
+    assert set(eff.id_namespaces) == NAMESPACES | {"saved", "layout"}
 
     # BE-0231: the smoke lane's target gates readiness on the very element its first `wait` needs
     # (the first Stable row), so `await_ready` can't return early on some other in-namespace node
