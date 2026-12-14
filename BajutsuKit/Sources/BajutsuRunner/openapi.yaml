@@ -1338,10 +1338,13 @@ components:
           maxItems: 2
         taps:
           type: integer
-          description: Tap count; clamped to at least 1. Absent means a single tap.
+          description: >-
+            Tap count, for a handle or a point; clamped to at least 1. Absent means a single tap.
         duration:
           type: number
-          description: Press duration in seconds; clamped to at least 0. Absent means a plain tap.
+          description: >-
+            Press duration in seconds, for a handle or a point; clamped to at least 0. Absent means
+            a plain tap.
     PickerValueRequest:
       type: object
       required: [handle, value]
@@ -1587,8 +1590,7 @@ components:
       required: [selector]
       description: >-
         Resolves `selector` fresh when the step runs and taps the element's frame center by
-        coordinate (BE-0409 unit 2). The PoC fails a step that asks for `taps` above 1 or a
-        positive `duration` rather than silently tapping once.
+        coordinate (BE-0409 unit 2), `taps` times, each touch held `duration` seconds.
       properties:
         selector:
           $ref: "#/components/schemas/Selector"

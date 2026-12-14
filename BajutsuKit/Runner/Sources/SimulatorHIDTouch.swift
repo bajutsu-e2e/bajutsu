@@ -109,27 +109,34 @@ final class SimulatorHIDTouch {
         self.digitizer = digitizer
     }
 
-    /// Dispatches a touch down and up at (*x*, *y*), interface points on a screen *size* points
-    /// large in *orientation* (a `UIInterfaceOrientation`). Returns once both are dispatched; the
-    /// event system delivers them after, and says nothing about whether it did.
-    func tap(x: Double, y: Double, size: (width: Double, height: Double), orientation: Int) -> Bool {
+    /// Dispatches a touch down at (*x*, *y*), interface points on a screen *size* points large in
+    /// *orientation* (a `UIInterfaceOrientation`), holds it *hold* seconds, and lifts it. Returns
+    /// once both are dispatched; the event system delivers them after and reports nothing back.
+    /// False when an event could not be built, in which case no lift is owed: a down is only sent
+    /// once its event exists, and a lift that cannot be built after it is retried once.
+    func press(x: Double, y: Double, size: (width: Double, height: Double), orientation: Int, hold: Double) -> Bool {
         let (hx, hy) = Self.panelFraction(x: x, y: y, size: size, orientation: orientation)
-        for touching in [true, false] {
-            let time = mach_absolute_time()
-            let mask = Self.kEventRange | Self.kEventTouch
-            guard let hand = createHand(
-                nil, time, Self.kTransducerHand, 0, 0, mask, 0, hx, hy, 0, 0, 0, touching, touching, 0
-            ) else { return false }
-            setInt(hand, Self.kFieldIsDisplayIntegrated, 1)
-            if let finger = createFinger(nil, time, 1, 2, mask, hx, hy, 0, touching ? 1 : 0, 0, touching, touching, 0) {
-                setInt(finger, Self.kFieldIsDisplayIntegrated, 1)
-                append(hand, finger, 0)
-                release(finger)
-            }
-            setSender(hand, digitizer)
-            dispatch(client, hand)
-            release(hand)
-        }
+        guard sendTouch(hx, hy, touching: true) else { return false }
+        // The hold is the gesture itself, the press duration a step asks for, not a wait on state.
+        if hold > 0 { Thread.sleep(forTimeInterval: hold) }
+        return sendTouch(hx, hy, touching: false) || sendTouch(hx, hy, touching: false)
+    }
+
+    private func sendTouch(_ hx: Double, _ hy: Double, touching: Bool) -> Bool {
+        let time = mach_absolute_time()
+        let mask = Self.kEventRange | Self.kEventTouch
+        guard let hand = createHand(
+            nil, time, Self.kTransducerHand, 0, 0, mask, 0, hx, hy, 0, 0, 0, touching, touching, 0
+        ) else { return false }
+        defer { release(hand) }
+        setInt(hand, Self.kFieldIsDisplayIntegrated, 1)
+        guard let finger = createFinger(nil, time, 1, 2, mask, hx, hy, 0, touching ? 1 : 0, 0, touching, touching, 0)
+        else { return false }
+        setInt(finger, Self.kFieldIsDisplayIntegrated, 1)
+        append(hand, finger, 0)
+        release(finger)
+        setSender(hand, digitizer)
+        dispatch(client, hand)
         return true
     }
 

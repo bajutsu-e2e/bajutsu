@@ -132,6 +132,9 @@ public protocol ElementProviding: AnyObject {
     /// Tap a raw screen coordinate.
     func tapPoint(x: Double, y: Double) -> TapResult
 
+    /// Tap a raw screen coordinate *taps* times, each touch held *duration* seconds.
+    func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult
+
     /// Perform a two-finger gesture (pinch or rotate) on the element.
     func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult
 
@@ -256,6 +259,12 @@ public protocol ElementProviding: AnyObject {
 
 extension ElementProviding {
     public func queryResolvableElements() -> [ElementSnapshot] { queryElements() }
+
+    /// A provider without counted or held point taps serves the single tap alone and reports any
+    /// other as not found rather than tapping once.
+    public func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult {
+        taps == 1 && duration <= 0 ? tapPoint(x: x, y: y) : .notFound
+    }
 }
 
 /// `XCUIApplication.State`, mirrored into the runner's own vocabulary so `ElementProviding` stays

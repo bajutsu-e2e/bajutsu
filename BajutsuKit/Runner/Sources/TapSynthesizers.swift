@@ -23,9 +23,10 @@ func makeTapSynthesizer(
     func unavailable(_ reason: String) -> TapSynthesisUnavailable {
         TapSynthesisUnavailable(mode: mode, reason: reason)
     }
-    // Every mode but `public` taps a handle at XCUITest's own hit point and reads the executor's
-    // lean tree, so those two are required alongside the mode's own route.
+    // Every mode but `public` runs XCUITest's own pre-event work, taps a handle at XCUITest's own hit
+    // point and reads the executor's lean tree, so those are required alongside the mode's route.
     if mode != .public {
+        if let reason = BJPrivateXCTest.preEventUnavailableReason() { throw unavailable(reason) }
         if let reason = BJPrivateXCTest.hitPointUnavailableReason() { throw unavailable(reason) }
         if let reason = BJPrivateXCTest.leanSnapshotUnavailableReason() { throw unavailable(reason) }
     }
@@ -40,7 +41,7 @@ func makeTapSynthesizer(
         }
     case .inApp:
         do {
-            return InAppTapSynthesizer(client: try InAppTapClient(launchEnvironment: launchEnvironment))
+            return InAppTapSynthesizer(client: try InAppTapClient(launchEnvironment: launchEnvironment), app: app)
         } catch let failure as InAppTapClient.Unavailable {
             throw unavailable(failure.description)
         }
@@ -54,20 +55,32 @@ final class PublicTapSynthesizer: TapSynthesizing {
 
     init(app: @escaping () -> XCUIApplication) { self.app = app }
 
-    func tap(x: Double, y: Double) -> TapResult {
+    func tap(x: Double, y: Double, taps: Int, duration: Double) -> TapDelivery {
         let point = app().coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             .withOffset(CGVector(dx: x, dy: y))
-        SynthesisLedger.shared.mark { point.tap() }
-        return .ok
+        SynthesisLedger.shared.mark {
+            if duration > 0 {
+                point.press(forDuration: duration)
+            } else if taps >= 2 {
+                point.doubleTap()
+            } else {
+                point.tap()
+            }
+        }
+        return .delivered
     }
-
 }
+
+/// The gap between the touches of a multi-tap on the fast routes: well inside the system's
+/// double-tap interval, and long enough that the two touches are two, not one bounced touch.
+let multiTapGap: TimeInterval = 0.06
 
 /// Digitizer events from the runner into the Simulator's HID event system.
 ///
-/// The event system confirms nothing, so this route cannot vouch for a touch's delivery: it marks
-/// no ledger window, its replies carry no `synthesisId`, and the host does not judge them for a
-/// drop (BE-0462). It skips XCUITest's idle wait and interruption handling.
+/// The touch takes the system's own touch path from the event system on, as a finger's does:
+/// whatever is frontmost at the point receives it, a system alert or the keyboard included. Its
+/// ledger window spans the dispatch, so a drop the event system logs inside it is judged against
+/// it (BE-0462).
 final class HIDTapSynthesizer: TapSynthesizing {
     let mode = TapSynthesisMode.hid
     private let touch: SimulatorHIDTouch
@@ -84,23 +97,36 @@ final class HIDTapSynthesizer: TapSynthesizing {
         self.screenSize = screenSize
     }
 
-    func tap(x: Double, y: Double) -> TapResult {
+    func tap(x: Double, y: Double, taps: Int, duration: Double) -> TapDelivery {
         let orientation = BJPrivateXCTest.interfaceOrientation(of: app())
-        return touch.tap(x: x, y: y, size: screenSize(), orientation: orientation) ? .ok : .stale
+        let size = screenSize()
+        return SynthesisLedger.shared.markDelivery {
+            for index in 0..<max(taps, 1) {
+                if index > 0 { Thread.sleep(forTimeInterval: multiTapGap) }
+                guard touch.press(x: x, y: y, size: size, orientation: orientation, hold: duration) else {
+                    return .failed("the HID event system did not build the touch at (\(x), \(y))")
+                }
+            }
+            return .delivered
+        }
     }
-
 }
 
 /// A touch the app synthesizes in its own process, asked for over `InAppTapClient`.
 ///
-/// The touch is delivered to the app's own windows only: whatever another process draws over them,
-/// a system alert above all, is not hit, and the touch never passes the system's touch pipeline, so
-/// no drop can happen for the host to judge. Its window in the ledger spans the app's own reply.
+/// The app delivers it only to a view it draws itself, in the window a real touch would reach, and
+/// only while it is the active app. Anything else it answers as out of reach without delivering,
+/// and the provider sends that tap through XCUITest (`XcuitestElementProvider.route`). The touch
+/// never passes the system's touch pipeline, so no drop can happen for the host to judge; its
+/// ledger window spans the app's own reply.
 final class InAppTapSynthesizer: TapSynthesizing {
     let mode = TapSynthesisMode.inApp
     private let client: InAppTapClient
 
-    init(client: InAppTapClient) { self.client = client }
+    init(client: InAppTapClient, app: @escaping () -> XCUIApplication) {
+        self.client = client
+        client.appRunning = { app().state == .runningForeground }
+    }
 
     /// Throws: `TapSynthesisUnavailable` when the launched app never answers the channel.
     func awaitApp(within timeout: TimeInterval) throws {
@@ -111,9 +137,7 @@ final class InAppTapSynthesizer: TapSynthesizing {
         }
     }
 
-    func tap(x: Double, y: Double) -> TapResult {
-        let (delivered, _) = SynthesisLedger.shared.mark { client.tap(x: x, y: y) }
-        return delivered ? .ok : .stale
+    func tap(x: Double, y: Double, taps: Int, duration: Double) -> TapDelivery {
+        SynthesisLedger.shared.markDelivery { client.tap(x: x, y: y, taps: taps, duration: duration) }
     }
-
 }

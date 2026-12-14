@@ -40,7 +40,7 @@ _ANDROID_SERVER = (
 # reset skips on an older runner, so the number stays for it too. `/scenario` (BE-0409) is additive
 # and no driver calls it yet, so the number stays. `/health`'s `tapSynthesis` and a step timing's
 # `reused` (BE-0409) are optional fields an older driver ignores, so the number stays for them too.
-_PINNED_CONTRACT_DIGEST = "ca1b73064a5daad8b2dcf50be9450dfce68ac2df55569731ce186f2b2599c407"
+_PINNED_CONTRACT_DIGEST = "5a0764a1134577986e2922a206bd6cf6089e0a8745d2a92a52f4eefbb0cea72e"
 
 
 def _number(path: Path, pattern: str) -> int:

@@ -113,7 +113,14 @@ final class FakeElementProvider: ElementProviding {
     }
 
     func tapPoint(x: Double, y: Double) -> TapResult {
+        tapPoint(x: x, y: y, taps: 1, duration: 0)
+    }
+
+    var tapPointVariants: [(taps: Int, duration: TimeInterval)] = []
+
+    func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult {
         tapPointCalls.append((x, y))
+        tapPointVariants.append((taps, duration))
         touched(tapResult)
         return tapResult
     }

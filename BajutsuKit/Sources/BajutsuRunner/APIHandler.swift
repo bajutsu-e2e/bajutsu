@@ -235,15 +235,19 @@ final class APIHandler: APIProtocol {
         switch input.body { case .json(let body): request = body }
         // `point` wins over `handle`, matching the hand-rolled router: a coordinate tap is the one
         // actuation path with no element handle.
+        let taps = max(request.taps ?? 1, 1)
+        let duration = max(request.duration ?? 0, 0)
         if let point = request.point, point.count == 2 {
-            let reply = await touchActuation { self.provider.tapPoint(x: point[0], y: point[1]) }
+            let reply = await touchActuation {
+                taps == 1 && duration == 0
+                    ? self.provider.tapPoint(x: point[0], y: point[1])
+                    : self.provider.tapPoint(x: point[0], y: point[1], taps: taps, duration: duration)
+            }
             return .ok(.init(body: .json(withDrain(reply))))
         }
         guard let handle = request.handle else {
             return .badRequest(.init(body: .json(.init(status: .error, message: "missing handle or point"))))
         }
-        let taps = max(request.taps ?? 1, 1)
-        let duration = max(request.duration ?? 0, 0)
         let reply = await actOnHandle(store, handle, rearms: true) { snapshot in
             self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
         }
@@ -343,9 +347,9 @@ final class APIHandler: APIProtocol {
             snapshot: tuning.leanRead
                 ? { Self.onMain([], ledger) { provider.queryResolvableElements() } }
                 : { Self.onMain([], ledger) { provider.queryElements() } },
-            tapPoint: { x, y in
+            tapPoint: { x, y, taps, duration in
                 Self.onMain(.stale, ledger) {
-                    let (result, _) = ledger.collect { provider.tapPoint(x: x, y: y) }
+                    let (result, _) = ledger.collect { provider.tapPoint(x: x, y: y, taps: taps, duration: duration) }
                     policyStore.actuationCompleted(result)
                     return result
                 }

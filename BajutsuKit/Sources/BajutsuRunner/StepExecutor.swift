@@ -58,14 +58,14 @@ struct StepOutcome: Equatable {
 /// can call a fake provider directly.
 struct StepActuators {
     var snapshot: () -> [ElementSnapshot]
-    var tapPoint: (Double, Double) -> TapResult
+    var tapPoint: (_ x: Double, _ y: Double, _ taps: Int, _ duration: Double) -> TapResult
     var typeText: (String) -> TapResult
 
     /// Calls *provider* on the current thread, with no hop and no catch; *tuning* picks the read.
     static func direct(_ provider: ElementProviding, tuning: ExecutorTuning = ExecutorTuning()) -> StepActuators {
         StepActuators(
             snapshot: tuning.leanRead ? { provider.queryResolvableElements() } : { provider.queryElements() },
-            tapPoint: { provider.tapPoint(x: $0, y: $1) },
+            tapPoint: { provider.tapPoint(x: $0, y: $1, taps: $2, duration: $3) },
             typeText: { provider.typeText($0) }
         )
     }
@@ -132,10 +132,6 @@ struct StepExecutor {
     private func tap(
         _ selector: SelectorSpec, taps: Int, duration: Double, _ timing: inout StepTiming
     ) -> (StepStatus, String?) {
-        // `tapPoint` has no count or hold; failing loudly beats a silent single tap.
-        guard taps == 1, duration == 0 else {
-            return (.failed, "the PoC executor taps once with no hold (taps=\(taps), duration=\(duration))")
-        }
         // A read since the last actuation already shows the screen a tap would resolve against,
         // since nothing the runner did can have changed it; a read across an actuation never is.
         let tree: [ResolvableElement]
@@ -153,7 +149,7 @@ struct StepExecutor {
             let frame = tree[index].frame
             let x = frame[0] + frame[2] / 2
             let y = frame[1] + frame[3] / 2
-            let result = measured(&timing.actuateMs) { actuators.tapPoint(x, y) }
+            let result = measured(&timing.actuateMs) { actuators.tapPoint(x, y, taps, duration) }
             actuated()
             return (status(result), nil)
         }

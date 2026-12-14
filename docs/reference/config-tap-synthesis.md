@@ -1,6 +1,6 @@
 # Tap synthesis config
 
-The iOS key `driver.runner.tapSynthesis` picks how the XCUITest runner delivers a tap. The default, `public`, uses the public XCUITest API alone. The other two modes call private API to skip waits that XCUITest spends on every tap. An Xcode or iOS update can break them.
+The iOS key `driver.runner.tapSynthesis` picks how the XCUITest runner delivers a tap. The default, `public`, uses the public XCUITest API alone. The other two modes call private API to deliver the touch faster than XCUITest's own synthesis. An Xcode or iOS update can break them, and the runner then refuses to start in that mode.
 
 ## Modes
 
@@ -12,7 +12,7 @@ Legend: ✅ supported, ❌ refused.
 | `hid` | Touch events sent from the runner into the Simulator's human interface device event system. | ✅ | ❌ refused when the config loads | A Simulator runtime with a touch-screen digitizer. |
 | `inApp` | The app synthesizes the touch in its own process, asked over a loopback channel. | ✅ | ✅ | A Debug build of the app that links BajutsuKit and calls `BajutsuInAppTap.startIfRequested()` at launch. |
 
-Bajutsu starts the `inApp` channel itself. Each runner draws a free loopback port and a token and adds both to every launch of the app. A Release build of BajutsuKit compiles the channel out ([`BajutsuInAppTap.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuInAppTap.swift)).
+Bajutsu starts the `inApp` channel itself. Each runner draws a free loopback port and a token. Every launch of the app gets both, a relaunch and a crawl reset included. A Release build of BajutsuKit compiles the channel out ([`BajutsuInAppTap.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuInAppTap.swift)).
 
 ```yaml
 targets:
@@ -22,33 +22,57 @@ targets:
         tapSynthesis: inApp
 ```
 
+## What every mode keeps
+
+A tap in `hid` or `inApp` keeps these parts of a `public` tap:
+
+- The runner waits for the app to go idle before the touch, with XCUITest's own wait.
+- XCUITest's own interruption check runs before the touch. A system alert over the target goes to the scenario's alert answer, as under `public`.
+- A tap on an element handle aims at XCUITest's own hit point for the element. The runner refuses an element off screen or covered as not hittable.
+- A double tap, a long press, and a coordinate tap with a count or a hold take the mode's route too.
+- Bajutsu checks each touch the route sends for a drop. A touch the route never sent is not reported as delivered.
+
+## Routing between routes
+
+The runner picks the route for each tap before it sends anything. It never sends a tap a second time on another route. These taps go through XCUITest's own tap in every mode:
+
+- a tap on a system alert's button, an in-app browser's element, or an element of another app;
+- a tap after the interruption check has answered an alert or left one unanswered;
+- a tap on an element whose hit point the runner cannot read.
+
+`inApp` delivers a touch to a view that the app draws itself, while the app is active. The app declines any other tap without delivering it. The runner then sends that tap through XCUITest. The app declines these taps:
+
+- a tap while a system alert keeps the app inactive;
+- a tap on the keyboard, on a text menu, or on a view that another process draws;
+- a tap while the app is not running in the foreground.
+
+`hid` sends every touch through the Simulator's own touch path. A touch reaches whatever is in front at its point, the keyboard and system alerts included.
+
 ## What the private modes give up
 
-Every mode other than `public` gives up three steps XCUITest takes before each tap:
-
-- It waits for the app to go idle first. The next step's condition wait is what waits instead.
-- It hands an interrupting system alert to the runner's alert answer. The runner answers an alert when a later step reads the screen.
-- A step that taps an element by its handle aims at the same point and keeps the not-hittable refusal. A double tap, a long press, and a tap on an in-app browser element still use XCUITest.
-
-Each mode also has limits of its own:
-
-| Mode | Limit |
-|---|---|
-| `hid` | The event system confirms nothing, so no tap is checked for a drop. |
-| `inApp` | The touch reaches the app's own views alone. It misses a system alert or another process's view drawn over the app. A tap inside `enterApp` uses XCUITest. |
+- **Private API.** An Xcode or iOS update can remove a method that a mode calls. The runner then refuses that mode at startup.
+- **Executor reads.** The scenario executor on the device reads a leaner element tree in these modes. That tree leaves out the elements of an in-app browser.
+- **`hid` drop check.** The check counts a drop that the system logs while the runner sends the touch. The event system sends no answer back.
+- **`inApp` port.** The app listens on a loopback port that bajutsu draws for each runner. On a physical device, a port that another process holds stops the run at startup.
 
 ## When a mode is unavailable
 
-A runner that cannot deliver taps the way the mode asks never comes up. The run stops with `xcuitest runner did not come up` and the runner's reason. One such reason is `the app did not answer the in-app tap channel`. A run never falls back to another mode.
+A runner that cannot deliver taps in the requested mode never comes up. The run stops at once with the runner's own reason and no retry. One such reason is `tapSynthesis inApp is unavailable: the app did not answer the in-app tap channel`. A run never falls back to another mode.
 
-The config load refuses `hid` when `runsOn.ios.kind` can pick a physical device. A scenario run refuses a device group whose members disagree on the mode. It also refuses a device group that uses `inApp`. A change of mode between scenarios replaces the warm runner. An `--attach` run launches nothing, so `inApp` cannot start under it.
+- The config load refuses `hid` when `runsOn.ios.kind` can pick a physical device.
+- A scenario run refuses a device group whose members disagree on the mode.
+- A change of mode between scenarios replaces the warm runner.
+- An `--attach` run that finds the app running launches nothing. The app then has no channel, so `inApp` refuses to start.
+- An `--attach` run that launches the app gives it the channel.
 
 ## References
 
 - [`bajutsu/common/config/schema/xcuitest_config.py`](../../bajutsu/common/config/schema/xcuitest_config.py)
 - [`bajutsu/common/config/schema/target_config.py`](../../bajutsu/common/config/schema/target_config.py)
 - [`bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)
+- [`bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
 - [`BajutsuKit/Runner/Sources/TapSynthesizers.swift`](../../BajutsuKit/Runner/Sources/TapSynthesizers.swift)
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)
+- [`BajutsuKit/Runner/Sources/InAppTapClient.swift`](../../BajutsuKit/Runner/Sources/InAppTapClient.swift)
 - [`BajutsuKit/Sources/BajutsuKit/BajutsuInAppTap.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuInAppTap.swift)

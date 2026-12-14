@@ -47,6 +47,7 @@ final class RunnerUITest: XCTestCase {
         // can fail by name instead of continuing as if nothing had answered on the scenario's
         // behalf.
         _ = addUIInterruptionMonitor(withDescription: "bajutsu: the scenario's policy answers system alerts") { alert in
+            InterruptionMonitorActivity.runs += 1
             // Answered before the policy is consulted at all — in particular before the `governs`
             // guard, since neither branch below is right for a banner (see `isNotificationBanner`,
             // BE-0416): a governed run would record it as an undeclared interruption and fail a
@@ -419,4 +420,11 @@ private final class LaunchWatchdog {
         completed = true
         lock.unlock()
     }
+}
+
+/// How many times the interruption monitor has run, so a fast tap can tell that XCUITest's
+/// interruption check answered an alert rather than found none: both report success (BE-0409).
+/// Touched on the main thread only, where XCUITest calls the monitor.
+enum InterruptionMonitorActivity {
+    nonisolated(unsafe) static var runs = 0
 }

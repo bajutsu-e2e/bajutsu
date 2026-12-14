@@ -88,8 +88,7 @@ final class XcuitestElementProvider: ElementProviding {
     // How every point tap is delivered, chosen once at startup (BE-0409). `public` until
     // `selectTapSynthesis` names another, so a provider built without one behaves as it always has.
     private var synthesizer: TapSynthesizing!
-    // `XCUICoordinate.tap()`, for what the chosen route cannot reach: an app the in-app channel does
-    // not live in, and the multi-tap and long-press variants every route leaves to XCUITest.
+    // `XCUICoordinate.tap()`, for the taps `routeSynthesizer`'s rule sends through XCUITest.
     private var publicTap: PublicTapSynthesizer!
     // Whether the app at the bottom of the stack is still the one the runner launched, the only app
     // the `inApp` channel lives in.
@@ -120,12 +119,47 @@ final class XcuitestElementProvider: ElementProviding {
         try (synthesizer as? InAppTapSynthesizer)?.awaitApp(within: timeout)
     }
 
-    /// The route a point tap takes now: the chosen one, except that the in-app channel reaches only
-    /// the app the runner launched, so a tap inside an `enterApp` block or on a device group's
-    /// other app goes through XCUITest.
-    private var pointSynthesizer: TapSynthesizing {
+    /// The route a tap starts on: the chosen one, except that the in-app channel lives only in the
+    /// app the runner launched, so under `inApp` a tap inside an `enterApp` block or on a device
+    /// group's other app goes through XCUITest.
+    ///
+    /// The whole routing rule for a fast mode (BE-0409), every branch decided before a touch is
+    /// sent, never by trying one route and retrying on another:
+    ///
+    /// 1. XCUITest's own pre-event work runs first, as inside `tap()`: the wait for the app to go
+    ///    idle, then the check for an interrupting system alert, which hands one to the
+    ///    interruption monitors. When that check leaves an interruption unhandled, the tap goes
+    ///    through XCUITest, which reports it exactly as `public` does.
+    /// 2. A handle tap aims at XCUITest's own hit point behind `isReachable`'s refusal. An element
+    ///    of a presented browser, or one whose hit point XCUITest cannot read, goes through XCUITest.
+    /// 3. `inApp` sends a tap only to a view the app itself draws, while it is the active app; the
+    ///    app answers any other target (a system alert in front, the keyboard, a view another
+    ///    process draws) as out of reach without delivering, and that tap goes through XCUITest.
+    private var routeSynthesizer: TapSynthesizing {
         if synthesizer.mode == .inApp, appStack.count > 1 || !baseIsLaunchedApp { return publicTap }
         return synthesizer
+    }
+
+    /// Rule 1's pre-event work for a fast tap on *element*, read against *snapshot*. False when
+    /// XCUITest left an interruption unhandled, and when a monitor answered one: answering an alert
+    /// can move or replace what the tap aims at, and XCUITest's own `tap()` resolves it again, so
+    /// that tap goes through XCUITest too.
+    private func preparedForEvent(_ element: XCUIElement, snapshot: AnyObject) -> Bool {
+        let monitorRuns = InterruptionMonitorActivity.runs
+        var failure: NSString?
+        guard BJPrivateXCTest.interruptionsClear(for: element, snapshot: snapshot, failure: &failure) else {
+            Self.logRoute("the interruption check did not clear (\(failure ?? "no reason")); tapping through XCUITest")
+            return false
+        }
+        guard InterruptionMonitorActivity.runs == monitorRuns else {
+            Self.logRoute("an interruption monitor answered an alert; tapping through XCUITest")
+            return false
+        }
+        return true
+    }
+
+    private static func logRoute(_ message: String) {
+        FileHandle.standardError.write(Data("bajutsu runner: tap route: \(message)\n".utf8))
     }
 
     func queryResolvableElements() -> [ElementSnapshot] {
@@ -235,14 +269,11 @@ final class XcuitestElementProvider: ElementProviding {
 
     func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
-        if synthesizer.mode != .public, taps < 2, duration <= 0, backing.root == .app {
-            // The point XCUITest's own `tap()` would aim at, behind the same reachability refusal,
-            // delivered through the chosen route (BE-0409).
-            guard let (el, snapshot) = liveElementWithSnapshot(for: backing) else { return .stale }
-            switch reachableHitPoint(el, snapshot: snapshot) {
-            case .unreachable: return .notHittable
-            case .at(let x, let y): return pointSynthesizer.tap(x: x, y: y)
-            case .unreadable: break  // logged; the XCUITest tap below computes the point itself
+        let route = routeSynthesizer
+        if route.mode != .public, backing.root == .app {
+            switch fastTap(backing, route: route, taps: taps, duration: duration) {
+            case .done(let result): return result
+            case .throughXCUITest: break
             }
         }
         guard let el = liveElement(for: backing) else { return .stale }
@@ -319,8 +350,64 @@ final class XcuitestElementProvider: ElementProviding {
         return .at(x: Double(point.x), y: Double(point.y))
     }
 
+    private enum FastTap {
+        case done(TapResult)
+        case throughXCUITest
+    }
+
+    /// A handle tap through a fast route, by the rule `routeSynthesizer` states. The order is
+    /// `public`'s: `isReachable`'s refusal first, then what `tap()` does before it synthesizes.
+    private func fastTap(_ backing: PositionPathBacking, route: TapSynthesizing, taps: Int, duration: TimeInterval) -> FastTap {
+        guard let (el, snapshot) = liveElementWithSnapshot(for: backing) else { return .done(.stale) }
+        let x: Double, y: Double
+        switch reachableHitPoint(el, snapshot: snapshot) {
+        case .unreachable: return .done(.notHittable)
+        case .unreadable: return .throughXCUITest
+        case .at(let px, let py): (x, y) = (px, py)
+        }
+        BJPrivateXCTest.waitForIdleBeforeEvent(of: app)
+        // `isHittable` above resolved the element against the app's whole tree; that snapshot knows
+        // the element's ancestors, which `el.snapshot()` does not, so an alert the element sits in
+        // is not taken for one over it.
+        guard let resolved = BJPrivateXCTest.resolvedSnapshot(of: el) as AnyObject?,
+              preparedForEvent(el, snapshot: resolved)
+        else { return .throughXCUITest }
+        switch route.tap(x: x, y: y, taps: taps, duration: duration) {
+        case .delivered: return .done(.ok)
+        case .failed: return .done(.stale)
+        case .outOfReach(let reason):
+            Self.logRoute("\(reason); tapping through XCUITest")
+            return .throughXCUITest
+        }
+    }
+
     func tapPoint(x: Double, y: Double) -> TapResult {
-        return pointSynthesizer.tap(x: x, y: y)
+        tapPoint(x: x, y: y, taps: 1, duration: 0)
+    }
+
+    func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult {
+        let route = routeSynthesizer
+        guard route.mode != .public else { return Self.result(of: publicTap.tap(x: x, y: y, taps: taps, duration: duration)) }
+        BJPrivateXCTest.waitForIdleBeforeEvent(of: app)
+        // A coordinate tap is checked against the app as a whole, as `XCUICoordinate.tap()` does,
+        // on the app's snapshot as XCUITest last resolved it, or a fresh lean one when it has none.
+        guard let appSnapshot = (BJPrivateXCTest.resolvedSnapshot(of: app) as AnyObject?)
+                ?? BJPrivateXCTest.leanSnapshot(of: app).map({ $0 as AnyObject }),
+              preparedForEvent(app, snapshot: appSnapshot)
+        else { return Self.result(of: publicTap.tap(x: x, y: y, taps: taps, duration: duration)) }
+        let delivery = route.tap(x: x, y: y, taps: taps, duration: duration)
+        if case .outOfReach(let reason) = delivery {
+            Self.logRoute("\(reason); tapping through XCUITest")
+            return Self.result(of: publicTap.tap(x: x, y: y, taps: taps, duration: duration))
+        }
+        return Self.result(of: delivery)
+    }
+
+    private static func result(of delivery: TapDelivery) -> TapResult {
+        switch delivery {
+        case .delivered: return .ok
+        case .outOfReach, .failed: return .stale
+        }
     }
 
     func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
@@ -664,7 +751,9 @@ final class XcuitestElementProvider: ElementProviding {
         // The base only: an open `enterApp` block keeps addressing its own app above it, and
         // nothing is activated, so the app in front is still whatever the scenario put there.
         appStack[0] = XCUIApplication(bundleIdentifier: bundleId)
-        baseIsLaunchedApp = false
+        // A device group's turn back to the launched app takes its channel again; an unknown
+        // launched bundle (the scheme's default app) keeps every other app on XCUITest.
+        baseIsLaunchedApp = bundleId == RunnerServer.forwardedBundleId
     }
 
     func openUrl(_ url: String) -> AppOpenResult {

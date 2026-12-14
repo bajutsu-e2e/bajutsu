@@ -11,14 +11,21 @@ import UIKit
 /// Line protocol, one request and one reply line per round trip, on a connection that must first
 /// send `hello <token>`, since any app on the device can reach the loopback port:
 ///
-/// - `ping`: `ok`, so the runner knows the channel is up before it serves.
-/// - `tap X Y`: a touch down and up at screen point (X, Y), delivered on the main thread; `ok`
-///   once `UIApplication.sendEvent` has returned for both.
+/// - `ping`: `ok <version>`, so the runner knows the channel is up, and speaks its dialect, before
+///   it serves.
+/// - `tap X Y TAPS HOLD`: TAPS touches at screen point (X, Y), each held HOLD seconds, delivered on
+///   the main thread; `ok` once `UIApplication.sendEvent` has returned for every phase. `out
+///   <reason>` when nothing was delivered because the touch would not reach a view this app draws:
+///   the app is not the active app (a system alert is up), or the point falls on a window or view
+///   the system or another process draws (the keyboard, a remote view). The runner sends such a tap
+///   through XCUITest instead.
 #if DEBUG && canImport(UIKit)
 
 public enum BajutsuInAppTap {
     static let portKey = "BAJUTSU_IN_APP_TAP_PORT"
     static let tokenKey = "BAJUTSU_IN_APP_TAP_TOKEN"
+    /// Raised whenever a request's form or meaning changes; the runner refuses to serve on another.
+    static let protocolVersion = 2
 
     private static var server: InAppTapLineServer?
 
@@ -37,19 +44,19 @@ public enum BajutsuInAppTap {
         }
     }
 
-    /// Runs on the channel's queue; the touch hops to main synchronously so `ok` means delivered.
+    /// Runs on the channel's queue. Each touch phase hops to main on its own, so the hold and the
+    /// gap between taps pass with the main run loop free: a long-press or double-tap recognizer
+    /// runs its timers there.
     static func handle(_ line: String) -> String {
         let parts = line.split(separator: " ").map(String.init)
         switch parts.first {
         case "ping":
-            return "ok"
+            return "ok \(protocolVersion)"
         case "tap":
-            guard parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]) else {
-                return "err usage: tap X Y"
-            }
-            var reply = "err"
-            DispatchQueue.main.sync { reply = InAppTouchSynthesis.tap(at: CGPoint(x: x, y: y)) }
-            return reply
+            guard parts.count == 5, let x = Double(parts[1]), let y = Double(parts[2]),
+                  let taps = Int(parts[3]), taps >= 1, let hold = Double(parts[4]), hold >= 0
+            else { return "err usage: tap X Y TAPS HOLD" }
+            return InAppTouchSynthesis.tap(at: CGPoint(x: x, y: y), taps: taps, hold: hold)
         default:
             return "err unknown request \(parts.first ?? "")"
         }
@@ -58,8 +65,10 @@ public enum BajutsuInAppTap {
 
 // MARK: - In-app touch synthesis
 
-/// Builds a UITouch and a digitizer IOHIDEvent the way in-process UI-test libraries do and hands
-/// them to `UIApplication.sendEvent`, so hit testing and gesture recognizers run as for a real tap.
+/// Builds digitizer IOHIDEvents and hands them to UIKit's own HID event queue, addressed to the
+/// window the touch lands in, so UIKit hit-tests and gathers gesture recognizers exactly as for a
+/// touch from the system: a touch built as a `UITouch` and sent through `sendEvent` reaches
+/// `UIControl`s but not the recognizers of a SwiftUI view or an alert action.
 enum InAppTouchSynthesis {
     private typealias CreateHand = @convention(c) (
         CFAllocator?, UInt64, UInt32, UInt32, UInt32, UInt32, UInt32, Double, Double, Double, Double, Double,
@@ -70,141 +79,196 @@ enum InAppTouchSynthesis {
     ) -> UnsafeMutableRawPointer?
     private typealias Append = @convention(c) (UnsafeMutableRawPointer, UnsafeMutableRawPointer, UInt32) -> Void
     private typealias SetInt = @convention(c) (UnsafeMutableRawPointer, UInt32, Int) -> Void
+    private typealias SetFloat = @convention(c) (UnsafeMutableRawPointer, UInt32, Double) -> Void
+    private typealias SetSender = @convention(c) (UnsafeMutableRawPointer, UInt64) -> Void
+    private typealias SetDigitizerInfo = @convention(c) (
+        UnsafeMutableRawPointer, UInt32, Bool, Bool, CFString?, Double, Float
+    ) -> Void
 
-    private static let iokit = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW)
-    private static func sym<T>(_ name: String, _: T.Type) -> T? {
-        guard let h = iokit, let p = dlsym(h, name) else { return nil }
+    private static func sym<T>(_ library: String, _ name: String, _: T.Type) -> T? {
+        guard let h = dlopen(library, RTLD_NOW), let p = dlsym(h, name) else { return nil }
         return unsafeBitCast(p, to: T.self)
     }
-    private static let createHand = sym("IOHIDEventCreateDigitizerEvent", CreateHand.self)
-    private static let createFinger = sym("IOHIDEventCreateDigitizerFingerEvent", CreateFinger.self)
-    private static let append = sym("IOHIDEventAppendEvent", Append.self)
-    private static let setInt = sym("IOHIDEventSetIntegerValue", SetInt.self)
+    private static let iokit = "/System/Library/Frameworks/IOKit.framework/IOKit"
+    private static let backboard = "/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices"
+    private static let createHand = sym(iokit, "IOHIDEventCreateDigitizerEvent", CreateHand.self)
+    private static let createFinger = sym(iokit, "IOHIDEventCreateDigitizerFingerEvent", CreateFinger.self)
+    private static let append = sym(iokit, "IOHIDEventAppendEvent", Append.self)
+    private static let setInt = sym(iokit, "IOHIDEventSetIntegerValue", SetInt.self)
+    private static let setFloat = sym(iokit, "IOHIDEventSetFloatValue", SetFloat.self)
+    private static let setSender = sym(iokit, "IOHIDEventSetSenderID", SetSender.self)
+    private static let setDigitizerInfo = sym(backboard, "BKSHIDEventSetDigitizerInfo", SetDigitizerInfo.self)
 
     private static let kTransducerHand: UInt32 = 3
     private static let kEventRange: UInt32 = 0x1
     private static let kEventTouch: UInt32 = 0x2
     private static let kFieldIsDisplayIntegrated: UInt32 = (11 << 16) | 25
+    private static let kFieldMajorRadius: UInt32 = (11 << 16) | 20
+    private static let kFieldMinorRadius: UInt32 = (11 << 16) | 21
+    /// Any fixed id: UIKit keys a touch stream on it, and a system digitizer's id never reaches an app.
+    private static let senderID: UInt64 = 0x0000_0000_BA70_7500
 
-    /// A retained IOHIDEventRef for one finger at *point*, touching or lifted.
-    private static func hidEvent(_ point: CGPoint, touching: Bool) -> UnsafeMutableRawPointer? {
-        guard let createHand, let createFinger, let append, let setInt else { return nil }
+    /// What is missing for this route, or nil.
+    static var missingSymbol: String? {
+        let found: [(String, Bool)] = [
+            ("IOHIDEventCreateDigitizerEvent", createHand != nil),
+            ("IOHIDEventCreateDigitizerFingerEvent", createFinger != nil),
+            ("IOHIDEventAppendEvent", append != nil), ("IOHIDEventSetIntegerValue", setInt != nil),
+            ("IOHIDEventSetFloatValue", setFloat != nil), ("IOHIDEventSetSenderID", setSender != nil),
+            ("BKSHIDEventSetDigitizerInfo", setDigitizerInfo != nil),
+            ("-[UIApplication _enqueueHIDEvent:]",
+             UIApplication.shared.responds(to: NSSelectorFromString("_enqueueHIDEvent:"))),
+            ("-[UIWindow _contextId]", UIWindow.instancesRespond(to: NSSelectorFromString("_contextId"))),
+        ]
+        return found.first { !$0.1 }?.0
+    }
+
+    /// A retained digitizer event for one finger at *point*, screen points, touching or lifted,
+    /// addressed to the window with *contextID*.
+    private static func hidEvent(_ point: CGPoint, touching: Bool, contextID: UInt32) -> UnsafeMutableRawPointer? {
+        guard let createHand, let createFinger, let append, let setInt, let setFloat, let setSender,
+              let setDigitizerInfo else { return nil }
         let t = mach_absolute_time()
-        guard let hand = createHand(kCFAllocatorDefault, t, kTransducerHand, 0, 0, kEventTouch, 0, 0, 0, 0, 0, 0,
-                                    false, false, 0) else { return nil }
+        let mask = kEventRange | kEventTouch
+        guard let hand = createHand(kCFAllocatorDefault, t, kTransducerHand, 0, 0, mask, 0,
+                                    Double(point.x), Double(point.y), 0, 0, 0, touching, touching, 0)
+        else { return nil }
         setInt(hand, kFieldIsDisplayIntegrated, 1)
-        guard let finger = createFinger(kCFAllocatorDefault, t, 1, 2, kEventRange | kEventTouch,
-                                        Double(point.x), Double(point.y), 0, 0, 0, touching, touching, 0)
-        else { return hand }
+        setSender(hand, senderID)
+        guard let finger = createFinger(kCFAllocatorDefault, t, 1, 2, mask,
+                                        Double(point.x), Double(point.y), 0, touching ? 1 : 0, 0, touching, touching, 0)
+        else {
+            // A hand with no finger in it carries no touch; the caller reports the tap unsent.
+            Unmanaged<AnyObject>.fromOpaque(hand).release()
+            return nil
+        }
+        setFloat(finger, kFieldMajorRadius, 5)
+        setFloat(finger, kFieldMinorRadius, 5)
         append(hand, finger, 0)
         Unmanaged<AnyObject>.fromOpaque(finger).release()
+        setDigitizerInfo(hand, contextID, false, false, nil, 0, 0)
         return hand
     }
 
-    private static func call(_ target: NSObject, _ name: String) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        _ = target.perform(sel)
-        return true
-    }
-
-    private static func call(_ target: NSObject, _ name: String, _ arg: AnyObject?) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        _ = target.perform(sel, with: arg)
-        return true
-    }
-
-    private static func callInt(_ target: NSObject, _ name: String, _ arg: Int) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        typealias F = @convention(c) (NSObject, Selector, Int) -> Void
-        unsafeBitCast(target.method(for: sel), to: F.self)(target, sel, arg)
-        return true
-    }
-
-    private static func callBool(_ target: NSObject, _ name: String, _ arg: Bool) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        typealias F = @convention(c) (NSObject, Selector, Bool) -> Void
-        unsafeBitCast(target.method(for: sel), to: F.self)(target, sel, arg)
-        return true
-    }
-
-    private static func callDouble(_ target: NSObject, _ name: String, _ arg: Double) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        typealias F = @convention(c) (NSObject, Selector, Double) -> Void
-        unsafeBitCast(target.method(for: sel), to: F.self)(target, sel, arg)
-        return true
-    }
-
-    private static func callPointBool(_ target: NSObject, _ name: String, _ p: CGPoint, _ b: Bool) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        typealias F = @convention(c) (NSObject, Selector, CGPoint, Bool) -> Void
-        unsafeBitCast(target.method(for: sel), to: F.self)(target, sel, p, b)
-        return true
-    }
-
-    private static func callObjBool(_ target: NSObject, _ name: String, _ o: AnyObject, _ b: Bool) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        typealias F = @convention(c) (NSObject, Selector, AnyObject, Bool) -> Void
-        unsafeBitCast(target.method(for: sel), to: F.self)(target, sel, o, b)
-        return true
-    }
-
-    private static func callPtr(_ target: NSObject, _ name: String, _ p: UnsafeMutableRawPointer) -> Bool {
-        let sel = NSSelectorFromString(name)
-        guard target.responds(to: sel) else { return false }
-        typealias F = @convention(c) (NSObject, Selector, UnsafeMutableRawPointer) -> Void
-        unsafeBitCast(target.method(for: sel), to: F.self)(target, sel, p)
-        return true
-    }
-
-    private static func keyWindow() -> UIWindow? {
-        UIApplication.shared.connectedScenes
+    /// Where a touch at *point* lands, the way the system picks it: the frontmost visible window
+    /// of the app's foreground scenes that takes touches there, then that window's hit test.
+    private static func target(at point: CGPoint) -> (window: UIWindow, view: UIView)? {
+        let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
-            .first { $0.isKeyWindow }
+            .filter { !$0.isHidden && $0.alpha > 0.01 && $0.isUserInteractionEnabled }
+        // Higher level first; among equals, the later window is in front.
+        let ordered = windows.enumerated()
+            .sorted { ($0.element.windowLevel, $0.offset) > ($1.element.windowLevel, $1.offset) }
+            .map(\.element)
+        for window in ordered {
+            let local = window.convert(point, from: nil)
+            if let view = window.hitTest(local, with: nil) { return (window, view) }
+        }
+        return nil
     }
 
-    static func tap(at point: CGPoint) -> String {
-        guard let window = keyWindow() else { return "err no key window" }
-        let app = UIApplication.shared as NSObject
-        let eventSel = NSSelectorFromString("_touchesEvent")
-        guard app.responds(to: eventSel), let event = app.perform(eventSel)?.takeUnretainedValue() as? NSObject else {
-            return "err no _touchesEvent"
-        }
-        let windowPoint = window.convert(point, from: nil)
-        let view = window.hitTest(windowPoint, with: nil) ?? window
-        let touch = UITouch()
-        var missing: [String] = []
-        if !call(touch, "setWindow:", window) { missing.append("setWindow:") }
-        if !call(touch, "setView:", view) { missing.append("setView:") }
-        _ = call(touch, "setGestureView:", view)
-        if !callInt(touch, "setTapCount:", 1) { missing.append("setTapCount:") }
-        if !callPointBool(touch, "_setLocationInWindow:resetPrevious:", windowPoint, true) {
-            missing.append("_setLocationInWindow:resetPrevious:")
-        }
-        _ = callBool(touch, "_setIsFirstTouchForView:", true)
-        _ = callBool(touch, "setIsTap:", true)
-        guard missing.isEmpty else { return "err missing \(missing.joined(separator: ","))" }
+    /// Windows and views whose touches belong to another process or to the system's own input
+    /// handling, matched by class name since none of them is public API.
+    private static let foreignWindowMarkers = ["Keyboard", "TextEffects"]
+    private static let foreignViewMarkers = ["_UIRemoteView", "_UILayerHostView", "_UISceneLayerHostContainerView", "WKContentView"]
 
-        for (phase, touching) in [(UITouch.Phase.began, true), (UITouch.Phase.ended, false)] {
-            _ = callDouble(touch, "setTimestamp:", ProcessInfo.processInfo.systemUptime)
-            _ = callInt(touch, "setPhase:", phase.rawValue)
-            guard let hid = hidEvent(windowPoint, touching: touching) else { return "err no IOHIDEvent symbols" }
-            _ = callPtr(touch, "_setHidEvent:", hid)
-            _ = call(event, "_clearTouches")
-            if !callPtr(event, "_setHIDEvent:", hid) { return "err no _setHIDEvent:" }
-            if !callObjBool(event, "_addTouch:forDelayedDelivery:", touch, false) { return "err no _addTouch:" }
-            UIApplication.shared.sendEvent(event as! UIEvent)
-            Unmanaged<AnyObject>.fromOpaque(hid).release()
+    /// Why a touch on *view* in *window* would not reach a view this app draws, or nil when it would.
+    static func foreignReason(window: UIWindow, view: UIView) -> String? {
+        let windowClass = NSStringFromClass(type(of: window))
+        if let marker = foreignWindowMarkers.first(where: { windowClass.contains($0) }) {
+            return "the point is on a \(windowClass) (\(marker)), which the system draws"
         }
-        _ = call(event, "_clearTouches")
+        var current: UIView? = view
+        while let candidate = current, candidate !== window {
+            let viewClass = NSStringFromClass(type(of: candidate))
+            if foreignViewMarkers.contains(where: { viewClass.contains($0) }) {
+                return "the point is on a \(viewClass), which another process draws"
+            }
+            current = candidate.superview
+        }
+        return nil
+    }
+
+    /// *taps* touches at screen *point*, each held *hold* seconds. Called off the main thread.
+    static func tap(at point: CGPoint, taps: Int, hold: TimeInterval) -> String {
+        if let missing = missingSymbol { return "err no \(missing)" }
+        var decision = "err"
+        var contextID: UInt32 = 0
+        DispatchQueue.main.sync {
+            // A system alert, or the switcher, makes the app inactive while it stays on screen; a
+            // real touch would reach whatever is in front of it, never the app.
+            guard UIApplication.shared.applicationState == .active else {
+                decision = "out the app is not the active app"
+                return
+            }
+            guard let (window, view) = target(at: point) else {
+                decision = "out no window of the app takes a touch at the point"
+                return
+            }
+            if let reason = foreignReason(window: window, view: view) {
+                decision = "out \(reason)"
+                return
+            }
+            contextID = (window.value(forKey: "_contextId") as? NSNumber)?.uint32Value ?? 0
+            decision = contextID == 0 ? "err the window has no context id" : "ok"
+        }
+        guard decision == "ok" else { return decision }
+        for index in 0..<taps {
+            if index > 0 { Thread.sleep(forTimeInterval: multiTapGap) }
+            // UIKit takes HID events off its queue in order, so the lift's dispatch proves both.
+            let down = deliver(point, touching: true, contextID: contextID, awaitDispatch: false)
+            guard down == "ok" else { return down }
+            // The hold is the gesture itself, the press duration a step asks for, not a wait on state.
+            if hold > 0 { Thread.sleep(forTimeInterval: hold) }
+            let up = deliver(point, touching: false, contextID: contextID, awaitDispatch: true)
+            guard up == "ok" else { return up }
+        }
         return "ok"
+    }
+
+    /// The gap between the touches of a multi-tap, the runner's `multiTapGap`.
+    private static let multiTapGap: TimeInterval = 0.06
+
+    /// How long UIKit has to take an enqueued event off its queue before the tap counts as failed.
+    private static let deliveryTimeout: TimeInterval = 2
+
+    /// Enqueues one phase and, with *awaitDispatch*, returns once UIKit has dispatched it, so `ok`
+    /// means delivered: the app's touches event carries the event's own time once UIKit has handled it.
+    private static func deliver(_ point: CGPoint, touching: Bool, contextID: UInt32, awaitDispatch: Bool) -> String {
+        // Read before the event is stamped, so the event's own time is never earlier than this.
+        let sent = mach_absolute_time()
+        guard let hid = hidEvent(point, touching: touching, contextID: contextID) else {
+            return "err the IOHIDEvent could not be built"
+        }
+        DispatchQueue.main.sync {
+            _ = UIApplication.shared.perform(NSSelectorFromString("_enqueueHIDEvent:"), with: Unmanaged<AnyObject>.fromOpaque(hid).takeUnretainedValue())
+        }
+        Unmanaged<AnyObject>.fromOpaque(hid).release()
+        guard awaitDispatch else { return "ok" }
+        let deadline = Date().addingTimeInterval(deliveryTimeout)
+        while Date() < deadline {
+            var handled = false
+            DispatchQueue.main.sync { handled = lastTouchTime() >= machSeconds(sent) }
+            if handled { return "ok" }
+            // A bounded condition wait on UIKit's own queue, which runs on the main run loop.
+            Thread.sleep(forTimeInterval: 0.002)
+        }
+        return "err UIKit did not dispatch the touch within \(Int(deliveryTimeout))s"
+    }
+
+    private static func lastTouchTime() -> TimeInterval {
+        let app = UIApplication.shared as NSObject
+        guard let event = app.perform(NSSelectorFromString("_touchesEvent"))?.takeUnretainedValue() as? UIEvent
+        else { return 0 }
+        return event.timestamp
+    }
+
+    private static func machSeconds(_ ticks: UInt64) -> TimeInterval {
+        var base = mach_timebase_info_data_t()
+        mach_timebase_info(&base)
+        return Double(ticks) * Double(base.numer) / Double(base.denom) / 1_000_000_000
     }
 }
 

@@ -37,15 +37,50 @@ public enum TapSynthesisMode: String, CaseIterable, Sendable {
     }
 }
 
+/// What a tap route did with one tap.
+public enum TapDelivery: Equatable, Sendable {
+    /// Sent, and marked in the synthesis ledger as one actuation (BE-0462).
+    case delivered
+    /// Nothing was sent, because what is at the point is not something this route reaches (a
+    /// system alert over the app, the keyboard, a view another process draws). The caller sends the
+    /// tap through the `public` route instead, by the rule `XcuitestElementProvider` states.
+    case outOfReach(String)
+    /// Nothing usable was sent; logged with *reason*.
+    case failed(String)
+}
+
 /// One tap route, chosen once at startup, that every runner tap goes through: `/tap` by point,
 /// `/tap` by handle, and the `/scenario` executor.
 public protocol TapSynthesizing: AnyObject {
     var mode: TapSynthesisMode { get }
 
-    /// Taps once at (*x*, *y*), in the app window's points, and marks the touch in the synthesis
-    /// ledger as far as the route can vouch for its delivery (BE-0462); a route that cannot leaves
-    /// it unmarked, so the reply carries no `synthesisId` and the host does not judge it.
-    func tap(x: Double, y: Double) -> TapResult
+    /// Taps *taps* times at (*x*, *y*), in the app window's points, each touch held *duration*
+    /// seconds. Only a touch the route actually sent is marked in the synthesis ledger; one it
+    /// refused or never sent is closed with an abort marker, so the host never judges it delivered.
+    func tap(x: Double, y: Double, taps: Int, duration: Double) -> TapDelivery
+}
+
+/// Thrown inside a ledger window when the route sent nothing, so the window closes as aborted.
+public struct TapNotSent: Error {
+    public let delivery: TapDelivery
+    public init(_ delivery: TapDelivery) { self.delivery = delivery }
+}
+
+extension SynthesisLedger {
+    /// Runs *send* in one actuation window, closing it as aborted unless *send* delivered.
+    public func markDelivery(_ send: () -> TapDelivery) -> TapDelivery {
+        do {
+            return try mark {
+                let delivery = send()
+                guard delivery == .delivered else { throw TapNotSent(delivery) }
+                return delivery
+            }.value
+        } catch let notSent as TapNotSent {
+            return notSent.delivery
+        } catch {
+            return .failed("\(error)")
+        }
+    }
 }
 
 /// The `/scenario` executor's own share of a step, set by the tap synthesis mode (BE-0409).

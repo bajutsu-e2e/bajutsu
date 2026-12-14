@@ -36,6 +36,49 @@ static NSArray<NSString *> *BJLeanAttributes(void) {
 
 @implementation BJPrivateXCTest
 
++ (NSString *)preEventUnavailableReason {
+    Class app = NSClassFromString(@"XCUIApplication");
+    Class element = NSClassFromString(@"XCUIElement");
+    if (![app instancesRespondToSelector:NSSelectorFromString(@"_waitForQuiescenceAsPreEvent:")]) {
+        return BJMissing(@"-[XCUIApplication _waitForQuiescenceAsPreEvent:]");
+    }
+    if (![element instancesRespondToSelector:NSSelectorFromString(@"_allUIInterruptionsHandledForElementSnapshot:error:")]) {
+        return BJMissing(@"-[XCUIElement _allUIInterruptionsHandledForElementSnapshot:error:]");
+    }
+    if (![element instancesRespondToSelector:NSSelectorFromString(@"lastSnapshot")]) {
+        return BJMissing(@"-[XCUIElement lastSnapshot]");
+    }
+    return nil;
+}
+
++ (id)resolvedSnapshotOf:(id)element {
+    @try {
+        return [element valueForKey:@"lastSnapshot"];
+    } @catch (NSException *exception) {
+        return nil;
+    }
+}
+
++ (void)waitForIdleBeforeEventOf:(id)application {
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(application, NSSelectorFromString(@"_waitForQuiescenceAsPreEvent:"), YES);
+}
+
++ (BOOL)interruptionsClearFor:(id)element snapshot:(id)snapshot failure:(NSString **)failure {
+    NSError *error = nil;
+    BOOL clear = NO;
+    @try {
+        clear = ((BOOL (*)(id, SEL, id, NSError **))objc_msgSend)(
+            element, NSSelectorFromString(@"_allUIInterruptionsHandledForElementSnapshot:error:"), snapshot, &error);
+    } @catch (NSException *exception) {
+        if (failure) *failure = [NSString stringWithFormat:@"the interruption check raised %@: %@", exception.name, exception.reason];
+        return NO;
+    }
+    if (!clear && failure) {
+        *failure = error ? error.localizedDescription : @"an interruption was left unhandled";
+    }
+    return clear;
+}
+
 + (NSString *)hitPointUnavailableReason {
     Class snapshot = NSClassFromString(@"XCElementSnapshot");
     Class result = NSClassFromString(@"XCUIHitPointResult");

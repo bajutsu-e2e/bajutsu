@@ -161,13 +161,17 @@ final class StepExecutorTests: XCTestCase {
         }
     }
 
-    func testATapAskingForMoreThanOneTapFailsRatherThanTappingOnce() {
+    func testADoubleTapAndALongPressReachTheProviderWithTheirCountAndHold() {
         provider.elementsToReturn = [element("button")]
 
-        let outcomes = executor().run([.tap(selector: SelectorSpec(id: ["button"]), taps: 2, duration: 0)])
+        let outcomes = executor().run([
+            .tap(selector: SelectorSpec(id: ["button"]), taps: 2, duration: 0),
+            .tap(selector: SelectorSpec(id: ["button"]), taps: 1, duration: 0.8),
+        ])
 
-        XCTAssertEqual(outcomes.map(\.status), [.failed])
-        XCTAssertTrue(provider.tapPointCalls.isEmpty)
+        XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
+        XCTAssertEqual(provider.tapPointVariants.map(\.taps), [2, 1])
+        XCTAssertEqual(provider.tapPointVariants.map(\.duration), [0, 0.8])
     }
 
     func testTextAssertionsCompareCodePointsAsTheHostDoes() {
