@@ -52,11 +52,15 @@ class _Runner:
         self.calls: list[tuple[str, str]] = []
         self.bodies: list[Mapping[str, Any] | None] = []
         self.fold: dict[str, Any] = {"labels": [], "unmatched": []}
+        self.elements: list[dict[str, Any]] = [{**_GO, "handle": "h1"}]
+        self.health_body: bytes | None = None
 
     def __call__(self, method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
         self.calls.append((method, path))
         self.bodies.append(body)
         if path == "/health":
+            if self.health_body is not None:
+                return _Reply(status="ready", raw=self.health_body)
             health: dict[str, Any] = {"status": "ready", "protocol": 1}
             if self.executor is not None:
                 health["stepExecutor"] = self.executor
@@ -68,7 +72,7 @@ class _Runner:
             return _decode(
                 path,
                 200,
-                json.dumps({"status": "ok", "elements": [{**_GO, "handle": "h1"}]}).encode(),
+                json.dumps({"status": "ok", "elements": self.elements}).encode(),
             )
         if path == "/app/state":
             return _decode(path, 200, b'{"status":"ok","state":"runningForeground"}')
@@ -336,3 +340,49 @@ def test_the_folded_drain_is_current_after_a_device_tap() -> None:
     drained = driver.drain_interruptions()
     assert drained.tapped == ["Allow"]
     assert "/interruptionPolicy/drain" not in runner.paths()
+
+
+def test_a_health_reply_that_is_not_json_states_no_executor() -> None:
+    runner = _Runner()
+    runner.health_body = b"not json"
+    with pytest.raises(XcuitestProtocolError):
+        _driver(runner).tap({"id": "go"})
+
+
+def test_an_ok_result_that_names_no_element_is_a_channel_error() -> None:
+    with pytest.raises(XcuitestChannelError, match="status=ok"):
+        _driver(_Runner(_result())).tap({"id": "go"})
+
+
+def test_a_refused_container_redirects_to_its_one_reachable_named_child() -> None:
+    row = {**_GO, "identifier": "row", "frame": [0.0, 100.0, 400.0, 60.0]}
+    child = {**_GO, "identifier": "row.plus", "frame": [300.0, 110.0, 40.0, 40.0]}
+    runner = _Runner(_result("not-hittable", element=row))
+    runner.elements = [{**row, "handle": "h-row"}, {**child, "handle": "h-plus"}]
+    driver = _driver(runner)
+    driver.tap({"id": "row"})
+    assert runner.paths()[-2:] == ["/isHittable", "/tap"]
+    assert runner.bodies[-1] == {"handle": "h-plus"}
+    refused, redirected = driver.drain_actuations().records
+    assert (refused.target, refused.accepted) == ("row", False)
+    assert (redirected.target, redirected.substitution) == ("row.plus", "soleHittableDescendant")
+
+
+@pytest.mark.parametrize(
+    "sel",
+    [{"label": 1}, {"within": "row"}, {"idMatches": 3}],
+)
+def test_a_malformed_field_value_stays_on_the_host(sel: dict[str, Any]) -> None:
+    assert host_reason(sel) is not None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"not json",
+        json.dumps({"results": [{"status": "ok", "element": {"frame": [1, 2]}}]}).encode(),
+    ],
+)
+def test_a_reply_this_reader_cannot_use_yields_no_step_or_no_element(raw: bytes) -> None:
+    step = read_tap_step(raw)
+    assert step is None or step.element is None
