@@ -13,33 +13,33 @@ internal final class ProbeAnswers: @unchecked Sendable {
     }
 
     internal func record(_ index: Int, _ answered: Bool) {
-        lock.lock()
-        defer { lock.unlock() }
-        guard results[index] == nil else {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        guard self.results[index] == nil else {
             return
         }
-        results[index] = answered
-        if !signalled, isSettled() {
-            signalled = true
-            settled.signal()
+        self.results[index] = answered
+        if !self.signalled, self.isSettled() {
+            self.signalled = true
+            self.settled.signal()
         }
     }
 
     internal func waitUntilSettled(timeout: TimeInterval) {
-        _ = settled.wait(timeout: .now() + timeout)
+        _ = self.settled.wait(timeout: .now() + timeout)
     }
 
     /// The first candidate known to have answered, in the host's order.
     internal func firstAnswered() -> Int? {
-        lock.lock()
-        defer { lock.unlock() }
-        return (0..<count).first { results[$0] == true }
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return (0..<self.count).first { self.results[$0] == true }
     }
 
     /// Settled once the first unresolved-or-answered slot is an answer, or every probe has failed.
     private func isSettled() -> Bool {
-        for index in 0..<count {
-            guard let answered = results[index] else {
+        for index in 0..<self.count {
+            guard let answered = self.results[index] else {
                 return false
             }
             if answered {

@@ -42,7 +42,7 @@ internal final class AppActivationTests: XCTestCase {
             .init(body: .json(.init(bundleId: "com.apple.mobilesafari")))
         )
 
-        XCTAssertEqual(try statusJSON(output), "ok")
+        XCTAssertEqual(try self.statusJSON(output), "ok")
         XCTAssertEqual(provider.enterAppCalls, ["com.apple.mobilesafari"])
     }
 
@@ -55,7 +55,7 @@ internal final class AppActivationTests: XCTestCase {
             .init(body: .json(.init(bundleId: "com.example.uninstalled")))
         )
 
-        XCTAssertEqual(try statusJSON(output), "not-foreground")
+        XCTAssertEqual(try self.statusJSON(output), "not-foreground")
     }
 
     internal func testLeaveAppCallsTheProviderAndReportsOk() async throws {
@@ -64,7 +64,7 @@ internal final class AppActivationTests: XCTestCase {
 
         let output: Operations.leaveApp.Output = try await handler.leaveApp(.init(body: .json(.init())))
 
-        XCTAssertEqual(try statusJSON(output), "ok")
+        XCTAssertEqual(try self.statusJSON(output), "ok")
         XCTAssertEqual(provider.leaveAppCalls, 1)
     }
 
@@ -75,7 +75,7 @@ internal final class AppActivationTests: XCTestCase {
 
         let output: Operations.leaveApp.Output = try await handler.leaveApp(.init(body: .json(.init())))
 
-        XCTAssertEqual(try statusJSON(output), "not-foreground")
+        XCTAssertEqual(try self.statusJSON(output), "not-foreground")
     }
 
     private func statusJSON(_ output: Operations.targetApp.Output) throws -> String {
@@ -100,7 +100,7 @@ internal final class AppActivationTests: XCTestCase {
             .init(body: .json(.init(bundleId: "com.example.authenticator")))
         )
 
-        XCTAssertEqual(try statusJSON(output), "ok")
+        XCTAssertEqual(try self.statusJSON(output), "ok")
         XCTAssertEqual(provider.targetAppCalls, ["com.example.authenticator"])
         XCTAssertEqual(provider.enterAppCalls, [])
     }

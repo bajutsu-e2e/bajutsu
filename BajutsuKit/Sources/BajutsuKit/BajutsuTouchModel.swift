@@ -26,12 +26,12 @@ public struct BajutsuTouchModel<ID: Hashable> {
 
     /// True while at least one touch has not yet lifted.
     public var hasActiveTouch: Bool {
-        marks.values.contains(where: \.isActive)
+        self.marks.values.contains(where: \.isActive)
     }
 
     /// Every mark that should currently be on screen, oldest contact first.
     public var visibleMarks: [(id: ID, mark: BajutsuTouchMark)] {
-        order.compactMap { id in marks[id].map { (id, $0) } }
+        self.order.compactMap { id in self.marks[id].map { (id, $0) } }
     }
 
     /// Creates a model with no marks.
@@ -41,7 +41,7 @@ public struct BajutsuTouchModel<ID: Hashable> {
 
     /// The mark for the touch `id`, or nil when none is on screen.
     public func mark(for id: ID) -> BajutsuTouchMark? {
-        marks[id]
+        self.marks[id]
     }
 
     /// Fold one touch into the model, returning the identities whose marks the caller must now remove from
@@ -57,33 +57,33 @@ public struct BajutsuTouchModel<ID: Hashable> {
     ) -> [ID] {
         switch phase {
         case .began:
-            let cleared: [ID] = hasActiveTouch ? [] : clearAll()
-            if marks[id] == nil {
-                order.append(id)
+            let cleared: [ID] = self.hasActiveTouch ? [] : self.clearAll()
+            if self.marks[id] == nil {
+                self.order.append(id)
             }
-            marks[id] = BajutsuTouchMark(point: point, trail: [point], isActive: true)
+            self.marks[id] = BajutsuTouchMark(point: point, trail: [point], isActive: true)
             return cleared
 
         case .moved:
-            guard var mark = marks[id] else {
+            guard var mark = self.marks[id] else {
                 return []
             }
             mark.point = point
-            append(point, to: &mark)
-            marks[id] = mark
+            self.append(point, to: &mark)
+            self.marks[id] = mark
             return []
 
         case .stationary:
             return []
 
         case .ended, .cancelled:
-            guard var mark = marks[id] else {
+            guard var mark = self.marks[id] else {
                 return []
             }
             mark.point = point
-            append(point, to: &mark)
+            self.append(point, to: &mark)
             mark.isActive = false
-            marks[id] = mark
+            self.marks[id] = mark
             return []
         }
     }
@@ -98,9 +98,9 @@ public struct BajutsuTouchModel<ID: Hashable> {
     /// in one event, so a mark still marked active while its touch is absent from the event has
     /// certainly ended, and the model recovers by ending it here.
     public mutating func endTouchesMissing(from present: Set<ID>) {
-        let stale: [ID] = marks.filter { $0.value.isActive && !present.contains($0.key) }.map(\.key)
+        let stale: [ID] = self.marks.filter { $0.value.isActive && !present.contains($0.key) }.map(\.key)
         for id in stale {
-            marks[id]?.isActive = false
+            self.marks[id]?.isActive = false
         }
     }
 
@@ -109,9 +109,9 @@ public struct BajutsuTouchModel<ID: Hashable> {
     /// Returns what the renderer must remove.
     @discardableResult
     public mutating func clearAll() -> [ID] {
-        let cleared: [ID] = order
-        marks.removeAll()
-        order.removeAll()
+        let cleared: [ID] = self.order
+        self.marks.removeAll()
+        self.order.removeAll()
         return cleared
     }
 

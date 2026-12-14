@@ -32,8 +32,8 @@ extension Router {
         // dispatching to main, so a second XCUITest operation never enqueues onto the main queue while
         // the first is mid-flight and pumping the run loop — the re-entrancy that aborts the XCTest
         // host (see `actuationLock`). The lock is released only after the main-thread work returns.
-        actuationLock.lock()
-        defer { actuationLock.unlock() }
+        self.actuationLock.lock()
+        defer { self.actuationLock.unlock() }
         return DispatchQueue.main.sync(execute: work)
     }
 
@@ -47,7 +47,7 @@ extension Router {
     /// fallback the caller turns into a normal reply. The caught reason (the XCUITest diagnostic the
     /// shim preserves) goes to the runner's stderr, which `BAJUTSU_XCUITEST_RUNNER_LOG` captures.
     internal func caughtOnMain<T>(_ fallback: T, _ work: @escaping () -> T) -> T {
-        onMain {
+        self.onMain {
             var result: T = fallback
             do {
                 try ObjCExceptionCatcher.catchException { result = work() }
@@ -76,6 +76,6 @@ extension Router {
     /// (`settlesTo`) rather than letting them reach here at all. A future read-back-shaped route must
     /// re-establish one of those two, not inherit this justification.
     internal func onMainCatching(_ work: @escaping () -> TapResult) -> TapResult {
-        caughtOnMain(.stale, work)
+        self.caughtOnMain(.stale, work)
     }
 }

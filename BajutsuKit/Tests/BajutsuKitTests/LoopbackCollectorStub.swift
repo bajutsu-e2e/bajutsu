@@ -61,7 +61,7 @@ import Foundation
         /// Set before `start()`.
         internal var drainStatuses: [Int] = []
 
-        internal var requests: [Request] { lock.withLock { recorded } }
+        internal var requests: [Request] { self.lock.withLock { self.recorded } }
 
         /// The nonce a signed `Authorization` value carries, or nil for any other value.
         internal static func nonce(in authorization: String) -> String? {
@@ -80,7 +80,7 @@ import Foundation
 
         /// Queue the JSON body the next `GET /commands` will hand over.
         internal func enqueue(_ commandsJSON: String) {
-            lock.withLock { pending = commandsJSON }
+            self.lock.withLock { self.pending = commandsJSON }
         }
 
         /// Bind an ephemeral loopback port and start serving.
@@ -121,15 +121,15 @@ import Foundation
                 throw Failure.bind
             }
 
-            lock.withLock { listenDescriptor = descriptor }
-            queue.async { [weak self] in self?.acceptLoop() }
+            self.lock.withLock { self.listenDescriptor = descriptor }
+            self.queue.async { [weak self] in self?.acceptLoop() }
             return UInt16(bigEndian: actual.sin_port)
         }
 
         internal func stop() {
-            let descriptor: Int32 = lock.withLock { () -> Int32 in
-                let previous: Int32 = listenDescriptor
-                listenDescriptor = -1
+            let descriptor: Int32 = self.lock.withLock { () -> Int32 in
+                let previous: Int32 = self.listenDescriptor
+                self.listenDescriptor = -1
                 return previous
             }
             if descriptor >= 0 {
@@ -141,7 +141,7 @@ import Foundation
 
         private func acceptLoop() {
             while true {
-                let descriptor: Int32 = lock.withLock { listenDescriptor }
+                let descriptor: Int32 = self.lock.withLock { self.listenDescriptor }
                 guard descriptor >= 0 else {
                     return
                 }
@@ -160,35 +160,37 @@ import Foundation
                     &noSigPipe,
                     socklen_t(MemoryLayout<Int32>.size)
                 )
-                handle(client)
+                self.handle(client)
                 close(client)
             }
         }
 
         private func handle(_ descriptor: Int32) {
-            guard let request = read(descriptor) else {
+            guard let request = self.read(descriptor) else {
                 return
             }
-            lock.withLock { recorded.append(request) }
+            self.lock.withLock { self.recorded.append(request) }
             switch (request.method, request.path) {
             case ("GET", "/commands"):
-                if let scripted = lock.withLock({ drainStatuses.isEmpty ? nil : drainStatuses.removeFirst() }) {
-                    write(descriptor, status: "\(scripted) Scripted", body: Data(), for: request)
+                if let scripted = self.lock.withLock({
+                    self.drainStatuses.isEmpty ? nil : self.drainStatuses.removeFirst()
+                }) {
+                    self.write(descriptor, status: "\(scripted) Scripted", body: Data(), for: request)
                     return
                 }
-                let body: String = lock.withLock { () -> String in
-                    let queued: String = pending
-                    pending = "[]"  // the collector's drain empties the queue in the same step
+                let body: String = self.lock.withLock { () -> String in
+                    let queued: String = self.pending
+                    self.pending = "[]"  // the collector's drain empties the queue in the same step
                     return queued
                 }
-                write(descriptor, status: "200 OK", body: Data(body.utf8), for: request)
+                self.write(descriptor, status: "200 OK", body: Data(body.utf8), for: request)
 
             case ("POST", "/commands/ack"):
-                write(descriptor, status: "204 No Content", body: Data(), for: request)
-                onAcknowledge?()
+                self.write(descriptor, status: "204 No Content", body: Data(), for: request)
+                self.onAcknowledge?()
 
             default:
-                write(descriptor, status: "404 Not Found", body: Data(), for: request)
+                self.write(descriptor, status: "404 Not Found", body: Data(), for: request)
             }
         }
 
@@ -246,7 +248,7 @@ import Foundation
             var signature: String = ""
             let code: Int = Int(status.prefix(Self.statusCodeDigits)) ?? 0
             if let signingToken, !Self.unsignedStatuses.contains(code),
-                let nonce = staleNonce ?? Self.nonce(in: request.authorization)
+                let nonce = self.staleNonce ?? Self.nonce(in: request.authorization)
             {
                 let value: String = CollectorSigning.answerSignature(
                     token: signingToken,

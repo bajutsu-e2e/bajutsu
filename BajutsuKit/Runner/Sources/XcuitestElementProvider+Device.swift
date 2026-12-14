@@ -7,11 +7,11 @@ extension XcuitestElementProvider {
     private static let halfTravelDegrees: Double = 90
 
     internal func setLocation(lat: Double, lon: Double) -> LocationResult {
-        assignLocation(CLLocation(latitude: lat, longitude: lon))
+        self.assignLocation(CLLocation(latitude: lat, longitude: lon))
     }
 
     internal func clearLocation() -> LocationResult {
-        assignLocation(nil)
+        self.assignLocation(nil)
     }
 
     internal func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
@@ -33,13 +33,13 @@ extension XcuitestElementProvider {
         if let first = issues.first {
             return .failed(first)
         }
-        return readOrientation()
+        return self.readOrientation()
     }
 
     internal func readOrientation() -> OrientationResult {
         // Dropped on every read, not only after the assignment: a read taken mid-rotation would
         // otherwise pin the old size for the rest of the lease (BE-0585).
-        cachedAppFrame = nil
+        self.cachedAppFrame = nil
         let name: String
         switch XCUIDevice.shared.orientation {
         case .portrait:
@@ -57,13 +57,13 @@ extension XcuitestElementProvider {
         default:
             name = "unknown"
         }
-        let frame: CGRect = appFrame
-        cachedAppFrame = nil
+        let frame: CGRect = self.appFrame
+        self.cachedAppFrame = nil
         return .ok(
             orientation: name,
             width: Double(frame.width),
             height: Double(frame.height),
-            foldable: isFoldable
+            foldable: self.isFoldable
         )
     }
 

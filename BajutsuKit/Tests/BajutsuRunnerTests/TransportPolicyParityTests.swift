@@ -9,11 +9,11 @@ internal final class TransportPolicyParityTests: XCTestCase {
 
     override internal func setUpWithError() throws {
         try super.setUpWithError()
-        try harness.start()
+        try self.harness.start()
     }
 
     override internal func tearDown() {
-        harness.stop()
+        self.harness.stop()
         super.tearDown()
     }
 
@@ -26,14 +26,14 @@ internal final class TransportPolicyParityTests: XCTestCase {
             "rules": [["identify": ["Allow", "Don't Allow"], "tap": "Don't Allow"]],
             "governs": true,
         ]
-        try harness.assertSame(
-            try harness.wire("POST", "/interruptionPolicy", json: policy),
-            try harness.reference("POST", "/interruptionPolicy", json: policy),
+        try self.harness.assertSame(
+            try self.harness.wire("POST", "/interruptionPolicy", json: policy),
+            try self.harness.reference("POST", "/interruptionPolicy", json: policy),
             "/interruptionPolicy"
         )
-        try harness.assertSame(
-            try harness.wire("POST", "/interruptionPolicy/drain", json: [:]),
-            try harness.reference("POST", "/interruptionPolicy/drain", json: [:]),
+        try self.harness.assertSame(
+            try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:]),
+            try self.harness.reference("POST", "/interruptionPolicy/drain", json: [:]),
             "/interruptionPolicy/drain"
         )
     }
@@ -44,11 +44,11 @@ internal final class TransportPolicyParityTests: XCTestCase {
         // records comes back, once, and that a second drain is empty.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
         InterruptionPolicyStore.shared.record("Not Now")
-        let reply: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let reply: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? JSONObject)
         XCTAssertEqual(json["labels"] as? [String], ["Not Now"])
         XCTAssertEqual(json["unmatched"] as? [[String]], [])
-        let second: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let second: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let secondJSON: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: second.body) as? JSONObject
         )
@@ -62,11 +62,11 @@ internal final class TransportPolicyParityTests: XCTestCase {
         // Unit 2b).
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
         InterruptionPolicyStore.shared.recordDeclined(["Save", "Not Now"])
-        let reply: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let reply: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? JSONObject)
         XCTAssertEqual(json["labels"] as? [String], [])
         XCTAssertEqual(json["unmatched"] as? [[String]], [["Save", "Not Now"]])
-        let second: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let second: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let secondJSON: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: second.body) as? JSONObject
         )
@@ -80,12 +80,12 @@ internal final class TransportPolicyParityTests: XCTestCase {
         // offers nothing for a rule to identify, so nothing about it is the scenario's to declare.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: false))
         InterruptionPolicyStore.shared.recordBanner("Ready for Apple Intelligence")
-        let reply: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let reply: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? JSONObject)
         XCTAssertEqual(json["banners"] as? [String], ["Ready for Apple Intelligence"])
         XCTAssertEqual(json["labels"] as? [String], [])
         XCTAssertEqual(json["unmatched"] as? [[String]], [])
-        let second: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let second: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let secondJSON: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: second.body) as? JSONObject
         )
@@ -97,7 +97,7 @@ internal final class TransportPolicyParityTests: XCTestCase {
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(governs: true))
         let alert: [String] = ["Don’t Allow", "Allow", "title: Allow “%@” to find devices on local networks?"]
         InterruptionPolicyStore.shared.record("Allow", alert: alert)
-        let reply: TransportHarness.Reply = try harness.wire("POST", "/interruptionPolicy/drain", json: [:])
+        let reply: TransportHarness.Reply = try self.harness.wire("POST", "/interruptionPolicy/drain", json: [:])
         let json: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.body) as? JSONObject)
         XCTAssertEqual(json["labels"] as? [String], ["Allow"])
         XCTAssertEqual(json["tappedAlerts"] as? [[String]], [alert])

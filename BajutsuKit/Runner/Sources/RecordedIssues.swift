@@ -16,32 +16,32 @@ internal final class RecordedIssues: @unchecked Sendable {
 
     /// Run *work* and return the description of every issue recorded meanwhile, oldest first.
     internal func collect(_ work: () -> Void) -> [String] {
-        locked {
-            buffer = []
-            isCollecting = true
+        self.locked {
+            self.buffer = []
+            self.isCollecting = true
         }
         work()
         // An NSException unwinding through *work* skips this reset, leaving the buffer collecting
         // until the next `collect` starts it afresh: bounded, and read by no one meanwhile.
-        return locked {
-            let issues: [String] = buffer
-            buffer = []
-            isCollecting = false
+        return self.locked {
+            let issues: [String] = self.buffer
+            self.buffer = []
+            self.isCollecting = false
             return issues
         }
     }
 
     /// Keep *description* when a `collect` is in progress; drop it otherwise.
     internal func record(_ description: String) {
-        locked {
-            if isCollecting { buffer.append(description) }
+        self.locked {
+            if self.isCollecting { self.buffer.append(description) }
         }
     }
 
     // `NSLock.withLock` needs iOS 16; the runner deploys to iOS 15.
     private func locked<T>(_ body: () -> T) -> T {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         return body()
     }
 

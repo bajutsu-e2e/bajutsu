@@ -14,6 +14,6 @@ public struct BajutsuTouchPoint: Equatable {
     }
 
     internal func distance(to other: Self) -> Double {
-        ((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y)).squareRoot()
+        ((self.x - other.x) * (self.x - other.x) + (self.y - other.y) * (self.y - other.y)).squareRoot()
     }
 }

@@ -49,7 +49,7 @@ internal final class HTTPParsingTests: XCTestCase {
             expectation.fulfill()
         }
         .resume()
-        wait(for: [expectation], timeout: 5)
+        self.wait(for: [expectation], timeout: 5)
     }
 
     internal func testServerHandlesPostWithBody() throws {
@@ -84,7 +84,7 @@ internal final class HTTPParsingTests: XCTestCase {
             expectation.fulfill()
         }
         .resume()
-        wait(for: [expectation], timeout: 5)
+        self.wait(for: [expectation], timeout: 5)
     }
 
     deinit {

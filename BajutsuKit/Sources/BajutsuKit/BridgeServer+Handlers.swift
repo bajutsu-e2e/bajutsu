@@ -8,17 +8,17 @@ extension BridgeServer {
     private static let pointDimensions: Int = 2
 
     internal func handleDOM(_ descriptor: Int32, path: String) {
-        guard let id = queryParam(path, key: "id") else {
-            writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "missing id param"])
+        guard let id = self.queryParam(path, key: "id") else {
+            self.writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "missing id param"])
             return
         }
 
         #if canImport(WebKit)
-            let evaluation = evaluate(BajutsuWebView.queryJS, inWebView: id)
+            let evaluation = self.evaluate(BajutsuWebView.queryJS, inWebView: id)
             // A missing view is an error, not an empty page: an empty list would surface only later, as
             // "element not found", without naming the identifier `within` asked for.
             guard evaluation.found else {
-                writeJSON(
+                self.writeJSON(
                     descriptor,
                     status: .notFound,
                     object: [
@@ -28,62 +28,62 @@ extension BridgeServer {
                 return
             }
             let elements: [[String: Any]] = evaluation.result as? [[String: Any]] ?? []
-            writeJSON(descriptor, status: .success, object: ["elements": elements])
+            self.writeJSON(descriptor, status: .success, object: ["elements": elements])
         #else
-            writeJSON(descriptor, status: .success, object: ["elements": []])
+            self.writeJSON(descriptor, status: .success, object: ["elements": []])
         #endif
     }
 
     internal func handleTap(_ descriptor: Int32, body: Data?) {
-        let json: [String: Any] = jsonObject(body)
+        let json: [String: Any] = self.jsonObject(body)
         guard let id = json["id"] as? String,
             let rawPoint = json["point"] as? [Any],
-            let point = coordinates(rawPoint)
+            let point = self.coordinates(rawPoint)
         else {
-            rejectBody(descriptor)
+            self.rejectBody(descriptor)
             return
         }
 
         #if canImport(WebKit)
             let script: String = BajutsuWebView.tapJS(x: point.horizontal, y: point.vertical)
-            let tapResult: String = evaluate(script, inWebView: id).result as? String ?? "error"
-            writeJSON(descriptor, status: .success, object: ["status": tapResult == "ok" ? "ok" : "not-found"])
+            let tapResult: String = self.evaluate(script, inWebView: id).result as? String ?? "error"
+            self.writeJSON(descriptor, status: .success, object: ["status": tapResult == "ok" ? "ok" : "not-found"])
         #else
             rejectWithoutWebKit(descriptor)
         #endif
     }
 
     internal func handleType(_ descriptor: Int32, body: Data?) {
-        let json: [String: Any] = jsonObject(body)
+        let json: [String: Any] = self.jsonObject(body)
         guard let id = json["id"] as? String,
             let text = json["text"] as? String
         else {
-            rejectBody(descriptor)
+            self.rejectBody(descriptor)
             return
         }
 
         #if canImport(WebKit)
             let script: String = BajutsuWebView.typeJS(text: text)
-            let typeResult: String = evaluate(script, inWebView: id).result as? String ?? "error"
-            writeJSON(descriptor, status: .success, object: ["status": typeResult])
+            let typeResult: String = self.evaluate(script, inWebView: id).result as? String ?? "error"
+            self.writeJSON(descriptor, status: .success, object: ["status": typeResult])
         #else
             rejectWithoutWebKit(descriptor)
         #endif
     }
 
     internal func handleScroll(_ descriptor: Int32, body: Data?) {
-        let json: [String: Any] = jsonObject(body)
+        let json: [String: Any] = self.jsonObject(body)
         guard let id = json["id"] as? String,
             let elementId = json["elementId"] as? String
         else {
-            rejectBody(descriptor)
+            self.rejectBody(descriptor)
             return
         }
 
         #if canImport(WebKit)
             let script: String = BajutsuWebView.scrollJS(elementId: elementId)
-            let scrollResult: String = evaluate(script, inWebView: id).result as? String ?? "error"
-            writeJSON(descriptor, status: .success, object: ["status": scrollResult])
+            let scrollResult: String = self.evaluate(script, inWebView: id).result as? String ?? "error"
+            self.writeJSON(descriptor, status: .success, object: ["status": scrollResult])
         #else
             rejectWithoutWebKit(descriptor)
         #endif
@@ -107,7 +107,7 @@ extension BridgeServer {
     }
 
     private func rejectBody(_ descriptor: Int32) {
-        writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "invalid body"])
+        self.writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "invalid body"])
     }
 
     #if canImport(WebKit)
@@ -133,7 +133,11 @@ extension BridgeServer {
         }
     #else
         private func rejectWithoutWebKit(_ descriptor: Int32) {
-            writeJSON(descriptor, status: .success, object: ["status": "error", "message": "WebKit not available"])
+            self.writeJSON(
+                descriptor,
+                status: .success,
+                object: ["status": "error", "message": "WebKit not available"]
+            )
         }
     #endif
 }

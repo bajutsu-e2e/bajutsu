@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift typecheck typecheck-tests \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
@@ -169,6 +169,11 @@ format-check:
 # .github/workflows/swift.yml runs it (scripts/lint_swift.sh).
 lint-swift:
 	@scripts/lint_swift.sh
+
+# SwiftLint's analyzer rules. They need clean builds, so they stay out of `check`; the Swift
+# workflow runs them.
+lint-swift-analyze:
+	@scripts/lint_swift.sh analyze
 
 # BE-0388: `tests/` runs under the same strict mypy as the rest, with one setting relaxed for the
 # pattern a pytest suite conventionally uses — a bare `def test_x():` carries no return annotation,

@@ -19,12 +19,12 @@ internal final class SynthesisLedgerTests: XCTestCase {
     // MARK: - Markers
 
     internal func testEachSynthesisIsBracketedByBeginEndAndFenceUnderItsOwnId() {
-        let first: (value: (), id: String) = ledger.mark { sink.write("touch") }
-        let second: (value: (), id: String) = ledger.mark(noTouch)
+        let first: (value: (), id: String) = self.ledger.mark { self.sink.write("touch") }
+        let second: (value: (), id: String) = self.ledger.mark(noTouch)
         XCTAssertEqual(first.id, "n0/1")
         XCTAssertEqual(second.id, "n0/2")
         XCTAssertEqual(
-            sink.lines,
+            self.sink.lines,
             [
                 "bajutsu.synthesis begin n0/1", "touch",
                 "bajutsu.synthesis end n0/1", "bajutsu.synthesis fence n0/1",
@@ -35,8 +35,8 @@ internal final class SynthesisLedgerTests: XCTestCase {
     }
 
     internal func testTheServingMarkerCarriesTheNonce() {
-        ledger.announceServing()
-        XCTAssertEqual(sink.lines, ["bajutsu.synthesis serving n0"])
+        self.ledger.announceServing()
+        XCTAssertEqual(self.sink.lines, ["bajutsu.synthesis serving n0"])
     }
 
     internal func testTwoRunnersDrawDifferentNoncesSoTheirIdsNeverCollide() {
@@ -48,62 +48,62 @@ internal final class SynthesisLedgerTests: XCTestCase {
 
     internal func testASwiftThrowClosesItsOwnWindowWithAnAbort() {
         struct Refused: Error {}
-        XCTAssertThrowsError(try ledger.mark { throw Refused() })
-        XCTAssertNil(ledger.collect(noTouch).synthesisId)
-        ledger.abandonOpenWindows()
-        XCTAssertEqual(sink.lines, ["bajutsu.synthesis begin n0/1", "bajutsu.synthesis abort n0/1"])
+        XCTAssertThrowsError(try self.ledger.mark { throw Refused() })
+        XCTAssertNil(self.ledger.collect(noTouch).synthesisId)
+        self.ledger.abandonOpenWindows()
+        XCTAssertEqual(self.sink.lines, ["bajutsu.synthesis begin n0/1", "bajutsu.synthesis abort n0/1"])
     }
 
     internal func testATouchCutShortByARaiseIsClosedWithAnAbortInnermostFirst() {
         try? ObjCExceptionCatcher.catchException {
-            ledger.mark {
-                ledger.mark(actuation: false) {
+            self.ledger.mark {
+                self.ledger.mark(actuation: false) {
                     NSException(name: .genericException, reason: "No matches found").raise()
                 }
             }
         }
-        ledger.abandonOpenWindows()
+        self.ledger.abandonOpenWindows()
         XCTAssertEqual(
-            sink.lines,
+            self.sink.lines,
             [
                 "bajutsu.synthesis begin n0/1", "bajutsu.synthesis begin n0/2",
                 "bajutsu.synthesis abort n0/2", "bajutsu.synthesis abort n0/1",
             ]
         )
         // Nothing is left open to abort twice, and a completed window is never aborted.
-        ledger.mark(noTouch)
-        ledger.abandonOpenWindows()
-        XCTAssertFalse(sink.lines.dropFirst(4).contains { $0.contains("abort") })
+        self.ledger.mark(noTouch)
+        self.ledger.abandonOpenWindows()
+        XCTAssertFalse(self.sink.lines.dropFirst(4).contains { $0.contains("abort") })
     }
 
     // MARK: - Collection
 
     internal func testCollectReportsTheLastActuationAndNilWhenNoneRan() {
-        XCTAssertNil(ledger.collect(noTouch).synthesisId)
-        let retried: (value: (), synthesisId: String?) = ledger.collect {
-            ledger.mark(noTouch)
-            ledger.mark(noTouch)
+        XCTAssertNil(self.ledger.collect(noTouch).synthesisId)
+        let retried: (value: (), synthesisId: String?) = self.ledger.collect {
+            self.ledger.mark(noTouch)
+            self.ledger.mark(noTouch)
         }
         XCTAssertEqual(retried.synthesisId, "n0/2")
     }
 
     internal func testAMonitorTouchInsideARequestIsNeverTheRequestsOwnSynthesis() {
-        let outcome: (value: (value: (value: (), id: String), id: String), synthesisId: String?) = ledger.collect {
-            ledger.mark {
-                ledger.mark(actuation: false, noTouch)
+        let outcome: (value: (value: (value: (), id: String), id: String), synthesisId: String?) = self.ledger.collect {
+            self.ledger.mark {
+                self.ledger.mark(actuation: false, noTouch)
             }
         }
         XCTAssertEqual(outcome.synthesisId, "n0/1")
-        let alone: (value: (value: (), id: String), synthesisId: String?) = ledger.collect {
-            ledger.mark(actuation: false, noTouch)
+        let alone: (value: (value: (), id: String), synthesisId: String?) = self.ledger.collect {
+            self.ledger.mark(actuation: false, noTouch)
         }
         XCTAssertNil(alone.synthesisId)
     }
 
     internal func testANestedCollectionLeavesTheOuterOneAsItFoundIt() {
-        let outer: (value: String?, synthesisId: String?) = ledger.collect { () -> String? in
-            ledger.mark(noTouch)
-            return ledger.collect { ledger.mark(noTouch) }.synthesisId
+        let outer: (value: String?, synthesisId: String?) = self.ledger.collect { () -> String? in
+            self.ledger.mark(noTouch)
+            return self.ledger.collect { self.ledger.mark(noTouch) }.synthesisId
         }
         XCTAssertEqual(outer.value, "n0/2")
         XCTAssertEqual(outer.synthesisId, "n0/1")

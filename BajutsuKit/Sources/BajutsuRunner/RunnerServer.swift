@@ -85,9 +85,9 @@ public final class RunnerServer {
 
     /// Creates a server answering from `provider`.
     public init(provider: ElementProviding) {
-        handler = APIHandler(provider: provider)
-        transport = LegacyBackedTransport()
-        httpServer = HTTPServer { [transport] request in transport.respond(to: request) }
+        self.handler = APIHandler(provider: provider)
+        self.transport = LegacyBackedTransport()
+        self.httpServer = HTTPServer { [transport] request in transport.respond(to: request) }
     }
 
     internal static func launchEnvironment(from environment: [String: String]) -> [String: String] {
@@ -135,8 +135,8 @@ public final class RunnerServer {
         // Registration lands here rather than in `init` because the generated call throws and this
         // type's initializer is part of the public surface BE-0381 keeps unchanged. It runs before
         // the socket binds, so no connection can arrive at an empty route table.
-        try handler.registerHandlers(on: transport)
-        let bound: UInt16 = try httpServer.start(port: port)
+        try self.handler.registerHandlers(on: self.transport)
+        let bound: UInt16 = try self.httpServer.start(port: port)
         // Only once the socket is bound: the host reads this marker as proof that its log stream
         // sees a runner able to synthesize, so it must not precede a bind that could still throw
         // (BE-0462). Written once, and `log stream` delivers only what follows its attach, so the
@@ -153,17 +153,17 @@ public final class RunnerServer {
     @discardableResult
     public func startFromEnvironment() throws -> UInt16 {
         guard let raw = ProcessInfo.processInfo.environment["BAJUTSU_RUNNER_PORT"] else {
-            return try start(port: 0)
+            return try self.start(port: 0)
         }
         guard let port = UInt16(raw) else {
             throw EnvironmentError.invalidPort(raw)
         }
-        return try start(port: port)
+        return try self.start(port: port)
     }
 
     /// Stop the server and close the listening socket.
     public func stop() {
-        httpServer.stop()
+        self.httpServer.stop()
     }
 
     deinit {

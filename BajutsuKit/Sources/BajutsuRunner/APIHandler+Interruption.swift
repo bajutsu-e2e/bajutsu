@@ -16,14 +16,14 @@ extension APIHandler {
             )
         }
         let defaults = AlertPacing()
-        policyStore.setPolicy(
+        self.policyStore.setPolicy(
             InterruptionPolicy(
                 rules: body.rules.map { rule in
                     InterruptionRule(
                         identify: rule.identify,
                         tap: rule.tap,
                         exclude: rule.exclude ?? [],
-                        surface: rule.surface.map(alertSurface) ?? .native
+                        surface: rule.surface.map(self.alertSurface) ?? .native
                     )
                 },
                 governs: body.governs,
@@ -46,7 +46,7 @@ extension APIHandler {
     internal func drainInterruptions(
         _: Operations.drainInterruptions.Input
     ) -> Operations.drainInterruptions.Output {
-        let drained: InterruptionRecords = policyStore.drain()
+        let drained: InterruptionRecords = self.policyStore.drain()
         let reply = Components.Schemas.InterruptionsReply(
             labels: drained.tapped,
             unmatched: drained.declined,
@@ -54,9 +54,9 @@ extension APIHandler {
             tappedAlerts: drained.tappedAlerts,
             tappedSynthesisIds: drained.tappedSynthesisIds,
             bannerSynthesisIds: drained.bannerSynthesisIds,
-            tappedSurfaces: drained.tappedSurfaces.map(surfacePayload),
+            tappedSurfaces: drained.tappedSurfaces.map(self.surfacePayload),
             unidentified: drained.unidentified,
-            gaveUp: drained.gaveUp.map(gaveUpPayload)
+            gaveUp: drained.gaveUp.map(self.gaveUpPayload)
         )
         return .ok(.init(body: .json(reply)))
     }

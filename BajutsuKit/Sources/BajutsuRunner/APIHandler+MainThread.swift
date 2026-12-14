@@ -15,10 +15,10 @@ extension APIHandler {
     ) async -> Components.Schemas.ActuationReply {
         switch store.lookup(handle: handle) {
         case .found(let snapshot):
-            let sharedStore: InterruptionPolicyStore = policyStore
-            let sharedLedger: SynthesisLedger = ledger
-            return actuationReply(
-                await caught(Synthesized(result: .stale, synthesisId: nil)) {
+            let sharedStore: InterruptionPolicyStore = self.policyStore
+            let sharedLedger: SynthesisLedger = self.ledger
+            return self.actuationReply(
+                await self.caught(Synthesized(result: .stale, synthesisId: nil)) {
                     let (result, synthesisId) = sharedLedger.collect { work(snapshot) }
                     if rearms { sharedStore.actuationCompleted(result) }
                     return Synthesized(result: result, synthesisId: synthesisId)
@@ -39,7 +39,7 @@ extension APIHandler {
     /// thread, so an event loop is never held (see `operations`).
     internal func serialized<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
-            operations.async {
+            self.operations.async {
                 continuation.resume(returning: DispatchQueue.main.sync(execute: work))
             }
         }
@@ -58,8 +58,8 @@ extension APIHandler {
         _ fallback: T,
         _ work: @escaping @Sendable () -> T
     ) async -> T {
-        let sharedLedger: SynthesisLedger = ledger
-        return await serialized {
+        let sharedLedger: SynthesisLedger = self.ledger
+        return await self.serialized {
             var result: T = fallback
             do {
                 try ObjCExceptionCatcher.catchException { result = work() }
@@ -83,7 +83,7 @@ extension APIHandler {
     /// The coordinate/keyboard actuations the driver does not retry surface `.stale` as a loud
     /// failure, so they carry no double-actuation risk either.
     internal func caughtActuation(_ work: @escaping @Sendable () -> TapResult) async -> TapResult {
-        await caught(.stale, work)
+        await self.caught(.stale, work)
     }
 
     /// A caught actuation XCUITest synthesizes on the application.
@@ -95,8 +95,8 @@ extension APIHandler {
     /// The re-arm runs inside the serialized operation, so no resolving read can slip in between the
     /// actuation and it and have its fresh key wiped.
     internal func appActuation(_ work: @escaping @Sendable () -> TapResult) async -> TapResult {
-        let sharedStore: InterruptionPolicyStore = policyStore
-        return await caughtActuation {
+        let sharedStore: InterruptionPolicyStore = self.policyStore
+        return await self.caughtActuation {
             let result: TapResult = work()
             sharedStore.actuationCompleted(result)
             return result
@@ -110,10 +110,10 @@ extension APIHandler {
     internal func touchActuation(
         _ work: @escaping @Sendable () -> TapResult
     ) async -> Components.Schemas.ActuationReply {
-        let sharedStore: InterruptionPolicyStore = policyStore
-        let sharedLedger: SynthesisLedger = ledger
-        return actuationReply(
-            await caught(Synthesized(result: .stale, synthesisId: nil)) {
+        let sharedStore: InterruptionPolicyStore = self.policyStore
+        let sharedLedger: SynthesisLedger = self.ledger
+        return self.actuationReply(
+            await self.caught(Synthesized(result: .stale, synthesisId: nil)) {
                 let (result, synthesisId) = sharedLedger.collect(work)
                 sharedStore.actuationCompleted(result)
                 return Synthesized(result: result, synthesisId: synthesisId)

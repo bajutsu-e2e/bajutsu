@@ -25,15 +25,15 @@ internal final class ContractConformanceTests: XCTestCase {
     }
 
     private func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
-        try decoder.decode(type, from: response.body)
+        try self.decoder.decode(type, from: response.body)
     }
 
     // MARK: - Responses: the generated types must accept what the Router emits
 
     internal func testHealthReplyDecodesFromTheRouter() throws {
-        let reply: Components.Schemas.HealthReply = try decode(
+        let reply: Components.Schemas.HealthReply = try self.decode(
             Components.Schemas.HealthReply.self,
-            from: try route("GET", "/health")
+            from: try self.route("GET", "/health")
         )
         // The driver's readiness wait polls until this exact string comes back.
         XCTAssertEqual(reply.status, .ready)
@@ -42,9 +42,9 @@ internal final class ContractConformanceTests: XCTestCase {
     internal func testScreenReplyDecodesFromTheRouter() throws {
         let provider = FakeElementProvider()
         provider.screenSizeValue = (width: 393, height: 852)
-        let reply: Components.Schemas.ScreenReply = try decode(
+        let reply: Components.Schemas.ScreenReply = try self.decode(
             Components.Schemas.ScreenReply.self,
-            from: try route("GET", "/screen", provider: provider)
+            from: try self.route("GET", "/screen", provider: provider)
         )
         XCTAssertEqual(reply.width, 393)
         XCTAssertEqual(reply.height, 852)
@@ -57,7 +57,7 @@ internal final class ContractConformanceTests: XCTestCase {
     internal func testScreenReplyCarriesNoStatusField() throws {
         let json: JSONObject? =
             try JSONSerialization.jsonObject(
-                with: try route("GET", "/screen").body
+                with: try self.route("GET", "/screen").body
             ) as? JSONObject
         XCTAssertEqual(json?.keys.sorted(), ["height", "width"])
     }
@@ -74,9 +74,9 @@ internal final class ContractConformanceTests: XCTestCase {
                 backingElement: NSObject()
             )
         ]
-        let reply: Components.Schemas.ElementsReply = try decode(
+        let reply: Components.Schemas.ElementsReply = try self.decode(
             Components.Schemas.ElementsReply.self,
-            from: try route("GET", "/elements", provider: provider)
+            from: try self.route("GET", "/elements", provider: provider)
         )
         XCTAssertEqual(reply.status, .ok)
         let element: Components.Schemas.Element = try XCTUnwrap(reply.elements.first)
@@ -105,14 +105,17 @@ internal final class ContractConformanceTests: XCTestCase {
                 backingElement: NSObject()
             )
         ]
-        let response: HTTPResponse = try route("GET", "/elements", provider: provider)
+        let response: HTTPResponse = try self.route("GET", "/elements", provider: provider)
         let raw: JSONObject? = try JSONSerialization.jsonObject(with: response.body) as? JSONObject
         let rawElement: [String: Any] = try XCTUnwrap((raw?["elements"] as? [JSONObject])?.first)
         XCTAssertNil(rawElement["identifier"], "expected the key to be absent, not null")
         XCTAssertNil(rawElement["label"])
         XCTAssertNil(rawElement["value"])
 
-        let reply: Components.Schemas.ElementsReply = try decode(Components.Schemas.ElementsReply.self, from: response)
+        let reply: Components.Schemas.ElementsReply = try self.decode(
+            Components.Schemas.ElementsReply.self,
+            from: response
+        )
         let element: Components.Schemas.Element = try XCTUnwrap(reply.elements.first)
         XCTAssertNil(element.identifier)
         XCTAssertNil(element.label)
@@ -147,7 +150,7 @@ internal final class ContractConformanceTests: XCTestCase {
             ]
             provider.tapResult = result
             let router = Router(provider: provider)
-            let handle: String = try handleFromFirstElement(router)
+            let handle: String = try self.handleFromFirstElement(router)
             let response: HTTPResponse = router.handle(
                 HTTPRequest(
                     method: "POST",
@@ -155,7 +158,7 @@ internal final class ContractConformanceTests: XCTestCase {
                     body: try JSONSerialization.data(withJSONObject: ["handle": handle])
                 )
             )
-            let reply: Components.Schemas.ActuationReply = try decoder.decode(
+            let reply: Components.Schemas.ActuationReply = try self.decoder.decode(
                 Components.Schemas.ActuationReply.self,
                 from: response.body
             )
@@ -165,9 +168,9 @@ internal final class ContractConformanceTests: XCTestCase {
 
     internal func testErrorReplyDecodesFromTheRouter() throws {
         // A missing body is the Router's own 400 path.
-        let response: HTTPResponse = try route("POST", "/type")
+        let response: HTTPResponse = try self.route("POST", "/type")
         XCTAssertEqual(response.statusCode, 400)
-        let reply: Components.Schemas.ErrorReply = try decode(Components.Schemas.ErrorReply.self, from: response)
+        let reply: Components.Schemas.ErrorReply = try self.decode(Components.Schemas.ErrorReply.self, from: response)
         XCTAssertEqual(reply.status, .error)
         XCTAssertFalse(reply.message.isEmpty)
     }
@@ -184,9 +187,9 @@ internal final class ContractConformanceTests: XCTestCase {
                 backingElement: NSObject()
             )
         ]
-        let reply: Components.Schemas.ElementsReply = try decode(
+        let reply: Components.Schemas.ElementsReply = try self.decode(
             Components.Schemas.ElementsReply.self,
-            from: try route("POST", "/systemAlert/query", body: [:], provider: provider)
+            from: try self.route("POST", "/systemAlert/query", body: [:], provider: provider)
         )
         XCTAssertEqual(reply.elements.first?.label, "Allow")
     }
@@ -203,9 +206,9 @@ internal final class ContractConformanceTests: XCTestCase {
                 backingElement: NSObject()
             )
         ]
-        let reply: Components.Schemas.ElementsReply = try decode(
+        let reply: Components.Schemas.ElementsReply = try self.decode(
             Components.Schemas.ElementsReply.self,
-            from: try route("POST", "/notificationBanner/query", body: [:], provider: provider)
+            from: try self.route("POST", "/notificationBanner/query", body: [:], provider: provider)
         )
         XCTAssertEqual(reply.elements.first?.label, "Test message")
     }
@@ -217,83 +220,83 @@ internal final class ContractConformanceTests: XCTestCase {
     /// Decoding them into the generated request types is what proves the schema did not tighten the
     /// contract under the shipping driver.
     internal func testGeneratedRequestTypesDecodeTheDriversBodies() throws {
-        let tap: Components.Schemas.TapRequest = try decoder.decode(
+        let tap: Components.Schemas.TapRequest = try self.decoder.decode(
             Components.Schemas.TapRequest.self,
             from: Data(#"{"handle": "h1"}"#.utf8)
         )
         XCTAssertEqual(tap.handle, "h1")
         XCTAssertNil(tap.point)
 
-        let doubleTap: Components.Schemas.TapRequest = try decoder.decode(
+        let doubleTap: Components.Schemas.TapRequest = try self.decoder.decode(
             Components.Schemas.TapRequest.self,
             from: Data(#"{"handle": "h1", "taps": 2}"#.utf8)
         )
         XCTAssertEqual(doubleTap.taps, 2)
 
-        let longPress: Components.Schemas.TapRequest = try decoder.decode(
+        let longPress: Components.Schemas.TapRequest = try self.decoder.decode(
             Components.Schemas.TapRequest.self,
             from: Data(#"{"handle": "h1", "duration": 1.5}"#.utf8)
         )
         XCTAssertEqual(longPress.duration, 1.5)
 
-        let pointTap: Components.Schemas.TapRequest = try decoder.decode(
+        let pointTap: Components.Schemas.TapRequest = try self.decoder.decode(
             Components.Schemas.TapRequest.self,
             from: Data(#"{"point": [12.5, 34.0]}"#.utf8)
         )
         XCTAssertEqual(pointTap.point, [12.5, 34.0])
         XCTAssertNil(pointTap.handle)
 
-        let hittable: Components.Schemas.HandleRequest = try decoder.decode(
+        let hittable: Components.Schemas.HandleRequest = try self.decoder.decode(
             Components.Schemas.HandleRequest.self,
             from: Data(#"{"handle": "h1"}"#.utf8)
         )
         XCTAssertEqual(hittable.handle, "h1")
 
-        let pinch: Components.Schemas.GestureRequest = try decoder.decode(
+        let pinch: Components.Schemas.GestureRequest = try self.decoder.decode(
             Components.Schemas.GestureRequest.self,
             from: Data(#"{"handle": "h1", "kind": "pinch", "scale": 2.0}"#.utf8)
         )
         XCTAssertEqual(pinch.kind, .pinch)
         XCTAssertEqual(pinch.scale, 2.0)
 
-        let rotate: Components.Schemas.GestureRequest = try decoder.decode(
+        let rotate: Components.Schemas.GestureRequest = try self.decoder.decode(
             Components.Schemas.GestureRequest.self,
             from: Data(#"{"handle": "h1", "kind": "rotate", "radians": 1.57}"#.utf8)
         )
         XCTAssertEqual(rotate.kind, .rotate)
 
-        try assertDecodesTheDriversEditingBodies()
+        try self.assertDecodesTheDriversEditingBodies()
 
         // `/app/leave`, `/systemAlert/query`, and `/notificationBanner/query` are sent an empty
         // object, not an absent body, so the schema has to accept `{}`.
         XCTAssertNoThrow(
-            try decoder.decode(Components.Schemas.EmptyRequest.self, from: Data("{}".utf8))
+            try self.decoder.decode(Components.Schemas.EmptyRequest.self, from: Data("{}".utf8))
         )
     }
 
     // MARK: - Helpers
 
     private func assertDecodesTheDriversEditingBodies() throws {
-        let drag: Components.Schemas.DragRequest = try decoder.decode(
+        let drag: Components.Schemas.DragRequest = try self.decoder.decode(
             Components.Schemas.DragRequest.self,
             from: Data(#"{"from": [1.0, 2.0], "to": [3.0, 4.0]}"#.utf8)
         )
         XCTAssertEqual(drag.from, [1, 2])
         XCTAssertEqual(drag.to, [3, 4])
 
-        let type: Components.Schemas.TypeRequest = try decoder.decode(
+        let type: Components.Schemas.TypeRequest = try self.decoder.decode(
             Components.Schemas.TypeRequest.self,
             from: Data(#"{"text": "hello"}"#.utf8)
         )
         XCTAssertEqual(type.text, "hello")
 
-        let delete: Components.Schemas.DeleteTextRequest = try decoder.decode(
+        let delete: Components.Schemas.DeleteTextRequest = try self.decoder.decode(
             Components.Schemas.DeleteTextRequest.self,
             from: Data(#"{"count": 3}"#.utf8)
         )
         XCTAssertEqual(delete.count, 3)
 
-        let press: Components.Schemas.PressKeyRequest = try decoder.decode(
+        let press: Components.Schemas.PressKeyRequest = try self.decoder.decode(
             Components.Schemas.PressKeyRequest.self,
             from: Data(#"{"key": "Escape", "count": 2}"#.utf8)
         )
@@ -303,7 +306,7 @@ internal final class ContractConformanceTests: XCTestCase {
 
     private func handleFromFirstElement(_ router: Router) throws -> String {
         let response: HTTPResponse = router.handle(HTTPRequest(method: "GET", path: "/elements", body: nil))
-        let reply: Components.Schemas.ElementsReply = try decoder.decode(
+        let reply: Components.Schemas.ElementsReply = try self.decoder.decode(
             Components.Schemas.ElementsReply.self,
             from: response.body
         )

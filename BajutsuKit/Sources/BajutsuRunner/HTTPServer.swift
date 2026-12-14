@@ -87,7 +87,7 @@ internal final class HTTPServer {
     // accept loop owns `queue` for the server's lifetime, and `connections` may be entered only
     // through the accept loop, or the handler cap above stops bounding anything. A declaration
     // nothing reads back is the same silent drift the declaration itself guards against.
-    internal var declaredQoS: (accept: DispatchQoS, connections: DispatchQoS) { (queue.qos, connections.qos) }
+    internal var declaredQoS: (accept: DispatchQoS, connections: DispatchQoS) { (self.queue.qos, self.connections.qos) }
 
     private let connectionSemaphore = DispatchSemaphore(value: HTTPServer.maxHandlers)
 
@@ -151,7 +151,7 @@ internal final class HTTPServer {
     /// Start on an ephemeral port.
     @discardableResult
     internal func start() throws -> UInt16 {
-        try start(port: 0)
+        try self.start(port: 0)
     }
 
     @discardableResult
@@ -195,17 +195,17 @@ internal final class HTTPServer {
                 getsockname(descriptor, sockPtr, &addrLen)
             }
         }
-        port = UInt16(bigEndian: boundAddr.sin_port)
-        listenDescriptor = descriptor
+        self.port = UInt16(bigEndian: boundAddr.sin_port)
+        self.listenDescriptor = descriptor
 
-        queue.async { [weak self] in self?.acceptLoop() }
-        return port
+        self.queue.async { [weak self] in self?.acceptLoop() }
+        return self.port
     }
 
     internal func stop() {
-        let descriptor: Int32 = lock.withLock { () -> Int32 in
-            let current: Int32 = listenDescriptor
-            listenDescriptor = -1
+        let descriptor: Int32 = self.lock.withLock { () -> Int32 in
+            let current: Int32 = self.listenDescriptor
+            self.listenDescriptor = -1
             return current
         }
         guard descriptor >= 0 else {
@@ -216,7 +216,7 @@ internal final class HTTPServer {
 
     private func acceptLoop() {
         while true {
-            let listener: Int32 = lock.withLock { listenDescriptor }
+            let listener: Int32 = self.lock.withLock { self.listenDescriptor }
             guard listener >= 0 else {
                 break
             }
@@ -239,15 +239,15 @@ internal final class HTTPServer {
                 }
                 continue
             }
-            configureConnection(clientFD)
-            connections.async { [weak self] in
+            self.configureConnection(clientFD)
+            self.connections.async { [weak self] in
                 guard let self else {
                     close(clientFD)
                     return
                 }
-                connectionSemaphore.wait()
-                defer { connectionSemaphore.signal() }
-                handleConnection(clientFD)
+                self.connectionSemaphore.wait()
+                defer { self.connectionSemaphore.signal() }
+                self.handleConnection(clientFD)
                 close(clientFD)
             }
         }

@@ -29,7 +29,7 @@ import XCTest
             // them — the method, path, and bearer token of the drain, and the report that follows it —
             // for a host that announced no signed scheme (BE-0459's bearer fallback).
             let collector: LoopbackCollectorStub = .init()
-            let acknowledged: XCTestExpectation = expectation(description: "the app reported on the command")
+            let acknowledged: XCTestExpectation = self.expectation(description: "the app reported on the command")
             // Both set before the listener exists, so the serving thread never races the test's own.
             collector.onAcknowledge = { acknowledged.fulfill() }
             collector.enqueue(#"[{"id": "c7", "capability": "touch_visualization", "enabled": false}]"#)
@@ -41,7 +41,7 @@ import XCTest
                 collector: try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)")),
                 credential: .bearer("run-token")
             )
-            wait(for: [acknowledged], timeout: 10)
+            self.wait(for: [acknowledged], timeout: 10)
 
             let drain: LoopbackCollectorStub.Request = try XCTUnwrap(
                 collector.requests.first { $0.path == "/commands" }
@@ -81,7 +81,7 @@ import XCTest
 
             // A condition wait, not a duration: nothing else clears `endpoint`, so the loop going quiet
             // is the terminal branch having fired.
-            wait(
+            self.wait(
                 for: [
                     XCTNSPredicateExpectation(
                         predicate: NSPredicate { _, _ in !BajutsuControlChannel.isRunning },
@@ -110,7 +110,7 @@ import XCTest
 
         /// Wait until the stub has recorded `count` drains — the loop's own progress, not a duration.
         private func waitForDrains(_ collector: LoopbackCollectorStub, _ count: Int) {
-            wait(
+            self.wait(
                 for: [
                     XCTNSPredicateExpectation(
                         predicate: NSPredicate { _, _ in
@@ -125,13 +125,13 @@ import XCTest
 
         internal func testASignedDrainAndItsAcknowledgementCarryVerifiableSignatures() throws {
             let collector: LoopbackCollectorStub = .init()
-            let acknowledged: XCTestExpectation = expectation(description: "the app reported on the command")
+            let acknowledged: XCTestExpectation = self.expectation(description: "the app reported on the command")
             collector.onAcknowledge = { acknowledged.fulfill() }
             collector.signingToken = "run-token"
             collector.enqueue(#"[{"id": "c8", "capability": "touch_visualization", "enabled": false}]"#)
-            try startSigned(collector)
+            try self.startSigned(collector)
             defer { collector.stop() }
-            wait(for: [acknowledged], timeout: 10)
+            self.wait(for: [acknowledged], timeout: 10)
 
             for request in collector.requests {
                 let nonce: String = try XCTUnwrap(LoopbackCollectorStub.nonce(in: request.authorization))
@@ -156,11 +156,11 @@ import XCTest
             // Signed with a token other than the app's: an answer rewritten on the route.
             let collector: LoopbackCollectorStub = .init()
             collector.signingToken = "not-the-run-token"
-            try assertNothingApplied(by: collector)
+            try self.assertNothingApplied(by: collector)
         }
 
         internal func testAnUnsignedDrainAnswerAppliesNothing() throws {
-            try assertNothingApplied(by: LoopbackCollectorStub())
+            try self.assertNothingApplied(by: LoopbackCollectorStub())
         }
 
         internal func testADrainAnswerSignedForAnEarlierPollAppliesNothing() throws {
@@ -168,18 +168,18 @@ import XCTest
             let collector: LoopbackCollectorStub = .init()
             collector.signingToken = "run-token"
             collector.staleNonce = CollectorSigning.newNonce()
-            try assertNothingApplied(by: collector)
+            try self.assertNothingApplied(by: collector)
         }
 
         /// Serve one queued command through `collector`, and check the app neither applied nor
         /// acknowledged it while polling on.
         private func assertNothingApplied(by collector: LoopbackCollectorStub) throws {
             collector.enqueue(#"[{"id": "c9", "capability": "touch_visualization", "enabled": false}]"#)
-            try startSigned(collector)
+            try self.startSigned(collector)
             defer { collector.stop() }
 
             // Two drains: the forged answer was handled, and polling went on rather than ending.
-            waitForDrains(collector, 2)
+            self.waitForDrains(collector, 2)
             XCTAssertTrue(BajutsuTouch.markersVisible, "a forged answer must not be applied")
             XCTAssertFalse(collector.requests.contains { $0.path == "/commands/ack" })
             XCTAssertTrue(BajutsuControlChannel.isRunning)
@@ -187,15 +187,15 @@ import XCTest
 
         internal func testTheChannelKeepsPollingAfterA409() throws {
             let collector: LoopbackCollectorStub = .init()
-            let acknowledged: XCTestExpectation = expectation(description: "the app reported on the command")
+            let acknowledged: XCTestExpectation = self.expectation(description: "the app reported on the command")
             collector.onAcknowledge = { acknowledged.fulfill() }
             collector.signingToken = "run-token"
             collector.drainStatuses = [409, 409]
             collector.enqueue(#"[{"id": "c10", "capability": "touch_visualization", "enabled": false}]"#)
-            try startSigned(collector)
+            try self.startSigned(collector)
             defer { collector.stop() }
 
-            wait(for: [acknowledged], timeout: 10)
+            self.wait(for: [acknowledged], timeout: 10)
             XCTAssertGreaterThanOrEqual(collector.requests.filter { $0.path == "/commands" }.count, 3)
             XCTAssertTrue(BajutsuControlChannel.isRunning)
         }
@@ -203,10 +203,10 @@ import XCTest
         internal func testTheChannelStopsAfterA401() throws {
             let collector: LoopbackCollectorStub = .init()
             collector.drainStatuses = [401]
-            try startSigned(collector)
+            try self.startSigned(collector)
             defer { collector.stop() }
 
-            wait(
+            self.wait(
                 for: [
                     XCTNSPredicateExpectation(
                         predicate: NSPredicate { _, _ in !BajutsuControlChannel.isRunning },

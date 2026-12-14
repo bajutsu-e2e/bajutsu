@@ -10,20 +10,24 @@ extension APIHandler {
         // `point` wins over `handle`, matching the hand-rolled router: a coordinate tap is the one
         // actuation path with no element handle.
         if let point = request.point, point.count == Self.pairCount {
-            let reply: Components.Schemas.ActuationReply = await touchActuation {
+            let reply: Components.Schemas.ActuationReply = await self.touchActuation {
                 self.provider.tapPoint(x: point[0], y: point[1])
             }
-            return .ok(.init(body: .json(withDrain(reply))))
+            return .ok(.init(body: .json(self.withDrain(reply))))
         }
         guard let handle = request.handle else {
             return .badRequest(.init(body: .json(.init(status: .error, message: "missing handle or point"))))
         }
         let taps: Int = max(request.taps ?? 1, 1)
         let duration: Double = max(request.duration ?? 0, 0)
-        let reply: Components.Schemas.ActuationReply = await actOnHandle(store, handle, rearms: true) { snapshot in
+        let reply: Components.Schemas.ActuationReply = await self.actOnHandle(
+            self.store,
+            handle,
+            rearms: true
+        ) { snapshot in
             self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
         }
-        return .ok(.init(body: .json(withDrain(reply))))
+        return .ok(.init(body: .json(self.withDrain(reply))))
     }
 
     /// A pure query, unlike `tap`: it reuses the same handle-resolution outcomes but reports
@@ -40,7 +44,7 @@ extension APIHandler {
         return .ok(
             .init(
                 body: .json(
-                    await actOnHandle(store, request.handle, rearms: false) { snapshot in
+                    await self.actOnHandle(self.store, request.handle, rearms: false) { snapshot in
                         self.provider.isHittable(backingElement: snapshot.backingElement)
                     }
                 )
@@ -60,7 +64,7 @@ extension APIHandler {
         return .ok(
             .init(
                 body: .json(
-                    await actOnHandle(store, request.handle, rearms: true) { snapshot in
+                    await self.actOnHandle(self.store, request.handle, rearms: true) { snapshot in
                         self.provider.gesture(
                             backingElement: snapshot.backingElement,
                             kind: kind,
@@ -84,7 +88,7 @@ extension APIHandler {
                 .init(body: .json(.init(status: .error, message: "missing or invalid from/to coordinates")))
             )
         }
-        let reply: Components.Schemas.ActuationReply = await touchActuation {
+        let reply: Components.Schemas.ActuationReply = await self.touchActuation {
             self.provider.swipe(
                 fromX: request.from[0],
                 fromY: request.from[1],
@@ -106,7 +110,7 @@ extension APIHandler {
                 .init(body: .json(.init(status: .error, message: "missing or invalid from/to coordinates")))
             )
         }
-        let reply: Components.Schemas.ActuationReply = await touchActuation {
+        let reply: Components.Schemas.ActuationReply = await self.touchActuation {
             self.provider.scroll(
                 fromX: request.from[0],
                 fromY: request.from[1],

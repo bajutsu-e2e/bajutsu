@@ -18,9 +18,9 @@ internal final class BajutsuMocks {
     private var storage: [BajutsuMockRule] = []
 
     internal var rules: [BajutsuMockRule] {
-        lock.lock()
-        defer { lock.unlock() }
-        return storage
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.storage
     }
 
     /// Why `objects` is not a table the app can install as written, or nil when it is.
@@ -122,20 +122,20 @@ internal final class BajutsuMocks {
         else {
             return
         }
-        replace(with: array)
+        self.replace(with: array)
     }
 
     /// Replace the whole table — never merge — so the rules after the call are exactly `objects`,
     /// in the same wire shape `BAJUTSU_MOCKS` carries; an empty array removes every stub.
     internal func replace(with objects: [[String: Any]]) {
         let parsed: [BajutsuMockRule] = objects.compactMap(Self.parse)
-        lock.lock()
-        defer { lock.unlock() }
-        storage = parsed
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.storage = parsed
     }
 
     internal func stub(for request: URLRequest, body: Data?) -> BajutsuMockRule? {
-        rules.first { $0.matches(request, body: body) }
+        self.rules.first { $0.matches(request, body: body) }
     }
 
     deinit {

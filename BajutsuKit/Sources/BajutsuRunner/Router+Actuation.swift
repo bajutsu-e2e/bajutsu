@@ -30,25 +30,25 @@ extension Router {
     }
 
     internal func handleTap(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
-            if let point = coordinate(json["point"]) {
-                let result: TapResult = onMainCatching { self.provider.tapPoint(x: point.0, y: point.1) }
-                return tapResultResponse(result)
+        self.withJSONBody(of: request) { json in
+            if let point = self.coordinate(json["point"]) {
+                let result: TapResult = self.onMainCatching { self.provider.tapPoint(x: point.0, y: point.1) }
+                return self.tapResultResponse(result)
             }
 
             guard let handle = json["handle"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing handle or point")
             }
 
-            let taps: Int = max(integer(json["taps"]) ?? 1, 1)
+            let taps: Int = max(self.integer(json["taps"]) ?? 1, 1)
             let duration: Double = max(json["duration"] as? Double ?? 0, 0)
 
-            switch store.lookup(handle: handle) {
+            switch self.store.lookup(handle: handle) {
             case .found(let snapshot):
-                let result: TapResult = onMainCatching {
+                let result: TapResult = self.onMainCatching {
                     self.provider.tap(backingElement: snapshot.backingElement, taps: taps, duration: duration)
                 }
-                return tapResultResponse(result)
+                return self.tapResultResponse(result)
 
             case .stale:
                 return .json(HTTPStatusCode.success, ["status": "stale"])
@@ -64,16 +64,16 @@ extension Router {
     /// so the driver's `scroll_until_tappable` stop condition can poll this repeatedly with no
     /// side effects.
     internal func handleIsHittable(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             guard let handle = json["handle"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing handle")
             }
-            switch store.lookup(handle: handle) {
+            switch self.store.lookup(handle: handle) {
             case .found(let snapshot):
-                let result: TapResult = onMainCatching {
+                let result: TapResult = self.onMainCatching {
                     self.provider.isHittable(backingElement: snapshot.backingElement)
                 }
-                return tapResultResponse(result)
+                return self.tapResultResponse(result)
 
             case .stale:
                 return .json(HTTPStatusCode.success, ["status": "stale"])
@@ -85,7 +85,7 @@ extension Router {
     }
 
     internal func handleGesture(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             guard let handle = json["handle"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing handle")
             }
@@ -95,9 +95,9 @@ extension Router {
             let scale: Double = json["scale"] as? Double ?? 1.0
             let radians: Double = json["radians"] as? Double ?? 0.0
 
-            switch store.lookup(handle: handle) {
+            switch self.store.lookup(handle: handle) {
             case .found(let snapshot):
-                let result: TapResult = onMainCatching {
+                let result: TapResult = self.onMainCatching {
                     self.provider.gesture(
                         backingElement: snapshot.backingElement,
                         kind: kind,
@@ -105,7 +105,7 @@ extension Router {
                         radians: radians
                     )
                 }
-                return tapResultResponse(result)
+                return self.tapResultResponse(result)
 
             case .stale:
                 return .json(HTTPStatusCode.success, ["status": "stale"])
@@ -117,14 +117,14 @@ extension Router {
     }
 
     internal func handleSwipe(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
-            guard let from = coordinate(json["from"]), let target = coordinate(json["to"]) else {
+        self.withJSONBody(of: request) { json in
+            guard let from = self.coordinate(json["from"]), let target = self.coordinate(json["to"]) else {
                 return .error(HTTPStatusCode.badRequest, "missing or invalid from/to coordinates")
             }
-            let result: TapResult = onMainCatching {
+            let result: TapResult = self.onMainCatching {
                 self.provider.swipe(fromX: from.0, fromY: from.1, toX: target.0, toY: target.1)
             }
-            return tapResultResponse(result)
+            return self.tapResultResponse(result)
         }
     }
 
@@ -132,28 +132,28 @@ extension Router {
     // non-inertially — holding at the end before lift so the scroll view settles where the gesture
     // left it, rather than flinging past the target with momentum.
     internal func handleScroll(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
-            guard let from = coordinate(json["from"]), let target = coordinate(json["to"]) else {
+        self.withJSONBody(of: request) { json in
+            guard let from = self.coordinate(json["from"]), let target = self.coordinate(json["to"]) else {
                 return .error(HTTPStatusCode.badRequest, "missing or invalid from/to coordinates")
             }
-            let result: TapResult = onMainCatching {
+            let result: TapResult = self.onMainCatching {
                 self.provider.scroll(fromX: from.0, fromY: from.1, toX: target.0, toY: target.1)
             }
-            return tapResultResponse(result)
+            return self.tapResultResponse(result)
         }
     }
 
     internal func handleSystemAlertTap(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             guard let handle = json["handle"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing handle")
             }
-            switch alertStore.lookup(handle: handle) {
+            switch self.alertStore.lookup(handle: handle) {
             case .found(let snapshot):
-                let result: TapResult = onMainCatching {
+                let result: TapResult = self.onMainCatching {
                     self.provider.tapSystemAlertButton(backingElement: snapshot.backingElement)
                 }
-                return tapResultResponse(result)
+                return self.tapResultResponse(result)
 
             case .stale:
                 return .json(HTTPStatusCode.success, ["status": "stale"])
@@ -165,33 +165,33 @@ extension Router {
     }
 
     internal func handleType(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             guard let text = json["text"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing text")
             }
-            let result: TapResult = onMainCatching { self.provider.typeText(text) }
-            return tapResultResponse(result)
+            let result: TapResult = self.onMainCatching { self.provider.typeText(text) }
+            return self.tapResultResponse(result)
         }
     }
 
     internal func handleDeleteText(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
-            guard let count = integer(json["count"]), count > 0 else {
+        self.withJSONBody(of: request) { json in
+            guard let count = self.integer(json["count"]), count > 0 else {
                 return .error(HTTPStatusCode.badRequest, "missing or non-positive count")
             }
-            return tapResultResponse(onMainCatching { self.provider.deleteText(count: count) })
+            return self.tapResultResponse(self.onMainCatching { self.provider.deleteText(count: count) })
         }
     }
 
     internal func handlePressKey(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             guard let key = json["key"] as? String, PressKeys.names.contains(key) else {
                 return .error(HTTPStatusCode.badRequest, "missing or unknown key")
             }
-            guard let count = integer(json["count"]), count > 0 else {
+            guard let count = self.integer(json["count"]), count > 0 else {
                 return .error(HTTPStatusCode.badRequest, "missing or non-positive count")
             }
-            return tapResultResponse(onMainCatching { self.provider.pressKey(key, count: count) })
+            return self.tapResultResponse(self.onMainCatching { self.provider.pressKey(key, count: count) })
         }
     }
 
@@ -199,19 +199,19 @@ extension Router {
     // app tree's `store` like every other element actuation, plus a string payload like `handleType`'s
     // `text` — which resolves no handle of its own, since it types into whatever holds focus.
     internal func handleSetPickerValue(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             guard let handle = json["handle"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing handle")
             }
             guard let value = json["value"] as? String else {
                 return .error(HTTPStatusCode.badRequest, "missing value")
             }
-            switch store.lookup(handle: handle) {
+            switch self.store.lookup(handle: handle) {
             case .found(let snapshot):
-                let result: TapResult = onMainCatching {
+                let result: TapResult = self.onMainCatching {
                     self.provider.setPickerValue(backingElement: snapshot.backingElement, value: value)
                 }
-                return tapResultResponse(result)
+                return self.tapResultResponse(result)
 
             case .stale:
                 return .json(HTTPStatusCode.success, ["status": "stale"])

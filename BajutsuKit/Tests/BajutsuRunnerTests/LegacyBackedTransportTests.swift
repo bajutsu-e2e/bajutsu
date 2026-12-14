@@ -79,7 +79,7 @@ internal final class LegacyBackedTransportTests: XCTestCase {
             }
             replied.fulfill()
         }
-        wait(for: [replied], timeout: 10)
+        self.wait(for: [replied], timeout: 10)
 
         XCTAssertEqual(
             box.priority,
@@ -105,7 +105,7 @@ internal final class LegacyBackedTransportTests: XCTestCase {
             reply = HTTPTestClient.get(port: port, path: "/elements?resolveAlerts=true&forceCheck=true")
             replied.fulfill()
         }
-        wait(for: [replied], timeout: 10)
+        self.wait(for: [replied], timeout: 10)
         XCTAssertEqual(reply.status, 200)
         let body: [String: Any] = try XCTUnwrap(
             JSONSerialization.jsonObject(with: XCTUnwrap(reply.data)) as? JSONObject
@@ -152,7 +152,7 @@ internal final class LegacyBackedTransportTests: XCTestCase {
             probed.fulfill()
         }
 
-        wait(for: [probed], timeout: 10)
+        self.wait(for: [probed], timeout: 10)
         XCTAssertEqual(healthStatus, 200, "/health must answer while an operation holds the main thread")
     }
 

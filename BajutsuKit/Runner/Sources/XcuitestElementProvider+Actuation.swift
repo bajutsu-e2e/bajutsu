@@ -62,17 +62,17 @@ extension XcuitestElementProvider {
     // which the recovery loop requires to agree — cannot drift apart on this question.
     private func isReachable(_ element: XCUIElement) -> Bool {
         let frame: CGRect = element.frame
-        return appFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) && element.isHittable
+        return self.appFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) && element.isHittable
     }
 
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else {
             return .notFound
         }
-        guard let element = liveElement(for: backing) else {
+        guard let element = self.liveElement(for: backing) else {
             return .stale
         }
-        guard isReachable(element) else {
+        guard self.isReachable(element) else {
             return .notHittable
         }
         // A browser element is actuated at its own point rather than through the element (BE-0396).
@@ -94,7 +94,7 @@ extension XcuitestElementProvider {
         // reconciles the two points, rather than risking a silent mis-tap on every element.
         let target: Tappable =
             backing.root == .safariViewService
-            ? coordinate(Double(element.frame.midX), Double(element.frame.midY))
+            ? self.coordinate(Double(element.frame.midX), Double(element.frame.midY))
             : element
         synthesize {
             if duration > 0 {
@@ -112,14 +112,14 @@ extension XcuitestElementProvider {
         guard let backing = backingElement as? PositionPathBacking else {
             return .notFound
         }
-        guard let element = liveElement(for: backing) else {
+        guard let element = self.liveElement(for: backing) else {
             return .stale
         }
-        return isReachable(element) ? .ok : .notHittable
+        return self.isReachable(element) ? .ok : .notHittable
     }
 
     internal func tapPoint(x pointX: Double, y pointY: Double) -> TapResult {
-        synthesize { coordinate(pointX, pointY).tap() }
+        synthesize { self.coordinate(pointX, pointY).tap() }
         return .ok
     }
 
@@ -127,7 +127,7 @@ extension XcuitestElementProvider {
         guard let backing = backingElement as? PositionPathBacking else {
             return .notFound
         }
-        guard let element = liveElement(for: backing) else {
+        guard let element = self.liveElement(for: backing) else {
             return .stale
         }
         let actuate: () -> Void
@@ -169,7 +169,10 @@ extension XcuitestElementProvider {
 
     internal func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
         synthesize {
-            coordinate(fromX, fromY).press(forDuration: Self.swipePressDuration, thenDragTo: coordinate(toX, toY))
+            self.coordinate(fromX, fromY).press(
+                forDuration: Self.swipePressDuration,
+                thenDragTo: self.coordinate(toX, toY)
+            )
         }
         return .ok
     }
@@ -181,9 +184,9 @@ extension XcuitestElementProvider {
         // the pan recognizer's slop, which the driver conformance suite's realized-travel tolerance
         // names rather than the gesture compensating for one device's constant.
         synthesize {
-            coordinate(fromX, fromY).press(
+            self.coordinate(fromX, fromY).press(
                 forDuration: Self.scrollPressDuration,
-                thenDragTo: coordinate(toX, toY),
+                thenDragTo: self.coordinate(toX, toY),
                 withVelocity: Self.scrollVelocity,
                 // No hold: the only press overload that takes a velocity also requires a hold duration,
                 // and every duration measured the same, so this spends none.

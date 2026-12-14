@@ -7,7 +7,7 @@ internal struct SpringboardAlert {
     internal let titles: [String]
 
     internal init(_ entries: [ElementSnapshot]) {
-        buttons = entries.filter { $0.identifier != systemAlertTitleIdentifier }
-        titles = entries.compactMap { $0.identifier == systemAlertTitleIdentifier ? $0.label : nil }
+        self.buttons = entries.filter { $0.identifier != systemAlertTitleIdentifier }
+        self.titles = entries.compactMap { $0.identifier == systemAlertTitleIdentifier ? $0.label : nil }
     }
 }

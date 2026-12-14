@@ -17,15 +17,15 @@ internal struct AlertResolver {
     internal var ledger: SynthesisLedger = .shared
 
     internal func run(mode: AlertResolutionMode, forceCheck: Bool) -> AlertResolutionOutcome {
-        let policy: InterruptionPolicy = store.policy
+        let policy: InterruptionPolicy = self.store.policy
         var outcome = AlertResolutionOutcome(elements: [])
         var checkedThisRequest: Bool = false
-        if mode == .full, store.claimSpringboardCheck(force: forceCheck) {
+        if mode == .full, self.store.claimSpringboardCheck(force: forceCheck) {
             checkedThisRequest = true
-            outcome.springboardChecked = resolveSpringboard(policy, &outcome)
+            outcome.springboardChecked = self.resolveSpringboard(policy, &outcome)
         }
-        outcome.elements = provider.queryElements()
-        resolveInTree(policy, checkedThisRequest: checkedThisRequest, &outcome)
+        outcome.elements = self.provider.queryElements()
+        self.resolveInTree(policy, checkedThisRequest: checkedThisRequest, &outcome)
         return outcome
     }
 
@@ -37,9 +37,9 @@ internal struct AlertResolver {
         _ policy: InterruptionPolicy,
         _ outcome: inout AlertResolutionOutcome
     ) -> Bool {
-        let alert = SpringboardAlert(provider.querySystemAlertButtons())
+        let alert = SpringboardAlert(self.provider.querySystemAlertButtons())
         if alert.buttons.isEmpty {
-            store.rearmNative()
+            self.store.rearmNative()
             return true
         }
         let labels: [String] = alert.buttons.map { $0.label ?? "" }
@@ -54,14 +54,14 @@ internal struct AlertResolver {
         // their shared buttons.
         let matched: [String] = labels + alert.titles.map(alertTitleMarker)
         guard let rule = policy.rule(for: matched, surface: .native) else {
-            store.rearmNative()
+            self.store.rearmNative()
             if policy.governs {
-                store.recordUnidentified(labels)
+                self.store.recordUnidentified(labels)
             }
             return false
         }
-        store.rearmNative(keeping: rule)
-        if press(rule, on: alert, labels: labels, matched: matched) == .withheld {
+        self.store.rearmNative(keeping: rule)
+        if self.press(rule, on: alert, labels: labels, matched: matched) == .withheld {
             outcome.withheld = true
         }
         return false
@@ -77,10 +77,10 @@ internal struct AlertResolver {
     /// Shares step 1's per-showing key and pacing memo, so a showing step 1 or the monitor already
     /// answered is re-pressed only after the re-tap delay and up to the ceiling.
     internal func resolveSystemAlert(expecting expected: [String]) -> SystemAlertResolution {
-        let policy: InterruptionPolicy = store.policy
-        let alert = SpringboardAlert(provider.querySystemAlertButtons())
+        let policy: InterruptionPolicy = self.store.policy
+        let alert = SpringboardAlert(self.provider.querySystemAlertButtons())
         if alert.buttons.isEmpty {
-            store.rearmNative()
+            self.store.rearmNative()
             return .absent
         }
         let labels: [String] = alert.buttons.map { $0.label ?? "" }
@@ -93,16 +93,16 @@ internal struct AlertResolver {
         }
         let matched: [String] = labels + alert.titles.map(alertTitleMarker)
         guard let rule = policy.rule(for: matched, surface: .native) else {
-            store.rearmNative()
+            self.store.rearmNative()
             if policy.governs {
-                store.recordUnidentified(labels)
+                self.store.recordUnidentified(labels)
             }
             return .unidentified
         }
-        store.rearmNative(keeping: rule)
+        self.store.rearmNative(keeping: rule)
         // Anything but a landed press reads as `pending`, so the step never mistakes a withheld,
         // given-up, or refused call for an answer.
-        return press(rule, on: alert, labels: labels, matched: matched) == .pressed
+        return self.press(rule, on: alert, labels: labels, matched: matched) == .pressed
             ? .answered : .pending
     }
 
@@ -113,24 +113,24 @@ internal struct AlertResolver {
         labels: [String],
         matched: [String]
     ) -> PressOutcome {
-        switch store.decide(rule) {
+        switch self.store.decide(rule) {
         case .press:
             // The tap label must be on the alert exactly once, like every identifying label: two
             // would leave the press to whichever matched first.
             guard labels.filter({ $0 == rule.tap }).count == 1,
                 let ordinal = labels.firstIndex(of: rule.tap)
             else {
-                store.giveUp(rule)
+                self.store.giveUp(rule)
                 return .notPressed
             }
-            let (result, synthesisId) = ledger.collect {
-                provider.tapSystemAlertButton(backingElement: alert.buttons[ordinal].backingElement)
+            let (result, synthesisId) = self.ledger.collect {
+                self.provider.tapSystemAlertButton(backingElement: alert.buttons[ordinal].backingElement)
             }
             if result == .ok {
-                store.notePress(rule, alert: matched, signature: [], synthesisId: synthesisId)
+                self.store.notePress(rule, alert: matched, signature: [], synthesisId: synthesisId)
                 return .pressed
             }
-            store.noteFailedPress(rule)
+            self.store.noteFailedPress(rule)
             return .notPressed
 
         case .withhold:
@@ -151,13 +151,13 @@ internal struct AlertResolver {
         _ outcome: inout AlertResolutionOutcome
     ) {
         defer {
-            let labels: [String] = treeButtons(outcome.elements).map(\.label)
+            let labels: [String] = self.treeButtons(outcome.elements).map(\.label)
             let armed: [InterruptionRule] = policy.rules.filter { rule in
                 rule.surface == .inTree && rule.matches(labels)
             }
-            store.rearmInTree(armed: Set(armed.map(\.tap)))
+            self.store.rearmInTree(armed: Set(armed.map(\.tap)))
         }
-        let buttons: [(label: String, element: ElementSnapshot)] = treeButtons(outcome.elements)
+        let buttons: [(label: String, element: ElementSnapshot)] = self.treeButtons(outcome.elements)
         let labels: [String] = buttons.map(\.label)
         guard let rule = policy.rule(for: labels, surface: .inTree) else {
             return
@@ -173,7 +173,7 @@ internal struct AlertResolver {
         let signature: [TreeSignatureEntry] = outcome.elements.map { element in
             TreeSignatureEntry(label: element.label, identifier: element.identifier)
         }
-        switch store.decide(rule, signature: signature) {
+        switch self.store.decide(rule, signature: signature) {
         case .withhold:
             outcome.withheld = true
             return
@@ -187,27 +187,27 @@ internal struct AlertResolver {
         // Counts toward the check's rate limit, except in a request whose own check just ran: that
         // one always re-checks, since the snapshot in between may have taken long enough for an
         // alert to arrive.
-        guard store.claimSpringboardCheck(force: checkedThisRequest) else {
+        guard self.store.claimSpringboardCheck(force: checkedThisRequest) else {
             return
         }
-        if !SpringboardAlert(provider.querySystemAlertButtons()).buttons.isEmpty {
+        if !SpringboardAlert(self.provider.querySystemAlertButtons()).buttons.isEmpty {
             outcome.springboardChecked = false
             return
         }
-        let (result, synthesisId) = ledger.collect {
-            provider.tap(backingElement: targets[0].element.backingElement, taps: 1, duration: 0)
+        let (result, synthesisId) = self.ledger.collect {
+            self.provider.tap(backingElement: targets[0].element.backingElement, taps: 1, duration: 0)
         }
         switch result {
         case .ok:
-            store.notePress(rule, alert: rule.identify, signature: signature, synthesisId: synthesisId)
-            store.actuationCompleted(result)
-            outcome.elements = provider.queryElements()
+            self.store.notePress(rule, alert: rule.identify, signature: signature, synthesisId: synthesisId)
+            self.store.actuationCompleted(result)
+            outcome.elements = self.provider.queryElements()
 
         case .notHittable:
-            store.noteNotHittable(rule)
+            self.store.noteNotHittable(rule)
 
         case .stale, .notFound, .valueNotFound:
-            store.noteFailedPress(rule)
+            self.store.noteFailedPress(rule)
         }
     }
 

@@ -32,35 +32,35 @@ internal final class TransportHarness {
     internal let provider: FakeElementProvider = .init()
     private let legacyProvider: FakeElementProvider = .init()
     internal private(set) var port: UInt16 = 0
-    private lazy var server: RunnerServer = .init(provider: provider)
-    private lazy var legacyRouter: Router = .init(provider: legacyProvider)
+    private lazy var server: RunnerServer = .init(provider: self.provider)
+    private lazy var legacyRouter: Router = .init(provider: self.legacyProvider)
 
     internal func start() throws {
-        port = try server.start()
+        self.port = try self.server.start()
     }
 
     internal func stop() {
-        server.stop()
+        self.server.stop()
     }
 
     /// Script both stacks alike, so the request's path through the runner is the only difference.
     internal func script(_ apply: (FakeElementProvider) -> Void) {
-        apply(provider)
-        apply(legacyProvider)
+        apply(self.provider)
+        apply(self.legacyProvider)
     }
 
     internal func wire(_ method: String, _ path: String, json: JSONObject?) throws -> Reply {
-        var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)\(path)")))
+        var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(self.port)\(path)")))
         request.httpMethod = method
         if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: json)
         }
-        return try send(request)
+        return try self.send(request)
     }
 
     internal func wire(_ method: String, _ path: String) throws -> Reply {
-        try wire(method, path, json: nil)
+        try self.wire(method, path, json: nil)
     }
 
     internal func send(_ request: URLRequest) throws -> Reply {
@@ -84,7 +84,7 @@ internal final class TransportHarness {
 
     internal func reference(_ method: String, _ path: String, json: JSONObject?) throws -> Reply {
         let body: Data? = try json.map { try JSONSerialization.data(withJSONObject: $0) }
-        let response: HTTPResponse = legacyRouter.handle(HTTPRequest(method: method, path: path, body: body))
+        let response: HTTPResponse = self.legacyRouter.handle(HTTPRequest(method: method, path: path, body: body))
         return Reply(
             statusCode: response.statusCode,
             contentType: response.contentType,
@@ -93,11 +93,11 @@ internal final class TransportHarness {
     }
 
     internal func reference(_ method: String, _ path: String) throws -> Reply {
-        try reference(method, path, json: nil)
+        try self.reference(method, path, json: nil)
     }
 
     internal func assertSame(_ live: Reply, _ legacy: Reply, _ what: String) throws {
-        try assertSame(live, legacy, what, ignoringKeys: [])
+        try self.assertSame(live, legacy, what, ignoringKeys: [])
     }
 
     /// Compare a live reply against the legacy one on everything the driver can observe.
@@ -117,8 +117,8 @@ internal final class TransportHarness {
     ) throws {
         XCTAssertEqual(live.statusCode, legacy.statusCode, "\(what): status code", file: file, line: line)
         XCTAssertEqual(
-            mediaType(live.contentType),
-            mediaType(legacy.contentType),
+            self.mediaType(live.contentType),
+            self.mediaType(legacy.contentType),
             "\(what): content type",
             file: file,
             line: line
@@ -147,15 +147,15 @@ internal final class TransportHarness {
     /// A handle minted by each stack's own `/elements`, since each keys into its own store.
     internal func handles() throws -> (live: String, legacy: String) {
         (
-            try firstHandle(of: try wire("GET", "/elements")),
-            try firstHandle(of: try reference("GET", "/elements"))
+            try self.firstHandle(of: try self.wire("GET", "/elements")),
+            try self.firstHandle(of: try self.reference("GET", "/elements"))
         )
     }
 
     internal func alertHandles() throws -> (live: String, legacy: String) {
         (
-            try firstHandle(of: try wire("POST", "/systemAlert/query", json: [:])),
-            try firstHandle(of: try reference("POST", "/systemAlert/query", json: [:]))
+            try self.firstHandle(of: try self.wire("POST", "/systemAlert/query", json: [:])),
+            try self.firstHandle(of: try self.reference("POST", "/systemAlert/query", json: [:]))
         )
     }
 

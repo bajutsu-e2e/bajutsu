@@ -45,7 +45,7 @@ extension APIHandler {
     }
 
     internal func actuationReply(_ outcome: Synthesized) -> Components.Schemas.ActuationReply {
-        var reply: Components.Schemas.ActuationReply = actuationReply(outcome.result)
+        var reply: Components.Schemas.ActuationReply = self.actuationReply(outcome.result)
         reply.synthesisId = outcome.synthesisId
         return reply
     }
@@ -126,15 +126,15 @@ extension APIHandler {
     internal func withDrain(
         _ reply: Components.Schemas.ActuationReply
     ) -> Components.Schemas.ActuationReply {
-        let drained: InterruptionRecords = policyStore.drain()
+        let drained: InterruptionRecords = self.policyStore.drain()
         var reply: Components.Schemas.ActuationReply = reply
         reply.labels = drained.tapped
         reply.unmatched = drained.declined
         reply.banners = drained.banners
         reply.tappedAlerts = drained.tappedAlerts
-        reply.tappedSurfaces = drained.tappedSurfaces.map(surfacePayload)
+        reply.tappedSurfaces = drained.tappedSurfaces.map(self.surfacePayload)
         reply.unidentified = drained.unidentified
-        reply.gaveUp = drained.gaveUp.map(gaveUpPayload)
+        reply.gaveUp = drained.gaveUp.map(self.gaveUpPayload)
         reply.tappedSynthesisIds = drained.tappedSynthesisIds
         reply.bannerSynthesisIds = drained.bannerSynthesisIds
         return reply

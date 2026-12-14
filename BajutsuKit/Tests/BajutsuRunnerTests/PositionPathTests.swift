@@ -20,7 +20,7 @@ internal final class PositionPathTests: XCTestCase {
         let flat: [ElementSnapshot] = flattenSnapshot(root: tree)
 
         XCTAssertEqual(flat.map(\.identifier), ["A", "A1", "B"])
-        XCTAssertEqual(flat.map { backing($0).path }, [[0], [0, 0], [1]])
+        XCTAssertEqual(flat.map { self.backing($0).path }, [[0], [0, 0], [1]])
     }
 
     internal func testFlattenCopiesNormalizedFieldsAndRecordsThem() {
@@ -37,7 +37,7 @@ internal final class PositionPathTests: XCTestCase {
         XCTAssertEqual(element.frame.x, 1)
         XCTAssertEqual(element.frame.height, 4)
 
-        let recorded: RecordedAttributes = backing(element).recorded
+        let recorded: RecordedAttributes = self.backing(element).recorded
         XCTAssertEqual(recorded.identifier, "id")
         XCTAssertEqual(recorded.label, "Label")
         XCTAssertEqual(recorded.value, "v")
@@ -52,7 +52,7 @@ internal final class PositionPathTests: XCTestCase {
 
         let flat: [ElementSnapshot] = flattenSnapshot(root: tree)
 
-        XCTAssertTrue(flat.allSatisfy { backing($0).root == .app })
+        XCTAssertTrue(flat.allSatisfy { self.backing($0).root == .app })
     }
 
     internal func testFlattenRecordsTheRootTheTreeWasReadFrom() {
@@ -65,7 +65,7 @@ internal final class PositionPathTests: XCTestCase {
         let flat: [ElementSnapshot] = flattenSnapshot(root: tree, in: .safariViewService)
 
         XCTAssertEqual(flat.map(\.identifier), ["Close", "URL"])
-        XCTAssertTrue(flat.allSatisfy { backing($0).root == .safariViewService })
+        XCTAssertTrue(flat.allSatisfy { self.backing($0).root == .safariViewService })
     }
 
     internal func testFlattenPrunesTheMatchedNodeAndItsDescendants() {
@@ -94,7 +94,7 @@ internal final class PositionPathTests: XCTestCase {
         let flat: [ElementSnapshot] = flattenSnapshot(root: tree) { $0.nodeIdentifier == "drop" }
 
         XCTAssertEqual(flat.map(\.identifier), ["A", "B", "B1"])
-        XCTAssertEqual(flat.map { backing($0).path }, [[0], [2], [2, 0]])
+        XCTAssertEqual(flat.map { self.backing($0).path }, [[0], [2], [2, 0]])
     }
 
     internal func testEmptyTreeFlattensToNothing() {

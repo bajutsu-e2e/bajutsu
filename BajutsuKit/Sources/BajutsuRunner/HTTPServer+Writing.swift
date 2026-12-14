@@ -36,7 +36,7 @@ extension HTTPServer {
         header += "Connection: \(keepAlive ? "keep-alive" : "close")\r\n"
         header += "\r\n"
 
-        return sendAll(descriptor, Data(header.utf8)) && sendAll(descriptor, response.body)
+        return self.sendAll(descriptor, Data(header.utf8)) && self.sendAll(descriptor, response.body)
     }
 
     /// Sends the whole buffer, or stops and reports failure the moment `send` stops making progress.

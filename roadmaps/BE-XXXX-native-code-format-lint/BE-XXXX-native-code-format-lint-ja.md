@@ -46,13 +46,15 @@ Python のコアは、ゲート（`make check`）の `ruff` と厳格な `mypy` 
 
 ### 単位 1：Swift の設定
 
-SwiftLint は `opt_in_rules: all` と `strict` で動かします（[`.swiftlint.yml`](../../.swiftlint.yml)）。`swift-format` は Xcode に同梱されており、全ルールを有効にします（[`.swift-format`](../../.swift-format)）。SwiftLint で無効にするルールは次の 3 つです。
+SwiftLint は `opt_in_rules: all` と `strict` で動かします（[`.swiftlint.yml`](../../.swiftlint.yml)）。`swift-format` は Xcode に同梱されており、全ルールを有効にします（[`.swift-format`](../../.swift-format)）。SwiftLint で無効にするルールは次のとおりです。
 
 | ルール | 理由 |
 |---|---|
 | `contrasted_opening_brace` | 波括弧の位置が `swift-format` と矛盾する |
 | `prefer_nimble` | テストが使っていない matcher ライブラリを要求する |
 | `trailing_comma` | 末尾カンマは `swift-format` が管理する |
+| `redundant_self` | `explicit_self` と正反対の要求になる |
+| `unused_declaration` | プロトコルの実装や、別のビルド構成が使うコードを報告する |
 
 ### 単位 2：Swift の既存の指摘を解消する
 
@@ -64,7 +66,7 @@ SwiftLint は `opt_in_rules: all` と `strict` で動かします（[`.swiftlint
 
 ### 単位 4：SwiftLint の analyzer ルール
 
-未使用の import や未使用の宣言などを調べる analyzer ルールは、コンパイラのログを読みます。CI でパッケージとランナーをビルドし、ログに対して `swiftlint analyze` を実行します。クリーンビルドが必要なので、`make check` には含めません。
+未使用の import や未使用の宣言などを調べる analyzer ルールは、コンパイラのログを読みます。`make lint-swift-analyze` は macOS と iOS 向けのパッケージと、ランナーをビルドして 3 つのログを読みます。CI はこのターゲットを実行します。クリーンビルドが必要なので、`make check` には含めません。`unused_import` では、片方のプラットフォームだけが必要とするシステムの import を残します。
 
 ### 単位 5：Kotlin の設定
 
@@ -99,15 +101,15 @@ Swift では 2 つのツールが担う役割を、Kotlin では次の 3 つで�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：Swift の設定
-- [ ] 単位 2：Swift の既存の指摘の解消
-- [ ] 単位 3：Swift のゲートと CI
-- [ ] 単位 4：SwiftLint の analyzer ルール
+- [x] 単位 1：Swift の設定
+- [x] 単位 2：Swift の既存の指摘の解消
+- [x] 単位 3：Swift のゲートと CI
+- [x] 単位 4：SwiftLint の analyzer ルール
 - [ ] 単位 5：Kotlin の設定
 - [ ] 単位 6：Kotlin の既存の指摘の解消
 - [ ] 単位 7：Kotlin のゲートと CI
 
-ログ：2026-12-14 に提案を作成し、単位 1 から 3 に着手しました。
+ログ：2026-12-14 に提案を作成し、単位 1 から 4 を実装しました。
 
 ## 参考
 

@@ -91,8 +91,8 @@ internal final class HTTPServerKeepAliveTests: XCTestCase {
         RawSocket.write(descriptor, "GET /big HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         RawSocket.write(descriptor, "GET /second HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 
-        wait(for: [bigRequestReached], timeout: 2)
-        wait(for: [secondRequestReached], timeout: 2)
+        self.wait(for: [bigRequestReached], timeout: 2)
+        self.wait(for: [secondRequestReached], timeout: 2)
     }
 
     /// A malformed request arriving as the *second* one on an otherwise-good connection must still end it — the loop

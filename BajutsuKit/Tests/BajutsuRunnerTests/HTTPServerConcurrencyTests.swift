@@ -30,7 +30,7 @@ internal final class HTTPServerConcurrencyTests: XCTestCase {
 
         // Occupy the server with a request that blocks until we release it.
         DispatchQueue.global().async { _ = HTTPTestClient.get(port: port, path: "/slow") }
-        wait(for: [slowEntered], timeout: 5)
+        self.wait(for: [slowEntered], timeout: 5)
 
         // While /slow is blocked, a concurrent /fast must still be answered.
         let status: Int? = HTTPTestClient.get(port: port, path: "/fast").status

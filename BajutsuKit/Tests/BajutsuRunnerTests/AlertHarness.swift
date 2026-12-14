@@ -19,31 +19,31 @@ internal final class AlertHarness {
     internal let provider: FakeElementProvider = .init()
     internal let clock: ManualClock = .init()
     internal lazy var store: InterruptionPolicyStore = .init { [clock] in clock.now }
-    internal lazy var handler: APIHandler = .init(provider: provider, policyStore: store)
+    internal lazy var handler: APIHandler = .init(provider: self.provider, policyStore: self.store)
 
     // MARK: - Helpers
 
     internal func push(_ rules: [InterruptionRule]) {
-        push(rules, pacing: .init(), scenarioStart: true)
+        self.push(rules, pacing: .init(), scenarioStart: true)
     }
 
     internal func push(_ rules: [InterruptionRule], pacing: AlertPacing) {
-        push(rules, pacing: pacing, scenarioStart: true)
+        self.push(rules, pacing: pacing, scenarioStart: true)
     }
 
     internal func push(_ rules: [InterruptionRule], pacing: AlertPacing, scenarioStart: Bool) {
-        store.setPolicy(
+        self.store.setPolicy(
             InterruptionPolicy(rules: rules, governs: true, pacing: pacing),
             scenarioStart: scenarioStart
         )
     }
 
     internal func alertButtons(_ labels: [String]) -> [ElementSnapshot] {
-        alertButtons(labels, titles: [])
+        self.alertButtons(labels, titles: [])
     }
 
     internal func alertButtons(_ labels: [String], title: String) -> [ElementSnapshot] {
-        alertButtons(labels, titles: [title])
+        self.alertButtons(labels, titles: [title])
     }
 
     internal func alertButtons(_ labels: [String], titles: [String]) -> [ElementSnapshot] {
@@ -71,7 +71,7 @@ internal final class AlertHarness {
     }
 
     internal func treeButton(_ label: String) -> ElementSnapshot {
-        treeButton(label, identifier: nil)
+        self.treeButton(label, identifier: nil)
     }
 
     internal func treeButton(_ label: String, identifier: String?) -> ElementSnapshot {
@@ -86,22 +86,22 @@ internal final class AlertHarness {
     }
 
     internal func read() async throws -> JSONObject {
-        try await read(._true, force: false)
+        try await self.read(._true, force: false)
     }
 
     internal func read(_ mode: Operations.queryElements.Input.Query.resolveAlertsPayload?) async throws -> JSONObject {
-        try await read(mode, force: false)
+        try await self.read(mode, force: false)
     }
 
     internal func read(force: Bool) async throws -> JSONObject {
-        try await read(._true, force: force)
+        try await self.read(._true, force: force)
     }
 
     internal func read(
         _ mode: Operations.queryElements.Input.Query.resolveAlertsPayload?,
         force: Bool
     ) async throws -> JSONObject {
-        let out: Operations.queryElements.Output = try await handler.queryElements(
+        let out: Operations.queryElements.Output = try await self.handler.queryElements(
             .init(query: .init(resolveAlerts: mode, forceCheck: force ? true : nil))
         )
         guard case .ok(let success) = out, case .json(let payload) = success.body else {
@@ -113,7 +113,7 @@ internal final class AlertHarness {
     }
 
     internal func resolve(_ labels: [String]) async throws -> [String: Any] {
-        let out: Operations.resolveSystemAlert.Output = try await handler.resolveSystemAlert(
+        let out: Operations.resolveSystemAlert.Output = try await self.handler.resolveSystemAlert(
             .init(body: .json(.init(labels: labels)))
         )
         guard case .ok(let success) = out, case .json(let payload) = success.body else {
@@ -127,7 +127,7 @@ internal final class AlertHarness {
     }
 
     internal func firstHandle() async throws -> String {
-        let out: Operations.queryElements.Output = try await handler.queryElements(.init())
+        let out: Operations.queryElements.Output = try await self.handler.queryElements(.init())
         guard case .ok(let success) = out, case .json(let payload) = success.body,
             let handle = payload.elements.first?.handle
         else { throw XCTSkip("no handle minted") }

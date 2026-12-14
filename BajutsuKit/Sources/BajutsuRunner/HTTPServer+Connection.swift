@@ -12,7 +12,7 @@ extension HTTPServer {
     /// have ended a single-request connection.
     internal func handleConnection(_ descriptor: Int32) {
         while true {
-            switch readRequest(descriptor) {
+            switch self.readRequest(descriptor) {
             case .connectionEnded:
                 // Nothing arrived since the last request (or ever, on a fresh connection) — a clean
                 // keep-alive close or an idle timeout, not a malformed request there was never
@@ -22,16 +22,16 @@ extension HTTPServer {
             case .malformed:
                 // The connection ends either way right below, so a truncated 400 changes nothing
                 // here — unlike the `.request` case, whose loop must not continue past one.
-                _ = writeResponse(descriptor, .error(HTTPStatusCode.badRequest, "bad request"), keepAlive: false)
+                _ = self.writeResponse(descriptor, .error(HTTPStatusCode.badRequest, "bad request"), keepAlive: false)
                 return
 
             case .request(let request):
-                let response: HTTPResponse = handler(request)
+                let response: HTTPResponse = self.handler(request)
                 // A reply that could not be fully written leaves this connection's stream
                 // desynchronized — the client is still blocked reading the truncated reply's
                 // declared `Content-Length` — so it must end here rather than loop into serving
                 // another request behind it (BE-0407 Unit 11).
-                guard writeResponse(descriptor, response, keepAlive: true) else {
+                guard self.writeResponse(descriptor, response, keepAlive: true) else {
                     return
                 }
             }
@@ -59,8 +59,8 @@ extension HTTPServer {
     internal func configureConnection(_ descriptor: Int32) {
         var enabled: Int32 = 1
         setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout<Int32>.size))
-        setTimeout(descriptor, SO_RCVTIMEO, receiveTimeout)
-        setTimeout(descriptor, SO_SNDTIMEO, sendTimeout)
+        self.setTimeout(descriptor, SO_RCVTIMEO, self.receiveTimeout)
+        self.setTimeout(descriptor, SO_SNDTIMEO, self.sendTimeout)
     }
 
     private func setTimeout(_ descriptor: Int32, _ option: Int32, _ seconds: TimeInterval) {

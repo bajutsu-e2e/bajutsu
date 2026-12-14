@@ -29,7 +29,7 @@ internal final class RunnerUITest: XCTestCase {
         // intermittent, so a retry usually lands. Once resident (`serving`), a recorded soft failure
         // is the operational blip `continueAfterFailure` deliberately tolerates and must NOT end the
         // runner (`APIHandler` already contains it at each handler boundary).
-        guard !serving else {
+        guard !self.serving else {
             return
         }
         let message: String = """
@@ -42,7 +42,7 @@ internal final class RunnerUITest: XCTestCase {
     }
 
     internal func testServeUntilTornDown() throws {
-        prepareToServe()
+        self.prepareToServe()
 
         let app: XCUIApplication
         if let bundleId = RunnerServer.forwardedBundleId {
@@ -66,7 +66,7 @@ internal final class RunnerUITest: XCTestCase {
                 )
                 return
             }
-            try serve(app)
+            try self.serve(app)
             return
         }
         for (key, value) in RunnerServer.forwardedLaunchEnvironment {
@@ -89,7 +89,7 @@ internal final class RunnerUITest: XCTestCase {
         let launchWatchdog: LaunchWatchdog = .init(timeout: Self.launchTimeout)
         app.launch()
         launchWatchdog.disarm()
-        try serve(app)
+        try self.serve(app)
     }
 
     /// Serve the loopback endpoints over `app` until Python terminates the process at teardown.
@@ -100,7 +100,7 @@ internal final class RunnerUITest: XCTestCase {
         XCTAssertGreaterThan(port, 0, "runner server did not bind a port")
         // Resident from here: the runner is healthy, so later recorded soft failures are operational
         // and `record(_:)` must stop force-exiting on them.
-        serving = true
+        self.serving = true
         defer { server.stop() }
 
         // Stay resident: pump the main run loop (servicing the server thread's
@@ -127,7 +127,7 @@ internal final class RunnerUITest: XCTestCase {
         // together keep the runner serving; a genuinely failed operation still surfaces to the Python
         // side through its response status. XCUIAutomation's own failures interrupt the test
         // regardless of this flag; `serve` contains that interruption (`ResidentLoop`).
-        continueAfterFailure = true
+        self.continueAfterFailure = true
 
         // Take the answer to an out-of-process system prompt away from XCUITest. Before it
         // synthesizes any element interaction — and before some application-level queries — XCUITest
@@ -150,7 +150,8 @@ internal final class RunnerUITest: XCTestCase {
         // the policy `governs` is recorded before it happens, so the step or `expect` that met it
         // can fail by name instead of continuing as if nothing had answered on the scenario's
         // behalf.
-        _ = addUIInterruptionMonitor(withDescription: "bajutsu: the scenario's policy answers system alerts") { alert in
+        let monitorPurpose: String = "bajutsu: the scenario's policy answers system alerts"
+        _ = self.addUIInterruptionMonitor(withDescription: monitorPurpose) { alert in
             InterruptionMonitor.answer(alert)
         }
     }

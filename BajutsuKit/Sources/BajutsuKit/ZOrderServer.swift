@@ -81,15 +81,15 @@ internal final class ZOrderServer {
             throw Failure.listenFailed
         }
 
-        listenDescriptor = descriptor
-        queue.async { [weak self] in self?.acceptLoop() }
+        self.listenDescriptor = descriptor
+        self.queue.async { [weak self] in self?.acceptLoop() }
         return port
     }
 
     internal func stop() {
-        let descriptor: Int32 = lock.withLock { () -> Int32 in
-            let old: Int32 = listenDescriptor
-            listenDescriptor = -1
+        let descriptor: Int32 = self.lock.withLock { () -> Int32 in
+            let old: Int32 = self.listenDescriptor
+            self.listenDescriptor = -1
             return old
         }
         guard descriptor >= 0 else {
@@ -100,7 +100,7 @@ internal final class ZOrderServer {
 
     private func acceptLoop() {
         while true {
-            let descriptor: Int32 = lock.withLock { listenDescriptor }
+            let descriptor: Int32 = self.lock.withLock { self.listenDescriptor }
             guard descriptor >= 0 else {
                 break
             }
@@ -136,25 +136,25 @@ internal final class ZOrderServer {
             // (`handleZOrder`) with its own timeout is the realistic way that happens.
             var noSigPipe: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-            handleConnection(client)
+            self.handleConnection(client)
             close(client)
         }
     }
 
     private func handleConnection(_ descriptor: Int32) {
-        guard let request = readRequest(descriptor) else {
-            writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "bad request"])
+        guard let request = self.readRequest(descriptor) else {
+            self.writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "bad request"])
             return
         }
-        guard request.token == token else {
-            writeJSON(descriptor, status: .unauthorized, object: ["status": "error", "message": "unauthorized"])
+        guard request.token == self.token else {
+            self.writeJSON(descriptor, status: .unauthorized, object: ["status": "error", "message": "unauthorized"])
             return
         }
         guard request.method == "GET", request.path == "/zorder" else {
-            writeJSON(descriptor, status: .notFound, object: ["status": "error", "message": "not found"])
+            self.writeJSON(descriptor, status: .notFound, object: ["status": "error", "message": "not found"])
             return
         }
-        handleZOrder(descriptor)
+        self.handleZOrder(descriptor)
     }
 
     private func handleZOrder(_ descriptor: Int32) {
@@ -168,16 +168,16 @@ internal final class ZOrderServer {
             // A wedged main thread must not wedge the responder: the driver is waiting on this reply
             // inline with its own element query, and an absent position is a supported answer.
             guard semaphore.wait(timeout: .now() + .seconds(Self.timeoutSeconds)) == .success else {
-                writeJSON(
+                self.writeJSON(
                     descriptor,
                     status: .serviceUnavailable,
                     object: ["status": "error", "message": "main thread busy"]
                 )
                 return
             }
-            writeJSON(descriptor, status: .success, object: ["status": "ok", "elements": elements])
+            self.writeJSON(descriptor, status: .success, object: ["status": "ok", "elements": elements])
         #else
-            writeJSON(descriptor, status: .success, object: ["status": "ok", "elements": []])
+            self.writeJSON(descriptor, status: .success, object: ["status": "ok", "elements": []])
         #endif
     }
 

@@ -51,7 +51,7 @@ import XCTest
         // --- decoding ---
 
         internal func testDecodesEveryCommandInTheOrderBajutsuQueuedThem() {
-            let commands: [BajutsuAppCommand] = drained(
+            let commands: [BajutsuAppCommand] = self.drained(
                 """
                 [{"id": "c1", "capability": "touch_visualization", "enabled": false},
                  {"id": "c2", "capability": "touch_visualization", "enabled": true}]
@@ -63,13 +63,13 @@ import XCTest
         }
 
         internal func testAnEmptyDrainDecodesToNothing() {
-            XCTAssertTrue(drained("[]").isEmpty)
+            XCTAssertTrue(self.drained("[]").isEmpty)
         }
 
         internal func testACommandWithoutAnIdIsDropped() {
             // Nothing ties it to a wait, so there is no acknowledgement to send for it; the neighbour
             // that does carry an id still arrives.
-            let commands: [BajutsuAppCommand] = drained(
+            let commands: [BajutsuAppCommand] = self.drained(
                 """
                 [{"capability": "touch_visualization", "enabled": true},
                  {"id": "", "capability": "touch_visualization", "enabled": true},
@@ -80,32 +80,34 @@ import XCTest
         }
 
         internal func testAResponseThatIsNotAnArrayDecodesToNothing() {
-            XCTAssertTrue(drained(#"{"id": "c1", "capability": "touch_visualization"}"#).isEmpty)
+            XCTAssertTrue(self.drained(#"{"id": "c1", "capability": "touch_visualization"}"#).isEmpty)
         }
 
         internal func testMalformedJSONDecodesToNothing() {
-            XCTAssertTrue(drained("not json at all").isEmpty)
+            XCTAssertTrue(self.drained("not json at all").isEmpty)
         }
 
         internal func testACommandInAShapeThisBuildPredatesSurvivesDecoding() {
             // A capability newer than this build, in a shape carrying no `enabled`. Decoding keeps it so
             // `apply` can refuse it by name; dropping it here would leave bajutsu's wait timing out blind.
-            let commands: [BajutsuAppCommand] = drained(#"[{"id": "c1", "capability": "request_stubs", "rules": []}]"#)
+            let commands: [BajutsuAppCommand] = self.drained(
+                #"[{"id": "c1", "capability": "request_stubs", "rules": []}]"#
+            )
             XCTAssertEqual(commands.map(\.capability), ["request_stubs"])
         }
 
         // --- dispatch ---
 
         internal func testTouchVisualizationCommandTogglesTheMarkers() {
-            XCTAssertTrue(BajutsuControlChannel.apply(command(state: ["enabled": false])).applied)
+            XCTAssertTrue(BajutsuControlChannel.apply(self.command(state: ["enabled": false])).applied)
             XCTAssertFalse(BajutsuTouch.markersVisible)
 
-            XCTAssertTrue(BajutsuControlChannel.apply(command(state: ["enabled": true])).applied)
+            XCTAssertTrue(BajutsuControlChannel.apply(self.command(state: ["enabled": true])).applied)
             XCTAssertTrue(BajutsuTouch.markersVisible)
         }
 
         internal func testAnUnsupportedCapabilityIsRefusedByNameRatherThanIgnored() {
-            let outcome: BajutsuCommandOutcome = BajutsuControlChannel.apply(command(capability: "request_stubs"))
+            let outcome: BajutsuCommandOutcome = BajutsuControlChannel.apply(self.command(capability: "request_stubs"))
             XCTAssertFalse(outcome.applied)
             XCTAssertTrue(
                 outcome.reason.contains("request_stubs"),
@@ -114,14 +116,14 @@ import XCTest
         }
 
         internal func testACommandNamingNoCapabilityIsRefusedWithItsOwnReason() {
-            let outcome: BajutsuCommandOutcome = BajutsuControlChannel.apply(command(capability: ""))
+            let outcome: BajutsuCommandOutcome = BajutsuControlChannel.apply(self.command(capability: ""))
             XCTAssertFalse(outcome.applied)
             XCTAssertFalse(outcome.reason.isEmpty)
         }
 
         internal func testATouchVisualizationCommandWithoutAStateIsRefused() {
             BajutsuTouch.setMarkersVisible(false)
-            let outcome: BajutsuCommandOutcome = BajutsuControlChannel.apply(command(state: [:]))
+            let outcome: BajutsuCommandOutcome = BajutsuControlChannel.apply(self.command(state: [:]))
             XCTAssertFalse(outcome.applied)
             XCTAssertFalse(outcome.reason.isEmpty)
             XCTAssertFalse(BajutsuTouch.markersVisible, "a refused command must change nothing")
@@ -188,14 +190,14 @@ import XCTest
 
         internal func testTheReportCarriesTheThreeFieldsTheCollectorReads() {
             let refused: [String: Any] = BajutsuControlChannel.report(
-                for: command(),
+                for: self.command(),
                 outcome: .refused("no such thing")
             )
             XCTAssertEqual(refused["id"] as? String, "c1")
             XCTAssertEqual(refused["applied"] as? Bool, false)
             XCTAssertEqual(refused["reason"] as? String, "no such thing")
 
-            let accepted: [String: Any] = BajutsuControlChannel.report(for: command(), outcome: .accepted)
+            let accepted: [String: Any] = BajutsuControlChannel.report(for: self.command(), outcome: .accepted)
             XCTAssertEqual(accepted["applied"] as? Bool, true)
             XCTAssertEqual(accepted["reason"] as? String, "")
         }

@@ -43,6 +43,6 @@ extension APIHandler {
     }
 
     internal func gaveUpPayload(_ record: GaveUpRecord) -> Components.Schemas.GaveUpRecord {
-        .init(identify: record.identify, surface: surfacePayload(record.surface), tap: record.tap)
+        .init(identify: record.identify, surface: self.surfacePayload(record.surface), tap: record.tap)
     }
 }

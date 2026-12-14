@@ -36,25 +36,25 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
         let release = DispatchSemaphore(value: 0)
 
         private func hold() {
-            entered.signal()
+            self.entered.signal()
             // Bounded: this runs on the main thread inside `APIHandler.serialized`'s
             // `DispatchQueue.main.sync`, so an unbounded wait would stop the run loop the test's own
             // `wait(for:)` needs to time out — a hang with no diagnostic instead of a failure.
-            _ = release.wait(timeout: .now() + 10)
+            _ = self.release.wait(timeout: .now() + 10)
         }
 
         func queryElements() -> [ElementSnapshot] {
-            hold()
+            self.hold()
             return []
         }
 
         func tapPoint(x _: Double, y _: Double) -> TapResult {
-            hold()
+            self.hold()
             return .ok
         }
 
         func typeText(_: String) -> TapResult {
-            hold()
+            self.hold()
             return .ok
         }
 
@@ -83,7 +83,7 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
         func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
         func setOrientation(_: DeviceOrientationName) -> OrientationResult {
-            readOrientation()
+            self.readOrientation()
         }
         func readOrientation() -> OrientationResult {
             .ok(orientation: "portrait", width: 390, height: 844, foldable: false)
@@ -100,19 +100,19 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
     }
 
     internal func testAReadOccupiesTheQueue() {
-        assertOccupiesTheQueue("/elements") { handler in
+        self.assertOccupiesTheQueue("/elements") { handler in
             _ = try await handler.queryElements(.init())
         }
     }
 
     internal func testAnActuationOccupiesTheQueue() {
-        assertOccupiesTheQueue("/tap") { handler in
+        self.assertOccupiesTheQueue("/tap") { handler in
             _ = try await handler.tap(.init(body: .json(.init(point: [12, 34]))))
         }
     }
 
     internal func testATextEditOccupiesTheQueue() {
-        assertOccupiesTheQueue("/type") { handler in
+        self.assertOccupiesTheQueue("/type") { handler in
             _ = try await handler.typeText(.init(body: .json(.init(text: "hello"))))
         }
     }
@@ -159,7 +159,7 @@ internal final class APIHandlerConcurrencyTests: XCTestCase {
             try? await operation(handler)
             returned.fulfill()
         }
-        wait(for: [probed, returned], timeout: 10)
+        self.wait(for: [probed, returned], timeout: 10)
 
         XCTAssertFalse(
             observed.ranWhileHeld,

@@ -20,7 +20,7 @@ internal final class CollectorSigningTests: XCTestCase {
     // --- the canonical forms ---
 
     internal func testRequestVectorsSignToTheSignatureTheCollectorPinned() throws {
-        for vector in try vectors().requests {
+        for vector in try self.vectors().requests {
             XCTAssertEqual(
                 CollectorSigning.requestSignature(
                     token: vector.token,
@@ -36,7 +36,7 @@ internal final class CollectorSigningTests: XCTestCase {
     }
 
     internal func testAnswerVectorsSignToTheSignatureTheCollectorPinned() throws {
-        for vector in try vectors().answers {
+        for vector in try self.vectors().answers {
             XCTAssertEqual(
                 CollectorSigning.answerSignature(
                     token: vector.token,
@@ -51,7 +51,7 @@ internal final class CollectorSigningTests: XCTestCase {
     }
 
     internal func testTheCanonicalPathMatchesTheCollectorsForEveryVectorTarget() throws {
-        for vector in try vectors().paths where !vector.target.isEmpty {
+        for vector in try self.vectors().paths where !vector.target.isEmpty {
             let url: URL = try XCTUnwrap(URL(string: "http://192.0.2.7:6801\(vector.target)"))
             XCTAssertEqual(CollectorSigning.canonicalPath(url), vector.path, vector.target)
         }
@@ -143,7 +143,7 @@ internal final class CollectorSigningTests: XCTestCase {
         )
         XCTAssertTrue(
             BajutsuNet.probeAnswered(
-                try answer(204, signature: signature),
+                try self.answer(204, signature: signature),
                 body: nil,
                 credential: credential,
                 nonce: "n1"
@@ -152,7 +152,7 @@ internal final class CollectorSigningTests: XCTestCase {
         // The same answer replayed against a later probe's nonce.
         XCTAssertFalse(
             BajutsuNet.probeAnswered(
-                try answer(204, signature: signature),
+                try self.answer(204, signature: signature),
                 body: nil,
                 credential: credential,
                 nonce: "n2"
@@ -163,14 +163,24 @@ internal final class CollectorSigningTests: XCTestCase {
     internal func testTheProbeRejectsACandidateThatAnswersAnUnsigned204() throws {
         let credential: CollectorCredential = .init(token: "run-token", signs: true)
         XCTAssertFalse(
-            BajutsuNet.probeAnswered(try answer(204, signature: nil), body: nil, credential: credential, nonce: "n1")
+            BajutsuNet.probeAnswered(
+                try self.answer(204, signature: nil),
+                body: nil,
+                credential: credential,
+                nonce: "n1"
+            )
         )
     }
 
     internal func testTheProbeTreatsA409AsNotAnswered() throws {
         let credential: CollectorCredential = .init(token: "run-token", signs: true)
         XCTAssertFalse(
-            BajutsuNet.probeAnswered(try answer(409, signature: nil), body: nil, credential: credential, nonce: "n1")
+            BajutsuNet.probeAnswered(
+                try self.answer(409, signature: nil),
+                body: nil,
+                credential: credential,
+                nonce: "n1"
+            )
         )
     }
 
@@ -182,12 +192,17 @@ internal final class CollectorSigningTests: XCTestCase {
             status: 204,
             body: Data()
         )
-        XCTAssertFalse(credential.accepts(try answer(204, signature: signature), body: nil, nonce: nil))
+        XCTAssertFalse(credential.accepts(try self.answer(204, signature: signature), body: nil, nonce: nil))
     }
 
     internal func testABearerProbeTakesAPlain204AsItAlwaysDid() throws {
         XCTAssertTrue(
-            BajutsuNet.probeAnswered(try answer(204, signature: nil), body: nil, credential: .bearer("t"), nonce: nil)
+            BajutsuNet.probeAnswered(
+                try self.answer(204, signature: nil),
+                body: nil,
+                credential: .bearer("t"),
+                nonce: nil
+            )
         )
     }
 

@@ -45,16 +45,16 @@ internal final class CollectorResolution: @unchecked Sendable {
 
     /// The collector, once one answered.
     internal var url: URL? {
-        lock.lock()
-        defer { lock.unlock() }
-        return resolved
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.resolved
     }
 
     /// Whether a report made now will be delivered: a collector is known, or still being looked for.
     internal var isExpected: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return resolved != nil || searching
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.resolved != nil || self.searching
     }
 
     internal init(capacity: Int, post: @escaping Post) {
@@ -72,10 +72,10 @@ internal final class CollectorResolution: @unchecked Sendable {
 
     /// Take `url` as the collector at once, with no search (the Simulator's single URL).
     internal func settle(_ url: URL?) {
-        lock.lock()
-        resolved = url
-        searching = false
-        lock.unlock()
+        self.lock.lock()
+        self.resolved = url
+        self.searching = false
+        self.lock.unlock()
     }
 
     /// Search `candidates` in the background until one answers or the policy's `deadline` passes.
@@ -88,9 +88,9 @@ internal final class CollectorResolution: @unchecked Sendable {
         policy: SearchPolicy,
         onSettled: @escaping (URL?) -> Void
     ) {
-        lock.lock()
-        searching = true
-        lock.unlock()
+        self.lock.lock()
+        self.searching = true
+        self.lock.unlock()
         DispatchQueue.global(qos: .utility).async { [self] in
             let end: Date = .init().addingTimeInterval(policy.deadline)
             var found: URL?
@@ -100,40 +100,40 @@ internal final class CollectorResolution: @unchecked Sendable {
                     Thread.sleep(forTimeInterval: policy.retry)
                 }
             } while found == nil && Date() < end
-            finish(found)
+            self.finish(found)
             onSettled(found)
         }
     }
 
     /// Send `payload` to the collector now, hold it while one is being looked for, or drop it.
     internal func send(_ payload: [String: Any], path: String?) {
-        lock.lock()
+        self.lock.lock()
         if let resolved {
-            lock.unlock()
-            post(payload, Self.target(resolved, path))
+            self.lock.unlock()
+            self.post(payload, Self.target(resolved, path))
             return
         }
-        if searching {
-            if buffer.count < capacity {
-                buffer.append(Pending(payload: payload, path: path))
+        if self.searching {
+            if self.buffer.count < self.capacity {
+                self.buffer.append(Pending(payload: payload, path: path))
             } else {
-                dropped += 1
-                if dropped == 1 {
-                    NSLog("BajutsuKit: collector buffer full (%d reports); dropping newer ones", capacity)
+                self.dropped += 1
+                if self.dropped == 1 {
+                    NSLog("BajutsuKit: collector buffer full (%d reports); dropping newer ones", self.capacity)
                 }
             }
         }
-        lock.unlock()
+        self.lock.unlock()
     }
 
     private func finish(_ url: URL?) {
-        lock.lock()
-        resolved = url
-        searching = false
-        let held: [CollectorResolution.Pending] = buffer
-        let lost: Int = dropped
-        buffer = []
-        lock.unlock()
+        self.lock.lock()
+        self.resolved = url
+        self.searching = false
+        let held: [CollectorResolution.Pending] = self.buffer
+        let lost: Int = self.dropped
+        self.buffer = []
+        self.lock.unlock()
         guard let url else {
             NSLog("BajutsuKit: no collector answered; discarding %d held reports", held.count)
             return
@@ -142,7 +142,7 @@ internal final class CollectorResolution: @unchecked Sendable {
             NSLog("BajutsuKit: collector found; %d reports were dropped while searching", lost)
         }
         for report in held {
-            post(report.payload, Self.target(url, report.path))
+            self.post(report.payload, Self.target(url, report.path))
         }
     }
 

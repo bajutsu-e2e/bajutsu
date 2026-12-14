@@ -12,7 +12,7 @@ public final class BajutsuScreenTransitionStore: ObservableObject {
     @Published public private(set) var transitions: [BajutsuScreenTransition] = []
 
     /// The most recent transition (nil until the first is observed).
-    public var latest: BajutsuScreenTransition? { transitions.last }
+    public var latest: BajutsuScreenTransition? { self.transitions.last }
 
     private init() {
         // Private so that `shared` stays the only store.
@@ -20,7 +20,7 @@ public final class BajutsuScreenTransitionStore: ObservableObject {
 
     internal func record(_ transition: BajutsuScreenTransition) {
         if Thread.isMainThread {
-            transitions.append(transition)
+            self.transitions.append(transition)
         } else {
             DispatchQueue.main.async { self.transitions.append(transition) }
         }

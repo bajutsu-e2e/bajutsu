@@ -22,41 +22,41 @@ internal final class BajutsuZOrderTests: XCTestCase {
     }
 
     internal func testItStaysOffWithoutAPort() throws {
-        let port: UInt16 = try freePort()
+        let port: UInt16 = try self.freePort()
         BajutsuZOrder.startIfEnabled(environment: ["BAJUTSU_ZORDER_TOKEN": "t"])
-        XCTAssertNil(try status(port: port, token: "t"), "nothing should be listening")
+        XCTAssertNil(try self.status(port: port, token: "t"), "nothing should be listening")
     }
 
     internal func testItStaysOffWithoutAToken() throws {
-        let port: UInt16 = try freePort()
+        let port: UInt16 = try self.freePort()
         BajutsuZOrder.startIfEnabled(environment: ["BAJUTSU_ZORDER_PORT": String(port)])
-        XCTAssertNil(try status(port: port, token: nil), "an unauthenticated responder must not start")
+        XCTAssertNil(try self.status(port: port, token: nil), "an unauthenticated responder must not start")
     }
 
     internal func testItStaysOffForAnEmptyToken() throws {
-        let port: UInt16 = try freePort()
+        let port: UInt16 = try self.freePort()
         BajutsuZOrder.startIfEnabled(
             environment: ["BAJUTSU_ZORDER_PORT": String(port), "BAJUTSU_ZORDER_TOKEN": ""]
         )
-        XCTAssertNil(try status(port: port, token: ""), "an empty secret is no secret")
+        XCTAssertNil(try self.status(port: port, token: ""), "an empty secret is no secret")
     }
 
     internal func testItAnswersOnlyTheTokenItWasLaunchedWith() throws {
-        let port: UInt16 = try freePort()
+        let port: UInt16 = try self.freePort()
         BajutsuZOrder.startIfEnabled(
             environment: ["BAJUTSU_ZORDER_PORT": String(port), "BAJUTSU_ZORDER_TOKEN": "secret"]
         )
-        XCTAssertEqual(try status(port: port, token: "secret"), 200)
-        XCTAssertEqual(try status(port: port, token: "wrong"), 401)
-        XCTAssertEqual(try status(port: port, token: nil), 401)
+        XCTAssertEqual(try self.status(port: port, token: "secret"), 200)
+        XCTAssertEqual(try self.status(port: port, token: "wrong"), 401)
+        XCTAssertEqual(try self.status(port: port, token: nil), 401)
     }
 
     internal func testItRefusesAPathItDoesNotServe() throws {
-        let port: UInt16 = try freePort()
+        let port: UInt16 = try self.freePort()
         BajutsuZOrder.startIfEnabled(
             environment: ["BAJUTSU_ZORDER_PORT": String(port), "BAJUTSU_ZORDER_TOKEN": "secret"]
         )
-        XCTAssertEqual(try status(port: port, token: "secret", path: "/elements"), 404)
+        XCTAssertEqual(try self.status(port: port, token: "secret", path: "/elements"), 404)
     }
 
     /// A reply to a peer that already hung up must not raise SIGPIPE, even on a socket that never got
@@ -82,14 +82,14 @@ internal final class BajutsuZOrderTests: XCTestCase {
         var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)\(path)")))
         request.timeoutInterval = 5
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let done: XCTestExpectation = expectation(description: "responded")
+        let done: XCTestExpectation = self.expectation(description: "responded")
         var code: Int?
         let task: URLSessionDataTask = URLSession.shared.dataTask(with: request) { _, response, _ in
             code = (response as? HTTPURLResponse)?.statusCode
             done.fulfill()
         }
         task.resume()
-        wait(for: [done], timeout: 10)
+        self.wait(for: [done], timeout: 10)
         return code
     }
 

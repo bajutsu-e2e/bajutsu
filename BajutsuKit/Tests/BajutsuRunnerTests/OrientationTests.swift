@@ -21,7 +21,7 @@ internal final class OrientationTests: XCTestCase {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        let reply: [String: Any] = try object(body)
+        let reply: [String: Any] = try self.object(body)
         XCTAssertEqual(reply["status"] as? String, "ok")
         XCTAssertEqual(reply["orientation"] as? String, "landscapeLeft")
         XCTAssertEqual(reply["width"] as? Double, 844)
@@ -36,7 +36,7 @@ internal final class OrientationTests: XCTestCase {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        let reply: [String: Any] = try object(body)
+        let reply: [String: Any] = try self.object(body)
         XCTAssertEqual(reply["status"] as? String, "error")
         XCTAssertEqual(reply["reason"] as? String, "boom")
     }

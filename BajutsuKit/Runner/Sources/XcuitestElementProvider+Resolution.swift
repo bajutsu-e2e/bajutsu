@@ -22,8 +22,8 @@ extension XcuitestElementProvider {
     /// value with it, for its own reason — a slider or text field legitimately changes value between
     /// the snapshot and the tap; both decide only between candidates read from one live query.
     internal func liveElement(for backing: PositionPathBacking) -> XCUIElement? {
-        let root: XCUIApplication = application(for: backing.root)
-        let candidate: XCUIElement = element(at: backing.path, from: root)
+        let root: XCUIApplication = self.application(for: backing.root)
+        let candidate: XCUIElement = self.element(at: backing.path, from: root)
         // One `XCUIElement.snapshot()` (BE-0407 Unit 7) stands in for the `exists` check and every attribute
         // this compares against `backing.recorded`: a snapshot throws exactly where `exists` would
         // read false, and its properties are already in hand rather than each its own round trip —
@@ -31,12 +31,12 @@ extension XcuitestElementProvider {
         if let snapshot = try? candidate.snapshot(),
             attributesMatch(
                 recorded: backing.recorded,
-                current: recordedAttributes(of: snapshot, includingValue: false)
+                current: self.recordedAttributes(of: snapshot, includingValue: false)
             )
         {
             return candidate
         }
-        return uniquelyIdentifiedElement(matching: backing.recorded, in: root)
+        return self.uniquelyIdentifiedElement(matching: backing.recorded, in: root)
     }
 
     /// The application handle an element's position path is relative to (BE-0396).
@@ -48,10 +48,10 @@ extension XcuitestElementProvider {
     private func application(for root: ElementRoot) -> XCUIApplication {
         switch root {
         case .app:
-            return app
+            return self.app
 
         case .safariViewService:
-            return safariViewService
+            return self.safariViewService
         }
     }
 
@@ -71,7 +71,7 @@ extension XcuitestElementProvider {
             query = query.matching(NSPredicate(format: "label == %@", label))
         }
         let candidates: [XCUIElement] = query.allElementsBoundByIndex.filter(\.exists)
-        let attributes: [RecordedAttributes] = candidates.map { recordedAttributes(of: $0, includingValue: true) }
+        let attributes: [RecordedAttributes] = candidates.map { self.recordedAttributes(of: $0, includingValue: true) }
         guard let index = resolvableMatchingIndex(recorded: recorded, candidates: attributes) else {
             return nil
         }
@@ -147,7 +147,7 @@ extension XcuitestElementProvider {
 
     /// An absolute screen point as an `XCUICoordinate` (offset from the app's origin).
     internal func coordinate(_ pointX: Double, _ pointY: Double) -> XCUICoordinate {
-        app.coordinate(withNormalizedOffset: CGVector.zero)
+        self.app.coordinate(withNormalizedOffset: CGVector.zero)
             .withOffset(CGVector(dx: pointX, dy: pointY))
     }
 }

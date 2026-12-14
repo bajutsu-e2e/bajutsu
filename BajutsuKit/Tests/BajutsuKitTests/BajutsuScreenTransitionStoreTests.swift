@@ -21,12 +21,12 @@ internal final class BajutsuScreenTransitionStoreTests: XCTestCase {
     internal func testRecordFromBackgroundThreadIsMarshaledToMain() {
         let store: BajutsuScreenTransitionStore = .shared
         let before: Int = store.transitions.count
-        let expectation: XCTestExpectation = expectation(description: "recorded")
+        let expectation: XCTestExpectation = self.expectation(description: "recorded")
         DispatchQueue.global().async {
             store.record(BajutsuScreenTransition(kind: "screenChanged", seq: 99))
             DispatchQueue.main.async { expectation.fulfill() }
         }
-        wait(for: [expectation], timeout: 1.0)
+        self.wait(for: [expectation], timeout: 1.0)
         XCTAssertEqual(store.transitions.count, before + 1)
     }
 

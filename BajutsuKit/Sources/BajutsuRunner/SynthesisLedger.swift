@@ -69,7 +69,7 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// stream sees the runner at all, so a dead stream fails the run instead of leaving every touch
     /// unverified.
     public func announceServing() {
-        sink("bajutsu.synthesis serving \(nonce)")
+        self.sink("bajutsu.synthesis serving \(self.nonce)")
     }
 
     /// Runs *touch*, one touch synthesis, between a begin and an end marker, and returns the id it
@@ -85,28 +85,28 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// the host needs one to know no drop line for the window is still in flight.
     @discardableResult
     public func mark<T>(actuation: Bool = true, _ touch: () throws -> T) rethrows -> (value: T, id: String) {
-        let id: String = nextID()
-        lock.lock()
-        openWindows.append(id)
-        lock.unlock()
-        sink("bajutsu.synthesis begin \(id)")
+        let id: String = self.nextID()
+        self.lock.lock()
+        self.openWindows.append(id)
+        self.lock.unlock()
+        self.sink("bajutsu.synthesis begin \(id)")
         let value: T
         do {
             value = try touch()
         } catch {
             // A Swift throw unwinds past the end marker too, and no `caught` boundary sees it.
-            lock.lock()
-            openWindows.removeAll { $0 == id }
-            lock.unlock()
-            sink("bajutsu.synthesis abort \(id)")
+            self.lock.lock()
+            self.openWindows.removeAll { $0 == id }
+            self.lock.unlock()
+            self.sink("bajutsu.synthesis abort \(id)")
             throw error
         }
-        sink("bajutsu.synthesis end \(id)")
-        sink("bajutsu.synthesis fence \(id)")
-        lock.lock()
-        openWindows.removeAll { $0 == id }
-        if actuation { lastActuation = id }
-        lock.unlock()
+        self.sink("bajutsu.synthesis end \(id)")
+        self.sink("bajutsu.synthesis fence \(id)")
+        self.lock.lock()
+        self.openWindows.removeAll { $0 == id }
+        if actuation { self.lastActuation = id }
+        self.lock.unlock()
         return (value, id)
     }
 
@@ -118,19 +118,19 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// read collecting its own press inside a request that is collecting another leaves the outer
     /// collection as it found it.
     public func collect<T>(_ work: () throws -> T) rethrows -> (value: T, synthesisId: String?) {
-        lock.lock()
-        let outer: String? = lastActuation
-        lastActuation = nil
-        lock.unlock()
+        self.lock.lock()
+        let outer: String? = self.lastActuation
+        self.lastActuation = nil
+        self.lock.unlock()
         defer {
-            lock.lock()
-            lastActuation = outer
-            lock.unlock()
+            self.lock.lock()
+            self.lastActuation = outer
+            self.lock.unlock()
         }
         let value: T = try work()
-        lock.lock()
-        let id: String? = lastActuation
-        lock.unlock()
+        self.lock.lock()
+        let id: String? = self.lastActuation
+        self.lock.unlock()
         return (value, id)
     }
 
@@ -141,18 +141,18 @@ public final class SynthesisLedger: @unchecked Sendable {
     /// handler that catches the raise calls this instead, so the stream never holds a window left
     /// open for good, which the host could otherwise read as swallowing every later drop line.
     public func abandonOpenWindows() {
-        lock.lock()
-        let open: [String] = openWindows
-        openWindows = []
-        lock.unlock()
-        for id in open.reversed() { sink("bajutsu.synthesis abort \(id)") }
+        self.lock.lock()
+        let open: [String] = self.openWindows
+        self.openWindows = []
+        self.lock.unlock()
+        for id in open.reversed() { self.sink("bajutsu.synthesis abort \(id)") }
     }
 
     private func nextID() -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        counter += 1
-        return "\(nonce)/\(counter)"
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.counter += 1
+        return "\(self.nonce)/\(self.counter)"
     }
 
     deinit {

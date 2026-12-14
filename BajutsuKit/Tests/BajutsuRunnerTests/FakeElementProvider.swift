@@ -98,15 +98,15 @@ internal final class FakeElementProvider: ElementProviding {
     internal private(set) var renderGridCalls: [Int] = []
 
     internal func queryElements() -> [ElementSnapshot] {
-        beforeQueryElements?()
-        queryElementsCalls += 1
-        if let exception = queryRaises { exception.raise() }
-        return elementsToReturn
+        self.beforeQueryElements?()
+        self.queryElementsCalls += 1
+        if let exception = self.queryRaises { exception.raise() }
+        return self.elementsToReturn
     }
 
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
-        tapCalls.append(TapCall(backingElement: backingElement, taps: taps, duration: duration))
-        if let exception = tapRaises {
+        self.tapCalls.append(TapCall(backingElement: backingElement, taps: taps, duration: duration))
+        if let exception = self.tapRaises {
             // Raised inside the marked touch when a ledger is set, as XCUITest raises mid-interaction.
             if let ledger {
                 ledger.mark { exception.raise() }
@@ -114,158 +114,158 @@ internal final class FakeElementProvider: ElementProviding {
                 exception.raise()
             }
         }
-        touched(tapResult)
-        afterTap?()
-        return tapResult
+        self.touched(self.tapResult)
+        self.afterTap?()
+        return self.tapResult
     }
 
     internal func isHittable(backingElement: AnyObject) -> TapResult {
-        isHittableCalls.append(backingElement)
-        return isHittableResult
+        self.isHittableCalls.append(backingElement)
+        return self.isHittableResult
     }
 
     internal func tapPoint(x pointX: Double, y pointY: Double) -> TapResult {
-        tapPointCalls.append((pointX, pointY))
-        touched(tapResult)
-        return tapResult
+        self.tapPointCalls.append((pointX, pointY))
+        self.touched(self.tapResult)
+        return self.tapResult
     }
 
     internal func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
-        gestureCalls.append(
+        self.gestureCalls.append(
             GestureCall(backingElement: backingElement, kind: kind, scale: scale, radians: radians)
         )
-        for _ in 0..<gestureAttempts { touched(tapResult) }
-        return tapResult
+        for _ in 0..<self.gestureAttempts { self.touched(self.tapResult) }
+        return self.tapResult
     }
 
     internal func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
-        swipeCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
-        touched(tapResult)
-        return tapResult
+        self.swipeCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
+        self.touched(self.tapResult)
+        return self.tapResult
     }
 
     internal func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
-        scrollCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
-        touched(tapResult)
-        return tapResult
+        self.scrollCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
+        self.touched(self.tapResult)
+        return self.tapResult
     }
 
-    internal func screenSize() -> (width: Double, height: Double) { screenSizeValue }
+    internal func screenSize() -> (width: Double, height: Double) { self.screenSizeValue }
 
     internal func typeText(_ text: String) -> TapResult {
-        typeCalls.append(text)
-        return tapResult
+        self.typeCalls.append(text)
+        return self.tapResult
     }
 
     internal func deleteText(count: Int) -> TapResult {
-        deleteTextCalls.append(count)
-        return tapResult
+        self.deleteTextCalls.append(count)
+        return self.tapResult
     }
 
     internal func pressKey(_ key: String, count: Int) -> TapResult {
-        pressKeyCalls.append((key, count))
-        return tapResult
+        self.pressKeyCalls.append((key, count))
+        return self.tapResult
     }
 
     internal func setPickerValue(backingElement: AnyObject, value: String) -> TapResult {
-        setPickerValueCalls.append((backingElement, value))
-        touched(setPickerValueResult)
-        return setPickerValueResult
+        self.setPickerValueCalls.append((backingElement, value))
+        self.touched(self.setPickerValueResult)
+        return self.setPickerValueResult
     }
 
     internal func querySystemAlertButtons() -> [ElementSnapshot] {
-        systemAlertQueryCalls += 1
-        if let exception = systemAlertQueryRaises { exception.raise() }
-        return systemAlertButtons
+        self.systemAlertQueryCalls += 1
+        if let exception = self.systemAlertQueryRaises { exception.raise() }
+        return self.systemAlertButtons
     }
 
     internal func tapSystemAlertButton(backingElement: AnyObject) -> TapResult {
-        systemAlertTapCalls.append(backingElement)
-        touched(tapResult)
-        afterSystemAlertTap?()
-        return tapResult
+        self.systemAlertTapCalls.append(backingElement)
+        self.touched(self.tapResult)
+        self.afterSystemAlertTap?()
+        return self.tapResult
     }
 
     internal func queryNotificationBanner() -> [ElementSnapshot] {
-        notificationBanner
+        self.notificationBanner
     }
 
-    internal func screenshot() -> Data? { screenshotData }
+    internal func screenshot() -> Data? { self.screenshotData }
 
     internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {
-        renderGridCalls.append(cellPoints)
-        return renderGridResult
+        self.renderGridCalls.append(cellPoints)
+        return self.renderGridResult
     }
 
     internal func enterApp(bundleId: String) -> AppActivationResult {
-        enterAppCalls.append(bundleId)
-        return enterAppResult
+        self.enterAppCalls.append(bundleId)
+        return self.enterAppResult
     }
 
     internal func leaveApp() -> AppActivationResult {
-        leaveAppCalls += 1
-        return leaveAppResult
+        self.leaveAppCalls += 1
+        return self.leaveAppResult
     }
 
     internal func targetApp(bundleId: String) {
-        targetAppCalls.append(bundleId)
+        self.targetAppCalls.append(bundleId)
     }
 
     internal func openUrl(_ url: String) -> AppOpenResult {
-        openUrlCalls.append(url)
-        return openUrlResult
+        self.openUrlCalls.append(url)
+        return self.openUrlResult
     }
 
     internal func setLocation(lat: Double, lon: Double) -> LocationResult {
-        locationCalls.append([lat, lon])
-        return locationResult
+        self.locationCalls.append([lat, lon])
+        return self.locationResult
     }
 
     internal func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
-        orientationCalls.append(orientation)
-        return orientationResult
+        self.orientationCalls.append(orientation)
+        return self.orientationResult
     }
 
     internal func readOrientation() -> OrientationResult {
-        orientationResult
+        self.orientationResult
     }
 
     internal func setPosture(angle: Double) -> PostureResult {
-        postureCalls.append(angle)
-        if case .ok = postureResult {
+        self.postureCalls.append(angle)
+        if case .ok = self.postureResult {
             return .ok(angle: angle)
         }
-        return postureResult
+        return self.postureResult
     }
 
     internal func readPosture() -> PostureResult {
-        postureResult
+        self.postureResult
     }
 
     internal func setPostureHID(angle: Double) -> PostureResult {
-        postureHIDCalls.append(angle)
-        if case .ok = postureResult {
+        self.postureHIDCalls.append(angle)
+        if case .ok = self.postureResult {
             return .ok(angle: angle)
         }
-        return postureResult
+        return self.postureResult
     }
 
     internal func readPostureHID() -> PostureResult {
-        postureResult
+        self.postureResult
     }
 
     internal func clearLocation() -> LocationResult {
-        locationCalls.append(nil)
-        return locationResult
+        self.locationCalls.append(nil)
+        return self.locationResult
     }
 
-    internal func appState() -> AppRunState { appRunState }
+    internal func appState() -> AppRunState { self.appRunState }
 
     /// Marks one synthesis unless *result* is one the real provider returns before touching anything.
     private func touched(_ result: TapResult) {
         switch result {
         case .ok, .valueNotFound:
-            ledger?.mark(noTouch)
+            self.ledger?.mark(noTouch)
 
         case .stale, .notFound, .notHittable:
             break

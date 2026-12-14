@@ -20,40 +20,41 @@ internal final class LocationTests: XCTestCase {
 
     internal func testSetLocationHandsTheCoordinateToTheProviderAndReportsOk() async throws {
         let provider = FakeElementProvider()
-        guard case .ok(let success) = try await set(provider, 35.6812, 139.7671), case .json(let body) = success.body
+        guard case .ok(let success) = try await self.set(provider, 35.6812, 139.7671),
+            case .json(let body) = success.body
         else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try status(body), "ok")
+        XCTAssertEqual(try self.status(body), "ok")
         XCTAssertEqual(provider.locationCalls, [[35.6812, 139.7671]])
     }
 
     internal func testUnsupportedKeepsItsOwnStatusOnBothRoutes() async throws {
         let provider = FakeElementProvider()
         provider.locationResult = .unsupported
-        guard case .ok(let setOk) = try await set(provider, 0, 0), case .json(let setBody) = setOk.body else {
+        guard case .ok(let setOk) = try await self.set(provider, 0, 0), case .json(let setBody) = setOk.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try status(setBody), "unsupported")
+        XCTAssertEqual(try self.status(setBody), "unsupported")
         let cleared: Operations.clearLocation.Output = try await APIHandler(provider: provider).clearLocation(.init())
         guard case .ok(let clearOk) = cleared, case .json(let clearBody) = clearOk.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try status(clearBody), "unsupported")
+        XCTAssertEqual(try self.status(clearBody), "unsupported")
         XCTAssertEqual(provider.locationCalls, [[0, 0], nil])
     }
 
     internal func testARaisedAssignmentIsAnErrorRatherThanUnsupported() async throws {
         let provider = FakeElementProvider()
         provider.locationResult = .failed
-        guard case .ok(let success) = try await set(provider, 1, 2), case .json(let body) = success.body else {
+        guard case .ok(let success) = try await self.set(provider, 1, 2), case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try status(body), "error")
+        XCTAssertEqual(try self.status(body), "error")
     }
 
     internal func testClearLocationAssignsNil() async throws {
@@ -63,7 +64,7 @@ internal final class LocationTests: XCTestCase {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try status(body), "ok")
+        XCTAssertEqual(try self.status(body), "ok")
         XCTAssertEqual(provider.locationCalls, [nil])
     }
 
@@ -74,7 +75,7 @@ internal final class LocationTests: XCTestCase {
             (Double.nan, 0.0), (0.0, Double.infinity), (-Double.infinity, 0.0),
         ]
         for (lat, lon) in cases {
-            guard case .badRequest = try await set(provider, lat, lon) else {
+            guard case .badRequest = try await self.set(provider, lat, lon) else {
                 XCTFail("(\(lat), \(lon)) should answer 400")
                 continue
             }
@@ -85,7 +86,7 @@ internal final class LocationTests: XCTestCase {
     internal func testTheBoundaryCoordinatesAreAccepted() async throws {
         let provider = FakeElementProvider()
         for (lat, lon) in [(90.0, 180.0), (-90.0, -180.0)] {
-            guard case .ok = try await set(provider, lat, lon) else {
+            guard case .ok = try await self.set(provider, lat, lon) else {
                 XCTFail("(\(lat), \(lon)) should be accepted")
                 continue
             }

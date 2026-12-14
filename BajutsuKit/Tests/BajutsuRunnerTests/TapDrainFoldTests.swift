@@ -59,14 +59,14 @@ internal final class TapDrainFoldTests: XCTestCase {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
         let handler = APIHandler(provider: provider)
-        let handle: String = try await firstHandle(handler)
+        let handle: String = try await self.firstHandle(handler)
 
-        let json: [String: Any] = try await tapReplyJSON(handler, handle: handle)
+        let json: [String: Any] = try await self.tapReplyJSON(handler, handle: handle)
         XCTAssertEqual(json["labels"] as? [String], ["Not Now"])
         XCTAssertEqual(json["unmatched"] as? [[String]], [])
 
         // Drained: a second tap sees nothing left, so the fields come back present but empty.
-        let second: [String: Any] = try await tapReplyJSON(handler, handle: handle)
+        let second: [String: Any] = try await self.tapReplyJSON(handler, handle: handle)
         XCTAssertEqual(second["labels"] as? [String], [])
         XCTAssertEqual(second["unmatched"] as? [[String]], [])
     }
@@ -78,9 +78,9 @@ internal final class TapDrainFoldTests: XCTestCase {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
         let handler = APIHandler(provider: provider)
-        let handle: String = try await firstHandle(handler)
+        let handle: String = try await self.firstHandle(handler)
 
-        let json: [String: Any] = try await tapReplyJSON(handler, handle: handle)
+        let json: [String: Any] = try await self.tapReplyJSON(handler, handle: handle)
         XCTAssertEqual(json["labels"] as? [String], [])
         XCTAssertEqual(json["unmatched"] as? [[String]], [["Save", "Not Now"]])
     }
@@ -97,9 +97,9 @@ internal final class TapDrainFoldTests: XCTestCase {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
         let handler = APIHandler(provider: provider)
-        let handle: String = try await firstHandle(handler)
+        let handle: String = try await self.firstHandle(handler)
 
-        let json: [String: Any] = try await tapReplyJSON(handler, handle: handle)
+        let json: [String: Any] = try await self.tapReplyJSON(handler, handle: handle)
         XCTAssertEqual(json["labels"] as? [String], [])
         XCTAssertEqual(json["unmatched"] as? [[String]], [])
     }
@@ -129,7 +129,7 @@ internal final class TapDrainFoldTests: XCTestCase {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
         let handler = APIHandler(provider: provider)
-        let handle: String = try await firstHandle(handler)
+        let handle: String = try await self.firstHandle(handler)
 
         let out: Operations.isHittable.Output = try await handler.isHittable(.init(body: .json(.init(handle: handle))))
         guard case .ok(let success) = out, case .json(let payload) = success.body else {

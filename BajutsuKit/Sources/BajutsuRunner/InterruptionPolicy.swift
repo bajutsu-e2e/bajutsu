@@ -43,7 +43,7 @@ public struct InterruptionPolicy: Sendable, Equatable {
     /// The order is the Python side's (`tree_dedup_rules` puts a nested shape's wider sibling
     /// first), so nothing here reorders.
     public func rule(for labels: [String], surface: AlertSurface) -> InterruptionRule? {
-        rules.first { $0.surface == surface && $0.matches(labels) }
+        self.rules.first { $0.surface == surface && $0.matches(labels) }
     }
 
     /// The label to tap on an alert offering `buttons`, or nil when no rule identifies it.
@@ -60,7 +60,7 @@ public struct InterruptionPolicy: Sendable, Equatable {
     /// Only `native` rules answer here: an in-tree prompt never interrupts an XCUITest interaction,
     /// so matching its rule against a SpringBoard alert could only mistake one prompt for another.
     public func label(for buttons: [String]) -> String? {
-        rule(for: buttons, surface: .native)?.tap
+        self.rule(for: buttons, surface: .native)?.tap
     }
 }
 

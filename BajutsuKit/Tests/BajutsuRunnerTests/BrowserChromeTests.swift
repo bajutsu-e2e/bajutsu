@@ -55,17 +55,17 @@ internal final class BrowserChromeTests: XCTestCase {
     }
 
     internal func testUnidentifiedDismissControlIsReportedUnderThePlatformIdentifier() {
-        let elements: [ElementSnapshot] = normalized(iOS18Tree())
+        let elements: [ElementSnapshot] = self.normalized(iOS18Tree())
 
-        XCTAssertEqual(dismissControls(elements).count, 1)
+        XCTAssertEqual(self.dismissControls(elements).count, 1)
         // The localized label is left as the screen actually announces it.
-        XCTAssertEqual(dismissControls(elements).first?.label, "Done")
+        XCTAssertEqual(self.dismissControls(elements).first?.label, "Done")
     }
 
     internal func testTheSameSelectorAddressesTheDismissControlOnBothVersions() {
         // The point of the repair: one `id: Close` selector, two iOS versions.
         for tree in [iOS18Tree(), iOS26Tree()] {
-            XCTAssertEqual(dismissControls(normalized(tree)).count, 1)
+            XCTAssertEqual(self.dismissControls(self.normalized(tree)).count, 1)
         }
     }
 
@@ -85,7 +85,7 @@ internal final class BrowserChromeTests: XCTestCase {
         let flat: [ElementSnapshot] = flattenSnapshot(root: tree, in: .safariViewService)
         let before: ElementSnapshot? = flat.first { $0.label == "Done" && $0.traits.contains("button") }
 
-        let after: ElementSnapshot? = dismissControls(normalizeBrowserChrome(flat, root: tree)).first
+        let after: ElementSnapshot? = self.dismissControls(normalizeBrowserChrome(flat, root: tree)).first
 
         XCTAssertNotNil(before)
         XCTAssertNotNil(after)
@@ -109,7 +109,7 @@ internal final class BrowserChromeTests: XCTestCase {
             )
         ])
 
-        XCTAssertTrue(dismissControls(normalized(tree)).isEmpty)
+        XCTAssertTrue(self.dismissControls(self.normalized(tree)).isEmpty)
     }
 
     internal func testAnUnidentifiedNonButtonIsNotMistakenForTheDismissControl() {
@@ -123,13 +123,13 @@ internal final class BrowserChromeTests: XCTestCase {
             )
         ])
 
-        XCTAssertTrue(dismissControls(normalized(tree)).isEmpty)
+        XCTAssertTrue(self.dismissControls(self.normalized(tree)).isEmpty)
     }
 
     internal func testATreeWithoutATopBarIsPassedThroughUnchanged() {
         let tree = BrowserChromeFakeNode(children: [button(label: "Done")])
 
-        XCTAssertTrue(dismissControls(normalized(tree)).isEmpty)
+        XCTAssertTrue(self.dismissControls(self.normalized(tree)).isEmpty)
     }
 
     deinit {

@@ -9,8 +9,8 @@ extension APIHandler {
     internal func querySystemAlert(
         _: Operations.querySystemAlert.Input
     ) async -> Operations.querySystemAlert.Output {
-        let buttons: [ElementSnapshot] = await caught([]) { self.provider.querySystemAlertButtons() }
-        return .ok(.init(body: .json(elementsReply(store: alertStore, elements: buttons))))
+        let buttons: [ElementSnapshot] = await self.caught([]) { self.provider.querySystemAlertButtons() }
+        return .ok(.init(body: .json(self.elementsReply(store: self.alertStore, elements: buttons))))
     }
 
     internal func tapSystemAlert(
@@ -24,7 +24,7 @@ extension APIHandler {
         return .ok(
             .init(
                 body: .json(
-                    await actOnHandle(alertStore, request.handle, rearms: false) { snapshot in
+                    await self.actOnHandle(self.alertStore, request.handle, rearms: false) { snapshot in
                         self.provider.tapSystemAlertButton(backingElement: snapshot.backingElement)
                     }
                 )
@@ -46,22 +46,22 @@ extension APIHandler {
         case .json(let body):
             request = body
         }
-        let resolver = AlertResolver(provider: provider, store: policyStore, ledger: ledger)
-        let status: SystemAlertResolution = await caught(SystemAlertResolution.pending) {
+        let resolver = AlertResolver(provider: self.provider, store: self.policyStore, ledger: self.ledger)
+        let status: SystemAlertResolution = await self.caught(SystemAlertResolution.pending) {
             resolver.resolveSystemAlert(expecting: request.labels)
         }
-        let drained: InterruptionRecords = policyStore.drain()
+        let drained: InterruptionRecords = self.policyStore.drain()
         let reply = Components.Schemas.SystemAlertResolveReply(
-            status: resolvePayload(status),
+            status: self.resolvePayload(status),
             labels: drained.tapped,
             unmatched: drained.declined,
             banners: drained.banners,
             tappedAlerts: drained.tappedAlerts,
             tappedSynthesisIds: drained.tappedSynthesisIds,
             bannerSynthesisIds: drained.bannerSynthesisIds,
-            tappedSurfaces: drained.tappedSurfaces.map(surfacePayload),
+            tappedSurfaces: drained.tappedSurfaces.map(self.surfacePayload),
             unidentified: drained.unidentified,
-            gaveUp: drained.gaveUp.map(gaveUpPayload)
+            gaveUp: drained.gaveUp.map(self.gaveUpPayload)
         )
         return .ok(.init(body: .json(reply)))
     }
@@ -75,7 +75,7 @@ extension APIHandler {
     internal func queryNotificationBanner(
         _: Operations.queryNotificationBanner.Input
     ) async -> Operations.queryNotificationBanner.Output {
-        let banner: [ElementSnapshot] = await caught([]) { self.provider.queryNotificationBanner() }
-        return .ok(.init(body: .json(elementsReply(store: bannerStore, elements: banner))))
+        let banner: [ElementSnapshot] = await self.caught([]) { self.provider.queryNotificationBanner() }
+        return .ok(.init(body: .json(self.elementsReply(store: self.bannerStore, elements: banner))))
     }
 }

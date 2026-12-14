@@ -38,13 +38,13 @@ public enum BajutsuTouch {
             let trail: CAShapeLayer
 
             func removeFromSuperlayer() {
-                contact.removeFromSuperlayer()
-                trail.removeFromSuperlayer()
+                self.contact.removeFromSuperlayer()
+                self.trail.removeFromSuperlayer()
             }
 
             func setHidden(_ hidden: Bool) {
-                contact.isHidden = hidden
-                trail.isHidden = hidden
+                self.contact.isHidden = hidden
+                self.trail.isHidden = hidden
             }
         }
     #endif

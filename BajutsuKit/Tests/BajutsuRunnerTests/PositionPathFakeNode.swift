@@ -10,7 +10,7 @@ internal struct PositionPathFakeNode: SnapshotNode {
     internal var nodeTraits: [String]
     internal var nodeFrame: ElementFrame
     private let kids: [Self]
-    internal var nodeChildren: [SnapshotNode] { kids }
+    internal var nodeChildren: [SnapshotNode] { self.kids }
 
     internal init() {
         self.init(id: nil, children: [])

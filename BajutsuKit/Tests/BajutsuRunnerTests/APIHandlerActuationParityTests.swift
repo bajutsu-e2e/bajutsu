@@ -64,11 +64,21 @@ internal final class APIHandlerActuationParityTests: XCTestCase {
 
     internal func testDragAndTextParity() async throws {
         let cases: [DragCase] = [
-            DragCase(name: "/swipe", path: "/swipe", body: ["from": [1, 2], "to": [3, 4]], run: generatedSwipe),
-            DragCase(name: "/scroll", path: "/scroll", body: ["from": [1, 2], "to": [3, 4]], run: generatedScroll),
-            DragCase(name: "/type", path: "/type", body: ["text": "hello"], run: generatedType),
-            DragCase(name: "/deleteText", path: "/deleteText", body: ["count": 3], run: generatedDeleteText),
-            DragCase(name: "/pressKey", path: "/pressKey", body: ["key": "Enter", "count": 1], run: generatedPressKey),
+            DragCase(name: "/swipe", path: "/swipe", body: ["from": [1, 2], "to": [3, 4]], run: self.generatedSwipe),
+            DragCase(
+                name: "/scroll",
+                path: "/scroll",
+                body: ["from": [1, 2], "to": [3, 4]],
+                run: self.generatedScroll
+            ),
+            DragCase(name: "/type", path: "/type", body: ["text": "hello"], run: self.generatedType),
+            DragCase(name: "/deleteText", path: "/deleteText", body: ["count": 3], run: self.generatedDeleteText),
+            DragCase(
+                name: "/pressKey",
+                path: "/pressKey",
+                body: ["key": "Enter", "count": 1],
+                run: self.generatedPressKey
+            ),
         ]
         for item in cases {
             assertSame(

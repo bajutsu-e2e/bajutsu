@@ -41,6 +41,7 @@ Steps outside `make check`:
 |---|---|
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
+| `make lint-swift-analyze` | SwiftLint's analyzer rules over clean macOS and iOS builds; macOS only ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
 | `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |

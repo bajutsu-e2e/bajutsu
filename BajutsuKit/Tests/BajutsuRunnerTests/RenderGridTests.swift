@@ -35,8 +35,8 @@ internal final class RenderGridTests: XCTestCase {
     }
 
     internal func testEachCellIsTheMeanOfItsOwnPixels() throws {
-        let pixels: [UInt8] = image(width: 4, height: 2) { column, _ in column < 2 ? 10 : 200 }
-        let grid: Grid = try compute(pixels: pixels, width: 4, height: 2, bytesPerRow: 16, cell: 2)
+        let pixels: [UInt8] = self.image(width: 4, height: 2) { column, _ in column < 2 ? 10 : 200 }
+        let grid: Grid = try self.compute(pixels: pixels, width: 4, height: 2, bytesPerRow: 16, cell: 2)
         XCTAssertEqual(grid.columns, 2)
         XCTAssertEqual(grid.rows, 1)
         XCTAssertEqual([UInt8](grid.luma), [10, 200])
@@ -44,8 +44,8 @@ internal final class RenderGridTests: XCTestCase {
 
     internal func testACellAtTheEdgeAveragesOnlyThePixelsThatExist() throws {
         // 3 x 3 with a 2-pixel cell: the right column and the bottom row are one pixel wide.
-        let pixels: [UInt8] = image(width: 3, height: 3) { column, row in column == 2 && row == 2 ? 90 : 30 }
-        let grid: Grid = try compute(pixels: pixels, width: 3, height: 3, bytesPerRow: 12, cell: 2)
+        let pixels: [UInt8] = self.image(width: 3, height: 3) { column, row in column == 2 && row == 2 ? 90 : 30 }
+        let grid: Grid = try self.compute(pixels: pixels, width: 3, height: 3, bytesPerRow: 12, cell: 2)
         XCTAssertEqual(grid.columns, 2)
         XCTAssertEqual(grid.rows, 2)
         XCTAssertEqual([UInt8](grid.luma), [30, 30, 30, 90])
@@ -53,7 +53,7 @@ internal final class RenderGridTests: XCTestCase {
 
     internal func testLuminanceWeighsGreenAboveRedAboveBlue() throws {
         let values: [Int] = try [[255, 0, 0], [0, 255, 0], [0, 0, 255]].map { rgb in
-            let grid: Grid = try compute(
+            let grid: Grid = try self.compute(
                 pixels: rgb.map { UInt8($0) } + [255],
                 width: 1,
                 height: 1,

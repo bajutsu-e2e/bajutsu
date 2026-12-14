@@ -18,7 +18,7 @@ extension XcuitestElementProvider {
         // into an opaque "Tab Bar" group surface here as individual buttons, the point of the richer
         // actuator. A snapshot failure yields an empty screen rather than a crash — the run fails
         // loudly downstream when nothing resolves.
-        guard let root = try? app.snapshot() else {
+        guard let root = try? self.app.snapshot() else {
             return []
         }
         let rootNode: SnapshotNodeAdapter = .init(root)
@@ -26,7 +26,7 @@ extension XcuitestElementProvider {
         // not. BE-0407 Unit 9 gated it on the app's own snapshot carrying the remote-view boundary
         // node, but measured on an iOS 26.5 Simulator that node never reaches the app's snapshot at
         // all — only the service's — so the gate kept every browser element out of the tree there.
-        guard safariViewService.state == .runningForeground else {
+        guard self.safariViewService.state == .runningForeground else {
             return flattenSnapshot(root: rootNode)
         }
         // A presented `SFSafariViewController` is drawn by another process, and the app's own
@@ -38,7 +38,7 @@ extension XcuitestElementProvider {
         let appElements: [ElementSnapshot] = flattenSnapshot(root: rootNode) { node in
             (node.nodeIdentifier ?? "").hasPrefix(BrowserChrome.browserViewIDPrefix)
         }
-        guard let browserRoot = try? safariViewService.snapshot() else {
+        guard let browserRoot = try? self.safariViewService.snapshot() else {
             // The prune only pays off when the service's own tree replaces the mirror. Without that
             // tree in hand, report the app's own walk whole: on the iOS versions that do mirror the
             // browser, returning the pruned walk would hand back a screen the browser was cut out
@@ -73,6 +73,6 @@ extension XcuitestElementProvider {
         // an on-screen element's frame center falls within it (BE-0326). The window fills the screen
         // and its frame is stable regardless of a scroll view's buffered off-screen children, unlike
         // the element tree's extent. (`XCUIScreen` has no frame/bounds; `appFrame` is the window.)
-        (Double(appFrame.width), Double(appFrame.height))
+        (Double(self.appFrame.width), Double(self.appFrame.height))
     }
 }

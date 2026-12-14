@@ -6,19 +6,19 @@ extension InterruptionPolicyStore {
     /// *force* skips the rate limit — the recovery read after a refused actuation or a failed check
     /// (BE-0461 Unit 5), and the in-tree re-check in a request whose own check just ran.
     internal func claimSpringboardCheck(force: Bool) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        let instant: TimeInterval = now()
-        if !force, let last = lastSpringboardCheck, instant - last < storedPolicy.pacing.pollInterval {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        let instant: TimeInterval = self.now()
+        if !force, let last = self.lastSpringboardCheck, instant - last < self.storedPolicy.pacing.pollInterval {
             return false
         }
-        lastSpringboardCheck = instant
+        self.lastSpringboardCheck = instant
         return true
     }
 
     /// `decide(_:signature:)` for a press that has no screen to compare.
     internal func decide(_ rule: InterruptionRule) -> PressDecision {
-        decide(rule, signature: [])
+        self.decide(rule, signature: [])
     }
 
     /// What the memo lets a resolving read do with *rule*'s showing.
@@ -30,26 +30,26 @@ extension InterruptionPolicyStore {
     /// matches on a changed screen is an application button the sheet was covering, so the showing
     /// is declined for good and records no *gave up*.
     internal func decide(_ rule: InterruptionRule, signature: [TreeSignatureEntry]) -> PressDecision {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         let key = ShowingKey.of(rule)
-        guard var memo = memos[key] else {
+        guard var memo = self.memos[key] else {
             return .press
         }
         if memo.declined || memo.gaveUp {
             return .stop
         }
-        if let last = memo.lastPress, now() - last < storedPolicy.pacing.retapDelay {
+        if let last = memo.lastPress, self.now() - last < self.storedPolicy.pacing.retapDelay {
             return .withhold
         }
         if memo.lastPress != nil, !memo.signature.isEmpty, !signature.isEmpty, memo.signature != signature {
             memo.declined = true
-            memos[key] = memo
+            self.memos[key] = memo
             return .stop
         }
-        if memo.taps >= storedPolicy.pacing.maxTaps {
-            giveUpLocked(&memo)
-            memos[key] = memo
+        if memo.taps >= self.storedPolicy.pacing.maxTaps {
+            self.giveUpLocked(&memo)
+            self.memos[key] = memo
             return .stop
         }
         return .press
@@ -62,9 +62,9 @@ extension InterruptionPolicyStore {
         signature: [TreeSignatureEntry],
         synthesisId: String?
     ) {
-        lock.lock()
-        defer { lock.unlock() }
-        notePressLocked(
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.notePressLocked(
             ShowingKey.of(rule),
             rule: rule,
             alert: alert,
@@ -79,24 +79,24 @@ extension InterruptionPolicyStore {
     /// gone or refused. It counts toward the tap ceiling, so a press that keeps failing ends in
     /// *gave up* rather than being retried for the rest of the wait; it records no *answered*.
     internal func noteFailedPress(_ rule: InterruptionRule) {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         let key = ShowingKey.of(rule)
-        var memo: ShowingMemo = memos[key] ?? ShowingMemo(rule: rule)
+        var memo: ShowingMemo = self.memos[key] ?? ShowingMemo(rule: rule)
         memo.taps += 1
-        memo.lastPress = now()
-        memos[key] = memo
+        memo.lastPress = self.now()
+        self.memos[key] = memo
     }
 
     /// *rule*'s showing cannot be pressed at all (its button is not on screen exactly once), so it
     /// records *gave up* now instead of guessing which match to press.
     internal func giveUp(_ rule: InterruptionRule) {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         let key = ShowingKey.of(rule)
-        var memo: ShowingMemo = memos[key] ?? ShowingMemo(rule: rule)
-        giveUpLocked(&memo)
-        memos[key] = memo
+        var memo: ShowingMemo = self.memos[key] ?? ShowingMemo(rule: rule)
+        self.giveUpLocked(&memo)
+        self.memos[key] = memo
     }
 
     /// An in-tree button was present but not hittable (a scrim mid-animation).
@@ -104,41 +104,41 @@ extension InterruptionPolicyStore {
     /// Past the give-up
     /// bound from the first such refusal, the showing records *gave up*.
     internal func noteNotHittable(_ rule: InterruptionRule) {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         let key = ShowingKey.of(rule)
-        var memo: ShowingMemo = memos[key] ?? ShowingMemo(rule: rule)
-        let instant: TimeInterval = now()
+        var memo: ShowingMemo = self.memos[key] ?? ShowingMemo(rule: rule)
+        let instant: TimeInterval = self.now()
         if let since = memo.notHittableSince {
-            if instant - since >= storedPolicy.pacing.giveUp {
-                giveUpLocked(&memo)
+            if instant - since >= self.storedPolicy.pacing.giveUp {
+                self.giveUpLocked(&memo)
             }
         } else {
             memo.notHittableSince = instant
         }
-        memos[key] = memo
+        self.memos[key] = memo
     }
 
     /// Re-arms every native key: a check that finds no showing ends them all.
     internal func rearmNative() {
-        rearmNative(keeping: nil)
+        self.rearmNative(keeping: nil)
     }
 
     /// Re-arms every native key but *kept*: a check that no longer finds a showing ends it.
     internal func rearmNative(keeping kept: InterruptionRule?) {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         let keep: ShowingKey? = kept.map(ShowingKey.of)
-        memos = memos.filter { $0.key.surface != .native || $0.key == keep }
+        self.memos = self.memos.filter { $0.key.surface != .native || $0.key == keep }
     }
 
     /// Re-arms every in-tree key no rule matching the tree still taps (`_reset_tree_showing` in the
     /// Python gate): the showing is gone even when an application button carrying the same label
     /// stays, so the sheet returning over it is a new showing.
     internal func rearmInTree(armed labels: Set<String>) {
-        lock.lock()
-        defer { lock.unlock() }
-        memos = memos.filter { $0.key.surface != .inTree || $0.key.name.allSatisfy(labels.contains) }
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.memos = self.memos.filter { $0.key.surface != .inTree || $0.key.name.allSatisfy(labels.contains) }
     }
 
     /// An actuation on the application has completed.
@@ -154,7 +154,7 @@ extension InterruptionPolicyStore {
     internal func actuationCompleted(_ result: TapResult) {
         switch result {
         case .ok, .valueNotFound:
-            rearmNative()
+            self.rearmNative()
 
         case .stale, .notFound, .notHittable:
             break
@@ -169,11 +169,11 @@ extension InterruptionPolicyStore {
         surface: AlertSurface,
         synthesisIds: [String]
     ) -> Int {
-        records.tapped.append(label)
-        records.tappedAlerts.append(alert)
-        records.tappedSurfaces.append(surface)
-        records.tappedSynthesisIds.append(synthesisIds)
-        return records.tapped.count - 1
+        self.records.tapped.append(label)
+        self.records.tappedAlerts.append(alert)
+        self.records.tappedSurfaces.append(surface)
+        self.records.tappedSynthesisIds.append(synthesisIds)
+        return self.records.tapped.count - 1
     }
 
     internal func notePressLocked(
@@ -183,22 +183,22 @@ extension InterruptionPolicyStore {
         signature: [TreeSignatureEntry],
         synthesisId: String?
     ) {
-        var memo: ShowingMemo = memos[key] ?? ShowingMemo(rule: rule)
+        var memo: ShowingMemo = self.memos[key] ?? ShowingMemo(rule: rule)
         let ids: [String] = synthesisId.map { [$0] } ?? []
         if !memo.answered {
             memo.answered = true
-            let index: Int = appendAnswered(rule.tap, alert: alert, surface: rule.surface, synthesisIds: ids)
-            memo.entry = (generation, index)
-        } else if let entry = memo.entry, entry.generation == generation {
-            records.tappedSynthesisIds[entry.index].append(contentsOf: ids)
+            let index: Int = self.appendAnswered(rule.tap, alert: alert, surface: rule.surface, synthesisIds: ids)
+            memo.entry = (self.generation, index)
+        } else if let entry = memo.entry, entry.generation == self.generation {
+            self.records.tappedSynthesisIds[entry.index].append(contentsOf: ids)
         }
         memo.taps += 1
-        memo.lastPress = now()
+        memo.lastPress = self.now()
         memo.notHittableSince = nil
         if !signature.isEmpty {
             memo.signature = signature
         }
-        memos[key] = memo
+        self.memos[key] = memo
     }
 
     internal func giveUpLocked(_ memo: inout ShowingMemo) {
@@ -206,7 +206,7 @@ extension InterruptionPolicyStore {
             return
         }
         memo.gaveUp = true
-        records.gaveUp.append(
+        self.records.gaveUp.append(
             GaveUpRecord(identify: memo.rule.identify, surface: memo.rule.surface, tap: memo.rule.tap)
         )
     }

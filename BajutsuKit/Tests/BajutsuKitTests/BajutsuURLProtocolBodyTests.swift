@@ -16,21 +16,21 @@ internal final class BajutsuURLProtocolBodyTests: XCTestCase {
     }
 
     internal func testStreamBodyIsForwardedAndCaptured() throws {
-        let req: NSMutableURLRequest = post()
-        req.httpBodyStream = InputStream(data: payload)
+        let req: NSMutableURLRequest = self.post()
+        req.httpBodyStream = InputStream(data: self.payload)
         let (forwarded, captured) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
-        XCTAssertEqual(captured, payload)
-        XCTAssertEqual(forwarded.httpBody, payload)
+        XCTAssertEqual(captured, self.payload)
+        XCTAssertEqual(forwarded.httpBody, self.payload)
         XCTAssertEqual(forwarded.httpMethod, "POST")
         XCTAssertEqual(forwarded.value(forHTTPHeaderField: "Content-Type"), "application/json")
     }
 
     internal func testDataBodyIsForwardedUntouched() throws {
-        let req: NSMutableURLRequest = post()
-        req.httpBody = payload
+        let req: NSMutableURLRequest = self.post()
+        req.httpBody = self.payload
         let (forwarded, captured) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
-        XCTAssertEqual(captured, payload)
-        XCTAssertEqual(forwarded.httpBody, payload)
+        XCTAssertEqual(captured, self.payload)
+        XCTAssertEqual(forwarded.httpBody, self.payload)
     }
 
     internal func testBodylessRequestStaysBodyless() throws {
@@ -42,8 +42,8 @@ internal final class BajutsuURLProtocolBodyTests: XCTestCase {
     }
 
     internal func testForwardedRequestIsMarkedHandled() throws {
-        let req: NSMutableURLRequest = post()
-        req.httpBodyStream = InputStream(data: payload)
+        let req: NSMutableURLRequest = self.post()
+        req.httpBodyStream = InputStream(data: self.payload)
         let (forwarded, _) = try XCTUnwrap(BajutsuURLProtocol.forwardedRequest(for: req as URLRequest))
         // The unmarked request is interceptable, so the `false` below can only come from the marker.
         XCTAssertTrue(BajutsuURLProtocol.canInit(with: req as URLRequest))

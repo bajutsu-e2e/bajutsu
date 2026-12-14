@@ -40,7 +40,7 @@ public struct InterruptionRule: Sendable, Equatable {
     /// "Exactly once", not merely present, so a screen with two identically labelled buttons never
     /// resolves to whichever matched first (determinism first).
     internal func matches(_ labels: [String]) -> Bool {
-        identify.allSatisfy { label in labels.filter { $0 == label }.count == 1 }
-            && !exclude.contains(where: labels.contains)
+        self.identify.allSatisfy { label in labels.filter { $0 == label }.count == 1 }
+            && !self.exclude.contains(where: labels.contains)
     }
 }

@@ -18,12 +18,12 @@ internal final class OpenUrlTests: XCTestCase {
     }
 
     private func open(_ provider: FakeElementProvider, _ url: String) async throws -> [String: Any] {
-        try reply(await APIHandler(provider: provider).openUrl(.init(body: .json(.init(url: url)))))
+        try self.reply(await APIHandler(provider: provider).openUrl(.init(body: .json(.init(url: url)))))
     }
 
     internal func testOpenUrlHandsTheUrlToTheProviderAndReportsOk() async throws {
         let provider = FakeElementProvider()
-        let body: [String: Any] = try await open(provider, "myapp://orders/42?a=1&b=2")
+        let body: [String: Any] = try await self.open(provider, "myapp://orders/42?a=1&b=2")
         XCTAssertEqual(body["status"] as? String, "ok")
         XCTAssertNil(body["reason"])
         XCTAssertEqual(provider.openUrlCalls, ["myapp://orders/42?a=1&b=2"])
@@ -32,7 +32,7 @@ internal final class OpenUrlTests: XCTestCase {
     internal func testNotOpenedCarriesTheReason() async throws {
         let provider = FakeElementProvider()
         provider.openUrlResult = .notOpened("Failed to open myapp://x")
-        let body: [String: Any] = try await open(provider, "myapp://x")
+        let body: [String: Any] = try await self.open(provider, "myapp://x")
         XCTAssertEqual(body["status"] as? String, "not-opened")
         XCTAssertEqual(body["reason"] as? String, "Failed to open myapp://x")
     }
@@ -40,10 +40,10 @@ internal final class OpenUrlTests: XCTestCase {
     internal func testNotForegroundAndUnsupportedKeepTheirOwnStatuses() async throws {
         let provider = FakeElementProvider()
         provider.openUrlResult = .notForeground
-        let notForeground: [String: Any] = try await open(provider, "myapp://x")
+        let notForeground: [String: Any] = try await self.open(provider, "myapp://x")
         XCTAssertEqual(notForeground["status"] as? String, "not-foreground")
         provider.openUrlResult = .unsupported
-        let unsupported: [String: Any] = try await open(provider, "myapp://x")
+        let unsupported: [String: Any] = try await self.open(provider, "myapp://x")
         XCTAssertEqual(unsupported["status"] as? String, "unsupported")
     }
 

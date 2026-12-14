@@ -42,13 +42,13 @@ internal final class SynthesisFoldTests: XCTestCase {
     internal func testATapFoldsTheRecordIdsBesideItsOwn() async throws {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
-        provider.ledger = ledger
+        provider.ledger = self.ledger
         let store = InterruptionPolicyStore()
-        let handler = APIHandler(provider: provider, policyStore: store, ledger: ledger)
-        let handle: String = try await handle(handler)
+        let handler = APIHandler(provider: provider, policyStore: store, ledger: self.ledger)
+        let handle: String = try await self.handle(handler)
         store.recordMonitorPress(Self.notifications, alert: ["Allow"], synthesisId: "m/7")
         store.recordBanner("Reminder", synthesisIds: ["m/8"])
-        let tapped: Components.Schemas.ActuationReply = try reply(
+        let tapped: Components.Schemas.ActuationReply = try self.reply(
             await handler.tap(.init(body: .json(.init(handle: handle))))
         )
         XCTAssertEqual(tapped.synthesisId, "n0/1")
@@ -70,10 +70,10 @@ internal final class SynthesisFoldTests: XCTestCase {
             )
         }
         provider.afterTap = { [provider] in provider.elementsToReturn = [] }
-        provider.ledger = ledger
+        provider.ledger = self.ledger
         let store = InterruptionPolicyStore()
         store.setPolicy(InterruptionPolicy(rules: [rule], governs: true), scenarioStart: true)
-        let handler = APIHandler(provider: provider, policyStore: store, ledger: ledger)
+        let handler = APIHandler(provider: provider, policyStore: store, ledger: self.ledger)
 
         let out: Operations.queryElements.Output = try await handler.queryElements(
             .init(query: .init(resolveAlerts: ._true))
@@ -99,10 +99,10 @@ internal final class SynthesisFoldTests: XCTestCase {
                 backingElement: NSObject()
             )
         }
-        provider.ledger = ledger
+        provider.ledger = self.ledger
         let store = InterruptionPolicyStore()
         store.setPolicy(InterruptionPolicy(rules: [Self.notifications], governs: true), scenarioStart: true)
-        let handler = APIHandler(provider: provider, policyStore: store, ledger: ledger)
+        let handler = APIHandler(provider: provider, policyStore: store, ledger: self.ledger)
 
         let out: Operations.resolveSystemAlert.Output = try await handler.resolveSystemAlert(
             .init(body: .json(.init(labels: ["Allow", "Don’t Allow"])))
@@ -118,7 +118,7 @@ internal final class SynthesisFoldTests: XCTestCase {
     internal func testTheDrainEndpointCarriesTheIdArrays() async throws {
         let store = InterruptionPolicyStore()
         store.recordBanner("Reminder", synthesisIds: ["n0/9"])
-        let handler = APIHandler(provider: FakeElementProvider(), policyStore: store, ledger: ledger)
+        let handler = APIHandler(provider: FakeElementProvider(), policyStore: store, ledger: self.ledger)
         let out: Operations.drainInterruptions.Output = try await handler.drainInterruptions(.init())
         guard case .ok(let success) = out, case .json(let payload) = success.body else {
             XCTFail("unexpected drain output")

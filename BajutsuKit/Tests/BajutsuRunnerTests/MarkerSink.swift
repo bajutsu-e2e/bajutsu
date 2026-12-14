@@ -6,15 +6,15 @@ internal final class MarkerSink: @unchecked Sendable {
     private var storedLines: [String] = []
 
     internal var lines: [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        return storedLines
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.storedLines
     }
 
     internal func write(_ line: String) {
-        lock.lock()
-        storedLines.append(line)
-        lock.unlock()
+        self.lock.lock()
+        self.storedLines.append(line)
+        self.lock.unlock()
     }
 
     deinit {

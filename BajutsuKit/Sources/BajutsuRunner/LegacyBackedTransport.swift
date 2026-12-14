@@ -48,7 +48,7 @@ internal final class LegacyBackedTransport: ServerTransport {
     /// went missing would surface only as a 404 on a device. Reading the table back is what lets a
     /// test assert every operation `openapi.yaml` declares is here.
     internal var registeredRoutes: Set<String> {
-        lock.withLock { Set(routes.keys.map { "\($0.method.rawValue) \($0.path)" }) }
+        self.lock.withLock { Set(self.routes.keys.map { "\($0.method.rawValue) \($0.path)" }) }
     }
 
     private static func serve(
@@ -118,7 +118,7 @@ internal final class LegacyBackedTransport: ServerTransport {
         // then 404 every request; no operation in openapi.yaml uses one, and failing here puts the
         // discovery in the registration test rather than on a device.
         guard !path.contains("{") else { throw TemplatedPathUnsupported(path: path) }
-        lock.withLock { routes[Route(method: method, path: path)] = handler }
+        self.lock.withLock { self.routes[Route(method: method, path: path)] = handler }
     }
 
     /// Answer *request* from the registered generated handlers, or 404 when none matches.
@@ -130,7 +130,7 @@ internal final class LegacyBackedTransport: ServerTransport {
         // BE-0461) is matched without it and handed on whole for the generated server to parse.
         let route: String = request.path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? ""
         guard let method = HTTPTypes.HTTPRequest.Method(rawValue: request.method),
-            let handler = lock.withLock({ routes[Route(method: method, path: route)] })
+            let handler = self.lock.withLock({ self.routes[Route(method: method, path: route)] })
         else {
             return .error(HTTPStatusCode.notFound, "unknown endpoint")
         }
@@ -144,7 +144,7 @@ internal final class LegacyBackedTransport: ServerTransport {
         // never read it, so a driver that sent the wrong one was served anyway; forwarding it here
         // would newly answer 415 and make the port a behavior change. With the header absent the
         // runtime picks the operation's only declared content type, which is what the driver sends.
-        return blocking { await Self.serve(handler, generated, request.body) }
+        return self.blocking { await Self.serve(handler, generated, request.body) }
     }
 
     /// Run *work* to completion on this thread.

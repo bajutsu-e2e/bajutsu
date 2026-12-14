@@ -27,7 +27,7 @@ internal final class ResidentLoopTests: XCTestCase {
 
     internal func testARaisedInterruptionIsContainedAndNamedInTheLog() {
         var reports: [String] = []
-        let exception: NSException = interruption()
+        let exception: NSException = self.interruption()
         XCTAssertFalse(ResidentLoop.runTurn({ exception.raise() }, report: { reports.append($0) }))
         XCTAssertEqual(reports.count, 1)
         XCTAssertTrue(reports[0].contains("_XCTestCaseInterruptionException"), reports[0])
@@ -38,7 +38,7 @@ internal final class ResidentLoopTests: XCTestCase {
         // The incident's shape: one turn raises, and the turns after it must still run — the runner
         // stays resident instead of tearing down between two requests (BE-0461 Unit 1).
         var turns: Int = 0
-        let exception: NSException = interruption()
+        let exception: NSException = self.interruption()
         for index in 0..<3 {
             ResidentLoop.runTurn(
                 {

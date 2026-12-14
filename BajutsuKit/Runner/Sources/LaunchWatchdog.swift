@@ -15,9 +15,9 @@ internal final class LaunchWatchdog {
             guard let self else {
                 return
             }
-            lock.lock()
-            let done: Bool = completed
-            lock.unlock()
+            self.lock.lock()
+            let done: Bool = self.completed
+            self.lock.unlock()
             guard !done else {
                 return
             }
@@ -30,9 +30,9 @@ internal final class LaunchWatchdog {
     }
 
     internal func disarm() {
-        lock.lock()
-        completed = true
-        lock.unlock()
+        self.lock.lock()
+        self.completed = true
+        self.lock.unlock()
     }
 
     deinit {

@@ -46,15 +46,15 @@ internal final class BridgeServer {
             throw Failure.listenFailed
         }
 
-        listenDescriptor = descriptor
-        queue.async { [weak self] in self?.acceptLoop() }
+        self.listenDescriptor = descriptor
+        self.queue.async { [weak self] in self?.acceptLoop() }
         return port
     }
 
     internal func stop() {
-        let descriptor: Int32 = lock.withLock { () -> Int32 in
-            let old: Int32 = listenDescriptor
-            listenDescriptor = -1
+        let descriptor: Int32 = self.lock.withLock { () -> Int32 in
+            let old: Int32 = self.listenDescriptor
+            self.listenDescriptor = -1
             return old
         }
         guard descriptor >= 0 else {
@@ -65,7 +65,7 @@ internal final class BridgeServer {
 
     private func acceptLoop() {
         while true {
-            let descriptor: Int32 = lock.withLock { listenDescriptor }
+            let descriptor: Int32 = self.lock.withLock { self.listenDescriptor }
             guard descriptor >= 0 else {
                 break
             }
@@ -79,17 +79,17 @@ internal final class BridgeServer {
             guard client >= 0 else {
                 break
             }
-            handleConnection(client)
+            self.handleConnection(client)
             close(client)
         }
     }
 
     private func handleConnection(_ descriptor: Int32) {
-        guard let request = readRequest(descriptor) else {
-            writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "bad request"])
+        guard let request = self.readRequest(descriptor) else {
+            self.writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "bad request"])
             return
         }
-        route(descriptor, request: request)
+        self.route(descriptor, request: request)
     }
 
     // MARK: - Routing
@@ -99,17 +99,17 @@ internal final class BridgeServer {
         let path: String = request.path
         let body: Data? = request.body
         if method == "GET", path.hasPrefix("/webview/dom") {
-            handleDOM(descriptor, path: path)
+            self.handleDOM(descriptor, path: path)
         } else if method == "POST", path == "/webview/tap" {
-            handleTap(descriptor, body: body)
+            self.handleTap(descriptor, body: body)
         } else if method == "POST", path == "/webview/type" {
-            handleType(descriptor, body: body)
+            self.handleType(descriptor, body: body)
         } else if method == "POST", path == "/webview/scroll" {
-            handleScroll(descriptor, body: body)
+            self.handleScroll(descriptor, body: body)
         } else if method == "GET", path == "/health" {
-            writeJSON(descriptor, status: .success, object: ["status": "ready"])
+            self.writeJSON(descriptor, status: .success, object: ["status": "ready"])
         } else {
-            writeJSON(descriptor, status: .notFound, object: ["status": "error", "message": "not found"])
+            self.writeJSON(descriptor, status: .notFound, object: ["status": "error", "message": "not found"])
         }
     }
 

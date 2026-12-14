@@ -24,7 +24,7 @@ internal final class XcuitestElementProvider: ElementProviding {
     // mutators above it; every existing method below still just
     // reads `app` and is unaffected by which bundle id that resolves to right now.
     internal var appStack: [XCUIApplication]
-    internal var app: XCUIApplication { appStack[appStack.count - 1] }
+    internal var app: XCUIApplication { self.appStack[self.appStack.count - 1] }
     // A second, on-demand handle for SpringBoard — which owns the out-of-process permission prompt
     // (BE-0316) — built lazily so every other query and tap stays scoped to the app under test.
     internal lazy var springboard = XCUIApplication(bundleIdentifier: springboardBundleID)
@@ -46,19 +46,19 @@ internal final class XcuitestElementProvider: ElementProviding {
     // window is read live there. The largest one, because an alert or a sheet can add windows.
     internal var cachedAppFrame: CGRect?
     internal var appFrame: CGRect {
-        if isFoldable {
+        if self.isFoldable {
             // Skip a window that left between the query and the read: reading it would fail the test.
-            let frames: [CGRect] = app.windows.allElementsBoundByIndex
+            let frames: [CGRect] = self.app.windows.allElementsBoundByIndex
                 .compactMap { $0.exists ? $0.frame : nil }.filter { $0 != .zero }
             if let widest = frames.max(by: { $0.width * $0.height < $1.width * $1.height }) {
                 return widest
             }
         }
-        if let cached = cachedAppFrame {
+        if let cached = self.cachedAppFrame {
             return cached
         }
-        let frame: CGRect = app.frame
-        if frame != .zero { cachedAppFrame = frame }
+        let frame: CGRect = self.app.frame
+        if frame != .zero { self.cachedAppFrame = frame }
         return frame
     }
 

@@ -12,7 +12,7 @@ public final class BajutsuExchangeStore: ObservableObject {
     @Published public private(set) var exchanges: [BajutsuExchange] = []
 
     /// The most recent exchange (nil until the first request completes).
-    public var latest: BajutsuExchange? { exchanges.last }
+    public var latest: BajutsuExchange? { self.exchanges.last }
 
     private init() {
         // Private so that `shared` stays the only store.
@@ -20,7 +20,7 @@ public final class BajutsuExchangeStore: ObservableObject {
 
     internal func record(_ exchange: BajutsuExchange) {
         if Thread.isMainThread {
-            exchanges.append(exchange)
+            self.exchanges.append(exchange)
         } else {
             DispatchQueue.main.async { self.exchanges.append(exchange) }
         }

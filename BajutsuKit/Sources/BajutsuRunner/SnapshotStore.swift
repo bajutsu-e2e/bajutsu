@@ -49,31 +49,31 @@ internal final class SnapshotStore {
     }
 
     internal func refreshSnapshot(elements: [ElementSnapshot]) -> [(handle: String, snapshot: ElementSnapshot)] {
-        lock.withLock {
-            currentElements.removeAll()
+        self.lock.withLock {
+            self.currentElements.removeAll()
             // Two identity-identical elements in one snapshot (say, two buttons both
             // labeled "Delete" with no identifier) would collide on the same content
             // handle; break the tie by query-order occurrence so each keeps a distinct
             // handle. The stored `backingElement` is always this query's fresh reference.
             var occurrence: [String: Int] = [:]
             return elements.map { snapshot in
-                let base: String = contentHandle(for: snapshot)
+                let base: String = self.contentHandle(for: snapshot)
                 let seen: Int = occurrence[base, default: 0]
                 occurrence[base] = seen + 1
                 let handle: String = seen == 0 ? base : "\(base)-\(seen)"
-                currentElements[handle] = snapshot
-                everIssuedHandles.insert(handle)
+                self.currentElements[handle] = snapshot
+                self.everIssuedHandles.insert(handle)
                 return (handle, snapshot)
             }
         }
     }
 
     internal func lookup(handle: String) -> LookupResult {
-        lock.withLock {
-            if let snapshot = currentElements[handle] {
+        self.lock.withLock {
+            if let snapshot = self.currentElements[handle] {
                 return .found(snapshot)
             }
-            return everIssuedHandles.contains(handle) ? .stale : .notFound
+            return self.everIssuedHandles.contains(handle) ? .stale : .notFound
         }
     }
 

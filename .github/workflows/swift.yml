@@ -63,6 +63,12 @@ jobs:
       - name: Lint (SwiftLint + swift-format)
         run: make lint-swift
 
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Analyze (SwiftLint analyzer rules)
+        run: make lint-swift-analyze
+
   test:
     name: build + test
     runs-on: macos-latest

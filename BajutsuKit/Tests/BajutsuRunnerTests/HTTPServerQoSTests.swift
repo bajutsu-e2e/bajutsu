@@ -58,7 +58,7 @@ internal final class HTTPServerQoSTests: XCTestCase {
         if let startFailure { throw startFailure }
 
         _ = HTTPTestClient.get(port: port, path: "/health")
-        wait(for: [handled], timeout: 5)
+        self.wait(for: [handled], timeout: 5)
 
         XCTAssertEqual(
             handlerQoS,

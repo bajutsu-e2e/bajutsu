@@ -26,12 +26,12 @@ internal final class RouterConcurrencyTests: XCTestCase {
         init(spin: TimeInterval) { self.spin = spin }
 
         func queryElements() -> [ElementSnapshot] {
-            current += 1
-            maxConcurrent = Swift.max(maxConcurrent, current)
+            self.current += 1
+            self.maxConcurrent = Swift.max(self.maxConcurrent, self.current)
             // Pump the main run loop the way a real `app.snapshot()` does; without the lock, a second
             // handler's queued main block is drained here and re-enters this method (current == 2).
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: spin))
-            current -= 1
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: self.spin))
+            self.current -= 1
             return []
         }
 
@@ -62,7 +62,7 @@ internal final class RouterConcurrencyTests: XCTestCase {
         func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
         func setOrientation(_: DeviceOrientationName) -> OrientationResult {
-            readOrientation()
+            self.readOrientation()
         }
         func readOrientation() -> OrientationResult {
             .ok(orientation: "portrait", width: 390, height: 844, foldable: false)
@@ -92,7 +92,7 @@ internal final class RouterConcurrencyTests: XCTestCase {
                 both.fulfill()
             }
         }
-        wait(for: [both], timeout: 5)
+        self.wait(for: [both], timeout: 5)
 
         // Serialized: the second read waited on `actuationLock` and never re-entered the first's
         // run-loop spin. Without the lock this is 2 (the second block drained mid-first-snapshot).
@@ -114,7 +114,7 @@ internal final class RouterConcurrencyTests: XCTestCase {
         let health: HTTPResponse = router.handle(HTTPRequest(method: "GET", path: "/health", body: nil))
         let json: JSONObject? = try? JSONSerialization.jsonObject(with: health.body) as? JSONObject
         XCTAssertEqual(json?["status"] as? String, "ready")
-        wait(for: [readReturned], timeout: 5)
+        self.wait(for: [readReturned], timeout: 5)
     }
 
     deinit {

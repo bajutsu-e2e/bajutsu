@@ -11,10 +11,10 @@ extension XcuitestElementProvider {
         // (BE-0407 Unit 13), so it never runs the enumeration below for nothing. A permission prompt
         // has a couple of buttons, so reading each one's label/frame directly (rather than one
         // whole-tree snapshot) is cheap, and the ordinal is the tappable backing.
-        guard springboard.alerts.firstMatch.exists else {
+        guard self.springboard.alerts.firstMatch.exists else {
             return []
         }
-        let buttons: XCUIElementQuery = springboard.alerts.buttons
+        let buttons: XCUIElementQuery = self.springboard.alerts.buttons
         let count: Int = buttons.count
         let snapshots: [ElementSnapshot] = (0..<count).map { ordinal in
             let button: XCUIElement = buttons.element(boundBy: ordinal)
@@ -30,7 +30,7 @@ extension XcuitestElementProvider {
         // One untappable entry per alert carrying its title, so the driver can tell apart prompts
         // whose buttons match (Local Network and notifications). The driver keeps it out of every
         // button list by this identifier.
-        let alerts: XCUIElementQuery = springboard.alerts
+        let alerts: XCUIElementQuery = self.springboard.alerts
         let titles: [ElementSnapshot] = (0..<alerts.count).compactMap { index -> ElementSnapshot? in
             let alert: XCUIElement = alerts.element(boundBy: index)
             guard let title = nonEmpty(alert.label) else {
@@ -52,7 +52,7 @@ extension XcuitestElementProvider {
         guard let backing = backingElement as? SystemAlertButtonBacking else {
             return .notFound
         }
-        let button: XCUIElement = springboard.alerts.buttons.element(boundBy: backing.ordinal)
+        let button: XCUIElement = self.springboard.alerts.buttons.element(boundBy: backing.ordinal)
         // the alert dismissed itself between query and tap
         guard button.exists else {
             return .stale
@@ -66,7 +66,7 @@ extension XcuitestElementProvider {
         // matched against SpringBoard's whole tree rather than `alerts` — a banner is not an alert
         // element, so `querySystemAlertButtons`'s query never matches one. `firstMatch` alone is a
         // full SpringBoard query, so this pays exactly one round trip whether or not a banner is up.
-        let banner: XCUIElement = springboard.descendants(matching: .any)
+        let banner: XCUIElement = self.springboard.descendants(matching: .any)
             .matching(identifier: notificationBannerIdentifier)
             .firstMatch
         guard banner.exists else {

@@ -42,14 +42,14 @@ internal struct CollectorCredential: Equatable {
     /// Returns the nonce its answer is signed against, or nil for a bearer request, whose answer carries
     /// nothing to check.
     internal func authorize(_ request: inout URLRequest) -> String? {
-        guard signs else {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard self.signs else {
+            request.setValue("Bearer \(self.token)", forHTTPHeaderField: "Authorization")
             return nil
         }
         let nonce: String = CollectorSigning.newNonce()
         let path: String = request.url.map(CollectorSigning.canonicalPath) ?? "/"
         let header: String = CollectorSigning.authorization(
-            token: token,
+            token: self.token,
             method: request.httpMethod ?? "GET",
             path: path,
             nonce: nonce,
@@ -65,7 +65,7 @@ internal struct CollectorCredential: Equatable {
     /// one fails closed, a missing nonce included, so a call site that drops the nonce `authorize`
     /// returned cannot turn verification off.
     internal func accepts(_ response: HTTPURLResponse?, body: Data?, nonce: String?) -> Bool {
-        guard signs else {
+        guard self.signs else {
             return true
         }
         guard let nonce, let response,
@@ -74,7 +74,7 @@ internal struct CollectorCredential: Equatable {
             return false
         }
         let expected: String = CollectorSigning.answerSignature(
-            token: token,
+            token: self.token,
             nonce: nonce,
             status: response.statusCode,
             body: body ?? Data()

@@ -46,13 +46,15 @@ Both languages follow the same principles:
 
 ### Unit 1: Swift configuration
 
-SwiftLint runs with `opt_in_rules: all` and `strict` ([`.swiftlint.yml`](../../.swiftlint.yml)). `swift-format`, which ships inside Xcode, runs with every rule on ([`.swift-format`](../../.swift-format)). Three SwiftLint rules are off:
+SwiftLint runs with `opt_in_rules: all` and `strict` ([`.swiftlint.yml`](../../.swiftlint.yml)). `swift-format`, which ships inside Xcode, runs with every rule on ([`.swift-format`](../../.swift-format)). These SwiftLint rules are off:
 
 | Rule | Reason |
 |---|---|
 | `contrasted_opening_brace` | contradicts the brace placement of `swift-format` |
 | `prefer_nimble` | needs a matcher library the tests do not use |
 | `trailing_comma` | `swift-format` owns trailing commas |
+| `redundant_self` | the opposite of `explicit_self` |
+| `unused_declaration` | reports protocol witnesses and code another build configuration uses |
 
 ### Unit 2: Clear the existing Swift findings
 
@@ -68,7 +70,7 @@ Mechanical corrections come from the two tools and from the types `sourcekit-lsp
 
 ### Unit 4: SwiftLint analyzer rules
 
-Analyzer rules, such as unused imports and unused declarations, read the compiler log. CI builds the package and the runner, then runs `swiftlint analyze` over that log. The step stays out of `make check`, because it needs a clean build.
+Analyzer rules, such as unused imports and unused declarations, read the compiler log. `make lint-swift-analyze` builds the package and the runner. It then reads the logs. CI runs it. The step stays out of `make check`, because it needs clean builds. `unused_import` keeps some system imports. One platform needs them although another does not.
 
 ### Unit 5: Kotlin configuration
 
@@ -103,17 +105,17 @@ The scope is the three directories named in the introduction, tests included. Th
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: Swift configuration
-- [ ] Unit 2: Clear the existing Swift findings
-- [ ] Unit 3: Swift gate and CI
-- [ ] Unit 4: SwiftLint analyzer rules
+- [x] Unit 1: Swift configuration
+- [x] Unit 2: Clear the existing Swift findings
+- [x] Unit 3: Swift gate and CI
+- [x] Unit 4: SwiftLint analyzer rules
 - [ ] Unit 5: Kotlin configuration
 - [ ] Unit 6: Clear the existing Kotlin findings
 - [ ] Unit 7: Kotlin gate and CI
 
 Log:
 
-- 2026-12-14: Proposal written. Work on units 1 to 3 has started.
+- 2026-12-14: Proposal written. This change implements units 1 to 4.
 
 ## References
 

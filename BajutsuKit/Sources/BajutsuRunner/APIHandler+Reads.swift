@@ -16,8 +16,8 @@ extension APIHandler {
         let mode: AlertResolutionMode
         switch input.query.resolveAlerts {
         case nil, ._false:
-            let elements: [ElementSnapshot] = await caught([]) { self.provider.queryElements() }
-            return .ok(.init(body: .json(elementsReply(store: store, elements: elements))))
+            let elements: [ElementSnapshot] = await self.caught([]) { self.provider.queryElements() }
+            return .ok(.init(body: .json(self.elementsReply(store: self.store, elements: elements))))
 
         case ._true:
 
@@ -27,22 +27,22 @@ extension APIHandler {
             mode = .inTree
         }
         let force: Bool = input.query.forceCheck ?? false
-        let resolver = AlertResolver(provider: provider, store: policyStore, ledger: ledger)
-        let outcome: AlertResolutionOutcome = await caught(AlertResolutionOutcome(elements: [])) {
+        let resolver = AlertResolver(provider: self.provider, store: self.policyStore, ledger: self.ledger)
+        let outcome: AlertResolutionOutcome = await self.caught(AlertResolutionOutcome(elements: [])) {
             resolver.run(mode: mode, forceCheck: force)
         }
         // The whole store drains into this reply, so the driver can treat it as current the way it
         // treats a `/tap` reply (BE-0407 Unit 6). The record fields are always present, empty
         // included: their absence is how the driver tells a runner predating BE-0461.
-        var reply: Components.Schemas.ElementsReply = elementsReply(store: store, elements: outcome.elements)
-        let drained: InterruptionRecords = policyStore.drain()
+        var reply: Components.Schemas.ElementsReply = self.elementsReply(store: self.store, elements: outcome.elements)
+        let drained: InterruptionRecords = self.policyStore.drain()
         reply.labels = drained.tapped
         reply.unmatched = drained.declined
         reply.banners = drained.banners
         reply.tappedAlerts = drained.tappedAlerts
-        reply.tappedSurfaces = drained.tappedSurfaces.map(surfacePayload)
+        reply.tappedSurfaces = drained.tappedSurfaces.map(self.surfacePayload)
         reply.unidentified = drained.unidentified
-        reply.gaveUp = drained.gaveUp.map(gaveUpPayload)
+        reply.gaveUp = drained.gaveUp.map(self.gaveUpPayload)
         reply.tappedSynthesisIds = drained.tappedSynthesisIds
         reply.bannerSynthesisIds = drained.bannerSynthesisIds
         reply.springboardChecked = outcome.springboardChecked
@@ -51,14 +51,14 @@ extension APIHandler {
     }
 
     internal func screen(_: Operations.screen.Input) async -> Operations.screen.Output {
-        let size: (width: Double, height: Double) = await serialized { self.provider.screenSize() }
+        let size: (width: Double, height: Double) = await self.serialized { self.provider.screenSize() }
         return .ok(.init(body: .json(.init(width: size.width, height: size.height))))
     }
 
     internal func screenshot(
         _: Operations.screenshot.Input
     ) async -> Operations.screenshot.Output {
-        guard let png = await caught(Data?.none, self.provider.screenshot) else {
+        guard let png = await self.caught(Data?.none, self.provider.screenshot) else {
             return .internalServerError(
                 .init(body: .json(.init(status: .error, message: "screenshot failed")))
             )
@@ -76,7 +76,7 @@ extension APIHandler {
             )
         }
         guard
-            let grid = await caught(
+            let grid = await self.caught(
                 RenderGridCapture?.none,
                 {
                     self.provider.renderGrid(cellPoints: cell)

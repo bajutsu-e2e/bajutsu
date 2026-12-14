@@ -42,7 +42,7 @@ extension XcuitestElementProvider {
         // to plain per-character synthesis; a paste route would need either a way to suppress or
         // auto-answer that consent alert, or confirmation it does not fire on some other iOS version,
         // before it can land.
-        app.typeText(text)
+        self.app.typeText(text)
         return .ok
     }
 
@@ -50,7 +50,7 @@ extension XcuitestElementProvider {
         // Type the delete key `count` times on the focused field; XCUITest maps `.delete` to a real
         // backspace, so this is agnostic to what the field held (BE-0265). The orchestrator focuses
         // the field first, so the deletes land in it.
-        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count))
+        self.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count))
         return .ok
     }
 
@@ -60,7 +60,7 @@ extension XcuitestElementProvider {
         guard let mapped = Self.pressKeys[key] else {
             return .notFound
         }
-        app.typeText(String(repeating: mapped.rawValue, count: count))
+        self.app.typeText(String(repeating: mapped.rawValue, count: count))
         return .ok
     }
 
@@ -68,7 +68,7 @@ extension XcuitestElementProvider {
         guard let backing = backingElement as? PositionPathBacking else {
             return .notFound
         }
-        guard let element = liveElement(for: backing) else {
+        guard let element = self.liveElement(for: backing) else {
             return .stale
         }
         // `liveElement(for:)` deliberately excludes `value` from its identity check, precisely because

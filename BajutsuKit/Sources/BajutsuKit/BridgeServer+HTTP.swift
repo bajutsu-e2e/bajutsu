@@ -22,7 +22,7 @@ extension BridgeServer {
     }
 
     internal func readRequest(_ descriptor: Int32) -> BridgeRequest? {
-        guard let header = readHeader(descriptor) else {
+        guard let header = self.readHeader(descriptor) else {
             return nil
         }
         let lines: [String] = header.components(separatedBy: "\r\n")
@@ -43,7 +43,7 @@ extension BridgeServer {
         return BridgeRequest(
             method: String(parts[0]),
             path: String(parts[1]),
-            body: readBody(descriptor, length: contentLength)
+            body: self.readBody(descriptor, length: contentLength)
         )
     }
 
@@ -53,8 +53,8 @@ extension BridgeServer {
         header += "Content-Type: application/json\r\n"
         header += "Content-Length: \(data.count)\r\n"
         header += "Connection: close\r\n\r\n"
-        sendAll(descriptor, Data(header.utf8))
-        sendAll(descriptor, data)
+        self.sendAll(descriptor, Data(header.utf8))
+        self.sendAll(descriptor, data)
     }
 
     private func readHeader(_ descriptor: Int32) -> String? {

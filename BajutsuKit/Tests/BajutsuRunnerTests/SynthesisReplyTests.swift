@@ -84,8 +84,8 @@ internal final class SynthesisReplyTests: XCTestCase {
     }
 
     private func handler(_ provider: FakeElementProvider) -> APIHandler {
-        provider.ledger = ledger
-        return APIHandler(provider: provider, policyStore: InterruptionPolicyStore(), ledger: ledger)
+        provider.ledger = self.ledger
+        return APIHandler(provider: provider, policyStore: InterruptionPolicyStore(), ledger: self.ledger)
     }
 
     private func handle(_ handler: APIHandler) async throws -> String {
@@ -101,17 +101,17 @@ internal final class SynthesisReplyTests: XCTestCase {
     internal func testEveryTouchActuationNamesTheWindowItsTouchWasMarkedIn() async throws {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
-        let handler: APIHandler = handler(provider)
-        let handle: String = try await handle(handler)
+        let handler: APIHandler = self.handler(provider)
+        let handle: String = try await self.handle(handler)
         let drag = Components.Schemas.DragRequest(from: [1, 2], to: [3, 4])
 
         var ids: [String?] = []
-        ids.append(try reply(await handler.tap(.init(body: .json(.init(handle: handle))))).synthesisId)
-        ids.append(try reply(await handler.tap(.init(body: .json(.init(point: [5, 6]))))).synthesisId)
-        ids.append(try reply(await handler.swipe(.init(body: .json(drag)))).synthesisId)
-        ids.append(try reply(await handler.scroll(.init(body: .json(drag)))).synthesisId)
+        ids.append(try self.reply(await handler.tap(.init(body: .json(.init(handle: handle))))).synthesisId)
+        ids.append(try self.reply(await handler.tap(.init(body: .json(.init(point: [5, 6]))))).synthesisId)
+        ids.append(try self.reply(await handler.swipe(.init(body: .json(drag)))).synthesisId)
+        ids.append(try self.reply(await handler.scroll(.init(body: .json(drag)))).synthesisId)
         ids.append(
-            try reply(
+            try self.reply(
                 await handler.setPickerValue(
                     .init(body: .json(.init(handle: handle, value: "May")))
                 )
@@ -124,18 +124,18 @@ internal final class SynthesisReplyTests: XCTestCase {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
         provider.gestureAttempts = 3
-        let handler: APIHandler = handler(provider)
-        let handle: String = try await handle(handler)
+        let handler: APIHandler = self.handler(provider)
+        let handle: String = try await self.handle(handler)
         let out: Operations.gesture.Output = try await handler.gesture(
             .init(body: .json(.init(handle: handle, kind: .pinch, scale: 2)))
         )
-        XCTAssertEqual(try reply(out).synthesisId, "n0/3")
+        XCTAssertEqual(try self.reply(out).synthesisId, "n0/3")
     }
 
     internal func testASystemAlertTapNamesItsWindow() async throws {
         let provider = FakeElementProvider()
         provider.systemAlertButtons = [Self.sample]
-        let handler: APIHandler = handler(provider)
+        let handler: APIHandler = self.handler(provider)
         let query: Operations.querySystemAlert.Output = try await handler.querySystemAlert(.init())
         guard case .ok(let success) = query, case .json(let payload) = success.body,
             let handle = payload.elements.first?.handle
@@ -145,27 +145,29 @@ internal final class SynthesisReplyTests: XCTestCase {
         let out: Operations.tapSystemAlert.Output = try await handler.tapSystemAlert(
             .init(body: .json(.init(handle: handle)))
         )
-        XCTAssertEqual(try reply(out).synthesisId, "n0/1")
+        XCTAssertEqual(try self.reply(out).synthesisId, "n0/1")
     }
 
     internal func testAnActuationThatSynthesizedNoTouchCarriesNoId() async throws {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
-        let handler: APIHandler = handler(provider)
-        let handle: String = try await handle(handler)
+        let handler: APIHandler = self.handler(provider)
+        let handle: String = try await self.handle(handler)
 
         // Refused before any touch: an unreachable element, and a stale handle.
         provider.tapResult = .notHittable
-        let refused: [String: Any] = try json(try reply(await handler.tap(.init(body: .json(.init(handle: handle))))))
+        let refused: [String: Any] = try self.json(
+            try self.reply(await handler.tap(.init(body: .json(.init(handle: handle)))))
+        )
         XCTAssertNil(refused["synthesisId"])
-        let stale: Components.Schemas.ActuationReply = try reply(
+        let stale: Components.Schemas.ActuationReply = try self.reply(
             await handler.tap(.init(body: .json(.init(handle: "gone"))))
         )
         XCTAssertNil(stale.synthesisId)
 
         // Typing goes through key events, not the touch digitizer.
         provider.tapResult = .ok
-        let typed: Components.Schemas.ActuationReply = try reply(
+        let typed: Components.Schemas.ActuationReply = try self.reply(
             await handler.typeText(.init(body: .json(.init(text: "hi"))))
         )
         XCTAssertNil(typed.synthesisId)
@@ -173,23 +175,23 @@ internal final class SynthesisReplyTests: XCTestCase {
         // A raised interaction reports the stale fallback, never a completed touch, and closes the
         // window the raise cut short.
         provider.tapRaises = NSException(name: .genericException, reason: "No matches found")
-        let raised: Components.Schemas.ActuationReply = try reply(
+        let raised: Components.Schemas.ActuationReply = try self.reply(
             await handler.tap(.init(body: .json(.init(handle: handle))))
         )
         XCTAssertEqual(raised.status, .stale)
         XCTAssertNil(raised.synthesisId)
-        XCTAssertEqual(sink.lines.suffix(2), ["bajutsu.synthesis begin n0/1", "bajutsu.synthesis abort n0/1"])
+        XCTAssertEqual(self.sink.lines.suffix(2), ["bajutsu.synthesis begin n0/1", "bajutsu.synthesis abort n0/1"])
     }
 
     internal func testDoubleTapAndLongPressNameTheirWindow() async throws {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
-        let handler: APIHandler = handler(provider)
-        let handle: String = try await handle(handler)
-        let double: Components.Schemas.ActuationReply = try reply(
+        let handler: APIHandler = self.handler(provider)
+        let handle: String = try await self.handle(handler)
+        let double: Components.Schemas.ActuationReply = try self.reply(
             await handler.tap(.init(body: .json(.init(handle: handle, taps: 2))))
         )
-        let press: Components.Schemas.ActuationReply = try reply(
+        let press: Components.Schemas.ActuationReply = try self.reply(
             await handler.tap(.init(body: .json(.init(handle: handle, duration: 1))))
         )
         XCTAssertEqual([double.synthesisId, press.synthesisId], ["n0/1", "n0/2"])
@@ -198,11 +200,11 @@ internal final class SynthesisReplyTests: XCTestCase {
     internal func testAMonitorTouchDuringATapNeverReplacesTheTapsOwnId() async throws {
         let provider = FakeElementProvider()
         provider.elementsToReturn = [Self.sample]
-        let monitorLedger: SynthesisLedger = ledger
+        let monitorLedger: SynthesisLedger = self.ledger
         provider.afterTap = { monitorLedger.mark(actuation: false, noTouch) }
-        let handler: APIHandler = handler(provider)
-        let handle: String = try await handle(handler)
-        let tapped: Components.Schemas.ActuationReply = try reply(
+        let handler: APIHandler = self.handler(provider)
+        let handle: String = try await self.handle(handler)
+        let tapped: Components.Schemas.ActuationReply = try self.reply(
             await handler.tap(.init(body: .json(.init(handle: handle))))
         )
         XCTAssertEqual(tapped.synthesisId, "n0/1")

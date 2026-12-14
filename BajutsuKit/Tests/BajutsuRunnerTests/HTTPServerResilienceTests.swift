@@ -90,7 +90,7 @@ internal final class HTTPServerResilienceTests: XCTestCase {
 
         let abandoned: Int32 = try RawSocket.connect(port: port)
         RawSocket.write(abandoned, "GET /slow HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-        wait(for: [entered], timeout: 5)
+        self.wait(for: [entered], timeout: 5)
         RawSocket.resetAndClose(abandoned)  // an abortive close, as an abandoned connection looks
 
         release.signal()

@@ -20,11 +20,11 @@ internal final class PostureTests: XCTestCase {
 
     internal func testSetPostureHandsTheAngleToTheProviderAndReportsTheReadBack() async throws {
         let provider = FakeElementProvider()
-        guard case .ok(let success) = try await set(provider, 128), case .json(let body) = success.body else {
+        guard case .ok(let success) = try await self.set(provider, 128), case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        let reply: JSONObject = try object(body)
+        let reply: JSONObject = try self.object(body)
         XCTAssertEqual(reply["status"] as? String, "ok")
         XCTAssertEqual(reply["angle"] as? Double, 128)
         XCTAssertEqual(provider.postureCalls, [128])
@@ -33,11 +33,11 @@ internal final class PostureTests: XCTestCase {
     internal func testUnsupportedCarriesItsReasonOnBothVerbs() async throws {
         let provider = FakeElementProvider()
         provider.postureResult = .unsupported("the device has no hinge")
-        guard case .ok(let setOk) = try await set(provider, 0), case .json(let setBody) = setOk.body else {
+        guard case .ok(let setOk) = try await self.set(provider, 0), case .json(let setBody) = setOk.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        let setReply: JSONObject = try object(setBody)
+        let setReply: JSONObject = try self.object(setBody)
         XCTAssertEqual(setReply["status"] as? String, "unsupported")
         XCTAssertEqual(setReply["reason"] as? String, "the device has no hinge")
         let read: Operations.getPosture.Output = try await APIHandler(provider: provider).getPosture(.init())
@@ -45,23 +45,23 @@ internal final class PostureTests: XCTestCase {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try object(readBody)["status"] as? String, "unsupported")
+        XCTAssertEqual(try self.object(readBody)["status"] as? String, "unsupported")
     }
 
     internal func testARaisedCallIsAnErrorRatherThanUnsupported() async throws {
         let provider = FakeElementProvider()
         provider.postureResult = .failed("boom")
-        guard case .ok(let success) = try await set(provider, 90), case .json(let body) = success.body else {
+        guard case .ok(let success) = try await self.set(provider, 90), case .json(let body) = success.body else {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try object(body)["status"] as? String, "error")
+        XCTAssertEqual(try self.object(body)["status"] as? String, "error")
     }
 
     internal func testAnAngleOutsideTheSweepAnswersBadRequestWithoutReachingTheProvider() async throws {
         let provider = FakeElementProvider()
         for angle in [-1.0, 180.5] {
-            guard case .badRequest = try await set(provider, angle) else {
+            guard case .badRequest = try await self.set(provider, angle) else {
                 XCTFail("expected 400 for \(angle)")
                 continue
             }
@@ -77,7 +77,7 @@ internal final class PostureTests: XCTestCase {
             XCTFail("expected a 200 reply")
             throw UnexpectedShape.output
         }
-        XCTAssertEqual(try object(body)["angle"] as? Double, 180)
+        XCTAssertEqual(try self.object(body)["angle"] as? Double, 180)
     }
 
     deinit {

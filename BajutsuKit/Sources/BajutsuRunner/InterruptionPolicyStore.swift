@@ -32,9 +32,9 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
 
     /// The policy in force.
     public var policy: InterruptionPolicy {
-        lock.lock()
-        defer { lock.unlock() }
-        return storedPolicy
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.storedPolicy
     }
 
     /// *now* is injectable so the pacing can be tested without sleeping; the runner uses uptime,
@@ -55,14 +55,14 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     /// relaunch. A push inside a scenario keeps them, so a showing spanning it is neither re-pressed
     /// early nor recorded twice.
     public func setPolicy(_ policy: InterruptionPolicy, scenarioStart: Bool = false) {
-        lock.lock()
-        defer { lock.unlock() }
-        storedPolicy = policy
-        records = InterruptionRecords()
-        generation += 1
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.storedPolicy = policy
+        self.records = InterruptionRecords()
+        self.generation += 1
         if scenarioStart {
-            memos = [:]
-            lastSpringboardCheck = nil
+            self.memos = [:]
+            self.lastSpringboardCheck = nil
         }
     }
 
@@ -73,16 +73,16 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
         surface: AlertSurface = .native,
         synthesisIds: [String] = []
     ) {
-        lock.lock()
-        defer { lock.unlock() }
-        appendAnswered(label, alert: alert, surface: surface, synthesisIds: synthesisIds)
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.appendAnswered(label, alert: alert, surface: surface, synthesisIds: synthesisIds)
     }
 
     /// Records the buttons of an alert `governs` covered but no rule identified, before declining.
     public func recordDeclined(_ buttons: [String]) {
-        lock.lock()
-        defer { lock.unlock() }
-        records.declined.append(buttons)
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.records.declined.append(buttons)
     }
 
     /// Records a notification banner the monitor cleared, by the notification's own text.
@@ -98,18 +98,18 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
     /// *synthesisIds* names the swipe the monitor synthesized for it (BE-0462), empty when it made
     /// none.
     public func recordBanner(_ label: String, synthesisIds: [String] = []) {
-        lock.lock()
-        defer { lock.unlock() }
-        records.banners.append(label)
-        records.bannerSynthesisIds.append(synthesisIds)
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.records.banners.append(label)
+        self.records.bannerSynthesisIds.append(synthesisIds)
     }
 
     /// Records a SpringBoard alert a resolving read found and no rule identified — on every check,
     /// since it is what keeps the blocked-screen note alive on the Python side.
     internal func recordUnidentified(_ buttons: [String]) {
-        lock.lock()
-        defer { lock.unlock() }
-        records.unidentified.append(buttons)
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.records.unidentified.append(buttons)
     }
 
     /// The monitor's entry point: it has just pressed *rule*'s button, and this decides whether that
@@ -125,21 +125,21 @@ public final class InterruptionPolicyStore: @unchecked Sendable {
         alert: [String],
         synthesisId: String? = nil
     ) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
+        self.lock.lock()
+        defer { self.lock.unlock() }
         let key = ShowingKey.of(rule)
-        let first: Bool = !(memos[key]?.answered ?? false)
-        notePressLocked(key, rule: rule, alert: alert, signature: [], synthesisId: synthesisId)
+        let first: Bool = !(self.memos[key]?.answered ?? false)
+        self.notePressLocked(key, rule: rule, alert: alert, signature: [], synthesisId: synthesisId)
         return first
     }
 
     /// Returns everything recorded since the last drain, and clears it.
     public func drain() -> InterruptionRecords {
-        lock.lock()
-        defer { lock.unlock() }
-        let drained: InterruptionRecords = records
-        records = InterruptionRecords()
-        generation += 1
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        let drained: InterruptionRecords = self.records
+        self.records = InterruptionRecords()
+        self.generation += 1
         return drained
     }
 

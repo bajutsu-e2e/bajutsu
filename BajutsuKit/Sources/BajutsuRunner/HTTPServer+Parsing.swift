@@ -14,7 +14,7 @@ extension HTTPServer {
         // Reaching the cap without the blank-line terminator means the header was truncated or
         // oversized. Parsing it anyway would act on a request line the client never finished sending,
         // so report it as unparseable and let the caller answer 400.
-        guard readHeader(descriptor, into: &headerBuf) else {
+        guard self.readHeader(descriptor, into: &headerBuf) else {
             return headerBuf.isEmpty ? .connectionEnded : .malformed
         }
 
@@ -33,13 +33,13 @@ extension HTTPServer {
         let method = String(parts[0])
         let path = String(parts[1])
 
-        guard let contentLength = contentLength(of: lines) else {
+        guard let contentLength = self.contentLength(of: lines) else {
             return .malformed
         }
 
         var body: Data?
         if contentLength > 0 {
-            guard let received = readBody(descriptor, length: contentLength) else {
+            guard let received = self.readBody(descriptor, length: contentLength) else {
                 return .malformed
             }
             body = received
@@ -51,7 +51,7 @@ extension HTTPServer {
     /// Reads up to and including the blank line, returning false if it never arrived.
     private func readHeader(_ descriptor: Int32, into headerBuf: inout Data) -> Bool {
         var singleByte = [UInt8](repeating: 0, count: 1)
-        while headerBuf.count < maxHeaderSize {
+        while headerBuf.count < self.maxHeaderSize {
             // `recv` now returns -1 with `EAGAIN` once the receive timeout elapses, which lands here
             // with the same verdict as a peer that closed: no more of a request arrived. Empty so
             // far, this is the ordinary end of a keep-alive connection, not a malformed request.
@@ -76,7 +76,7 @@ extension HTTPServer {
         var contentLength: Int = 0
         for line in lines.dropFirst() where line.lowercased().hasPrefix("content-length:") {
             let value: String = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
-            guard let declared = Int(value), declared >= 0, declared <= maxBodySize else {
+            guard let declared = Int(value), declared >= 0, declared <= self.maxBodySize else {
                 return nil
             }
             contentLength = declared

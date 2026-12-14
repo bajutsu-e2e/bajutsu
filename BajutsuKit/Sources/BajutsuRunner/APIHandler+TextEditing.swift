@@ -8,8 +8,8 @@ extension APIHandler {
             request = body
         }
         let text: String = request.text
-        let result: TapResult = await appActuation { self.provider.typeText(text) }
-        return .ok(.init(body: .json(actuationReply(result))))
+        let result: TapResult = await self.appActuation { self.provider.typeText(text) }
+        return .ok(.init(body: .json(self.actuationReply(result))))
     }
 
     internal func deleteText(
@@ -26,8 +26,8 @@ extension APIHandler {
                 .init(body: .json(.init(status: .error, message: "missing or non-positive count")))
             )
         }
-        let result: TapResult = await appActuation { self.provider.deleteText(count: count) }
-        return .ok(.init(body: .json(actuationReply(result))))
+        let result: TapResult = await self.appActuation { self.provider.deleteText(count: count) }
+        return .ok(.init(body: .json(self.actuationReply(result))))
     }
 
     internal func pressKey(
@@ -48,8 +48,8 @@ extension APIHandler {
                 .init(body: .json(.init(status: .error, message: "missing or non-positive count")))
             )
         }
-        let result: TapResult = await appActuation { self.provider.pressKey(key, count: count) }
-        return .ok(.init(body: .json(actuationReply(result))))
+        let result: TapResult = await self.appActuation { self.provider.pressKey(key, count: count) }
+        return .ok(.init(body: .json(self.actuationReply(result))))
     }
 
     /// Move a picker wheel to the row carrying `value` (BE-0356).
@@ -68,7 +68,7 @@ extension APIHandler {
         return .ok(
             .init(
                 body: .json(
-                    await actOnHandle(store, request.handle, rearms: true) { snapshot in
+                    await self.actOnHandle(self.store, request.handle, rearms: true) { snapshot in
                         self.provider.setPickerValue(backingElement: snapshot.backingElement, value: value)
                     }
                 )

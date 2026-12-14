@@ -43,31 +43,31 @@ internal final class Router {
     }
 
     internal func handle(_ request: HTTPRequest) -> HTTPResponse {
-        readResponse(request)
-            ?? actuationResponse(request)
-            ?? editingResponse(request)
+        self.readResponse(request)
+            ?? self.actuationResponse(request)
+            ?? self.editingResponse(request)
             ?? .error(HTTPStatusCode.notFound, "unknown endpoint")
     }
 
     private func readResponse(_ request: HTTPRequest) -> HTTPResponse? {
         switch (request.method, request.path) {
         case ("GET", "/health"):
-            return handleHealth()
+            return self.handleHealth()
 
         case ("GET", "/elements"):
-            return handleElements()
+            return self.handleElements()
 
         case ("GET", "/screen"):
-            return handleScreen()
+            return self.handleScreen()
 
         case ("GET", "/screenshot"):
-            return handleScreenshot()
+            return self.handleScreenshot()
 
         case ("POST", "/systemAlert/query"):
-            return handleSystemAlertQuery()
+            return self.handleSystemAlertQuery()
 
         case ("POST", "/notificationBanner/query"):
-            return handleNotificationBannerQuery()
+            return self.handleNotificationBannerQuery()
 
         default:
             return nil
@@ -77,22 +77,22 @@ internal final class Router {
     private func actuationResponse(_ request: HTTPRequest) -> HTTPResponse? {
         switch (request.method, request.path) {
         case ("POST", "/tap"):
-            return handleTap(request)
+            return self.handleTap(request)
 
         case ("POST", "/isHittable"):
-            return handleIsHittable(request)
+            return self.handleIsHittable(request)
 
         case ("POST", "/gesture"):
-            return handleGesture(request)
+            return self.handleGesture(request)
 
         case ("POST", "/swipe"):
-            return handleSwipe(request)
+            return self.handleSwipe(request)
 
         case ("POST", "/scroll"):
-            return handleScroll(request)
+            return self.handleScroll(request)
 
         case ("POST", "/systemAlert/tap"):
-            return handleSystemAlertTap(request)
+            return self.handleSystemAlertTap(request)
 
         default:
             return nil
@@ -102,22 +102,22 @@ internal final class Router {
     private func editingResponse(_ request: HTTPRequest) -> HTTPResponse? {
         switch (request.method, request.path) {
         case ("POST", "/type"):
-            return handleType(request)
+            return self.handleType(request)
 
         case ("POST", "/deleteText"):
-            return handleDeleteText(request)
+            return self.handleDeleteText(request)
 
         case ("POST", "/pressKey"):
-            return handlePressKey(request)
+            return self.handlePressKey(request)
 
         case ("POST", "/setPickerValue"):
-            return handleSetPickerValue(request)
+            return self.handleSetPickerValue(request)
 
         case ("POST", "/interruptionPolicy"):
-            return handleSetInterruptionPolicy(request)
+            return self.handleSetInterruptionPolicy(request)
 
         case ("POST", "/interruptionPolicy/drain"):
-            return handleDrainInterruptions()
+            return self.handleDrainInterruptions()
 
         default:
             return nil
@@ -148,7 +148,7 @@ internal final class Router {
     /// `/health`, it never takes `actuationLock`: it touches no XCUITest state, and it has to stay
     /// answerable while the interaction an alert is interrupting is still in flight.
     private func handleSetInterruptionPolicy(_ request: HTTPRequest) -> HTTPResponse {
-        withJSONBody(of: request) { json in
+        self.withJSONBody(of: request) { json in
             // `governs` decides whether a declined alert gets reported at all (BE-0406 Unit 2b), so a
             // missing or mistyped value is rejected rather than defaulting to `false` — silently
             // reinstating, for this legacy transport alone, the unrecorded grant the field exists to
@@ -180,7 +180,7 @@ internal final class Router {
     // element tree excludes the app window and can hold buffered off-screen ScrollView children, so
     // the Python side cannot infer the true viewport from the tree — it reads it here instead.
     private func handleScreen() -> HTTPResponse {
-        let size: (width: Double, height: Double) = onMain { self.provider.screenSize() }
+        let size: (width: Double, height: Double) = self.onMain { self.provider.screenSize() }
         return .json(HTTPStatusCode.success, ["width": size.width, "height": size.height])
     }
 
@@ -188,24 +188,24 @@ internal final class Router {
         // A raised snapshot failure (UI in flux) maps to an empty screen, the same as the provider's
         // `try? app.snapshot()` handles a *thrown* one (BE-0105): the run fails loudly downstream when
         // nothing resolves, and the runner keeps serving rather than aborting on the raise.
-        let elements: [ElementSnapshot] = caughtOnMain([]) { self.provider.queryElements() }
-        return elementsResponse(store: store, elements: elements)
+        let elements: [ElementSnapshot] = self.caughtOnMain([]) { self.provider.queryElements() }
+        return self.elementsResponse(store: self.store, elements: elements)
     }
 
     // The SpringBoard system-alert query (BE-0316): the same element+handle contract as `/elements`,
     // but sourced from the out-of-process permission prompt and keyed into `alertStore`. Empty when no
     // alert is up, so the Python driver polls it against the step's timeout — a condition wait.
     private func handleSystemAlertQuery() -> HTTPResponse {
-        let elements: [ElementSnapshot] = caughtOnMain([]) { self.provider.querySystemAlertButtons() }
-        return elementsResponse(store: alertStore, elements: elements)
+        let elements: [ElementSnapshot] = self.caughtOnMain([]) { self.provider.querySystemAlertButtons() }
+        return self.elementsResponse(store: self.alertStore, elements: elements)
     }
 
     // The notification-banner presence query (BE-0416): the same element+handle contract as
     // `/systemAlert/query`, sourced from a different SpringBoard element and keyed into its own
     // store. Empty when no banner is up.
     private func handleNotificationBannerQuery() -> HTTPResponse {
-        let elements: [ElementSnapshot] = caughtOnMain([]) { self.provider.queryNotificationBanner() }
-        return elementsResponse(store: bannerStore, elements: elements)
+        let elements: [ElementSnapshot] = self.caughtOnMain([]) { self.provider.queryNotificationBanner() }
+        return self.elementsResponse(store: self.bannerStore, elements: elements)
     }
 
     /// Serialize a fresh element snapshot into the `{status, elements:[…handle…]}` reply both the app
@@ -232,7 +232,7 @@ internal final class Router {
     }
 
     private func handleScreenshot() -> HTTPResponse {
-        guard let png = caughtOnMain(Data?.none, self.provider.screenshot) else {
+        guard let png = self.caughtOnMain(Data?.none, self.provider.screenshot) else {
             return .error(HTTPStatusCode.internalServerError, "screenshot failed")
         }
         return .png(png)

@@ -8,8 +8,8 @@ extension APIHandler {
         // `.unknown` as the fallback, not `.notRunning`: a handler that raised tells us nothing about
         // the app, and answering "it crashed" on that would be the exact misdiagnosis this route
         // exists to remove (BE-0424).
-        let state: AppRunState = await caught(AppRunState.unknown) { self.provider.appState() }
-        return .ok(.init(body: .json(.init(status: .ok, state: appStatePayload(state)))))
+        let state: AppRunState = await self.caught(AppRunState.unknown) { self.provider.appState() }
+        return .ok(.init(body: .json(.init(status: .ok, state: self.appStatePayload(state)))))
     }
 
     /// Activate a named app and make it the target of every following route until a matching
@@ -23,18 +23,18 @@ extension APIHandler {
             request = body
         }
         let bundleId: String = request.bundleId
-        let result: AppActivationResult = await caught(AppActivationResult.notForeground) {
+        let result: AppActivationResult = await self.caught(AppActivationResult.notForeground) {
             self.provider.enterApp(bundleId: bundleId)
         }
-        return .ok(.init(body: .json(appActivationReply(result))))
+        return .ok(.init(body: .json(self.appActivationReply(result))))
     }
 
     /// Leave the most recently entered app and re-activate the one beneath it.
     internal func leaveApp(
         _: Operations.leaveApp.Input
     ) async -> Operations.leaveApp.Output {
-        let result: AppActivationResult = await caught(AppActivationResult.notForeground, self.provider.leaveApp)
-        return .ok(.init(body: .json(appActivationReply(result))))
+        let result: AppActivationResult = await self.caught(AppActivationResult.notForeground, self.provider.leaveApp)
+        return .ok(.init(body: .json(self.appActivationReply(result))))
     }
 
     /// Hand a URL to the operating system for the app every other route addresses (BE-0487).
@@ -50,7 +50,7 @@ extension APIHandler {
             request = body
         }
         let url: String = request.url
-        let result: AppOpenResult = await serialized {
+        let result: AppOpenResult = await self.serialized {
             var result = AppOpenResult.notOpened("open(_:) did not return")
             do {
                 try ObjCExceptionCatcher.catchException { result = self.provider.openUrl(url) }
@@ -86,11 +86,11 @@ extension APIHandler {
             request = body
         }
         let bundleId: String = request.bundleId
-        let result: AppActivationResult = await caught(AppActivationResult.notForeground) {
+        let result: AppActivationResult = await self.caught(AppActivationResult.notForeground) {
             self.provider.targetApp(bundleId: bundleId)
             return AppActivationResult.ok
         }
-        return .ok(.init(body: .json(appActivationReply(result))))
+        return .ok(.init(body: .json(self.appActivationReply(result))))
     }
 
     internal func appStatePayload(
