@@ -51,7 +51,7 @@ The runner picks the route for each tap before it sends anything. It never sends
 ## What the private modes give up
 
 - **Private API.** An Xcode or iOS update can remove a method that a mode calls. The runner then refuses that mode at startup.
-- **Executor reads.** The scenario executor on the device reads a leaner element tree in these modes. That tree leaves out the elements of an in-app browser.
+- **Executor reads.** In these modes, the executor on the device reads a leaner tree for waits and checks. That tree leaves out the elements of an in-app browser. A tap under [`stepExecution: device`](config-step-execution.md) reads the full tree.
 - **`hid` drop check.** The check counts a drop that the system logs while the runner sends the touch. The event system sends no answer back.
 - **`inApp` app exit during a tap.** The app can exit after the touch is down and before it answers. The tap then counts as delivered, the same as under `public`. The app sends no answer after it exits.
 - **`inApp` port.** The app listens on a loopback port that bajutsu draws for each runner. On a physical device, a port that another process holds stops the run at startup.

@@ -13,6 +13,7 @@ Exact behavior of the scenario language, the command line, the config, and the o
 | [Config: settle](config-settle.md) | The `renderSettle` and `cycleSettle` keys that decide when the screen counts as settled. |
 | [Config: posture](config-posture.md) | The `posture` key that picks the route `setPosture` poses a foldable Simulator's hinge through. |
 | [Config: tap synthesis](config-tap-synthesis.md) | The iOS `driver.runner.tapSynthesis` key that picks how the runner delivers a tap. |
+| [Config: tap resolution](config-step-execution.md) | The iOS `driver.runner.stepExecution` key that picks where a single tap resolves its selector. |
 | [Outputs](outputs.md) | The run directory tree, the `manifest.json` fields, the JUnit, Common Test Report Format, and HTML exports, and the exit codes. |
 | [Platform support](platform-support.md) | The backends, the operating system each needs, and capability preflight. |
 | [Glossary](glossary.md) | Definitions of the terms the CLI, config, and scenario files use, with category pages for concepts, architecture, and features. |

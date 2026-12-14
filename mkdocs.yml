@@ -156,6 +156,7 @@ nav:
       - Settle config: reference/config-settle.md
       - Posture config: reference/config-posture.md
       - Tap synthesis config: reference/config-tap-synthesis.md
+      - Tap resolution config: reference/config-step-execution.md
       - Outputs: reference/outputs.md
       - Platform support: reference/platform-support.md
       - Generated:
