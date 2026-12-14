@@ -8,12 +8,15 @@ disabled_rules:
   - contrasted_opening_brace
   # Demands Nimble matchers; the tests use XCTest and Swift Testing, with no third-party matcher.
   - prefer_nimble
+  # swift-format owns trailing commas; this rule also demands them in argument lists, which
+  # swift-format does not write.
+  - trailing_comma
 included:
   - BajutsuKit
   - Package.swift
-# swift-format writes a trailing comma on every multi-line collection literal.
-trailing_comma:
-  mandatory_comma: true
+# The content of a multi-line string is data, not code to indent.
+indentation_width:
+  include_multiline_strings: false
 # A type the initializer already spells out (`let x = Foo()`) needs no second spelling, which
 # `redundant_type_annotation` rejects.
 explicit_type_interface:
