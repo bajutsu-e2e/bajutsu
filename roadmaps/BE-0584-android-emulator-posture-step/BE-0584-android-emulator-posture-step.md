@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0584](BE-0584-android-emulator-posture-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0584%22) |
 | Topic | Platform support |
 | Related | [BE-0582](../BE-0582-iphone-duo-posture-step/BE-0582-iphone-duo-posture-step.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md), [BE-0583](../BE-0583-toolchain-version-capability/BE-0583-toolchain-version-capability.md) |
@@ -151,13 +151,39 @@ scenario by hand on both virtual devices.
 > *Detailed design* (one box per unit of work). The log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: measure on a Mac
-- [ ] Unit 2: pose and read back
-- [ ] Unit 3: settle on the guest state
-- [ ] Unit 4: keep the app in front after closing
-- [ ] Unit 5: drop the cached geometry
-- [ ] Unit 6: capture the lit screen
-- [ ] Unit 7: tests and docs
+- [x] Unit 1: measure on a Mac
+- [x] Unit 2: pose and read back
+- [x] Unit 3: settle on the guest state
+- [x] Unit 4: keep the app in front after closing
+- [x] Unit 5: drop the cached geometry
+- [x] Unit 6: capture the lit screen
+- [x] Unit 7: tests and docs
+
+Measured for unit 1, headless, on a Pixel Fold (API 34 and 35) and a 7.6in Foldable (API 35):
+
+| Point | Result |
+|---|---|
+| Hinge sensor alone | It moves `cmd device_state print-state` within 0.3 s on both profiles. The console `posture` command is not needed. |
+| States and boundaries | `CLOSED` up to 30 degrees, `OPENED` above 150, `HALF_OPENED` between, the same opening and closing. Exactly 150 is `OPENED` on the Pixel Fold and `HALF_OPENED` on the 7.6in Foldable. State ids differ between the profiles; names do not. |
+| Read-back | The console returns the requested value, including 128.7 and 200. A virtual device with no hinge answers `KO` with exit status 0. |
+| Displays | The Pixel Fold has two physical displays, and `dumpsys display` marks the lit one `state ON`. The headless 7.6in Foldable has one, whose size does not change. |
+| `wm size`, `uiautomator dump` | Both follow the lit screen. |
+| `screencap` | Without `-d`, API 34 prints a warning ahead of the PNG, which corrupts the file. |
+| Keeping the app in front | Neither image has the fold lock setting. The app stays resumed after closing, with no keyguard. |
+| Rotation | A portrait lock on the inner screen turns into landscape on the outer one. |
+
+A windowed emulator, the Android 16 fold lock, `screenrecord` across a fold, and a Pixel Fold on API 33 were not measured. The API 33 system image does not support the foldable profile.
+
+Where the implementation differs from *Detailed design*:
+
+- The boundaries have no hysteresis, so no direction of the last move is tracked.
+- The fold lock setting is written even when the key is absent, and deleted at the lease's end. A device that never changed it has no key, and that is when the locking default applies.
+- After a fold the step pins the previous orientation again, against the new screen's natural orientation.
+- The hand check ran the system Settings app through every pose on both virtual devices, not a showcase scenario.
+
+Log:
+
+- Implemented units 1 to 7.
 
 ## References
 

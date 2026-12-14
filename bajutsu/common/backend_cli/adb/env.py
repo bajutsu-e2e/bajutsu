@@ -57,6 +57,7 @@ from ._functions import (
     real_run,
     resolve_activity_cmd,
     screencap_cmd,
+    screenrecord_pids_cmd,
     seed_photo_name,
     seed_photo_time_cmd,
     seed_photos_clear_cmd,
@@ -64,6 +65,19 @@ from ._functions import (
     send_view_intent,
     set_primary_clip_cmd,
     uninstall_cmd,
+)
+from ._posture import (
+    check_console_reply,
+    device_state_cmd,
+    display_devices_cmd,
+    fold_lock_get_cmd,
+    fold_lock_set_cmd,
+    hinge_get_cmd,
+    hinge_set_cmd,
+    parse_device_state,
+    parse_display_devices,
+    parse_hinge_angle,
+    wake_cmds,
 )
 from ._rotation import (
     DisplayRotation,
@@ -279,13 +293,13 @@ class Env:
         if problem is not None:
             raise DeviceError(f"the launch deeplink did not open: {problem}")
 
-    def screenshot(self, path: str) -> None:
+    def screenshot(self, path: str, display_id: str | None = None) -> None:
         """Write a PNG screenshot to `path` from `screencap`'s binary stdout.
 
         Routed through a class-level attribute (like `simctl.Env._run_pbcopy`) so tests can patch
         the binary capture without a device, and so the PNG bytes never pass through the text RunFn.
         """
-        self._run_capture(screencap_cmd(self.serial), path)
+        self._run_capture(screencap_cmd(self.serial, display_id), path)
 
     @staticmethod
     def _run_capture(cmd: list[str], path: str) -> None:
@@ -385,6 +399,39 @@ class Env:
         parse_push_result(
             self._push_run(push_broadcast_cmd(self.serial, package, title, body, data))
         )
+
+    def hinge_angle(self) -> float:
+        """The foldable's hinge angle in degrees, over the emulator console (BE-0584).
+
+        Raises:
+            DeviceError: see `parse_hinge_angle`.
+        """
+        return parse_hinge_angle(self._run(hinge_get_cmd(self.serial)))
+
+    def set_hinge_angle(self, angle: float) -> None:
+        check_console_reply(self._run(hinge_set_cmd(self.serial, angle)))
+
+    def device_state(self) -> tuple[str, bool]:
+        """The guest's fold state name, and whether a change is still pending (BE-0584)."""
+        return parse_device_state(self._run(device_state_cmd(self.serial)))
+
+    def fold_lock_behavior(self) -> str | None:
+        value = self._run(fold_lock_get_cmd(self.serial)).strip()
+        return None if value in ("", "null") else value
+
+    def set_fold_lock_behavior(self, value: str | None) -> None:
+        self._run(fold_lock_set_cmd(self.serial, value))
+
+    def wake_and_dismiss_keyguard(self) -> None:
+        for cmd in wake_cmds(self.serial):
+            self._run(cmd)
+
+    def display_devices(self) -> dict[str, bool]:
+        """Each physical display's id mapped to whether it is lit (BE-0584)."""
+        return parse_display_devices(self._run(display_devices_cmd(self.serial)))
+
+    def screen_recording_active(self) -> bool:
+        return bool(self._run(screenrecord_pids_cmd(self.serial)).strip())
 
     def home(self) -> None:
         """Press Home, sending the app to the background with its process alive (BE-0478)."""

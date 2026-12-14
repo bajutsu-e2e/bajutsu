@@ -1,6 +1,6 @@
 # Posture config
 
-The target key `posture` picks how `setPosture` poses a foldable Simulator's hinge ([`posture.py`](../../bajutsu/common/scenario/models/posture.py)). A step cannot choose the route. The route depends on the Mac and its Xcode, so the target records it once. The step is in [app and device steps](scenario/steps-app-device.md#device-state).
+The target key `posture` picks how `setPosture` poses a foldable Simulator's hinge. An Android emulator has one route and reads none of it ([`posture.py`](../../bajutsu/common/scenario/models/posture.py)). A step cannot choose the route. The route depends on the Mac and its Xcode, so the target records it once. The step is in [app and device steps](scenario/steps-app-device.md#device-state).
 
 ## `posture.strategy`
 

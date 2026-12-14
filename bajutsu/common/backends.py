@@ -514,8 +514,12 @@ def capabilities_for_route(route: str) -> frozenset[str]:
     if route == "android-emulator":
         return capabilities_for("adb")
     if route == "android-device":
-        # Rotating a physical device would turn the screen nobody can see (BE-0585).
-        return capabilities_for("adb") - {base.Capability.DC_ORIENTATION}
+        # Rotating a physical device would turn the screen nobody can see (BE-0585), and only an
+        # emulator has a console to move a hinge with (BE-0584).
+        return capabilities_for("adb") - {
+            base.Capability.DC_ORIENTATION,
+            base.Capability.DC_POSTURE,
+        }
     if route == "web":
         return capabilities_for("playwright")
     raise ValueError(f"unknown route: {route!r}")

@@ -618,6 +618,8 @@ class AdbDriver(CoordinateTreeDriver):
         self._banner_guard_off_noted = False
         # `wm density` / 160, resolved once: the density is fixed for a run, like `wm size`.
         self._display_scale: float | None = None
+        # Whether the device has several physical displays, read at the first screenshot.
+        self._multi_display: bool | None = None
         # What this driver actually actuated, drained per step by the run loop. Android is the one
         # backend with two actuation channels, so the record's `via` is what tells a reader whether a
         # gesture went device-side (`identity`) or fell back to a host coordinate (`coordinate`).
@@ -2046,8 +2048,9 @@ class AdbDriver(CoordinateTreeDriver):
             return None
 
     def forget_viewport(self) -> None:
-        """Drop the cached display size, which a rotation swaps (BE-0585)."""
+        """Drop the cached display size and scale: a rotation or a fold changes them (BE-0585)."""
         self._screen = None
+        self._display_scale = None
 
     def read_lag(self) -> float:
         # How long a read may describe the screen as it was before the last gesture (BE-0326). Android
@@ -3073,7 +3076,25 @@ class AdbDriver(CoordinateTreeDriver):
         return None if mark is None else int(mark)
 
     def screenshot(self, path: str) -> None:
-        adb.Env(self.serial, run=self._run).screenshot(path)
+        adb.Env(self.serial, run=self._run).screenshot(path, self._capture_display())
+
+    def _capture_display(self) -> str | None:
+        """The lit display's id on a device with several, else None for `screencap`'s default.
+
+        Without an id, `screencap` on a two-display foldable can capture the unlit screen, or print
+        a warning ahead of the PNG (BE-0584).
+        """
+        if self._multi_display is False:
+            return None
+        try:
+            displays = adb.Env(self.serial, run=self._run).display_devices()
+        except (subprocess.CalledProcessError, OSError, adb.DeviceError) as exc:
+            logger.debug("listing the displays failed: %s", exc)
+            return None
+        if displays:
+            self._multi_display = len(displays) > 1
+        lit = [display for display, on in displays.items() if on]
+        return lit[0] if len(displays) > 1 and len(lit) == 1 else None
 
     def screenshot_in_background(self, path: str) -> Callable[[], None]:
         """Start `screenshot` on a worker thread; the returned join waits for the PNG to land.
@@ -3234,6 +3255,9 @@ class AdbDriver(CoordinateTreeDriver):
                 # `settings put system user_rotation` on an emulator (BE-0585); `capabilities_for_run`
                 # drops it for a physical device.
                 base.Capability.DC_ORIENTATION,
+                # The console's hinge sensor on a foldable emulator (BE-0584); a physical device
+                # has no console, so its route drops this.
+                base.Capability.DC_POSTURE,
                 # `am start` brings another installed package forward and UI Automator reads whichever
                 # window is in front, so the `app:` step needs nothing from the app under test.
                 base.Capability.APP_CONTEXT,

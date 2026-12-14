@@ -26,10 +26,7 @@ from bajutsu.common.drivers.xcuitest import (
 from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.waits.posture_settle import angle_tolerance, wait_posture_settled
 from bajutsu.common.platform_lifecycle import posture_strategy
-from bajutsu.common.platform_lifecycle.device_control import (
-    android_device_control,
-    device_control,
-)
+from bajutsu.common.platform_lifecycle.device_control import device_control
 from bajutsu.common.scenario import Posture, Scenario, SetPosture, Step
 
 # --- scenario model ---
@@ -68,7 +65,8 @@ def test_the_simulator_route_advertises_posture_and_the_others_do_not() -> None:
     assert token in capabilities_for_route("ios-simulator")
     assert token not in capabilities_for_route("ios-device")
     assert token not in capabilities_for_route("ios-live")
-    assert token not in capabilities_for_route("android-emulator")
+    assert token in capabilities_for_route("android-emulator")
+    assert token not in capabilities_for_route("android-device")
     assert token not in capabilities_for_route("web")
 
 
@@ -125,12 +123,6 @@ def test_an_ios_control_without_a_strategy_reports_the_runner_it_needs() -> None
         control.set_posture(90)
     with pytest.raises(base.UnsupportedAction, match="XCUITest runner"):
         control.get_posture()
-
-
-def test_an_android_control_backs_no_posture() -> None:
-    control = android_device_control("emulator-5554", "com.demo")
-    with pytest.raises(base.UnsupportedAction, match="setPosture is not supported on Android"):
-        control.set_posture(90)
 
 
 # --- target config ---
@@ -254,6 +246,10 @@ class _Hinge:
         value = self.readings[min(self.reads, len(self.readings) - 1)]
         self.reads += 1
         return value
+
+    def posture_pending(self, angle: float) -> str | None:
+        del angle
+        return None
 
 
 class _Clock:

@@ -1,8 +1,9 @@
-"""The settle after `setPosture`: a read-back angle in tolerance, then a stable element tree (BE-0582).
+"""The settle after `setPosture`: the angle, the device's own state, then a stable tree (BE-0582).
 
 The runner's reply to a hinge request reads the angle straight after the assignment, so it lags: the
-hinge sweeps through intermediate angles after the step would otherwise return. This waits on two
-conditions instead of a fixed pause, and fails when they do not hold before the timeout.
+hinge sweeps through intermediate angles after the step would otherwise return. An emulator's console
+instead echoes the angle before the guest has switched screens (BE-0584). This waits on conditions
+instead of a fixed pause, and fails when they do not hold before the timeout.
 """
 
 from __future__ import annotations
@@ -39,11 +40,11 @@ def wait_posture_settled(
 ) -> None:
     """Wait until the hinge reads back within tolerance of *target* and the layout holds still.
 
-    A condition wait, with no fixed pause: it returns as soon as both hold. The layout holds still
+    A condition wait, with no fixed pause: it returns as soon as all hold. The layout holds still
     when two consecutive element reads match, so a screen mid-reflow is not mistaken for the new pose.
 
     Raises:
-        base.UnsupportedAction: Both conditions did not hold within *timeout*. The message names
+        base.UnsupportedAction: The conditions did not hold within *timeout*. The message names
             the last read-back angle.
     """
     deadline = now() + timeout
@@ -51,7 +52,9 @@ def wait_posture_settled(
     previous: object = None
     while True:
         last_angle = control.get_posture()
-        if abs(last_angle - target) <= tolerance:
+        reached = abs(last_angle - target) <= tolerance
+        pending = control.posture_pending(target) if reached else None
+        if reached and pending is None:
             layer = base.page_layer(driver.query())
             if layer == previous:
                 return
@@ -59,8 +62,10 @@ def wait_posture_settled(
         else:
             previous = None
         if now() >= deadline:
-            reached = abs(last_angle - target) <= tolerance
-            why = "the layout kept changing" if reached else "the hinge never reached it"
+            if not reached:
+                why = "the hinge never reached it"
+            else:
+                why = pending if pending is not None else "the layout kept changing"
             raise base.UnsupportedAction(
                 f"setPosture {target:g}: {why} within {timeout:g}s "
                 f"(last read-back angle {last_angle:g} degrees)"

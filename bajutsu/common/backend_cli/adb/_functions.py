@@ -224,9 +224,10 @@ def dump_cmd(serial: str) -> list[str]:
     return _adb(serial, "exec-out", "uiautomator", "dump", "/dev/tty")
 
 
-def screencap_cmd(serial: str) -> list[str]:
+def screencap_cmd(serial: str, display_id: str | None = None) -> list[str]:
     """Capture the screen as PNG bytes on stdout (`exec-out` keeps the stream binary-clean)."""
-    return _adb(serial, "exec-out", "screencap", "-p")
+    display = [] if display_id is None else ["-d", display_id]
+    return _adb(serial, "exec-out", "screencap", "-p", *display)
 
 
 def screenrecord_cmd(

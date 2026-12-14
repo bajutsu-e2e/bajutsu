@@ -7,9 +7,10 @@ rather than in the per-platform environment modules.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from bajutsu.common.backend_cli import adb, simctl
 from bajutsu.common.drivers import base
@@ -24,6 +25,11 @@ _logger = logging.getLogger(__name__)
 _WIFI_ICON_TIMEOUT = 5.0
 _WIFI_ICON_POLL = 0.1
 _WIFI_ICON_POLL_MAX = 0.5
+
+# The bound on the guest applying the starting posture at a lease's end; it applies within a second.
+_POSTURE_RESTORE_TIMEOUT = 10.0
+_POSTURE_POLL = 0.1
+_POSTURE_POLL_MAX = 0.5
 
 
 class _IosPosture:
@@ -44,6 +50,10 @@ class _IosPosture:
         if self._get is None:
             raise base.UnsupportedAction("setPosture needs the XCUITest runner")
         return self._get()
+
+    def pending(self, angle: float) -> str | None:
+        del angle  # The runner's read-back is the guest's own, so nothing lags behind it.
+        return None
 
 
 class _IosOrientation:
@@ -125,6 +135,8 @@ def device_control(
 
         set_posture = posture.set
         get_posture = posture.get
+        posture_pending = posture.pending
+
         set_orientation = orientation.set
         get_orientation = orientation.get
 
@@ -178,25 +190,157 @@ def _android_push(e: adb.Env, package: str, payload: dict[str, object]) -> None:
         raise base.SelectorError(str(exc)) from None
 
 
-class _NoPosture:
-    """The Android control's `setPosture` pair: the emulator has no hinge to pose (BE-0582).
+@contextlib.contextmanager
+def _posture_errors() -> Iterator[None]:
+    # A posture failure fails its step, not the run.
+    try:
+        yield
+    except subprocess.CalledProcessError as exc:
+        raise base.UnsupportedAction(f"setPosture: {adb.device_error(exc)}") from exc
+    except adb.DeviceError as exc:
+        raise base.UnsupportedAction(f"setPosture: {exc}") from exc
 
-    Preflight rejects the step up front from the adb backend's advertised subset, so the raise is
-    the runtime backstop, never a silent no-op.
-    """
 
-    posture_strategy_name: str | None = None
-    posture_settle_timeout: float | None = None
+def _forgetting(
+    orientation: _AndroidOrientation, on_posed: Callable[[], None] | None
+) -> Callable[[], None]:
+    # A fold lands on a screen with its own natural orientation, which the control has cached.
+    def posed() -> None:
+        orientation.forget()
+        if on_posed is not None:
+            on_posed()
 
-    def set_posture(self, angle: float) -> None:
-        del angle
-        raise base.UnsupportedAction("setPosture is not supported on Android")
+    return posed
 
-    def get_posture(self) -> float:
-        raise base.UnsupportedAction("setPosture is not supported on Android")
+
+class _AndroidPosture:
+    """`setPosture` on a foldable emulator: pose the console's hinge sensor (BE-0584)."""
+
+    def __init__(
+        self,
+        e: adb.Env,
+        on_posed: Callable[[], None] | None,
+        record_restore: Callable[[Callable[[], None]], None] | None,
+    ) -> None:
+        self._e = e
+        self._on_posed = on_posed
+        self._record_restore = record_restore
+        # The target does not change kind within a lease, so the probe's answer is read once.
+        self._console: bool | None = None
+        self._prepared = False
+        self._woken = False
+        # The orientation held before the last move, pinned again on the screen it lands on.
+        self._orientation: str | None = None
+
+    def set(self, angle: float) -> None:
+        self._require_console()
+        with _posture_errors():
+            if not self._prepared:
+                self._prepare()
+            self._orientation = self._e.display_rotation().orientation
+            self._e.set_hinge_angle(angle)
+        self._woken = False
+        self._posed()
+
+    def get(self) -> float:
+        self._require_console()
+        with _posture_errors():
+            return self._e.hinge_angle()
+
+    def pending(self, angle: float) -> str | None:
+        """Why the guest has not applied *angle* yet, or None once it has.
+
+        The console echoes a requested angle at once, so the angle alone would pass on the old
+        layout; the guest's own state name is what moves with the screen.
+        """
+        with _posture_errors():
+            state, changing = self._e.device_state()
+            if changing or state not in adb.posture_states(angle):
+                return f"the device state is {state}{' and changing' if changing else ''}"
+            if not self._woken:
+                # Closing can put the screen to sleep, and the next step needs the app in front.
+                self._e.wake_and_dismiss_keyguard()
+                self._keep_orientation()
+                self._woken = True
+        # Told on every read: the displays may still be switching when an earlier read returns.
+        self._posed()
+        return None
+
+    def _keep_orientation(self) -> None:
+        # A rotation is pinned in quarter turns from the screen's natural orientation, which differs
+        # between a foldable's two screens: the lock that means portrait on one means landscape on
+        # the other (BE-0585).
+        if self._orientation is None:
+            return
+        natural_landscape = self._e.display_rotation().natural_landscape
+        self._e.lock_rotation(
+            adb.rotation_for(self._orientation, natural_landscape=natural_landscape)
+        )
 
     def follow_display(self) -> None:
-        """Nothing to follow: a control that cannot pose never changes the lit display."""
+        if not self._prepared:
+            return
+        try:
+            recording = self._e.screen_recording_active()
+        except (subprocess.CalledProcessError, adb.DeviceError, OSError) as exc:
+            _logger.debug("could not tell whether a recording is running: %s", exc)
+            return
+        if recording:
+            _logger.warning("setPosture: the screen recording does not follow a fold")
+
+    def _require_console(self) -> None:
+        with _posture_errors():
+            if self._console is None:
+                self._console = self._e.has_emulator_console()
+        if not self._console:
+            raise base.UnsupportedAction("setPosture needs a local Android emulator's console")
+
+    def _prepare(self) -> None:
+        # The angle read comes first: a virtual device with no hinge fails before anything changes.
+        start = self._e.hinge_angle()
+        behavior = self._e.fold_lock_behavior()
+        if self._record_restore is not None:
+            e, on_posed = self._e, self._posed
+            self._record_restore(lambda: _restore_posture(e, start, behavior, on_posed))
+        try:
+            self._e.set_fold_lock_behavior(adb.FOLD_LOCK_STAY_AWAKE)
+        except (subprocess.CalledProcessError, adb.DeviceError) as exc:
+            _logger.warning("setPosture: could not change the fold lock setting: %s", exc)
+        self._prepared = True
+
+    def _posed(self) -> None:
+        if self._on_posed is not None:
+            self._on_posed()
+
+
+def _restore_posture(
+    e: adb.Env, angle: float, behavior: str | None, on_posed: Callable[[], None]
+) -> None:
+    """Put the hinge and the fold lock setting back, so the next scenario finds the device as before.
+
+    A failure only warns: the scenario's verdict is decided by now.
+    """
+
+    def hinge() -> None:
+        e.set_hinge_angle(angle)
+        for _ in base.deadline_ticks(_POSTURE_RESTORE_TIMEOUT, _POSTURE_POLL, _POSTURE_POLL_MAX):
+            state, changing = e.device_state()
+            if not changing and state in adb.posture_states(angle):
+                break
+        else:
+            _logger.warning("the device did not return to its starting posture")
+        e.wake_and_dismiss_keyguard()
+        on_posed()
+
+    # The setting goes back last, so the move itself cannot lock the device.
+    for what, undo in (
+        ("restore the hinge angle", hinge),
+        ("restore the fold lock setting", lambda: e.set_fold_lock_behavior(behavior)),
+    ):
+        try:
+            undo()
+        except (adb.DeviceError, subprocess.CalledProcessError, OSError) as exc:
+            _logger.warning("could not %s on %s: %s", what, e.serial, exc)
 
 
 def android_device_control(
@@ -208,6 +352,8 @@ def android_device_control(
     background: Callable[[], None] | None = None,
     record_mock_location: Callable[[float, float], None] | None = None,
     on_rotate: Callable[[], None] | None = None,
+    on_posed: Callable[[], None] | None = None,
+    record_posture_restore: Callable[[Callable[[], None]], None] | None = None,
 ) -> DeviceControl:
     """A `DeviceControl` for an Android emulator or device, backing only the operations it can honor.
 
@@ -236,6 +382,11 @@ def android_device_control(
             even when the broadcast that follows fails; None records nothing.
         on_rotate: Told after every `setOrientation` set or read, so the environment can drop the
             screen size its drivers cache (BE-0585); None tells nobody.
+        on_posed: Told after every hinge move, so the environment can drop what its drivers cache
+            about the screen (BE-0584); None tells nobody.
+        record_posture_restore: Given, at the first pose, the callable that puts the hinge and the
+            fold lock setting back, for the environment to run at the lease's end; None restores
+            nothing.
     """
     e = adb.Env(serial, run=env_run)
 
@@ -246,10 +397,19 @@ def android_device_control(
     send_home = background or e.home
     set_location = _AndroidLocation(e, package, record_mock_location)
     orientation = _AndroidOrientation(e, on_rotate)
+    posture = _AndroidPosture(e, _forgetting(orientation, on_posed), record_posture_restore)
     # The status bar fields pinned since the last clear, which a demo mode re-entry has to restore.
     pinned: dict[str, str | int] = {}
 
-    class _Control(_NoPosture):
+    class _Control:
+        set_posture = posture.set
+        get_posture = posture.get
+        posture_pending = posture.pending
+        follow_display = posture.follow_display
+        # Android has one route and reads no `posture` config.
+        posture_strategy_name: str | None = None
+        posture_settle_timeout: float | None = None
+
         def set_location(self, lat: float, lon: float) -> None:
             set_location(lat, lon)
 
@@ -322,8 +482,11 @@ class _AndroidOrientation:
     def __init__(self, e: adb.Env, on_rotate: Callable[[], None] | None) -> None:
         self._e = e
         self._on_rotate = on_rotate
-        # The display's natural orientation does not change within a lease.
+        # The display's natural orientation changes only with a fold, after which `forget` drops it.
         self._natural_landscape: bool | None = None
+
+    def forget(self) -> None:
+        self._natural_landscape = None
 
     def set(self, orientation: str) -> None:
         if self._natural_landscape is None:
