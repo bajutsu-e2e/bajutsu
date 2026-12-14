@@ -9,6 +9,7 @@ inline `isinstance` at each call site.
 from __future__ import annotations
 
 from bajutsu.common.config.effective import AndroidConfig, Effective, IosConfig, WebConfig
+from bajutsu.common.config.schema.xcuitest_config import DEFAULT_TAP_SYNTHESIS
 
 
 def require_ios(eff: Effective) -> IosConfig:
@@ -99,6 +100,14 @@ def xcuitest_targets_real_device(eff: Effective) -> bool:
         and cfg.xcuitest is not None
         and cfg.xcuitest.device_type == "device"
     )
+
+
+def xcuitest_tap_synthesis(eff: Effective) -> str | None:
+    """The target's `driver.runner.tapSynthesis`, or None for a non-iOS target."""
+    cfg = eff.platform_config
+    if not isinstance(cfg, IosConfig):
+        return None
+    return cfg.xcuitest.tap_synthesis if cfg.xcuitest is not None else DEFAULT_TAP_SYNTHESIS
 
 
 def xcuitest_pins_runner(eff: Effective) -> bool:

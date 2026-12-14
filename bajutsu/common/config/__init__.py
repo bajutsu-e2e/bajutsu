@@ -19,6 +19,7 @@ from bajutsu.common.config.accessors import (
     web_engine,
     web_id_attributes,
     xcuitest_pins_runner,
+    xcuitest_tap_synthesis,
     xcuitest_targets_real_device,
 )
 from bajutsu.common.config.effective import (
@@ -105,5 +106,6 @@ __all__ = [
     "web_engine",
     "web_id_attributes",
     "xcuitest_pins_runner",
+    "xcuitest_tap_synthesis",
     "xcuitest_targets_real_device",
 ]

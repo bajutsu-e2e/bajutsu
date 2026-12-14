@@ -38,8 +38,9 @@ _ANDROID_SERVER = (
 # runner answers `unknown endpoint` to them alone, and the driver turns that into a rebuild hint,
 # so the number stays. `/orientation` (BE-0585) is additive the same way, and its pre-launch
 # reset skips on an older runner, so the number stays for it too. `/scenario` (BE-0409) is additive
-# and no driver calls it yet, so the number stays.
-_PINNED_CONTRACT_DIGEST = "b0f5b2c8688be698df19bd4a5ab343a42efdb3c261959a5bd0ca0dd096db601f"
+# and no driver calls it yet, so the number stays. `/health`'s `tapSynthesis` and a step timing's
+# `reused` (BE-0409) are optional fields an older driver ignores, so the number stays for them too.
+_PINNED_CONTRACT_DIGEST = "5ddc5a5a6554226e7155e13b0bec661c88c34bc5b61704c4a7cff460ecfa84d1"
 
 
 def _number(path: Path, pattern: str) -> int:

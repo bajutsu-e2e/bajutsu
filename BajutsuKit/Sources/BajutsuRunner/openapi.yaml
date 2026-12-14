@@ -796,6 +796,14 @@ components:
           type: integer
           description: >-
             The runner's protocol number (BE-0563). The driver requires an exact match with its own.
+        tapSynthesis:
+          type: string
+          enum: [public, eventPath, hid, inApp]
+          description: >-
+            How this runner delivers a tap (BE-0409), fixed when it started. A runner that is not
+            ready to deliver taps the way `BAJUTSU_TAP_SYNTHESIS` asked never answers `/health` at
+            all, so a present value is always the one in effect. Absent from a runner that predates
+            it.
     RenderGridReply:
       type: object
       required: [columns, rows, capturedAt, luma]
@@ -1691,6 +1699,12 @@ components:
         polls:
           type: integer
           description: Element-tree reads this step made.
+        reused:
+          type: integer
+          description: >-
+            1 when a tap resolved against the previous step's read instead of a fresh one, which the
+            executor does only under a tap synthesis other than `public` and never across an
+            actuation.
     ScenarioTiming:
       type: object
       description: PoC-only instrumentation (BE-0409) for the whole bundle, in milliseconds.

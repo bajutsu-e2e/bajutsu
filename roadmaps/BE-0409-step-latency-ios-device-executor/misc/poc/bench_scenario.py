@@ -1,4 +1,4 @@
-"""BE-0409 PoC harness: host-driven tap+wait versus the on-device `POST /scenario` executor.
+"""BE-0409 harness: host-driven tap+wait versus the on-device `POST /scenario` executor, per tap synthesis.
 
 Runs against an already-leased Simulator that lives in a non-default device set (simlock). It does
 not use `XcuitestEnvironment.start`, whose `xcrun simctl` / `xcodebuild -destination id=` calls see
@@ -15,6 +15,8 @@ iteration is a discarded warm-up.
       50 ms (the orchestrator's cadence) until the selector resolves via `find_all`.
   (B) executor: one `POST /scenario` carrying both steps; the reply's numeric fields are aggregated
       generically (median per dotted field name per step index).
+  (C) handle: the host driver's wire shape spelled out: `GET /elements`, pick the tab's handle on
+      the host, `POST /tap {handle}`, then poll `GET /elements` every 50 ms for the landmark.
 
 Usage (from the repository root):
 
@@ -23,14 +25,22 @@ Usage (from the repository root):
       --device-set /Users/akiramatsuda/.simlock/devices/ios \\
       --mode both --iterations 20 --json /tmp/be0409-samples.json
 
-`--runner-env KEY=VALUE` (repeatable) reaches the runner process through the patched xctestrun,
-e.g. the private-API tap experiments in `BajutsuKit/Runner/Sources/QuiescenceBypassImpl.m`
-(`BAJUTSU_POC_TRACE_QUIESCENCE=1`, `BAJUTSU_POC_SKIP_QUIESCENCE=1`, `BAJUTSU_POC_TAP=eventpath`);
-`--runner-log PATH` keeps the runner log, whose `bajutsu poc:` lines time each tap's phases.
+`--tap-synthesis MODE` (`public`, `eventPath`, `hid`, `inApp`) starts the runner the way
+`driver.runner.tapSynthesis` does: `BAJUTSU_TAP_SYNTHESIS` for the runner and, for `inApp`, the
+channel's port and token in the app's launch env. `--omit-in-app-env` leaves the latter out, so an
+`inApp` runner must refuse to start. `--runner-env KEY=VALUE` (repeatable) reaches the runner
+process through the patched xctestrun; `--runner-log PATH` keeps the runner log.
+
+`--app-env KEY=VALUE` reaches the app under test. `--bundle-steps N` sends N alternating tap/wait
+steps per call (20 = a 10-pair bundle); `--verify` checks after every pair, unmeasured, that the
+tapped tab is selected and only its landmark shows, then at the end of each launch that element taps
+still switch tabs, that an off-screen and a keyboard-covered element are refused, and that the
+search field takes typed text after the fast taps; `--launches K` repeats the run over K runner
+launches.
 
 `--xctestrun` and `--app` default to the in-tree build products (`BajutsuKit/Runner/build/dd/...`,
-`demos/showcase/ios/swiftui/build/dd/...`). A runner without the PoC answers `/scenario` with 404;
-mode B is then skipped with a clear message. Only simlock is used for device commands; never
+`demos/showcase/ios/swiftui/build/dd/...`). A runner without `/scenario` answers 404; mode B is then
+skipped with a clear message. Only simlock is used for device commands; never
 `xcrun simctl`.
 """
 
@@ -51,11 +61,14 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+from bajutsu.common.config import XcuitestConfig
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.xcuitest import XcuitestDriver
 from bajutsu.common.platform_lifecycle.environments.xcuitest._functions import (
     _allocate_port,
     _forwarded_launch,
+    _forwarded_tap_synthesis,
+    _in_app_tap_env,
     _patch_xctestrun_env,
     _terminate_process_group,
 )
@@ -155,11 +168,13 @@ def launched_runner(args: argparse.Namespace, workdir: Path) -> Iterator[int]:
     simlock_simctl(args.device_set, "install", args.udid, str(app))
 
     port = _allocate_port()
+    xcfg = XcuitestConfig(tapSynthesis=args.tap_synthesis)
+    in_app = {} if args.omit_in_app_env else _in_app_tap_env(xcfg)
     forwarded = {
         "BAJUTSU_RUNNER_PORT": str(port),
         "BAJUTSU_BUNDLE_ID": BUNDLE_ID,
-        **_forwarded_launch({"SHOWCASE_UITEST": "1"}, []),
-        # Experiment switches for the runner process itself (e.g. BAJUTSU_POC_SKIP_QUIESCENCE=1).
+        **_forwarded_launch({"SHOWCASE_UITEST": "1", **in_app, **args.app_env}, []),
+        **_forwarded_tap_synthesis(xcfg),
         **args.runner_env,
     }
     patched = patched_xctestrun(xctestrun, forwarded, workdir)
@@ -193,6 +208,11 @@ def launched_runner(args: argparse.Namespace, workdir: Path) -> Iterator[int]:
             try:
                 status, body = http_json(port, "GET", "/health", timeout=2.0)
                 if status == 200 and "ready" in json.dumps(body):
+                    reported = body.get("tapSynthesis") if isinstance(body, dict) else None
+                    if reported != args.tap_synthesis:
+                        raise SystemExit(
+                            f"/health reports tapSynthesis {reported!r}, not {args.tap_synthesis!r}"
+                        )
                     break
             except (OSError, http.client.HTTPException):
                 pass
@@ -200,11 +220,17 @@ def launched_runner(args: argparse.Namespace, workdir: Path) -> Iterator[int]:
                 tail = log_path.read_text(errors="replace")[-3000:]
                 raise SystemExit(f"runner /health not ready in {args.startup_timeout}s:\n{tail}")
             time.sleep(0.5)
-        log(f"runner ready on port {port} after {time.monotonic() - t0:.1f}s")
+        log(
+            f"runner ready on port {port} after {time.monotonic() - t0:.1f}s "
+            f"(tapSynthesis {args.tap_synthesis})"
+        )
         yield port
     finally:
         _terminate_process_group(proc)
-        log(f"runner log -> {log_path}" + ("" if args.runner_log else " (deleted with the temp dir)"))
+        log(
+            f"runner log -> {log_path}"
+            + ("" if args.runner_log else " (deleted with the temp dir)")
+        )
         # The runner app inside the simulator can outlive xcodebuild; best-effort terminate it.
         simlock_simctl(args.device_set, "terminate", args.udid, RUNNER_HOST_BUNDLE, check=False)
         simlock_simctl(args.device_set, "terminate", args.udid, BUNDLE_ID, check=False)
@@ -314,25 +340,99 @@ def numeric_fields(node: Any, prefix: str = "") -> Iterator[tuple[str, float]]:
             yield from numeric_fields(v, f"{prefix}[{i}]")
 
 
-def run_executor(port: int, iterations: int) -> list[dict[str, Any]] | None:
+def tap_step(tab: str) -> dict[str, Any]:
+    return {"kind": "tap", "payload": {"selector": {"id": tab, "traits": ["button"]}}}
+
+
+def wait_step(landmark: str, timeout_ms: int = 10000) -> dict[str, Any]:
+    return {
+        "kind": "wait",
+        "payload": {
+            "mode": "for",
+            "selector": {"id": landmark},
+            "timeoutMs": timeout_ms,
+            "pollBudgetMs": 1500,
+        },
+    }
+
+
+def verify_body(tab: str, landmark: str) -> dict[str, Any]:
+    """Unmeasured check after a pair: the tapped tab is selected and only its landmark is on screen."""
+    other = next(lm for t, lm in PAIRS if t != tab)
+    return {
+        "steps": [
+            wait_step(landmark, 5000),
+            {
+                "kind": "assert",
+                "payload": {"kind": "selected", "selector": {"id": tab, "traits": ["button"]}},
+            },
+            {"kind": "assert", "payload": {"kind": "exists", "selector": {"id": landmark}}},
+            {
+                "kind": "assert",
+                "payload": {"kind": "exists", "negate": True, "selector": {"id": other}},
+            },
+        ]
+    }
+
+
+def bundle(current: int, bundle_steps: int) -> tuple[list[dict[str, Any]], int]:
+    """*bundle_steps* alternating tap/wait steps starting from the tab that is not *current*, and
+    the index of the tab the last tap selects."""
+    steps: list[dict[str, Any]] = []
+    pair = 1 - current
+    last_tab = current
+    while len(steps) < bundle_steps:
+        tab, landmark = PAIRS[pair]
+        steps.append(tap_step(tab))
+        last_tab = pair
+        if len(steps) < bundle_steps:
+            steps.append(wait_step(landmark))
+        pair = 1 - pair
+    return steps, last_tab
+
+
+def verified_after(port: int, tab_index: int) -> bool:
+    status, reply = http_json(port, "POST", "/scenario", verify_body(*PAIRS[tab_index]))
+    results = reply.get("results", []) if isinstance(reply, dict) else []
+    ok = status == 200 and len(results) == 4 and all(r.get("status") == "ok" for r in results)
+    if not ok:
+        log(f"verify failure after {PAIRS[tab_index][0]}: {reply!r}")
+    return ok
+
+
+def step_fields(results: list[dict[str, Any]]) -> dict[str, float]:
+    fields: dict[str, float] = {}
+    for idx, res in enumerate(results):
+        for name, val in numeric_fields(res):
+            fields[f"step{idx}.{name}"] = val
+    return fields
+
+
+def reset_body() -> dict[str, Any]:
     # The app may still be launching when `/health` goes ready (mode B alone has no baseline run
     # ahead of it), so the unmeasured reset first waits on-device for the tab bar.
-    reset = scenario_body("stable", "stable.row.1")
-    reset["steps"].insert(
-        0,
-        {
-            "kind": "wait",
-            "payload": {
-                "mode": "for",
-                "selector": {"id": "stable"},
-                "timeoutMs": 30000,
-                "pollBudgetMs": 1500,
+    return {
+        "steps": [
+            {
+                "kind": "wait",
+                "payload": {
+                    "mode": "for",
+                    "selector": {"id": "stable"},
+                    "timeoutMs": 30000,
+                    "pollBudgetMs": 1500,
+                },
             },
-        },
-    )
+            tap_step("stable"),
+            wait_step("stable.row.1"),
+        ]
+    }
+
+
+def reset_ok(port: int, reset: dict[str, Any]) -> bool:
+    """Runs the reset; False when the runner lacks `/scenario`, exits on any other failure."""
     status, reply = http_json(port, "POST", "/scenario", reset)
     if status == 404:
-        return None
+        return False
     if status != 200:
         raise SystemExit(f"POST /scenario answered {status} on the reset call")
     reset_results = reply.get("results", []) if isinstance(reply, dict) else []
@@ -340,44 +440,280 @@ def run_executor(port: int, iterations: int) -> list[dict[str, Any]] | None:
         not isinstance(r, dict) or r.get("status") != "ok" for r in reset_results
     ):
         raise SystemExit(f"/scenario reset call failed: {reply!r}")
+    return True
+
+
+def run_executor(
+    port: int, iterations: int, bundle_steps: int = 2, verify: bool = False
+) -> list[dict[str, Any]] | None:
+    """Mode B. Each sample is one `POST /scenario` of *bundle_steps* steps cycling `tap tab` /
+    `wait for landmark` over the two tabs, starting from the tab that is not showing."""
+    reset = reset_body()
+    if not reset_ok(port, reset):
+        return None
+    current = 1  # index into PAIRS of the tab showing
     samples: list[dict[str, Any]] = []
+    failures: list[str] = []
     for it in range(iterations + 1):
-        for tab, landmark in PAIRS:
+        for _ in range(2 if bundle_steps <= 2 else 1):
+            steps, last_tab = bundle(current, bundle_steps)
             t0 = time.perf_counter()
-            status, reply = http_json(port, "POST", "/scenario", scenario_body(tab, landmark))
+            status, reply = http_json(port, "POST", "/scenario", {"steps": steps})
             t1 = time.perf_counter()
             if status != 200:
                 raise SystemExit(f"POST /scenario answered {status}: {reply!r}")
             results = reply.get("results", []) if isinstance(reply, dict) else []
             bad = [r for r in results if not isinstance(r, dict) or r.get("status") != "ok"]
-            if bad or len(results) != 2:
-                raise SystemExit(f"/scenario step failed on {tab}: {reply!r}")
+            tab = PAIRS[last_tab][0]
+            current = last_tab
+            if bad or len(results) != len(steps):
+                failures.append(f"iteration {it} tab {tab}: {reply!r}")
+                log(f"step failure: {reply!r}")
+                if len(failures) >= MAX_FAILURES:
+                    samples_failures.extend(failures)
+                    raise SystemExit(f"giving up after {len(failures)} failed calls")
+                # Recover to a known screen so the run continues and the failure is counted.
+                http_json(port, "POST", "/scenario", reset)
+                current = 1
+                continue
+            verified = not verify or verified_after(port, last_tab)
+            if not verified:
+                failures.append(f"iteration {it} tab {tab}: verify failed")
             if it == 0:
                 continue
-            fields: dict[str, float] = {}
-            for idx, res in enumerate(results):
-                for name, val in numeric_fields(res):
-                    fields[f"step{idx}.{name}"] = val
-            samples.append({"iteration": it, "tab": tab, "pair_ms": ms(t1 - t0), "fields": fields})
+            samples.append(
+                {
+                    "iteration": it,
+                    "tab": tab,
+                    "pair_ms": ms(t1 - t0),
+                    "per_step_ms": ms(t1 - t0) / len(steps),
+                    "steps": len(steps),
+                    "verified": verified,
+                    "fields": step_fields(results),
+                }
+            )
+    if failures:
+        log(f"{len(failures)} failures")
+    for s_ in samples:
+        s_["failures_in_run"] = len(failures)
+    samples_failures.extend(failures)
     return samples
+
+
+samples_failures: list[str] = []
+MAX_FAILURES = 5
+
+
+def run_host_check(port: int, pairs: int = 4) -> bool:
+    """After the measured run: plain XCUITest element taps still switch tabs (no leaked touch)."""
+    d = XcuitestDriver(port=port)
+    for i in range(pairs):
+        tab, landmark = PAIRS[i % 2]
+        d.tap({"id": tab, "traits": ["button"]})
+        if not wait_for_host(d, {"id": landmark}):
+            log(f"host check: wait for {landmark} after a plain tap timed out")
+            return False
+    return True
+
+
+def elements(port: int) -> list[dict[str, Any]]:
+    status, reply = http_json(port, "GET", "/elements")
+    if status != 200 or not isinstance(reply, dict):
+        raise SystemExit(f"GET /elements answered {status}: {reply!r}")
+    return list(reply.get("elements", []))
+
+
+def handle_of(tree: list[dict[str, Any]], ident: str, trait: str | None = None) -> str | None:
+    """The one handle whose identifier is *ident* (and carries *trait*), as the host resolves it."""
+    found = [
+        e["handle"]
+        for e in tree
+        if e.get("identifier") == ident and (trait is None or trait in e.get("traits", []))
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def poll_elements(port: int, ident: str) -> tuple[bool, int]:
+    """Poll `GET /elements` at the orchestrator's cadence until *ident* shows; (shown, reads)."""
+    deadline = time.monotonic() + WAIT_TIMEOUT_S
+    reads = 0
+    while True:
+        reads += 1
+        if handle_of(elements(port), ident) is not None:
+            return True, reads
+        if time.monotonic() >= deadline:
+            return False, reads
+        time.sleep(POLL_S)
+
+
+def tab_shows(port: int, tab_index: int) -> bool:
+    """Unmeasured: the tab is selected, its landmark shows, and the other tab's does not."""
+    tab, landmark = PAIRS[tab_index]
+    other = PAIRS[1 - tab_index][1]
+    ok, _ = poll_elements(port, landmark)
+    tree = elements(port)
+    selected = any(e.get("identifier") == tab and "selected" in e.get("traits", []) for e in tree)
+    return ok and selected and handle_of(tree, other) is None
+
+
+def run_handle(port: int, iterations: int, verify: bool) -> list[dict[str, Any]]:
+    """Mode C: the host driver's own wire shape for `tap` then `wait for`, spelled out."""
+    if not poll_elements(port, "stable")[0]:
+        raise SystemExit("showcase tab bar never appeared")
+    samples: list[dict[str, Any]] = []
+    failures: list[str] = []
+    current = 1
+    handle = handle_of(elements(port), "stable", "button")
+    http_json(port, "POST", "/tap", {"handle": handle})
+    poll_elements(port, "stable.row.1")
+    for it in range(iterations + 1):
+        for _ in range(2):
+            target = 1 - current
+            tab, landmark = PAIRS[target]
+            t0 = time.perf_counter()
+            handle = handle_of(elements(port), tab, "button")
+            if handle is None:
+                failures.append(f"iteration {it}: tab {tab} did not resolve to one handle")
+                continue
+            t1 = time.perf_counter()
+            status, reply = http_json(port, "POST", "/tap", {"handle": handle})
+            t2 = time.perf_counter()
+            shown, reads = poll_elements(port, landmark)
+            t3 = time.perf_counter()
+            current = target
+            tapped = status == 200 and isinstance(reply, dict) and reply.get("status") == "ok"
+            if not tapped or not shown:
+                failures.append(f"iteration {it} tab {tab}: tap {status} {reply!r}, shown {shown}")
+                log(failures[-1])
+                if len(failures) >= MAX_FAILURES:
+                    samples_failures.extend(failures)
+                    raise SystemExit(f"giving up after {len(failures)} failures")
+                continue
+            verified = not verify or tab_shows(port, target)
+            if not verified:
+                failures.append(f"iteration {it} tab {tab}: verify failed")
+                log(failures[-1])
+            if it == 0:
+                continue
+            samples.append(
+                {
+                    "iteration": it,
+                    "tab": tab,
+                    "pair_ms": ms(t3 - t0),
+                    "resolve_ms": ms(t1 - t0),
+                    "tap_ms": ms(t2 - t1),
+                    "wait_ms": ms(t3 - t2),
+                    "elements_calls": 1 + reads,
+                    "verified": verified,
+                    "synthesis_id": reply.get("synthesisId"),
+                }
+            )
+    samples_failures.extend(failures)
+    for s_ in samples:
+        s_["failures_in_run"] = len(failures)
+    return samples
+
+
+def run_refusal_and_typing_checks(port: int) -> dict[str, Any]:
+    """Unmeasured, after the run: what a fast tap must still refuse, and that typing still lands.
+
+    - on the Notices list, a row whose center is below the screen, and one whose center sits
+      under the tab bar, are answered by `POST /isHittable` and then tapped by handle;
+    - with the keyboard up, a tab-bar button it covers is asked the same;
+    - the search field, focused by a handle tap, takes `POST /type`.
+    """
+    out: dict[str, Any] = {}
+    # What the reachability check costs on its own: `POST /isHittable` runs the same check a tap
+    # by handle runs before it synthesizes.
+    visible = handle_of(elements(port), "search", "button")
+    costs = []
+    for _ in range(20):
+        t0 = time.perf_counter()
+        http_json(port, "POST", "/isHittable", {"handle": visible})
+        costs.append(ms(time.perf_counter() - t0))
+    out["isHittable_median_ms"] = round(statistics.median(costs), 1)
+    http_json(port, "POST", "/tap", {"handle": handle_of(elements(port), "notice", "button")})
+    poll_elements(port, "notice.row.1")
+    tree = elements(port)
+    screen = http_json(port, "GET", "/screen")[1]
+    height = float(screen.get("height", 0)) if isinstance(screen, dict) else 0.0
+    bar = next((e["frame"] for e in tree if "tabBar" in e.get("traits", [])), None)
+    rows = [e for e in tree if str(e.get("identifier", "")).startswith("notice.row.")]
+
+    def center_y(e: dict[str, Any]) -> float:
+        return float(e["frame"][1] + e["frame"][3] / 2)
+
+    picks = {
+        "below_screen": [e for e in rows if center_y(e) > height],
+        "under_tab_bar": [e for e in rows if bar and bar[1] <= center_y(e) <= height],
+    }
+    for name, found in picks.items():
+        if not found:
+            out[name] = "none in the tree"
+            continue
+        e = found[0]
+        _, hittable = http_json(port, "POST", "/isHittable", {"handle": e["handle"]})
+        _, tapped = http_json(port, "POST", "/tap", {"handle": e["handle"]})
+        detail = handle_of(elements(port), "notice.detail.title") is not None
+        out[name] = {
+            "id": e["identifier"],
+            "isHittable": (hittable or {}).get("status"),
+            "tap": (tapped or {}).get("status"),
+            "opened_detail": detail,
+        }
+        if detail:
+            http_json(
+                port, "POST", "/tap", {"handle": handle_of(elements(port), "notice", "button")}
+            )
+            poll_elements(port, "notice.row.1")
+    http_json(port, "POST", "/tap", {"handle": handle_of(elements(port), "search", "button")})
+    poll_elements(port, "search.field")
+    field = handle_of(elements(port), "search.field")
+    _, reply = http_json(port, "POST", "/tap", {"handle": field})
+    out["field_tap"] = (reply or {}).get("status")
+    # The keyboard comes up as the field takes focus; wait for it instead of sleeping.
+    deadline = time.monotonic() + 5
+    keyboard = False
+    while time.monotonic() < deadline and not keyboard:
+        keyboard = any("keyboard" in e.get("traits", []) for e in elements(port))
+        if not keyboard:
+            time.sleep(POLL_S)
+    out["keyboard_up"] = keyboard
+    _, reply = http_json(port, "POST", "/type", {"text": "fast tap"})
+    out["type"] = (reply or {}).get("status")
+    tree = elements(port)
+    out["field_value"] = next(
+        (e.get("value") for e in tree if e.get("identifier") == "search.field"), None
+    )
+    covered = handle_of(tree, "stable", "button")
+    _, hittable = http_json(port, "POST", "/isHittable", {"handle": covered})
+    out["tab_under_keyboard_isHittable"] = (hittable or {}).get("status")
+    return out
 
 
 # --- reporting --------------------------------------------------------------------------------
 
 
-def stats(values: list[float]) -> tuple[float, float, float, float]:
+def stats(values: list[float]) -> tuple[float, float, float, float, float]:
     s = sorted(values)
     p90 = s[min(len(s) - 1, round(0.9 * (len(s) - 1)))]
-    return statistics.median(s), p90, s[0], s[-1]
+    p99 = s[min(len(s) - 1, round(0.99 * (len(s) - 1)))]
+    return statistics.median(s), p90, p99, s[0], s[-1]
 
 
 def row(label: str, values: list[float]) -> str:
-    med, p90, lo, hi = stats(values)
-    return f"| {label} | {med:.1f} | {p90:.1f} | {lo:.1f} | {hi:.1f} |"
+    med, p90, p99, lo, hi = stats(values)
+    return f"| {label} | {med:.1f} | {p90:.1f} | {p99:.1f} | {lo:.1f} | {hi:.1f} |"
 
 
-def report(baseline: list[dict[str, Any]] | None, executor: list[dict[str, Any]] | None) -> str:
-    head = "| metric | median ms | p90 ms | min ms | max ms |\n|---|---:|---:|---:|---:|"
+def report(
+    baseline: list[dict[str, Any]] | None,
+    executor: list[dict[str, Any]] | None,
+    handle: list[dict[str, Any]] | None = None,
+) -> str:
+    head = (
+        "| metric | median ms | p90 ms | p99 ms | min ms | max ms |\n|---|---:|---:|---:|---:|---:|"
+    )
     out: list[str] = []
     if baseline:
         out += [f"### Baseline (host-driven, n={len(baseline)} pairs)", "", head]
@@ -395,9 +731,17 @@ def report(baseline: list[dict[str, Any]] | None, executor: list[dict[str, Any]]
         out.append("")
     if executor:
         out += [f"### Executor (one POST /scenario, n={len(executor)} pairs)", "", head]
-        out.append(row("tap+wait pair (HTTP round trip)", [s["pair_ms"] for s in executor]))
+        out.append(row("one POST /scenario (HTTP round trip)", [s["pair_ms"] for s in executor]))
+        out.append(row("per step (round trip / steps)", [s["per_step_ms"] for s in executor]))
+        out.append(
+            f"\nfailures: {len(samples_failures)}; unverified samples: "
+            f"{sum(1 for s in executor if not s.get('verified', True))}; steps per call: "
+            f"{executor[0]['steps']}\n"
+        )
         for tab, _ in PAIRS:
-            out.append(row(f"pair, tab={tab}", [s["pair_ms"] for s in executor if s["tab"] == tab]))
+            # An even-tap bundle always ends on the same tab, leaving the other row empty.
+            if by_tab := [s["pair_ms"] for s in executor if s["tab"] == tab]:
+                out.append(row(f"pair, tab={tab}", by_tab))
         names = sorted({n for s in executor for n in s["fields"]})
         if names:
             out += [
@@ -410,6 +754,26 @@ def report(baseline: list[dict[str, Any]] | None, executor: list[dict[str, Any]]
                 vals = [s["fields"][n] for s in executor if n in s["fields"]]
                 out.append(row(n, vals))
         out.append("")
+    if handle:
+        out += [
+            f"### Handle path (GET /elements, POST /tap {{handle}}, poll, n={len(handle)} pairs)",
+            "",
+            head,
+        ]
+        out += [
+            row("tap+wait pair", [s["pair_ms"] for s in handle]),
+            row("resolve (GET /elements + host pick)", [s["resolve_ms"] for s in handle]),
+            row("POST /tap {handle}", [s["tap_ms"] for s in handle]),
+            row("wait (50 ms poll)", [s["wait_ms"] for s in handle]),
+            row(
+                "/elements round trips per pair (count)",
+                [float(s["elements_calls"]) for s in handle],
+            ),
+        ]
+        out.append(
+            f"\nunverified samples: {sum(1 for s in handle if not s.get('verified', True))}; "
+            f"replies with a synthesisId: {sum(1 for s in handle if s.get('synthesis_id'))}\n"
+        )
     if baseline and executor:
         b = statistics.median(s["pair_ms"] for s in baseline)
         e = statistics.median(s["pair_ms"] for s in executor)
@@ -417,6 +781,86 @@ def report(baseline: list[dict[str, Any]] | None, executor: list[dict[str, Any]]
             f"Median pair: baseline {b:.1f} ms vs executor {e:.1f} ms ({b - e:+.1f} ms saved, {b / e:.2f}x)."
         )
     return "\n".join(out)
+
+
+def parse_pairs(ap: argparse.ArgumentParser, flag: str, items: list[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            ap.error(f"{flag} expects KEY=VALUE, got {item!r}")
+        out[key] = value
+    return out
+
+
+Samples = list[dict[str, Any]]
+
+
+def one_launch(
+    args: argparse.Namespace, modes: set[str], host_checks: list[Any]
+) -> tuple[Samples | None, Samples | None, Samples | None]:
+    """One runner launch: the selected modes, then the end-of-launch checks under `--verify`."""
+    lb: Samples | None = None
+    le: Samples | None = None
+    lh: Samples | None = None
+    with (
+        tempfile.TemporaryDirectory(prefix="be0409-") as tmp,
+        launched_runner(args, Path(tmp)) as port,
+    ):
+        if "baseline" in modes:
+            log("running baseline")
+            lb = run_baseline(port, args.iterations)
+        if "executor" in modes:
+            log("running executor")
+            le = run_executor(port, args.iterations, args.bundle_steps, args.verify)
+            if le is None:
+                log("POST /scenario answered 404: this runner build lacks it; skipping mode B")
+        if "handle" in modes:
+            log("running handle path")
+            lh = run_handle(port, args.iterations, args.verify)
+        if args.verify:
+            host_checks.append({"element_taps_switch_tabs": run_host_check(port)})
+            host_checks.append(run_refusal_and_typing_checks(port))
+    return lb, le, lh
+
+
+def run_launches(
+    args: argparse.Namespace,
+) -> tuple[Samples | None, Samples | None, Samples | None, Samples, list[Any]]:
+    """Runs the selected modes once per runner launch and pools the samples."""
+    baseline: list[dict[str, Any]] | None = None
+    executor: list[dict[str, Any]] | None = None
+    handle: list[dict[str, Any]] | None = None
+    per_launch: list[dict[str, Any]] = []
+    host_checks: list[Any] = []
+    modes = set(args.mode.replace("both", "baseline+executor").split("+"))
+    runner_log = args.runner_log
+    for launch in range(args.launches):
+        if runner_log and args.launches > 1:
+            args.runner_log = f"{runner_log}.{launch}"
+        lb, le, lh = one_launch(args, modes, host_checks)
+        for s_ in lb or []:
+            s_["launch"] = launch
+        for s_ in le or []:
+            s_["launch"] = launch
+        for s_ in lh or []:
+            s_["launch"] = launch
+        if lh is not None:
+            handle = (handle or []) + lh
+        if lb is not None:
+            baseline = (baseline or []) + lb
+        if le is not None:
+            executor = (executor or []) + le
+        per_launch.append(
+            {
+                "launch": launch,
+                "baseline_median": statistics.median(s_["pair_ms"] for s_ in lb) if lb else None,
+                "executor_median": statistics.median(s_["pair_ms"] for s_ in le) if le else None,
+                "handle_median": statistics.median(s_["pair_ms"] for s_ in lh) if lh else None,
+            }
+        )
+
+    return baseline, executor, handle, per_launch, host_checks
 
 
 def main() -> int:
@@ -427,7 +871,19 @@ def main() -> int:
     ap.add_argument(
         "--device-set", required=True, help="simlock device set path (SIMLOCK_IOS_DEVICE_SET)"
     )
-    ap.add_argument("--mode", choices=["baseline", "executor", "both"], default="both")
+    ap.add_argument(
+        "--mode",
+        choices=["baseline", "executor", "handle", "both", "executor+handle"],
+        default="both",
+    )
+    ap.add_argument(
+        "--tap-synthesis", choices=["public", "eventPath", "hid", "inApp"], default="public"
+    )
+    ap.add_argument(
+        "--omit-in-app-env",
+        action="store_true",
+        help="start an inApp runner without the channel's port and token (it must refuse to start)",
+    )
     ap.add_argument("--iterations", type=int, default=20)
     ap.add_argument("--xctestrun", default=DEFAULT_XCTESTRUN)
     ap.add_argument("--app", default=DEFAULT_APP)
@@ -441,34 +897,56 @@ def main() -> int:
         help="extra env for the runner process (repeatable), via the patched xctestrun",
     )
     ap.add_argument("--runner-log", help="keep the runner's xcodebuild log at this path")
+    ap.add_argument(
+        "--app-env",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="extra launch env for the app under test (repeatable)",
+    )
+    ap.add_argument(
+        "--bundle-steps",
+        type=int,
+        default=2,
+        help="steps per POST /scenario in mode B (tap/wait alternating; 20 = a 10-pair bundle)",
+    )
+    ap.add_argument(
+        "--verify",
+        action="store_true",
+        help="after every mode-B call, assert (unmeasured) that the right tab is selected and only "
+        "its landmark shows, then check plain XCUITest taps still work at the end",
+    )
+    ap.add_argument(
+        "--launches",
+        type=int,
+        default=1,
+        help="repeat the whole run over this many runner launches",
+    )
     args = ap.parse_args()
-    runner_env: dict[str, str] = {}
-    for item in args.runner_env:
-        key, sep, value = item.partition("=")
-        if not sep or not key:
-            ap.error(f"--runner-env expects KEY=VALUE, got {item!r}")
-        runner_env[key] = value
-    args.runner_env = runner_env
-
-    baseline: list[dict[str, Any]] | None = None
-    executor: list[dict[str, Any]] | None = None
-    with (
-        tempfile.TemporaryDirectory(prefix="be0409-poc-") as tmp,
-        launched_runner(args, Path(tmp)) as port,
-    ):
-        if args.mode in ("baseline", "both"):
-            log("running baseline")
-            baseline = run_baseline(port, args.iterations)
-        if args.mode in ("executor", "both"):
-            log("running executor")
-            executor = run_executor(port, args.iterations)
-            if executor is None:
-                log("POST /scenario answered 404: this runner build lacks the PoC; skipping mode B")
-
-    print(report(baseline, executor))
+    args.app_env = parse_pairs(ap, "--app-env", args.app_env)
+    args.runner_env = parse_pairs(ap, "--runner-env", args.runner_env)
+    baseline, executor, handle, per_launch, host_checks = run_launches(args)
+    print(report(baseline, executor, handle))
+    if args.launches > 1:
+        print("\nPer launch medians: " + json.dumps(per_launch))
+    if host_checks:
+        print(f"End-of-launch checks: {json.dumps(host_checks)}")
     if args.json:
         Path(args.json).write_text(
-            json.dumps({"baseline": baseline, "executor": executor}, indent=2)
+            json.dumps(
+                {
+                    "baseline": baseline,
+                    "executor": executor,
+                    "handle": handle,
+                    "tap_synthesis": args.tap_synthesis,
+                    "failures": samples_failures,
+                    "per_launch": per_launch,
+                    "host_checks": host_checks,
+                    "runner_env": args.runner_env,
+                    "app_env": args.app_env,
+                },
+                indent=2,
+            )
         )
         log(f"raw samples -> {args.json}")
     return 0

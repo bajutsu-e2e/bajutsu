@@ -89,7 +89,20 @@ final class APIHandlerParityTests: XCTestCase {
         guard case .ok(let ok) = new, case .json(let payload) = ok.body else {
             return XCTFail("unexpected health output")
         }
-        assertSame(try legacy("GET", "/health", provider: provider), try generated(payload), "/health")
+        // `tapSynthesis` (BE-0409) is the generated reply's alone; `Router` never gains it.
+        var reply = try generated(payload)
+        XCTAssertEqual(reply.removeValue(forKey: "tapSynthesis") as? String, "public")
+        assertSame(try legacy("GET", "/health", provider: provider), reply, "/health")
+    }
+
+    func testHealthReportsTheTapSynthesisTheRunnerStartedWith() async throws {
+        for mode in TapSynthesisMode.allCases {
+            let new = try await APIHandler(provider: FakeElementProvider(), tapSynthesis: mode).health(.init())
+            guard case .ok(let ok) = new, case .json(let payload) = ok.body else {
+                return XCTFail("unexpected health output")
+            }
+            XCTAssertEqual(try generated(payload)["tapSynthesis"] as? String, mode.rawValue)
+        }
     }
 
     func testScreenParity() async throws {

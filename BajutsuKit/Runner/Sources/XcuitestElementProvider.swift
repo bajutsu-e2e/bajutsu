@@ -85,8 +85,60 @@ final class XcuitestElementProvider: ElementProviding {
     // which the `runner-hid` posture strategy serves.
     private lazy var isFoldable = XCUIScreen.screens.count > 1
 
+    // How every point tap is delivered, chosen once at startup (BE-0409). `public` until
+    // `selectTapSynthesis` names another, so a provider built without one behaves as it always has.
+    private var synthesizer: TapSynthesizing!
+    // `XCUICoordinate.tap()`, for what the chosen route cannot reach: an app the in-app channel does
+    // not live in, and the multi-tap and long-press variants every route leaves to XCUITest.
+    private var publicTap: PublicTapSynthesizer!
+    // Whether the app at the bottom of the stack is still the one the runner launched, the only app
+    // the `inApp` channel lives in.
+    private var baseIsLaunchedApp = true
+
     init(app: XCUIApplication) {
         self.appStack = [app]
+        publicTap = PublicTapSynthesizer(app: { [unowned self] in self.app })
+        synthesizer = publicTap
+    }
+
+    /// Switches every tap to *mode*'s route for the rest of the runner's life.
+    ///
+    /// Throws: `TapSynthesisUnavailable` when this runner cannot deliver taps that way.
+    func selectTapSynthesis(_ mode: TapSynthesisMode, launchEnvironment: [String: String]) throws {
+        synthesizer = try makeTapSynthesizer(
+            mode: mode, app: { [unowned self] in self.app },
+            screenSize: { [unowned self] in self.screenSize() }, launchEnvironment: launchEnvironment
+        )
+    }
+
+    var tapSynthesis: TapSynthesisMode { synthesizer.mode }
+
+    /// Waits for the launched app to answer the `inApp` channel; a no-op for every other mode.
+    ///
+    /// Throws: `TapSynthesisUnavailable` when it never does.
+    func awaitTapSynthesis(within timeout: TimeInterval) throws {
+        try (synthesizer as? InAppTapSynthesizer)?.awaitApp(within: timeout)
+    }
+
+    /// The route a point tap takes now: the chosen one, except that the in-app channel reaches only
+    /// the app the runner launched, so a tap inside an `enterApp` block or on a device group's
+    /// other app goes through XCUITest.
+    private var pointSynthesizer: TapSynthesizing {
+        if synthesizer.mode == .inApp, appStack.count > 1 || !baseIsLaunchedApp { return publicTap }
+        return synthesizer
+    }
+
+    /// Lets the previous fast tap finish before any other actuation, so two touches never overlap.
+    private func drainTaps() { synthesizer.drain() }
+
+    func queryResolvableElements() -> [ElementSnapshot] {
+        // Only the attributes a selector reads, in one request, for the executor's polls (BE-0409).
+        // An in-app browser's tree lives in another process this read does not visit, which the
+        // `tapSynthesis` docs record; a failed read takes the full one rather than report no screen.
+        guard synthesizer.mode != .public, let lean = BJPrivateXCTest.leanSnapshot(of: app) as? NSObject else {
+            return queryElements()
+        }
+        return flattenSnapshot(root: RawSnapshotNode(lean))
     }
 
     func queryElements() -> [ElementSnapshot] {
@@ -186,6 +238,17 @@ final class XcuitestElementProvider: ElementProviding {
 
     func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
+        drainTaps()
+        if synthesizer.mode != .public, taps < 2, duration <= 0, backing.root == .app {
+            // The point XCUITest's own `tap()` would aim at, behind the same reachability refusal,
+            // delivered through the chosen route (BE-0409).
+            guard let (el, snapshot) = liveElementWithSnapshot(for: backing) else { return .stale }
+            switch reachableHitPoint(el, snapshot: snapshot) {
+            case .unreachable: return .notHittable
+            case .at(let x, let y): return pointSynthesizer.tap(x: x, y: y)
+            case .unreadable: break  // logged; the XCUITest tap below computes the point itself
+            }
+        }
         guard let el = liveElement(for: backing) else { return .stale }
         guard isReachable(el) else { return .notHittable }
         // A browser element is actuated at its own point rather than through the element (BE-0396).
@@ -209,14 +272,12 @@ final class XcuitestElementProvider: ElementProviding {
             ? coordinate(Double(el.frame.midX), Double(el.frame.midY))
             : el
         synthesize {
-            QuiescenceBypass.timedTap("element") {  // BE-0409 PoC timing; a passthrough when off
-                if duration > 0 {
-                    target.press(forDuration: duration)
-                } else if taps >= 2 {
-                    target.doubleTap()
-                } else {
-                    target.tap()
-                }
+            if duration > 0 {
+                target.press(forDuration: duration)
+            } else if taps >= 2 {
+                target.doubleTap()
+            } else {
+                target.tap()
             }
         }
         return .ok
@@ -225,22 +286,46 @@ final class XcuitestElementProvider: ElementProviding {
     func isHittable(backingElement: AnyObject) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }
+        // The same question the tap above asks in its own mode, so the recovery loop's check and
+        // the tap it guards cannot disagree.
+        if synthesizer.mode != .public, backing.root == .app,
+           let snapshot = try? el.snapshot(), case .unreachable = reachableHitPoint(el, snapshot: snapshot) {
+            return .notHittable
+        }
         return isReachable(el) ? .ok : .notHittable
     }
 
-    func tapPoint(x: Double, y: Double) -> TapResult {
-        // BE-0409 PoC: BAJUTSU_POC_TAP=eventpath swaps in a raw private-API event record.
-        if QuiescenceBypass.eventPathTap {
-            var delivered = false
-            synthesize {
-                QuiescenceBypass.timedTap("eventpath") {
-                    delivered = QuiescenceBypass.eventPathTap(x: x, y: y)
-                }
-            }
-            return delivered ? .ok : .stale
+    private enum HitPoint {
+        case at(x: Double, y: Double)
+        case unreachable
+        case unreadable
+    }
+
+    /// XCUITest's hit point for `el` when `isReachable` would accept it (BE-0409).
+    ///
+    /// The frame-center rule is `isReachable`'s, read off *snapshot*, the one `liveElement` already
+    /// took. Occlusion is XCUITest's own `isHittable`: the hit point a snapshot computes alone does
+    /// not hit-test, and measured on an iPhone 17 Pro Simulator it called a list row under the tab
+    /// bar hittable where `isHittable` did not. The point is the snapshot's, the one `tap()` aims at.
+    private func reachableHitPoint(_ el: XCUIElement, snapshot: any XCUIElementSnapshot) -> HitPoint {
+        let frame = snapshot.frame
+        guard appFrame.contains(CGPoint(x: frame.midX, y: frame.midY)), el.isHittable else { return .unreachable }
+        var point = CGPoint.zero
+        var hittable: ObjCBool = false
+        var failure: NSString?
+        guard BJPrivateXCTest.hitPoint(of: snapshot as AnyObject, point: &point, hittable: &hittable, failure: &failure),
+              point != .zero
+        else {
+            FileHandle.standardError.write(
+                Data("bajutsu runner: no hit point for a hittable element (\(failure ?? "zero point")); tapping through XCUITest\n".utf8))
+            return .unreadable
         }
-        synthesize { QuiescenceBypass.timedTap("point") { coordinate(x, y).tap() } }
-        return .ok
+        return .at(x: Double(point.x), y: Double(point.y))
+    }
+
+    func tapPoint(x: Double, y: Double) -> TapResult {
+        drainTaps()
+        return pointSynthesizer.tap(x: x, y: y)
     }
 
     func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
@@ -252,9 +337,9 @@ final class XcuitestElementProvider: ElementProviding {
         switch kind {
         case "pinch":
             // velocity sign must match the scale direction (zoom in vs out) or XCUITest rejects it.
-            actuate = { synthesize { el.pinch(withScale: CGFloat(scale), velocity: scale >= 1 ? 1 : -1) } }
+            actuate = { self.synthesize { el.pinch(withScale: CGFloat(scale), velocity: scale >= 1 ? 1 : -1) } }
         case "rotate":
-            actuate = { synthesize { el.rotate(CGFloat(radians), withVelocity: 1) } }
+            actuate = { self.synthesize { el.rotate(CGFloat(radians), withVelocity: 1) } }
         default:
             return .notFound
         }
@@ -335,6 +420,7 @@ final class XcuitestElementProvider: ElementProviding {
     }
 
     func typeText(_ text: String) -> TapResult {
+        drainTaps()
         // BE-0407 Unit 15 proposed pasting via the system pasteboard instead of per-character
         // synthesis. An on-device run of `text_editing.yaml` (the scenario pairing `type` with
         // `copy`/`clipboard`) showed why not: `app.typeKey("v", modifierFlags: .command)` triggers
@@ -350,6 +436,7 @@ final class XcuitestElementProvider: ElementProviding {
     }
 
     func deleteText(count: Int) -> TapResult {
+        drainTaps()
         // Type the delete key `count` times on the focused field; XCUITest maps `.delete` to a real
         // backspace, so this is agnostic to what the field held (BE-0265). The orchestrator focuses
         // the field first, so the deletes land in it.
@@ -361,6 +448,7 @@ final class XcuitestElementProvider: ElementProviding {
         // Typed on the app, like `deleteText`: the orchestrator taps a `press` step's `into` first,
         // so the key lands on whatever that left focused (BE-0527).
         guard let mapped = Self.pressKeys[key] else { return .notFound }
+        drainTaps()
         app.typeText(String(repeating: mapped.rawValue, count: count))
         return .ok
     }
@@ -584,6 +672,7 @@ final class XcuitestElementProvider: ElementProviding {
         // The base only: an open `enterApp` block keeps addressing its own app above it, and
         // nothing is activated, so the app in front is still whatever the scenario put there.
         appStack[0] = XCUIApplication(bundleIdentifier: bundleId)
+        baseIsLaunchedApp = false
     }
 
     func openUrl(_ url: String) -> AppOpenResult {
@@ -761,6 +850,25 @@ final class XcuitestElementProvider: ElementProviding {
             return el
         }
         return uniquelyIdentifiedElement(matching: backing.recorded, in: root)
+    }
+
+    /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
+    /// and hit point without a second round trip (BE-0409).
+    private func liveElementWithSnapshot(
+        for backing: PositionPathBacking
+    ) -> (element: XCUIElement, snapshot: any XCUIElementSnapshot)? {
+        let root = application(for: backing.root)
+        let el = element(at: backing.path, from: root)
+        if let snapshot = try? el.snapshot(), attributesMatch(
+            recorded: backing.recorded,
+            current: recordedAttributes(of: snapshot, includingValue: false)
+        ) {
+            return (el, snapshot)
+        }
+        guard let found = uniquelyIdentifiedElement(matching: backing.recorded, in: root),
+              let snapshot = try? found.snapshot()
+        else { return nil }
+        return (found, snapshot)
     }
 
     /// The application handle an element's position path is relative to (BE-0396). Both recovery
@@ -955,8 +1063,39 @@ private func typeName(_ t: XCUIElement.ElementType) -> String {
     }
 }
 
-/// Marks *touch* as one synthesis in the process-wide ledger the interruption monitor also marks
-/// into, so the host can verify the Simulator delivered it (BE-0462).
-private func synthesize(_ touch: () -> Void) {
-    SynthesisLedger.shared.mark(touch)
+extension XcuitestElementProvider {
+    /// Marks *touch* as one synthesis in the process-wide ledger the interruption monitor also marks
+    /// into, so the host can verify the Simulator delivered it (BE-0462), once the previous fast tap
+    /// has finished (BE-0409).
+    fileprivate func synthesize(_ touch: () -> Void) {
+        drainTaps()
+        SynthesisLedger.shared.mark(touch)
+    }
+}
+
+/// The selector-facing attributes of a raw `XCElementSnapshot`, read by key, for the reduced
+/// snapshot `queryResolvableElements` requests (BE-0409), which comes back without the
+/// `XCUIElementSnapshot` wrapper `SnapshotNodeAdapter` reads; normalized the same way.
+private struct RawSnapshotNode: SnapshotNode {
+    let node: NSObject
+    init(_ node: NSObject) { self.node = node }
+
+    private func string(_ key: String) -> String? {
+        (node.value(forKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+    var nodeIdentifier: String? { string("identifier") }
+    var nodeLabel: String? { string("label") }
+    var nodeValue: String? { node.value(forKey: "value") as? String }
+    var nodeTraits: [String] {
+        let type = XCUIElement.ElementType(rawValue: (node.value(forKey: "elementType") as? UInt) ?? 0) ?? .any
+        return traitTokens(
+            elementType: type, isEnabled: (node.value(forKey: "enabled") as? Bool) ?? true,
+            isSelected: (node.value(forKey: "selected") as? Bool) ?? false)
+    }
+    var nodeFrame: (x: Double, y: Double, width: Double, height: Double) {
+        frameTuple((node.value(forKey: "frame") as? CGRect) ?? .zero)
+    }
+    var nodeChildren: [SnapshotNode] {
+        ((node.value(forKey: "children") as? [NSObject]) ?? []).map(RawSnapshotNode.init)
+    }
 }

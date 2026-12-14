@@ -247,6 +247,15 @@ public protocol ElementProviding: AnyObject {
     /// `background` step, while a backgrounded-but-alive app reports a running state here and never
     /// `notRunning` (BE-0424).
     func appState() -> AppRunState
+
+    /// The element tree the `/scenario` executor resolves against when its tap synthesis is not
+    /// `public` (BE-0409): it may carry only what a selector reads and leave out what another
+    /// process draws, so `/elements` never answers with it.
+    func queryResolvableElements() -> [ElementSnapshot]
+}
+
+extension ElementProviding {
+    public func queryResolvableElements() -> [ElementSnapshot] { queryElements() }
 }
 
 /// `XCUIApplication.State`, mirrored into the runner's own vocabulary so `ElementProviding` stays

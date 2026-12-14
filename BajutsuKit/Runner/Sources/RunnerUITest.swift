@@ -25,9 +25,6 @@ final class RunnerUITest: XCTestCase {
         // regardless of this flag; `serve` contains that interruption (`ResidentLoop`).
         continueAfterFailure = true
 
-        // BE-0409 PoC experiment (private API): a no-op unless a BAJUTSU_POC_* variable is set.
-        QuiescenceBypass.installIfRequested()
-
         // Take the answer to an out-of-process system prompt away from XCUITest. Before it
         // synthesizes any element interaction — and before some application-level queries — XCUITest
         // resolves whatever alert is interrupting; with no monitor registered it falls back to its
@@ -356,10 +353,25 @@ final class RunnerUITest: XCTestCase {
         try serve(app)
     }
 
+    /// How long the launched app has to open the `inApp` channel: it does so from its entry point,
+    /// so a healthy app answers within its first frames, and this bounds a build that never will.
+    private static let inAppChannelTimeout: TimeInterval = 10
+
     /// Serve the loopback endpoints over `app` until Python terminates the process at teardown.
     private func serve(_ app: XCUIApplication) throws {
         let provider = XcuitestElementProvider(app: app)
-        let server = RunnerServer(provider: provider)
+        // The tap route is fixed before the server binds, so a mode this runner cannot deliver
+        // fails the spawn with its reason through `record(_:)` rather than serving another mode's
+        // taps under the requested one's name (BE-0409).
+        do {
+            let mode = try TapSynthesisMode.from(environment: ProcessInfo.processInfo.environment)
+            try provider.selectTapSynthesis(mode, launchEnvironment: RunnerServer.forwardedLaunchEnvironment)
+            try provider.awaitTapSynthesis(within: Self.inAppChannelTimeout)
+        } catch {
+            XCTFail("bajutsu runner: \(error)")
+            return
+        }
+        let server = RunnerServer(provider: provider, tapSynthesis: provider.tapSynthesis)
         let port = try server.startFromEnvironment()
         XCTAssertGreaterThan(port, 0, "runner server did not bind a port")
         // Resident from here: the runner is healthy, so later recorded soft failures are operational

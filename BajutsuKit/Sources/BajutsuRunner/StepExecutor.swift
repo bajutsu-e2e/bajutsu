@@ -43,6 +43,8 @@ struct StepTiming: Equatable {
     var actuateMs = 0.0
     var sleepMs = 0.0
     var polls = 0
+    /// 1 when a tap resolved against the previous step's last read instead of a fresh snapshot.
+    var reused = 0
 }
 
 struct StepOutcome: Equatable {
@@ -59,10 +61,10 @@ struct StepActuators {
     var tapPoint: (Double, Double) -> TapResult
     var typeText: (String) -> TapResult
 
-    /// Calls *provider* on the current thread, with no hop and no catch.
-    static func direct(_ provider: ElementProviding) -> StepActuators {
+    /// Calls *provider* on the current thread, with no hop and no catch; *tuning* picks the read.
+    static func direct(_ provider: ElementProviding, tuning: ExecutorTuning = ExecutorTuning()) -> StepActuators {
         StepActuators(
-            snapshot: { provider.queryElements() },
+            snapshot: tuning.leanRead ? { provider.queryResolvableElements() } : { provider.queryElements() },
             tapPoint: { provider.tapPoint(x: $0, y: $1) },
             typeText: { provider.typeText($0) }
         )
@@ -82,6 +84,15 @@ struct StepExecutor {
     var pollInterval: Double = 0.035
     var now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }
     var sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }
+    var tuning = ExecutorTuning()
+
+    /// What the previous read saw, for `ExecutorTuning.reuseSnapshot`, and when the last actuation
+    /// happened, for the fast poll window. A class so the non-mutating step functions can update it.
+    private final class Memory {
+        var lastRead: [ResolvableElement]?
+        var lastActuation: UInt64?
+    }
+    private let memory = Memory()
 
     /// Runs *steps* in order and stops at the first that is not `ok`, as the host's step loop does;
     /// the BE-0408 README leaves mid-bundle failure handling to this first implementation.
@@ -104,6 +115,7 @@ struct StepExecutor {
             outcome = tap(selector, taps: taps, duration: duration, &timing)
         case let .type(text):
             let result = measured(&timing.actuateMs) { actuators.typeText(text) }
+            actuated()
             outcome = (status(result), nil)
         case let .wait(spec):
             outcome = wait(spec, &timing)
@@ -124,7 +136,15 @@ struct StepExecutor {
         guard taps == 1, duration == 0 else {
             return (.failed, "the PoC executor taps once with no hold (taps=\(taps), duration=\(duration))")
         }
-        let tree = read(&timing)
+        // A read since the last actuation already shows the screen a tap would resolve against,
+        // since nothing the runner did can have changed it; a read across an actuation never is.
+        let tree: [ResolvableElement]
+        if tuning.reuseSnapshot, let last = memory.lastRead {
+            tree = last
+            timing.reused = 1
+        } else {
+            tree = read(&timing)
+        }
         let resolved = measured(&timing.resolveMs) { SelectorResolver.resolveUnique(tree, selector) }
         switch resolved {
         case .failure(let failure):
@@ -134,6 +154,7 @@ struct StepExecutor {
             let x = frame[0] + frame[2] / 2
             let y = frame[1] + frame[3] / 2
             let result = measured(&timing.actuateMs) { actuators.tapPoint(x, y) }
+            actuated()
             return (status(result), nil)
         }
     }
@@ -187,7 +208,12 @@ struct StepExecutor {
             let tree = read(&timing)
             if let decided = measured(&timing.resolveMs, { check(tree) }) { return decided }
             if now() >= deadline { return onTimeout() }
-            let remaining = pollInterval - Double(now() - t0) / 1e9
+            var interval = pollInterval
+            if let fast = tuning.fastPollInterval, let last = memory.lastActuation,
+               ms(now() - last) < tuning.fastPollWindowMs {
+                interval = fast
+            }
+            let remaining = interval - Double(now() - t0) / 1e9
             if remaining > 0 { measured(&timing.sleepMs) { sleep(remaining) } }
         }
     }
@@ -261,10 +287,15 @@ struct StepExecutor {
 
     // MARK: - Plumbing
 
+    private func actuated() {
+        memory.lastRead = nil
+        memory.lastActuation = now()
+    }
+
     private func read(_ timing: inout StepTiming) -> [ResolvableElement] {
         timing.polls += 1
         let snapshots = measured(&timing.snapshotMs) { actuators.snapshot() }
-        return measured(&timing.resolveMs) {
+        let tree = measured(&timing.resolveMs) {
             snapshots.map {
                 ResolvableElement(
                     identifier: $0.identifier, label: $0.label, value: $0.value, traits: $0.traits,
@@ -272,6 +303,8 @@ struct StepExecutor {
                 )
             }
         }
+        memory.lastRead = tree
+        return tree
     }
 
     private func measured<T>(_ bucket: inout Double, _ work: () -> T) -> T {

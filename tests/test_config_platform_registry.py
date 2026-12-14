@@ -138,7 +138,7 @@ def test_defaults_are_what_an_omitted_block_means() -> None:
             "driver",
             {"runner": {"testrunner": "x"}},
             "driver.runner.testrunner",
-            "testRunner, build, hostAddress",
+            "testRunner, build, hostAddress, tapSynthesis",
         ),
         (
             "web",

@@ -58,13 +58,17 @@ final class APIHandler: APIProtocol {
     /// interruption monitor also marks into.
     private let ledger: SynthesisLedger
 
+    /// How the provider delivers taps, fixed at startup (BE-0409).
+    private let tapSynthesis: TapSynthesisMode
+
     init(
         provider: ElementProviding, policyStore: InterruptionPolicyStore = .shared,
-        ledger: SynthesisLedger = .shared
+        ledger: SynthesisLedger = .shared, tapSynthesis: TapSynthesisMode = .public
     ) {
         self.provider = provider
         self.policyStore = policyStore
         self.ledger = ledger
+        self.tapSynthesis = tapSynthesis
     }
 
     // MARK: - Interruption policy
@@ -128,7 +132,10 @@ final class APIHandler: APIProtocol {
     func health(_ input: Operations.health.Input) async throws -> Operations.health.Output {
         // Deliberately does not touch `operations`: it reports whether the runner is serving, which
         // must stay answerable while a long gesture holds the main thread.
-        .ok(.init(body: .json(.init(status: .ready, _protocol: RunnerProtocol.version))))
+        .ok(.init(body: .json(.init(
+            status: .ready, _protocol: RunnerProtocol.version,
+            tapSynthesis: .init(rawValue: tapSynthesis.rawValue)
+        ))))
     }
 
     func queryElements(
@@ -330,9 +337,12 @@ final class APIHandler: APIProtocol {
         let policyStore = policyStore
         let ledger = ledger
         let enqueued = DispatchTime.now().uptimeNanoseconds
+        let tuning = ExecutorTuning(mode: tapSynthesis)
         // The same fallbacks `/elements`, `/tap` and `/type` give a raised XCUITest call.
         let actuators = StepActuators(
-            snapshot: { Self.onMain([], ledger) { provider.queryElements() } },
+            snapshot: tuning.leanRead
+                ? { Self.onMain([], ledger) { provider.queryResolvableElements() } }
+                : { Self.onMain([], ledger) { provider.queryElements() } },
             tapPoint: { x, y in
                 Self.onMain(.stale, ledger) {
                     let (result, _) = ledger.collect { provider.tapPoint(x: x, y: y) }
@@ -351,7 +361,8 @@ final class APIHandler: APIProtocol {
         return await withCheckedContinuation { continuation in
             operations.async {
                 let queueMs = Double(DispatchTime.now().uptimeNanoseconds - enqueued) / 1e6
-                continuation.resume(returning: (StepExecutor(actuators: actuators).run(steps), queueMs))
+                continuation.resume(
+                    returning: (StepExecutor(actuators: actuators, tuning: tuning).run(steps), queueMs))
             }
         }
     }

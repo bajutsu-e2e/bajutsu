@@ -36,7 +36,8 @@ enum ScenarioEndpoint {
                     timing: .init(
                         totalMs: outcome.timing.totalMs, snapshotMs: outcome.timing.snapshotMs,
                         resolveMs: outcome.timing.resolveMs, actuateMs: outcome.timing.actuateMs,
-                        sleepMs: outcome.timing.sleepMs, polls: outcome.timing.polls
+                        sleepMs: outcome.timing.sleepMs, polls: outcome.timing.polls,
+                        reused: outcome.timing.reused
                     )
                 )
             },

@@ -173,6 +173,110 @@ final class StepExecutorTests: XCTestCase {
     // MARK: - Over the wire
 
     /// The request half of `tests/fixtures/be0408/protocol/scenario_tap_then_wait.json`.
+    // MARK: - Tuning per tap synthesis mode
+
+    func testReuseResolvesATapAgainstTheWaitsLastReadWithoutANewSnapshot() {
+        provider.elementsToReturn = [element("ready", frame: (0, 0, 20, 20)), element("next", frame: (0, 40, 20, 20))]
+        var executor = executor()
+        executor.tuning.reuseSnapshot = true
+
+        let outcomes = executor.run([
+            wait(.for, "ready", timeoutMs: 1000),
+            .tap(selector: SelectorSpec(id: ["next"]), taps: 1, duration: 0),
+        ])
+
+        XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
+        XCTAssertEqual(provider.queryElementsCalls, 1)
+        XCTAssertEqual(outcomes[1].timing.reused, 1)
+        XCTAssertEqual(provider.tapPointCalls.first?.y, 50)
+    }
+
+    func testReuseNeverCrossesAnActuation() {
+        provider.elementsToReturn = [element("a"), element("b", frame: (0, 40, 10, 10))]
+        var executor = executor()
+        executor.tuning.reuseSnapshot = true
+
+        let outcomes = executor.run([
+            .tap(selector: SelectorSpec(id: ["a"]), taps: 1, duration: 0),
+            .tap(selector: SelectorSpec(id: ["b"]), taps: 1, duration: 0),
+        ])
+
+        XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
+        XCTAssertEqual(provider.queryElementsCalls, 2)
+        XCTAssertEqual(outcomes.map(\.timing.reused), [0, 0])
+    }
+
+    func testReuseNeverCrossesTyping() {
+        provider.elementsToReturn = [element("a")]
+        var executor = executor()
+        executor.tuning.reuseSnapshot = true
+
+        _ = executor.run([
+            wait(.for, "a", timeoutMs: 1000),
+            .type(text: "x"),
+            .tap(selector: SelectorSpec(id: ["a"]), taps: 1, duration: 0),
+        ])
+
+        XCTAssertEqual(provider.queryElementsCalls, 2)
+    }
+
+    func testTheFastPollCadenceAppliesOnlyInsideItsWindowAfterAnActuation() {
+        let p = provider!
+        p.elementsToReturn = [element("a")]
+        p.beforeQueryElements = { if p.queryElementsCalls == 4 { p.elementsToReturn = [self.element("a"), self.element("b")] } }
+        var clock: UInt64 = 0
+        var sleeps: [Double] = []
+        var executor = executor()
+        executor.now = { clock }
+        executor.sleep = { sleeps.append($0); clock += UInt64($0 * 1e9) }
+        executor.tuning.fastPollInterval = 0.005
+        executor.tuning.fastPollWindowMs = 8
+
+        let outcomes = executor.run([
+            .tap(selector: SelectorSpec(id: ["a"]), taps: 1, duration: 0),
+            wait(.for, "b", timeoutMs: 1000),
+        ])
+
+        XCTAssertEqual(outcomes.map(\.status), [.ok, .ok])
+        // Two reads inside the 8 ms window poll at 5 ms; the next falls back to the 35 ms cadence.
+        XCTAssertEqual(sleeps, [0.005, 0.005, 0.035])
+    }
+
+    func testPublicKeepsTodaysExecutorAndEveryOtherModeTunesTogether() {
+        XCTAssertEqual(ExecutorTuning(mode: .public), ExecutorTuning())
+        XCTAssertFalse(ExecutorTuning().leanRead)
+        XCTAssertFalse(ExecutorTuning().reuseSnapshot)
+        XCTAssertNil(ExecutorTuning().fastPollInterval)
+        for mode in [TapSynthesisMode.eventPath, .hid, .inApp] {
+            let tuning = ExecutorTuning(mode: mode)
+            XCTAssertTrue(tuning.leanRead, "\(mode)")
+            XCTAssertTrue(tuning.reuseSnapshot, "\(mode)")
+            XCTAssertEqual(tuning.fastPollInterval, 0.005, "\(mode)")
+            XCTAssertEqual(tuning.fastPollWindowMs, 1000, "\(mode)")
+        }
+    }
+
+    func testALeanTuningReadsTheResolvableTreeAndPublicReadsTheFullOne() {
+        provider.elementsToReturn = [element("a")]
+        provider.resolvableElementsToReturn = [element("lean")]
+
+        let full = StepExecutor(actuators: .direct(provider)).run([wait(.for, "a", timeoutMs: 100)])
+        let lean = StepExecutor(actuators: .direct(provider, tuning: ExecutorTuning(mode: .eventPath)))
+            .run([wait(.for, "lean", timeoutMs: 100)])
+
+        XCTAssertEqual(full.map(\.status), [.ok])
+        XCTAssertEqual(lean.map(\.status), [.ok])
+        XCTAssertEqual(provider.queryResolvableElementsCalls, 1)
+    }
+
+    func testReusedRidesInTheReplyTiming() {
+        var timing = StepTiming()
+        timing.reused = 1
+        let reply = ScenarioEndpoint.reply([StepOutcome(status: .ok, message: nil, timing: timing)], queueMs: 0, totalMs: 0)
+        XCTAssertEqual(reply.results[0].timing?.reused, 1)
+        XCTAssertNil(reply.results[0].message)
+    }
+
     func testScenarioBundleOverTheLiveServer() throws {
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -217,7 +321,7 @@ final class StepExecutorTests: XCTestCase {
         XCTAssertEqual(provider.tapPointCalls.count, 1)
         XCTAssertEqual(provider.tapPointCalls.first?.x, 5)
         let timing = try XCTUnwrap(results[1]["timing"] as? [String: Any])
-        XCTAssertEqual(Set(timing.keys), ["totalMs", "snapshotMs", "resolveMs", "actuateMs", "sleepMs", "polls"])
+        XCTAssertEqual(Set(timing.keys), ["totalMs", "snapshotMs", "resolveMs", "actuateMs", "sleepMs", "polls", "reused"])
         XCTAssertNotNil((reply["timing"] as? [String: Any])?["queueMs"])
         XCTAssertNil(results[1]["elements"], "the PoC keeps the tree off the reply")
     }

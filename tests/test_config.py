@@ -1110,6 +1110,70 @@ def test_xcuitest_config_resolves() -> None:
     assert xcuitest.build == "xcodebuild build-for-testing"
 
 
+def _tap_synthesis_cfg(runner: str) -> str:
+    return (
+        "targets:\n  s:\n    platform: ios\n    subject: {id: com.x}\n"
+        f"    driver:\n      runner: {runner}\n"
+    )
+
+
+def test_tap_synthesis_resolves_on_its_own() -> None:
+    # The option alone must produce a resolved block, not fall into the all-unset None.
+    xcuitest = _ios(
+        resolve(load_config(_tap_synthesis_cfg("{tapSynthesis: eventPath}")), "s")
+    ).xcuitest
+    assert xcuitest is not None
+    assert xcuitest.tap_synthesis == "eventPath"
+
+
+def test_tap_synthesis_defaults_to_public() -> None:
+    xcuitest = _ios(resolve(load_config(_tap_synthesis_cfg("{build: make}")), "s")).xcuitest
+    assert xcuitest is not None
+    assert xcuitest.tap_synthesis == "public"
+    # Spelling out the default is still "nothing set".
+    assert (
+        _ios(resolve(load_config(_tap_synthesis_cfg("{tapSynthesis: public}")), "s")).xcuitest
+        is None
+    )
+
+
+def test_tap_synthesis_rejects_an_unknown_value_naming_the_accepted_ones() -> None:
+    with pytest.raises(ValidationError) as exc:
+        load_config(_tap_synthesis_cfg("{tapSynthesis: fast}"))
+    for mode in ("public", "eventPath", "hid", "inApp"):
+        assert f"'{mode}'" in str(exc.value)
+
+
+@pytest.mark.parametrize("mode", ["eventPath", "hid", "inApp"])
+def test_every_private_tap_synthesis_resolves(mode: str) -> None:
+    xcuitest = _ios(
+        resolve(load_config(_tap_synthesis_cfg(f"{{tapSynthesis: {mode}}}")), "s")
+    ).xcuitest
+    assert xcuitest is not None
+    assert xcuitest.tap_synthesis == mode
+
+
+def _tap_synthesis_on(kind: str, mode: str) -> str:
+    return (
+        "targets:\n  s:\n    platform: ios\n    subject: {id: com.x}\n"
+        f"    runsOn: {{ios: {{kind: {kind}}}}}\n"
+        f"    driver:\n      runner: {{tapSynthesis: {mode}}}\n"
+    )
+
+
+@pytest.mark.parametrize("kind", ["device", "any", "[simulator, device]"])
+def test_hid_tap_synthesis_is_refused_where_a_real_device_can_run(kind: str) -> None:
+    # A real device's HID event system refuses the runner, so the target fails at load, not spawn.
+    with pytest.raises(ValidationError, match="tapSynthesis hid"):
+        load_config(_tap_synthesis_on(kind, "hid"))
+
+
+def test_hid_tap_synthesis_is_accepted_on_a_simulator_and_the_others_on_a_device() -> None:
+    load_config(_tap_synthesis_on("simulator", "hid"))
+    for mode in ("eventPath", "inApp"):
+        load_config(_tap_synthesis_on("device", mode))
+
+
 def test_xcuitest_config_defaults_to_none() -> None:
     cfg = load_config("targets:\n  s:\n    platform: ios\n    subject: {id: com.x}\n")
     assert _ios(resolve(cfg, "s")).xcuitest is None

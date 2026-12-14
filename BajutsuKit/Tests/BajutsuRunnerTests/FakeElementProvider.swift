@@ -85,6 +85,17 @@ final class FakeElementProvider: ElementProviding {
         return elementsToReturn
     }
 
+    /// What the executor's lean read returns under a non-public tap synthesis (BE-0409); nil falls
+    /// back to `queryElements`, as the protocol's default does.
+    var resolvableElementsToReturn: [ElementSnapshot]?
+    var queryResolvableElementsCalls = 0
+
+    func queryResolvableElements() -> [ElementSnapshot] {
+        guard let lean = resolvableElementsToReturn else { return queryElements() }
+        queryResolvableElementsCalls += 1
+        return lean
+    }
+
     func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         tapCalls.append((backingElement, taps, duration))
         if let exception = tapRaises {

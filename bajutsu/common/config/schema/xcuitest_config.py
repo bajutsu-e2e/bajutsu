@@ -8,6 +8,11 @@ from pydantic import Field
 
 from ._model import _Model
 
+# How the runner synthesizes a tap. The one place the accepted values live: the schema, the resolved
+# block, and the forwarding all read it, so a new mode is added here.
+TapSynthesis = Literal["public", "eventPath", "hid", "inApp"]
+DEFAULT_TAP_SYNTHESIS: TapSynthesis = "public"
+
 
 class XcuitestConfig(_Model):
     """The resolved XCUITest runner block, built from `driver.runner` and `runsOn.ios.kind` (BE-0019, BE-0452)."""
@@ -36,4 +41,9 @@ class XcuitestConfig(_Model):
         default=None,
         alias="hostAddress",
         description="Comma-separated host addresses a real device reaches the network collector on; every routable address when unset.",
+    )
+    tap_synthesis: TapSynthesis = Field(
+        default=DEFAULT_TAP_SYNTHESIS,
+        alias="tapSynthesis",
+        description="How the runner synthesizes a tap, taken from `driver.runner.tapSynthesis`.",
     )

@@ -43,6 +43,8 @@ from ._attempt_failure import _AttemptFailure
 
 if TYPE_CHECKING:
     from bajutsu.common.drivers.xcuitest import RunnerTarget, XcuitestDriver
+from bajutsu.common.config.schema.xcuitest_config import DEFAULT_TAP_SYNTHESIS
+
 from ._functions import (
     _allocate_port,
     _app_crash_reports,
@@ -51,6 +53,8 @@ from ._functions import (
     _destination,
     _diagnostic_reports_dir,
     _forwarded_launch,
+    _forwarded_tap_synthesis,
+    _in_app_tap_env,
     _max_warm_reuses,
     _never_ended,
     _no_recovery,
@@ -66,6 +70,7 @@ from ._functions import (
     _runner_process_env,
     _runner_startup_timeout,
     _spawn_cold_with_retry,
+    _tap_synthesis_of,
     _terminate_process_group,
     _zorder_client,
     effective_device_type,
@@ -211,6 +216,13 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # and compared before a warm reuse — a scenario running under a different locale must not be
         # served by a runner whose SpringBoard is still rendering the previous one.
         self._pinned_locale: str | None = None
+        # The tap synthesis the live runner was spawned with. The runner reads it from its launch
+        # environment once, so a warm reuse under a different value would keep the old behavior.
+        self._spawned_tap_synthesis: str = DEFAULT_TAP_SYNTHESIS
+        # The `inApp` channel's port and token for the live runner's app, keyed by that app's bundle
+        # id (BE-0409). Every launch of that app re-applies them, since the runner holds them for its
+        # whole life and the app opens the channel only when its launch env asks.
+        self._in_app_tap: tuple[str, dict[str, str]] | None = None
         # The digest of the app bundle last installed on this device (BE-0407 Unit 14), or None
         # when nothing tracked is known to be there — a fresh environment, right after an erase, or
         # right after an explicit uninstall. Compared before a `reinstall: overwrite` install to skip
@@ -450,6 +462,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             and (
                 self._provision.boot_ready or self._pinned_locale == pre.resolved_locale(eff.locale)
             )
+            and self._spawned_tap_synthesis == _tap_synthesis_of(require_ios(eff).xcuitest)
             and self._warm_reuses < _max_warm_reuses()
             and (driver := self._healthy_resident_driver()) is not None
         ):
@@ -505,6 +518,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._bundle_id = ios.bundle_id
         self._app_path = ios.app_path
         forwarded_base: dict[str, str] = {"BAJUTSU_BUNDLE_ID": ios.bundle_id}
+        forwarded_base.update(_forwarded_tap_synthesis(ios.xcuitest))
         if running:
             # An attached app already started with whatever env it has; there is nothing to forward.
             forwarded_base["BAJUTSU_ATTACH"] = "1"
@@ -565,6 +579,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # and BAJUTSU_ENCODED_LAUNCH_ARGS as launchArguments, falling back to BAJUTSU_LAUNCH_ENV_* /
         # BAJUTSU_LAUNCH_ARGS only for a runner older than the encoded pair (`_forwarded_launch`);
         # the plain form's URLs arrive with `//` collapsed, so it is not the one to inspect.
+        in_app_env = _in_app_tap_env(ios.xcuitest)
+        self._in_app_tap = (ios.bundle_id, in_app_env) if in_app_env else None
         launch_env, launch_args = self._launch_params(eff, pre, extra_env)
         runner_path = _resolve_runner(ios.xcuitest, device_type, build_cwd=eff.base_dir)
         forwarded_base = {
@@ -572,6 +588,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # bundle id via XCUIApplication(bundleIdentifier:) rather than its own target app.
             "BAJUTSU_BUNDLE_ID": ios.bundle_id,
             **_forwarded_launch(launch_env, launch_args),
+            **_forwarded_tap_synthesis(ios.xcuitest),
         }
         if pre.deeplink is not None:
             forwarded_base["BAJUTSU_DEEPLINK"] = pre.deeplink
@@ -623,6 +640,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # Only the Simulator runner is kept warm; a real-device runner is torn down per lease.
         self._reusable = device_type != "device"
         self._warm_reuses = 0  # a fresh XCTest session: the app.launch()-cycle count starts over
+        self._spawned_tap_synthesis = _tap_synthesis_of(ios.xcuitest)
         return spawned.driver
 
     def _recover_between_attempts(
@@ -1379,13 +1397,24 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self, eff: Effective, pre: ResolvedPreconditions, extra_env: Mapping[str, str] | None
     ) -> tuple[dict[str, str], list[str]]:
         """The launch env and args for this scenario (scenario locale overrides the config default)."""
-        launch_env = {**eff.launch_env, **pre.launch_env, **(extra_env or {})}
+        launch_env = {
+            **eff.launch_env,
+            **pre.launch_env,
+            **(extra_env or {}),
+            **self._in_app_tap_env_for(eff),
+        }
         launch_args = [
             *eff.launch_args,
             *pre.launch_args,
             *simctl.locale_args(pre.resolved_locale(eff.locale)),
         ]
         return launch_env, launch_args
+
+    def _in_app_tap_env_for(self, eff: Effective) -> dict[str, str]:
+        """The `inApp` channel env when *eff* launches the runner's own app, else nothing."""
+        if self._in_app_tap is None or require_ios(eff).bundle_id != self._in_app_tap[0]:
+            return {}
+        return dict(self._in_app_tap[1])
 
     def _runner_alive(self) -> bool:
         """Whether the runner can still answer on its port: its process runs *and* its test run has not ended.
@@ -1955,6 +1984,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         would sweep back far enough to attach an `.ips` that `relaunch` itself already superseded.
         Stamped *before* the call, the same ordering `_spawn_cold` uses and for the same reason.
         """
+        extra_env = {**(extra_env or {}), **self._in_app_tap_env_for(eff)}
         inner = super().relauncher(eff, scenario, driver, extra_env=extra_env)
         # The marker bounds the lease's own app; a device-group member's relaunch must not move it.
         own = self._bundle_id is None or require_ios(eff).bundle_id == self._bundle_id
@@ -1977,6 +2007,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         `crawl_reset` is a factory — `_build_lane` calls it once and keeps the `Reset` — so the wrap
         goes around the returned callable rather than beside the factory call.
         """
+        # The crawl's relaunch reads the app's launch env off *eff* alone.
+        if in_app := self._in_app_tap_env_for(eff):
+            eff = dataclasses.replace(eff, launch_env={**eff.launch_env, **in_app})
         inner = super().crawl_reset(eff)
 
         def reset(driver: base.Driver) -> None:

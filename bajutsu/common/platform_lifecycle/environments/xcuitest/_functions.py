@@ -8,6 +8,7 @@ import json
 import os
 import plistlib
 import re
+import secrets
 import shlex
 import signal
 import socket
@@ -24,6 +25,7 @@ from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
 from bajutsu.common.config import XcuitestConfig
+from bajutsu.common.config.schema.xcuitest_config import DEFAULT_TAP_SYNTHESIS
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
@@ -955,6 +957,38 @@ def _runner_host_bundle_ids(runner_path: Path) -> tuple[str, ...]:
         if isinstance(host_id, str) and host_id and host_id not in ids:
             ids.append(host_id)
     return tuple(ids)
+
+
+TAP_SYNTHESIS_ENV = "BAJUTSU_TAP_SYNTHESIS"
+
+
+def _tap_synthesis_of(xcfg: XcuitestConfig | None) -> str:
+    """The tap synthesis a target's runner block selects; `public` when it declares none."""
+    return xcfg.tap_synthesis if xcfg is not None else DEFAULT_TAP_SYNTHESIS
+
+
+def _forwarded_tap_synthesis(xcfg: XcuitestConfig | None) -> dict[str, str]:
+    """The runner env that selects its tap synthesis; empty for the default, so it stays byte-identical."""
+    mode = _tap_synthesis_of(xcfg)
+    return {} if mode == DEFAULT_TAP_SYNTHESIS else {TAP_SYNTHESIS_ENV: mode}
+
+
+IN_APP_TAP_PORT_ENV = "BAJUTSU_IN_APP_TAP_PORT"
+IN_APP_TAP_TOKEN_ENV = "BAJUTSU_IN_APP_TAP_TOKEN"  # noqa: S105  # the variable's name, not a token
+
+
+def _in_app_tap_env(xcfg: XcuitestConfig | None) -> dict[str, str]:
+    """The app launch env that opens the `inApp` tap channel; empty for every other mode (BE-0409).
+
+    A free loopback port and a fresh token per runner. The token because any app on the device can
+    reach the port, the same reason the z-order channel carries one.
+    """
+    if _tap_synthesis_of(xcfg) != "inApp":
+        return {}
+    return {
+        IN_APP_TAP_PORT_ENV: str(_allocate_port()),
+        IN_APP_TAP_TOKEN_ENV: secrets.token_urlsafe(16),
+    }
 
 
 def _forwarded_launch(launch_env: Mapping[str, str], launch_args: list[str]) -> dict[str, str]:

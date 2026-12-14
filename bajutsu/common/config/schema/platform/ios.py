@@ -7,6 +7,7 @@ from typing import Any, Literal, Self, cast, get_args
 from pydantic import Field, field_validator, model_validator
 
 from .._model import _Model
+from ..xcuitest_config import DEFAULT_TAP_SYNTHESIS, TapSynthesis
 from ._shared import (
     ANY_KIND,
     AppCommon,
@@ -180,6 +181,13 @@ class IosRunner(_Model):
         default=None,
         alias="hostAddress",
         description="Comma-separated host addresses a real device reaches the network collector on; every routable address when unset.",
+    )
+    # Every mode but `public` trades the public XCUITest API for a private one: faster, but an Xcode
+    # or iOS update can break it, so it is opt-in (BE-0409).
+    tap_synthesis: TapSynthesis = Field(
+        default=DEFAULT_TAP_SYNTHESIS,
+        alias="tapSynthesis",
+        description="How the runner delivers a tap: `public` through the public XCUITest API; `eventPath`, `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update.",
     )
 
 
