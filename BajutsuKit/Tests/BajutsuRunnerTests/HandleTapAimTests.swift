@@ -15,13 +15,14 @@ final class HandleTapAimTests: XCTestCase {
 
     private func aim(
         own: Snap, resolved: Snap?, centerInApp: Bool = true, hittable: Bool = true,
-        order: Order? = nil
+        exists: Bool = true, order: Order? = nil
     ) -> HandleTapAim {
         HandleTapAim.decide(
             own: own,
             resolved: { order?.calls.append("resolved"); return resolved },
             centerInApp: { _ in centerInApp },
             isHittable: { order?.calls.append("hittable"); return hittable },
+            exists: { order?.calls.append("exists"); return exists },
             hitPoint: { $0.hit }
         )
     }
@@ -45,6 +46,24 @@ final class HandleTapAimTests: XCTestCase {
         let snap = Snap(name: "s", hit: (10, 10))
         XCTAssertEqual(aim(own: snap, resolved: snap, centerInApp: false), .unreachable)
         XCTAssertEqual(aim(own: snap, resolved: snap, hittable: false), .unreachable)
+    }
+
+    // Measured on an iPhone SE (3rd generation) iOS 18.6 Simulator under `hid`: the edit menu came
+    // up between the field's snapshot and its `isHittable`, so its position path reached nothing.
+    // The host re-resolves a stale handle; a not-hittable one fails the step.
+    func testAnElementThatNoLongerResolvesIsStaleNotCovered() {
+        let snap = Snap(name: "s", hit: (10, 10))
+        XCTAssertEqual(aim(own: snap, resolved: snap, hittable: false, exists: false), .gone)
+        XCTAssertEqual(aim(own: snap, resolved: snap, hittable: false, exists: true), .unreachable)
+    }
+
+    func testExistenceIsAskedOnlyWhenTheHittableCheckRefused() {
+        let order = Order()
+        _ = aim(own: Snap(name: "own", hit: nil), resolved: Snap(name: "resolved", hit: (1, 2)), order: order)
+        XCTAssertFalse(order.calls.contains("exists"))
+        let refused = Order()
+        XCTAssertEqual(aim(own: Snap(name: "s", hit: nil), resolved: nil, centerInApp: false, exists: false, order: refused), .unreachable)
+        XCTAssertEqual(refused.calls, [])
     }
 
     func testWithoutAResolvedPointTheTapGoesThroughXCUITest() {

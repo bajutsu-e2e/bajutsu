@@ -6,6 +6,8 @@ public enum HandleTapAim: Equatable, Sendable {
     case at(x: Double, y: Double)
     /// Refused as not hittable, as `public` refuses it.
     case unreachable
+    /// The element no longer resolves where it was read, so the handle is stale, not covered.
+    case gone
     /// XCUITest gave no point to aim at, so the tap goes through XCUITest; logged with *reason*.
     case unreadable(String)
 
@@ -18,14 +20,23 @@ public enum HandleTapAim: Equatable, Sendable {
     /// knows no ancestors, so its hit point is the frame center even where an ancestor clips that
     /// center away: measured on an iPhone SE (3rd generation) iOS 18.6 Simulator, a list row half
     /// under the tab bar then aimed at the tab bar.
+    ///
+    /// *exists* is asked only when *isHittable* refused: an element whose query no longer resolves
+    /// is stale, which the host re-resolves, never covered. A `hid` tap returns before the app takes
+    /// the touch, so the screen can change under the next tap's read: measured on the same
+    /// Simulator, the edit menu a Select All tap raised came up between a text field's snapshot and
+    /// its `isHittable`, the field's position path then reached nothing, and the copy step failed
+    /// as not hittable where `public` passed.
     public static func decide<Snapshot>(
         own: Snapshot,
         resolved: () -> Snapshot?,
         centerInApp: (Snapshot) -> Bool,
         isHittable: () -> Bool,
+        exists: () -> Bool,
         hitPoint: (Snapshot) -> (x: Double, y: Double)?
     ) -> HandleTapAim {
-        guard centerInApp(own), isHittable() else { return .unreachable }
+        guard centerInApp(own) else { return .unreachable }
+        guard isHittable() else { return exists() ? .unreachable : .gone }
         guard let resolved = resolved() else { return .unreadable("XCUITest resolved no snapshot") }
         guard let point = hitPoint(resolved), point != (0, 0) else { return .unreadable("no hit point") }
         return .at(x: point.x, y: point.y)

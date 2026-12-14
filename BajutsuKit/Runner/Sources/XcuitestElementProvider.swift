@@ -316,9 +316,12 @@ final class XcuitestElementProvider: ElementProviding {
         guard let el = liveElement(for: backing) else { return .stale }
         // The same question the tap above asks in its own mode, so the recovery loop's check and
         // the tap it guards cannot disagree.
-        if synthesizer.mode != .public, backing.root == .app,
-           let snapshot = try? el.snapshot(), case .unreachable = reachableHitPoint(el, snapshot: snapshot) {
-            return .notHittable
+        if synthesizer.mode != .public, backing.root == .app, let snapshot = try? el.snapshot() {
+            switch reachableHitPoint(el, snapshot: snapshot) {
+            case .unreachable: return .notHittable
+            case .gone: return .stale
+            case .at, .unreadable: break
+            }
         }
         return isReachable(el) ? .ok : .notHittable
     }
@@ -338,6 +341,7 @@ final class XcuitestElementProvider: ElementProviding {
                 return self.appFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
             },
             isHittable: { el.isHittable },
+            exists: { el.exists },
             hitPoint: { resolved in
                 var point = CGPoint.zero
                 var hittable: ObjCBool = false
@@ -367,6 +371,7 @@ final class XcuitestElementProvider: ElementProviding {
         let x: Double, y: Double
         switch reachableHitPoint(el, snapshot: snapshot) {
         case .unreachable: return .done(.notHittable)
+        case .gone: return .done(.stale)
         case .unreadable: return .throughXCUITest
         case .at(let px, let py): (x, y) = (px, py)
         }
