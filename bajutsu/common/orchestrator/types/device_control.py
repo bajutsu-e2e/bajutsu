@@ -22,10 +22,11 @@ class DeviceControl(Protocol):
         """The hinge angle in degrees, as the backing route reads it (BE-0582)."""
         raise NotImplementedError
 
-    # Rotate to one of the four `setOrientation` values, and read the device's orientation with the
-    # app screen's size (BE-0585).
-    def set_orientation(self, orientation: str) -> None: ...
-    def get_orientation(self) -> base.OrientationReading: ...
+    def set_orientation(self, orientation: str) -> None:
+        """Rotate the device to *orientation*, one of the four `setOrientation` values (BE-0585)."""
+
+    def get_orientation(self) -> base.OrientationReading:
+        """The device's orientation and the app screen's size, as the backend reads them."""
 
     def follow_display(self) -> None:
         """Point any running screen recording at the display that is lit after posing (BE-0582)."""
