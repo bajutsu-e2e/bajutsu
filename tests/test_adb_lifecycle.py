@@ -8,6 +8,7 @@ asserted without a device, the Android peer of `test_simctl.py`.
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -256,6 +257,119 @@ def test_launch_cmd_forwards_extras_as_intent_extras() -> None:
         "adb", "-s", "S", "shell", "am", "start", "-W", "-n", "com.x/.Main",
         "--es", "SHOWCASE_UITEST", "1",
     ]  # fmt: skip
+
+
+def _device_words(cmd: list[str]) -> list[str]:
+    # What the device sees: `adb shell` joins everything after `shell` with spaces, and the device's
+    # shell splits that one line again.
+    assert cmd[:4] == ["adb", "-s", "S", "shell"]
+    return shlex.split(" ".join(cmd[4:]))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "hello world",
+        "  padded  ",
+        "it's",
+        'say "hi"',
+        "a;b",
+        "1; echo injected",
+        "a&b",
+        "a && b || c",
+        "$(echo injected)",
+        "${HOME}",
+        "`echo injected`",
+        "a|b>c<d",
+        "line one\nline two",
+        "tab\there",
+        "# not a comment",
+        "*",
+        "~",
+        "back\\slash",
+        "",
+        "日本語 と 空白",
+        "café ☕",
+        "-W",
+    ],
+)
+def test_launch_cmd_delivers_each_extra_value_as_one_device_word(value: str) -> None:
+    cmd = adb.launch_cmd("S", "com.x/.Main", {"FIRST": value, "SECOND": "2"})
+    assert _device_words(cmd) == [
+        "am", "start", "-W", "-n", "com.x/.Main",
+        "--es", "FIRST", value,
+        "--es", "SECOND", "2",
+    ]  # fmt: skip
+
+
+def test_launch_cmd_keeps_a_component_with_a_shell_character_whole() -> None:
+    cmd = adb.launch_cmd("S", "com.x/.Main$Inner", {})
+    assert _device_words(cmd) == ["am", "start", "-W", "-n", "com.x/.Main$Inner"]
+
+
+@pytest.mark.parametrize(
+    "key", ["", "-n", "--es", "A B", "A;B", "A=B", "$(x)", "1ST", "キー", "A\nB"]
+)
+def test_launch_cmd_rejects_a_key_that_is_not_a_plain_name(key: str) -> None:
+    with pytest.raises(adb.DeviceError, match="invalid launch env key"):
+        adb.launch_cmd("S", "com.x/.Main", {key: "1"})
+
+
+@pytest.mark.parametrize(
+    "key", ["A", "_a", "BAJUTSU_COLLECTOR_TOKEN", "com.x.EXTRA", "feature-flag9"]
+)
+def test_launch_cmd_accepts_a_plain_key(key: str) -> None:
+    assert _device_words(adb.launch_cmd("S", "com.x/.Main", {key: "1"}))[-3:] == ["--es", key, "1"]
+
+
+_HOSTILE = "x y; echo injected $(id) `id` & '"
+
+
+@pytest.mark.parametrize(
+    ("cmd", "expected"),
+    [
+        (adb.get_prop_cmd("S", _HOSTILE), ["getprop", _HOSTILE]),
+        (adb.rm_cmd("S", _HOSTILE), ["rm", "-f", _HOSTILE]),
+        (adb.cat_cmd("S", _HOSTILE), ["cat", _HOSTILE]),
+        (adb.pidof_cmd("S", _HOSTILE), ["pidof", _HOSTILE]),
+        (adb.exit_info_cmd("S", _HOSTILE), ["dumpsys", "activity", "exit-info", _HOSTILE]),
+        (adb.pm_clear_cmd("S", _HOSTILE), ["pm", "clear", _HOSTILE]),
+        (adb.force_stop_cmd("S", _HOSTILE), ["am", "force-stop", _HOSTILE]),
+        (adb.pm_grant_cmd("S", _HOSTILE, _HOSTILE), ["pm", "grant", _HOSTILE, _HOSTILE]),
+        (adb.pm_revoke_cmd("S", _HOSTILE, _HOSTILE), ["pm", "revoke", _HOSTILE, _HOSTILE]),
+        (adb.package_path_cmd("S", _HOSTILE), ["pm", "path", _HOSTILE]),
+        (
+            adb.resolve_activity_cmd("S", _HOSTILE),
+            ["cmd", "package", "resolve-activity", "--brief", _HOSTILE],
+        ),
+        (
+            adb.mock_location_appop_cmd("S", _HOSTILE, "allow"),
+            ["appops", "set", _HOSTILE, "android:mock_location", "allow"],
+        ),
+        (
+            adb.screenrecord_cmd("S", _HOSTILE, size=_HOSTILE),
+            ["screenrecord", "--size", _HOSTILE, _HOSTILE],
+        ),
+    ],
+)
+def test_shell_builders_keep_a_value_with_shell_syntax_as_one_device_word(
+    cmd: list[str], expected: list[str]
+) -> None:
+    assert _device_words(cmd) == expected
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        adb.clear_primary_clip_cmd("S", _HOSTILE),
+        adb.push_broadcast_cmd("S", _HOSTILE, None, None, {}),
+        adb.location_broadcast_cmd("S", _HOSTILE, "clear"),
+    ],
+)
+def test_broadcast_builders_keep_the_package_as_one_device_word(cmd: list[str]) -> None:
+    words = _device_words(cmd)
+    assert words[words.index("-p") + 1] == _HOSTILE
+    assert "injected" not in words
 
 
 def test_deeplink_cmd_is_scoped_to_the_package() -> None:

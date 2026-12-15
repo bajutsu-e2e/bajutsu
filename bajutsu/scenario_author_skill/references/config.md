@@ -99,7 +99,7 @@ The thing under test ([`platform/`](../../bajutsu/common/config/schema/platform/
 | `reinstall` | State wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the device (the same as `clean` on Android). Unset, the scenario decides, then `clean`. |
 | `startWhen` | `exists` condition the run waits for before the first step. `negate` is not allowed. |
 | `idNamespaces` | The first segments of the ids the app declares. `doctor` and `coverage` read them. |
-| `launch` | `env` and `args` (iOS only), `deeplink`. Android reads `env` as intent extras. |
+| `launch` | `env` and `args` (iOS only), `deeplink`. Android reads `env` as intent extras, so each key is a letter or `_` followed by letters, digits, `_`, `.`, or `-`. |
 | `grantPermissions` | Android runtime permissions granted before launch. |
 | `sourceRoot` | The app's source repository, whose commit the run records. |
 | `version` | Web: where the deployed build is read from, `from: url` or `from: hook`. |
