@@ -442,6 +442,37 @@ def test_finish_capture_no_session(tmp_path: Path) -> None:
     assert "no active" in payload["error"]
 
 
+def test_finish_capture_rejects_another_users_session(tmp_path: Path) -> None:
+    # Finishing ends the session and saves its steps, so it is the owner's alone, like mark and
+    # close: a refused caller leaves the session, its runner, and its steps untouched.
+    state = _state_with_config(tmp_path)
+    driver = FakeDriver(_screen())
+    torn_down: list[bool] = []
+    ops.start_capture(
+        state,
+        {"target": "demo"},
+        actor="alice",
+        driver_factory=lambda _e, _b, _u: (driver, lambda: torn_down.append(True)),
+    )
+    ops.mark_capture(state, {"point": [0.5, 0.41], "kind": "tap"}, actor="alice")
+    session = state.capture
+    assert session is not None
+    steps_before = list(session.steps)
+    assert steps_before
+
+    payload, status = ops.finish_capture(state, {}, actor="bob")
+    assert status == 403
+    assert "another user" in payload["error"]
+    assert state.capture is session
+    assert session.steps == steps_before
+    assert torn_down == []
+
+    payload, status = ops.finish_capture(state, {}, actor="alice")
+    assert status == 200
+    assert torn_down == [True]
+    assert state.capture is None
+
+
 # ---------------------------------------------------------------------------
 # resolve_capture_pick — live step-picking for the Edit editor (BE-0262)
 # ---------------------------------------------------------------------------

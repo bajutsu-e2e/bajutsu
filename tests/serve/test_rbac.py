@@ -5,12 +5,15 @@ the serve-db.yml lane (BE-0309)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from sqlalchemy import Engine
 
 from bajutsu.serve import operations as ops
+from bajutsu.serve.routes import ROUTES, Route
 from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.models import Base
 from bajutsu.serve.state import ServeState
@@ -163,6 +166,76 @@ def test_required_role_maps_endpoints() -> None:
     # dirty) is admin — a branch name leaks the in-progress topic. Same GET early-case reason.
     assert ops.required_role("GET", "/api/version") is None
     assert ops.required_role("GET", "/api/version/checkout") == "admin"
+    # Enrichment replays steps on a device and calls the model, like a record.
+    assert ops.required_role("POST", "/api/enrich") == "editor"
+    # Every capture verb is an editor's, the ownership-guarded resolve and close included.
+    for verb in ("start", "mark", "finish", "resolve", "close"):
+        assert ops.required_role("POST", f"/api/capture/{verb}") == "editor"
+
+
+# Every state-changing route `required_role` deliberately leaves without a role, each with the
+# guard that stands in for one. A new POST / PATCH / DELETE route must either get a role in `authz`
+# or be added here with its reason, so no route ends up ungated by omission.
+_UNGATED_BY_DESIGN: dict[tuple[str, str], str] = {
+    # Sign-in and sign-out: the caller has no role yet, or is giving one up.
+    ("POST", "/api/login"): "auth endpoint",
+    ("POST", "/api/logout"): "auth endpoint",
+    ("POST", "/api/oidc/exchange"): "auth endpoint, verifies the OIDC token itself",
+    # The caller's own account: the operation scopes every key to its holder and caps its role.
+    ("POST", "/api/account/keys"): "own keys only, role capped by the operation",
+    ("DELETE", "/api/account/keys/{key_id}"): "own keys only",
+    ("POST", "/api/org"): "moves the caller between orgs that already admit them",
+    # The worker protocol authenticates on the shared token or a machine session, not a user role.
+    ("POST", "/api/worker/lease"): "worker protocol",
+    ("POST", "/api/worker/decline"): "worker protocol",
+    ("POST", "/api/worker/heartbeat"): "worker protocol",
+    ("POST", "/api/worker/log"): "worker protocol",
+    ("POST", "/api/worker/artifact"): "worker protocol",
+    ("POST", "/api/worker/chain"): "worker protocol",
+    ("POST", "/api/worker/handoff"): "worker protocol",
+    ("POST", "/api/worker/handoff-response"): "worker protocol",
+    ("POST", "/api/worker/batch-run"): "worker protocol",
+    ("POST", "/api/worker/result"): "worker protocol",
+    ("POST", "/api/worker/artifact-urls"): "worker protocol",
+    ("POST", "/api/worker/scenario-url"): "worker protocol",
+    ("POST", "/api/runs/{run_id}/upload-urls"): "worker protocol",
+    # POST only to carry a body: each computes an answer from its input and stores nothing.
+    ("POST", "/api/lint"): "pure computation",
+    ("POST", "/api/audit"): "pure computation",
+    ("POST", "/api/codegen"): "pure computation",
+    ("POST", "/api/coverage"): "read-only aggregation",
+    ("POST", "/api/scenario/apply-selector"): "pure text edit, returned not saved",
+    ("POST", "/api/scenario/enrich-apply"): "pure text edit, returned not saved",
+    ("POST", "/api/scenario/resolve"): "reads stored elements.json, no live driver",
+    ("POST", "/api/doctor"): "environment check and a screen read, no actuation",
+}
+
+
+def _concrete(path: str) -> str:
+    """*path* with each `{param}` filled in, the shape `required_role` sees at request time."""
+    return re.sub(r"\{[^}]+\}", "x", path)
+
+
+@pytest.mark.parametrize(
+    "route",
+    [r for r in ROUTES if r.method != "GET"],
+    ids=lambda r: f"{r.method} {r.path}",
+)
+def test_every_state_changing_route_has_a_role_decision(route: Route) -> None:
+    role = ops.required_role(route.method, _concrete(route.path))
+    listed = (route.method, route.path) in _UNGATED_BY_DESIGN
+    if role is None:
+        assert listed, (
+            f"{route.method} {route.path} has no role: gate it in bajutsu/serve/authz.py, or list it "
+            "in _UNGATED_BY_DESIGN with the guard that replaces a role"
+        )
+    else:
+        assert not listed, f"{route.method} {route.path} is gated at {role}; drop its exemption"
+
+
+def test_the_ungated_exemptions_name_only_real_routes() -> None:
+    registered = {(r.method, r.path) for r in ROUTES}
+    assert set(_UNGATED_BY_DESIGN) <= registered
 
 
 def test_role_allows_ranks_viewer_editor_admin() -> None:
@@ -209,6 +282,9 @@ def test_forbidden_for_role_reads_the_stored_role(
     assert ops.forbidden_for_role(state, "e", "POST", "/api/run") is False  # editor can
     assert ops.forbidden_for_role(state, "e", "POST", "/api/apikey") is True  # editor isn't admin
     assert ops.forbidden_for_role(state, "v", "GET", "/api/runs") is False  # reads are open
+    # A viewer may not start an enrichment, which drives a device and spends the model key.
+    assert ops.forbidden_for_role(state, "v", "POST", "/api/enrich") is True
+    assert ops.forbidden_for_role(state, "e", "POST", "/api/enrich") is False
     # BE-0272: version stays open to a viewer, the checkout detail is admin-only.
     assert ops.forbidden_for_role(state, "v", "GET", "/api/version") is False
     assert ops.forbidden_for_role(state, "e", "GET", "/api/version/checkout") is True

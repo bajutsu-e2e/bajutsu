@@ -526,9 +526,16 @@ _EDITOR_PATHS = frozenset(
         # stored state like approving a baseline. The evidence library's review mode offers both
         # actions, and the server enforces them alike (BE-0554).
         "/api/triage",
+        # Enrichment replays the scenario's steps on a device and calls the model with the
+        # deployment's key, the same cost and side effects as a record.
+        "/api/enrich",
+        # Every verb of a capture session: the per-actor ownership guard in the operation decides
+        # whose session it is, and this tier decides who may hold one at all.
         "/api/capture/start",
         "/api/capture/mark",
         "/api/capture/finish",
+        "/api/capture/resolve",
+        "/api/capture/close",
         _IMPORT_PATH,
         _CHAIN_PATH,
     }
