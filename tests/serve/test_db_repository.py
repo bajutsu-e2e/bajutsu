@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from bajutsu import serve as srv
 from bajutsu.serve.server.db import (
     QueuedJob,
+    RunOrgConflictError,
     RunRecord,
     SqlRepository,
     engine_from_url,
@@ -201,6 +202,69 @@ def test_record_run_is_idempotent_by_id(serve_engine: Callable[..., Engine]) -> 
     assert got.status == "done"
     assert got.ok is True
     assert len(repo.list_runs(org_id="o1")) == 1
+
+
+def test_record_run_never_moves_a_run_to_another_org(serve_engine: Callable[..., Engine]) -> None:
+    """Run ids are one namespace across orgs, so a second org's write of a held id is refused."""
+    repo = _repo(serve_engine)
+    _seed_orgs(repo, "o1", "o2")
+    repo.record_run(
+        RunRecord(id="20261215-101500", org_id="o1", status="done", ok=False, label="nightly")
+    )
+    with pytest.raises(RunOrgConflictError):
+        repo.record_run(
+            RunRecord(
+                id="20261215-101500",
+                org_id="o2",
+                status="done",
+                ok=True,
+                app_versions={"web": "9.9.9"},
+            )
+        )
+    held = repo.get_run("20261215-101500")
+    assert held is not None
+    assert (held.org_id, held.ok, held.label) == ("o1", False, "nightly")
+    assert [r.id for r in repo.list_runs(org_id="o1")] == ["20261215-101500"]
+    assert repo.list_runs(org_id="o2") == []
+    # The refused write left none of its per-target versions on the other org's run.
+    assert repo.list_runs(org_id="o1", app_version="9.9.9") == []
+
+
+def test_record_run_refuses_an_id_another_org_lands_before_the_commit(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The write read no row, another org then inserted the id: refused, never an update."""
+    repo = _repo(serve_engine)
+    _seed_orgs(repo, "o1", "o2")
+    repo.record_run(RunRecord(id="r1", org_id="o1", status="done", ok=False))
+    real_get = Session.get
+    reads = 0
+
+    def stale_first_read(self: Session, entity: Any, ident: Any, **kwargs: Any) -> Any:
+        nonlocal reads
+        reads += 1
+        return None if reads == 1 else real_get(self, entity, ident, **kwargs)
+
+    monkeypatch.setattr(Session, "get", stale_first_read)
+    with pytest.raises(RunOrgConflictError):
+        repo.record_run(RunRecord(id="r1", org_id="o2", status="done", ok=True))
+    monkeypatch.undo()
+    held = repo.get_run("r1")
+    assert held is not None
+    assert (held.org_id, held.ok) == ("o1", False)
+
+
+def test_record_run_if_absent_leaves_another_orgs_run(serve_engine: Callable[..., Engine]) -> None:
+    repo = _repo(serve_engine)
+    _seed_orgs(repo, "o1", "o2")
+    repo.record_run(RunRecord(id="r1", org_id="o1", status="done", ok=False))
+    assert (
+        repo.record_run_if_absent(RunRecord(id="r1", org_id="o2", status="done", ok=True)) is False
+    )
+    held = repo.get_run("r1")
+    assert held is not None
+    assert (held.org_id, held.ok) == ("o1", False)
+    assert repo.list_runs(org_id="o2") == []
 
 
 def test_a_run_keeps_its_executor_blocks_and_ids(serve_engine: Callable[..., Engine]) -> None:
