@@ -10,19 +10,23 @@ class _Response(Protocol):
     """The slice of an httpx response this walk reads."""
 
     @property
-    def status_code(self) -> int: ...
+    def status_code(self) -> int:
+        """The HTTP status."""
 
     # httpx parses the `Link` header into `.links`, keyed by `rel`.
     @property
-    def links(self) -> Mapping[str, Mapping[str, Any]]: ...
+    def links(self) -> Mapping[str, Mapping[str, Any]]:
+        """The parsed `Link` header."""
 
-    def json(self) -> Any: ...
+    def json(self) -> Any:
+        """The decoded response body."""
 
 
 class GitHubClient(Protocol):
     """The slice of an httpx-style client the GitHub walk calls (authlib's `OAuth2Client` is one)."""
 
-    def get(self, url: str, headers: dict[str, str]) -> _Response: ...
+    def get(self, url: str, headers: dict[str, str]) -> _Response:
+        """GET `url` with `headers`."""
 
 
 _ORGS = "https://api.github.com/user/orgs"

@@ -27,9 +27,11 @@ def default_replacement(name: str) -> str:
 class RedactRegex(Protocol):
     """The slice of a compiled RE2 pattern the redaction code reads (`re2` ships no stubs)."""
 
-    def search(self, text: str) -> object | None: ...
+    def search(self, text: str) -> object | None:
+        """The first match in `text`, or None."""
 
-    def sub(self, repl: Callable[[Any], str], text: str) -> str: ...
+    def sub(self, repl: Callable[[Any], str], text: str) -> str:
+        """`text` with every match replaced by `repl(match)`."""
 
 
 def compile_redact_regex(regex: str) -> RedactRegex:
