@@ -81,6 +81,16 @@ environment variables point a run at a Simulator in another set. Unset, both cha
 | `BAJUTSU_SIMCTL` | The command run in place of `xcrun simctl`, split like a shell line. It must end in a `simctl` word, for example a wrapper that adds the set ([`simctl/_functions.py`](../../bajutsu/common/backend_cli/simctl/_functions.py)). |
 | `BAJUTSU_SIMULATOR_DEVICE_SET` | The device set's path. The runner's `xcodebuild` looks the `--udid` up there ([`xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)). |
 
+## Warm runner reuse across scenarios
+
+One `bajutsu run` keeps the XCUITest runner resident between scenarios. The runner stays up, and the app alone relaunches. After twenty-five warm reuses, the next scenario starts a fresh runner. That boundary costs about 3.5 seconds more. A soak of 57 consecutive reuses on a quiet Simulator ran without a runner exit.
+
+| Variable | Effect |
+|---|---|
+| `BAJUTSU_XCUITEST_MAX_WARM_REUSES` | The warm reuses allowed before a fresh runner starts. The default is 25. A lower value suits a busy machine, and `0` starts a fresh runner for every scenario. A blank or malformed value reads as the default ([`xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)). |
+
+Suppose the runner exits mid-scenario. The pipeline then leases a fresh device and re-runs that scenario once (`BAJUTSU_CRASH_RETRIES`).
+
 ## Draft from source with Claude Code
 
 `record` needs a running app. Before the app runs, a coding agent can draft from its source instead. Copy Bajutsu's Claude Code skill into the app's repository, then ask Claude Code to draft scenarios.

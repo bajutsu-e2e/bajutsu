@@ -151,10 +151,13 @@ _RECOVERY_TIMEOUT_ENV = "BAJUTSU_XCUITEST_RECOVERY_TIMEOUT"
 # for that reactive case, which the BE-0291 warm probe only detects after the fact. Bounding the
 # reuse count makes the respawn *proactive*: after this many warm reuses, `start` respawns the runner
 # cold (a fresh XCTest session) before the next launch can tip it over, so a run never hits the
-# mid-scenario crash. A cold spawn resets the count. Kept below "a handful" with headroom;
-# overridable per lane for on-device tuning without a code change. 0 disables warm reuse entirely
-# (always cold).
-_MAX_WARM_REUSES = 3
+# mid-scenario crash. A cold spawn resets the count. The default is 25: a soak on a leased Simulator
+# ran 57 consecutive warm reuses in one process with no crash, so 25 keeps more than twice that
+# headroom while a cold respawn (about 3.5 s over a warm boundary) lands once per 26 scenarios, not
+# every fourth. A mid-scenario crash costs one cold start plus one replay of the scenario (the
+# pipeline's `crash_retries`). Overridable per lane for on-device tuning without a code change
+# (a contended CI lane pins it low). 0 disables warm reuse entirely (always cold).
+_MAX_WARM_REUSES = 25
 _MAX_WARM_REUSES_ENV = "BAJUTSU_XCUITEST_MAX_WARM_REUSES"
 
 
