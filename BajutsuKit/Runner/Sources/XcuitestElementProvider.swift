@@ -170,7 +170,8 @@ final class XcuitestElementProvider: ElementProviding {
         guard synthesizer.mode != .public, let lean = BJPrivateXCTest.leanSnapshot(of: app) as? NSObject else {
             return queryElements()
         }
-        return flattenSnapshot(root: RawSnapshotNode(lean))
+        let root = RawSnapshotNode(lean)
+        return normalizeBackButton(flattenSnapshot(root: root), root: root)
     }
 
     func queryElements() -> [ElementSnapshot] {
