@@ -30,7 +30,7 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
   exchange. Bajutsu makes a secret for each launch and passes it as the `bajutsuChannelToken`
   instrumentation argument. Each request carries an HMAC-SHA256 signature over its method, target,
   nonce, and body, and the server signs each answer over that nonce. The secret never crosses the
-  socket. The server refuses a request without a valid signature with `401`, and it does not start
+  socket. The server answers `401` to a request without a valid signature, and it does not start
   without the argument. `GET /health` alone answers an unsigned request, with the protocol number.
 - `GET /source` returns the XML of `UiDevice.dumpWindowHierarchy()`. The XML uses the same
   `AccessibilityNodeInfoDumper` format that bajutsu's `parse_hierarchy` already parses.

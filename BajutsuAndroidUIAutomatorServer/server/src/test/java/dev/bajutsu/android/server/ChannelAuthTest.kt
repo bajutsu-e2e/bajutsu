@@ -25,6 +25,15 @@ class ChannelAuthTest {
     ) = ChannelAuth.signedNonce(token, method, target, body.toByteArray(), authorization)
 
     @Test
+    fun theWireNamesAreTheOnesTheHostUses() {
+        // The host carries these same literals (`_hmac_auth.py`, `adb.RESIDENT_TOKEN_ARGUMENT`);
+        // pinned here because a rename on this side breaks nothing a gate runs.
+        assertEquals("Bajutsu-HMAC-SHA256", ChannelAuth.SCHEME)
+        assertEquals("X-Bajutsu-Signature", ChannelAuth.ANSWER_HEADER)
+        assertEquals("bajutsuChannelToken", ChannelAuth.TOKEN_ARGUMENT)
+    }
+
+    @Test
     fun aRequestSignsItsWholeTargetAndItsBody() {
         assertEquals(signature, ChannelAuth.requestSignature(token, "POST", target, nonce, ByteArray(0)))
         assertEquals(

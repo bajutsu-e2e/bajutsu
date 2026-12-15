@@ -20,6 +20,7 @@ from bajutsu.common.backend_cli import adb, adb_resident
 from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL
 from bajutsu.common.drivers.adb import (
     ActRequest,
+    AdbActUncertain,
     AdbResidentError,
     AdbResidentUnauthenticated,
 )
@@ -62,7 +63,7 @@ def _handler(stand_in: _StandIn) -> type[http.server.BaseHTTPRequestHandler]:
                 parsed is not None
                 and stand_in.checks is not None
                 and presented
-                == adb_resident.authorization(
+                == adb_resident.resident_authorization(
                     stand_in.checks, self.command, self.path, body, parsed[0]
                 )
             )
@@ -140,15 +141,17 @@ _CALLS: dict[str, Callable[[int, str | None], object]] = {
     "/render-grid": lambda port, token: adb_resident.fetch_render_grid(port, 11, 4, token=token),
 }  # fmt: skip
 
+_READS = {"/source", "/render-grid"}
+
 
 def test_the_request_signature_matches_the_servers_fixed_vectors() -> None:
-    assert adb_resident.authorization(
+    assert adb_resident.resident_authorization(
         "fixture", "POST", "/act?kind=tap&index=0", b"", "AAECAwQFBgcICQoLDA0ODw"
     ) == (
         "Bajutsu-HMAC-SHA256 nonce=AAECAwQFBgcICQoLDA0ODw, "
         "signature=kovT50WXk5q7YBPBUbtyIWuwRvomqeaW0voSCyF2WQM"
     )
-    assert adb_resident.authorization(
+    assert adb_resident.resident_authorization(
         "fixture", "POST", "/type?budgetMs=3500", b"aGVsbG8=", "EBESExQVFhcYGRobHB0eHw"
     ).endswith("signature=7ndkORkUkv8fkr3V8Vk0aVZDMhaPAtrIHSjUCqHFL4E")
     assert (
@@ -197,8 +200,27 @@ def test_an_answer_this_launch_did_not_sign_is_refused(
     stand_in: Callable[..., _StandIn], path: str, settings: dict[str, object]
 ) -> None:
     server = stand_in(**settings)
-    with pytest.raises(AdbResidentUnauthenticated, match="not signed by the server this run"):
+    # A read's unproven answer is a channel fault. An actuation's is "may have landed": the request
+    # went out, so the driver must not be told a second touch on coordinates is safe.
+    expected = AdbResidentUnauthenticated if path in _READS else AdbActUncertain
+    with pytest.raises(AdbResidentError, match="not signed by the server this run") as raised:
         _CALLS[path](server.port, _TOKEN)
+    assert type(raised.value) is expected
+
+
+def test_the_servers_wire_names_are_the_hosts() -> None:
+    # Each side hardcodes these, so a rename on either would otherwise surface only on a device.
+    source = (
+        Path(__file__).parent.parent
+        / "BajutsuAndroidUIAutomatorServer/server/src/main/java/dev/bajutsu/android/server"
+        / "ChannelAuth.kt"
+    ).read_text()
+    for name, value in (
+        ("TOKEN_ARGUMENT", adb.RESIDENT_TOKEN_ARGUMENT),
+        ("SCHEME", _hmac_auth.SCHEME),
+        ("ANSWER_HEADER", _hmac_auth.ANSWER_HEADER),
+    ):
+        assert f'const val {name} = "{value}"' in source
 
 
 def test_a_server_that_refuses_the_hosts_signature_is_a_clear_error(

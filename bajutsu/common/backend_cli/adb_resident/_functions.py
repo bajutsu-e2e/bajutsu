@@ -224,7 +224,7 @@ def _channel(
     keepalive.succeeded()
 
 
-def authorization(token: str, method: str, target: str, body: bytes, nonce: str) -> str:
+def resident_authorization(token: str, method: str, target: str, body: bytes, nonce: str) -> str:
     """The `Authorization` value for one resident-server request.
 
     The collector's signed scheme (BE-0459), over the whole request target rather than its path
@@ -253,7 +253,7 @@ def _send(
         conn.request(method, target, body=body)
         return None
     nonce = _hmac_auth.new_nonce()
-    headers = {"Authorization": authorization(token, method, target, body or b"", nonce)}
+    headers = {"Authorization": resident_authorization(token, method, target, body or b"", nonce)}
     conn.request(method, target, body=body, headers=headers)
     return nonce
 
@@ -279,6 +279,25 @@ def _require_signed(
             f"the answer on resident port {host_port} (HTTP {resp.status}) is not signed by the "
             "server this run started; another process may hold the device port"
         )
+
+
+def _require_signed_after_acting(
+    token: str | None,
+    nonce: str | None,
+    resp: http.client.HTTPResponse,
+    raw: bytes,
+    host_port: int,
+) -> None:
+    """`_require_signed` for a request that actuates, whose unproven answer is "may have landed".
+
+    The request went out and the device injects before it answers. An answer this run cannot vouch
+    for therefore says nothing about whether the gesture happened, and the plain channel fault would
+    tell the driver it is safe to actuate again on coordinates.
+    """
+    try:
+        _require_signed(token, nonce, resp, raw, host_port)
+    except AdbResidentUnauthenticated as exc:
+        raise AdbActUncertain(str(exc)) from exc
 
 
 # Set to `traverse` to have the resident server read the element tree by walking the accessibility
@@ -407,6 +426,8 @@ def act(
         to take that dump at all.
 
     Raises:
+        AdbActUncertain: the request went out but its reply was lost or unsigned, so the gesture may
+            have landed.
         AdbResidentError: the channel could not be reached, or answered anything else — including the
             `404` an older server without the endpoint returns. The driver degrades to its coordinate
             actuators, so a device that cannot serve this is never worse off than before.
@@ -452,7 +473,7 @@ def act(
             raise AdbActUncertain(
                 f"resident actuation was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
-        _require_signed(token, nonce, resp, raw, host_port)
+        _require_signed_after_acting(token, nonce, resp, raw, host_port)
         body = raw.decode("utf-8", "replace").strip()
         if resp.status == _STALE_STATUS:
             logger.debug("resident actuation reported the target moved: %s", body)
@@ -495,7 +516,7 @@ def set_picker_value(
         AdbPickerRefused: the device answered with one of the endpoint's refusals (not a wheel, no
             such row, walk budget spent or a row stalled), or failed mid-walk.
         AdbActUnsupported: the server predates `/setPickerValue`.
-        AdbActUncertain: the request went out but its reply was lost, so the wheel may have moved.
+        AdbActUncertain: the request went out but its reply was lost or unsigned, so the wheel may have moved.
         AdbResidentError: the channel could not be reached, so nothing was sent.
     """
     fields = {
@@ -529,7 +550,7 @@ def set_picker_value(
             raise AdbActUncertain(
                 f"resident picker request was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
-        _require_signed(token, nonce, resp, raw, host_port)
+        _require_signed_after_acting(token, nonce, resp, raw, host_port)
         if resp.status == 200:
             return ActOutcome(
                 acted=True,
@@ -572,7 +593,7 @@ def press_keys(
         AdbActUnsupported: the server predates `/keys`. Nothing was injected.
         AdbResidentUnreachable: the request never went out, so nothing was injected.
         AdbKeysDeclined: the focused node is not editable. Nothing was injected.
-        AdbActUncertain: the request went out but its reply was lost, so the text may be in the field.
+        AdbActUncertain: the request went out but its reply was lost or unsigned, so the text may be in the field.
         AdbResidentError: the device refused — no focused field, a character with no key, or a key the
             platform rejected partway, which leaves the keys before it typed. Its message never quotes
             the text.
@@ -600,7 +621,7 @@ def press_keys(
                 raise AdbActUncertain(
                     f"resident key entry was sent but its reply was lost on port {host_port}: {exc}"
                 ) from exc
-            _require_signed(token, nonce, resp, raw, host_port)
+            _require_signed_after_acting(token, nonce, resp, raw, host_port)
     except AdbResidentError as exc:
         if connected:
             raise
@@ -635,7 +656,7 @@ def type_text(
 
     Raises:
         AdbActUnsupported: the server predates `/type`, so a rebuilt server is the only remedy.
-        AdbActUncertain: the request went out but its reply was lost, so the text may already be in
+        AdbActUncertain: the request went out but its reply was lost or unsigned, so the text may already be in
             the field and sending it again could enter it twice.
         AdbResidentError: the channel could not be reached, or the device refused — no focused field,
             a password field, a field without `ACTION_SET_TEXT`. Its message is the device's reason,
@@ -660,7 +681,7 @@ def type_text(
             raise AdbActUncertain(
                 f"resident text entry was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
-        _require_signed(token, nonce, resp, raw, host_port)
+        _require_signed_after_acting(token, nonce, resp, raw, host_port)
     if resp.status == _NO_ENDPOINT_STATUS:
         raise AdbActUnsupported(f"resident server has no /type endpoint (HTTP {resp.status})")
     if resp.status != 200:
@@ -697,7 +718,7 @@ def gesture(
 
     Raises:
         AdbActUnsupported: the server predates `/gesture` (`404`). Nothing was injected.
-        AdbActUncertain: the request went out but its reply was lost, so the gesture may have landed.
+        AdbActUncertain: the request went out but its reply was lost or unsigned, so the gesture may have landed.
         AdbGestureRejected: the platform rejected one of the gesture's events (`500`), so the events
             before it may have landed.
         AdbResidentError: the channel could not be reached before the request went out, so nothing was
@@ -727,7 +748,7 @@ def gesture(
             raise AdbActUncertain(
                 f"resident gesture was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
-        _require_signed(token, nonce, resp, raw, host_port)
+        _require_signed_after_acting(token, nonce, resp, raw, host_port)
     if resp.status == _NO_ENDPOINT_STATUS:
         raise AdbActUnsupported(f"resident server has no /gesture endpoint (HTTP {resp.status})")
     reason = raw.decode("utf-8", "replace").strip()

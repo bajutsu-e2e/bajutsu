@@ -32,7 +32,6 @@ from ._functions import _warn_once as _warn_once
 from ._functions import _warned as _warned
 from ._functions import (
     act,
-    authorization,
     fetch_clock,
     fetch_protocol,
     fetch_render_grid,
@@ -40,6 +39,7 @@ from ._functions import (
     gesture,
     narrowed_root,
     press_keys,
+    resident_authorization,
     server_apks_built,
     set_picker_value,
     type_text,
@@ -83,7 +83,6 @@ __all__ = [
     "Spawn",
     "TypeProbe",
     "act",
-    "authorization",
     "fetch_clock",
     "fetch_protocol",
     "fetch_render_grid",
@@ -92,6 +91,7 @@ __all__ = [
     "logger",
     "narrowed_root",
     "press_keys",
+    "resident_authorization",
     "server_apks_built",
     "set_picker_value",
     "type_text",

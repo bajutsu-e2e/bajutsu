@@ -52,7 +52,11 @@ def request(port: int, method: str, path: str, timeout: float) -> Reply:
         conn.request(
             method,
             path,
-            headers={"Authorization": adb_resident.authorization(token, method, path, b"", nonce)},
+            headers={
+                "Authorization": adb_resident.resident_authorization(
+                    token, method, path, b"", nonce
+                )
+            },
         )
         resp = conn.getresponse()
         raw = resp.read()
