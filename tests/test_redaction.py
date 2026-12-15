@@ -241,6 +241,19 @@ def test_redact_elements_masks_labeled_value() -> None:
     assert els[2]["value"] == "nothing secret"  # untouched
 
 
+def test_redact_elements_scrubs_a_label_embedded_secret_and_skips_a_missing_one() -> None:
+    red = _r(fields=["token"])
+    labeled = _el("note", "auth token=xyz here", "plain")
+    unlabeled = _el("bare", "", "auth token=xyz here")
+    unlabeled["label"] = None
+
+    got_labeled, got_unlabeled = red.redact_elements([labeled, unlabeled])
+
+    assert "xyz" not in (got_labeled["label"] or "")  # the label is scrubbed like the value
+    assert "xyz" not in (got_unlabeled["value"] or "")  # an element with no label still scrubs
+    assert got_unlabeled["label"] is None  # and gains none
+
+
 def test_filesink_redacts_elements(tmp_path: Path) -> None:
     sink = FileSink(tmp_path / "run", redact=Redact(labels=["Password"]))
     driver = FakeDriver([_el("auth.password", "Password", "hunter2")])
