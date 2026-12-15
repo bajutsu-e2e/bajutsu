@@ -8,6 +8,7 @@ FastAPI control plane so the two backends stay in lockstep (BE-0015).
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import logging
@@ -43,6 +44,12 @@ from bajutsu.serve.uploads.run_bundle import MAX_RUN_IMPORT_BYTES
 
 # Stream an uploaded bundle to disk in 1 MiB chunks so a large app binary never loads into memory.
 _UPLOAD_CHUNK = 1024 * 1024
+# The most body bytes read just to discard them, so a refused request's reply still reaches a
+# client that already sent a small body. Anything larger closes the connection unread instead.
+_DISCARD_BODY_BYTES = 64 * 1024
+# Bounds every socket read and write, so a peer that declares a body and never sends it, or holds an
+# idle connection open, releases its handler thread.
+_SOCKET_TIMEOUT_SECONDS = 60.0
 
 # The independently-uploadable artifact routes (BE-0268, BE-0530), each a raw-body POST mirroring
 # `/api/upload`'s own streaming shape — mapping path to kind lets `do_POST` dispatch with one lookup
@@ -59,6 +66,24 @@ _SESSION_COOKIE = "bajutsu_session"
 _OAUTH_STATE_COOKIE = (
     "bajutsu_oauth_state"  # short-lived CSRF state for the OAuth round-trip (7b-2)
 )
+
+
+def _parse_content_length(values: list[str]) -> int | None:
+    """The request's declared body length (0 when undeclared), or None when it is not a valid one.
+
+    Digits only: `int()` would also take a sign, underscores, and non-ASCII digits, and a negative
+    length turns a bounded read into a read-until-close. Repeated headers must agree, since the
+    framing is ambiguous otherwise.
+    """
+    declared = {value.strip() for value in values}
+    if not declared:
+        return 0
+    if len(declared) > 1:
+        return None
+    raw = declared.pop()
+    if not (raw.isascii() and raw.isdigit()):
+        return None
+    return int(raw)
 
 
 def _session_cookie(sid: str | None) -> str | None:
@@ -147,6 +172,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
         _machine_org: str | None = None
         _ci_job: dict[str, str] | None = None
         _gate_actor: str | None = None
+        # The declared body length, validated once by `_gate` for every later read to share.
+        _length: int = 0
+        timeout = _SOCKET_TIMEOUT_SECONDS
 
         def end_headers(self) -> None:
             # The shared hardening headers on every response (BE-0051); defined once in `gate` so
@@ -286,6 +314,14 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self.close_connection = True
                 self._json({"error": "host not allowed"}, 403)
                 return False
+            length = _parse_content_length(self.headers.get_all("Content-Length") or [])
+            if length is None:
+                # The body's extent is unknown, so nothing after these headers can be framed.
+                self._length = 0
+                self.close_connection = True
+                self._json({"error": "invalid Content-Length"}, 400)
+                return False
+            self._length = length
             if state.auth.token is None:
                 return True
             path = urlparse(self.path).path
@@ -345,13 +381,41 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
 
         def _refuse(self, status: int, error: str) -> bool:
             """Answer a request the gate turns away, and return False for `_gate` to pass on."""
-            # Drain any request body before replying, so a keep-alive connection isn't left with
-            # unread bytes that would corrupt the next request on it.
-            length = int(self.headers.get("Content-Length") or 0)
-            if length:
-                self.rfile.read(length)
+            self._discard_body()
             self._json({"error": error}, status)
             return False
+
+        def _discard_body(self) -> None:
+            """Dispose of a body nobody will parse, without buffering more than a small bound.
+
+            A small body is drained, so closing the socket with it unread does not reset the
+            connection under the reply. A larger one, or one the peer does not deliver, closes the connection
+            unread: the caller may be unauthenticated, so its declared length buys no memory.
+            """
+            if not self._length:
+                return
+            if self._length > _DISCARD_BODY_BYTES:
+                self.close_connection = True
+                return
+            try:
+                drained = len(self.rfile.read(self._length))
+            except OSError:
+                drained = -1
+            if drained != self._length:
+                self.close_connection = True
+
+        def _read_body(self) -> bytes | None:
+            """The whole declared body, or None (after answering 400) when the peer fails to send it."""
+            try:
+                data = self.rfile.read(self._length) if self._length else b""
+            except OSError:
+                data = None
+            if data is None or len(data) != self._length:
+                self.close_connection = True
+                with contextlib.suppress(OSError):
+                    self._json({"error": "request body incomplete"}, 400)
+                return None
+            return data
 
         def _qs(self, key: str) -> str | None:
             return next(iter(parse_qs(urlparse(self.path).query).get(key) or []), None)
@@ -486,9 +550,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
 
         def _read_json_body(self, path: str, method: str) -> dict[str, Any] | None:
             """Read and validate a JSON object body, or answer the refusal and return None."""
-            length = int(self.headers.get("Content-Length") or 0)
             cap = json_body_cap(ROUTES, path, method)
-            if length > cap:
+            if self._length > cap:
                 # Refused before a byte is read, so an oversized body never reaches memory; the
                 # connection closes rather than draining it. `http.server` reads no chunked body
                 # (no Content-Length means an empty one), so the declared length is the whole bound.
@@ -499,12 +562,14 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # token is configured. The no-token loopback default is the common `make serve` case, and
             # an unguarded POST there is the CSRF-to-arbitrary-config hole this closes.
             if not self._csrf_ok():
-                if length:
-                    self.rfile.read(length)  # drain so keep-alive isn't left with unread bytes
+                self._discard_body()
                 self._json({"error": "cross-origin request blocked"}, 403)
                 return None
+            raw = self._read_body()
+            if raw is None:
+                return None
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = json.loads(raw or b"{}")
             except json.JSONDecodeError:
                 self._json({"error": "bad json"}, 400)
                 return None
@@ -554,17 +619,22 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             oplog.bind_request(oplog.new_request_id())
             if not self._gate():
                 return
-            length = int(self.headers.get("Content-Length") or 0)
+            path = urlparse(self.path).path
+            cap = json_body_cap(ROUTES, path, "DELETE")
+            if self._length > cap:
+                self.close_connection = True
+                self._json({"error": f"request body over {cap} bytes"}, 413)
+                return
+            # No DELETE route reads a body, so whatever came with it is only disposed of.
+            self._discard_body()
             if not self._csrf_ok():
-                if length:
-                    self.rfile.read(length)  # drain so keep-alive isn't left with unread bytes
                 self._json({"error": "cross-origin request blocked"}, 403)
                 return
             # The DELETE routes (`?purge=true` skips the trash window, admin-only and gated in the
             # operation since the query isn't visible to the path-based RBAC; crawl and scenario runs
             # share the `runs/<id>/` tree, so one operation serves both, BE-0239) dispatch from the
             # shared registry like GET/POST.
-            self._dispatch_registry("DELETE", urlparse(self.path).path, {})
+            self._dispatch_registry("DELETE", path, {})
 
         def _stream_bounded_body(self, *, cap: int | None = None) -> BoundedZipReceiver | None:
             """Stream a raw POST body into a bounded, sha256-hashing temp file (`BoundedZipReceiver`,
@@ -588,7 +658,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self.close_connection = True
                 self._json({"error": "cross-origin request blocked"}, 403)
                 return None
-            length = int(self.headers.get("Content-Length") or 0)
+            length = self._length
             if length <= 0:
                 self._json({"error": "empty upload"}, 400)
                 return None
