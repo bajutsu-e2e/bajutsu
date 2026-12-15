@@ -45,11 +45,11 @@ of `simctl` timed as a subprocess.
 
 Every `simctl` process pays a fixed cost of about 0.16 seconds. The number of processes
 matters more than the work each one does. A loop of eight full resets gave three medians.
-The uninstall, install, permission reset, and location clear took 1.95 seconds. The best case was 1.03. That figure includes one `terminate` call and noise from the Mac. An in-place
+The uninstall, install, permission reset, and location clear took 1.95 seconds. The best case was 1.03 seconds. The loop also ran one `terminate` call, about 0.16 seconds. The sum of the per-call medians plus that call is about 1.0 second, which matches the best case. The median sits higher because of noise on the Mac. This item uses the per-call sum of 0.83 seconds as its baseline. That choice understates the saving, and unit 1 re-measures one baseline before any decision. An in-place
 wipe plus the same permission reset and location clear took 0.78 seconds. The permission
 reset and location clear alone took 0.35 seconds.
 
-The first element-tree read of each scenario takes about 1.9 seconds. Another suspect was that read, and a reinstall does not cause it. With `--trace-driver`, six scenario starts under
+The first element-tree read of each scenario takes about 1.9 seconds. That read was another suspect, but the reinstall does not cause it. With `--trace-driver`, six scenario starts under
 `clean` read the tree in a median of 1.91 seconds. Six under `overwrite` took 2.06 seconds. That level never uninstalls and keeps the data container. A fresh container does not
 make that read slow. This item makes no claim about it, because it belongs to the launch
 path.
@@ -125,8 +125,7 @@ Add `data` to the `reinstall` ladder between `overwrite` and `clean`, weakest fi
 `with_erase` stays unchanged. `--no-erase` lowers `erase` to `clean`, never to `data`.
 `--erase` still raises the level to the top. The scenario's own `subject.reinstall` still
 wins over the target's. A scenario that declares `clean` gets a full reinstall even where
-the target says `data`. A scenario that tests a first install keeps one that way. Android
-has no cheaper path, so `data` behaves as `clean` there, as `erase` already does.
+the target says `data`. A scenario that tests a first install keeps its full reinstall that way. Android already has a cheaper path. Its `start` runs `pm clear` for every level except `overwrite`. On Android, `data` therefore skips the uninstall and the install and clears the app's data.
 
 The new value is configuration under `targets.<name>.subject.reinstall`. Every app reads it the same way. The tool, the drivers, and the runner name no app.
 
