@@ -17,8 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-// Tab: Notices (SPEC §5.5). A plain vertical list of 20 static notices — intentionally longer than one
-// screen, so the bottom rows start off-screen and reaching notice.row.20 is the canonical
+// Tab: Notices (SPEC §5.5). A plain vertical list of 50 static notices — intentionally longer than one
+// screen, so the bottom rows start off-screen and reaching notice.row.50 is the canonical
 // scroll-to-element target. Tapping a row pushes its detail.
 @Composable
 fun NoticesScreen(model: AppModel) {

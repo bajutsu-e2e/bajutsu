@@ -354,15 +354,16 @@ Android's single-selection picker closes on its one tap the same way.
 ### 5.5 Tab: Notices — `notice` namespace (long list → detail, scroll-to-element)
 
 A `NavigationStack` (SwiftUI) / `UINavigationController` (UIKit) holding a plain vertical list of
-**20** static notices, seeded identically in both apps (ids `1…20`, title "Notice `<id>`"). The
-list is **intentionally longer than one screen**: the bottom rows start *off-screen*, and because
-rows render lazily an off-screen row is **not in the accessibility tree at all** until scrolled
-into view. So `notice.row.20` is the canonical **scroll-to-element** target — a scenario must
-`swipe` the list (each swipe scrolls a fraction of the screen, §6.2) until the row appears, then `tap` it.
+**50** static notices, seeded identically in both apps (ids `1…50`, title "Notice `<id>`"). The
+list is **intentionally longer than one screen** — 50 rows is past what a tall tablet screen
+shows at once, so the bottom rows start *off-screen*. Where rows render lazily, an off-screen row is
+**not in the accessibility tree at all** until scrolled into view; the UIKit table is the exception
+and lists every row. So `notice.row.50` is the canonical **scroll-to-element** target — a scenario
+must `scroll` the list until the row is on-screen (§6.2), then `tap` it.
 A plain list → detail flow distinct from the data-loading Stable catalog; a clean target for
 navigation, scroll, and crawl scenarios.
 
-- `notice.row.<id>` — one per *visible* notice (`notice.row.1` … the off-screen tail appears only after scrolling), `<id>` data-derived. Tapping pushes Notice Detail. (Don't assert a fixed `count` over `notice.row.*` — only the on-screen rows are in the tree, which is device-dependent.)
+- `notice.row.<id>` — one per notice in the tree, `<id>` data-derived. Where rows render lazily that is only the on-screen ones (the tail appears after scrolling); the UIKit table carries all 50, so the scenarios' off-screen assertions fail there. Tapping pushes Notice Detail. (Don't assert a fixed `count` over `notice.row.*` — it varies with the toolkit and the screen.)
 
 **Notice Detail** (pushed by tapping a Notices row):
 - `notice.detail.title` — the notice's title (the screen's identifying element; the nav title carries no id)

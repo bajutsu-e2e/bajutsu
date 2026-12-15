@@ -7,7 +7,7 @@ class Horse {
   final String name;
 }
 
-/// A stable notice. Twenty are seeded; `id` drives the `notice.row.<id>` identifiers.
+/// A stable notice. Fifty are seeded; `id` drives the `notice.row.<id>` identifiers.
 class Notice {
   const Notice(this.id, this.title, this.body);
   final int id;
@@ -45,7 +45,7 @@ class AppModel extends ChangeNotifier {
   // intentionally longer than one screen so the bottom rows start off-screen (SPEC §5.5).
   final List<Horse> horses = List.generate(5, (i) => Horse(i + 1, 'Horse ${i + 1}'));
   final List<Notice> notices =
-      List.generate(20, (i) => Notice(i + 1, 'Notice ${i + 1}', 'Details for stable notice number ${i + 1}.'));
+      List.generate(50, (i) => Notice(i + 1, 'Notice ${i + 1}', 'Details for stable notice number ${i + 1}.'));
 
   // Tab selection. Details (Horse, Notice) are pushed on the root Navigator, so the cross-backend
   // `back` step pops them; no per-tab navigation state lives here.
