@@ -172,7 +172,7 @@ evidence reference page.
 
 - [ ] Unit 1 — read-then-capture ordering and tree-equality predicate
 - [ ] Unit 2 — interruption report folded into the resolving read
-- [ ] Unit 3 — reuse for a selector step under an `alert_guard`
+- [ ] Unit 3 — the reuse itself, for both proof sources, with or without an `alert_guard`
 - [ ] Unit 4 — config switch, per-step source field, docs
 - [ ] Unit 5 — showcase measurement
 
