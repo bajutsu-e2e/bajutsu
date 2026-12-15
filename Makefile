@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
@@ -202,6 +202,11 @@ typecheck:
 # Not in `check` yet: it joins `typecheck` once every directory is clean.
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
+
+# Advisory: ty (Astral) over the same trees as mypy. Exits non-zero on findings but is not part of
+# `check`, so it informs without gating. Triage by rule: `make typecheck-ty ARGS="--output-format concise"`.
+typecheck-ty:
+	uv run ty check bajutsu demos scripts $(ARGS)
 
 # The committed uv.lock must already satisfy pyproject — a dependency edit that forgets
 # to re-lock fails here instead of silently resolving something else in CI.

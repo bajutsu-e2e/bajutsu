@@ -140,6 +140,8 @@ dev = [
     "pytest-cov>=5",
     "pytest-xdist>=3",
     "ruff>=0.5",
+    # Advisory second type checker (`make typecheck-ty`); mypy stays the gate.
+    "ty>=0.0.1a1",
     # Deploys and audits the agent skills (BE-0390), resolved by uv like every other dep so
     # `make lint-skills` cannot silently skip on a clone that never installed a separate tool.
     # Pinned exactly, not floored: apm.lock.yaml is `apm install` output, so the version writing it
@@ -357,6 +359,16 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["redis", "redis.*"]
 ignore_missing_imports = true
+
+# Advisory only: `make typecheck-ty` runs ty beside mypy to surface what mypy misses. It is not in
+# `make check` because ty is pre-stable and still reports false positives here (a package function
+# that shares its name with a submodule is read as the module). Promote a rule to `error` once the
+# tree is clean for it.
+[tool.ty.environment]
+python-version = "3.13"
+
+[tool.ty.src]
+exclude = ["demos/showcase/flutter/"]
 
 # BE-0112: the core / contract / periphery layer model as an executable contract. `make lint-imports`
 # (part of `make check`) fails when a deterministic-core module imports the periphery, keeping the
