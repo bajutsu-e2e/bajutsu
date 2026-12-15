@@ -31,7 +31,7 @@ The cost is the drag. Each full step asks for 0.6 of an 874-point viewport, whic
 
 Splitting the distance into more swipes does not help. Drag time is the distance divided by the speed, whatever the swipe count. Each extra swipe adds about 0.4 second of press and call overhead. The speed is the lever.
 
-[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) and [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) put this cost at about 0.9 second per full step. The measured extra over the default speed is about 1.6 seconds. Issue #3096 tracks that correction in the docs. This item does not absorb it.
+The runner's `scrollVelocity` comment puts this cost at about 0.9 second per full step. The drag at the default speed measures 2.62 seconds. That is about 1.7 seconds more. Issue #3096 tracks that correction in the docs. This item does not absorb it.
 
 ### Why the speed is 200 today
 
@@ -59,7 +59,7 @@ The table marks a length "ok" when every repeat met the tolerance of the realize
 | 262 | ok | ok | ok | ok | fling | fling |
 | 393 | ok | ok | ok | ok | ok | ok |
 | 524 | ok | ok | ok | ok | fling 1/3 | fling |
-| 699 | ok | ok | ok | ok | ok | fling |
+| 699 | ok | ok | ok | ok | ok | – |
 
 Three facts follow from the table.
 
@@ -108,7 +108,9 @@ A third band at 300 points per second could cover drags from about 90 to 175 poi
 
 The orchestrator sends the same `from` and `to` coordinates to the runner, as today. The reply and the `Driver.scroll` contract do not change. The handler keeps its 0.6 step fraction and its 0.125 floor. The `xcuitest_live` driver passes a drag duration, not a speed. It falls outside this item.
 
-The `/scroll` description in `openapi.yaml` and the runner comments still describe a hold before lift. [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) removed that hold. Unit 2 rewrites the text to state the speed rule.
+The `/scroll` description in `openapi.yaml` still describes a hold before lift that no longer exists. Unit 2 rewrites the description to state the speed rule.
+
+Unit 2 also adds the bands to the runner's `scrollVelocity` comment. That comment already records the removed hold.
 
 ### Escape hatch
 
@@ -130,7 +132,7 @@ Values above 400 fling on the measured device. The reference page for the key sa
 
 The realized-travel case from [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) already runs in `tests/driver_conformance.py`. It measures steps of 0.05, 0.125, and 0.6. It fails any backend whose travel departs from the request by more than the tolerance. Unit 3 extends the case in two ways.
 
-- It adds steps on both sides of the band edge on the measured viewport. One step falls below 175 points and two fall above.
+- It adds steps on both sides of the band edge. It derives their fractions from the viewport that the run reports. On every device class, one step then falls below 175 points and two fall above.
 - It repeats each step often enough to catch a fling that comes and goes. The table shows a fling in 1 of 4 repeats.
 
 The on-device `conformance (xcuitest)` job runs the case on the CI Simulator. A physical device and an iPad run the same case by hand through the harness in `misc/`. Unit 4 records the results.
@@ -139,7 +141,9 @@ The on-device `conformance (xcuitest)` job runs the case on the CI Simulator. A 
 
 A fling at speed 400 travels past the request. A step shorter than the viewport still shows every newly exposed row on screen at the next read. The target cannot slip past between two reads. A fling of that kind costs the determinism of the position, and the stop condition stays correct.
 
-A step that travels a full viewport trips the overshoot detection of [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md). The recovery halves the fraction toward the 0.125 floor. The halved drag falls into a lower band on its own. The recovery needs no change, and it slows itself down.
+A step that travels a full viewport trips the overshoot detection of [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md). The recovery halves the fraction until it reaches its floor.
+
+On the measured viewport, the first halved drag of 262 points keeps the fast speed. The second halved drag of 131 points falls into the lower band. The recovery needs no change. It reaches the slower band on its own.
 
 ### Measurement plan and go/no-go
 
@@ -179,11 +183,11 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 2. **The length-banded speed in the runner.**
 
-   Replace the `scrollVelocity` constant in `XcuitestElementProvider.swift` with a function. Its inputs are the drag length and the setting. Keep the 0.1-second press and the zero hold. Rewrite the runner comments to state the speed rule. Do the same for the `/scroll` description in `openapi.yaml`.
+   Replace the `scrollVelocity` constant in `XcuitestElementProvider.swift` with a function. Its inputs are the drag length and the setting. Keep the 0.1-second press and the zero hold. Add the bands to the `scrollVelocity` comment. Rewrite the stale `/scroll` description in `openapi.yaml` to state the speed rule.
 
 3. **Band-edge cases in the conformance suite.**
 
-   Extend the realized-travel case in `tests/driver_conformance.py` with steps on both sides of the edge. Add the repeats. Keep the tolerance of [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) unchanged.
+   Extend the realized-travel case in `tests/driver_conformance.py` with steps on both sides of the edge. Derive their fractions from the reported viewport. Add the repeats. Keep the tolerance of [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) unchanged.
 
 4. **Measurement per device class.**
 
@@ -220,7 +224,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 - **Keep 200 points per second.**
 
-  Rejected. The speed is safe, and it costs 1.3 seconds on each full step with no safety gain on long drags. The sweep shows speed 400 clean across seven lengths from 87 to 699 points.
+  Rejected. The speed is safe, and it costs 1.3 seconds more than speed 400 on each full step. Long drags gain no safety from it. The sweep shows speed 400 clean across seven lengths from 87 to 699 points.
 
 - **One higher fixed speed.**
 
