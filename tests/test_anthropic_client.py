@@ -73,6 +73,22 @@ def test_make_client_ant_uses_the_cli_bearer_token(monkeypatch: pytest.MonkeyPat
     assert client.auth_token == "oauth-tok-test"  # bearer token, not api_key
 
 
+def test_make_client_ant_honors_the_config_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
+    monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
+    monkeypatch.setattr(ac, "_ant_token_result", lambda: (0, "oauth-tok-test", ""))
+    client = ac.make_client(ai=aic.AiConfig(base_url="https://gw.internal/v1"))
+
+    assert str(client.base_url).rstrip("/") == "https://gw.internal/v1"
+    assert client.auth_token == "oauth-tok-test"
+
+
+def test_key_env_falls_back_to_the_default_name_without_a_config_override() -> None:
+    assert ac.key_env(None) == ac.ANTHROPIC_KEY_ENV
+    assert ac.key_env(aic.AiConfig()) == ac.ANTHROPIC_KEY_ENV
+    assert ac.key_env(aic.AiConfig(key_env="MY_GATEWAY_KEY")) == "MY_GATEWAY_KEY"
+
+
 def test_make_client_ant_fails_closed_when_binary_absent(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
     monkeypatch.setattr(shutil, "which", lambda _exe: None)
