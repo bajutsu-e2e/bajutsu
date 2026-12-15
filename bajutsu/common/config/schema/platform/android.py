@@ -23,7 +23,8 @@ class AndroidLaunch(_Model):
 
     # Android reads the launch environment as intent extras.
     env: dict[str, str] = Field(
-        default_factory=dict, description="Launch environment, passed to the app as intent extras."
+        default_factory=dict,
+        description="Launch environment, passed to the app as intent extras; a key is not empty and does not start with `-`.",
     )
     deeplink: str | None = Field(
         default=None, description="URL the app opens once it has launched."

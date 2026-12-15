@@ -202,6 +202,15 @@ def _adb(serial: str, *rest: str) -> list[str]:
     return ["adb", "-s", checked_serial(serial), *rest]
 
 
+# `adb shell` (and `exec-out`) joins its arguments with spaces into one line the device's shell
+# parses again, so a separate argv element is not a separate device-side word. Every builder that
+# sends the device shell a value it did not write itself passes it through this, which leaves a
+# plain word unchanged and keeps an empty one as `''` instead of letting it vanish in the join. The
+# host-side builders (`install`, `uninstall`, `pull`, `push`, `forward`) hand adb a real argv, which
+# reaches no shell, so they pass their value through unquoted.
+_q = shlex.quote
+
+
 # --- command builders ---
 
 
@@ -211,7 +220,7 @@ def devices_cmd() -> list[str]:
 
 
 def get_prop_cmd(serial: str, prop: str) -> list[str]:
-    return _adb(serial, "shell", "getprop", prop)
+    return _adb(serial, "shell", "getprop", _q(prop))
 
 
 def emu_avd_name_cmd(serial: str) -> list[str]:
@@ -226,7 +235,7 @@ def dump_cmd(serial: str) -> list[str]:
 
 def screencap_cmd(serial: str, display_id: str | None = None) -> list[str]:
     """Capture the screen as PNG bytes on stdout (`exec-out` keeps the stream binary-clean)."""
-    display = [] if display_id is None else ["-d", display_id]
+    display = [] if display_id is None else ["-d", _q(display_id)]
     return _adb(serial, "exec-out", "screencap", "-p", *display)
 
 
@@ -252,10 +261,10 @@ def screenrecord_cmd(
     if time_limit is not None:
         cmd += ["--time-limit", str(time_limit)]
     if size is not None:
-        cmd += ["--size", size]
+        cmd += ["--size", _q(size)]
     if bit_rate is not None:
         cmd += ["--bit-rate", str(bit_rate)]
-    cmd.append(device_path)
+    cmd.append(_q(device_path))
     return cmd
 
 
@@ -281,7 +290,7 @@ def pull_cmd(serial: str, device_path: str, local_path: str) -> list[str]:
 
 def rm_cmd(serial: str, device_path: str) -> list[str]:
     """Remove a device-side file (`rm -f`) — cleans up the pulled recording."""
-    return _adb(serial, "shell", "rm", "-f", device_path)
+    return _adb(serial, "shell", "rm", "-f", _q(device_path))
 
 
 def screenrecord_pids_cmd(serial: str) -> list[str]:
@@ -440,7 +449,7 @@ def pidof_cmd(serial: str, package: str) -> list[str]:
     the default `RunFn` is `check=True` — so the routine, expected outcome this probe exists to
     observe arrives as a `CalledProcessError`, not as an empty string.
     """
-    return _adb(serial, "shell", "pidof", package)
+    return _adb(serial, "shell", "pidof", _q(package))
 
 
 def exit_info_cmd(serial: str, package: str) -> list[str]:
@@ -450,7 +459,7 @@ def exit_info_cmd(serial: str, package: str) -> list[str]:
     every package on the device, so the newest entry would be some other process's. API 30+ only —
     the caller checks that before reaching here rather than polling a signal that cannot exist.
     """
-    return _adb(serial, "shell", "dumpsys", "activity", "exit-info", package)
+    return _adb(serial, "shell", "dumpsys", "activity", "exit-info", _q(package))
 
 
 def launch_marker_cmd(serial: str) -> list[str]:
@@ -509,7 +518,7 @@ def tombstones_cmd(serial: str) -> list[str]:
 
 def cat_cmd(serial: str, device_path: str) -> list[str]:
     """One device-side file's contents on stdout — the tombstone read, which needs root."""
-    return _adb(serial, "shell", "cat", device_path)
+    return _adb(serial, "shell", "cat", _q(device_path))
 
 
 # The shared-storage directory `seedPhotos` owns. Android has no device-wide wipe, so the seed resets
@@ -578,7 +587,7 @@ def push_cmd(serial: str, local_path: str, device_path: str) -> list[str]:
 def seed_photo_time_cmd(serial: str, index: int, name: str) -> list[str]:
     """Stamp the *index*-th seeded image with its fixed modification time (`touch -t`)."""
     stamp = (_SEED_PHOTOS_EPOCH + timedelta(minutes=index)).strftime("%Y%m%d%H%M.%S")
-    return _adb(serial, "shell", "touch", "-t", stamp, f"{SEED_PHOTOS_DIR}/{name}")
+    return _adb(serial, "shell", "touch", "-t", stamp, _q(f"{SEED_PHOTOS_DIR}/{name}"))
 
 
 def media_scan_cmd(serial: str) -> list[str]:
@@ -924,11 +933,11 @@ def input_text_can_type(text: str) -> bool:
 
 def pm_clear_cmd(serial: str, package: str) -> list[str]:
     """Reset the app's data/state — the Android `erase` equivalent."""
-    return _adb(serial, "shell", "pm", "clear", package)
+    return _adb(serial, "shell", "pm", "clear", _q(package))
 
 
 def force_stop_cmd(serial: str, package: str) -> list[str]:
-    return _adb(serial, "shell", "am", "force-stop", package)
+    return _adb(serial, "shell", "am", "force-stop", _q(package))
 
 
 def pm_grant_cmd(serial: str, package: str, permission: str) -> list[str]:
@@ -937,12 +946,12 @@ def pm_grant_cmd(serial: str, package: str, permission: str) -> list[str]:
     Granting the permission deterministically before launch — rather than tapping the runtime
     dialog when it appears — keeps timing off the run path (BE-0210).
     """
-    return _adb(serial, "shell", "pm", "grant", package, permission)
+    return _adb(serial, "shell", "pm", "grant", _q(package), _q(permission))
 
 
 def pm_revoke_cmd(serial: str, package: str, permission: str) -> list[str]:
     """Revoke a runtime permission (`pm revoke`), the twin of `pm_grant_cmd` (BE-0276)."""
-    return _adb(serial, "shell", "pm", "revoke", package, permission)
+    return _adb(serial, "shell", "pm", "revoke", _q(package), _q(permission))
 
 
 def install_cmd(serial: str, apk_path: str) -> list[str]:
@@ -977,7 +986,7 @@ def package_path_cmd(serial: str, package: str) -> list[str]:
     `pm path` rather than `pm list packages`, because it names one package directly instead of
     filtering a list the device has to build.
     """
-    return _adb(serial, "shell", "pm", "path", package)
+    return _adb(serial, "shell", "pm", "path", _q(package))
 
 
 def forward_cmd(serial: str, device_port: int = RESIDENT_DEVICE_PORT) -> list[str]:
@@ -1057,7 +1066,7 @@ def resolve_activity_cmd(serial: str, package: str) -> list[str]:
 
     `--brief` prints `<package>/<activity>` on the last line; parsed by `Env.resolve_activity`.
     """
-    return _adb(serial, "shell", "cmd", "package", "resolve-activity", "--brief", package)
+    return _adb(serial, "shell", "cmd", "package", "resolve-activity", "--brief", _q(package))
 
 
 def launcher_component(out: str) -> str | None:
@@ -1080,10 +1089,21 @@ def launch_cmd(serial: str, component: str, extras: Mapping[str, str] | None = N
 
     `-W` waits for the launch to complete (a bounded wait the platform owns, not a fixed sleep);
     each launchEnv key/value becomes a string extra the launcher Activity reads once (SPEC §3).
+    Each key and value is quoted for the device's shell, so the app receives the value whole: with
+    its spaces, its shell metacharacters as plain text, and an empty value still present.
+
+    Raises:
+        DeviceError: an extra's key is empty or starts with `-`.
     """
-    cmd = _adb(serial, "shell", "am", "start", "-W", "-n", component)
+    cmd = _adb(serial, "shell", "am", "start", "-W", "-n", _q(component))
     for key, val in (extras or {}).items():
-        cmd += ["--es", key, val]
+        # Quoting keeps any key one word, so `am` takes it as the extra's name whatever it holds.
+        # It cannot stop `am` reading a leading `-` as one of its own options, or name an extra "".
+        if not key or key.startswith("-"):
+            raise DeviceError(
+                f"invalid launch env key: {key!r} (it must not be empty or start with `-`)"
+            )
+        cmd += ["--es", _q(key), _q(val)]
     return cmd
 
 
@@ -1195,8 +1215,9 @@ def _b64(text: str) -> str:
 
 def _clipboard_broadcast_cmd(serial: str, package: str, op: str, *extra: str) -> list[str]:
     # `-p <package>` limits delivery to the app under test's receiver. Payloads travel base64-encoded
-    # (a shell-safe alphabet), so `adb shell`'s one-string argv join needs no quoting and no scenario
-    # text can execute on the device — the same threat `text_script` guards with `shlex.quote`.
+    # (a shell-safe alphabet), so `adb shell`'s one-string argv join needs no quoting for them and no
+    # scenario text can execute on the device — the same threat `text_script` guards with
+    # `shlex.quote`. `package` comes from config, so it is quoted.
     return _adb(
         serial,
         "shell",
@@ -1205,7 +1226,7 @@ def _clipboard_broadcast_cmd(serial: str, package: str, op: str, *extra: str) ->
         "-a",
         CLIPBOARD_ACTION,
         "-p",
-        package,
+        _q(package),
         "--es",
         "op",
         op,
@@ -1295,7 +1316,7 @@ def push_broadcast_cmd(
     if body:
         extra += ["--es", "body", _b64(body)]
     extra += ["--es", "data", _b64(json.dumps(dict(data)))]
-    return _adb(serial, "shell", "am", "broadcast", "-a", PUSH_ACTION, "-p", package, *extra)
+    return _adb(serial, "shell", "am", "broadcast", "-a", PUSH_ACTION, "-p", _q(package), *extra)
 
 
 def parse_push_result(out: str) -> None:
@@ -1356,7 +1377,7 @@ def mock_location_appop_cmd(serial: str, package: str, mode: str) -> list[str]:
     """
     if mode not in ("allow", "default"):
         raise DeviceError(f"unknown mock-location app-op mode: {mode!r} (expected allow|default)")
-    return _adb(serial, "shell", "appops", "set", package, "android:mock_location", mode)
+    return _adb(serial, "shell", "appops", "set", _q(package), "android:mock_location", mode)
 
 
 def location_broadcast_cmd(
@@ -1364,8 +1385,9 @@ def location_broadcast_cmd(
 ) -> list[str]:
     """Broadcast a location *op* (`set` with *lat* / *lon*, or `clear`) to the app's receiver.
 
-    The coordinates travel as strings (`--es`), so the receiver parses them and the joined
-    `adb shell` command needs no quoting; a float's `repr` round-trips exactly.
+    The coordinates travel as strings (`--es`) that the receiver parses, so they need no quoting
+    of their own; a float's `repr` round-trips exactly. `package` comes from config and is quoted
+    for the device shell like every other value here.
 
     Raises:
         DeviceError: *op* is neither `set` nor `clear`, or `set` lacks a finite coordinate.
@@ -1389,7 +1411,7 @@ def location_broadcast_cmd(
         "-a",
         LOCATION_ACTION,
         "-p",
-        package,
+        _q(package),
         "--es",
         "op",
         op,
