@@ -352,11 +352,18 @@ final class _BridgeServer {
                 }
             }
             if clientFD < 0 {
-                // As in `_ZOrderServer`: EINTR says nothing about the listening socket, so retry;
-                // anything else means it is gone (`stop()`'s own `close` produces EBADF).
-                if errno == EINTR { continue }
+                // Neither says anything about the listening socket: a signal interrupted the call,
+                // or the peer went away between its handshake and this accept. Anything else means
+                // the socket is gone (`stop()`'s own `close` produces EBADF), so stop rather than
+                // spin on a dead fd.
+                if errno == EINTR || errno == ECONNABORTED { continue }
                 break
             }
+            // As in `_ZOrderServer`: a client that connects and sends nothing must not wedge this
+            // single-threaded loop on an unbounded `recv`. A request arrives whole within
+            // microseconds over loopback, so the bound never cuts a real one short.
+            var timeout = timeval(tv_sec: 2, tv_usec: 0)
+            setsockopt(clientFD, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
             // The backstop beside `_sendAll`'s `MSG_NOSIGNAL` (`_ZOrderServer` says why both): a
             // reply to a peer that already hung up must not raise SIGPIPE and end the app.
             var noSigPipe: Int32 = 1

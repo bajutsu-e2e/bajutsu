@@ -53,6 +53,30 @@ final class BajutsuWebViewAuthTests: XCTestCase {
         }
     }
 
+    /// A client that connects and never sends a request must not hold the single-threaded accept
+    /// loop: the next caller is still answered once the stalled read times out.
+    func testASilentClientDoesNotWedgeTheBridge() throws {
+        let port = try freePort()
+        BajutsuWebView.startIfEnabled(
+            environment: ["BAJUTSU_WEBVIEW_PORT": String(port), "BAJUTSU_WEBVIEW_TOKEN": "secret"])
+        let silent = socket(AF_INET, SOCK_STREAM, 0)
+        try XCTSkipIf(silent < 0, "no socket available")
+        defer { close(silent) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let connected = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(silent, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        XCTAssertEqual(connected, 0)
+
+        XCTAssertEqual(status(port: port, token: "secret"), 200)
+    }
+
     /// As `BajutsuZOrderTests`' twin: without `MSG_NOSIGNAL` this does not fail, it kills the test
     /// process.
     func testAReplyToAClosedPeerDoesNotRaiseSigpipe() throws {
