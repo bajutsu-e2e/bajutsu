@@ -131,6 +131,20 @@ def api_key(ai: AiConfig | None) -> str | None:
     return secret_scope.config_named_env(policy.source, policy.execution).get(name)
 
 
+def key_withheld(ai: AiConfig | None) -> str | None:
+    """Why the secret scope keeps the run from the variable `key_env` names, or None when it does not.
+
+    A name the scope withholds is a different failure from one nobody set, and the reader has to
+    learn which. The answer is the same whether or not this worker sets the name.
+    """
+    name = key_env(ai)
+    if name == ANTHROPIC_KEY_ENV:
+        return None
+    policy = command_gate.current().policy
+    withheld = secret_scope.withheld_names([name], policy.source, policy.execution)
+    return secret_scope.refusal(withheld, policy.source) if withheld else None
+
+
 def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
     """Return the Anthropic SDK client for the resolved provider.
 
@@ -174,18 +188,9 @@ def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
         # api_key, so the SDK sends `Authorization: Bearer` and the subscription/SSO seat is billed.
         kwargs: dict[str, Any] = {"auth_token": _ant_access_token(ai)}
     else:
-        name = key_env(ai)
         key = api_key(ai)
         if not key:
-            policy = command_gate.current().policy
-            # A name the secret scope withholds is a different failure from one nobody set, and
-            # the reader has to learn which. Whether this worker sets the name is never said.
-            withheld = name != ANTHROPIC_KEY_ENV and secret_scope.withheld_names(
-                [name], policy.source, policy.execution
-            )
-            reason = (
-                secret_scope.refusal(withheld, policy.source) if withheld else f"${name} is unset"
-            )
+            reason = key_withheld(ai) or f"${key_env(ai)} is unset"
             raise RuntimeError(f"no Anthropic API key: {reason} (BE-0047 fail-closed)")
         kwargs = {"api_key": key}
     # ai.baseUrl points either credential's SDK client at a self-hosted gateway / proxy (BE-0047).

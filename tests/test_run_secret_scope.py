@@ -171,4 +171,6 @@ def test_record_refuses_a_withheld_key_variable_before_any_device_work(
     argv += ["--no-system-alert-handling", "--config", str(cfg)]
     result = invoke(runner, app, [*argv, "--config-source", "uploaded"])
     assert result.exit_code == 2, result.output
-    assert "no AI credential" in result.output and _WORKER_VALUE not in result.output
+    assert "no AI credential: WORKER_OWN: not among this job's stored secrets" in result.output
+    assert "uploaded source" in result.output and "set $WORKER_OWN" not in result.output
+    assert _WORKER_VALUE not in result.output
