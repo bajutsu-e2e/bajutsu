@@ -105,7 +105,7 @@ The route-to-role map is in [`authz.py`](../../../bajutsu/serve/authz.py).
 | Role | How a login gets it | May do |
 |---|---|---|
 | viewer | Admitted to the org. | Read runs, reports, and insights. |
-| editor | Direct member of an org `editorTeams` Team. | Run, fan out, record, crawl, save scenarios, triage. Also approve baselines, cancel, delete and restore runs, import runs. |
+| editor | Direct member of an org `editorTeams` Team. | Run, fan out, record, crawl, capture, enrich, save scenarios, triage. Also approve baselines, cancel, delete and restore runs, import runs. |
 | admin | Direct member of a `BAJUTSU_OAUTH_ADMIN_TEAMS` Team. | Everything above. Also bind configs, upload bundles, set secrets and AI credentials. Also manage orgs and keys, purge runs, read the worker list. |
 
 ## Organizations and members
