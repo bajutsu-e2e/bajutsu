@@ -11,7 +11,7 @@ import pytest
 from conftest import el
 from pydantic import ValidationError
 
-from bajutsu.common.assertions import evaluate_one
+from bajutsu.common.assertions import evaluate, evaluate_one
 from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.orchestrator import _interp_asserts
 from bajutsu.common.scenario.models import Assertion, Step
@@ -82,3 +82,23 @@ def test_token_substituting_to_empty_fails_the_assertion_without_quoting_a_value
     )
     assert not res.ok
     assert "SUPERSECRET" not in res.reason + res.detail
+    assert "_matches" not in res.reason  # the authored key, not the Python attribute
+
+
+def test_paired_bare_request_substituting_to_empty_does_not_take_an_exchange() -> None:
+    """The one-to-one pairing of bare `request` assertions must not hand an empty matcher a match."""
+    asserts = _interp_asserts(
+        [
+            Assertion.model_validate({"request": {"path": "/a"}}),
+            Assertion.model_validate({"request": {"urlMatches": "${vars.u}"}}),
+        ],
+        {"vars.u": ""},
+    )
+    exchanges = [
+        NetworkExchange(method="GET", path="/a", status=200),
+        NetworkExchange(method="GET", path="/b", status=200),
+    ]
+    results = evaluate([], asserts, exchanges)
+    assert results[0].ok
+    assert not results[1].ok
+    assert "urlMatches" in results[1].reason

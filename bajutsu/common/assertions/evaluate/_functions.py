@@ -495,20 +495,29 @@ def _empty_expectation(a: Assertion) -> str | None:
     """
     for m in (a.value, a.label, a.attribute):
         if m is not None:
-            return _first_empty(m, ("contains", "matches"))
+            return _first_empty(m, _TEXT_FIELDS)
     if a.clipboard is not None:
-        return _first_empty(a.clipboard, ("matches",))
+        return _first_empty(a.clipboard, (("matches", "matches"),))
     schema_request = a.response_schema.request if a.response_schema is not None else None
     for r in (a.request, a.event, *(a.request_sequence or ()), schema_request):
         if r is not None:
-            found = _first_empty(r, ("url_matches", "path_matches", "body_matches"))
+            found = _first_empty(r, _ENDPOINT_FIELDS)
             if found is not None:
                 return found
     return None
 
 
-def _first_empty(model: object, fields: tuple[str, ...]) -> str | None:
-    return next((f for f in fields if getattr(model, f, None) == ""), None)
+# (model attribute, scenario key): the failure names the key the author wrote.
+_TEXT_FIELDS = (("contains", "contains"), ("matches", "matches"))
+_ENDPOINT_FIELDS = (
+    ("url_matches", "urlMatches"),
+    ("path_matches", "pathMatches"),
+    ("body_matches", "bodyMatches"),
+)
+
+
+def _first_empty(model: object, fields: tuple[tuple[str, str], ...]) -> str | None:
+    return next((key for attr, key in fields if getattr(model, attr, None) == ""), None)
 
 
 def evaluate_one(
