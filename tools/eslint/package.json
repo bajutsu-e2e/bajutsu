@@ -1,0 +1,9 @@
+{
+  "name": "bajutsu-eslint",
+  "version": "0.0.0",
+  "private": true,
+  "description": "eslint runtime for `make lint-js`. Pins the tool so the gate and CI resolve the same version; the rules live in eslint.config.mjs at the repository root.",
+  "devDependencies": {
+    "eslint": "10.17.0"
+  }
+}
