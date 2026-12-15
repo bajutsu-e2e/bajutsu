@@ -254,6 +254,13 @@ def test_redact_elements_scrubs_a_label_embedded_secret_and_skips_a_missing_one(
     assert got_unlabeled["label"] is None  # and gains none
 
 
+def test_redact_elements_passes_the_tree_through_when_every_protection_is_off() -> None:
+    red = Redactor(Redact(unmaskSecureFields=True, unmaskCredentialNames=True))
+    elements = [_el("auth.password", "Password", "hunter2")]
+
+    assert red.redact_elements(elements) is elements  # nothing configured, nothing copied
+
+
 def test_filesink_redacts_elements(tmp_path: Path) -> None:
     sink = FileSink(tmp_path / "run", redact=Redact(labels=["Password"]))
     driver = FakeDriver([_el("auth.password", "Password", "hunter2")])
