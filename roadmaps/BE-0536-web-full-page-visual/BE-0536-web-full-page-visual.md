@@ -271,14 +271,17 @@ engines are Chromium, Firefox, and WebKit. A fixture page carries these items:
 - a `100vh` block
 - a `loading="lazy"` image below every engine's lazy-load margin
 
-The `100vh` block shows whether an engine relays out the page during a full-page capture. The lazy
-image shows whether a capture starts a lazy load. Chromium's margin reaches 2,500 pixels. The test first confirms that the lazy image has not loaded.
+The `100vh` block shows whether an engine relays out the page during a full-page capture. A relayout
+that the page keeps counts. A transient viewport resize that the engine undoes before the capture
+returns does not: Chromium reports a one-pixel `100vh` for a few milliseconds inside a capture and
+restores it, and a lazy load is the harm that the check guards. The lazy image shows whether a
+capture starts a lazy load. Chromium's margin reaches 2,500 pixels. The test first confirms that the lazy image has not loaded.
 It then captures the page in full and finds where each element landed.
 
 The result is one rule per engine. The web driver keeps the rule, and the backend-agnostic mapping
 never sees it. An example rule is "draw at the frame with no scroll offset".
 
-An engine whose fixture shows a relayout or a started load during capture refuses `fullPage`. The
+An engine whose fixture shows a lasting relayout or a started load during capture refuses `fullPage`. The
 preflight stops the run on that engine. A capture-time message that names the engine stays behind
 it as a backstop. The tree read before the shutter would otherwise describe a layout that the image
 no longer has.
