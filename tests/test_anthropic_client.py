@@ -11,6 +11,7 @@ anthropic[bedrock] extra (boto3) isn't installed.
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -54,6 +55,58 @@ def test_make_client_bedrock(monkeypatch: pytest.MonkeyPatch) -> None:
     from anthropic import AnthropicBedrock
 
     assert isinstance(ac.make_client(), AnthropicBedrock)
+
+
+def test_make_client_bedrock_missing_extra_raises_actionable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import anthropic
+
+    monkeypatch.setenv(aic.PROVIDER_ENV, "bedrock")
+    monkeypatch.delattr(
+        anthropic, "AnthropicBedrock"
+    )  # `from anthropic import AnthropicBedrock` now fails
+    with pytest.raises(RuntimeError, match=r"--extra bedrock"):
+        ac.make_client()
+
+
+def test_ant_token_result_runs_the_cli_and_strips_its_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 3, stdout=" tok \n", stderr=" boom \n")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert ac._ant_token_result() == (3, "tok", "boom")
+    assert seen == [[ac.ANT_BINARY, "auth", "print-credentials", "--access-token"]]
+
+
+def test_make_client_ant_reports_a_wedged_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
+    monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
+
+    def hang() -> tuple[int, str, str]:
+        raise subprocess.TimeoutExpired("ant", 30)
+
+    monkeypatch.setattr(ac, "_ant_token_result", hang)
+    with pytest.raises(RuntimeError, match=r"could not run the `ant` CLI"):
+        ac.make_client()
+
+
+def test_ant_credential_gap_treats_a_wedged_cli_as_no_credential(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
+
+    def fail() -> tuple[int, str, str]:
+        raise OSError("exec failed")
+
+    monkeypatch.setattr(ac, "_ant_token_result", fail)
+    assert ac.ant_credential_gap() == ac.ANT_CLI_UNAUTHENTICATED
 
 
 # BE-0163: the `ant` provider reads a bearer token from the Anthropic CLI (probed via subprocess,
