@@ -74,13 +74,17 @@
 
 スクリーンショットとツリーを1回の要求で返す案は、下の代替案で退けています。
 
-### 単位 4：`nativeZ` は読む側があるときだけ求める
+### 単位 4：`nativeZ` をターゲットのキーで制御する
 
 iOS ドライバーは、公開の `query()` のたびに `/zorder` を要求します。レスポンダーは、実行がデフォルトで割り当てます（[`pool.py`](../../bajutsu/common/runner/pool.py)）。実行経路には、`nativeZ` から何かを決めるコードがありません。セレクターの解決は意図して除外し、ゴールデン比較は診断用のフィールドとして落とします。読むのは `elements.json` の証跡と serve の要素インスペクターだけです。つまり、誰も調べない実行でも、証跡のツリー読み取りごとにこの費用を払っています。
 
-[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 10 は、証跡が使うため、公開のクエリ経路では要求を残しました。この単位が問うのは、その実行が求めるかどうかという、より狭い点です。実行が `nativeZ` を読むのは、証跡のポリシーが `elements.json` にそのフィールドを残すとき、または serve か record のセッションのときだけにします。通常の `run` は要求を省き、フィールドは `None` のままです。これは、レスポンダーが使えないときに今も取る値です。
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 10 は、証跡が使うため、公開のクエリ経路では要求を残しました。この単位が問うのは、読み取りを誰が有効にするかという、より狭い点です。
 
-つまみには、Android にすでにあるターゲットのキーを使います。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 18 が、別名 `nativeZ`、デフォルト値 `false` の `driver.nativeZ` を足しました。iOS の読み取りも同じキーに従うので、証跡の1つのフィールドは、両バックエンドで1つの条件に従います。キーを `true` にすると、`run` でも読み取りが入ります。serve と record のセッションは、デフォルトで入れます。これで `elements.json` の証跡から、フィールドを生んだ規則がわかります。[BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) のレスポンダーの割り当ては残すので、同じリースの後続の要求で有効に戻せます。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 10 に対してこの単位が足すのは、呼び出し経路ではなく読む側で決めることです。削減量は変更の前に単位 1 で測ります。上限は、トレースした実行の公開クエリ 49 回に対して、1回あたり 5〜30 ミリ秒です。
+答えは、Android にすでにあるターゲットのキーです。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 18 が、別名 `nativeZ`、デフォルト値 `false` の `driver.nativeZ` を足しました。iOS の読み取りも同じキーに従うので、証跡の1つのフィールドは、両バックエンドで1つの名前と1つの条件を持ちます。
+
+キーが条件のすべてです。未設定の `run` は `/zorder` を要求しません。`elements.json` のフィールドは、証跡のポリシーが何を残すかにかかわらず `None` のままです。これは、レスポンダーが使えないときに今も取る値です。serve と record のセッションは、そのリースに限って同じキーを有効にします。これで `elements.json` の証跡から、フィールドを生んだ規則がわかります。
+
+[BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) のレスポンダーの割り当ては残すので、同じリースの後続の要求で有効に戻せます。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 10 に対してこの単位が足すのは、呼び出し経路ではなくターゲットのキーで決めることです。削減量は変更の前に単位 1 で測ります。上限は、トレースした実行の公開クエリ 49 回に対して、1回あたり 5〜30 ミリ秒です。
 
 ### 単位 5：フォーカス済みなら type ステップの tap を省く
 
@@ -119,7 +123,7 @@ iOS ドライバーは、公開の `query()` のたびに `/zorder` を要求し
 - [ ] 単位 1：`/zorder`、ランナーの区間計測、ホストの証跡処理をトレースに記録する。
 - [ ] 単位 2：撮影時のアプリのフレームの無効化をやめ、`app.state` の読み取りは残す。
 - [ ] 単位 3：PNG のエンコードを、遅延取得でメインスレッドから外す。
-- [ ] 単位 4：`nativeZ` は読む側があるときだけ求める。
+- [ ] 単位 4：`nativeZ` をターゲットのキーで制御する。
 - [ ] 単位 5：フォーカス済みなら type ステップのフォーカス用 tap を省く。
 - [ ] 単位 6：tap 1回あたりの残りの時間の帰属を調べる。
 

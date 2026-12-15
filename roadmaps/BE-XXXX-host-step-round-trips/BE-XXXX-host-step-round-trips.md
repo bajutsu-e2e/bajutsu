@@ -88,15 +88,17 @@ A capture the run loop needs at once keeps the existing request. A visual assert
 
 The alternatives below turn down one request that returns both reads.
 
-### Unit 4: Ask for `nativeZ` where a consumer reads it
+### Unit 4: Gate `nativeZ` on the target key
 
 The iOS driver sends a `/zorder` request on every public `query()`. The run allocates the responder by default in [`pool.py`](../../bajutsu/common/runner/pool.py). No code on the run path decides anything from `nativeZ`. Selector resolution excludes it on purpose. Golden comparison drops it as a diagnostic field. Its readers are the `elements.json` evidence and the serve element inspector. A run that nobody inspects still pays for it on every evidence tree read.
 
-[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 kept the request on the public query path because evidence consumes it. This unit asks a narrower question about the field. A run reads `nativeZ` in two cases. Its evidence policy may keep the field in `elements.json`. Or the run may be a serve or record run. A plain `run` skips the request. The field stays `None`, which is the value it already has when the responder is unavailable.
+[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 kept the request on the public query path because evidence consumes it. This unit asks a narrower question about the field. It asks who turns the read on.
 
-The knob reuses the target key that Android already has. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 18 added `driver.nativeZ`, with the alias `nativeZ` and the default `false`. The iOS read follows the same key, so one evidence field has one gate on both backends. The key set to `true` keeps the read on in a `run`. The serve and record sessions default it on. The `elements.json` evidence then says which rule produced the field.
+The answer is the target key that Android already has. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 18 added `driver.nativeZ`, with the alias `nativeZ` and the default `false`. The iOS read follows the same key, so one evidence field has one name and one gate on both backends.
 
-The responder allocation from [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) stays. A later request in the same lease can switch the read back on. What this unit adds over [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 is the decision by consumer instead of by call path. Unit 1 measures the saving first. The upper bound is 5 to 30 ms on each of the 49 public queries in the traced run.
+The key is the whole gate. With it unset, a `run` sends no `/zorder` request. The field in `elements.json` stays `None`, whatever the evidence policy keeps. That is the value the field already has when the responder is unavailable. A serve or record run turns the same key on for its own lease. The `elements.json` evidence then shows which rule produced the field.
+
+The responder allocation from [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) stays. A later request in the same lease can switch the read back on. What this unit adds over [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 is the decision by target key instead of by call path. Unit 1 measures the saving first. The upper bound is 5 to 30 ms on each of the 49 public queries in the traced run.
 
 ### Unit 5: Skip the focusing tap of a `type` step when the field has focus
 
@@ -147,7 +149,7 @@ Before-image reuse under interrupts, in [#3098](https://github.com/bajutsu-e2e/b
 - [ ] Unit 1: record `/zorder`, the runner's phase timings, and the evidence work in the trace.
 - [ ] Unit 2: drop the app frame invalidation on capture, and keep the `app.state` read.
 - [ ] Unit 3: take the PNG encode off the main thread with a deferred fetch.
-- [ ] Unit 4: ask for `nativeZ` where a consumer reads it.
+- [ ] Unit 4: gate `nativeZ` on the target key.
 - [ ] Unit 5: skip the focusing tap of a `type` step when the field already has focus.
 - [ ] Unit 6: attribute the per-tap residual.
 
