@@ -166,7 +166,7 @@ def _credential_gap_message(gap: str, eff: Effective) -> str:
             "no AI credential: the Anthropic CLI (`ant`) has no active credential or could not be "
             "read — run `ant auth login`."
         )
-    if withheld := anthropic_client.key_withheld(eff.ai):
+    if gap == "anthropic-key" and (withheld := anthropic_client.key_withheld(eff.ai)):
         return f"no AI credential: {withheld}."
     return (
         f"no AI credential: set ${anthropic_client.key_env(eff.ai)} (the env var named by "
