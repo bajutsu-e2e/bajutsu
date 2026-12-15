@@ -498,9 +498,12 @@ def _empty_expectation(a: Assertion) -> str | None:
             return _first_empty(m, ("contains", "matches"))
     if a.clipboard is not None:
         return _first_empty(a.clipboard, ("matches",))
-    for r in (a.request, a.event, *(a.request_sequence or ())):
+    schema_request = a.response_schema.request if a.response_schema is not None else None
+    for r in (a.request, a.event, *(a.request_sequence or ()), schema_request):
         if r is not None:
-            return _first_empty(r, ("url_matches", "path_matches", "body_matches"))
+            found = _first_empty(r, ("url_matches", "path_matches", "body_matches"))
+            if found is not None:
+                return found
     return None
 
 

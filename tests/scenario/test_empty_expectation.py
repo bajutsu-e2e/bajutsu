@@ -61,6 +61,13 @@ def test_empty_assert_list_is_rejected() -> None:
         {"clipboard": {"matches": "${vars.u}"}},
         {"request": {"urlMatches": "${vars.u}", "bodyMatches": "tok=${vars.s}"}},
         {"event": {"pathMatches": "${vars.u}"}},
+        {
+            "requestSequence": [
+                {"method": "GET"},
+                {"urlMatches": "${vars.u}"},
+            ]
+        },
+        {"responseSchema": {"request": {"pathMatches": "${vars.u}"}, "schema": "s.json"}},
     ],
 )
 def test_token_substituting_to_empty_fails_the_assertion_without_quoting_a_value(
