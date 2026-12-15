@@ -109,8 +109,9 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
 - A backend whose read cannot carry the report keeps today's behavior under an `alert_guard`.
 - A run with no `alert_guard` in force, such as `--no-system-alert-handling`, answers no native alert.
   No read reports the gap, and an alert that arrived in it stays up unseen by the tree.
-  A step in a scenario declaring `interrupts` captures fresh, as today.
-  A scenario declaring none keeps the reuse it already gets, which this item leaves alone.
+  A step with `interrupts` in force captures fresh, as today.
+  The scenario's own entries and the target's `hooks.interrupts` both count.
+  A scenario with none in force keeps the reuse it already gets, which this item leaves alone.
 
 A `handleSystemAlert` step and a recovery step keep their exclusion. Both exist to face a surprise
 screen. Neither is the common case in the suites that pay the cost.
@@ -139,7 +140,9 @@ evidence reference page.
 
 1. Read-then-capture ordering and the tree-equality predicate, with the reuse still declined.
    The decline covers this item's conditional reuse alone.
-   A scenario declaring no `interrupts` in a run with no `alert_guard` keeps the copy it gets today.
+   Take a run with no `alert_guard`, and a scenario with no `interrupts` in force.
+   Neither the scenario nor the target's `hooks.interrupts` declares one.
+   That scenario keeps the copy it gets today.
    Every other scenario keeps today's fresh capture until Unit 2's report lands.
 2. An interruption report folded into the resolving `/elements` reply.
    Other backends decline through a capability flag.
