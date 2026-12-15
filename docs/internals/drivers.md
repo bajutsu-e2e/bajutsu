@@ -115,7 +115,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 
 ### xcuitest (iOS Simulator and device)
 
-- **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
+- **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. Each spawn mints a secret and passes it to the runner as `BAJUTSU_RUNNER_TOKEN`. Without that secret, the runner refuses every route but `/health` ([`RunnerAuth.swift`](../../BajutsuKit/Sources/BajutsuRunner/RunnerAuth.swift)). A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
 - **On-device part.** [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) serves these routes:
   - `/health`, `/elements`, `/screen`, `/tap`
   - `/isHittable`, `/gesture`, `/swipe`, `/scroll`

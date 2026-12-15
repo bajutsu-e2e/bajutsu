@@ -56,6 +56,7 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _destination,
     _device_set_args,
     _diagnostic_reports_dir,
+    _max_warm_reuses,
     _Recovery,
     _recovery_timeout,
     _reports_since,
@@ -326,8 +327,13 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
         def health_ready(self) -> bool:
             return True
 
-    def _make_driver(*_a: Any, runner_port: int = 0, **_k: Any) -> _FakeDriver:
+    tokens: list[str | None] = []
+
+    def _make_driver(
+        *_a: Any, runner_port: int = 0, runner_token: str | None = None, **_k: Any
+    ) -> _FakeDriver:
         ports.append(runner_port)
+        tokens.append(runner_token)
         return _FakeDriver()
 
     def _popen(argv: list[str], **_kw: Any) -> _FakeProc:
@@ -347,6 +353,9 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
     assert bridge.udid == _DEVICE_UDID
     assert patched_env["BAJUTSU_RUNNER_PORT"] == str(bridge.port)
     assert ports == [bridge.port]
+    # The same secret on both ends of the channel, on the real-device route too.
+    assert len(patched_env["BAJUTSU_RUNNER_TOKEN"]) >= 32
+    assert tokens == [patched_env["BAJUTSU_RUNNER_TOKEN"]]
     env._discard_runner(warn_on_crash=False, keep_log=True)
     assert bridge.closed
 
@@ -1248,6 +1257,23 @@ def test_start_respawns_cold_before_the_app_launch_cycle_crash(
     )  # budget spent → proactive cold respawn, not another reuse
     assert len(popen_argvs) == 2
     assert env._warm_reuses == 0  # the fresh runner's cycle count started over
+
+
+def test_max_warm_reuses_default_and_invalid_env_fall_back_to_the_soak_backed_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A soak ran 57 consecutive warm reuses with no runner crash, so the default budget is 25: a run
+    # of 26 scenarios or fewer pays no proactive cold respawn. A blank or malformed override falls back
+    # to it rather than to 0 (which would silently disable warm reuse).
+    monkeypatch.delenv(_MAX_WARM_REUSES_ENV, raising=False)
+    assert _MAX_WARM_REUSES == 25
+    assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "not-a-number")
+    assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "")  # a blank lane value, not "disable warm reuse"
+    assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "3")
+    assert _max_warm_reuses() == 3  # the escape hatch still lowers it
 
 
 def test_max_warm_reuses_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

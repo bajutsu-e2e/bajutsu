@@ -346,12 +346,13 @@ final class StepExecutorTests: XCTestCase {
                 p.elementsToReturn = [self.element("settings.reindex", frame: (0, 40, 200, 40))]
             }
         }
-        let server = RunnerServer(provider: provider)
+        let server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         let port = try server.start()
         defer { server.stop() }
 
         var urlRequest = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/scenario")!)
         urlRequest.httpMethod = "POST"
+        urlRequest.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = try JSONSerialization.data(withJSONObject: request)
         let arrived = expectation(description: "POST /scenario")
@@ -380,11 +381,12 @@ final class StepExecutorTests: XCTestCase {
     }
 
     func testAMismatchedPayloadIsABadRequest() throws {
-        let server = RunnerServer(provider: provider)
+        let server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         let port = try server.start()
         defer { server.stop() }
         var urlRequest = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/scenario")!)
         urlRequest.httpMethod = "POST"
+        urlRequest.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         urlRequest.httpBody = try JSONSerialization.data(withJSONObject: [
             "steps": [["kind": "wait", "payload": ["mode": "for", "timeoutMs": 10, "pollBudgetMs": 10]]],
         ])

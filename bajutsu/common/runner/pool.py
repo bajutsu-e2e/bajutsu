@@ -453,11 +453,11 @@ def device_pool(  # noqa: C901, PLR0915
                 # Make the host collector reachable from the leased device before launch (Android
                 # tunnels the port with `adb reverse`; iOS shares the loopback and no-ops) — BE-0283.
                 release_bridge = lease_env.bridge_collector(collector.port)
-            webview_bridge, webview_port, release_webview = lease_env.webview_source(eff)
+            webview = lease_env.webview_source(eff)
+            webview_bridge, release_webview = webview.source, webview.release
             # Joined to the collector's teardown, so every path that releases one releases both.
             release_bridge = _chain(release_bridge, release_webview)
-            if webview_port is not None:
-                extra_env["BAJUTSU_WEBVIEW_PORT"] = str(webview_port)
+            extra_env.update(webview.launch_env())
             zorder = _alloc_zorder(lease_env)
             if zorder is not None:
                 extra_env["BAJUTSU_ZORDER_PORT"] = str(zorder[0])
