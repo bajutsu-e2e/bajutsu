@@ -44,8 +44,10 @@ _ANDROID_SERVER = (
 # `tapSynthesis` and `stepExecutor` (BE-0409) are optional fields an older driver ignores, so the
 # number stays for them too. The optional `interfaceOrientation` and `turnsUpsideDown` reply fields
 # (#2966) are ignored by an older Bajutsu, and their absence leaves the settle as it was, so the
-# number stays.
-_PINNED_CONTRACT_DIGEST = "d2a06776a4255ee18c2822682304bc3363fbe367e6d0d1fa9cf3c28aa8936202"
+# number stays. The bearer token every operation but `health` requires is not additive: a runner
+# from before it would serve an open channel, and a Bajutsu from before it would be refused on every
+# call, so the number rose to 2.
+_PINNED_CONTRACT_DIGEST = "f7b0304ec48e7a1a0d2d82213a40fd0c8c8692447ad8d5cb0ecc4d865980164a"
 
 
 def _number(path: Path, pattern: str) -> int:

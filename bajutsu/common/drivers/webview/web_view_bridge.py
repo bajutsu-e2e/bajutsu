@@ -19,10 +19,13 @@ from .cdp import WebViewTransportError
 class WebViewBridge:
     """HTTP client for the BajutsuKit WebView bridge server."""
 
-    def __init__(self, port: int, host: str = "127.0.0.1") -> None:
+    def __init__(self, port: int, token: str, host: str = "127.0.0.1") -> None:
         self.port = (
             port  # the host port this bridge reserved — one per lease, so leases never collide
         )
+        # The per-lease secret the in-app server requires on every request: it is a listener inside
+        # the app under test, and iOS loopback is not isolated between apps.
+        self.token = token
         self._base_url = f"http://{host}:{port}"
 
     def session(self, webview_id: str, frame: Frame) -> AbstractContextManager[None]:  # noqa: ARG002  # DomSource shape
@@ -71,13 +74,25 @@ class WebViewBridge:
         req = urllib.request.Request(  # noqa: S310
             f"{self._base_url}{path}",
             data=None if payload is None else json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.token}",
+            },
             method="GET" if payload is None else "POST",
         )
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
                 body = resp.read()
         except urllib.error.HTTPError as e:
+            if e.code == 401:
+                # Whatever listens on this port is not the bridge this lease launched, or it is
+                # one that was told no token. Named apart from the other statuses because no retry
+                # resolves it.
+                raise WebViewTransportError(
+                    f"WebView bridge at {self._base_url} refused this run's token (HTTP 401):"
+                    f" {e.read()[:200]!r}. The app must be launched by this run, with a BajutsuKit"
+                    " that reads BAJUTSU_WEBVIEW_TOKEN"
+                ) from e
             # The bridge answered, with an error status: its body says why, not "unreachable".
             raise WebViewTransportError(
                 f"WebView bridge answered {path} with HTTP {e.code}: {e.read()[:200]!r}"

@@ -692,6 +692,7 @@ def make_driver(
     record_video_dir: Path | None = None,
     web_context: WebContext | None = None,
     runner_port: int = 0,
+    runner_token: str | None = None,
     runner_alive: Callable[[], bool] | None = None,
     on_stall: Callable[[], None] | None = None,
     fetch_hierarchy: HierarchyFetch | None = None,
@@ -727,7 +728,8 @@ def make_driver(
     `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
     eight. The xcuitest backend reads
     `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
-    fast on a runner whose process has exited. It also takes `on_stall`, the environment's bounded
+    fast on a runner whose process has exited — and `runner_token`, the per-spawn secret that
+    runner requires on its channel. It also takes `on_stall`, the environment's bounded
     diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
     `device_os`, the parsed OS version of the device it is driving (BE-0358), so a driver-level
     failure can name the OS it happened on. `zorder` is the in-app responder that measures each
@@ -780,6 +782,7 @@ def make_driver(
         return XcuitestDriver(
             host="127.0.0.1",
             port=runner_port,
+            token=runner_token,
             runner_alive=runner_alive,
             on_stall=on_stall,
             device_os=device_os,

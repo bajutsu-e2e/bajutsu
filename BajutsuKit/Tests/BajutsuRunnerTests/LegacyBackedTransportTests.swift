@@ -84,7 +84,7 @@ final class LegacyBackedTransportTests: XCTestCase {
         let provider = FakeElementProvider()
         // The public server reads the process-wide store; a scenario-start push leaves it clean.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(), scenarioStart: true)
-        let server = RunnerServer(provider: provider)
+        let server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         let port = try server.start()
         defer { server.stop() }
 
@@ -114,7 +114,7 @@ final class LegacyBackedTransportTests: XCTestCase {
     /// exercises both together.
     func testHealthIsAnsweredWhileAnOperationHoldsTheMainThread() throws {
         let provider = FakeElementProvider()
-        let server = RunnerServer(provider: provider)
+        let server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         let port = try server.start()
         defer { server.stop() }
 
