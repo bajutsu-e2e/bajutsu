@@ -32,6 +32,7 @@ from ._functions import _warn_once as _warn_once
 from ._functions import _warned as _warned
 from ._functions import (
     act,
+    authorization,
     fetch_clock,
     fetch_protocol,
     fetch_render_grid,
@@ -82,6 +83,7 @@ __all__ = [
     "Spawn",
     "TypeProbe",
     "act",
+    "authorization",
     "fetch_clock",
     "fetch_protocol",
     "fetch_render_grid",

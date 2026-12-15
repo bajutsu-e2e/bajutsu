@@ -27,6 +27,7 @@ from bajutsu.common.drivers.adb import (
     AdbPickerRefused,
     AdbResidentError,
     AdbResidentTimeout,
+    AdbResidentUnauthenticated,
     AdbResidentUnreachable,
     HeadsUpBanner,
     HierarchyRead,
@@ -34,6 +35,7 @@ from bajutsu.common.drivers.adb import (
     slice_hierarchy_root,
 )
 from bajutsu.common.drivers.base import RenderGrid
+from bajutsu.common.evidence.network import _hmac_auth
 
 from ._process import _Process
 from ._shared import _SERVER_APK, _TEST_APK, logger
@@ -222,6 +224,63 @@ def _channel(
     keepalive.succeeded()
 
 
+def authorization(token: str, method: str, target: str, body: bytes, nonce: str) -> str:
+    """The `Authorization` value for one resident-server request.
+
+    The collector's signed scheme (BE-0459), over the whole request target rather than its path
+    alone: here the query is the command — which node, which gesture — so it is what must be signed.
+    """
+    signature = _hmac_auth.sign_request(
+        token, method, target, nonce, hashlib.sha256(body).hexdigest()
+    )
+    return f"{_hmac_auth.SCHEME} nonce={nonce}, signature={signature}"
+
+
+def _send(
+    conn: http.client.HTTPConnection,
+    token: str | None,
+    method: str,
+    target: str,
+    body: bytes | None = None,
+) -> str | None:
+    """Send one request, signed when the caller holds a token; the nonce its answer must carry.
+
+    The token itself never crosses the socket, so a process that took the device port ahead of the
+    server learns nothing it could present to the real one. None of either means a caller with no
+    launch of its own to authenticate against, which a real server refuses.
+    """
+    if token is None:
+        conn.request(method, target, body=body)
+        return None
+    nonce = _hmac_auth.new_nonce()
+    headers = {"Authorization": authorization(token, method, target, body or b"", nonce)}
+    conn.request(method, target, body=body, headers=headers)
+    return nonce
+
+
+def _require_signed(
+    token: str | None,
+    nonce: str | None,
+    resp: http.client.HTTPResponse,
+    raw: bytes,
+    host_port: int,
+) -> None:
+    """Refuse an answer that does not carry this launch's signature over this request's nonce.
+
+    Loopback on a device is shared by every app on it, so whatever answers the forwarded port has to
+    prove it is the server this run started before anything it says is read.
+    """
+    if token is None or nonce is None:
+        return
+    presented = resp.getheader(_hmac_auth.ANSWER_HEADER)
+    expected = _hmac_auth.sign_answer(token, nonce, resp.status, raw)
+    if presented is None or not _hmac_auth.signatures_match(expected, presented):
+        raise AdbResidentUnauthenticated(
+            f"the answer on resident port {host_port} (HTTP {resp.status}) is not signed by the "
+            "server this run started; another process may hold the device port"
+        )
+
+
 # Set to `traverse` to have the resident server read the element tree by walking the accessibility
 # nodes instead of calling `UiDevice.dumpWindowHierarchy` (BE-0537). An environment variable rather
 # than a `targets.<name>` setting: it is an A/B switch for benchmarking and for maintainers, and the
@@ -252,6 +311,7 @@ def fetch_source(
     timeout: float = READ_TIMEOUT_S,
     native_z: bool = False,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
 ) -> HierarchyRead:
     """GET the resident server's current hierarchy over the forwarded loopback host port.
 
@@ -270,9 +330,12 @@ def fetch_source(
             nothing at all for an app that opted no view in (BE-0407 unit 18); a target turns it on
             in its own config.
         keepalive: The lease's reused connection, when there is one.
+        token: The secret this launch handed its server. With it the request is signed and the
+            answer must be; without it neither, which only a stand-in server accepts.
 
     Raises:
         AdbResidentTimeout: no answer inside `timeout`; the server may still be working on the request.
+        AdbResidentUnauthenticated: the answer is not signed by this launch's server.
         AdbResidentError: the channel could not be reached or did not answer 200 — an infrastructure
             failure the driver catches to fall back to `uiautomator dump`, never a test outcome.
     """
@@ -288,9 +351,10 @@ def fetch_source(
     path = f"/source?{urllib.parse.urlencode(query)}"
     try:
         with _channel(host_port, keepalive, timeout) as conn:
-            conn.request("GET", path)
+            nonce = _send(conn, token, "GET", path)
             resp = conn.getresponse()
             body = resp.read()
+            _require_signed(token, nonce, resp, body, host_port)
             if resp.status != 200:
                 raise AdbResidentError(f"resident server returned HTTP {resp.status}")
             # An absent or malformed mark here degrades the driver's barrier to its wall-clock budget
@@ -322,6 +386,7 @@ def act(
     *,
     timeout: float = ACTION_TIMEOUT_S,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
     want_tree: bool = True,
 ) -> ActOutcome:
     """Ask the resident server to perform one gesture on an element the host already resolved.
@@ -371,7 +436,7 @@ def act(
     # and a press-and-hold then holds for its own duration on top of that.
     with _channel(host_port, keepalive, timeout) as conn:
         try:
-            conn.request("POST", "/act?" + urllib.parse.urlencode(fields))
+            nonce = _send(conn, token, "POST", "/act?" + urllib.parse.urlencode(fields))
         except (OSError, http.client.HTTPException) as exc:
             # Nothing left the host, so nothing was injected: the caller may safely take the
             # coordinate path. This is the only fault where that is safe.
@@ -387,6 +452,7 @@ def act(
             raise AdbActUncertain(
                 f"resident actuation was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
+        _require_signed(token, nonce, resp, raw, host_port)
         body = raw.decode("utf-8", "replace").strip()
         if resp.status == _STALE_STATUS:
             logger.debug("resident actuation reported the target moved: %s", body)
@@ -412,6 +478,7 @@ def set_picker_value(
     *,
     timeout: float = PICKER_TIMEOUT_S,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
     want_tree: bool = True,
 ) -> ActOutcome:
     """Ask the resident server to walk the wheel the host resolved to the row showing `value` (BE-0480).
@@ -450,7 +517,7 @@ def set_picker_value(
         fields["read"] = read
     with _channel(host_port, keepalive, timeout) as conn:
         try:
-            conn.request("POST", "/setPickerValue?" + urllib.parse.urlencode(fields))
+            nonce = _send(conn, token, "POST", "/setPickerValue?" + urllib.parse.urlencode(fields))
         except (OSError, http.client.HTTPException) as exc:
             raise AdbResidentError(
                 f"resident picker request unreachable on port {host_port}: {exc}"
@@ -462,6 +529,7 @@ def set_picker_value(
             raise AdbActUncertain(
                 f"resident picker request was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
+        _require_signed(token, nonce, resp, raw, host_port)
         if resp.status == 200:
             return ActOutcome(
                 acted=True,
@@ -489,6 +557,7 @@ def press_keys(
     *,
     timeout: float = ACTION_TIMEOUT_S,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
 ) -> float | None:
     """Ask the resident server to type `text` into the focused field as key events (BE-0548).
 
@@ -519,7 +588,7 @@ def press_keys(
         with _channel(host_port, keepalive, timeout) as conn:
             connected = True
             try:
-                conn.request("POST", path, body=body)
+                nonce = _send(conn, token, "POST", path, body)
             except (OSError, http.client.HTTPException) as exc:
                 raise AdbResidentUnreachable(
                     f"resident key entry unreachable on port {host_port}: {exc}"
@@ -531,6 +600,7 @@ def press_keys(
                 raise AdbActUncertain(
                     f"resident key entry was sent but its reply was lost on port {host_port}: {exc}"
                 ) from exc
+            _require_signed(token, nonce, resp, raw, host_port)
     except AdbResidentError as exc:
         if connected:
             raise
@@ -554,6 +624,7 @@ def type_text(
     *,
     timeout: float = ACTION_TIMEOUT_S,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
 ) -> None:
     """Ask the resident server to enter `text` into the field that holds input focus.
 
@@ -577,7 +648,7 @@ def type_text(
     path = "/type?" + urllib.parse.urlencode(query)
     with _channel(host_port, keepalive, timeout) as conn:
         try:
-            conn.request("POST", path, body=body)
+            nonce = _send(conn, token, "POST", path, body)
         except (OSError, http.client.HTTPException) as exc:
             raise AdbResidentError(
                 f"resident text entry unreachable on port {host_port}: {exc}"
@@ -589,6 +660,7 @@ def type_text(
             raise AdbActUncertain(
                 f"resident text entry was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
+        _require_signed(token, nonce, resp, raw, host_port)
     if resp.status == _NO_ENDPOINT_STATUS:
         raise AdbActUnsupported(f"resident server has no /type endpoint (HTTP {resp.status})")
     if resp.status != 200:
@@ -616,6 +688,7 @@ def gesture(
     steps: int = GESTURE_STEPS,
     timeout: float = ACTION_TIMEOUT_S,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
 ) -> None:
     """Ask the resident server to inject one two-finger gesture along the paths the host computed.
 
@@ -642,7 +715,7 @@ def gesture(
     timeout += duration_ms / 1000
     with _channel(host_port, keepalive, timeout) as conn:
         try:
-            conn.request("POST", "/gesture?" + urllib.parse.urlencode(query))
+            nonce = _send(conn, token, "POST", "/gesture?" + urllib.parse.urlencode(query))
         except (OSError, http.client.HTTPException) as exc:
             raise AdbResidentError(
                 f"resident gesture unreachable on port {host_port}: {exc}"
@@ -654,6 +727,7 @@ def gesture(
             raise AdbActUncertain(
                 f"resident gesture was sent but its reply was lost on port {host_port}: {exc}"
             ) from exc
+        _require_signed(token, nonce, resp, raw, host_port)
     if resp.status == _NO_ENDPOINT_STATUS:
         raise AdbActUnsupported(f"resident server has no /gesture endpoint (HTTP {resp.status})")
     reason = raw.decode("utf-8", "replace").strip()
@@ -778,7 +852,11 @@ def _parse_native_z(raw: str | None) -> dict[str, float]:
 
 
 def fetch_clock(
-    host_port: int, *, timeout: float = READ_TIMEOUT_S, keepalive: Keepalive | None = None
+    host_port: int,
+    *,
+    timeout: float = READ_TIMEOUT_S,
+    keepalive: Keepalive | None = None,
+    token: str | None = None,
 ) -> float | None:
     """GET the resident server's current device clock (`SystemClock.uptimeMillis`), or None.
 
@@ -789,9 +867,10 @@ def fetch_clock(
     """
     try:
         with _channel(host_port, keepalive, timeout) as conn:
-            conn.request("GET", "/clock")
+            nonce = _send(conn, token, "GET", "/clock")
             resp = conn.getresponse()
             body = resp.read()
+            _require_signed(token, nonce, resp, body, host_port)
             if resp.status != 200:
                 return None
             return float(body.decode("utf-8").strip())
@@ -808,6 +887,10 @@ def fetch_protocol(
     """GET the resident server's protocol number (BE-0563), or None when it states none.
 
     A server older than the route answers 404, which is a server with no number rather than a fault.
+
+    Neither signed nor verified, unlike every other call here: the number has to be readable from a
+    server too old to sign, so that it is told to rebuild instead of being taken for an impostor.
+    It is only a number; the signed readiness read is what establishes whose server this is.
 
     Raises:
         AdbResidentError: the channel could not be reached, which says nothing about the number.
@@ -837,6 +920,7 @@ def fetch_render_grid(
     *,
     timeout: float = READ_TIMEOUT_S,
     keepalive: Keepalive | None = None,
+    token: str | None = None,
 ) -> RenderGrid:
     """GET the resident server's luminance grid of the screen (BE-0547 unit 3).
 
@@ -855,9 +939,10 @@ def fetch_render_grid(
     path = f"/render-grid?{urllib.parse.urlencode({'cell': cell_px})}"
     try:
         with _channel(host_port, keepalive, timeout) as conn:
-            conn.request("GET", path)
+            nonce = _send(conn, token, "GET", path)
             resp = conn.getresponse()
             body = resp.read()
+            _require_signed(token, nonce, resp, body, host_port)
             if resp.status != 200:
                 raise AdbResidentError(f"resident server returned HTTP {resp.status} for {path}")
             return RenderGrid(

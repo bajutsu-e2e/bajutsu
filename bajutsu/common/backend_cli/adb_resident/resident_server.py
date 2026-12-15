@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import secrets
 import subprocess
 import time
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from bajutsu.common.drivers.adb import (
     ActRequest,
     AdbResidentError,
     AdbResidentTimeout,
+    AdbResidentUnauthenticated,
     AdbResidentUnreachable,
     ChannelRecovery,
     HierarchyRead,
@@ -105,6 +107,9 @@ class ResidentServer:
         # rather than in `start`, so a `stop`-then-`start` on the same server reuses the record and a
         # test that substitutes a call gets no socket at all.
         self._keepalive = Keepalive()
+        # The secret the running server was started with, new for every launch. The defaults below
+        # read it per call, because a restart replaces it.
+        self._token: str | None = None
         # Whether this target asked for the `nativeZ` reading (BE-0407 unit 18). Kept, not just
         # closed over, because `start` consults it again to decide whether a gesture's own tree can
         # stand in for a read — a seeded tree carries no `nativeZ` header.
@@ -114,10 +119,12 @@ class ResidentServer:
         # `nativeZ` — while a substituted call takes the bare `(port, …)` shape and neither.
         self._fetch = fetch or (
             lambda port, since: fetch_source(
-                port, since, native_z=native_z, keepalive=self._keepalive
+                port, since, native_z=native_z, keepalive=self._keepalive, token=self._token
             )
         )
-        self._clock = clock or (lambda port: fetch_clock(port, keepalive=self._keepalive))
+        self._clock = clock or (
+            lambda port: fetch_clock(port, keepalive=self._keepalive, token=self._token)
+        )
         # `tree=0` when this target asked for `nativeZ`: the reply cannot carry that reading, so a
         # tree seeded from it would report every element's position as absent — indistinguishable
         # from an app that opted no view in, the one confusion BE-0355 works hardest to avoid. Said
@@ -126,27 +133,38 @@ class ResidentServer:
         # exactly the targets unit 18 exists for.
         self._act = act_probe or (
             lambda port, request: act(
-                port, request, keepalive=self._keepalive, want_tree=not native_z
+                port, request, keepalive=self._keepalive, token=self._token, want_tree=not native_z
             )
         )
         self._type_text = type_probe or (
-            lambda port, text, since: type_text(port, text, since, keepalive=self._keepalive)
+            lambda port, text, since: type_text(
+                port, text, since, keepalive=self._keepalive, token=self._token
+            )
         )
         self._press_keys = keys_probe or (
-            lambda port, text, since: press_keys(port, text, since, keepalive=self._keepalive)
+            lambda port, text, since: press_keys(
+                port, text, since, keepalive=self._keepalive, token=self._token
+            )
         )
         self._gesture = gesture_probe or (
-            lambda port, start, end: gesture(port, start, end, keepalive=self._keepalive)
+            lambda port, start, end: gesture(
+                port, start, end, keepalive=self._keepalive, token=self._token
+            )
         )
         # `tree=0` for `nativeZ` for the reason `_act` gives above.
         self._set_picker_value = picker_probe or (
             lambda port, request, value: set_picker_value(
-                port, request, value, keepalive=self._keepalive, want_tree=not native_z
+                port,
+                request,
+                value,
+                keepalive=self._keepalive,
+                token=self._token,
+                want_tree=not native_z,
             )
         )
         self._render_grid = render_grid_probe or (
             lambda port, cell_px, cell_points: fetch_render_grid(
-                port, cell_px, cell_points, keepalive=self._keepalive
+                port, cell_px, cell_points, keepalive=self._keepalive, token=self._token
             )
         )
         self._protocol = protocol_probe or (
@@ -167,6 +185,11 @@ class ResidentServer:
         self._restarts_in_a_row = 0
         # What the channel recovered from, waiting for the driver to carry it to the step's evidence.
         self._notes: list[str] = []
+
+    @property
+    def token(self) -> str | None:
+        """The secret the running server was started with; None before the first launch."""
+        return self._token
 
     def start(self) -> ResidentChannel:
         self._launch()
@@ -321,7 +344,10 @@ class ResidentServer:
             )
         try:
             self._install_apks()
-            self._proc = self._spawn(adb.instrument_cmd(self._serial))
+            # Per launch, not per lease: a restarted server shares nothing with the one it replaces,
+            # so a secret that outlived a server can never be presented to the next.
+            self._token = secrets.token_hex(32)
+            self._proc = self._spawn(adb.instrument_cmd(self._serial, self._token))
             self._host_port = _parse_forward_port(self._run(adb.forward_cmd(self._serial)))
         except (subprocess.CalledProcessError, OSError, AdbResidentError) as exc:
             # AdbResidentError included so an unparseable forward port (raised by _parse_forward_port
@@ -330,8 +356,13 @@ class ResidentServer:
             # start() never sees the ResidentServer when it raises.
             self.stop()
             raise AdbResidentError(f"could not start the resident server: {exc}") from exc
-        self._await_ready()
+        unproven = self._await_ready()
+        # Before the verdict on an unsigned answer: a server too old to sign is a mismatched build,
+        # and that is the diagnosis its user can act on.
         self._require_protocol()
+        if unproven is not None:
+            self.stop()
+            raise unproven
 
     def _require_protocol(self) -> None:
         """Stop the server and fail unless it speaks this Bajutsu's protocol (BE-0563).
@@ -450,7 +481,12 @@ class ResidentServer:
                 self._run(adb.forward_remove_cmd(self._serial, self._host_port))
             self._host_port = None
 
-    def _await_ready(self) -> None:
+    def _await_ready(self) -> AdbResidentUnauthenticated | None:
+        """Wait until the server answers a read; an answer that was not its own is returned, not raised.
+
+        Returned so the caller can read the protocol number first. Polling on would be pointless:
+        something does answer, and it will not start signing.
+        """
         # A bounded condition wait, not a fixed sleep: poll until the socket answers. Before the server
         # binds, the connect is refused immediately (fast), so the fetch timeout only applies once the
         # server is essentially up — the effective ceiling stays ~_READY_TIMEOUT_S.
@@ -459,6 +495,8 @@ class ResidentServer:
         while True:
             try:
                 self._fetch(self._host_port, None)  # a readiness probe waits past no mark
+            except AdbResidentUnauthenticated as exc:
+                return exc
             except AdbResidentError:
                 # The polled fetch failing is the expected not-up-yet signal, not a cause to chain;
                 # these raises are the terminal startup verdict, so break the exception chain.
@@ -474,4 +512,4 @@ class ResidentServer:
                     ) from None
                 time.sleep(self._READY_POLL_S)
             else:
-                return
+                return None

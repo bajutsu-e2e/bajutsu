@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
+from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import HASH_SOURCE_PATHS
 from bajutsu.common.platform_lifecycle.environments.xcuitest import _RUNNER_STARTUP_TIMEOUT_ENV
 from scripts import runner_release as release
@@ -320,7 +321,7 @@ def test_record_writes_a_built_entry(tmp_path: Path) -> None:
     release.record("android", tmp_path, current_hash="h", versions=_VERSIONS)
     entry = json.loads((tmp_path / "entry.json").read_text())
     assert (entry["file"], entry["sourceHash"], entry["built"]) == (name, "h", True)
-    assert entry["protocol"] == 1
+    assert entry["protocol"] == ANDROID_RUNNER_PROTOCOL
 
 
 def test_record_refuses_a_missing_archive(tmp_path: Path) -> None:

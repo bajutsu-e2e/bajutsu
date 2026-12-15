@@ -26,6 +26,12 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
   the instrumentation runs. The `UiAutomation` connection thus stays warm.
 - The transport is a hand-rolled HTTP/1.1 over a raw `ServerSocket` bound to loopback (port 6790).
   It has no HTTP or JSON dependency. The server answers a small, fixed set of paths.
+- Loopback on a device is open to every app installed on it, so the server authenticates each
+  exchange. Bajutsu makes a secret for each launch and passes it as the `bajutsuChannelToken`
+  instrumentation argument. Each request carries an HMAC-SHA256 signature over its method, target,
+  nonce, and body, and the server signs each answer over that nonce. The secret never crosses the
+  socket. The server refuses a request without a valid signature with `401`, and it does not start
+  without the argument. `GET /health` alone answers an unsigned request, with the protocol number.
 - `GET /source` returns the XML of `UiDevice.dumpWindowHierarchy()`. The XML uses the same
   `AccessibilityNodeInfoDumper` format that bajutsu's `parse_hierarchy` already parses.
 - `POST /keys` types text into the focused editable field as key events, a password field included.
@@ -140,10 +146,11 @@ the APKs itself during a run, so you can skip the install after any Android run.
 1. Open the Clock app's Stopwatch tab, and start the stopwatch. The display updates about ten times
    per second.
 
-2. Start the server. The command stays attached, so run it in its own terminal.
+2. Start the server with a secret of your choice, here `measure`. The command stays attached, so
+   run it in its own terminal.
 
    ```bash
-   adb shell am instrument -w -e class dev.bajutsu.android.server.ResidentServerTest#serve dev.bajutsu.android.server.test/androidx.test.runner.AndroidJUnitRunner
+   adb shell am instrument -w -e class dev.bajutsu.android.server.ResidentServerTest#serve -e bajutsuChannelToken measure dev.bajutsu.android.server.test/androidx.test.runner.AndroidJUnitRunner
    ```
 
 3. Forward the server's port.
@@ -152,11 +159,11 @@ the APKs itself during a run, so you can skip the install after any Android run.
    adb forward tcp:6790 tcp:6790
    ```
 
-4. Time one read. An answer of `200` in about 3.6 seconds shows the budget holding. The read
-   timeout on the computer side is 5 seconds.
+4. Time one signed read with the same secret. An answer in about 3.6 seconds shows the budget
+   holding. The read timeout on the computer side is 5 seconds.
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' 'http://127.0.0.1:6790/source?budgetMs=3500'
+   uv run python -c "import time; from bajutsu.common.backend_cli import adb_resident as r; t = time.monotonic(); r.fetch_source(6790, token='measure'); print(f'{time.monotonic() - t:.1f}s')"
    ```
 
 5. Read where the time went. The `source waits` line lists each stage.
