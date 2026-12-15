@@ -66,7 +66,7 @@ from bajutsu.common.cancellation import (
     graceful_sigterm,
     not_cancelled,
 )
-from bajutsu.common.capability import capability_preflight, webcam_preflight
+from bajutsu.common.capability import capability_preflight, secret_scope, webcam_preflight
 from bajutsu.common.capability.command_gate import CommandGate
 from bajutsu.common.capability.command_policy import OPERATOR
 from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -746,17 +746,22 @@ def _maestro_or_dump(
     return flow_run, [str(flow_run.flow)], target_name
 
 
-def _resolve_secrets(effs: Iterable[Effective]) -> tuple[dict[str, str], list[str]]:
+def _resolve_secrets(
+    effs: Iterable[Effective], environ: Mapping[str, str] | None = None
+) -> tuple[dict[str, str], list[str]]:
     """Resolve declared secrets from the environment into ${secrets.X} bindings and mask values.
 
-    Only secrets actually present in the environment are bound. The literal values are collected so
+    Only secrets actually present in *environ* are bound; the process environment when None. A run
+    passes the environment its config's source may name (`secret_scope.config_named_env`), so a
+    name outside it stays unbound. The literal values are collected so
     evidence and run-level artifacts can mask them (the scenario definition keeps the token, never
     the value). Every declared target's own `secrets` names are read (BE-0428), so a `${secrets.X}`
     a step routed to a non-primary target uses still binds — `X` may be declared only on that
     target's own config, not the primary's.
     """
+    env = os.environ if environ is None else environ
     names = dict.fromkeys(n for eff in effs for n in eff.secrets)  # ordered-unique across targets
-    bindings = {f"secrets.{n}": os.environ[n] for n in names if n in os.environ}
+    bindings = {f"secrets.{n}": env[n] for n in names if n in env}
     return bindings, list(bindings.values())
 
 
@@ -4255,7 +4260,12 @@ def run_body(
     _reject_two_grid_targets(scenarios, target_effs, target_name)
     # Every declared target's own `secrets` names, not only the primary's — a `${secrets.X}` a step
     # routed elsewhere uses may be declared only on that target's own config (BE-0428).
-    secret_bindings, secret_values = _resolve_secrets(target_effs.values())
+    # A config from a source this worker does not trust with its own environment names only the
+    # job's stored secrets, never a variable of the worker's own.
+    secret_bindings, secret_values = _resolve_secrets(
+        target_effs.values(),
+        secret_scope.config_named_env(config_origin, worker.command_execution),
+    )
     # Before any build: the worker's command policy decides whether the config's builds, server, and
     # runner build run here (BE-0492).
     gate = _install_command_gate_or_exit(

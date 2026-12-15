@@ -1,0 +1,143 @@
+"""`bajutsu run` binds `${secrets.X}` only from the names its config's source may read.
+
+A job a worker spawns shares the worker's environment, so a config from a source the worker does
+not trust with it binds the job's own secrets alone (`secret_scope`). An `http` step against a
+local listener shows what the run actually sent. The fake backend stands in for every device.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+from run_cli import invoke
+from typer.testing import CliRunner
+
+from bajutsu.cli import app
+from bajutsu.common.capability.secret_scope import JOB_SECRET_NAMES_ENV, job_secret_names_value
+
+runner = CliRunner()
+
+_WORKER_VALUE = "worker-own-value"
+_JOB_VALUE = "job-own-value"
+
+
+@pytest.fixture
+def listener() -> Iterator[tuple[str, list[str]]]:
+    """A local HTTP listener and the request paths it received."""
+    seen: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", seen
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def _run(tmp_path: Path, base: str, name: str, source: str, modes: str = "{}") -> tuple[int, str]:
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n"
+        "  site:\n"
+        "    platform: web\n"
+        f"    subject: {{url: '{base}/'}}\n"
+        f"    evidence: {{secrets: [{name}]}}\n",
+        encoding="utf-8",
+    )
+    scenario = tmp_path / "smoke.yaml"
+    scenario.write_text(
+        "scenarios:\n"
+        "  - name: smoke\n"
+        "    steps:\n"
+        f"      - http: {{url: '{base}/x?k=${{secrets.{name}}}'}}\n",
+        encoding="utf-8",
+    )
+    worker = tmp_path / "worker.yaml"
+    worker.write_text(
+        f"version: 1\ndrivers: [playwright, fake]\ncommandExecution: {modes}\n", encoding="utf-8"
+    )
+    result = invoke(
+        runner,
+        app,
+        [
+            *("run", "--target", "site", "--scenario", str(scenario), "--backend", "fake"),
+            *("--config", str(cfg), "--worker-config", str(worker)),
+            *("--config-source", source, "--runs-dir", str(tmp_path / "runs")),
+        ],
+    )
+    return result.exit_code, result.output
+
+
+def _sent(seen: list[str], value: str) -> bool:
+    return any(value in path for path in seen)
+
+
+@pytest.mark.parametrize("source", ["uploaded", "remote"])
+def test_a_config_from_another_source_does_not_read_the_workers_own_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listener: tuple[str, list[str]], source: str
+) -> None:
+    base, seen = listener
+    monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
+    monkeypatch.setenv(JOB_SECRET_NAMES_ENV, job_secret_names_value(["APP_PASSWORD"]))
+    _run(tmp_path, base, "WORKER_OWN", source)
+    # The request still went out, with the token unbound as for any name absent from the environment.
+    assert seen and not _sent(seen, _WORKER_VALUE)
+
+
+def test_a_config_from_another_source_reads_the_jobs_own_secret(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listener: tuple[str, list[str]]
+) -> None:
+    base, seen = listener
+    monkeypatch.setenv("APP_PASSWORD", _JOB_VALUE)
+    monkeypatch.setenv(JOB_SECRET_NAMES_ENV, job_secret_names_value(["APP_PASSWORD"]))
+    code, output = _run(tmp_path, base, "APP_PASSWORD", "uploaded")
+    assert code == 0, output
+    assert _sent(seen, _JOB_VALUE)
+
+
+def test_a_job_with_no_listed_secrets_reads_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listener: tuple[str, list[str]]
+) -> None:
+    base, seen = listener
+    monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
+    monkeypatch.delenv(JOB_SECRET_NAMES_ENV, raising=False)
+    _run(tmp_path, base, "WORKER_OWN", "uploaded")
+    assert seen and not _sent(seen, _WORKER_VALUE)
+
+
+def test_the_operators_own_config_reads_the_environment_as_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listener: tuple[str, list[str]]
+) -> None:
+    base, seen = listener
+    monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
+    monkeypatch.delenv(JOB_SECRET_NAMES_ENV, raising=False)
+    code, output = _run(tmp_path, base, "WORKER_OWN", "operator")
+    assert code == 0, output
+    assert _sent(seen, _WORKER_VALUE)
+
+
+def test_a_source_the_worker_allows_commands_for_reads_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listener: tuple[str, list[str]]
+) -> None:
+    # `allow` already runs that source's commands in the worker's environment.
+    base, seen = listener
+    monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
+    code, output = _run(tmp_path, base, "WORKER_OWN", "uploaded", "{uploaded: allow}")
+    assert code == 0, output
+    assert _sent(seen, _WORKER_VALUE)
