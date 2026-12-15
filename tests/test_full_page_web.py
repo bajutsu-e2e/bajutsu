@@ -108,8 +108,15 @@ def test_a_full_page_capture_neither_relays_out_nor_starts_a_lazy_load(
     d.capture_full_page(str(tmp_path / "p.png"), max_pixels=10**9)
     # Chromium reports a one-pixel `100vh` for a few milliseconds inside the capture and then
     # restores it (BE-0536), and the observer catches that dip on some runs. Only a relayout the
-    # page keeps counts, so wait on the condition that the log ends back at the viewport's height;
-    # a capture that left the viewport resized fails at the default timeout.
+    # page keeps counts, so give the observer a frame to report what the capture left behind, then
+    # wait on the condition that the log ends back at the viewport's height; a capture that left
+    # the viewport resized fails at the default timeout. `evaluate` has no timeout, so flag the
+    # second frame and wait on it: a stuck frame then fails at the default timeout too.
+    page.evaluate(
+        "window.__f = 0;"
+        "requestAnimationFrame(() => requestAnimationFrame(() => { window.__f = 1; }))"
+    )
+    page.wait_for_function("window.__f === 1")
     page.wait_for_function(f"window.__vh.at(-1) === {height}")
     # A started lazy load fires `load` in a later task than the frames above; the check is a
     # negative, with no condition to wait on, so give the event a bounded window.
