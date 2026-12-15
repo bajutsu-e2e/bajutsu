@@ -140,9 +140,11 @@ Evidence capture is the cost left in a step. Each step takes two screenshots at 
   - Adds a mode that runs a single tap on the device in one call.
   - On an iPhone Simulator, a tap by selector plus the read after it takes 419 ms under `public`.
     The same pair takes 96 ms under `hid` and 100 ms under `inApp`.
-  - The showcase suite of 52 scenarios gives the same verdicts in all three modes. The verdicts
-    match on an iPhone and an iPad Simulator. Two paste scenarios differ: they pass under `hid`
-    alone.
+  - The 52 showcase scenarios give the same verdicts in all three modes on
+    four Simulators. Three are iPhones, on the iOS 18.6, 26.5, and 27.3 runtimes. The fourth is
+    an iPad on the 27.3 runtime, where two paste scenarios pass under `hid` alone.
+  - The summed step time of that suite on the iOS 26.5 iPhone is 180 s under `public`. The sum is
+    136 s under `hid` and 146 s under `inApp`.
   - A measurement of disabling the quiescence wait shows no gain. That result closes the last unit
     by decision.
 - Open after [#2964](https://github.com/bajutsu-e2e/bajutsu/pull/2964):
@@ -154,6 +156,8 @@ Evidence capture is the cost left in a step. Each step takes two screenshots at 
     earlier screen. `inApp` answers after UIKit takes the touch.
   - The app's check that UIKit took an `inApp` touch missed one touch in about 200 scenarios. The
     cause is unknown.
+  - A fast route sends a tap through XCUITest when the hit point falls outside the element's
+    frame. An app turned to landscape gives such a hit point, so a tap there gains no speed.
   - No run on a physical device exists yet.
 
 ## References
