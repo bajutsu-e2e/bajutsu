@@ -251,7 +251,7 @@ def _matrix(results: list[RunResult]) -> EngineMatrix | None:
 def run_matrix(
     results: list[RunResult], not_applicable: Sequence[Mapping[str, str]] = ()
 ) -> RunMatrix | None:
-    """Aggregate the runs `runsOn conditions formed into the scenario x coordinates grid (BE-0452).
+    """Aggregate the runs `runsOn` conditions formed into the scenario x coordinates grid (BE-0452).
 
     The same shape the `--browsers` matrix has (BE-0076), with a run's coordinates as the column.
     Each cell's `status` is `passed`, `failed`, or `not-applicable`, so a not-applicable record sits

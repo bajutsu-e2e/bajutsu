@@ -355,12 +355,12 @@ ignore_missing_imports = true
 module = ["sudachipy", "sudachipy.*"]
 ignore_missing_imports = true
 
-# `make typecheck` runs ty beside strict mypy over the same trees. The two disagree on narrowing
+# `make typecheck` runs ty beside strict mypy over `bajutsu`, `demos`, and `scripts`. The two disagree on narrowing
 # and on package attributes (a function that shares its name with a submodule), so each catches
 # what the other misses. No rule is relaxed and the tree carries no `ty: ignore`: fix the code.
 [tool.ty.environment]
 python-version = "3.13"
-# demos/tour reuses the showcase record demo's stand-in by putting that directory on `sys.path` at runtime.
+# `demos/showcase/record/eval/selfcheck.py` imports its sibling `generate_from_nl` by bare name.
 extra-paths = ["demos/showcase/record"]
 
 [tool.ty.src]

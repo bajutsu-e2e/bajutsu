@@ -204,8 +204,9 @@ typecheck:
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
 
-# ty (Astral) over the same trees as mypy. It runs inside `typecheck`, so `check` and CI gate on it;
-# the standalone target is for iterating: `make typecheck-ty ARGS="--output-format concise"`.
+# ty (Astral) over `bajutsu`, `demos`, and `scripts`; `tests/` and the post-evidence action stay
+# mypy-only. It runs inside `typecheck`, so `check` and CI gate on it; the standalone target is for
+# iterating: `make typecheck-ty ARGS="--output-format concise"`.
 typecheck-ty:
 	uv run ty check bajutsu demos scripts $(ARGS)
 
