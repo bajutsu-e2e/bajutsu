@@ -329,6 +329,23 @@ class TargetConfig(_Model):
             )
         return self
 
+    @model_validator(mode="after")
+    def _hid_taps_need_a_simulator(self) -> TargetConfig:
+        # A real device's HID event system refuses the runner, so `hid` could only fail at spawn;
+        # it fails at load instead (BE-0409).
+        if (
+            isinstance(self.runs_on, IosRunsOn)
+            and "device" in self.runs_on.ios.kinds
+            and isinstance(self.driver, IosDriver)
+            and self.driver.runner.tap_synthesis == "hid"
+        ):
+            raise ValueError(
+                "driver.runner.tapSynthesis hid injects touches into the Simulator's HID event "
+                "system, which a target whose runsOn.ios.kind is any or includes device cannot "
+                "declare: use inApp on a real device"
+            )
+        return self
+
     @model_validator(mode="before")
     @classmethod
     def _platform_groups(cls, data: Any) -> Any:

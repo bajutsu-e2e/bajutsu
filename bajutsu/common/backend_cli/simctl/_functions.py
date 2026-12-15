@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import subprocess
 from collections.abc import Mapping, Sequence
 
@@ -71,6 +72,30 @@ _SIMCTL_TIMEOUT_S = 60.0
 _PBPASTE_TIMEOUT_S = 20.0
 
 
+# The command run in place of `xcrun simctl`, split as a shell would. It lets a Simulator that lives
+# outside the default device set be reached through a wrapper that knows its set, since every simctl
+# argv is built here and nowhere else holds the prefix.
+SIMCTL_COMMAND_ENV = "BAJUTSU_SIMCTL"
+
+
+def simctl_command() -> list[str]:
+    """The argv prefix every simctl call starts with: `xcrun simctl` unless `BAJUTSU_SIMCTL` names one.
+
+    Raises:
+        DeviceError: `BAJUTSU_SIMCTL` is set but does not end in the literal word `simctl`, which the
+            per-subcommand deadline and every caller reading the subcommand rely on.
+    """
+    raw = os.environ.get(SIMCTL_COMMAND_ENV, "").strip()
+    if not raw:
+        return ["xcrun", "simctl"]
+    words = shlex.split(raw)
+    if words[-1] != "simctl":
+        raise DeviceError(
+            f"{SIMCTL_COMMAND_ENV}={raw!r} must end in a simctl command, e.g. `xcrun simctl`"
+        )
+    return words
+
+
 def device_error(exc: subprocess.CalledProcessError) -> DeviceError:
     """Turn a raw simctl failure into a clean DeviceError.
 
@@ -105,21 +130,20 @@ def validated_udid(udid: str) -> str:
 
 
 def erase_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "erase", validated_udid(udid)]
+    return [*simctl_command(), "erase", validated_udid(udid)]
 
 
 def boot_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "boot", validated_udid(udid)]
+    return [*simctl_command(), "boot", validated_udid(udid)]
 
 
 def shutdown_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "shutdown", validated_udid(udid)]
+    return [*simctl_command(), "shutdown", validated_udid(udid)]
 
 
 def launch_cmd(udid: str, bundle_id: str, args: Sequence[str] = ()) -> list[str]:
     return [
-        "xcrun",
-        "simctl",
+        *simctl_command(),
         "launch",
         "--terminate-running-process",
         validated_udid(udid),
@@ -171,8 +195,7 @@ def export_globals_cmd(udid: str) -> list[str]:
     where `read`'s is a human-readable rendering that would need hand-parsing.
     """
     return [
-        "xcrun",
-        "simctl",
+        *simctl_command(),
         "spawn",
         validated_udid(udid),
         "defaults",
@@ -199,8 +222,7 @@ def app_log_cmd(udid: str, process: str, bundle_id: str, minutes: int) -> list[s
         if not _LOG_PREDICATE_NAME_RE.match(name):
             raise ValueError(f"not a valid process or bundle name for a log predicate: {name!r}")
     return [
-        "xcrun",
-        "simctl",
+        *simctl_command(),
         "spawn",
         validated_udid(udid),
         "log",
@@ -217,7 +239,7 @@ def app_log_cmd(udid: str, process: str, bundle_id: str, minutes: int) -> list[s
 def system_locale_cmds(udid: str, locale: str) -> list[list[str]]:
     """The `defaults write` argvs that pin the Simulator's system-wide language and locale (BE-0320)."""
     checked_udid, checked_locale = validated_udid(udid), validated_locale(locale)
-    spawn = ["xcrun", "simctl", "spawn", checked_udid, "defaults", "write", _GLOBAL_DOMAIN]
+    spawn = [*simctl_command(), "spawn", checked_udid, "defaults", "write", _GLOBAL_DOMAIN]
     return [
         [*spawn, _LANGUAGES_KEY, "-array", language_of(checked_locale)],
         [*spawn, _LOCALE_KEY, "-string", checked_locale],
@@ -225,41 +247,41 @@ def system_locale_cmds(udid: str, locale: str) -> list[list[str]]:
 
 
 def terminate_cmd(udid: str, bundle_id: str) -> list[str]:
-    return ["xcrun", "simctl", "terminate", validated_udid(udid), bundle_id]
+    return [*simctl_command(), "terminate", validated_udid(udid), bundle_id]
 
 
 def openurl_cmd(udid: str, url: str) -> list[str]:
-    return ["xcrun", "simctl", "openurl", validated_udid(udid), url]
+    return [*simctl_command(), "openurl", validated_udid(udid), url]
 
 
 def screenshot_cmd(udid: str, path: str, display: int | None = None) -> list[str]:
     chosen = [] if display is None else [f"--display={display}"]
-    return ["xcrun", "simctl", "io", validated_udid(udid), "screenshot", *chosen, path]
+    return [*simctl_command(), "io", validated_udid(udid), "screenshot", *chosen, path]
 
 
 def enumerate_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "io", validated_udid(udid), "enumerate"]
+    return [*simctl_command(), "io", validated_udid(udid), "enumerate"]
 
 
 def record_video_cmd(udid: str, path: str) -> list[str]:
-    return ["xcrun", "simctl", "io", validated_udid(udid), "recordVideo", path]
+    return [*simctl_command(), "io", validated_udid(udid), "recordVideo", path]
 
 
 def set_location_cmd(udid: str, lat: float, lon: float) -> list[str]:
-    return ["xcrun", "simctl", "location", validated_udid(udid), "set", f"{lat},{lon}"]
+    return [*simctl_command(), "location", validated_udid(udid), "set", f"{lat},{lon}"]
 
 
 def clear_location_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "location", validated_udid(udid), "clear"]
+    return [*simctl_command(), "location", validated_udid(udid), "clear"]
 
 
 def privacy_cmd(udid: str, action: str, tcc_service: str, bundle_id: str) -> list[str]:
     """`simctl privacy <udid> <grant|revoke|reset> <tcc-service> <bundle>` (BE-0276)."""
-    return ["xcrun", "simctl", "privacy", validated_udid(udid), action, tcc_service, bundle_id]
+    return [*simctl_command(), "privacy", validated_udid(udid), action, tcc_service, bundle_id]
 
 
 def push_cmd(udid: str, bundle_id: str, payload_path: str) -> list[str]:
-    return ["xcrun", "simctl", "push", validated_udid(udid), bundle_id, payload_path]
+    return [*simctl_command(), "push", validated_udid(udid), bundle_id, payload_path]
 
 
 def addmedia_cmd(udid: str, media_path: str) -> list[str]:
@@ -271,21 +293,21 @@ def addmedia_cmd(udid: str, media_path: str) -> list[str]:
     relative order `simctl` assigns to several assets handed to one invocation is unspecified, so
     only a sequence of single-path calls has a measured, reproducible ordering (roadmap item).
     """
-    return ["xcrun", "simctl", "addmedia", validated_udid(udid), media_path]
+    return [*simctl_command(), "addmedia", validated_udid(udid), media_path]
 
 
 def keychain_reset_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "keychain", validated_udid(udid), "reset"]
+    return [*simctl_command(), "keychain", validated_udid(udid), "reset"]
 
 
 def pbcopy_cmd(udid: str) -> list[str]:
     """Write to the pasteboard via simctl pbcopy (text comes from stdin; empty stdin clears it)."""
-    return ["xcrun", "simctl", "pbcopy", validated_udid(udid)]
+    return [*simctl_command(), "pbcopy", validated_udid(udid)]
 
 
 def pbpaste_cmd(udid: str) -> list[str]:
     """Read the pasteboard via simctl pbpaste (the content comes back on stdout)."""
-    return ["xcrun", "simctl", "pbpaste", validated_udid(udid)]
+    return [*simctl_command(), "pbpaste", validated_udid(udid)]
 
 
 def home_cmd(udid: str) -> list[str]:
@@ -296,19 +318,19 @@ def home_cmd(udid: str) -> list[str]:
     *without* terminating it, so the app's state survives and `foreground` can resume the same
     process.
     """
-    return ["xcrun", "simctl", "launch", validated_udid(udid), "com.apple.springboard"]
+    return [*simctl_command(), "launch", validated_udid(udid), "com.apple.springboard"]
 
 
 def foreground_cmd(udid: str, bundle_id: str) -> list[str]:
     """Resume a backgrounded app to the foreground (simctl launch, without
     --terminate-running-process, so the running process is brought forward rather than relaunched)."""
-    return ["xcrun", "simctl", "launch", validated_udid(udid), bundle_id]
+    return [*simctl_command(), "launch", validated_udid(udid), bundle_id]
 
 
 def status_bar_override_cmd(udid: str, **kwargs: str | int) -> list[str]:
     """Override status bar fields. Supported keys (snake_case): time, battery_level,
     battery_state, cellular_bars, wifi_bars."""
-    cmd = ["xcrun", "simctl", "status_bar", validated_udid(udid), "override"]
+    cmd = [*simctl_command(), "status_bar", validated_udid(udid), "override"]
     key_map = {
         "time": "--time",
         "battery_level": "--batteryLevel",
@@ -324,30 +346,30 @@ def status_bar_override_cmd(udid: str, **kwargs: str | int) -> list[str]:
 
 
 def status_bar_clear_cmd(udid: str) -> list[str]:
-    return ["xcrun", "simctl", "status_bar", validated_udid(udid), "clear"]
+    return [*simctl_command(), "status_bar", validated_udid(udid), "clear"]
 
 
 def install_cmd(udid: str, app_path: str) -> list[str]:
-    return ["xcrun", "simctl", "install", validated_udid(udid), app_path]
+    return [*simctl_command(), "install", validated_udid(udid), app_path]
 
 
 def uninstall_cmd(udid: str, bundle_id: str) -> list[str]:
-    return ["xcrun", "simctl", "uninstall", validated_udid(udid), bundle_id]
+    return [*simctl_command(), "uninstall", validated_udid(udid), bundle_id]
 
 
 def get_app_container_cmd(udid: str, bundle_id: str) -> list[str]:
     """Path of the app's installed bundle — succeeds only if the app is installed."""
-    return ["xcrun", "simctl", "get_app_container", validated_udid(udid), bundle_id, "app"]
+    return [*simctl_command(), "get_app_container", validated_udid(udid), bundle_id, "app"]
 
 
 def launchctl_list_cmd(udid: str) -> list[str]:
     """The guest `launchd`'s job table; a running app appears as `UIKitApplication:<bundle id>[…]`."""
-    return ["xcrun", "simctl", "spawn", validated_udid(udid), "launchctl", "list"]
+    return [*simctl_command(), "spawn", validated_udid(udid), "launchctl", "list"]
 
 
 def data_container_cmd(udid: str, bundle_id: str) -> list[str]:
     """Path of the app's data container (its sandbox home) — succeeds only if the app is installed."""
-    return ["xcrun", "simctl", "get_app_container", validated_udid(udid), bundle_id, "data"]
+    return [*simctl_command(), "get_app_container", validated_udid(udid), bundle_id, "data"]
 
 
 def child_env(env: Mapping[str, str]) -> dict[str, str]:
@@ -356,11 +378,11 @@ def child_env(env: Mapping[str, str]) -> dict[str, str]:
 
 
 def list_booted_cmd() -> list[str]:
-    return ["xcrun", "simctl", "list", "devices", "booted", "-j"]
+    return [*simctl_command(), "list", "devices", "booted", "-j"]
 
 
 def list_devices_cmd() -> list[str]:
-    return ["xcrun", "simctl", "list", "devices", "available", "-j"]
+    return [*simctl_command(), "list", "devices", "available", "-j"]
 
 
 def list_all_devices_cmd() -> list[str]:
@@ -369,11 +391,11 @@ def list_all_devices_cmd() -> list[str]:
     An unavailable device still carries its `deviceTypeIdentifier`, the type a replacement is cloned
     from; the available-only listing would hide exactly the device whose type we need.
     """
-    return ["xcrun", "simctl", "list", "devices", "-j"]
+    return [*simctl_command(), "list", "devices", "-j"]
 
 
 def list_devicetypes_cmd() -> list[str]:
-    return ["xcrun", "simctl", "list", "devicetypes", "-j"]
+    return [*simctl_command(), "list", "devicetypes", "-j"]
 
 
 def create_cmd(name: str, device_type: str, runtime: str | None = None) -> list[str]:
@@ -385,8 +407,7 @@ def create_cmd(name: str, device_type: str, runtime: str | None = None) -> list[
     recover from.
     """
     cmd = [
-        "xcrun",
-        "simctl",
+        *simctl_command(),
         "create",
         validated_device_arg(name),
         validated_device_arg(device_type),
@@ -398,7 +419,7 @@ def create_cmd(name: str, device_type: str, runtime: str | None = None) -> list[
 
 def bootstatus_cmd(udid: str) -> list[str]:
     """Boot the device if it isn't already (-b) and wait until it finishes booting."""
-    return ["xcrun", "simctl", "bootstatus", validated_udid(udid), "-b"]
+    return [*simctl_command(), "bootstatus", validated_udid(udid), "-b"]
 
 
 def validated_device_arg(value: str) -> str:

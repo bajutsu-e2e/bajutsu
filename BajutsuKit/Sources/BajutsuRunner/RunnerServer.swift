@@ -18,12 +18,18 @@ public final class RunnerServer {
     private let handler: APIHandler
     private let transport: LegacyBackedTransport
 
-    public convenience init(provider: ElementProviding) {
-        self.init(provider: provider, token: ProcessInfo.processInfo.environment["BAJUTSU_RUNNER_TOKEN"])
+    /// *tapSynthesis* is the mode the provider's taps were built for; `/health` reports it and the
+    /// `/scenario` executor tunes itself to it (BE-0409).
+    public convenience init(provider: ElementProviding, tapSynthesis: TapSynthesisMode = .public) {
+        self.init(
+            provider: provider,
+            tapSynthesis: tapSynthesis,
+            token: ProcessInfo.processInfo.environment["BAJUTSU_RUNNER_TOKEN"]
+        )
     }
 
-    init(provider: ElementProviding, token: String?) {
-        handler = APIHandler(provider: provider)
+    init(provider: ElementProviding, tapSynthesis: TapSynthesisMode = .public, token: String?) {
+        handler = APIHandler(provider: provider, tapSynthesis: tapSynthesis)
         transport = LegacyBackedTransport()
         let auth = RunnerAuth(token: token)
         httpServer = HTTPServer { [transport] request in

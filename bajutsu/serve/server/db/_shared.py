@@ -18,6 +18,18 @@ IMPORTING_STATUS = "importing"
 TERMINAL_JOB_STATUSES = ("done", "failed", "cancelled")
 
 
+class RunOrgConflictError(Exception):
+    """A run write named an id whose row belongs to another org.
+
+    The `runs` table keys on the run id alone, so the id is one namespace across orgs. A write is
+    refused rather than moving the row: a run's org is fixed when its row is first written.
+    """
+
+    def __init__(self, run_id: str) -> None:
+        super().__init__(f"run id {run_id} is already recorded under another org")
+        self.run_id = run_id
+
+
 def job_failed(status: str, result: dict[str, Any]) -> bool:
     """Whether a job that ended as *status* with *result* failed (BE-0499).
 
