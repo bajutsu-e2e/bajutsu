@@ -24,7 +24,12 @@ class Repository(Protocol):
     """Persistence for the control plane. 7a covers runs; identity/audit land in 7b/7c."""
 
     def record_run(self, run: RunRecord) -> None:
-        """Insert *run*, or update it in place when its id already exists (e.g. a status change)."""
+        """Insert *run*, or update it in place when its id already exists (e.g. a status change).
+
+        Raises:
+            RunOrgConflictError: The id already names a row of another org. That row is left as
+                it was: a run id is one namespace across orgs, and a write never moves a run.
+        """
 
     def record_run_if_absent(self, run: RunRecord) -> bool:
         """Insert *run* when no row has its id yet; True when it was inserted.

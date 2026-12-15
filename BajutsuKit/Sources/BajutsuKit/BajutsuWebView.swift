@@ -15,10 +15,17 @@ import WebKit
 /// minimal HTTP server inside the app. The Python driver sends requests to query
 /// the DOM of an embedded `WKWebView` and dispatch taps.
 ///
+/// Every request must carry the per-run secret the host injected as `BAJUTSU_WEBVIEW_TOKEN`
+/// (`Authorization: Bearer …`), for the reason `BajutsuZOrder` gives: iOS loopback is not isolated
+/// between apps, and this bridge reads field values and types into the page.
+///
 /// Endpoints:
 /// - `GET /webview/dom?id=<accessibilityIdentifier>` — walk the DOM of the
 ///   identified WKWebView and return normalized elements as JSON.
 /// - `POST /webview/tap` — tap a point inside a WKWebView (body: `{"id": ..., "point": [x, y]}`).
+/// - `POST /webview/type` — type into the focused element (body: `{"id": ..., "text": ...}`).
+/// - `POST /webview/scroll` — scroll an element into view (body: `{"id": ..., "elementId": ...}`).
+/// - `GET /health` — whether the bridge is serving; behind the token like every other route.
 public enum BajutsuWebView {
     private static var server: _BridgeServer?
 
@@ -29,7 +36,11 @@ public enum BajutsuWebView {
     ) {
         guard let raw = environment["BAJUTSU_WEBVIEW_PORT"],
               let port = UInt16(raw) else { return }
-        let srv = _BridgeServer()
+        // A host from before the token names a port and no secret. The bridge still binds, and
+        // refuses every request: a 401 that says what is missing tells that host to upgrade, where
+        // a refused connection would read as an app that never linked BajutsuKit.
+        let token = environment["BAJUTSU_WEBVIEW_TOKEN"].flatMap { $0.isEmpty ? nil : $0 }
+        let srv = _BridgeServer(token: token)
         do {
             try srv.start(port: port)
             server = srv
@@ -280,10 +291,16 @@ public enum BajutsuWebView {
 
 // MARK: - Minimal HTTP server (self-contained, no dependency on BajutsuRunner)
 
-private final class _BridgeServer {
+// Internal rather than private only so a test can call `_sendAll` on a socket it owns.
+final class _BridgeServer {
     private var listenFD: Int32 = -1
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "bajutsu.webview.bridge")
+    private let token: String?
+
+    init(token: String?) {
+        self.token = token
+    }
 
     @discardableResult
     func start(port: UInt16) throws -> UInt16 {
@@ -337,18 +354,46 @@ private final class _BridgeServer {
                     accept(fd, sockPtr, &addrLen)
                 }
             }
-            guard clientFD >= 0 else { break }
+            if clientFD < 0 {
+                // Neither says anything about the listening socket: a signal interrupted the call,
+                // or the peer went away between its handshake and this accept. Anything else means
+                // the socket is gone (`stop()`'s own `close` produces EBADF), so stop rather than
+                // spin on a dead fd.
+                if errno == EINTR || errno == ECONNABORTED { continue }
+                break
+            }
+            // As in `_ZOrderServer`: a client that connects and sends nothing must not wedge this
+            // single-threaded loop on an unbounded `recv`. A request arrives whole within
+            // microseconds over loopback, so the bound never cuts a real one short.
+            var timeout = timeval(tv_sec: 2, tv_usec: 0)
+            setsockopt(clientFD, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            // The backstop beside `_sendAll`'s `MSG_NOSIGNAL` (`_ZOrderServer` says why both): a
+            // reply to a peer that already hung up must not raise SIGPIPE and end the app.
+            var noSigPipe: Int32 = 1
+            setsockopt(clientFD, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
             _handleConnection(clientFD)
             close(clientFD)
         }
     }
 
     private func _handleConnection(_ fd: Int32) {
-        guard let (method, path, body) = _readRequest(fd) else {
+        guard let request = _readRequest(fd) else {
             _writeJSON(fd, status: 400, object: ["status": "error", "message": "bad request"])
             return
         }
-        _route(fd, method: method, path: path, body: body)
+        guard let token else {
+            _writeJSON(fd, status: 401, object: [
+                "status": "error",
+                "message": "unauthorized: the app was launched without BAJUTSU_WEBVIEW_TOKEN;"
+                    + " update Bajutsu to a version that sends it",
+            ])
+            return
+        }
+        guard CollectorSigning.matches(token, request.token) else {
+            _writeJSON(fd, status: 401, object: ["status": "error", "message": "unauthorized"])
+            return
+        }
+        _route(fd, method: request.method, path: request.path, body: request.body)
     }
 
     // MARK: - Routing
@@ -514,7 +559,7 @@ private final class _BridgeServer {
         return nil
     }
 
-    private func _readRequest(_ fd: Int32) -> (method: String, path: String, body: Data?)? {
+    private func _readRequest(_ fd: Int32) -> (method: String, path: String, token: String, body: Data?)? {
         var buf = Data()
         var byte = [UInt8](repeating: 0, count: 1)
         while buf.count < 8192 {
@@ -530,10 +575,15 @@ private final class _BridgeServer {
         guard parts.count >= 2 else { return nil }
 
         var contentLength = 0
+        var bearer = ""
         for line in lines.dropFirst() {
             if line.lowercased().hasPrefix("content-length:") {
                 let val = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
                 contentLength = min(Int(val) ?? 0, 65536)
+            } else if line.lowercased().hasPrefix("authorization:") {
+                let value = line.dropFirst("authorization:".count).trimmingCharacters(in: .whitespaces)
+                guard value.lowercased().hasPrefix("bearer ") else { continue }
+                bearer = String(value.dropFirst("bearer ".count))
             }
         }
 
@@ -552,7 +602,7 @@ private final class _BridgeServer {
             if total == contentLength { body = bodyBuf }
         }
 
-        return (String(parts[0]), String(parts[1]), body)
+        return (String(parts[0]), String(parts[1]), bearer, body)
     }
 
     private func _writeJSON(_ fd: Int32, status: Int, object: [String: Any]) {
@@ -561,6 +611,7 @@ private final class _BridgeServer {
         switch status {
         case 200: statusText = "OK"
         case 400: statusText = "Bad Request"
+        case 401: statusText = "Unauthorized"
         case 404: statusText = "Not Found"
         default: statusText = "Error"
         }
@@ -568,16 +619,18 @@ private final class _BridgeServer {
         header += "Content-Type: application/json\r\n"
         header += "Content-Length: \(data.count)\r\n"
         header += "Connection: close\r\n\r\n"
-        _sendAll(fd, Data(header.utf8))
-        _sendAll(fd, data)
+        Self._sendAll(fd, Data(header.utf8))
+        Self._sendAll(fd, data)
     }
 
-    private func _sendAll(_ fd: Int32, _ data: Data) {
+    static func _sendAll(_ fd: Int32, _ data: Data) {
         data.withUnsafeBytes { ptr in
             guard var base = ptr.baseAddress else { return }
             var remaining = data.count
             while remaining > 0 {
-                let n = send(fd, base, remaining, 0)
+                // MSG_NOSIGNAL, not only the connection's SO_NOSIGPIPE, which fails to land on a
+                // peer that reset before the accept loop reached it.
+                let n = send(fd, base, remaining, MSG_NOSIGNAL)
                 if n <= 0 { break }
                 base += n
                 remaining -= n

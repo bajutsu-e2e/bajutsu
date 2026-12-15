@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 import yaml
 import yaml.resolver
 
@@ -49,3 +52,88 @@ def test_safe_dump_emits_plain_booleans() -> None:
     # round-trips through `load_scenarios`, which accepts `!!bool 'false'` too — nothing else pins
     # the emitted form.
     assert _yaml.safe_dump({"erase": False, "negate": True}) == "erase: false\nnegate: true\n"
+
+
+def _nested_aliases(depth: int, width: int = 9) -> str:
+    """A mapping whose every entry is a list of *width* aliases to the entry before it."""
+    lines = [f"a0: &a0 [{', '.join(['x'] * width)}]"]
+    lines += [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * width)}]" for i in range(1, depth)]
+    return "\n".join(lines) + "\n"
+
+
+def test_an_anchor_reused_a_few_times_loads() -> None:
+    text = "seed: &seed {secret: s, digits: 6}\nfirst: *seed\nsecond: {<<: *seed, digits: 8}\n"
+    assert _yaml.safe_load(text) == {
+        "seed": {"secret": "s", "digits": 6},
+        "first": {"secret": "s", "digits": 6},
+        "second": {"secret": "s", "digits": 8},
+    }
+
+
+def test_a_large_file_without_aliases_loads() -> None:
+    # The bound is on what aliases add, never on the size of the text itself.
+    count = _yaml.MAX_ALIAS_EXPANSION + 1
+    assert len(_yaml.safe_load("- x\n" * count)) == count
+
+
+def test_aliases_up_to_the_bound_load() -> None:
+    # 9 + 81 + 729 + 6561 scalars, each list counted once per reference: well under the bound.
+    assert len(_yaml.safe_load(_nested_aliases(4))["a3"]) == 9
+
+
+@pytest.mark.parametrize("depth", [7, 40])
+def test_nested_aliases_past_the_bound_are_refused(depth: int) -> None:
+    with pytest.raises(_yaml.AliasExpansionError, match="aliases expand to more than 100000"):
+        _yaml.safe_load(_nested_aliases(depth))
+
+
+def test_the_refusal_is_a_yaml_error_and_a_value_error() -> None:
+    # Callers catch one or the other for "this file does not load"; both must see the refusal.
+    with pytest.raises(yaml.YAMLError):
+        _yaml.safe_load(_nested_aliases(40))
+    with pytest.raises(ValueError, match="aliases expand"):
+        _yaml.safe_load(_nested_aliases(40))
+
+
+def test_nested_merge_keys_past_the_bound_are_refused() -> None:
+    lines = ["m0: &m0 {k: v}"]
+    lines += [f"m{i}: &m{i} {{<<: [*m{i - 1}, *m{i - 1}]}}" for i in range(1, 40)]
+    with pytest.raises(_yaml.AliasExpansionError):
+        _yaml.safe_load("\n".join(lines) + "\n")
+
+
+def test_every_entry_point_of_the_loader_is_bounded() -> None:
+    text = _nested_aliases(40)
+    with pytest.raises(_yaml.AliasExpansionError):
+        _yaml.compose_documents(text)
+    with pytest.raises(_yaml.AliasExpansionError):
+        yaml.compose(text, Loader=_yaml._Loader)
+    with pytest.raises(_yaml.AliasExpansionError):
+        _yaml.compose_documents("a: 1\n---\n" + text)
+
+
+@pytest.mark.parametrize("text", ["&a [*a, x]\n", "&a {k: {again: *a}}\n", "- &a [[*a]]\n- *a\n"])
+def test_a_recursive_alias_is_refused(text: str) -> None:
+    with pytest.raises(_yaml.AliasExpansionError, match="refers to a node that contains it"):
+        _yaml.safe_load(text)
+
+
+def test_the_bound_covers_every_document_of_a_stream() -> None:
+    # Each document alone stays under the bound; the stream together passes it.
+    half = _nested_aliases(5)
+    assert len(_yaml.compose_documents(half)) == 1
+    with pytest.raises(_yaml.AliasExpansionError, match="aliases expand to more than"):
+        _yaml.compose_documents(half + "---\n" + half)
+
+
+def test_the_repository_yaml_stays_under_the_bound() -> None:
+    root = Path(__file__).resolve().parent.parent
+    paths = [p for d in ("demos", "tests/fixtures") for p in (root / d).rglob("*.y*ml")]
+    assert paths
+    for path in paths:
+        try:
+            _yaml.compose_documents(path.read_text(encoding="utf-8"))
+        except _yaml.AliasExpansionError:
+            pytest.fail(f"{path} exceeds the alias bound")
+        except (yaml.YAMLError, UnicodeDecodeError):
+            continue  # a fixture that is malformed on purpose

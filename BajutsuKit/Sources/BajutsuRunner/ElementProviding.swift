@@ -136,6 +136,9 @@ public protocol ElementProviding: AnyObject {
     /// Tap a raw screen coordinate.
     func tapPoint(x: Double, y: Double) -> TapResult
 
+    /// Tap a raw screen coordinate *taps* times, each touch held *duration* seconds.
+    func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult
+
     /// Perform a two-finger gesture (pinch or rotate) on the element.
     func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult
 
@@ -251,6 +254,21 @@ public protocol ElementProviding: AnyObject {
     /// `background` step, while a backgrounded-but-alive app reports a running state here and never
     /// `notRunning` (BE-0424).
     func appState() -> AppRunState
+
+    /// The element tree the `/scenario` executor resolves against when its tap synthesis is not
+    /// `public` (BE-0409): it may carry only what a selector reads and leave out what another
+    /// process draws, so `/elements` never answers with it.
+    func queryResolvableElements() -> [ElementSnapshot]
+}
+
+extension ElementProviding {
+    public func queryResolvableElements() -> [ElementSnapshot] { queryElements() }
+
+    /// A provider without counted or held point taps serves the single tap alone and reports any
+    /// other as not found rather than tapping once.
+    public func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult {
+        taps == 1 && duration <= 0 ? tapPoint(x: x, y: y) : .notFound
+    }
 }
 
 /// `XCUIApplication.State`, mirrored into the runner's own vocabulary so `ElementProviding` stays

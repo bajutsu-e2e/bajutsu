@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 
 from ._endpoint_match import _EndpointMatch
+from ._non_empty import reject_empty
 
 
 class RequestMatch(_EndpointMatch):
@@ -34,7 +35,8 @@ class RequestMatch(_EndpointMatch):
     )
 
     @model_validator(mode="after")
-    def _has_criterion(self) -> Self:
+    def _has_criterion(self, info: ValidationInfo) -> Self:
+        reject_empty(info, bodyMatches=self.body_matches)
         if (
             self._endpoint_is_empty()
             and self._dictionaries_are_empty()

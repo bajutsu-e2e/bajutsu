@@ -380,9 +380,13 @@ def test_make_driver_forwards_the_xcuitest_diagnostics_hook(
         "xcuitest",
         "UDID-1",
         runner_port=9999,
+        runner_token="s3cret",
         runner_alive=lambda: True,
         on_stall=lambda: fired.append(True),
     )
+    # The per-spawn secret reaches the channel the same way: dropped here, every call would be
+    # refused by a runner that requires it.
+    assert captured["token"] == "s3cret"
     assert callable(captured["runner_alive"])
     hook = captured["on_stall"]
     assert callable(hook)

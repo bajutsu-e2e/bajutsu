@@ -1,0 +1,38 @@
+"""Scratch sweep (not committed): realized travel and time per velocity and drag length."""
+import json, os, time
+from test_driver_conformance_ondevice import harness, _backend_launch, _eff, _spec_paths, _evidence  # noqa: F401
+from driver_conformance import _measure_one_step
+
+import pytest
+pytestmark = [pytest.mark.ondevice, pytest.mark.backend_crash_recovery]
+VELOCITIES = [float(v) for v in os.environ.get("SWEEP_V", "200,300,400,500").split(",")]
+FRACTIONS = [float(v) for v in os.environ.get("SWEEP_F", "0.02,0.05,0.1,0.125,0.2,0.3,0.45,0.6,0.8").split(",")]
+REPEATS = int(os.environ.get("SWEEP_N", "3"))
+OUT = os.environ["SWEEP_OUT"]
+
+def test_sweep(harness):
+    driver = harness.scrollable_screen()
+    orig_post = driver._post_touch
+    state = {"v": 200.0, "t": 0.0}
+    def post(path, body, **kw):
+        if path == "/scroll":
+            body = {**body, "velocity": state["v"]}
+        t0 = time.monotonic()
+        try:
+            return orig_post(path, body, **kw)
+        finally:
+            if path == "/scroll":
+                state["t"] = time.monotonic() - t0
+    driver._post_touch = post
+    rows = []
+    for v in VELOCITIES:
+        state["v"] = v
+        for f in FRACTIONS:
+            for i in range(REPEATS):
+                try:
+                    req, got, vp = _measure_one_step(harness, f)
+                except AssertionError:
+                    req, got, vp = None, None, None
+                rows.append(dict(v=v, f=f, i=i, req=req, got=got, vp=vp, t=state["t"]))
+                with open(OUT, "w") as fh:
+                    json.dump(rows, fh)

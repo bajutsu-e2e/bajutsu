@@ -74,6 +74,7 @@ from .xcuitest_driver import XcuitestDriver
 from .xcuitest_protocol_error import XcuitestProtocolError
 from .xcuitest_route_missing_error import XcuitestRouteMissingError
 from .xcuitest_runner_crash_error import XcuitestRunnerCrashError
+from .xcuitest_unauthorized_error import XcuitestUnauthorizedError
 
 __all__ = [
     "RunnerTarget",
@@ -87,4 +88,5 @@ __all__ = [
     "XcuitestProtocolError",
     "XcuitestRouteMissingError",
     "XcuitestRunnerCrashError",
+    "XcuitestUnauthorizedError",
 ]

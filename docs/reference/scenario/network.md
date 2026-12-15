@@ -118,6 +118,8 @@ example, `example.com` covers `api.example.com`. An empty list shows all. The Ne
 - `match` is the request matcher of the assertions, minus `status` and `count`, which a mock ignores.
   A mock refuses `query` and `body` dictionaries, and a `match` needs at least one of `method`, `url`,
   `urlMatches`, `path`, `pathMatches`, or `bodyMatches`.
+  An empty `urlMatches`, `pathMatches`, or `bodyMatches` fails to load, because it matches every
+  request.
 - The first stub in declared order that matches wins.
 - `urlMatches`, `pathMatches`, and `bodyMatches` search the text, so they match unanchored. iOS
   evaluates them as International Components for Unicode (ICU) regular expressions. Web uses Python ones.

@@ -32,6 +32,8 @@ struct ShowcaseApp: App {
         }
         // Network capture (SPEC §6): a no-op unless bajutsu injected BAJUTSU_COLLECTOR.
         BajutsuNet.startIfEnabled()
+        // tapSynthesis: inApp (BE-0409): a no-op unless bajutsu launched a Debug build for that mode.
+        BajutsuInAppTap.startIfRequested()
     }
 
     var body: some Scene {

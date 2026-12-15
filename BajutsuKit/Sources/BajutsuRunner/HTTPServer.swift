@@ -5,6 +5,8 @@ struct HTTPRequest {
     let method: String
     let path: String
     let body: Data?
+    /// The `Authorization: Bearer` credential the request carried, or nil when it carried none.
+    var bearer: String?
 }
 
 struct HTTPResponse {
@@ -318,6 +320,13 @@ final class HTTPServer {
         let method = String(parts[0])
         let path = String(parts[1])
 
+        var bearer: String?
+        for line in lines.dropFirst() where line.lowercased().hasPrefix("authorization:") {
+            let value = line.dropFirst("authorization:".count).trimmingCharacters(in: .whitespaces)
+            guard value.lowercased().hasPrefix("bearer ") else { continue }
+            bearer = String(value.dropFirst("bearer ".count))
+        }
+
         // A length that does not parse, is negative, or exceeds the cap describes a body we cannot
         // read faithfully. Clamping it to the cap — the earlier behaviour — would read the first
         // `maxBodySize` bytes, find the count satisfied, and dispatch a truncated body as a complete
@@ -353,7 +362,7 @@ final class HTTPServer {
             body = bodyBuf
         }
 
-        return .request(HTTPRequest(method: method, path: path, body: body))
+        return .request(HTTPRequest(method: method, path: path, body: body, bearer: bearer))
     }
 
     /// Writes the status line, headers, and body — returning whether the whole reply actually went
@@ -369,6 +378,7 @@ final class HTTPServer {
         switch response.statusCode {
         case 200: statusText = "OK"
         case 400: statusText = "Bad Request"
+        case 401: statusText = "Unauthorized"
         case 404: statusText = "Not Found"
         case 500: statusText = "Internal Server Error"
         default: statusText = "Unknown"
