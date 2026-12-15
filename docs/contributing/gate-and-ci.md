@@ -20,7 +20,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
-| `lint-js` | `node --check` and `eslint` over `bajutsu/templates/serve.*.mjs`, with the `eslint` version pinned in `tools/eslint/`; skips when Node is absent ([`eslint.config.mjs`](../../eslint.config.mjs)) |
+| `lint-js` | `node --check` and `eslint` over `bajutsu/templates/serve.*.mjs`, with the `eslint` version pinned in `tools/eslint/`; skips when Node or npm is absent ([`eslint.config.mjs`](../../eslint.config.mjs)) |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
 | `lint-proposals` | Roadmap items match the bagu proposal format (`proposals.py check`); on a PR, also that no item was numbered by hand ([roadmap items](roadmap-items.md)) |
 | `lint-be-refs` | Every roadmap id (`BE-NNNN`) in hand-written Markdown outside `docs/` is a link; `ARGS="--fix"` links the bare ones ([`lint_be_refs.py`](../../scripts/lint_be_refs.py)) |

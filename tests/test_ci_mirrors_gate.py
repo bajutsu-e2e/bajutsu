@@ -34,9 +34,17 @@ def _gate_steps() -> list[str]:
     return match.group(1).split()
 
 
-def _ci_runs() -> list[str]:
-    workflow = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text())
-    return [step["run"] for step in workflow["jobs"]["check"]["steps"] if "run" in step]
+def _enforced(step: dict[str, object]) -> bool:
+    """Whether a failing `step` fails the job: it always runs, and its result counts."""
+    return not step.get("continue-on-error") and step.get("if", "always()") == "always()"
+
+
+def _ci_runs(steps: list[dict[str, object]] | None = None) -> list[str]:
+    """The `run:` text of each step the `check` job enforces."""
+    if steps is None:
+        workflow = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text())
+        steps = workflow["jobs"]["check"]["steps"]
+    return [str(step["run"]) for step in steps if "run" in step and _enforced(step)]
 
 
 def test_ci_runs_every_step_of_the_gate() -> None:
@@ -51,6 +59,17 @@ def test_ci_runs_every_step_of_the_gate() -> None:
         if not ran:
             missing.append(step)
     assert not missing, f"`make check` steps the CI `check` job never runs: {missing}"
+
+
+def test_a_step_that_cannot_fail_the_job_does_not_count() -> None:
+    # Running a gate step where its failure is ignored, or only on some events, enforces nothing.
+    steps: list[dict[str, object]] = [
+        {"run": "make lint"},
+        {"run": "make lint-docs", "continue-on-error": True},
+        {"run": "make typecheck", "if": "github.event_name == 'push'"},
+        {"run": "make test", "if": "always()"},
+    ]
+    assert _ci_runs(steps) == ["make lint", "make test"]
 
 
 def test_the_exception_lists_name_only_real_gate_steps() -> None:

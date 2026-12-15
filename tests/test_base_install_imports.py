@@ -8,6 +8,8 @@ imports go.
 
 from __future__ import annotations
 
+import importlib.metadata
+import importlib.util
 import subprocess
 import sys
 import tomllib
@@ -68,7 +70,26 @@ def _optional_imports() -> set[str]:
         - base
         - {"bajutsu"}
     )
-    return {_IMPORT_NAMES.get(name, name.replace("-", "_")) for name in optional}
+    names = {name: _IMPORT_NAMES.get(name, name.replace("-", "_")) for name in optional}
+    # A distribution installed here whose import name resolves to nothing is one whose import name
+    # differs from its own: blocked under a name no module asks for, it would leave that extra
+    # untested with nothing to say so. One that is not installed (the `web` and `docs` extras stay
+    # out of the gate's environment) cannot be checked this way.
+    unmapped = sorted(
+        dist
+        for dist, name in names.items()
+        if _installed(dist) and importlib.util.find_spec(name.split(".")[0]) is None
+    )
+    assert not unmapped, f"map these to their import name in _IMPORT_NAMES: {unmapped}"
+    return set(names.values())
+
+
+def _installed(distribution: str) -> bool:
+    try:
+        importlib.metadata.distribution(distribution)
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    return True
 
 
 def _failures(blocked: set[str]) -> dict[str, str]:

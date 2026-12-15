@@ -238,12 +238,12 @@ lint-actions:
 # unaffected. The flat-config eslint (eslint.config.mjs) adds the structural checks `node --check`
 # cannot see (an undeclared name, a duplicated key). Its version is pinned in tools/eslint/ and
 # installed there on first use, as lint-prose does for textlint, so the rules run wherever Node does
-# and never depend on an eslint someone happened to install. Node absence skips with a notice — so
-# `check` runs on a host without Node, unlike the actionlint and gitleaks steps, which fail.
+# and never depend on an eslint someone happened to install. A host without Node or npm skips with a
+# notice — so `check` runs there, unlike the actionlint and gitleaks steps, which fail.
 lint-js:
 	@set -e; \
-	if ! command -v node >/dev/null 2>&1; then \
-		echo "lint-js: node not installed — skipping (CI enforces it)"; \
+	if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then \
+		echo "lint-js: node/npm not installed — skipping (CI enforces it)"; \
 	else \
 		for f in bajutsu/templates/serve.*.mjs; do node --check "$$f"; done; \
 		if command -v uv >/dev/null 2>&1; then \
