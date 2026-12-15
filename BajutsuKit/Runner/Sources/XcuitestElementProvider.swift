@@ -333,6 +333,8 @@ final class XcuitestElementProvider: ElementProviding {
     /// the hit point a snapshot computes alone does not hit-test, and measured on an iPhone 17 Pro
     /// Simulator it called a list row under the tab bar hittable where `isHittable` did not.
     private func reachableHitPoint(_ el: XCUIElement, snapshot: any XCUIElementSnapshot) -> HandleTapAim {
+        // Kept outside `decide`: the private read's own reason names the symbol an Xcode update broke.
+        var failure: NSString?
         let aim = HandleTapAim.decide(
             own: snapshot as AnyObject,
             resolved: { BJPrivateXCTest.resolvedSnapshot(of: el) as AnyObject? },
@@ -348,7 +350,6 @@ final class XcuitestElementProvider: ElementProviding {
             hitPoint: { resolved in
                 var point = CGPoint.zero
                 var hittable: ObjCBool = false
-                var failure: NSString?
                 guard BJPrivateXCTest.hitPoint(of: resolved, point: &point, hittable: &hittable, failure: &failure) else {
                     return nil
                 }
@@ -357,7 +358,7 @@ final class XcuitestElementProvider: ElementProviding {
         )
         if case .unreadable(let reason) = aim {
             FileHandle.standardError.write(
-                Data("bajutsu runner: no hit point for a hittable element (\(reason)); tapping through XCUITest\n".utf8))
+                Data("bajutsu runner: no hit point for a hittable element (\(failure.map { $0 as String } ?? reason)); tapping through XCUITest\n".utf8))
         }
         return aim
     }
