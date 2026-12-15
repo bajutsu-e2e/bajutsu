@@ -114,8 +114,10 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
   A `systemAlert` entry does not, because it feeds the guard this run turned off.
   A `tipKit` entry does not either, for its own reason.
   The TipKit dismiss rides no guard, so it stays in force here.
-  A tip appears in the app's own tree, so tree equality declines the reuse on it with no report.
-  The exclusion reads screen entries alone.
+  A tip appears in the app's own tree, as a screen entry's condition does.
+  Tree equality declines the reuse on either one with no report.
+  A screen entry still counts because this item keeps the shipped scope there.
+  The tree being blind to it is not the reason.
   A scenario with no screen entry in force keeps the reuse it gets today, untouched by this item.
 
 A `handleSystemAlert` step and a recovery step keep their exclusion. Both exist to face a surprise
