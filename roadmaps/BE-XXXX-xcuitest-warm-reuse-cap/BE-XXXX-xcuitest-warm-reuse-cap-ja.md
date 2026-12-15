@@ -78,6 +78,8 @@
 - [x] 単位 3：推測が外れたときの代償
 - [x] 単位 4：テストとドキュメント
 
+- ログ：[#3102](https://github.com/bajutsu-e2e/bajutsu/pull/3102)：単位 1〜4。リースした iPhone 17 Pro の Simulator（iOS 27.3）でのソーク、デフォルト値の 3 から 25 への引き上げ、環境変数のテスト、iOS 入門ページの節。
+
 ## 参考
 
 - [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md)：上限 3 を導入したランナーの再利用。

@@ -1262,6 +1262,8 @@ def test_max_warm_reuses_default_and_invalid_env_fall_back_to_the_soak_backed_bu
     assert _max_warm_reuses() == 25
     monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "not-a-number")
     assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "")  # a blank lane value, not "disable warm reuse"
+    assert _max_warm_reuses() == 25
     monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "3")
     assert _max_warm_reuses() == 3  # the escape hatch still lowers it
 

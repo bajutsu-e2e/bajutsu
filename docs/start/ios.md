@@ -83,13 +83,13 @@ environment variables point a run at a Simulator in another set. Unset, both cha
 
 ## Warm runner reuse across scenarios
 
-One `bajutsu run` keeps the XCUITest runner resident between scenarios. The runner stays up, and the app alone relaunches. After twenty-five warm reuses, the next scenario starts a fresh runner. That boundary costs about 3.5 seconds more. A soak of 57 consecutive reuses on a quiet Simulator ran without a runner exit.
+One `bajutsu run` keeps the XCUITest runner resident between scenarios. The runner stays up, and the app alone relaunches. After twenty-five warm reuses, the next scenario starts a fresh runner. That boundary costs about 3.5 seconds more than a warm one.
 
 | Variable | Effect |
 |---|---|
 | `BAJUTSU_XCUITEST_MAX_WARM_REUSES` | The warm reuses allowed before a fresh runner starts. The default is 25. A lower value suits a busy machine, and `0` starts a fresh runner for every scenario. A blank or malformed value reads as the default ([`xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)). |
 
-Suppose the runner exits mid-scenario. The pipeline then leases a fresh device and re-runs that scenario once (`BAJUTSU_CRASH_RETRIES`).
+Suppose the runner exits mid-scenario. The pipeline then re-runs the scenario on a fresh lease ([`Crash` recovery](../internals/run-pipeline.md#crash-recovery)).
 
 ## Draft from source with Claude Code
 

@@ -32,7 +32,7 @@ The environment variable `BAJUTSU_XCUITEST_MAX_WARM_REUSES` stays as the escape 
 
 The cap now sits on the critical path of an ordinary run. A run of 11 showcase scenarios took 94 seconds on an iPhone 17 Pro Simulator (iOS 27.3). The boundaries between scenarios took 56 of those seconds. Two boundaries restarted the runner cold, before scenarios 5 and 9, and each took 8.4 seconds. The other boundaries took 4.9 seconds.
 
-Setting the cap to 50 changed that picture. All 10 boundaries took between 4.7 and 5.1 seconds, and their total fell to 48.7 seconds. The run still passed 11 of 11 scenarios. A longer suite pays the cold restart once per four scenarios.
+Setting the cap to 50 changed that picture. All 10 boundaries took between 4.7 and 5.1 seconds, and their total fell to 48.7 seconds. The run still passed 11 of 11 scenarios. At the cap of 3, a longer suite pays that cold restart once every four scenarios.
 
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 14 considered the same change and closed that half as decided against ([#1944](https://github.com/bajutsu-e2e/bajutsu/pull/1944)). The reason was a missing measurement. Nothing in that pass showed a device that tolerates more than three reuses. This item supplies the measurement.
 
@@ -72,7 +72,7 @@ The iOS end-to-end workflow already pins the value to 1 on busy CI machines. Tha
 
 Suppose the runner exits in the middle of a scenario. The driver raises a backend error. The run pipeline treats that error as infrastructure, not as a verdict. The pipeline drops the lease and leases a fresh device, which starts a cold runner. The pipeline then re-runs the whole scenario once, because `crash_retries` defaults to 1.
 
-A wrong default costs one cold start and one replay of the scenario. Two cases fail instead. A scenario with a persistent side effect before the exit point can fail on replay. A scenario whose runner exits again fails with a clear error.
+A wrong default costs one cold start and one replay of the scenario. Two cases cost more than that replay. A scenario with a persistent side effect before the exit point can fail on replay. A scenario whose runner exits again fails with a clear error.
 
 The [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md) health probe also stays. It finds a runner that ended between scenarios. The next lease then pays a cold start and nothing more.
 
@@ -97,6 +97,10 @@ A unit test asserts the new default and the fallback for a blank or malformed va
 - [x] Unit 2 — The new default.
 - [x] Unit 3 — What a wrong guess costs.
 - [x] Unit 4 — Tests and docs.
+
+**Log**
+
+- [#3102](https://github.com/bajutsu-e2e/bajutsu/pull/3102): units 1–4. The soak ran on a leased Simulator. The default rose from 3 to 25, and the variable gained a test and a start page section.
 
 ## References
 
