@@ -19,7 +19,7 @@ An assertion is a map with a single kind key. Two kinds in one map, or none, fai
 
 | Position | Shape | Evaluation |
 |---|---|---|
-| `steps[].assert` | List | All entries must pass. The step fails with the reasons of the entries that did not pass, joined by `;` ([`evaluate/`](../../../bajutsu/common/assertions/evaluate/)). |
+| `steps[].assert` | List | All entries must pass. The step fails with the reasons of the entries that did not pass, joined by `;` ([`evaluate/`](../../../bajutsu/common/assertions/evaluate/)). An empty list fails to load. |
 | `expect` | List | Run after `steps`. Any entry that does not pass fails the scenario. |
 | `if.condition`, `while.condition` | One assertion | A single read decides the branch or loop. |
 | `interrupts[].condition` | One assertion | Decides whether the interrupt handler runs. |
@@ -89,7 +89,7 @@ The selector fields sit beside `negate`, which defaults to `false`. `negate: tru
 | `contains` | The text contains the string. |
 | `matches` | A regex found anywhere in the text (`re.search`). |
 
-Write a single operator from `equals`, `contains`, and `matches`. An element with no value or label fails every operator. Values are strings: quote a number ([`text_match.py`](../../../bajutsu/common/scenario/models/assertions/text_match.py)).
+Write a single operator from `equals`, `contains`, and `matches`. An empty `contains` or `matches` fails to load, because it would match every value. A `${...}` token that substitutes to an empty string fails the assertion at run time. The reason names the field, not the value. An element with no value or label fails every operator. Values are strings: quote a number ([`text_match.py`](../../../bajutsu/common/scenario/models/assertions/text_match.py)).
 
 ### `count`
 
@@ -110,7 +110,7 @@ The value is the selector itself, with no `sel` key: `enabled: { id: auth.submit
 |---|---|
 | `sel` | The element selector. |
 | `name` | A valid HTML attribute name, passed to the browser as written. |
-| `equals`, `contains`, `matches`, `absent` | Exactly one. `absent` takes only `true`. |
+| `equals`, `contains`, `matches`, `absent` | Exactly one. `absent` takes only `true`. An empty `contains` or `matches` fails to load. |
 
 The web backend reads the attribute when the assertion runs. Other backends fail preflight ([`attribute_match.py`](../../../bajutsu/common/scenario/models/assertions/attribute_match.py)).
 
@@ -126,7 +126,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 | `responseSchema` | `request` and `schema` | Validates the first matching exchange's JSON response body against the schema file. |
 
 - In one block, two `request` entries with no `count` need two different exchanges.
-- A `request` or `event` matcher needs at least one criterion. An empty `query` or `body` map fails to load.
+- A `request` or `event` matcher needs at least one criterion. An empty `urlMatches`, `pathMatches`, or `bodyMatches` fails to load. An empty `query` or `body` map fails to load.
 - `responseSchema` resolves `schema` in the schemas directory. A path that leaves it fails. The directory is `--schemas`, else the target's `paths.schemas`, else `schemas/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
 - `responseSchema` works in `expect` and in a step-level `assert`. A step-level entry reads the exchanges observed up to that step. Placed before the request, it fails with "no matching exchange". The same entry in `expect` reads the whole timeline.
 - A `query` or `body` value must be a quoted string, an operator map, or a nested map/list (`body` alone).
@@ -138,7 +138,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 - clipboard: { matches: "COUPON-\\d+" }
 ```
 
-Write one of `equals` and `matches`. With no device-control channel, it fails with `no clipboard read (device control unavailable)`. See [`_functions.py`](../../../bajutsu/common/assertions/evaluate/_functions.py) and [`clipboard_match.py`](../../../bajutsu/common/scenario/models/assertions/clipboard_match.py).
+Write one of `equals` and `matches`. An empty `matches` fails to load. With no device-control channel, it fails with `no clipboard read (device control unavailable)`. See [`_functions.py`](../../../bajutsu/common/assertions/evaluate/_functions.py) and [`clipboard_match.py`](../../../bajutsu/common/scenario/models/assertions/clipboard_match.py).
 
 ## `var`
 
@@ -208,6 +208,7 @@ The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/asserti
 | `exclude` | none | Regions to ignore: `{ x, y, w, h }` in screenshot pixels, or `{ selector: <selector> }`. |
 
 - Baselines come from `--baselines`, else `paths.baselines`, else `baselines/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
+- The `exact` engine counts a pixel as different when any channel (R, G, B, or A) differs at all.
 - Images of different sizes fail with `size mismatch`.
 - `colorTolerance` or `antialiasing` with the `exact` engine fails. Remove them or use `pixelmatch`.
 - A `selector` region follows the element across reflow. A selector that matches nothing masks nothing, and an ambiguous one fails.

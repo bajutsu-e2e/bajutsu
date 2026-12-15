@@ -8,6 +8,7 @@ import json
 import os
 import plistlib
 import re
+import secrets
 import shlex
 import signal
 import socket
@@ -24,6 +25,11 @@ from bajutsu.common.capability import command_gate
 from bajutsu.common.capability.command_gate import CommandRefused
 from bajutsu.common.capability.command_policy import RUNNER_BUILD_FIELD
 from bajutsu.common.config import XcuitestConfig
+from bajutsu.common.config.schema.xcuitest_config import (
+    DEFAULT_STEP_EXECUTION,
+    DEFAULT_TAP_SYNTHESIS,
+    StepExecution,
+)
 from bajutsu.common.devices.version import Version
 from bajutsu.common.drivers.zorder import ZOrderResponder
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import (
@@ -99,6 +105,15 @@ _RUN_ENDED_MARKERS = (
 # this text, which precedes the `_RUN_ENDED_MARKERS` line that actually ends the wait.
 _LAUNCH_TIMEOUT_MARKER = b"Timed out attempting to launch"
 
+# The runner's one line naming a tap synthesis it cannot serve, which it logs before its test run
+# ends (BE-0409). The cause is the build or the app, never the device, so no retry can cure it.
+_UNAVAILABLE_MARKER = b"bajutsu runner: tapSynthesis "
+_UNAVAILABLE_FRAGMENT = b" is unavailable: "
+# Prefixes the probe's verdict for that line, which is how `_await_cold_runner` tells it apart.
+UNAVAILABLE_REASON_PREFIX = "the runner cannot serve the requested tap synthesis: "
+# A line longer than this is no runner line of ours; its head is dropped rather than held.
+_LINE_CARRY_LIMIT = 8192
+
 # Carried between probes so a marker split across two reads is still matched; one byte short of the
 # longest marker is all the overlap that can hide one.
 _RUN_ENDED_OVERLAP = max(len(m) for m in (*_RUN_ENDED_MARKERS, _LAUNCH_TIMEOUT_MARKER)) - 1
@@ -135,11 +150,15 @@ _RECOVERY_TIMEOUT_ENV = "BAJUTSU_XCUITEST_RECOVERY_TIMEOUT"
 # `viewDidAppear` hook moved off-thread (`BajutsuNet.postJSON`). This bound stays as defense-in-depth
 # for that reactive case, which the BE-0291 warm probe only detects after the fact. Bounding the
 # reuse count makes the respawn *proactive*: after this many warm reuses, `start` respawns the runner
-# cold (a fresh XCTest session) before the next launch can tip it over, so a run never hits the
-# mid-scenario crash. A cold spawn resets the count. Kept below "a handful" with headroom;
-# overridable per lane for on-device tuning without a code change. 0 disables warm reuse entirely
-# (always cold).
-_MAX_WARM_REUSES = 3
+# cold (a fresh XCTest session) before the next launch can tip it over, so a host like the measured
+# one does not hit the mid-scenario crash. A cold spawn resets the count. The default is 25: a soak
+# on a leased Simulator ran 57 consecutive warm reuses in one process with no crash, so 25 keeps
+# the measured limit more than a factor of two away, while a cold respawn (about 3.5 s over a warm
+# boundary) lands once per 26 scenarios, not every fourth. On a slower host a mid-scenario crash
+# costs one cold start plus one replay of the scenario (the pipeline's `crash_retries`).
+# Overridable per lane for on-device tuning without a code change (a contended CI lane pins it
+# low). 0 disables warm reuse entirely (always cold).
+_MAX_WARM_REUSES = 25
 _MAX_WARM_REUSES_ENV = "BAJUTSU_XCUITEST_MAX_WARM_REUSES"
 
 
@@ -461,8 +480,20 @@ def _run_ended_probe(log_path: Path | None) -> Callable[[], str | None]:
         return _never_ended
     offset = 0
     carry = b""
+    partial_line = b""
     launch_timed_out = False
     latched: str | None = None
+
+    def unavailable_line(chunk: bytes) -> str | None:
+        nonlocal partial_line
+        lines = (partial_line + chunk).split(b"\n")
+        partial_line = lines.pop()[-_LINE_CARRY_LIMIT:]
+        for line in lines:
+            at = line.find(_UNAVAILABLE_MARKER)
+            if at >= 0 and _UNAVAILABLE_FRAGMENT in line:
+                said = line[at + len(b"bajutsu runner: ") :].decode("utf-8", "replace").strip()
+                return UNAVAILABLE_REASON_PREFIX + said
+        return None
 
     def probe() -> str | None:
         nonlocal offset, carry, launch_timed_out, latched
@@ -477,6 +508,10 @@ def _run_ended_probe(log_path: Path | None) -> Callable[[], str | None]:
             return None  # the capture may not exist yet on a spawn that failed before writing
         if not chunk:
             return None
+        refused = unavailable_line(chunk)
+        if refused is not None:
+            latched = refused
+            return latched
         window = carry + chunk
         # Sticky: the launch timeout is logged before the suite reports failure, so the two markers
         # rarely land in the same read window.
@@ -525,6 +560,8 @@ def _await_cold_runner(
             )
         ended = spawned.run_ended()
         if ended is not None:
+            if ended.startswith(UNAVAILABLE_REASON_PREFIX):
+                return _AttemptFailure("unavailable", ended)
             return _AttemptFailure("run-ended", ended)
         if clock() >= deadline:
             return _AttemptFailure("never-ready", f"health never ready within {timeout}s")
@@ -534,6 +571,18 @@ def _await_cold_runner(
 def _no_recovery(failure: _AttemptFailure) -> _Recovery | None:  # noqa: ARG001  # _RecoverFn shape
     """The neutral recovery: nothing to repair (a real device, or a caller that opts out)."""
     return None
+
+
+def _discard_keeping_the_reason(spawned: _Spawned) -> None:
+    """Discard *spawned* while a failure is on its way out; a device fault here is only logged.
+
+    The failure in flight is the reason the run stops, and raising the discard's own fault instead
+    would hide it.
+    """
+    try:
+        spawned.discard()
+    except simctl.DeviceError as exc:
+        _logger.warning("discarding the xcuitest runner failed: %s", exc)
 
 
 def _spawn_cold_with_retry(
@@ -596,14 +645,9 @@ def _spawn_cold_with_retry(
             )
         except BaseException:
             # An unexpected failure while awaiting must not leak the just-spawned runner (the leak
-            # BE-0290 prevents); discard it before propagating. A device fault raised by the discard
-            # itself is only logged: the exception already in flight is the reason we are here, and
-            # replacing it would hide it — including a KeyboardInterrupt, which must still reach the
-            # operator.
-            try:
-                spawned.discard()
-            except simctl.DeviceError as discard_exc:
-                _logger.warning("discarding the xcuitest runner failed: %s", discard_exc)
+            # BE-0290 prevents); discard it before propagating, keeping the exception in flight —
+            # including a KeyboardInterrupt, which must still reach the operator.
+            _discard_keeping_the_reason(spawned)
             raise
         if failure is None:
             if n > 1:
@@ -614,6 +658,11 @@ def _spawn_cold_with_retry(
                     "; ".join(diagnostics),
                 )
             return spawned
+        if failure.kind == "unavailable":
+            # The build or the app lacks what the mode needs, the same on every attempt and every
+            # device, so the run fails now on the runner's own line instead of retrying (BE-0409).
+            _discard_keeping_the_reason(spawned)
+            raise XcuitestChannelError(failure.detail)
         diagnostics.append(f"attempt {n}/{attempts}: {failure.detail}{spawned.log_tail()}")
         try:
             spawned.discard()
@@ -658,6 +707,19 @@ def _destination(device_type: str, udid: str) -> str:
     """
     platform = "iOS" if device_type == "device" else "iOS Simulator"
     return f"platform={platform},id={simctl.validated_udid(udid)}"
+
+
+# The Simulator device set `xcodebuild` looks the destination up in, for a Simulator outside the
+# default set; the `BAJUTSU_SIMCTL` wrapper reaches the same set for every simctl call.
+SIMULATOR_DEVICE_SET_ENV = "BAJUTSU_SIMULATOR_DEVICE_SET"
+
+
+def _device_set_args(device_type: str) -> list[str]:
+    """`-DVTSimulatorSetLocation=<set>` when `BAJUTSU_SIMULATOR_DEVICE_SET` names a set, else none."""
+    device_set = os.environ.get(SIMULATOR_DEVICE_SET_ENV, "").strip()
+    if device_type == "device" or not device_set:
+        return []
+    return [f"-DVTSimulatorSetLocation={device_set}"]
 
 
 def effective_device_type(xcfg: XcuitestConfig | None) -> str:
@@ -955,6 +1017,43 @@ def _runner_host_bundle_ids(runner_path: Path) -> tuple[str, ...]:
         if isinstance(host_id, str) and host_id and host_id not in ids:
             ids.append(host_id)
     return tuple(ids)
+
+
+TAP_SYNTHESIS_ENV = "BAJUTSU_TAP_SYNTHESIS"
+
+
+def _tap_synthesis_of(xcfg: XcuitestConfig | None) -> str:
+    """The tap synthesis a target's runner block selects; `public` when it declares none."""
+    return xcfg.tap_synthesis if xcfg is not None else DEFAULT_TAP_SYNTHESIS
+
+
+def _step_execution_of(xcfg: XcuitestConfig | None) -> StepExecution:
+    """Where a target's taps resolve (BE-0409); `host` when its runner block declares nothing."""
+    return xcfg.step_execution if xcfg is not None else DEFAULT_STEP_EXECUTION
+
+
+def _forwarded_tap_synthesis(xcfg: XcuitestConfig | None) -> dict[str, str]:
+    """The runner env that selects its tap synthesis; empty for the default, so it stays byte-identical."""
+    mode = _tap_synthesis_of(xcfg)
+    return {} if mode == DEFAULT_TAP_SYNTHESIS else {TAP_SYNTHESIS_ENV: mode}
+
+
+IN_APP_TAP_PORT_ENV = "BAJUTSU_IN_APP_TAP_PORT"
+IN_APP_TAP_TOKEN_ENV = "BAJUTSU_IN_APP_TAP_TOKEN"  # noqa: S105  # the variable's name, not a token
+
+
+def _in_app_tap_env(xcfg: XcuitestConfig | None) -> dict[str, str]:
+    """The app launch env that opens the `inApp` tap channel; empty for every other mode (BE-0409).
+
+    A free loopback port and a fresh token per runner. The token because any app on the device can
+    reach the port, the same reason the z-order channel carries one.
+    """
+    if _tap_synthesis_of(xcfg) != "inApp":
+        return {}
+    return {
+        IN_APP_TAP_PORT_ENV: str(_allocate_port()),
+        IN_APP_TAP_TOKEN_ENV: secrets.token_urlsafe(16),
+    }
 
 
 def _forwarded_launch(launch_env: Mapping[str, str], launch_args: list[str]) -> dict[str, str]:

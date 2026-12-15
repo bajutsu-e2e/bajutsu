@@ -466,6 +466,14 @@ class Step(_Model):
     def _cap(cls, v: list[str] | None) -> list[str] | None:
         return _validate_capture(v) if v is not None else v
 
+    @field_validator("assert_")
+    @classmethod
+    def _assert_not_empty(cls, v: list[Assertion] | None) -> list[Assertion] | None:
+        # An empty list asserts nothing yet reads as a check that passed.
+        if v is not None and not v:
+            raise ValueError("assert must list at least one assertion")
+        return v
+
     @field_validator("name")
     @classmethod
     def _safe_name(cls, v: str | None) -> str | None:

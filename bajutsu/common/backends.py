@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bajutsu.common.capability.version_floors import FloorMiss, ToolchainEnv, narrow_by_toolchain
+from bajutsu.common.config.schema.xcuitest_config import DEFAULT_STEP_EXECUTION, StepExecution
 from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
@@ -691,6 +692,7 @@ def make_driver(
     record_video_dir: Path | None = None,
     web_context: WebContext | None = None,
     runner_port: int = 0,
+    runner_token: str | None = None,
     runner_alive: Callable[[], bool] | None = None,
     on_stall: Callable[[], None] | None = None,
     fetch_hierarchy: HierarchyFetch | None = None,
@@ -711,6 +713,7 @@ def make_driver(
     zorder: ZOrderSource | None = None,
     url_schemes: UrlSchemeSource | None = None,
     touch_monitor: TouchVerdictSource | None = None,
+    step_execution: StepExecution = DEFAULT_STEP_EXECUTION,
 ) -> base.Driver:
     """Construct the driver for an actuator, wiring up its backend-specific arguments.
 
@@ -725,14 +728,15 @@ def make_driver(
     `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
     eight. The xcuitest backend reads
     `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
-    fast on a runner whose process has exited. It also takes `on_stall`, the environment's bounded
+    fast on a runner whose process has exited — and `runner_token`, the per-spawn secret that
+    runner requires on its channel. It also takes `on_stall`, the environment's bounded
     diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
     `device_os`, the parsed OS version of the device it is driving (BE-0358), so a driver-level
     failure can name the OS it happened on. `zorder` is the in-app responder that measures each
     element's front-to-back position (BE-0355); without one, or with an app that never answers,
     every element keeps the `nativeZ: None` a backend with no such hook owes its reader. `url_schemes`
-    names the URL schemes an app's build declares, for `openUrl` to check (BE-0487). Every other
-    actuator ignores all five. `device_os`
+    names the URL schemes an app's build declares, for `openUrl` to check (BE-0487).
+    `step_execution` is where its taps resolve (BE-0409). Every other actuator ignores all six. `device_os`
     travels as a keyword rather than as a `Driver` member because that Protocol is
     `@runtime_checkable` with no shared base class: a data member there would be a declaration every
     backend and every inline test double has to repeat.
@@ -778,6 +782,7 @@ def make_driver(
         return XcuitestDriver(
             host="127.0.0.1",
             port=runner_port,
+            token=runner_token,
             runner_alive=runner_alive,
             on_stall=on_stall,
             device_os=device_os,
@@ -785,6 +790,7 @@ def make_driver(
             zorder=zorder,
             url_schemes=url_schemes,
             touch_monitor=touch_monitor,
+            step_execution=step_execution,
         )
     if actuator == "playwright":
         # Lazy: keep Playwright (a heavy optional dep) off the default import path.

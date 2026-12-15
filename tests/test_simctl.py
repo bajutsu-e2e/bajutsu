@@ -974,3 +974,35 @@ def test_a_pbpaste_attempt_gets_its_own_short_bound() -> None:
     # Each attempt is short because the read is retried rather than waited out.
     assert simctl._timeout_for(simctl.pbpaste_cmd("U")) == simctl._PBPASTE_TIMEOUT_S
     assert simctl._PBPASTE_TIMEOUT_S < simctl._SIMCTL_TIMEOUT_S
+
+
+def test_every_builder_starts_with_the_command_bajutsu_simctl_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A Simulator outside the default device set is reached through a wrapper that knows its set.
+    monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, "set-wrapper --quiet simctl")
+    assert simctl.boot_cmd("U") == ["set-wrapper", "--quiet", "simctl", "boot", "U"]
+    assert simctl.list_devices_cmd()[:3] == ["set-wrapper", "--quiet", "simctl"]
+    # The subcommand, and so the deadline, is still read after the `simctl` word.
+    assert (
+        simctl._timeout_for(simctl.install_cmd("U", "/a.app")) == simctl._DEVICE_BLOCKING_TIMEOUT_S
+    )
+
+
+def test_an_unset_or_blank_bajutsu_simctl_keeps_xcrun_simctl(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(simctl.SIMCTL_COMMAND_ENV, raising=False)
+    assert simctl.simctl_command() == ["xcrun", "simctl"]
+    monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, "  ")
+    assert simctl.simctl_command() == ["xcrun", "simctl"]
+
+
+def test_a_bajutsu_simctl_that_is_not_a_simctl_command_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A path ending in simctl is refused too: the per-subcommand deadline finds the literal word.
+    for value in ("xcrun devicectl", "/opt/tools/bin/simctl"):
+        monkeypatch.setenv(simctl.SIMCTL_COMMAND_ENV, value)
+        with pytest.raises(simctl.DeviceError, match="must end in a simctl command"):
+            simctl.boot_cmd("U")

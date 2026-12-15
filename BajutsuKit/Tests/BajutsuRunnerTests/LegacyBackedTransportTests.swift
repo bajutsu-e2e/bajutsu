@@ -19,7 +19,7 @@ final class LegacyBackedTransportTests: XCTestCase {
     /// Registration is one generated call covering every operation in the contract, so an operation
     /// dropped from `openapi.yaml` — or a path renamed in it — would leave the driver with a 404
     /// discovered only on a device. Pinning the table against the contract's own paths catches it
-    /// here. `/app/enter`, `/app/leave`, `/app/openUrl` (BE-0487), `/location` (BE-0475), `/orientation` (BE-0585), `/posture` and `/posture/hid` (BE-0582), and `/systemAlert/resolve` (BE-0461) are new to the
+    /// here. `/app/enter`, `/app/leave`, `/app/openUrl` (BE-0487), `/location` (BE-0475), `/orientation` (BE-0585), `/posture` and `/posture/hid` (BE-0582), `/systemAlert/resolve` (BE-0461), and `/scenario` (BE-0409) are new to the
     /// generated path, with no legacy `Router` twin — see `AppActivationTests`'s own doc comment for why.
     func testEveryContractOperationRegisters() throws {
         let transport = LegacyBackedTransport()
@@ -42,6 +42,7 @@ final class LegacyBackedTransportTests: XCTestCase {
                 "POST /orientation", "GET /orientation",
                 "POST /posture", "GET /posture",
                 "POST /posture/hid", "GET /posture/hid",
+                "POST /scenario",
             ]
         )
     }
@@ -83,7 +84,7 @@ final class LegacyBackedTransportTests: XCTestCase {
         let provider = FakeElementProvider()
         // The public server reads the process-wide store; a scenario-start push leaves it clean.
         InterruptionPolicyStore.shared.setPolicy(InterruptionPolicy(), scenarioStart: true)
-        let server = RunnerServer(provider: provider)
+        let server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         let port = try server.start()
         defer { server.stop() }
 
@@ -113,7 +114,7 @@ final class LegacyBackedTransportTests: XCTestCase {
     /// exercises both together.
     func testHealthIsAnsweredWhileAnOperationHoldsTheMainThread() throws {
         let provider = FakeElementProvider()
-        let server = RunnerServer(provider: provider)
+        let server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         let port = try server.start()
         defer { server.stop() }
 

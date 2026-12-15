@@ -878,6 +878,9 @@ def test_device_pool_reaches_the_webview_bridge_through_the_environment(
         (device_port,) = env.reached_ports
         assert env.launch_env["BAJUTSU_WEBVIEW_PORT"] == str(device_port)
         assert cast(WebViewBridge, la.webview_bridge).port == device_port + 1000
+        # The app is told the same secret the lease's client presents.
+        token = cast(WebViewBridge, la.webview_bridge).token
+        assert token and env.launch_env["BAJUTSU_WEBVIEW_TOKEN"] == token
         assert env.closed_reaches == []
         la.release()
         assert env.closed_reaches == [device_port]

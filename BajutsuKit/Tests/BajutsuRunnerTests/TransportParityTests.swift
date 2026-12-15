@@ -27,7 +27,7 @@ final class TransportParityTests: XCTestCase {
         provider = FakeElementProvider()
         legacyProvider = FakeElementProvider()
         legacyRouter = Router(provider: legacyProvider)
-        server = RunnerServer(provider: provider)
+        server = RunnerServer(provider: provider, token: HTTPTestClient.token)
         port = try server.start()
     }
 
@@ -53,6 +53,7 @@ final class TransportParityTests: XCTestCase {
     private func wire(_ method: String, _ path: String, json: [String: Any]? = nil) throws -> Reply {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port!)\(path)")!)
         request.httpMethod = method
+        request.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: json)
@@ -146,7 +147,12 @@ final class TransportParityTests: XCTestCase {
         script { $0.elementsToReturn = [Self.sample] }
         script { $0.screenSizeValue = (width: 393, height: 852) }
 
-        try assertSame(try wire("GET", "/health"), try reference("GET", "/health"), "/health")
+        // `tapSynthesis` and `stepExecutor` (BE-0409) are the generated reply's alone; the legacy
+        // router never gains them.
+        try assertSame(
+            try wire("GET", "/health"), try reference("GET", "/health"), "/health",
+            ignoringKeys: ["tapSynthesis", "stepExecutor"]
+        )
         try assertSame(try wire("GET", "/elements"), try reference("GET", "/elements"), "/elements")
         try assertSame(try wire("GET", "/screen"), try reference("GET", "/screen"), "/screen")
     }
@@ -413,6 +419,7 @@ final class TransportParityTests: XCTestCase {
     /// failures — the message text differs, but the driver reads only `status`.
     func testMalformedBodyIsRejectedAsAJSONError() throws {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port!)/type")!)
+        request.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(#"{"text": 42}"#.utf8)
