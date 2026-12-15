@@ -9,7 +9,10 @@ from .capability import Capability
 
 # The iOS navigation bar's OS-provided back button (accessibility identifier "BackButton"). iOS has
 # no hardware/system back, so the iOS backend (XCUITest) navigates back by tapping it — a
-# platform convention, not app-specific — so the id lives in one shared place (BE-0210).
+# platform convention, not app-specific — so the id lives in one shared place (BE-0210). iOS 18
+# leaves the button unidentified. The local XCUITest runner reports this id for it
+# (`BajutsuKit/Sources/BajutsuRunner/BackButton.swift`). The live WebDriver route and generated
+# XCUITest code still query it natively.
 OS_BACK_BUTTON = "BackButton"
 
 # Coordinates in points: x, y.

@@ -10,6 +10,7 @@ private struct FakeNode: SnapshotNode {
     var nodeFrame: (x: Double, y: Double, width: Double, height: Double)
     private let kids: [FakeNode]
     var nodeChildren: [SnapshotNode] { kids }
+    var nodeIsBackButton: Bool { false }
 
     init(
         id: String? = nil,

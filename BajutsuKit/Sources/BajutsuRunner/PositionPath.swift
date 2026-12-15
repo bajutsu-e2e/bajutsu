@@ -81,6 +81,8 @@ public protocol SnapshotNode {
     var nodeTraits: [String] { get }
     var nodeFrame: (x: Double, y: Double, width: Double, height: Double) { get }
     var nodeChildren: [SnapshotNode] { get }
+    /// Whether the platform marks this node as the navigation bar's back button (`BackButton`).
+    var nodeIsBackButton: Bool { get }
 }
 
 /// Flatten a snapshot tree into the normalized `ElementSnapshot` list in pre-order, excluding the
