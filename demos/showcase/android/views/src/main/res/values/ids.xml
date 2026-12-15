@@ -4,7 +4,7 @@
      (stable.refresh → stable_refresh, search.results-empty → search_results_empty). View.aid(name)
      (Accessibility.kt) resolves these by name and assigns them in the a11y flavor only, where UI
      Automator surfaces them as `resource-id`. Data-derived rows are pre-declared over the fixture's
-     fixed ranges (horses 1–5, notices 1–20; log rows over a bounded 1–10). -->
+     fixed ranges (horses 1–5, notices 1–50; log rows over a bounded 1–10). -->
 <resources>
     <!-- tab bar — the tab items themselves, one per idNamespace, no dot to map ('.'/'-') -->
     <item name="stable" type="id" />
