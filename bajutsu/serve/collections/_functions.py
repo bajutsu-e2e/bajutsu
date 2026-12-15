@@ -14,7 +14,7 @@ NOTE_MAX = 4000
 MEMBERS_MAX = 500
 
 RUN, SCENARIO, STEP = "run", "scenario", "step"
-_STEP_RE = re.compile(r"^(setup|main|cleanup)-\d+$")
+_STEP_RE = re.compile(r"^(setup|main|cleanup)-\d+\Z")
 
 
 def now_iso() -> str:

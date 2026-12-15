@@ -186,6 +186,7 @@ def test_member_parsing_rejects_a_step_without_a_scenario() -> None:
     assert isinstance(parse_member({"run": "r1", "step": "main-1"}), str)
     assert isinstance(parse_member({"run": "../x"}), str)
     assert isinstance(parse_member({"run": "r1", "scenario": "a", "step": "x"}), str)
+    assert isinstance(parse_member({"run": "r1", "scenario": "a", "step": "main-1\n"}), str)
 
 
 def _state(tmp_path: Path) -> srv.ServeState:
