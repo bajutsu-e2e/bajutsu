@@ -233,6 +233,18 @@ def test_a_server_that_refuses_the_hosts_signature_is_a_clear_error(
     assert server.seen == [("GET", "/source?budgetMs=3500", False)]
 
 
+@pytest.mark.parametrize("path", sorted(set(_CALLS) - _READS))
+def test_a_refused_actuation_is_a_channel_fault_not_a_gesture_that_may_have_landed(
+    stand_in: Callable[..., _StandIn], path: str
+) -> None:
+    # The server refuses ahead of every handler, so nothing was injected: the driver may take
+    # another route, and must not carry on as if the gesture happened.
+    server = stand_in()
+    with pytest.raises(AdbResidentUnauthenticated, match="HTTP 401") as raised:
+        _CALLS[path](server.port, "a-stale-secret")
+    assert not isinstance(raised.value, AdbActUncertain)
+
+
 def test_an_unsigned_request_is_what_a_real_server_refuses(
     stand_in: Callable[..., _StandIn],
 ) -> None:

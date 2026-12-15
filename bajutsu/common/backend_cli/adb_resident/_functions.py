@@ -81,6 +81,10 @@ _ACT_PUBLISH_HEADER = "X-Bajutsu-Act-Publish"
 # number of nodes on its own dump: the screen moved between the two resolves, so nothing was injected.
 _STALE_STATUS = 409
 
+# What the resident server answers a request it could not authenticate, before any handler runs
+# (its `401 Unauthorized`): nothing was read and nothing was injected.
+_UNAUTHENTICATED_STATUS = 401
+
 # What an older resident server answers for a path it does not serve. Permanent for the lease, unlike a
 # socket fault, so the driver latches it instead of probing again on every gesture.
 _NO_ENDPOINT_STATUS = 404
@@ -293,10 +297,16 @@ def _require_signed_after_acting(
     The request went out and the device injects before it answers. An answer this run cannot vouch
     for therefore says nothing about whether the gesture happened, and the plain channel fault would
     tell the driver it is safe to actuate again on coordinates.
+
+    A `401` is the exception and stays that channel fault. The server refuses an unsigned request
+    ahead of every handler, and anything else answering is not the server that could have injected,
+    so nothing landed and reporting the gesture as possibly done would pass a tap that never was.
     """
     try:
         _require_signed(token, nonce, resp, raw, host_port)
     except AdbResidentUnauthenticated as exc:
+        if resp.status == _UNAUTHENTICATED_STATUS:
+            raise
         raise AdbActUncertain(str(exc)) from exc
 
 
