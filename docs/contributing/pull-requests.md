@@ -84,7 +84,10 @@ enough.
 
 The AI review workflow checks same-repository branches against the review contract. The
 [agent kit](agent-kit.md#the-review-contract) page lists the parts of that contract. The
-review is advisory and never a required check.
+review turns the `ai review` job red while a finding thread stays open
+(`review.fail_on_findings`). Fix or decline each finding, then resolve its thread. A deterministic
+thread count decides, never the model's verdict. Branch protection decides whether a red job
+blocks the merge.
 
 | Pass | Reads | Posts |
 |---|---|---|

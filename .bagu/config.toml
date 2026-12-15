@@ -118,6 +118,8 @@ lenses = ["security", "design", "tests", "comments", "prose-en", "prose-ja", "pr
 # The marker the review's status comments already carry on open pull requests.
 ledger_namespace = "bajutsu-claude-review"
 allowed_bots = ["bajutsu-automation-bot", "Copilot"]
+# The job goes red while a finding of the reviewer is an open thread.
+fail_on_findings = true
 
 [app]
 # One App serves both roles here; its secrets are repository secrets, not Environment secrets.

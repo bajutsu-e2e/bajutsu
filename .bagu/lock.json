@@ -155,7 +155,7 @@
     },
     ".github/workflows/claude-review.yml": {
       "src": "workflows/review.yml",
-      "sha256": "55fd2feb0396826aeda14ba5e24bcf42fc6ed15699243e3c4947fad8e04f0ff9"
+      "sha256": "b22a17567309ac90861104c674516cfd1ce7ea9d2eb2c3555daaef552301c3f7"
     },
     ".github/workflows/pr-title.yml": {
       "src": "workflows/pr-title.yml",

@@ -6,8 +6,13 @@
 # a run with nothing new is skipped (@@bagu.kit_dir@@/lib/review_ledger.py keeps that ledger in one status
 # comment). Findings post as inline comments only.
 #
+@@if review.fail_on_findings@@
+# The job goes red while a finding of the reviewer is an unresolved thread, and on an infrastructure
+# failure. Resolving every finding thread (after a fix, or a decline with grounds) turns it green.
+@@else@@
 # The review is advisory: never add this job to branch protection's required checks. The job goes
 # red only on an infrastructure failure, never because the reviewer found something.
+@@endif@@
 #
 # Credentials live in the `claude-review` Environment (or the repository).
 @@if review.provider==anthropic@@
@@ -216,3 +221,23 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 @@bagu.kit_dir@@/lib/review_ledger.py report
+@@if review.fail_on_findings@@
+
+      # Turn the job red while a finding of this reviewer is still an open thread. A finding is closed
+      # by fixing it and resolving its thread (or declining it with grounds, then resolving), so a
+      # clean run needs no human action. GraphQL being unreachable fails the step too: an unreadable
+      # thread list must not read as "no findings".
+      - name: Fail while a review finding is unresolved
+        if: always() && steps.contract.outputs.ready == 'true' && steps.review.outcome != 'cancelled'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          set -o pipefail
+          open=$(python3 @@bagu.kit_dir@@/lib/review_threads.py list --pr "$PR" --repo "$GITHUB_REPOSITORY" --unresolved \
+            | python3 -c 'import json, os, sys; print(sum(1 for t in json.load(sys.stdin) if t["body"].startswith(os.environ["FINDING_PREFIX"])))')
+          if [ "$open" -gt 0 ]; then
+            echo "::error::$open unresolved AI review finding(s). Fix or decline each one, then resolve its thread."
+            exit 1
+          fi
+@@endif@@
