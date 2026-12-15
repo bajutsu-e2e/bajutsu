@@ -51,6 +51,7 @@ from bajutsu.common.config import (
     HookPhases,
     resolve_preconditions,
     web_engine,
+    xcuitest_tap_synthesis,
     xcuitest_targets_real_device,
 )
 from bajutsu.common.devices import errors as device_errors
@@ -527,7 +528,7 @@ class _ScenarioRunner:
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
             if problems := _step_value_problems(pool.actuator, steps_for_target(s, name)):
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
-        return self._group_erase_problem(s)
+        return self._group_erase_problem(s) or self._group_tap_synthesis_problem(s)
 
     def _run_capabilities(self, actuator: str, eff: Effective, udid_spec: str) -> RunCapabilities:
         """One target's capability set for this run, narrowed by the Xcode the Mac and runner have."""
@@ -597,6 +598,29 @@ class _ScenarioRunner:
                     f"target '{conflict}' sets subject.reinstall: erase, but it shares a Simulator with "
                     f"'{anchor}', which prepares the device without erasing it; give every target "
                     "in the device group the same reinstall"
+                )
+        return None
+
+    def _group_tap_synthesis_problem(self, s: Scenario) -> str | None:
+        """A device group whose iOS members disagree on `driver.runner.tapSynthesis`.
+
+        The group shares the lease's one runner, which reads the value from its launch environment
+        once, so a member could not get its own; refusing before any lease beats silently running
+        it under another member's mode. Under `inApp` the runner itself sends a tap on another
+        member's app through XCUITest, by its routing rule (BE-0409).
+        """
+        for group in s.device_groups:
+            modes = {
+                name: mode
+                for name in group
+                if name in self.targets
+                and (mode := xcuitest_tap_synthesis(self.targets[name].eff)) is not None
+            }
+            if len(group) >= 2 and len(set(modes.values())) > 1:
+                listed = ", ".join(f"'{n}' is {m}" for n, m in modes.items())
+                return (
+                    "targets in one device group share a runner, so they must agree on "
+                    f"driver.runner.tapSynthesis ({listed})"
                 )
         return None
 

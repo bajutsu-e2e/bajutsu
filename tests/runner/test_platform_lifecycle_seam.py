@@ -576,6 +576,9 @@ def test_xcuitest_environment_start_launches_runner_and_creates_driver(
     popen_env = popen_calls[0]["kwargs"].get("env", {})
     assert isinstance(popen_env, dict) and popen_env.get("BAJUTSU_RUNNER_PORT") == "54321"
     assert make_driver_calls[0]["kwargs"].get("runner_port") == 54321
+    # The runner is told the same per-spawn secret the driver is built to present.
+    token = popen_env.get("BAJUTSU_RUNNER_TOKEN")
+    assert token and make_driver_calls[0]["kwargs"].get("runner_token") == token
 
 
 def test_xcuitest_environment_applies_permissions_before_the_runner_launches(

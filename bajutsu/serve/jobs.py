@@ -715,6 +715,9 @@ def persist_run(
     FK violation on Postgres, a flaky DB) is caught and logged rather than stranding the stream."""
     if state.repository is None:
         return  # local / stdlib serve: no system of record to write into
+    # Lazy import, as in `record_run_row`: a repository exists, so SQLAlchemy is already loaded.
+    from bajutsu.serve.server.db import RunOrgConflictError
+
     try:
         # Read + parse the manifest once and feed both the summary and the provenance stamp: a hosted
         # `open_bytes` can be an object-storage round trip, so a second read per run would double the
@@ -729,6 +732,12 @@ def persist_run(
             ok=ok,
             manifest=manifest,
             executor=executor,
+        )
+    except RunOrgConflictError:
+        # The id is taken by another org's run, so this run has no history row. Its own log line,
+        # at error level: an operator has to see it, and a retry cannot fix it.
+        logger.exception(
+            "not recording run %s for org %s: its id is held by another org", run_id, org
         )
     except Exception:
         logger.warning("failed to persist run %s to the system of record", run_id, exc_info=True)

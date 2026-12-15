@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
 from ._dict_matcher import check_dict_matcher
+from ._non_empty import reject_empty
 
 
 class _EndpointMatch(_Model):
@@ -42,9 +43,10 @@ class _EndpointMatch(_Model):
     )
 
     @model_validator(mode="after")
-    def _check_dictionaries(self) -> Self:
+    def _check_dictionaries(self, info: ValidationInfo) -> Self:
         check_dict_matcher(self.query, "query")
         check_dict_matcher(self.body, "body")
+        reject_empty(info, urlMatches=self.url_matches, pathMatches=self.path_matches)
         return self
 
     def _endpoint_is_empty(self) -> bool:

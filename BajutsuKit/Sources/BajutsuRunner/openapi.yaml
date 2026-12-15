@@ -8,10 +8,14 @@ info:
     `127.0.0.1` only and serves exactly one same-host client, so this document describes a
     private channel rather than a published API. It is transcribed from the behaviour
     `Router.swift` already has, so the generated types stay wire-compatible with the driver
-    that ships today.
+    that ships today. Loopback is shared with every co-resident process, so each operation but
+    `health` requires the per-spawn secret the host passed as `BAJUTSU_RUNNER_TOKEN`. The runner
+    answers a request without it `401` with an `ErrorReply`, before any operation runs.
 servers:
   - url: http://127.0.0.1
     description: The runner's loopback listener; the port is assigned per lease.
+security:
+  - runnerToken: []
 paths:
   /health:
     get:
@@ -19,7 +23,9 @@ paths:
       summary: Whether the runner is serving.
       description: >-
         Touches no XCUITest state, so it stays answerable while a long gesture holds the main
-        thread. That is what lets the driver tell "runner busy" from "runner dead".
+        thread. That is what lets the driver tell "runner busy" from "runner dead". It needs no
+        token, so a client from before the token can still read `protocol` and report the mismatch.
+      security: []
       responses:
         "200":
           description: The runner is serving.
@@ -745,7 +751,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InterruptionsReply"
+  /scenario:
+    post:
+      operationId: runScenarioSegment
+      summary: >-
+        Run a bundled sequence of tap / type / wait / assert steps in one call, resolving every
+        selector on the runner (BE-0408 stage 4, BE-0409).
+      description: >-
+        The driver sends one `tap` step here under `driver.runner.stepExecution: device`. Execution
+        stops at the first step whose status is not `ok`, so `results` may be shorter than `steps`.
+        A bundled `wait` blocks to its own `timeoutMs`; `pollBudgetMs` is accepted but not honored
+        (the BE-0408 README's Stage 4 reading). The bundle holds the runner's serial operation
+        queue for its whole duration, so every other XCUITest-touching request waits behind it.
+        The reply folds the interruption monitor's drain in, as `/tap`'s does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScenarioRequest"
+      responses:
+        "200":
+          description: One result per step that ran, in step order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScenarioReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 components:
+  securitySchemes:
+    runnerToken:
+      type: http
+      scheme: bearer
+      description: The per-spawn secret from `BAJUTSU_RUNNER_TOKEN`.
   responses:
     BadRequest:
       description: The body was missing, not JSON, or lacked a required field.
@@ -768,6 +807,21 @@ components:
           type: integer
           description: >-
             The runner's protocol number (BE-0563). The driver requires an exact match with its own.
+        tapSynthesis:
+          type: string
+          enum: [public, hid, inApp]
+          description: >-
+            How this runner delivers a tap (BE-0409), fixed when it started. A runner that is not
+            ready to deliver taps the way `BAJUTSU_TAP_SYNTHESIS` asked never answers `/health` at
+            all, so a present value is always the one in effect. Absent from a runner that predates
+            it.
+        stepExecutor:
+          type: integer
+          description: >-
+            The revision of the `/scenario` executor this runner serves (BE-0409): 1 resolves a tap
+            against the `GET /elements` tree and acts on it as `POST /tap` with its handle does, and
+            folds the interruption drain into the reply. Absent from a runner without it, which the
+            driver refuses under `driver.runner.stepExecution: device` before sending a step.
     RenderGridReply:
       type: object
       required: [columns, rows, capturedAt, luma]
@@ -1302,10 +1356,13 @@ components:
           maxItems: 2
         taps:
           type: integer
-          description: Tap count; clamped to at least 1. Absent means a single tap.
+          description: >-
+            Tap count, for a handle or a point; clamped to at least 1. Absent means a single tap.
         duration:
           type: number
-          description: Press duration in seconds; clamped to at least 0. Absent means a plain tap.
+          description: >-
+            Press duration in seconds, for a handle or a point; clamped to at least 0. Absent means
+            a plain tap.
     PickerValueRequest:
       type: object
       required: [handle, value]
@@ -1486,3 +1543,298 @@ components:
         count:
           type: integer
           description: Times to press the key; must be positive, else the runner answers 400.
+
+    # --- BE-0408 stage 4 (POST /scenario), the BE-0409 executor ---
+    Selector:
+      type: object
+      additionalProperties: false
+      description: >-
+        The wire form of the host's `Selector` (`bajutsu/common/drivers/base/selector.py`),
+        resolved on the runner by `SelectorResolver` exactly as `find_all` / `resolve_unique` do
+        (BE-0408, pinned by `tests/fixtures/be0408/`).
+      properties:
+        id:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+              minItems: 1
+          description: A single id, or a list of OR candidates (BE-0221).
+        idMatches:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+              minItems: 1
+          description: '`fnmatch.fnmatchcase` glob(s): fully anchored, case-sensitive.'
+        label:
+          type: string
+        labelMatches:
+          type: string
+          description: '`re.search` semantics: unanchored, case-sensitive.'
+        traits:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+        within:
+          $ref: "#/components/schemas/Selector"
+        index:
+          type: integer
+    ScenarioRequest:
+      type: object
+      additionalProperties: false
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ScenarioStep"
+    ScenarioStep:
+      type: object
+      additionalProperties: false
+      required: [kind, payload]
+      description: >-
+        `payload`'s shape follows `kind`: `ScenarioTapRequest`, `TypeRequest`, `WaitRequest`, or
+        `AssertRequest`. The BE-0408 draft ties them with `allOf` / `if` / `then`, which Swift
+        OpenAPI Generator does not support: it drops the object's own properties and generates one
+        untyped container per `allOf` entry. So this document states the tie in prose, `payload`
+        generates as an untyped value, and the runner decodes it against the schema `kind` names,
+        answering 400 when it does not match.
+      properties:
+        kind:
+          type: string
+          enum: [tap, type, wait, assert]
+        payload: {}
+    ScenarioTapRequest:
+      type: object
+      additionalProperties: false
+      required: [selector]
+      description: >-
+        Resolves `selector` against a fresh read of the same tree `GET /elements` returns, then
+        taps the resolved element exactly as `POST /tap` with its handle does (hit point,
+        reachability refusal, tap synthesis route), `taps` times, the touch held `duration`
+        seconds.
+      properties:
+        selector:
+          $ref: "#/components/schemas/Selector"
+        taps:
+          type: integer
+          minimum: 1
+        duration:
+          type: number
+          minimum: 0
+    WaitRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, timeoutMs, pollBudgetMs]
+      description: >-
+        `selector` is required for `for` / `gone` and absent for `screenChanged` / `settled`. The
+        draft's `allOf` / `if` / `then` for that rule is left out for the reason `ScenarioStep`
+        gives; the runner checks it while decoding.
+      properties:
+        mode:
+          type: string
+          enum: [for, gone, screenChanged, settled]
+        selector:
+          $ref: "#/components/schemas/Selector"
+        timeoutMs:
+          type: integer
+          minimum: 1
+        pollBudgetMs:
+          type: integer
+          minimum: 1
+          description: Required by the schema; not honored inside a `/scenario` bundle (BE-0408 Stage 4).
+    AssertRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, selector]
+      properties:
+        kind:
+          type: string
+          enum: [exists, value, label, count, enabled, disabled, selected]
+        selector:
+          $ref: "#/components/schemas/Selector"
+        negate:
+          type: boolean
+        equals:
+          oneOf:
+            - type: string
+            - type: integer
+          description: '`value` / `label` as a string; `count` as an integer.'
+        contains:
+          type: string
+        matches:
+          type: string
+        atLeast:
+          type: integer
+          minimum: 0
+        atMost:
+          type: integer
+          minimum: 0
+    ScenarioReply:
+      type: object
+      required: [results, labels, unmatched]
+      description: >-
+        `labels` through `gaveUp` fold the interruption monitor's drain in after the bundle, with
+        the meaning `ActuationReply` gives each, so a bundle that tapped skips the separate
+        `/interruptionPolicy/drain` round trip as `/tap` does. They are always present.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScenarioStepResult"
+        timing:
+          $ref: "#/components/schemas/ScenarioTiming"
+        labels:
+          type: array
+          items:
+            type: string
+        unmatched:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        banners:
+          type: array
+          items:
+            type: string
+        tappedAlerts:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        tappedSynthesisIds:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        bannerSynthesisIds:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        tappedSurfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertSurface"
+        unidentified:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        gaveUp:
+          type: array
+          items:
+            $ref: "#/components/schemas/GaveUpRecord"
+    ScenarioStepResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, stale, not-found, not-hittable, value-not-found, timeout, failed]
+        message:
+          type: string
+          description: >-
+            Why a step that is not `ok` failed, in the host's own wording where one exists. Not
+            in the BE-0408 draft.
+        elements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Element"
+          description: Reserved for the step's evidence tree; the executor never sends it.
+        element:
+          $ref: "#/components/schemas/ScenarioResolvedElement"
+        resolution:
+          $ref: "#/components/schemas/ScenarioResolutionFailure"
+        synthesisId:
+          type: string
+          description: The id of the touch a `tap` step synthesized, as `ActuationReply.synthesisId`.
+        timing:
+          $ref: "#/components/schemas/ScenarioStepTiming"
+    ScenarioResolvedElement:
+      type: object
+      required: [traits, frame]
+      description: >-
+        The element a `tap` step's selector resolved to, as `GET /elements` reports it, so the
+        host records what it actuated. Set whenever the selector resolved, whatever the tap's
+        status.
+      properties:
+        identifier:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        traits:
+          type: array
+          items:
+            type: string
+        frame:
+          type: array
+          items:
+            type: number
+          minItems: 4
+          maxItems: 4
+    ScenarioResolutionFailure:
+      type: object
+      required: [kind]
+      description: >-
+        Why a step's selector did not resolve to one element, set with a `not-found` or `failed`
+        status, so the host raises its own error type. `notFound`: nothing matched, or `index` is
+        outside the candidates, with `message` the host's own wording up to its selector;
+        `ambiguous`: several content-distinct candidates and no `index`, counted in `candidates`;
+        `invalidPattern`: a `labelMatches` pattern that does not compile.
+      properties:
+        kind:
+          type: string
+          enum: [notFound, ambiguous, invalidPattern]
+        message:
+          type: string
+        candidates:
+          type: integer
+    ScenarioStepTiming:
+      type: object
+      description: >-
+        Where the step's time went (BE-0409), in milliseconds on a monotonic clock. Not part of
+        the BE-0408 contract.
+      required: [totalMs, snapshotMs, resolveMs, actuateMs, sleepMs, polls]
+      properties:
+        totalMs:
+          type: number
+        snapshotMs:
+          type: number
+          description: Time inside `queryElements`, main-thread hop included, summed over every read.
+        resolveMs:
+          type: number
+          description: Mapping the snapshot and resolving or evaluating selectors, summed.
+        actuateMs:
+          type: number
+          description: Time inside the tap or type call, main-thread hop included.
+        sleepMs:
+          type: number
+          description: Time a wait slept between reads.
+        polls:
+          type: integer
+          description: Element-tree reads this step made.
+    ScenarioTiming:
+      type: object
+      description: Where the whole bundle's time went (BE-0409), in milliseconds.
+      required: [queueMs, totalMs]
+      properties:
+        queueMs:
+          type: number
+          description: Time spent waiting for the runner's serial operation queue before the first step.
+        totalMs:
+          type: number
+          description: From the handler's entry to the last step's end, decode included.

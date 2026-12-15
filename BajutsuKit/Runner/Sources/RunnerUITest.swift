@@ -47,6 +47,7 @@ final class RunnerUITest: XCTestCase {
         // can fail by name instead of continuing as if nothing had answered on the scenario's
         // behalf.
         _ = addUIInterruptionMonitor(withDescription: "bajutsu: the scenario's policy answers system alerts") { alert in
+            InterruptionMonitorActivity.runs += 1
             // Answered before the policy is consulted at all — in particular before the `governs`
             // guard, since neither branch below is right for a banner (see `isNotificationBanner`,
             // BE-0416): a governed run would record it as an undeclared interruption and fail a
@@ -353,10 +354,25 @@ final class RunnerUITest: XCTestCase {
         try serve(app)
     }
 
+    /// How long the launched app has to open the `inApp` channel: it does so from its entry point,
+    /// so a healthy app answers within its first frames, and this bounds a build that never will.
+    private static let inAppChannelTimeout: TimeInterval = 10
+
     /// Serve the loopback endpoints over `app` until Python terminates the process at teardown.
     private func serve(_ app: XCUIApplication) throws {
         let provider = XcuitestElementProvider(app: app)
-        let server = RunnerServer(provider: provider)
+        // The tap route is fixed before the server binds, so a mode this runner cannot deliver
+        // fails the spawn with its reason through `record(_:)` rather than serving another mode's
+        // taps under the requested one's name (BE-0409).
+        do {
+            let mode = try TapSynthesisMode.from(environment: ProcessInfo.processInfo.environment)
+            try provider.selectTapSynthesis(mode, launchEnvironment: RunnerServer.forwardedLaunchEnvironment)
+            try provider.awaitTapSynthesis(within: Self.inAppChannelTimeout)
+        } catch {
+            XCTFail("bajutsu runner: \(error)")
+            return
+        }
+        let server = RunnerServer(provider: provider, tapSynthesis: provider.tapSynthesis)
         let port = try server.startFromEnvironment()
         XCTAssertGreaterThan(port, 0, "runner server did not bind a port")
         // Resident from here: the runner is healthy, so later recorded soft failures are operational
@@ -404,4 +420,11 @@ private final class LaunchWatchdog {
         completed = true
         lock.unlock()
     }
+}
+
+/// How many times the interruption monitor has run, so a fast tap can tell that XCUITest's
+/// interruption check answered an alert rather than found none: both report success (BE-0409).
+/// Touched on the main thread only, where XCUITest calls the monitor.
+enum InterruptionMonitorActivity {
+    nonisolated(unsafe) static var runs = 0
 }

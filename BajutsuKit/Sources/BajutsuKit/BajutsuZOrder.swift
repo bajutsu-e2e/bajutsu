@@ -207,7 +207,7 @@ final class _ZOrderServer {
             _writeJSON(fd, status: 400, object: ["status": "error", "message": "bad request"])
             return
         }
-        guard request.token == token else {
+        guard CollectorSigning.matches(token, request.token) else {
             _writeJSON(fd, status: 401, object: ["status": "error", "message": "unauthorized"])
             return
         }

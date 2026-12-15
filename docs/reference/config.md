@@ -23,7 +23,7 @@ Every per-app difference lives under `targets.<name>`, as [concepts.md](../conce
   3. `gh auth token`. An access error exits 2.
 - `serve` started without `--config` binds one from its file browser.
 - Unknown keys fail the load, except top-level `orgs`, `ui`, and `x-` keys ([`resolve.py`](../../bajutsu/common/config/resolve.py)).
-- An `x-` key holds a YAML anchor that targets merge with `<<`.
+- An `x-` key holds a YAML anchor that targets merge with `<<`. The [alias bound of a scenario file](scenario/README.md#load-rules) applies to a config file too.
 
 ## Layering
 
@@ -99,7 +99,7 @@ The thing under test ([`platform/`](../../bajutsu/common/config/schema/platform/
 | `reinstall` | State wiped before launch: `overwrite` keeps data, `clean` uninstalls first, `erase` wipes the device (the same as `clean` on Android). Unset, the scenario decides, then `clean`. |
 | `startWhen` | `exists` condition the run waits for before the first step. `negate` is not allowed. |
 | `idNamespaces` | The first segments of the ids the app declares. `doctor` and `coverage` read them. |
-| `launch` | `env` and `args` (iOS only), `deeplink`. Android reads `env` as intent extras. |
+| `launch` | `env` and `args` (iOS only), `deeplink`. Android reads `env` as intent extras; a key there is not empty and does not start with `-`. |
 | `grantPermissions` | Android runtime permissions granted before launch. |
 | `sourceRoot` | The app's source repository, whose commit the run records. |
 | `version` | Web: where the deployed build is read from, `from: url` or `from: hook`. |
@@ -137,7 +137,7 @@ Versions compare on three components, padded with zeros or cut.
 
 | Platform | Keys |
 |---|---|
-| iOS | `runner.testRunner` (a prebuilt `.xctestrun`), `runner.build` (the command that builds the runner), `runner.hostAddress` (the address a physical device reaches the network collector on). `testRunner` is refused when `kind` is `any`. |
+| iOS | `runner.testRunner` (a prebuilt `.xctestrun`), `runner.build` (the command that builds the runner), `runner.hostAddress` (the address a physical device reaches the network collector on), `runner.tapSynthesis` (how a tap is delivered, [tap synthesis config](config-tap-synthesis.md)), `runner.stepExecution` (where a single tap resolves, [tap resolution config](config-step-execution.md)). `testRunner` is refused when `kind` is `any`. |
 | Android | `nativeZ`, `residentRecovery.readRetries` (0 to 5) and `restart`, `runner.apkDir`. |
 | Web | `headless` (default `true`), `idAttributes`: HTML attributes naming an element, first match wins, default `[data-testid]`. |
 

@@ -735,6 +735,11 @@ def _check_chain(state: ServeState, job_id: str, run_id: str, org: str) -> None:
     if state.repository is None:
         return
     try:
+        held = state.repository.get_run(run_id)
+        if held is not None and held.org_id != org:
+            # The id names another org's run, whose files this would read. `persist_run` reports
+            # the refused write.
+            return
         state.repository.link_run_chain(job_id, run_id, org)
         run_dir = (state.base_cwd / state.runs_dir / run_id).resolve()
         manifest_path = run_dir / "manifest.json"
