@@ -363,7 +363,7 @@ must `scroll` the list until the row is on-screen (§6.2), then `tap` it.
 A plain list → detail flow distinct from the data-loading Stable catalog; a clean target for
 navigation, scroll, and crawl scenarios.
 
-- `notice.row.<id>` — one per *visible* notice (`notice.row.1` … the off-screen tail appears only after scrolling), `<id>` data-derived. Tapping pushes Notice Detail. (Don't assert a fixed `count` over `notice.row.*` — only the on-screen rows are in the tree, which is device-dependent.)
+- `notice.row.<id>` — one per notice in the tree, `<id>` data-derived. Where rows render lazily that is only the on-screen ones (the tail appears after scrolling); the UIKit table carries all 50, so the scenarios' off-screen assertions fail there. Tapping pushes Notice Detail. (Don't assert a fixed `count` over `notice.row.*` — it varies with the toolkit and the screen.)
 
 **Notice Detail** (pushed by tapping a Notices row):
 - `notice.detail.title` — the notice's title (the screen's identifying element; the nav title carries no id)
