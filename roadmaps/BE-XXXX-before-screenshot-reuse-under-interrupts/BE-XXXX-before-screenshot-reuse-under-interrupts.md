@@ -98,7 +98,8 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
 
 - An empty report, an equal tree, and a read that probed SpringBoard permit the reuse.
   The resolving read reports whether it probed (`springboardChecked`).
-  A read that skipped the probe asks for one (`forceCheck`) or leaves the step to capture fresh.
+  A read that skipped the probe leaves the step to capture fresh.
+  Forcing a probe would spend the device time that the reuse saves.
 - A non-empty report means the runner answered an alert in the gap. The step captures fresh. The
   post-step drain still records the alert in the report, as today.
 - A backend whose read cannot carry the report keeps today's behavior under an `alert_guard`.
@@ -128,9 +129,8 @@ evidence reference page.
 
 ### Units
 
-1. Read-then-capture ordering and the tree-equality predicate.
-   It covers a scenario declaring `interrupts` with no `alert_guard` in force.
-   A guarded scenario waits on Unit 2's report.
+1. Read-then-capture ordering and the tree-equality predicate, with the reuse still declined.
+   Every scenario keeps today's fresh capture until Unit 2's report lands.
 2. An interruption report folded into the resolving `/elements` reply.
    Other backends decline through a capability flag.
 3. The reuse for a selector step under an `alert_guard`, gated on Unit 2.
