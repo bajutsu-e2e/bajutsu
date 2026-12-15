@@ -121,7 +121,10 @@ public enum BajutsuTouch {
             // A touch belongs to one window for its whole life, so this both keeps a two-window
             // app from drawing each touch twice and keeps every phase of a touch on one window.
             guard touch.window === window, let phase = phase(of: touch) else { continue }
-            let location = touch.location(in: window)
+            let host = BajutsuTouchMarker.hostWindow(
+                touched: window, sceneKey: window.windowScene?.keyWindow
+            )
+            let location = touch.location(in: host)
             let identity = ObjectIdentifier(touch)
             let cleared = model.apply(
                 id: identity,
@@ -131,7 +134,7 @@ public enum BajutsuTouch {
             for staleIdentity in cleared {
                 layers.removeValue(forKey: staleIdentity)?.removeFromSuperlayer()
             }
-            draw(identity, in: window)
+            draw(identity, in: host)
         }
     }
 

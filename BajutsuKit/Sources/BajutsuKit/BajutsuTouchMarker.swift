@@ -56,6 +56,16 @@ public enum BajutsuTouchMarker {
     /// near it; the ceiling exists because the hook also runs under the crawl and a long session,
     /// where an unbounded trail would grow without limit.
     static let maximumTrailPoints = 2048
+
+    /// The window a touch's marks are drawn in: its scene's key window, and the touched window only
+    /// when the scene has none. UIKit draws the edit menu in a window of its own above the app's,
+    /// and on iOS 27 a layer added to that window stops the menu's Paste item from proving to the
+    /// pasteboard that a person tapped it: a paste from another app then needs a consent the run
+    /// never sees, and pastes nothing. Drawn in the key window, the mark of a menu tap sits under
+    /// the menu and shows once the menu closes.
+    static func hostWindow<Window: AnyObject>(touched: Window, sceneKey: Window?) -> Window {
+        sceneKey ?? touched
+    }
 }
 
 /// Tracks each touch's marks and decides when a new gesture clears the previous one's.
