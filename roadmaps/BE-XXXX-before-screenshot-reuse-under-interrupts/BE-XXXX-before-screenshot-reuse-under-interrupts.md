@@ -100,6 +100,10 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
   The resolving read reports whether it probed (`springboardChecked`).
   A read that skipped the probe leaves the step to capture fresh.
   Forcing a probe would spend the device time that the reuse saves.
+  The step cadence bounds the reuse rate.
+  A pre-action read within `pollInterval` (1 s by default) of the previous probing read captures fresh.
+  Unit 5 measures the rate that a suite's own cadence yields.
+  The counts above are a target, not a promise.
 - A non-empty report means the runner answered an alert in the gap. The step captures fresh. The
   post-step drain still records the alert in the report, as today.
 - A backend whose read cannot carry the report keeps today's behavior under an `alert_guard`.
@@ -133,7 +137,10 @@ evidence reference page.
    Every scenario keeps today's fresh capture until Unit 2's report lands.
 2. An interruption report folded into the resolving `/elements` reply.
    Other backends decline through a capability flag.
-3. The reuse for a selector step under an `alert_guard`, gated on Unit 2.
+3. The reuse itself, gated on Unit 2, for both proof sources.
+   One is a selector step's resolve read.
+   The other is the `query()` before a bare action in a scenario declaring `interrupts`.
+   Both apply with or without an `alert_guard` in force.
 4. The `evidence.reuseBeforeScreenshot` switch, the per-step source field, and the docs page.
 5. A showcase measurement through the benchmark ([BE-0538][be-0538]), recorded in the Progress log.
 
