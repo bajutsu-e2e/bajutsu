@@ -56,6 +56,28 @@ public enum BajutsuTouchMarker {
     /// near it; the ceiling exists because the hook also runs under the crawl and a long session,
     /// where an unbounded trail would grow without limit.
     static let maximumTrailPoints = 2048
+
+    /// The window a touch's marks are drawn in: its scene's key window, and the touched window only
+    /// when the scene has none. UIKit draws the edit menu in a window of its own above the app's,
+    /// and on iOS 27 a layer added to that window stops the menu's Paste item from proving to the
+    /// pasteboard that a person tapped it: a paste from another app then needs a consent the run
+    /// never sees, and pastes nothing. Drawn in the key window, the mark of a menu tap sits under
+    /// the menu and shows once the menu closes.
+    ///
+    /// The keyboard's marks stayed on its keys in a Simulator on iOS 26.5 and on iOS 27.3: its taps
+    /// reached a window that is not the app's key window, and that window's scene reported no key
+    /// window, so the touched window hosted them. UIKit does not promise this; if a later release
+    /// gives the keyboard's scene a key window, its marks move under the keyboard. A window an app
+    /// adds to its scene above the key window loses its marks the same way, the price of not
+    /// naming UIKit's private menu window.
+    static func hostWindow<Window: AnyObject>(touched: Window, sceneKey: Window?) -> Window {
+        sceneKey ?? touched
+    }
+
+    /// Whether marks parented in `parent` must move to `host`, the host this event chose.
+    static func needsReparenting<Layer: AnyObject>(parent: Layer?, host: Layer) -> Bool {
+        parent !== host
+    }
 }
 
 /// Tracks each touch's marks and decides when a new gesture clears the previous one's.
