@@ -62,13 +62,13 @@ Record the three costs in the existing driver trace ([BE-0415](../BE-0415-driver
 
 The unit then runs the showcase suite once. It writes the resulting table into this item's Progress log. The table decides units 2 to 6.
 
-### Unit 2: Drop the app frame invalidation and the repeated `app.state` read
+### Unit 2: Drop the app frame invalidation on capture
 
-`screenshot()` in [`XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift) clears the cached app frame on every capture. It then reads `app.state` and the frame again. Each read is a round trip to another process. The invalidation covers an app that rotates itself. ([BE-0585](../BE-0585-simulator-orientation-step/BE-0585-simulator-orientation-step.md) fixed the crop that way).
+`screenshot()` in [`XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift) clears the cached app frame on every capture. It then reads `app.state` and the frame again. Each read is a round trip to another process. The `app.state` read also picks the source. A background app gets a screen capture ([BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md) relies on that for an `AppNotInFront` fault). The invalidation covers an app that rotates itself ([BE-0585](../BE-0585-simulator-orientation-step/BE-0585-simulator-orientation-step.md) fixed the crop that way).
 
-This unit keeps the rotation guarantee and drops the cost. The driver reads the window frame when the cache could be stale. That means after a step that can rotate the app (a tap, a type, a back, or a launch). It also means after an interruption. A last capture whose bitmap shape disagrees with the cached frame counts too. A wait or an assert polling an unchanged screen reads neither.
+This unit keeps the `app.state` read on every capture, because the source choice needs a fresh value. It keeps the rotation guarantee too. It drops the repeated window frame read. The runner reads the frame when the cache could be stale. That covers a step that can rotate the app, such as a tap or a launch. An interruption triggers it. A bitmap shape that disagrees with the cached frame triggers it too. A wait or an assert polling an unchanged screen skips the frame read. An app that leaves the foreground needs no trigger. The fresh state read already sends that capture to the screen.
 
-A tree read and a screenshot can run back to back in one step. The screenshot then reuses the `app.state` value the tree read returned. The saving is the cross-process time that unit 1 reports. The estimate is 5 to 15 ms per capture, across 143 captures per run.
+The saving is the frame read alone. Unit 1 reports the time. A saving under 2 percent of a step closes this unit as a decision.
 
 ### Unit 3: Take the PNG encode off the main thread
 
@@ -76,7 +76,9 @@ Today `GET /screenshot` holds the runner's main thread through the grab and the 
 
 1. `GET /screenshot?deferred=1` grabs the pixels on the main thread. It hands the bitmap to a background queue for encoding and returns a capture id at once.
 2. `GET /screenshot/<id>` serves the encoded bytes from memory. It never touches XCUITest. The server can answer it off the main-thread funnel. That sidesteps the limit that stopped [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 2 from overlapping the call with the tree read.
-3. The driver fetches the bytes and writes the file on its own thread. A `finally` joins that thread before the step returns. Nothing waits at a scenario boundary, and the report never reads an unwritten file.
+3. The XCUITest driver declares `base.BackgroundScreenshotProvider`. Its join fetches the bytes and writes them into the path the run loop reserved. The existing `finally` joins it before the step returns. Nothing waits at a scenario boundary, and the report never reads an unwritten file.
+
+This unit lands in the seam that [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 2 built. The run loop keeps one deferral path. The shutter-order guarantee stays in one place. The owner-restricted write contract of [BE-0131](../BE-0131-run-artifact-permissions/BE-0131-run-artifact-permissions.md) stays there too. XCUITest declines that protocol today for one reason. The `?deferred=1` request removes that reason.
 
 The capture point does not move. The pixels come after the step, as they do now. The runner keeps a small number of encoded captures. It drops one when the driver fetches it or when the lease ends.
 
@@ -141,7 +143,7 @@ Before-image reuse under interrupts, in [#3098](https://github.com/bajutsu-e2e/b
 > (oldest first), linking the PRs.
 
 - [ ] Unit 1: record `/zorder`, the runner's phase timings, and the evidence work in the trace.
-- [ ] Unit 2: drop the app frame invalidation and the repeated `app.state` read on capture.
+- [ ] Unit 2: drop the app frame invalidation on capture, and keep the `app.state` read.
 - [ ] Unit 3: take the PNG encode off the main thread with a deferred fetch.
 - [ ] Unit 4: ask for `nativeZ` where a consumer reads it.
 - [ ] Unit 5: skip the focusing tap of a `type` step when the field already has focus.
