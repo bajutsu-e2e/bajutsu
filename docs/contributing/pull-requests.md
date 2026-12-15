@@ -86,9 +86,11 @@ The AI review workflow checks same-repository branches against the review contra
 [agent kit](agent-kit.md#the-review-contract) page lists the parts of that contract. The
 review turns the `ai review` job red while a finding thread stays open
 (`review.fail_on_findings`). Fix or decline each finding, resolve its thread, then post
-`@claude review`. The comment refreshes the count, because resolving a thread starts no run. A deterministic
-thread count decides, never the model's verdict. Branch protection decides whether a red job
-blocks the merge.
+`@claude review`. The comment refreshes the count, because resolving a thread starts no run.
+
+A deterministic thread count decides, never the model's verdict. A thread held for a human
+decision keeps the job red until that decision lands. Never resolve one to clear the check alone.
+Branch protection decides whether a red job blocks the merge.
 
 | Pass | Reads | Posts |
 |---|---|---|

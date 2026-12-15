@@ -139,7 +139,7 @@ def test_the_review_prompt_stays_advisory() -> None:
     contributor docs give it."""
     job = _workflow()["jobs"]["review"]
     assert job["name"] == "ai review"
-    assert "never a merge gate" in _step(job, "Run the advisory review")["with"]["prompt"]
+    assert "your verdict is not a gate" in _step(job, "Run the advisory review")["with"]["prompt"]
 
 
 def test_an_unresolved_finding_turns_the_job_red() -> None:
@@ -152,3 +152,5 @@ def test_an_unresolved_finding_turns_the_job_red() -> None:
     assert "--unresolved" in step["run"] and "exit 1" in step["run"]
     assert "pipefail" in step["run"]
     assert step["env"]["PR"]
+    # Without the prefix filter the step counts every unresolved thread, human ones included.
+    assert "FINDING_PREFIX" in step["run"]

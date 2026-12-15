@@ -78,9 +78,19 @@ when it goes ready.
 
 ## Review comments
 
+@@if review.fail_on_findings@@
+- The AI review decides no merge, but the `ai review` job stays red while a finding thread is
+  unresolved. Its first pass reads the whole diff; every later pass checks only what changed since
+  the last one. A push requests the next pass, so never post `@claude review` for that. After you
+  resolve the last finding thread, post `@claude review` once: resolving starts no run, and the
+  comment refreshes the count. A thread held for a human decision keeps the job red; never resolve
+  it to clear the check alone. `@claude review full` requests the whole diff again; only the human
+  posts it.
+@@else@@
 - The AI review is advisory. Its first pass reads the whole diff; every later pass checks only
   what changed since the last one. A push requests the next pass, so never post `@claude review`.
   `@claude review full` requests the whole diff again; only the human posts it.
+@@endif@@
 - Fix every finding, even one outside the PR's scope, or decline it and state why. Answer a
   `question` rather than fixing it.
 - Ask the human before a large change or a design change, and leave that thread open.

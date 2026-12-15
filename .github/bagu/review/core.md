@@ -19,8 +19,9 @@ unmistakable from the text itself, and give each finding a scannable severity si
   [Conventional Comments](https://conventionalcomments.org/) label and the `(non-blocking)`
   decoration, then the finding, for example `🤖 **Claude Code** — issue (non-blocking): …`.
 - Use one of `issue`, `suggestion`, or `question` as the label. Never post `nitpick` or `praise`.
-- The `(non-blocking)` decoration is **not optional**: this review is advisory by design, so no
-  finding is ever a merge blocker, and the decoration says so on every comment.
+- The `(non-blocking)` decoration is **not optional**: no finding is a merge blocker, and the
+  decoration says so on every comment. An unresolved finding thread does leave the `ai review`
+  job red until it is resolved.
 
 ## Severity floor: functional impact only
 
