@@ -1,14 +1,14 @@
-[English](BE-XXXX-before-screenshot-reuse-under-interrupts.md) · **日本語**
+[English](BE-0588-before-screenshot-reuse-under-interrupts.md) · **日本語**
 
-# BE-XXXX — interrupts や alert_guard があるときも、前ステップの after 画像を before 画像に再利用する
+# BE-0588 — interrupts や alert_guard があるときも、前ステップの after 画像を before 画像に再利用する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-before-screenshot-reuse-under-interrupts-ja.md) |
+| 提案 | [BE-0588](BE-0588-before-screenshot-reuse-under-interrupts-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0588%22) |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)、[BE-0403](../BE-0403-screenshot-tree-pairing/BE-0403-screenshot-tree-pairing-ja.md)、[BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers-ja.md)、[BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md)、[BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md)、[BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、[BE-0461](../BE-0461-request-boundary-alert-resolution/BE-0461-request-boundary-alert-resolution-ja.md)、[BE-0399](../BE-0399-ios-system-alert-interruption-policy/BE-0399-ios-system-alert-interruption-policy-ja.md) |
 <!-- /BE-METADATA -->
