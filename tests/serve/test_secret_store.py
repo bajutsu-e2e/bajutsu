@@ -20,9 +20,9 @@ def test_env_store_set_then_describe_returns_masked_only(monkeypatch: pytest.Mon
 
     masked = store.set("aiApiKey", "sk-ant-secret-12345")
     # describe / set only ever hand back a masked preview — never the plaintext.
-    assert masked == "sk-a…2345"
+    assert masked == "sk…45"
     assert "secret" not in masked
-    assert store.describe("aiApiKey") == "sk-a…2345"
+    assert store.describe("aiApiKey") == "sk…45"
     # The value lands in the env so a spawned job inherits it (today's behavior, behind the seam).
     import os
 
@@ -55,4 +55,4 @@ def test_env_store_resolver_maps_name_to_env_var(monkeypatch: pytest.MonkeyPatch
     import os
 
     assert os.environ["MY_CUSTOM_KEY"] == "sk-custom-12345"
-    assert store.describe("aiApiKey") == "sk-c…2345"
+    assert store.describe("aiApiKey") == "•" * 15

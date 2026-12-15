@@ -100,7 +100,7 @@ def test_scenario_secrets_delegate_to_operations(
         resp = client.post(
             "/api/secrets", json={"name": "LOGIN_PASSWORD", "value": "hunter2-secret"}
         )
-        assert resp.status_code == 200 and resp.json()["masked"] == "hunt…cret"
+        assert resp.status_code == 200 and resp.json()["masked"] == "•" * 14
         assert client.get("/api/secrets").json()[0]["set"] is True
     finally:
         monkeypatch.delenv("LOGIN_PASSWORD", raising=False)
@@ -640,7 +640,7 @@ def test_rbac_viewer_gets_masked_key_never_plaintext(
     client = TestClient(make_app(_rbac_state(tmp_path, login="v")))  # no Team → viewer
     _oauth_signin(client)
     body = client.get("/api/apikey").json()
-    assert body == {"set": True, "masked": "sk-a…2345"}
+    assert body == {"set": True, "masked": "sk-…345"}
     assert "value" not in client.get("/api/apikey?reveal=1").json()
 
 

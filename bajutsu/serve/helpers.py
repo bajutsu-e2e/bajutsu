@@ -131,11 +131,15 @@ def warn_unsafe_env_name(name: str, where: str) -> None:
 
 
 def mask_secret(value: str) -> str:
-    """Redact a secret for display: keep a short head and tail, hide the rest.  Short values
-    (≤8 chars) are fully masked so nothing useful leaks."""
-    if len(value) <= 8:
+    """Redact a secret for display: keep a short head and tail, hide the rest.
+
+    The revealed head and tail together stay at or below a quarter of the value (at most four
+    characters each), so a value under 16 characters is fully masked and nothing useful leaks.
+    """
+    reveal = min(4, len(value) // 8)
+    if reveal < 2:
         return "•" * len(value)
-    return f"{value[:4]}…{value[-4:]}"
+    return f"{value[:reveal]}…{value[-reveal:]}"
 
 
 _RANGE_RE = re.compile(r"bytes=([0-9]*)-([0-9]*)")
