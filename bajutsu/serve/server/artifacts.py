@@ -110,7 +110,7 @@ class ObjectStorageArtifactStore:
                 run_dir = Path(scratch) / run_id
                 self._materialize(prefix, run_dir)
                 html = render_stored_run(run_dir)
-        except Exception:
+        except Exception:  # noqa: BLE001  # the renderer reads client data; not all its failures are documented
             # Anything: the renderer reads client data, and not every failure of it is documented.
             _LOG.warning("cannot render the report of run %s", run_id, exc_info=True)
             return None

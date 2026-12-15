@@ -2666,7 +2666,7 @@ def _release_devices(setups: Mapping[str, _TargetSetup]) -> None:
     for name, setup in setups.items():
         try:
             setup.device.release()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a provider teardown must not mask the verdict
             typer.echo(
                 f"warning: device release for target '{name}' failed ({exc}); "
                 "a reserved device may be leaked",
@@ -3139,7 +3139,7 @@ def _close_pools(
     for actuator, (_lease, shutdown) in pools.items():
         try:
             shutdown()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # the other pools must still shut down first
             typer.echo(f"warning: shutting down the {actuator} pool failed ({exc})", err=True)
             first = first or exc
     if first is None:
@@ -3546,7 +3546,7 @@ def _upload_evidence(manifest: Path, evidence_store: str) -> None:
     try:
         uri = parse_store_uri(evidence_store)
         summary = upload_tree(object_store_from_uri(uri), run_dir, uri.prefix)
-    except Exception as e:  # a bad URI, a missing SDK, or missing/denied credentials — any of these
+    except Exception as e:  # noqa: BLE001  # a bad URI, a missing SDK, or missing/denied credentials — any of these
         # must warn, never flip the already-final verdict (BE-0110). Client construction (e.g. GCS
         # ADC) can raise SDK-specific errors, not just ValueError/ImportError.
         typer.echo(f"warning: --evidence-store failed ({e}); the run verdict stands", err=True)

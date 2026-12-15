@@ -229,7 +229,7 @@ def _reader(
         out.put(("error", e.reason))
     except (OSError, HTTPException, ValueError) as e:
         out.put(("error", e))
-    except Exception as e:  # a close from the step races `read1` inside http.client
+    except Exception as e:  # noqa: BLE001  # a close from the step races `read1` inside http.client
         if not stop.is_set():
             out.put(("error", e))
     finally:

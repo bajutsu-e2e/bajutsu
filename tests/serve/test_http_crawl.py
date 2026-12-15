@@ -68,6 +68,7 @@ def test_http_crawl_explores_and_streams_the_map(tmp_path: Path) -> None:
         )
         resp = json.loads(urllib.request.urlopen(req).read())
         assert resp["runId"]
+        j: Any = None
         for _ in range(100):
             j = _get_json(port, "/api/jobs/" + resp["jobId"])
             if j["status"] == "done":
@@ -310,6 +311,7 @@ def test_http_crawl_continue_reuses_run_and_passes_continue_flag(tmp_path: Path)
         )
         assert status == 200
         assert resp["runId"] == "20260101-000000"  # reused (appends), not a fresh timestamp id
+        j: Any = None
         for _ in range(100):
             j = _get_json(port, "/api/jobs/" + resp["jobId"])
             if j["status"] == "done":
@@ -356,6 +358,7 @@ def test_http_crawl_continue_is_a_strict_boolean(tmp_path: Path) -> None:
         )
         assert status == 200
         assert resp["runId"] != "20260101-000000"  # a fresh run, not a continuation of the given id
+        j: Any = None
         for _ in range(100):
             j = _get_json(port, "/api/jobs/" + resp["jobId"])
             if j["status"] == "done":

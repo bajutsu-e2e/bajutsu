@@ -254,7 +254,7 @@ def _connect(
                 open_timeout=max(left(), 0.001),
                 close_timeout=_CLOSE_TIMEOUT,
             )
-        except Exception as e:  # handed to the waiting step, which re-raises it
+        except Exception as e:  # noqa: BLE001  # handed to the waiting step, which re-raises it
             box["error"] = e
             return
         box["conn"] = conn
@@ -334,7 +334,7 @@ def _send_all(
             # Frames the peer sent before closing are still read next and tested against `until`;
             # the read then ends on the close, which names its code.
             return
-        except Exception as e:  # handed to the waiting step, which re-raises it
+        except Exception as e:  # noqa: BLE001  # handed to the waiting step, which re-raises it
             box["error"] = e
 
     thread = threading.Thread(target=work, name="bajutsu-websocket-send", daemon=True)

@@ -439,7 +439,7 @@ def stop_run(client: DeviceFarmClient, run_arn: str) -> None:
     """
     try:
         client.stop_run(arn=run_arn)
-    except Exception:  # boto3 raises its own ClientError family; any failure is logged alike
+    except Exception:  # noqa: BLE001  # boto3 raises its own ClientError family; any failure is logged alike
         _logger.warning("could not stop Device Farm run %s", run_arn, exc_info=True)
 
 

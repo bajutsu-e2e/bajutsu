@@ -54,6 +54,7 @@ def test_http_record_authors_scenario(tmp_path: Path) -> None:
         )
         resp = json.loads(urllib.request.urlopen(req).read())
         assert resp["path"].endswith("authored.yaml")
+        j: Any = None
         for _ in range(100):
             j = _get_json(port, "/api/jobs/" + resp["jobId"])
             if j["status"] == "done":

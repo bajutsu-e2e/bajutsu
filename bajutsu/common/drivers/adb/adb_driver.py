@@ -3135,7 +3135,7 @@ class AdbDriver(CoordinateTreeDriver):
             t0 = time.perf_counter()
             try:
                 self.screenshot(path)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # carried across the thread boundary and re-raised by `join`
                 # Deliberately broad, and not a swallow: whatever the synchronous `screenshot` would
                 # have raised is carried across the thread boundary and re-raised verbatim by `join`.
                 failure.append(exc)

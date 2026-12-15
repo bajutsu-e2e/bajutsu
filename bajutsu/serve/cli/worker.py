@@ -202,7 +202,7 @@ def _post_json(
                 # would hand a `str` to callers that read the body as a mapping.
                 raise URLError(f"non-JSON response from {url}: {raw[:200]!r}") from e
     except HTTPError as e:
-        raw = e.read() if e.fp else b""
+        raw = e.read() if e.fp is not None else b""
         if not raw:
             return e.code, {}
         try:
@@ -1589,7 +1589,7 @@ def _register_environment_or_exit(environment: str) -> None:
 
     try:
         kinds = register_batch_providers()
-    except Exception as e:  # a missing extra, a bad hook path, a client that cannot be built
+    except Exception as e:  # noqa: BLE001  # a missing extra, a bad hook path, a client that cannot be built
         raise typer.BadParameter(
             f"environment '{environment}': cannot register its provider: {e}",
             param_hint="--worker-config",
@@ -1835,7 +1835,7 @@ def _post_relay(
             token=auth_token,
             timeout=timeout,
         )
-    except Exception as e:  # a relay post must never reach the job, whatever went wrong
+    except Exception as e:  # noqa: BLE001  # a relay post must never reach the job, whatever went wrong
         _logger.warning("relay post %s failed for job %s: %s", path, job_id, e)
         return None, None
 
@@ -1857,7 +1857,7 @@ def _post_log(
             token=auth_token,
             timeout=timeout,
         )
-    except Exception as e:  # a live-log post must never reach the job, whatever went wrong
+    except Exception as e:  # noqa: BLE001  # a live-log post must never reach the job, whatever went wrong
         _logger.warning("log post failed for job %s; dropping %d lines: %s", job_id, len(lines), e)
         return None
     if code not in (200, 409):
@@ -3049,7 +3049,7 @@ def _upload_evidence(
             {"files": files, "evidence_prefix": evidence_prefix},
             auth_token,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # the result is already posted; evidence upload is best effort
         _logger.warning("evidence upload-urls failed for run %s: %s", run_id, e)
         return
     uploaded = _put_tree_files(run_dir, urls, best_effort=True)

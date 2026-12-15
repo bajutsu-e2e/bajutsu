@@ -485,7 +485,7 @@ class _ScenarioRunner:
                     fail_coverage=self.eff.doctor_thresholds.fail_coverage,
                 )
             )
-        except Exception as exc:  # diagnostic only — the run's verdict must not depend on it
+        except Exception as exc:  # noqa: BLE001  # diagnostic only — the run's verdict must not depend on it
             _logger.debug("entry-screen convention score failed: %s", exc, exc_info=True)
 
     def _routed(self, s: Scenario) -> list[str]:
@@ -1756,7 +1756,7 @@ class _ScenarioRunner:
             return ""
         try:
             tombstone = lz.app_crash_tombstone()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a lost tombstone is less evidence, not a different verdict
             # Logged, never raised, and never allowed to cost the layer already on the outcome: a lost
             # tombstone is strictly less evidence, not a different verdict.
             _logger.warning("scenario %s: pulling the app's tombstone failed (%s)", s.name, exc)
@@ -2314,7 +2314,7 @@ def _golden_with_screen(gc: GoldenContext, driver: base.Driver) -> GoldenContext
         from bajutsu.common.drivers.elements import screen_size_from_elements
 
         sw, sh = screen_size_from_elements(driver.query())
-    except Exception as exc:  # best-effort; _eval_golden falls back
+    except Exception as exc:  # noqa: BLE001  # best-effort; _eval_golden falls back
         _logger.debug("screen-bounds probe for golden framing failed: %s", exc, exc_info=True)
         return gc
     return GoldenContext(goldens_dir=gc.goldens_dir, screen=(0.0, 0.0, sw, sh))
@@ -2442,7 +2442,7 @@ def _release_all(leases: Mapping[str, Lease]) -> None:
     for name, lz in reversed(list(leases.items())):
         try:
             lz.release()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # one failing release must not strand the leases behind it
             _logger.warning("releasing target %s's lease failed: %s", name, exc, exc_info=True)
 
 

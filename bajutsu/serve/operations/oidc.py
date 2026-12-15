@@ -141,7 +141,7 @@ def oidc_exchange(state: ServeState, token: str, org: str) -> tuple[Any, int, st
         _record_audit(
             state, identity, org, "oidc.exchange", workload.repository.lower(), {}, ci_job=ci_job
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # a failed audit write must not burn the one-shot token
         oplog.log_event(
             _logger,
             "oidc.audit_failed",

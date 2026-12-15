@@ -290,7 +290,7 @@ def _register_store_routes(app: FastAPI, store: FileObjectStore) -> None:
             path = store.path_for(key)
             found = await run_in_threadpool(path.is_file)
         except (ValueError, OSError):  # an escaping key, or a name the filesystem rejects
-            found = False
+            return _result(({"error": "not found"}, 404))
         if not found:
             return _result(({"error": "not found"}, 404))
         return _StoreFileResponse(

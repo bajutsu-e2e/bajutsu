@@ -141,6 +141,6 @@ def _stored_ai_key_reaches(state: ServeState, org: str, ai_config: AiConfig | No
         return state.for_org(org).secrets.describe(AI_API_KEY_SECRET) is not None
     # Any store failure, whatever its backend raises, counts as no stored key: the caller then gives
     # the phrased 400 rather than a 500. The log names the org alone, never a value.
-    except Exception:
+    except Exception:  # noqa: BLE001  # any store backend failure counts as no stored key
         _logger.warning("could not read the stored AI key of org %s", org, exc_info=True)
         return False

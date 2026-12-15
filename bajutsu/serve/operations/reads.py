@@ -693,7 +693,7 @@ def _parse_scenarios_safe(yaml_text: str) -> list[Scenario]:
     """
     try:
         return load_scenario_file(yaml_text).scenarios
-    except Exception:
+    except Exception:  # noqa: BLE001  # an unparseable file reads as nothing to show, whatever the parser raises
         return []
 
 

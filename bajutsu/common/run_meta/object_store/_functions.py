@@ -190,7 +190,7 @@ def upload_tree(store: ObjectStore, root: Path, prefix: str) -> UploadSummary:
         key = f"{prefix}{root.name}/{rel}"
         try:
             store.put_file(key, resolved, content_type=_content_type(resolved))
-        except Exception as e:  # any upload error is reported, never fatal to the run
+        except Exception as e:  # noqa: BLE001  # any upload error is reported, never fatal to the run
             failures.append((key, str(e)))
         else:
             uploaded += 1

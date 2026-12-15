@@ -594,7 +594,7 @@ def _guarded(name: str, fn: Callable[[], int]) -> Callable[[], int]:
     def run() -> int:
         try:
             return fn()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # this action never changes the job's result
             _warn(f"post-evidence {name} failed ({type(exc).__name__}: {exc}); continuing")
             return 0
 

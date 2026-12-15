@@ -170,7 +170,7 @@ def remember_org_config_source(state: ServeState, org: str, source: dict[str, An
         return
     try:
         repo.set_org_config_source(org, source)
-    except Exception:
+    except Exception:  # noqa: BLE001  # a flaky database must leave the completed bind standing
         _logger.warning("failed to remember the org's config source", exc_info=True)
 
 
@@ -185,7 +185,7 @@ def _persist_bundle(
     try:
         if not state.object_store.exists(key):
             state.object_store.put_file(key, zip_path, content_type="application/zip")
-    except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+    except Exception as e:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
         # object_store.py's upload_tree already uses around a store write; exists() itself can
         # raise too (e.g. S3ObjectStore.exists re-raises a non-"not found" ClientError), so it
         # shares this try rather than crashing the request with an unhandled exception.
@@ -368,7 +368,7 @@ def bind_artifact(
         try:
             if not state.object_store.exists(key):
                 state.object_store.put_file(key, src_path, content_type="application/octet-stream")
-        except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+        except Exception as e:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
             return {"error": f"could not persist the {kind} artifact: {e}"}, 400
     try:
         materialize_artifact(src_path, _artifacts_dir(state), org, kind, sha256)
@@ -391,7 +391,7 @@ def artifact_presence(state: ServeState, org: str, kind: ArtifactKind, sha256: s
             return state.object_store.exists(
                 artifact_store_key(state.object_store_prefix, org, kind, sha256)
             )
-        except Exception:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+        except Exception:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
             _logger.warning(
                 "could not confirm %s artifact %s is stored", kind, sha256, exc_info=True
             )
@@ -435,7 +435,7 @@ def list_stored_binaries(
                 sha = key[len(prefix) :]
                 if valid_sha256(sha):
                     entries.append({"sha256": sha})
-        except Exception:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+        except Exception:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
             _logger.warning("could not list the stored binaries", exc_info=True)
             return {"error": "could not list the stored binaries"}, 503
         listed = sorted(entries, key=lambda e: e["sha256"])
@@ -493,7 +493,7 @@ def bundle_presence(state: ServeState, org: str, sha256: str) -> bool | None:
     if state.object_store is not None:
         try:
             return state.object_store.exists(_upload_store_key(state, org, sha256))
-        except Exception:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+        except Exception:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
             _logger.warning("could not confirm bundle %s is stored", sha256, exc_info=True)
             return None
     try:
@@ -608,7 +608,7 @@ def _fetch_artifact(
         return {"error": f"{kind} artifact {sha256!r} is not available"}, 404
     try:
         data = store.get_bytes(artifact_store_key(state.object_store_prefix, org, kind, sha256))
-    except Exception as e:  # a transient store error must not read as "artifact absent"
+    except Exception as e:  # noqa: BLE001  # a transient store error must not read as "artifact absent"
         return {"error": f"could not fetch the {kind} artifact: {e}"}, 400
     if data is None:
         return {"error": f"{kind} artifact {sha256!r} is not available"}, 404
@@ -1020,7 +1020,7 @@ def resolve_stored_bundle(
             return None
         try:
             data = store.get_bytes(_upload_store_key(state, org, sha256))
-        except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+        except Exception as e:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
             return {"error": f"could not fetch the uploaded bundle: {e}"}, fetch_error_status
         if data is None:
             return None

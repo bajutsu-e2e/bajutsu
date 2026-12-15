@@ -185,7 +185,7 @@ def stored_git_credential(state: ServeState, org: str) -> str | None:
         values = state.for_org(org).secrets.values_for_job()
     # Any failure of the store, whatever its backend raises, must leave the fetch on its other
     # credentials rather than fail the bind outright.
-    except Exception:
+    except Exception:  # noqa: BLE001  # any store backend failure leaves the fetch on its other credentials
         logger.warning("could not read the stored Git credential of org %s", org, exc_info=True)
         return None
     return values.get(GIT_CONFIG_TOKEN_SECRET) or None
@@ -731,7 +731,7 @@ def persist_run(
         logger.exception(
             "not recording run %s for org %s: its id is held by another org", run_id, org
         )
-    except Exception:
+    except Exception:  # noqa: BLE001  # persistence must never break job finalization
         logger.warning("failed to persist run %s to the system of record", run_id, exc_info=True)
 
 
@@ -889,7 +889,7 @@ def index_run_trees(state: ServeState, org: str = DEFAULT_ORG) -> int:
                 created_at=datetime.fromtimestamp(manifest_path.lstat().st_mtime, UTC),
                 if_absent=True,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001  # one bad run must not stop the index or the server start
             # One unreadable or unwritable run must not keep the rest out of the history, nor stop
             # the server from starting.
             logger.warning(
@@ -1340,7 +1340,7 @@ def _run_batch_job(state: ServeState, job: Job, *, one_shot: bool = False) -> No
         except RunInterrupted as exc:
             _end_interrupted_batch(job, exc)
             return
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # any provider failure is a failed run, never a stranded worker thread
             # A provider or submission failure is a failed run, never a stranded worker thread: catch
             # broadly (like `_persist_run`'s finalization guards) and surface it as a loud FAIL. Log the
             # traceback for operational debugging before failing the job (the surfaced line carries only

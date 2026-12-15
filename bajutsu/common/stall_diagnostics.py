@@ -260,7 +260,7 @@ def capture(reason: str, probes: ProbeSet) -> None:
     """
     try:
         _capture(reason, probes)
-    except Exception:
+    except Exception:  # noqa: BLE001  # diagnostics on a failure path must cost a log line and nothing else
         _logger.warning("stall diagnostics: the capture of '%s' failed", reason, exc_info=True)
 
 
