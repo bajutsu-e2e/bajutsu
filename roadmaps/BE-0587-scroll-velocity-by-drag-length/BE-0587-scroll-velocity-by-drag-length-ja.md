@@ -1,14 +1,14 @@
-[English](BE-XXXX-scroll-velocity-by-drag-length.md) · **日本語**
+[English](BE-0587-scroll-velocity-by-drag-length.md) · **日本語**
 
-# BE-XXXX — iOS の scroll のドラッグ速度をドラッグの長さから選ぶ
+# BE-0587 — iOS の scroll のドラッグ速度をドラッグの長さから選ぶ
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-scroll-velocity-by-drag-length-ja.md) |
+| 提案 | [BE-0587](BE-0587-scroll-velocity-by-drag-length-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0587%22) |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md), [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) |
 <!-- /BE-METADATA -->

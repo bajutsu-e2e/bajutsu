@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-scroll-velocity-by-drag-length-ja.md)
+**English** · [日本語](BE-0587-scroll-velocity-by-drag-length-ja.md)
 
-# BE-XXXX — Choose the iOS scroll drag velocity from the drag length
+# BE-0587 — Choose the iOS scroll drag velocity from the drag length
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-scroll-velocity-by-drag-length.md) |
+| Proposal | [BE-0587](BE-0587-scroll-velocity-by-drag-length.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0587%22) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
