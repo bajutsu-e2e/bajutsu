@@ -203,9 +203,11 @@ def _adb(serial: str, *rest: str) -> list[str]:
 
 
 # `adb shell` (and `exec-out`) joins its arguments with spaces into one line the device's shell
-# parses again, so a separate argv element is not a separate device-side word. Every builder passes
-# a value it did not write itself through this, which leaves a plain word unchanged and keeps an
-# empty one as `''` instead of letting it vanish in the join.
+# parses again, so a separate argv element is not a separate device-side word. Every builder that
+# sends the device shell a value it did not write itself passes it through this, which leaves a
+# plain word unchanged and keeps an empty one as `''` instead of letting it vanish in the join. The
+# host-side builders (`install`, `uninstall`, `pull`, `push`, `forward`) hand adb a real argv, which
+# reaches no shell, so they pass their value through unquoted.
 _q = shlex.quote
 
 
@@ -1082,11 +1084,6 @@ def launcher_component(out: str) -> str | None:
     return None
 
 
-# A launch-env key becomes an `am start --es` extra name. Quoting keeps it one word, but only its
-# shape keeps `am` from reading a leading `-` as one of its own options.
-_EXTRA_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*", re.ASCII)
-
-
 def launch_cmd(serial: str, component: str, extras: Mapping[str, str] | None = None) -> list[str]:
     """Launch `component` (`<package>/<activity>`), forwarding launch env as intent extras.
 
@@ -1096,14 +1093,15 @@ def launch_cmd(serial: str, component: str, extras: Mapping[str, str] | None = N
     its spaces, its shell metacharacters as plain text, and an empty value still present.
 
     Raises:
-        DeviceError: an extra's key is not a plain name (see `_EXTRA_KEY`).
+        DeviceError: an extra's key is empty or starts with `-`.
     """
     cmd = _adb(serial, "shell", "am", "start", "-W", "-n", _q(component))
     for key, val in (extras or {}).items():
-        if not _EXTRA_KEY.fullmatch(key):
+        # Quoting keeps any key one word, so `am` takes it as the extra's name whatever it holds.
+        # It cannot stop `am` reading a leading `-` as one of its own options, or name an extra "".
+        if not key or key.startswith("-"):
             raise DeviceError(
-                f"invalid launch env key: {key!r} (expected a letter or `_`, then letters, digits, "
-                "`_`, `.` or `-`)"
+                f"invalid launch env key: {key!r} (it must not be empty or start with `-`)"
             )
         cmd += ["--es", _q(key), _q(val)]
     return cmd
@@ -1217,8 +1215,9 @@ def _b64(text: str) -> str:
 
 def _clipboard_broadcast_cmd(serial: str, package: str, op: str, *extra: str) -> list[str]:
     # `-p <package>` limits delivery to the app under test's receiver. Payloads travel base64-encoded
-    # (a shell-safe alphabet), so `adb shell`'s one-string argv join needs no quoting and no scenario
-    # text can execute on the device — the same threat `text_script` guards with `shlex.quote`.
+    # (a shell-safe alphabet), so `adb shell`'s one-string argv join needs no quoting for them and no
+    # scenario text can execute on the device — the same threat `text_script` guards with
+    # `shlex.quote`. `package` comes from config, so it is quoted.
     return _adb(
         serial,
         "shell",
@@ -1386,8 +1385,9 @@ def location_broadcast_cmd(
 ) -> list[str]:
     """Broadcast a location *op* (`set` with *lat* / *lon*, or `clear`) to the app's receiver.
 
-    The coordinates travel as strings (`--es`), so the receiver parses them and the joined
-    `adb shell` command needs no quoting; a float's `repr` round-trips exactly.
+    The coordinates travel as strings (`--es`) that the receiver parses, so they need no quoting
+    of their own; a float's `repr` round-trips exactly. `package` comes from config and is quoted
+    for the device shell like every other value here.
 
     Raises:
         DeviceError: *op* is neither `set` nor `clear`, or `set` lacks a finite coordinate.

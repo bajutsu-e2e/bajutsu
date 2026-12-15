@@ -384,7 +384,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `env` | map of string to string |  |  | Launch environment, passed to the app as intent extras. |
+| `env` | map of string to string |  |  | Launch environment, passed to the app as intent extras; a key is not empty and does not start with `-`. |
 | `deeplink` | string |  |  | URL the app opens once it has launched. |
 
 ## AndroidDestination

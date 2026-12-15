@@ -260,9 +260,10 @@ def test_launch_cmd_forwards_extras_as_intent_extras() -> None:
 
 
 def _device_words(cmd: list[str]) -> list[str]:
-    # What the device sees: `adb shell` joins everything after `shell` with spaces, and the device's
-    # shell splits that one line again.
-    assert cmd[:4] == ["adb", "-s", "S", "shell"]
+    # What the device sees: `adb shell` (or `exec-out`) joins everything after it with spaces, and
+    # the device's shell splits that one line again.
+    assert cmd[:3] == ["adb", "-s", "S"]
+    assert cmd[3] in ("shell", "exec-out")
     return shlex.split(" ".join(cmd[4:]))
 
 
@@ -307,18 +308,29 @@ def test_launch_cmd_keeps_a_component_with_a_shell_character_whole() -> None:
     assert _device_words(cmd) == ["am", "start", "-W", "-n", "com.x/.Main$Inner"]
 
 
-@pytest.mark.parametrize(
-    "key", ["", "-n", "--es", "A B", "A;B", "A=B", "$(x)", "1ST", "キー", "A\nB"]
-)
-def test_launch_cmd_rejects_a_key_that_is_not_a_plain_name(key: str) -> None:
+@pytest.mark.parametrize("key", ["", "-", "-n", "--es", "-a b"])
+def test_launch_cmd_rejects_a_key_am_would_not_read_as_an_extra_name(key: str) -> None:
     with pytest.raises(adb.DeviceError, match="invalid launch env key"):
         adb.launch_cmd("S", "com.x/.Main", {key: "1"})
 
 
 @pytest.mark.parametrize(
-    "key", ["A", "_a", "BAJUTSU_COLLECTOR_TOKEN", "com.x.EXTRA", "feature-flag9"]
+    "key",
+    [
+        "A",
+        "_a",
+        "BAJUTSU_COLLECTOR_TOKEN",
+        "com.x.EXTRA",
+        "feature-flag9",
+        "2FA_TOKEN",
+        "com.example:flag",
+        "キー",
+        "A B",
+        "A;B",
+        "$(echo injected)",
+    ],
 )
-def test_launch_cmd_accepts_a_plain_key(key: str) -> None:
+def test_launch_cmd_delivers_any_other_key_as_one_device_word(key: str) -> None:
     assert _device_words(adb.launch_cmd("S", "com.x/.Main", {key: "1"}))[-3:] == ["--es", key, "1"]
 
 
@@ -329,6 +341,7 @@ _HOSTILE = "x y; echo injected $(id) `id` & '"
     ("cmd", "expected"),
     [
         (adb.get_prop_cmd("S", _HOSTILE), ["getprop", _HOSTILE]),
+        (adb.screencap_cmd("S", _HOSTILE), ["screencap", "-p", "-d", _HOSTILE]),
         (adb.rm_cmd("S", _HOSTILE), ["rm", "-f", _HOSTILE]),
         (adb.cat_cmd("S", _HOSTILE), ["cat", _HOSTILE]),
         (adb.pidof_cmd("S", _HOSTILE), ["pidof", _HOSTILE]),
