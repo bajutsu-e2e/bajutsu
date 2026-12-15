@@ -104,6 +104,8 @@ def test_exact_engine_flags_single_channel_delta(tmp_path: Path, changed: tuple[
     assert not result.ok
     assert result.diff_pct == 1.0
     assert diff.exists()
+    with Image.open(diff) as marked:
+        assert marked.convert("RGBA").getpixel((3, 4)) == (255, 0, 0, 255)
 
 
 def test_exact_engine_explicit_identical(tmp_path: Path) -> None:

@@ -137,7 +137,14 @@ def _compare_exact(
 
     if diff_count > 0 and diff_path is not None:
         diff_path.parent.mkdir(parents=True, exist_ok=True)
-        diff.save(diff_path)
+        # The raw difference is near-black for small deltas (and transparent for alpha-only ones),
+        # so mark changed pixels the way the pixelmatch diff does.
+        mask = changed.point(lambda v: 255 if v else 0)
+        Image.composite(
+            Image.new("RGBA", baseline.size, (255, 0, 0, 255)),
+            baseline.convert("L").point(lambda p: int(p * 0.7)).convert("RGBA"),
+            mask,
+        ).save(diff_path)
 
     return _verdict(diff_count, total_pixels, threshold)
 
