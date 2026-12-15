@@ -13,7 +13,8 @@ private struct FakeNode: SnapshotNode {
 
 final class BackButtonTests: XCTestCase {
     private func flatten(_ children: [FakeNode]) -> [ElementSnapshot] {
-        flattenSnapshot(root: FakeNode(nodeChildren: children))
+        let root = FakeNode(nodeChildren: children)
+        return normalizeBackButton(flattenSnapshot(root: root), root: root)
     }
 
     func testReadsTheBackButtonTraitFromTheRawMask() {
@@ -47,6 +48,15 @@ final class BackButtonTests: XCTestCase {
         let out = flatten([FakeNode(nodeIdentifier: "app.back", nodeIsBackButton: true)])
 
         XCTAssertEqual(out.map(\.identifier), ["app.back"])
+    }
+
+    func testANestedBackButtonIsReportedAndItsSiblingsKeepTheirIdentity() {
+        let bar = FakeNode(
+            nodeIdentifier: "Detail",
+            nodeChildren: [FakeNode(nodeIsBackButton: true), FakeNode(nodeLabel: "Back")]
+        )
+
+        XCTAssertEqual(flatten([bar]).map(\.identifier), ["Detail", BackButton.identifier, nil])
     }
 
     func testTwoBackButtonsStayTwoMatchesSoTheSelectorFailsAsAmbiguous() {

@@ -184,7 +184,7 @@ A `NavigationStack` (SwiftUI) / `UINavigationController` (UIKit). Catalog list w
 - `horse.fetch` — button: GET detail (`/horses/<id>`); `horse.status` value `loading`→`done`/`error`
 - `horse.status` — value as above
 - `horse.favorite` — toggle; `selected` trait reflects state; mirrored to `horse.favorite.value` (`on`/`off`)
-- **Back** — the standard system back button (pushed by the navigation stack). The backend drives it by its OS-provided id `BackButton`; there is no app-defined back id. iOS 18 leaves the button unidentified, and the XCUITest runner reports the same id for it.
+- **Back** — the standard system back button (pushed by the navigation stack). The backend drives it by its OS-provided id `BackButton`; there is no app-defined back id.
 
 ### 5.2 Tab: Search — `search` namespace
 

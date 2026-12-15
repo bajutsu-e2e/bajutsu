@@ -96,12 +96,15 @@ final class XcuitestElementProvider: ElementProviding {
         // loudly downstream when nothing resolves.
         guard let root = try? app.snapshot() else { return [] }
         let rootNode = SnapshotNodeAdapter(root)
+        func walkApp(prune: (SnapshotNode) -> Bool = { _ in false }) -> [ElementSnapshot] {
+            normalizeBackButton(flattenSnapshot(root: rootNode, prune: prune), root: rootNode)
+        }
         // `safariViewService.state` is a cross-process (XPC) query paid on every read, browser or
         // not. BE-0407 Unit 9 gated it on the app's own snapshot carrying the remote-view boundary
         // node, but measured on an iOS 26.5 Simulator that node never reaches the app's snapshot at
         // all — only the service's — so the gate kept every browser element out of the tree there.
         guard safariViewService.state == .runningForeground else {
-            return flattenSnapshot(root: rootNode)
+            return walkApp()
         }
         // A presented `SFSafariViewController` is drawn by another process, and the app's own
         // snapshot reports it differently per iOS version: through iOS 18 it mirrors the whole
@@ -109,7 +112,7 @@ final class XcuitestElementProvider: ElementProviding {
         // below it. Reading the browser from the service that owns it makes the two versions agree —
         // one tree, complete on both — and the mirror is pruned so the versions that do carry it
         // don't report every browser element twice, which would read as an ambiguous selector.
-        let appElements = flattenSnapshot(root: rootNode) {
+        let appElements = walkApp {
             ($0.nodeIdentifier ?? "").hasPrefix(BrowserChrome.browserViewIDPrefix)
         }
         guard let browserRoot = try? safariViewService.snapshot() else {
@@ -117,7 +120,7 @@ final class XcuitestElementProvider: ElementProviding {
             // tree in hand, report the app's own walk whole: on the iOS versions that do mirror the
             // browser, returning the pruned walk would hand back a screen the browser was cut out
             // of, and a scenario would time out on elements the app was still carrying.
-            return flattenSnapshot(root: rootNode)
+            return walkApp()
         }
         // The two versions also name the browser's own chrome differently in one place, which
         // `normalizeBrowserChrome` repairs so a scenario's selector travels between them (BE-0396).

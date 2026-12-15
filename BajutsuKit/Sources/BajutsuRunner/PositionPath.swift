@@ -85,10 +85,6 @@ public protocol SnapshotNode {
     var nodeIsBackButton: Bool { get }
 }
 
-public extension SnapshotNode {
-    var nodeIsBackButton: Bool { false }
-}
-
 /// Flatten a snapshot tree into the normalized `ElementSnapshot` list in pre-order, excluding the
 /// root — matching BE-0019's `descendants(matching: .any)` shape so the `/elements` contract is
 /// unchanged. Each element carries a `PositionPathBacking` with its root-relative index path and the
@@ -119,10 +115,7 @@ public func flattenSnapshot(
             )
             out.append(
                 ElementSnapshot(
-                    // Reported only: `recorded` keeps the native identity the live element is
-                    // re-checked against at tap time.
-                    identifier: recorded.identifier
-                        ?? (child.nodeIsBackButton ? BackButton.identifier : nil),
+                    identifier: recorded.identifier,
                     label: recorded.label,
                     value: recorded.value,
                     traits: recorded.traits,

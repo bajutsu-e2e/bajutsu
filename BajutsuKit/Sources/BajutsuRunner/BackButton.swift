@@ -20,3 +20,40 @@ public enum BackButton {
         rawTraits & traitBit != 0
     }
 }
+
+/// Report an unidentified back button under `BackButton.identifier`.
+///
+/// Only the reported identity changes, as in `normalizeBrowserChrome`: the `backingElement` passes
+/// through, so the runner re-checks the live element against what the platform says about it.
+///
+/// - Parameters:
+///   - elements: the app's flattened tree, as `flattenSnapshot` produced it from `root`.
+///   - root: the same tree, unflattened — the trait that marks the control is not on the flat list.
+public func normalizeBackButton(
+    _ elements: [ElementSnapshot], root: SnapshotNode
+) -> [ElementSnapshot] {
+    let marked = unidentifiedBackButtonPaths(in: root, at: [])
+    guard !marked.isEmpty else { return elements }
+    return elements.map { element in
+        guard let backing = element.backingElement as? PositionPathBacking,
+              marked.contains(backing.path) else { return element }
+        return ElementSnapshot(
+            identifier: BackButton.identifier,
+            label: element.label,
+            value: element.value,
+            traits: element.traits,
+            frame: element.frame,
+            backingElement: element.backingElement
+        )
+    }
+}
+
+private func unidentifiedBackButtonPaths(
+    in node: SnapshotNode, at path: PositionPath
+) -> [PositionPath] {
+    node.nodeChildren.enumerated().flatMap { index, child in
+        let childPath = path + [index]
+        let own = child.nodeIsBackButton && child.nodeIdentifier == nil ? [childPath] : []
+        return own + unidentifiedBackButtonPaths(in: child, at: childPath)
+    }
+}
