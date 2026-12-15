@@ -113,7 +113,7 @@ Per-interval error handling stays, and a fault drops that artifact alone. The ar
 
 The behavior stays and the timing changes. A recorder that has not written `Recording started` by the ceiling logs a warning. It also runs the stall capture of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) and the `on_video_start_stall` callback once per scenario. It leaves `start_confirmed` false.
 
-The stall capture must sample the Simulator while the stall persists. `start_video` runs it inside the wait today. A deferred confirmation would sample after the launch and the readiness wait. Unit 2 arms a timer at the spawn that runs the capture at the ceiling. The arrival of the line cancels the timer. The `start_confirmed` verdict alone waits for adoption.
+The stall capture must sample the Simulator while the stall persists. `start_video` runs it inside the wait today. A deferred confirmation would sample after the launch and the readiness wait. Unit 2 arms a timer at the spawn that runs the capture at the ceiling. The arrival of the line cancels the timer, and so does a stop that abandons the prestart before adoption. The `start_confirmed` verdict alone waits for adoption.
 
 A recorder whose process has exited ends the wait at once, so it no longer spends the whole ceiling. In both cases the anchor falls back to the measured duration, then to `spawned_at`. The scenario never fails on evidence.
 
