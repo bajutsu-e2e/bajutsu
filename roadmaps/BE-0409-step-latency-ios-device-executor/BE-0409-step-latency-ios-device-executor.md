@@ -140,9 +140,10 @@ Evidence capture is the cost left in a step. Each step takes two screenshots at 
   - Adds a mode that runs a single tap on the device in one call.
   - On an iPhone Simulator, a tap by selector plus the read after it takes 419 ms under `public`.
     The same pair takes 96 ms under `hid` and 100 ms under `inApp`.
-  - The 52 showcase scenarios give the same verdicts in all three modes on
-    four Simulators. Three are iPhones, on the iOS 18.6, 26.5, and 27.3 runtimes. The fourth is
-    an iPad on the 27.3 runtime, where two paste scenarios pass under `hid` alone.
+  - The 52 showcase scenarios ran in all three modes on four Simulators. Three are iPhones, on
+    the iOS 18.6, 26.5, and 27.3 runtimes. The fourth is an iPad on the 27.3 runtime. The verdicts
+    match in all three modes on the 18.6 and 26.5 iPhones. On both 27.3 Simulators, two paste
+    scenarios pass under `hid` alone.
   - The summed step time of that suite on the iOS 26.5 iPhone is 180 s under `public`. The sum is
     136 s under `hid` and 146 s under `inApp`.
   - A measurement of disabling the quiescence wait shows no gain. That result closes the last unit
