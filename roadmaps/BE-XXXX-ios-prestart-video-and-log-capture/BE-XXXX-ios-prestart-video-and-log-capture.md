@@ -35,7 +35,7 @@ Evidence start takes about 0.84 seconds of each boundary, after the readiness wa
 
 Android already starts ahead of the launch. `AndroidEnvironment._prestart_video` starts `screenrecord` before `am start`. The sink adopts the running interval at scenario start. The Android recording then spans the cold start.
 
-[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) left the same change on iOS out of scope. It called the change a separate design question. Launch footage would cost critical-path latency. This item answers with a measurement. The evidence start costs 0.84 seconds per warm boundary today. The prestart recovers the part that overlaps the launch, which is the video's confirmation wait. The `enumerate` call and the log's first-byte wait stay ahead of the launch request. Unit 1 splits the 0.84 seconds across the three calls before this item claims a figure. A cold respawn follows every third warm resume by default, so 8 of the 10 boundaries are warm. Overlapping the stops saves up to 2 seconds more.
+[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) left the same change on iOS out of scope. It called the change a separate design question. Launch footage would cost latency on the critical path. This item answers with a measurement. The evidence start costs 0.84 seconds per warm boundary today. The prestart recovers the part that overlaps the launch, which is the video's confirmation wait. The `enumerate` call and the log's first-byte wait stay ahead of the launch request. Unit 1 splits the 0.84 seconds across the three calls before this item claims a figure. A cold respawn follows every third warm resume by default, so 8 of the 10 boundaries are warm. Overlapping the stops saves up to 2 seconds more.
 
 A reader can check three outcomes after the change ships:
 
@@ -113,7 +113,7 @@ Per-interval error handling stays, and a fault drops that artifact alone. The ar
 
 The behavior stays and the timing changes. A recorder that has not written `Recording started` by the ceiling logs a warning. It also runs the stall capture of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) and the `on_video_start_stall` callback once per scenario. It leaves `start_confirmed` false.
 
-The stall capture must sample the Simulator while the stall persists. `start_video` runs it inside the wait today. A deferred confirmation would sample after the launch and the readiness wait. Unit 2 arms a timer at the spawn that runs the capture at the ceiling. The arrival of the line cancels the timer, and so does a stop that abandons the prestart before adoption. The `start_confirmed` verdict alone waits for adoption.
+The stall capture must sample the Simulator while the stall persists. `start_video` runs it inside the wait today. A deferred confirmation would sample after the launch and the readiness wait. Unit 2 arms a timer at the spawn that runs the capture at the ceiling. The arrival of the line cancels the timer. A stop that abandons the prestart before adoption cancels it too. The `start_confirmed` verdict alone waits for adoption.
 
 A recorder whose process has exited ends the wait at once, so it no longer spends the whole ceiling. In both cases the anchor falls back to the measured duration, then to `spawned_at`. The scenario never fails on evidence.
 
