@@ -12,7 +12,7 @@ import contextlib
 import functools
 import json
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -388,7 +388,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             return False
 
         @contextlib.contextmanager
-        def _body_deadline(self) -> Iterator[None]:
+        def _body_deadline(self) -> Generator[None]:
             """Put the socket on the body-read timeout for the reads made inside the block."""
             self.connection.settimeout(self._body_timeout)
             try:
