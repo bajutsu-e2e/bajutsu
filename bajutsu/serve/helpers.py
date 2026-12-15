@@ -134,11 +134,12 @@ def mask_secret(value: str) -> str:
     """Redact a secret for display: keep a short head and tail, hide the rest.
 
     The revealed head and tail together stay at or below a quarter of the value (at most four
-    characters each), so a value under 16 characters is fully masked and nothing useful leaks.
+    characters each), so a value under 16 characters is fully masked, at a fixed width, and nothing useful leaks.
     """
     reveal = min(4, len(value) // 8)
     if reveal < 2:
-        return "•" * len(value)
+        # A fixed width, so a short secret's preview does not publish its exact length either.
+        return "•" * 8 if value else ""
     return f"{value[:reveal]}…{value[-reveal:]}"
 
 

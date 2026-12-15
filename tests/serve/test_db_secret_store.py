@@ -60,8 +60,8 @@ def test_scenario_declared_secret_round_trips_encrypted(
     store = DbSecretStore(engine, "acme", Fernet(Fernet.generate_key()))
     assert store.describe("LOGIN_PASSWORD") is None  # unset
 
-    assert store.set("LOGIN_PASSWORD", "hunter2-secret") == "•" * 14
-    assert store.describe("LOGIN_PASSWORD") == "•" * 14
+    assert store.set("LOGIN_PASSWORD", "hunter2-secret") == "•" * 8
+    assert store.describe("LOGIN_PASSWORD") == "•" * 8
     with engine.connect() as conn:
         stored = conn.execute(select(Secret.ciphertext)).all()[0][0]
     assert "hunter2-secret" not in stored and "secret" not in stored

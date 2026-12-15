@@ -55,4 +55,4 @@ def test_env_store_resolver_maps_name_to_env_var(monkeypatch: pytest.MonkeyPatch
     import os
 
     assert os.environ["MY_CUSTOM_KEY"] == "sk-custom-12345"
-    assert store.describe("aiApiKey") == "•" * 15
+    assert store.describe("aiApiKey") == "•" * 8

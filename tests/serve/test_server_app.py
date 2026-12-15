@@ -100,7 +100,7 @@ def test_scenario_secrets_delegate_to_operations(
         resp = client.post(
             "/api/secrets", json={"name": "LOGIN_PASSWORD", "value": "hunter2-secret"}
         )
-        assert resp.status_code == 200 and resp.json()["masked"] == "•" * 14
+        assert resp.status_code == 200 and resp.json()["masked"] == "•" * 8
         assert client.get("/api/secrets").json()[0]["set"] is True
     finally:
         monkeypatch.delenv("LOGIN_PASSWORD", raising=False)

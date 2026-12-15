@@ -145,9 +145,9 @@ def test_list_targets_reflects_an_edited_config(tmp_path: Path) -> None:
         ("token-abcdefghijklmnopqrstuvwxyz", "toke…wxyz"),  # >= 32 chars: head 4 + tail 4
         ("abcdefghijklmnopqrstuvwx", "abc…vwx"),  # 24 chars: 3 + 3, a quarter of the value
         ("abcdefghijklmnop", "ab…op"),  # 16 chars: the shortest value that reveals anything
-        ("abcdefghijklmno", "•" * 15),  # 15 chars: fully masked
-        ("abcdefghi", "•" * 9),  # 9 chars (issue #3044): fully masked
-        ("short", "•••••"),
+        ("abcdefghijklmno", "•" * 8),  # 15 chars: fully masked
+        ("abcdefghi", "•" * 8),  # 9 chars (issue #3044): fully masked
+        ("short", "•" * 8),
         ("", ""),
     ],
 )
