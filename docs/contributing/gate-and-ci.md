@@ -110,7 +110,7 @@ blocking.
 | [`docs.yml`](../../.github/workflows/docs.yml) | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
 | [`runner-release.yml`](../../.github/workflows/runner-release.yml) | Push to `main` on runner paths, dispatch | Publishes the bundled runners |
 
-[`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress` on every ref except `main`.
+[`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress`, grouped per ref and, on `main`, per commit.
 A newer push to a PR cancels the stale run. Each merge to `main` keeps its own result.
 [`tests/test_ci_mirrors_gate.py`](../../tests/test_ci_mirrors_gate.py) fails when the `check` job misses a step of `make check`.
 

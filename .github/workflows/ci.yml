@@ -14,11 +14,13 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request supersedes the run before it. On `main` every merge keeps its own
-# completed run, so a red `main` names the merge that broke it instead of a later one.
+# A newer push to a pull request supersedes the run before it. On `main` each commit is its own
+# group, so every merge runs to completion and a red `main` names the merge that broke it. A shared
+# `main` group would not do that even with cancelling off: a group holds one pending run, so a third
+# merge would cancel the second while it waited.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'ref' }}
+  cancel-in-progress: true
 
 jobs:
   check:
