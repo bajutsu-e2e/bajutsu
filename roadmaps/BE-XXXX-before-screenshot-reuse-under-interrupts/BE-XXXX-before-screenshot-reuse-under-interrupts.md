@@ -111,8 +111,10 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
   No read reports the gap, and an alert that arrived in it stays up unseen by the tree.
   A step with a screen `interrupts` entry in force captures fresh, as today.
   The screen entries of the scenario's own `interrupts` and of the target's `hooks.interrupts` count.
-  A `systemAlert` or `tipKit` entry does not, because it feeds the guard this run turned off.
-  A scenario with no screen entry in force keeps the reuse it already gets, which this item leaves alone.
+  A `systemAlert` entry does not, because it feeds the guard this run turned off.
+  A `tipKit` entry does not either, for its own reason.
+  The TipKit dismiss rides no guard, and the exclusion reads screen entries alone.
+  A scenario with no screen entry in force keeps the reuse it gets today, untouched by this item.
 
 A `handleSystemAlert` step and a recovery step keep their exclusion. Both exist to face a surprise
 screen. Neither is the common case in the suites that pay the cost.
