@@ -394,3 +394,28 @@ def test_dump_scenario_file_keeps_a_declared_pixelmatch_tuning() -> None:
     assert visual is not None
     assert visual.color_tolerance == 0.4
     assert visual.antialiasing is False
+
+
+def _aliased_body_scenario(depth: int) -> str:
+    """A scenario whose `request.body` matcher nests *depth* levels of nine-fold aliases."""
+    parts = [f"a0: &a0 [{', '.join(['x'] * 9)}]"]
+    parts += [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 9)}]" for i in range(1, depth)]
+    body = "{ " + ", ".join(parts) + " }"
+    return (
+        "- name: s\n  steps:\n    - wait: { until: { request: "
+        f"{{ method: POST, path: /p, body: {body} }} }}, timeout: 1 }}\n"
+    )
+
+
+def test_a_scenario_with_nested_aliases_past_the_bound_fails_to_load() -> None:
+    with pytest.raises(ValueError, match="YAML aliases expand to more than"):
+        load_scenarios(_aliased_body_scenario(10))
+
+
+def test_a_scenario_reusing_an_anchor_loads() -> None:
+    text = (
+        "- name: a\n  steps:\n    - &open { tap: { id: home.open } }\n"
+        "- name: b\n  steps:\n    - *open\n    - *open\n"
+    )
+    assert [len(s.steps) for s in load_scenarios(text)] == [1, 2]
+    assert len(load_scenarios(_aliased_body_scenario(3))) == 1

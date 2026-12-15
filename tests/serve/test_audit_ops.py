@@ -13,6 +13,7 @@ from pathlib import Path
 from _shared import project
 
 from bajutsu.serve import operations as ops
+from bajutsu.serve.helpers import summarize_scenario
 from bajutsu.serve.state import ServeState
 
 
@@ -171,3 +172,20 @@ def test_an_unresolvable_target_falls_back_to_the_defaults_and_says_so(tmp_path:
     )
     assert status == 200
     assert "schema defaults" in payload["reports"][0]["findings"][0]["detail"]
+
+
+def test_inline_yaml_with_nested_aliases_is_refused(tmp_path: Path) -> None:
+    lines = ["  x-a0: &a0 [x, x, x, x, x, x, x, x, x]"]
+    lines += [f"  x-a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 9)}]" for i in range(1, 40)]
+    text = "- name: s\n" + "\n".join(lines) + "\n  steps:\n    - tap: { id: home.ok }\n"
+    payload, status = ops.audit_scenario(_state(tmp_path), {"yaml": text})
+    assert status == 400
+    assert "aliases expand" in payload["error"]
+
+
+def test_a_saved_file_with_nested_aliases_lists_as_a_bare_entry() -> None:
+    lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x]"]
+    lines += [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 9)}]" for i in range(1, 40)]
+    summary = summarize_scenario("s.yaml", "s.yaml", "\n".join(lines) + "\n")
+    assert summary["file"] == "s.yaml"
+    assert summary["scenarios"] == []
