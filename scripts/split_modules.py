@@ -71,10 +71,10 @@ class _OwnImports(cst.CSTVisitor):
         self._record(node)
         return False
 
-    def visit_FunctionDef(self, node: cst.FunctionDef) -> bool:  # noqa: ARG002  # libcst passes it by keyword
+    def visit_FunctionDef(self, node: cst.FunctionDef) -> bool:  # noqa: ARG002  # libcst declares the name
         return False
 
-    def visit_ClassDef(self, node: cst.ClassDef) -> bool:  # noqa: ARG002  # libcst passes it by keyword
+    def visit_ClassDef(self, node: cst.ClassDef) -> bool:  # noqa: ARG002  # libcst declares the name
         return False
 
     def _record(self, node: cst.Import | cst.ImportFrom) -> None:
@@ -321,7 +321,7 @@ class _References(cst.CSTVisitor):
             node.inner_for_in.visit(self)
         return False
 
-    def visit_AsName(self, node: cst.AsName) -> bool:  # noqa: ARG002  # libcst passes it by keyword
+    def visit_AsName(self, node: cst.AsName) -> bool:  # noqa: ARG002  # libcst declares the name
         # `with … as x` / `except … as x` bind `x` rather than reading it.
         return False
 
@@ -330,13 +330,13 @@ class _References(cst.CSTVisitor):
         if not isinstance(target, cst.Name):
             target.visit(self)
 
-    def visit_Import(self, node: cst.Import) -> bool:  # noqa: ARG002  # libcst passes it by keyword
+    def visit_Import(self, node: cst.Import) -> bool:  # noqa: ARG002  # libcst declares the name
         # A name an inner `import` binds is not a read. `SqlRepository` imports its ORM models
         # inside the methods that use them — rule 5's treatment, applied before this split — and
         # carrying the module-level import along too leaves it with nothing to annotate, an F401.
         return False
 
-    def visit_ImportFrom(self, node: cst.ImportFrom) -> bool:  # noqa: ARG002  # libcst passes it by keyword
+    def visit_ImportFrom(self, node: cst.ImportFrom) -> bool:  # noqa: ARG002  # libcst declares the name
         return False
 
     def visit_Global(self, node: cst.Global) -> bool:
