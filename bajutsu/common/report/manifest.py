@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
@@ -642,6 +643,19 @@ def _step_label(s: StepOutcome) -> str:
     return f"{s.action}@{s.target}" if s.target else s.action
 
 
+# XML 1.0 `Char`: tab, LF, CR, and everything from U+0020 except the surrogates and U+FFFE/U+FFFF.
+_XML_ILLEGAL = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def _xml_safe(text: str) -> str:
+    """Replace characters XML 1.0 forbids with U+FFFD.
+
+    `ElementTree` escapes markup but writes control characters verbatim, and one raw ESC from a
+    tool's coloured stderr makes a strict parser reject the whole file, dropping every case with it.
+    """
+    return _XML_ILLEGAL.sub("\ufffd", text)
+
+
 def _junit_name(scenario: str, coordinates: str) -> str:
     # The engine already keys the classname, so only the coordinates extend the case name.
     return f"{scenario} [{coordinates}]" if coordinates else scenario
@@ -687,7 +701,10 @@ def junit_xml(
     for r in results:
         classname = f"bajutsu.{r.engine}" if r.engine else "bajutsu"
         case = ET.SubElement(
-            suite, "testcase", name=_junit_name(r.scenario, r.coordinates), classname=classname
+            suite,
+            "testcase",
+            name=_xml_safe(_junit_name(r.scenario, r.coordinates)),
+            classname=classname,
         )
         # JUnit has no field for a setting the run went without (BE-0467) or a sign-in it started
         # with (BE-0529), so each rides a property CI tooling can read without the manifest; the
@@ -700,17 +717,21 @@ def junit_xml(
             props = ET.SubElement(case, "properties")
             for name, entries in disclosed:
                 if entries:
-                    ET.SubElement(props, "property", name=name, value=json.dumps(entries))
+                    ET.SubElement(
+                        props, "property", name=name, value=_xml_safe(json.dumps(entries))
+                    )
         if not r.ok:
-            failure = ET.SubElement(case, "failure", message=r.failure or "failed")
-            failure.text = _details(r)
+            failure = ET.SubElement(case, "failure", message=_xml_safe(r.failure or "failed"))
+            failure.text = _xml_safe(_details(r))
     for record in not_applicable:
         case = ET.SubElement(
-            suite, "testcase", name=not_applicable_name(record), classname="bajutsu"
+            suite, "testcase", name=_xml_safe(not_applicable_name(record)), classname="bajutsu"
         )
-        message = f"not applicable: {record.get('reason', '')}"
+        message = _xml_safe(f"not applicable: {record.get('reason', '')}")
         ET.SubElement(case, "failure" if rerun is not None else "skipped", message=message)
     for record in not_found:
-        case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
+        case = ET.SubElement(
+            suite, "testcase", name=_xml_safe(not_found_name(record)), classname="bajutsu"
+        )
         ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
     return ET.tostring(suite, encoding="unicode")

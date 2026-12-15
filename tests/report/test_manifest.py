@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -243,6 +244,22 @@ def test_junit_pass_and_fail() -> None:
     bad_xml = junit_xml([_failing()])
     assert 'failures="1"' in bad_xml
     assert "<failure" in bad_xml
+
+
+def test_junit_is_well_formed_when_a_failure_reason_has_control_characters() -> None:
+    r = replace(_failing(), failure="a\x1b[31mred\x00nul\ufffe", scenario="s\x07")
+    root = ET.fromstring(junit_xml([r]))  # a strict parse raises on an illegal character
+    failure = root.find("./testcase/failure")
+    assert failure is not None
+    assert failure.get("message") == "a\ufffd[31mred\ufffdnul\ufffd"
+    assert root.find("./testcase").get("name") == "s\ufffd"  # type: ignore[union-attr]
+
+
+def test_junit_keeps_tab_newline_and_non_ascii() -> None:
+    r = replace(_failing(), failure="tab\there\n日本語 \U0001f600")
+    failure = ET.fromstring(junit_xml([r])).find("./testcase/failure")
+    assert failure is not None
+    assert failure.get("message") == "tab\there\n日本語 \U0001f600"
 
 
 def test_junit_carries_ignored_settings_as_a_property() -> None:
