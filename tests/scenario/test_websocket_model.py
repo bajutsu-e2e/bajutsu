@@ -107,7 +107,8 @@ def test_a_send_file_resolves_beside_the_scenario(tmp_path: Path) -> None:
     assert ws.send[0].resolved_file == (tmp_path / "scenarios" / "fixtures" / "a.bin").resolve()
     [(ref, digest)] = fixture_digests([s])
     assert ref == "fixtures/a.bin" and digest.startswith("sha256:")
-    assert holds_fixture_ref([s]) is not None
+    # The description names the file, which is what tells an author which step to change.
+    assert "a websocket step sends 'fixtures/a.bin'" in (holds_fixture_ref([s]) or "")
 
 
 def test_a_send_file_cannot_leave_the_root(tmp_path: Path) -> None:
