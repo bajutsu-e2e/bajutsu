@@ -5,11 +5,14 @@
 #
 # The targets sit below the form's fold, and a SwiftUI List renders off-screen rows lazily
 # (they are absent from the accessibility tree until scrolled in), so the scenario scrolls
-# them into view first, and the condition wait stops once the target appears. A directional
-# swipe travels exactly its `amount` and does not fling, so the two swipes each travel half the
-# screen: together they bring the gesture rows clear of the tab bar on a phone, and the form's
-# end stops them on a taller screen. Each is anchored on a row still on screen when it starts, in
-# the upper half, so the gesture never begins on the tab bar. Deliberately `swipe`, not
+# them into view first, and the condition wait stops once the target appears. The two
+# swipes run differently on the two paths this file takes. Under `bajutsu run` a directional
+# swipe is a non-inertial drag that stops where it ends, so each takes `amount: 0.5`: the
+# default eighth of the screen left the gesture rows under the tab bar on a phone, and the form's
+# end stops a half-screen drag on a taller screen. The compiled XCUITest ignores `amount` and
+# flings (`swipeUp()`), so it scrolls further. The second swipe is anchored on log.openDelete
+# because that row sits mid-screen after either first swipe: a row higher up can leave the top
+# after a fling, and one lower down can start the drag on the tab bar. Deliberately `swipe`, not
 # `scroll` (BE-0326): this file is one of the four scenarios `ui-test-coverage` compiles to a native
 # XCUITest and runs on-device (the required `codegen (xcuitest)` job), and XCUITest has no
 # scroll-to-element primitive, so `scroll` codegens to a labeled TODO rather than a real
@@ -25,7 +28,7 @@
       capture: [deviceLog]
     - wait: { for: { id: log.submit }, timeout: 10 }
     - swipe: { on: { id: log.submit }, direction: up, amount: 0.5 }
-    - swipe: { on: { id: log.openFilter }, direction: up, amount: 0.5 }
+    - swipe: { on: { id: log.openDelete }, direction: up, amount: 0.5 }
     - wait: { for: { id: log.longpress }, timeout: 5 }
       capture: [rawTree]
     - assert:
