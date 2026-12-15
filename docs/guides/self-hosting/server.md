@@ -112,6 +112,8 @@ The route-to-role map is in [`authz.py`](../../../bajutsu/serve/authz.py).
 
 An organization is a tenant with its own runs, artifacts, secrets, and members ([`orgs.py`](../../../bajutsu/serve/orgs.py)). One org named `default` always exists and stays out of reach of create and delete.
 
+Run ids are one namespace for the whole server. A run whose id another org's run already holds gets no history row. The server logs an error that names the run and its org ([`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py)).
+
 Membership starts in the launch config's `orgs:` block. On the first start with an empty orgs table the server copies it into the database. After that the database owns membership, and `orgs:` entries keep `targets` alone. Manage membership in Admin, Orgs, or through the API. Changes apply at each member's next sign-in.
 
 ```yaml

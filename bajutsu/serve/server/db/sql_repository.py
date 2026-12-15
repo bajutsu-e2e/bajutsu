@@ -25,6 +25,7 @@ from ._shared import (
     IMPORTING_STATUS,
     LEASE_EXPIRED,
     TERMINAL_JOB_STATUSES,
+    RunOrgConflictError,
     cancelled_job_result,
     job_failed,
 )
@@ -110,6 +111,19 @@ def _run_fields(run: RunRecord) -> dict[str, Any]:
     return fields
 
 
+def _refuse_other_org(session: Any, run: RunRecord) -> None:
+    """Raise when *run*'s id already names a row of another org.
+
+    Run ids are one namespace across orgs (the table keys on the id alone), so an upsert by id
+    would otherwise move the row, and with it the run's history, to the writer's org.
+    """
+    from bajutsu.serve.server.models import Run
+
+    held = session.get(Run, run.id)
+    if held is not None and held.org_id != run.org_id:
+        raise RunOrgConflictError(run.id)
+
+
 def _write_app_versions(session: Any, run: RunRecord) -> None:
     """Replace *run*'s per-target version rows with those it names (BE-0532)."""
     from sqlalchemy import delete
@@ -180,14 +194,16 @@ class SqlRepository:
         # rather than colliding.
         fields = _run_fields(run)
         with Session(self._engine) as session:
+            _refuse_other_org(session, run)
             session.merge(Run(**fields))
             try:
                 session.commit()
             except IntegrityError:
                 # `merge` selects, then inserts: an insert-only writer (a rescan, BE-0449) can land
                 # the same id in between. Retry once; the row now exists, so the merge updates it
-                # and this write's actor and label still win.
+                # and this write's actor and label still win — unless that writer was another org.
                 session.rollback()
+                _refuse_other_org(session, run)
                 session.merge(Run(**fields))
                 session.commit()
             # A status-only re-record carries no versions and must not erase the ones a completed
