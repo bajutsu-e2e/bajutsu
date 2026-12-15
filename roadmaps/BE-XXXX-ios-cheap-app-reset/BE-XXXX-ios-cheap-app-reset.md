@@ -151,7 +151,7 @@ level never reports success for a reset it did not perform.
 
 ### Unit 4: tracking for permissions and location
 
-The environment records one fact per runner. The fact is whether the last scenario could have changed permissions or the location. The state is stale after `apply_permissions` or a `setLocation` step. A system alert the runner answered makes it stale too. A runner that has run no scenario yet is stale. When the state is fresh, the environment skips the `privacy reset` and `location clear` calls. That saves 0.34 seconds.
+The environment records one fact per runner. The fact says whether the last scenario could have changed the permissions or the location. Three events set it. They are an `apply_permissions` call, a `setLocation` step, and a system alert. A runner that has run no scenario yet carries it too. The environment skips `privacy reset` and `location clear` when nothing could have changed them. That saves 0.34 seconds.
 
 The rule errs toward resetting. It skips a call when every route that writes the state
 passes through something the runner saw. It applies to `clean` and `data` alike, because the
