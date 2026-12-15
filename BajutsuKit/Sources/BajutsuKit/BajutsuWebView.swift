@@ -23,6 +23,9 @@ import WebKit
 /// - `GET /webview/dom?id=<accessibilityIdentifier>` — walk the DOM of the
 ///   identified WKWebView and return normalized elements as JSON.
 /// - `POST /webview/tap` — tap a point inside a WKWebView (body: `{"id": ..., "point": [x, y]}`).
+/// - `POST /webview/type` — type into the focused element (body: `{"id": ..., "text": ...}`).
+/// - `POST /webview/scroll` — scroll an element into view (body: `{"id": ..., "elementId": ...}`).
+/// - `GET /health` — whether the bridge is serving; behind the token like every other route.
 public enum BajutsuWebView {
     private static var server: _BridgeServer?
 

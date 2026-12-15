@@ -320,10 +320,6 @@ final class HTTPServer {
         let method = String(parts[0])
         let path = String(parts[1])
 
-        // A length that does not parse, is negative, or exceeds the cap describes a body we cannot
-        // read faithfully. Clamping it to the cap — the earlier behaviour — would read the first
-        // `maxBodySize` bytes, find the count satisfied, and dispatch a truncated body as a complete
-        // one, so reject the request instead and let the caller answer 400.
         var bearer: String?
         for line in lines.dropFirst() where line.lowercased().hasPrefix("authorization:") {
             let value = line.dropFirst("authorization:".count).trimmingCharacters(in: .whitespaces)
@@ -331,6 +327,10 @@ final class HTTPServer {
             bearer = String(value.dropFirst("bearer ".count))
         }
 
+        // A length that does not parse, is negative, or exceeds the cap describes a body we cannot
+        // read faithfully. Clamping it to the cap — the earlier behaviour — would read the first
+        // `maxBodySize` bytes, find the count satisfied, and dispatch a truncated body as a complete
+        // one, so reject the request instead and let the caller answer 400.
         var contentLength = 0
         for line in lines.dropFirst() where line.lowercased().hasPrefix("content-length:") {
             let value = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)

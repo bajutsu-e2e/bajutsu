@@ -32,8 +32,9 @@ class WebViewSource(NamedTuple):
     def launch_env(self) -> dict[str, str]:
         """What the app must be launched with for the source to reach it; empty when it binds nothing.
 
-        The port travels with the secret the bridge client presents, so the in-app server never
-        listens without one to require.
+        Only the HTTP bridge has a secret to hand the app, and the port travels with it, so that
+        in-app server never listens without a token to require. A source that binds a port with no
+        secret of its own names the port alone; the in-app bridge then refuses every request.
         """
         if self.device_port is None:
             return {}
