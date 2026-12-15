@@ -158,7 +158,10 @@ def test_the_worker_run_is_recorded_from_the_spec_not_the_payload(
 
 
 def test_a_worker_run_cannot_take_another_orgs_run_id(
-    serve_engine: Callable[..., Engine], tmp_path: Path, caplog: pytest.LogCaptureFixture
+    serve_engine: Callable[..., Engine],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Two orgs' jobs can report the same run id; the row stays with the org that wrote it first."""
     repo = _repo(serve_engine)
@@ -167,15 +170,19 @@ def test_a_worker_run_cannot_take_another_orgs_run_id(
     _write_manifest(state.base_cwd / state.runs_dir, "20261215-101500", {})
     result = {"runId": "20261215-101500"}
     _persist_worker_run(state, {"org_id": "acme", "spec": {}}, result, ok=False, job_id="j1")
+    linked: list[str] = []
+    monkeypatch.setattr(repo, "link_run_chain", lambda job_id, *_: linked.append(job_id))
     with caplog.at_level(logging.ERROR, logger="bajutsu.serve.jobs"):
         _persist_worker_run(state, {"org_id": "default", "spec": {}}, result, ok=True, job_id="j2")
+    # The refused job's chain hashes are not tied to the other org's run.
+    assert linked == []
 
     rec = repo.get_run("20261215-101500")
     assert rec is not None
     assert (rec.org_id, rec.ok) == ("acme", False)
     assert [r.id for r in repo.list_runs(org_id="acme")] == ["20261215-101500"]
     assert repo.list_runs(org_id="default") == []
-    assert "not in the history" in caplog.text
+    assert "its id is held by another org" in caplog.text
 
 
 def test_the_spec_carries_the_executor_and_rejects_a_malformed_one() -> None:

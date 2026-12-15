@@ -230,6 +230,30 @@ def test_record_run_never_moves_a_run_to_another_org(serve_engine: Callable[...,
     assert repo.list_runs(org_id="o1", app_version="9.9.9") == []
 
 
+def test_record_run_refuses_an_id_another_org_lands_before_the_commit(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The write read no row, another org then inserted the id: refused, never an update."""
+    repo = _repo(serve_engine)
+    _seed_orgs(repo, "o1", "o2")
+    repo.record_run(RunRecord(id="r1", org_id="o1", status="done", ok=False))
+    real_get = Session.get
+    reads = 0
+
+    def stale_first_read(self: Session, entity: Any, ident: Any, **kwargs: Any) -> Any:
+        nonlocal reads
+        reads += 1
+        return None if reads == 1 else real_get(self, entity, ident, **kwargs)
+
+    monkeypatch.setattr(Session, "get", stale_first_read)
+    with pytest.raises(RunOrgConflictError):
+        repo.record_run(RunRecord(id="r1", org_id="o2", status="done", ok=True))
+    monkeypatch.undo()
+    held = repo.get_run("r1")
+    assert held is not None
+    assert (held.org_id, held.ok) == ("o1", False)
+
+
 def test_record_run_if_absent_leaves_another_orgs_run(serve_engine: Callable[..., Engine]) -> None:
     repo = _repo(serve_engine)
     _seed_orgs(repo, "o1", "o2")

@@ -728,7 +728,9 @@ def persist_run(
     except RunOrgConflictError:
         # The id is taken by another org's run, so this run has no history row. Its own log line,
         # at error level: an operator has to see it, and a retry cannot fix it.
-        logger.exception("run %s of org %s is not in the history", run_id, org)
+        logger.exception(
+            "not recording run %s for org %s: its id is held by another org", run_id, org
+        )
     except Exception:
         logger.warning("failed to persist run %s to the system of record", run_id, exc_info=True)
 
