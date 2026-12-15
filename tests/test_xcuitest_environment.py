@@ -56,6 +56,7 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _destination,
     _device_set_args,
     _diagnostic_reports_dir,
+    _max_warm_reuses,
     _Recovery,
     _recovery_timeout,
     _reports_since,
@@ -1256,6 +1257,23 @@ def test_start_respawns_cold_before_the_app_launch_cycle_crash(
     )  # budget spent → proactive cold respawn, not another reuse
     assert len(popen_argvs) == 2
     assert env._warm_reuses == 0  # the fresh runner's cycle count started over
+
+
+def test_max_warm_reuses_default_and_invalid_env_fall_back_to_the_soak_backed_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A soak ran 57 consecutive warm reuses with no runner crash, so the default budget is 25: a run
+    # of 26 scenarios or fewer pays no proactive cold respawn. A blank or malformed override falls back
+    # to it rather than to 0 (which would silently disable warm reuse).
+    monkeypatch.delenv(_MAX_WARM_REUSES_ENV, raising=False)
+    assert _MAX_WARM_REUSES == 25
+    assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "not-a-number")
+    assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "")  # a blank lane value, not "disable warm reuse"
+    assert _max_warm_reuses() == 25
+    monkeypatch.setenv(_MAX_WARM_REUSES_ENV, "3")
+    assert _max_warm_reuses() == 3  # the escape hatch still lowers it
 
 
 def test_max_warm_reuses_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
