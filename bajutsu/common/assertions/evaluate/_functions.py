@@ -486,6 +486,28 @@ def _do_golden(
     return _eval_golden(elements, a.golden, ctx.golden)
 
 
+def _empty_expectation(a: Assertion) -> str | None:
+    """The first expectation field that is `""`, named without its value, or None.
+
+    The loader rejects a literal one; this catches a `${...}` token that substituted to nothing,
+    which would otherwise match every value. The failure names the field only, because the value
+    may be a secret.
+    """
+    for m in (a.value, a.label, a.attribute):
+        if m is not None:
+            return _first_empty(m, ("contains", "matches"))
+    if a.clipboard is not None:
+        return _first_empty(a.clipboard, ("matches",))
+    for r in (a.request, a.event, *(a.request_sequence or ())):
+        if r is not None:
+            return _first_empty(r, ("url_matches", "path_matches", "body_matches"))
+    return None
+
+
+def _first_empty(model: object, fields: tuple[str, ...]) -> str | None:
+    return next((f for f in fields if getattr(model, f, None) == ""), None)
+
+
 def evaluate_one(
     elements: list[base.Element],
     a: Assertion,
@@ -519,6 +541,11 @@ def evaluate_one(
     exs = exchanges or []
     for kind in ASSERTION_KINDS:
         if getattr(a, kind) is not None:
+            empty = _empty_expectation(a)
+            if empty is not None:
+                return AssertionResult(
+                    False, kind, f"{kind} {empty}", f"{empty} is empty (after substitution)"
+                )
             return _EVALUATORS[kind](a, elements, exs, ctx)
     raise AssertionError("empty assertion (should be caught by scenario validation)")
 
@@ -549,7 +576,7 @@ def evaluate(
     exs = exchanges or []
     bare: list[tuple[int, RequestMatch]] = []
     for i, a in enumerate(assertions):
-        if a.request is not None and a.request.count is None:
+        if a.request is not None and a.request.count is None and _empty_expectation(a) is None:
             bare.append((i, a.request))
     assigned: dict[int, AssertionResult] = {}
     if len(bare) >= 2:
