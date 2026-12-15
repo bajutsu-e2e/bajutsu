@@ -5,8 +5,11 @@
 #
 # The targets sit below the form's fold, and a SwiftUI List renders off-screen rows lazily
 # (they are absent from the accessibility tree until scrolled in), so the scenario scrolls
-# them into view first — each swipe is anchored on an element that stays visible as the form
-# scrolls up, and the condition wait stops once the target appears. Deliberately `swipe`, not
+# them into view first, and the condition wait stops once the target appears. A directional
+# swipe travels exactly its `amount` and does not fling, so the two swipes each travel half the
+# screen: together they bring the gesture rows clear of the tab bar on a phone, and the form's
+# end stops them on a taller screen. Each is anchored on a row still on screen when it starts, in
+# the upper half, so the gesture never begins on the tab bar. Deliberately `swipe`, not
 # `scroll` (BE-0326): this file is one of the four scenarios `ui-test-coverage` compiles to a native
 # XCUITest and runs on-device (the required `codegen (xcuitest)` job), and XCUITest has no
 # scroll-to-element primitive, so `scroll` codegens to a labeled TODO rather than a real
@@ -21,8 +24,8 @@
     - tap: { label: "Log", traits: [button] }
       capture: [deviceLog]
     - wait: { for: { id: log.submit }, timeout: 10 }
-    - swipe: { on: { id: log.submit }, direction: up }
-    - swipe: { on: { id: log.dialog.value }, direction: up }
+    - swipe: { on: { id: log.submit }, direction: up, amount: 0.5 }
+    - swipe: { on: { id: log.openFilter }, direction: up, amount: 0.5 }
     - wait: { for: { id: log.longpress }, timeout: 5 }
       capture: [rawTree]
     - assert:
