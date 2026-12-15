@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from bajutsu.common.evidence.visual import compare_images
@@ -81,6 +82,30 @@ def test_size_mismatch_fails(tmp_path: Path) -> None:
 
 
 # --- exact engine explicit (BE-0165) ---
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [(101, 100, 100, 255), (100, 101, 100, 255), (100, 100, 104, 255), (100, 100, 100, 254)],
+    ids=["red+1", "green+1", "blue+4", "alpha-1"],
+)
+def test_exact_engine_flags_single_channel_delta(tmp_path: Path, changed: tuple[int, ...]) -> None:
+    """Any R, G, B or A difference is a diff, even one a luma conversion rounds to zero."""
+    base = Image.new("RGBA", (10, 10), (100, 100, 100, 255))
+    act = base.copy()
+    act.putpixel((3, 4), changed)
+    diff = tmp_path / "diff.png"
+    result = compare_images(
+        _save(act, tmp_path / "a.png"),
+        _save(base, tmp_path / "b.png"),
+        engine="exact",
+        diff_path=diff,
+    )
+    assert not result.ok
+    assert result.diff_pct == 1.0
+    assert diff.exists()
+    with Image.open(diff) as marked:
+        assert marked.convert("RGBA").getpixel((3, 4)) == (255, 0, 0, 255)
 
 
 def test_exact_engine_explicit_identical(tmp_path: Path) -> None:
