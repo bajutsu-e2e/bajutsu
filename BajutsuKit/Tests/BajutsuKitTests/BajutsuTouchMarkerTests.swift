@@ -156,4 +156,18 @@ final class BajutsuTouchMarkerTests: XCTestCase {
 
         XCTAssertTrue(host === touched)
     }
+
+    func testMarksMoveWhenALaterEventChoosesAnotherHost() {
+        // A touch whose first event found no key window was drawn in the touched window, which can
+        // be the edit menu's; once a key window appears the marks must leave it.
+        let menuWindow = Window()
+        let keyWindow = Window()
+
+        XCTAssertTrue(BajutsuTouchMarker.needsReparenting(parent: menuWindow, host: keyWindow))
+        XCTAssertFalse(BajutsuTouchMarker.needsReparenting(parent: keyWindow, host: keyWindow))
+    }
+
+    func testUnparentedMarksAreAddedToTheHost() {
+        XCTAssertTrue(BajutsuTouchMarker.needsReparenting(parent: nil, host: Window()))
+    }
 }

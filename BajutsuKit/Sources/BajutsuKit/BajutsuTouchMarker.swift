@@ -63,8 +63,17 @@ public enum BajutsuTouchMarker {
     /// pasteboard that a person tapped it: a paste from another app then needs a consent the run
     /// never sees, and pastes nothing. Drawn in the key window, the mark of a menu tap sits under
     /// the menu and shows once the menu closes.
+    ///
+    /// The keyboard keeps its marks: its window belongs to no scene of the app, so it has no scene
+    /// key window and is its own host. A window an app adds to its scene above the key window loses
+    /// them under itself, the price of not naming UIKit's private menu window.
     static func hostWindow<Window: AnyObject>(touched: Window, sceneKey: Window?) -> Window {
         sceneKey ?? touched
+    }
+
+    /// Whether marks parented in `parent` must move to `host`, the host this event chose.
+    static func needsReparenting<Layer: AnyObject>(parent: Layer?, host: Layer) -> Bool {
+        parent !== host
     }
 }
 
