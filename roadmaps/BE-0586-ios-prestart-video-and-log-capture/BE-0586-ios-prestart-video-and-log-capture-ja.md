@@ -1,14 +1,14 @@
-[English](BE-XXXX-ios-prestart-video-and-log-capture.md) · **日本語**
+[English](BE-0586-ios-prestart-video-and-log-capture.md) · **日本語**
 
-# BE-XXXX — iOS のシナリオ動画とデバイスログをアプリの起動前に開始し、開始と停止を同時に行う
+# BE-0586 — iOS のシナリオ動画とデバイスログをアプリの起動前に開始し、開始と停止を同時に行う
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-ios-prestart-video-and-log-capture-ja.md) |
+| 提案 | [BE-0586](BE-0586-ios-prestart-video-and-log-capture-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0586%22) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md), [BE-0520](../BE-0520-stalled-video-note-on-red-result/BE-0520-stalled-video-note-on-red-result-ja.md) |
 <!-- /BE-METADATA -->
