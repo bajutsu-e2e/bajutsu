@@ -15,7 +15,7 @@
 
 ## Introduction
 
-In `stepExecution: host` mode, the iOS backend spends most of a step on two device reads. It also spends time on the evidence work around them. The reads are the screenshot and the element tree. This item measures what each read costs. It ranks the cuts that remain after [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md). It then builds the ones the measurement supports. The scope is the Python-driven mode. The on-device executor of [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) is out of scope.
+In `stepExecution: host` mode, the iOS backend spends most of a step on two device reads. The reads are the screenshot and the element tree. It also spends time on the evidence work around them. This item measures what each read costs. It ranks the cuts that remain after [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md). It then builds the ones the measurement supports. The scope is `stepExecution: host`. The on-device executor of [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md) is out of scope.
 
 ## Motivation
 
@@ -34,7 +34,7 @@ The run loop takes 2.17 screenshots per step. A wait step costs 0.23 s on averag
 
 The traced step spans leave under 12 ms of wall clock outside the runner calls.
 
-The gap holds the evidence work after the step. That means three tasks. They are the `after.png` capture, the tree read, and the write.
+The gap holds the evidence work after the step. It has three parts: the `after.png` capture, the post-step tree read, and the evidence write.
 
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) already took the large cuts. It reuses the previous `after.png` as the next `before.png`. It folds the drain into `/tap`. It keeps one connection alive. It skips `/zorder` on handle-resolution reads. Its closed units stay closed here. Those are units 8 and 15, units 17 and 20, and unit 24. The cap half of unit 14 stays closed too.
 
@@ -86,13 +86,15 @@ Build this unit if unit 1 shows that encode and transfer take a large share of t
 
 A capture the run loop needs at once keeps the existing request. A visual assertion's image is one case.
 
-Alternatives considered below turns down one request that returns both reads.
+The alternatives below turn down one request that returns both reads.
 
 ### Unit 4: Ask for `nativeZ` where a consumer reads it
 
 The iOS driver sends a `/zorder` request on every public `query()`. The run allocates the responder by default in [`pool.py`](../../bajutsu/common/runner/pool.py). No code on the run path decides anything from `nativeZ`. Selector resolution excludes it on purpose. Golden comparison drops it as a diagnostic field. Its readers are the `elements.json` evidence and the serve element inspector. A run that nobody inspects still pays for it on every evidence tree read.
 
 [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 kept the request on the public query path because evidence consumes it. This unit asks a narrower question about the field. A run reads `nativeZ` in two cases. Its evidence policy may keep the field in `elements.json`. Or the run may be a serve or record run. A plain `run` skips the request. The field stays `None`, which is the value it already has when the responder is unavailable.
+
+The knob reuses the target key that Android already has. [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 18 added `driver.nativeZ`, with the alias `nativeZ` and the default `false`. The iOS read follows the same key, so one evidence field has one gate on both backends. The key set to `true` keeps the read on in a `run`. The serve and record sessions default it on. The `elements.json` evidence then says which rule produced the field.
 
 The responder allocation from [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) stays. A later request in the same lease can switch the read back on. What this unit adds over [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 is the decision by consumer instead of by call path. Unit 1 measures the saving first. The upper bound is 5 to 30 ms on each of the 49 public queries in the traced run.
 
