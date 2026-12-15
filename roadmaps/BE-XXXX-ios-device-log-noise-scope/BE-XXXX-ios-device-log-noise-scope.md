@@ -85,7 +85,7 @@ The remaining reader is a person investigating a red scenario. That reader sets 
 
 After this item ships, a showcase scenario's `device.log` holds about 51 percent fewer bytes. That is the measured share of the excluded category, across all three processes that write it. The report's last-2,000-line view shows a larger share of app and system lines.
 
-Masking saves at most about 0.05 s per deviceLog scenario. The value of this item is cleaner evidence and a smaller artifact. The time saving is a small extra. It does not shrink the 56 s boundary.
+Masking saves at most about 0.08 s per deviceLog scenario. The value of this item is cleaner evidence and a smaller artifact. The time saving is a small extra. It does not shrink the 56 s boundary.
 
 ## Detailed design
 
@@ -114,10 +114,10 @@ This item adds no term. It uses "device log" and "evidence interval" as the glos
 ## Alternatives considered
 
 - **Scope to the app's process.** This keeps about 58 percent of the lines and 43 percent of the bytes. The query trace stays, because the app process writes it. SpringBoard (17 percent of the bytes) and the lifecycle daemons go. Those hold the lines that explain an app that vanished. The saving does not repay that loss.
-- **An opt-in `capture.deviceLog` mode.** It adds a config surface to save at most 0.05 s per scenario. Every user would have to know to choose it.
+- **An opt-in `capture.deviceLog` mode.** It adds a config surface to save at most 0.08 s per scenario. Every user would have to know to choose it.
 - **Skip the `lsof` check.** It costs 40–60 ms, and the code runs it after every stop on purpose. The guest's first output does not prove that `simctl` can forward the signal. The runner machine cannot tell afterward whether it did. A leaked stream would keep writing into the next scenario. That risk outweighs the saving.
 - **Mask as a stream.** Reading costs under 2 ms. Masking time follows the patterns, not the I/O. A stream would save nothing measurable.
-- **Close as too small.** On time alone this is a close call. The saving is at most 0.05 s per scenario against about 5 s of boundary per scenario. We keep the item because the evidence improves. The change is also small and local.
+- **Close as too small.** On time alone this is a close call. The saving is at most 0.08 s per scenario against about 5 s of boundary per scenario. We keep the item because the evidence improves. The change is also small and local.
 - **A per-target predicate.** The excluded category comes from the driver, not from an app. A per-target default would repeat the same string in every target. A target that needs more can set `--log-predicate`.
 
 ## Progress
