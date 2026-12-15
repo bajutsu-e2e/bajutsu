@@ -18,6 +18,7 @@ from typing import Any, TypeGuard
 
 import yaml
 
+from bajutsu.common import _yaml
 from bajutsu.common.backend_cli import simctl as _simctl
 from bajutsu.common.backends import KNOWN_ACTUATORS, PLATFORMS, backend_override, resolve_actuators
 from bajutsu.common.capability.command_policy import ConfigSource
@@ -534,7 +535,7 @@ def applies_hooks_component(*texts: str | None) -> bool:
         if text is None:
             continue
         try:
-            if walk(yaml.safe_load(text)):
+            if walk(_yaml.safe_load(text)):
                 return True
         except yaml.YAMLError:
             continue
