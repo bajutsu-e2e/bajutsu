@@ -20,7 +20,7 @@ from bajutsu.common.drivers.xcuitest import _Reply as Reply
 from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.waits.orientation_settle import wait_orientation_settled
 from bajutsu.common.platform_lifecycle.device_control import device_control
-from bajutsu.common.scenario import Scenario, Step
+from bajutsu.common.scenario import RenderSettle, Scenario, Step
 
 _VALUES = ["portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"]
 
@@ -169,7 +169,7 @@ def test_a_half_turn_the_ui_never_takes_fails() -> None:
 
 def test_a_screen_still_turning_at_the_timeout_fails() -> None:
     control = _Control(_pad("portraitUpsideDown", "portraitUpsideDown"))
-    with pytest.raises(base.UnsupportedAction, match="kept changing"):
+    with pytest.raises(base.UnsupportedAction, match="the screen kept changing"):
         _settle(control, _Screen(*[0, 100] * 50), "portraitUpsideDown")
 
 
@@ -187,6 +187,36 @@ def test_a_switch_between_landscapes_waits_for_the_ui_to_change() -> None:
     driver = _Screen(0)
     _settle(_Control(old, old, new), driver, "landscapeRight", before)
     assert driver.captures == 2
+
+
+def test_a_one_landscape_app_fails_the_switch_between_landscapes() -> None:
+    before = base.OrientationReading("landscapeLeft", 1210.0, 834.0, False, "landscapeRight", True)
+    held = ("landscapeRight", 1210.0, 834.0, False, "landscapeRight", True)
+    with pytest.raises(base.UnsupportedAction, match="did not follow"):
+        _settle(_Control(held), _Screen(0), "landscapeRight", before)
+
+
+def test_a_switch_between_landscapes_without_an_earlier_interface_skips_the_check() -> None:
+    before = base.OrientationReading("landscapeLeft", 1210.0, 834.0, False, None, True)
+    driver = _Screen(0)
+    control = _Control(("landscapeRight", 1210.0, 834.0, False, "landscapeRight", True))
+    _settle(control, driver, "landscapeRight", before)
+    assert driver.captures == 0
+
+
+def test_the_targets_thresholds_judge_the_captures() -> None:
+    control = _Control(_pad("portraitUpsideDown", "portraitUpsideDown"))
+    ticks = iter(range(1000))
+    wait_orientation_settled(
+        _Screen(*[0, 100] * 50),  # type: ignore[arg-type]
+        control,  # type: ignore[arg-type]
+        "portraitUpsideDown",
+        _PORTRAIT,
+        timeout=20,
+        render_settle=RenderSettle(tolerance=200),
+        now=lambda: float(next(ticks)),
+        sleep=lambda _s: None,
+    )
 
 
 def test_a_quarter_turn_reads_no_pixels() -> None:

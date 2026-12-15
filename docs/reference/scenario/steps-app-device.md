@@ -21,11 +21,13 @@ answer system alerts. The last two switch the UI context to a WebView or another
   - Assert on the app's own UI afterward: the angle alone does not say which layout is showing.
 - `setOrientation` runs on a local iOS Simulator and an Android emulator. Preflight refuses it on every route without `deviceControl.orientation`.
   The step waits until the device reads back the value and the app's screen takes that shape. Two consecutive element-tree reads must also match. The wait ends after 10 seconds, so the step fails on an app locked to another orientation.
-  A half turn keeps the screen's shape and element tree. Such a turn goes to or from `portraitUpsideDown`, or between the two landscapes.
+  A half turn keeps the screen's shape and element tree. Three turns count as one.
+  They are a turn to `portraitUpsideDown`, the return to `portrait`, and a landscape switch.
   On iOS the step also waits for the app's interface orientation to follow. Two screen captures must then match.
+  The target's `renderSettle` sets how close they must be.
   An app that refuses the half turn fails the step, a one-landscape app included.
   An iPhone keeps its UI upright, so `portraitUpsideDown` checks the device and tree alone there.
-  A screen with a large moving area, such as a video, never matches. It fails a half turn that checks captures.
+  A screen with a large moving area, such as a video, never holds still. A half turn that checks captures then fails.
   An older runner build does not read the interface orientation. Rebuild it to get these checks.
   Android reads back the applied rotation, so the step fails on an app that refuses the half turn.
   Every scenario starts in `portrait`. An Android emulator keeps auto-rotation off afterward.

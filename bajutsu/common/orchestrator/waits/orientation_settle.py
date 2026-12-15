@@ -45,7 +45,10 @@ def _screen_matches(
 def _is_half_turn(
     target: str, reading: base.OrientationReading, before: base.OrientationReading
 ) -> bool:
-    """Whether the app's UI is to turn by 180 degrees, which only its interface orientation shows."""
+    """Whether the turn is one the screen's shape cannot show, which only the interface says.
+
+    A half turn keeps the shape, and so does an iPad's quarter turn into `portraitUpsideDown`.
+    """
     if reading.interface is None or before.orientation == target:
         return False
     # Many iPhones never turn their UI upside down, so only a device that does is held to it.
@@ -53,7 +56,12 @@ def _is_half_turn(
         return reading.turns_upside_down
     if target == "portrait":
         return reading.turns_upside_down and before.orientation == "portraitUpsideDown"
-    return target.startswith("landscape") and before.orientation.startswith("landscape")
+    # Without an earlier interface reading there is no change to judge, and any value would pass.
+    return (
+        target.startswith("landscape")
+        and before.orientation.startswith("landscape")
+        and before.interface is not None
+    )
 
 
 def _interface_matches(
@@ -72,12 +80,14 @@ def wait_orientation_settled(
     before: base.OrientationReading,
     *,
     timeout: float | None = None,
+    render_settle: RenderSettle | None = None,
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
     """Wait until the device and the app screen match *target* and the layout holds still.
 
     *before* is the reading taken ahead of the rotation, which a foldable is judged against.
+    *render_settle* is the target's thresholds for two screen captures to count as the same.
 
     Raises:
         base.UnsupportedAction: The conditions did not all hold within *timeout*. The message names
@@ -87,10 +97,11 @@ def wait_orientation_settled(
         # Read at call time, so the constant stays adjustable.
         timeout = ORIENTATION_SETTLE_TIMEOUT_S
     deadline = now() + timeout
-    pixels = RenderSettle()
+    pixels = render_settle or RenderSettle()
     previous: object = None
     previous_grid: base.RenderGrid | None = None
     while True:
+        rendered_still = True
         reading = control.get_orientation()
         device_there = reading.orientation == target
         screen_there = device_there and _screen_matches(target, reading, before)
@@ -98,7 +109,6 @@ def wait_orientation_settled(
         if half_turn:
             screen_there = _interface_matches(target, reading, before)
         if screen_there:
-            rendered_still = True
             if half_turn and isinstance(driver, base.RenderGridProvider):
                 grid = driver.render_grid(pixels.cell_size)
                 rendered_still = previous_grid is not None and (
@@ -119,7 +129,7 @@ def wait_orientation_settled(
             elif not screen_there:
                 why = "the app's screen did not follow (is the app locked to another orientation?)"
             else:
-                why = "the layout kept changing"
+                why = "the layout kept changing" if rendered_still else "the screen kept changing"
             raise base.UnsupportedAction(
                 f"setOrientation {target}: {why} within {timeout:g}s (last read: device "
                 f"{reading.orientation}, screen {reading.width:g}x{reading.height:g})"
