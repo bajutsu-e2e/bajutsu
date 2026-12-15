@@ -35,11 +35,11 @@ Evidence start takes about 0.84 seconds of each boundary, after the readiness wa
 
 Android already starts ahead of the launch. `AndroidEnvironment._prestart_video` starts `screenrecord` before `am start`. The sink adopts the running interval at scenario start. The Android recording then spans the cold start.
 
-[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) left the same change on iOS out of scope. It called the change a separate design question. The change adds launch footage and costs latency elsewhere on the critical path. This item answers that question with a measured cost. The iOS start costs 0.6–0.8 seconds per warm boundary. A cold respawn follows every third warm resume by default, so about 7 of the 10 boundaries are warm. The suite then saves about 4–6 seconds. Overlapping the stops saves up to 2 seconds more.
+[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) left the same change on iOS out of scope. It called the change a separate design question. Launch footage would cost critical-path latency. This item answers with a measurement. The evidence start costs 0.84 seconds per warm boundary today. The prestart recovers the part that overlaps the launch, which is the video's confirmation wait. The `enumerate` call and the log's first-byte wait stay ahead of the launch request. Unit 1 splits the 0.84 seconds across the three calls before this item claims a figure. A cold respawn follows every third warm resume by default, so 8 of the 10 boundaries are warm. Overlapping the stops saves up to 2 seconds more.
 
 A reader can check three outcomes after the change ships:
 
-- With a target opted in, the showcase boundary drops by the measured start cost.
+- With a target opted in, the showcase boundary drops by the part of the start that overlaps launch.
 - A scenario's `deviceLog` holds the lines the app wrote while it launched.
 - A step's seek offset in `report.html` lands on the frame that shows the step.
 
@@ -84,7 +84,7 @@ The second is the fallback. With no readable duration and no confirmed start, th
 
 ### Opt-in per target
 
-The prestart is a config key, never app-specific code. A target lists the kinds under `targets.<name>.evidence`, for example `prestart: [video, deviceLog]`. The kinds are `video`, `deviceLog`, and `appTrace`. The default is the empty list, and a target's value replaces the one in `defaults.evidence`.
+The prestart is a config key, never app-specific code. A target lists the kinds under `targets.<name>.evidence`, for example `prestart: [video, deviceLog]`. The kinds are `video` and `deviceLog`, the two the ordering below settles. `appTrace` keeps its on-demand start until an item settles the same questions for it. The default is the empty list, and a target's value replaces the one in `defaults.evidence`.
 
 The key holds on the iOS Simulator. Android and web start the video before launch already, and Android's device log has no prestart. The config validation refuses the key on those targets, following the settings table of [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md). A key never promises what its backend does not do.
 
@@ -105,13 +105,15 @@ The start must not hide a miss. A log stream may write no byte, or its process m
 
 The stop signals the video (`SIGINT`) and the log (`SIGTERM`) together, then waits for both. `Proc.stop` signals and waits in one call today, so unit 3 splits it into a signal and a wait. The split passes through `Interval.stop`, the adopt relocation, and the following recorder.
 
-One `lsof` call then names the orphaned `log` processes of the scenario's log files. That list includes the raw `appTrace` file. The call gets existing paths, after every `log` process stops. It matches processes named `log`, so it cannot signal the recorder.
+One `lsof` call then names the orphaned `log` processes of the scenario's log files. That list includes the raw `appTrace` file. The call gets existing paths. It runs after every `log` process stops. It also runs before any transform reads its file. The `appTrace` parse then never reads a file that an orphan still appends to. It matches processes named `log`, so it cannot signal the recorder.
 
 Per-interval error handling stays, and a fault drops that artifact alone. The artifact list keeps the order of the requested kinds. The manifest stays deterministic.
 
 ### A recording that never reports started
 
-The behavior stays and the timing changes. A recorder that has not written `Recording started` by the ceiling logs a warning. It triggers the stall capture of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) and the `on_video_start_stall` callback once per scenario. It leaves `start_confirmed` false. `start_video` runs this logic inside itself today, so unit 2 moves it into the deferred confirmation.
+The behavior stays and the timing changes. A recorder that has not written `Recording started` by the ceiling logs a warning. It also runs the stall capture of [BE-0361](../BE-0361-ios-ci-simulator-diagnostics/BE-0361-ios-ci-simulator-diagnostics.md) and the `on_video_start_stall` callback once per scenario. It leaves `start_confirmed` false.
+
+The stall capture must sample the Simulator while the stall persists. `start_video` runs it inside the wait today. A deferred confirmation would sample after the launch and the readiness wait. Unit 2 arms a timer at the spawn that runs the capture at the ceiling. The arrival of the line cancels the timer. The `start_confirmed` verdict alone waits for adoption.
 
 A recorder whose process has exited ends the wait at once, so it no longer spends the whole ceiling. In both cases the anchor falls back to the measured duration, then to `spawned_at`. The scenario never fails on evidence.
 
