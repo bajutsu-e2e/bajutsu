@@ -26,11 +26,11 @@ The condition adds no device call. It rides on a read that the step already make
 
 ## Motivation
 
-The exclusion hits a common setup. An app-wide `interrupts` handler, such as an onboarding overlay
-for first launch, lives in the config. It applies to every scenario of the
+The exclusion hits a common setup. An app-wide `interrupts` handler lives in the config.
+One example dismisses the first-launch onboarding overlay. A handler in the config applies to every scenario of the
 target. The showcase suite declares one, so each of its steps pays for a fresh screenshot.
 
-A traced showcase run measured the cost on an iPhone 17 Pro Simulator with 66 steps. The run made
+A traced showcase run of 66 steps measured the cost on an iPhone 17 Pro Simulator. The run made
 143 `GET /screenshot` calls at 91 ms each, 13.0 s across the run. Of 55 `before.png` files, 50 were
 byte-identical to the previous `after.png`, checked by md5. Five differed.
 
@@ -69,8 +69,11 @@ The proof reuses a read that the step makes anyway. It adds no read.
   keeps taking a fresh screenshot.
 
 The runner today captures `before.png` first and reads second. The change reads first, compares,
-and then captures. The capture still precedes any actuation. The image now follows the tree it
-pairs with, which also tightens the pairing.
+and then captures. The capture still precedes any actuation.
+A read that fails still captures a fresh `before.png` before the step fails.
+The read can fail with `AppNotInFront`, a transport error, or an unresolved selector.
+Every leaf step keeps the pre-step baseline that the report contract promises.
+The image now follows the tree it pairs with, which also tightens the pairing.
 
 ### Tree equality
 
@@ -87,12 +90,15 @@ A suite that needs pixel exactness turns the reuse off with the switch below.
 
 A native alert in SpringBoard does not appear in the app's tree, so tree equality cannot cover it.
 The iOS runner answers such an alert inside a resolving `/elements` read ([BE-0461][be-0461]). Nothing polls
-between two steps. The next read covers the gap, and no poll window does.
+between two steps. The next read covers the gap.
+That read rate-limits its SpringBoard probe, so it may skip the probe.
 
 The reuse needs that read to report what the interruption policy did since the last
 drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6). The rule has three cases.
 
-- An empty report and an equal tree permit the reuse.
+- An empty report, an equal tree, and a read that probed SpringBoard permit the reuse.
+  The resolving read reports whether it probed (`springboardChecked`).
+  A read that skipped the probe asks for one (`forceCheck`) or leaves the step to capture fresh.
 - A non-empty report means the runner answered an alert in the gap. The step captures fresh. The
   post-step drain still records the alert in the report, as today.
 - A backend whose read cannot carry the report keeps today's behavior under an `alert_guard`.
@@ -102,9 +108,9 @@ screen. Neither is the common case in the suites that pay the cost.
 
 ### Report and viewer
 
-The viewer shows nothing new. A copied image has the same bytes as a fresh one when the screen did
-not change. The step record and the driver trace ([BE-0415][be-0415]) gain one field per step.
-The field names the source of `before.png`, either `fresh` or `reused`.
+The viewer names the source of `before.png`, either `fresh` or `reused`.
+A copied image differs from a fresh one when pixels alone changed, the limit above.
+The step record and the driver trace ([BE-0415][be-0415]) carry the same field per step.
 A declined candidate also records its reason.
 The benchmark ([BE-0538][be-0538]) can then count the reuse rate directly.
 
@@ -122,7 +128,9 @@ evidence reference page.
 
 ### Units
 
-1. Read-then-capture ordering and the tree-equality predicate, for scenarios declaring `interrupts`.
+1. Read-then-capture ordering and the tree-equality predicate.
+   It covers a scenario declaring `interrupts` with no `alert_guard` in force.
+   A guarded scenario waits on Unit 2's report.
 2. An interruption report folded into the resolving `/elements` reply.
    Other backends decline through a capability flag.
 3. The reuse for a selector step under an `alert_guard`, gated on Unit 2.
@@ -132,7 +140,8 @@ evidence reference page.
 ## Alternatives considered
 
 - **Rely on the post-step drain and the poll window.** The drain reports what the policy did.
-  The guard answers alerts inside reads, and its 1.0 s poll interval applies to waits.
+  The guard answers alerts inside reads.
+  Its 1.0 s interval rate-limits the SpringBoard probe inside every resolving read.
   A gap between two steps has no poll. An empty drain after the previous step says nothing
   about the gap. This item takes the report at the next read instead.
 - **Check the interrupt conditions on `prev_after`.**
