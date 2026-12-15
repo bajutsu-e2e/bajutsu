@@ -42,8 +42,10 @@ _ANDROID_SERVER = (
 # revision it needs: an older runner states none and is refused with a rebuild hint before any step
 # is sent, and an older driver never sends `/scenario`, so the number stays. `/health`'s
 # `tapSynthesis` and `stepExecutor` (BE-0409) are optional fields an older driver ignores, so the
-# number stays for them too.
-_PINNED_CONTRACT_DIGEST = "a8ef8932fc3d4519d747254d912a0ded981d52b8d9fb10a57bed3fbe2f76d4a0"
+# number stays for them too. The optional `interfaceOrientation` and `turnsUpsideDown` reply fields
+# (#2966) are ignored by an older Bajutsu, and their absence leaves the settle as it was, so the
+# number stays.
+_PINNED_CONTRACT_DIGEST = "d2a06776a4255ee18c2822682304bc3363fbe367e6d0d1fa9cf3c28aa8936202"
 
 
 def _number(path: Path, pattern: str) -> int:

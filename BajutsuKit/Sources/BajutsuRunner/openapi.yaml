@@ -1430,6 +1430,14 @@ components:
           description: >-
             Whether the device has two displays. Its inner display is wider than tall in
             portrait, so the host judges a rotation by the window's change of shape.
+        interfaceOrientation:
+          type: string
+          description: >-
+            The app's UI orientation, in `UIInterfaceOrientation`'s case names. Omitted when XCUITest
+            does not report one. A half turn shows nowhere else.
+        turnsUpsideDown:
+          type: boolean
+          description: Whether the device turns its UI upside down, which an iPad does.
         reason:
           type: string
           description: Why the call did not succeed. Present when `status` is not `ok`.

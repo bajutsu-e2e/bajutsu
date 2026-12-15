@@ -1518,6 +1518,8 @@ class XcuitestDriver:
                     float(raw["width"]),
                     float(raw["height"]),
                     bool(raw.get("foldable", False)),
+                    None if (ui := raw.get("interfaceOrientation")) is None else str(ui),
+                    bool(raw.get("turnsUpsideDown", False)),
                 )
             except (ValueError, KeyError, TypeError) as exc:
                 raise XcuitestChannelError(

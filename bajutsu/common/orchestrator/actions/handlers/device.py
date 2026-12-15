@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.actions._registry import _handler, _need_control
+from bajutsu.common.orchestrator.actions.handlers.scroll import current_render_settle
 from bajutsu.common.orchestrator.types import DeviceControl, RelaunchFn
 from bajutsu.common.orchestrator.waits.orientation_settle import wait_orientation_settled
 from bajutsu.common.orchestrator.waits.posture_settle import wait_posture_settled
@@ -61,7 +62,9 @@ def _do_set_orientation(
     device = _need_control(control, "setOrientation")
     before = device.get_orientation()
     device.set_orientation(step.set_orientation)
-    wait_orientation_settled(driver, device, step.set_orientation, before)
+    wait_orientation_settled(
+        driver, device, step.set_orientation, before, render_settle=current_render_settle()
+    )
 
 
 @_handler("push")

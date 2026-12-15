@@ -180,12 +180,15 @@ final class XcuitestElementProvider: ElementProviding {
         // loudly downstream when nothing resolves.
         guard let root = try? app.snapshot() else { return [] }
         let rootNode = SnapshotNodeAdapter(root)
+        func walkApp(prune: (SnapshotNode) -> Bool = { _ in false }) -> [ElementSnapshot] {
+            normalizeBackButton(flattenSnapshot(root: rootNode, prune: prune), root: rootNode)
+        }
         // `safariViewService.state` is a cross-process (XPC) query paid on every read, browser or
         // not. BE-0407 Unit 9 gated it on the app's own snapshot carrying the remote-view boundary
         // node, but measured on an iOS 26.5 Simulator that node never reaches the app's snapshot at
         // all — only the service's — so the gate kept every browser element out of the tree there.
         guard safariViewService.state == .runningForeground else {
-            return flattenSnapshot(root: rootNode)
+            return walkApp()
         }
         // A presented `SFSafariViewController` is drawn by another process, and the app's own
         // snapshot reports it differently per iOS version: through iOS 18 it mirrors the whole
@@ -193,7 +196,7 @@ final class XcuitestElementProvider: ElementProviding {
         // below it. Reading the browser from the service that owns it makes the two versions agree —
         // one tree, complete on both — and the mirror is pruned so the versions that do carry it
         // don't report every browser element twice, which would read as an ambiguous selector.
-        let appElements = flattenSnapshot(root: rootNode) {
+        let appElements = walkApp {
             ($0.nodeIdentifier ?? "").hasPrefix(BrowserChrome.browserViewIDPrefix)
         }
         guard let browserRoot = try? safariViewService.snapshot() else {
@@ -201,7 +204,7 @@ final class XcuitestElementProvider: ElementProviding {
             // tree in hand, report the app's own walk whole: on the iOS versions that do mirror the
             // browser, returning the pruned walk would hand back a screen the browser was cut out
             // of, and a scenario would time out on elements the app was still carrying.
-            return flattenSnapshot(root: rootNode)
+            return walkApp()
         }
         // The two versions also name the browser's own chrome differently in one place, which
         // `normalizeBrowserChrome` repairs so a scenario's selector travels between them (BE-0396).
@@ -824,8 +827,27 @@ final class XcuitestElementProvider: ElementProviding {
         _appFrame = nil
         return .ok(
             orientation: name, width: Double(frame.width), height: Double(frame.height),
-            foldable: isFoldable
+            foldable: isFoldable, interface: interfaceOrientationName(),
+            turnsUpsideDown: UIDevice.current.userInterfaceIdiom == .pad
         )
+    }
+
+    // The app's own UI orientation, which the app process reports to XCUITest once it turns. No
+    // public API says this, so read `XCUIApplication`'s private property and report nothing when an
+    // Xcode drops it: the host then judges the rotation without it.
+    private func interfaceOrientationName() -> String? {
+        let key = "interfaceOrientation"
+        guard app.responds(to: NSSelectorFromString(key)),
+            let raw = app.value(forKey: key) as? Int,
+            let orientation = UIInterfaceOrientation(rawValue: raw)
+        else { return nil }
+        switch orientation {
+        case .portrait: return DeviceOrientationName.portrait.rawValue
+        case .portraitUpsideDown: return DeviceOrientationName.portraitUpsideDown.rawValue
+        case .landscapeLeft: return DeviceOrientationName.landscapeLeft.rawValue
+        case .landscapeRight: return DeviceOrientationName.landscapeRight.rawValue
+        default: return nil
+        }
     }
 
     func setPosture(angle: Double) -> PostureResult {
@@ -1124,6 +1146,15 @@ private struct SnapshotNodeAdapter: SnapshotNode {
     }
     var nodeFrame: (x: Double, y: Double, width: Double, height: Double) { frameTuple(snapshot.frame) }
     var nodeChildren: [SnapshotNode] { snapshot.children.map(SnapshotNodeAdapter.init) }
+    // The public snapshot protocol has no raw trait mask. The concrete XCTest class does, already
+    // fetched with the tree, so reading it costs no round trip.
+    var nodeIsBackButton: Bool {
+        guard let object = snapshot as AnyObject as? NSObject,
+              object.responds(to: NSSelectorFromString("traits")),
+              let mask = object.value(forKey: "traits") as? NSNumber
+        else { return false }
+        return BackButton.isMarked(rawTraits: mask.uint64Value)
+    }
 }
 
 // MARK: - Attribute normalization (shared by the snapshot walk and the tap-time re-check)
@@ -1208,5 +1239,12 @@ private struct RawSnapshotNode: SnapshotNode {
     }
     var nodeChildren: [SnapshotNode] {
         ((node.value(forKey: "children") as? [NSObject]) ?? []).map(RawSnapshotNode.init)
+    }
+    // The reduced request asks for the trait mask, so this read agrees with the full one's.
+    var nodeIsBackButton: Bool {
+        guard node.responds(to: NSSelectorFromString("traits")),
+              let mask = node.value(forKey: "traits") as? NSNumber
+        else { return false }
+        return BackButton.isMarked(rawTraits: mask.uint64Value)
     }
 }
