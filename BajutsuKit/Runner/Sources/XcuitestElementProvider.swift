@@ -889,6 +889,15 @@ private struct SnapshotNodeAdapter: SnapshotNode {
     }
     var nodeFrame: (x: Double, y: Double, width: Double, height: Double) { frameTuple(snapshot.frame) }
     var nodeChildren: [SnapshotNode] { snapshot.children.map(SnapshotNodeAdapter.init) }
+    // The public snapshot protocol has no raw trait mask. The concrete XCTest class does, already
+    // fetched with the tree, so reading it costs no round trip.
+    var nodeIsBackButton: Bool {
+        guard let object = snapshot as AnyObject as? NSObject,
+              object.responds(to: NSSelectorFromString("traits")),
+              let mask = object.value(forKey: "traits") as? NSNumber
+        else { return false }
+        return BackButton.isMarked(rawTraits: mask.uint64Value)
+    }
 }
 
 // MARK: - Attribute normalization (shared by the snapshot walk and the tap-time re-check)

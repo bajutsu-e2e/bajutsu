@@ -81,6 +81,12 @@ public protocol SnapshotNode {
     var nodeTraits: [String] { get }
     var nodeFrame: (x: Double, y: Double, width: Double, height: Double) { get }
     var nodeChildren: [SnapshotNode] { get }
+    /// Whether the platform marks this node as the navigation bar's back button (`BackButton`).
+    var nodeIsBackButton: Bool { get }
+}
+
+public extension SnapshotNode {
+    var nodeIsBackButton: Bool { false }
 }
 
 /// Flatten a snapshot tree into the normalized `ElementSnapshot` list in pre-order, excluding the
@@ -113,7 +119,10 @@ public func flattenSnapshot(
             )
             out.append(
                 ElementSnapshot(
-                    identifier: recorded.identifier,
+                    // Reported only: `recorded` keeps the native identity the live element is
+                    // re-checked against at tap time.
+                    identifier: recorded.identifier
+                        ?? (child.nodeIsBackButton ? BackButton.identifier : nil),
                     label: recorded.label,
                     value: recorded.value,
                     traits: recorded.traits,
