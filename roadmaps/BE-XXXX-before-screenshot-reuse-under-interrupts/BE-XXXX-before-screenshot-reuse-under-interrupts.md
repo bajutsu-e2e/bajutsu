@@ -138,7 +138,7 @@ evidence reference page.
 ### Units
 
 1. Read-then-capture ordering and the tree-equality predicate, with the reuse still declined.
-   The decline covers only this item's conditional reuse.
+   The decline covers this item's conditional reuse alone.
    A scenario declaring no `interrupts` in a run with no `alert_guard` keeps the copy it gets today.
    Every other scenario keeps today's fresh capture until Unit 2's report lands.
 2. An interruption report folded into the resolving `/elements` reply.
