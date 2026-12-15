@@ -349,13 +349,6 @@ module = [
 ]
 ignore_missing_imports = true
 
-# BE-0434: scripts/ja_register_check.py declares its morphological analyzer in a PEP 723 block, so
-# `uv run` installs it per invocation and the dev environment never does. Resolve the lazy import
-# loosely, as above; the script's tokenizer seam is typed and tested against a fake.
-[[tool.mypy.overrides]]
-module = ["sudachipy", "sudachipy.*"]
-ignore_missing_imports = true
-
 # `make typecheck` runs ty beside strict mypy over `bajutsu`, `demos`, and `scripts`. The two disagree on narrowing
 # and on package attributes (a function that shares its name with a submodule), so each catches
 # what the other misses. No rule is relaxed and the tree carries no `ty: ignore`: fix the code.
