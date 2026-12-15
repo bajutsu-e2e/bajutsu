@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models.assertions._non_empty import reject_empty
 from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
@@ -19,7 +20,8 @@ class TextMatch(_Model):
     matches: str | None = Field(default=None, description="Regex the text must match.")
 
     @model_validator(mode="after")
-    def _one_op(self) -> Self:
+    def _one_op(self, info: ValidationInfo) -> Self:
         if sum(o is not None for o in (self.equals, self.contains, self.matches)) != 1:
             raise ValueError("value/label requires exactly one of equals/contains/matches (§6.4)")
+        reject_empty(info, contains=self.contains, matches=self.matches)
         return self
