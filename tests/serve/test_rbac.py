@@ -168,9 +168,12 @@ def test_required_role_maps_endpoints() -> None:
     assert ops.required_role("GET", "/api/version/checkout") == "admin"
     # Enrichment replays steps on a device and calls the model, like a record.
     assert ops.required_role("POST", "/api/enrich") == "editor"
-    # Every capture verb is an editor's, the ownership-guarded resolve and close included.
-    for verb in ("start", "mark", "finish", "resolve", "close"):
+    # The verbs that drive a capture session are an editor's, the ownership-guarded resolve included.
+    for verb in ("start", "mark", "finish", "resolve"):
         assert ops.required_role("POST", f"/api/capture/{verb}") == "editor"
+    # Close is the teardown escape hatch: an owner downgraded since the start must still be able to
+    # release the runner (BE-0290), and the ownership guard already refuses everyone else.
+    assert ops.required_role("POST", "/api/capture/close") is None
 
 
 # Every state-changing route `required_role` deliberately leaves without a role, each with the
@@ -185,6 +188,9 @@ _UNGATED_BY_DESIGN: dict[tuple[str, str], str] = {
     ("POST", "/api/account/keys"): "own keys only, role capped by the operation",
     ("DELETE", "/api/account/keys/{key_id}"): "own keys only",
     ("POST", "/api/org"): "moves the caller between orgs that already admit them",
+    # Teardown only: a role here could refuse no one but a since-downgraded owner, who must still be
+    # able to release the runner (BE-0290).
+    ("POST", "/api/capture/close"): "owner-only teardown escape hatch",
     # The worker protocol authenticates on the shared token or a machine session, not a user role.
     ("POST", "/api/worker/lease"): "worker protocol",
     ("POST", "/api/worker/decline"): "worker protocol",
