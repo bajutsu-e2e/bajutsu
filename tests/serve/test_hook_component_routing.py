@@ -143,3 +143,9 @@ def test_a_fan_outs_bundle_refuses_a_component_under_an_excluded_directory(tmp_p
     refused = _bundle_refusal(cfg, tmp_path, [])
     assert refused is not None and refused[1] == 400
     assert "hooks component" in refused[0]["error"]
+
+
+def test_applies_hooks_component_reads_nested_aliases_as_unparseable() -> None:
+    lines = ["a0: &a0 [x, x, x, x, x, x, x, x, x]"]
+    lines += [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 9)}]" for i in range(1, 40)]
+    assert applies_hooks_component("\n".join(lines) + "\n") is False

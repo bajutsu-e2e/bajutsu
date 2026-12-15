@@ -46,6 +46,7 @@ launch-env key. The function stays inert unless the launch env carries one of th
 | `BAJUTSU_MOCKS` | request stubbing |
 | `BAJUTSU_TOUCH_MARKERS` | the in-app touch visualization, which swizzles `-[UIWindow sendEvent:]` and draws a layer over the app's own window |
 | `BAJUTSU_ZORDER_PORT` + `BAJUTSU_ZORDER_TOKEN` | the `nativeZ` responder ([BE-0355](../roadmaps/BE-0355-native-z-position/BE-0355-native-z-position.md)), a loopback-only HTTP listener that reports each element's front-to-back position and answers only requests bearing the token |
+| `BAJUTSU_WEBVIEW_PORT` + `BAJUTSU_WEBVIEW_TOKEN` | the WebView bridge ([BE-0037](../roadmaps/BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md)), a loopback-only HTTP listener that reads a `WKWebView`'s DOM and taps, types, and scrolls inside it. It answers only requests bearing the token, and refuses every request when launched with the port alone |
 | `BAJUTSU_CONTROL_CHANNEL=1` | the in-app control channel ([below](#in-app-control-channel-be-0365)), and only in a build compiled with `BAJUTSU_ENABLE_CONTROL_CHANNEL` |
 
 bajutsu writes these keys on `run`, so the function is inert in normal use. Network capture
@@ -60,13 +61,15 @@ to the loopback. A real device reports to the address of the machine running baj
 BajutsuKit captures headers and bodies, so use it in **test/debug builds only**. Keep it out of a
 release build with a compilation condition, and treat that gate as mandatory. The launch-env keys
 are not a safe alternative. Suppose a release binary still calls `startIfEnabled()` at launch. An
-environment variable can then turn on any feature in the table above. Three features carry
+environment variable can then turn on any feature in the table above. Four features carry
 particular risk:
 
 - `BAJUTSU_TOUCH_MARKERS` installs a process-wide event interception. It also draws over the
   app's own window.
 - The `nativeZ` responder opens a listening socket that names every element on screen. The socket listens
   on loopback alone and requires a bearer token. Even so, iOS loopback is not isolated between apps.
+- The WebView bridge opens a listening socket that returns a page's field values and accepts input
+  to the page. It has the same loopback binding and bearer token as the `nativeZ` responder.
 - The control channel lets a process outside the app change the app's behavior while it runs. The
   launch env cannot reach this feature by itself. Its compilation condition,
   `BAJUTSU_ENABLE_CONTROL_CHANNEL`, keeps the channel out of any build that does not ask for it.

@@ -551,10 +551,17 @@ def test_mock_match_without_a_request_side_field_is_refused(match: dict[str, int
         Mock.model_validate({"match": match, "respond": {"status": 500}})
 
 
-@pytest.mark.parametrize("field", ["urlMatches", "pathMatches", "bodyMatches", "url", "path"])
+@pytest.mark.parametrize("field", ["url", "path"])
 def test_mock_match_with_only_a_blank_request_side_field_is_refused(field: str) -> None:
-    """An empty regex matches every request, so a blank value is no criterion at all."""
+    """A blank value is no criterion at all."""
     with pytest.raises(ValidationError, match="request-side field"):
+        Mock.model_validate({"match": {field: ""}, "respond": {"status": 500}})
+
+
+@pytest.mark.parametrize("field", ["urlMatches", "pathMatches", "bodyMatches"])
+def test_mock_match_with_a_blank_regex_is_refused(field: str) -> None:
+    """An empty regex matches every request, so the shared empty-expectation check refuses it."""
+    with pytest.raises(ValidationError, match="must not be an empty string"):
         Mock.model_validate({"match": {field: ""}, "respond": {"status": 500}})
 
 

@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 from typing import Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models.assertions._non_empty import reject_empty
 from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 # The HTML attribute-name syntax: one or more characters other than controls, whitespace, quotes,
@@ -45,10 +46,11 @@ class AttributeMatch(_Model):
         return v
 
     @model_validator(mode="after")
-    def _one_op(self) -> Self:
+    def _one_op(self, info: ValidationInfo) -> Self:
         ops = (self.equals, self.contains, self.matches, self.absent)
         if sum(o is not None for o in ops) != 1:
             raise ValueError(
                 "attribute requires exactly one of equals/contains/matches/absent (§6.4)"
             )
+        reject_empty(info, contains=self.contains, matches=self.matches)
         return self

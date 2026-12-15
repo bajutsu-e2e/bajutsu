@@ -85,8 +85,93 @@ final class XcuitestElementProvider: ElementProviding {
     // which the `runner-hid` posture strategy serves.
     private lazy var isFoldable = XCUIScreen.screens.count > 1
 
+    // How every point tap is delivered, chosen once at startup (BE-0409). `public` until
+    // `selectTapSynthesis` names another, so a provider built without one behaves as it always has.
+    private var synthesizer: TapSynthesizing!
+    // `XCUICoordinate.tap()`, for the taps `routeSynthesizer`'s rule sends through XCUITest.
+    private var publicTap: PublicTapSynthesizer!
+    // Whether the app at the bottom of the stack is still the one the runner launched, the only app
+    // the `inApp` channel lives in.
+    private var baseIsLaunchedApp = true
+
     init(app: XCUIApplication) {
         self.appStack = [app]
+        publicTap = PublicTapSynthesizer(app: { [unowned self] in self.app })
+        synthesizer = publicTap
+    }
+
+    /// Switches every tap to *mode*'s route for the rest of the runner's life.
+    ///
+    /// Throws: `TapSynthesisUnavailable` when this runner cannot deliver taps that way.
+    func selectTapSynthesis(_ mode: TapSynthesisMode, launchEnvironment: [String: String]) throws {
+        synthesizer = try makeTapSynthesizer(
+            mode: mode, app: { [unowned self] in self.app },
+            screenSize: { [unowned self] in self.screenSize() }, launchEnvironment: launchEnvironment
+        )
+    }
+
+    var tapSynthesis: TapSynthesisMode { synthesizer.mode }
+
+    /// Waits for the launched app to answer the `inApp` channel; a no-op for every other mode.
+    ///
+    /// Throws: `TapSynthesisUnavailable` when it never does.
+    func awaitTapSynthesis(within timeout: TimeInterval) throws {
+        try (synthesizer as? InAppTapSynthesizer)?.awaitApp(within: timeout)
+    }
+
+    /// The route a tap starts on: the chosen one, except that the in-app channel lives only in the
+    /// app the runner launched, so under `inApp` a tap inside an `enterApp` block or on a device
+    /// group's other app goes through XCUITest.
+    ///
+    /// The whole routing rule for a fast mode (BE-0409), every branch decided before a touch is
+    /// sent, never by trying one route and retrying on another:
+    ///
+    /// 1. XCUITest's own pre-event work runs first, as inside `tap()`: the wait for the app to go
+    ///    idle, then the check for an interrupting system alert, which hands one to the
+    ///    interruption monitors. When that check leaves an interruption unhandled, the tap goes
+    ///    through XCUITest, which reports it exactly as `public` does.
+    /// 2. A handle tap aims at XCUITest's own hit point behind `isReachable`'s refusal. An element
+    ///    of a presented browser, or one whose hit point XCUITest cannot read, goes through XCUITest.
+    /// 3. `inApp` sends a tap only to a view the app itself draws, while it is the active app; the
+    ///    app answers any other target (a system alert in front, the keyboard, a view another
+    ///    process draws) as out of reach without delivering, and that tap goes through XCUITest.
+    /// 4. Neither fast route sends a tap on TipKit's dismiss scrim (`TapSynthesisMode.takesOwnRoute`).
+    private var routeSynthesizer: TapSynthesizing {
+        if synthesizer.mode == .inApp, appStack.count > 1 || !baseIsLaunchedApp { return publicTap }
+        return synthesizer
+    }
+
+    /// Rule 1's pre-event work for a fast tap on *element*, read against *snapshot*. False when
+    /// XCUITest left an interruption unhandled, and when a monitor answered one: answering an alert
+    /// can move or replace what the tap aims at, and XCUITest's own `tap()` resolves it again, so
+    /// that tap goes through XCUITest too.
+    private func preparedForEvent(_ element: XCUIElement, snapshot: AnyObject) -> Bool {
+        let monitorRuns = InterruptionMonitorActivity.runs
+        var failure: NSString?
+        guard BJPrivateXCTest.interruptionsClear(for: element, snapshot: snapshot, failure: &failure) else {
+            Self.logRoute("the interruption check did not clear (\(failure ?? "no reason")); tapping through XCUITest")
+            return false
+        }
+        guard InterruptionMonitorActivity.runs == monitorRuns else {
+            Self.logRoute("an interruption monitor answered an alert; tapping through XCUITest")
+            return false
+        }
+        return true
+    }
+
+    private static func logRoute(_ message: String) {
+        FileHandle.standardError.write(Data("bajutsu runner: tap route: \(message)\n".utf8))
+    }
+
+    func queryResolvableElements() -> [ElementSnapshot] {
+        // Only the attributes a selector reads, in one request, for the executor's polls (BE-0409).
+        // An in-app browser's tree lives in another process this read does not visit, which the
+        // `tapSynthesis` docs record; a failed read takes the full one rather than report no screen.
+        guard synthesizer.mode != .public, let lean = BJPrivateXCTest.leanSnapshot(of: app) as? NSObject else {
+            return queryElements()
+        }
+        let root = RawSnapshotNode(lean)
+        return normalizeBackButton(flattenSnapshot(root: root), root: root)
     }
 
     func queryElements() -> [ElementSnapshot] {
@@ -189,6 +274,13 @@ final class XcuitestElementProvider: ElementProviding {
 
     func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
+        let route = routeSynthesizer
+        if backing.root == .app, route.mode.takesOwnRoute(forHandleTapOn: backing.recorded.identifier) {
+            switch fastTap(backing, route: route, taps: taps, duration: duration) {
+            case .done(let result): return result
+            case .throughXCUITest: break
+            }
+        }
         guard let el = liveElement(for: backing) else { return .stale }
         guard isReachable(el) else { return .notHittable }
         // A browser element is actuated at its own point rather than through the element (BE-0396).
@@ -226,12 +318,114 @@ final class XcuitestElementProvider: ElementProviding {
     func isHittable(backingElement: AnyObject) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }
+        // The same question the tap above asks in its own mode, so the recovery loop's check and
+        // the tap it guards cannot disagree.
+        if synthesizer.mode != .public, backing.root == .app, let snapshot = try? el.snapshot() {
+            switch reachableHitPoint(el, snapshot: snapshot) {
+            case .unreachable: return .notHittable
+            case .gone: return .stale
+            case .at, .unreadable: break
+            }
+        }
         return isReachable(el) ? .ok : .notHittable
     }
 
+    /// XCUITest's hit point for `el` when `isReachable` would accept it (BE-0409), by the rule
+    /// `HandleTapAim.decide` states.
+    ///
+    /// *snapshot* is the one `liveElement` already took. Occlusion is XCUITest's own `isHittable`:
+    /// the hit point a snapshot computes alone does not hit-test, and measured on an iPhone 17 Pro
+    /// Simulator it called a list row under the tab bar hittable where `isHittable` did not.
+    private func reachableHitPoint(_ el: XCUIElement, snapshot: any XCUIElementSnapshot) -> HandleTapAim {
+        // Kept outside `decide`: the private read's own reason names the symbol an Xcode update broke.
+        var failure: NSString?
+        let aim = HandleTapAim.decide(
+            own: snapshot as AnyObject,
+            resolved: { BJPrivateXCTest.resolvedSnapshot(of: el) as AnyObject? },
+            centerInApp: { own in
+                guard let frame = (own as? any XCUIElementSnapshot)?.frame else { return false }
+                return self.appFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
+            },
+            isHittable: { el.isHittable },
+            exists: { el.exists },
+            inOwnFrame: { own, point in
+                (own as? any XCUIElementSnapshot)?.frame.contains(CGPoint(x: point.x, y: point.y)) ?? false
+            },
+            hitPoint: { resolved in
+                var point = CGPoint.zero
+                var hittable: ObjCBool = false
+                guard BJPrivateXCTest.hitPoint(of: resolved, point: &point, hittable: &hittable, failure: &failure) else {
+                    return nil
+                }
+                return (Double(point.x), Double(point.y))
+            }
+        )
+        if case .unreadable(let reason) = aim {
+            FileHandle.standardError.write(
+                Data("bajutsu runner: no hit point for a hittable element (\(failure.map { $0 as String } ?? reason)); tapping through XCUITest\n".utf8))
+        }
+        return aim
+    }
+
+    private enum FastTap {
+        case done(TapResult)
+        case throughXCUITest
+    }
+
+    /// A handle tap through a fast route, by the rule `routeSynthesizer` states. The order is
+    /// `public`'s: `isReachable`'s refusal first, then what `tap()` does before it synthesizes.
+    private func fastTap(_ backing: PositionPathBacking, route: TapSynthesizing, taps: Int, duration: TimeInterval) -> FastTap {
+        guard let (el, snapshot) = liveElementWithSnapshot(for: backing) else { return .done(.stale) }
+        let x: Double, y: Double
+        switch reachableHitPoint(el, snapshot: snapshot) {
+        case .unreachable: return .done(.notHittable)
+        case .gone: return .done(.stale)
+        case .unreadable: return .throughXCUITest
+        case .at(let px, let py): (x, y) = (px, py)
+        }
+        BJPrivateXCTest.waitForIdleBeforeEvent(of: app)
+        // `isHittable` above resolved the element against the app's whole tree; that snapshot knows
+        // the element's ancestors, which `el.snapshot()` does not, so an alert the element sits in
+        // is not taken for one over it.
+        guard let resolved = BJPrivateXCTest.resolvedSnapshot(of: el) as AnyObject?,
+              preparedForEvent(el, snapshot: resolved)
+        else { return .throughXCUITest }
+        switch route.tap(x: x, y: y, taps: taps, duration: duration) {
+        case .delivered: return .done(.ok)
+        case .failed: return .done(.stale)
+        case .outOfReach(let reason):
+            Self.logRoute("\(reason); tapping through XCUITest")
+            return .throughXCUITest
+        }
+    }
+
     func tapPoint(x: Double, y: Double) -> TapResult {
-        synthesize { coordinate(x, y).tap() }
-        return .ok
+        tapPoint(x: x, y: y, taps: 1, duration: 0)
+    }
+
+    func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult {
+        let route = routeSynthesizer
+        guard route.mode != .public else { return Self.result(of: publicTap.tap(x: x, y: y, taps: taps, duration: duration)) }
+        BJPrivateXCTest.waitForIdleBeforeEvent(of: app)
+        // A coordinate tap is checked against the app as a whole, as `XCUICoordinate.tap()` does,
+        // on the app's snapshot as XCUITest last resolved it, or a fresh lean one when it has none.
+        guard let appSnapshot = (BJPrivateXCTest.resolvedSnapshot(of: app) as AnyObject?)
+                ?? BJPrivateXCTest.leanSnapshot(of: app).map({ $0 as AnyObject }),
+              preparedForEvent(app, snapshot: appSnapshot)
+        else { return Self.result(of: publicTap.tap(x: x, y: y, taps: taps, duration: duration)) }
+        let delivery = route.tap(x: x, y: y, taps: taps, duration: duration)
+        if case .outOfReach(let reason) = delivery {
+            Self.logRoute("\(reason); tapping through XCUITest")
+            return Self.result(of: publicTap.tap(x: x, y: y, taps: taps, duration: duration))
+        }
+        return Self.result(of: delivery)
+    }
+
+    private static func result(of delivery: TapDelivery) -> TapResult {
+        switch delivery {
+        case .delivered: return .ok
+        case .outOfReach, .failed: return .stale
+        }
     }
 
     func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
@@ -575,6 +769,9 @@ final class XcuitestElementProvider: ElementProviding {
         // The base only: an open `enterApp` block keeps addressing its own app above it, and
         // nothing is activated, so the app in front is still whatever the scenario put there.
         appStack[0] = XCUIApplication(bundleIdentifier: bundleId)
+        // A device group's turn back to the launched app takes its channel again; an unknown
+        // launched bundle (the scheme's default app) keeps every other app on XCUITest.
+        baseIsLaunchedApp = bundleId == RunnerServer.forwardedBundleId
     }
 
     func openUrl(_ url: String) -> AppOpenResult {
@@ -623,7 +820,11 @@ final class XcuitestElementProvider: ElementProviding {
         case .landscapeRight: name = DeviceOrientationName.landscapeRight.rawValue
         default: name = "unknown"
         }
-        let frame = appFrame
+        // A warm runner's pre-launch reset rotates while the app is not running, and reading a
+        // stopped app's frame records a test failure ("Failed to get matching snapshot") that ends
+        // the request. The size is then unknown and answered as zero; only the orientation is read.
+        let running = app.state == .runningForeground || app.state == .runningBackground
+        let frame = running ? appFrame : .zero
         _appFrame = nil
         return .ok(
             orientation: name, width: Double(frame.width), height: Double(frame.height),
@@ -764,13 +965,48 @@ final class XcuitestElementProvider: ElementProviding {
         // this compares against `backing.recorded`: a snapshot throws exactly where `exists` would
         // read false, and its properties are already in hand rather than each its own round trip —
         // the ~7 XCUITest round trips this resolution used to cost on every normal-path actuation.
-        if let snapshot = try? el.snapshot(), attributesMatch(
+        if let snapshot = pathSnapshot(el), attributesMatch(
             recorded: backing.recorded,
             current: recordedAttributes(of: snapshot, includingValue: false)
         ) {
             return el
         }
         return uniquelyIdentifiedElement(matching: backing.recorded, in: root)
+    }
+
+    /// *el*'s snapshot, or nil when its position path reaches no element.
+    ///
+    /// `exists` answers from one resolution of the query, where `snapshot()` first retries a query
+    /// that matches nothing for about two seconds. The path comes from a tree read moments ago, so a
+    /// miss is a path XCUITest's query walks differently, which waiting does not change, and the
+    /// identity fallback after it finds the element: a presented sheet's Close button is one.
+    ///
+    /// Public API in every tap synthesis mode, so `public` calls no private symbol. The snapshot's hit
+    /// point is then in the app's own points, which the fast routes take: a snapshot read through
+    /// XCUITest's private query call reports it in the portrait screen's points instead, and a fast
+    /// tap on a rotated app would land elsewhere (BE-0409).
+    private func pathSnapshot(_ el: XCUIElement) -> (any XCUIElementSnapshot)? {
+        guard el.exists else { return nil }
+        return try? el.snapshot()
+    }
+
+    /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
+    /// and hit point without a second round trip (BE-0409).
+    private func liveElementWithSnapshot(
+        for backing: PositionPathBacking
+    ) -> (element: XCUIElement, snapshot: any XCUIElementSnapshot)? {
+        let root = application(for: backing.root)
+        let el = element(at: backing.path, from: root)
+        if let snapshot = pathSnapshot(el), attributesMatch(
+            recorded: backing.recorded,
+            current: recordedAttributes(of: snapshot, includingValue: false)
+        ) {
+            return (el, snapshot)
+        }
+        guard let found = uniquelyIdentifiedElement(matching: backing.recorded, in: root),
+              let snapshot = try? found.snapshot()
+        else { return nil }
+        return (found, snapshot)
     }
 
     /// The application handle an element's position path is relative to (BE-0396). Both recovery
@@ -978,4 +1214,38 @@ private func typeName(_ t: XCUIElement.ElementType) -> String {
 /// into, so the host can verify the Simulator delivered it (BE-0462).
 private func synthesize(_ touch: () -> Void) {
     SynthesisLedger.shared.mark(touch)
+}
+
+/// The selector-facing attributes of a raw `XCElementSnapshot`, read by key, for the reduced
+/// snapshot `queryResolvableElements` requests (BE-0409), which comes back without the
+/// `XCUIElementSnapshot` wrapper `SnapshotNodeAdapter` reads; normalized the same way.
+private struct RawSnapshotNode: SnapshotNode {
+    let node: NSObject
+    init(_ node: NSObject) { self.node = node }
+
+    private func string(_ key: String) -> String? {
+        (node.value(forKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+    var nodeIdentifier: String? { string("identifier") }
+    var nodeLabel: String? { string("label") }
+    var nodeValue: String? { node.value(forKey: "value") as? String }
+    var nodeTraits: [String] {
+        let type = XCUIElement.ElementType(rawValue: (node.value(forKey: "elementType") as? UInt) ?? 0) ?? .any
+        return traitTokens(
+            elementType: type, isEnabled: (node.value(forKey: "enabled") as? Bool) ?? true,
+            isSelected: (node.value(forKey: "selected") as? Bool) ?? false)
+    }
+    var nodeFrame: (x: Double, y: Double, width: Double, height: Double) {
+        frameTuple((node.value(forKey: "frame") as? CGRect) ?? .zero)
+    }
+    var nodeChildren: [SnapshotNode] {
+        ((node.value(forKey: "children") as? [NSObject]) ?? []).map(RawSnapshotNode.init)
+    }
+    // The reduced request asks for the trait mask, so this read agrees with the full one's.
+    var nodeIsBackButton: Bool {
+        guard node.responds(to: NSSelectorFromString("traits")),
+              let mask = node.value(forKey: "traits") as? NSNumber
+        else { return false }
+        return BackButton.isMarked(rawTraits: mask.uint64Value)
+    }
 }

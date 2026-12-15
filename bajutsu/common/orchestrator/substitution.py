@@ -9,6 +9,7 @@ from collections.abc import Mapping
 
 from bajutsu.common.scenario import Assertion, Step, interp
 from bajutsu.common.scenario.fixture_refs import copy_fixture_state
+from bajutsu.common.scenario.models.assertions._non_empty import SUBSTITUTED
 
 
 def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
@@ -42,7 +43,7 @@ def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
     # substituted then.
     pushed = interpolated.get("push")
     _restore_authored(interpolated, dumped)
-    result = Step.model_validate(interpolated)
+    result = Step.model_validate(interpolated, context=SUBSTITUTED)
     if pushed is not None:
         assert result.push is not None  # the authored `push` was put back above
         result = result.model_copy(
@@ -143,7 +144,8 @@ def _interp_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> li
         a
         if a.var is not None
         else Assertion.model_validate(
-            interp.interpolate(a.model_dump(by_alias=True, exclude_none=True), bindings)
+            interp.interpolate(a.model_dump(by_alias=True, exclude_none=True), bindings),
+            context=SUBSTITUTED,
         )
         for a in asserts
     ]

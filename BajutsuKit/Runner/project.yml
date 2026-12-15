@@ -43,6 +43,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bajutsu.runner.uitests
         GENERATE_INFOPLIST_FILE: YES
+        # The private XCUIAutomation calls of the non-public tap synthesis modes (BE-0409).
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Runner-Bridging-Header.h
 schemes:
   BajutsuRunner:
     build:

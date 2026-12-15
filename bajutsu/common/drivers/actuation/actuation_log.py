@@ -36,6 +36,10 @@ class ActuationLog:
         # `wall_offset_s`, which is only meaningful against `RealClock`'s own epoch.
         self._now = now
 
+    def now(self) -> float:
+        """The instant `record` would stamp, for a record written only after its request answers."""
+        return self._now()
+
     def record(self, actuation: Actuation) -> None:
         """Append one actuation, discarding the oldest if the log is already full.
 

@@ -7,32 +7,39 @@
 |---|---|
 | 提案 | [BE-0409](BE-0409-step-latency-ios-device-executor-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0409") |
+| 実装 PR | [#2964](https://github.com/bajutsu-e2e/bajutsu/pull/2964)（タップ合成のモード、`POST /scenario`、セレクタの移植、端末上で実行する単一タップ） |
 | トピック | Platform support |
 | 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
 
-[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) は、端末側ステップ実行プロトコルを定義しています。このプロトコルは、ホストから端末へ移すもの、ホストに残すもの、両プラットフォームが共有するセレクタ意味論の契約を定めます。ホスト側のドライバ調整だけでは届かない、Bajutsu の 1 ステップあたり 250〜500 ミリ秒という目標へ至る道筋です。
+[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) は、端末側ステップ実行プロトコルを定義しています。このプロトコルは、次の 3 点を定めます。
 
-この項目は、そのプロトコルの実装のうち iOS 側の半分です。既存の `APIHandler` の HTTP サーバー上に、XCTest ランナープロセス内で動くステップ実行機を加えます。実行機は、セレクタの解決と条件の評価をネイティブに行います。ポーリングのたびに HTTP 経由でホストへ差し戻すことはしません。
+- 端末へ移す処理
+- ホスト側に残す処理
+- 両プラットフォームが共有するセレクタ意味論の契約
+
+このプロトコルは、Bajutsu の 1 ステップあたり 250〜500 ミリ秒という目標へ至る道筋です。ホスト側のドライバ調整だけでは、この目標に届きません。
+
+この項目は、そのプロトコルの実装のうち iOS 側の半分です。XCTest ランナープロセスの内側に、ステップ実行機を加えます。実行機は、既存の `APIHandler` の HTTP サーバーの上に載ります。実行機は、セレクタの解決と条件の評価をネイティブに行います。ポーリングのたびに HTTP 経由でホスト側のドライバへ差し戻すことはしません。
 
 ## 動機
 
-今日、iOS のアクチュエーションと読み取りはどちらも `XcuitestElementProvider` を経由します。ホストが発行する `query` や `tap` は、そのつど完全な HTTP 往復です。`wait for` ステップは、この方式で 50 ミリ秒ごとにポーリングします。`POST /tap` 単体でも、タップを合成する前に約 11 個の要素属性を順番に解決します。
+今日、iOS のアクチュエーションと読み取りはどちらも `XcuitestElementProvider` を経由します。ホストが発行する `query` や `tap` は、そのつど完全な HTTP 往復です。`wait for` ステップは、この方式で 50 ミリ秒ごとにポーリングします。`POST /tap` 単体でも、タップを合成する前に約 11 個の要素属性を順番に読み取ります。
 
-同じ解決と条件評価をランナープロセスの内側で行えば、ポーリングごと、属性読みごとの往復がなくなります。ランナーはすでにアクセシビリティツリーを手元に持っているので、中間の読み取りをホストへ返す必要がありません。
+解決と条件評価をランナープロセスの内側へ移せば、往復が 1 つなくなります。今日は、ポーリングのたびに、また属性を読むたびに、その往復が発生しています。ランナーはすでにアクセシビリティツリーを手元に持っています。そのため、中間の読み取りにホスト側との往復は要りません。
 
-実行機を構築したら、`tap` ステップについて次の見積もりと照らし合わせます。
+実行機ができたら、`tap` ステップを次の見積もりと照らし合わせます。
 
 - `app.snapshot()` 1 回で約 35 ミリ秒
 - 座標によるタップで 100〜200 ミリ秒
 - settle の判定で 35〜70 ミリ秒
-- 合計でおよそ 200〜350 ミリ秒（スクリーンショットは臨界パスの外に出す）
+- ステップ全体でおよそ 200〜350 ミリ秒（スクリーンショットは臨界パスの外に出す）
 
-後から読む人は、ドライバ内部調整の [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) が測定を取ったのと同じ方法で、この見積もりを確かめられます。この実行機に対して実際の `tap` ステップをトレースし、今日の iOS の基準値である 0.95〜1.07 秒と比較します。
+後から読む人は、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) がドライバ内部調整を測定したのと同じ方法で、この見積もりを確かめられます。この実行機に対して、実際の `tap` ステップをトレースします。その結果を、今日の iOS の基準値である 0.95〜1.07 秒と比較します。
 
 ## 詳細設計
 
@@ -43,39 +50,62 @@
 3. この項目
 4. Android 実行機（[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)）
 
-**この項目への着手は、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) が完了するまで行ってはいけません。** この項目は、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) のプロトコルとセレクタ意味論の契約を実装します。設計がまだ変わっている段階で着手すると、設計が変わるたびに作り直しが必要になります。
+**この項目への着手は、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) の完了を待ちました**。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) はすでに実装済みであり、この条件は満たされています。この項目は、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) のプロトコルとセレクタ意味論の契約を実装します。設計がまだ変わっている段階で着手していれば、設計が変わるたびに作り直しが必要になっていました。
 
-[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) も同様に、この項目が完了するまで着手してはいけません。2 つのプラットフォーム実行機をこの順に並べると、セレクタ意味論の移植を、もう一方のプラットフォームより先にこの項目で 1 度だけ行えます。移植とは、ここでは `resolve_unique` を Swift へ、Android 側では Kotlin へ移すことです。この移植で見つかった課題を、両プラットフォームが別々に発見し直す事態は避けられます。
+[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) も同様に、この項目が完了するまで着手してはいけません。2 つのプラットフォーム実行機をこの順に並べると、セレクタ意味論の移植を、この項目で先に 1 度だけ行えます。もう一方のプラットフォームは、その後で移植を繰り返します。移植とは、ここでは `resolve_unique` を Swift へ、Android 側では Kotlin へ移すことです。この移植で見つかった課題を、両プラットフォームがそれぞれ別々に発見し直す事態を避けられます。
 
 ### アプリ内 SDK ではなくランナープロセスを選ぶ理由
 
-実行機は、アプリ内 SDK（BajutsuKit）ではなく XCTest ランナープロセスの内側で動かします。理由は 3 つです。
+実行機は、アプリ内 SDK である BajutsuKit ではなく、XCTest ランナープロセスの内側で動かします。理由は 3 つです。
 
-- BajutsuKit には、イベント注入、キーボード入力、frame を伴うアクセシビリティツリー、スクリーンショット取得のいずれもありません。`BajutsuTouch` は観測専用の swizzle で、入力を合成しません。
-- SpringBoard の権限ダイアログ、システムキーボード、`SFSafariViewController` のコンテンツには、アプリプロセスの内側から届きません。[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md) も、Safari のコンテンツを読むために同じ境界を越える必要がありました。
-- アプリのクラッシュを観測できるのは、プロセス境界があるからです。アプリ内の実行機は、検査対象のアプリとともに落ちます。
+- BajutsuKit には、イベント注入とキーボード入力がない。frame を伴うアクセシビリティツリーと、スクリーンショット取得もない。`BajutsuTouch` はタッチを観測する swizzle であり、入力を合成しない。
+- アプリプロセスの内側からは、SpringBoard の権限ダイアログとシステムキーボードに届かない。`SFSafariViewController` のコンテンツにも届かない。[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md) は、そのコンテンツを読むために同じ境界を越える必要があった。
+- プロセス境界があるので、実行機はアプリのクラッシュを観測できる。アプリ内の実行機は、検査対象のアプリとともに落ちる。
 
 ### 実行機
 
-実行機は、既存の `APIHandler` の HTTP サーバーへの追加として構築します。ステップの列（[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) の段階 4 に沿ったもの）を受け取る `POST /scenario` を追加します。実行機は、次の 4 つのことをネイティブに行います。
+実行機は、既存の `APIHandler` の HTTP サーバーへの追加です。ステップの列（[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) の段階 4 に沿ったもの）を受け取る `POST /scenario` を追加します。実行機は、次の 4 つの仕事をネイティブに行います。
 
-1. **単一の `app.snapshot()` からセレクタを解決する。** ホスト側の `resolve_unique` セレクタロジック（`bajutsu/common/drivers/base.py`）を Swift に移植し、ランナー内で実行します。属性ごとに新しく読み取らず、同じスナップショットに対して解決します。
-2. **解決済み要素の frame 中心を座標でタップする。** 属性を読み直すのは、stale が疑われるときだけです。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) が同じ技法について採っている立場を、この項目は実行機が行うすべてのタップへ一般化します。座標タップの方式自体は新しくありません。[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md) が Safari のコンテンツに対してすでに採っています。着手前の検討が必要な理由は、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) が挙げるものと同じです。座標タップは、要素が移動していた場合の正しさというリスクをレイテンシと引き換えにします。そのため、stale 判定のフォールバックを正しく設計する必要があります。詳しくは下の「検討した代替案」を参照してください。
-3. **条件待ちを、ランナー内部だけで完結する 30〜40 ミリ秒周期の `snapshot()` ループで評価する。** BajutsuKit の画面遷移シグナル（[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)）は、今日は Python 側の collector にしか届きません。ランナーへ直接届くよう拡張すれば、`settled` は、ツリー差分のポーリングの代わりに、このシグナルを条件として使えます。
-4. **スクリーンショットと要素ツリーを、ステップの結果と一緒に非同期で返す。** chunked transfer で、ステップごとに送ります。証拠取得は、ステップ自体の完了を測る臨界パスの外にとどまります。
+1. **単一の `app.snapshot()` からセレクタを解決する**。ホスト側の `resolve_unique` セレクタロジックを Swift に移植する。このロジックは `bajutsu/common/drivers/base.py` にある。Swift の移植はランナー内で動く。属性ごとに新しく読み取らず、同じスナップショットに対して解決する。
+2. **解決済み要素の frame 中心を座標でタップする**。実行機が属性を読み直すのは、stale を疑うときだけである。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) は、同じ技法について同じ立場を採っている。この項目は、その立場を実行機が行うすべてのタップへ広げる。座標タップの方式自体も新しくない。[BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md) が `SFSafariViewController` のコンテンツに対してすでに採っている。この作業単位は、着地前に検討が必要である。理由は [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) が挙げるものと同じである。座標タップは、要素の移動という正しさのリスクをレイテンシと引き換えにする。そのため、stale 判定のフォールバックの正しさを確保する必要がある。詳しくは下の「検討した代替案」を参照。
+3. **条件待ちを、ランナー内部だけで完結する `snapshot()` ループで確かめる**。ループは 30〜40 ミリ秒周期で回る。BajutsuKit の画面遷移シグナル（[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)）は、今日は Python 側の collector にしか届かない。シグナルをランナーまで届くよう拡張すれば、`settled` はこのシグナルを条件として使える。このシグナルが、ツリー差分のポーリングを置き換える。
+4. **スクリーンショットと要素ツリーを非同期で返す**。どちらもステップの結果と一緒に、chunked transfer でステップごとに送る。これで、証拠取得は臨界パスの外にとどまる。ステップ自体の完了は、この臨界パスに対して測る。
 
-### タップ合成の下限と、それを取り除く選択肢
+### タップ合成の下限と、それを取り除く方法
 
-XCUITest は、合成した各イベントの前後で、アプリの静止（quiescence）を待ちます。上記の変更を加えても、この待ちが 100〜200 ミリ秒の下限として残る場合があります。その場合は、WebDriverAgent がすでに採っている private API の経路が選択肢になります。`XCUIApplicationProcess` の `waitForQuiescenceIncludingAnimationsIdle:` を無効化する方法です。
+最初の実装（[#2964](https://github.com/bajutsu-e2e/bajutsu/pull/2964)）で、この下限を測定しました。XCUITest を通した `POST /tap` は、iPhone Simulator で約 374 ミリ秒かかります。そのうち約 195 ミリ秒は、タッチが届いた後に経過します。テストデーモンが、戻る前にそこで待っています。イベント前のアイドル待ちは約 2 ミリ秒です。そのため、`waitForQuiescenceIncludingAnimationsIdle:` を無効化しても得るものはありません。この項目は、この待ちをそのまま残します。
 
-この変更はテストバンドル内部で完結するので、検査対象のアプリには影響しません。ただし、Apple の private API に依存します。Xcode の更新で、予告なく変わったり削除されたりする可能性があります。この項目は、下限が実際に問題になると判明した場合に、このリスクを受け入れます。先回りして行う変更ではありません。
+この項目は、タッチを別の経路へ切り替えて下限を取り除きます。新しい設定キー `targets.<name>.driver.runner.tapSynthesis` が経路を選びます。
+
+| 値 | 経路 | `POST /tap` の中央値 |
+|---|---|---|
+| `public` | XCUITest 自身のタップ。公開 API だけを使うデフォルト値 | 374 ms |
+| `hid` | ランナーから Simulator へのデジタイザイベントの注入 | 83 ms |
+| `inApp` | UIKit のイベントキューを通した、アプリ自身のプロセス内でのタッチ配送 | 107 ms |
+
+`hid` と `inApp` は、Apple の private API に依存します。Xcode や iOS の更新で、この API が予告なく変わる可能性があります。そのため、デフォルト値は `public` のままです。`hid` は Simulator でしか動きません。`inApp` には、BajutsuKit をリンクしたアプリの Debug ビルドが必要です。`inApp` は、実機向けの経路です。
+
+2 つの private な経路は、XCUITest がタップの前に行う 2 つの確認を保ちます。
+
+- アイドル待ち
+- アプリの手前にシステムアラートがないかの確認
+
+ランナーは、タッチを送る前に経路を選びます。同じタッチを 2 度送ることはありません。高速な経路で届けられないタップは、XCUITest が届けます。例として、システムアラート、キーボード、別のプロセスの描くビューがあります。
+
+4 つ目の経路として、XCUITest の private なイベント経路からイベントを送るものも作りました。この経路は `hid` より速くなく、`inApp` より移植性が高いわけでもありませんでした。そのため、この経路は取り下げました。
+
+### ステップを端末へ移して測った結果
+
+2 つ目のキー `driver.runner.stepExecution: device` は、単一のタップを 1 回の `POST /scenario` 呼び出しで送ります。ランナーは、同じ呼び出しの中でセレクタを解決してタップします。Simulator では、この変更による差はタップ 1 回あたり 3 ミリ秒以内です。ランナー自身のツリー読み取りは、約 36 ミリ秒かかります。ループバック HTTP 越しのホスト側の読み取りも同じです。このキーのデフォルト値は `host` のままです。往復のたびにトンネルを越える実機は、まだ測っていません。
+
+ステップに残るコストは、証拠取得です。各ステップは 2 枚のスクリーンショットを撮り、1 枚あたり約 100 ミリ秒かかります。実行機の作業単位 4 は取得を臨界パスの外へ移し、このコストに対処します。作業単位 4 は、まだ着地していません。
 
 ## 検討した代替案
 
-- **ランナー内で単一スナップショットからの解決に一本化せず、属性をそのつど解決し続ける。** 却下します。これは、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) がすでにホスト側で狙っている冗長な読み取りのパターンそのものです。同じパターンを端末側で再現する新しい実行機を構築すると、この項目自身の動機の大半を失います。
-- **実行機のセレクタ解決を、Swift へ移植せずホスト経由のままにする。** 却下します。セレクタ解決のためにホストへ差し戻すと、この項目が取り除こうとしている往復を再び持ち込みます。今日のドライバに対するレイテンシの改善が残りません。
-- **XCUITest の quiescence 待ちを、フォールバックとしてではなく最初から無効化する。** 出発点としては却下します。この方法は、非公開の private API に依存します。この待ちの実際の影響も、この項目の残りの設計を構築してトレースするまでわかりません。実測された下限に応じたフォールバックとして残せば、価値が確かめられる前に、この脆さを引き受けずに済みます。
-- **座標タップの後、stale が疑われるときだけでなく、常に identity を再検証する。** 却下ではなく、検討中です。常に再検証するのはより安全な既定値であり、出発点としてはこちらから始めます。ただし、タップのたびに属性読みの往復をもう 1 回持ち込むので、作業単位 2 が節約する分の一部を返してしまいます。stale 判定のヒューリスティックであれば、通常の経路でも節約を保てます。たとえば、解決してから注入するまでの間に端末を操作するアクチュエーションが起きていなければ、再検証を省きます。実行機がすでに把握している自分自身のタイミング情報を使う方法です。どのヒューリスティックを既定として使うのに十分安全かは、この作業単位の着地前に検討が必要です。下の進捗チェックリストでは、確定した設計ではなく未解決の論点として扱っています。
+- **ランナー内で単一スナップショットから解決せず、属性をそのつど解決し続ける**。却下。この方式は、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) がすでにホスト側で狙っている冗長な読み取りのパターンそのものである。同じパターンを端末側で再現する新しい実行機は、この項目の動機の大半を失う。
+- **実行機のセレクタ解決を、Swift へ移植せずホスト側のドライバ経由にする**。却下。セレクタ解決のためにホスト側へ回り道すると、この項目が取り除こうとしている往復が戻ってくる。今日のドライバに対するレイテンシの改善が残らない。
+- **XCUITest の quiescence 待ちを、フォールバックとしてではなく最初から無効化する**。出発点としては却下。待ちの無効化は、文書化されていない private API に依存する。この待ちの実際の影響も、この項目の残りの設計を作ってトレースするまでわからない。実測した下限を条件とするフォールバックとして残せば、価値を確かめる前にこの脆さを引き受けずに済む。
+- **座標タップの後、stale を疑うときだけでなく、常に identity を再検証する**。却下ではなく検討中。常に再検証するほうが安全なデフォルト値であり、出発点にもなる。ただし、再検証はタップのたびに属性読みの往復をもう 1 回加える。この往復が、作業単位 2 で節約した分の一部を打ち消す。stale 判定のヒューリスティックなら、通常の経路でも節約を保てる。たとえば、解決から注入までの間にアクチュエーションがなければ再検証を省く、というヒューリスティックがある。このヒューリスティックは、実行機が自身のタイミングについてすでに把握している情報と合う。どのヒューリスティックならデフォルトとして十分に安全かは、この作業単位の着地前に検討が必要である。下の進捗チェックリストでは、この選択を確定した設計ではなく未解決の論点として扱う。
 
 ## 進捗
 
@@ -83,35 +113,60 @@ XCUITest は、合成した各イベントの前後で、アプリの静止（qu
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-**順番の状態：[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) の完了待ちです**（詳細設計の「実装の順番」を参照）。
-それまでは下のチェックリストに着手しないでください。
+**順番の状態：ブロック解除済みです**。[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md) は実装済みとなり、[#2964](https://github.com/bajutsu-e2e/bajutsu/pull/2964) で作業が始まりました。
 
-- [ ] `resolve_unique` のセレクタ意味論を Swift に移植する。プロトコル項目の
-  フィクスチャ拡張が着地した時点で、driver conformance suite
-  （[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）
-  で検証する。
-- [ ] `APIHandler` に `POST /scenario` を追加し、プロトコル項目の段階 4 に沿った
+- [ ] `resolve_unique` のセレクタ意味論を Swift に移植する。移植は driver conformance suite
+  （[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）で検証する。この検証は、プロトコル項目のフィクスチャ拡張が着地した時点で行う。
+- [x] `APIHandler` に `POST /scenario` を追加し、プロトコル項目の段階 4 に沿った
   ステップの列を受け付ける。
-- [ ] 座標タップの後に identity 再検証を行うかどうかを決める stale 判定の
-  ヒューリスティックを、実装より前に決めて文書化する（「検討した代替案」を参照）。
+- [ ] 座標タップの後に identity を再検証するための、stale 判定のヒューリスティックを決めて
+  文書化する。「検討した代替案」を参照。タップ自体の実装より前に、ヒューリスティックを決める。
 - [ ] 解決済みの frame 中心に対する座標タップを、そのヒューリスティックを
-  組み込んだ形で実装する。
-- [ ] [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md) の画面遷移シグナルをランナープロセスへ直接届くように拡張し、
+  組み込んだ形で作る。
+- [ ] [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md) の画面遷移シグナルを、ランナープロセスへ直接届くように拡張する。このシグナルを
   `settled` の条件として使う。
-- [ ] スクリーンショットと木の取得を臨界パスから外し、ステップの結果とともに
+- [ ] スクリーンショットと木の取得を臨界パスから外す。どちらもステップの結果とともに
   非同期で返す。
-- [ ] この実行機に対して実際の `tap` ステップをトレースし、上記の 200〜350
-  ミリ秒という見積もりと比較した結果のステップごとの壁時計をここに記録する。
-- [ ] 上記を行ってもなおタップ合成の下限が無視できない場合は、
+- [x] この実行機に対して実際の `tap` ステップをトレースし、ステップごとの壁時計時間をここに
+  記録する。その時間を、上記の 200〜350 ミリ秒という見積もりと比較する。
+- [x] 上記を行ってもなおタップ合成の下限が問題になる場合は、
   `waitForQuiescenceIncludingAnimationsIdle:` の無効化をフォローアップとして検討する。
-- [x] `roadmap-id` ワークフローが `main` 上で 4 項目の ID を採番したら、ドライバ内部
-  調整、端末側プロトコル、Android 実行機の各項目との間で `関連` の相互リンクを補う
+- [x] `roadmap-id` ワークフローが `main` 上で 4 項目の ID を採番したら、`関連` の相互
+  リンクを補う。相手は、ドライバ内部調整、端末側プロトコル、Android 実行機の各項目である
   （[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) にある同じチェック項目を参照）。
+
+**ログ**
+
+- 2026-12-15：[#2964](https://github.com/bajutsu-e2e/bajutsu/pull/2964)。
+  - 3 つのタップ経路と、セレクタの Swift への移植を追加した。
+  - tap、type、wait、assert の各ステップ向けに `POST /scenario` を追加した。
+  - 単一のタップを、端末側の 1 回の呼び出しで動かすモードを追加した。
+  - iPhone Simulator では、セレクタによるタップとその直後の読み取りに、`public` で 419 ms
+    かかる。同じ組が、`hid` では 96 ms、`inApp` では 100 ms かかる。
+  - 52 シナリオのショーケーススイートは、4 台の Simulator で 3 つのモードすべてを実行した。
+    内訳は iOS 18.6、iOS 26.5、iOS 27.3 の iPhone と、iOS 27.3 の iPad である。4 台とも、
+    3 つのモードすべてで全シナリオが成功する。
+  - iOS 26.5 の iPhone でのスイートのステップ時間の合計は、`public` で 180 秒である。`hid` では
+    136 秒、`inApp` では 146 秒になる。
+  - quiescence 待ちを無効化した場合の測定では、改善がなかった。この結果を受け、最後の作業単位は
+    判断によって閉じた。
+- [#2964](https://github.com/bajutsu-e2e/bajutsu/pull/2964) の後に残る課題：
+  - ユニットテストとショーケーススイートが、セレクタの移植を検証している。conformance suite による
+    検証はまだなので、そのチェック項目は開いたままである。
+  - 高速な経路は、タップの直前に要素を解決し直す。もう解決できないハンドルは、stale として
+    報告する。座標タップの stale 判定の規則は、まだ書き出していない。
+  - `hid` は、アプリがタッチを受け取る前に戻る。そのため、`hid` のタップ直後の読み取りは、前の
+    画面を見ることがある。`inApp` は、UIKit がタッチを受け取った後に応答する。
+  - アプリが「UIKit が `inApp` のタッチを受け取った」と確かめる仕組みは、約 200 シナリオで
+    1 回タッチを取りこぼした。原因はわかっていない。
+  - 高速な経路は、ヒット点が要素の枠の外にあるタップを XCUITest 経由で送る。横向きにした
+    アプリではヒット点が枠の外になるため、そのタップは速くならない。
+  - 実機での実行はまだない。
 
 ## 参考
 
-[BE-0114 — backend 非依存の挙動を検査する driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
-[BE-0310 — アクセシビリティの画面遷移通知による readiness 判定の精度向上](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、
-[BE-0396 — SFSafariViewController の要素ツリーをそれを描くプロセスから読む](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)、
-[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)、
-[`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)
+- [BE-0114 — backend 非依存の挙動を検査する driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)
+- [BE-0310 — アクセシビリティの画面遷移通知による readiness 判定の精度向上](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)
+- [BE-0396 — SFSafariViewController の要素ツリーをそれを描くプロセスから読む](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree-ja.md)
+- [`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)
+- [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)

@@ -8,7 +8,7 @@ Android.
 
 from __future__ import annotations
 
-IOS_RUNNER_PROTOCOL = 1
+IOS_RUNNER_PROTOCOL = 2
 ANDROID_RUNNER_PROTOCOL = 2
 
 

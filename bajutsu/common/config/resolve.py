@@ -44,6 +44,10 @@ from bajutsu.common.config.schema.platform.web import (
     WebVersion,
     WebViewport,
 )
+from bajutsu.common.config.schema.xcuitest_config import (
+    DEFAULT_STEP_EXECUTION,
+    DEFAULT_TAP_SYNTHESIS,
+)
 from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
@@ -140,6 +144,8 @@ def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
         runner.test_runner is None
         and runner.build is None
         and runner.host_address is None
+        and runner.tap_synthesis == DEFAULT_TAP_SYNTHESIS
+        and runner.step_execution == DEFAULT_STEP_EXECUTION
         and "device" not in kinds
     ):
         return None
@@ -148,6 +154,8 @@ def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
         build=runner.build,
         deviceType=kind,
         hostAddress=runner.host_address,
+        tapSynthesis=runner.tap_synthesis,
+        stepExecution=runner.step_execution,
     )
 
 

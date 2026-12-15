@@ -1,0 +1,50 @@
+diff --git a/BajutsuKit/Runner/Sources/XcuitestElementProvider.swift b/BajutsuKit/Runner/Sources/XcuitestElementProvider.swift
+index 43366b32a..df7c76935 100644
+--- a/BajutsuKit/Runner/Sources/XcuitestElementProvider.swift
++++ b/BajutsuKit/Runner/Sources/XcuitestElementProvider.swift
+@@ -510,7 +510,7 @@ final class XcuitestElementProvider: ElementProviding {
+             coordinate(fromX, fromY).press(
+                 forDuration: Self.scrollPressDuration,
+                 thenDragTo: coordinate(toX, toY),
+-                withVelocity: Self.scrollVelocity,
++                withVelocity: { let o = UserDefaults.standard.double(forKey: "bajutsu.scrollVelocity"); return o > 0 ? XCUIGestureVelocity(rawValue: CGFloat(o)) : Self.scrollVelocity }(),
+                 // No hold: the only press overload that takes a velocity also requires a hold duration,
+                 // and every duration measured the same, so this spends none.
+                 thenHoldForDuration: 0
+diff --git a/BajutsuKit/Sources/BajutsuRunner/APIHandler.swift b/BajutsuKit/Sources/BajutsuRunner/APIHandler.swift
+index 585f15306..c6bbd85e9 100644
+--- a/BajutsuKit/Sources/BajutsuRunner/APIHandler.swift
++++ b/BajutsuKit/Sources/BajutsuRunner/APIHandler.swift
+@@ -306,6 +306,7 @@ final class APIHandler: APIProtocol {
+                 .init(body: .json(.init(status: .error, message: "missing or invalid from/to coordinates")))
+             )
+         }
++        if let v = request.velocity { UserDefaults.standard.set(v, forKey: "bajutsu.scrollVelocity") }
+         let reply = await touchActuation {
+             self.provider.scroll(
+                 fromX: request.from[0], fromY: request.from[1],
+diff --git a/BajutsuKit/Sources/BajutsuRunner/Router.swift b/BajutsuKit/Sources/BajutsuRunner/Router.swift
+index 070302912..06a9f0fd9 100644
+--- a/BajutsuKit/Sources/BajutsuRunner/Router.swift
++++ b/BajutsuKit/Sources/BajutsuRunner/Router.swift
+@@ -320,6 +320,7 @@ final class Router {
+               let ty = (rawTo[1] as? NSNumber)?.doubleValue else {
+             return .error(400, "missing or invalid from/to coordinates")
+         }
++        if let v = (json["velocity"] as? NSNumber)?.doubleValue { UserDefaults.standard.set(v, forKey: "bajutsu.scrollVelocity") }
+         let result = onMainCatching { self.provider.scroll(fromX: fx, fromY: fy, toX: tx, toY: ty) }
+         return tapResultResponse(result)
+     }
+diff --git a/BajutsuKit/Sources/BajutsuRunner/openapi.yaml b/BajutsuKit/Sources/BajutsuRunner/openapi.yaml
+index 93de2ed6d..c0755d84b 100644
+--- a/BajutsuKit/Sources/BajutsuRunner/openapi.yaml
++++ b/BajutsuKit/Sources/BajutsuRunner/openapi.yaml
+@@ -1495,6 +1495,8 @@ components:
+       type: object
+       required: [from, to]
+       properties:
++        velocity:
++          type: number
+         from:
+           type: array
+           items:
