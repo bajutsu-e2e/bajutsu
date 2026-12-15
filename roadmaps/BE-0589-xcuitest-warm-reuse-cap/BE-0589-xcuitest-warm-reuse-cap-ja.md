@@ -1,14 +1,14 @@
-[English](BE-XXXX-xcuitest-warm-reuse-cap.md) · **日本語**
+[English](BE-0589-xcuitest-warm-reuse-cap.md) · **日本語**
 
-# BE-XXXX — ソークの実測にもとづき XCUITest ランナーのウォーム再利用上限を引き上げる
+# BE-0589 — ソークの実測にもとづき XCUITest ランナーのウォーム再利用上限を引き上げる
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-xcuitest-warm-reuse-cap-ja.md) |
+| 提案 | [BE-0589](BE-0589-xcuitest-warm-reuse-cap-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0589") |
 | 実装 PR | [#3102](https://github.com/bajutsu-e2e/bajutsu/pull/3102) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0291](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) |
