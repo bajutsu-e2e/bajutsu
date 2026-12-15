@@ -124,8 +124,9 @@ dev = [
     # `websocket` step use, BE-0533),
     # server (boto3), worker (empty since BE-0106),
     # db (psycopg), oauth (Authlib), mcp, visual (Pillow), schema (jsonschema),
-    # cloud (boto3 + google-cloud-storage for BE-0110), and githubapp (cryptography for the BE-0224
-    # App JWT). Keeping `ai` here means `make check`
+    # cloud (boto3 + google-cloud-storage for BE-0110), githubapp (cryptography for the BE-0224
+    # App JWT), and web (playwright, so the gate checks the Playwright driver against the real types
+    # instead of a loose `ignore_missing_imports`). Keeping `ai` here means `make check`
     # still imports and tests the AI paths; the AI-free guarantee is scoped to the *base* install.
     "bajutsu[ai,android,web,websocket,bedrock,server,worker,db,oauth,mcp,visual,schema,cloud,githubapp]",
     # Test/lint tooling — not part of any runtime extra, so declared directly here.
