@@ -247,11 +247,17 @@ def test_junit_pass_and_fail() -> None:
 
 
 def test_junit_is_well_formed_when_a_failure_reason_has_control_characters() -> None:
-    r = replace(_failing(), failure="a\x1b[31mred\x00nul\ufffe", scenario="s\x07")
+    r = replace(
+        _failing(),
+        failure="a\x1b[31mred\x00nul\ufffe",
+        scenario="s\x07",
+        steps=[StepOutcome(index=0, action="tap", ok=False, reason="boom\x1b[0m")],
+    )
     root = ET.fromstring(junit_xml([r]))  # a strict parse raises on an illegal character
     failure = root.find("./testcase/failure")
     assert failure is not None
     assert failure.get("message") == "a\ufffd[31mred\ufffdnul\ufffd"
+    assert "boom\ufffd[0m" in (failure.text or "")  # the body, where a step's reason lands
     assert root.find("./testcase").get("name") == "s\ufffd"  # type: ignore[union-attr]
 
 

@@ -703,7 +703,7 @@ def junit_xml(
         case = ET.SubElement(
             suite,
             "testcase",
-            name=_xml_safe(_junit_name(r.scenario, r.coordinates)),
+            name=_junit_name(r.scenario, r.coordinates),
             classname=classname,
         )
         # JUnit has no field for a setting the run went without (BE-0467) or a sign-in it started
@@ -717,21 +717,18 @@ def junit_xml(
             props = ET.SubElement(case, "properties")
             for name, entries in disclosed:
                 if entries:
-                    ET.SubElement(
-                        props, "property", name=name, value=_xml_safe(json.dumps(entries))
-                    )
+                    ET.SubElement(props, "property", name=name, value=json.dumps(entries))
         if not r.ok:
-            failure = ET.SubElement(case, "failure", message=_xml_safe(r.failure or "failed"))
-            failure.text = _xml_safe(_details(r))
+            failure = ET.SubElement(case, "failure", message=r.failure or "failed")
+            failure.text = _details(r)
     for record in not_applicable:
         case = ET.SubElement(
-            suite, "testcase", name=_xml_safe(not_applicable_name(record)), classname="bajutsu"
+            suite, "testcase", name=not_applicable_name(record), classname="bajutsu"
         )
-        message = _xml_safe(f"not applicable: {record.get('reason', '')}")
+        message = f"not applicable: {record.get('reason', '')}"
         ET.SubElement(case, "failure" if rerun is not None else "skipped", message=message)
     for record in not_found:
-        case = ET.SubElement(
-            suite, "testcase", name=_xml_safe(not_found_name(record)), classname="bajutsu"
-        )
+        case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
         ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
-    return ET.tostring(suite, encoding="unicode")
+    # Once on the whole document, so an attribute added later cannot reopen the hole.
+    return _xml_safe(ET.tostring(suite, encoding="unicode"))
