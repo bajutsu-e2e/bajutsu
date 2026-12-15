@@ -116,6 +116,95 @@ def test_a_half_turn_checks_the_device_and_the_tree_alone() -> None:
     _settle(_Control(("portraitUpsideDown", 844, 390)), _Driver(), "portraitUpsideDown")
 
 
+class _Screen(_Driver):
+    """A driver that also captures the screen: one shade per capture, repeating the last."""
+
+    def __init__(self, *shades: int) -> None:
+        super().__init__()
+        self._shades = list(shades)
+        self.captures = 0
+
+    def render_grid(self, cell_points: int) -> base.RenderGrid:
+        self.captures += 1
+        shade = self._shades.pop(0) if len(self._shades) > 1 else self._shades[0]
+        return base.RenderGrid(cell_points, 2, 2, bytes([shade] * 4), self.captures)
+
+    def render_clock_ms(self) -> int | None:
+        return None
+
+
+def _pad(
+    orientation: str, interface: str, *, turns: bool = True
+) -> tuple[str, float, float, bool, str, bool]:
+    return (orientation, 834.0, 1210.0, False, interface, turns)
+
+
+def test_a_half_turn_waits_for_the_ui_to_turn_and_the_screen_to_stop() -> None:
+    control = _Control(
+        _pad("portraitUpsideDown", "portrait"),
+        _pad("portraitUpsideDown", "portrait"),
+        _pad("portraitUpsideDown", "portraitUpsideDown"),
+    )
+    driver = _Screen(0, 100, 200, 200)
+    _settle(control, driver, "portraitUpsideDown")
+    assert driver.captures == 4
+    assert driver.reads == 4
+
+
+def test_the_half_turn_back_to_portrait_waits_the_same_way() -> None:
+    before = base.OrientationReading(
+        "portraitUpsideDown", 834.0, 1210.0, False, "portraitUpsideDown", True
+    )
+    control = _Control(_pad("portrait", "portraitUpsideDown"), _pad("portrait", "portrait"))
+    driver = _Screen(0)
+    _settle(control, driver, "portrait", before)
+    assert driver.captures == 2
+
+
+def test_a_half_turn_the_ui_never_takes_fails() -> None:
+    control = _Control(_pad("portraitUpsideDown", "portrait"))
+    with pytest.raises(base.UnsupportedAction, match="did not follow"):
+        _settle(control, _Screen(0), "portraitUpsideDown")
+
+
+def test_a_screen_still_turning_at_the_timeout_fails() -> None:
+    control = _Control(_pad("portraitUpsideDown", "portraitUpsideDown"))
+    with pytest.raises(base.UnsupportedAction, match="kept changing"):
+        _settle(control, _Screen(*[0, 100] * 50), "portraitUpsideDown")
+
+
+def test_a_device_that_keeps_its_ui_upright_is_not_held_to_the_half_turn() -> None:
+    control = _Control(_pad("portraitUpsideDown", "portrait", turns=False))
+    driver = _Screen(0)
+    _settle(control, driver, "portraitUpsideDown")
+    assert driver.captures == 0
+
+
+def test_a_switch_between_landscapes_waits_for_the_ui_to_change() -> None:
+    before = base.OrientationReading("landscapeLeft", 1210.0, 834.0, False, "landscapeRight", True)
+    old = ("landscapeRight", 1210.0, 834.0, False, "landscapeRight", True)
+    new = ("landscapeRight", 1210.0, 834.0, False, "landscapeLeft", True)
+    driver = _Screen(0)
+    _settle(_Control(old, old, new), driver, "landscapeRight", before)
+    assert driver.captures == 2
+
+
+def test_a_quarter_turn_reads_no_pixels() -> None:
+    driver = _Screen(0)
+    control = _Control(("landscapeLeft", 1210.0, 834.0, False, "landscapeRight", True))
+    _settle(control, driver, "landscapeLeft")
+    assert driver.captures == 0
+
+
+def test_the_driver_parses_the_interface_orientation() -> None:
+    raw = (
+        b'{"status":"ok","orientation":"portraitUpsideDown","width":834,"height":1210,'
+        b'"interfaceOrientation":"portraitUpsideDown","turnsUpsideDown":true}'
+    )
+    reading = XcuitestDriver(transport=_Runner(raw)).get_orientation()
+    assert (reading.interface, reading.turns_upside_down) == ("portraitUpsideDown", True)
+
+
 @pytest.mark.parametrize(
     ("before", "after", "follows"),
     [

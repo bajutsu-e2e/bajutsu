@@ -3,6 +3,10 @@
 The app follows a rotation some time after the device reports it, so this waits on conditions
 instead of a fixed pause, and fails when they do not hold before the timeout. A portrait-locked app
 never passes: its screen keeps the portrait shape.
+
+A half turn keeps both the shape and the element tree. Where the backend reads the app's interface
+orientation, that says when the UI turned, and the rendered screen holding still says when the
+animation ended.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from collections.abc import Callable
 
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.types import DeviceControl
+from bajutsu.common.scenario import RenderSettle
 
 ORIENTATION_SETTLE_TIMEOUT_S = 10.0
 _POLL_S = 0.1
@@ -20,8 +25,8 @@ _POLL_S = 0.1
 def _screen_matches(
     target: str, reading: base.OrientationReading, before: base.OrientationReading
 ) -> bool:
-    # A half turn keeps the screen's shape, and many iPhones never turn their UI upside down, so
-    # there the screen says nothing and only the device and the tree are checked.
+    # A half turn keeps the screen's shape, so the shape says nothing here; `_is_half_turn` decides
+    # whether the interface orientation and pixels are checked as well.
     if target == "portraitUpsideDown":
         return True
     landscape = target.startswith("landscape")
@@ -35,6 +40,29 @@ def _screen_matches(
     turned = landscape != before.orientation.startswith("landscape")
     flipped = (reading.width > reading.height) != (before.width > before.height)
     return flipped == turned
+
+
+def _is_half_turn(
+    target: str, reading: base.OrientationReading, before: base.OrientationReading
+) -> bool:
+    """Whether the app's UI is to turn by 180 degrees, which only its interface orientation shows."""
+    if reading.interface is None or before.orientation == target:
+        return False
+    # Many iPhones never turn their UI upside down, so only a device that does is held to it.
+    if target == "portraitUpsideDown":
+        return reading.turns_upside_down
+    if target == "portrait":
+        return reading.turns_upside_down and before.orientation == "portraitUpsideDown"
+    return target.startswith("landscape") and before.orientation.startswith("landscape")
+
+
+def _interface_matches(
+    target: str, reading: base.OrientationReading, before: base.OrientationReading
+) -> bool:
+    if target.startswith("portrait"):
+        return reading.interface == target
+    # Interface and device orientations name the two landscapes oppositely, so judge the change.
+    return reading.interface != before.interface
 
 
 def wait_orientation_settled(
@@ -59,18 +87,31 @@ def wait_orientation_settled(
         # Read at call time, so the constant stays adjustable.
         timeout = ORIENTATION_SETTLE_TIMEOUT_S
     deadline = now() + timeout
+    pixels = RenderSettle()
     previous: object = None
+    previous_grid: base.RenderGrid | None = None
     while True:
         reading = control.get_orientation()
         device_there = reading.orientation == target
         screen_there = device_there and _screen_matches(target, reading, before)
+        half_turn = screen_there and _is_half_turn(target, reading, before)
+        if half_turn:
+            screen_there = _interface_matches(target, reading, before)
         if screen_there:
+            rendered_still = True
+            if half_turn and isinstance(driver, base.RenderGridProvider):
+                grid = driver.render_grid(pixels.cell_size)
+                rendered_still = previous_grid is not None and (
+                    base.changed_area(previous_grid, grid, pixels.tolerance).fraction
+                    < pixels.quiet_area
+                )
+                previous_grid = grid
             layer = base.page_layer(driver.query())
-            if layer == previous:
+            if layer == previous and rendered_still:
                 return
             previous = layer
         else:
-            previous = None
+            previous = previous_grid = None
         if now() >= deadline:
             if not device_there:
                 # Android reads back the applied rotation, which the front app's lock decides.
