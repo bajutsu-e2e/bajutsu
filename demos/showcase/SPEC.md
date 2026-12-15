@@ -355,11 +355,11 @@ Android's single-selection picker closes on its one tap the same way.
 
 A `NavigationStack` (SwiftUI) / `UINavigationController` (UIKit) holding a plain vertical list of
 **50** static notices, seeded identically in both apps (ids `1…50`, title "Notice `<id>`"). The
-list is **intentionally longer than one screen**: the bottom rows start *off-screen*, and because
-rows render lazily an off-screen row is **not in the accessibility tree at all** until scrolled
-into view. So `notice.row.50` is the canonical **scroll-to-element** target — a scenario must
-`scroll` the list until the row is on-screen (§6.2), then `tap` it.
-The length leaves a margin over what a tall tablet screen holds.
+list is **intentionally longer than one screen** — 50 rows is past what a tall tablet screen
+shows at once, so the bottom rows start *off-screen*. Where rows render lazily, an off-screen row is
+**not in the accessibility tree at all** until scrolled into view; the UIKit table is the exception
+and lists every row. So `notice.row.50` is the canonical **scroll-to-element** target — a scenario
+must `scroll` the list until the row is on-screen (§6.2), then `tap` it.
 A plain list → detail flow distinct from the data-loading Stable catalog; a clean target for
 navigation, scroll, and crawl scenarios.
 

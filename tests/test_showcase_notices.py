@@ -35,11 +35,16 @@ def test_the_views_app_declares_an_id_for_every_row() -> None:
 
 
 @pytest.mark.parametrize(
-    ("scenario", "target"),
+    ("scenario", "pattern"),
     [
-        ("scenarios/notices.yaml", f"id: notice.row.{_ROWS}"),
-        ("ios/scenarios-noax/notices.yaml", f'label: "Notice {_ROWS}"'),
+        ("scenarios/notices.yaml", r"notice\.row\.(\d+)"),
+        ("ios/scenarios-noax/notices.yaml", r"Notice (\d+)"),
     ],
 )
-def test_the_scenarios_scroll_to_the_last_row(scenario: str, target: str) -> None:
-    assert f"scroll: {{ to: {{ {target} }}" in (_SHOWCASE / scenario).read_text(encoding="utf-8")
+def test_the_scenarios_target_only_rows_the_apps_seed(scenario: str, pattern: str) -> None:
+    # Every row a suite names, so a stale number in an off-screen guard fails too. Comment lines
+    # are dropped: the -noax header's aside about exact titles names rows without using them.
+    text = (_SHOWCASE / scenario).read_text(encoding="utf-8")
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert {int(n) for n in re.findall(pattern, body)} == {1, 2, _ROWS}
+    assert "scroll:" in body  # a bounded condition wait, not a per-device swipe chain
