@@ -627,8 +627,27 @@ final class XcuitestElementProvider: ElementProviding {
         _appFrame = nil
         return .ok(
             orientation: name, width: Double(frame.width), height: Double(frame.height),
-            foldable: isFoldable
+            foldable: isFoldable, interface: interfaceOrientationName(),
+            turnsUpsideDown: UIDevice.current.userInterfaceIdiom == .pad
         )
+    }
+
+    // The app's own UI orientation, which the app process reports to XCUITest once it turns. No
+    // public API says this, so read `XCUIApplication`'s private property and report nothing when an
+    // Xcode drops it: the host then judges the rotation without it.
+    private func interfaceOrientationName() -> String? {
+        let key = "interfaceOrientation"
+        guard app.responds(to: NSSelectorFromString(key)),
+            let raw = app.value(forKey: key) as? Int,
+            let orientation = UIInterfaceOrientation(rawValue: raw)
+        else { return nil }
+        switch orientation {
+        case .portrait: return DeviceOrientationName.portrait.rawValue
+        case .portraitUpsideDown: return DeviceOrientationName.portraitUpsideDown.rawValue
+        case .landscapeLeft: return DeviceOrientationName.landscapeLeft.rawValue
+        case .landscapeRight: return DeviceOrientationName.landscapeRight.rawValue
+        default: return nil
+        }
     }
 
     func setPosture(angle: Double) -> PostureResult {

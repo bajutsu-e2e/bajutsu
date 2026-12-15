@@ -37,8 +37,10 @@ _ANDROID_SERVER = (
 # replace this with the new digest. `/posture` and `/posture/hid` (BE-0582) are additive: an older
 # runner answers `unknown endpoint` to them alone, and the driver turns that into a rebuild hint,
 # so the number stays. `/orientation` (BE-0585) is additive the same way, and its pre-launch
-# reset skips on an older runner, so the number stays for it too.
-_PINNED_CONTRACT_DIGEST = "19b1ebc7ac64dd76d53cf17355d54347ca68d1427977767e98ff0a87db5cb6f9"
+# reset skips on an older runner, so the number stays for it too. The optional
+# `interfaceOrientation` and `turnsUpsideDown` reply fields (#2966) are ignored by an older Bajutsu,
+# and their absence leaves the settle as it was, so the number stays.
+_PINNED_CONTRACT_DIGEST = "cf03822f0eca7a281eb3c6887508c59919ca9e16a97e3e92815948d1c9794f0c"
 
 
 def _number(path: Path, pattern: str) -> int:

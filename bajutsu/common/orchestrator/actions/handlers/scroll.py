@@ -97,6 +97,11 @@ def render_settle_scope(params: RenderSettle | None) -> Iterator[None]:
         _RENDER_SETTLE_PARAMS.reset(token)
 
 
+def current_render_settle() -> RenderSettle:
+    """The running target's `renderSettle`, or the defaults outside a step's scope."""
+    return _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+
+
 # Ceiling on waiting for the rendered screen to stop changing before its checksum is trusted. Only
 # ever spent on a step the element tree could not judge, and generous relative to a non-inertial
 # gesture, which leaves nothing animating: a screen still moving after this is one whose own motion
@@ -456,7 +461,7 @@ def _settled_render(
     compared are always a poll apart, so two frames of one animation cannot pass for a settled screen
     just because the backend captures faster than it draws.
     """
-    params = _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+    params = current_render_settle()
     if base.Capability.RENDER_GRID in driver.capabilities() and isinstance(
         driver, base.RenderGridProvider
     ):
@@ -497,7 +502,7 @@ def _settled_render(
 def _same_render(before: str | _GridRender, after: str | _GridRender) -> bool:
     """Whether two settled screens show the same content: equal checksums, or too little changed."""
     if isinstance(before, _GridRender) and isinstance(after, _GridRender):
-        params = _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+        params = current_render_settle()
         area = base.changed_area(before.grid, after.grid, params.tolerance, after.region)
         return area.fraction < params.region_onset_area
     return before == after

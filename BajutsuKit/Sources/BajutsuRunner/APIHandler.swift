@@ -676,10 +676,11 @@ final class APIHandler: APIProtocol {
         _ result: OrientationResult
     ) -> Components.Schemas.OrientationReply {
         switch result {
-        case .ok(let orientation, let width, let height, let foldable):
+        case .ok(let orientation, let width, let height, let foldable, let interface, let turnsUpsideDown):
             return .init(
                 status: .ok, orientation: orientation, width: width, height: height,
-                foldable: foldable
+                foldable: foldable, interfaceOrientation: interface,
+                turnsUpsideDown: turnsUpsideDown
             )
         case .failed(let reason): return .init(status: .error, reason: reason)
         }

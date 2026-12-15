@@ -75,8 +75,12 @@ public enum DeviceOrientationName: String, Sendable, Equatable {
 public enum OrientationResult: Sendable, Equatable {
     /// `orientation` is the device's, or `unknown` outside the four names; the size is the app
     /// window's, in points. `foldable` marks a device whose inner display is wider than tall in
-    /// portrait, so the size alone does not say which way the device is held.
-    case ok(orientation: String, width: Double, height: Double, foldable: Bool)
+    /// portrait, so the size alone does not say which way the device is held. `interface` is the
+    /// app's UI orientation, nil when unreadable, and `turnsUpsideDown` marks an iPad: a half turn
+    /// keeps the size, so only these two show whether the UI followed it.
+    case ok(
+        orientation: String, width: Double, height: Double, foldable: Bool,
+        interface: String? = nil, turnsUpsideDown: Bool = false)
     /// The call raised or recorded a failure. Carries the reason.
     case failed(String)
 }
