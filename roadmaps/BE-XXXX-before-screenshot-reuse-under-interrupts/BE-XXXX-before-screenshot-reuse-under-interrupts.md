@@ -109,7 +109,8 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
 - A backend whose read cannot carry the report keeps today's behavior under an `alert_guard`.
 - A run with no `alert_guard` in force, such as `--no-system-alert-handling`, answers no native alert.
   No read reports the gap, and an alert that arrived in it stays up unseen by the tree.
-  The step captures fresh, as today.
+  A step in a scenario declaring `interrupts` captures fresh, as today.
+  A scenario declaring none keeps the reuse it already gets, which this item leaves alone.
 
 A `handleSystemAlert` step and a recovery step keep their exclusion. Both exist to face a surprise
 screen. Neither is the common case in the suites that pay the cost.
@@ -144,7 +145,7 @@ evidence reference page.
    One is a selector step's resolve read.
    The other is the `query()` before a bare action in a scenario declaring `interrupts`.
    Both apply under an `alert_guard`, where the report exists.
-   A run with no `alert_guard` in force keeps today's fresh capture.
+   A run with no `alert_guard` in force keeps today's behavior, with no change from this item.
 4. The `evidence.reuseBeforeScreenshot` switch, the per-step source field, and the docs page.
 5. A showcase measurement through the benchmark ([BE-0538][be-0538]), recorded in the Progress log.
 
