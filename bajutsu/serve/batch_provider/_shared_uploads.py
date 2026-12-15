@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 from bajutsu.common.cloud.devicefarm import DeviceFarmError
@@ -35,7 +35,7 @@ class SharedUploads:
         self._entries: dict[str, _Entry] = {}
 
     @contextmanager
-    def hold(self, key: str) -> Iterator[Callable[..., tuple[str, bool]]]:
+    def hold(self, key: str) -> Generator[Callable[..., tuple[str, bool]]]:
         """Hold *key* for the block; yields `get(make, needs=None)` -> ``(arn, reused)``.
 
         `get` returns the kept ARN when there is one and its archive holds *needs*; otherwise it calls

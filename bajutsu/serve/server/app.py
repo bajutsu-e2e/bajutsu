@@ -30,7 +30,7 @@ import json
 import logging
 import os
 import stat
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -83,6 +83,13 @@ _SSE_KEEPALIVE = 15.0
 # Returned by `next(..., _STREAM_DONE)` at exhaustion instead of raising StopIteration (which can't
 # cross the threadpool/coroutine boundary cleanly).
 _STREAM_DONE: Any = object()
+
+
+def _next_frame(frames: Iterator[str]) -> str:
+    # `next` with a default, as a typed function: the overloaded builtin loses the frame type
+    # through `run_in_threadpool`'s ParamSpec.
+    return next(frames, _STREAM_DONE)
+
 
 # Route-path constants reused as FastAPI decorators below. The open-endpoint list itself lives in
 # `gate.is_open`, shared with the stdlib backend (BE-0253).
@@ -605,7 +612,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
                 if await request.is_disconnected():
                     frames.close()
                     return
-                frame = await run_in_threadpool(next, frames, _STREAM_DONE)
+                frame: str = await run_in_threadpool(_next_frame, frames)
                 if frame is _STREAM_DONE:
                     return
                 yield frame

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from ._functions import _adb
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 # AOSP's `Settings.System.FOLD_LOCK_BEHAVIOR` and the value that keeps the app running on the outer
 # screen after closing. The default, "Swipe up to continue", puts a keyguard over it (BE-0584).

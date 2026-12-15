@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any, Protocol
+
 import re2
 from pydantic import Field, model_validator
 
@@ -21,14 +24,23 @@ def default_replacement(name: str) -> str:
     return f"[masked:{name}]"
 
 
-def compile_redact_regex(regex: str) -> re2._Regexp[str]:
+class RedactRegex(Protocol):
+    """The slice of a compiled RE2 pattern the redaction code reads (`re2` ships no stubs)."""
+
+    def search(self, text: str) -> object | None: ...
+
+    def sub(self, repl: Callable[[Any], str], text: str) -> str: ...
+
+
+def compile_redact_regex(regex: str) -> RedactRegex:
     """Compile a pattern with RE2, which matches in time linear in the input (BE-0539).
 
     RE2's own stderr logging is off: the caller reports the failure, naming the rule.
     """
     options = re2.Options()
     options.log_errors = False
-    return re2.compile(regex, options)
+    compiled: RedactRegex = re2.compile(regex, options)
+    return compiled
 
 
 class RedactPattern(_Model):

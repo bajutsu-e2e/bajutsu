@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler
 from typing import IO, TYPE_CHECKING, Any
@@ -108,7 +108,7 @@ def _make_handler(collector: NetworkCollector) -> type[BaseHTTPRequestHandler]: 
             return length if length >= 0 else None
 
         @contextmanager
-        def _spool_body(self, length: int) -> Iterator[tuple[IO[bytes], str]]:
+        def _spool_body(self, length: int) -> Generator[tuple[IO[bytes], str]]:
             """The body, hashed as it is read and spooled to disk past a fixed memory bound.
 
             The collector caps no body — a report cut mid-object would fail a `responseSchema`
@@ -238,7 +238,9 @@ def _make_handler(collector: NetworkCollector) -> type[BaseHTTPRequestHandler]: 
             ).encode()
             self._answer(200, body, "application/json")
 
-        def log_message(self, *_args: Any) -> None:  # silence per-request stderr logging
+        def log_message(
+            self, format: str, *_args: Any
+        ) -> None:  # silence per-request stderr logging
             pass
 
     return Handler

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
@@ -39,7 +39,7 @@ class CleanupRule(_Model):
         description="Runs the rule only where the condition holds, decided before the first step.",
     )
     # Set by `hooks` component expansion (BE-0512) on a rule a component added.
-    origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(
+    origin: SkipJsonSchema[HookOrigin | None] = Field(
         default=None,
         alias="_origin",
         description="Set by `hooks` component expansion on a rule a component added.",

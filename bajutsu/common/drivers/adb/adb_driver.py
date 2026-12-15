@@ -41,7 +41,7 @@ from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
 from .adb_resident_unreachable import AdbResidentUnreachable
 from .channel_recovery import ChannelRecovery
-from .heads_up_banner import HeadsUpBanner
+from .heads_up_banner_type import HeadsUpBanner
 from .hierarchy_read import HierarchyRead
 from .photo_picker import PICKER_PACKAGES, PickerState, read_picker_state
 

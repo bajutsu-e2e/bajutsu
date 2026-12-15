@@ -437,7 +437,7 @@ def simulator_services(log: str) -> dict[str, Any] | None:
 
 def job_facts(job: Mapping[str, Any]) -> dict[str, Any]:
     """The API's view of one job: its conclusion, queue time, and each step's duration."""
-    steps = [
+    steps: list[dict[str, Any]] = [
         {
             "name": s.get("name"),
             "conclusion": s.get("conclusion"),

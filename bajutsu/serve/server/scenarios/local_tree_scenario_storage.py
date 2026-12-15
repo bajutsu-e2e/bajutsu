@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import logging
 from typing import Any
 
@@ -43,7 +44,9 @@ class LocalTreeScenarioStorage:
     def has_app(self, app: str, *, session: str | None = None, org: str = "") -> bool:
         return self._save_storage.has_app(app, session=session, org=org)
 
-    def list(self, app: str, *, session: str | None = None, org: str = "") -> list[dict[str, Any]]:
+    def list(
+        self, app: str, *, session: str | None = None, org: str = ""
+    ) -> builtins.list[dict[str, Any]]:
         scope = self._local.scope(app, session=session, org=org)
         if scope is None:
             return []

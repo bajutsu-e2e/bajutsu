@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from .alert_surfaces import AlertSurfaces
+from .alert_surfaces_type import AlertSurfaces
 
 
 class _PromptSurfaces(TypedDict):

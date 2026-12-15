@@ -763,9 +763,7 @@ class SqlRepository:
             .order_by(Org.slug)
         )
         with Session(self._engine) as session:
-            # A `Row` unpacks like the 2-tuple it is, which `dict` accepts and mypy's stub for
-            # `Sequence[Row[...]]` does not describe.
-            return dict(session.execute(stmt).all())  # type: ignore[arg-type]
+            return {row.org_id: row.role for row in session.execute(stmt).all()}
 
     def user_selected_org(self, user_id: str) -> str | None:
         from sqlalchemy.orm import Session

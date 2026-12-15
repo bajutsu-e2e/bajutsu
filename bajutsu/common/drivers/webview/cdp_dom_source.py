@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -219,7 +219,7 @@ class CdpDomSource:
         self._conn: CdpConnection | None = None
 
     @contextmanager
-    def session(self, webview_id: str, frame: Frame) -> Iterator[None]:  # noqa: ARG002  # DomSource shape
+    def session(self, webview_id: str, frame: Frame) -> Generator[None]:  # noqa: ARG002  # DomSource shape
         """Hold one WebSocket to the page under `frame` for the length of a `web:` block.
 
         `webview_id` goes unused: a CDP target carries no native id, so the frame alone picks the page.

@@ -31,7 +31,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.rfile.read(length)  # drain the request body before responding
         self._ok()
 
-    def log_message(self, *_args: Any) -> None:  # silence per-request stderr logging
+    def log_message(self, format: str, *_args: Any) -> None:  # silence per-request stderr logging
         pass
 
 

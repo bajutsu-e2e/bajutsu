@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 import uuid
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import IO, Any
@@ -144,6 +144,10 @@ def _mask_values(static: Redactor, text: str) -> str:
     return text
 
 
+class _OplogHandler(logging.StreamHandler[IO[str]]):
+    """The handler `make_handler` builds, so `reset()` finds ours among the root's handlers."""
+
+
 def make_handler(
     *, stream: IO[str] | None = None, fmt: str = "json", secrets: tuple[str, ...] = ()
 ) -> logging.Handler:
@@ -157,14 +161,11 @@ def make_handler(
     normalized = fmt.lower()
     if normalized not in _FORMATS:
         raise ValueError(f"BAJUTSU_LOG_FORMAT must be one of json/text, got {fmt!r}")
-    handler = logging.StreamHandler(stream if stream is not None else sys.stdout)
+    handler = _OplogHandler(stream if stream is not None else sys.stdout)
     static = Redactor(None, values=list(secrets))
     handler.setFormatter(_JsonFormatter(static) if normalized == "json" else _TextFormatter(static))
     handler.addFilter(_ContextFilter())
     handler.addFilter(_NameMaskFilter())
-    # A namespaced marker on a stdlib Handler, not a reach into someone's private state: the
-    # underscore keeps it from colliding with logging's own attributes (SLF001).
-    handler._bajutsu_oplog = True  # type: ignore[attr-defined]  # noqa: SLF001  # reset() finds it
     return handler
 
 
@@ -197,7 +198,7 @@ def reset() -> None:
     """Remove our handler(s) from the root logger — idempotent reconfigure / test teardown."""
     root = logging.getLogger()
     for handler in list(root.handlers):
-        if getattr(handler, "_bajutsu_oplog", False):
+        if isinstance(handler, _OplogHandler):
             root.removeHandler(handler)
 
 
@@ -234,7 +235,7 @@ def bind_actor(actor: str | None) -> None:
 
 
 @contextmanager
-def request_context(request_id: str) -> Iterator[None]:
+def request_context(request_id: str) -> Generator[None]:
     """Bind *request_id* for the duration of one request."""
     token = _request_id.set(request_id)
     try:
@@ -244,7 +245,9 @@ def request_context(request_id: str) -> Iterator[None]:
 
 
 @contextmanager
-def job_context(*, job_id: str, org: str | None = None, actor: str | None = None) -> Iterator[None]:
+def job_context(
+    *, job_id: str, org: str | None = None, actor: str | None = None
+) -> Generator[None]:
     """Bind a worker job's ids while it runs."""
     job_tok, org_tok, actor_tok = _job_id.set(job_id), _org.set(org), _actor.set(actor)
     try:
@@ -256,7 +259,7 @@ def job_context(*, job_id: str, org: str | None = None, actor: str | None = None
 
 
 @contextmanager
-def run_context(run_id: str, *, secrets: tuple[str, ...] = ()) -> Iterator[None]:
+def run_context(run_id: str, *, secrets: tuple[str, ...] = ()) -> Generator[None]:
     """Bind a run's id and, while it runs, a redactor seeded with its resolved ``${secrets.X}``."""
     id_token = _run_id.set(run_id)
     red_token = _run_redactor.set(Redactor(None, values=list(secrets)) if secrets else None)

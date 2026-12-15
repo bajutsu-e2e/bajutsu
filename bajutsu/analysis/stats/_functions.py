@@ -20,7 +20,7 @@ from .hotspot import Hotspot
 from .run_point import RunPoint
 from .scenario_stat import ScenarioStat
 from .stats import Stats
-from .target_metrics import TargetMetrics
+from .target_metrics_type import TargetMetrics
 
 # A run id opens with a UTC timestamp (`YYYYMMDD-HHMMSS`), so the day is a pure prefix parse; a run
 # id that doesn't match (a custom label) simply has no day and buckets under "" (unknown).

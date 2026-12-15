@@ -56,6 +56,16 @@ __all__ = ["device_control", "device_pool", "device_relauncher"]
 _logger = logging.getLogger(__name__)
 
 
+def _fallback_collector(
+    make_driver: Callable[..., base.Driver], provider_name: str, udid: str
+) -> Collector:
+    """The read-only fallback provider's network collector (BE-0020)."""
+    provider = make_driver(provider_name, udid)
+    if not isinstance(provider, base.EvidenceProvider):
+        raise TypeError(f"network provider {provider_name!r} cannot supply a collector")
+    return provider.network_collector()
+
+
 def _chain(first: Callable[[], None], then: Callable[[], None]) -> Callable[[], None]:
     """One teardown that runs `first` and then `then`, even when `first` raises."""
 
@@ -334,8 +344,10 @@ def device_pool(  # noqa: C901, PLR0915
 
         # Teardown for the device-side collector bridge (Android's `adb reverse`, BE-0283); a no-op on
         # platforms that need none. Released on failure too, so a failed launch never leaks a tunnel.
-        def release_bridge() -> None:
+        def _no_bridge() -> None:
             pass
+
+        release_bridge: Callable[[], None] = _no_bridge
 
         # The environment/driver this attempt launched, remembered so the `except` below can tear it
         # down even on a backend that keeps no warm resident (`warm[udid]` only ever holds one for
@@ -423,7 +435,7 @@ def device_pool(  # noqa: C901, PLR0915
             collector_provider = "collector"
             if not lease_env.observes_network_via_driver():
                 if network_provider is not None:
-                    fallback = make_driver(network_provider, udid).network_collector()  # type: ignore[attr-defined]
+                    fallback = _fallback_collector(make_driver, network_provider, udid)
                     collector = release_collector = fallback
                     collector_provider = f"{network_provider} (fallback)"
                 else:

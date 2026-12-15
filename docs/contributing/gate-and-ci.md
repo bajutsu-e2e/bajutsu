@@ -30,8 +30,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` ([`maestro_compat.py`](../../scripts/maestro_compat.py)) |
 | `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent ([`lint_secrets.sh`](../../scripts/lint_secrets.sh)) |
 | `lock-check` | `uv lock --check`: `uv.lock` satisfies [`pyproject.toml`](../../pyproject.toml) |
-| `typecheck-ty` (not in `check`) | Advisory `ty` over `bajutsu`, `demos`, and `scripts`; findings inform but never fail the gate |
-| `typecheck` | Strict `mypy` over `bajutsu`, `demos`, `scripts`, and the post-evidence action; `tests/` with `--allow-untyped-defs` |
+| `typecheck` | Strict `mypy` over `bajutsu`, `demos`, `scripts`, and the post-evidence action; `tests/` with `--allow-untyped-defs`; then `ty check` over `bajutsu`, `demos`, and `scripts` (`make typecheck-ty`) |
 | `test` | `pytest` with coverage, including the total floor `fail_under` in [`pyproject.toml`](../../pyproject.toml) |
 | `lint-coverage-floors` | No file drops below its entry in [`coverage-floors.json`](../../coverage-floors.json) ([`coverage_floors.py`](../../scripts/coverage_floors.py)) |
 

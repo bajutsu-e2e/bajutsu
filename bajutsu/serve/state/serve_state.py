@@ -6,7 +6,7 @@ import logging
 import subprocess
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import InitVar, dataclass, field, replace
@@ -408,7 +408,7 @@ class ServeState:
         return name
 
     @contextmanager
-    def pinned_binding(self, binding: ConfigBinding) -> Iterator[None]:
+    def pinned_binding(self, binding: ConfigBinding) -> Generator[None]:
         """Answer `binding_for` with *binding* for its org, for this request alone (BE-0530).
 
         A request naming a stored bundle runs against it without binding it, so no slot, fallback,

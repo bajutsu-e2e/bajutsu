@@ -10,7 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 
 from bajutsu.common.backend_cli import adb, simctl
 from bajutsu.common.drivers import base
@@ -191,7 +191,7 @@ def _android_push(e: adb.Env, package: str, payload: dict[str, object]) -> None:
 
 
 @contextlib.contextmanager
-def _posture_errors() -> Iterator[None]:
+def _posture_errors() -> Generator[None]:
     # A posture failure fails its step, not the run.
     try:
         yield

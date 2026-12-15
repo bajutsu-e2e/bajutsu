@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -216,7 +216,7 @@ def check_choices(field: str, value: Any, allowed: tuple[str, ...]) -> Any:
 
 # The `kind` value that lets a target run on whichever of its platform's kinds can run the scenario,
 # once (BE-0518). A config value only: every run still lands on one concrete kind.
-ANY_KIND = "any"
+ANY_KIND: Final = "any"
 
 
 def check_kind(field: str, value: Any, kinds: tuple[str, ...]) -> Any:

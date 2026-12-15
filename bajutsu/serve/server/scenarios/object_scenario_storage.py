@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 from collections.abc import Callable, Collection
 from typing import Any
 
@@ -43,7 +44,7 @@ class ObjectScenarioStorage:
         *,
         session: str | None = None,  # noqa: ARG002  # ScenarioStorage shape
         org: str = "",  # noqa: ARG002  # ScenarioStorage shape
-    ) -> list[dict[str, Any]]:
+    ) -> builtins.list[dict[str, Any]]:
         # Addressed by name within the org's own object-store prefix, never by a path resolved from
         # the bound configuration, so the asking session decides nothing here (BE-0393 unit 2).
         base = self._dir(app)

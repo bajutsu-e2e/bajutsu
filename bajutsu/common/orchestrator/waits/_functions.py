@@ -230,12 +230,16 @@ def wait_for_system_alert(  # noqa: C901  # the step's one wait state machine (B
     # step's own prompt first and hand it to the interruption monitor, which has no reservation for a
     # label nobody knows yet (BE-0445).
     role: SystemAlertRole | None
-    sel: base.Selector | None
+    declared: base.Selector
     if isinstance(target, SystemAlertRole):
-        role, sel = target, {"index": target.ordinal}
+        role = target
+        declared = {"index": target.ordinal}
     else:
-        role, sel = None, target
-    _require_system_alert_capability(driver, sel)
+        role = None
+        declared = target
+    # Narrowed to None once a poll reads no label the role can name; `declared` is what the step began with.
+    sel: base.Selector | None = declared
+    _require_system_alert_capability(driver, declared)
     wanted = role.describe() if role is not None else repr(sel)
     deadline = clock.now() + timeout
     gate: _AlertGuardGate | None = None

@@ -12,7 +12,7 @@ import contextlib
 import logging
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,7 +51,7 @@ class ScratchArea:
         return cls(root, run_dir)
 
     @contextlib.contextmanager
-    def scenario(self, *, sandboxed: bool) -> Iterator[Path]:
+    def scenario(self, *, sandboxed: bool) -> Generator[Path]:
         """One scenario's own directory, removed on every path out of the block."""
         path = Path(tempfile.mkdtemp(prefix="scenario-", dir=self.root))
         try:

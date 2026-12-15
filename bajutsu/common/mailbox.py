@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email import message_from_bytes, policy
-from email.message import EmailMessage
+from email.message import EmailMessage, MIMEPart
 from email.utils import parsedate_to_datetime
 
 from bajutsu.common.scenario import EmailExtract, EmailMatch
@@ -95,7 +95,7 @@ def _recipients(msg: EmailMessage) -> tuple[str, ...]:
         return ()
 
 
-def _text_parts(part: EmailMessage) -> Iterator[EmailMessage]:
+def _text_parts(part: MIMEPart) -> Iterator[MIMEPart]:
     """The leaf parts that are not attachments.
 
     An embedded `message/*` is another mail, not this one's text, so it is not descended into.
@@ -104,12 +104,12 @@ def _text_parts(part: EmailMessage) -> Iterator[EmailMessage]:
         return
     if part.get_content_maintype() == "multipart":
         for child in part.iter_parts():
-            yield from _text_parts(child)  # type: ignore[arg-type]  # default policy: EmailMessage
+            yield from _text_parts(child)
     elif not part.is_multipart():
         yield part
 
 
-def _decode(part: EmailMessage) -> str:
+def _decode(part: MIMEPart) -> str:
     payload = part.get_payload(decode=True)
     if not isinstance(payload, bytes):
         return ""

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ class LocalScenarioScope:
     def __init__(self, scenarios_dir: Path) -> None:
         self._dir = scenarios_dir
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         return list_scenarios(self._dir)
 
     def directory(self) -> Path | None:

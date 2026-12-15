@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 from typing import Any, Protocol
 
 
@@ -13,7 +14,7 @@ class CollectionStore(Protocol):
     collection means.
     """
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         """Every stored collection, ordered by slug."""
 
     def get(self, slug: str) -> dict[str, Any] | None:

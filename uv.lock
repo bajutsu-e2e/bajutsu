@@ -484,7 +484,7 @@ worker-web = [
 [package.dev-dependencies]
 dev = [
     { name = "apm-cli" },
-    { name = "bajutsu", extra = ["ai", "android", "bedrock", "cloud", "db", "githubapp", "mcp", "oauth", "schema", "server", "visual", "websocket"] },
+    { name = "bajutsu", extra = ["ai", "android", "bedrock", "cloud", "db", "githubapp", "mcp", "oauth", "schema", "server", "visual", "web", "websocket"] },
     { name = "httpx" },
     { name = "import-linter" },
     { name = "libcst" },
@@ -492,6 +492,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
+    { name = "redis" },
     { name = "ruff" },
     { name = "shellcheck-py" },
     { name = "ty" },
@@ -540,7 +541,7 @@ provides-extras = ["ai", "web", "websocket", "android", "visual", "mcp", "bedroc
 [package.metadata.requires-dev]
 dev = [
     { name = "apm-cli", specifier = "==0.28.0" },
-    { name = "bajutsu", extras = ["ai", "android", "websocket", "bedrock", "server", "worker", "db", "oauth", "mcp", "visual", "schema", "cloud", "githubapp"] },
+    { name = "bajutsu", extras = ["ai", "android", "web", "websocket", "bedrock", "server", "worker", "db", "oauth", "mcp", "visual", "schema", "cloud", "githubapp"] },
     { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.0" },
     { name = "libcst", specifier = ">=1.4" },
@@ -548,9 +549,10 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=5" },
     { name = "pytest-xdist", specifier = ">=3" },
+    { name = "redis", specifier = ">=5" },
     { name = "ruff", specifier = ">=0.5" },
     { name = "shellcheck-py", specifier = ">=0.10" },
-    { name = "ty", specifier = ">=0.0.1a1" },
+    { name = "ty", specifier = ">=1.4" },
     { name = "types-pyyaml", specifier = ">=6.0" },
 ]
 
@@ -3090,6 +3092,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/05/10/f42c48fa5153204f42eaa945e8d1fd7c10d6296841dcb2447bf7da1be5c4/pyyaml_ft-8.0.0-cp313-cp313t-musllinux_1_2_aarch64.whl", hash = "sha256:052561b89d5b2a8e1289f326d060e794c21fa068aa11255fe71d65baf18a632e", size = 810403, upload-time = "2025-06-10T15:32:11.051Z" },
     { url = "https://files.pythonhosted.org/packages/d5/d2/e369064aa51009eb9245399fd8ad2c562bd0bcd392a00be44b2a824ded7c/pyyaml_ft-8.0.0-cp313-cp313t-musllinux_1_2_x86_64.whl", hash = "sha256:3bb4b927929b0cb162fb1605392a321e3333e48ce616cdcfa04a839271373255", size = 835581, upload-time = "2025-06-10T15:32:12.897Z" },
     { url = "https://files.pythonhosted.org/packages/c0/28/26534bed77109632a956977f60d8519049f545abc39215d086e33a61f1f2/pyyaml_ft-8.0.0-cp313-cp313t-win_amd64.whl", hash = "sha256:de04cfe9439565e32f178106c51dd6ca61afaa2907d143835d501d84703d3793", size = 171579, upload-time = "2025-06-10T15:32:14.34Z" },
+]
+
+[[package]]
+name = "redis"
+version = "8.2.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/98/b959e0b1c336b3057d1e7b647dc4a11915be1b52314ee00ca85bde731f33/redis-8.2.1.tar.gz", hash = "sha256:5006c60d5f9d2e907cd8e6c6c86353cac4e98373a3325f12bbfca8d160c5f9c7", size = 5927942, upload-time = "2026-12-14T14:36:38.114Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e4/ac/32e3a507056214c5432fd1912784d1ba69330b0eef434873531c5b467994/redis-8.2.1-py3-none-any.whl", hash = "sha256:950fa56fe0e16d12f82ab793875f7516dcb3d0d42151accbdfed5a8775c971b1", size = 752147, upload-time = "2026-12-14T14:36:36.881Z" },
 ]
 
 [[package]]

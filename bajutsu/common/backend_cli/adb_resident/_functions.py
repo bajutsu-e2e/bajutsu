@@ -13,7 +13,7 @@ import select
 import subprocess
 import urllib.parse
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -184,7 +184,7 @@ def _is_stale(conn: http.client.HTTPConnection) -> bool:
 @contextlib.contextmanager
 def _channel(
     host_port: int, keepalive: Keepalive | None, timeout: float
-) -> Iterator[http.client.HTTPConnection]:
+) -> Generator[http.client.HTTPConnection]:
     """The connection one call should use, kept or one-shot, retired correctly either way.
 
     A `keepalive` is retired on any exception and kept on a clean return — including a return down a

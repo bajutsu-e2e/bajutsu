@@ -118,9 +118,9 @@ def _matrix_view(results: list[RunResult]) -> dict[str, Any] | None:
     matrix = _matrix(results)
     if matrix is None:
         return None
-    engines: list[str] = matrix["engines"]  # type: ignore[assignment]
-    scenarios: list[str] = matrix["scenarios"]  # type: ignore[assignment]
-    cells: dict[str, dict[str, dict[str, Any]]] = matrix["cells"]  # type: ignore[assignment]
+    engines = matrix["engines"]
+    scenarios = matrix["scenarios"]
+    cells = matrix["cells"]
     rows = [{"scenario": s, "cells": [cells[s].get(e) for e in engines]} for s in scenarios]
     return {"engines": engines, "rows": rows}
 
@@ -136,9 +136,9 @@ def _run_matrix_view(
     grid = run_matrix(results, not_applicable)
     if grid is None:
         return None
-    columns: list[str] = grid["columns"]  # type: ignore[assignment]
-    scenarios: list[str] = grid["scenarios"]  # type: ignore[assignment]
-    cells: dict[str, dict[str, dict[str, Any]]] = grid["cells"]  # type: ignore[assignment]
+    columns = grid["columns"]
+    scenarios = grid["scenarios"]
+    cells = grid["cells"]
     rows = [{"scenario": s, "cells": [cells[s].get(c) for c in columns]} for s in scenarios]
     return {"columns": columns, "rows": rows}
 

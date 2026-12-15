@@ -960,7 +960,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 return
             self._serve_artifact(self._artifacts().archive(run_id), filename=f"{run_id}.zip")
 
-        def log_message(self, *_args: Any) -> None:  # silence per-request stderr logging
+        def log_message(
+            self, format: str, *_args: Any
+        ) -> None:  # silence per-request stderr logging
             pass
 
     return Handler

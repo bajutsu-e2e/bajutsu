@@ -173,7 +173,7 @@ def _start_browser(
         _add_cookies(context, web_context)
         page = context.new_page()
         # cast bridges playwright's real Page to our structural _Page: mypy only sees the real type
-        # when the web extra is installed, and a bare `# type: ignore` would be flagged unused when
+        # when the web extra is installed, and a bare type-ignore comment would be flagged unused when
         # it isn't (so it can't satisfy both environments — the cast does).
         return _Started(pw, browser, context, cast(_Page, page))
 

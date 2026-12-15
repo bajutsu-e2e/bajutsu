@@ -336,11 +336,12 @@ def _parse_target(token: str) -> base.Selector | base.Point | None:
     """
     if token.startswith("@"):
         return _parse_point(token[1:])
+    sel: base.Selector
     if token.startswith("label:"):
         text, index = _split_index_suffix(token[len("label:") :])
         if not text:
             return None
-        sel: base.Selector = {"label": text}
+        sel = {"label": text}
     else:
         text, index = _split_index_suffix(token)
         if not text:

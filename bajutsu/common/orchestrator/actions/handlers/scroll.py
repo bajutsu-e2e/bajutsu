@@ -29,7 +29,7 @@ import math
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -88,7 +88,7 @@ _RENDER_SETTLE_PARAMS: ContextVar[RenderSettle | None] = ContextVar("render_sett
 
 
 @contextmanager
-def render_settle_scope(params: RenderSettle | None) -> Iterator[None]:
+def render_settle_scope(params: RenderSettle | None) -> Generator[None]:
     """Judge any scroll inside this block with *params*, the running target's `renderSettle`."""
     token = _RENDER_SETTLE_PARAMS.set(params)
     try:

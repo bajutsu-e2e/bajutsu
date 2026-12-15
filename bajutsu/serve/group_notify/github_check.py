@@ -7,6 +7,7 @@ https://docs.github.com/en/rest/checks/runs
 
 from __future__ import annotations
 
+import builtins
 import json
 import re
 import unicodedata
@@ -163,7 +164,7 @@ class _Calls:
         self._base = f"{_API}/repos/{repository}"
         self._app_id = app_id
 
-    def list(self, head_sha: str, name: str) -> list[dict[str, Any]]:
+    def list(self, head_sha: str, name: str) -> builtins.list[dict[str, Any]]:
         # `filter=all`: the default returns only each name's latest run, hiding an older one.
         params: dict[str, object] = {"check_name": name, "filter": "all", "per_page": 100}
         if self._app_id:

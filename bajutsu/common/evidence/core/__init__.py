@@ -28,7 +28,7 @@ from .deferred_screenshot_sink import DeferredScreenshotSink
 from .evidence_sink import EvidenceSink
 from .file_sink import FileSink
 from .null_sink import NullSink
-from .step_view import StepView
+from .step_view_type import StepView
 
 __all__ = [
     "Artifact",

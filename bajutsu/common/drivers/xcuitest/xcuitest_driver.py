@@ -612,8 +612,10 @@ class XcuitestDriver:
         if monitor is None:
             return drained
 
+        verdict = monitor.verdict  # bound here: the closure below would lose the None narrowing
+
         def lost(ids: list[str]) -> bool:
-            return bool(ids) and all(monitor.verdict(i) == "dropped" for i in ids)
+            return bool(ids) and all(verdict(i) == "dropped" for i in ids)
 
         return replace(
             drained,

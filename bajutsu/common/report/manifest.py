@@ -7,6 +7,7 @@ import json
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from typing import TypedDict
 from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
@@ -177,7 +178,23 @@ REDACTION_RULES_KEY = "redactionRules"
 UNCONDITIONED_COLUMN = "any device"
 
 
-def _matrix(results: list[RunResult]) -> dict[str, object] | None:
+class EngineMatrix(TypedDict):
+    """The engine x scenario grid (BE-0076): every engine column and each scenario's per-engine cell."""
+
+    engines: list[str]
+    scenarios: list[str]
+    cells: dict[str, dict[str, dict[str, object]]]
+
+
+class RunMatrix(TypedDict):
+    """The scenario x coordinates grid of the runs `runsOn` conditions formed (BE-0452)."""
+
+    columns: list[str]
+    scenarios: list[str]
+    cells: dict[str, dict[str, dict[str, object]]]
+
+
+def _matrix(results: list[RunResult]) -> EngineMatrix | None:
     """Aggregate engine-tagged results into the engine x scenario pass/fail matrix (BE-0076).
 
     Pure aggregation of the verdicts already in `results`: it derives the engine axis (first-seen
@@ -228,13 +245,13 @@ def _matrix(results: list[RunResult]) -> dict[str, object] | None:
             "sid": f"{r.engine}/{sid}",
             "failure": r.failure,
         }
-    return {"engines": engines, "scenarios": scenarios, "cells": cells}
+    return EngineMatrix(engines=engines, scenarios=scenarios, cells=cells)
 
 
 def run_matrix(
     results: list[RunResult], not_applicable: Sequence[Mapping[str, str]] = ()
-) -> dict[str, object] | None:
-    """Aggregate the runs `runsOn` conditions formed into the scenario x coordinates grid (BE-0452).
+) -> RunMatrix | None:
+    """Aggregate the runs `runsOn conditions formed into the scenario x coordinates grid (BE-0452).
 
     The same shape the `--browsers` matrix has (BE-0076), with a run's coordinates as the column.
     Each cell's `status` is `passed`, `failed`, or `not-applicable`, so a not-applicable record sits
@@ -276,7 +293,7 @@ def run_matrix(
             record.get("coordinates", ""),
             {"status": "not-applicable", "reason": record.get("reason", "")},
         )
-    return {"columns": columns, "scenarios": scenarios, "cells": cells}
+    return RunMatrix(columns=columns, scenarios=scenarios, cells=cells)
 
 
 def run_provenance(

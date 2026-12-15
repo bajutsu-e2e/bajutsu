@@ -42,7 +42,7 @@ from .hotspot import Hotspot
 from .run_point import RunPoint
 from .scenario_stat import ScenarioStat
 from .stats import Stats
-from .target_metrics import TargetMetrics
+from .target_metrics_type import TargetMetrics
 
 __all__ = [
     "DayPoint",

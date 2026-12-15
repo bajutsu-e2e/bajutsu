@@ -7,7 +7,7 @@ the `event` assertion already keep, so a masked value never turns into a false v
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -105,7 +105,7 @@ def current_streams() -> StreamStore | None:
 
 
 @contextmanager
-def using_streams(store: StreamStore) -> Iterator[StreamStore]:
+def using_streams(store: StreamStore) -> Generator[StreamStore]:
     """Make *store* the one this thread's `streamEvents` assertions read, until the block exits."""
     token = _STORE.set(store)
     try:

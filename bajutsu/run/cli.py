@@ -4540,7 +4540,9 @@ def _share_signature(wrapper: Callable[..., None], body: Callable[..., None]) ->
     ctx_param = inspect.Parameter(
         "ctx", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=typer.Context
     )
-    wrapper.__signature__ = body_sig.replace(  # type: ignore[attr-defined]
+    # `inspect.signature` reads `__signature__` from the instance dict; a `Callable` has no such
+    # declared attribute, so it is set through `__dict__`.
+    wrapper.__dict__["__signature__"] = body_sig.replace(
         parameters=[ctx_param, *body_sig.parameters.values()]
     )
     wrapper.__annotations__ = {"ctx": typer.Context, **hints, "return": None}

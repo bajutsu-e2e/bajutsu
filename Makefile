@@ -182,6 +182,7 @@ format-check:
 typecheck:
 	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
+	$(MAKE) typecheck-ty
 
 # BE-0388: the same strict mypy, over `tests/`, with the two settings a pytest suite conventionally
 # needs relaxed. A bare `def test_x():` carries no return annotation because pytest never inspects
@@ -203,8 +204,8 @@ typecheck:
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
 
-# Advisory: ty (Astral) over the same trees as mypy. Exits non-zero on findings but is not part of
-# `check`, so it informs without gating. Triage by rule: `make typecheck-ty ARGS="--output-format concise"`.
+# ty (Astral) over the same trees as mypy. It runs inside `typecheck`, so `check` and CI gate on it;
+# the standalone target is for iterating: `make typecheck-ty ARGS="--output-format concise"`.
 typecheck-ty:
 	uv run ty check bajutsu demos scripts $(ARGS)
 
