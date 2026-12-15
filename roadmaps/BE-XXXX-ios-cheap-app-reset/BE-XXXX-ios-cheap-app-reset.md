@@ -125,7 +125,7 @@ Add `data` to the `reinstall` ladder between `overwrite` and `clean`, weakest fi
 `with_erase` stays unchanged. `--no-erase` lowers `erase` to `clean`, never to `data`.
 `--erase` still raises the level to the top. The scenario's own `subject.reinstall` still
 wins over the target's. A scenario that declares `clean` gets a full reinstall even where
-the target says `data`. A scenario that tests a first install keeps its full reinstall that way. Android already has a cheaper path. Its `start` runs `pm clear` for every level except `overwrite`. On Android, `data` skips the uninstall and clears the app's data. It installs the build as every level does today. Android keeps no record of the installed build, so it has no install to skip. Gating its uninstall on the new level is a change in the Android environment.
+the target says `data`. A scenario that tests a first install keeps its full reinstall that way. Android needs no change. Its `start` already runs `pm clear` for every level except `overwrite`. It also uninstalls before every install outside `overwrite`, so `install -r` sees the new APK alone. Android keeps no record of the installed build, so it has no install to skip. On Android, `data` does what `clean` does today.
 
 The new value is configuration under `targets.<name>.subject.reinstall`. Every app reads it the same way. The tool, the drivers, and the runner name no app.
 

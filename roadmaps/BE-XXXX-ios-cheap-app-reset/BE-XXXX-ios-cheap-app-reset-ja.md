@@ -87,7 +87,7 @@ showcase の 1 回の実行は、94 秒のうち 56 秒をシナリオ間で使�
 
 `reinstall` の階段に、弱い順で `overwrite` と `clean` の間へ `data` を加えます。`overwrite` はデータを保ちます。`data` はデータを消してバイナリを保ちます。`clean` はアンインストールします。`erase` はデバイスを消します。変更の対象は、`preconditions.py` の `Literal` と階段です。JSON Schema とリファレンスのページも変わります。
 
-`with_erase` は変えません。`--no-erase` は `erase` を `clean` に下げ、`data` には下げません。`--erase` は引き続き最上位に上げます。シナリオ自身の `subject.reinstall` は、ターゲットの値より優先します。ターゲットが `data` でも、`clean` を宣言したシナリオは完全な再インストールを受けます。初回インストールを試すシナリオは、こうして再インストールを保てます。Android にはすでに安い経路があります。`start` は `overwrite` 以外のすべての水準で `pm clear` を実行します。そのため Android の `data` は、アンインストールを省き、今まで通りビルドをインストールして、アプリのデータを消します。Android はインストール済みのビルドを記録しないので、省けるインストールがありません。アンインストールを新しい水準で制御するには、Android 環境の変更が要ります。
+`with_erase` は変えません。`--no-erase` は `erase` を `clean` に下げ、`data` には下げません。`--erase` は引き続き最上位に上げます。シナリオ自身の `subject.reinstall` は、ターゲットの値より優先します。ターゲットが `data` でも、`clean` を宣言したシナリオは完全な再インストールを受けます。初回インストールを試すシナリオは、こうして再インストールを保てます。Android に変更は要りません。`start` はすでに `overwrite` 以外のすべての水準で `pm clear` を実行します。インストールの前にも、`overwrite` 以外ではアンインストールするので、`install -r` は新しい APK だけを見ます。Android はインストール済みのビルドを記録しないので、省けるインストールもありません。Android の `data` は、今日の `clean` と同じ動作です。
 
 新しい値は `targets.<name>.subject.reinstall` の設定です。どのアプリも同じ方法で読みます。ツール、ドライバ、ランナーはアプリ名を持ちません。
 
