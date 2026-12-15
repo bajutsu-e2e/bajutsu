@@ -112,9 +112,18 @@ def test_every_entry_point_of_the_loader_is_bounded() -> None:
         _yaml.compose_documents("a: 1\n---\n" + text)
 
 
-def test_a_recursive_alias_is_counted_once() -> None:
-    node = yaml.compose("&a [*a, x]\n", Loader=_yaml._Loader)
-    assert isinstance(node, yaml.SequenceNode) and node.value[0] is node
+@pytest.mark.parametrize("text", ["&a [*a, x]\n", "&a {k: {again: *a}}\n", "- &a [[*a]]\n- *a\n"])
+def test_a_recursive_alias_is_refused(text: str) -> None:
+    with pytest.raises(_yaml.AliasExpansionError, match="refers to a node that contains it"):
+        _yaml.safe_load(text)
+
+
+def test_the_bound_covers_every_document_of_a_stream() -> None:
+    # Each document alone stays under the bound; the stream together passes it.
+    half = _nested_aliases(5)
+    assert len(_yaml.compose_documents(half)) == 1
+    with pytest.raises(_yaml.AliasExpansionError, match="aliases expand to more than"):
+        _yaml.compose_documents(half + "---\n" + half)
 
 
 def test_the_repository_yaml_stays_under_the_bound() -> None:
