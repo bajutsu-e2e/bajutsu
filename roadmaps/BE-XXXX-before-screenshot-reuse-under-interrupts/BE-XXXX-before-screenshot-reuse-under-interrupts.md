@@ -108,7 +108,7 @@ drain. A `/tap` reply already carries such a report ([BE-0407][be-0407], Unit 6)
   post-step drain still records the alert in the report, as today.
 - A backend whose read cannot carry the report keeps today's behavior under an `alert_guard`.
 - A run with no `alert_guard` in force, such as `--no-system-alert-handling`, answers no native alert.
-  There is no probe to wait for, so an equal tree alone permits the reuse.
+  No probe exists to wait for, so an equal tree alone permits the reuse.
 
 A `handleSystemAlert` step and a recovery step keep their exclusion. Both exist to face a surprise
 screen. Neither is the common case in the suites that pay the cost.
