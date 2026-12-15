@@ -98,7 +98,7 @@ The answer is the target key that Android already has. [BE-0407](../BE-0407-step
 
 The key is the whole gate. With it unset, a `run` sends no `/zorder` request. The field in `elements.json` stays `None`, whatever the evidence policy keeps. That is the value the field already has when the responder is unavailable. A serve or record run turns the same key on for its own lease. The `elements.json` evidence then shows which rule produced the field.
 
-The responder allocation from [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) stays. A later request in the same lease can switch the read back on. What this unit adds over [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 is the decision by target key instead of by call path. Unit 1 measures the saving first. The upper bound is 5 to 30 ms on each of the 49 public queries in the traced run.
+The responder allocation from [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) stays, so a lease with the key on can answer the request. What this unit adds over [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) unit 10 is the decision by target key instead of by call path. Unit 1 measures the saving first. The upper bound is 5 to 30 ms on each of the 49 public queries in the traced run.
 
 ### Unit 5: Skip the focusing tap of a `type` step when the field has focus
 

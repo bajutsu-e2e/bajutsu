@@ -84,7 +84,7 @@ iOS ドライバーは、公開の `query()` のたびに `/zorder` を要求し
 
 キーが条件のすべてです。未設定の `run` は `/zorder` を要求しません。`elements.json` のフィールドは、証跡のポリシーが何を残すかにかかわらず `None` のままです。これは、レスポンダーが使えないときに今も取る値です。serve と record のセッションは、そのリースに限って同じキーを有効にします。これで `elements.json` の証跡から、フィールドを生んだ規則がわかります。
 
-[BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) のレスポンダーの割り当ては残すので、同じリースの後続の要求で有効に戻せます。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 10 に対してこの単位が足すのは、呼び出し経路ではなくターゲットのキーで決めることです。削減量は変更の前に単位 1 で測ります。上限は、トレースした実行の公開クエリ 49 回に対して、1回あたり 5〜30 ミリ秒です。
+[BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md) のレスポンダーの割り当ては残すので、キーを有効にしたリースは要求に答えられます。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) の単位 10 に対してこの単位が足すのは、呼び出し経路ではなくターゲットのキーで決めることです。削減量は変更の前に単位 1 で測ります。上限は、トレースした実行の公開クエリ 49 回に対して、1回あたり 5〜30 ミリ秒です。
 
 ### 単位 5：フォーカス済みなら type ステップの tap を省く
 
