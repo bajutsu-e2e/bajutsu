@@ -64,9 +64,12 @@ public enum BajutsuTouchMarker {
     /// never sees, and pastes nothing. Drawn in the key window, the mark of a menu tap sits under
     /// the menu and shows once the menu closes.
     ///
-    /// The keyboard keeps its marks: its window belongs to no scene of the app, so it has no scene
-    /// key window and is its own host. A window an app adds to its scene above the key window loses
-    /// them under itself, the price of not naming UIKit's private menu window.
+    /// The keyboard's marks stayed on its keys in a Simulator on iOS 26.5 and on iOS 27.3: its taps
+    /// reached a window that is not the app's key window, and that window's scene reported no key
+    /// window, so the touched window hosted them. UIKit does not promise this; if a later release
+    /// gives the keyboard's scene a key window, its marks move under the keyboard. A window an app
+    /// adds to its scene above the key window loses its marks the same way, the price of not
+    /// naming UIKit's private menu window.
     static func hostWindow<Window: AnyObject>(touched: Window, sceneKey: Window?) -> Window {
         sceneKey ?? touched
     }
