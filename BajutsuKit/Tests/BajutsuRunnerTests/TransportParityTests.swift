@@ -146,7 +146,12 @@ final class TransportParityTests: XCTestCase {
         script { $0.elementsToReturn = [Self.sample] }
         script { $0.screenSizeValue = (width: 393, height: 852) }
 
-        try assertSame(try wire("GET", "/health"), try reference("GET", "/health"), "/health")
+        // `tapSynthesis` and `stepExecutor` (BE-0409) are the generated reply's alone; the legacy
+        // router never gains them.
+        try assertSame(
+            try wire("GET", "/health"), try reference("GET", "/health"), "/health",
+            ignoringKeys: ["tapSynthesis", "stepExecutor"]
+        )
         try assertSame(try wire("GET", "/elements"), try reference("GET", "/elements"), "/elements")
         try assertSame(try wire("GET", "/screen"), try reference("GET", "/screen"), "/screen")
     }

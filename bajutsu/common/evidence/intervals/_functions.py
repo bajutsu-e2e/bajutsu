@@ -124,8 +124,7 @@ def record_video_cmd(udid: str, path: str, display: int | None = None) -> list[s
     # (via `checked_serial`) do — so this evidence-capture argv can't carry an option-injecting
     # / metacharacter id even if reached without the earlier `simctl.Env` boundary check.
     return [
-        "xcrun",
-        "simctl",
+        *simctl.simctl_command(),
         "io",
         simctl.validated_udid(udid),
         "recordVideo",
@@ -154,8 +153,7 @@ def device_log_cmd(udid: str, predicate: str | None = None, level: str = "info")
     if level not in DEVICE_LOG_LEVELS:
         raise ValueError(f"unknown device log level {level!r}; expected one of {DEVICE_LOG_LEVELS}")
     cmd = [
-        "xcrun",
-        "simctl",
+        *simctl.simctl_command(),
         "spawn",
         simctl.validated_udid(udid),
         "log",
@@ -173,8 +171,7 @@ def device_log_cmd(udid: str, predicate: str | None = None, level: str = "info")
 def app_trace_cmd(udid: str, subsystem: str) -> list[str]:
     """Build the simctl command that streams the app's os_log `subsystem` as ndjson."""
     return [
-        "xcrun",
-        "simctl",
+        *simctl.simctl_command(),
         "spawn",
         simctl.validated_udid(udid),
         "log",

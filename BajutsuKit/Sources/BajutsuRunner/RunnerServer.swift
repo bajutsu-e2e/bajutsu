@@ -15,8 +15,10 @@ public final class RunnerServer {
     private let handler: APIHandler
     private let transport: LegacyBackedTransport
 
-    public init(provider: ElementProviding) {
-        handler = APIHandler(provider: provider)
+    /// *tapSynthesis* is the mode the provider's taps were built for; `/health` reports it and the
+    /// `/scenario` executor tunes itself to it (BE-0409).
+    public init(provider: ElementProviding, tapSynthesis: TapSynthesisMode = .public) {
+        handler = APIHandler(provider: provider, tapSynthesis: tapSynthesis)
         transport = LegacyBackedTransport()
         httpServer = HTTPServer { [transport] request in transport.respond(to: request) }
     }

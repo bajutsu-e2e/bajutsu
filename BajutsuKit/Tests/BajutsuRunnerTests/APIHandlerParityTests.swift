@@ -89,7 +89,22 @@ final class APIHandlerParityTests: XCTestCase {
         guard case .ok(let ok) = new, case .json(let payload) = ok.body else {
             return XCTFail("unexpected health output")
         }
-        assertSame(try legacy("GET", "/health", provider: provider), try generated(payload), "/health")
+        // `tapSynthesis` and `stepExecutor` (BE-0409) are the generated reply's alone; `Router` never
+        // gains them.
+        var reply = try generated(payload)
+        XCTAssertEqual(reply.removeValue(forKey: "tapSynthesis") as? String, "public")
+        XCTAssertEqual(reply.removeValue(forKey: "stepExecutor") as? Int, StepExecutor.revision)
+        assertSame(try legacy("GET", "/health", provider: provider), reply, "/health")
+    }
+
+    func testHealthReportsTheTapSynthesisTheRunnerStartedWith() async throws {
+        for mode in TapSynthesisMode.allCases {
+            let new = try await APIHandler(provider: FakeElementProvider(), tapSynthesis: mode).health(.init())
+            guard case .ok(let ok) = new, case .json(let payload) = ok.body else {
+                return XCTFail("unexpected health output")
+            }
+            XCTAssertEqual(try generated(payload)["tapSynthesis"] as? String, mode.rawValue)
+        }
     }
 
     func testScreenParity() async throws {
@@ -196,6 +211,15 @@ final class APIHandlerParityTests: XCTestCase {
             withoutDrainFold(try generated(payload)), "/tap (coordinate)"
         )
         XCTAssertEqual(provider.tapPointCalls.count, 1, "the coordinate path must still reach the provider")
+    }
+
+    func testACoordinateTapCarriesItsCountAndHold() async throws {
+        let provider = FakeElementProvider()
+        _ = try await APIHandler(provider: provider).tap(.init(body: .json(.init(point: [1, 2], taps: 2))))
+        _ = try await APIHandler(provider: provider).tap(.init(body: .json(.init(point: [1, 2], duration: 0.6))))
+        _ = try await APIHandler(provider: provider).tap(.init(body: .json(.init(point: [1, 2]))))
+        XCTAssertEqual(provider.tapPointVariants.map(\.taps), [2, 1, 1])
+        XCTAssertEqual(provider.tapPointVariants.map(\.duration), [0, 0.6, 0])
     }
 
     func testDragAndTextParity() async throws {

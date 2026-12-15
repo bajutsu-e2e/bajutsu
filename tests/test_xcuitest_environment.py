@@ -10,6 +10,8 @@ loud refusal of simctl-only operations against a real device are exercised witho
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import plistlib
 import signal
@@ -28,7 +30,9 @@ from bajutsu.common.config import (
     DeviceProvider,
     Effective,
     ResolvedPreconditions,
+    XcuitestConfig,
     load_config,
+    require_ios,
     resolve,
 )
 from bajutsu.common.devices.os import DeviceOS
@@ -45,10 +49,12 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     _RUNNER_STARTUP_TIMEOUT_ENV,
     _WARM_HEALTH_TIMEOUT,
     RUNNER_PROCESS_ENV_PREFIX,
+    UNAVAILABLE_REASON_PREFIX,
     XcuitestEnvironment,
     _AttemptFailure,
     _await_cold_runner,
     _destination,
+    _device_set_args,
     _diagnostic_reports_dir,
     _Recovery,
     _recovery_timeout,
@@ -127,6 +133,17 @@ class _NamedDriver(FakeDriver):
     def __init__(self, name: str = "spawned") -> None:
         super().__init__([])
         self.name = name
+
+
+def test_a_named_device_set_reaches_xcodebuild_for_a_simulator_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("BAJUTSU_SIMULATOR_DEVICE_SET", raising=False)
+    assert _device_set_args("simulator") == []
+    monkeypatch.setenv("BAJUTSU_SIMULATOR_DEVICE_SET", "/sets/ios")
+    assert _device_set_args("simulator") == ["-DVTSimulatorSetLocation=/sets/ios"]
+    # A real device is not in any Simulator device set.
+    assert _device_set_args("device") == []
 
 
 def test_destination_targets_the_simulator_by_default() -> None:
@@ -648,11 +665,16 @@ def test_appium_lease_endpoint_routes_to_the_live_environment() -> None:
 # without a Simulator.
 
 
-def _sim_eff(*, test_runner: str, app_path: str | None = None) -> Effective:
+def _sim_eff(
+    *, test_runner: str, app_path: str | None = None, tap_synthesis: str | None = None
+) -> Effective:
     lines = ["targets:", "  s:", "    platform: ios", "    subject:", "      id: com.x"]
     if app_path is not None:
         lines.append(f"      path: {app_path}")
-    lines += ["    driver:", f"      runner: {{testRunner: {test_runner}}}"]
+    runner = f"testRunner: {test_runner}"
+    if tap_synthesis is not None:
+        runner += f", tapSynthesis: {tap_synthesis}"
+    lines += ["    driver:", f"      runner: {{{runner}}}"]
     return resolve(load_config("\n".join(lines) + "\n"), "s")
 
 
@@ -2422,6 +2444,59 @@ def test_spawn_cold_does_not_retry_after_a_timeout() -> None:
     assert "health never ready" in str(excinfo.value)
 
 
+_REFUSAL_LINE = (
+    b"RunnerUITest.swift:372: error: -[BajutsuRunnerUITests.RunnerUITest testRun] : failed - "
+    b"bajutsu runner: tapSynthesis inApp is unavailable: the app did not answer the in-app tap "
+    b"channel on 127.0.0.1:50123 within 10s\n"
+)
+
+
+def test_run_ended_probe_names_the_runner_refusing_its_tap_synthesis(tmp_path: Path) -> None:
+    log = tmp_path / "runner.log"
+    log.write_bytes(b"Running tests...\n" + _REFUSAL_LINE[:40])
+    probe = _run_ended_probe(log)
+    # Half a line is no verdict: the reason is the runner's whole line.
+    assert probe() is None
+    with log.open("ab") as fh:
+        fh.write(_REFUSAL_LINE[40:])
+    reason = probe()
+    assert reason == (
+        UNAVAILABLE_REASON_PREFIX + "tapSynthesis inApp is unavailable: the app did not answer the "
+        "in-app tap channel on 127.0.0.1:50123 within 10s"
+    )
+
+
+def test_spawn_cold_fails_at_once_when_the_runner_refuses_its_tap_synthesis() -> None:
+    # A mode the build or the app cannot serve fails the same way on every attempt and every
+    # device, so a retry or a reboot would only delay the one line that names it (BE-0409).
+    spawns = 0
+    recoveries: list[object] = []
+
+    def spawn() -> _Spawned:
+        nonlocal spawns
+        spawns += 1
+        return _fake_spawned(
+            ready=lambda: False,
+            run_ended=lambda: UNAVAILABLE_REASON_PREFIX + "tapSynthesis hid is unavailable: x",
+        )
+
+    def recover(failure: object) -> None:
+        recoveries.append(failure)
+
+    with pytest.raises(XcuitestChannelError) as excinfo:
+        _spawn_cold_with_retry(
+            spawn,
+            timeout=60.0,
+            recover=recover,
+            poll=0.0,
+            sleep=lambda _s: None,
+            clock=lambda: 0.0,
+        )
+    assert spawns == 1
+    assert recoveries == []
+    assert str(excinfo.value) == UNAVAILABLE_REASON_PREFIX + "tapSynthesis hid is unavailable: x"
+
+
 def test_spawn_cold_retries_after_an_ended_run_because_it_leaves_budget() -> None:
     # The residual BE-0319 left behind, closed. A Simulator app-launch timeout used to hold the wait
     # at the ceiling with the process alive, spending the shared budget and so making the retry
@@ -3883,6 +3958,18 @@ def test_attach_launches_an_installed_app_that_is_not_running(
     _assert_read_only(simctl_calls)
 
 
+def test_attach_launching_an_app_carries_the_in_app_channel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The fallback launch is bajutsu's own, so `inApp` works there as on a cold spawn (BE-0409).
+    _, popen_envs, _, run = _attach_toolchain(monkeypatch, running=False)
+    env = _attach_env(run)
+    env.start(_sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp"), _RICH_PRE)
+    launch_env = _encoded_launch_env(popen_envs[0])
+    assert int(launch_env["BAJUTSU_IN_APP_TAP_PORT"]) > 0
+    assert launch_env["BAJUTSU_IN_APP_TAP_TOKEN"]
+
+
 def test_attach_fails_before_spawning_when_the_app_is_not_installed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -4735,3 +4822,152 @@ def test_the_warm_reset_waits_for_the_device_and_fails_when_it_stays_turned(
     env._reset_orientation(FakeDriver([]))  # no runner, so nothing to reset
     with pytest.raises(simctl.DeviceError, match="did not return to portrait"):
         env._reset_orientation(_TurningDriver("landscapeLeft"))
+
+
+# --- tap synthesis forwarding and warm reuse ---
+
+
+def test_the_cold_spawn_forwards_a_non_default_tap_synthesis(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, _, run = _fake_toolchain(monkeypatch)
+    patched: list[Path] = []
+    popen = subprocess.Popen
+
+    def _recording_popen(argv: list[str], *a: Any, **kw: Any) -> Any:
+        patched.append(Path(argv[argv.index("-xctestrun") + 1]))
+        return popen(argv, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", _recording_popen)
+    runner = str(_write_runner(tmp_path))
+    XcuitestEnvironment("xcuitest", "UDID", env_run=run).start(
+        _sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions()
+    )
+    XcuitestEnvironment("xcuitest", "UDID", env_run=run).start(
+        _sim_eff(test_runner=runner, tap_synthesis="public"), ResolvedPreconditions()
+    )
+    XcuitestEnvironment("xcuitest", "UDID", env_run=run).start(
+        _sim_eff(test_runner=runner), ResolvedPreconditions()
+    )
+
+    assert _env_of(patched[0])["BAJUTSU_TAP_SYNTHESIS"] == "hid"
+    # `public` and an unset option leave the runner's environment as it was.
+    assert "BAJUTSU_TAP_SYNTHESIS" not in _env_of(patched[1])
+    assert "BAJUTSU_TAP_SYNTHESIS" not in _env_of(patched[2])
+
+
+def test_the_attach_start_forwards_a_non_default_tap_synthesis(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, popen_envs, _, run = _attach_toolchain(monkeypatch)
+    env = _attach_env(run)
+    env.start(
+        _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="hid"),
+        ResolvedPreconditions(),
+    )
+
+    assert popen_envs[0]["BAJUTSU_TAP_SYNTHESIS"] == "hid"
+
+
+def test_a_tap_synthesis_change_forces_a_cold_respawn_rather_than_a_stale_warm_reuse(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The runner reads the mode from its launch environment once, so resuming it warm under another
+    # mode would run the scenario with the previous scenario's tap path.
+    popen_argvs, _, run = _fake_toolchain(monkeypatch)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    runner = str(_write_runner(tmp_path))
+
+    env.start(_sim_eff(test_runner=runner), ResolvedPreconditions())
+    env.start(_sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions())
+    assert len(popen_argvs) == 2
+
+    # The same mode still resumes warm.
+    env.start(_sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions())
+    assert len(popen_argvs) == 2
+
+
+def _encoded_launch_env(runner_env: Mapping[str, str]) -> dict[str, str]:
+    raw = base64.urlsafe_b64decode(runner_env["BAJUTSU_ENCODED_LAUNCH_ENV"])
+    return cast("dict[str, str]", json.loads(raw))
+
+
+def test_an_in_app_cold_spawn_launches_the_app_with_its_channel_port_and_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The runner reads the port and token from the app's launch env, so both sides agree with no
+    # separate configuration (BE-0409).
+    _, _, run = _fake_toolchain(monkeypatch)
+    patched: list[Path] = []
+    popen = subprocess.Popen
+
+    def _recording_popen(argv: list[str], *a: Any, **kw: Any) -> Any:
+        patched.append(Path(argv[argv.index("-xctestrun") + 1]))
+        return popen(argv, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", _recording_popen)
+    runner = str(_write_runner(tmp_path))
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=runner, tap_synthesis="inApp")
+    env.start(eff, ResolvedPreconditions())
+
+    runner_env = _env_of(patched[0])
+    assert runner_env["BAJUTSU_TAP_SYNTHESIS"] == "inApp"
+    launch_env = _encoded_launch_env(runner_env)
+    assert int(launch_env["BAJUTSU_IN_APP_TAP_PORT"]) > 0
+    assert len(launch_env["BAJUTSU_IN_APP_TAP_TOKEN"]) >= 16
+    # Every later launch of the same app carries the same pair, since the runner holds it for life.
+    later, _ = env._launch_params(eff, ResolvedPreconditions(), None)
+    assert later["BAJUTSU_IN_APP_TAP_PORT"] == launch_env["BAJUTSU_IN_APP_TAP_PORT"]
+    assert later["BAJUTSU_IN_APP_TAP_TOKEN"] == launch_env["BAJUTSU_IN_APP_TAP_TOKEN"]
+    # Another app's launch never carries it.
+    other = replace(eff, platform_config=replace(require_ios(eff), bundle_id="com.other"))
+    assert (
+        "BAJUTSU_IN_APP_TAP_PORT" not in env._launch_params(other, ResolvedPreconditions(), None)[0]
+    )
+
+
+def test_only_in_app_opens_the_channel_and_each_spawn_draws_a_fresh_token() -> None:
+    from bajutsu.common.platform_lifecycle.environments.xcuitest._functions import _in_app_tap_env
+
+    assert _in_app_tap_env(None) == {}
+    for mode in ("public", "hid"):
+        assert _in_app_tap_env(XcuitestConfig(tapSynthesis=mode)) == {}
+    first = _in_app_tap_env(XcuitestConfig(tapSynthesis="inApp"))
+    second = _in_app_tap_env(XcuitestConfig(tapSynthesis="inApp"))
+    assert set(first) == {"BAJUTSU_IN_APP_TAP_PORT", "BAJUTSU_IN_APP_TAP_TOKEN"}
+    assert first["BAJUTSU_IN_APP_TAP_TOKEN"] != second["BAJUTSU_IN_APP_TAP_TOKEN"]
+
+
+def test_a_crawl_reset_and_a_relaunch_relaunch_the_app_with_its_in_app_channel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Neither launch site goes through `_launch_params`, and an app relaunched without the port and
+    # token would leave the runner's `inApp` taps unanswered (BE-0409).
+    from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
+
+    _, _, run = _fake_toolchain(monkeypatch)
+    seen: dict[str, Any] = {}
+
+    def _base_reset(self: Any, eff: Effective) -> Any:
+        seen["reset"] = dict(eff.launch_env)
+        return lambda _driver: None
+
+    def _base_relauncher(self: Any, eff: Effective, scenario: Any, driver: Any, **kw: Any) -> Any:
+        seen["relaunch"] = dict(kw["extra_env"] or {})
+        return lambda _step: None
+
+    monkeypatch.setattr(_DeviceEnvironment, "crawl_reset", _base_reset)
+    monkeypatch.setattr(_DeviceEnvironment, "relauncher", _base_relauncher)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)), tap_synthesis="inApp")
+    env.start(eff, ResolvedPreconditions())
+    expected, _ = env._launch_params(eff, ResolvedPreconditions(), None)
+
+    env.crawl_reset(eff)
+    env.relauncher(eff, cast("Any", None), cast("Any", None), extra_env={"X": "1"})
+
+    for site in ("reset", "relaunch"):
+        assert seen[site]["BAJUTSU_IN_APP_TAP_PORT"] == expected["BAJUTSU_IN_APP_TAP_PORT"]
+        assert seen[site]["BAJUTSU_IN_APP_TAP_TOKEN"] == expected["BAJUTSU_IN_APP_TAP_TOKEN"]
+    assert seen["relaunch"]["X"] == "1"

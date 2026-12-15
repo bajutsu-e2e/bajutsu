@@ -148,7 +148,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - `/screenshot` applies the capture's orientation, which saves the inner display upright.
   - A device records one display at a time. After `setPosture`, the video moves to the lit display. [`join_segments.swift`](../../bajutsu/common/evidence/intervals/join_segments.swift) then joins the segments into one `scenario.mp4` on one timeline. If the join fails, the segments stay beside it.
   - A recording keeps each panel's native orientation, so the inner display appears on its side.
-- **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles.
+- **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles. Under `stepExecution: device`, the runner resolves a single tap itself ([tap resolution config](../reference/config-step-execution.md)).
 - **Dropped touches.** The Simulator can discard a synthesized touch. The driver sends a dropped single tap or system-alert tap again, at most twice. After that, the step fails with `TouchNotDelivered`. A long press, a double tap, and a continuous gesture fail with it at once. The app may already have acted on the delivered part.
 - **Limits.** A `stale` reply triggers one re-query and re-issue ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). The selector must still resolve to one element. Needs macOS and `xcodebuild`.
 

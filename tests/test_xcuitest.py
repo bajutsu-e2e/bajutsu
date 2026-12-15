@@ -3339,10 +3339,10 @@ def test_paste_accepts_the_label_in_the_apps_own_localization(
 
 
 def test_paste_never_takes_app_content_for_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The app's own "Paste" button was on screen before any touch, so it is not the menu's item:
-    # the driver still raises the menu rather than tapping the button and reporting success.
+    # The app's own "Paste" text was on screen before any touch, so it is not the menu's item:
+    # the driver still raises the menu rather than tapping the text and reporting success.
     _fast_paste(monkeypatch)
-    app = [_el_wire("h-app", "app.paste", "Paste", traits=["button"], frame=(0, 500, 10, 10))]
+    app = [_el_wire("h-app", "app.paste", "Paste", traits=["staticText"], frame=(0, 500, 10, 10))]
     transport, sent = _paste_transport([], app=app)
     with pytest.raises(base.ElementNotFound):
         _driver(transport).paste({"id": "form.coupon"})
@@ -3354,7 +3354,7 @@ def test_paste_refuses_a_menu_item_that_shares_app_contents_label(
 ) -> None:
     # The menu added a "Paste" item, but the app also shows one: no single element to tap.
     _fast_paste(monkeypatch)
-    app = [_el_wire("h-app", "app.paste", "Paste", traits=["button"], frame=(0, 500, 10, 10))]
+    app = [_el_wire("h-app", "app.paste", "Paste", traits=["staticText"], frame=(0, 500, 10, 10))]
     transport, sent = _paste_transport([_PASTE_ITEM], app=app)
     with pytest.raises(base.AmbiguousSelector):
         _driver(transport).paste({"id": "form.coupon"})
@@ -3363,7 +3363,7 @@ def test_paste_refuses_a_menu_item_that_shares_app_contents_label(
 
 def test_paste_refuses_two_languages_paste_labels_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     _fast_paste(monkeypatch)
-    menu = [_PASTE_ITEM, _el_wire("h-colar", None, "Colar", traits=["button"])]
+    menu = [_PASTE_ITEM, _el_wire("h-colar", None, "Colar", traits=["staticText"])]
     transport, sent = _paste_transport(menu)
     with pytest.raises(base.AmbiguousSelector):
         _driver(transport).paste({"id": "form.coupon"})
@@ -3539,10 +3539,12 @@ def test_copy_names_its_own_step_when_the_reselection_finds_no_select_all(
 
 
 def test_select_all_never_takes_app_content_for_the_menu(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The app's own "Select All" button was on screen before any touch and stays, so it is not the
+    # The app's own "Select All" text was on screen before any touch and stays, so it is not the
     # menu's item.
     _fast_paste(monkeypatch)
-    app = [_el_wire("h-app", "app.all", "Select All", traits=["button"], frame=(0, 500, 10, 10))]
+    app = [
+        _el_wire("h-app", "app.all", "Select All", traits=["staticText"], frame=(0, 500, 10, 10))
+    ]
     transport, sent = _paste_transport([], app=app)
     with pytest.raises(base.ElementNotFound):
         _driver(transport).select_all({"id": "form.coupon"})
@@ -3659,11 +3661,68 @@ def test_copy_refuses_a_menu_item_that_shares_app_contents_label(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _fast_paste(monkeypatch)
-    app = [_el_wire("h-app", "app.copy", "Copy", traits=["button"], frame=(0, 500, 10, 10))]
+    app = [_el_wire("h-app", "app.copy", "Copy", traits=["staticText"], frame=(0, 500, 10, 10))]
     transport, sent = _edit_menu_transport(app=app)
     with pytest.raises(base.AmbiguousSelector):
         _driver(transport).copy_selection({"id": "form.coupon"})
     assert ("POST", "/tap", {"handle": "h-app"}) not in sent
+
+
+# An iPad keyboard's shortcut bar: buttons that share the edit menu's labels but are no menu item.
+_KEYBOARD_COPY = _el_wire(
+    "h-kb-copy", "assistantRedo", "Copy", traits=["button"], frame=(80, 876, 22, 49)
+)
+_KEYBOARD_PASTE = _el_wire(
+    "h-kb-paste", "assistantPaste:forEvent:", "Paste", traits=["button"], frame=(126, 876, 22, 49)
+)
+
+
+def test_paste_taps_the_menus_paste_beside_the_keyboards_paste_button(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fast_paste(monkeypatch)
+    transport, sent = _paste_transport([_PASTE_ITEM], app=[_KEYBOARD_PASTE])
+    _driver(transport).paste({"id": "form.coupon"})
+    assert sent == [_FIELD_TAP, _FIELD_PRESS, _PASTE_PROBE, ("POST", "/tap", {"handle": "h-paste"})]
+
+
+def test_copy_taps_the_menus_copy_beside_the_keyboards_copy_button(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fast_paste(monkeypatch)
+    transport, sent = _edit_menu_transport(app=[_KEYBOARD_COPY, _KEYBOARD_PASTE])
+    _driver(transport).copy_selection({"id": "form.coupon"})
+    assert sent[-2:] == [_COPY_PROBE, _COPY_TAP]
+    assert not any(body and str(body.get("handle", "")).startswith("h-kb") for _m, _p, body in sent)
+
+
+def test_copy_never_takes_the_keyboards_copy_button_for_the_menus_item(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The shortcut bar's Copy shows as soon as Select All selects the text, before the menu animates
+    # in. Taken for the menu's item, it was tapped at once on a fast tap route, while the slower
+    # public route saw both and failed as ambiguous: the menu's own item is the one waited for.
+    _fast_paste(monkeypatch)
+    sent: list[tuple[str, str, Mapping[str, Any] | None]] = []
+    state = {"menu": False, "selected": False}
+
+    def transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        if path == "/elements":
+            field = _el_wire("h-field", "form.coupon", None, traits=["textField"])
+            shown = [_SELECT_ALL_ITEM] if state["menu"] else []
+            keyboard = [_KEYBOARD_COPY] if state["selected"] else []
+            return _elements(field, *shown, *keyboard)
+        sent.append((method, path, body))
+        handle = (body or {}).get("handle")
+        if path == "/tap" and handle == "h-field":
+            state["menu"] = "duration" in (body or {})
+        elif path == "/tap" and handle == "h-select-all":
+            state["menu"], state["selected"] = False, True
+        return _Reply(status="ok")
+
+    with pytest.raises(base.ElementNotFound, match="no new Copy item"):
+        _driver(transport).copy_selection({"id": "form.coupon"})
+    assert ("POST", "/tap", {"handle": "h-kb-copy"}) not in sent
 
 
 def test_copy_fails_loudly_when_select_all_raises_no_copy(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -3687,11 +3746,11 @@ def test_app_content_that_drops_out_after_the_long_press_is_never_a_new_menu_ite
 ) -> None:
     # The app's own "Select All" leaves the tree for one read after the long press, then returns,
     # while the menu never rises. Only the wait after the focusing tap may lower the baseline, so
-    # its return is no new item: the step fails rather than tapping the app's button (BE-0493).
-    # Two reads per wait, untimed: after the long press, the one the button is missing from, then its
+    # its return is no new item: the step fails rather than tapping the app's text (BE-0493).
+    # Two reads per wait, untimed: after the long press, the one the text is missing from, then its
     # return.
     monkeypatch.setattr(base, "deadline_ticks", lambda *_a, **_k: iter([None, None]))
-    app = _el_wire("h-app", "app.all", "Select All", traits=["button"], frame=(0, 500, 10, 10))
+    app = _el_wire("h-app", "app.all", "Select All", traits=["staticText"], frame=(0, 500, 10, 10))
     reads_after_press = {"n": 0}
     sent: list[tuple[str, str, Mapping[str, Any] | None]] = []
 

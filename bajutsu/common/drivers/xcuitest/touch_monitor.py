@@ -34,8 +34,7 @@ _READ_POLL_SECONDS = 0.5
 def stream_command(udid: str) -> list[str]:
     """The `simctl` command that streams the lines the monitor reads, as ndjson."""
     return [
-        "xcrun",
-        "simctl",
+        *simctl.simctl_command(),
         "spawn",
         simctl.validated_udid(udid),
         "log",

@@ -37,10 +37,15 @@ _ANDROID_SERVER = (
 # replace this with the new digest. `/posture` and `/posture/hid` (BE-0582) are additive: an older
 # runner answers `unknown endpoint` to them alone, and the driver turns that into a rebuild hint,
 # so the number stays. `/orientation` (BE-0585) is additive the same way, and its pre-launch
-# reset skips on an older runner, so the number stays for it too. The optional
-# `interfaceOrientation` and `turnsUpsideDown` reply fields (#2966) are ignored by an older Bajutsu,
-# and their absence leaves the settle as it was, so the number stays.
-_PINNED_CONTRACT_DIGEST = "cf03822f0eca7a281eb3c6887508c59919ca9e16a97e3e92815948d1c9794f0c"
+# reset skips on an older runner, so the number stays for it too. `/scenario` (BE-0409) is additive
+# and a driver sends it only under `stepExecution: device`, after `/health` states the `stepExecutor`
+# revision it needs: an older runner states none and is refused with a rebuild hint before any step
+# is sent, and an older driver never sends `/scenario`, so the number stays. `/health`'s
+# `tapSynthesis` and `stepExecutor` (BE-0409) are optional fields an older driver ignores, so the
+# number stays for them too. The optional `interfaceOrientation` and `turnsUpsideDown` reply fields
+# (#2966) are ignored by an older Bajutsu, and their absence leaves the settle as it was, so the
+# number stays.
+_PINNED_CONTRACT_DIGEST = "d2a06776a4255ee18c2822682304bc3363fbe367e6d0d1fa9cf3c28aa8936202"
 
 
 def _number(path: Path, pattern: str) -> int:
