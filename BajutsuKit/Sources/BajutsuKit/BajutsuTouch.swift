@@ -100,6 +100,11 @@ public enum BajutsuTouch {
             contact.isHidden = hidden
             trail.isHidden = hidden
         }
+
+        /// Adding a layer that already has a parent moves it, so this needs no removal first.
+        func addSublayers(to window: UIWindow) {
+            for layer in [trail, contact] { window.layer.addSublayer(layer) }
+        }
     }
 
     static func handle(_ event: UIEvent, in window: UIWindow) {
@@ -118,10 +123,14 @@ public enum BajutsuTouch {
         // window alone makes two windows ordinary), reintroducing the same latch across windows.
         model.endTouchesMissing(from: Set(touches.map(ObjectIdentifier.init)))
         for touch in touches {
-            // A touch belongs to one window for its whole life, so this both keeps a two-window
-            // app from drawing each touch twice and keeps every phase of a touch on one window.
+            // A touch belongs to one window for its whole life, so this keeps a two-window app from
+            // drawing each touch twice. The window its marks are drawn in is a separate choice,
+            // made again on every event (`hostWindow`).
             guard touch.window === window, let phase = phase(of: touch) else { continue }
-            let location = touch.location(in: window)
+            let host = BajutsuTouchMarker.hostWindow(
+                touched: window, sceneKey: window.windowScene?.keyWindow
+            )
+            let location = touch.location(in: host)
             let identity = ObjectIdentifier(touch)
             let cleared = model.apply(
                 id: identity,
@@ -131,7 +140,7 @@ public enum BajutsuTouch {
             for staleIdentity in cleared {
                 layers.removeValue(forKey: staleIdentity)?.removeFromSuperlayer()
             }
-            draw(identity, in: window)
+            draw(identity, in: host)
         }
     }
 
@@ -151,6 +160,12 @@ public enum BajutsuTouch {
         guard let mark = model.mark(for: identity) else { return }
         let marks = layers[identity] ?? makeLayers(in: window)
         layers[identity] = marks
+        // The host is chosen again on every event, and this event's position is in its
+        // coordinates, so marks a different host took first move to this one: left behind, they
+        // could stay in the edit menu's window for the whole touch.
+        if BajutsuTouchMarker.needsReparenting(parent: marks.contact.superlayer, host: window.layer) {
+            marks.addSublayers(to: window)
+        }
 
         // Without this the layers animate toward each new position, so a marker would lag the
         // finger by Core Animation's default duration instead of tracking it.
@@ -205,12 +220,11 @@ public enum BajutsuTouch {
         trail.lineCap = .round
         trail.lineJoin = .round
 
-        for layer in [trail, contact] {
-            // Above whatever the app draws, without reordering the app's own layers.
-            layer.zPosition = .greatestFiniteMagnitude
-            window.layer.addSublayer(layer)
-        }
-        return MarkLayers(contact: contact, trail: trail)
+        // Above whatever the app draws, without reordering the app's own layers.
+        for layer in [trail, contact] { layer.zPosition = .greatestFiniteMagnitude }
+        let marks = MarkLayers(contact: contact, trail: trail)
+        marks.addSublayers(to: window)
+        return marks
     }
     #endif
 }

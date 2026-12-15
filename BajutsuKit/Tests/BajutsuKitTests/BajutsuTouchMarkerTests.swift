@@ -135,4 +135,39 @@ final class BajutsuTouchMarkerTests: XCTestCase {
         XCTAssertEqual(model.clearAll(), [1, 2])
         XCTAssertTrue(model.visibleMarks.isEmpty)
     }
+
+    private final class Window {}
+
+    func testMarksOfATouchOnAnotherWindowGoToTheKeyWindow() {
+        // A touch on the edit menu's own window must not add a layer there (iOS 27 then refuses the
+        // menu's Paste as unconfirmed), so the mark is drawn in the scene's key window instead.
+        let menuWindow = Window()
+        let keyWindow = Window()
+
+        let host = BajutsuTouchMarker.hostWindow(touched: menuWindow, sceneKey: keyWindow)
+
+        XCTAssertTrue(host === keyWindow)
+    }
+
+    func testMarksFallBackToTheTouchedWindowWithoutAKeyWindow() {
+        let touched = Window()
+
+        let host = BajutsuTouchMarker.hostWindow(touched: touched, sceneKey: nil)
+
+        XCTAssertTrue(host === touched)
+    }
+
+    func testMarksMoveWhenALaterEventChoosesAnotherHost() {
+        // A touch whose first event found no key window was drawn in the touched window, which can
+        // be the edit menu's; once a key window appears the marks must leave it.
+        let menuWindow = Window()
+        let keyWindow = Window()
+
+        XCTAssertTrue(BajutsuTouchMarker.needsReparenting(parent: menuWindow, host: keyWindow))
+        XCTAssertFalse(BajutsuTouchMarker.needsReparenting(parent: keyWindow, host: keyWindow))
+    }
+
+    func testUnparentedMarksAreAddedToTheHost() {
+        XCTAssertTrue(BajutsuTouchMarker.needsReparenting(parent: nil, host: Window()))
+    }
 }

@@ -7,7 +7,7 @@ struct Horse: Identifiable, Hashable {
     let name: String
 }
 
-/// A stable notice. Twenty are seeded; `id` drives the `notice.row.<id>` identifiers.
+/// A stable notice. Fifty are seeded; `id` drives the `notice.row.<id>` identifiers.
 struct Notice: Identifiable, Hashable {
     let id: Int
     let title: String
@@ -15,9 +15,9 @@ struct Notice: Identifiable, Hashable {
 }
 
 /// The seeded notices (shared verbatim with the UIKit app — SPEC §5.5). Intentionally
-/// longer than one screen so the bottom rows start *off-screen*: reaching `notice.row.20`
+/// longer than one screen so the bottom rows start *off-screen*: reaching `notice.row.50`
 /// requires scrolling, the canonical scroll-to-element target.
-let showcaseNotices: [Notice] = (1 ... 20).map {
+let showcaseNotices: [Notice] = (1 ... 50).map {
     Notice(id: $0, title: "Notice \($0)", body: "Details for stable notice number \($0).")
 }
 
