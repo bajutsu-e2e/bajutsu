@@ -13,6 +13,7 @@ from bajutsu.common.capability.secret_scope import (
     config_named_env,
     is_scoped,
     job_secret_names_value,
+    withheld_names,
 )
 from bajutsu.serve.jobs import _spawn_env
 from bajutsu.serve.state import Job
@@ -28,6 +29,8 @@ _ENV = {
     ("source", "modes", "scoped"),
     [
         ("operator", {}, False),
+        # A worker that distrusts the operator-labelled config scopes it like any other.
+        ("operator", {"operator": "deny"}, True),
         ("", {}, False),
         ("uploaded", {}, True),
         ("remote", {}, True),
@@ -83,8 +86,30 @@ def test_key_env_under_a_scoped_source_does_not_read_the_workers_own_variable(
     _install("uploaded")
     ai = AiConfig(key_env="WORKER_OWN", base_url="http://127.0.0.1:9/")
     assert anthropic_client.api_key(ai) is None
-    with pytest.raises(RuntimeError, match="WORKER_OWN is unset"):
+    # The message names the policy, and reads the same whether or not the worker sets the name.
+    with pytest.raises(RuntimeError, match="WORKER_OWN: not among this job's stored secrets") as e:
         anthropic_client.make_client(ai=ai)
+    monkeypatch.delenv("WORKER_OWN")
+    with pytest.raises(RuntimeError) as unset:
+        anthropic_client.make_client(ai=ai)
+    assert str(e.value) == str(unset.value) and "uploaded source" in str(e.value)
+
+
+def test_an_unset_key_under_a_trusted_source_is_reported_as_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ABSENT_KEY", raising=False)
+    with pytest.raises(RuntimeError, match=r"\$ABSENT_KEY is unset"):
+        anthropic_client.make_client(ai=AiConfig(key_env="ABSENT_KEY"))
+
+
+def test_withheld_names_are_the_declared_names_the_job_does_not_list() -> None:
+    names = ["APP_PASSWORD", "WORKER_OWN", "NEVER_SET", "WORKER_OWN"]
+    assert withheld_names(names, "uploaded", CommandExecution(), _ENV) == [
+        "WORKER_OWN",
+        "NEVER_SET",
+    ]
+    assert withheld_names(names, "operator", CommandExecution(), _ENV) == []
 
 
 def test_key_env_under_a_scoped_source_reads_the_jobs_own_key(

@@ -765,6 +765,23 @@ def _resolve_secrets(
     return bindings, list(bindings.values())
 
 
+def _scoped_secrets(
+    effs: Collection[Effective], source: str, worker: WorkerCapability
+) -> tuple[dict[str, str], list[str]]:
+    """`_resolve_secrets` under the secret scope of a config from *source* on this worker.
+
+    A config from a source this worker does not trust with its own environment names only the
+    job's stored secrets, never a variable of the worker's own. The declared names the scope left
+    unbound are printed, so the run that follows is not mistaken for a config typo: names only,
+    and the same whether or not this worker sets them.
+    """
+    execution = worker.command_execution
+    declared = [n for eff in effs for n in eff.secrets]
+    if withheld := secret_scope.withheld_names(declared, source, execution):
+        typer.echo(f"note: secrets left unbound: {secret_scope.refusal(withheld, source)}")
+    return _resolve_secrets(effs, secret_scope.config_named_env(source, execution))
+
+
 def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) -> Path:
     """The containment root a scenario file's refs resolve inside (BE-0174).
 
@@ -4260,12 +4277,7 @@ def run_body(
     _reject_two_grid_targets(scenarios, target_effs, target_name)
     # Every declared target's own `secrets` names, not only the primary's — a `${secrets.X}` a step
     # routed elsewhere uses may be declared only on that target's own config (BE-0428).
-    # A config from a source this worker does not trust with its own environment names only the
-    # job's stored secrets, never a variable of the worker's own.
-    secret_bindings, secret_values = _resolve_secrets(
-        target_effs.values(),
-        secret_scope.config_named_env(config_origin, worker.command_execution),
-    )
+    secret_bindings, secret_values = _scoped_secrets(target_effs.values(), config_origin, worker)
     # Before any build: the worker's command policy decides whether the config's builds, server, and
     # runner build run here (BE-0492).
     gate = _install_command_gate_or_exit(

@@ -17,7 +17,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping
 
-from bajutsu.common.capability.command_policy import CONFIG_SOURCES, OPERATOR, CommandExecution
+from bajutsu.common.capability.command_policy import CONFIG_SOURCES, CommandExecution
 
 # Set by the process that spawns a job, to a JSON list of the variables the job's own secrets were
 # laid under. A config cannot set it: no config field writes the run's own environment.
@@ -43,9 +43,11 @@ def _job_secret_names(environ: Mapping[str, str]) -> frozenset[str]:
 def is_scoped(source: str, execution: CommandExecution) -> bool:
     """Whether a config from *source* reads only the job's own secrets on this worker.
 
-    An unknown source never gains trust, so it is scoped like an uploaded config.
+    The mode decides for every source, the operator's included: a worker that sets `operator` to
+    anything but `allow` does not trust that config with its environment either. An unknown source
+    never gains trust, so it is scoped like an uploaded config.
     """
-    if not source or source == OPERATOR:
+    if not source:
         return False
     if source not in CONFIG_SOURCES:
         return True
@@ -70,3 +72,28 @@ def config_named_env(
     if not is_scoped(source, execution):
         return env
     return {name: env[name] for name in _job_secret_names(env) if name in env}
+
+
+def withheld_names(
+    names: Iterable[str],
+    source: str,
+    execution: CommandExecution,
+    environ: Mapping[str, str] | None = None,
+) -> list[str]:
+    """The *names* a config from *source* declares that the scope keeps it from reading.
+
+    A name is withheld when the job's own secrets do not list it, whether or not this worker sets
+    it, so the answer says nothing about the worker's environment.
+    """
+    if not is_scoped(source, execution):
+        return []
+    listed = _job_secret_names(os.environ if environ is None else environ)
+    return [name for name in dict.fromkeys(names) if name not in listed]
+
+
+def refusal(names: Iterable[str], source: str) -> str:
+    """The line that tells a reader why *names* stay unread under a config from *source*."""
+    return (
+        f"{', '.join(names)}: not among this job's stored secrets, and a config from the "
+        f"{source} source reads no other variable (worker.yaml commandExecution)"
+    )

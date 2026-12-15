@@ -174,11 +174,19 @@ def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
         # api_key, so the SDK sends `Authorization: Bearer` and the subscription/SSO seat is billed.
         kwargs: dict[str, Any] = {"auth_token": _ant_access_token(ai)}
     else:
+        name = key_env(ai)
         key = api_key(ai)
         if not key:
-            raise RuntimeError(
-                f"no Anthropic API key: ${key_env(ai)} is unset (BE-0047 fail-closed)"
+            policy = command_gate.current().policy
+            # A name the secret scope withholds is a different failure from one nobody set, and
+            # the reader has to learn which. Whether this worker sets the name is never said.
+            withheld = name != ANTHROPIC_KEY_ENV and secret_scope.withheld_names(
+                [name], policy.source, policy.execution
             )
+            reason = (
+                secret_scope.refusal(withheld, policy.source) if withheld else f"${name} is unset"
+            )
+            raise RuntimeError(f"no Anthropic API key: {reason} (BE-0047 fail-closed)")
         kwargs = {"api_key": key}
     # ai.baseUrl points either credential's SDK client at a self-hosted gateway / proxy (BE-0047).
     if ai and ai.base_url:

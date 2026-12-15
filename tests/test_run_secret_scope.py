@@ -95,7 +95,8 @@ def test_a_config_from_another_source_does_not_read_the_workers_own_variable(
     base, seen = listener
     monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
     monkeypatch.setenv(JOB_SECRET_NAMES_ENV, job_secret_names_value(["APP_PASSWORD"]))
-    _run(tmp_path, base, "WORKER_OWN", source)
+    _, output = _run(tmp_path, base, "WORKER_OWN", source)
+    assert "note: secrets left unbound: WORKER_OWN: " in output and f"the {source} source" in output
     # The request still went out, with the token unbound as for any name absent from the environment.
     assert seen and not _sent(seen, _WORKER_VALUE)
 
@@ -108,6 +109,7 @@ def test_a_config_from_another_source_reads_the_jobs_own_secret(
     monkeypatch.setenv(JOB_SECRET_NAMES_ENV, job_secret_names_value(["APP_PASSWORD"]))
     code, output = _run(tmp_path, base, "APP_PASSWORD", "uploaded")
     assert code == 0, output
+    assert "left unbound" not in output
     assert _sent(seen, _JOB_VALUE)
 
 
@@ -141,3 +143,32 @@ def test_a_source_the_worker_allows_commands_for_reads_the_environment(
     code, output = _run(tmp_path, base, "WORKER_OWN", "uploaded", "{uploaded: allow}")
     assert code == 0, output
     assert _sent(seen, _WORKER_VALUE)
+
+
+def test_record_refuses_a_withheld_key_variable_before_any_device_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The credential check runs under the installed policy, so it fails closed at the start, not
+    # at the first model call after a device is held.
+    monkeypatch.setattr("bajutsu.cli.load_dotenv", lambda *a, **k: None)
+    monkeypatch.delenv("BAJUTSU_AI_PROVIDER", raising=False)
+    monkeypatch.setenv("WORKER_OWN", _WORKER_VALUE)
+    monkeypatch.delenv(JOB_SECRET_NAMES_ENV, raising=False)
+    monkeypatch.setattr(
+        "anthropic.Anthropic", lambda *a, **k: pytest.fail("client constructed with a withheld key")
+    )
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "defaults:\n"
+        "  ai: {keyEnv: WORKER_OWN}\n"
+        "targets:\n"
+        "  demo:\n"
+        "    platform: ios\n"
+        "    subject: {id: com.example.demo, idNamespaces: [home]}\n",
+        encoding="utf-8",
+    )
+    argv = ["record", "--out", str(tmp_path / "rec.yaml"), "--target", "demo", "--goal", "x"]
+    argv += ["--no-system-alert-handling", "--config", str(cfg)]
+    result = invoke(runner, app, [*argv, "--config-source", "uploaded"])
+    assert result.exit_code == 2, result.output
+    assert "no AI credential" in result.output and _WORKER_VALUE not in result.output
