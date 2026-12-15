@@ -7,6 +7,9 @@ import Foundation
 /// binds to `127.0.0.1` and serves requests from the Python driver until
 /// stopped.
 ///
+/// Every route but `GET /health` requires the per-spawn secret the host injected as
+/// `BAJUTSU_RUNNER_TOKEN` (`RunnerAuth`). A runner started without one answers `/health` only.
+///
 /// Every route is answered by a handler generated from `openapi.yaml` (BE-0381): `APIHandler`
 /// holds the logic and `LegacyBackedTransport` carries it over `HTTPServer`'s socket layer. The
 /// public interface here is what the migration deliberately held still.
@@ -15,10 +18,22 @@ public final class RunnerServer {
     private let handler: APIHandler
     private let transport: LegacyBackedTransport
 
-    public init(provider: ElementProviding) {
+    public convenience init(provider: ElementProviding) {
+        self.init(provider: provider, token: ProcessInfo.processInfo.environment["BAJUTSU_RUNNER_TOKEN"])
+    }
+
+    init(provider: ElementProviding, token: String?) {
         handler = APIHandler(provider: provider)
         transport = LegacyBackedTransport()
-        httpServer = HTTPServer { [transport] request in transport.respond(to: request) }
+        let auth = RunnerAuth(token: token)
+        httpServer = HTTPServer { [transport] request in
+            // Refused before the transport, so an unauthenticated request never reaches a handler
+            // or queues behind the main-thread lock the real driver's calls wait on.
+            guard auth.admits(request) else {
+                return .error(401, "unauthorized: this runner requires its BAJUTSU_RUNNER_TOKEN")
+            }
+            return transport.respond(to: request)
+        }
     }
 
     /// Start the server. Returns the port it is listening on.

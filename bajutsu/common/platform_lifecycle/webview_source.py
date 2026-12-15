@@ -8,6 +8,7 @@ owns the page itself, so it has no WebView source at all.
 
 from __future__ import annotations
 
+import secrets
 import socket
 from collections.abc import Callable
 from typing import NamedTuple
@@ -28,6 +29,19 @@ class WebViewSource(NamedTuple):
     device_port: int | None
     release: Callable[[], None]
 
+    def launch_env(self) -> dict[str, str]:
+        """What the app must be launched with for the source to reach it; empty when it binds nothing.
+
+        The port travels with the secret the bridge client presents, so the in-app server never
+        listens without one to require.
+        """
+        if self.device_port is None:
+            return {}
+        env = {"BAJUTSU_WEBVIEW_PORT": str(self.device_port)}
+        if isinstance(self.source, WebViewBridge):
+            env["BAJUTSU_WEBVIEW_TOKEN"] = self.source.token
+        return env
+
 
 def _no_release() -> None:
     pass
@@ -44,9 +58,12 @@ def http_bridge_source(
 
     The port comes from the OS ephemeral range, one per lease, so parallel devices never contend;
     `reach_device_port` is the environment's own bridge to it (a usbmuxd tunnel on a real device).
+    The secret is minted beside the port, one per lease: the bridge is a listener inside the app
+    under test, and an ephemeral port is found by a scan, so the port alone protects nothing.
     """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         port = int(s.getsockname()[1])
     host_port, release = reach_device_port(eff, port)
-    return WebViewSource(WebViewBridge(port=host_port), port, release)
+    token = secrets.token_urlsafe(32)
+    return WebViewSource(WebViewBridge(port=host_port, token=token), port, release)

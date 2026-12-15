@@ -170,6 +170,7 @@ class XcuitestDriver:
         transport: TransportFn | None = None,
         host: str = "127.0.0.1",
         port: int = 0,
+        token: str | None = None,
         runner_alive: Callable[[], bool] | None = None,
         on_stall: Callable[[], None] | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -203,7 +204,7 @@ class XcuitestDriver:
             # the environment's diagnostics capture (BE-0361), an observer of the same crash
             # declaration.
             self._transport, self._probe_transport = _http_transport(
-                host, port, runner_alive=runner_alive, on_stall=on_stall
+                host, port, token=token, runner_alive=runner_alive, on_stall=on_stall
             )
         # Every `/tap` reply's own folded drain (BE-0407 Unit 6) that `drain_interruptions()` has not
         # yet reported, accumulated rather than replaced: the runner drains its store as part of

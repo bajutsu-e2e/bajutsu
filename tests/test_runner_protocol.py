@@ -39,8 +39,10 @@ _ANDROID_SERVER = (
 # so the number stays. `/orientation` (BE-0585) is additive the same way, and its pre-launch
 # reset skips on an older runner, so the number stays for it too. The optional
 # `interfaceOrientation` and `turnsUpsideDown` reply fields (#2966) are ignored by an older Bajutsu,
-# and their absence leaves the settle as it was, so the number stays.
-_PINNED_CONTRACT_DIGEST = "cf03822f0eca7a281eb3c6887508c59919ca9e16a97e3e92815948d1c9794f0c"
+# and their absence leaves the settle as it was, so the number stays. The bearer token every
+# operation but `health` requires is not additive: a runner from before it would serve an open
+# channel, and a Bajutsu from before it would be refused on every call, so the number rose to 2.
+_PINNED_CONTRACT_DIGEST = "484b4c6c4f31c770ddc571ab373f00a527138d7a16bf139a0d146fe36abc1a5b"
 
 
 def _number(path: Path, pattern: str) -> int:

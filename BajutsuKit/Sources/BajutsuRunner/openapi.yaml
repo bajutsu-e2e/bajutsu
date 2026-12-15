@@ -8,10 +8,14 @@ info:
     `127.0.0.1` only and serves exactly one same-host client, so this document describes a
     private channel rather than a published API. It is transcribed from the behaviour
     `Router.swift` already has, so the generated types stay wire-compatible with the driver
-    that ships today.
+    that ships today. Loopback is shared with every co-resident process, so each operation but
+    `health` requires the per-spawn secret the host passed as `BAJUTSU_RUNNER_TOKEN`. The runner
+    answers a request without it `401` with an `ErrorReply`, before any operation runs.
 servers:
   - url: http://127.0.0.1
     description: The runner's loopback listener; the port is assigned per lease.
+security:
+  - runnerToken: []
 paths:
   /health:
     get:
@@ -19,7 +23,9 @@ paths:
       summary: Whether the runner is serving.
       description: >-
         Touches no XCUITest state, so it stays answerable while a long gesture holds the main
-        thread. That is what lets the driver tell "runner busy" from "runner dead".
+        thread. That is what lets the driver tell "runner busy" from "runner dead". It needs no
+        token, so a client from before the token can still read `protocol` and report the mismatch.
+      security: []
       responses:
         "200":
           description: The runner is serving.
@@ -746,6 +752,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/InterruptionsReply"
 components:
+  securitySchemes:
+    runnerToken:
+      type: http
+      scheme: bearer
+      description: The per-spawn secret from `BAJUTSU_RUNNER_TOKEN`.
   responses:
     BadRequest:
       description: The body was missing, not JSON, or lacked a required field.

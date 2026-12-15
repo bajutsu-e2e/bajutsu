@@ -6,6 +6,7 @@ import contextlib
 import dataclasses
 import math
 import os
+import secrets
 import shutil
 import signal
 import subprocess
@@ -186,6 +187,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # because it is compared against a file's `st_mtime`.
         self._runner_spawned_at: float = 0.0
         self._runner_port: int = 0
+        # The secret the spawned runner requires on its channel, minted per spawn beside the port:
+        # the runner drives the whole device, and loopback is shared with every co-resident process.
+        self._runner_token: str = ""
         # The host→device port bridge a real-device runner is reached through; None on the Simulator,
         # whose loopback the host already shares (`_spawn_runner`).
         self._forwarder: UsbmuxForwarder | None = None
@@ -957,6 +961,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         surviving attempt's state is the environment's, which warm reuse and teardown then own.
         """
         self._runner_port = self._runner_channel_port(device_type)
+        self._runner_token = secrets.token_urlsafe(32)
         try:
             return self._spawn_on_port(runner_path, forwarded_base, device_type)
         except BaseException:
@@ -974,6 +979,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         forwarded = {
             **_runner_process_env(os.environ),
             "BAJUTSU_RUNNER_PORT": str(self._runner_port),
+            "BAJUTSU_RUNNER_TOKEN": self._runner_token,
             **forwarded_base,
         }
         # `xcodebuild` does not pass its own environment through to the test-runner process
@@ -1062,6 +1068,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._actuator,
             self._udid,
             runner_port=self._runner_port,
+            runner_token=self._runner_token,
             runner_alive=self._runner_alive,
             on_stall=self._capture_stall,
             device_os=self._device_os(),
@@ -1471,6 +1478,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._actuator,
             self._udid,
             runner_port=self._runner_port,
+            runner_token=self._runner_token,
             runner_alive=self._runner_alive,
             on_stall=self._capture_stall,
             device_os=self._device_os(),
@@ -1715,6 +1723,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._actuator,
             self._udid,
             runner_port=self._runner_port,
+            runner_token=self._runner_token,
             runner_alive=self._runner_alive,
             on_stall=self._capture_stall,
             device_os=self._device_os(),

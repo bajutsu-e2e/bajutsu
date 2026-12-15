@@ -309,8 +309,13 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
         def health_ready(self) -> bool:
             return True
 
-    def _make_driver(*_a: Any, runner_port: int = 0, **_k: Any) -> _FakeDriver:
+    tokens: list[str | None] = []
+
+    def _make_driver(
+        *_a: Any, runner_port: int = 0, runner_token: str | None = None, **_k: Any
+    ) -> _FakeDriver:
         ports.append(runner_port)
+        tokens.append(runner_token)
         return _FakeDriver()
 
     def _popen(argv: list[str], **_kw: Any) -> _FakeProc:
@@ -330,6 +335,9 @@ def test_a_real_device_runner_is_reached_through_a_usbmux_bridge(
     assert bridge.udid == _DEVICE_UDID
     assert patched_env["BAJUTSU_RUNNER_PORT"] == str(bridge.port)
     assert ports == [bridge.port]
+    # The same secret on both ends of the channel, on the real-device route too.
+    assert len(patched_env["BAJUTSU_RUNNER_TOKEN"]) >= 32
+    assert tokens == [patched_env["BAJUTSU_RUNNER_TOKEN"]]
     env._discard_runner(warn_on_crash=False, keep_log=True)
     assert bridge.closed
 

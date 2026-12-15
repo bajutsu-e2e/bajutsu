@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.runner_protocol import IOS_RUNNER_PROTOCOL
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.xcuitest import (
@@ -34,6 +35,7 @@ from bajutsu.common.drivers.xcuitest import (
     XcuitestChannelError,
     XcuitestDriver,
     XcuitestRunnerCrashError,
+    XcuitestUnauthorizedError,
     _await_health,
     _decode,
     _HealthWait,
@@ -856,6 +858,61 @@ def test_decode_keeps_the_undecoded_body_alongside_the_parsed_fields() -> None:
 def test_decode_screenshot_returns_raw_png_bytes() -> None:
     reply = _decode("/screenshot", 200, b"\x89PNGraw")
     assert reply.png == b"\x89PNGraw"
+
+
+def test_decode_names_a_refused_token_rather_than_an_ordinary_outcome() -> None:
+    # A 401 is not a step outcome and not a runner that is still coming up: no retry or wait makes
+    # a runner accept a token it was never given, so it must not be an `XcuitestChannelError`
+    # (which the readiness waits and the warm-reuse probe swallow).
+    body = b'{"status":"error","message":"unauthorized"}'
+    for path in ("/elements", "/tap", "/screenshot"):
+        with pytest.raises(
+            XcuitestUnauthorizedError, match="does not accept this run's token"
+        ) as e:
+            _decode(path, 401, body)
+        assert not isinstance(e.value, XcuitestChannelError)
+        assert isinstance(e.value, device_errors.DeviceError)
+
+
+def test_raw_transport_presents_the_runner_token_on_every_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The runner drives the whole device and its loopback port is reachable by any co-resident
+    # process, so reads and writes alike carry the per-spawn secret.
+    _not_stale(monkeypatch)
+    sent: list[tuple[str, dict[str, str]]] = []
+
+    class _FakeResponse:
+        status = 200
+
+        def read(self) -> bytes:
+            return b'{"status":"ok"}'
+
+    class _FakeConn:
+        def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
+            self.sock: _FakeSocket | None = None
+
+        def connect(self) -> None:
+            self.sock = _FakeSocket()
+
+        def request(self, method: str, path: str, body: Any = None, headers: Any = None) -> None:
+            sent.append((path, dict(headers)))
+
+        def getresponse(self) -> _FakeResponse:
+            return _FakeResponse()
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        "bajutsu.common.drivers.xcuitest._functions.http.client.HTTPConnection", _FakeConn
+    )
+    transport = _raw_http_transport("127.0.0.1", 1234, "s3cret")
+    transport("GET", "/health", None)
+    transport("GET", "/elements", None)
+    transport("POST", "/tap", {"handle": "h"})
+    assert [headers.get("Authorization") for _, headers in sent] == ["Bearer s3cret"] * 3
+    assert sent[2][1]["Content-Type"] == "application/json"
 
 
 def test_decode_non_200_carries_the_servers_status() -> None:

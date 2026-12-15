@@ -2,5 +2,5 @@
 /// `IOS_RUNNER_PROTOCOL` (`bajutsu/common/devices/runner_protocol.py`), so raise both together when
 /// the two sides stop being compatible.
 enum RunnerProtocol {
-    static let version = 1
+    static let version = 2
 }
