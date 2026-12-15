@@ -106,6 +106,36 @@
     <item name="notice_row_18" type="id" />
     <item name="notice_row_19" type="id" />
     <item name="notice_row_20" type="id" />
+    <item name="notice_row_21" type="id" />
+    <item name="notice_row_22" type="id" />
+    <item name="notice_row_23" type="id" />
+    <item name="notice_row_24" type="id" />
+    <item name="notice_row_25" type="id" />
+    <item name="notice_row_26" type="id" />
+    <item name="notice_row_27" type="id" />
+    <item name="notice_row_28" type="id" />
+    <item name="notice_row_29" type="id" />
+    <item name="notice_row_30" type="id" />
+    <item name="notice_row_31" type="id" />
+    <item name="notice_row_32" type="id" />
+    <item name="notice_row_33" type="id" />
+    <item name="notice_row_34" type="id" />
+    <item name="notice_row_35" type="id" />
+    <item name="notice_row_36" type="id" />
+    <item name="notice_row_37" type="id" />
+    <item name="notice_row_38" type="id" />
+    <item name="notice_row_39" type="id" />
+    <item name="notice_row_40" type="id" />
+    <item name="notice_row_41" type="id" />
+    <item name="notice_row_42" type="id" />
+    <item name="notice_row_43" type="id" />
+    <item name="notice_row_44" type="id" />
+    <item name="notice_row_45" type="id" />
+    <item name="notice_row_46" type="id" />
+    <item name="notice_row_47" type="id" />
+    <item name="notice_row_48" type="id" />
+    <item name="notice_row_49" type="id" />
+    <item name="notice_row_50" type="id" />
 
     <!-- perm / sys -->
     <item name="perm_requestNotif" type="id" />

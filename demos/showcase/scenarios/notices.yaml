@@ -1,6 +1,7 @@
-# Notices: a long vertical list (20 rows) whose bottom rows start off-screen. With lazy
+# Notices: a long vertical list (50 rows) whose bottom rows start off-screen. With lazy
 # row rendering, an off-screen row is not in the accessibility tree at all until scrolled
-# into view — so reaching it genuinely requires a scroll. launchEnv + taps/swipes/back only
+# into view — so reaching it genuinely requires a scroll. 50 rows is well past what a tall tablet
+# screen holds, so the off-screen assertions don't depend on the device. launchEnv + taps/swipes/back only
 # (no literal-scheme deeplinks), so this drives both a11y targets.
 - name: the list has off-screen rows
   preconditions:
@@ -14,7 +15,7 @@
   expect:
     - exists: { id: notice.row.1 }     # top rows are on-screen
     - exists: { id: notice.row.2 }
-    - exists: { id: notice.row.20, negate: true }   # the last row starts below the fold
+    - exists: { id: notice.row.50, negate: true }   # the last row starts below the fold
 
 - name: tap a visible notice to open its detail, then pop back
   preconditions:
@@ -53,9 +54,9 @@
       capture: [deviceLog]
     - wait: { for: { id: notice.row.1 }, timeout: 10 }
     - assert:
-        - exists: { id: notice.row.20, negate: true }   # off-screen before scrolling
-    - scroll: { to: { id: notice.row.20 }, direction: down }   # non-inertial: reveal, don't overshoot
-    - tap: { id: notice.row.20 }
+        - exists: { id: notice.row.50, negate: true }   # off-screen before scrolling
+    - scroll: { to: { id: notice.row.50 }, direction: down }   # non-inertial: reveal, don't overshoot
+    - tap: { id: notice.row.50 }
     - wait: { for: { id: notice.detail.title }, timeout: 5 }
   expect:
     - exists: { id: notice.detail.title }

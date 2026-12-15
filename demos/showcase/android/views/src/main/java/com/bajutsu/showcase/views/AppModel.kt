@@ -5,16 +5,16 @@ import android.net.Uri
 /** A catalog horse. `id` is data-derived and drives the `*.row.<id>` identifiers. */
 data class Horse(val id: Int, val name: String)
 
-/** A stable notice. Twenty are seeded; `id` drives the `notice.row.<id>` identifiers. */
+/** A stable notice. Fifty are seeded; `id` drives the `notice.row.<id>` identifiers. */
 data class Notice(val id: Int, val title: String, val body: String)
 
 /**
  * The seeded notices (shared verbatim with the compose app — SPEC §5.5). Intentionally longer than
- * one screen so the bottom rows start off-screen: reaching `notice.row.20` requires scrolling, the
+ * one screen so the bottom rows start off-screen: reaching `notice.row.50` requires scrolling, the
  * canonical scroll-to-element target.
  */
 val showcaseNotices: List<Notice> =
-    (1..20).map { Notice(it, "Notice $it", "Details for stable notice number $it.") }
+    (1..50).map { Notice(it, "Notice $it", "Details for stable notice number $it.") }
 
 /** The five tabs, left to right (SPEC §5). */
 enum class Tab { STABLE, SEARCH, LOG, NOTICES, PERMISSIONS }
