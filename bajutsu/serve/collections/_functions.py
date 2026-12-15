@@ -7,7 +7,8 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+# \Z, not $: $ also matches before a trailing newline, which would admit "abc\n".
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
 TITLE_MAX = 200
 NOTE_MAX = 4000
 MEMBERS_MAX = 500

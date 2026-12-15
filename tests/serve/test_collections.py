@@ -173,6 +173,7 @@ def test_the_local_store_round_trips_and_refuses_a_path_slug(tmp_path: Path) -> 
 
     assert [d["slug"] for d in store.list()] == ["rel-1"]
     assert store.get("../x") is None
+    assert store.get("rel-1\n") is None
     first, second = store.delete("rel-1"), store.delete("rel-1")
     assert first and not second
     with pytest.raises(ValueError, match="invalid collection slug"):
@@ -236,6 +237,7 @@ def test_the_collection_routes_round_trip(backend: tuple[srv.ServeState, Call]) 
     assert call("POST", "/api/collections", {"slug": "rel", "title": "Release"})[0] == 200
     assert call("POST", "/api/collections", {"slug": "rel"})[0] == 409
     assert call("POST", "/api/collections", {"slug": "Bad Slug"})[0] == 400
+    assert call("POST", "/api/collections", {"slug": "rel\n"})[0] == 400
 
     status, added = call(
         "POST",
