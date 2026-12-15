@@ -127,8 +127,13 @@ def _compare_exact(
 ) -> CompareResult:
     diff = ImageChops.difference(actual, baseline)
     total_pixels = actual.size[0] * actual.size[1]
-    diff_bw = diff.convert("L")
-    diff_count = sum(1 for px in diff_bw.tobytes() if px > 0)
+    # A luma conversion would drop alpha and round small R/B deltas to 0, so a pixel counts as
+    # different when any band differs.
+    bands = [band.point(lambda v: 255 if v else 0) for band in diff.split()]
+    changed = bands[0]
+    for band in bands[1:]:
+        changed = ImageChops.lighter(changed, band)
+    diff_count = sum(1 for px in changed.tobytes() if px)
 
     if diff_count > 0 and diff_path is not None:
         diff_path.parent.mkdir(parents=True, exist_ok=True)

@@ -208,6 +208,7 @@ The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/asserti
 | `exclude` | none | Regions to ignore: `{ x, y, w, h }` in screenshot pixels, or `{ selector: <selector> }`. |
 
 - Baselines come from `--baselines`, else `paths.baselines`, else `baselines/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
+- The `exact` engine counts a pixel as different when any channel (R, G, B, or A) differs at all.
 - Images of different sizes fail with `size mismatch`.
 - `colorTolerance` or `antialiasing` with the `exact` engine fails. Remove them or use `pixelmatch`.
 - A `selector` region follows the element across reflow. A selector that matches nothing masks nothing, and an ambiguous one fails.
