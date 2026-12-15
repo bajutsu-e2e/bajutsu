@@ -1,10 +1,9 @@
 """Request-body bounds of the stdlib serve handler: the declared length is validated once, a
-refused request's body is never buffered, and a silent peer is cut off by the socket timeout."""
+refused request's body is never buffered, and a silent peer is cut off by the body-read timeout."""
 
 from __future__ import annotations
 
 import socket
-import time
 from collections.abc import Iterator
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -45,7 +44,7 @@ def port(server: ThreadingHTTPServer) -> int:
 
 @pytest.fixture
 def short_timeout(server: ThreadingHTTPServer, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server.RequestHandlerClass, "timeout", 0.2)
+    monkeypatch.setattr(server.RequestHandlerClass, "_body_timeout", 0.2)
 
 
 def _exchange(port: int, head: list[str], body: bytes = b"") -> tuple[int, dict[str, str], bool]:
@@ -84,6 +83,9 @@ def _exchange(port: int, head: list[str], body: bytes = b"") -> tuple[int, dict[
         (["abc"], None),
         ([""], None),
         (["٣"], None),
+        (["9" * 19], int("9" * 19)),
+        (["9" * 20], None),
+        (["9" * 4301], None),
     ],
 )
 def test_parse_content_length(values: list[str], expected: int | None) -> None:
@@ -93,11 +95,9 @@ def test_parse_content_length(values: list[str], expected: int | None) -> None:
 def test_unauthenticated_huge_body_is_refused_unread(port: int) -> None:
     # Only the headers are sent: a server that tried to read the declared body would block until
     # the client timeout instead of answering.
-    started = time.monotonic()
     status, _, closed = _exchange(port, ["POST /api/run HTTP/1.1", "Content-Length: 5000000000"])
     assert status == 401
     assert closed
-    assert time.monotonic() - started < 2
 
 
 def test_unauthenticated_small_body_still_gets_its_answer(port: int) -> None:
@@ -159,3 +159,16 @@ def test_authenticated_short_body_is_400(port: int) -> None:
         )
         sock.shutdown(socket.SHUT_WR)
         assert sock.makefile("rb").readline().split()[1] == b"400"
+
+
+def test_get_with_a_small_body_is_still_served(port: int) -> None:
+    head = ["GET /api/version HTTP/1.1", "Content-Length: 2", _AUTH]
+    assert _exchange(port, head, b"{}")[0] == 200
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_upload_body_never_sent_is_400_after_the_timeout(port: int) -> None:
+    head = ["POST /api/upload?name=a.zip HTTP/1.1", "Content-Length: 10", _AUTH]
+    status, _, closed = _exchange(port, head)
+    assert status == 400
+    assert closed

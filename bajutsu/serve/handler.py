@@ -12,7 +12,7 @@ import contextlib
 import functools
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -47,9 +47,9 @@ _UPLOAD_CHUNK = 1024 * 1024
 # The most body bytes read just to discard them, so a refused request's reply still reaches a
 # client that already sent a small body. Anything larger closes the connection unread instead.
 _DISCARD_BODY_BYTES = 64 * 1024
-# Bounds every socket read and write, so a peer that declares a body and never sends it, or holds an
-# idle connection open, releases its handler thread.
-_SOCKET_TIMEOUT_SECONDS = 60.0
+# Bounds each socket read of a request body, so a peer that declares one and never sends it no
+# longer holds a handler thread. Response writes carry no deadline: a slow download is legitimate.
+_BODY_READ_TIMEOUT_SECONDS = 60.0
 
 # The independently-uploadable artifact routes (BE-0268, BE-0530), each a raw-body POST mirroring
 # `/api/upload`'s own streaming shape — mapping path to kind lets `do_POST` dispatch with one lookup
@@ -81,7 +81,9 @@ def _parse_content_length(values: list[str]) -> int | None:
     if len(declared) > 1:
         return None
     raw = declared.pop()
-    if not (raw.isascii() and raw.isdigit()):
+    # Bounded before `int()`, which refuses a conversion over `sys.int_max_str_digits` digits with a
+    # ValueError; 19 digits already exceed any body a socket could carry.
+    if not (raw.isascii() and raw.isdigit()) or len(raw) > 19:
         return None
     return int(raw)
 
@@ -174,7 +176,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
         _gate_actor: str | None = None
         # The declared body length, validated once by `_gate` for every later read to share.
         _length: int = 0
-        timeout = _SOCKET_TIMEOUT_SECONDS
+        _body_timeout = _BODY_READ_TIMEOUT_SECONDS
 
         def end_headers(self) -> None:
             # The shared hardening headers on every response (BE-0051); defined once in `gate` so
@@ -385,6 +387,15 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             self._json({"error": error}, status)
             return False
 
+        @contextlib.contextmanager
+        def _body_deadline(self) -> Iterator[None]:
+            """Put the socket on the body-read timeout for the reads made inside the block."""
+            self.connection.settimeout(self._body_timeout)
+            try:
+                yield
+            finally:
+                self.connection.settimeout(None)
+
         def _discard_body(self) -> None:
             """Dispose of a body nobody will parse, without buffering more than a small bound.
 
@@ -398,7 +409,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self.close_connection = True
                 return
             try:
-                drained = len(self.rfile.read(self._length))
+                with self._body_deadline():
+                    drained = len(self.rfile.read(self._length))
             except OSError:
                 drained = -1
             if drained != self._length:
@@ -407,7 +419,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
         def _read_body(self) -> bytes | None:
             """The whole declared body, or None (after answering 400) when the peer fails to send it."""
             try:
-                data = self.rfile.read(self._length) if self._length else b""
+                with self._body_deadline():
+                    data = self.rfile.read(self._length) if self._length else b""
             except OSError:
                 data = None
             if data is None or len(data) != self._length:
@@ -432,6 +445,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             oplog.bind_request(oplog.new_request_id())
             if not self._gate():
                 return
+            # No GET route reads a body, so whatever came with it is only disposed of.
+            self._discard_body()
             path = urlparse(self.path).path
             # Streaming / binary routes (SSE, run file / zip / screenshot) send their own headers
             # then stream or range a body and handle client disconnects themselves, so they sit
@@ -669,12 +684,13 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             receiver = BoundedZipReceiver() if cap is None else BoundedZipReceiver(cap=cap)
             try:
                 remaining = length
-                while remaining > 0:
-                    chunk = self.rfile.read(min(_UPLOAD_CHUNK, remaining))
-                    if not chunk:
-                        break  # client closed early; `remaining > 0` below catches the short read
-                    remaining -= len(chunk)
-                    receiver.write(chunk)
+                with self._body_deadline():
+                    while remaining > 0:
+                        chunk = self.rfile.read(min(_UPLOAD_CHUNK, remaining))
+                        if not chunk:
+                            break  # client closed early; `remaining > 0` below catches it
+                        remaining -= len(chunk)
+                        receiver.write(chunk)
                 if remaining > 0:
                     # Body ended before Content-Length: a truncated upload. Fail explicitly (don't
                     # hand a partial zip downstream as an "invalid bundle"), and close the connection

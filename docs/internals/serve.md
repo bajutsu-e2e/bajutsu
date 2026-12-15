@@ -37,7 +37,7 @@ The standard library transport bounds a request body in four ways:
 - The gate parses `Content-Length` once. A value that is not a plain decimal number, or two headers that disagree, gets `400`.
 - The gate drains at most 64 KiB of the body of a request it refuses. It leaves a larger body unread and closes the connection.
 - A JSON body over its route's `max_body` gets `413` before the transport reads it. A raw upload over its own cap gets the same answer.
-- Every socket read and write times out after 60 seconds. A client that declares a body and never sends it releases its thread.
+- Each read of a request body times out after 60 seconds. A client that declares a body and never sends it no longer holds a handler thread.
 
 ## HTTP API by area
 
