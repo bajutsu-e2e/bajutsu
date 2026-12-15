@@ -47,7 +47,8 @@ def _is_half_turn(
 ) -> bool:
     """Whether the turn is one the screen's shape cannot show, which only the interface says.
 
-    A half turn keeps the shape, and so does an iPad's quarter turn into `portraitUpsideDown`.
+    A half turn keeps the shape. The shape check also accepts any `portraitUpsideDown` target
+    without reading the shape, so an iPad's quarter turn into it needs the interface too.
     """
     if reading.interface is None or before.orientation == target:
         return False
