@@ -260,6 +260,11 @@ Log:
   [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) counted at once. Two more settings turned out to
   be needed: an Actions policy that allows `pull_request_target` for `auto-approve.yml`, and the
   App's client ID in place of its App ID ([#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)).
+- [#3134](https://github.com/bajutsu-e2e/bajutsu/pull/3134) — Folded the approver App's earlier approvals, kept
+  to the five most recent, as outdated once it posts a new one, since each push needs its own approval and
+  GitHub cannot delete a submitted review. Added one comment that states why a person must approve — an
+  ineligible title, or a change under `CODEOWNERS` — which the App edits in place and removes once no reason
+  applies.
 
 ## References
 

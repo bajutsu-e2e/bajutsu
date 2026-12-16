@@ -176,6 +176,7 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 - [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装した。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままとする。当初の設計とは2点が異なる。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルと `uv.lock` も加えた。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head である。
 - [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) — 単位 4 を実装した。`pr.auto_merge_types` を備えた bagu は [#3127](https://github.com/bajutsu-e2e/bajutsu/pull/3127) で取り込み済みであり、この PR で値を `feat` と `fix` に設定した。管理者の作業も終わった。App と environment の作成（単位 1）、チームへの write ロールの付与とコードオーナーレビューの必須化（単位 2）、マージキューの有効化（単位 5）である。管理者のアカウントで自動マージを有効にしても、承認がない間はマージされないことを [#3130](https://github.com/bajutsu-e2e/bajutsu/pull/3130) で確かめた。自動承認は、管理者が `AUTO_APPROVE_ENABLED` を設定した時点で動き始める。
 - [#3133](https://github.com/bajutsu-e2e/bajutsu/pull/3133) — 初めて実際に動かした結果をもとに、単位 1 を直した。当初の設計では Contents の権限を与えておらず、GitHub は App の承認を必要な承認に数えなかった。App に Contents の write 権限を与えると、[#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) に付いていた承認がすぐに数えられた。必要な設定はほかに2つあった。`auto-approve.yml` に `pull_request_target` を許可する Actions ポリシーと、App ID に代わる Client ID である（[#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)）。
+- [#3134](https://github.com/bajutsu-e2e/bajutsu/pull/3134) — 承認 App が新しい承認を投稿すると、それまでの承認（直近5件まで）を outdated として折りたたむようにしました。push のたびに新しい承認が必要で、GitHub は投稿済みのレビューを削除できないためです。あわせて、人の承認が必要な理由（対象外のタイトル、または `CODEOWNERS` に触れる変更など）を1つのコメントで示すようにしました。このコメントは理由が変わるとその場で書き換えられ、理由がなくなると削除されます。
 
 ## 参考
 
