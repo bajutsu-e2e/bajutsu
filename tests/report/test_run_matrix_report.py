@@ -201,7 +201,8 @@ def test_a_stored_run_rerenders_with_its_records_and_aligned_plans(tmp_path: Pat
 def test_history_summary_names_each_scenario_once_and_counts_records(tmp_path: Path) -> None:
     data = json.loads((_stored_run(tmp_path) / "manifest.json").read_text(encoding="utf-8"))
     summary = history_summary(data)
-    assert summary.pop("scenarioResults") == [
+    results = summary.pop("scenarioResults")
+    assert results == [
         {"name": "login", "ok": True},
         {"name": "login", "ok": True},
         {"name": "checkout", "ok": False},
