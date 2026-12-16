@@ -101,9 +101,12 @@ The fix carries no proposal: touch no file under `@@proposals.dir@@/` and change
 @@include procedures/open-pr.md@@
 
 The body carries `Closes #<N>`, so merging the PR closes the issue.
+@@if pr.all_ready@@
+@@else@@
 @@if pr.docs_only_ready@@
 A fix that touches only documentation opens Ready for review, as the procedure says; any other fix
 opens as a draft.
+@@endif@@
 @@endif@@
 
 @@ext pr@@
@@ -124,4 +127,4 @@ question you need answered with the shape you would propose.
 |---|---|
 | `escalate` | Bullets for where a fix that needs a design goes in this project, such as its design-document process. Mostly for a project without the `proposals` pack; with it, the skill already names `propose` and `propose-and-build`. |
 | `verify-extra` | Verification beyond the gate that this project needs for some changes, such as an on-device or end-to-end run, and when to run it. |
-| `pr` | Additions to the PR step: reviewers to request, or a kind of change (for example documentation only) the project opens ready for review instead of as a draft. |
+| `pr` | Additions to the PR step: reviewers to request, or a kind of change the project opens in another state. |

@@ -206,8 +206,8 @@ never block core work on it. When the item's correctness depends on a Simulator 
 drive it yourself (the iOS Simulator tools, or the Browser pane for web) and report what you saw.
 
 Push the branch and let the human open the pull request. Like a proposal from `propose`, it is a
-human checkpoint, so this skill never opens it. The human opens it as a draft, since it carries
-code; keep pushing fixes until the gate and CI are green.
+human checkpoint, so this skill never opens it. The human opens it Ready for review; keep pushing
+fixes until the gate and CI are green.
 
 ### Phase C: fill the Implementing PR row once the pull request exists
 

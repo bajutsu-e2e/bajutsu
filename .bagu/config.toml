@@ -45,9 +45,11 @@ body_language = "en"
 id_prefix = "BE"
 id_digits = 4
 docs_only_ready = true
+# Every PR opens Ready for review, never as a draft.
+all_ready = true
 ready_reviewers = ["bajutsu-e2e/steering-committee"]
-# The follow-up loop marks these ready and enables auto-merge (BE-0593). The merge queue and the
-# branch rules then hold the merge, so never set this without them.
+# The follow-up loop enables auto-merge on these (BE-0593). The merge queue and the branch rules
+# then hold the merge, so never set this without them.
 auto_merge_types = ["feat", "fix"]
 
 [issues]

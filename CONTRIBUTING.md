@@ -28,7 +28,7 @@ same gate.
 | [`docs/contributing/README.md`](docs/contributing/README.md) | The path from idea to merged change, and the agent skills for each step |
 | [`docs/contributing/gate-and-ci.md`](docs/contributing/gate-and-ci.md) | `make check`, the coverage ratchet, CI workflows, required checks |
 | [`docs/contributing/git-workflow.md`](docs/contributing/git-workflow.md) | Worktrees, branches, rebasing, secrets, parallel sessions |
-| [`docs/contributing/pull-requests.md`](docs/contributing/pull-requests.md) | PR title and body, draft rules, review replies |
+| [`docs/contributing/pull-requests.md`](docs/contributing/pull-requests.md) | PR title and body, opening state, review replies |
 | [`docs/contributing/roadmap-items.md`](docs/contributing/roadmap-items.md) | Roadmap items, ids, status, tracking issues |
 | [`docs/contributing/writing.md`](docs/contributing/writing.md) | Code comments, docstrings, commit messages |
 | [`docs/AGENTS.md`](docs/AGENTS.md) | Rules for every `docs/` page |

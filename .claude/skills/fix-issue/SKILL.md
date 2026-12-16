@@ -219,9 +219,8 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
    was verified (name `make check`), and what remains. Write it in the language
    `en`. Add `Closes #<N>` for each issue the PR finishes. Write the body to a
    temporary file.
-4. **Pick the state.** A PR whose every changed file is documentation (Markdown, or a file under
-   `docs/`) opens Ready for review: `draft=false`. Any other PR opens as a draft:
-   `draft=true`.
+4. **Pick the state.** Every PR opens Ready for review: `draft=false`. Open a draft only when the
+   human asks for one.
 5. **Create it.**
 
    ```bash
@@ -240,15 +239,12 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
      -f 'reviewers[]=<login>' -f 'team_reviewers[]=<team-slug>'
    ```
 
-   A draft gets no request: whoever marks it ready requests the review.
+   Skip this step when the title type is one of feat, fix and the base is
+   `main`: the auto-merge step requests the review once CI is green.
 
-Report the PR URL. Never mark the draft ready for review at this point. Later, only a PR
-against `main` whose title type is one of feat, fix is yours to
-mark ready, once CI is green and review is quiet. Any other is the human's call.
+Report the PR URL. An open PR is not a finished one: follow it until CI is green and review is quiet.
 
 The body carries `Closes #<N>`, so merging the PR closes the issue.
-A fix that touches only documentation opens Ready for review, as the procedure says; any other fix
-opens as a draft.
 
 
 ### 11. Follow up
@@ -408,4 +404,4 @@ question you need answered with the shape you would propose.
 |---|---|
 | `escalate` | Bullets for where a fix that needs a design goes in this project, such as its design-document process. Mostly for a project without the `proposals` pack; with it, the skill already names `propose` and `propose-and-build`. |
 | `verify-extra` | Verification beyond the gate that this project needs for some changes, such as an on-device or end-to-end run, and when to run it. |
-| `pr` | Additions to the PR step: reviewers to request, or a kind of change (for example documentation only) the project opens ready for review instead of as a draft. |
+| `pr` | Additions to the PR step: reviewers to request, or a kind of change the project opens in another state. |
