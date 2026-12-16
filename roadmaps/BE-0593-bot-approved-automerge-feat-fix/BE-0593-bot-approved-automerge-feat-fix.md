@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0593](BE-0593-bot-approved-automerge-feat-fix.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
-| Implementing PR | [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) |
+| Implementing PR | [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126), [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) |
 | Topic | Contributor workflow |
 | Related | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) |
 <!-- /BE-METADATA -->
@@ -229,11 +229,11 @@ letting auto-merge land them on a green gate.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — Create the approver App and the `auto-approve` environment (administrator)
-- [ ] Unit 2 — Add `CODEOWNERS` and require code-owner review (pull request, then administrator)
+- [x] Unit 1 — Create the approver App and the `auto-approve` environment (administrator)
+- [x] Unit 2 — Add `CODEOWNERS` and require code-owner review (pull request, then administrator)
 - [x] Unit 3 — Add the `auto-approve.yml` workflow
-- [ ] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
-- [ ] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
+- [x] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
+- [x] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
 - [x] Unit 6 — Update the contributor docs and the glossary
 
 Log:
@@ -242,6 +242,13 @@ Log:
   administrator grants the team the write role and requires code-owner review. Two points differ
   from the first design: `CODEOWNERS` also names `uv.lock` and the files that would override an owned
   setting, and the approval is pinned to the head the run judged instead of the head in the event.
+- [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) — Unit 4 landed: the kit has `pr.auto_merge_types`
+  ([#3127](https://github.com/bajutsu-e2e/bajutsu/pull/3127) brought the release that knows it), and it is set to
+  `feat` and `fix`. The administrator steps are done too: the App and its environment (Unit 1), the
+  team's write role and the code-owner review (Unit 2), and the merge queue (Unit 5). Auto-merge
+  turned on by an administrator's account waited for the missing approval
+  ([#3130](https://github.com/bajutsu-e2e/bajutsu/pull/3130)). The lane starts when an administrator sets
+  `AUTO_APPROVE_ENABLED`.
 
 ## References
 

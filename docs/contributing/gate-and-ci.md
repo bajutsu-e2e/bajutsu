@@ -158,6 +158,7 @@ Keep `AUTO_APPROVE_ENABLED` unset unless every setting below holds:
 | The steering-committee team has write access | GitHub ignores a code owner without it |
 | The merge queue ruleset is active | Two pull requests that pass apart can break `main` together |
 | The `auto-approve` environment admits `main` alone and holds `APPROVER_APP_ID` and `APPROVER_PRIVATE_KEY` | A repository secret would be readable from a pull request's own workflow |
+| An [Actions policy](https://docs.github.com/en/actions/concepts/about-actions-policies) allows `pull_request_target` for `auto-approve.yml` alone | GitHub [blocks that event](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) on public repositories by default, so every run would fail at startup |
 | The `no-automerge` label exists | A pull request cannot opt out without it |
 | The App's slug equals `APPROVER_SLUG` in [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | The workflow finds the approvals to withdraw by that name |
 

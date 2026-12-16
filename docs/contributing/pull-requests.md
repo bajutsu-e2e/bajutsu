@@ -57,7 +57,12 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 | Documentation or prose only | The agent, when asked | Ready for review, with `--reviewer bajutsu-e2e/steering-committee` |
 | Anything else | The human, unless asked | Draft |
 
-- Never mark a Draft ready while a check fails or a thread stays open. The human decides.
+- Never mark a Draft ready while a check fails or a thread stays open.
+- The agent marks its own `feat` or `fix` Draft ready once CI is green and review is quiet.
+  It then enables auto-merge, which still waits for the required approval.
+- Both steps need `main` as the base, because the approval and merge queue rules cover no other.
+  A stacked pull request waits until its base becomes `main`.
+- For every other Draft, the human decides when it goes ready.
 - Merge needs the required checks green ([gate and CI](gate-and-ci.md#required-checks)).
 
 ## The automatic approval lane

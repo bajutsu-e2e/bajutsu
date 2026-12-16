@@ -96,24 +96,29 @@ PR is one you opened against `@@project.default_branch@@` whose title type is on
    ```
 @@if pr.ready_reviewers@@
 
-   Then read who is already requested, and who approved `head`. An approval of an earlier commit
-   does not count: the branch rules may ask for a new one after each push.
+   Then read who is already requested, whether the rules of the PR's base branch want a new approval
+   after each push, and each reviewer's latest verdict with the commit it is for.
 
    ```bash
    gh api repos/{owner}/{repo}/pulls/<PR>/requested_reviewers --jq '[.users[].login, .teams[].slug]'
+   gh api repos/{owner}/{repo}/rules/branches/<base> --jq \
+     'any(.[]; .type == "pull_request" and .parameters.require_last_push_approval)'
    gh api --paginate 'repos/{owner}/{repo}/pulls/<PR>/reviews?per_page=100' --jq \
-     '[.[] | select(.commit_id == "<head>" and .state != "COMMENTED")] | group_by(.user.login) | map(last)[]
-      | select(.state == "APPROVED") | .user.login'
+     '[.[] | select(.state != "COMMENTED")] | group_by(.user.login) | map(last)[]
+      | select(.state == "APPROVED") | [.user.login, .commit_id] | @tsv'
    ```
 
-   Then request each of @@pr.ready_reviewers@@, except one that is already requested or has approved
-   `head`: asking a reviewer again marks their review as pending. Judge each entry on its own. An
-   approval from anyone else, a bot included, is no reason to skip, because the branch rules may need
-   this reviewer's.
+   When the second command prints `true`, or you cannot read the rules, only an approval of `head`
+   counts. When it prints `false`, an approval of an earlier commit counts too.
+
+   Then request each of @@pr.ready_reviewers@@, except one that is already requested or whose
+   approval counts: asking a reviewer again marks their review as pending. Judge each entry on its
+   own. An approval from anyone else, a bot included, is no reason to skip, because the branch rules
+   may need this reviewer's.
 
    - A user login is compared as it is, and goes in `reviewers[]`.
    - An `org/team` entry is compared by the part after the slash, and goes in `team_reviewers[]` by
-     that part. The team has approved when the second list names one of its members
+     that part. The team has approved when one of its members has an approval that counts
      (`gh api --paginate orgs/<org>/teams/<team-slug>/members --jq '.[].login'`). When you cannot read
      the members, request the team.
 
