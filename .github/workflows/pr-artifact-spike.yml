@@ -1,0 +1,74 @@
+# Scratch workflow, never merged: records what the pull request artifact preview accepts from a
+# GITHUB_TOKEN, per permission set.
+name: PR artifact spike
+on: pull_request
+permissions: {}
+jobs:
+  text:
+    name: text (pull-requests write)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env: &env
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.html_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: gh extension install github/gh-pr-artifact --pin v0.5.1
+      - name: Markdown without attachments
+        continue-on-error: true
+        run: gh pr-artifact publish "$PR" --name spike-text --body "**text only**, contents read"
+      - name: Republish under the same name
+        continue-on-error: true
+        run: gh pr-artifact publish "$PR" --name spike-text --body "**text only**, second version"
+      - name: Attachment without contents write
+        continue-on-error: true
+        run: gh pr-artifact publish "$PR" --name spike-attach-readonly --body-file spike-assets/report.md --attach spike-assets/after.png
+      - name: HTML
+        continue-on-error: true
+        run: gh pr-artifact publish "$PR" --name spike-html spike-assets/report.html
+      - name: Body size limits
+        run: |
+          for kb in 60 100 250 500 1000 2000; do
+            python3 -c "import sys; print('x ' * (int(sys.argv[1]) * 512))" "$kb" > "$RUNNER_TEMP/big.md"
+            echo "== $kb KB"
+            gh pr-artifact publish "$PR" --name spike-size --body-file "$RUNNER_TEMP/big.md" || true
+          done
+      - name: List
+        continue-on-error: true
+        run: gh pr-artifact list "$PR" --json number,name,type,creator,commitOid,url
+  read-only:
+    name: text (read only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    env: *env
+    steps:
+      - run: gh extension install github/gh-pr-artifact --pin v0.5.1
+      - continue-on-error: true
+        run: gh pr-artifact publish "$PR" --name spike-readonly --body "read only token"
+  attach:
+    name: attachments (contents write)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    env: *env
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: gh extension install github/gh-pr-artifact --pin v0.5.1
+      - name: Image and both video formats
+        continue-on-error: true
+        run: |
+          gh pr-artifact publish "$PR" --name spike-attach --body-file spike-assets/report.md \
+            --attach spike-assets/after.png --attach spike-assets/video.mp4 --attach spike-assets/video.webm
+      - name: Stored body
+        continue-on-error: true
+        run: |
+          n=$(gh pr-artifact list "$PR" --json number,name --jq '.[] | select(.name == "spike-attach") | .number')
+          gh pr-artifact view "$PR" "$n" --json body,url
