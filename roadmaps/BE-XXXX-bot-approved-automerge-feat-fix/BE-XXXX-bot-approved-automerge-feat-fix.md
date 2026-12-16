@@ -23,8 +23,8 @@ We propose that a dedicated, least-privilege GitHub App approve every eligible `
 request, and that the agent enable GitHub's native auto-merge once the pull request is green and
 quiet. The pull request then merges with no human action. Three guards bound the change:
 
-- **The approval is a formality.** A deterministic rule grants the approval, never a model, and the
-  merge criterion stays the required checks plus resolved threads.
+- **The approval is a formality.** A deterministic rule grants the approval, never a model. The
+  required checks are the verdict, and merging also needs every review thread resolved.
 - **Human-owned paths stay human.** A `CODEOWNERS` file and the ruleset's code-owner review keep
   every change to the gate, the workflows, and the agent rules behind a human approval. GitHub
   enforces this rule, not our workflow.
@@ -46,6 +46,11 @@ kept that step on purpose, as a final sign-off before the merge queue. This prop
 decision for `feat` and `fix` pull requests alone, because their verdict already comes from the
 gate. The project's first prime directive says pass or fail comes from machine-checkable
 assertions. A human glance at a green pull request adds no assertion.
+
+We accept one consequence of that reasoning. Once the human sign-off goes, the required checks
+alone deliver a verdict from outside the agent. The follow-up loop replies to AI review findings
+and resolves those threads itself, and the `ai review` job does not run on `merge_group`, so it
+cannot be a required check. An AI finding the agent judged addressed can reach `main` unread. Thread resolution stays a mechanical tail, and the gate alone decides.
 
 Dropping the approval rule outright does not fit either. Pull requests that change docs alone,
 proposals, and CI still need a human reader, and the ruleset treats every kind of pull request alike.
@@ -88,8 +93,8 @@ A new `.github/CODEOWNERS` assigns these paths to `@bajutsu-e2e/steering-committ
 | Path | Why a human must read it |
 |---|---|
 | `.github/` (including `CODEOWNERS`) | Workflows, the approver itself, and the PR rules |
-| `.bagu/`, `.apm/`, `.claude/`, `**/AGENTS.md` | Agent rules and the generators that write them |
-| `Makefile`, `scripts/`, `.githooks/`, `coverage-floors.json`, `maestro-compat-floors.json`, `.gitleaks.toml`, `pyproject.toml` | The gate's steps and the scripts behind them, its floors, and its lint, secret-scan, and type-check settings |
+| `.bagu/`, `.apm/`, `.claude/`, `apm.yml`, `apm.lock.yaml`, `**/AGENTS.md` | Agent rules and the generators that write them |
+| `Makefile`, `scripts/`, `tools/`, `.githooks/`, `coverage-floors.json`, `maestro-compat-floors.json`, `.gitleaks.toml`, `eslint.config.mjs`, `pyproject.toml` | The gate's steps and the scripts behind them, its floors, and its lint, secret-scan, and type-check settings |
 
 An administrator then sets `require_code_owner_review: true` on "Needs all resolved". A GitHub App
 cannot be a code owner, so the approver's review never satisfies those paths. A `feat` pull request
@@ -119,7 +124,8 @@ A pull request is eligible when every condition below holds:
    conventional form.
 5. It carries no `no-automerge` label.
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`. Clearing the variable turns the lane
-   off without a commit.
+   off without a commit. The variable stays unset until Unit 2's `require_code_owner_review` and
+   Unit 5's merge queue are both live, so the lane never runs ahead of its guards.
 
 For an eligible pull request, the job runs in the `auto-approve` environment, mints an installation
 token, and posts an `APPROVE` review pinned to the head SHA from the event. A push that lands while
@@ -137,8 +143,9 @@ The rule is deterministic and runs no model, so the change keeps the first prime
 Today two generated rules forbid this step:
 
 - `.bagu/templates/procedures/followup-loop.md` says "Never mark the PR ready for review: that
-  sign-off is the human's." `implement-proposal` and `fix-issue` include this shared procedure,
-  which also holds the green-and-quiet stop condition.
+  sign-off is the human's." and "the merge decision and any rebase stay with the human". The switch
+  gates both clauses. `implement-proposal` and `fix-issue` include this shared procedure, which also
+  holds the green-and-quiet stop condition.
 - `.bagu/templates/agents/github-AGENTS.md` says "The human decides when it goes ready."
 
 No `.bagu/ext/` extension point reaches either rule, and `pr-followup` declares none. The change
@@ -191,7 +198,7 @@ on, enabling auto-merge enqueues the pull request once its requirements hold.
 - `docs/contributing/gate-and-ci.md` lists the approver workflow and the merge queue.
 - [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md)'s
   confirmation log recorded `dismiss_stale_reviews_on_push: true`; the live ruleset now reads
-  `false`. The docs page states that `require_last_push_approval` alone closes the race, since each
+  `false`. `docs/contributing/gate-and-ci.md` states that `require_last_push_approval` alone closes the race, since each
   push needs a fresh approval.
 
 **Glossary.** One new term goes into `docs/reference/glossary-tooling.md` once Unit 3 ships:

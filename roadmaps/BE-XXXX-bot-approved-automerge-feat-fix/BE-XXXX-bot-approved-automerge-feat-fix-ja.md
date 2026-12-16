@@ -19,7 +19,7 @@
 
 本提案では、権限を最小に絞った専用の GitHub App が、条件を満たす `feat` と `fix` のプルリクエストを承認します。プルリクエストが green になり、レビューが落ち着いたら、エージェントが GitHub のネイティブな auto-merge を有効にします。こうしてプルリクエストは人間の操作なしにマージされます。変更の範囲は、次の3つの歯止めで抑えます。
 
-- **承認は形式にとどめる。** 承認を出すのは決定的なルールで、モデルではない。マージの基準は、必須チェックとスレッドの解決のまま変わらない。
+- **承認は形式にとどめる。** 承認を出すのは決定的なルールで、モデルではない。判定は必須チェックが担い、マージにはレビューのスレッドがすべて解決していることも必要である。
 - **人間が持つパスは人間に残す。** `CODEOWNERS` ファイルとルールセットのコードオーナーレビューによって、ゲート、ワークフロー、エージェントのルールへの変更は人間の承認を必要とする。このルールを強制するのは GitHub であり、こちらのワークフローではない。
 - **App の鍵はプルリクエストに漏れない。** 鍵は `main` だけが読める environment に置き、App には承認以外の権限を与えない。
 
@@ -30,6 +30,8 @@
 機能実装とバグ修正の作業は、すでにエージェントが最後まで進めています。`implement-proposal` と `fix-issue` がプルリクエストを開き、`pr-followup` が CI の green とレビューの静穏まで面倒を見ます（[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md)）。最後の一歩だけが手作業で残り、人間が Draft を Ready にし、承認し、マージします。
 
 [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) は、マージキューに入る前の最終確認として、この一歩を意図的に残しました。本提案は、`feat` と `fix` のプルリクエストに限って、この判断を覆します。これらの判定はすでにゲートから得られるからです。プロジェクトの第一の原則は、合否を機械で検査できるアサーションだけで決めると定めています。green のプルリクエストを人間が一瞥しても、アサーションは1つも増えません。
+
+この考え方から生じる帰結を1つ、承知のうえで受け入れます。人間の最終確認がなくなると、エージェントの外から下される判定は必須チェックだけになります。フォローアップのループは、AI レビューの指摘に返信し、そのスレッドを自分で解決します。`ai review` のジョブは `merge_group` では動かないので、必須チェックにはできません。そのため、エージェントが対応済みと判断した AI の指摘は、人間が読まないまま `main` へ入りえます。スレッドの解決は機械的な後処理にとどまり、判定はゲートだけが下します。
 
 一方で、承認の要件を単純に外す案も合いません。ドキュメントだけのプルリクエスト、提案、CI の変更には引き続き人間の読み手が必要ですが、ルールセットはそれらにも一律に適用されるからです。
 
@@ -61,8 +63,8 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 | パス | 人間が読むべき理由 |
 |---|---|
 | `.github/`（`CODEOWNERS` を含む） | ワークフロー、承認の仕組みそのもの、PR のルール |
-| `.bagu/`、`.apm/`、`.claude/`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
-| `Makefile`、`scripts/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
+| `.bagu/`、`.apm/`、`.claude/`、`apm.yml`、`apm.lock.yaml`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
+| `Makefile`、`scripts/`、`tools/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`eslint.config.mjs`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
 
 続いて管理者が「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
 
@@ -87,6 +89,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 4. タイトルが `^(\[BE-\d{4}\] )?(feat|fix)\(` に一致する。慣例的な形式は、PR タイトルの lint がすでに強制している。
 5. `no-automerge` ラベルが付いていない。
 6. リポジトリ変数 `AUTO_APPROVE_ENABLED` が `true` である。変数を消せば、コミットなしに自動の経路を止められる。
+   単位 2 の `require_code_owner_review` と単位 5 のマージキューが両方とも有効になるまで、変数は設定しない。歯止めより先に自動の経路が動くことはない。
 
 対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、イベントの head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
 
@@ -99,6 +102,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 現在は、生成された2つのルールがこの手順を禁じています。
 
 - `.bagu/templates/procedures/followup-loop.md` は、Ready への変更を人間の役目として禁じている。
+  - マージの判断とリベースも人間に残すと定めている。スイッチは、この2つの定めを両方とも切り替える。
   - `implement-proposal` と `fix-issue` が取り込む共通の手順である。
   - 「green かつ静穏」の停止条件もここにある。
 - `.bagu/templates/agents/github-AGENTS.md` は、Ready にするかを人間が決めると定めている。
@@ -134,7 +138,7 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 
 - `docs/contributing/pull-requests.md` に自動の経路を書く。対象となるプルリクエスト、コードオーナーのパス、`no-automerge` ラベル、`AUTO_APPROVE_ENABLED` のスイッチを含める。
 - `docs/contributing/gate-and-ci.md` に、承認ワークフローとマージキューを載せる。
-- [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md) の確認ログは `dismiss_stale_reviews_on_push: true` を記録したが、現在のルールセットは `false` である。push のたびに新しい承認が要るので、`require_last_push_approval` だけで競合は塞がることをドキュメントに書く。
+- [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md) の確認ログは `dismiss_stale_reviews_on_push: true` を記録したが、現在のルールセットは `false` である。push のたびに新しい承認が要るので、`require_last_push_approval` だけで競合は塞がることを `docs/contributing/gate-and-ci.md` に書く。
 
 **用語集。** 単位 3 を出荷したら、`docs/reference/glossary-tooling.md` に新しい用語を1つ加えます。*承認 App*（approver App）は、権限を最小に絞った GitHub App です。条件を満たす `feat` と `fix` のプルリクエストを承認し、ゲートが green なら auto-merge でマージさせます。
 
