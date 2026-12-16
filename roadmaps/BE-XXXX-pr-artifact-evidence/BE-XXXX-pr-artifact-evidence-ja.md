@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
-| 実装 PR | プルリクエストを開いた時点で記入 |
+| 実装 PR | [#3141](https://github.com/bajutsu-e2e/bajutsu/pull/3141) |
 | トピック | 外部サービスとの連携 |
 | 関連 | [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action-ja.md) |
 <!-- /BE-METADATA -->
