@@ -166,6 +166,8 @@ def _credential_gap_message(gap: str, eff: Effective) -> str:
             "no AI credential: the Anthropic CLI (`ant`) has no active credential or could not be "
             "read — run `ant auth login`."
         )
+    if gap == "anthropic-key" and (withheld := anthropic_client.key_withheld(eff.ai)):
+        return f"no AI credential: {withheld}."
     return (
         f"no AI credential: set ${anthropic_client.key_env(eff.ai)} (the env var named by "
         "ai.keyEnv). Bajutsu's AI paths never fall back to a hosted default (BE-0047)."
@@ -1349,8 +1351,11 @@ def _build_alert_locator(eff: Effective, redactor: Redactor) -> ClaudeAlertLocat
             "no screenshot is sent, and no system prompt will be cleared"
         )
     elif gap == "anthropic-key":
+        missing = anthropic_client.key_withheld(eff.ai) or (
+            f"${anthropic_client.key_env(eff.ai)} is unset"
+        )
         typer.echo(
-            f"note: alert-handling is on but ${anthropic_client.key_env(eff.ai)} is unset — "
+            f"note: alert-handling is on but {missing} — "
             "the vision alert guard will no-op, so no system prompt will be cleared"
         )
     elif gap == "bedrock-model":

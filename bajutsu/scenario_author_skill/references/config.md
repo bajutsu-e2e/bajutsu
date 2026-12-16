@@ -221,7 +221,7 @@ Both thresholds run from 0 to 1 ([`doctor_config.py`](../../bajutsu/common/confi
 ## Secrets
 
 - `evidence.secrets` lists names, never values ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). A name absent from the environment stays unbound.
-- At run time each name set in the environment binds `${secrets.<NAME>}`. The token works in scenarios, `notify.url`, and mailbox fields.
+- At run time each name set in the environment binds `${secrets.<NAME>}`. The token works in scenarios, `notify.url`, and mailbox fields. A server job for an uploaded or Git-bound config reads fewer names. See the [command policy](../guides/self-hosting/server.md#command-policy).
 - The runner masks bound values ([`redaction.py`](../../bajutsu/common/evidence/redaction.py)) in text evidence.
   That covers network exchanges, element trees, and logs.
   Images are not masked, so a secret shown on screen stays in the screenshot.

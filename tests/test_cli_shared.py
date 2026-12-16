@@ -97,6 +97,23 @@ def test_credential_gap_message_for_provider_none_names_the_setting() -> None:
     assert "ai.provider: none" in msg and "ANTHROPIC_API_KEY" not in msg
 
 
+def test_credential_gap_message_names_the_secret_scope_for_the_key_gap_alone() -> None:
+    # A gap of another kind (a missing CLI, say) is not a secret-scope decision, whatever
+    # `ai.keyEnv` the config also carries.
+    from bajutsu.cli._shared import _credential_gap_message
+    from bajutsu.common.capability import command_gate
+    from bajutsu.common.capability.command_policy import CommandPolicy
+
+    command_gate.install(command_gate.CommandGate(policy=CommandPolicy(source="uploaded")))
+    eff = _eff(
+        "targets:\n  x:\n    platform: ios\n    subject: {id: com.x}\n    ai: {keyEnv: FOO}\n"
+    )
+    assert "FOO: not among this job's stored secrets" in _credential_gap_message(
+        "anthropic-key", eff
+    )
+    assert "stored secrets" not in _credential_gap_message("claude-code-cli-missing", eff)
+
+
 def test_resolve_system_alert_handling_flag_resolves_against_each_command_default() -> None:
     # The `--alert-handling` / `--dismiss-alerts` aliases this once merged were deleted (BE-0401),
     # so the flag resolves against the unset behavior each command asks for: `run` leaves it None

@@ -38,6 +38,7 @@ from bajutsu.common.capability.command_policy import (
     CommandPolicy,
     ConfigSource,
 )
+from bajutsu.common.capability.secret_scope import JOB_SECRET_NAMES_ENV, job_secret_names_value
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.runs import coordinates_from_manifest
 from bajutsu.common.evidence.redaction import Redactor
@@ -91,6 +92,9 @@ def _spawn_env(job: Job) -> dict[str, str]:
 
     A store that keeps secrets out of ``os.environ`` (the database store of a local start, BE-0449)
     reaches the child through the job's `secret_env` instead, which the worker fills from its lease.
+    The names of those variables go along in `JOB_SECRET_NAMES_ENV`: the inherited environment
+    also holds the server's or worker's own settings, so a run whose config came from another
+    source reads only the listed names (`secret_scope`).
 
     A job with `keep_caller_path` (the public `bajutsu run`, BE-0449) skips the bin dir: that run
     lives in the caller's own shell environment, as it always has, so a `launchServer` command or a
@@ -105,6 +109,10 @@ def _spawn_env(job: Job) -> dict[str, str]:
         e.update(job.env_overlay)
     # Last, so a borrowed device stays reachable whatever the process inherited (BE-0511).
     e.update(job.lease_env)
+    # The variables this job's own secrets sit under, which is all a config from a source the
+    # worker does not trust with its environment may name (`secret_scope`). Always set, so a value
+    # this process inherited never widens a job's scope.
+    e[JOB_SECRET_NAMES_ENV] = job_secret_names_value(job.secret_env)
     if job.report_chain:
         e[REPORT_ENV] = "1"
     if not job.keep_caller_path:

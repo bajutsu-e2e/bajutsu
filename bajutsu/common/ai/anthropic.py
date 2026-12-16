@@ -16,7 +16,7 @@ import os
 from typing import Any
 
 from bajutsu.common.agents.ai_config import BEDROCK_MODEL_ENV, AiConfig, resolve_provider
-from bajutsu.common.agents.anthropic_client import ant_credential_gap, key_env, make_client
+from bajutsu.common.agents.anthropic_client import ant_credential_gap, api_key, make_client
 from bajutsu.common.ai.base import (
     AnyTool,
     ContentBlock,
@@ -122,4 +122,4 @@ def credential_gap(ai: AiConfig | None = None) -> str | None:
         return None if has_model else "bedrock-model"
     if prov == "ant":
         return ant_credential_gap()
-    return None if os.environ.get(key_env(ai)) else "anthropic-key"
+    return None if api_key(ai) else "anthropic-key"
