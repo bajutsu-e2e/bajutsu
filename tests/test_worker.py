@@ -418,6 +418,7 @@ def test_worker_advertises_capabilities_on_every_lease(
 
 def test_worker_logs_result_post_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(worker_mod, "_RESULT_RETRY_SECONDS", 0.0)
     leases = 0
 
     def fake_post(

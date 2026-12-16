@@ -11,9 +11,11 @@ import pytest
 from bajutsu.serve.cli import worker as worker_mod
 
 
-def _script(monkeypatch: pytest.MonkeyPatch, replies: list[Any]) -> list[dict[str, Any]]:
+def _script(
+    monkeypatch: pytest.MonkeyPatch, replies: list[Any], delays: list[float] | None = None
+) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
-    monkeypatch.setattr(time, "sleep", lambda _s: None)
+    monkeypatch.setattr(time, "sleep", (delays if delays is not None else []).append)
 
     def post(url: str, body: dict[str, Any], **kw: Any) -> tuple[int, Any]:
         calls.append({"url": url, **kw})
@@ -52,3 +54,28 @@ def test_lease_post_carries_a_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _script(monkeypatch, [(204, {})])
     assert worker_mod._post_lease("http://s", None, {}) is None
     assert calls[0]["timeout"] == worker_mod._LEASE_TIMEOUT_SECONDS
+
+
+def test_result_409_after_an_unanswered_try_counts_as_delivered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The first try most likely committed before its reply was lost.
+    calls = _script(monkeypatch, [URLError("reset"), (409, {"error": "lease lost"})])
+    assert worker_mod._post_result("http://s", "1", "w", {}, None) is True
+    assert len(calls) == 2
+
+
+def test_result_409_after_a_5xx_stays_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _script(monkeypatch, [(503, "down"), (409, {"error": "lease lost"})])
+    assert worker_mod._post_result("http://s", "1", "w", {}, None) is False
+    assert len(calls) == 2
+
+
+def test_result_backoff_doubles_between_tries(monkeypatch: pytest.MonkeyPatch) -> None:
+    delays: list[float] = []
+    _script(monkeypatch, [(503, "down")], delays)
+    assert worker_mod._post_result("http://s", "1", "w", {}, None) is False
+    expected = [
+        worker_mod._RESULT_RETRY_SECONDS * 2**i for i in range(worker_mod._RESULT_ATTEMPTS - 1)
+    ]
+    assert delays == expected == [1.0, 2.0]

@@ -91,9 +91,10 @@ sequenceDiagram
 4. **Heartbeat and log.** The worker renews the lease and streams log lines. The server publishes them to the job's event stream ([`worker_heartbeat`](../../bajutsu/serve/operations/worker.py), [`worker_log`](../../bajutsu/serve/operations/worker.py)).
 5. **Artifact upload.** The worker uploads the run tree with presigned URLs while it holds the lease.
    See [`_upload_outputs`](../../bajutsu/serve/server/worker_job.py).
-6. **Result.** The worker posts the result with a 30-second timeout per try.
-   It retries a transport error or 5xx up to four times, doubling the delay.
+6. **Result.** The worker posts the result with a 20-second timeout per try.
+   For a transport error or 5xx it tries again, up to three tries in all, doubling the delay.
    Any other non-200 is final, a 409 for a lost lease included.
+   A 409 after a try that got no answer counts as delivered.
    When no try lands, the worker logs a warning and the lease lapses.
    The server accepts the result from the lease holder.
    It sets the job `done`, `failed`, or `cancelled` ([`worker_result`](../../bajutsu/serve/operations/worker.py)).

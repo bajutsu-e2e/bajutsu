@@ -111,7 +111,11 @@ DEFAULT_LOG_FLUSH_INTERVAL = 1.0
 # never the job; the final flush before the result post waits at most this long per batch.
 _LOG_POST_TIMEOUT = 10.0
 _LEASE_TIMEOUT_SECONDS = 30.0
-_RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 4, 1.0, 30.0
+# Heartbeats have stopped by the time the result posts, so every try must land well inside the
+# control plane's lease timeout (120 s, `DEFAULT_LEASE_TIMEOUT_SECONDS`): 3 tries of 20 s plus 1 s and
+# 2 s of backoff come to about 63 s, the same bound as the decline post. A later try would otherwise
+# reach a lease already reclaimed and re-run a finished job.
+_RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 3, 1.0, 20.0
 
 # The most time the last flush after a job may spend, so a slow control plane delays the result
 # post by seconds rather than by one timeout per pending batch.
@@ -2327,10 +2331,13 @@ def _post_result(
 
     A transport error or 5xx is retried with a bounded backoff, since losing the verdict makes the
     server re-queue a job that already ran. Any other non-200 (a 409 for a lost lease included) is
-    terminal. Never raises; a failure is logged and the lease is left to lapse.
+    terminal, except that a 409 after a try that got no answer counts as delivered: that try most
+    likely committed before its reply was lost. Never raises; a failure is logged and the lease is
+    left to lapse.
     """
     body = {"job_id": job_id, "result": result, "worker_id": worker_id}
     failure = ""
+    unanswered = False
     for attempt in range(_RESULT_ATTEMPTS):
         if attempt:
             time.sleep(_RESULT_RETRY_SECONDS * 2 ** (attempt - 1))
@@ -2343,9 +2350,11 @@ def _post_result(
             )
         except (URLError, OSError) as e:
             failure = str(e)
+            unanswered = True
             continue
-        if code == 200:
+        if code == 200 or (code == 409 and unanswered):
             return True
+        unanswered = False
         failure = f"HTTP {code}: {str(resp)[:200]}"
         if code < 500:
             break
