@@ -137,6 +137,7 @@
     "bajutsu/common/capability/kind_candidates.py": 100.0,
     "bajutsu/common/capability/preflight.py": 98.75,
     "bajutsu/common/capability/route_tokens.py": 98.25,
+    "bajutsu/common/capability/secret_scope.py": 100.0,
     "bajutsu/common/capability/settings_support.py": 98.66,
     "bajutsu/common/capability/version_floors.py": 98.46,
     "bajutsu/common/capability/webcam_preflight.py": 100.0,
