@@ -48,10 +48,9 @@ Work in this order. The switch in step 10 comes last, so nothing gets approved w
 
 1. Open the organization's **Settings**, then **Developer settings**, then **GitHub Apps**. Click **New GitHub App**.
 2. Enter a name and any homepage URL. Clear **Active** under the webhook settings.
-3. Set the repository permissions from the table below.
-4. Select **Only on this account**, and create the App.
-5. Generate a private key, and keep the downloaded file out of every repository.
-6. Install the App on this one repository.
+3. Set the repository permissions from the table below. Select **Only on this account**, and create the App.
+4. Generate a private key, and keep the downloaded file out of every repository.
+5. Install the App on this one repository.
 
 | Permission | Level | Why |
 |---|---|---|
@@ -109,9 +108,10 @@ Then merge a `.github/CODEOWNERS` file. Cover everything that can weaken a check
 ```text
 /.github/      @my-org/maintainers
 /Makefile      @my-org/maintainers
+/scripts/      @my-org/maintainers
 ```
 
-Add your lint and coverage settings, lock files, and agent instructions. Bajutsu's [`CODEOWNERS`](../../.github/CODEOWNERS) is a full example. Check the file on `main`:
+Own every script that a check runs, wherever it sits. Otherwise a `fix` can rewrite the check that judges it. Add your lint and coverage settings, lock files, and agent instructions. Bajutsu's [`CODEOWNERS`](../../.github/CODEOWNERS) is a full example. Check the file on `main`:
 
 ```bash
 gh api "repos/$R/codeowners/errors" --jq '.errors | length'   # expect 0
