@@ -21,7 +21,7 @@ from ._shared import _ExecSteps, _with_attributes, raise_on_invalid_css
 _INTERRUPT_MAX_FIRES = 3
 # The per-entry cap above resets whenever an entry misses a pass, so two entries whose recoveries hand
 # off to each other (A's lands on B's screen, B's back on A's) each match only every other pass and
-# never trip it. Both callers therefore also fail the step once the *total* recoveries in it pass the
+# never trip it. Both callers therefore also fail the step once an unbroken run of recoveries (no quiet pass between) passes the
 # per-entry cap times the entry count. The comparison is strict (`>`) on purpose: a single entry that
 # never clears must still go inert at its own cap and fall through, not fail with the handoff message.
 
@@ -108,7 +108,10 @@ class _InterruptGuard:
         is already decided, so `_wait`/`_wait_settled` end the poll immediately instead of burning
         the rest of the timeout on a wait that can no longer pass — the caller (the run loop) reads
         `self.failure` for the real reason once `_run_step_body` returns (BE-0314)."""
-        self._fire_once(elements)
+        if not self._fire_once(elements):
+            # A quiet pass means the screen settled, so only an unbroken run of recoveries reads as
+            # a handoff; a legitimately recurring interstitial starts over on its own budget.
+            self._total_fires = 0
         self._budget_spent()
         return self.failure is not None
 

@@ -362,6 +362,30 @@ def test_two_entries_handing_off_inside_a_wait_fail_the_step() -> None:
     assert len(_tap_ids(driver)) == 7  # one past _INTERRUPT_MAX_FIRES * len(interrupts)
 
 
+def test_a_recurring_banner_during_a_long_wait_is_not_mistaken_for_a_handoff() -> None:
+    """Quiet polls between appearances reset the total, so a legitimate banner never trips the budget."""
+
+    class _Flaky(FakeDriver):
+        polls = 0
+
+        def query(self) -> list[base.Element]:
+            self.polls += 1
+            shown = [el("ov", "X", ["button"])] if self.polls % 2 == 1 else []
+            done = [el("done", "Done", [])] if self.polls >= 20 else []
+            self.screen = shown + done
+            return super().query()
+
+    driver = _Flaky()
+    result = run_scenario(
+        driver,
+        _scenario({"name": "r", "steps": [{"wait": {"for": {"id": "done"}, "timeout": 60}}]}),
+        clock=FakeClock(),
+        interrupts=[_interrupt({"exists": {"id": "ov"}}, [{"tap": {"id": "ov"}}])],
+    )
+    assert result.ok, result.failure
+    assert len(_tap_ids(driver)) > 3  # more recoveries than the single-entry budget, all legitimate
+
+
 # --- vars sharing + recovery failure (Unit 7) ---------------------------------------------------
 
 
