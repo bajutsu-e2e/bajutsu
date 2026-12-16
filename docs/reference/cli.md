@@ -187,7 +187,7 @@ A variable already set to a non-empty value in the real environment always wins.
 
 ### flakiness
 
-- Ranks scenarios by verdict flips at one fingerprint. It scores each scenario of a file on its own verdict ([`flakiness.py`](../../bajutsu/analysis/cli/flakiness.py)).
+- Ranks each scenario of a file by its own verdict flips at one fingerprint ([`flakiness.py`](../../bajutsu/analysis/cli/flakiness.py)).
 - The source is `--history`, or the serve database of `--org` when you omit `--history`.
 - `--window N` keeps each scenario's newest N runs. Rerun runs stay out unless you pass `--include-reruns`. The `serve` panel always skips them.
 - Exits 2 for a missing source or a negative window.

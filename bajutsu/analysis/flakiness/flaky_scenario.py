@@ -10,7 +10,9 @@ class FlakyScenario:
     """One scenario's cross-run stability at a fixed fingerprint, on one OS — the ranked unit."""
 
     scenario_hash: str  # the runs' shared `provenance.scenarioHash`, half the grouping key
-    name: str  # a representative scenario name from the runs' summaries (for display / linking)
+    name: (
+        str  # the scenario's name, the third part of the grouping key (with the file's hash and OS)
+    )
     # The OS these runs ran on, parsed from the record's `device_runtime` (BE-0358) — the other half
     # of the key. None when the run recorded none, or when its scenarios spanned OS versions.
     device_os: DeviceOS | None

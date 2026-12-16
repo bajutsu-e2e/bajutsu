@@ -38,3 +38,23 @@ def test_multi_scenario_file_is_ranked_per_scenario() -> None:
     # The representative failing run is one where B failed, and B ranks first.
     assert by_name["B"].representative_fail_run_id == "20260104-000001"
     assert report.scenarios[0].name == "B"
+
+
+def test_a_runs_on_scenario_counts_once_per_run() -> None:
+    """One run of a scenario on two conditions is one observation, failing if either failed."""
+
+    def manifest(run_id: str, oks: tuple[bool, bool]) -> dict[str, object]:
+        return {
+            "runId": run_id,
+            "ok": all(oks),
+            "provenance": {"scenarioHash": "sha256:file"},
+            "scenarios": [{"scenario": "login", "ok": ok} for ok in oks],
+        }
+
+    report = rank_flakiness(
+        records_from_manifests(
+            [manifest("20260101-000001", (True, True)), manifest("20260102-000001", (True, False))]
+        )
+    )
+    (login,) = report.scenarios
+    assert (login.runs, login.passed, login.failed) == (2, 1, 1)

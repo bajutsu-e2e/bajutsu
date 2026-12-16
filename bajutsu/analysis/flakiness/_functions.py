@@ -65,7 +65,8 @@ def rank_flakiness(
 ) -> FlakinessReport:
     """Rank scenarios by cross-run flakiness over the DB run history.
 
-    Groups runs by `scenario_hash` and parsed device OS, reuses `audit --history`'s classification,
+    Groups runs by `scenario_hash`, scenario name, parsed device OS, target, and run coordinates,
+    reuses `audit --history`'s classification,
     and orders the flaky scenarios to the top. A run with no `scenario_hash` (pre-provenance) or no
     recorded verdict (`ok is None`, e.g. still queued or errored before a verdict) can't contribute
     and is counted in `skipped`, mirroring `audit --history`.
@@ -110,7 +111,12 @@ def rank_flakiness(
         # per-scenario results (recorded before they were stored) keeps its run-level verdict
         # under its first scenario's name.
         results = _scenario_results(record) or [(_scenario_name(record), record.ok)]
+        # A `runsOn` scenario carries one result per condition, so fold them to one verdict per
+        # name: a run is one observation of a scenario, and it passed only if every condition did.
+        per_name: dict[str, bool] = {}
         for name, ok in results:
+            per_name[name] = per_name.get(name, True) and ok
+        for name, ok in per_name.items():
             key = (
                 record.scenario_hash,
                 name,
