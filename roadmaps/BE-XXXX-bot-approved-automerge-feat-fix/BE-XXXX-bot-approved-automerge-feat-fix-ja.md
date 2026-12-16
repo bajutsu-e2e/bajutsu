@@ -89,7 +89,8 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 4. タイトルが `^(\[BE-\d{4}\] )?(feat|fix)\(` に一致する。慣例的な形式は、PR タイトルの lint がすでに強制している。
 5. `no-automerge` ラベルが付いていない。
 6. リポジトリ変数 `AUTO_APPROVE_ENABLED` が `true` である。変数を消せば、コミットなしに自動の経路を止められる。
-   単位 2 の `require_code_owner_review` と単位 5 のマージキューが両方とも有効になるまで、変数は設定しない。歯止めより先に自動の経路が動くことはない。
+   単位 2 の `require_code_owner_review` と単位 5 のマージキューが両方とも有効になるまで、変数は設定しない。
+   単位 4 の `auto_merge_types` も、マージキューが有効になってから設定する。どちらの半分も、歯止めより先には動かない。
 
 対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、イベントの head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
 

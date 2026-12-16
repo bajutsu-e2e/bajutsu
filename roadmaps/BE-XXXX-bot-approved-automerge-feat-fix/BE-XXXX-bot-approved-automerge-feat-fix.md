@@ -125,7 +125,8 @@ A pull request is eligible when every condition below holds:
 5. It carries no `no-automerge` label.
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`. Clearing the variable turns the lane
    off without a commit. The variable stays unset until Unit 2's `require_code_owner_review` and
-   Unit 5's merge queue are both live, so the lane never runs ahead of its guards.
+   Unit 5's merge queue are both live, and Unit 4 sets `auto_merge_types` only once the queue is on,
+   so neither half of the lane runs ahead of its guards.
 
 For an eligible pull request, the job runs in the `auto-approve` environment, mints an installation
 token, and posts an `APPROVE` review pinned to the head SHA from the event. A push that lands while
