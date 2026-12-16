@@ -1,0 +1,354 @@
+"""The automatic approval lane: which pull requests qualify, and what keeps the rest human (BE-0593).
+
+The eligibility rule lives in `auto-approve.yml`, because the workflow checks out no code. These
+tests run its two scripts as GitHub would, with only `gh` replaced, and pin the wiring that keeps
+the approver App's key away from a pull request.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+_ROOT = Path(__file__).resolve().parent.parent
+_WORKFLOW = _ROOT / ".github" / "workflows" / "auto-approve.yml"
+_CODEOWNERS = _ROOT / ".github" / "CODEOWNERS"
+
+_REPO = "bajutsu-e2e/bajutsu"
+_HEAD = "a" * 40
+_OLD = "b" * 40
+_APP = "bajutsu-approver-bot[bot]"
+
+# Answers the two reads from files and records each write, one line per call.
+_FAKE_GH = """#!/usr/bin/env bash
+case "$*" in
+  *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/reviews/404/"* ]] ;;
+  *"/reviews"*) cat "$FAKE_DIR/reviews.json" ;;
+  *) cat "$FAKE_DIR/pr.json" ;;
+esac
+"""
+
+
+def _workflow() -> dict[Any, Any]:
+    parsed = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
+    assert isinstance(parsed, dict)
+    return parsed
+
+
+def _run_scripts(job: str) -> list[str]:
+    return [s["run"] for s in _workflow()["jobs"][job]["steps"] if "run" in s]
+
+
+def _pull(**changes: Any) -> dict[str, Any]:
+    pull: dict[str, Any] = {
+        "state": "open",
+        "draft": False,
+        "title": "fix(run): honour the selector index",
+        "author_association": "MEMBER",
+        "base": {"ref": "main"},
+        "head": {"sha": _HEAD, "repo": {"full_name": _REPO}},
+        "labels": [{"name": "topic:dev-infra"}],
+    }
+    return pull | changes
+
+
+def _review(review_id: int, *, commit: str = _HEAD, **changes: Any) -> dict[str, Any]:
+    review: dict[str, Any] = {
+        "id": review_id,
+        "user": {"login": _APP},
+        "state": "APPROVED",
+        "commit_id": commit,
+    }
+    return review | changes
+
+
+def _execute(
+    tmp_path: Path, job: str, *, script: int = -1, **env: str
+) -> subprocess.CompletedProcess[str]:
+    """Run one of the job's scripts, its last by default."""
+    gh = tmp_path / "gh"
+    gh.write_text(_FAKE_GH, encoding="utf-8")
+    gh.chmod(0o755)
+    return subprocess.run(
+        # The flags GitHub gives a step that names no shell.
+        ["bash", "-e", "-c", _run_scripts(job)[script]],
+        env={
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_DIR": str(tmp_path),
+            "GITHUB_OUTPUT": str(tmp_path / "output"),
+            "APPROVER_SLUG": _workflow()["env"]["APPROVER_SLUG"],
+            "REPO": _REPO,
+            "PR": "7",
+            **env,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _decide(
+    tmp_path: Path,
+    pull: dict[str, Any],
+    *pages: list[dict[str, Any]],
+    enabled: str = "true",
+    event: str = "edited",
+) -> dict[str, str]:
+    """The job's outputs, without the head once it matches the pull request's."""
+    (tmp_path / "pr.json").write_text(json.dumps(pull), encoding="utf-8")
+    (tmp_path / "reviews.json").write_text(json.dumps(list(pages) or [[]]), encoding="utf-8")
+    result = _execute(tmp_path, "decide", ENABLED=enabled, EVENT_ACTION=event)
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "writes").exists()
+    lines = (tmp_path / "output").read_text(encoding="utf-8").splitlines()
+    outputs = dict(line.split("=", 1) for line in lines)
+    head = outputs.pop("head")
+    assert head == pull["head"]["sha"]
+    return outputs
+
+
+def _writes(tmp_path: Path) -> list[str]:
+    path = tmp_path / "writes"
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["feat(run): add a step", "fix(run): stop a leak", "[BE-0593] feat(ci): approve by rule"],
+)
+@pytest.mark.parametrize("association", ["OWNER", "MEMBER", "COLLABORATOR"])
+def test_an_eligible_pull_request_is_approved(tmp_path: Path, title: str, association: str) -> None:
+    pull = _pull(title=title, author_association=association)
+    assert _decide(tmp_path, pull) == {"action": "approve", "reviews": ""}
+
+
+_INELIGIBLE = {
+    "closed": {"state": "closed"},
+    "draft": {"draft": True},
+    "other base": {"base": {"ref": "release"}},
+    "fork": {"head": {"sha": _HEAD, "repo": {"full_name": "someone/bajutsu"}}},
+    "deleted fork": {"head": {"sha": _HEAD, "repo": None}},
+    "outside author": {"author_association": "CONTRIBUTOR"},
+    "docs title": {"title": "docs(run): describe a step"},
+    "type named later in the title": {"title": "ci(gate): run fix(run): twice"},
+    "type without a scope": {"title": "feat: add a step"},
+    "type as a prefix of another word": {"title": "feature(run): add a step"},
+    "malformed id": {"title": "[BE-59] feat(run): add a step"},
+    "opt-out label": {"labels": [{"name": "bug"}, {"name": "no-automerge"}]},
+}
+
+
+@pytest.mark.parametrize("changes", _INELIGIBLE.values(), ids=_INELIGIBLE.keys())
+def test_each_unmet_condition_withholds_and_withdraws(
+    tmp_path: Path, changes: dict[str, Any]
+) -> None:
+    pull = _pull(**changes)
+    assert _decide(tmp_path, pull) == {"action": "none", "reviews": ""}
+    (tmp_path / "output").unlink()
+    assert _decide(tmp_path, pull, [_review(11)]) == {"action": "dismiss", "reviews": "11"}
+
+
+@pytest.mark.parametrize("enabled", ["", "false", "TRUE"])
+def test_the_lane_is_off_unless_the_variable_is_true(tmp_path: Path, enabled: str) -> None:
+    assert _decide(tmp_path, _pull(), enabled=enabled)["action"] == "none"
+
+
+def test_a_withdrawal_covers_every_page_and_only_the_apps_live_approvals(tmp_path: Path) -> None:
+    decided = _decide(
+        tmp_path,
+        _pull(draft=True),
+        [_review(1, commit=_OLD), _review(2, user={"login": "a-human"})],
+        [_review(3, state="DISMISSED"), _review(4)],
+    )
+    assert decided == {"action": "dismiss", "reviews": "1 4"}
+
+
+def test_the_head_is_approved_once(tmp_path: Path) -> None:
+    assert _decide(tmp_path, _pull(), [_review(1)])["action"] == "none"
+
+
+def test_a_new_push_is_approved_again(tmp_path: Path) -> None:
+    assert _decide(tmp_path, _pull(), [_review(1, commit=_OLD)])["action"] == "approve"
+
+
+def test_a_human_approval_does_not_stand_in_for_the_apps(tmp_path: Path) -> None:
+    reviews = [_review(1, user={"login": "a-human"})]
+    assert _decide(tmp_path, _pull(), reviews)["action"] == "approve"
+
+
+def test_a_push_back_to_an_approved_commit_is_approved_again(tmp_path: Path) -> None:
+    """`require_last_push_approval` asks for a review newer than the push, whatever its commit."""
+    assert _decide(tmp_path, _pull(), [_review(1)], event="synchronize")["action"] == "approve"
+
+
+@pytest.mark.parametrize(("decided", "code"), [("2", 0), ("1", 1)])
+def test_a_rerun_of_the_approval_alone_is_refused(tmp_path: Path, decided: str, code: int) -> None:
+    result = _execute(tmp_path, "act", script=0, DECIDED_ATTEMPT=decided, ATTEMPT="2")
+    assert result.returncode == code
+
+
+def test_the_approval_uses_the_decisions_head_and_attempt() -> None:
+    jobs = _workflow()["jobs"]
+    assert jobs["decide"]["outputs"]["head"] == "${{ steps.decide.outputs.head }}"
+    assert jobs["decide"]["outputs"]["attempt"] == "${{ github.run_attempt }}"
+    first, *_, last = jobs["act"]["steps"]
+    assert first["env"]["DECIDED_ATTEMPT"] == "${{ needs.decide.outputs.attempt }}"
+    assert first["env"]["ATTEMPT"] == "${{ github.run_attempt }}"
+    assert last["env"]["HEAD_SHA"] == "${{ needs.decide.outputs.head }}"
+
+
+def test_the_rule_reads_the_switch_and_the_event_action() -> None:
+    """The other tests inject both values, so only this pins the expressions behind them."""
+    (rule,) = _workflow()["jobs"]["decide"]["steps"]
+    assert rule["env"]["ENABLED"] == "${{ vars.AUTO_APPROVE_ENABLED }}"
+    assert rule["env"]["EVENT_ACTION"] == "${{ github.event.action }}"
+
+
+def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="approve",
+        REVIEWS="",
+        HEAD_SHA=_HEAD,
+    )
+    assert result.returncode == 0, result.stderr
+    (write,) = _writes(tmp_path)
+    assert f"--method POST repos/{_REPO}/pulls/7/reviews " in write
+    assert "event=APPROVE" in write
+    assert f"commit_id={_HEAD}" in write
+
+
+def test_each_listed_approval_is_dismissed(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path, "act", APP_SLUG="bajutsu-approver-bot", ACTION="dismiss", REVIEWS="1 4"
+    )
+    assert result.returncode == 0, result.stderr
+    first, second = _writes(tmp_path)
+    assert f"--method PUT repos/{_REPO}/pulls/7/reviews/1/dismissals " in first
+    assert f"--method PUT repos/{_REPO}/pulls/7/reviews/4/dismissals " in second
+
+
+def test_a_failed_dismissal_neither_stops_the_rest_nor_passes(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path, "act", APP_SLUG="bajutsu-approver-bot", ACTION="dismiss", REVIEWS="404 4"
+    )
+    assert result.returncode == 1
+    assert len(_writes(tmp_path)) == 2
+
+
+@pytest.mark.parametrize(
+    ("slug", "action"), [("other", "approve"), ("bajutsu-approver-bot", "merge")]
+)
+def test_an_unexpected_app_or_action_writes_nothing(tmp_path: Path, slug: str, action: str) -> None:
+    result = _execute(tmp_path, "act", APP_SLUG=slug, ACTION=action, REVIEWS="1")
+    assert result.returncode == 1
+    assert _writes(tmp_path) == []
+
+
+def test_the_rule_runs_from_main_without_the_pull_requests_code() -> None:
+    """A checkout under `pull_request_target` would run a pull request's code beside the key."""
+    doc = _workflow()
+    # YAML resolves the bare `on:` key to the boolean True.
+    assert list(doc[True]) == ["pull_request_target"]
+    assert sorted(doc[True]["pull_request_target"]["types"]) == [
+        "converted_to_draft",
+        "edited",
+        "labeled",
+        "opened",
+        "ready_for_review",
+        "reopened",
+        "synchronize",
+        "unlabeled",
+    ]
+    used = [s["uses"] for job in doc["jobs"].values() for s in job["steps"] if "uses" in s]
+    assert [u.split("@")[0] for u in used] == ["actions/create-github-app-token"]
+
+
+def test_a_newer_event_waits_for_the_running_decision() -> None:
+    """Cancelling a `synchronize` run could lose a re-approval that no later event posts."""
+    assert _workflow()["concurrency"] == {
+        "group": "auto-approve-${{ github.event.pull_request.number }}",
+        "cancel-in-progress": False,
+    }
+
+
+def test_only_the_environment_job_reads_the_key() -> None:
+    doc = _workflow()
+    assert doc["permissions"] == {}
+    decide, act = doc["jobs"]["decide"], doc["jobs"]["act"]
+    assert "environment" not in decide
+    assert "secrets." not in json.dumps(decide)
+    assert decide["permissions"] == {"pull-requests": "read"}
+    assert act["environment"] == "auto-approve"
+    assert "permissions" not in act
+    assert act["if"] == "needs.decide.outputs.action != 'none'"
+
+
+def test_no_script_interpolates_an_expression() -> None:
+    """A title or a branch name spliced into a script would run as shell."""
+    for job in ("decide", "act"):
+        for script in _run_scripts(job):
+            assert "${{" not in script
+
+
+def _owned() -> dict[str, str]:
+    lines = _CODEOWNERS.read_text(encoding="utf-8").splitlines()
+    return dict(line.split(maxsplit=1) for line in lines if line and not line.startswith("#"))
+
+
+def test_the_steering_committee_owns_every_listed_path() -> None:
+    assert set(_owned().values()) == {"@bajutsu-e2e/steering-committee"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".github/",
+        ".bagu/",
+        ".apm/",
+        ".claude/",
+        "apm.yml",
+        "apm.lock.yaml",
+        "Makefile",
+        "scripts/",
+        "tools/",
+        ".githooks/",
+        "coverage-floors.json",
+        "maestro-compat-floors.json",
+        ".gitleaks.toml",
+        "uv.lock",
+    ],
+)
+def test_each_human_owned_path_is_listed_and_exists(path: str) -> None:
+    """A renamed path would leave its pattern matching nothing."""
+    assert f"/{path}" in _owned()
+    target = _ROOT / path
+    assert target.is_dir() if path.endswith("/") else target.is_file()
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "**/AGENTS.md",
+        "**/CLAUDE.md",
+        "**/pyproject.toml",
+        "**/ruff.toml",
+        "**/.ruff.toml",
+        "**/eslint.config.*",
+        "/mypy.ini",
+        "/.coveragerc",
+        "/.coveragerc.toml",
+        "/tox.ini",
+    ],
+)
+def test_a_new_file_cannot_override_the_owned_rules(pattern: str) -> None:
+    """Each tool reads such a file before the settings the steering committee owns."""
+    assert pattern in _owned()

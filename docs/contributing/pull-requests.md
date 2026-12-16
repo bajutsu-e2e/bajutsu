@@ -60,6 +60,28 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 - Never mark a Draft ready while a check fails or a thread stays open. The human decides.
 - Merge needs the required checks green ([gate and CI](gate-and-ci.md#required-checks)).
 
+## The automatic approval lane
+
+The [approver App](../reference/glossary-tooling.md) approves a pull request that meets every
+condition below. [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) applies them as a
+fixed rule and runs no model. The required checks and resolved threads still decide the merge.
+
+1. The pull request is open, not a draft, and targets `main`.
+2. The branch lives in this repository, not in a fork.
+3. The author is an owner, a member, or a collaborator.
+4. The title type is `feat` or `fix`, with a scope.
+5. No `no-automerge` label is present. Add that label to keep a pull request for a human.
+6. The repository variable `AUTO_APPROVE_ENABLED` is `true`.
+
+- Each push gets a new approval, pinned to the head the run judged.
+- The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
+- A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
+  steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
+- Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
+- An approval already given stays until the next event on its pull request. Add the label to withdraw it.
+
+The [gate page](gate-and-ci.md#approval-settings) lists the repository settings that limit the lane.
+
 ## After you open it
 
 - **Claude Code desktop app:** call `mcp__ccd_pr__get_status`. Bind with `mcp__ccd_pr__bind_pr`
@@ -128,6 +150,8 @@ Right-sizing is advisory and never touches the gate. Each skill sets its default
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
 - [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml)
+- [`.github/workflows/auto-approve.yml`](../../.github/workflows/auto-approve.yml)
+- [`.github/CODEOWNERS`](../../.github/CODEOWNERS)
 - [`.bagu/lib/review_ledger.py`](../../.bagu/lib/review_ledger.py)
 - [`.bagu/lib/pr_lint.py`](../../.bagu/lib/pr_lint.py)
 - [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)

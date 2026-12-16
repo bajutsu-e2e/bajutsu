@@ -103,6 +103,7 @@ blocking.
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
 | [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | AI review (job `ai review`); red while a finding thread is unresolved |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
+| [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | PR open, edit, push, label, or draft change | Approves an eligible `feat` or `fix` PR ([the lane](pull-requests.md#the-automatic-approval-lane)) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |
 | [`proposal-id.yml`](../../.github/workflows/proposal-id.yml) | Push to `main` on `roadmaps/**`, dispatch | Allocates ids ([roadmap items](roadmap-items.md)) |
 | [`proposal-issues.yml`](../../.github/workflows/proposal-issues.yml) | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues and their topic labels |
@@ -143,6 +144,27 @@ Six jobs act as required status checks, matched by job `name:`.
 - Name each workflow and job with a plain phrase plus a parenthetical for the tool, such as
   `Web E2E (Playwright)`. Never use a bare word like `build`. Quote a `name:` that holds a colon.
 
+### Approval settings
+
+`main` needs one approval and every review thread resolved. Under `require_last_push_approval`, each
+push needs a new approval from someone other than the pusher. That rule alone stops a merge on a
+stale approval: `dismiss_stale_reviews_on_push` is `false`.
+
+Keep `AUTO_APPROVE_ENABLED` unset unless every setting below holds:
+
+| Setting | Why |
+|---|---|
+| `require_code_owner_review` is `true` in the ruleset | Without it, [`CODEOWNERS`](../../.github/CODEOWNERS) blocks nothing |
+| The steering-committee team has write access | GitHub ignores a code owner without it |
+| The merge queue ruleset is active | Two pull requests that pass apart can break `main` together |
+| The `auto-approve` environment admits `main` alone and holds `APPROVER_APP_ID` and `APPROVER_PRIVATE_KEY` | A repository secret would be readable from a pull request's own workflow |
+| The `no-automerge` label exists | A pull request cannot opt out without it |
+| The App's slug equals `APPROVER_SLUG` in [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | The workflow finds the approvals to withdraw by that name |
+
+When the approval job fails, re-run all jobs: it refuses a decision from an earlier attempt.
+
+Give the App write access to pull requests and nothing else, and no ruleset bypass.
+
 ### E2E lane selection
 
 Each lane's `changes` job runs [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py). `E2E_LANE` selects `ios`, `android`, or
@@ -171,6 +193,7 @@ and writes `relevant=true|false`.
 
 - [`Makefile`](../../Makefile)
 - [`.github/workflows/`](../../.github/workflows/)
+- [`.github/CODEOWNERS`](../../.github/CODEOWNERS)
 - [`.githooks/pre-push`](../../.githooks/pre-push)
 - [`scripts/coverage_floors.py`](../../scripts/coverage_floors.py)
 - [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py)
