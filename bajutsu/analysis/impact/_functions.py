@@ -9,7 +9,7 @@ from bajutsu.analysis.audit import (
 )
 from bajutsu.analysis.coverage import referenced_requests, step_requests
 from bajutsu.common.scenario import STEP_ACTIONS, RequestMatch, Scenario, Step
-from bajutsu.common.scenario.fixture_refs import labelled_step_lists
+from bajutsu.common.scenario.fixture_refs import labelled_step_lists, numbered_screen_interrupts
 
 from .affected_step import AffectedStep
 from .changed_file import ChangedFile
@@ -81,7 +81,7 @@ def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:
                 step_endpoints.add(ep)
 
         # An interrupts `condition` holds the ids that detect the screen; no step owns them.
-        for n, entry in enumerate(s.screens, start=1):
+        for n, entry in numbered_screen_interrupts(s):
             cond_ref = StepRef(s.name, 0, f"interrupts[{n}]: condition")
             for rid in assertion_matchable_ids(entry.condition):
                 add("id", rid, cond_ref)

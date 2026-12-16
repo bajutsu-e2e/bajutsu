@@ -339,3 +339,14 @@ def test_unnamed_phase_steps_keep_distinct_refs() -> None:
     )
     refs = {r for steps in idx.entries.values() for r in steps if r.index == 0}
     assert len(refs) == 2
+
+
+def test_interrupt_labels_follow_the_authored_position() -> None:
+    idx = _index(
+        "- name: x\n  interrupts:\n    - systemAlert: notifications\n      choice: deny\n"
+        "    - condition: { exists: { id: popup.dialog } }\n"
+        "      steps:\n        - tap: { id: popup.close }\n"
+        "  steps:\n    - tap: { id: a.b }\n"
+    )
+    (ref,) = idx.entries[Reference("id", "popup.close")]
+    assert ref.label == "interrupts[2][1]: tap"

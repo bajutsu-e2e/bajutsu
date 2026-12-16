@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from bajutsu.common.scenario.load_expanded import contained_ref
-from bajutsu.common.scenario.models import Scenario, Step
+from bajutsu.common.scenario.models import Interrupt, Scenario, Step
 from bajutsu.common.scenario.step_walk import STEP_CONTAINERS
 
 
@@ -31,6 +31,17 @@ def _children(step: Step) -> Iterator[list[Step]]:
             yield nested
 
 
+def numbered_screen_interrupts(scenario: Scenario) -> Iterator[tuple[int, Interrupt]]:
+    """Each screen interrupt with its 1-origin position in the authored `interrupts` list.
+
+    `Scenario.screens` drops `systemAlert` / `tipKit` entries, so counting it would number a screen
+    entry by its place among screens, not where the author wrote it.
+    """
+    for n, entry in enumerate(scenario.interrupts, start=1):
+        if isinstance(entry, Interrupt):
+            yield n, entry
+
+
 def labelled_step_lists(scenario: Scenario) -> Iterator[tuple[str, list[Step]]]:
     """Every top-level step list of *scenario* with the phase that owns it.
 
@@ -40,7 +51,7 @@ def labelled_step_lists(scenario: Scenario) -> Iterator[tuple[str, list[Step]]]:
     yield "steps", scenario.steps
     for n, rule in enumerate(scenario.cleanup, start=1):
         yield f"cleanup[{n}]", rule.steps
-    for n, entry in enumerate(scenario.screens, start=1):
+    for n, entry in numbered_screen_interrupts(scenario):
         yield f"interrupts[{n}]", entry.steps
 
 
