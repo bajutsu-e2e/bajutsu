@@ -63,11 +63,26 @@ _Evaluator = Callable[
 _EVALUATORS: dict[str, _Evaluator] = {}
 
 
+def _is_present(elements: list[base.Element], sel: Selector, css: CssMatches | None) -> bool:
+    """Whether `sel` matches; with `index`, whether the element at that position exists.
+
+    Mirrors the `wait` rule so one selector means the same in a wait and in an assertion.
+    """
+    raw = sel.as_selector()
+    if "index" in raw and "css" not in raw:
+        try:
+            base.resolve_unique(elements, raw)
+        except base.ElementNotFound:
+            return False
+        return True
+    return len(find_all_of(elements, sel, css)) >= 1
+
+
 def _eval_exists(
     elements: list[base.Element], a: Exists, css: CssMatches | None = None
 ) -> AssertionResult:
     try:
-        found = len(find_all_of(elements, a.sel, css)) >= 1
+        found = _is_present(elements, a.sel, css)
     except base.SelectorError as e:
         # An invalid CSS string fails even a `negate`: absence of a match is no evidence it was valid.
         return AssertionResult(False, "exists", f"exists: {sel_str(a.sel)}", str(e))

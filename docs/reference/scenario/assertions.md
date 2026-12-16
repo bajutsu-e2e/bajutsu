@@ -60,7 +60,7 @@ A scenario that needs a capability its backend lacks stops at preflight, before 
 
 | Kind | Selector | Matches required |
 |---|---|---|
-| `exists`, `count` | Written inline (`exists`) or under `sel` (`count`) | Any number. `exists` needs one or more, and `count` counts them. |
+| `exists`, `count` | Written inline (`exists`) or under `sel` (`count`) | Any number. `exists` needs one or more, and with `index` it needs the element at that position, so `index: 3` needs at least four matches. `count` counts them and ignores `index`. |
 | `value`, `label`, `attribute` | Under `sel` | Exactly one, by the [uniqueness rule](selectors.md#resolution). |
 | `enabled`, `disabled`, `selected` | The selector itself | Exactly one. |
 
