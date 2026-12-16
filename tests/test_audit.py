@@ -906,3 +906,18 @@ def test_setup_and_cleanup_steps_are_graded_like_steps() -> None:
     assert {f.where for f in report.findings if f.kind == "coordinate-gesture"} == {"setup: swipe"}
     assert any(f.where.startswith("setup: tap") for f in report.findings)
     assert any(f.where == "cleanup: wait" for f in report.findings)
+
+
+def test_sleep_and_wait_findings_name_their_step_list() -> None:
+    report = _audit(
+        "- name: x\n"
+        "  setup:\n    - wait: { until: settled, timeout: 5 }\n"
+        "  cleanup:\n    - on: always\n"
+        "      steps: [{ sleep: { seconds: 8, reason: the modal animates out } }]\n"
+        "  steps:\n    - sleep: { seconds: 1, reason: debounce }\n"
+    )
+    assert {f.where for f in report.findings if f.kind == "fixed-sleep"} == {
+        "cleanup: sleep",
+        "sleep",
+    }
+    assert {f.where for f in report.findings if f.kind == "cycle-settle"} == {"setup: wait"}

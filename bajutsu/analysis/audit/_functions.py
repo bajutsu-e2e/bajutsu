@@ -181,6 +181,24 @@ def _in_phase(phase: str, where: str) -> str:
     return where if phase == "steps" else f"{phase}: {where}"
 
 
+def _phase_of_written(scenario: Scenario) -> dict[int, str]:
+    """Map each `Sleep` / `Wait` the step lists contain to the list it was written in, by identity.
+
+    `_written(scenario, ...)` walks the whole model tree and cannot say which list a match came from;
+    a match missing here sits outside the four lists and keeps a bare location.
+    """
+    return {
+        id(m): phase
+        for phase, step in _phased_steps(scenario)
+        for model in (Sleep, Wait)
+        for m in _written(step, model)
+    }
+
+
+def _labelled(finding: Finding, phase: str) -> Finding:
+    return replace(finding, where=_in_phase(phase, finding.where))
+
+
 def _located_selectors(scenario: Scenario) -> Iterator[tuple[str, base.Selector]]:
     """Every selector the scenario addresses, each followed by the selectors nested in its `within` scope.
 
@@ -470,6 +488,7 @@ def audit_scenario(
     # has to justify either way.
     sleeps = list(_written(scenario, Sleep))
     waits = list(_written(scenario, Wait))
+    phase_of = _phase_of_written(scenario)
     render_waits = [w for w in waits if w.until == "renderSettled"]
     params = render_settle or RenderSettle()
     css_found = _css_findings(scenario)
@@ -485,11 +504,20 @@ def audit_scenario(
         *css_found,
         *tag_found,
         *gesture_findings,
-        *(_sleep_finding(s) for s in sleeps),
-        *(_render_wait_finding(params, render_settle is not None) for _ in render_waits),
+        *(_labelled(_sleep_finding(s), phase_of.get(id(s), "steps")) for s in sleeps),
         *(
-            _cycle_settle_finding(
-                str(w.until), cycle_settle or CycleSettle(), cycle_settle is not None
+            _labelled(
+                _render_wait_finding(params, render_settle is not None),
+                phase_of.get(id(w), "steps"),
+            )
+            for w in render_waits
+        ),
+        *(
+            _labelled(
+                _cycle_settle_finding(
+                    str(w.until), cycle_settle or CycleSettle(), cycle_settle is not None
+                ),
+                phase_of.get(id(w), "steps"),
             )
             for w in waits
             if w.until in ("settled", "renderSettled")
