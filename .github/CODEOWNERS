@@ -1,0 +1,51 @@
+# The paths whose change a human must approve (BE-0593). The ruleset's code-owner review enforces
+# this, and a GitHub App cannot be a code owner, so the approver App never satisfies it.
+# GitHub ignores an owner without write access to the repository, so the team needs the write role.
+# `roadmaps/` stays out: every implementation PR edits its own item's status there.
+
+# Workflows, the approver itself, this file, and the PR rules.
+/.github/                      @bajutsu-e2e/steering-committee
+
+# Agent rules and the generators that write them.
+/.bagu/                        @bajutsu-e2e/steering-committee
+/.apm/                         @bajutsu-e2e/steering-committee
+/.claude/                      @bajutsu-e2e/steering-committee
+/apm.yml                       @bajutsu-e2e/steering-committee
+/apm.lock.yaml                 @bajutsu-e2e/steering-committee
+**/AGENTS.md                   @bajutsu-e2e/steering-committee
+**/CLAUDE.md                   @bajutsu-e2e/steering-committee
+/.mcp.json                     @bajutsu-e2e/steering-committee
+
+# The gate's steps, the scripts behind them, its floors, and its lint and type-check settings.
+/Makefile                      @bajutsu-e2e/steering-committee
+/scripts/                      @bajutsu-e2e/steering-committee
+/tools/                        @bajutsu-e2e/steering-committee
+/.githooks/                    @bajutsu-e2e/steering-committee
+/coverage-floors.json          @bajutsu-e2e/steering-committee
+/maestro-compat-floors.json    @bajutsu-e2e/steering-committee
+/.gitleaks.toml                @bajutsu-e2e/steering-committee
+**/eslint.config.*             @bajutsu-e2e/steering-committee
+**/pyproject.toml              @bajutsu-e2e/steering-committee
+
+# The resolved dependencies: the gate cannot tell a swapped package from a routine upgrade.
+/uv.lock                       @bajutsu-e2e/steering-committee
+
+# Files that do not exist here, and that a tool would read before the settings above.
+/GNUmakefile                   @bajutsu-e2e/steering-committee
+/makefile                      @bajutsu-e2e/steering-committee
+**/ruff.toml                   @bajutsu-e2e/steering-committee
+**/.ruff.toml                  @bajutsu-e2e/steering-committee
+/mypy.ini                      @bajutsu-e2e/steering-committee
+/.mypy.ini                     @bajutsu-e2e/steering-committee
+/ty.toml                       @bajutsu-e2e/steering-committee
+/pytest.ini                    @bajutsu-e2e/steering-committee
+/.pytest.ini                   @bajutsu-e2e/steering-committee
+/pytest.toml                   @bajutsu-e2e/steering-committee
+/.pytest.toml                  @bajutsu-e2e/steering-committee
+/.coveragerc                   @bajutsu-e2e/steering-committee
+/setup.cfg                     @bajutsu-e2e/steering-committee
+/.importlinter                 @bajutsu-e2e/steering-committee
+/uv.toml                       @bajutsu-e2e/steering-committee
+/.gitleaksignore               @bajutsu-e2e/steering-committee
+/.coveragerc.toml              @bajutsu-e2e/steering-committee
+/tox.ini                       @bajutsu-e2e/steering-committee
