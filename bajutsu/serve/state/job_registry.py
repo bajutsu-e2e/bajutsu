@@ -132,7 +132,11 @@ class JobRegistry:
         if self.finished_ids is None:
             return
         with self._lock:
-            live = [j.id for j in self._running()]
+            # A group job holds no slot here (`_running` skips it) but is probed too, so one that
+            # ended becomes evictable instead of staying resident for the life of the process.
+            live = [j.id for j in self._running()] + [
+                j.id for j in self.jobs.values() if j.group_id is not None and not j.released
+            ]
         if not live:
             return
         for job_id in self.finished_ids(live):

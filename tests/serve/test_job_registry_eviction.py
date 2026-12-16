@@ -37,3 +37,19 @@ def test_released_remote_job_counts_as_finished() -> None:
     remote.released = True
     reg.register(Job(cmd=["x"]))
     assert remote.id not in reg.jobs
+
+
+def test_finished_group_job_is_released_and_evicted() -> None:
+    finished: set[str] = set()
+    reg = JobRegistry(
+        logbus=InMemoryLogBus(), finished_retention=0, finished_ids=lambda ids: finished & set(ids)
+    )
+    (job_id,) = reg.reserve_ids(1)
+    group = reg.admit(Job(id=job_id, cmd=["x"], group_id="g"))
+    reg.active_jobs()
+    assert group.id in reg.jobs
+    finished.add(group.id)
+    reg.active_jobs()
+    assert group.released
+    reg.register(Job(cmd=["x"]))
+    assert group.id not in reg.jobs
