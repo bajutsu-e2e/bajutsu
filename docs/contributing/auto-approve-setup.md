@@ -1,15 +1,14 @@
 # Set up automatic approval and merge in another repository
 
-This guide sets up a GitHub repository where a bot approves eligible pull requests. A merge queue then lands them. You start with neither part, and end with a test pull request.
+This guide sets up a GitHub repository where a bot approves eligible pull requests. GitHub's auto-merge then lands them. You start without either part, and end with a test pull request.
 
 ## What you get
 
-A pull request moves through four parts:
+A pull request moves through three parts:
 
 1. A workflow applies a fixed rule to the pull request. It runs no model and checks out no code.
 2. A GitHub App, here called the approver App, posts the approval that the branch rules require.
-3. Auto-merge waits for the approval and the required checks. It then adds the pull request to the queue.
-4. The merge queue runs the checks again on the merged result, then merges.
+3. Auto-merge waits for the approval, the required checks, and resolved threads. It then merges.
 
 The required checks decide whether a change is good. Weak checks make this setup unsafe. A person still handles these cases:
 
@@ -22,7 +21,7 @@ The App does not turn on auto-merge. The author, or an agent that acts for the a
 
 ## Prerequisites
 
-- An organization owns the repository. The [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) needs a public repository, or a private one on GitHub Enterprise Cloud.
+- An organization owns the repository, which gives you teams as code owners.
 - You are an organization owner with admin rights on the repository.
 - Checks run in GitHub Actions on every pull request.
 - A team exists for the paths that people must approve. One member must not be the usual author, because authors cannot approve their own pull requests.
@@ -37,11 +36,11 @@ TEAM=maintainers
 SLUG=my-approver-bot
 ```
 
-This guide leaves two points unverified. The ruleset commands in steps 5 to 7 mirror Bajutsu's live rulesets. Nobody ran them as written. Each part ran on its own there. No pull request has a record of a full pass without a manual step.
+This guide leaves two points unverified. The ruleset commands in steps 4 and 5 mirror Bajutsu's live rulesets. Nobody ran them as written. Each part ran on its own there. No pull request has a record of a full pass without a manual step.
 
 ## Set it up
 
-Work in this order. The switch in step 11 comes last, so nothing gets approved while a guard is missing.
+Work in this order. The switch in step 10 comes last, so nothing gets approved while a guard is missing.
 
 ### 1. Create the approver App
 
@@ -119,13 +118,7 @@ gh api "repos/$R/codeowners/errors" --jq '.errors | length'
 
 Expected output: `0`.
 
-### 4. Run the required checks in the merge queue
-
-The queue tests a temporary branch, and starts your workflows with the `merge_group` event. Add a `merge_group:` line under `on:` in every workflow that reports a required check. Merge the change.
-
-A required check must report on every pull request. When a path filter can skip a workflow, filter inside its jobs and let a final job always report.
-
-### 5. Require a review on `main`
+### 4. Require a review on `main`
 
 ```bash
 gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
@@ -144,9 +137,9 @@ JSON
 - `require_code_owner_review` makes `CODEOWNERS` block a merge. An App cannot be a code owner, so its approval never satisfies this rule.
 - Never add the approver App to a ruleset's bypass list.
 
-### 6. Require the checks
+### 5. Require the checks
 
-Replace the names with your own job names. The `integration_id` of GitHub Actions is `15368`:
+A required check must report on every pull request. When a path filter can skip a workflow, filter inside its jobs. Let a final job always report. Replace the name below with your own job names. The `integration_id` of GitHub Actions is `15368`:
 
 ```bash
 gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
@@ -158,43 +151,24 @@ gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
 JSON
 ```
 
-If this rule, or an older one, targets every branch (`~ALL`), exclude the queue's temporary branches. Otherwise GitHub refuses to create them, because no check has run on them yet. Put this value in the `exclude` list: `refs/heads/gh-readonly-queue/**/*`. Then check which rules reach such a branch:
-
-```bash
-gh api "repos/$R/rules/branches/gh-readonly-queue%2Fmain%2Fpr-1-x" --jq '.[].type'
-```
-
-The output must not contain `required_status_checks`.
-
-### 7. Turn on auto-merge and the merge queue
+### 6. Allow auto-merge
 
 ```bash
 gh api -X PATCH "repos/$R" -F allow_auto_merge=true --jq .allow_auto_merge
-gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
-{"name": "Use merge queue", "target": "branch", "enforcement": "active",
- "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
- "rules": [{"type": "merge_queue", "parameters": {
-   "merge_method": "MERGE", "grouping_strategy": "ALLGREEN",
-   "min_entries_to_merge": 1, "min_entries_to_merge_wait_minutes": 5,
-   "max_entries_to_build": 5, "max_entries_to_merge": 5,
-   "check_response_timeout_minutes": 60}}]}
-JSON
 ```
 
-Set `check_response_timeout_minutes` above your slowest required check. Count its wait for a runner too.
+### 7. Keep existing bots working
 
-### 8. Keep existing bots working
-
-The queue rule refuses every direct push to `main`. If a bot pushes there, add its App to the bypass list of the queue ruleset. Do the same for each other ruleset that blocks it. An update replaces the whole list. Include the present entries:
+Steps 4 and 5 refuse a direct push to `main`. If a bot pushes there, add its App to the bypass list of both rulesets. An update replaces the whole list. Include the present entries:
 
 ```bash
-gh api "repos/$R/rulesets/QUEUE_RULESET_ID" --jq .bypass_actors
-gh api -X PUT "repos/$R/rulesets/QUEUE_RULESET_ID" --input - <<'JSON'
+gh api "repos/$R/rulesets/RULESET_ID" --jq .bypass_actors
+gh api -X PUT "repos/$R/rulesets/RULESET_ID" --input - <<'JSON'
 {"bypass_actors": [{"actor_id": BOT_APP_ID, "actor_type": "Integration", "bypass_mode": "always"}]}
 JSON
 ```
 
-### 9. Allow the workflow's event
+### 8. Allow the workflow's event
 
 The workflow uses `pull_request_target`, which runs the file from `main`. For public repositories, GitHub [blocks that event by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target). Allow it for this one file:
 
@@ -206,7 +180,7 @@ gh api -X POST "repos/$R/actions/policies" -H 'X-GitHub-Api-Version: 2026-03-10'
 JSON
 ```
 
-### 10. Add the workflow and the opt-out label
+### 9. Add the workflow and the opt-out label
 
 Copy [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) to the same path in your repository, and change these values:
 
@@ -227,7 +201,7 @@ gh api -X POST "repos/$R/labels" -f name=no-automerge -f color=B60205 \
 
 Merge the workflow to `main`, with the team's approval. A copy on another branch has no effect.
 
-### 11. Switch it on
+### 10. Switch it on
 
 ```bash
 gh variable set AUTO_APPROVE_ENABLED --body true --repo "$R"
@@ -235,15 +209,42 @@ gh variable set AUTO_APPROVE_ENABLED --body true --repo "$R"
 
 ## Check the result
 
-Use a real, small fix that touches no `CODEOWNERS` path. Do not approve or merge it by hand. An administrator's manual merge can skip both the approval and the queue, and then proves nothing.
+Use a real, small fix that touches no `CODEOWNERS` path. Do not approve or merge it by hand. An administrator's manual merge can skip the approval, and then proves nothing.
 
 1. Open a pull request with an eligible title, such as `fix(parser): reject an empty name`. Mark it ready for review.
 2. Wait for the run of the auto-approve workflow. The approver App's approval appears on the latest commit.
 3. Confirm that GitHub counts it: `gh pr view NUMBER --json reviewDecision` prints `APPROVED`.
-4. Turn on auto-merge: `gh pr merge NUMBER --auto`.
-5. Wait for the checks. The pull request enters the queue, and runs with the `merge_group` event start.
-6. Confirm that the pull request merges.
+4. Turn on auto-merge: `gh pr merge NUMBER --auto --merge`.
+5. Wait for the checks. Confirm that the pull request merges.
 
 Then test two refusals. First add the `no-automerge` label to an approved pull request. The App withdraws its approval. Then change a `CODEOWNERS` path in an eligible pull request. The App approves, but `reviewDecision` stays `REVIEW_REQUIRED`.
+
+## Optional: add a merge queue
+
+The setup above tests each pull request alone. Two pull requests that pass apart can still break `main` together. A [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) tests them combined before they merge. It needs a public repository, or a private one on GitHub Enterprise Cloud.
+
+The queue runs every required check a second time, and one red check drops the pull request. Two kinds of job raise that risk:
+
+- **Unreliable jobs**, such as emulator tests. The queue drops the pull request within a minute. Its recorded reason is `failed_checks`.
+- **Jobs on scarce runners**, such as macOS. GitHub can cancel one unstarted after about 15 minutes. Its annotation says `not acquired by Runner of type hosted`.
+
+A later rerun of the job does not put the pull request back. Skip the queue when your required checks depend on such jobs. Otherwise, let those jobs pass without work on `merge_group`. To add the queue:
+
+1. Add a `merge_group:` line under `on:` in every workflow that reports a required check. Merge the change.
+2. Look for a required-checks ruleset that targets every branch (`~ALL`). Add `refs/heads/gh-readonly-queue/**/*` to its `exclude` list. Otherwise GitHub refuses to create the queue's temporary branches.
+3. Create the ruleset below. Set the timeout above your slowest check, and count its wait for a runner.
+4. Add each bot from step 7 to the bypass list of this ruleset too.
+
+```bash
+gh api -X POST "repos/$R/rulesets" --input - <<'JSON'
+{"name": "Use merge queue", "target": "branch", "enforcement": "active",
+ "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+ "rules": [{"type": "merge_queue", "parameters": {
+   "merge_method": "MERGE", "grouping_strategy": "ALLGREEN",
+   "min_entries_to_merge": 1, "min_entries_to_merge_wait_minutes": 5,
+   "max_entries_to_build": 5, "max_entries_to_merge": 5,
+   "check_response_timeout_minutes": 60}}]}
+JSON
+```
 
 For an unexpected result, see [the problem guide](auto-approve-problems.md).
