@@ -16,29 +16,39 @@ jobs:
       PR: ${{ github.event.pull_request.html_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - run: gh extension install github/gh-pr-artifact --pin v0.5.1
+      # The tag is mutable and gh cannot pin a binary extension by commit, so the digest is the pin.
+      - name: Fetch gh-pr-artifact v0.5.1
+        run: |
+          gh release download v0.5.1 -R github/gh-pr-artifact -p linux-amd64 -O "$RUNNER_TEMP/download"
+          echo "36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126  $RUNNER_TEMP/download" | sha256sum -c -
+          install -m 755 "$RUNNER_TEMP/download" "$RUNNER_TEMP/gh-pr-artifact"
       - name: Markdown without attachments
         continue-on-error: true
-        run: gh pr-artifact publish "$PR" --name spike-text --body "**text only**, contents read"
+        run: |
+          "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name spike-text --body "**text only**, contents read"
       - name: Republish under the same name
         continue-on-error: true
-        run: gh pr-artifact publish "$PR" --name spike-text --body "**text only**, second version"
+        run: |
+          "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name spike-text --body "**text only**, second version"
       - name: Attachment without contents write
         continue-on-error: true
-        run: gh pr-artifact publish "$PR" --name spike-attach-readonly --body-file spike-assets/report.md --attach spike-assets/after.png
+        run: |
+          "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name spike-attach-readonly --body-file spike-assets/report.md --attach spike-assets/after.png
       - name: HTML
         continue-on-error: true
-        run: gh pr-artifact publish "$PR" --name spike-html spike-assets/report.html
+        run: |
+          "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name spike-html spike-assets/report.html
       - name: Body size limits
         run: |
           for kb in 60 100 250 500 1000 2000; do
             python3 -c "import sys; print('x ' * (int(sys.argv[1]) * 512))" "$kb" > "$RUNNER_TEMP/big.md"
             echo "== $kb KB"
-            gh pr-artifact publish "$PR" --name spike-size --body-file "$RUNNER_TEMP/big.md" || true
+            "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name "spike-size-$kb" --body-file "$RUNNER_TEMP/big.md" || true
           done
       - name: List
         continue-on-error: true
-        run: gh pr-artifact list "$PR" --json number,name,type,creator,commitOid,url
+        run: |
+          "$RUNNER_TEMP/gh-pr-artifact" list "$PR" --json number,name,type,creator,commitOid,url
   read-only:
     name: text (read only)
     runs-on: ubuntu-latest
@@ -48,9 +58,15 @@ jobs:
       pull-requests: read
     env: *env
     steps:
-      - run: gh extension install github/gh-pr-artifact --pin v0.5.1
+      # The tag is mutable and gh cannot pin a binary extension by commit, so the digest is the pin.
+      - name: Fetch gh-pr-artifact v0.5.1
+        run: |
+          gh release download v0.5.1 -R github/gh-pr-artifact -p linux-amd64 -O "$RUNNER_TEMP/download"
+          echo "36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126  $RUNNER_TEMP/download" | sha256sum -c -
+          install -m 755 "$RUNNER_TEMP/download" "$RUNNER_TEMP/gh-pr-artifact"
       - continue-on-error: true
-        run: gh pr-artifact publish "$PR" --name spike-readonly --body "read only token"
+        run: |
+          "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name spike-readonly --body "read only token"
   attach:
     name: attachments (contents write)
     runs-on: ubuntu-latest
@@ -61,14 +77,19 @@ jobs:
     env: *env
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - run: gh extension install github/gh-pr-artifact --pin v0.5.1
+      # The tag is mutable and gh cannot pin a binary extension by commit, so the digest is the pin.
+      - name: Fetch gh-pr-artifact v0.5.1
+        run: |
+          gh release download v0.5.1 -R github/gh-pr-artifact -p linux-amd64 -O "$RUNNER_TEMP/download"
+          echo "36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126  $RUNNER_TEMP/download" | sha256sum -c -
+          install -m 755 "$RUNNER_TEMP/download" "$RUNNER_TEMP/gh-pr-artifact"
       - name: Image and both video formats
         continue-on-error: true
         run: |
-          gh pr-artifact publish "$PR" --name spike-attach --body-file spike-assets/report.md \
+          "$RUNNER_TEMP/gh-pr-artifact" publish "$PR" --name spike-attach --body-file spike-assets/report.md \
             --attach spike-assets/after.png --attach spike-assets/video.mp4 --attach spike-assets/video.webm
       - name: Stored body
         continue-on-error: true
         run: |
-          n=$(gh pr-artifact list "$PR" --json number,name --jq '.[] | select(.name == "spike-attach") | .number')
-          gh pr-artifact view "$PR" "$n" --json body,url
+          n=$("$RUNNER_TEMP/gh-pr-artifact" list "$PR" --json number,name --jq '.[] | select(.name == "spike-attach") | .number')
+          "$RUNNER_TEMP/gh-pr-artifact" view "$PR" "$n" --json body,url
