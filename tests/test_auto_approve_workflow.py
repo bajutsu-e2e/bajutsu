@@ -256,6 +256,14 @@ def test_the_rule_runs_from_main_without_the_pull_requests_code() -> None:
     assert [u.split("@")[0] for u in used] == ["actions/create-github-app-token"]
 
 
+def test_a_newer_event_waits_for_the_running_decision() -> None:
+    """Cancelling a `synchronize` run could lose a re-approval that no later event posts."""
+    assert _workflow()["concurrency"] == {
+        "group": "auto-approve-${{ github.event.pull_request.number }}",
+        "cancel-in-progress": False,
+    }
+
+
 def test_only_the_environment_job_reads_the_key() -> None:
     doc = _workflow()
     assert doc["permissions"] == {}

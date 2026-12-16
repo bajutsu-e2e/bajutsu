@@ -24,10 +24,12 @@ on:
 
 permissions: {}
 
-# The newest event decides again from the live pull request, so an older run has nothing to add.
+# One run at a time per pull request, and the newest event decides last, from the live state. A
+# running decision finishes: cancelling it could drop a `synchronize` re-approval, which a later
+# event skips because the head already holds an approval from before the push.
 concurrency:
   group: auto-approve-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
