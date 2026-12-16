@@ -61,6 +61,10 @@ def tracking_issue_url(be_id: str) -> str:
     return _TRACKING_ISSUE_SEARCH.format(id=be_id)
 
 
+# Opens each commit's line in the log ``_git_dates`` reads. A ``--name-status`` line starts with a
+# status letter, so the two never collide.
+_COMMIT_MARK = "@"
+
 _ID_TOKEN_RE = re.compile(r"BE-(\d{4})")
 
 
@@ -315,38 +319,87 @@ def duplicate_ids(roadmap: Path) -> dict[str, list[str]]:
     return {be_id: paths for be_id, paths in by_id.items() if len(paths) > 1}
 
 
-def _git_dates(paths: Iterable[Path]) -> tuple[str | None, str | None]:
-    """The (created, updated) UTC ISO-8601 timestamps across an item's files' Git history (BE-0311).
+def _git_output(args: list[str], cwd: Path) -> str | None:
+    """Git's stdout, or ``None`` when the command fails or there is no ``git`` on PATH.
+
+    The two settings pinned here would otherwise let a user's config quote the paths or report them
+    relative to ``cwd``, and no path would match its item.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", "-c", "diff.relative=false", *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+    except FileNotFoundError:
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _file_stamps(log: str, tracked: Iterable[str]) -> dict[str, list[str]]:
+    """Each tracked path's commit timestamps in UTC, read from a newest-first ``--name-status`` log.
+
+    Walking newest first, a rename hands the rest of the walk to the older name, which is how
+    ``git log --follow`` follows one file. Here every file is followed in the same pass. An add does
+    not end a file's history, as it does not under ``--follow``: a proposal restored after a delete,
+    or added on two branches, is added twice, and its first add is when it was created.
+    """
+    stamps: dict[str, list[str]] = {path: [] for path in tracked}
+    # A name at the current point of the walk -> today's names of the files it became. Two files can
+    # share an older name: an item's placeholder may be renamed on two branches that both merged.
+    current = {path: {path} for path in stamps}
+    stamp = ""
+    for line in log.splitlines():
+        if line.startswith(_COMMIT_MARK):
+            authored = datetime.fromisoformat(line.removeprefix(_COMMIT_MARK))
+            stamp = authored.astimezone(UTC).isoformat()
+            continue
+        change, *names = line.split("\t")
+        if not names or names[-1] not in current:
+            continue
+        paths = current[names[-1]]
+        for path in paths:
+            stamps[path].append(stamp)
+        if change.startswith("R"):
+            del current[names[-1]]
+            current.setdefault(names[0], set()).update(paths)
+    return stamps
+
+
+def _git_dates(roadmap: Path) -> dict[str, tuple[str, str]]:
+    """Each item directory's (created, updated) UTC ISO-8601 timestamps from Git history (BE-0311).
 
     Deriving these from ``git log`` rather than a hand-set metadata field avoids the drift a date
-    pair would otherwise accrue on every future edit. Each path is walked separately with
-    ``--follow`` (which accepts one path only) so history survives the ``BE-XXXX`` → ``BE-NNNN``
-    rename CI does at id allocation; the two files' commit dates are then combined — ``created`` is
-    the oldest, ``updated`` the newest — so a Japanese-only fix still moves ``updated``. Every
-    timestamp is normalised to UTC so lexical min/max and the dashboard's string sort are
-    chronological. Returns ``(None, None)`` when Git yields nothing — a shallow clone, an
-    uncommitted file, or no ``git`` on PATH — rather than inventing a date.
+    pair would otherwise accrue on every future edit. Renames are followed so history survives the
+    ``BE-XXXX`` → ``BE-NNNN`` rename CI does at id allocation. An item's two language files are
+    combined — ``created`` is the oldest, ``updated`` the newest — so a Japanese-only fix still
+    moves ``updated``. Every timestamp is normalised to UTC so lexical min/max and the dashboard's
+    string sort are chronological. A directory Git knows nothing about — an uncommitted item, a
+    failing ``git``, or no ``git`` on PATH — is absent rather than given an invented date. A shallow
+    clone is not detected: its oldest commit appears to add every file, so items take that commit's
+    date. Build the dashboard from a full clone.
+
+    The whole history is read once, not once per file: a ``git log --follow`` per file grows with
+    files times commits and took most of the docs build. The log carries no pathspec, because one
+    would hide the old name of a file renamed into ``roadmaps/`` from elsewhere.
     """
-    stamps: list[str] = []
-    for path in paths:
-        try:
-            proc = subprocess.run(
-                ["git", "log", "--follow", "--format=%aI", "--", str(path)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        except FileNotFoundError:
-            return None, None
-        if proc.returncode != 0:
-            continue
-        for raw in proc.stdout.splitlines():
-            line = raw.strip()
-            if line:
-                stamps.append(datetime.fromisoformat(line).astimezone(UTC).isoformat())
-    if not stamps:
-        return None, None
-    return min(stamps), max(stamps)
+    prefix = _git_output(["rev-parse", "--show-prefix"], roadmap)
+    # `-l0` lifts the rename limit, so a commit that moves the whole tree is still followed.
+    log = _git_output(["log", "-M", "-l0", "--name-status", f"--format={_COMMIT_MARK}%aI"], roadmap)
+    if prefix is None or log is None:
+        return {}
+    tracked = {
+        f"{prefix.strip()}{d.name}/{d.name}{lang.suffix}.md": d.name
+        for d in iter_item_dirs(roadmap)
+        for lang in LANGS
+    }
+    by_dir: dict[str, list[str]] = {}
+    for path, stamps in _file_stamps(log, tracked).items():
+        by_dir.setdefault(tracked[path], []).extend(stamps)
+    return {name: (min(stamps), max(stamps)) for name, stamps in by_dir.items() if stamps}
 
 
 def load_items(roadmap: Path, *, with_dates: bool = False) -> list[Item]:
@@ -359,12 +412,13 @@ def load_items(roadmap: Path, *, with_dates: bool = False) -> list[Item]:
 
     Args:
         with_dates: When true, derive each item's ``created`` / ``updated`` from its files' Git
-            history (BE-0311). Off by default so the tools that don't render dates skip the per-item
-            ``git log`` calls entirely.
+            history (BE-0311). Off by default so the tools that don't render dates skip the
+            ``git log`` call entirely.
     """
     if dupes := duplicate_ids(roadmap):
         detail = "; ".join(f"{be_id}: {', '.join(paths)}" for be_id, paths in sorted(dupes.items()))
         raise ValueError(f"duplicate BE IDs (each id must be unique and permanent): {detail}")
+    dates = _git_dates(roadmap) if with_dates else {}
     items: list[Item] = []
     for d in iter_item_dirs(roadmap):
         match = numbered_match(d.name)
@@ -373,14 +427,12 @@ def load_items(roadmap: Path, *, with_dates: bool = False) -> list[Item]:
         item_id, slug = f"BE-{match.group(1)}", match.group(2)
 
         by_lang: dict[str, Entry] = {}
-        paths: list[Path] = []
         item_bucket = topic = summary = ""
         related: tuple[str, ...] = ()
         origin_refs: tuple[str, ...] = ()
         superseded_by: tuple[str, ...] = ()
         for lang in LANGS:
             path = d / f"{item_id}-{slug}{lang.suffix}.md"
-            paths.append(path)
             text = path.read_text(encoding="utf-8")
             title, fields = parse_metadata(text)
             by_lang[lang.code] = Entry(
@@ -406,7 +458,7 @@ def load_items(roadmap: Path, *, with_dates: bool = False) -> list[Item]:
                 f"{item_id}: unknown Topic {topic!r}; add it to TOPICS (with a key) so it "
                 "maps to a section"
             )
-        created, updated = _git_dates(paths) if with_dates else (None, None)
+        created, updated = dates.get(d.name, (None, None))
         items.append(
             Item(
                 id=item_id,
