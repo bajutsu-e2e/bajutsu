@@ -4,93 +4,140 @@ import XCTest
 @testable import BajutsuKit
 
 /// The background search a real device runs for its collector, and the reports that wait for it.
-final class CollectorResolutionTests: XCTestCase {
+internal final class CollectorResolutionTests: XCTestCase {
     private final class Posts: @unchecked Sendable {
-        private let lock = NSLock()
+        private let lock: NSLock = .init()
         private var items: [(String, URL)] = []
-        func add(_ payload: [String: Any], _ url: URL) {
-            lock.lock()
-            items.append((payload["n"] as? String ?? "", url))
-            lock.unlock()
-        }
+
         var all: [(String, URL)] {
-            lock.lock()
-            defer { lock.unlock() }
-            return items
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            return self.items
+        }
+
+        func add(_ payload: [String: Any], _ url: URL) {
+            self.lock.lock()
+            self.items.append((payload["n"] as? String ?? "", url))
+            self.lock.unlock()
+        }
+
+        deinit {
+            // Holds only memory.
         }
     }
 
-    private let first = URL(string: "http://192.0.2.7:4100")!
-    private let second = URL(string: "http://198.51.100.9:4100")!
+    /// Answers `true` for `target` once `after` rounds have passed, counting each probe of `target` as one round.
+    private final class Rounds: @unchecked Sendable {
+        private let lock: NSLock = .init()
+        private var seen: Int = 0
 
-    func testReportsWaitForTheCollectorThenGoInOrder() {
+        func answer(_ url: URL, after: Int, from target: URL) -> Bool {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            guard url == target else {
+                return false
+            }
+            self.seen += 1
+            return self.seen > after
+        }
+
+        deinit {
+            // Holds only memory.
+        }
+    }
+
+    private let first: URL = CollectorResolutionTests.fixtureURL("http://192.0.2.7:4100")
+    private let second: URL = CollectorResolutionTests.fixtureURL("http://198.51.100.9:4100")
+
+    private static func fixtureURL(_ text: String) -> URL {
+        guard let url = URL(string: text) else {
+            preconditionFailure("not a URL: \(text)")
+        }
+        return url
+    }
+
+    internal func testReportsWaitForTheCollectorThenGoInOrder() {
         // The first rounds find nothing (the Local Network prompt still holds every connection);
         // a later round finds the second candidate, and the held reports follow it there.
-        let posts = Posts()
-        let resolution = CollectorResolution { payload, url in posts.add(payload, url) }
-        let rounds = Rounds()
-        let settled = expectation(description: "settled")
+        let posts: CollectorResolutionTests.Posts = .init()
+        let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
+        let rounds: CollectorResolutionTests.Rounds = .init()
+        let settled: XCTestExpectation = self.expectation(description: "settled")
+        let probe: BajutsuNet.CollectorProbe = { url, _, done in
+            done(rounds.answer(url, after: 2, from: self.second))
+        }
+        let onSettled: (URL?) -> Void = { url in
+            XCTAssertEqual(url, self.second)
+            settled.fulfill()
+        }
         resolution.search(
-            [first, second], credential: .bearer("t"), deadline: 5, retry: 0.01,
-            probe: { url, _, done in done(rounds.answer(url, after: 2, from: self.second)) },
-            onSettled: { url in
-                XCTAssertEqual(url, self.second)
-                settled.fulfill()
-            })
+            [self.first, self.second],
+            credential: .bearer("t"),
+            policy: .init(deadline: 5, retry: 0.01, probe: probe),
+            onSettled: onSettled
+        )
         XCTAssertTrue(resolution.isExpected)
         resolution.send(["n": "a"], path: nil)
         resolution.send(["n": "b"], path: "transitions")
-        wait(for: [settled], timeout: 5)
+        self.wait(for: [settled], timeout: 5)
         XCTAssertEqual(posts.all.map(\.0), ["a", "b"])
-        XCTAssertEqual(posts.all.map(\.1), [second, second.appendingPathComponent("transitions")])
+        XCTAssertEqual(posts.all.map(\.1), [self.second, self.second.appendingPathComponent("transitions")])
         resolution.send(["n": "c"], path: nil)  // once known, a report goes straight out
         XCTAssertEqual(posts.all.last?.0, "c")
     }
 
-    func testASearchThatNeverAnswersDropsWhatItHeld() {
-        let posts = Posts()
-        let resolution = CollectorResolution { payload, url in posts.add(payload, url) }
-        let settled = expectation(description: "gave up")
+    internal func testASearchThatNeverAnswersDropsWhatItHeld() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
+        let settled: XCTestExpectation = self.expectation(description: "gave up")
+        let probe: BajutsuNet.CollectorProbe = { _, _, done in done(false) }
+        let onSettled: (URL?) -> Void = { url in
+            XCTAssertNil(url)
+            settled.fulfill()
+        }
         resolution.search(
-            [first, second], credential: nil, deadline: 0.05, retry: 0.01,
-            probe: { _, _, done in done(false) },
-            onSettled: { url in
-                XCTAssertNil(url)
-                settled.fulfill()
-            })
+            [self.first, self.second],
+            credential: nil,
+            policy: .init(deadline: 0.05, retry: 0.01, probe: probe),
+            onSettled: onSettled
+        )
         resolution.send(["n": "a"], path: nil)
-        wait(for: [settled], timeout: 5)
+        self.wait(for: [settled], timeout: 5)
         XCTAssertFalse(resolution.isExpected)
         resolution.send(["n": "b"], path: nil)
         XCTAssertTrue(posts.all.isEmpty)
     }
 
-    func testAFullBufferCountsWhatItCouldNotHold() {
-        let resolution = CollectorResolution(capacity: 1) { _, _ in }
-        resolution.search([first, second], credential: nil, deadline: 5, retry: 0.5, probe: { _, _, _ in })
+    internal func testAFullBufferCountsWhatItCouldNotHold() {
+        let resolution: CollectorResolution = .init(capacity: 1) { _, _ in
+            // Nothing is ever posted: the search does not settle within this test.
+        }
+        let probe: BajutsuNet.CollectorProbe = { _, _, _ in
+            // No probe ever answers.
+        }
+        let onSettled: (URL?) -> Void = { _ in
+            // The test does not wait for the search to end.
+        }
+        resolution.search(
+            [self.first, self.second],
+            credential: nil,
+            policy: .init(deadline: 5, retry: 0.5, probe: probe),
+            onSettled: onSettled
+        )
         resolution.send(["n": "a"], path: nil)
         resolution.send(["n": "b"], path: nil)
         XCTAssertEqual(resolution.dropped, 1)
     }
 
-    func testTheSimulatorsOneURLIsSettledWithoutASearch() {
-        let posts = Posts()
-        let resolution = CollectorResolution { payload, url in posts.add(payload, url) }
-        resolution.settle(first)
+    internal func testTheSimulatorsOneURLIsSettledWithoutASearch() {
+        let posts: CollectorResolutionTests.Posts = .init()
+        let resolution: CollectorResolution = .init { payload, url in posts.add(payload, url) }
+        resolution.settle(self.first)
         resolution.send(["n": "a"], path: nil)
-        XCTAssertEqual(posts.all.map(\.1), [first])
+        XCTAssertEqual(posts.all.map(\.1), [self.first])
     }
-}
 
-/// Answers `true` for `target` once `after` rounds have passed, counting rounds by `target`'s probes.
-private final class Rounds: @unchecked Sendable {
-    private let lock = NSLock()
-    private var seen = 0
-    func answer(_ url: URL, after: Int, from target: URL) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard url == target else { return false }
-        seen += 1
-        return seen > after
+    deinit {
+        // XCTest requires no teardown of the instance itself.
     }
 }

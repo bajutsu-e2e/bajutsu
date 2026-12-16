@@ -65,7 +65,7 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
   `fix` pull request against `main`: the auto-merge step requests the review once CI is green.
 - The agent enables auto-merge on its own `feat` or `fix` pull request. It first waits until CI is
   green and review is quiet. Auto-merge still waits for the required approval.
-- Auto-merge needs `main` as the base, because the approval and merge queue rules cover no other.
+- Auto-merge needs `main` as the base, because the approval rule covers no other.
   A stacked pull request waits until its base becomes `main`.
 - For every other pull request, the human decides when it merges.
 - Merge needs the required checks green ([gate and CI](gate-and-ci.md#required-checks)).

@@ -77,7 +77,7 @@ A runner that cannot deliver taps in the requested mode never comes up. The run 
 - [`bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)
 - [`bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/xcuitest_environment.py)
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
-- [`BajutsuKit/Runner/Sources/TapSynthesizers.swift`](../../BajutsuKit/Runner/Sources/TapSynthesizers.swift)
+- [`BajutsuKit/Runner/Sources/TapSynthesizerFactory.swift`](../../BajutsuKit/Runner/Sources/TapSynthesizerFactory.swift)
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)
 - [`BajutsuKit/Runner/Sources/InAppTapClient.swift`](../../BajutsuKit/Runner/Sources/InAppTapClient.swift)
 - [`BajutsuKit/Sources/BajutsuKit/BajutsuInAppTap.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuInAppTap.swift)

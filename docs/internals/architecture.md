@@ -117,7 +117,7 @@ Generated references under `docs/reference/generated/` come from `make docs-refe
 - [`DriverConformanceContract`](../../tests/driver_conformance.py) states the invariants every backend meets. They are: ambiguity fails, capabilities match behavior, scroll is non-inertial. A backend implements `ConformanceHarness` and subclasses the contract. Pytest collects the inherited bodies.
 - `make test` runs the default selection ([`Makefile`](../../Makefile)). Default `addopts` in [`pyproject.toml`](../../pyproject.toml) exclude these markers:
   - `web`, `ondevice` and `live`.
-  - `postgres`, `mcp_wire` and `roadmap_dates`.
+  - `postgres` and `mcp_wire`.
 - `make check` is the full gate ([`Makefile`](../../Makefile)).
 
 ## References

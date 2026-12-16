@@ -9,6 +9,8 @@ committed roadmap tree end to end.
 from __future__ import annotations
 
 import importlib.util
+import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -162,78 +164,142 @@ def test_load_items_loads_the_committed_roadmap_tree() -> None:
         assert item.summary, f"{item.id} loaded with no summary"
 
 
-class _FakeProc:
-    def __init__(self, stdout: str, returncode: int = 0) -> None:
-        self.stdout = stdout
-        self.returncode = returncode
+ITEM = "BE-0029-visual-regression-assertions"
 
 
-def test_git_dates_combines_both_files_and_normalises_to_utc(monkeypatch: Any) -> None:
+def _git(repo: Path, *args: str, date: str = "2026-01-01T00:00:00+00:00") -> None:
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
+
+
+@pytest.fixture
+def roadmap_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty Git repository with a throwaway identity."""
+    # The pre-push hook exports GIT_DIR and friends, which would point these calls at the outer repo.
+    for var in [k for k in os.environ if k.startswith("GIT_")]:
+        monkeypatch.delenv(var)
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "user.email", "t@example.com")
+    _git(tmp_path, "config", "user.name", "t")
+    _git(tmp_path, "config", "commit.gpgsign", "false")
+    return tmp_path
+
+
+def _commit_item(repo: Path, name: str, date: str, **texts: str) -> None:
+    """Write an item's files (keyed ``en`` / ``ja``) and commit the whole tree at ``date``."""
+    item = repo / "roadmaps" / name
+    item.mkdir(parents=True, exist_ok=True)
+    for code, text in texts.items():
+        (item / f"{name}{'-ja' if code == 'ja' else ''}.md").write_text(text, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "c", date=date)
+
+
+def test_git_dates_combines_both_files_and_normalises_to_utc(roadmap_repo: Path) -> None:
     """created/updated are the oldest/newest commit across both files, every stamp in UTC (BE-0311).
 
-    A ``+09:00`` stamp must be compared as its UTC instant, not lexically — 19:22:34+09:00 is
-    10:22:34Z, earlier than a 12:00Z stamp the same day — so the min/max come out chronological.
+    19:30+09:00 is 10:30Z, earlier than the 12:00Z stamp the same day, so comparing the raw strings
+    would pick the wrong ``created``.
     """
-    per_file = {
-        "en.md": "2026-07-17T19:22:34+09:00\n2026-07-10T00:00:00+00:00\n",
-        "ja.md": "2026-07-20T12:00:00+00:00\n2026-07-12T00:00:00+00:00\n",
+    _commit_item(roadmap_repo, ITEM, "2026-07-10T19:30:00+09:00", en=EN_FILE)
+    _commit_item(roadmap_repo, ITEM, "2026-07-10T12:00:00+00:00", ja=JA_FILE)
+    _commit_item(roadmap_repo, ITEM, "2026-07-20T12:00:00+00:00", ja=JA_FILE + "fix\n")
+    assert bri._git_dates(roadmap_repo / "roadmaps") == {
+        ITEM: ("2026-07-10T10:30:00+00:00", "2026-07-20T12:00:00+00:00")
     }
 
-    def fake_run(cmd: list[str], **_kw: Any) -> _FakeProc:
-        path = cmd[-1]
-        for suffix, out in per_file.items():
-            if path.endswith(suffix):
-                return _FakeProc(out)
-        return _FakeProc("")
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
-    created, updated = bri._git_dates([Path("a/en.md"), Path("a/ja.md")])
-    assert created == "2026-07-10T00:00:00+00:00"
-    assert updated == "2026-07-20T12:00:00+00:00"
+def test_git_dates_follows_renames_back_to_the_first_commit(roadmap_repo: Path) -> None:
+    """An item keeps its creation date across a move into ``roadmaps/`` and its id allocation."""
+    draft = roadmap_repo / "docs" / "draft.md"
+    draft.parent.mkdir()
+    draft.write_text(EN_FILE, encoding="utf-8")
+    _git(roadmap_repo, "add", "-A")
+    _git(roadmap_repo, "commit", "-q", "-m", "c", date="2026-07-01T00:00:00+00:00")
+
+    placeholder = "BE-XXXX-visual-regression-assertions"
+    draft.unlink()
+    _commit_item(roadmap_repo, placeholder, "2026-07-02T00:00:00+00:00", en=EN_FILE)
+    shutil.rmtree(roadmap_repo / "roadmaps" / placeholder)
+    _commit_item(roadmap_repo, ITEM, "2026-07-03T00:00:00+00:00", en=EN_FILE)
+    assert bri._git_dates(roadmap_repo / "roadmaps") == {
+        ITEM: ("2026-07-01T00:00:00+00:00", "2026-07-03T00:00:00+00:00")
+    }
 
 
-def test_git_dates_normalises_a_non_utc_offset(monkeypatch: Any) -> None:
-    """A lone non-UTC stamp is returned as its UTC instant, so the dashboard sort stays correct."""
-    monkeypatch.setattr(
-        bri.subprocess, "run", lambda *a, **k: _FakeProc("2026-07-17T19:22:34+09:00\n")
+def test_file_stamps_keeps_the_history_two_files_share() -> None:
+    """Two files renamed from one name both keep the commits made under it."""
+    log = (
+        "@2026-07-03T00:00:00+00:00\n\nR100\told.md\ta.md\n"
+        "@2026-07-02T00:00:00+00:00\n\nR100\told.md\tb.md\n"
+        "@2026-07-01T00:00:00+00:00\n\nA\told.md\n"
     )
-    created, updated = bri._git_dates([Path("x.md")])
-    assert created == updated == "2026-07-17T10:22:34+00:00"
+    assert bri._file_stamps(log, ["a.md", "b.md"]) == {
+        "a.md": ["2026-07-03T00:00:00+00:00", "2026-07-01T00:00:00+00:00"],
+        "b.md": ["2026-07-02T00:00:00+00:00", "2026-07-01T00:00:00+00:00"],
+    }
 
 
-def test_git_dates_returns_none_when_history_is_empty(monkeypatch: Any) -> None:
-    """No commits (a shallow clone, an uncommitted file) yields no invented date."""
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: _FakeProc(""))
-    assert bri._git_dates([Path("x.md")]) == (None, None)
+def test_file_stamps_keeps_the_first_add_of_a_restored_file() -> None:
+    """A file deleted and added back still dates from its first add."""
+    log = (
+        "@2026-07-03T00:00:00+00:00\n\nA\ta.md\n"
+        "@2026-07-02T00:00:00+00:00\n\nD\ta.md\n"
+        "@2026-07-01T00:00:00+00:00\n\nA\ta.md\n"
+    )
+    assert min(bri._file_stamps(log, ["a.md"])["a.md"]) == "2026-07-01T00:00:00+00:00"
 
 
-def test_git_dates_survives_missing_git(monkeypatch: Any) -> None:
+def test_git_dates_ignores_a_relative_diff_config(roadmap_repo: Path) -> None:
+    """``diff.relative`` in a user's config must not leave every item dateless."""
+    _git(roadmap_repo, "config", "diff.relative", "true")
+    _commit_item(roadmap_repo, ITEM, "2026-07-10T00:00:00+00:00", en=EN_FILE)
+    assert set(bri._git_dates(roadmap_repo / "roadmaps")) == {ITEM}
+
+
+def test_git_dates_omits_an_uncommitted_item(roadmap_repo: Path) -> None:
+    """An item with no commits yields no invented date, and leaves the others theirs."""
+    _commit_item(roadmap_repo, ITEM, "2026-07-10T00:00:00+00:00", en=EN_FILE)
+    (roadmap_repo / "roadmaps" / "BE-0030-uncommitted").mkdir()
+    assert set(bri._git_dates(roadmap_repo / "roadmaps")) == {ITEM}
+
+
+def test_git_dates_is_empty_when_git_fails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A failing ``git`` renders the dashboard dateless rather than crashing it."""
+    failed = subprocess.CompletedProcess(["git"], returncode=128, stdout="", stderr="fatal")
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: failed)
+    assert bri._git_dates(tmp_path) == {}
+
+
+def test_git_dates_survives_missing_git(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """No ``git`` on PATH is tolerated: the dashboard renders dateless rather than crashing."""
 
-    def boom(*_a: Any, **_k: Any) -> _FakeProc:
+    def boom(*_a: Any, **_k: Any) -> None:
         raise FileNotFoundError
 
     monkeypatch.setattr(subprocess, "run", boom)
-    assert bri._git_dates([Path("x.md")]) == (None, None)
+    assert bri._git_dates(tmp_path) == {}
 
 
-@pytest.mark.roadmap_dates
-def test_load_items_with_dates_are_opt_in() -> None:
-    """with_dates fills created/updated as aware UTC ISO (or None); the default leaves them None.
-
-    Excluded from the default gate (``roadmap_dates`` marker): with_dates=True shells out to
-    ``git log --follow`` twice per item over the whole committed tree, which grows with the roadmap
-    and dominates the suite's wall clock. The date logic itself is covered fast by the mocked
-    ``test_git_dates_*`` above; this whole-tree integration can only regress when the loader script
-    changes, so it runs on demand via ``make test-roadmap-dates`` rather than on every PR.
-    """
+def test_load_items_leaves_dates_out_by_default() -> None:
+    """Off by default, so the tools that don't render dates skip the git log call."""
     roadmap = Path(__file__).resolve().parent.parent / "roadmaps"
-    for item in bri.load_items(roadmap, with_dates=True):
+    assert all(i.created is None and i.updated is None for i in bri.load_items(roadmap))
+
+
+def test_load_items_dates_the_committed_roadmap_tree() -> None:
+    """The date walk follows the real history back past the commits that allocate the ids."""
+    roadmap = Path(__file__).resolve().parent.parent / "roadmaps"
+    if bri._git_output(["rev-parse", "--is-shallow-repository"], roadmap) != "false\n":
+        pytest.skip("a shallow clone has no roadmap history to walk")
+    items = {item.id: item for item in bri.load_items(roadmap, with_dates=True)}
+    for item in items.values():
         for stamp in (item.created, item.updated):
             if stamp is not None:
                 assert datetime.fromisoformat(stamp).tzinfo is not None
-    # Off by default, so the tools that don't render dates skip the per-item git log calls.
-    assert all(i.created is None and i.updated is None for i in bri.load_items(roadmap))
+    # Both were renamed from one placeholder on 2026-08-12; only a walk that follows that rename
+    # reaches the add before it.
+    assert items["BE-0365"].created == "2026-08-12T22:01:42+00:00"
 
 
 def test_relation_ids_reads_every_id_a_field_names() -> None:

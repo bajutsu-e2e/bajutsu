@@ -117,8 +117,9 @@ def test_a_backend_without_the_capability_is_left_unchanged() -> None:
 
 def test_a_banner_that_auto_dismisses_before_the_swipe_is_never_swiped() -> None:
     # The banner is present on the first read (the one that decides to swipe at all) but gone by
-    # the re-check immediately before the gesture — the same race `RunnerUITest.swift`'s own
-    # `banner.exists` guard exists to catch, so a flick is never delivered at its former position.
+    # the re-check immediately before the gesture — the same race
+    # `NotificationBannerDismisser.swift`'s own `banner.exists` guard exists to catch, so a flick is
+    # never delivered at its former position.
     reads = {"n": 0}
 
     class _AutoDismissingDriver(FakeDriver):

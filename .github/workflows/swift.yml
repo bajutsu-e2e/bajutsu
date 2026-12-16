@@ -12,12 +12,18 @@ on:
       - "BajutsuKit/**"
       - "Package.swift"
       - "Package.resolved"
+      - ".swiftlint.yml"
+      - ".swift-format"
+      - "scripts/lint_swift.sh"
       - ".github/workflows/swift.yml"
   pull_request:
     paths:
       - "BajutsuKit/**"
       - "Package.swift"
       - "Package.resolved"
+      - ".swiftlint.yml"
+      - ".swift-format"
+      - "scripts/lint_swift.sh"
       - ".github/workflows/swift.yml"
 
 permissions:
@@ -28,6 +34,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # `make check` runs this step only on macOS, so this job covers every other host.
+  lint:
+    name: lint
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90  # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      # A pinned release rather than `brew install`: every rule is on, so a newer SwiftLint would
+      # switch new rules on under an unrelated pull request.
+      - name: Install SwiftLint
+        env:
+          SWIFTLINT_VERSION: "0.65.1"
+          SWIFTLINT_SHA256: "c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0"
+        run: |
+          curl -fsSL --retry 4 --retry-all-errors -o "$RUNNER_TEMP/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
+          echo "$SWIFTLINT_SHA256  $RUNNER_TEMP/swiftlint.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
+
+      - name: Lint (SwiftLint + swift-format)
+        run: make lint-swift
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Analyze (SwiftLint analyzer rules)
+        run: make lint-swift-analyze
+
   test:
     name: build + test
     runs-on: macos-latest

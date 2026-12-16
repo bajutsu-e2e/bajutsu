@@ -1,266 +1,297 @@
 import Foundation
+
 @testable import BajutsuRunner
 
-final class FakeElementProvider: ElementProviding {
-    var elementsToReturn: [ElementSnapshot] = []
-    var tapResult: TapResult = .ok
-    var screenshotData: Data? = Data([0x89, 0x50, 0x4E, 0x47])
+internal final class FakeElementProvider: ElementProviding {
+    private static let pngLeadByte: UInt8 = 0x89
+    private static let width: Double = 390
+    private static let height: Double = 844
+
+    internal var elementsToReturn: [ElementSnapshot] = []
+    internal var tapResult: TapResult = .ok
+    internal var screenshotData: Data? = Data([FakeElementProvider.pngLeadByte] + Array("PNG".utf8))
     // When set, `tap` raises this NSException instead of returning — standing in for the XCUITest
     // "No matches found" interaction failure the runner must survive (the Router catches it as stale).
-    var tapRaises: NSException?
+    internal var tapRaises: NSException?
     // When set, `queryElements` raises this — standing in for an `app.snapshot()` that raises while
     // the UI is in flux (the Router catches it as an empty screen, not a runner crash).
-    var queryRaises: NSException?
+    internal var queryRaises: NSException?
     // When set, the SpringBoard query raises this, as an alert torn down mid-read can.
-    var systemAlertQueryRaises: NSException?
-    /// Runs at the top of `queryElements`, on the main thread the operation has already taken. A
-    /// test holds it there to check what the runner still answers meanwhile (BE-0287).
-    var beforeQueryElements: (() -> Void)?
+    internal var systemAlertQueryRaises: NSException?
+    /// Runs at the top of `queryElements`, on the main thread the operation has already taken.
+    ///
+    /// A test holds it there to check what the runner still answers meanwhile (BE-0287).
+    internal var beforeQueryElements: (() -> Void)?
 
-    var isHittableResult: TapResult = .ok
+    internal var isHittableResult: TapResult = .ok
 
-    /// When set, every touch actuation that lands marks itself here, as the real provider does
-    /// (BE-0462). Nil by default, so the parity tests' replies carry no `synthesisId` the legacy
-    /// `Router` could never produce.
-    var ledger: SynthesisLedger?
+    /// When set, every touch actuation that lands marks itself here, as the real provider does (BE-0462).
+    ///
+    /// Nil by default, so the parity tests' replies carry no `synthesisId` the legacy `Router`
+    /// could never produce.
+    internal var ledger: SynthesisLedger?
     /// How many times `gesture` synthesizes per call, standing in for the opt-in retry's attempts.
-    var gestureAttempts = 1
+    internal var gestureAttempts: Int = 1
 
-    var tapCalls: [(backingElement: AnyObject, taps: Int, duration: TimeInterval)] = []
-    var isHittableCalls: [AnyObject] = []
-    var tapPointCalls: [(x: Double, y: Double)] = []
-    var gestureCalls: [(backingElement: AnyObject, kind: String, scale: Double, radians: Double)] = []
-    var swipeCalls: [(fromX: Double, fromY: Double, toX: Double, toY: Double)] = []
-    var scrollCalls: [(fromX: Double, fromY: Double, toX: Double, toY: Double)] = []
-    var typeCalls: [String] = []
-    var deleteTextCalls: [Int] = []
-    var pressKeyCalls: [(key: String, count: Int)] = []
+    internal var tapCalls: [TapCall] = []
+    internal var isHittableCalls: [AnyObject] = []
+    internal var tapPointCalls: [(x: Double, y: Double)] = []
+    internal var gestureCalls: [GestureCall] = []
+    internal var swipeCalls: [DragCall] = []
+    internal var scrollCalls: [DragCall] = []
+    internal var typeCalls: [String] = []
+    internal var deleteTextCalls: [Int] = []
+    internal var pressKeyCalls: [(key: String, count: Int)] = []
     // The picker-wheel rows `setPickerValue` records, and the result it reports (BE-0356). Kept apart
     // from the shared `tapResult` so a test can script a `.valueNotFound` wheel without changing what
     // every other actuation returns.
-    var setPickerValueResult: TapResult = .ok
-    var setPickerValueCalls: [(backingElement: AnyObject, value: String)] = []
+    internal var setPickerValueResult: TapResult = .ok
+    internal var setPickerValueCalls: [(backingElement: AnyObject, value: String)] = []
     // The SpringBoard alert buttons `/systemAlert/query` returns, and the taps it records (BE-0316).
-    var systemAlertButtons: [ElementSnapshot] = []
-    var systemAlertTapCalls: [AnyObject] = []
+    internal var systemAlertButtons: [ElementSnapshot] = []
+    internal var systemAlertTapCalls: [AnyObject] = []
     // How many times `/systemAlert/query` or a resolving read checked SpringBoard and read the app
     // tree, and hooks that change the screen after a press — what the BE-0461 resolution tests
     // observe and drive.
-    var systemAlertQueryCalls = 0
-    var queryElementsCalls = 0
-    var afterSystemAlertTap: (() -> Void)?
-    var afterTap: (() -> Void)?
+    internal var systemAlertQueryCalls: Int = 0
+    internal var queryElementsCalls: Int = 0
+    internal var afterSystemAlertTap: (() -> Void)?
+    internal var afterTap: (() -> Void)?
     // What `/app/state` reports (BE-0424). A live app by default, so every existing test keeps the
     // behavior it had before this route existed.
-    var appRunState: AppRunState = .runningForeground
+    internal var appRunState: AppRunState = .runningForeground
     // The notification banner `/notificationBanner/query` returns, empty when none is up (BE-0416).
-    var notificationBanner: [ElementSnapshot] = []
+    internal var notificationBanner: [ElementSnapshot] = []
     // What `enterApp`/`leaveApp` report, and the bundle ids `enterApp` was called with.
     // Kept apart from `tapResult` since these calls never resolve an element.
-    var enterAppResult: AppActivationResult = .ok
-    var leaveAppResult: AppActivationResult = .ok
-    var enterAppCalls: [String] = []
-    var leaveAppCalls = 0
+    internal var enterAppResult: AppActivationResult = .ok
+    internal var leaveAppResult: AppActivationResult = .ok
+    internal var enterAppCalls: [String] = []
+    internal var leaveAppCalls: Int = 0
     // The bundle ids `targetApp` was called with (BE-0447).
-    var targetAppCalls: [String] = []
+    internal var targetAppCalls: [String] = []
     // What `openUrl` reports, and the URLs it was called with (BE-0487).
-    var openUrlResult: AppOpenResult = .ok
-    var openUrlCalls: [String] = []
+    internal var openUrlResult: AppOpenResult = .ok
+    internal var openUrlCalls: [String] = []
     // What the location routes report, and the coordinates `setLocation` was called with; a
     // `clearLocation` call records nil (BE-0475).
-    var locationResult: LocationResult = .ok
-    var locationCalls: [[Double]?] = []
+    internal var locationResult: LocationResult = .ok
+    internal var locationCalls: [RecordedCoordinate?] = []
     // What the orientation routes report, and what `setOrientation` was called with (BE-0585).
-    var orientationResult: OrientationResult = .ok(orientation: "portrait", width: 390, height: 844, foldable: false)
-    var orientationCalls: [DeviceOrientationName] = []
+    internal var orientationResult: OrientationResult = .ok(
+        orientation: "portrait",
+        width: FakeElementProvider.width,
+        height: FakeElementProvider.height,
+        foldable: false
+    )
+    internal var orientationCalls: [DeviceOrientationName] = []
     // What the posture routes report, and the angles `setPosture` was called with (BE-0582).
-    var postureResult: PostureResult = .ok(angle: 0)
-    var postureCalls: [Double] = []
-    var postureHIDCalls: [Double] = []
+    internal var postureResult: PostureResult = .ok(angle: 0)
+    internal var postureCalls: [Double] = []
+    internal var postureHIDCalls: [Double] = []
 
-    func queryElements() -> [ElementSnapshot] {
-        beforeQueryElements?()
-        queryElementsCalls += 1
-        if let exception = queryRaises { exception.raise() }
-        return elementsToReturn
-    }
-
+    internal var screenSizeValue: (width: Double, height: Double) = (
+        FakeElementProvider.width, FakeElementProvider.height
+    )
+    /// What `renderGrid` returns, and the cell sizes it was asked for.
+    internal var renderGridResult: RenderGridCapture?
+    internal private(set) var renderGridCalls: [Int] = []
     /// What the executor's lean read returns under a non-public tap synthesis (BE-0409); nil falls
     /// back to `queryElements`, as the protocol's default does.
-    var resolvableElementsToReturn: [ElementSnapshot]?
-    var queryResolvableElementsCalls = 0
+    internal var resolvableElementsToReturn: [ElementSnapshot]?
+    // swiftlint:disable:previous discouraged_optional_collection
+    internal var queryResolvableElementsCalls: Int = 0
+    internal var tapPointVariants: [(taps: Int, duration: TimeInterval)] = []
 
-    func queryResolvableElements() -> [ElementSnapshot] {
-        guard let lean = resolvableElementsToReturn else { return queryElements() }
-        queryResolvableElementsCalls += 1
+    internal func queryElements() -> [ElementSnapshot] {
+        self.beforeQueryElements?()
+        self.queryElementsCalls += 1
+        if let exception = self.queryRaises { exception.raise() }
+        return self.elementsToReturn
+    }
+
+    internal func queryResolvableElements() -> [ElementSnapshot] {
+        guard let lean = self.resolvableElementsToReturn else {
+            return self.queryElements()
+        }
+        self.queryResolvableElementsCalls += 1
         return lean
     }
 
-    func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
-        tapCalls.append((backingElement, taps, duration))
-        if let exception = tapRaises {
+    internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
+        self.tapCalls.append(TapCall(backingElement: backingElement, taps: taps, duration: duration))
+        if let exception = self.tapRaises {
             // Raised inside the marked touch when a ledger is set, as XCUITest raises mid-interaction.
-            if let ledger { ledger.mark { exception.raise() } } else { exception.raise() }
+            if let ledger {
+                ledger.mark { exception.raise() }
+            } else {
+                exception.raise()
+            }
         }
-        touched(tapResult)
-        afterTap?()
-        return tapResult
+        self.touched(self.tapResult)
+        self.afterTap?()
+        return self.tapResult
     }
 
-    func isHittable(backingElement: AnyObject) -> TapResult {
-        isHittableCalls.append(backingElement)
-        return isHittableResult
+    internal func isHittable(backingElement: AnyObject) -> TapResult {
+        self.isHittableCalls.append(backingElement)
+        return self.isHittableResult
     }
 
-    func tapPoint(x: Double, y: Double) -> TapResult {
-        tapPoint(x: x, y: y, taps: 1, duration: 0)
+    internal func tapPoint(x pointX: Double, y pointY: Double) -> TapResult {
+        self.tapPoint(x: pointX, y: pointY, taps: 1, duration: 0)
     }
 
-    var tapPointVariants: [(taps: Int, duration: TimeInterval)] = []
-
-    func tapPoint(x: Double, y: Double, taps: Int, duration: TimeInterval) -> TapResult {
-        tapPointCalls.append((x, y))
-        tapPointVariants.append((taps, duration))
-        touched(tapResult)
-        return tapResult
+    internal func tapPoint(x pointX: Double, y pointY: Double, taps: Int, duration: TimeInterval) -> TapResult {
+        self.tapPointCalls.append((pointX, pointY))
+        self.tapPointVariants.append((taps, duration))
+        self.touched(self.tapResult)
+        return self.tapResult
     }
 
-    func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
-        gestureCalls.append((backingElement, kind, scale, radians))
-        for _ in 0..<gestureAttempts { touched(tapResult) }
-        return tapResult
+    internal func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {
+        self.gestureCalls.append(
+            GestureCall(backingElement: backingElement, kind: kind, scale: scale, radians: radians)
+        )
+        for _ in 0..<self.gestureAttempts { self.touched(self.tapResult) }
+        return self.tapResult
     }
 
-    func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
-        swipeCalls.append((fromX, fromY, toX, toY))
-        touched(tapResult)
-        return tapResult
+    internal func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
+        self.swipeCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
+        self.touched(self.tapResult)
+        return self.tapResult
     }
 
-    func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
-        scrollCalls.append((fromX, fromY, toX, toY))
-        touched(tapResult)
-        return tapResult
+    internal func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult {
+        self.scrollCalls.append(DragCall(fromX: fromX, fromY: fromY, toX: toX, toY: toY))
+        self.touched(self.tapResult)
+        return self.tapResult
     }
 
-    var screenSizeValue: (width: Double, height: Double) = (390, 844)
+    internal func screenSize() -> (width: Double, height: Double) { self.screenSizeValue }
 
-    func screenSize() -> (width: Double, height: Double) { screenSizeValue }
-
-    func typeText(_ text: String) -> TapResult {
-        typeCalls.append(text)
-        return tapResult
+    internal func typeText(_ text: String) -> TapResult {
+        self.typeCalls.append(text)
+        return self.tapResult
     }
 
-    func deleteText(count: Int) -> TapResult {
-        deleteTextCalls.append(count)
-        return tapResult
+    internal func deleteText(count: Int) -> TapResult {
+        self.deleteTextCalls.append(count)
+        return self.tapResult
     }
 
-    func pressKey(_ key: String, count: Int) -> TapResult {
-        pressKeyCalls.append((key, count))
-        return tapResult
+    internal func pressKey(_ key: String, count: Int) -> TapResult {
+        self.pressKeyCalls.append((key, count))
+        return self.tapResult
     }
 
-    func setPickerValue(backingElement: AnyObject, value: String) -> TapResult {
-        setPickerValueCalls.append((backingElement, value))
-        touched(setPickerValueResult)
-        return setPickerValueResult
+    internal func setPickerValue(backingElement: AnyObject, value: String) -> TapResult {
+        self.setPickerValueCalls.append((backingElement, value))
+        self.touched(self.setPickerValueResult)
+        return self.setPickerValueResult
     }
 
-    func querySystemAlertButtons() -> [ElementSnapshot] {
-        systemAlertQueryCalls += 1
-        if let exception = systemAlertQueryRaises { exception.raise() }
-        return systemAlertButtons
+    internal func querySystemAlertButtons() -> [ElementSnapshot] {
+        self.systemAlertQueryCalls += 1
+        if let exception = self.systemAlertQueryRaises { exception.raise() }
+        return self.systemAlertButtons
     }
 
-    func tapSystemAlertButton(backingElement: AnyObject) -> TapResult {
-        systemAlertTapCalls.append(backingElement)
-        touched(tapResult)
-        afterSystemAlertTap?()
-        return tapResult
+    internal func tapSystemAlertButton(backingElement: AnyObject) -> TapResult {
+        self.systemAlertTapCalls.append(backingElement)
+        self.touched(self.tapResult)
+        self.afterSystemAlertTap?()
+        return self.tapResult
     }
 
-    func queryNotificationBanner() -> [ElementSnapshot] {
-        notificationBanner
+    internal func queryNotificationBanner() -> [ElementSnapshot] {
+        self.notificationBanner
     }
 
-    func screenshot() -> Data? { screenshotData }
+    internal func screenshot() -> Data? { self.screenshotData }
 
-    /// What `renderGrid` returns, and the cell sizes it was asked for.
-    var renderGridResult: RenderGridCapture?
-    private(set) var renderGridCalls: [Int] = []
-
-    func renderGrid(cellPoints: Int) -> RenderGridCapture? {
-        renderGridCalls.append(cellPoints)
-        return renderGridResult
+    internal func renderGrid(cellPoints: Int) -> RenderGridCapture? {
+        self.renderGridCalls.append(cellPoints)
+        return self.renderGridResult
     }
 
-    func enterApp(bundleId: String) -> AppActivationResult {
-        enterAppCalls.append(bundleId)
-        return enterAppResult
+    internal func enterApp(bundleId: String) -> AppActivationResult {
+        self.enterAppCalls.append(bundleId)
+        return self.enterAppResult
     }
 
-    func leaveApp() -> AppActivationResult {
-        leaveAppCalls += 1
-        return leaveAppResult
+    internal func leaveApp() -> AppActivationResult {
+        self.leaveAppCalls += 1
+        return self.leaveAppResult
     }
 
-    func targetApp(bundleId: String) {
-        targetAppCalls.append(bundleId)
+    internal func targetApp(bundleId: String) {
+        self.targetAppCalls.append(bundleId)
     }
 
-    func openUrl(_ url: String) -> AppOpenResult {
-        openUrlCalls.append(url)
-        return openUrlResult
+    internal func openUrl(_ url: String) -> AppOpenResult {
+        self.openUrlCalls.append(url)
+        return self.openUrlResult
     }
 
-    func setLocation(lat: Double, lon: Double) -> LocationResult {
-        locationCalls.append([lat, lon])
-        return locationResult
+    internal func setLocation(lat: Double, lon: Double) -> LocationResult {
+        self.locationCalls.append([lat, lon])
+        return self.locationResult
     }
 
-    func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
-        orientationCalls.append(orientation)
-        return orientationResult
+    internal func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
+        self.orientationCalls.append(orientation)
+        return self.orientationResult
     }
 
-    func readOrientation() -> OrientationResult {
-        orientationResult
+    internal func readOrientation() -> OrientationResult {
+        self.orientationResult
     }
 
-    func setPosture(angle: Double) -> PostureResult {
-        postureCalls.append(angle)
-        if case .ok = postureResult { return .ok(angle: angle) }
-        return postureResult
+    internal func setPosture(angle: Double) -> PostureResult {
+        self.postureCalls.append(angle)
+        if case .ok = self.postureResult {
+            return .ok(angle: angle)
+        }
+        return self.postureResult
     }
 
-    func readPosture() -> PostureResult {
-        postureResult
+    internal func readPosture() -> PostureResult {
+        self.postureResult
     }
 
-    func setPostureHID(angle: Double) -> PostureResult {
-        postureHIDCalls.append(angle)
-        if case .ok = postureResult { return .ok(angle: angle) }
-        return postureResult
+    internal func setPostureHID(angle: Double) -> PostureResult {
+        self.postureHIDCalls.append(angle)
+        if case .ok = self.postureResult {
+            return .ok(angle: angle)
+        }
+        return self.postureResult
     }
 
-    func readPostureHID() -> PostureResult {
-        postureResult
+    internal func readPostureHID() -> PostureResult {
+        self.postureResult
     }
 
-    func clearLocation() -> LocationResult {
-        locationCalls.append(nil)
-        return locationResult
+    internal func clearLocation() -> LocationResult {
+        self.locationCalls.append(nil)
+        return self.locationResult
     }
 
-    func appState() -> AppRunState { appRunState }
+    internal func appState() -> AppRunState { self.appRunState }
 
     /// Marks one synthesis unless *result* is one the real provider returns before touching anything.
     private func touched(_ result: TapResult) {
         switch result {
-        case .ok, .valueNotFound: ledger?.mark {}
-        case .stale, .notFound, .notHittable: break
+        case .ok, .valueNotFound:
+            self.ledger?.mark(noTouch)
+
+        case .stale, .notFound, .notHittable:
+            break
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

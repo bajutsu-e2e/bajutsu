@@ -1,7 +1,7 @@
 # Re-run a macOS job that GitHub never started for lack of hosted-runner capacity.
 #
-# Only `iOS E2E (Simulator)` is watched. `Swift (BajutsuKit)` also has a macOS job, but it is one job
-# with no aggregate, so a capacity cancellation most likely concludes the run as `cancelled`, which the
+# Only `iOS E2E (Simulator)` is watched. `Swift (BajutsuKit)` also has macOS jobs, but it has
+# no aggregate, so a capacity cancellation most likely concludes the run as `cancelled`, which the
 # `failure` filter below skips; add it once that conclusion is confirmed.
 #
 # `E2E (iOS)` turns red when a macOS job is cancelled before it starts, and the cancelled job has no

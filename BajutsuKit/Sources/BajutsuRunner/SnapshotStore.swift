@@ -18,11 +18,11 @@ import Foundation
 /// `PositionPath.attributesMatch` uses (BE-0287). The `h-` prefix is kept as an
 /// opaque-handle namespace; only what follows it changes from a generation-index
 /// to an identity encoding.
-final class SnapshotStore {
-    enum LookupResult {
+internal final class SnapshotStore {
+    internal enum LookupResult {
         case found(ElementSnapshot)
-        case stale
         case notFound
+        case stale
     }
 
     // The HTTP server handles connections concurrently (BE-0287), so /elements
@@ -48,32 +48,36 @@ final class SnapshotStore {
         return "h-\(hasher.finalize())"
     }
 
-    func refreshSnapshot(elements: [ElementSnapshot]) -> [(handle: String, snapshot: ElementSnapshot)] {
-        lock.withLock {
-            currentElements.removeAll()
+    internal func refreshSnapshot(elements: [ElementSnapshot]) -> [(handle: String, snapshot: ElementSnapshot)] {
+        self.lock.withLock {
+            self.currentElements.removeAll()
             // Two identity-identical elements in one snapshot (say, two buttons both
             // labeled "Delete" with no identifier) would collide on the same content
             // handle; break the tie by query-order occurrence so each keeps a distinct
             // handle. The stored `backingElement` is always this query's fresh reference.
             var occurrence: [String: Int] = [:]
             return elements.map { snapshot in
-                let base = contentHandle(for: snapshot)
-                let n = occurrence[base, default: 0]
-                occurrence[base] = n + 1
-                let handle = n == 0 ? base : "\(base)-\(n)"
-                currentElements[handle] = snapshot
-                everIssuedHandles.insert(handle)
+                let base: String = self.contentHandle(for: snapshot)
+                let seen: Int = occurrence[base, default: 0]
+                occurrence[base] = seen + 1
+                let handle: String = seen == 0 ? base : "\(base)-\(seen)"
+                self.currentElements[handle] = snapshot
+                self.everIssuedHandles.insert(handle)
                 return (handle, snapshot)
             }
         }
     }
 
-    func lookup(handle: String) -> LookupResult {
-        lock.withLock {
-            if let snapshot = currentElements[handle] {
+    internal func lookup(handle: String) -> LookupResult {
+        self.lock.withLock {
+            if let snapshot = self.currentElements[handle] {
                 return .found(snapshot)
             }
-            return everIssuedHandles.contains(handle) ? .stale : .notFound
+            return self.everIssuedHandles.contains(handle) ? .stale : .notFound
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }
