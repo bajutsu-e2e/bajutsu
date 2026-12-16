@@ -100,3 +100,11 @@ def test_discard_ends_a_stream_already_waiting() -> None:
     t.join(5)
     assert not t.is_alive()
     assert seen == ["line"]
+
+
+def test_stream_after_discard_ends_instead_of_parking() -> None:
+    bus = InMemoryLogBus()
+    bus.publish("j1", "line")
+    bus.discard("j1")
+    assert list(bus.stream("j1")) == []
+    assert bus.final("j1") is None
