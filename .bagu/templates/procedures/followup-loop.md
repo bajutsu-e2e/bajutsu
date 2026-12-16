@@ -79,19 +79,32 @@ rather than drafting it again.
 PR is one you opened against `@@project.default_branch@@` whose title type is one of
 @@pr.auto_merge_types@@. A missing approval does not hold this step back: auto-merge waits for it.
 
-1. Read the live PR. Go on only when its title type still qualifies and `head` is the commit whose
-   checks and review you evaluated.
+1. Read the live PR. Go on only when `base` is `@@project.default_branch@@`, its title type still
+   qualifies, and `head` is the commit whose checks and review you evaluated. On any other base, the
+   branch rules that hold the merge may not apply.
 
    ```bash
    gh api repos/{owner}/{repo}/pulls/<PR> --jq '{title, state, draft, base: .base.ref, head: .head.sha, node_id}'
    ```
 
-2. Mark the draft ready. REST cannot do this, so it goes through GraphQL.
+2. Mark the PR ready, unless step 1 reported `draft: false`. REST cannot do this, so it goes through
+   GraphQL.
 
    ```bash
    gh api graphql -f id='<node_id>' -f query='mutation($id: ID!) {
      markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }'
    ```
+@@if pr.ready_reviewers@@
+
+   Then request @@pr.ready_reviewers@@, unless the PR already has that request or their review. A
+   user login goes in `reviewers[]`, and an `org/team` entry goes in `team_reviewers[]` by the part
+   after the slash.
+
+   ```bash
+   gh api repos/{owner}/{repo}/pulls/<PR>/requested_reviewers \
+     -f 'reviewers[]=<login>' -f 'team_reviewers[]=<team-slug>'
+   ```
+@@endif@@
 
 3. Enable auto-merge at once, without waiting for an approval. `expectedHeadOid` refuses a head you
    did not evaluate.
@@ -102,7 +115,7 @@ PR is one you opened against `@@project.default_branch@@` whose title type is on
        pullRequest { autoMergeRequest { enabledAt } } } }'
    ```
 
-When either call fails, stop and report its error to the human. Never merge the PR directly in its
+When a call fails, stop and report its error to the human. Never merge the PR directly in its
 place: a direct merge can bypass the branch rules that auto-merge waits for. Report what the PR
 still waits for.
 

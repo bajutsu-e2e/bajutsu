@@ -3,7 +3,7 @@
 # What bagu generates here, what stays Bajutsu-owned, and why: docs/contributing/agent-kit.md.
 
 [bagu]
-version = "0.1.0"
+version = "0.1.1"
 packs = ["ja", "proposals"]
 # The interpreter the Makefile runs every Python tool with.
 python = "uv run python"
