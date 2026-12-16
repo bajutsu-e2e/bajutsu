@@ -1289,7 +1289,8 @@ def parse_clipboard_result(out: str) -> str:
     if not d:
         return ""  # no data (set/clear) → empty read
     try:
-        return base64.b64decode(d.group(1)).decode()
+        # Without `validate`, stray characters are dropped and a corrupt reply reads as plausible text.
+        return base64.b64decode(d.group(1), validate=True).decode()
     except ValueError as e:  # covers binascii.Error and UnicodeDecodeError
         # The reply stays out of the message, because a clipboard can hold a secret.
         raise DeviceError("the clipboard reply could not be decoded as base64 UTF-8 text") from e
