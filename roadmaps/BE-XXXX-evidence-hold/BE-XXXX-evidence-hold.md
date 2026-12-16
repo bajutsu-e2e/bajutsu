@@ -21,9 +21,11 @@ alone can release a hold, and the audit log records both actions.
 
 A hold leaves every other behavior of the run unchanged. A held run still opens, exports, and
 moves to the Trash like any other run. A hold guards one step: the irreversible removal of the
-run's evidence. A protected collection also refuses two edits. Each edit would drop the hold without an
-admin: removing a member, and deleting the collection.
-The item adds no Large Language Model (LLM) call and touches no `run` path.
+run's evidence. A protected collection refuses two edits: removing a member and
+deleting the collection. Either edit would drop a hold without an admin.
+
+The item adds no Large Language Model (LLM) call, computes no verdict, and touches no `run` path.
+It adds no per-app setting. Every hold operation is a deterministic read or write of stored state.
 
 ## Motivation
 
@@ -35,7 +37,7 @@ every evidence file of the run for good.
 
 Some evidence must outlive that window on purpose:
 
-- the runs a team signed a release off on;
+- the runs a team used to sign off a release;
 - the run attached to a bug report that stays open for months;
 - the runs an auditor may ask for later.
 
@@ -56,13 +58,8 @@ behaves the same way.
 
 ## Detailed design
 
-The work breaks into five units:
-
-1. Unit 1 stores a hold on a single run.
-2. Unit 2 makes every purge path honour the hold.
-3. Unit 3 extends the hold to a collection.
-4. Unit 4 shows holds and protection in the Web UI.
-5. Unit 5 closes the paths that could place or bypass a hold without the role check.
+The work breaks into five units. Units 1 and 2 guard a single run against every purge. Unit 3
+extends the hold to a collection. Unit 4 shows both in the Web UI. Unit 5 closes side doors.
 
 Each unit updates the documentation page for its behavior in the same change.
 
@@ -86,9 +83,10 @@ store. Every crawl run is one, and so is every run of a local `serve` with no da
 - `release_run(run_id)` removes the hold;
 - `run_hold(run_id)` reads the hold, or returns `None`.
 
-The repository and both artifact stores provide the seam. Serve asks the repository about a run
-with a row, and the run's artifact store otherwise. One migration adds the three columns. A purge
-of the run removes its hold with it.
+The repository and both artifact stores provide the seam. Serve asks both homes and treats a hold
+in either as holding the run. A `None` from the repository cannot tell a run with no row from a row
+with no hold. `_apply_delete` and `sweep_expired_trash` already write and read both homes this way.
+One migration adds the three columns. A purge of the run removes its hold with it.
 
 The routes follow the run routes of [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md). They share the same organization scoping. A run in
 another organization answers 404, as it does for a read.
@@ -101,7 +99,10 @@ another organization answers 404, as it does for a read.
 
 The request body is `{"reason": "…"}`, from 1 to 500 characters. A second hold on a held run
 replaces the reason. The routes use `POST` and `DELETE`. The existing cross-site request forgery
-(CSRF) Origin check covers them unchanged.
+(CSRF) Origin check covers them unchanged. The role gate does not cover them yet.
+`required_role` names no role for a `POST` under `/api/runs/`. It names the editor role for a
+`DELETE` there and under `/api/collections/`. Unit 1 adds a role case for each hold and protection
+route. An admin check inside the operation also works, as `_forbidden_purge` does for a purge.
 
 The run listings and the Trash listing gain a `hold` field. The field holds the hold record, or `null`
 for a run with no hold. Each change writes an audit entry with the reason, named `run.hold` or
@@ -113,7 +114,8 @@ an admin action for the same reason, so the irreversible path keeps one gate.
 ### Unit 2: purges honour the hold
 
 One helper, `run_holds(state, org, run_id, docs=None)`, returns every hold that covers a run. Unit 1
-supplies the run's own hold, and unit 3 adds the protected collections. Every purge path asks the
+supplies the run's own hold, and unit 3 adds the protected collections. The helper extends the
+shipped `collections_holding` and walks the collection members once. Every purge path asks the
 helper first:
 
 | Path | Behavior for a held run |
@@ -194,13 +196,7 @@ Two paths could otherwise place or bypass a hold:
 - **Protected collection**: a collection whose protection holds the run of every member. The entry
   goes in `docs/reference/glossary-evidence-reporting.md`.
 - **Trash**: the existing entry in `glossary-server-workers.md` gains one fact. The sweep skips a
-  held run.
-
-### Prime directives
-
-The item adds no LLM call, computes no verdict, and touches no `run` path. It adds no per-app
-setting. Placing, releasing, and honouring a hold are deterministic reads and writes of stored
-state.
+  held run. Unit 2 also rewrites the sweep sentence in `docs/guides/self-hosting/operations.md`.
 
 ### Out of scope
 
