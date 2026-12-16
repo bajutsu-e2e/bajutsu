@@ -73,7 +73,7 @@ from ._functions import (
 from ._shared import _LANGUAGES_KEY as _LANGUAGES_KEY
 from ._shared import _LOCALE_KEY as _LOCALE_KEY
 from ._shared import RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 from .device_timeout import DeviceTimeout
 from .displays import integrated_display_ids, lit_display
 from .env import _NO_TCC_SERVICE as _NO_TCC_SERVICE

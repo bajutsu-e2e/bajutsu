@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -12,7 +13,7 @@ from .runnable import Runnable
 class ScenarioScope(Protocol):
     """Scenario operations confined to one app's scenarios."""
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         """Every scenario, summarized for the UI."""
 
     def directory(self) -> Path | None:

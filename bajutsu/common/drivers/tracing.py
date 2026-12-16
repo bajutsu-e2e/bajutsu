@@ -15,11 +15,11 @@ never the reverse.
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, get_protocol_members
+from typing import Any, cast, get_protocol_members
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import ActuationReporter
@@ -157,7 +157,7 @@ _TRACE: ContextVar[TraceContext | None] = ContextVar("bajutsu_driver_trace", def
 
 
 @contextmanager
-def open_trace() -> Iterator[TraceContext]:
+def open_trace() -> Generator[TraceContext]:
     """Open a fresh trace context for the duration of the block; always reset on exit."""
     ctx = TraceContext()
     token = _TRACE.set(ctx)
@@ -173,7 +173,7 @@ def current_trace() -> TraceContext | None:
 
 
 @contextmanager
-def traced_step(key: str) -> Iterator[None]:
+def traced_step(key: str) -> Generator[None]:
     """Attribute every record made inside the block to step `key`, and log the step's own wall time.
 
     A no-op when no trace is open, so `_StepRunner._run_one` can call this unconditionally.
@@ -260,3 +260,13 @@ class TracingDriver:
                 ctx.record("driver", name, started_at, time.perf_counter() - t0)
 
         return _timed
+
+
+def traced(driver: base.Driver) -> base.Driver:
+    """*driver* wrapped to time its calls, typed as the `Driver` it stands in for.
+
+    `TracingDriver` installs the wrapped driver's protocol members as instance attributes at
+    construction, which a static checker cannot see, so it does not structurally match `Driver`
+    (every other call site would otherwise need its own cast).
+    """
+    return cast(base.Driver, TracingDriver(driver))

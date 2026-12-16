@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Self, cast, get_args
+from typing import Any, Literal, Self, get_args
 
 from pydantic import Field, field_validator, model_validator
 
@@ -107,7 +107,7 @@ class IosDestination(_Model):
         if isinstance(self.kind, list):
             return list(self.kind)
         # `any` returned above, so the single value is one of the platform's own kinds.
-        return [cast(IosKind, self.kind)]
+        return [self.kind]
 
     @field_validator("model")
     @classmethod

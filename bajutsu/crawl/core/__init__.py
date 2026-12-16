@@ -73,7 +73,7 @@ from .action import Action
 from .alert import Alert
 from .crash import Crash
 from .edge import Edge
-from .fingerprint import Fingerprint
+from .fingerprint_type import Fingerprint
 from .guide_context import GuideContext
 from .node import Node
 from .pruned import Pruned

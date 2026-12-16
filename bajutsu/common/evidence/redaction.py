@@ -17,7 +17,7 @@ import json
 import logging
 import re
 import urllib.parse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from bajutsu.common.drivers import base
@@ -496,6 +496,17 @@ class Redactor:
             return True
         return self._mask_credential_names and names_credential(identifier, label)
 
+    @staticmethod
+    def _scrub_text(el: base.Element, scrub: Callable[[str], str]) -> None:
+        """Apply `scrub` to the element fields that can carry a secret in their text.
+
+        The one place that names those fields, so a pass cannot cover `value` and miss `label`.
+        """
+        if isinstance(value := el.get("value"), str):
+            el["value"] = scrub(value)
+        if isinstance(label := el.get("label"), str):
+            el["label"] = scrub(label)
+
     def redact_elements(self, elements: list[base.Element]) -> list[base.Element]:
         """Mask secrets in an element tree.
 
@@ -509,14 +520,11 @@ class Redactor:
             return elements
         out: list[base.Element] = []
         for el in elements:
-            new = dict(el)
+            new = el.copy()
             if new.get("label") in self._labels:
                 new["value"] = PLACEHOLDER
             else:
-                for field in ("value", "label"):
-                    raw = new.get(field)
-                    if isinstance(raw, str) and raw:
-                        new[field] = self.redact_text(raw)
+                self._scrub_text(new, self.redact_text)
                 # Blanking the value comes *after* the text scrub rather than instead of it: a
                 # credential-named field often carries the secret in its label too, and skipping the
                 # scrub would mask the value while leaving that label verbatim.
@@ -530,10 +538,8 @@ class Redactor:
                 # A model's tree is rendered into prompt lines afterwards, where a rule anchored to
                 # the whole value would no longer match, so the numbered pass runs on each value
                 # here as well as at the model boundary (BE-0539).
-                for field in ("value", "label"):
-                    if isinstance(text := new.get(field), str):
-                        new[field] = self.mask_patterns(text)
-            out.append(new)  # type: ignore[arg-type]
+                self._scrub_text(new, self.mask_patterns)
+            out.append(new)
         return out
 
     def redact_screen_map(self, screen_map: dict[str, Any]) -> dict[str, Any]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import json
 import os
 import tempfile
@@ -25,7 +26,7 @@ class LocalCollectionStore:
         # The slug grammar has no separator or dot, so a valid slug cannot leave the directory.
         return self._dir / f"{slug}.json" if SLUG_RE.match(slug) else None
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         if not self._dir.is_dir():
             return []
         docs = (self.get(p.stem) for p in sorted(self._dir.glob("*.json")))

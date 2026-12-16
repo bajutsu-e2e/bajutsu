@@ -25,8 +25,32 @@ from bajutsu.common.platform_lifecycle import CollectorHost, ProvisionProfile
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
 from bajutsu.common.platform_lifecycle.webview_source import WebViewSource, http_bridge_source
 from bajutsu.common.run_identity.stamp import RunIdentity
-from bajutsu.common.runner import ReadinessResult, device_pool, device_relauncher
+from bajutsu.common.runner import ReadinessResult, device_pool, device_relauncher, pool
 from bajutsu.common.scenario import Relaunch, Scenario
+
+
+def test_fallback_collector_takes_the_collector_from_an_evidence_provider() -> None:
+    collector = FakeNetworkCollector([])
+
+    class _Provider:
+        name = "web"
+
+        def capabilities(self) -> set[str]:
+            return {"network"}
+
+        def network_collector(self, mocks: list[object] | None = None) -> FakeNetworkCollector:
+            return collector
+
+    got = pool._fallback_collector(
+        lambda name, udid: cast(base.Driver, _Provider()), "web", "udid-1"
+    )
+
+    assert got is collector
+
+
+def test_fallback_collector_rejects_a_provider_that_cannot_supply_one() -> None:
+    with pytest.raises(TypeError, match=r"network provider 'web' cannot supply a collector"):
+        pool._fallback_collector(lambda name, udid: cast(base.Driver, object()), "web", "udid-1")
 
 
 def test_relauncher_relaunches_with_locale_and_overrides() -> None:

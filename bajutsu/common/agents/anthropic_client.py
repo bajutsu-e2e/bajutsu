@@ -114,7 +114,7 @@ def key_env(ai: AiConfig | None) -> str:
     Public so the CLI can name the env var in a human-readable message without re-deriving the
     fallback (BE-0047).
     """
-    return (ai and ai.key_env) or ANTHROPIC_KEY_ENV
+    return (ai.key_env if ai else None) or ANTHROPIC_KEY_ENV
 
 
 def api_key(ai: AiConfig | None) -> str | None:
@@ -183,17 +183,14 @@ def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
             "(or `pip install bajutsu[ai]`)."
         ) from e
 
+    # ai.baseUrl points either credential's SDK client at a self-hosted gateway / proxy (BE-0047).
+    base_url = ai.base_url if ai and ai.base_url else None
     if prov == "ant":
         # Bearer token from the Anthropic CLI's OAuth/SSO credential (BE-0163) — auth_token, not
         # api_key, so the SDK sends `Authorization: Bearer` and the subscription/SSO seat is billed.
-        kwargs: dict[str, Any] = {"auth_token": _ant_access_token(ai)}
-    else:
-        key = api_key(ai)
-        if not key:
-            reason = key_withheld(ai) or f"${key_env(ai)} is unset"
-            raise RuntimeError(f"no Anthropic API key: {reason} (BE-0047 fail-closed)")
-        kwargs = {"api_key": key}
-    # ai.baseUrl points either credential's SDK client at a self-hosted gateway / proxy (BE-0047).
-    if ai and ai.base_url:
-        kwargs["base_url"] = ai.base_url
-    return Anthropic(**kwargs)
+        return Anthropic(auth_token=_ant_access_token(ai), base_url=base_url)
+    key = api_key(ai)
+    if not key:
+        reason = key_withheld(ai) or f"${key_env(ai)} is unset"
+        raise RuntimeError(f"no Anthropic API key: {reason} (BE-0047 fail-closed)")
+    return Anthropic(api_key=key, base_url=base_url)

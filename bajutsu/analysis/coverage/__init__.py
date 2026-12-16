@@ -34,11 +34,11 @@ from ._functions import (
     screen_refs,
     step_requests,
 )
-from .coverage import Coverage
-from .endpoint_coverage import EndpointCoverage
+from .coverage_type import Coverage
+from .endpoint_coverage_type import EndpointCoverage
 from .namespace_coverage import NamespaceCoverage
-from .observed_id_coverage import ObservedIdCoverage
-from .screen_coverage import ScreenCoverage
+from .observed_id_coverage_type import ObservedIdCoverage
+from .screen_coverage_type import ScreenCoverage
 from .screen_ref import ScreenRef
 
 __all__ = [

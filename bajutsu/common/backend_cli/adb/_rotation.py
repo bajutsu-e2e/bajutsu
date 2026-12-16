@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 
 from ._functions import _adb
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 # Quarter turns from a portrait natural orientation. Measured on a Pixel 9 emulator (API 35): at
 # rotation 1 the three-button navigation bar, which sits at the device's physical bottom, is on the

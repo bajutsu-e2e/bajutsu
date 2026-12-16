@@ -10,7 +10,7 @@ from bajutsu.common.config import Effective, require_web, web_base_url
 from bajutsu.common.drivers import base
 
 from .doctor_probe_error import DoctorProbeError
-from .score import Score
+from .score_type import Score
 
 # Traits that count as "actionable" (the denominator for id coverage).
 ACTIONABLE_TRAITS = {

@@ -1,4 +1,4 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
@@ -182,6 +182,7 @@ format-check:
 typecheck:
 	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
+	$(MAKE) typecheck-ty
 
 # BE-0388: the same strict mypy, over `tests/`, with the two settings a pytest suite conventionally
 # needs relaxed. A bare `def test_x():` carries no return annotation because pytest never inspects
@@ -202,6 +203,12 @@ typecheck:
 # Not in `check` yet: it joins `typecheck` once every directory is clean.
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
+
+# ty (Astral) over `bajutsu`, `demos`, and `scripts`; `tests/` and the post-evidence action stay
+# mypy-only. It runs inside `typecheck`, so `check` and CI gate on it; the standalone target is for
+# iterating: `make typecheck-ty ARGS="--output-format concise"`.
+typecheck-ty:
+	uv run ty check bajutsu demos scripts $(ARGS)
 
 # The committed uv.lock must already satisfy pyproject — a dependency edit that forgets
 # to re-lock fails here instead of silently resolving something else in CI.

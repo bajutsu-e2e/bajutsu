@@ -17,7 +17,7 @@ from bajutsu.common.capability.version_floors import APP_LOCALE_MIN_API
 
 from ._functions import _adb
 from ._shared import KEYCODE_HOME
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 # --- background: the Home key, and the probe the step waits on ---
 

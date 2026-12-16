@@ -17,7 +17,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
@@ -47,6 +47,9 @@ from bajutsu.common.report.identity_view import identity_lines
 from bajutsu.common.report.manifest import RerunRecord
 from bajutsu.common.scenario import Scenario, load_stored_scenario_file, renamed_outcome
 
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
+
 _logger = logging.getLogger("bajutsu.common.report.load")
 
 
@@ -63,7 +66,12 @@ _logger = logging.getLogger("bajutsu.common.report.load")
 #     durable copy is the redacted one under the scenario's `app-crash/` directory (BE-0424).
 # Restoring either to the manifest reopens a real regression, so neither pop is the oversight it
 # might look like.
-def _kw(cls: type, data: dict[str, Any]) -> dict[str, Any]:
+def _build[T](cls: type[T], **kwargs: Any) -> T:
+    """Construct *cls* from manifest-derived keyword values, whose types the JSON only implies."""
+    return cls(**kwargs)
+
+
+def _kw(cls: type[DataclassInstance], data: dict[str, Any]) -> dict[str, Any]:
     """The subset of `data` that names a field of dataclass `cls` (drops unknown / newer keys)."""
     names = {f.name for f in fields(cls)}
     return {k: v for k, v in data.items() if k in names}
@@ -74,7 +82,9 @@ def _visual(d: dict[str, Any] | None) -> VisualEvidence | None:
 
 
 def _assertion(d: dict[str, Any]) -> AssertionResult:
-    return AssertionResult(**{**_kw(AssertionResult, d), "visual": _visual(d.get("visual"))})
+    return _build(
+        AssertionResult, **{**_kw(AssertionResult, d), "visual": _visual(d.get("visual"))}
+    )
 
 
 def _numbers(v: Any, arity: int) -> tuple[float, ...] | None:
@@ -234,7 +244,8 @@ def _parallel_exchanges(stored: object) -> list[ParallelExchange]:
 def _step(d: dict[str, Any]) -> StepOutcome:
     actuations, dropped = _actuations(d.get("actuations"))
     kw = _kw(StepOutcome, d)
-    return StepOutcome(
+    return _build(
+        StepOutcome,
         **{
             **kw,
             "assertion_results": [_assertion(a) for a in d.get("assertion_results") or []],
@@ -249,14 +260,15 @@ def _step(d: dict[str, Any]) -> StepOutcome:
             # disclosed (a driver-side truncation) in the same field — a run that also loads with a
             # damaged record must not read as more complete than either gap alone.
             "dropped_actuations": _dropped_total(kw, "dropped_actuations", dropped),
-        }
+        },
     )
 
 
 def _result(d: dict[str, Any]) -> RunResult:
     expect_actuations, expect_dropped = _actuations(d.get("expect_actuations"))
     kw = _kw(RunResult, d)
-    return RunResult(
+    return _build(
+        RunResult,
         **{
             **kw,
             # BE-0452 renamed the failed outcome `error` to `failure`; a run stored before it still
@@ -289,7 +301,7 @@ def _result(d: dict[str, Any]) -> RunResult:
                 InjectedContext(**_kw(InjectedContext, c)) for c in d.get("injected_contexts") or []
             ],
             "target_devices": _target_devices(d.get("target_devices")),
-        }
+        },
     )
 
 

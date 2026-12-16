@@ -65,7 +65,8 @@ def _with_nested(where: str, sel: base.Selector) -> Iterator[tuple[str, base.Sel
 
 def _describe(sel: base.Selector) -> str:
     # The `within` scope is graded separately, so don't repeat its dict in this selector's text.
-    return ", ".join(f"{key}={sel[key]!r}" for key in sel if key != "within")  # type: ignore[literal-required]
+    fields: Mapping[str, object] = sel
+    return ", ".join(f"{key}={value!r}" for key, value in fields.items() if key != "within")
 
 
 def _assertion_selectors(a: Assertion) -> Iterator[tuple[str, base.Selector]]:

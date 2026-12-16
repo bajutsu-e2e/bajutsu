@@ -43,8 +43,8 @@ _EOL_MARKER = "-- EOL --"
 class Screen(Protocol):
     """The slice of a curses window this module draws through — real or fake, for testing.
 
-    A real `curses.wrapper` `stdscr` already implements every one of these methods with this exact
-    signature, so `run` passes it straight through with no adapter.
+    `_CursesScreen` adapts a real `curses.wrapper` `stdscr` to it: curses declares `addnstr` as an
+    overload set, which a single-signature protocol cannot match structurally.
     """
 
     def getmaxyx(self) -> tuple[int, int]: ...  # (height, width)
@@ -53,6 +53,31 @@ class Screen(Protocol):
     def addnstr(self, y: int, x: int, text: str, n: int) -> None: ...
     def move(self, y: int, x: int) -> None: ...
     def refresh(self) -> None: ...
+
+
+class _CursesScreen:
+    """A real curses window, seen through `Screen`."""
+
+    def __init__(self, window: curses.window) -> None:
+        self._window = window
+
+    def getmaxyx(self) -> tuple[int, int]:
+        return self._window.getmaxyx()
+
+    def get_wch(self) -> int | str:
+        return self._window.get_wch()
+
+    def erase(self) -> None:
+        self._window.erase()
+
+    def addnstr(self, y: int, x: int, text: str, n: int) -> None:
+        self._window.addnstr(y, x, text, n)
+
+    def move(self, y: int, x: int) -> None:
+        self._window.move(y, x)
+
+    def refresh(self) -> None:
+        self._window.refresh()
 
 
 @dataclass
@@ -432,8 +457,8 @@ def run(session: ReplSession) -> None:
     """
     locale.setlocale(locale.LC_ALL, "")
 
-    def _run(stdscr: Screen) -> None:
+    def _run(stdscr: curses.window) -> None:
         _enable_wheel_reporting()
-        run_tui(session, stdscr)
+        run_tui(session, _CursesScreen(stdscr))
 
     curses.wrapper(_run)

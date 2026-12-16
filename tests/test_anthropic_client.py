@@ -11,6 +11,7 @@ anthropic[bedrock] extra (boto3) isn't installed.
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -56,6 +57,58 @@ def test_make_client_bedrock(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(ac.make_client(), AnthropicBedrock)
 
 
+def test_make_client_bedrock_missing_extra_raises_actionable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import anthropic
+
+    monkeypatch.setenv(aic.PROVIDER_ENV, "bedrock")
+    monkeypatch.delattr(
+        anthropic, "AnthropicBedrock"
+    )  # `from anthropic import AnthropicBedrock` now fails
+    with pytest.raises(RuntimeError, match=r"--extra bedrock"):
+        ac.make_client()
+
+
+def test_ant_token_result_runs_the_cli_and_strips_its_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 3, stdout=" tok \n", stderr=" boom \n")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert ac._ant_token_result() == (3, "tok", "boom")
+    assert seen == [[ac.ANT_BINARY, "auth", "print-credentials", "--access-token"]]
+
+
+def test_make_client_ant_reports_a_wedged_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
+    monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
+
+    def hang() -> tuple[int, str, str]:
+        raise subprocess.TimeoutExpired("ant", 30)
+
+    monkeypatch.setattr(ac, "_ant_token_result", hang)
+    with pytest.raises(RuntimeError, match=r"could not run the `ant` CLI"):
+        ac.make_client()
+
+
+def test_ant_credential_gap_treats_a_wedged_cli_as_no_credential(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
+
+    def fail() -> tuple[int, str, str]:
+        raise OSError("exec failed")
+
+    monkeypatch.setattr(ac, "_ant_token_result", fail)
+    assert ac.ant_credential_gap() == ac.ANT_CLI_UNAUTHENTICATED
+
+
 # BE-0163: the `ant` provider reads a bearer token from the Anthropic CLI (probed via subprocess,
 # injected here so the tests need no real `ant` install) and passes it to the SDK as auth_token —
 # the `Authorization: Bearer` header — rather than an api_key.
@@ -71,6 +124,22 @@ def test_make_client_ant_uses_the_cli_bearer_token(monkeypatch: pytest.MonkeyPat
 
     assert isinstance(client, anthropic.Anthropic)
     assert client.auth_token == "oauth-tok-test"  # bearer token, not api_key
+
+
+def test_make_client_ant_honors_the_config_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(aic.PROVIDER_ENV, "ant")
+    monkeypatch.setattr(shutil, "which", lambda _exe: "/usr/local/bin/ant")
+    monkeypatch.setattr(ac, "_ant_token_result", lambda: (0, "oauth-tok-test", ""))
+    client = ac.make_client(ai=aic.AiConfig(base_url="https://gw.internal/v1"))
+
+    assert str(client.base_url).rstrip("/") == "https://gw.internal/v1"
+    assert client.auth_token == "oauth-tok-test"
+
+
+def test_key_env_falls_back_to_the_default_name_without_a_config_override() -> None:
+    assert ac.key_env(None) == ac.ANTHROPIC_KEY_ENV
+    assert ac.key_env(aic.AiConfig()) == ac.ANTHROPIC_KEY_ENV
+    assert ac.key_env(aic.AiConfig(key_env="MY_GATEWAY_KEY")) == "MY_GATEWAY_KEY"
 
 
 def test_make_client_ant_fails_closed_when_binary_absent(monkeypatch: pytest.MonkeyPatch) -> None:

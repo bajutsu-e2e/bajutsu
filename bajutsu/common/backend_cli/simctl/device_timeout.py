@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from bajutsu.common.devices import errors as device_errors
 
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 
 class DeviceTimeout(DeviceError, device_errors.DeviceTimeout):

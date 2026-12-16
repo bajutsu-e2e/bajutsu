@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 from bajutsu.common.drivers import base
 
 from ._shared import NodeIdentity, logger
-from .heads_up_banner import HeadsUpBanner
+from .heads_up_banner_type import HeadsUpBanner
 
 # uiautomator's bounds attribute, e.g. "[0,100][200,220]".
 _BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")

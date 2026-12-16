@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from bajutsu.common.devices.id import is_valid_device_id
 
 from ._shared import _LANGUAGES_KEY, _LOCALE_KEY, RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 from .device_timeout import DeviceTimeout
 
 _logger = logging.getLogger(__name__)

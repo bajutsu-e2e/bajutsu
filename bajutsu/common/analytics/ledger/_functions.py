@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -117,7 +117,7 @@ def compute_cost(
 @contextmanager
 def attributed(
     *, command: str | None = None, scenario: str | None = None, step: str | None = None
-) -> Iterator[None]:
+) -> Generator[None]:
     """Scope the attribution the ledger reads at `record` time, refining any enclosing scope.
 
     A CLI command sets `command` (and often `scenario`) at its boundary; a step-level scope adds

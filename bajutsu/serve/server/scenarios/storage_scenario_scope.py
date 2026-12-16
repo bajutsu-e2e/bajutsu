@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -24,7 +25,7 @@ class StorageScenarioScope:
         self._session = session
         self._org = org
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         return self._storage.list(self._app, session=self._session, org=self._org)
 
     def directory(self) -> Path | None:

@@ -74,7 +74,7 @@ def resolve_provider(ai: AiConfig | None = None) -> str:
     verbatim here and rejected there — the Anthropic-family call sites that use this directly
     (`make_client`, `resolve_model`) only ever run after the registry has already accepted the name.
     """
-    raw = (ai and ai.provider) or os.environ.get(PROVIDER_ENV) or DEFAULT_PROVIDER
+    raw = (ai.provider if ai else None) or os.environ.get(PROVIDER_ENV) or DEFAULT_PROVIDER
     return normalize_provider(raw)
 
 

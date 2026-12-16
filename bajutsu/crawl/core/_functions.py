@@ -15,7 +15,7 @@ from bajutsu.common.drivers.elements import shows_app_ui
 
 from ._coordinator import _Coordinator
 from .action import Action
-from .fingerprint import Fingerprint
+from .fingerprint_type import Fingerprint
 from .guide_context import GuideContext
 from .node import Node
 from .screen_map import ScreenMap
@@ -296,7 +296,7 @@ def candidate_actions(elements: list[base.Element]) -> list[Action]:
         if (i := _id_of(el))
         and _is_enabled(el)
         and INPUT_TRAITS & _traits(el)
-        and not (el.get("value") or "")
+        and not el.get("value")
     )
     empty_fields = [(fid, val) for fid, val, _ in inputs]
     actions += [Action("type", target=fid, value=val, secure=sec) for fid, val, sec in inputs]

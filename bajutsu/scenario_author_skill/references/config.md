@@ -212,7 +212,7 @@ A top-level list of webhook sinks ([`notify_endpoint.py`](../../bajutsu/common/c
 
 Both thresholds run from 0 to 1 ([`doctor_config.py`](../../bajutsu/common/config/schema/doctor_config.py)).
 `idCoverageOk` defaults to 0.9 and `idCoverageFail` to 0.7. The first must be at least the second.
-`bajutsu doctor` grades the current screen ([`score.py`](../../bajutsu/common/doctor/score.py)):
+`bajutsu doctor` grades the current screen ([`score_type.py`](../../bajutsu/common/doctor/score_type.py)):
 
 - `Blocked` when nothing is actionable, an id appears twice, or coverage is below `idCoverageFail`.
 - `Ready` when coverage reaches `idCoverageOk` and every id starts with a declared namespace.

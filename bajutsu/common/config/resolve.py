@@ -98,9 +98,10 @@ def _conditions(runs_on: _Model) -> dict[str, str | list[str]]:
     listed one multiplies runs, so it counts (BE-0468), and so does `any`, which the devices settle
     (BE-0518).
     """
+    candidates: dict[str, str | list[str] | None]
     if isinstance(runs_on, IosRunsOn):
         ios = runs_on.ios
-        candidates: dict[str, str | list[str] | None] = {
+        candidates = {
             "kind": _kind_condition(ios.kind),
             "model": ios.model,
             "os": ios.os,

@@ -21,7 +21,7 @@ import logging
 import os
 import signal
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 _logger = logging.getLogger(__name__)
@@ -116,7 +116,7 @@ def handler_deadline(grace: float) -> float:
 
 
 @contextmanager
-def graceful_sigterm() -> Iterator[CancelSource]:
+def graceful_sigterm() -> Generator[CancelSource]:
     """Answer `SIGTERM` by requesting cancellation instead of dying at once.
 
     Every `SIGTERM` this process receives is answered, not only `serve`'s Cancel button: a

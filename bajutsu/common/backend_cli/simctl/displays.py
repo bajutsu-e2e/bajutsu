@@ -18,7 +18,7 @@ from bajutsu.common.devices.id import is_valid_device_id
 
 from ._functions import enumerate_cmd, simctl_command
 from ._shared import RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 _logger = logging.getLogger(__name__)
 

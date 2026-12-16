@@ -157,7 +157,7 @@ def test_non_run_path_top_level_modules_are_not_relevant() -> None:
     for module in (
         "bajutsu/analysis/stats/stats.py",
         "bajutsu/analysis/audit/audit_report.py",
-        "bajutsu/analysis/coverage/coverage.py",
+        "bajutsu/analysis/coverage/coverage_type.py",
         "bajutsu/common/analytics/stats.py",
         "bajutsu/common/agents/alerts/alert_locator.py",
         "bajutsu/common/github/actions.py",

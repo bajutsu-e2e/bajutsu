@@ -16,7 +16,7 @@ from typing import Any
 from bajutsu.common.devices.id import is_valid_device_id
 
 from ._shared import RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 from .touch_device import TouchDevice
 
 # The device-side path `screenrecord` writes to before it is pulled to the run dir. One fixed path is

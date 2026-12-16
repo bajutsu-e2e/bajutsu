@@ -45,7 +45,7 @@ from ._functions import (
     validated_udid,
 )
 from ._shared import _LANGUAGES_KEY, _LOCALE_KEY, RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 from .device_timeout import DeviceTimeout
 from .displays import lit_display
 

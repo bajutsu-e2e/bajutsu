@@ -28,6 +28,12 @@ ConfigSource = Literal["uploaded", "remote", "operator"]
 CONFIG_SOURCES: tuple[ConfigSource, ...] = get_args(ConfigSource)
 OPERATOR: ConfigSource = "operator"
 
+
+def parse_config_source(value: str) -> ConfigSource | None:
+    """The `ConfigSource` named *value*, or None. A membership test narrows nothing, so this does."""
+    return next((s for s in CONFIG_SOURCES if s == value), None)
+
+
 CommandMode = Literal["allow", "sandbox", "named", "deny"]
 # Listed from the most permissive to the strictest: each runs no more than the one before it.
 COMMAND_MODES: tuple[CommandMode, ...] = get_args(CommandMode)

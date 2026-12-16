@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from collections.abc import Generator
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -63,8 +64,6 @@ from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.state import Job, ServeState
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
     from bajutsu.common.capability.worker_capability import WorkerCapability
     from bajutsu.common.cloud.devicefarm import Interrupt, RunInterrupted
     from bajutsu.common.config import Effective
@@ -1072,7 +1071,7 @@ def _run_job(
 
 
 @contextlib.contextmanager
-def _spawned(state: ServeState, job: Job, cwd: str, **streams: Any) -> Iterator[Any]:
+def _spawned(state: ServeState, job: Job, cwd: str, **streams: Any) -> Generator[Any]:
     """``job.cmd`` in a session of its own, watching this caller for as long as the block runs.
 
     A session of its own means a `run` child outlives a caller that dies without a signal it can

@@ -8,9 +8,9 @@ from typing import Literal
 from ._prompt_surfaces import _PromptSurfaces
 from ._prompts import _Prompts
 from ._shape import _Shape
-from .alert_surfaces import AlertSurfaces
+from .alert_surfaces_type import AlertSurfaces
 from .resolved_alert_shape import ResolvedAlertShape
-from .system_alert_role import SystemAlertRole
+from .system_alert_role_type import SystemAlertRole
 from .uncovered_system_alert_locale import UncoveredSystemAlertLocale
 
 # The prompts this table covers. `notifications` matches the permission vocabulary's spelling

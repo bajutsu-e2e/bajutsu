@@ -19,7 +19,7 @@ from ._functions import (
 from ._functions import _first_udid as _first_udid
 from ._functions import _is_actionable as _is_actionable
 from .doctor_probe_error import DoctorProbeError
-from .score import Score
+from .score_type import Score
 
 __all__ = [
     "ACTIONABLE_TRAITS",

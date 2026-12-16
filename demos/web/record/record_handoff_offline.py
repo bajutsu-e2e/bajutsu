@@ -89,11 +89,11 @@ class VerifyAgent:
     def __init__(self) -> None:
         self._asked = False
 
-    def plan(self, _goal: str) -> list[str]:
+    def plan(self, goal: str) -> list[str]:  # noqa: ARG002  # Agent shape
         return []
 
-    def next_action(self, obs: Observation) -> Proposal:
-        ids = {e["identifier"] for e in obs.screen}
+    def next_action(self, observation: Observation) -> Proposal:
+        ids = {e["identifier"] for e in observation.screen}
         if "verify.start" in ids:
             return Proposal(steps=[Step.model_validate({"tap": {"id": "verify.start"}})])
         if "verified.title" in ids:

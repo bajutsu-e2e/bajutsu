@@ -212,7 +212,7 @@ from ._shared import (
     RESIDENT_TEST_PACKAGE,
     RunFn,
 )
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 from .env import SERVICE_TO_ANDROID_PERMISSIONS, Env
 from .touch_device import TouchDevice
 

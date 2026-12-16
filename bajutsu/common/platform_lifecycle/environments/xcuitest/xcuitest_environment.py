@@ -1887,17 +1887,17 @@ class XcuitestEnvironment(_DeviceEnvironment):
         without the route skips the reset: failing here would stop every scenario, including those
         that never rotate, while a `setOrientation` step still fails with the rebuild hint.
         """
-        rotate = getattr(driver, "set_orientation", None)
-        if not callable(rotate):
+        if not callable(getattr(driver, "set_orientation", None)):
             return
+        runner = _orientation_driver(driver)
         try:
-            reading = rotate("portrait")
+            reading = runner.set_orientation("portrait")
             for _ in base.deadline_ticks(
                 ORIENTATION_SETTLE_TIMEOUT_S, _RESET_POLL_S, _RESET_POLL_S
             ):
                 if reading.orientation == "portrait":
                     return
-                reading = driver.get_orientation()  # type: ignore[attr-defined]
+                reading = runner.get_orientation()
         except XcuitestRouteMissingError as exc:
             _logger.debug("skipping the orientation reset: %s", exc)
             return

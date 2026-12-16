@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Annotated, Any, Literal, Self, get_args
+from typing import Any, Literal, Self, get_args
 
 from pydantic import Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
@@ -157,7 +157,7 @@ class HookWhen(_Model):
     # The `when` of the `hooks` component application that added this condition's entry (BE-0512),
     # which must hold too. Written by the expansion, never by an author: two `tags` lists can only
     # be read as "both", and one condition has no way to spell that.
-    also: Annotated[list[HookWhen], SkipJsonSchema()] = Field(
+    also: SkipJsonSchema[list[HookWhen]] = Field(
         default_factory=list,
         alias="_also",
         description="The `when` of the `hooks` component application that added the entry; written by expansion, never by an author.",
@@ -394,7 +394,7 @@ class HookCommand(_Model):
     )
     # Set by `hooks` component expansion (BE-0512): a component's names are scoped to its target, and
     # an alias qualifies them.
-    origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(
+    origin: SkipJsonSchema[HookOrigin | None] = Field(
         default=None,
         alias="_origin",
         description="Set by `hooks` component expansion on an entry a component added.",
