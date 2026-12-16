@@ -108,7 +108,8 @@ def _decide(
     assert not (tmp_path / "writes").exists()
     lines = (tmp_path / "output").read_text(encoding="utf-8").splitlines()
     outputs = dict(line.split("=", 1) for line in lines)
-    assert outputs.pop("head") == pull["head"]["sha"]
+    head = outputs.pop("head")
+    assert head == pull["head"]["sha"]
     return outputs
 
 
