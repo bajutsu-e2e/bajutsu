@@ -11,6 +11,11 @@ from bajutsu.serve.logbus import LogBus
 
 from .job import Job
 
+# How many finished jobs stay readable beside the live ones. Beyond it the oldest finished job is
+# evicted, so a long-running server's memory and per-dispatch cap scans track the active jobs rather
+# than every job ever run. On the hosted path the jobs table row is the durable record.
+DEFAULT_FINISHED_RETENTION = 1000
+
 
 class HoldQueueFull(Exception):
     """An org's queue of held jobs is at its bound, so one more is refused (BE-0170)."""
@@ -42,6 +47,8 @@ class JobRegistry:
     # where no job runs off-process.
     leased_groups: Callable[[], dict[tuple[str, str | None], int]] | None = None
     jobs: dict[str, Job] = field(default_factory=dict)
+    # Finished jobs kept resident, oldest evicted first (<= 0 keeps none beyond the one registering).
+    finished_retention: int = DEFAULT_FINISHED_RETENTION
     # The jobs `submit` holds until the caps admit them, one FIFO per org (BE-0170). Insertion order
     # is the order orgs first had work waiting, which breaks the weighted round-robin's ties.
     _pending: dict[str, deque[Job]] = field(default_factory=dict)
@@ -125,7 +132,11 @@ class JobRegistry:
         if self.finished_ids is None:
             return
         with self._lock:
-            live = [j.id for j in self._running()]
+            # A group job holds no slot here (`_running` skips it) but is probed too, so one that
+            # ended becomes evictable instead of staying resident for the life of the process.
+            live = [j.id for j in self._running()] + [
+                j.id for j in self.jobs.values() if j.group_id is not None and not j.released
+            ]
         if not live:
             return
         for job_id in self.finished_ids(live):
@@ -134,6 +145,8 @@ class JobRegistry:
                 job.released = True
 
     def register(self, job: Job) -> Job:
+        # Probed where the dict grows, so a server fed only by `admit` still sees jobs finish.
+        self._release_finished()
         with self._lock:
             return self._register(job)
 
@@ -303,6 +316,7 @@ class JobRegistry:
     def admit(self, job: Job) -> Job:
         """Store *job* under the id `reserve_ids` gave it, with no cap check: a group job is capped
         when a worker leases it (BE-0484)."""
+        self._release_finished()
         with self._lock:
             return self._store(job)
 
@@ -326,7 +340,28 @@ class JobRegistry:
         job.udids = list(job.udids)
         job.materials = dict(job.materials)
         self.jobs[job.id] = job
+        self._evict_finished()
         return job
+
+    def _evict_finished(self) -> None:
+        """Drop the oldest finished jobs beyond `finished_retention`, releasing their output and env.
+
+        Run at registration, the one place the dict grows, so no separate sweeper is needed. A job is
+        finished once it ended on this process's `Job` or gave up its slot to a remote worker's end.
+        The dict keeps registration (id) order, so the earliest-registered finished jobs go first,
+        which is not always the earliest to finish. Caller must
+        hold ``self._lock``.
+        """
+        finished = [j for j in self.jobs.values() if j.status == "done" or j.released]
+        for job in finished[: max(0, len(finished) - max(0, self.finished_retention))]:
+            del self.jobs[job.id]
+            job.lines.clear()
+            # The bus holds its own copy of every line, unreachable once the entry is gone.
+            self.logbus.discard(job.id)
+            job.materials.clear()
+            job.env_overlay.clear()
+            job.secret_env.clear()
+            job.lease_env.clear()
 
 
 def _blocked(

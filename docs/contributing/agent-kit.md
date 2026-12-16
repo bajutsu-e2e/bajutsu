@@ -16,6 +16,7 @@ Commit every generated file.
 | `uv run python .bagu/sync.py sync` | Regenerate every generated file after a settings or extension change |
 | `uv run python .bagu/sync.py check` | List each generated file that differs from its template |
 | `uv run python .bagu/sync.py doctor` | Report the configuration and the environment |
+| `uv run python .bagu/sync.py upgrade --to vX.Y.Z` | Replace the kit with a release and regenerate. Set `GH_TOKEN`, because the kit's repository is private |
 | `make lint-bagu` | Run `check` and the skill-source audit as one gate step ([gate and CI](gate-and-ci.md)) |
 
 Skill sources land in `.apm/skills/` (`skills.dir`). `make skills` then deploys them to
@@ -64,6 +65,7 @@ The settings carry the Bajutsu conventions the generated text states:
 | `bagu.python` | `uv run python` | Generated files run kit tools with the project interpreter |
 | `pr.id_prefix`, `pr.id_digits` | `BE`, `4` | A `claude/be-NNNN-<slug>` branch needs a `[BE-NNNN] ` title prefix |
 | `pr.ready_reviewers` | `bajutsu-e2e/steering-committee` | Requested on a documentation-only PR, which opens Ready for review |
+| `pr.auto_merge_types` | `feat`, `fix` | The follow-up loop marks these ready and enables auto-merge once CI is green and review is quiet ([pull requests](pull-requests.md)) |
 | `branches.worktree_command` | `make worktree TOPIC={topic}` | Skills create worktrees with [`worktree.sh`](../../scripts/worktree.sh) ([git workflow](git-workflow.md)) |
 | `commands.cleanup` | [`worktree_cleanup.sh`](../../scripts/worktree_cleanup.sh) | The script holds every guard of the `cleanup` skill |
 | `docs.lint_command`, `docs.prose_lint_command` | `make lint-docs`, `make lint-prose` | The rules pages and writing skills name these commands |
