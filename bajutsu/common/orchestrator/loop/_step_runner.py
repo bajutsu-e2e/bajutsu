@@ -1419,10 +1419,11 @@ class _StepRunner:
                     # discarding the verdicts of every scenario that already passed. Convert it to this
                     # step's failure, which is what a refused actuation means everywhere else.
                     tip_cleared = False
-                    # Neither retry below runs for a step that sends something (`http`, `parallel`,
-                    # `websocket`) or acts outside the screen (`relaunch`, `push`, `email`): a re-run
-                    # would send every request, frame, or message a second time (BE-0522, BE-0533).
-                    # Only a step that drives or reads the screen can have been blocked by a tip.
+                    # Only a step that drives or reads the screen can have been blocked by a tip, so
+                    # the retry is limited to those kinds. Every other kind either repeats a side
+                    # effect that has to happen exactly once — an `http` request, a `parallel` batch,
+                    # a `websocket` frame, a `push`, an app restart (BE-0522, BE-0533) — or never
+                    # read the screen it would be retried against.
                     resendable = kind in _SCREEN_ACTIONS or kind in (
                         "wait",
                         "assert_",
