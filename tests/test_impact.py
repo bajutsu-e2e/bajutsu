@@ -303,3 +303,16 @@ def test_render_omits_the_step_suffix_for_a_scenario_level_reference() -> None:
     )
     text = render(impact(idx, [ChangedFile("Home.swift", ['"home.title"'])]))
     assert "x > expect" in text and "(step" not in text
+
+
+def test_setup_cleanup_and_interrupt_ids_select_the_scenario() -> None:
+    idx = _index(
+        "- name: x\n  setup:\n    - tap: { id: setup.only }\n"
+        "  cleanup:\n    - on: always\n      steps:\n        - tap: { id: clean.only }\n"
+        "  steps:\n    - tap: { id: a.b }\n"
+    )
+    ids = {k.value for k in idx.entries if k.kind == "id"}
+    assert {"setup.only", "clean.only", "a.b"} <= ids
+    result = impact(idx, [ChangedFile("app.swift", lines=["setup.only", "a.b"])])
+    assert {a.step.scenario for a in result.affected} == {"x"}
+    assert result.complete

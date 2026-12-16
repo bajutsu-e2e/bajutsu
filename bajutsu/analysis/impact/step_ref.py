@@ -8,7 +8,8 @@ class StepRef:
     """One scenario step (or scenario-level position) a reference points at.
 
     `index` is the step's 1-origin position in the scenario's step list; `0` marks a scenario-level
-    reference that no single step owns — a `preconditions` screen or a scenario-level `expect`.
+    reference that no single step owns — a `preconditions` screen, a scenario-level `expect`, or a step
+    of the `setup` / `cleanup` / `interrupts` phases.
     """
 
     scenario: str
