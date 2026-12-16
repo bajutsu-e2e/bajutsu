@@ -67,6 +67,7 @@ The settings carry the Bajutsu conventions the generated text states:
 | `branches.worktree_command` | `make worktree TOPIC={topic}` | Skills create worktrees with [`worktree.sh`](../../scripts/worktree.sh) ([git workflow](git-workflow.md)) |
 | `commands.cleanup` | [`worktree_cleanup.sh`](../../scripts/worktree_cleanup.sh) | The script holds every guard of the `cleanup` skill |
 | `docs.lint_command`, `docs.prose_lint_command` | `make lint-docs`, `make lint-prose` | The rules pages and writing skills name these commands |
+| `review.fail_on_findings` | `true` | The `ai review` job goes red while a finding thread is unresolved |
 | `hooks.require_gitleaks` | `true` | A commit without `gitleaks` fails instead of skipping the scan |
 | `commit.msg_lint_command` | [`lint_pr.py`](../../scripts/lint_pr.py) `--commit-msg` | The commit-msg script applies the subject rule of `make lint-pr` |
 

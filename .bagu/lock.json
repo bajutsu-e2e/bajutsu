@@ -111,7 +111,7 @@
     },
     ".github/AGENTS.md": {
       "src": "agents/github-AGENTS.md",
-      "sha256": "6d37d63a3166c13e392a2bb0b25648e86a5dc7e56731db1f3b63056e24238c22"
+      "sha256": "63315409c5bf5b53b153e3214e3c990269faff4b13b9fd485854f9af2f90c063"
     },
     ".github/ISSUE_TEMPLATE/config.yml": {
       "src": "github/ISSUE_TEMPLATE/config.yml",
@@ -123,7 +123,7 @@
     },
     ".github/bagu/review/core.md": {
       "src": "prompts/review-core.md",
-      "sha256": "c325747540dfe5a27d9940a070e0200f40440d6220b7cefc4e84becb8368a883"
+      "sha256": "7968462f915b913fd0065491ed94a452ae889409f88ab5e986a2543e60c99f12"
     },
     ".github/bagu/review/lenses/comments.md": {
       "src": "prompts/lenses/comments.md",
@@ -155,7 +155,7 @@
     },
     ".github/workflows/claude-review.yml": {
       "src": "workflows/review.yml",
-      "sha256": "55fd2feb0396826aeda14ba5e24bcf42fc6ed15699243e3c4947fad8e04f0ff9"
+      "sha256": "ec37f15eb4ce82ade9acba042172b2b465d5585063466c805eaad0de16251df7"
     },
     ".github/workflows/pr-title.yml": {
       "src": "workflows/pr-title.yml",

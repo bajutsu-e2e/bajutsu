@@ -117,6 +117,7 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "lenses": (list, DEFAULT_LENSES),
         "ledger_namespace": (str, "bagu-review"),
         "allowed_bots": (list, []),
+        "fail_on_findings": (bool, False),
         "provider": (str, "anthropic"),
         "bedrock_role_secret": (str, "AWS_BEDROCK_ROLE_ARN"),
         "bedrock_model_var": (str, "BEDROCK_MODEL_ID"),

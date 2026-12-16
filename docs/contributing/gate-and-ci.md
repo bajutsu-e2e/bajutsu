@@ -95,7 +95,7 @@ blocking.
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Dispatch | Signal; calls a live model |
 | [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) | `iOS E2E (Simulator)` ends in `failure` | Re-runs a macOS job that never started for runner capacity |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
-| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory AI review (job `ai review`), never required |
+| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | AI review (job `ai review`); red while a finding thread is unresolved |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |
 | [`proposal-id.yml`](../../.github/workflows/proposal-id.yml) | Push to `main` on `roadmaps/**`, dispatch | Allocates ids ([roadmap items](roadmap-items.md)) |
