@@ -31,7 +31,7 @@
 
 [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) は、マージキューに入る前の最終確認として、この一歩を意図的に残しました。本提案は、`feat` と `fix` のプルリクエストに限って、この判断を覆します。これらの判定はすでにゲートから得られるからです。プロジェクトの第一の原則は、合否を機械で検査できるアサーションだけで決めると定めています。green のプルリクエストを人間が一瞥しても、アサーションは1つも増えません。
 
-一方で、承認の要件を単純に外す案も合いません。ドキュメント、提案、CI の変更には引き続き人間の読み手が必要ですが、ルールセットはそれらにも一律に適用されるからです。
+一方で、承認の要件を単純に外す案も合いません。ドキュメントだけのプルリクエスト、提案、CI の変更には引き続き人間の読み手が必要ですが、ルールセットはそれらにも一律に適用されるからです。
 
 **観察できる成果。** 人間が持つパスに触れない `feat` または `fix` のプルリクエストを考えます。必須チェックが通り、スレッドが解決すると、人間が何もクリックせずにマージされます。履歴には、head コミットへの承認 App の承認が残り、マージはエージェントを動かしたユーザーの名義になります。ワークフローや `AGENTS.md` も編集したプルリクエストは、引き続き steering committee の承認を待ちます。
 
@@ -62,7 +62,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 |---|---|
 | `.github/`（`CODEOWNERS` を含む） | ワークフロー、承認の仕組みそのもの、PR のルール |
 | `.bagu/`、`.apm/`、`.claude/`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
-| `Makefile`、`coverage-floors.json`、`pyproject.toml` | ゲートの手順、カバレッジの下限、lint と型検査の設定 |
+| `Makefile`、`scripts/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
 
 続いて管理者が「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
 
@@ -97,8 +97,8 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 
 `pr-followup` が `feat` または `fix` のプルリクエストで「green かつ静穏」の停止条件に達したら、次の2つを行います。
 
-1. Draft を Ready にする（`POST …/pulls/<N>/ccr/ready_for_review`）。
-2. マージ方式を指定して auto-merge を有効にする（`PUT …/pulls/<N>/ccr/auto_merge`）。
+1. Draft を Ready にする（GraphQL の `markPullRequestReadyForReview` ミューテーション。`gh pr ready` が実行する）。
+2. マージ方式を指定して auto-merge を有効にする（GraphQL の `enablePullRequestAutoMerge`。`gh pr merge --auto` が実行する）。
 
 エージェントはユーザーの名義で操作します。GitHub は、auto-merge を有効にしたアカウントの名義でマージを実行します。そのため、`main` への push で提案 ID の割り当てなどの `push` ワークフローが起動します。`GITHUB_TOKEN` でマージすると、これらは起動しません。`feat` と `fix` 以外のプルリクエストの扱いは、[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) と同じです。停止条件に達したら、人間に報告するだけにとどめます。
 

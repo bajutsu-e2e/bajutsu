@@ -47,8 +47,8 @@ decision for `feat` and `fix` pull requests alone, because their verdict already
 gate. The project's first prime directive says pass or fail comes from machine-checkable
 assertions. A human glance at a green pull request adds no assertion.
 
-Dropping the approval rule outright does not fit either. Documentation, proposals, and CI changes
-still need a human reader, and the ruleset treats every kind of pull request alike.
+Dropping the approval rule outright does not fit either. Pull requests that change docs alone,
+proposals, and CI still need a human reader, and the ruleset treats every kind of pull request alike.
 
 **The observable outcome.** Consider a `feat` or `fix` pull request that touches no human-owned
 path. Once its required checks pass and its author resolves the threads, it merges with no human
@@ -89,7 +89,7 @@ A new `.github/CODEOWNERS` assigns these paths to `@bajutsu-e2e/steering-committ
 |---|---|
 | `.github/` (including `CODEOWNERS`) | Workflows, the approver itself, and the PR rules |
 | `.bagu/`, `.apm/`, `.claude/`, `**/AGENTS.md` | Agent rules and the generators that write them |
-| `Makefile`, `coverage-floors.json`, `pyproject.toml` | The gate's steps, coverage floors, and lint and type-check settings |
+| `Makefile`, `scripts/`, `.githooks/`, `coverage-floors.json`, `maestro-compat-floors.json`, `.gitleaks.toml`, `pyproject.toml` | The gate's steps and the scripts behind them, its floors, and its lint, secret-scan, and type-check settings |
 
 An administrator then sets `require_code_owner_review: true` on "Needs all resolved". A GitHub App
 cannot be a code owner, so the approver's review never satisfies those paths. A `feat` pull request
@@ -136,8 +136,10 @@ The rule is deterministic and runs no model, so the change keeps the first prime
 When `pr-followup` reaches its green-and-quiet stop condition on a `feat` or `fix` pull request, it
 takes two steps:
 
-1. Marks the draft ready (`POST …/pulls/<N>/ccr/ready_for_review`).
-2. Enables auto-merge with the merge method (`PUT …/pulls/<N>/ccr/auto_merge`).
+1. Marks the draft ready (the GraphQL `markPullRequestReadyForReview` mutation, which `gh pr ready`
+   runs).
+2. Enables auto-merge with the merge method (the GraphQL `enablePullRequestAutoMerge` mutation,
+   which `gh pr merge --auto` runs).
 
 The agent acts with the user's identity. GitHub performs an auto-merge as the account that enabled
 it, so the merge push to `main` triggers `push` workflows such as the proposal-id allocator. A merge
