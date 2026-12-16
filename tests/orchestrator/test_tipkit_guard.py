@@ -354,3 +354,22 @@ def test_a_failing_http_step_is_not_resent_by_the_tip_retry(
     assert not result.ok
     assert len(sent) == 1
     assert _tap_ids(driver) == []
+
+
+def test_an_assert_blocked_by_a_tip_is_retried_once_after_the_dismiss() -> None:
+    # Pins the inclusion side of the retry allowlist: a misspelt kind name there would silently drop
+    # the retry for every `assert` step.
+    driver = _tip_driver(covered=[el("home.title", "Home")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "c",
+                "interrupts": [{"tipKit": "dismiss"}],
+                "steps": [{"assert": [{"exists": {"sel": {"id": "home.title"}}}]}],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok, result.failure
+    assert _tap_ids(driver) == [_SCRIM]
