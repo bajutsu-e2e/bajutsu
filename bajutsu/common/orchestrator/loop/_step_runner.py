@@ -1419,9 +1419,15 @@ class _StepRunner:
                     # discarding the verdicts of every scenario that already passed. Convert it to this
                     # step's failure, which is what a refused actuation means everywhere else.
                     tip_cleared = False
-                    # Neither retry below runs for `parallel` or `websocket`: a re-run would send every
-                    # request, or every frame, a second time (BE-0522, BE-0533).
-                    resendable = kind not in ("parallel", "websocket")
+                    # Neither retry below runs for a step that sends something (`http`, `parallel`,
+                    # `websocket`) or acts outside the screen (`relaunch`, `push`, `email`): a re-run
+                    # would send every request, frame, or message a second time (BE-0522, BE-0533).
+                    # Only a step that drives or reads the screen can have been blocked by a tip.
+                    resendable = kind in _SCREEN_ACTIONS or kind in (
+                        "wait",
+                        "assert_",
+                        "handle_system_alert",
+                    )
                     if not ok and resendable:
                         try:
                             tip_cleared = _dismiss_blocking_tip(active_driver, self.cfg.scenario)

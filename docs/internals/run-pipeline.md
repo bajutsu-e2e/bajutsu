@@ -99,7 +99,8 @@ The rules:
   It adds a pass and removes none.
   The rules are in [waits](../reference/scenario/waits.md#a-repeating-screen).
 - **Retry after a guard clears a blocker.** Each step gets at most one tip retry and one alert retry.
-  Neither runs for `parallel` or `websocket`, which would resend ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py)).
+  A screen action, `wait`, `assert`, or `handleSystemAlert` gets either one.
+  An `http`, `parallel`, or `websocket` step would resend, so it never does ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py)).
 - **Interrupt entries are bounded.** The same interrupt entry triggers at most 3 times in a row.
   Past that within one step, it goes inert ([`_interrupt_guard.py`](../../bajutsu/common/orchestrator/loop/_interrupt_guard.py)).
 - **TipKit dismissals are bounded** at 2 per step inside a wait ([`_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)).
