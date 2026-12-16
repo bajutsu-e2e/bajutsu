@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import threading
+from collections import deque
 from collections.abc import Iterator
 
 from ._channel import _Channel
+
+# How many discarded jobs keep an empty ended stub channel (see `InMemoryLogBus.discard`).
+_KEEP_DISCARDED = 10_000
 
 
 class InMemoryLogBus:
@@ -19,6 +23,7 @@ class InMemoryLogBus:
     def __init__(self) -> None:
         self._chans: dict[str, _Channel] = {}
         self._lock = threading.Lock()
+        self._discarded: deque[str] = deque()
 
     def _chan(self, job_id: str) -> _Channel:
         with self._lock:
@@ -37,9 +42,24 @@ class InMemoryLogBus:
             ch.cond.notify_all()
 
     def discard(self, job_id: str) -> None:
-        """Forget *job_id*'s buffered lines, so a finished job's log does not stay in memory."""
+        """Release *job_id*'s buffered lines and leave an empty ended channel in their place.
+
+        `stream` revives a missing id through `_chan`, so a reader arriving after the discard would
+        park forever on a fresh open channel nothing will publish to. The ended stub makes it see
+        an ended stream instead. Stubs are bounded: past `_KEEP_DISCARDED` the oldest is dropped.
+        """
         with self._lock:
-            self._chans.pop(job_id, None)
+            old = self._chans.get(job_id)
+            self._chans[job_id] = _Channel(closed=True)
+            if job_id not in self._discarded:
+                self._discarded.append(job_id)
+            while len(self._discarded) > _KEEP_DISCARDED:
+                self._chans.pop(self._discarded.popleft(), None)
+        if old is not None:
+            # A reader already waiting holds the old channel itself, so end that one too.
+            with old.cond:
+                old.closed = True
+                old.cond.notify_all()
 
     def close(self, job_id: str, final: str | None = None) -> None:
         ch = self._chan(job_id)

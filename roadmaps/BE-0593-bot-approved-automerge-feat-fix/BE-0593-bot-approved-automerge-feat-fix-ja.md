@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0593](BE-0593-bot-approved-automerge-feat-fix-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
+| 実装 PR | [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126), [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) |
 <!-- /BE-METADATA -->
@@ -65,8 +66,10 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 | `.github/`（`CODEOWNERS` を含む） | ワークフロー、承認の仕組みそのもの、PR のルール |
 | `.bagu/`、`.apm/`、`.claude/`、`apm.yml`、`apm.lock.yaml`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
 | `Makefile`、`scripts/`、`tools/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`eslint.config.mjs`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
+| `**/CLAUDE.md`、`.mcp.json`、`**/ruff.toml`、`mypy.ini`、`GNUmakefile` など、上記より先にツールが読むファイル | 現在はどれも存在せず、追加すると人間が持つルールを上書きできる |
+| `uv.lock` | 依存先の差し替えと通常の更新を、ゲートでは見分けられない |
 
-続いて管理者が「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
+GitHub は書き込み権限のないコードオーナーを無視しますが、このチームの権限は読み取りだけです。そこで管理者は、まずチームに write ロールを付与し、続いて「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
 
 `roadmaps/` は `CODEOWNERS` に含めません。実装のプルリクエストは、同じ変更の中で提案の状態と進捗を書き換えます。その編集で自動の経路を止めてはいけないからです。
 
@@ -92,7 +95,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
    単位 2 の `require_code_owner_review` と単位 5 のマージキューが両方とも有効になるまで、変数は設定しない。
    単位 4 の `auto_merge_types` も、マージキューが有効になってから設定する。どちらの半分も、歯止めより先には動かない。
 
-対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、イベントの head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
+対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、判定した head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
 
 対象外のプルリクエストが承認 App の承認をすでに持っていれば、ジョブはその承認を取り消します。たとえば、タイトルを `feat` から `docs` に変えると、古い承認は残らず、取り消されます。
 
@@ -159,12 +162,17 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 
 > 作業の進行に合わせて更新してください。チェックリストは *詳細設計* の MECE な作業分解を反映し（作業単位ごとに1つのチェックボックス）、ログには何がいつ変わったかを（古い順に）PR へのリンクとともに記録します。
 
-- [ ] 単位 1 — 承認 App と `auto-approve` environment を作る（管理者）
-- [ ] 単位 2 — `CODEOWNERS` を追加し、コードオーナーレビューを必須にする（プルリクエスト、その後に管理者）
-- [ ] 単位 3 — `auto-approve.yml` ワークフローを追加する
-- [ ] 単位 4 — bagu に `pr.auto_merge_types` を追加し、取り込んで `feat` と `fix` を設定する
-- [ ] 単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）
-- [ ] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
+- [x] 単位 1 — 承認 App と `auto-approve` environment を作る（管理者）
+- [x] 単位 2 — `CODEOWNERS` を追加し、コードオーナーレビューを必須にする（プルリクエスト、その後に管理者）
+- [x] 単位 3 — `auto-approve.yml` ワークフローを追加する
+- [x] 単位 4 — bagu に `pr.auto_merge_types` を追加し、取り込んで `feat` と `fix` を設定する
+- [x] 単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）
+- [x] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
+
+ログ：
+
+- [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装した。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままとする。当初の設計とは2点が異なる。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルと `uv.lock` も加えた。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head である。
+- [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) — 単位 4 を実装した。`pr.auto_merge_types` を備えた bagu は [#3127](https://github.com/bajutsu-e2e/bajutsu/pull/3127) で取り込み済みであり、この PR で値を `feat` と `fix` に設定した。管理者の作業も終わった。App と environment の作成（単位 1）、チームへの write ロールの付与とコードオーナーレビューの必須化（単位 2）、マージキューの有効化（単位 5）である。管理者のアカウントで自動マージを有効にしても、承認がない間はマージされないことを [#3130](https://github.com/bajutsu-e2e/bajutsu/pull/3130) で確かめた。自動承認は、管理者が `AUTO_APPROVE_ENABLED` を設定した時点で動き始める。
 
 ## 参考
 

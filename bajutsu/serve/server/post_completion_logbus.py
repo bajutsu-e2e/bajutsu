@@ -56,6 +56,9 @@ class PostCompletionLogBus:
     def publish_many(self, job_id: str, lines: list[str]) -> None:
         _ = job_id, lines
 
+    def discard(self, job_id: str) -> None:
+        self._finals.pop(job_id, None)
+
     def close(self, job_id: str, final: str | None = None) -> None:
         if final is not None:
             self._finals[job_id] = final

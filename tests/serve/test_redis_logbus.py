@@ -170,3 +170,11 @@ def test_a_batch_is_one_push_and_bounds_the_list_before_close() -> None:
     bus.publish("j1", "d\n")
     bus.close("j1")
     assert list(bus.stream("j1")) == ["a\n", "b\n", "c\n", "d\n"]
+
+
+def test_discard_is_a_no_op_because_keys_expire() -> None:
+    bus = RedisLogBus(FakeRedis())
+    bus.publish("j1", "line A")
+    bus.close("j1")
+    bus.discard("j1")
+    assert list(bus.stream("j1")) == ["line A"]
