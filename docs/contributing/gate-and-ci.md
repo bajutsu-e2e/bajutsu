@@ -173,8 +173,9 @@ Before you turn it back on, check both points:
 - The required-checks ruleset must keep excluding `refs/heads/gh-readonly-queue/**/*`. Otherwise
   GitHub refuses to create the queue's own branches. It then drops each pull request at once.
 - One red required check drops a pull request. Two lanes broke for outside reasons on the first day.
-  A package server refused the Android build's downloads, and a macOS job got no runner. You can
-  skip such a lane on `merge_group`. Its required check then passes in the queue without a test.
+  A package server refused the Android build's downloads, and a macOS job got no runner. Keep
+  the queue off until neither cause can recur. Do not skip a lane on `merge_group` instead. Its
+  required check would pass although no job ran, which [Required checks](#required-checks) forbids.
 
 Give the App write access to pull requests and contents, and no ruleset bypass. GitHub does not
 count an approval from an App that cannot push. The workflow narrows its token to pull requests.
