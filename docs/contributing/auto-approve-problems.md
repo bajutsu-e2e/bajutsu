@@ -22,6 +22,7 @@ This guide stops the setup from [the setup guide](auto-approve-setup.md), and ma
 | GitHub refuses a bot's push to `main` | A ruleset accepts no direct push | [Step 7](auto-approve-setup.md), then rerun the bot's workflow |
 | The run reports `the App is …, but APPROVER_SLUG is …` | The slug in the workflow is not the App's slug | [Step 9](auto-approve-setup.md) |
 | The run warns that `app-id` is deprecated | The token step uses the App ID | Use `client-id` with `APPROVER_CLIENT_ID` |
+| The approval job stops with `the decision is from attempt …` | Someone re-ran that job alone, and it refuses an earlier decision | Re-run all jobs |
 | Approved and green, but nothing happens | Nobody turned on auto-merge | `gh pr merge NUMBER --auto --merge` |
 
 To see which rule rejected a push or a queue branch, read the rule evaluations:
