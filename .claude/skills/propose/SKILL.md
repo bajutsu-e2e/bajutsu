@@ -272,8 +272,9 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
 
    A draft gets no request: the human requests review when marking it ready.
 
-Report the PR URL. Marking a draft ready for review is the human's call, never the agent's, and
-never while CI is red.
+Report the PR URL. Never mark the draft ready for review at this point. Later, only a PR of type
+feat, fix is yours to mark ready, once CI is green and review is quiet; any other is the
+human's call.
 
 State in the body that the proposal carries the placeholder `BE-XXXX`
 and that the id bot assigns the real id when it merges. Never edit the number by hand.
