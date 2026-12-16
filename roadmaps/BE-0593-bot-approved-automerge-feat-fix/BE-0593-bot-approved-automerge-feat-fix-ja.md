@@ -1,14 +1,14 @@
-[English](BE-XXXX-bot-approved-automerge-feat-fix.md) · **日本語**
+[English](BE-0593-bot-approved-automerge-feat-fix.md) · **日本語**
 
-# BE-XXXX — feat と fix のプルリクエストを bot の承認で自動マージする
+# BE-0593 — feat と fix のプルリクエストを bot の承認で自動マージする
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-bot-approved-automerge-feat-fix-ja.md) |
+| 提案 | [BE-0593](BE-0593-bot-approved-automerge-feat-fix-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) |
 <!-- /BE-METADATA -->

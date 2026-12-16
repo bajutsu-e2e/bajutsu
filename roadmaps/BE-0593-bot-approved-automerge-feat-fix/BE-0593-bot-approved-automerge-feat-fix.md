@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-bot-approved-automerge-feat-fix-ja.md)
+**English** · [日本語](BE-0593-bot-approved-automerge-feat-fix-ja.md)
 
-# BE-XXXX — Bot-approved auto-merge for feat and fix pull requests
+# BE-0593 — Bot-approved auto-merge for feat and fix pull requests
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-bot-approved-automerge-feat-fix.md) |
+| Proposal | [BE-0593](BE-0593-bot-approved-automerge-feat-fix.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
 | Topic | Contributor workflow |
 | Related | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) |
 <!-- /BE-METADATA -->
