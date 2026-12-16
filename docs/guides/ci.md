@@ -96,7 +96,7 @@ The flags are in [`bajutsu run`](../reference/generated/cli.md#bajutsu-run).
 | `--workers N` | Run scenarios on N devices or browser contexts at once |
 | `--udid <id>` | Pick the Simulator. The default is `booted` |
 
-To skip scenarios a change cannot affect, run `bajutsu impact` first. It reads the diff and lists the steps that reference a touched id, screen, or endpoint, in `steps` and in the `setup`, `cleanup`, and `interrupts` phases, whose steps it reports at step 0. The result is advisory, and the exit code is 0 whatever it finds ([`impact.py`](../../bajutsu/analysis/cli/impact.py)).
+To skip scenarios a change cannot affect, run `bajutsu impact` first. It reads the diff and lists the steps that reference a touched id, screen, or endpoint. That covers `steps` plus the `setup`, `cleanup`, and `interrupts` phases, reported at step 0. The result is advisory, and the exit code is 0 whatever it finds ([`impact.py`](../../bajutsu/analysis/cli/impact.py)).
 
 ```bash
 bajutsu impact --target web --config bajutsu.config.yaml --range origin/main...HEAD --json > impact.json
