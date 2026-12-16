@@ -865,3 +865,23 @@ def test_a_failed_after_run_of_a_repeat_audit_is_reported_and_exits_2(tmp_path: 
     )
     assert result.exit_code == 2, result.output
     assert "afterRun failed" in result.output and "teardown" in result.output
+
+
+def test_setup_and_cleanup_steps_are_graded_like_steps() -> None:
+    report = _audit(
+        "- name: x\n"
+        "  setup:\n"
+        "    - swipe: { from: [0.5, 0.8], to: [0.5, 0.2] }\n"
+        "    - tap: { index: 2, label: Foo }\n"
+        "  cleanup:\n"
+        "    - on: always\n"
+        "      steps:\n"
+        "        - wait: { until: screenChanged, timeout: 5 }\n"
+        "  steps:\n"
+        "    - tap: { id: ok }\n"
+    )
+    kinds = {f.kind for f in report.findings}
+    assert "coordinate-gesture" in kinds
+    assert "loose-wait" in kinds
+    assert report.selectors == 2
+    assert report.grade == "Fragile"

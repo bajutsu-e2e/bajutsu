@@ -69,7 +69,7 @@ def test_a_css_selector_reached_by_both_walks_counts_once() -> None:
     assert sum(f.kind == "css-selector" for f in report.findings) == 3
 
 
-def test_the_wider_walk_leaves_grades_and_stability_untouched() -> None:
+def test_the_wider_walk_grades_setup_cleanup_and_interrupt_selectors() -> None:
     steps: list[dict[str, Any]] = [{"tap": _ID}]
     plain = audit.audit_scenario(_scenario(steps=steps))
     wide = audit.audit_scenario(
@@ -80,7 +80,7 @@ def test_the_wider_walk_leaves_grades_and_stability_untouched() -> None:
             interrupts=[{"condition": {"exists": _ID}, "steps": [{"tap": _ID}]}],
         )
     )
-    assert (wide.selectors, wide.stable, wide.moderate, wide.fragile) == (1, 1, 0, 0)
+    assert (wide.selectors, wide.stable, wide.moderate, wide.fragile) == (3, 3, 0, 0)
     assert (wide.stability, wide.grade, wide.css, wide.findings) == (
         plain.stability,
         plain.grade,
@@ -89,8 +89,9 @@ def test_the_wider_walk_leaves_grades_and_stability_untouched() -> None:
     )
 
 
-def test_an_extra_css_does_not_change_the_graded_tiers() -> None:
+def test_a_setup_css_selector_is_graded_fragile() -> None:
     report = audit.audit_scenario(_scenario(steps=[{"tap": _ID}], setup=[{"tap": _CSS}]))
-    assert (report.selectors, report.stable, report.fragile) == (1, 1, 0)
+    # The css selector in `setup` is graded like one in `steps`: a fragile tier, plus its css finding.
+    assert (report.selectors, report.stable, report.fragile) == (2, 1, 1)
     assert report.css == 1
-    assert report.grade == "Stable"
+    assert report.grade == "Fragile"

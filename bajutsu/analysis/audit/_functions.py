@@ -162,11 +162,12 @@ def _nested_step_selectors(step: Step) -> Iterator[tuple[str, base.Selector]]:
 def _located_selectors(scenario: Scenario) -> Iterator[tuple[str, base.Selector]]:
     """Every selector the scenario addresses, each followed by the selectors nested in its `within` scope.
 
-    Covers steps and scenario-level assertions. The single lazy walk both the determinism audit and
+    Covers every step list (`steps`, `setup`, `cleanup`, interrupt recovery) and scenario-level
+    assertions. The single lazy walk both the determinism audit and
     the coverage map (BE-0050) consume, so a new selector source is added in one place and the two
     never diverge.
     """
-    for step in scenario.steps:
+    for step in _written(scenario, Step):
         for where, sel in _step_selectors(step):
             yield from _with_nested(where, sel)
     for a in scenario.expect:
@@ -434,7 +435,7 @@ def audit_scenario(
     # Grade each selector once, then derive both the counts and the findings from that.
     graded = [(where, sel, _tier(sel)) for where, sel in located]
     tiers = Counter(tier for _, _, tier in graded)
-    gesture_findings = [f for step in scenario.steps for f in _step_findings(step)]
+    gesture_findings = [f for step in _written(scenario, Step) for f in _step_findings(step)]
     # Counted per written `sleep`, not per execution: a static audit cannot know how often a
     # `forEach` body runs or which `if` branch is taken, and each written pause is one a reviewer
     # has to justify either way.
