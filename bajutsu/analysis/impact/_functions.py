@@ -62,7 +62,9 @@ def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:
         # Scenario-level screen: a `deeplink` reaches a screen before any step.
         if s.preconditions.subject.launch.deeplink:
             add("screen", s.preconditions.subject.launch.deeplink, StepRef(s.name, 0, "screen"))
-        # Scenario-level `expect`: ids / endpoints referenced by no step belong to the scenario itself.
+        # Scenario-level `expect`: ids / endpoints referenced by no `steps` entry belong to the scenario
+        # itself. That includes ids only `setup` / `cleanup` / interrupt steps use, so a change to one
+        # still selects the scenario instead of going unattributable.
         expect_ref = StepRef(s.name, 0, "expect")
         for rid in scenario_matchable_ids(s) - step_ids:
             add("id", rid, expect_ref)
