@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-native-code-format-lint-ja.md)
+**English** · [日本語](BE-0595-native-code-format-lint-ja.md)
 
-# BE-XXXX — Strict formatting and linting for the Swift and Kotlin sources
+# BE-0595 — Strict formatting and linting for the Swift and Kotlin sources
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-native-code-format-lint.md) |
+| Proposal | [BE-0595](BE-0595-native-code-format-lint.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0595%22) |
 | Topic | Codebase quality & technical debt |
 <!-- /BE-METADATA -->
 

@@ -1,14 +1,14 @@
-[English](BE-XXXX-native-code-format-lint.md) · **日本語**
+[English](BE-0595-native-code-format-lint.md) · **日本語**
 
-# BE-XXXX — Swift と Kotlin のコードに対する厳格な整形と lint
+# BE-0595 — Swift と Kotlin のコードに対する厳格な整形と lint
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-native-code-format-lint-ja.md) |
+| 提案 | [BE-0595](BE-0595-native-code-format-lint-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0595%22) |
 | トピック | コードベース品質・技術的負債 |
 <!-- /BE-METADATA -->
 
