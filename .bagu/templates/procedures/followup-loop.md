@@ -96,9 +96,16 @@ PR is one you opened against `@@project.default_branch@@` whose title type is on
    ```
 @@if pr.ready_reviewers@@
 
-   Then request @@pr.ready_reviewers@@, unless the PR already has that request or their review. A
-   user login goes in `reviewers[]`, and an `org/team` entry goes in `team_reviewers[]` by the part
-   after the slash.
+   Then read who is already requested, and who approved the PR.
+
+   ```bash
+   gh api repos/{owner}/{repo}/pulls/<PR>/requested_reviewers --jq '[.users[].login, .teams[].slug]'
+   gh api --paginate repos/{owner}/{repo}/pulls/<PR>/reviews --jq '.[] | select(.state == "APPROVED") | .user.login'
+   ```
+
+   With no approval, request each of @@pr.ready_reviewers@@ that the first list lacks. With one, skip
+   the request: asking a reviewer again marks their review as pending. A user login goes in
+   `reviewers[]`, and an `org/team` entry goes in `team_reviewers[]` by the part after the slash.
 
    ```bash
    gh api repos/{owner}/{repo}/pulls/<PR>/requested_reviewers \

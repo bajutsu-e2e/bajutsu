@@ -136,8 +136,9 @@ Stop and hand to the human, leaving the relevant conversation open, when:
 - Rewrite large sections of code or make design decisions.
 - Force-push or rebase. It pushes plain fix commits on top.
 @@if pr.auto_merge_types@@
-- Create PRs, or mark one ready for review. The session that runs this skill may mark it ready once
-  the follow-up is done, by the auto-merge step of the `fix-issue` skill.
+- Create PRs, or mark one ready for review. The loop or session that invoked this skill does that
+  after the round returns, once every stop condition holds, by the auto-merge step of the skill that
+  opened the PR.
 @@else@@
 - Create PRs, or mark one ready for review.
 @@endif@@
