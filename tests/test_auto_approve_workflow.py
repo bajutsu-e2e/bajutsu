@@ -292,6 +292,17 @@ def test_only_the_environment_job_reads_the_key() -> None:
     assert act["if"] == "needs.decide.outputs.action != 'none'"
 
 
+def test_the_token_reads_both_credentials_from_the_environment() -> None:
+    """The action ignores an unknown input name, so a typo would fail only at the next approval."""
+    steps = _workflow()["jobs"]["act"]["steps"]
+    mint = next(s for s in steps if "create-github-app-token" in s.get("uses", ""))
+    assert mint["with"] == {
+        "client-id": "${{ vars.APPROVER_CLIENT_ID }}",
+        "private-key": "${{ secrets.APPROVER_PRIVATE_KEY }}",
+        "permission-pull-requests": "write",
+    }
+
+
 def test_no_script_interpolates_an_expression() -> None:
     """A title or a branch name spliced into a script would run as shell."""
     for job in ("decide", "act"):
