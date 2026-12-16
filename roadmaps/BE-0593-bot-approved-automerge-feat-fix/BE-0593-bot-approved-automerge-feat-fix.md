@@ -30,7 +30,8 @@ quiet. The pull request then merges with no human action. Three guards bound the
   every change to the gate, the workflows, and the agent rules behind a human approval. GitHub
   enforces this rule, not our workflow.
 - **The App key cannot leak to a pull request.** The key lives in an environment that `main` alone
-  can read, and the App holds no permission beyond approving.
+  can read. The App bypasses no ruleset, so even a leaked key could not push to `main` or skip a
+  required check.
 
 ## Motivation
 
@@ -73,16 +74,20 @@ An administrator creates a GitHub App, for example `bajutsu-approver`, with thes
 
 | Setting | Value | Why |
 |---|---|---|
-| Repository permissions | Pull requests: write; Metadata: read | Approving a review needs nothing more |
-| Contents permission | none | A leaked key cannot push or merge |
+| Repository permissions | Pull requests: write; Metadata: read | Posting a review needs these |
+| Contents permission | write | GitHub does not count an approval from an App that cannot push |
 | Installation | this repository alone | A leaked key reaches nothing else |
 | Ruleset bypass | none | An approval never skips a required check |
 
 We do not reuse `bajutsu-automation-bot` (Integration 4178537). That App bypasses both the "Needs
 all green" and the "Needs all resolved" rulesets, and its key is a repository secret.
 
-The App's ID and private key belong in an environment named `auto-approve`, never in repository
-secrets. The environment's deployment branches allow `main` alone. A `pull_request` run from a
+With the Contents permission, a leaked key could push to a branch other than `main`, or merge a pull
+request that already meets every rule. The rulesets still guard `main`, because the App bypasses
+none of them. The workflow also narrows its token to the Pull requests permission.
+
+The App's private key belongs in an environment named `auto-approve`, never in repository secrets.
+Its client ID is no secret, and is a variable in the same environment. The environment's deployment branches allow `main` alone. A `pull_request` run from a
 same-repository branch receives repository secrets, so a pull request could add a workflow that
 reads such a secret. That run's ref is `refs/pull/<N>/merge`, which the environment refuses. A
 `pull_request_target` run's ref is `main`, which the environment accepts.
@@ -249,6 +254,12 @@ Log:
   turned on by an administrator's account waited for the missing approval
   ([#3130](https://github.com/bajutsu-e2e/bajutsu/pull/3130)). The lane starts when an administrator sets
   `AUTO_APPROVE_ENABLED`.
+- [#3133](https://github.com/bajutsu-e2e/bajutsu/pull/3133) — Corrected Unit 1 after the first live runs. The design
+  withheld the Contents permission, and GitHub then left the App's approval out of the required
+  count. The App now has Contents: write, and the approval on
+  [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) counted at once. Two more settings turned out to
+  be needed: an Actions policy that allows `pull_request_target` for `auto-approve.yml`, and the
+  App's client ID in place of its App ID ([#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)).
 
 ## References
 

@@ -22,7 +22,7 @@
 
 - **承認は形式にとどめる。** 承認を出すのは決定的なルールで、モデルではない。判定は必須チェックが担い、マージにはレビューのスレッドがすべて解決していることも必要である。
 - **人間が持つパスは人間に残す。** `CODEOWNERS` ファイルとルールセットのコードオーナーレビューによって、ゲート、ワークフロー、エージェントのルールへの変更は人間の承認を必要とする。このルールを強制するのは GitHub であり、こちらのワークフローではない。
-- **App の鍵はプルリクエストに漏れない。** 鍵は `main` だけが読める environment に置き、App には承認以外の権限を与えない。
+- **App の鍵はプルリクエストに漏れない。** 鍵は `main` だけが読める environment に置く。App はどのルールセットもバイパスできないので、仮に鍵が漏れても、`main` へ直接 push したり、必須チェックを飛ばしたりはできない。
 
 ## 動機
 
@@ -48,14 +48,16 @@
 
 | 設定 | 値 | 理由 |
 |---|---|---|
-| リポジトリの権限 | Pull requests: write、Metadata: read | 承認にはこれ以上いらない |
-| Contents の権限 | なし | 鍵が漏れても push もマージもできない |
+| リポジトリの権限 | Pull requests: write、Metadata: read | レビューの投稿に必要 |
+| Contents の権限 | write | push できない App の承認を、GitHub は必要な承認に数えない |
 | インストール先 | このリポジトリだけ | 鍵が漏れても他に届かない |
 | ルールセットのバイパス | なし | 承認で必須チェックを飛ばさない |
 
 `bajutsu-automation-bot`（Integration 4178537）は流用しません。この App は「Needs all green」と「Needs all resolved」の両ルールセットをバイパスでき、鍵もリポジトリの secret に置かれているからです。
 
-App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-approve` という名前の environment に置きます。この environment のデプロイ対象ブランチは `main` だけに絞ります。同じリポジトリのブランチから出た `pull_request` の実行にはリポジトリの secret が渡るため、プルリクエストに secret を読むワークフローを足されるおそれがあります。その実行の ref は `refs/pull/<N>/merge` なので、environment は鍵を渡しません。`pull_request_target` の実行の ref は `main` なので、environment は鍵を渡します。
+Contents の権限を持つ鍵が漏れると、`main` 以外のブランチへ push されたり、すべてのルールを満たしたプルリクエストをマージされたりするおそれがあります。それでも `main` はルールセットが守ります。App はどのルールセットもバイパスできないからです。ワークフローが使うトークンも、Pull requests の権限だけに絞ります。
+
+App の秘密鍵は、リポジトリの secret ではなく、`auto-approve` という名前の environment に置きます。Client ID は秘密の値ではないので、同じ environment の変数に置きます。この environment のデプロイ対象ブランチは `main` だけに絞ります。同じリポジトリのブランチから出た `pull_request` の実行にはリポジトリの secret が渡るため、プルリクエストに secret を読むワークフローを足されるおそれがあります。その実行の ref は `refs/pull/<N>/merge` なので、environment は鍵を渡しません。`pull_request_target` の実行の ref は `main` なので、environment は鍵を渡します。
 
 ### 単位 2 — 人間が持つパスのコードオーナーレビュー
 
@@ -173,6 +175,7 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 
 - [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装した。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままとする。当初の設計とは2点が異なる。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルと `uv.lock` も加えた。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head である。
 - [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) — 単位 4 を実装した。`pr.auto_merge_types` を備えた bagu は [#3127](https://github.com/bajutsu-e2e/bajutsu/pull/3127) で取り込み済みであり、この PR で値を `feat` と `fix` に設定した。管理者の作業も終わった。App と environment の作成（単位 1）、チームへの write ロールの付与とコードオーナーレビューの必須化（単位 2）、マージキューの有効化（単位 5）である。管理者のアカウントで自動マージを有効にしても、承認がない間はマージされないことを [#3130](https://github.com/bajutsu-e2e/bajutsu/pull/3130) で確かめた。自動承認は、管理者が `AUTO_APPROVE_ENABLED` を設定した時点で動き始める。
+- [#3133](https://github.com/bajutsu-e2e/bajutsu/pull/3133) — 初めて実際に動かした結果をもとに、単位 1 を直した。当初の設計では Contents の権限を与えておらず、GitHub は App の承認を必要な承認に数えなかった。App に Contents の write 権限を与えると、[#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) に付いていた承認がすぐに数えられた。必要な設定はほかに2つあった。`auto-approve.yml` に `pull_request_target` を許可する Actions ポリシーと、App ID に代わる Client ID である（[#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)）。
 
 ## 参考
 
