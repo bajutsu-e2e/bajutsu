@@ -65,6 +65,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 | `.github/`（`CODEOWNERS` を含む） | ワークフロー、承認の仕組みそのもの、PR のルール |
 | `.bagu/`、`.apm/`、`.claude/`、`apm.yml`、`apm.lock.yaml`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
 | `Makefile`、`scripts/`、`tools/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`eslint.config.mjs`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
+| `**/CLAUDE.md`、`.mcp.json`、`**/ruff.toml`、`mypy.ini`、`GNUmakefile` など、上記より先にツールが読むファイル | 現在はどれも存在せず、追加すると人間が持つルールを上書きできる |
 
 GitHub は書き込み権限のないコードオーナーを無視しますが、このチームの権限は読み取りだけです。そこで管理者は、まずチームに write ロールを付与し、続いて「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
 
@@ -92,7 +93,7 @@ GitHub は書き込み権限のないコードオーナーを無視しますが�
    単位 2 の `require_code_owner_review` と単位 5 のマージキューが両方とも有効になるまで、変数は設定しない。
    単位 4 の `auto_merge_types` も、マージキューが有効になってから設定する。どちらの半分も、歯止めより先には動かない。
 
-対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、イベントの head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
+対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、判定した head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
 
 対象外のプルリクエストが承認 App の承認をすでに持っていれば、ジョブはその承認を取り消します。たとえば、タイトルを `feat` から `docs` に変えると、古い承認は残らず、取り消されます。
 

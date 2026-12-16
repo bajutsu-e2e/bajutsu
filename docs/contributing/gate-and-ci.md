@@ -158,7 +158,10 @@ Keep `AUTO_APPROVE_ENABLED` unset unless every setting below holds:
 | The steering-committee team has write access | GitHub ignores a code owner without it |
 | The merge queue ruleset is active | Two pull requests that pass apart can break `main` together |
 | The `auto-approve` environment admits `main` alone and holds `APPROVER_APP_ID` and `APPROVER_PRIVATE_KEY` | A repository secret would be readable from a pull request's own workflow |
+| The `no-automerge` label exists | A pull request cannot opt out without it |
 | The App's slug equals `APPROVER_SLUG` in [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | The workflow finds the approvals to withdraw by that name |
+
+When the approval job fails, re-run all jobs: it refuses a decision from an earlier attempt.
 
 Give the App write access to pull requests and nothing else, and no ruleset bypass.
 

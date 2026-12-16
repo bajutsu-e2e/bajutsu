@@ -95,6 +95,7 @@ A new `.github/CODEOWNERS` assigns these paths to `@bajutsu-e2e/steering-committ
 | `.github/` (including `CODEOWNERS`) | Workflows, the approver itself, and the PR rules |
 | `.bagu/`, `.apm/`, `.claude/`, `apm.yml`, `apm.lock.yaml`, `**/AGENTS.md` | Agent rules and the generators that write them |
 | `Makefile`, `scripts/`, `tools/`, `.githooks/`, `coverage-floors.json`, `maestro-compat-floors.json`, `.gitleaks.toml`, `eslint.config.mjs`, `pyproject.toml` | The gate's steps and the scripts behind them, its floors, and its lint, secret-scan, and type-check settings |
+| `**/CLAUDE.md`, `.mcp.json`, `**/ruff.toml`, `mypy.ini`, `GNUmakefile`, and the other files a tool reads before the ones above | None exists today, and adding one would override an owned rule |
 
 GitHub ignores a code owner without write access, and the team holds only the read role. An
 administrator therefore grants the team the write role first, then sets
@@ -131,7 +132,7 @@ A pull request is eligible when every condition below holds:
    so neither half of the lane runs ahead of its guards.
 
 For an eligible pull request, the job runs in the `auto-approve` environment, mints an installation
-token, and posts an `APPROVE` review pinned to the head SHA from the event. A push that lands while
+token, and posts an `APPROVE` review pinned to the head SHA it judged. A push that lands while
 the job runs leaves that approval on an older commit, and `require_last_push_approval` ignores it.
 The next `synchronize` event approves the new head.
 

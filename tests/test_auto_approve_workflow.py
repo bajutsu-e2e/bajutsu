@@ -28,7 +28,7 @@ _APP = "bajutsu-approver[bot]"
 # Answers the two reads from files and records each write, one line per call.
 _FAKE_GH = """#!/usr/bin/env bash
 case "$*" in
-  *"--method"*) echo "$*" >> "$FAKE_DIR/writes" ;;
+  *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/reviews/404/"* ]] ;;
   *"/reviews"*) cat "$FAKE_DIR/reviews.json" ;;
   *) cat "$FAKE_DIR/pr.json" ;;
 esac
@@ -41,11 +41,8 @@ def _workflow() -> dict[Any, Any]:
     return parsed
 
 
-def _run_script(job: str) -> str:
-    """The job's one `run:` script."""
-    scripts = [s["run"] for s in _workflow()["jobs"][job]["steps"] if "run" in s]
-    assert len(scripts) == 1
-    return str(scripts[0])
+def _run_scripts(job: str) -> list[str]:
+    return [s["run"] for s in _workflow()["jobs"][job]["steps"] if "run" in s]
 
 
 def _pull(**changes: Any) -> dict[str, Any]:
@@ -71,13 +68,16 @@ def _review(review_id: int, *, commit: str = _HEAD, **changes: Any) -> dict[str,
     return review | changes
 
 
-def _execute(tmp_path: Path, job: str, **env: str) -> subprocess.CompletedProcess[str]:
+def _execute(
+    tmp_path: Path, job: str, *, script: int = -1, **env: str
+) -> subprocess.CompletedProcess[str]:
+    """Run one of the job's scripts, its last by default."""
     gh = tmp_path / "gh"
     gh.write_text(_FAKE_GH, encoding="utf-8")
     gh.chmod(0o755)
     return subprocess.run(
         # The flags GitHub gives a step that names no shell.
-        ["bash", "-e", "-c", _run_script(job)],
+        ["bash", "-e", "-c", _run_scripts(job)[script]],
         env={
             "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
             "FAKE_DIR": str(tmp_path),
@@ -85,7 +85,6 @@ def _execute(tmp_path: Path, job: str, **env: str) -> subprocess.CompletedProces
             "APPROVER_SLUG": _workflow()["env"]["APPROVER_SLUG"],
             "REPO": _REPO,
             "PR": "7",
-            "HEAD_SHA": _HEAD,
             **env,
         },
         capture_output=True,
@@ -95,15 +94,22 @@ def _execute(tmp_path: Path, job: str, **env: str) -> subprocess.CompletedProces
 
 
 def _decide(
-    tmp_path: Path, pull: dict[str, Any], *pages: list[dict[str, Any]], enabled: str = "true"
+    tmp_path: Path,
+    pull: dict[str, Any],
+    *pages: list[dict[str, Any]],
+    enabled: str = "true",
+    event: str = "edited",
 ) -> dict[str, str]:
+    """The job's outputs, without the head once it matches the pull request's."""
     (tmp_path / "pr.json").write_text(json.dumps(pull), encoding="utf-8")
     (tmp_path / "reviews.json").write_text(json.dumps(list(pages) or [[]]), encoding="utf-8")
-    result = _execute(tmp_path, "decide", ENABLED=enabled)
+    result = _execute(tmp_path, "decide", ENABLED=enabled, EVENT_ACTION=event)
     assert result.returncode == 0, result.stderr
     assert not (tmp_path / "writes").exists()
     lines = (tmp_path / "output").read_text(encoding="utf-8").splitlines()
-    return dict(line.split("=", 1) for line in lines)
+    outputs = dict(line.split("=", 1) for line in lines)
+    assert outputs.pop("head") == pull["head"]["sha"]
+    return outputs
 
 
 def _writes(tmp_path: Path) -> list[str]:
@@ -175,13 +181,31 @@ def test_a_human_approval_does_not_stand_in_for_the_apps(tmp_path: Path) -> None
     assert _decide(tmp_path, _pull(), reviews)["action"] == "approve"
 
 
-def test_a_run_older_than_the_head_approves_nothing(tmp_path: Path) -> None:
-    pull = _pull(head={"sha": "c" * 40, "repo": {"full_name": _REPO}})
-    assert _decide(tmp_path, pull)["action"] == "none"
+def test_a_push_back_to_an_approved_commit_is_approved_again(tmp_path: Path) -> None:
+    """`require_last_push_approval` asks for a review newer than the push, whatever its commit."""
+    assert _decide(tmp_path, _pull(), [_review(1)], event="synchronize")["action"] == "approve"
+
+
+@pytest.mark.parametrize(("decided", "code"), [("2", 0), ("1", 1)])
+def test_a_rerun_of_the_approval_alone_is_refused(tmp_path: Path, decided: str, code: int) -> None:
+    result = _execute(tmp_path, "act", script=0, DECIDED_ATTEMPT=decided, ATTEMPT="2")
+    assert result.returncode == code
+
+
+def test_the_approval_uses_the_decisions_head_and_attempt() -> None:
+    jobs = _workflow()["jobs"]
+    assert jobs["decide"]["outputs"]["head"] == "${{ steps.decide.outputs.head }}"
+    assert jobs["decide"]["outputs"]["attempt"] == "${{ github.run_attempt }}"
+    first, *_, last = jobs["act"]["steps"]
+    assert first["env"]["DECIDED_ATTEMPT"] == "${{ needs.decide.outputs.attempt }}"
+    assert first["env"]["ATTEMPT"] == "${{ github.run_attempt }}"
+    assert last["env"]["HEAD_SHA"] == "${{ needs.decide.outputs.head }}"
 
 
 def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
-    result = _execute(tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="approve", REVIEWS="")
+    result = _execute(
+        tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="approve", REVIEWS="", HEAD_SHA=_HEAD
+    )
     assert result.returncode == 0, result.stderr
     (write,) = _writes(tmp_path)
     assert f"--method POST repos/{_REPO}/pulls/7/reviews " in write
@@ -195,6 +219,14 @@ def test_each_listed_approval_is_dismissed(tmp_path: Path) -> None:
     first, second = _writes(tmp_path)
     assert f"--method PUT repos/{_REPO}/pulls/7/reviews/1/dismissals " in first
     assert f"--method PUT repos/{_REPO}/pulls/7/reviews/4/dismissals " in second
+
+
+def test_a_failed_dismissal_neither_stops_the_rest_nor_passes(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="dismiss", REVIEWS="404 4"
+    )
+    assert result.returncode == 1
+    assert len(_writes(tmp_path)) == 2
 
 
 @pytest.mark.parametrize(("slug", "action"), [("other", "approve"), ("bajutsu-approver", "merge")])
@@ -238,35 +270,50 @@ def test_only_the_environment_job_reads_the_key() -> None:
 def test_no_script_interpolates_an_expression() -> None:
     """A title or a branch name spliced into a script would run as shell."""
     for job in ("decide", "act"):
-        assert "${{" not in _run_script(job)
+        for script in _run_scripts(job):
+            assert "${{" not in script
 
 
-def test_the_human_owned_paths_have_the_steering_committee_as_owner() -> None:
-    rules = dict(
-        line.split(maxsplit=1)
-        for line in _CODEOWNERS.read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#")
-    )
-    assert set(rules.values()) == {"@bajutsu-e2e/steering-committee"}
-    assert set(rules) == {
-        "/.github/",
-        "/.bagu/",
-        "/.apm/",
-        "/.claude/",
-        "/apm.yml",
-        "/apm.lock.yaml",
-        "**/AGENTS.md",
-        "/Makefile",
-        "/scripts/",
-        "/tools/",
-        "/.githooks/",
-        "/coverage-floors.json",
-        "/maestro-compat-floors.json",
-        "/.gitleaks.toml",
-        "/eslint.config.mjs",
-        "/pyproject.toml",
-    }
-    for pattern in rules:
-        if pattern.startswith("/"):
-            path = _ROOT / pattern.strip("/")
-            assert path.is_dir() if pattern.endswith("/") else path.is_file(), pattern
+def _owned() -> dict[str, str]:
+    lines = _CODEOWNERS.read_text(encoding="utf-8").splitlines()
+    return dict(line.split(maxsplit=1) for line in lines if line and not line.startswith("#"))
+
+
+def test_the_steering_committee_owns_every_listed_path() -> None:
+    assert set(_owned().values()) == {"@bajutsu-e2e/steering-committee"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".github/",
+        ".bagu/",
+        ".apm/",
+        ".claude/",
+        "apm.yml",
+        "apm.lock.yaml",
+        "Makefile",
+        "scripts/",
+        "tools/",
+        ".githooks/",
+        "coverage-floors.json",
+        "maestro-compat-floors.json",
+        ".gitleaks.toml",
+        "eslint.config.mjs",
+        "pyproject.toml",
+    ],
+)
+def test_each_human_owned_path_is_listed_and_exists(path: str) -> None:
+    """A renamed path would leave its pattern matching nothing."""
+    assert f"/{path}" in _owned()
+    target = _ROOT / path
+    assert target.is_dir() if path.endswith("/") else target.is_file()
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    ["**/AGENTS.md", "**/CLAUDE.md", "**/ruff.toml", "**/.ruff.toml", "/mypy.ini", "/.coveragerc"],
+)
+def test_a_new_file_cannot_override_the_owned_rules(pattern: str) -> None:
+    """Each tool reads such a file before the settings the steering committee owns."""
+    assert pattern in _owned()
