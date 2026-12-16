@@ -17,7 +17,7 @@ import poplib
 import re
 import ssl
 import time
-from collections.abc import Callable, Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Generator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -110,7 +110,7 @@ def _timed_out(server: _Server) -> MailboxTimeout:
 
 
 @contextmanager
-def _faults(server: _Server) -> Iterator[None]:
+def _faults(server: _Server) -> Generator[None]:
     """Turn a transport fault into a step error.
 
     A protocol error's text can echo server data (a credential or a message line), so only its type
@@ -207,7 +207,7 @@ class _ImapMailbox:
         self._folder = folder
 
     @contextmanager
-    def _session(self, deadline: _Deadline) -> Iterator[tuple[imaplib.IMAP4, str]]:
+    def _session(self, deadline: _Deadline) -> Generator[tuple[imaplib.IMAP4, str]]:
         """A logged-in connection with the folder open read-only, plus its `UIDVALIDITY`."""
         server = self._server
         with _faults(server):
@@ -299,7 +299,7 @@ class _Pop3Mailbox:
         self._server = server
 
     @contextmanager
-    def _session(self, deadline: _Deadline) -> Iterator[poplib.POP3]:
+    def _session(self, deadline: _Deadline) -> Generator[poplib.POP3]:
         server = self._server
         with _faults(server):
             context = ssl.create_default_context()

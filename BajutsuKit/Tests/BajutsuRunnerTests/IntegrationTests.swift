@@ -5,7 +5,7 @@ import XCTest
 
 internal final class IntegrationTests: XCTestCase {
     private let provider: FakeElementProvider = .init()
-    private lazy var server: RunnerServer = .init(provider: self.provider)
+    private lazy var server: RunnerServer = .init(provider: self.provider, token: HTTPTestClient.token)
     private var port: UInt16 = 0
 
     override internal func setUpWithError() throws {
@@ -23,7 +23,9 @@ internal final class IntegrationTests: XCTestCase {
         var resultData: Data?
         var resultResponse: HTTPURLResponse?
         let url: URL = try XCTUnwrap(URL(string: "http://127.0.0.1:\(self.port)\(path)"))
-        URLSession.shared.dataTask(with: url) { data, response, _ in
+        var request: URLRequest = .init(url: url)
+        request.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
+        URLSession.shared.dataTask(with: request) { data, response, _ in
             resultData = data
             resultResponse = response as? HTTPURLResponse
             expectation.fulfill()
@@ -40,6 +42,7 @@ internal final class IntegrationTests: XCTestCase {
         var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(self.port)\(path)")))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         request.httpBody = try? JSONSerialization.data(withJSONObject: json)
         URLSession.shared.dataTask(with: request) { data, response, _ in
             resultData = data

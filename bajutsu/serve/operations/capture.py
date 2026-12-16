@@ -100,8 +100,8 @@ def _active_session(
 ) -> tuple[CaptureSession | None, tuple[Any, int] | None]:
     """The active session if *actor* owns it, else an error response (BE-0262).
 
-    Shared by every operation that drives an open session (mark / live-resolve / close), so the
-    single-session and per-actor-ownership guards stay identical across them.
+    Shared by every operation that drives an open session (mark / finish / live-resolve / close), so
+    the single-session and per-actor-ownership guards stay identical across them.
     """
     session = state.capture
     if session is None:
@@ -213,9 +213,12 @@ def finish_capture(
     actor: str | None = None,
 ) -> tuple[Any, int]:
     """Save the captured scenario and close the session."""
-    session = state.capture
-    if session is None:
-        return {"error": "no active capture session"}, 400
+    # The ownership refusal returns before any teardown: the session is its owner's to end, so a
+    # refused caller must leave it running (BE-0262).
+    session, err = _active_session(state, actor)
+    if err:
+        return err
+    assert session is not None
 
     org, forbidden = _resolve_org_or_forbid(state, session.target, actor, session.login_session)
     if forbidden:

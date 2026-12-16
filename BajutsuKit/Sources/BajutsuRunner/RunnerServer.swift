@@ -7,6 +7,9 @@ import Foundation
 /// binds to `127.0.0.1` and serves requests from the Python driver until
 /// stopped.
 ///
+/// Every route but `GET /health` requires the per-spawn secret the host injected as
+/// `BAJUTSU_RUNNER_TOKEN` (`RunnerAuth`). A runner started without one answers `/health` only.
+///
 /// Every route is answered by a handler generated from `openapi.yaml` (BE-0381): `APIHandler`
 /// holds the logic and `LegacyBackedTransport` carries it over `HTTPServer`'s socket layer. The
 /// public interface here is what the migration deliberately held still.
@@ -84,10 +87,40 @@ public final class RunnerServer {
     private let transport: LegacyBackedTransport
 
     /// Creates a server answering from `provider`.
-    public init(provider: ElementProviding) {
-        self.handler = APIHandler(provider: provider)
+    ///
+    /// *tapSynthesis* is the mode the provider's taps were built for; `/health` reports it and the
+    /// `/scenario` executor tunes itself to it (BE-0409).
+    public convenience init(
+        provider: ElementProviding,
+        tapSynthesis: TapSynthesisMode = .public
+    ) {
+        self.init(
+            provider: provider,
+            tapSynthesis: tapSynthesis,
+            token: ProcessInfo.processInfo.environment["BAJUTSU_RUNNER_TOKEN"]
+        )
+    }
+
+    /// Creates a server in `public` tap synthesis that admits *token* alone, for the tests.
+    internal convenience init(provider: ElementProviding, token: String?) {
+        self.init(provider: provider, tapSynthesis: .public, token: token)
+    }
+
+    internal init(provider: ElementProviding, tapSynthesis: TapSynthesisMode, token: String?) {
+        self.handler = APIHandler(provider: provider, tapSynthesis: tapSynthesis)
         self.transport = LegacyBackedTransport()
-        self.httpServer = HTTPServer { [transport] request in transport.respond(to: request) }
+        let auth = RunnerAuth(token: token)
+        self.httpServer = HTTPServer { [transport] request in
+            // Refused before the transport, so an unauthenticated request never reaches a handler
+            // or queues behind the main-thread lock the real driver's calls wait on.
+            guard auth.admits(request) else {
+                return .error(
+                    HTTPStatusCode.unauthorized,
+                    "unauthorized: this runner requires its BAJUTSU_RUNNER_TOKEN"
+                )
+            }
+            return transport.respond(to: request)
+        }
     }
 
     internal static func launchEnvironment(from environment: [String: String]) -> [String: String] {

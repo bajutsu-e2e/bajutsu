@@ -57,14 +57,47 @@ extension XcuitestElementProvider {
         default:
             name = "unknown"
         }
-        let frame: CGRect = self.appFrame
+        // A warm runner's pre-launch reset rotates while the app is not running, and reading a
+        // stopped app's frame records a test failure ("Failed to get matching snapshot") that ends
+        // the request. The size is then unknown and answered as zero; only the orientation is read.
+        let running: Bool = self.app.state == .runningForeground || self.app.state == .runningBackground
+        let frame: CGRect = running ? self.appFrame : .zero
         self.cachedAppFrame = nil
         return .ok(
             orientation: name,
             width: Double(frame.width),
             height: Double(frame.height),
-            foldable: self.isFoldable
+            foldable: self.isFoldable,
+            interface: self.interfaceOrientationName(),
+            turnsUpsideDown: UIDevice.current.userInterfaceIdiom == .pad
         )
+    }
+
+    // The app's own UI orientation, which the app process reports to XCUITest once it turns. No
+    // public API says this, so read `XCUIApplication`'s private property and report nothing when an
+    // Xcode drops it: the host then judges the rotation without it.
+    private func interfaceOrientationName() -> String? {
+        let key: String = "interfaceOrientation"
+        guard self.app.responds(to: NSSelectorFromString(key)),
+            let raw = self.app.value(forKey: key) as? Int,
+            let orientation = UIInterfaceOrientation(rawValue: raw)
+        else { return nil }
+        switch orientation {
+        case .portrait:
+            return DeviceOrientationName.portrait.rawValue
+
+        case .portraitUpsideDown:
+            return DeviceOrientationName.portraitUpsideDown.rawValue
+
+        case .landscapeLeft:
+            return DeviceOrientationName.landscapeLeft.rawValue
+
+        case .landscapeRight:
+            return DeviceOrientationName.landscapeRight.rawValue
+
+        default:
+            return nil
+        }
     }
 
     internal func setPosture(angle: Double) -> PostureResult {

@@ -1,14 +1,21 @@
 from __future__ import annotations
 
-from bajutsu.analysis.audit import scenario_matchable_ids, step_matchable_ids
+from collections.abc import Iterator
+
+from bajutsu.analysis.audit import (
+    assertion_matchable_ids,
+    scenario_matchable_ids,
+    step_matchable_ids,
+)
 from bajutsu.analysis.coverage import referenced_requests, step_requests
 from bajutsu.common.scenario import STEP_ACTIONS, RequestMatch, Scenario, Step
+from bajutsu.common.scenario.fixture_refs import labelled_step_lists, numbered_screen_interrupts
 
 from .affected_step import AffectedStep
 from .changed_file import ChangedFile
-from .impact import Impact
+from .impact_type import Impact
 from .reference import Reference
-from .reverse_index import ReverseIndex
+from .reverse_index_type import ReverseIndex
 from .step_ref import StepRef
 from .touched_ref import TouchedRef
 
@@ -34,11 +41,26 @@ def _request_literals(requests: list[RequestMatch]) -> set[str]:
     return {v for r in requests for v in (r.url, r.path) if v}
 
 
+def _indexed_steps(s: Scenario) -> Iterator[tuple[StepRef, Step]]:
+    """Every top-level step of *s* with its ref: `steps` by position, the other phases at index 0.
+
+    `setup`, `cleanup` and `interrupts` steps address the same ids as `steps`, so an id referenced
+    only there must still select the scenario. They have no position in the step list, so they sit at
+    the scenario level (index 0) under a label that names the phase.
+    """
+    for phase, steps in labelled_step_lists(s):
+        for j, step in enumerate(steps, start=1):
+            if phase == "steps":
+                yield StepRef(s.name, j, _step_label(step, j)), step
+            else:
+                yield StepRef(s.name, 0, f"{phase}[{j}]: {_step_label(step, j)}"), step
+
+
 def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:
     """Invert the suite's static references into `literal → [step]`. Pure.
 
     For each scenario: stable ids and asserted endpoints are attributed per step; a `preconditions`
-    screen (`setup` / `deeplink`) and any scenario-level `expect` reference — which no single step
+    screen (`deeplink`) and any scenario-level `expect` reference — which no single step
     owns — are attributed to a scenario-level `StepRef` (index 0). Reuses BE-0050's per-step selector
     and endpoint walks, so a new reference source is added in one place, not two.
     """
@@ -50,8 +72,7 @@ def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:
     for s in scenarios:
         step_ids: set[str] = set()
         step_endpoints: set[str] = set()
-        for i, step in enumerate(s.steps, start=1):
-            ref = StepRef(s.name, i, _step_label(step, i))
+        for ref, step in _indexed_steps(s):
             for rid in step_matchable_ids(step):
                 add("id", rid, ref)
                 step_ids.add(rid)
@@ -59,10 +80,19 @@ def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:
                 add("endpoint", ep, ref)
                 step_endpoints.add(ep)
 
+        # An interrupts `condition` holds the ids that detect the screen; no step owns them.
+        for n, entry in numbered_screen_interrupts(s):
+            cond_ref = StepRef(s.name, 0, f"interrupts[{n}]: condition")
+            for rid in assertion_matchable_ids(entry.condition):
+                add("id", rid, cond_ref)
+                step_ids.add(rid)
+
         # Scenario-level screen: a `deeplink` reaches a screen before any step.
         if s.preconditions.subject.launch.deeplink:
             add("screen", s.preconditions.subject.launch.deeplink, StepRef(s.name, 0, "screen"))
-        # Scenario-level `expect`: ids / endpoints referenced by no step belong to the scenario itself.
+        # Scenario-level `expect`: ids / endpoints referenced by no `steps` entry belong to the scenario
+        # itself. That includes ids only `setup` / `cleanup` / interrupt steps use, so a change to one
+        # still selects the scenario instead of going unattributable.
         expect_ref = StepRef(s.name, 0, "expect")
         for rid in scenario_matchable_ids(s) - step_ids:
             add("id", rid, expect_ref)

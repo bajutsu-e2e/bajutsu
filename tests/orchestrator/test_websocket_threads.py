@@ -66,3 +66,21 @@ def test_a_send_that_raises_is_re_raised_to_the_waiting_step() -> None:
 
     with pytest.raises(RuntimeError, match="send failed"):
         ws._send_all(_Boom(), ["a"], ws._Exchange(), lambda: 5.0, lambda: False)
+
+
+def test_a_peer_that_closes_mid_send_ends_the_sends_without_an_error() -> None:
+    # The step tests cover this only when the peer's close happens to beat the send, so the branch
+    # ran on some gate runs and not on others. A send that raises the close makes it run every time.
+    from websockets import exceptions
+
+    exchange = ws._Exchange()
+
+    class _Closing:
+        def send(self, payload: Any) -> None:
+            if payload == "b":
+                raise exceptions.ConnectionClosedOK(None, None)
+
+    ws._send_all(_Closing(), ["a", "b", "c"], exchange, lambda: 5.0, lambda: False)
+
+    # The frame sent before the close is recorded; the one that met it, and the rest, are not.
+    assert [e["payload"] for e in exchange.entries] == ["a"]

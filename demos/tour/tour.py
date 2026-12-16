@@ -34,7 +34,7 @@ from pathlib import Path
 # The keyword authoring stand-in + its mock app live with the record demo; reuse them so
 # there is a single source of truth for the offline `record` brain.
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "record"))
+sys.path.insert(0, str(HERE.parent / "showcase" / "record"))
 
 from generate_from_nl import DEFAULT_GOAL, author, make_app  # noqa: E402
 

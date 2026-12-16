@@ -18,4 +18,6 @@ public protocol SnapshotNode {
     var nodeFrame: ElementFrame { get }
     /// The direct children, in tree order.
     var nodeChildren: [SnapshotNode] { get }
+    /// Whether the platform marks this node as the navigation bar's back button (`BackButton`).
+    var nodeIsBackButton: Bool { get }
 }

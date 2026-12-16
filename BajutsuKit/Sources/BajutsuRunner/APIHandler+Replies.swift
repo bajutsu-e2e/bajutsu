@@ -66,13 +66,15 @@ extension APIHandler {
         switch result {
         // swift-format's `UseLetInEveryBoundCaseVariable` requires the `let` on each binding.
         // swiftlint:disable:next pattern_matching_keywords
-        case .ok(let orientation, let width, let height, let foldable):
+        case .ok(let orientation, let width, let height, let foldable, let interface, let turnsUpsideDown):
             return .init(
                 status: .ok,
                 orientation: orientation,
                 width: width,
                 height: height,
-                foldable: foldable
+                foldable: foldable,
+                interfaceOrientation: interface,
+                turnsUpsideDown: turnsUpsideDown
             )
 
         case .failed(let reason):

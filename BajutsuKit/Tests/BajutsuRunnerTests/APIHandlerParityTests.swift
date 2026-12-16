@@ -23,7 +23,24 @@ internal final class APIHandlerParityTests: XCTestCase {
             XCTFail("unexpected health output")
             return
         }
-        assertSame(try legacy("GET", "/health", provider: provider), try generated(payload), "/health")
+        // `tapSynthesis` and `stepExecutor` (BE-0409) are the generated reply's alone; `Router` never
+        // gains them.
+        var reply: JSONObject = try generated(payload)
+        XCTAssertEqual(reply.removeValue(forKey: "tapSynthesis") as? String, "public")
+        XCTAssertEqual(reply.removeValue(forKey: "stepExecutor") as? Int, StepExecutor.revision)
+        assertSame(try legacy("GET", "/health", provider: provider), reply, "/health")
+    }
+
+    internal func testHealthReportsTheTapSynthesisTheRunnerStartedWith() async throws {
+        for mode in TapSynthesisMode.allCases {
+            let handler = APIHandler(provider: FakeElementProvider(), tapSynthesis: mode)
+            let new: Operations.health.Output = try await handler.health(.init())
+            guard case .ok(let success) = new, case .json(let payload) = success.body else {
+                XCTFail("unexpected health output")
+                return
+            }
+            XCTAssertEqual(try generated(payload)["tapSynthesis"] as? String, mode.rawValue)
+        }
     }
 
     internal func testScreenParity() async throws {

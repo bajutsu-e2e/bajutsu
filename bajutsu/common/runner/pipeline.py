@@ -6,7 +6,7 @@ import contextlib
 import logging
 import threading
 import time
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -51,6 +51,7 @@ from bajutsu.common.config import (
     HookPhases,
     resolve_preconditions,
     web_engine,
+    xcuitest_tap_synthesis,
     xcuitest_targets_real_device,
 )
 from bajutsu.common.devices import errors as device_errors
@@ -484,7 +485,7 @@ class _ScenarioRunner:
                     fail_coverage=self.eff.doctor_thresholds.fail_coverage,
                 )
             )
-        except Exception as exc:  # diagnostic only — the run's verdict must not depend on it
+        except Exception as exc:  # noqa: BLE001  # diagnostic only — the run's verdict must not depend on it
             _logger.debug("entry-screen convention score failed: %s", exc, exc_info=True)
 
     def _routed(self, s: Scenario) -> list[str]:
@@ -527,7 +528,7 @@ class _ScenarioRunner:
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
             if problems := _step_value_problems(pool.actuator, steps_for_target(s, name)):
                 return f"unsupported on backend '{pool.actuator}' (target '{name}'): {problems}"
-        return self._group_erase_problem(s)
+        return self._group_erase_problem(s) or self._group_tap_synthesis_problem(s)
 
     def _run_capabilities(self, actuator: str, eff: Effective, udid_spec: str) -> RunCapabilities:
         """One target's capability set for this run, narrowed by the Xcode the Mac and runner have."""
@@ -597,6 +598,29 @@ class _ScenarioRunner:
                     f"target '{conflict}' sets subject.reinstall: erase, but it shares a Simulator with "
                     f"'{anchor}', which prepares the device without erasing it; give every target "
                     "in the device group the same reinstall"
+                )
+        return None
+
+    def _group_tap_synthesis_problem(self, s: Scenario) -> str | None:
+        """A device group whose iOS members disagree on `driver.runner.tapSynthesis`.
+
+        The group shares the lease's one runner, which reads the value from its launch environment
+        once, so a member could not get its own; refusing before any lease beats silently running
+        it under another member's mode. Under `inApp` the runner itself sends a tap on another
+        member's app through XCUITest, by its routing rule (BE-0409).
+        """
+        for group in s.device_groups:
+            modes = {
+                name: mode
+                for name in group
+                if name in self.targets
+                and (mode := xcuitest_tap_synthesis(self.targets[name].eff)) is not None
+            }
+            if len(group) >= 2 and len(set(modes.values())) > 1:
+                listed = ", ".join(f"'{n}' is {m}" for n, m in modes.items())
+                return (
+                    "targets in one device group share a runner, so they must agree on "
+                    f"driver.runner.tapSynthesis ({listed})"
                 )
         return None
 
@@ -749,13 +773,14 @@ class _ScenarioRunner:
 
     def _hook_context(self, s: Scenario, sid: str, **extra: object) -> Callable[[str], HookContext]:
         """Builds one target's hook context for this scenario."""
-        assert self.hooks is not None
+        hooks = self.hooks
+        assert hooks is not None
         index = int(sid.split("-", 1)[0]) if sid.split("-", 1)[0].isdigit() else None
         driven = driven_targets(s, self.eff.target)
         first = driven[0]
         # A scenario's own entry judges every target the scenario drives; a target's, its owner.
-        every = self.hooks.conditions.judged(driven)
-        return lambda key: self.hooks.context(  # type: ignore[union-attr]
+        every = hooks.conditions.judged(driven)
+        return lambda key: hooks.context(
             first if key == SCENARIO_LEVEL else key,
             **({"judged_targets": every} if key == SCENARIO_LEVEL else {}),
             # A scenario's own command reads the component outputs of every target it drives, which
@@ -830,7 +855,7 @@ class _ScenarioRunner:
         return {SCENARIO_LEVEL: s.source_path.parent} if s.source_path is not None else {}
 
     @contextlib.contextmanager
-    def _scenario_scratch(self) -> Iterator[Path | None]:
+    def _scenario_scratch(self) -> Generator[Path | None]:
         """This scenario's own scratch directory, from `beforeScenario` to after `afterScenario`."""
         if self.hooks is None or self.hooks.scratch is None:
             yield None
@@ -994,7 +1019,8 @@ class _ScenarioRunner:
         """The scenario wrapped in its own hook phases, inside its scratch directory's lifetime."""
         before = self._before_scenario(s, sid, scratch_dir)
         if before is not None:
-            self.hooks.records += before.records  # type: ignore[union-attr]
+            assert self.hooks is not None  # `_before_scenario` returns None without a session
+            self.hooks.records += before.records
         if before is not None and not before.ok:
             result = RunResult(
                 scenario=s.name,
@@ -1452,12 +1478,12 @@ class _ScenarioRunner:
                         # `attempt` number is stamped at the top of this loop, before the lease that
                         # just returned `lz` — not here — so a cold respawn's own readiness round
                         # trips are attributed to the attempt that actually made them.)
-                        lz.driver = tracing.TracingDriver(lz.driver)
+                        lz.driver = tracing.traced(lz.driver)
                         # Every other declared target's lease too (BE-0428): a two-target scenario's
                         # trace would otherwise contain only the primary's half of the round trips,
                         # with nothing saying the other half was never instrumented.
                         for extra in others.values():
-                            extra.driver = tracing.TracingDriver(extra.driver)
+                            extra.driver = tracing.traced(extra.driver)
                     if attempt > 1:
                         _logger.info(
                             "scenario %s: backend respawned and recovered on attempt %d/%d",
@@ -1732,7 +1758,7 @@ class _ScenarioRunner:
             return ""
         try:
             tombstone = lz.app_crash_tombstone()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a lost tombstone is less evidence, not a different verdict
             # Logged, never raised, and never allowed to cost the layer already on the outcome: a lost
             # tombstone is strictly less evidence, not a different verdict.
             _logger.warning("scenario %s: pulling the app's tombstone failed (%s)", s.name, exc)
@@ -1887,7 +1913,7 @@ class _ScenarioRunner:
             # the member shares its device's monitor, which already holds this scenario's policy,
             # and a push mid-run would clear what that monitor handled since the last drain.
             if self.trace_driver:
-                member.driver = tracing.TracingDriver(member.driver)
+                member.driver = tracing.traced(member.driver)
             return self._runtime_for(
                 name, member, s, handler, writer, sid, primary_ctx, primary_target=primary_target
             )
@@ -2290,7 +2316,7 @@ def _golden_with_screen(gc: GoldenContext, driver: base.Driver) -> GoldenContext
         from bajutsu.common.drivers.elements import screen_size_from_elements
 
         sw, sh = screen_size_from_elements(driver.query())
-    except Exception as exc:  # best-effort; _eval_golden falls back
+    except Exception as exc:  # noqa: BLE001  # best-effort; _eval_golden falls back
         _logger.debug("screen-bounds probe for golden framing failed: %s", exc, exc_info=True)
         return gc
     return GoldenContext(goldens_dir=gc.goldens_dir, screen=(0.0, 0.0, sw, sh))
@@ -2418,7 +2444,7 @@ def _release_all(leases: Mapping[str, Lease]) -> None:
     for name, lz in reversed(list(leases.items())):
         try:
             lz.release()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # one failing release must not strand the leases behind it
             _logger.warning("releasing target %s's lease failed: %s", name, exc, exc_info=True)
 
 

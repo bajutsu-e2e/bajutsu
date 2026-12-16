@@ -22,7 +22,7 @@ import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
@@ -466,7 +466,7 @@ class _SignalRelay:
 
 
 @contextmanager
-def cancel_on_signals(child: _Child) -> Iterator[Callable[[], int | None]]:
+def cancel_on_signals(child: _Child) -> Generator[Callable[[], int | None]]:
     """Relay the caller's signals to the job's child while the block runs.
 
     - The first SIGINT, SIGTERM, or SIGHUP cancels the job once (`child.request`).

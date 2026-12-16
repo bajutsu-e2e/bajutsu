@@ -86,7 +86,7 @@ from ._rotation import (
     parse_display_rotation,
 )
 from ._shared import RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 logger = logging.getLogger(__name__)
 

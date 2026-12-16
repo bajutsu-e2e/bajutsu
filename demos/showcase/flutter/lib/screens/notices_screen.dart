@@ -4,8 +4,8 @@ import '../accessibility.dart';
 import '../model.dart';
 import 'common.dart';
 
-/// Tab: Notices (SPEC §5.5). A plain vertical list of 20 static notices — intentionally longer than
-/// one screen, so the bottom rows start off-screen and reaching `notice.row.20` is the canonical
+/// Tab: Notices (SPEC §5.5). A plain vertical list of 50 static notices — intentionally longer than
+/// one screen, so the bottom rows start off-screen and reaching `notice.row.50` is the canonical
 /// scroll-to-element target. Because a `ListView` builds its children lazily, an off-screen row is
 /// not in the accessibility tree until scrolled into view — the culling behavior BE-0008 verifies.
 /// Tapping a row pushes its detail on the root navigator.

@@ -20,6 +20,11 @@ internal struct SnapshotNodeAdapter: SnapshotNode {
     }
     internal var nodeFrame: ElementFrame { frameTuple(self.snapshot.frame) }
     internal var nodeChildren: [SnapshotNode] { self.snapshot.children.map(Self.init) }
+    // The public snapshot protocol has no raw trait mask. The concrete XCTest class does, already
+    // fetched with the tree, so reading it costs no round trip.
+    internal var nodeIsBackButton: Bool {
+        (self.snapshot as AnyObject as? NSObject).map(isMarkedBackButton) ?? false
+    }
 
     internal init(_ snapshot: any XCUIElementSnapshot) {
         self.snapshot = snapshot

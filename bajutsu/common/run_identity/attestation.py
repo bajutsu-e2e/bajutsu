@@ -218,7 +218,7 @@ def attest_in_place(run_dir: Path) -> bool:
         from bajutsu.common.evidence.sink import RunArtifactWriter
 
         RunArtifactWriter(run_dir, Redactor(None)).write_json(MANIFEST, manifest)
-    except Exception:
+    except Exception:  # noqa: BLE001  # no signing failure may touch the verdict already decided
         # Anything: a broken `cryptography` install and a pathological manifest both raise outside
         # OSError and ValueError, and no signing failure may touch the verdict this run already decided.
         _logger.warning("could not attest the run in %s", run_dir, exc_info=True)

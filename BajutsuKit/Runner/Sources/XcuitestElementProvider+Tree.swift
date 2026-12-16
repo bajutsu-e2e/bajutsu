@@ -13,6 +13,26 @@ extension XcuitestElementProvider {
         ].joined(separator: "\u{1F}")
     }
 
+    /// The app's own walk, with its back button named as every iOS version names it.
+    private static func walkApp(
+        _ root: SnapshotNode,
+        prune: (SnapshotNode) -> Bool = { _ in false }
+    ) -> [ElementSnapshot] {
+        normalizeBackButton(flattenSnapshot(root: root, prune: prune), root: root)
+    }
+
+    internal func queryResolvableElements() -> [ElementSnapshot] {
+        // Only the attributes a selector reads, in one request, for the executor's polls (BE-0409).
+        // An in-app browser's tree lives in another process this read does not visit, which the
+        // `tapSynthesis` docs record; a failed read takes the full one rather than report no screen.
+        guard self.synthesizer.mode != .public,
+            let lean = BJPrivateXCTest.leanSnapshot(of: self.app) as? NSObject
+        else {
+            return self.queryElements()
+        }
+        return Self.walkApp(RawSnapshotNode(lean))
+    }
+
     internal func queryElements() -> [ElementSnapshot] {
         // One accessibility round-trip for the whole attribute-bearing tree; the tabs a coordinate backend collapses
         // into an opaque "Tab Bar" group surface here as individual buttons, the point of the richer
@@ -27,7 +47,7 @@ extension XcuitestElementProvider {
         // node, but measured on an iOS 26.5 Simulator that node never reaches the app's snapshot at
         // all — only the service's — so the gate kept every browser element out of the tree there.
         guard self.safariViewService.state == .runningForeground else {
-            return flattenSnapshot(root: rootNode)
+            return Self.walkApp(rootNode)
         }
         // A presented `SFSafariViewController` is drawn by another process, and the app's own
         // snapshot reports it differently per iOS version: through iOS 18 it mirrors the whole
@@ -35,7 +55,7 @@ extension XcuitestElementProvider {
         // below it. Reading the browser from the service that owns it makes the two versions agree —
         // one tree, complete on both — and the mirror is pruned so the versions that do carry it
         // don't report every browser element twice, which would read as an ambiguous selector.
-        let appElements: [ElementSnapshot] = flattenSnapshot(root: rootNode) { node in
+        let appElements: [ElementSnapshot] = Self.walkApp(rootNode) { node in
             (node.nodeIdentifier ?? "").hasPrefix(BrowserChrome.browserViewIDPrefix)
         }
         guard let browserRoot = try? self.safariViewService.snapshot() else {
@@ -43,7 +63,7 @@ extension XcuitestElementProvider {
             // tree in hand, report the app's own walk whole: on the iOS versions that do mirror the
             // browser, returning the pruned walk would hand back a screen the browser was cut out
             // of, and a scenario would time out on elements the app was still carrying.
-            return flattenSnapshot(root: rootNode)
+            return Self.walkApp(rootNode)
         }
         // The two versions also name the browser's own chrome differently in one place, which
         // `normalizeBrowserChrome` repairs so a scenario's selector travels between them (BE-0396).

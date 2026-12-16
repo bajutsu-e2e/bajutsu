@@ -33,8 +33,8 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
         super().end_headers()
 
-    def log_message(self, fmt: str, *args: object) -> None:
-        sys.stderr.write(f"{self.address_string()} - {fmt % args}\n")
+    def log_message(self, format: str, *args: object) -> None:
+        sys.stderr.write(f"{self.address_string()} - {format % args}\n")
         sys.stderr.flush()
 
 

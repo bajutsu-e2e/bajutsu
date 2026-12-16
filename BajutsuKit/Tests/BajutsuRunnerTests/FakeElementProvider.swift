@@ -96,12 +96,26 @@ internal final class FakeElementProvider: ElementProviding {
     /// What `renderGrid` returns, and the cell sizes it was asked for.
     internal var renderGridResult: RenderGridCapture?
     internal private(set) var renderGridCalls: [Int] = []
+    /// What the executor's lean read returns under a non-public tap synthesis (BE-0409); nil falls
+    /// back to `queryElements`, as the protocol's default does.
+    internal var resolvableElementsToReturn: [ElementSnapshot]?
+    // swiftlint:disable:previous discouraged_optional_collection
+    internal var queryResolvableElementsCalls: Int = 0
+    internal var tapPointVariants: [(taps: Int, duration: TimeInterval)] = []
 
     internal func queryElements() -> [ElementSnapshot] {
         self.beforeQueryElements?()
         self.queryElementsCalls += 1
         if let exception = self.queryRaises { exception.raise() }
         return self.elementsToReturn
+    }
+
+    internal func queryResolvableElements() -> [ElementSnapshot] {
+        guard let lean = self.resolvableElementsToReturn else {
+            return self.queryElements()
+        }
+        self.queryResolvableElementsCalls += 1
+        return lean
     }
 
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
@@ -125,7 +139,12 @@ internal final class FakeElementProvider: ElementProviding {
     }
 
     internal func tapPoint(x pointX: Double, y pointY: Double) -> TapResult {
+        self.tapPoint(x: pointX, y: pointY, taps: 1, duration: 0)
+    }
+
+    internal func tapPoint(x pointX: Double, y pointY: Double, taps: Int, duration: TimeInterval) -> TapResult {
         self.tapPointCalls.append((pointX, pointY))
+        self.tapPointVariants.append((taps, duration))
         self.touched(self.tapResult)
         return self.tapResult
     }

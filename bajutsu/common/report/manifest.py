@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from typing import TypedDict
 from xml.etree import ElementTree as ET
 
 from bajutsu import __version__
@@ -177,7 +179,23 @@ REDACTION_RULES_KEY = "redactionRules"
 UNCONDITIONED_COLUMN = "any device"
 
 
-def _matrix(results: list[RunResult]) -> dict[str, object] | None:
+class EngineMatrix(TypedDict):
+    """The engine x scenario grid (BE-0076): every engine column and each scenario's per-engine cell."""
+
+    engines: list[str]
+    scenarios: list[str]
+    cells: dict[str, dict[str, dict[str, object]]]
+
+
+class RunMatrix(TypedDict):
+    """The scenario x coordinates grid of the runs `runsOn` conditions formed (BE-0452)."""
+
+    columns: list[str]
+    scenarios: list[str]
+    cells: dict[str, dict[str, dict[str, object]]]
+
+
+def _matrix(results: list[RunResult]) -> EngineMatrix | None:
     """Aggregate engine-tagged results into the engine x scenario pass/fail matrix (BE-0076).
 
     Pure aggregation of the verdicts already in `results`: it derives the engine axis (first-seen
@@ -228,12 +246,12 @@ def _matrix(results: list[RunResult]) -> dict[str, object] | None:
             "sid": f"{r.engine}/{sid}",
             "failure": r.failure,
         }
-    return {"engines": engines, "scenarios": scenarios, "cells": cells}
+    return EngineMatrix(engines=engines, scenarios=scenarios, cells=cells)
 
 
 def run_matrix(
     results: list[RunResult], not_applicable: Sequence[Mapping[str, str]] = ()
-) -> dict[str, object] | None:
+) -> RunMatrix | None:
     """Aggregate the runs `runsOn` conditions formed into the scenario x coordinates grid (BE-0452).
 
     The same shape the `--browsers` matrix has (BE-0076), with a run's coordinates as the column.
@@ -276,7 +294,7 @@ def run_matrix(
             record.get("coordinates", ""),
             {"status": "not-applicable", "reason": record.get("reason", "")},
         )
-    return {"columns": columns, "scenarios": scenarios, "cells": cells}
+    return RunMatrix(columns=columns, scenarios=scenarios, cells=cells)
 
 
 def run_provenance(
@@ -480,6 +498,11 @@ def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> 
         "scenarios": names,
         "passed": sum(1 for s in scenarios if s.get("ok")),
         "total": len(scenarios),
+        # Each scenario's own verdict, so the flakiness ranking scores per scenario rather than
+        # by the file's run-level verdict.
+        "scenarioResults": [
+            {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))} for s in scenarios
+        ],
     }
     skipped = manifest.get("notApplicable")
     if isinstance(skipped, list) and skipped:
@@ -642,6 +665,19 @@ def _step_label(s: StepOutcome) -> str:
     return f"{s.action}@{s.target}" if s.target else s.action
 
 
+# What XML 1.0 `Char` excludes: C0 controls other than tab/LF/CR, lone surrogates, U+FFFE and U+FFFF.
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _xml_safe(text: str) -> str:
+    """Replace characters XML 1.0 forbids with U+FFFD.
+
+    `ElementTree` escapes markup but writes control characters verbatim, and one raw ESC from a
+    tool's coloured stderr makes a strict parser reject the whole file, dropping every case with it.
+    """
+    return _XML_ILLEGAL.sub("\ufffd", text)
+
+
 def _junit_name(scenario: str, coordinates: str) -> str:
     # The engine already keys the classname, so only the coordinates extend the case name.
     return f"{scenario} [{coordinates}]" if coordinates else scenario
@@ -687,7 +723,10 @@ def junit_xml(
     for r in results:
         classname = f"bajutsu.{r.engine}" if r.engine else "bajutsu"
         case = ET.SubElement(
-            suite, "testcase", name=_junit_name(r.scenario, r.coordinates), classname=classname
+            suite,
+            "testcase",
+            name=_junit_name(r.scenario, r.coordinates),
+            classname=classname,
         )
         # JUnit has no field for a setting the run went without (BE-0467) or a sign-in it started
         # with (BE-0529), so each rides a property CI tooling can read without the manifest; the
@@ -713,4 +752,5 @@ def junit_xml(
     for record in not_found:
         case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
         ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
-    return ET.tostring(suite, encoding="unicode")
+    # Once on the whole document, so an attribute added later cannot reopen the hole.
+    return _xml_safe(ET.tostring(suite, encoding="unicode"))

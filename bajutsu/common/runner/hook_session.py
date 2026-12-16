@@ -12,6 +12,7 @@ import logging
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 from bajutsu.common.capability.command_gate import CommandGate
 from bajutsu.common.capability.command_policy import NamedCommand
@@ -103,24 +104,22 @@ class HookSession:
     # The run's scratch directories (BE-0529), from before `beforeRun` to after `afterRun`.
     scratch: ScratchArea | None = None
 
-    def context(self, target: str, **extra: object) -> HookContext:
+    def context(self, target: str, **extra: Any) -> HookContext:
         """The context a command of *target* receives, with any scenario-level facts added.
 
         *target* is the entry's owner, the one target its `when` judges unless *extra* names others
         (a scenario's own entries judge every target the scenario drives).
         """
-        facts: dict[str, object] = {
-            "scenario_tags": self.tags.get(target, ()),
-            "judged_targets": self.conditions.judged([target]),
-            "process_env": self.conditions.env or {},
-            "scratch_dir": self.scratch.run_dir if self.scratch is not None else None,
-        }
-        return HookContext(
+        context = HookContext(
             run_id=self.run_id,
             target=target,
             run_dir=self.run_dir,
-            **{**facts, **extra},  # type: ignore[arg-type]
+            scenario_tags=self.tags.get(target, ()),
+            judged_targets=self.conditions.judged([target]),
+            process_env=self.conditions.env or {},
+            scratch_dir=self.scratch.run_dir if self.scratch is not None else None,
         )
+        return replace(context, **extra)
 
     def before_run(self) -> HookPhaseResult:
         """Start any sandbox container, then run every target's `beforeRun` in declared order.

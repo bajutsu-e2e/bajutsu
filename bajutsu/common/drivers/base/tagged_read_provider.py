@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Protocol, runtime_checkable
 
@@ -22,7 +22,7 @@ class TaggedReadProvider(Protocol):
 
 
 @contextmanager
-def tagged_reads(driver: object, on: bool = True) -> Iterator[None]:
+def tagged_reads(driver: object, on: bool = True) -> Generator[None]:
     """Read the tagged layer inside the block when `on` and the backend offers it, then restore the mode.
 
     A backend without `TaggedReadProvider` is left alone: preflight refuses a `tag` selector there

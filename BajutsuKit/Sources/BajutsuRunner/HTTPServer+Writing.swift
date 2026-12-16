@@ -20,6 +20,9 @@ extension HTTPServer {
         case HTTPStatusCode.badRequest:
             statusText = "Bad Request"
 
+        case HTTPStatusCode.unauthorized:
+            statusText = "Unauthorized"
+
         case HTTPStatusCode.notFound:
             statusText = "Not Found"
 

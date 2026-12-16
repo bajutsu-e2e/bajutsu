@@ -6,6 +6,7 @@ import contextlib
 import dataclasses
 import math
 import os
+import secrets
 import shutil
 import signal
 import subprocess
@@ -43,14 +44,23 @@ from ._attempt_failure import _AttemptFailure
 
 if TYPE_CHECKING:
     from bajutsu.common.drivers.xcuitest import RunnerTarget, XcuitestDriver
+from bajutsu.common.config.schema.xcuitest_config import (
+    DEFAULT_STEP_EXECUTION,
+    DEFAULT_TAP_SYNTHESIS,
+    StepExecution,
+)
+
 from ._functions import (
     _allocate_port,
     _app_crash_reports,
     _bundle_executable,
     _declared_url_schemes,
     _destination,
+    _device_set_args,
     _diagnostic_reports_dir,
     _forwarded_launch,
+    _forwarded_tap_synthesis,
+    _in_app_tap_env,
     _max_warm_reuses,
     _never_ended,
     _no_recovery,
@@ -66,6 +76,8 @@ from ._functions import (
     _runner_process_env,
     _runner_startup_timeout,
     _spawn_cold_with_retry,
+    _step_execution_of,
+    _tap_synthesis_of,
     _terminate_process_group,
     _zorder_client,
     effective_device_type,
@@ -186,6 +198,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # because it is compared against a file's `st_mtime`.
         self._runner_spawned_at: float = 0.0
         self._runner_port: int = 0
+        # The secret the spawned runner requires on its channel, minted per spawn beside the port:
+        # the runner drives the whole device, and loopback is shared with every co-resident process.
+        self._runner_token: str = ""
         # The host→device port bridge a real-device runner is reached through; None on the Simulator,
         # whose loopback the host already shares (`_spawn_runner`).
         self._forwarder: UsbmuxForwarder | None = None
@@ -211,6 +226,15 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # and compared before a warm reuse — a scenario running under a different locale must not be
         # served by a runner whose SpringBoard is still rendering the previous one.
         self._pinned_locale: str | None = None
+        # The tap synthesis the live runner was spawned with. The runner reads it from its launch
+        # environment once, so a warm reuse under a different value would keep the old behavior.
+        self._spawned_tap_synthesis: str = DEFAULT_TAP_SYNTHESIS
+        # Where the current lease's taps resolve (BE-0409), read per `start`.
+        self._step_execution: StepExecution = DEFAULT_STEP_EXECUTION
+        # The `inApp` channel's port and token for the live runner's app, keyed by that app's bundle
+        # id (BE-0409). Every launch of that app re-applies them, since the runner holds them for its
+        # whole life and the app opens the channel only when its launch env asks.
+        self._in_app_tap: tuple[str, dict[str, str]] | None = None
         # The digest of the app bundle last installed on this device (BE-0407 Unit 14), or None
         # when nothing tracked is known to be there — a fresh environment, right after an erase, or
         # right after an explicit uninstall. Compared before a `reinstall: overwrite` install to skip
@@ -372,6 +396,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # real device: `notRunning` there can be an OS memory-pressure kill, and its crash reports
         # never land in this host's own `DiagnosticReports` to be attached.
         self._is_real_device = device_type == "device"
+        # Host-side alone, so a warm runner serves either value and needs no respawn for it.
+        self._step_execution = _step_execution_of(xcfg)
         self._own_app = (ios.bundle_id, ios.app_path)
         # The app answers `nativeZ` on the port this run injected, so the client is built from the
         # same launch env the app will read (BE-0355). Held on the environment rather than threaded
@@ -450,6 +476,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             and (
                 self._provision.boot_ready or self._pinned_locale == pre.resolved_locale(eff.locale)
             )
+            and self._spawned_tap_synthesis == _tap_synthesis_of(require_ios(eff).xcuitest)
             and self._warm_reuses < _max_warm_reuses()
             and (driver := self._healthy_resident_driver()) is not None
         ):
@@ -505,10 +532,16 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._bundle_id = ios.bundle_id
         self._app_path = ios.app_path
         forwarded_base: dict[str, str] = {"BAJUTSU_BUNDLE_ID": ios.bundle_id}
+        forwarded_base.update(_forwarded_tap_synthesis(ios.xcuitest))
         if running:
             # An attached app already started with whatever env it has; there is nothing to forward.
+            # Under `inApp` the runner then refuses the mode at startup, since the app never got the
+            # channel's port and token (BE-0409).
             forwarded_base["BAJUTSU_ATTACH"] = "1"
         else:
+            # The fallback launch is bajutsu's own, so it carries the `inApp` channel like any other.
+            in_app_env = _in_app_tap_env(ios.xcuitest)
+            self._in_app_tap = (ios.bundle_id, in_app_env) if in_app_env else None
             launch_env, launch_args = self._launch_params(eff, pre, extra_env)
             forwarded_base.update(_forwarded_launch(launch_env, launch_args))
             self._app_launched_at = time.time()
@@ -565,6 +598,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # and BAJUTSU_ENCODED_LAUNCH_ARGS as launchArguments, falling back to BAJUTSU_LAUNCH_ENV_* /
         # BAJUTSU_LAUNCH_ARGS only for a runner older than the encoded pair (`_forwarded_launch`);
         # the plain form's URLs arrive with `//` collapsed, so it is not the one to inspect.
+        in_app_env = _in_app_tap_env(ios.xcuitest)
+        self._in_app_tap = (ios.bundle_id, in_app_env) if in_app_env else None
         launch_env, launch_args = self._launch_params(eff, pre, extra_env)
         runner_path = _resolve_runner(ios.xcuitest, device_type, build_cwd=eff.base_dir)
         forwarded_base = {
@@ -572,6 +607,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # bundle id via XCUIApplication(bundleIdentifier:) rather than its own target app.
             "BAJUTSU_BUNDLE_ID": ios.bundle_id,
             **_forwarded_launch(launch_env, launch_args),
+            **_forwarded_tap_synthesis(ios.xcuitest),
         }
         if pre.deeplink is not None:
             forwarded_base["BAJUTSU_DEEPLINK"] = pre.deeplink
@@ -623,6 +659,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # Only the Simulator runner is kept warm; a real-device runner is torn down per lease.
         self._reusable = device_type != "device"
         self._warm_reuses = 0  # a fresh XCTest session: the app.launch()-cycle count starts over
+        self._spawned_tap_synthesis = _tap_synthesis_of(ios.xcuitest)
         return spawned.driver
 
     def _recover_between_attempts(
@@ -957,6 +994,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         surviving attempt's state is the environment's, which warm reuse and teardown then own.
         """
         self._runner_port = self._runner_channel_port(device_type)
+        self._runner_token = secrets.token_urlsafe(32)
         try:
             return self._spawn_on_port(runner_path, forwarded_base, device_type)
         except BaseException:
@@ -974,6 +1012,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         forwarded = {
             **_runner_process_env(os.environ),
             "BAJUTSU_RUNNER_PORT": str(self._runner_port),
+            "BAJUTSU_RUNNER_TOKEN": self._runner_token,
             **forwarded_base,
         }
         # `xcodebuild` does not pass its own environment through to the test-runner process
@@ -1006,6 +1045,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                     # Simulator vs real device (BE-0238); `_destination` validates the udid inline
                     # before it lands on the argv, the same defense-in-depth simctl applies.
                     _destination(device_type, self._udid),
+                    *_device_set_args(device_type),
                     *(
                         (
                             "-resultBundlePath",
@@ -1062,6 +1102,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._actuator,
             self._udid,
             runner_port=self._runner_port,
+            runner_token=self._runner_token,
             runner_alive=self._runner_alive,
             on_stall=self._capture_stall,
             device_os=self._device_os(),
@@ -1069,6 +1110,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             zorder=self._zorder,
             url_schemes=self._url_schemes,
             touch_monitor=self._touch_monitor,
+            step_execution=self._step_execution,
         )
         # `log_tail` / `discard` reach live environment state (`self._runner_log` / `self._runner_proc`);
         # they are valid only until the next `spawn()` overwrites it, which the strictly sequential
@@ -1379,13 +1421,24 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self, eff: Effective, pre: ResolvedPreconditions, extra_env: Mapping[str, str] | None
     ) -> tuple[dict[str, str], list[str]]:
         """The launch env and args for this scenario (scenario locale overrides the config default)."""
-        launch_env = {**eff.launch_env, **pre.launch_env, **(extra_env or {})}
+        launch_env = {
+            **eff.launch_env,
+            **pre.launch_env,
+            **(extra_env or {}),
+            **self._in_app_tap_env_for(eff),
+        }
         launch_args = [
             *eff.launch_args,
             *pre.launch_args,
             *simctl.locale_args(pre.resolved_locale(eff.locale)),
         ]
         return launch_env, launch_args
+
+    def _in_app_tap_env_for(self, eff: Effective) -> dict[str, str]:
+        """The `inApp` channel env when *eff* launches the runner's own app, else nothing."""
+        if self._in_app_tap is None or require_ios(eff).bundle_id != self._in_app_tap[0]:
+            return {}
+        return dict(self._in_app_tap[1])
 
     def _runner_alive(self) -> bool:
         """Whether the runner can still answer on its port: its process runs *and* its test run has not ended.
@@ -1471,6 +1524,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._actuator,
             self._udid,
             runner_port=self._runner_port,
+            runner_token=self._runner_token,
             runner_alive=self._runner_alive,
             on_stall=self._capture_stall,
             device_os=self._device_os(),
@@ -1478,6 +1532,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             zorder=self._zorder,
             url_schemes=self._url_schemes,
             touch_monitor=self._touch_monitor,
+            step_execution=self._step_execution,
         )
         try:
             cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT)
@@ -1715,6 +1770,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             self._actuator,
             self._udid,
             runner_port=self._runner_port,
+            runner_token=self._runner_token,
             runner_alive=self._runner_alive,
             on_stall=self._capture_stall,
             device_os=self._device_os(),
@@ -1722,6 +1778,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             zorder=None,
             url_schemes=self._url_schemes,
             touch_monitor=self._touch_monitor,
+            step_execution=self._step_execution,
         )
         _bind_member(driver, ios.bundle_id, group)
         self._member_drivers[ios.bundle_id] = driver
@@ -1830,17 +1887,17 @@ class XcuitestEnvironment(_DeviceEnvironment):
         without the route skips the reset: failing here would stop every scenario, including those
         that never rotate, while a `setOrientation` step still fails with the rebuild hint.
         """
-        rotate = getattr(driver, "set_orientation", None)
-        if not callable(rotate):
+        if not callable(getattr(driver, "set_orientation", None)):
             return
+        runner = _orientation_driver(driver)
         try:
-            reading = rotate("portrait")
+            reading = runner.set_orientation("portrait")
             for _ in base.deadline_ticks(
                 ORIENTATION_SETTLE_TIMEOUT_S, _RESET_POLL_S, _RESET_POLL_S
             ):
                 if reading.orientation == "portrait":
                     return
-                reading = driver.get_orientation()  # type: ignore[attr-defined]
+                reading = runner.get_orientation()
         except XcuitestRouteMissingError as exc:
             _logger.debug("skipping the orientation reset: %s", exc)
             return
@@ -1955,6 +2012,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         would sweep back far enough to attach an `.ips` that `relaunch` itself already superseded.
         Stamped *before* the call, the same ordering `_spawn_cold` uses and for the same reason.
         """
+        extra_env = {**(extra_env or {}), **self._in_app_tap_env_for(eff)}
         inner = super().relauncher(eff, scenario, driver, extra_env=extra_env)
         # The marker bounds the lease's own app; a device-group member's relaunch must not move it.
         own = self._bundle_id is None or require_ios(eff).bundle_id == self._bundle_id
@@ -1977,6 +2035,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         `crawl_reset` is a factory — `_build_lane` calls it once and keeps the `Reset` — so the wrap
         goes around the returned callable rather than beside the factory call.
         """
+        # The crawl's relaunch reads the app's launch env off *eff* alone.
+        if in_app := self._in_app_tap_env_for(eff):
+            eff = dataclasses.replace(eff, launch_env={**eff.launch_env, **in_app})
         inner = super().crawl_reset(eff)
 
         def reset(driver: base.Driver) -> None:
@@ -1995,7 +2056,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         """
         try:
             return self._collect_app_crash_reports()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # crash evidence is optional and cannot change the verdict
             _logger.debug("xcuitest: the app-crash report sweep failed (%s)", exc, exc_info=True)
             return []
 

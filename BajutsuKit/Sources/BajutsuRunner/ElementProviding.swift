@@ -26,6 +26,9 @@ public protocol ElementProviding: AnyObject {
     /// Tap a raw screen coordinate.
     func tapPoint(x pointX: Double, y pointY: Double) -> TapResult
 
+    /// Tap a raw screen coordinate *taps* times, each touch held *duration* seconds.
+    func tapPoint(x pointX: Double, y pointY: Double, taps: Int, duration: TimeInterval) -> TapResult
+
     /// Perform a two-finger gesture (pinch or rotate) on the element.
     func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult
 
@@ -141,4 +144,9 @@ public protocol ElementProviding: AnyObject {
     /// `background` step, while a backgrounded-but-alive app reports a running state here and never
     /// `notRunning` (BE-0424).
     func appState() -> AppRunState
+
+    /// The element tree the `/scenario` executor resolves against when its tap synthesis is not
+    /// `public` (BE-0409): it may carry only what a selector reads and leave out what another
+    /// process draws, so `/elements` never answers with it.
+    func queryResolvableElements() -> [ElementSnapshot]
 }

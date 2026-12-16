@@ -146,7 +146,7 @@ internal final class ZOrderServer {
             self.writeJSON(descriptor, status: .badRequest, object: ["status": "error", "message": "bad request"])
             return
         }
-        guard request.token == self.token else {
+        guard CollectorSigning.matches(self.token, request.token) else {
             self.writeJSON(descriptor, status: .unauthorized, object: ["status": "error", "message": "unauthorized"])
             return
         }

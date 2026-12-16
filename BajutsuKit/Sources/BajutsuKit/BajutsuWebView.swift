@@ -15,10 +15,17 @@ import Foundation
 /// minimal HTTP server inside the app. The Python driver sends requests to query
 /// the DOM of an embedded `WKWebView` and dispatch taps.
 ///
+/// Every request must carry the per-run secret the host injected as `BAJUTSU_WEBVIEW_TOKEN`
+/// (`Authorization: Bearer …`), for the reason `BajutsuZOrder` gives: iOS loopback is not isolated
+/// between apps, and this bridge reads field values and types into the page.
+///
 /// Endpoints:
 /// - `GET /webview/dom?id=<accessibilityIdentifier>` — walk the DOM of the
 ///   identified WKWebView and return normalized elements as JSON.
 /// - `POST /webview/tap` — tap a point inside a WKWebView (body: `{"id": ..., "point": [x, y]}`).
+/// - `POST /webview/type` — type into the focused element (body: `{"id": ..., "text": ...}`).
+/// - `POST /webview/scroll` — scroll an element into view (body: `{"id": ..., "elementId": ...}`).
+/// - `GET /health` — whether the bridge is serving; behind the token like every other route.
 public enum BajutsuWebView {
     private static var server: BridgeServer?
 
@@ -170,7 +177,11 @@ public enum BajutsuWebView {
         else {
             return
         }
-        let srv: BridgeServer = .init()
+        // A host from before the token names a port and no secret. The bridge still binds, and
+        // refuses every request: a 401 that says what is missing tells that host to upgrade, where
+        // a refused connection would read as an app that never linked BajutsuKit.
+        let token: String? = environment["BAJUTSU_WEBVIEW_TOKEN"].flatMap { $0.isEmpty ? nil : $0 }
+        let srv: BridgeServer = .init(token: token)
         do {
             try srv.start(port: port)
             server = srv

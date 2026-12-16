@@ -1,7 +1,7 @@
-.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check lint-swift lint-swift-analyze typecheck typecheck-tests typecheck-ty \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-proposals lint-be-refs lint-pr lint-secrets skills lint-skills lint-bagu \
         lint-docs lint-prose docs-reference \
-        lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
+        lint-coverage-floors coverage-floors coverage-floors-new lint-maestro-compat maestro-compat \
         check new-roadmap-item \
         roadmap-status roadmap-find ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
 
@@ -193,6 +193,7 @@ lint-swift-analyze:
 typecheck:
 	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
+	$(MAKE) typecheck-ty
 
 # BE-0388: the same strict mypy, over `tests/`, with the two settings a pytest suite conventionally
 # needs relaxed. A bare `def test_x():` carries no return annotation because pytest never inspects
@@ -213,6 +214,12 @@ typecheck:
 # Not in `check` yet: it joins `typecheck` once every directory is clean.
 typecheck-tests:
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs --no-warn-unused-ignores tests
+
+# ty (Astral) over `bajutsu`, `demos`, and `scripts`; `tests/` and the post-evidence action stay
+# mypy-only. It runs inside `typecheck`, so `check` and CI gate on it; the standalone target is for
+# iterating: `make typecheck-ty ARGS="--output-format concise"`.
+typecheck-ty:
+	uv run ty check bajutsu demos scripts $(ARGS)
 
 # The committed uv.lock must already satisfy pyproject — a dependency edit that forgets
 # to re-lock fails here instead of silently resolving something else in CI.
@@ -246,13 +253,15 @@ lint-actions:
 # (as a plain script — it uses no modules), so a typo there fails the gate rather than only surfacing
 # in a browser. The uv-driven dashboard emit skips with a notice when uv isn't set up (no non-uv
 # fallback — the glob never touched it), so it goes unchecked — CI always has uv, so the gate is
-# unaffected. The flat-config eslint (eslint.config.mjs) adds a few structural checks and runs only
-# when eslint is already resolvable, so the gate never downloads it. Node absence skips with a notice
-# — so `check` runs on a host without Node, unlike the actionlint and gitleaks steps, which fail.
+# unaffected. The flat-config eslint (eslint.config.mjs) adds the structural checks `node --check`
+# cannot see (an undeclared name, a duplicated key). Its version is pinned in tools/eslint/ and
+# installed there on first use, as lint-prose does for textlint, so the rules run wherever Node does
+# and never depend on an eslint someone happened to install. A host without Node or npm skips with a
+# notice — so `check` runs there, unlike the actionlint and gitleaks steps, which fail.
 lint-js:
 	@set -e; \
-	if ! command -v node >/dev/null 2>&1; then \
-		echo "lint-js: node not installed — skipping (CI enforces it)"; \
+	if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then \
+		echo "lint-js: node/npm not installed — skipping (CI enforces it)"; \
 	else \
 		for f in bajutsu/templates/serve.*.mjs; do node --check "$$f"; done; \
 		if command -v uv >/dev/null 2>&1; then \
@@ -262,11 +271,10 @@ lint-js:
 		else \
 			echo "lint-js: uv not available — skipping the dashboard check (ran per-file node --check on the modules)"; \
 		fi; \
-		if npx --no-install eslint --version >/dev/null 2>&1; then \
-			npx --no-install eslint 'bajutsu/templates/serve.*.mjs'; \
-		else \
-			echo "lint-js: eslint not installed — skipping (ran node --check; install eslint for the structural checks)"; \
+		if [ ! -d tools/eslint/node_modules/.bin ]; then \
+			npm --prefix tools/eslint ci --ignore-scripts --no-audit --no-fund >/dev/null; \
 		fi; \
+		npx --prefix tools/eslint eslint 'bajutsu/templates/serve.*.mjs'; \
 	fi
 
 # Lint roadmap items: every item-to-item markdown link resolves, and each Author is a handle link
@@ -427,7 +435,8 @@ repo-map:
 	uv run python scripts/repo_map.py $(ARGS)
 
 # BE-0385: fail when a source file's branch coverage drops below the floor recorded for it in
-# coverage-floors.json. The global `fail_under` is one number over the whole package, so a file can
+# coverage-floors.json, when a measured file has no floor, or when a floor names a file that is gone
+# — so a new file cannot land unmeasured against anything and a rename cannot shed a floor. The global `fail_under` is one number over the whole package, so a file can
 # fall from 65% to 40% while the total stays above the floor and the rest of the tree absorbs the
 # loss; a per-file floor catches that. Check-only — it never writes the snapshot, mirroring the
 # `format` / `format-check` split so the gate can't quietly move the bar it enforces. A rise never
@@ -442,8 +451,16 @@ lint-coverage-floors: test
 # measured, then commit it. Normally run once coverage has risen; it is also the escape hatch for a
 # drop a human decides to accept, so it prints rises and drops separately. Deliberately NOT in
 # `check` — a gate that rewrote its own bar would ratchet in both directions.
+# Both write targets refuse to record a new file below `fail_under`; `ARGS=--allow-below-minimum`
+# records it anyway, for a rename of a file that was already below it.
 coverage-floors: test
-	uv run python scripts/coverage_floors.py --write
+	uv run python scripts/coverage_floors.py --write $(ARGS)
+
+# The write for a change that adds, renames, or deletes a module: record a floor for each unrecorded
+# file and drop each stale entry, leaving every existing floor alone. It touches only that change's
+# own lines of the snapshot, so two branches that each add a file do not rewrite each other's floors.
+coverage-floors-new: test
+	uv run python scripts/coverage_floors.py --write-new $(ARGS)
 
 # The full gate. CI (.github/workflows/ci.yml) mirrors these steps so "green locally"
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks

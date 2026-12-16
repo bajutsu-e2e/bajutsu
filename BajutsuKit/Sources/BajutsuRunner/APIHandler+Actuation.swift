@@ -9,17 +9,19 @@ extension APIHandler {
         }
         // `point` wins over `handle`, matching the hand-rolled router: a coordinate tap is the one
         // actuation path with no element handle.
+        let taps: Int = max(request.taps ?? 1, 1)
+        let duration: Double = max(request.duration ?? 0, 0)
         if let point = request.point, point.count == Self.pairCount {
             let reply: Components.Schemas.ActuationReply = await self.touchActuation {
-                self.provider.tapPoint(x: point[0], y: point[1])
+                taps == 1 && duration == 0
+                    ? self.provider.tapPoint(x: point[0], y: point[1])
+                    : self.provider.tapPoint(x: point[0], y: point[1], taps: taps, duration: duration)
             }
             return .ok(.init(body: .json(self.withDrain(reply))))
         }
         guard let handle = request.handle else {
             return .badRequest(.init(body: .json(.init(status: .error, message: "missing handle or point"))))
         }
-        let taps: Int = max(request.taps ?? 1, 1)
-        let duration: Double = max(request.duration ?? 0, 0)
         let reply: Components.Schemas.ActuationReply = await self.actOnHandle(
             self.store,
             handle,

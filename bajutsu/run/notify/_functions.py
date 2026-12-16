@@ -228,7 +228,7 @@ def _mask_url(url: str) -> str:
         # The f-string is inside the guard on purpose: a urlparse result whose `hostname` access
         # raises must still mask to "***" rather than leak the URL through the traceback.
         return f"{parsed.scheme}://{parsed.hostname}/***"  # noqa: TRY300
-    except Exception:
+    except Exception:  # noqa: BLE001  # any parse failure must mask, never leak the secret URL
         return "***"
 
 
@@ -365,7 +365,7 @@ def emit(
             payload = renderer(ep_summary)
             if _deliver(url, payload, masked=masked):
                 any_fired = True
-        except Exception:
+        except Exception:  # noqa: BLE001  # a notification must never fail the run it reports
             logger.warning(
                 "webhook notification failed for %s",
                 _mask_endpoint(ep.url),
@@ -418,7 +418,7 @@ def emit_start(
             )
             if _deliver(url, payload, masked=masked):
                 any_fired = True
-        except Exception:
+        except Exception:  # noqa: BLE001  # a notification must never fail the run it reports
             logger.warning(
                 "webhook start notification failed for %s",
                 _mask_endpoint(ep.url),

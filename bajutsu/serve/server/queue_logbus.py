@@ -97,9 +97,7 @@ class QueueLogBus(PostCompletionLogBus):
     def close(self, job_id: str, final: str | None = None) -> None:
         try:
             self._live.close(job_id, final)
-        except (
-            Exception
-        ):  # the jobs table already holds the outcome; a live-bus fault can't undo it
+        except Exception:  # noqa: BLE001  # the jobs table already holds the outcome
             self._warn_live()
             if final is not None:
                 super().close(job_id, final)
@@ -108,7 +106,7 @@ class QueueLogBus(PostCompletionLogBus):
     def final(self, job_id: str) -> str | None:
         try:
             live = self._live.final(job_id)
-        except Exception:
+        except Exception:  # noqa: BLE001  # a live-bus fault falls back to the stored final line
             self._warn_live()
             live = None
         return live if live is not None else super().final(job_id)
@@ -123,7 +121,7 @@ class QueueLogBus(PostCompletionLogBus):
         delivered = [0]  # read after a mid-stream failure, which loses the generator's return value
         try:
             yield from self._live_lines(job_id, timeout, delivered)
-        except Exception:
+        except Exception:  # noqa: BLE001  # a live-bus fault falls back to the durable stream
             self._warn_live()
             if delivered[0] == 0:
                 yield from super().stream(job_id, timeout=timeout)

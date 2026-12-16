@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from collections.abc import Generator
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ from bajutsu.common.capability.command_policy import (
     CommandPolicy,
     ConfigSource,
 )
+from bajutsu.common.capability.secret_scope import JOB_SECRET_NAMES_ENV, job_secret_names_value
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.runs import coordinates_from_manifest
 from bajutsu.common.evidence.redaction import Redactor
@@ -62,8 +64,6 @@ from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.state import Job, ServeState
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
     from bajutsu.common.capability.worker_capability import WorkerCapability
     from bajutsu.common.cloud.devicefarm import Interrupt, RunInterrupted
     from bajutsu.common.config import Effective
@@ -91,6 +91,9 @@ def _spawn_env(job: Job) -> dict[str, str]:
 
     A store that keeps secrets out of ``os.environ`` (the database store of a local start, BE-0449)
     reaches the child through the job's `secret_env` instead, which the worker fills from its lease.
+    The names of those variables go along in `JOB_SECRET_NAMES_ENV`: the inherited environment
+    also holds the server's or worker's own settings, so a run whose config came from another
+    source reads only the listed names (`secret_scope`).
 
     A job with `keep_caller_path` (the public `bajutsu run`, BE-0449) skips the bin dir: that run
     lives in the caller's own shell environment, as it always has, so a `launchServer` command or a
@@ -105,6 +108,10 @@ def _spawn_env(job: Job) -> dict[str, str]:
         e.update(job.env_overlay)
     # Last, so a borrowed device stays reachable whatever the process inherited (BE-0511).
     e.update(job.lease_env)
+    # The variables this job's own secrets sit under, which is all a config from a source the
+    # worker does not trust with its environment may name (`secret_scope`). Always set, so a value
+    # this process inherited never widens a job's scope.
+    e[JOB_SECRET_NAMES_ENV] = job_secret_names_value(job.secret_env)
     if job.report_chain:
         e[REPORT_ENV] = "1"
     if not job.keep_caller_path:
@@ -185,7 +192,7 @@ def stored_git_credential(state: ServeState, org: str) -> str | None:
         values = state.for_org(org).secrets.values_for_job()
     # Any failure of the store, whatever its backend raises, must leave the fetch on its other
     # credentials rather than fail the bind outright.
-    except Exception:
+    except Exception:  # noqa: BLE001  # any store backend failure leaves the fetch on its other credentials
         logger.warning("could not read the stored Git credential of org %s", org, exc_info=True)
         return None
     return values.get(GIT_CONFIG_TOKEN_SECRET) or None
@@ -521,6 +528,8 @@ def _build_app(state: ServeState, job: Job) -> bool:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
             start_new_session=True,  # own process group, so a cancel can stop its children too
         )
@@ -533,7 +542,8 @@ def _build_app(state: ServeState, job: Job) -> bool:
         try:
             for raw in proc.stdout or []:
                 _log(job, raw.rstrip("\n"))
-        except OSError:
+        except (OSError, UnicodeDecodeError) as e:
+            _log(job, f"reading the build's output failed ({e}) — stopping the process")
             _terminate(proc)
         proc.wait()
         code = proc.returncode
@@ -707,6 +717,9 @@ def persist_run(
     FK violation on Postgres, a flaky DB) is caught and logged rather than stranding the stream."""
     if state.repository is None:
         return  # local / stdlib serve: no system of record to write into
+    # Lazy import, as in `record_run_row`: a repository exists, so SQLAlchemy is already loaded.
+    from bajutsu.serve.server.db import RunOrgConflictError
+
     try:
         # Read + parse the manifest once and feed both the summary and the provenance stamp: a hosted
         # `open_bytes` can be an object-storage round trip, so a second read per run would double the
@@ -722,7 +735,13 @@ def persist_run(
             manifest=manifest,
             executor=executor,
         )
-    except Exception:
+    except RunOrgConflictError:
+        # The id is taken by another org's run, so this run has no history row. Its own log line,
+        # at error level: an operator has to see it, and a retry cannot fix it.
+        logger.exception(
+            "not recording run %s for org %s: its id is held by another org", run_id, org
+        )
+    except Exception:  # noqa: BLE001  # persistence must never break job finalization
         logger.warning("failed to persist run %s to the system of record", run_id, exc_info=True)
 
 
@@ -880,7 +899,7 @@ def index_run_trees(state: ServeState, org: str = DEFAULT_ORG) -> int:
                 created_at=datetime.fromtimestamp(manifest_path.lstat().st_mtime, UTC),
                 if_absent=True,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001  # one bad run must not stop the index or the server start
             # One unreadable or unwritable run must not keep the rest out of the history, nor stop
             # the server from starting.
             logger.warning(
@@ -1049,13 +1068,15 @@ def _run_job(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         bufsize=1,
     ) as proc:
         _follow_job(job, proc)
 
 
 @contextlib.contextmanager
-def _spawned(state: ServeState, job: Job, cwd: str, **streams: Any) -> Iterator[Any]:
+def _spawned(state: ServeState, job: Job, cwd: str, **streams: Any) -> Generator[Any]:
     """``job.cmd`` in a session of its own, watching this caller for as long as the block runs.
 
     A session of its own means a `run` child outlives a caller that dies without a signal it can
@@ -1102,7 +1123,8 @@ def _follow_job(job: Job, proc: Any) -> None:
     try:
         for raw in proc.stdout or []:
             _take_line(job, raw.rstrip("\n"), produces_run=produces_run)
-    except OSError:
+    except (OSError, UnicodeDecodeError) as e:
+        _log(job, f"reading the job's output failed ({e}) — stopping the process")
         _terminate(proc)
     proc.wait()
     with job.lock:
@@ -1331,7 +1353,7 @@ def _run_batch_job(state: ServeState, job: Job, *, one_shot: bool = False) -> No
         except RunInterrupted as exc:
             _end_interrupted_batch(job, exc)
             return
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # any provider failure is a failed run, never a stranded worker thread
             # A provider or submission failure is a failed run, never a stranded worker thread: catch
             # broadly (like `_persist_run`'s finalization guards) and surface it as a loud FAIL. Log the
             # traceback for operational debugging before failing the job (the surfaced line carries only

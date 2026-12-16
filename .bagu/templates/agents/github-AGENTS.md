@@ -67,8 +67,16 @@ Read this before you open, update, or reply on a pull request in @@project.name@
 @@endif@@
 | Anything else | the human, unless asked | Draft |
 
+@@if pr.auto_merge_types@@
+Never mark a Draft ready while a check is red or a review conversation is open. Once CI is
+green and review is quiet, you mark ready an implementation PR that you opened against
+`@@project.default_branch@@`, when its title type is one of @@pr.auto_merge_types@@. Then you enable
+auto-merge. Follow the auto-merge step of the `fix-issue` skill, however you followed the PR until
+then. The human decides when any other PR goes ready.
+@@else@@
 Never mark a Draft ready while a check is red or a review conversation is open. The human decides
 when it goes ready.
+@@endif@@
 
 ## After you open it
 
@@ -78,9 +86,19 @@ when it goes ready.
 
 ## Review comments
 
+@@if review.fail_on_findings@@
+- The AI review decides no merge, but the `ai review` job stays red while a finding thread is
+  unresolved. Its first pass reads the whole diff; every later pass checks only what changed since
+  the last one. A push requests the next pass, so never post `@claude review` for that. After you
+  resolve the last finding thread, re-run the `ai review` job (`rerun-failed-jobs`) or push:
+  resolving starts no run, and a `@claude review` comment reports on the default branch. A thread held for a human decision keeps the job red; never resolve
+  it to clear the check alone. `@claude review full` requests the whole diff again; only the human
+  posts it.
+@@else@@
 - The AI review is advisory. Its first pass reads the whole diff; every later pass checks only
   what changed since the last one. A push requests the next pass, so never post `@claude review`.
   `@claude review full` requests the whole diff again; only the human posts it.
+@@endif@@
 - Fix every finding, even one outside the PR's scope, or decline it and state why. Answer a
   `question` rather than fixing it.
 - Ask the human before a large change or a design change, and leave that thread open.

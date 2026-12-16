@@ -490,7 +490,7 @@ def _plan_goal(agent: Agent, goal: str, say: Reporter) -> list[str]:
     say("\U0001f9ed thinking about how to approach the goal …")
     try:
         plan = [str(step) for step in planner(goal)]
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # planning is a best-effort LLM call the loop runs without
         say(f"… could not plan the goal up front ({exc}); proceeding step by step")
         return []
     if plan:

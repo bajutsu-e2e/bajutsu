@@ -340,6 +340,7 @@ def test_an_early_end_waits_for_the_output_still_being_read(
     monkeypatch.setattr(broker, "_STDERR_DRAIN_SECONDS", 30.0)
     command, _ = lease_command(tmp_path, "dies")
     borrowed = _borrow(command)
+    problem: str | None = None
     for _ in range(200):
         if (problem := borrowed.problem()) is not None:
             break

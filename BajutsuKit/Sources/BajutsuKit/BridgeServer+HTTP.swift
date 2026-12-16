@@ -6,6 +6,25 @@ extension BridgeServer {
     private static let maximumBodyBytes: Int = 65_536
     private static let requestLineSplits: Int = 2
 
+    internal static func sendAll(_ descriptor: Int32, _ data: Data) {
+        data.withUnsafeBytes { buffer in
+            guard var base = buffer.baseAddress else {
+                return
+            }
+            var remaining: Int = data.count
+            while remaining > 0 {
+                // MSG_NOSIGNAL, not only the connection's SO_NOSIGPIPE, which fails to land on a
+                // peer that reset before the accept loop reached it.
+                let sent: Int = send(descriptor, base, remaining, MSG_NOSIGNAL)
+                if sent <= 0 {
+                    break
+                }
+                base += sent
+                remaining -= sent
+            }
+        }
+    }
+
     internal func queryParam(_ path: String, key: String) -> String? {
         guard let queryStart = path.firstIndex(of: "?") else {
             return nil
@@ -35,14 +54,24 @@ extension BridgeServer {
         }
 
         var contentLength: Int = 0
-        for line in lines.dropFirst() where line.lowercased().hasPrefix("content-length:") {
-            let value: String = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
-            contentLength = min(Int(value) ?? 0, Self.maximumBodyBytes)
+        var bearer: String = ""
+        for line in lines.dropFirst() {
+            if line.lowercased().hasPrefix("content-length:") {
+                let value: String = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
+                contentLength = min(Int(value) ?? 0, Self.maximumBodyBytes)
+            } else if line.lowercased().hasPrefix("authorization:") {
+                let value: String = line.dropFirst("authorization:".count).trimmingCharacters(in: .whitespaces)
+                guard value.lowercased().hasPrefix("bearer ") else {
+                    continue
+                }
+                bearer = String(value.dropFirst("bearer ".count))
+            }
         }
 
         return BridgeRequest(
             method: String(parts[0]),
             path: String(parts[1]),
+            token: bearer,
             body: self.readBody(descriptor, length: contentLength)
         )
     }
@@ -53,8 +82,8 @@ extension BridgeServer {
         header += "Content-Type: application/json\r\n"
         header += "Content-Length: \(data.count)\r\n"
         header += "Connection: close\r\n\r\n"
-        self.sendAll(descriptor, Data(header.utf8))
-        self.sendAll(descriptor, data)
+        Self.sendAll(descriptor, Data(header.utf8))
+        Self.sendAll(descriptor, data)
     }
 
     private func readHeader(_ descriptor: Int32) -> String? {
@@ -93,22 +122,5 @@ extension BridgeServer {
             }
         }
         return total == length ? body : nil
-    }
-
-    private func sendAll(_ descriptor: Int32, _ data: Data) {
-        data.withUnsafeBytes { buffer in
-            guard var base = buffer.baseAddress else {
-                return
-            }
-            var remaining: Int = data.count
-            while remaining > 0 {
-                let sent: Int = send(descriptor, base, remaining, 0)
-                if sent <= 0 {
-                    break
-                }
-                base += sent
-                remaining -= sent
-            }
-        }
     }
 }

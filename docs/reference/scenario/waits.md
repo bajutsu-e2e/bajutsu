@@ -13,7 +13,7 @@ The generator writes the field tables: [Wait](../generated/scenario-steps.md#wai
 
 | Field | Type | Meaning |
 |---|---|---|
-| `for` | [element selector](selectors.md) | Wait until at least one element matches. |
+| `for` | [element selector](selectors.md) | Wait until an element matches; with `index`, until the element at that position matches. |
 | `until` | form below | Wait until the condition holds. |
 | `timeout` | number, required | Seconds to wait. There is no default. |
 
@@ -27,8 +27,8 @@ The messages come from [`waits/_functions.py`](../../../bajutsu/common/orchestra
 
 | Form | Holds when | On timeout |
 |---|---|---|
-| `for: <selector>` | One or more elements match the selector. | Step fails: `wait timeout: for <selector> (Ns)`. |
-| `until: { gone: <selector> }` | No element matches. An empty screen counts. | Step fails: `wait timeout: gone <selector> (Ns)`. |
+| `for: <selector>` | One or more elements match the selector. With `index`, the element at that position exists, so `index: 3` needs at least four matches. | Step fails: `wait timeout: for <selector> (Ns)`, followed by `— index I is out of range for N candidates` when the selector has `index` and too few elements match. |
+| `until: { gone: <selector> }` | No element matches. An empty screen counts. With `index`, the element at that position is absent, so `index: 1` holds while only one element matches. | Step fails: `wait timeout: gone <selector> (Ns)`. |
 | `until: { request: <matcher> }` | The matcher has matched `count` observed exchanges (default 1). | Step fails: `wait timeout: request <label> (Ns)`. |
 | `until: screenChanged` | The element tree differs from the one read when the wait began. | Step fails: `wait timeout: screenChanged (Ns)`. |
 | `until: settled` | The screen has stopped changing, or only repeats states it has shown. | The step passes and proceeds. |

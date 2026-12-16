@@ -175,7 +175,7 @@ def narrow_by_toolchain(
             if floor is not None and found is not None and found < floor:
                 dropped[capability] = FloorMiss(capability, axis, floor, found)
                 break
-    return capabilities - dropped.keys(), dropped
+    return frozenset(c for c in capabilities if c not in dropped), dropped
 
 
 def device_floor_problems(

@@ -110,6 +110,12 @@ DEFAULT_LOG_FLUSH_INTERVAL = 1.0
 # Per-request timeout for one log batch, so a stalled control plane delays the live console and
 # never the job; the final flush before the result post waits at most this long per batch.
 _LOG_POST_TIMEOUT = 10.0
+_LEASE_TIMEOUT_SECONDS = 30.0
+# Heartbeats have stopped by the time the result posts, so every try must land well inside the
+# control plane's lease timeout (120 s, `DEFAULT_LEASE_TIMEOUT_SECONDS`): 3 tries of 20 s plus 1 s and
+# 2 s of backoff come to about 63 s, the same bound as the decline post. A later try would otherwise
+# reach a lease already reclaimed and re-run a finished job.
+_RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 3, 1.0, 20.0
 
 # The most time the last flush after a job may spend, so a slow control plane delays the result
 # post by seconds rather than by one timeout per pending batch.
@@ -202,7 +208,7 @@ def _post_json(
                 # would hand a `str` to callers that read the body as a mapping.
                 raise URLError(f"non-JSON response from {url}: {raw[:200]!r}") from e
     except HTTPError as e:
-        raw = e.read() if e.fp else b""
+        raw = e.read() if e.fp is not None else b""
         if not raw:
             return e.code, {}
         try:
@@ -912,7 +918,9 @@ def _lease_bundle(
 def _post_lease(url: str, auth_token: str | None, request: dict[str, Any]) -> Any:
     """POST a lease request; the decoded body, or None on a refusal, a failure, or an empty queue."""
     try:
-        code, body = _post_json(f"{url}/api/worker/lease", request, token=auth_token)
+        code, body = _post_json(
+            f"{url}/api/worker/lease", request, token=auth_token, timeout=_LEASE_TIMEOUT_SECONDS
+        )
     except (URLError, OSError) as e:
         _logger.warning("lease request failed: %s", e)
         return None
@@ -1315,7 +1323,7 @@ def _finish_job(
         return
 
     run_id = result.get("runId")
-    _post_result(url, job_id, wid, result, auth_token)
+    posted = _post_result(url, job_id, wid, result, auth_token)
     if on_posted is not None:
         on_posted()
 
@@ -1335,7 +1343,8 @@ def _finish_job(
     # Say which way it went: a run that died on its first line ("No module named bajutsu")
     # otherwise looked exactly like a pass from this console.
     ending = "cancelled" if result.get("cancelled") else "ok" if result.get("ok") else "FAILED"
-    typer.echo(f"  completed job {job_id} ({ending})")
+    note = "" if posted else "; result NOT delivered, the lease will lapse"
+    typer.echo(f"  completed job {job_id} ({ending}){note}")
 
 
 # The prefix of a temporary workspace, and the file in it naming the process that owns it: a
@@ -1589,7 +1598,7 @@ def _register_environment_or_exit(environment: str) -> None:
 
     try:
         kinds = register_batch_providers()
-    except Exception as e:  # a missing extra, a bad hook path, a client that cannot be built
+    except Exception as e:  # noqa: BLE001  # a missing extra, a bad hook path, a client that cannot be built
         raise typer.BadParameter(
             f"environment '{environment}': cannot register its provider: {e}",
             param_hint="--worker-config",
@@ -1835,7 +1844,7 @@ def _post_relay(
             token=auth_token,
             timeout=timeout,
         )
-    except Exception as e:  # a relay post must never reach the job, whatever went wrong
+    except Exception as e:  # noqa: BLE001  # a relay post must never reach the job, whatever went wrong
         _logger.warning("relay post %s failed for job %s: %s", path, job_id, e)
         return None, None
 
@@ -1857,7 +1866,7 @@ def _post_log(
             token=auth_token,
             timeout=timeout,
         )
-    except Exception as e:  # a live-log post must never reach the job, whatever went wrong
+    except Exception as e:  # noqa: BLE001  # a live-log post must never reach the job, whatever went wrong
         _logger.warning("log post failed for job %s; dropping %d lines: %s", job_id, len(lines), e)
         return None
     if code not in (200, 409):
@@ -2317,16 +2326,40 @@ def _put_tree_files(run_dir: Path, urls: dict[str, Any], *, best_effort: bool) -
 
 def _post_result(
     url: str, job_id: str, worker_id: str, result: dict[str, Any], auth_token: str | None
-) -> None:
-    """Post a finished (or unstartable) job's result; a transport failure is logged, never raised."""
-    try:
-        _post_json(
-            f"{url}/api/worker/result",
-            {"job_id": job_id, "result": result, "worker_id": worker_id},
-            token=auth_token,
-        )
-    except (URLError, OSError):
-        _logger.exception("result post failed for job %s", job_id)
+) -> bool:
+    """Post a finished (or unstartable) job's result; True once the control plane accepted it.
+
+    A transport error or 5xx is retried with a bounded backoff, since losing the verdict makes the
+    server re-queue a job that already ran. Any other non-200 (a 409 for a lost lease included) is
+    terminal, except that a 409 after a try that got no answer counts as delivered: that try most
+    likely committed before its reply was lost. Never raises; a failure is logged and the lease is
+    left to lapse.
+    """
+    body = {"job_id": job_id, "result": result, "worker_id": worker_id}
+    failure = ""
+    unanswered = False
+    for attempt in range(_RESULT_ATTEMPTS):
+        if attempt:
+            time.sleep(_RESULT_RETRY_SECONDS * 2 ** (attempt - 1))
+        try:
+            code, resp = _post_json(
+                f"{url}/api/worker/result",
+                body,
+                token=auth_token,
+                timeout=_RESULT_TIMEOUT_SECONDS,
+            )
+        except (URLError, OSError) as e:
+            failure = str(e)
+            unanswered = True
+            continue
+        if code == 200 or (code == 409 and unanswered):
+            return True
+        unanswered = False
+        failure = f"HTTP {code}: {str(resp)[:200]}"
+        if code < 500:
+            break
+    _logger.warning("result post failed for job %s (%s)", job_id, failure)
+    return False
 
 
 def _post_decline(
@@ -3049,7 +3082,7 @@ def _upload_evidence(
             {"files": files, "evidence_prefix": evidence_prefix},
             auth_token,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # the result is already posted; evidence upload is best effort
         _logger.warning("evidence upload-urls failed for run %s: %s", run_id, e)
         return
     uploaded = _put_tree_files(run_dir, urls, best_effort=True)

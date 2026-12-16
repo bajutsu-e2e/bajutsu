@@ -33,7 +33,7 @@ bajutsu report --all --runs runs
 
 | File or command | Use |
 |---|---|
-| [`junit.xml`](../../bajutsu/common/report/manifest.py) | One test case per scenario. A failing one carries a `failure`. A cross-browser run names cases by engine |
+| [`junit.xml`](../../bajutsu/common/report/manifest.py) | One test case per scenario. A failing one carries a `failure`. Characters XML 1.0 forbids, such as a terminal colour escape in a step's reason, become `U+FFFD`, so the file always parses. A cross-browser run names cases by engine |
 | [`ctrf.json`](../../bajutsu/common/report/ctrf.py) | The [Common Test Report Format (CTRF)](https://ctrf.io/) JSON format, for PR-comment and dashboard tools |
 | [`bajutsu run --zip`](../reference/generated/cli.md#bajutsu-run) | Also writes `runs/<runId>.zip`, one artifact with the report and evidence |
 | [`bajutsu export <runId>`](../reference/generated/cli.md#bajutsu-export) | Zips an existing run. `-o` sets the path and `--force` overwrites |

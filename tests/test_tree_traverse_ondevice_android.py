@@ -19,7 +19,6 @@ skip drops it whenever `BAJUTSU_FAULT_INJECTION_SERIAL` is unset. Run serially (
 
 from __future__ import annotations
 
-import http.client
 import os
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -27,6 +26,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import ondevice_evidence
+import ondevice_resident
 import pytest
 
 from bajutsu.common.backend_cli import adb
@@ -40,7 +40,6 @@ from bajutsu.common.config import Effective, load_config, resolve
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb._functions import _elements_from_nodes
 from bajutsu.common.evidence import intervals
-from bajutsu.common.runner.launch import launch_driver
 
 pytestmark = pytest.mark.ondevice
 
@@ -81,8 +80,9 @@ def resident_port(request: pytest.FixtureRequest, _eff: Effective) -> Iterator[i
     assert server_apks_built(), (
         "build the resident server: make -C BajutsuAndroidUIAutomatorServer build"
     )
-    launch_driver(SERIAL, _eff, "adb", extra_env=_SCREENS[request.param])
+    token = ondevice_resident.launch(SERIAL, _eff, _SCREENS[request.param])
     port = _parse_forward_port(adb.real_run(adb.forward_cmd(SERIAL)))
+    ondevice_resident.bind(port, token)
     try:
         # The driver's readiness read leaves its connection open, and the server serves one at a
         # time, so the first request waits out that connection's idle-out.
@@ -106,13 +106,8 @@ def _evidence(request: pytest.FixtureRequest) -> Iterator[None]:
 
 
 def _get(port: int, path: str, timeout: float) -> tuple[int, str]:
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
-    try:
-        conn.request("GET", path)
-        resp = conn.getresponse()
-        return resp.status, resp.read().decode("utf-8", "replace")
-    finally:
-        conn.close()
+    reply = ondevice_resident.request(port, "GET", path, timeout)
+    return reply.status, reply.body
 
 
 def _source(port: int, *, traverse: bool) -> str:

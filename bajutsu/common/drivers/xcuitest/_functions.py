@@ -23,6 +23,7 @@ from ._transport_failure import _TransportFailure
 from .xcuitest_channel_error import XcuitestChannelError
 from .xcuitest_protocol_error import XcuitestProtocolError
 from .xcuitest_runner_crash_error import XcuitestRunnerCrashError
+from .xcuitest_unauthorized_error import XcuitestUnauthorizedError
 
 # Socket timeout for a single runner *read* request (GET). BE-0105 replaced the per-attribute
 # `/elements` walk (~10s+ per screen) with one `app.snapshot()`, so the 60s stopgap is reverted to a
@@ -171,6 +172,13 @@ def _decode(path: str, status_code: int, body: bytes) -> _Reply:
     `status` when present, so `not-found` / `stale` reach the driver as outcomes rather than as a
     transport error. Pure (no socket) so the wire format is unit-tested directly.
     """
+    if status_code == 401:
+        # Before the `/screenshot` arm, whose body is otherwise taken for a PNG.
+        raise XcuitestUnauthorizedError(
+            f"the XCUITest runner refused {path}: it does not accept this run's token (HTTP 401)."
+            " Whatever answers on the runner port was not spawned by this run; stop the stale"
+            " runner and run again"
+        )
     if path == "/screenshot":
         return _Reply(status=_OK if status_code == 200 else "error", png=body)
     try:
@@ -528,7 +536,7 @@ def _observe_stall(hook: Callable[[], None], logger: logging.Logger) -> None:
     """
     try:
         hook()
-    except Exception:
+    except Exception:  # noqa: BLE001  # a broken diagnostics hook must not replace the crash diagnostic
         # With the traceback: a capture that regresses would otherwise log the same opaque line on
         # every CI failure, leaving the diagnostics themselves undiagnosable.
         logger.warning(
@@ -734,7 +742,7 @@ def _is_stale(conn: http.client.HTTPConnection) -> bool:
         return True
 
 
-def _raw_http_transport(host: str, port: int) -> TransportFn:
+def _raw_http_transport(host: str, port: int, token: str | None = None) -> TransportFn:
     """One HTTP attempt to the runner's loopback server, tagging failures for the retry seam (BE-0207).
 
     A failure before the socket is confirmed open (a fresh `connect()`, or `_is_stale`'s check that a
@@ -750,8 +758,12 @@ def _raw_http_transport(host: str, port: int) -> TransportFn:
     holds no other reference to the socket. `HTTPServer.swift` answers in kind, keeping its own end of
     the connection open. A discard-and-reconnect on the next call is `_with_retry`'s job, unchanged;
     this only changes when a connection is *opened* — never how a failure once open is handled.
+
+    *token* is the per-spawn secret the runner requires on every route but `/health`; it rides every
+    request as a bearer credential, so nothing else on the loopback can drive the device.
     """
     state = _ConnState()
+    auth = {"Authorization": f"Bearer {token}"} if token else {}
 
     def transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
         # One `app.snapshot()` per `/elements` (BE-0105), so the bounded read window still covers a
@@ -782,7 +794,10 @@ def _raw_http_transport(host: str, port: int) -> TransportFn:
                 conn.sock.settimeout(timeout)
             delivered = True  # the socket is confirmed open; a later send/read failure may have reached the runner
             payload = json.dumps(body).encode() if body is not None else None
-            headers = {"Content-Type": "application/json"} if payload is not None else {}
+            headers = {
+                **auth,
+                **({"Content-Type": "application/json"} if payload is not None else {}),
+            }
             conn.request(method, path, body=payload, headers=headers)
             resp = conn.getresponse()
             reply = _decode(path, resp.status, resp.read())
@@ -817,6 +832,7 @@ def _http_transport(
     host: str,
     port: int,
     *,
+    token: str | None = None,
     runner_alive: Callable[[], bool] | None = None,
     on_stall: Callable[[], None] | None = None,
 ) -> tuple[TransportFn, TransportFn]:
@@ -838,7 +854,7 @@ def _http_transport(
     diagnostics capture (BE-0361), an observer of the same crash declaration. Both are keyword-only,
     so two adjacent optional callbacks cannot be swapped at a call site.
     """
-    raw = _raw_http_transport(host, port)
+    raw = _raw_http_transport(host, port, token)
     wrapped = _with_crash_recovery(
         _with_retry(raw),
         health=lambda timeout: _await_health(raw, timeout=timeout, runner_alive=runner_alive),

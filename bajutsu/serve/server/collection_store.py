@@ -8,6 +8,7 @@ lazily (behind the `db` extra), so the default serve/CLI path never loads it.
 
 from __future__ import annotations
 
+import builtins
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -21,7 +22,7 @@ class DbCollectionStore:
         self._engine = engine
         self._org_id = org_id
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self) -> builtins.list[dict[str, Any]]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session
 

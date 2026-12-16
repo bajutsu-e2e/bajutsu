@@ -23,9 +23,9 @@ from ._functions import _step_label as _step_label
 from ._functions import impact, parse_diff, render, reverse_index
 from .affected_step import AffectedStep
 from .changed_file import ChangedFile
-from .impact import Impact
+from .impact_type import Impact
 from .reference import Reference
-from .reverse_index import ReverseIndex
+from .reverse_index_type import ReverseIndex
 from .step_ref import StepRef
 from .touched_ref import TouchedRef
 

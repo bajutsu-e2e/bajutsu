@@ -2,18 +2,45 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any, Protocol
+
+
+class _Response(Protocol):
+    """The slice of an httpx response this walk reads."""
+
+    @property
+    def status_code(self) -> int:
+        """The HTTP status."""
+
+    # httpx parses the `Link` header into `.links`, keyed by `rel`.
+    @property
+    def links(self) -> Mapping[str, Mapping[str, Any]]:
+        """The parsed `Link` header."""
+
+    def json(self) -> Any:
+        """The decoded response body."""
+
+
+class GitHubClient(Protocol):
+    """The slice of an httpx-style client the GitHub walk calls (authlib's `OAuth2Client` is one)."""
+
+    def get(self, url: str, headers: dict[str, str]) -> _Response:
+        """GET `url` with `headers`."""
+
+
 _ORGS = "https://api.github.com/user/orgs"
 _TEAMS = "https://api.github.com/user/teams"
 
 
-def _paginate(client: object, headers: dict[str, str], url: str) -> list[dict[str, object]]:
+def _paginate(client: GitHubClient, headers: dict[str, str], url: str) -> list[dict[str, object]]:
     """Every list item across a paginated GitHub collection starting at *url*, following the `Link`
     header. Any failure — a non-200, a parse error, or a non-list page — stops and returns what was
     gathered so far; the caller decides what an empty result means for its own failure direction."""
     items: list[dict[str, object]] = []
     next_url: str | None = url
     while next_url:
-        resp = client.get(next_url, headers=headers)  # type: ignore[attr-defined]
+        resp = client.get(next_url, headers=headers)
         if resp.status_code != 200:
             break
         try:
@@ -28,7 +55,7 @@ def _paginate(client: object, headers: dict[str, str], url: str) -> list[dict[st
     return items
 
 
-def _fetch_orgs(client: object, headers: dict[str, str]) -> list[str]:
+def _fetch_orgs(client: GitHubClient, headers: dict[str, str]) -> list[str]:
     """Every GitHub org the user belongs to, following pagination (so a user in >30 orgs isn't
     truncated). Org membership maps the user to a bajutsu org *and*, since BE-0313, decides the
     sign-in gate (`identity_matches_org` reads this same list), so a failure here has effects that
@@ -45,7 +72,7 @@ def _fetch_orgs(client: object, headers: dict[str, str]) -> list[str]:
     ]
 
 
-def _fetch_teams(client: object, headers: dict[str, str]) -> list[str]:
+def _fetch_teams(client: GitHubClient, headers: dict[str, str]) -> list[str]:
     """Every GitHub Team the user is a *direct* member of, as `"<github-org>/<team-slug>"`, following
     pagination. Team membership grants the editor/admin role (BE-0313) and decides the sign-in gate
     for an org declaring `githubTeams` or `editorTeams`, as well as for a configured admin Team, so

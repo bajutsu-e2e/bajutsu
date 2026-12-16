@@ -24,6 +24,16 @@ from .schema.target_config import TargetConfig
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 
+def _subscript(form: Any, item: Any) -> Any:
+    """Subscript a typing special form with a runtime-built argument.
+
+    `Literal[platform]` and `Union[branches]` name a value a type checker cannot see, so a literal
+    subscript there is rejected as an invalid type form; going through `Any` states what these
+    annotations are, built at runtime for `create_model`.
+    """
+    return form[item]
+
+
 def _target_model(platform: str) -> type[_Model]:
     """One platform's target as a model of its own: the shared keys plus its registered groups.
 
@@ -38,7 +48,7 @@ def _target_model(platform: str) -> type[_Model]:
     }
     fields: dict[str, Any] = {
         "platform": (
-            Literal[platform],
+            _subscript(Literal, platform),
             Field(..., description=TargetConfig.model_fields["platform"].description),
         )
     }
@@ -84,12 +94,12 @@ def config_json_schema() -> dict[str, Any]:
         `platform`, and `defaults.platforms` keyed by the same platforms with every field optional.
     """
     branches = tuple(_target_model(p) for p in PLATFORM_SCHEMAS)
-    target = Annotated[Union[branches], Field(discriminator="platform")]  # type: ignore[valid-type]  # noqa: UP007 - a runtime tuple of models has no `|` spelling
+    target = _subscript(Annotated, (_subscript(Union, branches), Field(discriminator="platform")))
     fields: dict[str, Any] = {
         name: (info.annotation, info) for name, info in Config.model_fields.items()
     }
     fields["targets"] = (
-        dict[str, target],
+        _subscript(dict, (str, target)),
         Field(default_factory=dict, description=Config.model_fields["targets"].description),
     )
     model = create_model("Config", __base__=_Model, __doc__=Config.__doc__, **fields)

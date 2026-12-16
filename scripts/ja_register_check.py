@@ -32,6 +32,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import importlib
 import re
 import sys
 from collections.abc import Callable, Iterable
@@ -375,13 +376,15 @@ def collect_paths(args: Iterable[str]) -> list[Path]:
 def sudachi_tokenizer() -> Tokenizer:  # pragma: no cover - needs the ephemeral analyzer
     """Load sudachipy lazily: the dev environment never installs it (see the module docstring)."""
     try:
-        from sudachipy import Dictionary, SplitMode
+        # By name, not `import`: the package is absent from the dev environment by design, so a
+        # static import has nothing to resolve to.
+        sudachipy = importlib.import_module("sudachipy")
     except ImportError as exc:
         raise SystemExit(
             "sudachipy is not installed; run this through `uv run scripts/ja_register_check.py` "
             "(or `make ja-register-check`), which installs it from the script's PEP 723 block."
         ) from exc
-    tokenizer = Dictionary(dict="core").tokenizer(mode=SplitMode.C)
+    tokenizer = sudachipy.Dictionary(dict="core").tokenizer(mode=sudachipy.SplitMode.C)
 
     def tokenize(text: str) -> list[Morpheme]:
         return [

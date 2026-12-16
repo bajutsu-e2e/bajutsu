@@ -9,6 +9,13 @@ import XCTest
 /// The `UIWindow.sendEvent(_:)` hook and the `CALayer` drawing need a live UIKit app, so they are confirmed
 /// on-device instead.
 internal final class BajutsuTouchMarkerTests: XCTestCase {
+    /// Stands in for a window or a layer: the rules compare identity alone.
+    private final class Window: NSObject {
+        deinit {
+            // Nothing to release.
+        }
+    }
+
     private func point(_ horizontal: Double, _ vertical: Double) -> BajutsuTouchPoint {
         BajutsuTouchPoint(x: horizontal, y: vertical)
     }
@@ -135,6 +142,39 @@ internal final class BajutsuTouchMarkerTests: XCTestCase {
 
         XCTAssertEqual(model.clearAll(), [1, 2])
         XCTAssertTrue(model.visibleMarks.isEmpty)
+    }
+
+    internal func testMarksOfATouchOnAnotherWindowGoToTheKeyWindow() {
+        // A touch on the edit menu's own window must not add a layer there (iOS 27 then refuses the
+        // menu's Paste as unconfirmed), so the mark is drawn in the scene's key window instead.
+        let menuWindow: Window = .init()
+        let keyWindow: Window = .init()
+
+        let host: Window = BajutsuTouchMarker.hostWindow(touched: menuWindow, sceneKey: keyWindow)
+
+        XCTAssertIdentical(host, keyWindow)
+    }
+
+    internal func testMarksFallBackToTheTouchedWindowWithoutAKeyWindow() {
+        let touched: Window = .init()
+
+        let host: Window = BajutsuTouchMarker.hostWindow(touched: touched, sceneKey: nil)
+
+        XCTAssertIdentical(host, touched)
+    }
+
+    internal func testMarksMoveWhenALaterEventChoosesAnotherHost() {
+        // A touch whose first event found no key window was drawn in the touched window, which can
+        // be the edit menu's; once a key window appears the marks must leave it.
+        let menuWindow: Window = .init()
+        let keyWindow: Window = .init()
+
+        XCTAssertTrue(BajutsuTouchMarker.needsReparenting(parent: menuWindow, host: keyWindow))
+        XCTAssertFalse(BajutsuTouchMarker.needsReparenting(parent: keyWindow, host: keyWindow))
+    }
+
+    internal func testUnparentedMarksAreAddedToTheHost() {
+        XCTAssertTrue(BajutsuTouchMarker.needsReparenting(parent: nil, host: Window()))
     }
 
     deinit {

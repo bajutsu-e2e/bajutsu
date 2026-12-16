@@ -71,14 +71,33 @@ internal final class APIHandler: APIProtocol {
     /// interruption monitor also marks into.
     internal let ledger: SynthesisLedger
 
+    /// How the provider delivers taps, fixed at startup (BE-0409).
+    internal let tapSynthesis: TapSynthesisMode
+
     internal init(
         provider: ElementProviding,
         policyStore: InterruptionPolicyStore,
-        ledger: SynthesisLedger
+        ledger: SynthesisLedger,
+        tapSynthesis: TapSynthesisMode
     ) {
         self.provider = provider
         self.policyStore = policyStore
         self.ledger = ledger
+        self.tapSynthesis = tapSynthesis
+    }
+
+    /// A `public` tap synthesis, with the caller's own policy store and ledger.
+    internal convenience init(
+        provider: ElementProviding,
+        policyStore: InterruptionPolicyStore,
+        ledger: SynthesisLedger
+    ) {
+        self.init(provider: provider, policyStore: policyStore, ledger: ledger, tapSynthesis: .public)
+    }
+
+    /// The runner's own wiring with the tap synthesis the provider was built for.
+    internal convenience init(provider: ElementProviding, tapSynthesis: TapSynthesisMode) {
+        self.init(provider: provider, policyStore: .shared, ledger: .shared, tapSynthesis: tapSynthesis)
     }
 
     /// A policy store of the caller's own, marking into the process-wide ledger.

@@ -62,6 +62,15 @@ internal final class APIHandlerActuationParityTests: XCTestCase {
         XCTAssertEqual(provider.tapPointCalls.count, 1, "the coordinate path must still reach the provider")
     }
 
+    internal func testACoordinateTapCarriesItsCountAndHold() async throws {
+        let provider = FakeElementProvider()
+        _ = try await APIHandler(provider: provider).tap(.init(body: .json(.init(point: [1, 2], taps: 2))))
+        _ = try await APIHandler(provider: provider).tap(.init(body: .json(.init(point: [1, 2], duration: 0.6))))
+        _ = try await APIHandler(provider: provider).tap(.init(body: .json(.init(point: [1, 2]))))
+        XCTAssertEqual(provider.tapPointVariants.map(\.taps), [2, 1, 1])
+        XCTAssertEqual(provider.tapPointVariants.map(\.duration), [0, 0.6, 0])
+    }
+
     internal func testDragAndTextParity() async throws {
         let cases: [DragCase] = [
             DragCase(name: "/swipe", path: "/swipe", body: ["from": [1, 2], "to": [3, 4]], run: self.generatedSwipe),

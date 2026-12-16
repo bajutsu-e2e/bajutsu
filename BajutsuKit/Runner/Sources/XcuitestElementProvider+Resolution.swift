@@ -28,7 +28,7 @@ extension XcuitestElementProvider {
         // this compares against `backing.recorded`: a snapshot throws exactly where `exists` would
         // read false, and its properties are already in hand rather than each its own round trip —
         // the ~7 XCUITest round trips this resolution used to cost on every normal-path actuation.
-        if let snapshot = try? candidate.snapshot(),
+        if let snapshot = self.pathSnapshot(candidate),
             attributesMatch(
                 recorded: backing.recorded,
                 current: self.recordedAttributes(of: snapshot, includingValue: false)
@@ -37,6 +37,45 @@ extension XcuitestElementProvider {
             return candidate
         }
         return self.uniquelyIdentifiedElement(matching: backing.recorded, in: root)
+    }
+
+    /// `liveElement(for:)`, keeping the snapshot it verified against so a fast tap reads the frame
+    /// and hit point without a second round trip (BE-0409).
+    internal func liveElementWithSnapshot(
+        for backing: PositionPathBacking
+    ) -> (element: XCUIElement, snapshot: any XCUIElementSnapshot)? {
+        let root: XCUIApplication = self.application(for: backing.root)
+        let candidate: XCUIElement = self.element(at: backing.path, from: root)
+        if let snapshot = self.pathSnapshot(candidate),
+            attributesMatch(
+                recorded: backing.recorded,
+                current: self.recordedAttributes(of: snapshot, includingValue: false)
+            )
+        {
+            return (candidate, snapshot)
+        }
+        guard let found = self.uniquelyIdentifiedElement(matching: backing.recorded, in: root),
+            let snapshot = try? found.snapshot()
+        else { return nil }
+        return (found, snapshot)
+    }
+
+    /// *element*'s snapshot, or nil when its position path reaches no element.
+    ///
+    /// `exists` answers from one resolution of the query, where `snapshot()` first retries a query
+    /// that matches nothing for about two seconds. The path comes from a tree read moments ago, so a
+    /// miss is a path XCUITest's query walks differently, which waiting does not change, and the
+    /// identity fallback after it finds the element: a presented sheet's Close button is one.
+    ///
+    /// Public API in every tap synthesis mode, so `public` calls no private symbol. The snapshot's hit
+    /// point is then in the app's own points, which the fast routes take: a snapshot read through
+    /// XCUITest's private query call reports it in the portrait screen's points instead, and a fast
+    /// tap on a rotated app would land elsewhere (BE-0409).
+    private func pathSnapshot(_ element: XCUIElement) -> (any XCUIElementSnapshot)? {
+        guard element.exists else {
+            return nil
+        }
+        return try? element.snapshot()
     }
 
     /// The application handle an element's position path is relative to (BE-0396).

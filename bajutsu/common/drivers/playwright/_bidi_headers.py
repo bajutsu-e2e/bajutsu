@@ -67,9 +67,9 @@ class BidiHeaderInjector(RequestHeaderInjector):
             for raw in self._ws:
                 try:
                     self._dispatch(json.loads(raw))
-                except Exception as exc:  # a dispatch defect must not stop the reader
+                except Exception as exc:  # noqa: BLE001  # a dispatch defect must not stop the reader
                     _logger.warning("BiDi message dropped: %s", exc)
-        except Exception as exc:  # the connection closed with the browser
+        except Exception as exc:  # noqa: BLE001  # the connection closed with the browser
             _logger.debug("BiDi reader ended: %s", exc)
 
     def _dispatch(self, msg: dict[str, Any]) -> None:
@@ -122,7 +122,7 @@ class BidiHeaderInjector(RequestHeaderInjector):
                     "network.addIntercept",
                     {"phases": ["beforeRequestSent"], "urlPatterns": self._url_patterns()},
                 )
-            except Exception as exc:  # reported on the caller's thread
+            except Exception as exc:  # noqa: BLE001  # reported on the caller's thread
                 error.append(exc)
 
         worker = threading.Thread(target=setup, daemon=True)
@@ -154,7 +154,7 @@ class BidiHeaderInjector(RequestHeaderInjector):
             self._injected.setdefault((req["method"].upper(), url), set()).update(added)
         try:
             self._call("network.continueRequest", {"request": req["request"], "headers": headers})
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # whatever the BiDi call raised, the request must not leave without its header
             if self._ws is None or "no such request" in str(exc).lower():
                 return  # the browser or the request is gone
             # Never let a request that should carry a header leave without it.

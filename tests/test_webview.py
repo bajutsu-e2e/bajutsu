@@ -87,7 +87,7 @@ def test_query_dom_returns_normalized_elements() -> None:
     ]
     server = _fake_bridge_server(records)
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         elements = bridge.query_dom("checkout.webview")
         assert len(elements) == 2
         assert elements[0]["identifier"] == "place-order"
@@ -101,7 +101,7 @@ def test_query_dom_returns_normalized_elements() -> None:
 def test_query_dom_empty_webview() -> None:
     server = _fake_bridge_server([])
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         elements = bridge.query_dom("empty.webview")
         assert elements == []
     finally:
@@ -112,7 +112,7 @@ def test_query_dom_empty_webview() -> None:
 def test_tap_element_succeeds() -> None:
     server = _fake_bridge_server([], tap_ok=True)
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         bridge.tap_element("checkout.webview", (50.0, 30.0))
     finally:
         server.shutdown()
@@ -122,7 +122,7 @@ def test_tap_element_succeeds() -> None:
 def test_tap_element_failure_raises() -> None:
     server = _fake_bridge_server([], tap_ok=False)
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         with pytest.raises(WebViewTransportError, match="tap"):
             bridge.tap_element("checkout.webview", (50.0, 30.0))
     finally:
@@ -134,7 +134,7 @@ def test_tap_at_a_point_with_no_element_is_not_tappable() -> None:
     # The same refusal the Android source gives, so a portable scenario fails alike on both.
     server = _fake_bridge_server([], tap_status="not-found")
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         with pytest.raises(base.ElementNotTappable):
             bridge.tap_element("wv", (5000.0, 5000.0))
     finally:
@@ -145,7 +145,7 @@ def test_tap_at_a_point_with_no_element_is_not_tappable() -> None:
 def test_query_dom_rejects_a_null_element_list() -> None:
     server = _fake_bridge_server(None)
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         with pytest.raises(WebViewTransportError, match="no element list"):
             bridge.query_dom("wv")
     finally:
@@ -156,7 +156,7 @@ def test_query_dom_rejects_a_null_element_list() -> None:
 def test_bridge_reports_an_error_status_with_its_body() -> None:
     bridge_404 = _fake_bridge_server([])
     try:
-        bridge = WebViewBridge(port=bridge_404.server_address[1])
+        bridge = WebViewBridge(port=bridge_404.server_address[1], token="tok")
         with pytest.raises(WebViewTransportError, match="HTTP 404"):
             bridge._call("/nope", None)  # the one path the fake answers 404
     finally:
@@ -189,7 +189,7 @@ def test_query_dom_names_a_webview_id_the_app_does_not_carry() -> None:
         target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
     ).start()
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         with pytest.raises(
             WebViewTransportError, match=r"HTTP 404.*accessibilityIdentifier .*webview\.host"
         ):
@@ -202,7 +202,7 @@ def test_query_dom_names_a_webview_id_the_app_does_not_carry() -> None:
 def test_type_text_succeeds() -> None:
     server = _fake_bridge_server([])
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         bridge.type_text("wv", "hello")
     finally:
         server.shutdown()
@@ -212,7 +212,7 @@ def test_type_text_succeeds() -> None:
 def test_scroll_to_succeeds() -> None:
     server = _fake_bridge_server([])
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         bridge.scroll_to("wv", "some-element")
     finally:
         server.shutdown()
@@ -220,7 +220,7 @@ def test_scroll_to_succeeds() -> None:
 
 
 def test_bridge_connection_refused() -> None:
-    bridge = WebViewBridge(port=1)
+    bridge = WebViewBridge(port=1, token="tok")
     with pytest.raises(WebViewTransportError, match="unreachable"):
         bridge.query_dom("any.webview")
 
@@ -241,7 +241,7 @@ def test_bridge_maps_a_reply_cut_off_mid_request_to_the_transport_error() -> Non
         target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
     ).start()
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         with pytest.raises(WebViewTransportError, match="unreachable"):
             bridge.scroll_to("wv", "web.name")
     finally:
@@ -251,7 +251,7 @@ def test_bridge_maps_a_reply_cut_off_mid_request_to_the_transport_error() -> Non
 
 def test_bridge_session_is_a_no_op_span() -> None:
     # The in-app server finds the WebView by id on every request, so a block opens nothing (BE-0482).
-    bridge = WebViewBridge(port=1)
+    bridge = WebViewBridge(port=1, token="tok")
     with bridge.session("wv", (0.0, 0.0, 10.0, 10.0)) as entered:
         assert entered is None
 
@@ -273,9 +273,71 @@ def test_bridge_reports_a_reply_that_is_not_json_as_answered_not_unreachable() -
         target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
     ).start()
     try:
-        bridge = WebViewBridge(port=server.server_address[1])
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
         with pytest.raises(WebViewTransportError, match="not JSON"):
             bridge.query_dom("wv")
     finally:
         server.shutdown()
         server.server_close()
+
+
+def _status_server(status: int, seen: list[tuple[str, str | None]]) -> ThreadingHTTPServer:
+    """A bridge stand-in answering every request *status*, recording each one's credential."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def _answer(self) -> None:
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            body = json.dumps({"status": "ok", "elements": []}).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_GET = do_POST = _answer  # noqa: N815  # BaseHTTPRequestHandler's own names
+
+        def log_message(self, *_args: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
+    return server
+
+
+def test_bridge_presents_its_token_on_every_request() -> None:
+    # The in-app server is a listener any co-resident process can reach, so it requires the lease's
+    # secret on reads and writes alike; one route sent without it would be one route left open.
+    seen: list[tuple[str, str | None]] = []
+    server = _status_server(200, seen)
+    try:
+        bridge = WebViewBridge(port=server.server_address[1], token="s3cret")
+        bridge.query_dom("wv")
+        bridge.tap_element("wv", (1.0, 2.0))
+        bridge.type_text("wv", "hello")
+        bridge.scroll_to("wv", "name")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert [path.split("?")[0] for path, _ in seen] == [
+        "/webview/dom",
+        "/webview/tap",
+        "/webview/type",
+        "/webview/scroll",
+    ]
+    assert {credential for _, credential in seen} == {"Bearer s3cret"}
+
+
+def test_bridge_names_a_refused_token_instead_of_a_generic_status() -> None:
+    server = _status_server(401, [])
+    try:
+        bridge = WebViewBridge(port=server.server_address[1], token="tok")
+        with pytest.raises(WebViewTransportError, match="refused this run's token") as caught:
+            bridge.type_text("wv", "hello")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert "BAJUTSU_WEBVIEW_TOKEN" in str(caught.value)
+    assert "tok" not in str(caught.value).replace("token", "")  # the secret itself is not echoed

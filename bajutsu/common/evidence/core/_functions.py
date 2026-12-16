@@ -13,7 +13,7 @@ from ._shared import _logger
 from .artifact import Artifact
 from .deferred_screenshot_sink import DeferredScreenshotSink
 from .evidence_sink import EvidenceSink
-from .step_view import StepView
+from .step_view_type import StepView
 
 if TYPE_CHECKING:
     # Imported for typing only — importing at runtime would cycle (orchestrator imports this module).

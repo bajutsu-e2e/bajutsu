@@ -836,12 +836,14 @@ def worker_platforms(config: Path | None, host: str | None = None) -> str:
             for a in PLATFORMS.get(platform, ())
         )
 
-    found = {
-        cap.removeprefix(PLATFORM_PREFIX)
-        for target in (list_targets(config) if config is not None else [])
-        for cap in target_capabilities(config, target)  # type: ignore[arg-type]
-        if cap.startswith(PLATFORM_PREFIX)
-    }
+    found: set[str] = set()
+    if config is not None:
+        found = {
+            cap.removeprefix(PLATFORM_PREFIX)
+            for target in list_targets(config)
+            for cap in target_capabilities(config, target)
+            if cap.startswith(PLATFORM_PREFIX)
+        }
     found = {p for p in found if drivable(p)}
     if not found:
         found = {"ios", "web", "android"} if machine == "darwin" else {"web", "android"}

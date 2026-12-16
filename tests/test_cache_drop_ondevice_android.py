@@ -35,7 +35,6 @@ that lane.
 
 from __future__ import annotations
 
-import http.client
 import os
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -44,6 +43,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import ondevice_evidence
+import ondevice_resident
 import pytest
 
 from bajutsu.common.backend_cli import adb
@@ -55,7 +55,6 @@ from bajutsu.common.backend_cli.adb_resident.budgets import (
 )
 from bajutsu.common.config import Effective, load_config, require_android, resolve
 from bajutsu.common.evidence import intervals
-from bajutsu.common.runner.launch import launch_driver
 
 pytestmark = pytest.mark.ondevice
 
@@ -105,13 +104,6 @@ _SERVER_TAG = "BajutsuResidentServer"
 _ACT_WAITS = "act waits: "
 
 _EVENT_LOG_OUT = Path("runs/diagnostics/cache-drop-event-types.txt")
-
-
-@dataclass(frozen=True)
-class _Reply:
-    status: int
-    body: str
-    headers: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -175,10 +167,13 @@ def resident_port(_eff: Effective) -> Iterator[int]:
     assert server_apks_built(), (
         "build the resident server: make -C BajutsuAndroidUIAutomatorServer build"
     )
-    launch_driver(SERIAL, _eff, "adb", extra_env=_CONFORMANCE_ENV)
+    token = ondevice_resident.launch(SERIAL, _eff, _CONFORMANCE_ENV)
     port = _parse_forward_port(adb.real_run(adb.forward_cmd(SERIAL)))
+    ondevice_resident.bind(port, token)
     try:
-        reply = _request(port, "GET", "/clock", _SERVER_IDLE_OUT_S + READ_TIMEOUT_S)
+        reply = ondevice_resident.request(
+            port, "GET", "/clock", _SERVER_IDLE_OUT_S + READ_TIMEOUT_S
+        )
         assert reply.status == 200, f"GET /clock answered {reply.status}: {reply.body}"
         yield port
     finally:
@@ -197,29 +192,20 @@ def _evidence(request: pytest.FixtureRequest) -> Iterator[None]:
     )
 
 
-def _request(port: int, method: str, path: str, timeout: float) -> _Reply:
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
-    try:
-        conn.request(method, path)
-        resp = conn.getresponse()
-        body = resp.read().decode("utf-8", "replace")
-        return _Reply(resp.status, body, dict(resp.getheaders()))
-    finally:
-        conn.close()
-
-
-def _source(port: int, since: int | None = None) -> _Reply:
+def _source(port: int, since: int | None = None) -> ondevice_resident.Reply:
     # `events=1` asks for the event records, which the server stamps only on request.
     query: dict[str, int] = {"budgetMs": WAIT_BUDGET_MS, "events": 1}
     if since is not None:
         query["since"] = since
-    reply = _request(port, "GET", f"/source?{urllib.parse.urlencode(query)}", READ_TIMEOUT_S)
+    reply = ondevice_resident.request(
+        port, "GET", f"/source?{urllib.parse.urlencode(query)}", READ_TIMEOUT_S
+    )
     assert reply.status == 200, f"GET /source answered {reply.status}: {reply.body}"
     return reply
 
 
 def _clock(port: int) -> int:
-    reply = _request(port, "GET", "/clock", READ_TIMEOUT_S)
+    reply = ondevice_resident.request(port, "GET", "/clock", READ_TIMEOUT_S)
     assert reply.status == 200, f"GET /clock answered {reply.status}: {reply.body}"
     return int(reply.body.strip())
 
@@ -245,7 +231,9 @@ def _tap(port: int, xml: str, rid: str, *, want_tree: bool = False) -> None:
         "text": node.get("text", ""),
         "cls": node.get("class", ""),
     }
-    reply = _request(port, "POST", "/act?" + urllib.parse.urlencode(fields), ACTION_TIMEOUT_S)
+    reply = ondevice_resident.request(
+        port, "POST", "/act?" + urllib.parse.urlencode(fields), ACTION_TIMEOUT_S
+    )
     assert reply.status == 200, f"POST /act answered {reply.status}: {reply.body}"
 
 

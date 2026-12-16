@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -55,7 +55,7 @@ def _parse_verdict(stdout: str) -> str:
 @contextmanager
 def _probe_device(
     eff: Effective, udid: str, worker: WorkerCapability
-) -> Iterator[tuple[Effective, str]]:
+) -> Generator[tuple[Effective, str]]:
     """*eff* with the worker's device provider, and the device of the target's first run (BE-0452).
 
     The probe scores the screen of the first run the target's `runsOn` conditions form, as `doctor`

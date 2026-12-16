@@ -9,6 +9,9 @@ import XCTest
 /// serves the loopback actuation endpoints, and stays alive until the Python side tears it down.
 internal final class RunnerUITest: XCTestCase {
     private static let launchTimeout: TimeInterval = 90
+    /// How long the launched app has to open the `inApp` channel: it does so from its entry point,
+    /// so a healthy app answers within its first frames, and this bounds a build that never will.
+    private static let inAppChannelTimeout: TimeInterval = 10
 
     // Set once the server has bound its port. Before that, any recorded failure is a *startup*
     // failure (see `record(_:)`); after it, a recorded soft failure is an operational blip that
@@ -95,7 +98,18 @@ internal final class RunnerUITest: XCTestCase {
     /// Serve the loopback endpoints over `app` until Python terminates the process at teardown.
     private func serve(_ app: XCUIApplication) throws {
         let provider: XcuitestElementProvider = .init(app: app)
-        let server: RunnerServer = .init(provider: provider)
+        // The tap route is fixed before the server binds, so a mode this runner cannot deliver
+        // fails the spawn with its reason through `record(_:)` rather than serving another mode's
+        // taps under the requested one's name (BE-0409).
+        do {
+            let mode: TapSynthesisMode = try .from(environment: ProcessInfo.processInfo.environment)
+            try provider.selectTapSynthesis(mode, launchEnvironment: RunnerServer.forwardedLaunchEnvironment)
+            try provider.awaitTapSynthesis(within: Self.inAppChannelTimeout)
+        } catch {
+            XCTFail("bajutsu runner: \(error)")
+            return
+        }
+        let server: RunnerServer = .init(provider: provider, tapSynthesis: provider.tapSynthesis)
         let port: UInt16 = try server.startFromEnvironment()
         XCTAssertGreaterThan(port, 0, "runner server did not bind a port")
         // Resident from here: the runner is healthy, so later recorded soft failures are operational

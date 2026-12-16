@@ -30,7 +30,7 @@ import json
 import logging
 import os
 import stat
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -80,9 +80,13 @@ from bajutsu.serve.uploads.run_bundle import MAX_RUN_IMPORT_BYTES
 # client disconnect). Short enough to stay under a reverse proxy's idle timeout (BE-0015).
 _SSE_KEEPALIVE = 15.0
 
-# Returned by `next(..., _STREAM_DONE)` at exhaustion instead of raising StopIteration (which can't
-# cross the threadpool/coroutine boundary cleanly).
-_STREAM_DONE: Any = object()
+
+def _next_frame(frames: Iterator[str]) -> str | None:
+    # `next` with a default, as a typed function: the overloaded builtin loses the frame type
+    # through `run_in_threadpool`'s ParamSpec. None marks exhaustion, because `StopIteration`
+    # cannot cross the threadpool/coroutine boundary cleanly.
+    return next(frames, None)
+
 
 # Route-path constants reused as FastAPI decorators below. The open-endpoint list itself lives in
 # `gate.is_open`, shared with the stdlib backend (BE-0253).
@@ -290,7 +294,7 @@ def _register_store_routes(app: FastAPI, store: FileObjectStore) -> None:
             path = store.path_for(key)
             found = await run_in_threadpool(path.is_file)
         except (ValueError, OSError):  # an escaping key, or a name the filesystem rejects
-            found = False
+            return _result(({"error": "not found"}, 404))
         if not found:
             return _result(({"error": "not found"}, 404))
         return _StoreFileResponse(
@@ -605,8 +609,8 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
                 if await request.is_disconnected():
                     frames.close()
                     return
-                frame = await run_in_threadpool(next, frames, _STREAM_DONE)
-                if frame is _STREAM_DONE:
+                frame = await run_in_threadpool(_next_frame, frames)
+                if frame is None:
                     return
                 yield frame
 

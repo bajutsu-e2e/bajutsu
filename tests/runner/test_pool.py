@@ -25,8 +25,32 @@ from bajutsu.common.platform_lifecycle import CollectorHost, ProvisionProfile
 from bajutsu.common.platform_lifecycle.environments.ios import _DeviceEnvironment
 from bajutsu.common.platform_lifecycle.webview_source import WebViewSource, http_bridge_source
 from bajutsu.common.run_identity.stamp import RunIdentity
-from bajutsu.common.runner import ReadinessResult, device_pool, device_relauncher
+from bajutsu.common.runner import ReadinessResult, device_pool, device_relauncher, pool
 from bajutsu.common.scenario import Relaunch, Scenario
+
+
+def test_fallback_collector_takes_the_collector_from_an_evidence_provider() -> None:
+    collector = FakeNetworkCollector([])
+
+    class _Provider:
+        name = "web"
+
+        def capabilities(self) -> set[str]:
+            return {"network"}
+
+        def network_collector(self, mocks: list[object] | None = None) -> FakeNetworkCollector:
+            return collector
+
+    got = pool._fallback_collector(
+        lambda name, udid: cast(base.Driver, _Provider()), "web", "udid-1"
+    )
+
+    assert got is collector
+
+
+def test_fallback_collector_rejects_a_provider_that_cannot_supply_one() -> None:
+    with pytest.raises(TypeError, match=r"network provider 'web' cannot supply a collector"):
+        pool._fallback_collector(lambda name, udid: cast(base.Driver, object()), "web", "udid-1")
 
 
 def test_relauncher_relaunches_with_locale_and_overrides() -> None:
@@ -878,6 +902,9 @@ def test_device_pool_reaches_the_webview_bridge_through_the_environment(
         (device_port,) = env.reached_ports
         assert env.launch_env["BAJUTSU_WEBVIEW_PORT"] == str(device_port)
         assert cast(WebViewBridge, la.webview_bridge).port == device_port + 1000
+        # The app is told the same secret the lease's client presents.
+        token = cast(WebViewBridge, la.webview_bridge).token
+        assert token and env.launch_env["BAJUTSU_WEBVIEW_TOKEN"] == token
         assert env.closed_reaches == []
         la.release()
         assert env.closed_reaches == [device_port]

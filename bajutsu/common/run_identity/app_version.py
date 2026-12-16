@@ -36,7 +36,7 @@ def ios_version(app: Path) -> Version:
         return _both(Reason.READ_ERROR)
     # plistlib surfaces malformed input as many unrelated exception types, and the stamp must never
     # stop the run, so the list is not enumerated.
-    except Exception:
+    except Exception:  # noqa: BLE001  # plistlib raises many unrelated types and the stamp must never stop the run
         return _both(Reason.PLIST_UNREADABLE)
     if not isinstance(info, dict):
         return _both(Reason.PLIST_UNREADABLE)
@@ -58,7 +58,7 @@ def android_version(apk: Path) -> Version:
         return _both(Reason.READ_ERROR)
     # No such entry, not a zip, or an entry that does not inflate or decrypt. Each compression
     # method raises its own type, and the stamp must never stop the run.
-    except Exception:
+    except Exception:  # noqa: BLE001  # each compression method raises its own type and the stamp must never stop the run
         return _both(Reason.APK_UNREADABLE)
     try:
         attributes = manifest_attributes(data)

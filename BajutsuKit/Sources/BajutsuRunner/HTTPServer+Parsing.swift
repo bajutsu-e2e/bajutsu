@@ -33,6 +33,8 @@ extension HTTPServer {
         let method = String(parts[0])
         let path = String(parts[1])
 
+        let bearer: String? = self.bearerCredential(of: lines)
+
         guard let contentLength = self.contentLength(of: lines) else {
             return .malformed
         }
@@ -45,7 +47,20 @@ extension HTTPServer {
             body = received
         }
 
-        return .request(HTTPRequest(method: method, path: path, body: body))
+        return .request(HTTPRequest(method: method, path: path, body: body, bearer: bearer))
+    }
+
+    /// The credential of the last `Authorization: Bearer` header, or nil when the request has none.
+    private func bearerCredential(of lines: [String]) -> String? {
+        var bearer: String?
+        for line in lines.dropFirst() where line.lowercased().hasPrefix("authorization:") {
+            let value: String = line.dropFirst("authorization:".count).trimmingCharacters(in: .whitespaces)
+            guard value.lowercased().hasPrefix("bearer ") else {
+                continue
+            }
+            bearer = String(value.dropFirst("bearer ".count))
+        }
+        return bearer
     }
 
     /// Reads up to and including the blank line, returning false if it never arrived.

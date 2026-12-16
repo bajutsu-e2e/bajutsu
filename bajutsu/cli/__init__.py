@@ -98,7 +98,7 @@ def _group_by_claude_use(app: typer.Typer) -> None:
     and adding a command needs no help-panel wiring — its `capabilities` entry drives the panel.
     """
     for info in app.registered_commands:
-        name = info.name or (info.callback.__name__.replace("_", "-") if info.callback else "")
+        name = info.name or getattr(info.callback, "__name__", "").replace("_", "-")
         cap = capabilities.by_command(name)
         if cap is not None:
             info.rich_help_panel = _CLAUDE_USING_PANEL if cap.uses_claude else _CLAUDE_FREE_PANEL

@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import os
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -742,7 +742,7 @@ class _Translator:
     # --- Flow control ---
 
     @contextmanager
-    def _branch(self) -> Iterator[None]:
+    def _branch(self) -> Generator[None]:
         self.conditional += 1
         try:
             yield

@@ -68,7 +68,7 @@ def _validate_instance(instance: object, schema: object, detail: str) -> Asserti
         )
     except jsonschema.SchemaError as e:
         return AssertionResult(False, "responseSchema", detail, f"invalid schema: {e.message}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001  # any validator error fails the assertion, never the run
         # A bad schema (e.g. an unresolvable $ref) must fail the assertion loudly with the reason,
         # never crash the deterministic run — so any other validator error is caught here too.
         return AssertionResult(False, "responseSchema", detail, f"schema error: {e}")

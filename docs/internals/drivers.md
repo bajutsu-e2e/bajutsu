@@ -115,7 +115,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 
 ### xcuitest (iOS Simulator and device)
 
-- **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
+- **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. Each spawn mints a secret and passes it to the runner as `BAJUTSU_RUNNER_TOKEN`. Without that secret, the runner refuses every route but `/health` ([`RunnerAuth.swift`](../../BajutsuKit/Sources/BajutsuRunner/RunnerAuth.swift)). A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
 - **On-device part.** [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) serves these routes:
   - `/health`, `/elements`, `/screen`, `/tap`
   - `/isHittable`, `/gesture`, `/swipe`, `/scroll`
@@ -148,7 +148,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
   - `/screenshot` applies the capture's orientation, which saves the inner display upright.
   - A device records one display at a time. After `setPosture`, the video moves to the lit display. [`join_segments.swift`](../../bajutsu/common/evidence/intervals/join_segments.swift) then joins the segments into one `scenario.mp4` on one timeline. If the join fails, the segments stay beside it.
   - A recording keeps each panel's native orientation, so the inner display appears on its side.
-- **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles.
+- **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles. Under `stepExecution: device`, the runner resolves a single tap itself ([tap resolution config](../reference/config-step-execution.md)).
 - **Dropped touches.** The Simulator can discard a synthesized touch. The driver sends a dropped single tap or system-alert tap again, at most twice. After that, the step fails with `TouchNotDelivered`. A long press, a double tap, and a continuous gesture fail with it at once. The app may already have acted on the delivered part.
 - **Limits.** A `stale` reply triggers one re-query and re-issue ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). The selector must still resolve to one element. Needs macOS and `xcodebuild`.
 
@@ -159,7 +159,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 
 ### adb (Android)
 
-- **Transport.** Two read paths. `uiautomator dump` runs per read. The resident UI Automator server serves `GET /source`, `POST /keys`, and `POST /type`. It listens on device port 6790 ([`RESIDENT_DEVICE_PORT`](../../bajutsu/common/backend_cli/adb/_functions.py)), and `adb forward` reaches it.
+- **Transport.** Two read paths. `uiautomator dump` runs per read. The resident UI Automator server serves `GET /source`, `POST /keys`, and `POST /type`. It listens on device port 6790 ([`RESIDENT_DEVICE_PORT`](../../bajutsu/common/backend_cli/adb/_functions.py)), and `adb forward` reaches it. Loopback on a device is open to every app on it. Each launch of the server thus gets a secret of its own as an instrumentation argument. Bajutsu signs every request with that secret. It discards any answer the server did not sign back ([`ChannelAuth.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/main/java/dev/bajutsu/android/server/ChannelAuth.kt)).
 - **On-device part.** [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer/). The controlling machine installs it. It needs no app change.
 - **Tree.** Elements are coordinate based ([`coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)); the mapping is in [`adb/__init__.py`](../../bajutsu/common/drivers/adb/__init__.py). `resource-id` becomes `identifier`, `text` becomes `label`, and `content-desc` becomes `value`. Class plus clickable become `traits`.
 - **Foldable emulators.** `setPosture` sets the console's hinge sensor ([`_posture.py`](../../bajutsu/common/backend_cli/adb/_posture.py)). The console echoes the angle at once. So the step also waits for `dumpsys device_state` to name the state.

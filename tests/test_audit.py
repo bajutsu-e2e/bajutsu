@@ -25,6 +25,7 @@ from bajutsu.analysis.audit import (
     render_longitudinal,
     render_repeat,
     repeat_diff,
+    scenario_matchable_ids,
 )
 from bajutsu.cli import app
 from bajutsu.common.assertions import AssertionResult
@@ -699,6 +700,22 @@ def test_referenced_ids_reaches_inside_a_group() -> None:
     assert referenced_ids(scenarios[0]) == {"auth.submit"}
 
 
+def test_referenced_ids_reaches_setup_cleanup_and_interrupt_steps() -> None:
+    # The coverage map (BE-0050) and impact analysis (BE-0321) share the audit's selector walk, so
+    # an id written only outside `steps` must register with them too.
+    scenarios = load_scenarios(
+        "- name: x\n"
+        "  setup:\n    - tap: { id: s.setup }\n"
+        "  cleanup:\n    - on: always\n      steps: [{ tap: { id: s.cleanup } }]\n"
+        "  interrupts:\n    - condition: { exists: { id: s.dialog } }\n"
+        "      steps: [{ tap: { id: s.dismiss } }]\n"
+        "  steps:\n    - tap: { id: s.main }\n",
+    )
+    ids = referenced_ids(scenarios[0])
+    assert {"s.setup", "s.cleanup", "s.dismiss", "s.main"} <= ids
+    assert scenario_matchable_ids(scenarios[0]) >= {"s.setup", "s.cleanup", "s.dismiss"}
+
+
 def test_loose_wait_inside_a_group_is_flagged() -> None:
     report = _audit(
         "- name: x\n  steps:\n"
@@ -865,3 +882,42 @@ def test_a_failed_after_run_of_a_repeat_audit_is_reported_and_exits_2(tmp_path: 
     )
     assert result.exit_code == 2, result.output
     assert "afterRun failed" in result.output and "teardown" in result.output
+
+
+def test_setup_and_cleanup_steps_are_graded_like_steps() -> None:
+    report = _audit(
+        "- name: x\n"
+        "  setup:\n"
+        "    - swipe: { from: [0.5, 0.8], to: [0.5, 0.2] }\n"
+        "    - tap: { index: 2, label: Foo }\n"
+        "  cleanup:\n"
+        "    - on: always\n"
+        "      steps:\n"
+        "        - wait: { until: screenChanged, timeout: 5 }\n"
+        "  steps:\n"
+        "    - tap: { id: ok }\n"
+    )
+    kinds = {f.kind for f in report.findings}
+    assert "coordinate-gesture" in kinds
+    assert "loose-wait" in kinds
+    assert (report.selectors, report.stable, report.fragile) == (2, 1, 1)
+    assert report.grade == "Fragile"
+    # Each finding names the list it was written in, so a reviewer knows which one to open.
+    assert {f.where for f in report.findings if f.kind == "coordinate-gesture"} == {"setup: swipe"}
+    assert any(f.where.startswith("setup: tap") for f in report.findings)
+    assert any(f.where == "cleanup: wait" for f in report.findings)
+
+
+def test_sleep_and_wait_findings_name_their_step_list() -> None:
+    report = _audit(
+        "- name: x\n"
+        "  setup:\n    - wait: { until: settled, timeout: 5 }\n"
+        "  cleanup:\n    - on: always\n"
+        "      steps: [{ sleep: { seconds: 8, reason: the modal animates out } }]\n"
+        "  steps:\n    - sleep: { seconds: 1, reason: debounce }\n"
+    )
+    assert {f.where for f in report.findings if f.kind == "fixed-sleep"} == {
+        "cleanup: sleep",
+        "sleep",
+    }
+    assert {f.where for f in report.findings if f.kind == "cycle-settle"} == {"setup: wait"}

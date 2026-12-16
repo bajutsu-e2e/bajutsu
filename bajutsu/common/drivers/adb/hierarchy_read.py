@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
-from .heads_up_banner import HeadsUpBanner
+from .heads_up_banner_type import HeadsUpBanner
 
 if TYPE_CHECKING:
     from bajutsu.common.drivers.base import Frame

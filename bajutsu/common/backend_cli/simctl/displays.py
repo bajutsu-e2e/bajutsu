@@ -16,9 +16,9 @@ from pathlib import Path
 
 from bajutsu.common.devices.id import is_valid_device_id
 
-from ._functions import enumerate_cmd
+from ._functions import enumerate_cmd, simctl_command
 from ._shared import RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 
 _logger = logging.getLogger(__name__)
 
@@ -62,7 +62,10 @@ def _is_lit(udid: str, display: int, run: RunFn) -> bool:
         shot = Path(scratch) / "probe.bmp"
         run(
             [
-                *("xcrun", "simctl", "io", udid, "screenshot"),
+                *simctl_command(),
+                "io",
+                udid,
+                "screenshot",
                 "--type=bmp",
                 f"--display={display}",
                 str(shot),

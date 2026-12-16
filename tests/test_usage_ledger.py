@@ -318,3 +318,23 @@ def test_configure_from_ai_config_overlays_config_pricing(tmp_path: Path) -> Non
         assert read_events(path)[0].cost == 99.0  # the config rate, not the shipped default of 3.0
     finally:
         usage_ledger.reset()
+
+
+def test_specific_config_pricing_beats_shipped_family_row() -> None:
+    provider = "api-key"
+    versioned = "claude-opus-4-1-20250805"
+    table = pricing_table_from_config({f"{provider}/claude-opus-4-1": {"input": 1, "output": 2}})
+    pricing = usage_ledger._find_pricing(table, provider, versioned)
+    assert pricing is not None
+    assert (pricing.input_usd_per_mtok, pricing.output_usd_per_mtok) == (1.0, 2.0)
+    other = usage_ledger._find_pricing(table, provider, "claude-opus-4-5")
+    assert other is not None
+    assert other.input_usd_per_mtok != 1.0
+
+
+def test_differently_cased_config_family_beats_equal_length_shipped_row() -> None:
+    provider = "api-key"
+    table = pricing_table_from_config({f"{provider}/Sonnet": {"input": 99, "output": 99}})
+    pricing = usage_ledger._find_pricing(table, provider, "claude-sonnet-4-5-20250929")
+    assert pricing is not None
+    assert pricing.input_usd_per_mtok == 99.0

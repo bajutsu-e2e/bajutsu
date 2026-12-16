@@ -12,6 +12,26 @@ internal final class OrientationTests: XCTestCase {
         return (try JSONSerialization.jsonObject(with: data) as? JSONObject) ?? [:]
     }
 
+    internal func testTheReplyCarriesTheInterfaceOrientation() async throws {
+        let provider = FakeElementProvider()
+        provider.orientationResult = .ok(
+            orientation: "portraitUpsideDown",
+            width: 834,
+            height: 1_210,
+            foldable: false,
+            interface: "portraitUpsideDown",
+            turnsUpsideDown: true
+        )
+        let output: Operations.getOrientation.Output = try await APIHandler(provider: provider).getOrientation(.init())
+        guard case .ok(let success) = output, case .json(let body) = success.body else {
+            XCTFail("expected a JSON reply")
+            return
+        }
+        let reply: JSONObject = try self.object(body)
+        XCTAssertEqual(reply["interfaceOrientation"] as? String, "portraitUpsideDown")
+        XCTAssertEqual(reply["turnsUpsideDown"] as? Bool, true)
+    }
+
     internal func testSetOrientationHandsTheNameToTheProviderAndReportsTheReadBack() async throws {
         let provider = FakeElementProvider()
         provider.orientationResult = .ok(orientation: "landscapeLeft", width: 844, height: 390, foldable: false)

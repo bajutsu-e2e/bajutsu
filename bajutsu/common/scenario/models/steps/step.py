@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Self
+from typing import TYPE_CHECKING, Self
 
 from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
@@ -417,19 +417,19 @@ class Step(_Model):
     # nor `exclude_defaults` drops. Rejecting that value on re-validation — as an earlier version of
     # this field did — broke exactly that round trip; see `serialize.py`'s `redact_totp_secrets`
     # docstring for the matching BE-0401 precedent this field now follows instead.
-    report_group: Annotated[str | None, SkipJsonSchema()] = Field(
+    report_group: SkipJsonSchema[str | None] = Field(
         default=None,
         alias="_reportGroup",
         description="Report-internal: the `group` this step was expanded out of; not part of the authoring surface.",
     )
-    report_group_id: Annotated[int | None, SkipJsonSchema()] = Field(
+    report_group_id: SkipJsonSchema[int | None] = Field(
         default=None,
         alias="_reportGroupId",
         description="Report-internal: which occurrence of that group the step belongs to; not part of the authoring surface.",
     )
     # Report-internal, like the two above: the `hooks` component file that added this step to a
     # `setup` or `cleanup` list (BE-0512), so the report can name it beside the step.
-    component: Annotated[str | None, SkipJsonSchema()] = Field(
+    component: SkipJsonSchema[str | None] = Field(
         default=None,
         alias="_component",
         description="Report-internal: the `hooks` component file that added this step to a `setup` or `cleanup` list.",
@@ -465,6 +465,14 @@ class Step(_Model):
     @classmethod
     def _cap(cls, v: list[str] | None) -> list[str] | None:
         return _validate_capture(v) if v is not None else v
+
+    @field_validator("assert_")
+    @classmethod
+    def _assert_not_empty(cls, v: list[Assertion] | None) -> list[Assertion] | None:
+        # An empty list asserts nothing yet reads as a check that passed.
+        if v is not None and not v:
+            raise ValueError("assert must list at least one assertion")
+        return v
 
     @field_validator("name")
     @classmethod

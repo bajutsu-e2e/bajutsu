@@ -57,8 +57,35 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 | Documentation or prose only | The agent, when asked | Ready for review, with `--reviewer bajutsu-e2e/steering-committee` |
 | Anything else | The human, unless asked | Draft |
 
-- Never mark a Draft ready while a check fails or a thread stays open. The human decides.
+- Never mark a Draft ready while a check fails or a thread stays open.
+- The agent marks its own `feat` or `fix` Draft ready once CI is green and review is quiet.
+  It then enables auto-merge, which still waits for the required approval.
+- Both steps need `main` as the base, because the approval and merge queue rules cover no other.
+  A stacked pull request waits until its base becomes `main`.
+- For every other Draft, the human decides when it goes ready.
 - Merge needs the required checks green ([gate and CI](gate-and-ci.md#required-checks)).
+
+## The automatic approval lane
+
+The [approver App](../reference/glossary-tooling.md) approves a pull request that meets every
+condition below. [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) applies them as a
+fixed rule and runs no model. The required checks and resolved threads still decide the merge.
+
+1. The pull request is open, not a draft, and targets `main`.
+2. The branch lives in this repository, not in a fork.
+3. The author is an owner, a member, or a collaborator.
+4. The title type is `feat` or `fix`, with a scope.
+5. No `no-automerge` label is present. Add that label to keep a pull request for a human.
+6. The repository variable `AUTO_APPROVE_ENABLED` is `true`.
+
+- Each push gets a new approval, pinned to the head the run judged.
+- The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
+- A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
+  steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
+- Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
+- An approval already given stays until the next event on its pull request. Add the label to withdraw it.
+
+The [gate page](gate-and-ci.md#approval-settings) lists the repository settings that limit the lane.
 
 ## After you open it
 
@@ -84,7 +111,16 @@ enough.
 
 The AI review workflow checks same-repository branches against the review contract. The
 [agent kit](agent-kit.md#the-review-contract) page lists the parts of that contract. The
-review is advisory and never a required check.
+review turns the `ai review` job red while a finding thread stays open
+(`review.fail_on_findings`). Fix or decline each finding and resolve its thread.
+Then re-run the `ai review` job from the pull request's checks tab, or push.
+Resolving a thread starts no run.
+A `@claude review` comment cannot help.
+Its run reports on the default branch, not on the head commit.
+
+A deterministic thread count decides, never the model's verdict. A thread held for a human
+decision keeps the job red until that decision lands. Never resolve one to clear the check alone.
+Branch protection decides whether a red job blocks the merge.
 
 | Pass | Reads | Posts |
 |---|---|---|
@@ -119,6 +155,8 @@ Right-sizing is advisory and never touches the gate. Each skill sets its default
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
 - [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml)
+- [`.github/workflows/auto-approve.yml`](../../.github/workflows/auto-approve.yml)
+- [`.github/CODEOWNERS`](../../.github/CODEOWNERS)
 - [`.bagu/lib/review_ledger.py`](../../.bagu/lib/review_ledger.py)
 - [`.bagu/lib/pr_lint.py`](../../.bagu/lib/pr_lint.py)
 - [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)

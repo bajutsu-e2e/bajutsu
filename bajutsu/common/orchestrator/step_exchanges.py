@@ -9,7 +9,7 @@ and a caller with no run loop (the REPL) finds none and records nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -72,7 +72,7 @@ _RECORDER: ContextVar[StepExchangeRecorder | None] = ContextVar(
 
 
 @contextmanager
-def recording(recorder: StepExchangeRecorder) -> Iterator[StepExchangeRecorder]:
+def recording(recorder: StepExchangeRecorder) -> Generator[StepExchangeRecorder]:
     """Make *recorder* the one this thread's `http` steps report to, until the block exits."""
     token = _RECORDER.set(recorder)
     try:

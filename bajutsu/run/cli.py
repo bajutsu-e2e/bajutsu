@@ -66,7 +66,7 @@ from bajutsu.common.cancellation import (
     graceful_sigterm,
     not_cancelled,
 )
-from bajutsu.common.capability import capability_preflight, webcam_preflight
+from bajutsu.common.capability import capability_preflight, secret_scope, webcam_preflight
 from bajutsu.common.capability.command_gate import CommandGate
 from bajutsu.common.capability.command_policy import OPERATOR
 from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -746,18 +746,40 @@ def _maestro_or_dump(
     return flow_run, [str(flow_run.flow)], target_name
 
 
-def _resolve_secrets(effs: Iterable[Effective]) -> tuple[dict[str, str], list[str]]:
+def _resolve_secrets(
+    effs: Iterable[Effective], environ: Mapping[str, str] | None = None
+) -> tuple[dict[str, str], list[str]]:
     """Resolve declared secrets from the environment into ${secrets.X} bindings and mask values.
 
-    Only secrets actually present in the environment are bound. The literal values are collected so
+    Only secrets actually present in *environ* are bound; the process environment when None. A run
+    passes the environment its config's source may name (`secret_scope.config_named_env`), so a
+    name outside it stays unbound. The literal values are collected so
     evidence and run-level artifacts can mask them (the scenario definition keeps the token, never
     the value). Every declared target's own `secrets` names are read (BE-0428), so a `${secrets.X}`
     a step routed to a non-primary target uses still binds — `X` may be declared only on that
     target's own config, not the primary's.
     """
+    env = os.environ if environ is None else environ
     names = dict.fromkeys(n for eff in effs for n in eff.secrets)  # ordered-unique across targets
-    bindings = {f"secrets.{n}": os.environ[n] for n in names if n in os.environ}
+    bindings = {f"secrets.{n}": env[n] for n in names if n in env}
     return bindings, list(bindings.values())
+
+
+def _scoped_secrets(
+    effs: Collection[Effective], source: str, worker: WorkerCapability
+) -> tuple[dict[str, str], list[str]]:
+    """`_resolve_secrets` under the secret scope of a config from *source* on this worker.
+
+    A config from a source this worker does not trust with its own environment names only the
+    job's stored secrets, never a variable of the worker's own. The declared names the scope left
+    unbound are printed, so the run that follows is not mistaken for a config typo: names only,
+    and the same whether or not this worker sets them.
+    """
+    execution = worker.command_execution
+    declared = [n for eff in effs for n in eff.secrets]
+    if withheld := secret_scope.withheld_names(declared, source, execution):
+        typer.echo(f"note: secrets left unbound: {secret_scope.refusal(withheld, source)}")
+    return _resolve_secrets(effs, secret_scope.config_named_env(source, execution))
 
 
 def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) -> Path:
@@ -2666,7 +2688,7 @@ def _release_devices(setups: Mapping[str, _TargetSetup]) -> None:
     for name, setup in setups.items():
         try:
             setup.device.release()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a provider teardown must not mask the verdict
             typer.echo(
                 f"warning: device release for target '{name}' failed ({exc}); "
                 "a reserved device may be leaked",
@@ -3139,7 +3161,7 @@ def _close_pools(
     for actuator, (_lease, shutdown) in pools.items():
         try:
             shutdown()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # the other pools must still shut down first
             typer.echo(f"warning: shutting down the {actuator} pool failed ({exc})", err=True)
             first = first or exc
     if first is None:
@@ -3546,7 +3568,7 @@ def _upload_evidence(manifest: Path, evidence_store: str) -> None:
     try:
         uri = parse_store_uri(evidence_store)
         summary = upload_tree(object_store_from_uri(uri), run_dir, uri.prefix)
-    except Exception as e:  # a bad URI, a missing SDK, or missing/denied credentials — any of these
+    except Exception as e:  # noqa: BLE001  # a bad URI, a missing SDK, or missing/denied credentials — any of these
         # must warn, never flip the already-final verdict (BE-0110). Client construction (e.g. GCS
         # ADC) can raise SDK-specific errors, not just ValueError/ImportError.
         typer.echo(f"warning: --evidence-store failed ({e}); the run verdict stands", err=True)
@@ -4255,7 +4277,7 @@ def run_body(
     _reject_two_grid_targets(scenarios, target_effs, target_name)
     # Every declared target's own `secrets` names, not only the primary's — a `${secrets.X}` a step
     # routed elsewhere uses may be declared only on that target's own config (BE-0428).
-    secret_bindings, secret_values = _resolve_secrets(target_effs.values())
+    secret_bindings, secret_values = _scoped_secrets(target_effs.values(), config_origin, worker)
     # Before any build: the worker's command policy decides whether the config's builds, server, and
     # runner build run here (BE-0492).
     gate = _install_command_gate_or_exit(
@@ -4540,7 +4562,9 @@ def _share_signature(wrapper: Callable[..., None], body: Callable[..., None]) ->
     ctx_param = inspect.Parameter(
         "ctx", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=typer.Context
     )
-    wrapper.__signature__ = body_sig.replace(  # type: ignore[attr-defined]
+    # `inspect.signature` reads `__signature__` from the instance dict; a `Callable` has no such
+    # declared attribute, so it is set through `__dict__`.
+    wrapper.__dict__["__signature__"] = body_sig.replace(
         parameters=[ctx_param, *body_sig.parameters.values()]
     )
     wrapper.__annotations__ = {"ctx": typer.Context, **hints, "return": None}

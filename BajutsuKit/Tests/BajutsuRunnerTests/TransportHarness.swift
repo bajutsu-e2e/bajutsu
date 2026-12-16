@@ -32,7 +32,7 @@ internal final class TransportHarness {
     internal let provider: FakeElementProvider = .init()
     private let legacyProvider: FakeElementProvider = .init()
     internal private(set) var port: UInt16 = 0
-    private lazy var server: RunnerServer = .init(provider: self.provider)
+    private lazy var server: RunnerServer = .init(provider: self.provider, token: HTTPTestClient.token)
     private lazy var legacyRouter: Router = .init(provider: self.legacyProvider)
 
     internal func start() throws {
@@ -52,6 +52,7 @@ internal final class TransportHarness {
     internal func wire(_ method: String, _ path: String, json: JSONObject?) throws -> Reply {
         var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(self.port)\(path)")))
         request.httpMethod = method
+        request.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: json)

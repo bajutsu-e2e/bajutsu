@@ -13,6 +13,7 @@ internal struct BrowserChromeFakeNode: SnapshotNode {
     internal var nodeFrame: ElementFrame
     private let kids: [Self]
     internal var nodeChildren: [SnapshotNode] { self.kids }
+    internal var nodeIsBackButton: Bool { false }
 
     internal init() {
         self.init(id: nil, children: [])

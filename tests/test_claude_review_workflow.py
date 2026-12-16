@@ -133,9 +133,24 @@ def test_every_finding_filter_shares_one_prefix() -> None:
     assert not any(prefix in run for run in runs)
 
 
-def test_the_review_is_advisory() -> None:
-    """Prime directive 1: the reviewer is told it is no merge gate, and the job keeps the name the
-    contributor docs give it, which branch protection must never list as required."""
+def test_the_review_prompt_stays_advisory() -> None:
+    """Prime directive 1: the reviewer is told it is no merge gate. The red job comes from the
+    deterministic thread count, never from the model's own verdict, and the job keeps the name the
+    contributor docs give it."""
     job = _workflow()["jobs"]["review"]
     assert job["name"] == "ai review"
-    assert "never a merge gate" in _step(job, "Run the advisory review")["with"]["prompt"]
+    assert "your verdict is not a gate" in _step(job, "Run the advisory review")["with"]["prompt"]
+
+
+def test_an_unresolved_finding_turns_the_job_red() -> None:
+    """`review.fail_on_findings`: the last step fails while a finding thread is open, even when the
+    review itself was skipped, and never when the run was cancelled by a newer push."""
+    job = _workflow()["jobs"]["review"]
+    step = job["steps"][-1]
+    assert step["name"] == "Fail while a review finding is unresolved"
+    assert "always()" in step["if"] and "!= 'cancelled'" in step["if"]
+    assert "--unresolved" in step["run"] and "exit 1" in step["run"]
+    assert "pipefail" in step["run"]
+    assert step["env"]["PR"]
+    # Without the prefix filter the step counts every unresolved thread, human ones included.
+    assert "FINDING_PREFIX" in step["run"]

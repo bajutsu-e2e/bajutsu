@@ -29,7 +29,7 @@ import math
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -88,13 +88,18 @@ _RENDER_SETTLE_PARAMS: ContextVar[RenderSettle | None] = ContextVar("render_sett
 
 
 @contextmanager
-def render_settle_scope(params: RenderSettle | None) -> Iterator[None]:
+def render_settle_scope(params: RenderSettle | None) -> Generator[None]:
     """Judge any scroll inside this block with *params*, the running target's `renderSettle`."""
     token = _RENDER_SETTLE_PARAMS.set(params)
     try:
         yield
     finally:
         _RENDER_SETTLE_PARAMS.reset(token)
+
+
+def current_render_settle() -> RenderSettle:
+    """The running target's `renderSettle`, or the defaults outside a step's scope."""
+    return _RENDER_SETTLE_PARAMS.get() or RenderSettle()
 
 
 # Ceiling on waiting for the rendered screen to stop changing before its checksum is trusted. Only
@@ -388,7 +393,7 @@ def _render_digest(driver: base.Driver) -> str | None:
         return hashlib.sha256(data).hexdigest()
     except base.BackendCrashError:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # a failed capture means the region cannot be judged, not a crash
         _logger.warning(
             "scroll: screen capture failed, so the region cannot be judged: %s", exc, exc_info=True
         )
@@ -456,7 +461,7 @@ def _settled_render(
     compared are always a poll apart, so two frames of one animation cannot pass for a settled screen
     just because the backend captures faster than it draws.
     """
-    params = _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+    params = current_render_settle()
     if base.Capability.RENDER_GRID in driver.capabilities() and isinstance(
         driver, base.RenderGridProvider
     ):
@@ -470,7 +475,7 @@ def _settled_render(
         except base.UnsupportedAction as exc:
             # A lease with no resident server says so on every step, so it is not worth a warning.
             _logger.debug("scroll: no render grid, using the screenshot checksum: %s", exc)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a failed grid capture falls back to the screenshot checksum
             # Absorbed like a failed screenshot: the checksum below is what this step had before.
             _logger.warning(
                 "scroll: render grid capture failed, falling back to the screenshot checksum: %s",
@@ -497,7 +502,7 @@ def _settled_render(
 def _same_render(before: str | _GridRender, after: str | _GridRender) -> bool:
     """Whether two settled screens show the same content: equal checksums, or too little changed."""
     if isinstance(before, _GridRender) and isinstance(after, _GridRender):
-        params = _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+        params = current_render_settle()
         area = base.changed_area(before.grid, after.grid, params.tolerance, after.region)
         return area.fraction < params.region_onset_area
     return before == after

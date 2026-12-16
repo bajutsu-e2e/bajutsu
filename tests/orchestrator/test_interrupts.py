@@ -303,6 +303,137 @@ def test_reentrancy_cap_falls_back_to_the_steps_ordinary_outcome() -> None:
     assert tap_count == 3  # _INTERRUPT_MAX_FIRES; a mis-set entry cannot loop forever
 
 
+def test_two_entries_handing_off_to_each_other_fail_the_step_instead_of_looping() -> None:
+    """Alternating recoveries reset each other's consecutive count; the total budget still stops them."""
+
+    page_a = [el("pageA", "A", []), el("next", "Next", ["button"]), el("go", "Go", ["button"])]
+    page_b = [el("pageB", "B", []), el("back", "Back", ["button"]), el("go", "Go", ["button"])]
+
+    def react(d: FakeDriver, kind: str, arg: object) -> None:
+        if kind == "tap":
+            ident = getattr(arg, "get", lambda _k: None)("id")
+            if ident == "next":
+                d.screen = list(page_b)
+            elif ident == "back":
+                d.screen = list(page_a)
+
+    driver = FakeDriver(list(page_a), react=react)
+    result = run_scenario(
+        driver,
+        _scenario({"name": "h", "steps": [{"tap": {"id": "go"}}]}),
+        clock=FakeClock(),
+        interrupts=[
+            _interrupt({"exists": {"id": "pageA"}}, [{"tap": {"id": "next"}}]),
+            _interrupt({"exists": {"id": "pageB"}}, [{"tap": {"id": "back"}}]),
+        ],
+    )
+    assert not result.ok
+    assert "handing off" in (result.failure or "")
+    assert "go" not in _tap_ids(driver)  # the step never acted
+    assert len(_tap_ids(driver)) == 7  # one past _INTERRUPT_MAX_FIRES * len(interrupts)
+
+
+def test_two_entries_handing_off_inside_a_wait_fail_the_step() -> None:
+    """Alternating recoveries reset each other's consecutive count; the total budget still stops them."""
+
+    page_a = [el("pageA", "A", []), el("next", "Next", ["button"]), el("go", "Go", ["button"])]
+    page_b = [el("pageB", "B", []), el("back", "Back", ["button"]), el("go", "Go", ["button"])]
+
+    def react(d: FakeDriver, kind: str, arg: object) -> None:
+        if kind == "tap":
+            ident = getattr(arg, "get", lambda _k: None)("id")
+            if ident == "next":
+                d.screen = list(page_b)
+            elif ident == "back":
+                d.screen = list(page_a)
+
+    driver = FakeDriver(list(page_a), react=react)
+    result = run_scenario(
+        driver,
+        _scenario({"name": "hw", "steps": [{"wait": {"for": {"id": "never"}, "timeout": 30}}]}),
+        clock=FakeClock(),
+        interrupts=[
+            _interrupt({"exists": {"id": "pageA"}}, [{"tap": {"id": "next"}}]),
+            _interrupt({"exists": {"id": "pageB"}}, [{"tap": {"id": "back"}}]),
+        ],
+    )
+    assert not result.ok
+    assert "handing off" in (result.failure or "")
+    assert len(_tap_ids(driver)) == 7  # one past _INTERRUPT_MAX_FIRES * len(interrupts)
+
+
+def test_a_recurring_banner_during_a_long_wait_is_not_mistaken_for_a_handoff() -> None:
+    """Quiet polls between appearances reset the total, so a legitimate banner never trips the budget."""
+
+    class _Flaky(FakeDriver):
+        polls = 0
+
+        def query(self) -> list[base.Element]:
+            self.polls += 1
+            shown = [el("ov", "X", ["button"])] if self.polls % 2 == 1 else []
+            done = [el("done", "Done", [])] if self.polls >= 20 else []
+            self.screen = shown + done
+            return super().query()
+
+    driver = _Flaky()
+    result = run_scenario(
+        driver,
+        _scenario({"name": "r", "steps": [{"wait": {"for": {"id": "done"}, "timeout": 60}}]}),
+        clock=FakeClock(),
+        interrupts=[_interrupt({"exists": {"id": "ov"}}, [{"tap": {"id": "ov"}}])],
+    )
+    assert result.ok, result.failure
+    assert len(_tap_ids(driver)) > 3  # more recoveries than the single-entry budget, all legitimate
+
+
+def test_budget_exhaustion_keeps_a_more_specific_failure() -> None:
+    """A recovery's own failure recorded on the same pass is not replaced by the handoff message."""
+    from bajutsu.common.orchestrator.loop._interrupt_guard import _InterruptGuard
+
+    guard = _InterruptGuard(
+        interrupts=[_interrupt({"exists": {"id": "a"}}, [{"tap": {"id": "a"}}])],
+        driver=FakeDriver(),
+        network=list,
+        bindings={},
+        run_recovery=lambda _steps, _driver: None,
+    )
+    guard._total_fires = 99
+    guard.failure = "tap: no element matched id=back"
+    assert guard._budget_spent()
+    assert guard.failure == "tap: no element matched id=back"
+
+
+def test_single_entry_that_clears_pre_act_then_stops_clearing_goes_inert_not_a_handoff() -> None:
+    """A quiet pre-act pass restarts the run, so the entry hits its own cap instead of the budget."""
+    from bajutsu.common.orchestrator.loop._interrupt_guard import _InterruptGuard
+
+    banner = [el("banner.close", "X", ["button"])]
+    driver = FakeDriver()
+    recoveries: list[int] = []
+
+    def recover(_steps: object, _driver: object) -> None:
+        recoveries.append(1)
+        if len(recoveries) == 1:
+            driver.screen = []  # the first recovery clears the banner, later ones do not
+
+    guard = _InterruptGuard(
+        interrupts=[_interrupt({"exists": {"id": "banner.close"}}, [{"tap": {"id": "x"}}])],
+        driver=driver,
+        network=list,
+        bindings={},
+        run_recovery=recover,
+    )
+    driver.screen = list(banner)
+    guard.clear_before_act(
+        driver.query()
+    )  # pre-act: one recovery clears it, the next pass is quiet
+    driver.screen = list(banner)  # the act brings it back and the recovery stops working
+    aborted = [guard.observe(driver.query()) for _ in range(6)]
+    assert not any(aborted)
+    assert guard.failure is None
+    assert len(recoveries) == 4  # 1 pre-act + the entry's own cap of 3 after
+
+
 # --- vars sharing + recovery failure (Unit 7) ---------------------------------------------------
 
 

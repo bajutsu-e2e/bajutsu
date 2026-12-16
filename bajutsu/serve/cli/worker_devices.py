@@ -50,7 +50,7 @@ class _Held:
         for platform, device in self.devices:
             try:
                 device.release()
-            except Exception:
+            except Exception:  # noqa: BLE001  # one failed release must not keep the remaining devices held
                 _logger.warning(
                     "could not release the %s device %s; it may be leaked",
                     platform,

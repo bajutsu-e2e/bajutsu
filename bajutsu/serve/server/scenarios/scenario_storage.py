@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 from typing import Any, Protocol
 
 
@@ -20,7 +21,9 @@ class ScenarioStorage(Protocol):
         the asking session's config declares must not read as unknown.
         """
 
-    def list(self, app: str, *, session: str | None = None, org: str = "") -> list[dict[str, Any]]:
+    def list(
+        self, app: str, *, session: str | None = None, org: str = ""
+    ) -> builtins.list[dict[str, Any]]:
         """Every scenario in *app*, summarized for the UI.
 
         *session* and *org* name the request asking (BE-0393 unit 2). A storage-only backend ignores

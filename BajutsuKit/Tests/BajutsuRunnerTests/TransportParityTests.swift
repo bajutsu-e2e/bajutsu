@@ -34,10 +34,13 @@ internal final class TransportParityTests: XCTestCase {
         self.harness.script { $0.elementsToReturn = [TransportHarness.sample] }
         self.harness.script { $0.screenSizeValue = (width: 393, height: 852) }
 
+        // `tapSynthesis` and `stepExecutor` (BE-0409) are the generated reply's alone; the legacy
+        // router never gains them.
         try self.harness.assertSame(
             try self.harness.wire("GET", "/health"),
             try self.harness.reference("GET", "/health"),
-            "/health"
+            "/health",
+            ignoringKeys: ["tapSynthesis", "stepExecutor"]
         )
         try self.harness.assertSame(
             try self.harness.wire("GET", "/elements"),
@@ -262,6 +265,7 @@ internal final class TransportParityTests: XCTestCase {
     /// text differs, but the driver reads only `status`.
     internal func testMalformedBodyIsRejectedAsAJSONError() throws {
         var request: URLRequest = .init(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(self.harness.port)/type")))
+        request.setValue("Bearer \(HTTPTestClient.token)", forHTTPHeaderField: "Authorization")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(#"{"text": 42}"#.utf8)

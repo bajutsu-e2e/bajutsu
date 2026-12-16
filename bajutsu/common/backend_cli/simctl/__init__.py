@@ -10,6 +10,7 @@ from ._functions import _GLOBAL_DOMAIN as _GLOBAL_DOMAIN
 from ._functions import _LOCALE_RE as _LOCALE_RE
 from ._functions import _PBPASTE_TIMEOUT_S as _PBPASTE_TIMEOUT_S
 from ._functions import _SIMCTL_TIMEOUT_S as _SIMCTL_TIMEOUT_S
+from ._functions import SIMCTL_COMMAND_ENV as SIMCTL_COMMAND_ENV
 from ._functions import _logger as _logger
 from ._functions import _probe_timed_out as _probe_timed_out
 from ._functions import _subcommand_of as _subcommand_of
@@ -59,6 +60,7 @@ from ._functions import (
     screenshot_cmd,
     set_location_cmd,
     shutdown_cmd,
+    simctl_command,
     status_bar_clear_cmd,
     status_bar_override_cmd,
     system_locale_cmds,
@@ -71,7 +73,7 @@ from ._functions import (
 from ._shared import _LANGUAGES_KEY as _LANGUAGES_KEY
 from ._shared import _LOCALE_KEY as _LOCALE_KEY
 from ._shared import RunFn
-from .device_error import DeviceError
+from .device_error_type import DeviceError
 from .device_timeout import DeviceTimeout
 from .displays import integrated_display_ids, lit_display
 from .env import _NO_TCC_SERVICE as _NO_TCC_SERVICE
@@ -133,6 +135,7 @@ __all__ = [
     "screenshot_cmd",
     "set_location_cmd",
     "shutdown_cmd",
+    "simctl_command",
     "status_bar_clear_cmd",
     "status_bar_override_cmd",
     "system_locale_cmds",

@@ -21,19 +21,20 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
-| `lint-js` | `node --check` over `bajutsu/templates/serve.*.mjs`; skips when Node is absent |
+| `lint-js` | `node --check` and `eslint` over `bajutsu/templates/serve.*.mjs`, with the `eslint` version pinned in `tools/eslint/`; skips when Node or npm is absent ([`eslint.config.mjs`](../../eslint.config.mjs)) |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
 | `lint-proposals` | Roadmap items match the bagu proposal format (`proposals.py check`); on a PR, also that no item was numbered by hand ([roadmap items](roadmap-items.md)) |
 | `lint-be-refs` | Every roadmap id (`BE-NNNN`) in hand-written Markdown outside `docs/` is a link; `ARGS="--fix"` links the bare ones ([`lint_be_refs.py`](../../scripts/lint_be_refs.py)) |
 | `lint-skills` | [`scripts/audit_skills.py`](../../scripts/audit_skills.py), Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
 | `lint-bagu` | Each file the bagu kit generates matches its template and settings, and each skill source is free of invisible Unicode with a well-formed frontmatter ([agent kit](agent-kit.md)) |
 | `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` ([`lint_docs.py`](../../scripts/lint_docs.py), [`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
+| `lint-prose` | `textlint` over the hand-written pages, with the runtime pinned in `tools/textlint/`; skips when Node is absent |
 | `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` ([`maestro_compat.py`](../../scripts/maestro_compat.py)) |
 | `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent ([`lint_secrets.sh`](../../scripts/lint_secrets.sh)) |
 | `lock-check` | `uv lock --check`: `uv.lock` satisfies [`pyproject.toml`](../../pyproject.toml) |
-| `typecheck` | Strict `mypy` over `bajutsu`, `demos`, `scripts`, and the post-evidence action; `tests/` with `--allow-untyped-defs` |
+| `typecheck` | Strict `mypy` over `bajutsu`, `demos`, `scripts`, and the post-evidence action; `tests/` with `--allow-untyped-defs`; then `ty check` over `bajutsu`, `demos`, and `scripts` (`make typecheck-ty`) |
 | `test` | `pytest` with coverage, including the total floor `fail_under` in [`pyproject.toml`](../../pyproject.toml) |
-| `lint-coverage-floors` | No file drops below its entry in [`coverage-floors.json`](../../coverage-floors.json) ([`coverage_floors.py`](../../scripts/coverage_floors.py)) |
+| `lint-coverage-floors` | No file drops below its entry in [`coverage-floors.json`](../../coverage-floors.json), and the entries name exactly the measured files ([`coverage_floors.py`](../../scripts/coverage_floors.py)) |
 
 Steps outside `make check`:
 
@@ -68,6 +69,11 @@ Two floors ratchet up, and neither moves on its own.
 
 - A file with fewer than 10 statements has no per-file floor (`MIN_STATEMENTS` in [`coverage_floors.py`](../../scripts/coverage_floors.py)).
 - A rise passes without touching the snapshot. The check never rewrites it.
+- A measured file with no entry fails the check, and so does an entry that names no measured file. After
+  adding, renaming, or deleting a module, run `make coverage-floors-new` and commit the result. The
+  command records the new files, removes the stale entries, and keeps every other floor.
+- A write refuses to record a new file below `fail_under`. Add tests, or pass
+  `ARGS=--allow-below-minimum` when the file is a rename of one that was already below it.
 - After coverage rises, run `make coverage-floors` and commit the result. The same command accepts
   a deliberate drop and prints rises and drops separately.
 - Run `make coverage-floors` on a tree rebased onto current `main`, never on a stale one. It
@@ -97,8 +103,9 @@ blocking.
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Dispatch | Signal; calls a live model |
 | [`ci-capacity-rerun.yml`](../../.github/workflows/ci-capacity-rerun.yml) | `iOS E2E (Simulator)` ends in `failure` | Re-runs a macOS job that never started for runner capacity |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
-| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory AI review (job `ai review`), never required |
+| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | AI review (job `ai review`); red while a finding thread is unresolved |
 | [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`pr_lint.py`](../../.bagu/lib/pr_lint.py) `--title-only`) |
+| [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | PR open, edit, push, label, or draft change | Approves an eligible `feat` or `fix` PR ([the lane](pull-requests.md#the-automatic-approval-lane)) |
 | [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |
 | [`proposal-id.yml`](../../.github/workflows/proposal-id.yml) | Push to `main` on `roadmaps/**`, dispatch | Allocates ids ([roadmap items](roadmap-items.md)) |
 | [`proposal-issues.yml`](../../.github/workflows/proposal-issues.yml) | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues and their topic labels |
@@ -106,7 +113,9 @@ blocking.
 | [`docs.yml`](../../.github/workflows/docs.yml) | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
 | [`runner-release.yml`](../../.github/workflows/runner-release.yml) | Push to `main` on runner paths, dispatch | Publishes the bundled runners |
 
-[`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress`, so a newer push cancels the stale run.
+[`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress`, grouped per ref and, on `main`, per commit.
+A newer push to a PR cancels the stale run. Each merge to `main` keeps its own result.
+[`tests/test_ci_mirrors_gate.py`](../../tests/test_ci_mirrors_gate.py) fails when the `check` job misses a step of `make check`.
 
 ### Required checks
 
@@ -137,6 +146,28 @@ Six jobs act as required status checks, matched by job `name:`.
 - Name each workflow and job with a plain phrase plus a parenthetical for the tool, such as
   `Web E2E (Playwright)`. Never use a bare word like `build`. Quote a `name:` that holds a colon.
 
+### Approval settings
+
+`main` needs one approval and every review thread resolved. Under `require_last_push_approval`, each
+push needs a new approval from someone other than the pusher. That rule alone stops a merge on a
+stale approval: `dismiss_stale_reviews_on_push` is `false`.
+
+Keep `AUTO_APPROVE_ENABLED` unset unless every setting below holds:
+
+| Setting | Why |
+|---|---|
+| `require_code_owner_review` is `true` in the ruleset | Without it, [`CODEOWNERS`](../../.github/CODEOWNERS) blocks nothing |
+| The steering-committee team has write access | GitHub ignores a code owner without it |
+| The merge queue ruleset is active | Two pull requests that pass apart can break `main` together |
+| The `auto-approve` environment admits `main` alone and holds the variable `APPROVER_CLIENT_ID` and the secret `APPROVER_PRIVATE_KEY` | A repository secret would be readable from a pull request's own workflow |
+| An [Actions policy](https://docs.github.com/en/actions/concepts/about-actions-policies) allows `pull_request_target` for `auto-approve.yml` alone | GitHub [blocks that event](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) on public repositories by default, so every run would fail at startup |
+| The `no-automerge` label exists | A pull request cannot opt out without it |
+| The App's slug equals `APPROVER_SLUG` in [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | The workflow finds the approvals to withdraw by that name |
+
+When the approval job fails, re-run all jobs: it refuses a decision from an earlier attempt.
+
+Give the App write access to pull requests and nothing else, and no ruleset bypass.
+
 ### E2E lane selection
 
 Each lane's `changes` job runs [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py). `E2E_LANE` selects `ios`, `android`, or
@@ -165,6 +196,7 @@ and writes `relevant=true|false`.
 
 - [`Makefile`](../../Makefile)
 - [`.github/workflows/`](../../.github/workflows/)
+- [`.github/CODEOWNERS`](../../.github/CODEOWNERS)
 - [`.githooks/pre-push`](../../.githooks/pre-push)
 - [`scripts/coverage_floors.py`](../../scripts/coverage_floors.py)
 - [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py)

@@ -23,6 +23,7 @@ from ._functions import _tier as _tier
 from ._functions import _verdicts as _verdicts
 from ._functions import _with_nested as _with_nested
 from ._functions import (
+    assertion_matchable_ids,
     audit_scenario,
     canonical_os,
     classify_stability,
@@ -48,6 +49,7 @@ __all__ = [
     "LongitudinalReport",
     "RepeatReport",
     "ScenarioHistory",
+    "assertion_matchable_ids",
     "audit_scenario",
     "canonical_os",
     "classify_stability",

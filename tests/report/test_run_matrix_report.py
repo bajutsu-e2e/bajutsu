@@ -200,7 +200,14 @@ def test_a_stored_run_rerenders_with_its_records_and_aligned_plans(tmp_path: Pat
 
 def test_history_summary_names_each_scenario_once_and_counts_records(tmp_path: Path) -> None:
     data = json.loads((_stored_run(tmp_path) / "manifest.json").read_text(encoding="utf-8"))
-    assert history_summary(data) == {
+    summary = history_summary(data)
+    results = summary.pop("scenarioResults")
+    assert results == [
+        {"name": "login", "ok": True},
+        {"name": "login", "ok": True},
+        {"name": "checkout", "ok": False},
+    ]
+    assert summary == {
         "scenarios": ["login", "checkout"],
         "passed": 2,
         "total": 3,
@@ -210,7 +217,10 @@ def test_history_summary_names_each_scenario_once_and_counts_records(tmp_path: P
 
 def test_history_summary_of_an_unconditioned_run_is_unchanged() -> None:
     data = manifest_dict("r1", [_run("a", True), _run("a", False)])
-    assert history_summary(data) == {"scenarios": ["a", "a"], "passed": 1, "total": 2}
+    summary = history_summary(data)
+    results = summary.pop("scenarioResults")
+    assert results == [{"name": "a", "ok": True}, {"name": "a", "ok": False}]
+    assert summary == {"scenarios": ["a", "a"], "passed": 1, "total": 2}
 
 
 # --- notifications ------------------------------------------------------------------------------

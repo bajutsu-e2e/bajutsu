@@ -15,7 +15,7 @@ from bajutsu.common.drivers.elements import shows_app_ui
 
 from ._coordinator import _Coordinator
 from .action import Action
-from .fingerprint import Fingerprint
+from .fingerprint_type import Fingerprint
 from .guide_context import GuideContext
 from .node import Node
 from .screen_map import ScreenMap
@@ -122,7 +122,7 @@ def _confirmed_app_crash_artifacts(
         if not isinstance(driver, base.AppCrashSignal) or driver.app_crash_signal() is None:
             return ()
         return tuple(capture())
-    except Exception:
+    except Exception:  # noqa: BLE001  # an escaping probe error would discard the whole walk's evidence
         return ()
 
 
@@ -296,7 +296,7 @@ def candidate_actions(elements: list[base.Element]) -> list[Action]:
         if (i := _id_of(el))
         and _is_enabled(el)
         and INPUT_TRAITS & _traits(el)
-        and not (el.get("value") or "")
+        and not el.get("value")
     )
     empty_fields = [(fid, val) for fid, val, _ in inputs]
     actions += [Action("type", target=fid, value=val, secure=sec) for fid, val, sec in inputs]
@@ -745,7 +745,7 @@ def crawl(  # noqa: C901, PLR0915
         # device by its backend and lane number — enough to tell two lanes of a pool apart.
         try:
             _worker(d, rst, current_fp, f"{d.name} lane {lane}/{1 + len(extra_factories)}", capture)
-        except Exception as exc:  # re-raised on the main thread after join
+        except Exception as exc:  # noqa: BLE001  # re-raised on the main thread after join
             coord.note_failure(exc)
 
     start_fp = _bootstrap()
@@ -761,7 +761,7 @@ def crawl(  # noqa: C901, PLR0915
         # other worker fault, rather than silently dropping a worker.
         try:
             d, rst, capture = factory()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a lane that cannot start is surfaced after join
             coord.note_failure(exc)
             return
         _run(d, rst, None, lane, capture)

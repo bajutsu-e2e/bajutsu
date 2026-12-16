@@ -983,3 +983,89 @@ def test_wait_settled_settles_under_a_moving_tagged_layer() -> None:
     ok, reason, _tree = _wait(driver, w, clock)
     assert ok and reason == ""
     assert clock.now() < 2.0
+
+
+def test_wait_for_honours_selector_index() -> None:
+    driver = FakeDriver([el("r0", "Row")])
+
+    def on_sleep(t: float) -> None:
+        if t >= 0.1 and len(driver.screen) < 4:
+            driver.screen = [el(f"r{i}", "Row") for i in range(4)]
+
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [{"wait": {"for": {"label": "Row", "index": 3}, "timeout": 1.0}}],
+            }
+        ),
+        clock=FakeClock(on_sleep),
+    )
+    assert result.ok
+    assert len(driver.screen) == 4
+
+
+def test_wait_for_index_out_of_range_times_out() -> None:
+    driver = FakeDriver([el("r0", "Row")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [{"wait": {"for": {"label": "Row", "index": 3}, "timeout": 0.5}}],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert not result.ok
+    assert result.steps[0].reason.endswith(
+        "index 3 is out of range for 1 candidates: {'label': 'Row', 'index': 3}"
+    )
+
+
+def test_wait_gone_honours_selector_index() -> None:
+    driver = FakeDriver([el("r0", "Row")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [
+                    {"wait": {"until": {"gone": {"label": "Row", "index": 1}}, "timeout": 0.5}}
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok
+
+
+def test_wait_gone_index_in_range_keeps_waiting() -> None:
+    driver = FakeDriver([el("r0", "Row"), el("r1", "Row")])
+
+    def on_sleep(t: float) -> None:
+        if t >= 0.1:
+            driver.screen = [el("r0", "Row")]
+
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [
+                    {"wait": {"until": {"gone": {"label": "Row", "index": 1}}, "timeout": 1.0}}
+                ],
+            }
+        ),
+        clock=FakeClock(on_sleep),
+    )
+    assert result.ok
+    assert len(driver.screen) == 1
+
+
+def test_index_candidates_note_is_empty_when_the_index_resolves() -> None:
+    from bajutsu.common.orchestrator.waits._functions import _index_candidates_note
+
+    rows = [el("r0", "Row"), el("r1", "Row")]
+    assert _index_candidates_note(rows, {"label": "Row", "index": 1}) == ""

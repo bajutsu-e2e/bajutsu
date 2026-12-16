@@ -214,14 +214,14 @@ class KeywordAgent:
         # No up-front plan: the record loop treats [] as "decide step by step".
         return []
 
-    def next_action(self, obs: Observation) -> Proposal:
-        i = len(obs.history)
+    def next_action(self, observation: Observation) -> Proposal:
+        i = len(observation.history)
         if i >= len(self._plan):
             expect = [
                 Assertion.model_validate(
                     {
                         "value": {
-                            "sel": {"id": _ground(obs.screen, hint, valued=True)},
+                            "sel": {"id": _ground(observation.screen, hint, valued=True)},
                             "equals": value,
                         }
                     }
@@ -232,7 +232,7 @@ class KeywordAgent:
         kind, *rest = self._plan[i]
         if kind == "wait":
             hint, timeout = rest
-            eid = _ground(obs.screen, hint)
+            eid = _ground(observation.screen, hint)
             return Proposal(
                 steps=[
                     Step.model_validate({"wait": {"for": {"id": eid}, "timeout": float(timeout)}})
@@ -240,11 +240,11 @@ class KeywordAgent:
             )
         if kind == "type":
             text, hint = rest
-            eid = _ground(obs.screen, hint, field=True)
+            eid = _ground(observation.screen, hint, field=True)
             return Proposal(
                 steps=[Step.model_validate({"type": {"text": text, "into": {"id": eid}}})]
             )
-        eid = _ground(obs.screen, rest[0], button=True)
+        eid = _ground(observation.screen, rest[0], button=True)
         return Proposal(steps=[Step.model_validate({"tap": {"id": eid}})])
 
 

@@ -5,6 +5,7 @@ import XCTest
 internal enum InterruptionMonitor {
     /// Answer *alert*, returning whether the interruption is claimed.
     internal static func answer(_ alert: XCUIElement) -> Bool {
+        InterruptionMonitorActivity.runs += 1
         // Answered before the policy is consulted at all — in particular before the `governs`
         // guard, since neither branch below is right for a banner (see `isNotificationBanner`,
         // BE-0416): a governed run would record it as an undeclared interruption and fail a

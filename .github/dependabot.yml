@@ -37,9 +37,9 @@ updates:
       swift:
         patterns: ["*"]
 
-  # The npm lockfiles are tooling-only (the textlint runtime the prose skills run, and the web
-  # demo's codegen helper) — without these entries their transitive advisories
-  # accumulate unwatched, since neither directory is reachable from pyproject.toml.
+  # The npm lockfiles are tooling-only (the textlint runtime the prose skills run, the eslint
+  # `make lint-js` runs, and the web demo's codegen helper) — without these entries their transitive advisories
+  # accumulate unwatched, since none of the directories is reachable from pyproject.toml.
   - package-ecosystem: npm
     directory: /tools/textlint
     schedule:
@@ -48,6 +48,16 @@ updates:
       default-days: 7
     groups:
       textlint:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /tools/eslint
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      eslint:
         patterns: ["*"]
 
   - package-ecosystem: npm

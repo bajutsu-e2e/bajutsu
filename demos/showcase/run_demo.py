@@ -67,8 +67,8 @@ def _verdict(ok: bool) -> str:
     return "PASS" if ok else "FAIL"
 
 
-def _run(scenario: Scenario, **kw: object) -> RunResult:
-    return run_scenario(_driver(), scenario, **kw)  # type: ignore[arg-type]
+def _run(scenario: Scenario) -> RunResult:
+    return run_scenario(_driver(), scenario)
 
 
 def demo_tags() -> None:
@@ -109,8 +109,8 @@ def demo_secrets() -> None:
     typed = [arg for kind, arg in drv.actions if kind == "type"]
     print(f"  [{_verdict(r.ok)}] {s.name}")
     print("  value the driver actually received:", typed)
-    secret_step = next(st for st in s.steps if st.type is not None)
-    print("  scenario definition still holds the token:", secret_step.type.text)  # type: ignore[union-attr]
+    secret_type = next(st.type for st in s.steps if st.type is not None)
+    print("  scenario definition still holds the token:", secret_type.text)
 
 
 class _NoPosture:

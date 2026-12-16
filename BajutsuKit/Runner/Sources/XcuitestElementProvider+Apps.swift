@@ -55,6 +55,9 @@ extension XcuitestElementProvider {
         // The base only: an open `enterApp` block keeps addressing its own app above it, and
         // nothing is activated, so the app in front is still whatever the scenario put there.
         self.appStack[0] = XCUIApplication(bundleIdentifier: bundleId)
+        // A device group's turn back to the launched app takes its channel again; an unknown
+        // launched bundle (the scheme's default app) keeps every other app on XCUITest.
+        self.baseIsLaunchedApp = bundleId == RunnerServer.forwardedBundleId
     }
 
     internal func openUrl(_ url: String) -> AppOpenResult {

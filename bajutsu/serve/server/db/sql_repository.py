@@ -25,6 +25,7 @@ from ._shared import (
     IMPORTING_STATUS,
     LEASE_EXPIRED,
     TERMINAL_JOB_STATUSES,
+    RunOrgConflictError,
     cancelled_job_result,
     job_failed,
 )
@@ -110,6 +111,28 @@ def _run_fields(run: RunRecord) -> dict[str, Any]:
     return fields
 
 
+def _upsert_run(session: Any, run: RunRecord, fields: dict[str, Any]) -> None:
+    """Stage *run* as an insert, or as an update of the row its org already holds.
+
+    Run ids are one namespace across orgs (the table keys on the id alone), so an upsert by id
+    alone would move another org's row, and with it the run's history, to the writer's org.
+
+    Raises:
+        RunOrgConflictError: The id names a row of another org.
+    """
+    from bajutsu.serve.server.models import Run
+
+    held = session.get(Run, run.id)
+    if held is None:
+        # Insert-only while nothing is held: a concurrent insert then fails the commit, and the
+        # caller's retry checks the org again. `merge` would re-read, find that row, and update it.
+        session.add(Run(**fields))
+        return
+    if held.org_id != run.org_id:
+        raise RunOrgConflictError(run.id)
+    session.merge(Run(**fields))
+
+
 def _write_app_versions(session: Any, run: RunRecord) -> None:
     """Replace *run*'s per-target version rows with those it names (BE-0532)."""
     from sqlalchemy import delete
@@ -174,21 +197,19 @@ class SqlRepository:
         from sqlalchemy.exc import IntegrityError
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import Run
-
-        # `merge` upserts by primary key, so re-recording a run (e.g. a status change) updates it
-        # rather than colliding.
+        # An upsert by primary key, so re-recording a run (e.g. a status change) updates it rather
+        # than colliding.
         fields = _run_fields(run)
         with Session(self._engine) as session:
-            session.merge(Run(**fields))
+            _upsert_run(session, run, fields)
             try:
                 session.commit()
             except IntegrityError:
-                # `merge` selects, then inserts: an insert-only writer (a rescan, BE-0449) can land
-                # the same id in between. Retry once; the row now exists, so the merge updates it
-                # and this write's actor and label still win.
+                # Another writer (a rescan, BE-0449) landed the same id between the read and the
+                # insert. Retry once; the row now exists, so this write updates it and its actor
+                # and label still win, unless that writer was another org.
                 session.rollback()
-                session.merge(Run(**fields))
+                _upsert_run(session, run, fields)
                 session.commit()
             # A status-only re-record carries no versions and must not erase the ones a completed
             # run wrote, so rows change only when this record names some (BE-0532).
@@ -742,9 +763,7 @@ class SqlRepository:
             .order_by(Org.slug)
         )
         with Session(self._engine) as session:
-            # A `Row` unpacks like the 2-tuple it is, which `dict` accepts and mypy's stub for
-            # `Sequence[Row[...]]` does not describe.
-            return dict(session.execute(stmt).all())  # type: ignore[arg-type]
+            return {row.org_id: row.role for row in session.execute(stmt).all()}
 
     def user_selected_org(self, user_id: str) -> str | None:
         from sqlalchemy.orm import Session

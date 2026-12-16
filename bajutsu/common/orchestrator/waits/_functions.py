@@ -125,7 +125,29 @@ def _css_exists(driver: base.Driver, target: base.Selector) -> bool:
 
 
 def _exists(elements: list[base.Element], sel: base.Selector) -> bool:
+    """Whether the selector matches now; an `index` needs that nth candidate to exist, as an action would."""
+    if "index" in sel:
+        try:
+            base.resolve_unique(elements, sel)
+        except base.ElementNotFound:
+            return False
+        return True
     return len(base.find_all(elements, sel)) >= 1
+
+
+def _index_candidates_note(elements: list[base.Element], sel: base.Selector) -> str:
+    """Why an `index` selector's wait timed out, from the resolution that decided it.
+
+    `resolve_unique` filters duplicates and `other` ties before indexing, so its own count is the
+    one that explains the miss; a raw `find_all` count could contradict it.
+    """
+    if "index" not in sel or "css" in sel:
+        return ""
+    try:
+        base.resolve_unique(elements, sel)
+    except base.ElementNotFound as exc:
+        return f" \u2014 {exc}"
+    return ""
 
 
 def _stuck_reason(what: str, start: float, clock: Clock, gate: _AlertGuardGate) -> str:
@@ -230,12 +252,16 @@ def wait_for_system_alert(  # noqa: C901  # the step's one wait state machine (B
     # step's own prompt first and hand it to the interruption monitor, which has no reservation for a
     # label nobody knows yet (BE-0445).
     role: SystemAlertRole | None
-    sel: base.Selector | None
+    declared: base.Selector
     if isinstance(target, SystemAlertRole):
-        role, sel = target, {"index": target.ordinal}
+        role = target
+        declared = {"index": target.ordinal}
     else:
-        role, sel = None, target
-    _require_system_alert_capability(driver, sel)
+        role = None
+        declared = target
+    # Narrowed to None once a poll reads no label the role can name; `declared` is what the step began with.
+    sel: base.Selector | None = declared
+    _require_system_alert_capability(driver, declared)
     wanted = role.describe() if role is not None else repr(sel)
     deadline = clock.now() + timeout
     gate: _AlertGuardGate | None = None
@@ -662,7 +688,11 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
                     trace.elements_at_timeout = len(elements)
                 return (
                     False,
-                    _with_block_note(f"wait timeout: for {target} ({timeout}s)", gate),
+                    _with_block_note(
+                        f"wait timeout: for {target} ({timeout}s)"
+                        + _index_candidates_note(elements, target),
+                        gate,
+                    ),
                     elements,
                 )
             if hb is not None:

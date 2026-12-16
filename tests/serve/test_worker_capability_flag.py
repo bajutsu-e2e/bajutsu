@@ -128,7 +128,9 @@ def test_the_worker_loop_hands_its_file_to_every_leased_job(
     (tmp_path / "w.yaml").write_text("version: 1\ndrivers: [xcuitest]\n", encoding="utf-8")
     leases = 0
 
-    def fake_post(url: str, body: dict[str, object], *, token: str | None = None) -> object:
+    def fake_post(
+        url: str, body: dict[str, object], *, token: str | None = None, timeout: float | None = None
+    ) -> object:
         nonlocal leases
         if url.endswith("/lease"):
             leases += 1

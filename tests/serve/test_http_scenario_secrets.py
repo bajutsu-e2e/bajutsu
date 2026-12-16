@@ -170,7 +170,7 @@ def test_set_describe_and_clear_round_trip(tmp_path: Path, monkeypatch: pytest.M
             port, "/api/secrets", {"name": "LOGIN_PASSWORD", "value": "hunter2-secret"}
         )
         assert code == 200 and body["set"] is True
-        assert body["masked"] == "hunt…cret" and "secret" not in body["masked"]
+        assert body["masked"] == "•" * 8 and "secret" not in body["masked"]
         assert "value" not in body  # the mutating side never echoes the plaintext back
         # It lands under its own declared name — not the AI key's env var.
         assert os.environ["LOGIN_PASSWORD"] == "hunter2-secret"
@@ -180,7 +180,7 @@ def test_set_describe_and_clear_round_trip(tmp_path: Path, monkeypatch: pytest.M
         assert _spawn_env(srv.Job(cmd=["x"]))["LOGIN_PASSWORD"] == "hunter2-secret"
         # GET now reports it set, masked only — never the plaintext.
         assert _get_json(port, "/api/secrets") == [
-            {"name": "LOGIN_PASSWORD", "set": True, "masked": "hunt…cret"}
+            {"name": "LOGIN_PASSWORD", "set": True, "masked": "•" * 8}
         ]
         # An empty value clears it — both the mask and the env var go away.
         code, body = _post(port, "/api/secrets", {"name": "LOGIN_PASSWORD", "value": ""})

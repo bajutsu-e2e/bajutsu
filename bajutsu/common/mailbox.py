@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email import message_from_bytes, policy
-from email.message import EmailMessage
+from email.message import EmailMessage, MIMEPart
 from email.utils import parsedate_to_datetime
 
 from bajutsu.common.scenario import EmailExtract, EmailMatch
@@ -83,7 +83,7 @@ def _header_text(msg: EmailMessage, name: str) -> str:
     # inbox must not fail a step that is waiting for another.
     try:
         return str(msg.get(name, ""))
-    except Exception:
+    except Exception:  # noqa: BLE001  # one malformed message must not fail a step waiting for another
         return ""
 
 
@@ -91,11 +91,11 @@ def _recipients(msg: EmailMessage) -> tuple[str, ...]:
     try:
         headers = msg.get_all("To", [])
         return tuple(a.addr_spec for header in headers for a in header.addresses)
-    except Exception:  # same reason as `_header_text`
+    except Exception:  # noqa: BLE001  # same reason as `_header_text`
         return ()
 
 
-def _text_parts(part: EmailMessage) -> Iterator[EmailMessage]:
+def _text_parts(part: MIMEPart) -> Iterator[MIMEPart]:
     """The leaf parts that are not attachments.
 
     An embedded `message/*` is another mail, not this one's text, so it is not descended into.
@@ -104,12 +104,12 @@ def _text_parts(part: EmailMessage) -> Iterator[EmailMessage]:
         return
     if part.get_content_maintype() == "multipart":
         for child in part.iter_parts():
-            yield from _text_parts(child)  # type: ignore[arg-type]  # default policy: EmailMessage
+            yield from _text_parts(child)
     elif not part.is_multipart():
         yield part
 
 
-def _decode(part: EmailMessage) -> str:
+def _decode(part: MIMEPart) -> str:
     payload = part.get_payload(decode=True)
     if not isinstance(payload, bytes):
         return ""
@@ -131,7 +131,7 @@ def _body(msg: EmailMessage) -> str:
 def _safe_body(msg: EmailMessage) -> str:
     try:
         return _body(msg)
-    except Exception:  # same reason as `_header_text`; an empty body then fails extraction cleanly
+    except Exception:  # noqa: BLE001  # same reason as `_header_text`; an empty body then fails extraction cleanly
         return ""
 
 

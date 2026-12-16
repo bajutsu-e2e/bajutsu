@@ -71,6 +71,26 @@ Each target lives in the [showcase Makefile](../../demos/showcase/Makefile).
 | `run-swiftui-noax` | the SwiftUI app with no identifiers, by visible label |
 | `run-uikit-noax` | the UIKit app with no identifiers, by visible label |
 
+## A Simulator outside the default device set
+
+Plain `xcrun simctl` and `xcodebuild -destination id=` look in the default device set alone. Two
+environment variables point a run at a Simulator in another set. Unset, both change nothing.
+
+| Variable | Effect |
+|---|---|
+| `BAJUTSU_SIMCTL` | The command run in place of `xcrun simctl`, split like a shell line. It must end in a `simctl` word, for example a wrapper that adds the set ([`simctl/_functions.py`](../../bajutsu/common/backend_cli/simctl/_functions.py)). |
+| `BAJUTSU_SIMULATOR_DEVICE_SET` | The device set's path. The runner's `xcodebuild` looks the `--udid` up there ([`xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)). |
+
+## Warm runner reuse across scenarios
+
+One `bajutsu run` keeps the XCUITest runner resident between scenarios. The runner stays up, and the app alone relaunches. After twenty-five warm reuses, the next scenario starts a fresh runner. That boundary costs about 3.5 seconds more than a warm one.
+
+| Variable | Effect |
+|---|---|
+| `BAJUTSU_XCUITEST_MAX_WARM_REUSES` | The warm reuses allowed before a fresh runner starts. The default is 25. A lower value suits a busy machine, and `0` starts a fresh runner for every scenario. A blank or malformed value reads as the default ([`xcuitest/_functions.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_functions.py)). |
+
+Suppose the runner exits mid-scenario. The pipeline then re-runs the scenario on a fresh lease ([`Crash` recovery](../internals/run-pipeline.md#crash-recovery)).
+
 ## Draft from source with Claude Code
 
 `record` needs a running app. Before the app runs, a coding agent can draft from its source instead. Copy Bajutsu's Claude Code skill into the app's repository, then ask Claude Code to draft scenarios.
@@ -90,6 +110,7 @@ A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill insta
 ## References
 
 - [`demos/showcase/Makefile`](../../demos/showcase/Makefile)
+- [`bajutsu/common/backend_cli/simctl/_functions.py`](../../bajutsu/common/backend_cli/simctl/_functions.py)
 - [`Makefile`](../../Makefile)
 - [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest/)
 - [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)

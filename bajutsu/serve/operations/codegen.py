@@ -62,7 +62,7 @@ def generate_codegen(
     # clean 400 instead of letting the parse error crash the request, as lint does.
     try:
         scenarios = load_scenarios(scenario_text)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # any parse failure of a stored scenario answers a clean 400
         return {"error": f"could not parse scenario: {exc}"}, 400
     if not scenarios:
         return {"error": "no scenarios in file"}, 400

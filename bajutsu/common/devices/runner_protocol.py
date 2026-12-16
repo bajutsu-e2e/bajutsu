@@ -8,8 +8,8 @@ Android.
 
 from __future__ import annotations
 
-IOS_RUNNER_PROTOCOL = 1
-ANDROID_RUNNER_PROTOCOL = 1
+IOS_RUNNER_PROTOCOL = 2
+ANDROID_RUNNER_PROTOCOL = 2
 
 
 def mismatch_message(runner: str, *, expected: int, found: int | None) -> str:

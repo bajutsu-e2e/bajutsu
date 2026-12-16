@@ -56,6 +56,16 @@ __all__ = ["device_control", "device_pool", "device_relauncher"]
 _logger = logging.getLogger(__name__)
 
 
+def _fallback_collector(
+    make_driver: Callable[..., base.Driver], provider_name: str, udid: str
+) -> Collector:
+    """The read-only fallback provider's network collector (BE-0020)."""
+    provider = make_driver(provider_name, udid)
+    if not isinstance(provider, base.EvidenceProvider):
+        raise TypeError(f"network provider {provider_name!r} cannot supply a collector")
+    return provider.network_collector()
+
+
 def _chain(first: Callable[[], None], then: Callable[[], None]) -> Callable[[], None]:
     """One teardown that runs `first` and then `then`, even when `first` raises."""
 
@@ -334,8 +344,10 @@ def device_pool(  # noqa: C901, PLR0915
 
         # Teardown for the device-side collector bridge (Android's `adb reverse`, BE-0283); a no-op on
         # platforms that need none. Released on failure too, so a failed launch never leaks a tunnel.
-        def release_bridge() -> None:
+        def _no_bridge() -> None:
             pass
+
+        release_bridge: Callable[[], None] = _no_bridge
 
         # The environment/driver this attempt launched, remembered so the `except` below can tear it
         # down even on a backend that keeps no warm resident (`warm[udid]` only ever holds one for
@@ -423,7 +435,7 @@ def device_pool(  # noqa: C901, PLR0915
             collector_provider = "collector"
             if not lease_env.observes_network_via_driver():
                 if network_provider is not None:
-                    fallback = make_driver(network_provider, udid).network_collector()  # type: ignore[attr-defined]
+                    fallback = _fallback_collector(make_driver, network_provider, udid)
                     collector = release_collector = fallback
                     collector_provider = f"{network_provider} (fallback)"
                 else:
@@ -441,11 +453,11 @@ def device_pool(  # noqa: C901, PLR0915
                 # Make the host collector reachable from the leased device before launch (Android
                 # tunnels the port with `adb reverse`; iOS shares the loopback and no-ops) — BE-0283.
                 release_bridge = lease_env.bridge_collector(collector.port)
-            webview_bridge, webview_port, release_webview = lease_env.webview_source(eff)
+            webview = lease_env.webview_source(eff)
+            webview_bridge, release_webview = webview.source, webview.release
             # Joined to the collector's teardown, so every path that releases one releases both.
             release_bridge = _chain(release_bridge, release_webview)
-            if webview_port is not None:
-                extra_env["BAJUTSU_WEBVIEW_PORT"] = str(webview_port)
+            extra_env.update(webview.launch_env())
             zorder = _alloc_zorder(lease_env)
             if zorder is not None:
                 extra_env["BAJUTSU_ZORDER_PORT"] = str(zorder[0])
@@ -583,7 +595,7 @@ def device_pool(  # noqa: C901, PLR0915
                         mid_run=False,
                         what=f"tearing down the environment on {udid} at the lease's end",
                     )
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001  # a teardown wiring defect is stashed as the lease defect, not lost
                     _record_lease_defect(udid, exc)
                 if reusable and not ended:
                     # `end_lease` only kills the app; a resident whose `end_lease` did not finish

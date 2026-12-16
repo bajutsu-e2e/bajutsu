@@ -11,7 +11,7 @@ the app via `XCUIApplication`, so the read reflects a fresh launch of the target
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from bajutsu.common.backend_cli import simctl
@@ -47,7 +47,7 @@ def open_ios_read_driver(
 @contextmanager
 def ios_read_session(
     udid: str, eff: Effective, env_run: simctl.RunFn = simctl.real_run
-) -> Iterator[base.Driver]:
+) -> Generator[base.Driver]:
     """A one-shot XCUITest read: bring the runner up, yield the driver, always tear it down."""
     driver, env = open_ios_read_driver(udid, eff, env_run)
     try:

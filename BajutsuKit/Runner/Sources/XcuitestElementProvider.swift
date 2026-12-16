@@ -66,6 +66,17 @@ internal final class XcuitestElementProvider: ElementProviding {
     // which the `runner-hid` posture strategy serves.
     internal lazy var isFoldable: Bool = XCUIScreen.screens.count > 1
 
+    // How every point tap is delivered, chosen once at startup (BE-0409). `public` until
+    // `selectTapSynthesis` names another, so a provider built without one behaves as it always has.
+    internal lazy var synthesizer: TapSynthesizing = self.publicTap
+    // `XCUICoordinate.tap()`, for the taps `routeSynthesizer`'s rule sends through XCUITest.
+    // The provider owns the closure's holder, so it cannot outlive it; `weak` would need an invented fallback.
+    // swiftlint:disable:next unowned_variable_capture
+    internal lazy var publicTap: PublicTapSynthesizer = .init { [unowned self] in self.app }
+    // Whether the app at the bottom of the stack is still the one the runner launched, the only app
+    // the `inApp` channel lives in.
+    internal var baseIsLaunchedApp: Bool = true
+
     internal init(app: XCUIApplication) {
         self.appStack = [app]
     }

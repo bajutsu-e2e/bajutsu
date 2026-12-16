@@ -12,12 +12,14 @@ rather than `ElementNotTappable`, and a plain `is_tappable` occlusion model woul
 
 from __future__ import annotations
 
+import pytest
 from _orch import FakeClock, _scenario, _tap_ids
 from conftest import AlertingDriver, el, guard_rule
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import run_scenario
+from bajutsu.common.orchestrator.loop import _functions as functions
 from bajutsu.common.orchestrator.types import AlertGuardConfig
 
 # Stand in for the two nodes a showing tip is recognized by: TipKit's dismiss region and the tip's
@@ -316,3 +318,58 @@ def test_a_tip_that_closes_itself_mid_dismiss_is_not_an_error() -> None:
         clock=FakeClock(),
     )
     assert result.ok, result.failure
+
+
+def test_a_failing_http_step_is_not_resent_by_the_tip_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A re-run would issue the request a second time, so a POST could create state twice.
+    sent: list[object] = []
+
+    def failing_http(http: object, *_a: object, **_k: object) -> None:
+        sent.append(http)
+        raise base.SelectorError("http: expected status 201, got 409")
+
+    monkeypatch.setattr(functions, "_do_http", failing_http)
+    driver = _tip_driver(covered=[el("home.title", "Home")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "h",
+                "interrupts": [{"tipKit": "dismiss"}],
+                "steps": [
+                    {
+                        "http": {
+                            "method": "POST",
+                            "url": "http://x.invalid/items",
+                            "status": 201,
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert not result.ok
+    assert len(sent) == 1
+    assert _tap_ids(driver) == []
+
+
+def test_an_assert_blocked_by_a_tip_is_retried_once_after_the_dismiss() -> None:
+    # Pins the inclusion side of the retry allowlist: a misspelt kind name there would silently drop
+    # the retry for every `assert` step.
+    driver = _tip_driver(covered=[el("home.title", "Home")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "c",
+                "interrupts": [{"tipKit": "dismiss"}],
+                "steps": [{"assert": [{"exists": {"sel": {"id": "home.title"}}}]}],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok, result.failure
+    assert _tap_ids(driver) == [_SCRIM]

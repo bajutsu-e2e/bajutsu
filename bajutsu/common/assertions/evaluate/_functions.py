@@ -63,11 +63,26 @@ _Evaluator = Callable[
 _EVALUATORS: dict[str, _Evaluator] = {}
 
 
+def _is_present(elements: list[base.Element], sel: Selector, css: CssMatches | None) -> bool:
+    """Whether `sel` matches; with `index`, whether the element at that position exists.
+
+    Mirrors the `wait` rule so one selector means the same in a wait and in an assertion.
+    """
+    raw = sel.as_selector()
+    if "index" in raw and "css" not in raw:
+        try:
+            base.resolve_unique(elements, raw)
+        except base.ElementNotFound:
+            return False
+        return True
+    return len(find_all_of(elements, sel, css)) >= 1
+
+
 def _eval_exists(
     elements: list[base.Element], a: Exists, css: CssMatches | None = None
 ) -> AssertionResult:
     try:
-        found = len(find_all_of(elements, a.sel, css)) >= 1
+        found = _is_present(elements, a.sel, css)
     except base.SelectorError as e:
         # An invalid CSS string fails even a `negate`: absence of a match is no evidence it was valid.
         return AssertionResult(False, "exists", f"exists: {sel_str(a.sel)}", str(e))
@@ -486,6 +501,40 @@ def _do_golden(
     return _eval_golden(elements, a.golden, ctx.golden)
 
 
+def _empty_expectation(a: Assertion) -> str | None:
+    """The first expectation field that is `""`, named without its value, or None.
+
+    The loader rejects a literal one; this catches a `${...}` token that substituted to nothing,
+    which would otherwise match every value. The failure names the field only, because the value
+    may be a secret.
+    """
+    for m in (a.value, a.label, a.attribute):
+        if m is not None:
+            return _first_empty(m, _TEXT_FIELDS)
+    if a.clipboard is not None:
+        return _first_empty(a.clipboard, (("matches", "matches"),))
+    schema_request = a.response_schema.request if a.response_schema is not None else None
+    for r in (a.request, a.event, *(a.request_sequence or ()), schema_request):
+        if r is not None:
+            found = _first_empty(r, _ENDPOINT_FIELDS)
+            if found is not None:
+                return found
+    return None
+
+
+# (model attribute, scenario key): the failure names the key the author wrote.
+_TEXT_FIELDS = (("contains", "contains"), ("matches", "matches"))
+_ENDPOINT_FIELDS = (
+    ("url_matches", "urlMatches"),
+    ("path_matches", "pathMatches"),
+    ("body_matches", "bodyMatches"),
+)
+
+
+def _first_empty(model: object, fields: tuple[tuple[str, str], ...]) -> str | None:
+    return next((key for attr, key in fields if getattr(model, attr, None) == ""), None)
+
+
 def evaluate_one(
     elements: list[base.Element],
     a: Assertion,
@@ -519,6 +568,11 @@ def evaluate_one(
     exs = exchanges or []
     for kind in ASSERTION_KINDS:
         if getattr(a, kind) is not None:
+            empty = _empty_expectation(a)
+            if empty is not None:
+                return AssertionResult(
+                    False, kind, f"{kind} {empty}", f"{empty} is empty (after substitution)"
+                )
             return _EVALUATORS[kind](a, elements, exs, ctx)
     raise AssertionError("empty assertion (should be caught by scenario validation)")
 
@@ -549,7 +603,7 @@ def evaluate(
     exs = exchanges or []
     bare: list[tuple[int, RequestMatch]] = []
     for i, a in enumerate(assertions):
-        if a.request is not None and a.request.count is None:
+        if a.request is not None and a.request.count is None and _empty_expectation(a) is None:
             bare.append((i, a.request))
     assigned: dict[int, AssertionResult] = {}
     if len(bare) >= 2:

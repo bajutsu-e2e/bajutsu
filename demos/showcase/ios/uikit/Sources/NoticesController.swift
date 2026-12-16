@@ -1,8 +1,8 @@
 import UIKit
 
-/// Tab: Notices (SPEC §5.5). A plain vertical list of three notices; tapping a row
-/// pushes its detail. The smallest list → detail flow, distinct from the data-loading
-/// Stable catalog — a clean target for navigation scenarios and crawl.
+/// Tab: Notices (SPEC §5.5). A plain vertical list of 50 static notices — intentionally longer
+/// than one screen, so the bottom rows start off-screen and reaching `notice.row.50` is the
+/// canonical scroll-to-element target. Tapping a row pushes Notice Detail.
 final class NoticesController: UITableViewController {
     private let model: AppModel
     private var notices: [Notice] { model.notices }

@@ -4,7 +4,18 @@ extension APIHandler {
     internal func health(_: Operations.health.Input) -> Operations.health.Output {
         // Deliberately does not touch `operations`: it reports whether the runner is serving, which
         // must stay answerable while a long gesture holds the main thread.
-        .ok(.init(body: .json(.init(status: .ready, _protocol: RunnerProtocol.version))))
+        .ok(
+            .init(
+                body: .json(
+                    .init(
+                        status: .ready,
+                        _protocol: RunnerProtocol.version,
+                        tapSynthesis: .init(rawValue: self.tapSynthesis.rawValue),
+                        stepExecutor: StepExecutor.revision
+                    )
+                )
+            )
+        )
     }
 
     internal func queryElements(

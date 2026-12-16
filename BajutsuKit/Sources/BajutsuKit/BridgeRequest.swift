@@ -4,5 +4,7 @@ import Foundation
 internal struct BridgeRequest {
     internal let method: String
     internal let path: String
+    /// The bearer token the request presented, empty when it carried none.
+    internal let token: String
     internal let body: Data?
 }

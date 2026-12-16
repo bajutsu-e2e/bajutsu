@@ -188,7 +188,7 @@ def oauth_callback(
         return {"error": "invalid oauth state"}, 403, None
     try:
         identity = state.auth.oauth.fetch_identity(code)
-    except Exception:
+    except Exception:  # noqa: BLE001  # any upstream GitHub failure answers 502, not a traceback
         # The exchange talks to GitHub (network / token parsing); a failure is an upstream error,
         # not a 500 — surface it as a clean 502 rather than a traceback. Reaching this line needs no
         # real GitHub auth: an attacker sets *both* `state_param` (a query value) and `state_cookie`
@@ -216,7 +216,7 @@ def oauth_callback(
     # a database is wired (BE-0375); where the gate itself sits is unchanged.
     try:
         model = _resolve_org_model(state)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # an unreadable org store, whatever its backend raises, answers 503
         # The database this deployment's org model lives in is unreadable. Denying every login here
         # would blame their GitHub membership for an outage of ours, so answer with a 5xx that names
         # the store instead — the opposite of `load_serve_config_file`'s fail-closed shape, and the
@@ -526,9 +526,19 @@ _EDITOR_PATHS = frozenset(
         # stored state like approving a baseline. The evidence library's review mode offers both
         # actions, and the server enforces them alike (BE-0554).
         "/api/triage",
+        # Enrichment replays the scenario's steps on a device and calls the model with the
+        # deployment's key, the same cost and side effects as a record.
+        "/api/enrich",
+        # The verbs that drive a capture session: the per-actor ownership guard in the operation
+        # decides whose session it is, and this tier decides who may hold one at all.
+        # `/api/capture/close` deliberately stays out of this set: it is the teardown escape hatch.
+        # Its per-actor guard already refuses every non-owner, and every owner held editor at start,
+        # so a tier here could only refuse an owner since downgraded — stranding the runner with no
+        # caller able to release it and no way to start a new session (BE-0290).
         "/api/capture/start",
         "/api/capture/mark",
         "/api/capture/finish",
+        "/api/capture/resolve",
         _IMPORT_PATH,
         _CHAIN_PATH,
     }

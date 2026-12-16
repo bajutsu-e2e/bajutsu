@@ -41,6 +41,16 @@ extension XcuitestElementProvider {
     /// The `taps` count from which a tap is synthesized as a double tap.
     private static let doubleTapCount: Int = 2
 
+    private static func result(of delivery: TapDelivery) -> TapResult {
+        switch delivery {
+        case .delivered:
+            return .ok
+
+        case .outOfReach, .failed:
+            return .stale
+        }
+    }
+
     // Whether a tap would reach `element` right now: its frame's center — the point the orchestrator's
     // own on-screen test aims at, matching the web guard's point-based question (`_point_hits`,
     // playwright.py) — must be inside `appFrame`, the stable window/screen bounds `screenSize()`
@@ -68,6 +78,16 @@ extension XcuitestElementProvider {
     internal func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else {
             return .notFound
+        }
+        let route: TapSynthesizing = self.routeSynthesizer
+        if backing.root == .app, route.mode.takesOwnRoute(forHandleTapOn: backing.recorded.identifier) {
+            switch self.fastTap(backing, route: route, taps: taps, duration: duration) {
+            case .done(let result):
+                return result
+
+            case .throughXCUITest:
+                break
+            }
         }
         guard let element = self.liveElement(for: backing) else {
             return .stale
@@ -115,12 +135,49 @@ extension XcuitestElementProvider {
         guard let element = self.liveElement(for: backing) else {
             return .stale
         }
+        // The same question the tap above asks in its own mode, so the recovery loop's check and
+        // the tap it guards cannot disagree.
+        if self.synthesizer.mode != .public, backing.root == .app, let snapshot = try? element.snapshot() {
+            switch self.reachableHitPoint(element, snapshot: snapshot) {
+            case .unreachable:
+                return .notHittable
+
+            case .gone:
+                return .stale
+
+            case .at, .unreadable:
+                break
+            }
+        }
         return self.isReachable(element) ? .ok : .notHittable
     }
 
     internal func tapPoint(x pointX: Double, y pointY: Double) -> TapResult {
-        synthesize { self.coordinate(pointX, pointY).tap() }
-        return .ok
+        self.tapPoint(x: pointX, y: pointY, taps: 1, duration: 0)
+    }
+
+    internal func tapPoint(x pointX: Double, y pointY: Double, taps: Int, duration: TimeInterval) -> TapResult {
+        let route: TapSynthesizing = self.routeSynthesizer
+        let throughXCUITest: () -> TapResult = {
+            Self.result(of: self.publicTap.tap(x: pointX, y: pointY, taps: taps, duration: duration))
+        }
+        guard route.mode != .public else {
+            return throughXCUITest()
+        }
+        BJPrivateXCTest.waitForIdleBeforeEvent(of: self.app)
+        // A coordinate tap is checked against the app as a whole, as `XCUICoordinate.tap()` does,
+        // on the app's snapshot as XCUITest last resolved it, or a fresh lean one when it has none.
+        guard
+            let appSnapshot = (BJPrivateXCTest.resolvedSnapshot(of: self.app) as AnyObject?)
+                ?? BJPrivateXCTest.leanSnapshot(of: self.app).map({ $0 as AnyObject }),
+            self.preparedForEvent(self.app, snapshot: appSnapshot)
+        else { return throughXCUITest() }
+        let delivery: TapDelivery = route.tap(x: pointX, y: pointY, taps: taps, duration: duration)
+        if case .outOfReach(let reason) = delivery {
+            Self.logRoute("\(reason); tapping through XCUITest")
+            return throughXCUITest()
+        }
+        return Self.result(of: delivery)
     }
 
     internal func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult {

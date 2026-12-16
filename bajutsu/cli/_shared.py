@@ -166,6 +166,8 @@ def _credential_gap_message(gap: str, eff: Effective) -> str:
             "no AI credential: the Anthropic CLI (`ant`) has no active credential or could not be "
             "read — run `ant auth login`."
         )
+    if gap == "anthropic-key" and (withheld := anthropic_client.key_withheld(eff.ai)):
+        return f"no AI credential: {withheld}."
     return (
         f"no AI credential: set ${anthropic_client.key_env(eff.ai)} (the env var named by "
         "ai.keyEnv). Bajutsu's AI paths never fall back to a hosted default (BE-0047)."
@@ -1126,13 +1128,20 @@ def _install_command_gate_or_exit(
     consults it, and `manifest.json` carries its record (BE-0492).
     """
     from bajutsu.common.capability import command_gate
-    from bajutsu.common.capability.command_policy import CONFIG_SOURCES, CommandPolicy
+    from bajutsu.common.capability.command_policy import (
+        CONFIG_SOURCES,
+        CommandPolicy,
+        parse_config_source,
+    )
 
-    source = config_source or "operator"
-    if source not in CONFIG_SOURCES:
-        typer.echo(f"--config-source {source!r}: expected one of {', '.join(CONFIG_SOURCES)}")
+    source = parse_config_source(config_source or "operator")
+    if source is None:
+        typer.echo(
+            f"--config-source {config_source!r}: expected one of {', '.join(CONFIG_SOURCES)}"
+        )
         raise typer.Exit(2)
-    if scenario_source and scenario_source not in CONFIG_SOURCES:
+    scenario = parse_config_source(scenario_source) if scenario_source else None
+    if scenario_source and scenario is None:
         typer.echo(
             f"--scenario-source {scenario_source!r}: expected one of {', '.join(CONFIG_SOURCES)}"
         )
@@ -1143,7 +1152,7 @@ def _install_command_gate_or_exit(
             policy=policy,
             config_dir=config_dir,
             secret_values=list(secret_values),
-            scenario_source=scenario_source or None,
+            scenario_source=scenario,
             client_roots=tuple(client_roots) if scenario_source else (),
         )
     )
@@ -1349,8 +1358,11 @@ def _build_alert_locator(eff: Effective, redactor: Redactor) -> ClaudeAlertLocat
             "no screenshot is sent, and no system prompt will be cleared"
         )
     elif gap == "anthropic-key":
+        missing = anthropic_client.key_withheld(eff.ai) or (
+            f"${anthropic_client.key_env(eff.ai)} is unset"
+        )
         typer.echo(
-            f"note: alert-handling is on but ${anthropic_client.key_env(eff.ai)} is unset — "
+            f"note: alert-handling is on but {missing} — "
             "the vision alert guard will no-op, so no system prompt will be cleared"
         )
     elif gap == "bedrock-model":
