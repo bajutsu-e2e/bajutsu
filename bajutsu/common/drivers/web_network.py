@@ -169,7 +169,7 @@ def _body(response: Any) -> str | None:
         return None
     try:
         return str(response.text())
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # a body Playwright cannot read is routine and recorded as absent
         # Debug, not warning: a missing/binary body is routine. The log keeps a real driver
         # fault distinguishable from "no body" instead of both vanishing into None.
         _logger.debug("response body unavailable: %s", exc, exc_info=True)

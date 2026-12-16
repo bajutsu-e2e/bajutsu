@@ -85,8 +85,9 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
   same commit, following [`docs/AGENTS.md`](docs/AGENTS.md). After changing a scenario or config
   model, a CLI option, or a driver capability, run `make docs-reference`.
 - **Coverage only ratchets up.** A file below its floor in
-  [`coverage-floors.json`](coverage-floors.json) fails the gate. After coverage rises, run
-  `make coverage-floors` and commit the result. Details:
+  [`coverage-floors.json`](coverage-floors.json) fails the gate, and so does a file with no floor.
+  After adding, renaming, or deleting a module, run `make coverage-floors-new`. After coverage
+  rises, run `make coverage-floors`. Commit the result either way. Details:
   [`docs/contributing/gate-and-ci.md`](docs/contributing/gate-and-ci.md).
 - `make format` rewrites files. `make preflight` runs fetch, rebase, and the gate in one step.
 

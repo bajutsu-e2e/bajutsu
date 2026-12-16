@@ -53,7 +53,7 @@ def _send_one(
     except _HttpError as e:
         _log_failure(exchange.position, e.__cause__ or e)
         exchange.error = e.kind
-    except Exception as e:  # an escape would only print from the thread, quoting its message
+    except Exception as e:  # noqa: BLE001  # an escape would only print from the thread, quoting its message
         _log_failure(exchange.position, e)
         exchange.error = "request error"
     exchange.duration_s = clock.now() - started

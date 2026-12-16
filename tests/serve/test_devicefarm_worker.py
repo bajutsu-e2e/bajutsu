@@ -776,10 +776,13 @@ def test_a_staged_job_packages_its_group_and_lands_its_run_in_its_own_workspace(
     monkeypatch.delenv("BAJUTSU_DATABASE_URL", raising=False)
     _fetching(monkeypatch, b"APK")
     group = worker_mod._GroupDirs(tmp_path / "worker").acquire("g1")
-    for job_id, scenario in (("1", "a.yaml"), ("2", "b.yaml")):
-        job_work, _ = worker_mod._workspace_or_failure(
+    works = [
+        worker_mod._workspace_or_failure(
             tmp_path / "slot", _group_spec(job_id, scenario), None, app_url="u", group=group
-        )
+        )[0]
+        for job_id, scenario in (("1", "a.yaml"), ("2", "b.yaml"))
+    ]
+    job_work = works[-1]
     provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
     bp.register("devicefarm", provider)
 

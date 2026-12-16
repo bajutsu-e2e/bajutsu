@@ -59,7 +59,7 @@ def _browser_installed(kind: str) -> bool:  # pragma: no cover - needs the playw
             return Path(launcher.executable_path).exists()
         try:
             launcher.launch(headless=True, channel=channel).close()
-        except Exception:  # any launch failure means the channel is not usable
+        except Exception:  # noqa: BLE001  # any launch failure means the channel is not usable
             return False
         return True
 

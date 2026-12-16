@@ -39,6 +39,7 @@ from bajutsu.common.capability.command_policy import (
     CommandPolicy,
     ConfigSource,
 )
+from bajutsu.common.capability.secret_scope import JOB_SECRET_NAMES_ENV, job_secret_names_value
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.runs import coordinates_from_manifest
 from bajutsu.common.evidence.redaction import Redactor
@@ -90,6 +91,9 @@ def _spawn_env(job: Job) -> dict[str, str]:
 
     A store that keeps secrets out of ``os.environ`` (the database store of a local start, BE-0449)
     reaches the child through the job's `secret_env` instead, which the worker fills from its lease.
+    The names of those variables go along in `JOB_SECRET_NAMES_ENV`: the inherited environment
+    also holds the server's or worker's own settings, so a run whose config came from another
+    source reads only the listed names (`secret_scope`).
 
     A job with `keep_caller_path` (the public `bajutsu run`, BE-0449) skips the bin dir: that run
     lives in the caller's own shell environment, as it always has, so a `launchServer` command or a
@@ -104,6 +108,10 @@ def _spawn_env(job: Job) -> dict[str, str]:
         e.update(job.env_overlay)
     # Last, so a borrowed device stays reachable whatever the process inherited (BE-0511).
     e.update(job.lease_env)
+    # The variables this job's own secrets sit under, which is all a config from a source the
+    # worker does not trust with its environment may name (`secret_scope`). Always set, so a value
+    # this process inherited never widens a job's scope.
+    e[JOB_SECRET_NAMES_ENV] = job_secret_names_value(job.secret_env)
     if job.report_chain:
         e[REPORT_ENV] = "1"
     if not job.keep_caller_path:
@@ -184,7 +192,7 @@ def stored_git_credential(state: ServeState, org: str) -> str | None:
         values = state.for_org(org).secrets.values_for_job()
     # Any failure of the store, whatever its backend raises, must leave the fetch on its other
     # credentials rather than fail the bind outright.
-    except Exception:
+    except Exception:  # noqa: BLE001  # any store backend failure leaves the fetch on its other credentials
         logger.warning("could not read the stored Git credential of org %s", org, exc_info=True)
         return None
     return values.get(GIT_CONFIG_TOKEN_SECRET) or None
@@ -730,7 +738,7 @@ def persist_run(
         logger.exception(
             "not recording run %s for org %s: its id is held by another org", run_id, org
         )
-    except Exception:
+    except Exception:  # noqa: BLE001  # persistence must never break job finalization
         logger.warning("failed to persist run %s to the system of record", run_id, exc_info=True)
 
 
@@ -888,7 +896,7 @@ def index_run_trees(state: ServeState, org: str = DEFAULT_ORG) -> int:
                 created_at=datetime.fromtimestamp(manifest_path.lstat().st_mtime, UTC),
                 if_absent=True,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001  # one bad run must not stop the index or the server start
             # One unreadable or unwritable run must not keep the rest out of the history, nor stop
             # the server from starting.
             logger.warning(
@@ -1339,7 +1347,7 @@ def _run_batch_job(state: ServeState, job: Job, *, one_shot: bool = False) -> No
         except RunInterrupted as exc:
             _end_interrupted_batch(job, exc)
             return
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # any provider failure is a failed run, never a stranded worker thread
             # A provider or submission failure is a failed run, never a stranded worker thread: catch
             # broadly (like `_persist_run`'s finalization guards) and surface it as a loud FAIL. Log the
             # traceback for operational debugging before failing the job (the surfaced line carries only

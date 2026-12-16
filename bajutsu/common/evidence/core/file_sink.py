@@ -208,7 +208,7 @@ class FileSink:
             for interval in started:
                 try:
                     interval.stop()
-                except Exception:
+                except Exception:  # noqa: BLE001  # every started capture is stopped before the original error re-raises
                     _logger.warning("could not stop %s capture", interval.kind, exc_info=True)
             raise
         # A recording that was asked to confirm its start and never did says the device's capture

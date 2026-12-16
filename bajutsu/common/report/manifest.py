@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
@@ -659,6 +660,19 @@ def _step_label(s: StepOutcome) -> str:
     return f"{s.action}@{s.target}" if s.target else s.action
 
 
+# What XML 1.0 `Char` excludes: C0 controls other than tab/LF/CR, lone surrogates, U+FFFE and U+FFFF.
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _xml_safe(text: str) -> str:
+    """Replace characters XML 1.0 forbids with U+FFFD.
+
+    `ElementTree` escapes markup but writes control characters verbatim, and one raw ESC from a
+    tool's coloured stderr makes a strict parser reject the whole file, dropping every case with it.
+    """
+    return _XML_ILLEGAL.sub("\ufffd", text)
+
+
 def _junit_name(scenario: str, coordinates: str) -> str:
     # The engine already keys the classname, so only the coordinates extend the case name.
     return f"{scenario} [{coordinates}]" if coordinates else scenario
@@ -704,7 +718,10 @@ def junit_xml(
     for r in results:
         classname = f"bajutsu.{r.engine}" if r.engine else "bajutsu"
         case = ET.SubElement(
-            suite, "testcase", name=_junit_name(r.scenario, r.coordinates), classname=classname
+            suite,
+            "testcase",
+            name=_junit_name(r.scenario, r.coordinates),
+            classname=classname,
         )
         # JUnit has no field for a setting the run went without (BE-0467) or a sign-in it started
         # with (BE-0529), so each rides a property CI tooling can read without the manifest; the
@@ -730,4 +747,5 @@ def junit_xml(
     for record in not_found:
         case = ET.SubElement(suite, "testcase", name=not_found_name(record), classname="bajutsu")
         ET.SubElement(case, "failure", message=NOT_FOUND_MESSAGE)
-    return ET.tostring(suite, encoding="unicode")
+    # Once on the whole document, so an attribute added later cannot reopen the hole.
+    return _xml_safe(ET.tostring(suite, encoding="unicode"))

@@ -521,7 +521,7 @@ class ServeState:
         # concurrent first requests fetch at most once between them.
         try:
             restore(session, org)
-        except Exception:
+        except Exception:  # noqa: BLE001  # a failed restore must never fail the request that triggered it
             # Best-effort, and never fails the request that happened to be first (unit 6): a moved
             # file, an unreachable repository, or an evicted bundle leaves the session with no
             # binding of its own and the reason in the log — the same posture the org seeding at

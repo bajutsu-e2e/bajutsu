@@ -341,7 +341,7 @@ class ScenarioChainEmitter:
             return
         try:
             act()
-        except Exception:
+        except Exception:  # noqa: BLE001  # chain metadata must never reach the step
             self._broken = True
             _logger.warning("the step chain of %s stopped", self._key, exc_info=True)
 

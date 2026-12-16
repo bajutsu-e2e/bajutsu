@@ -444,14 +444,14 @@ def _store_run(
     except _Taken:
         _release(state, run_id, org, reserved_at)
         return _TAKEN
-    except Exception:
+    except Exception:  # noqa: BLE001  # any placement failure must release the reservation
         _logger.warning("failed to store imported run %s", run_id, exc_info=True)
         _release(state, run_id, org, reserved_at)
         return _NOT_STORED
     if repo is not None:
         try:
             finished = repo.finish_import(run_id, org_id=org, reserved_at=reserved_at)
-        except Exception:
+        except Exception:  # noqa: BLE001  # the flip's outcome is unknown whatever the store raises
             # Whether the flip landed is unknown, so the files stay; a row still `importing` is
             # purged with them once stale.
             _logger.warning("failed to finish the import of %s", run_id, exc_info=True)
@@ -484,7 +484,7 @@ def _release(state: ServeState, run_id: str, org: str, reserved_at: datetime) ->
         return
     try:
         state.repository.release_import(run_id, org_id=org, reserved_at=reserved_at)
-    except Exception:
+    except Exception:  # noqa: BLE001  # the caller's answer stands whatever the store raises
         _logger.warning("failed to release the reservation of %s", run_id, exc_info=True)
 
 
@@ -530,14 +530,14 @@ def sweep_stale_imports(state: ServeState) -> None:
     if state.repository is not None:
         try:
             rows = state.repository.list_stale_imports(before=cutoff)
-        except Exception:
+        except Exception:  # noqa: BLE001  # a failed listing must not stop the staging sweep or the start
             _logger.warning("failed to list stale run imports", exc_info=True)
             rows = []
         for row in rows:
             try:
                 assert row.created_at is not None  # the query selected on it
                 _drop_reservation(state, row.id, row.org_id, row.created_at)
-            except Exception:
+            except Exception:  # noqa: BLE001  # one failed purge must not stop the rest of the sweep
                 _logger.warning(
                     "failed to purge the stale import %s of org %s",
                     row.id,

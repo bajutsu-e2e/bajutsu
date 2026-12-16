@@ -380,7 +380,7 @@ class DeviceFarmBatchProvider:
             for hook in reversed(self._hooks):
                 try:
                     hook.after_run(ctx, verdict)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001  # every hook's teardown runs even when an earlier one raises
                     hook_errors.append((hook, exc))
             # A collected verdict means the run and its artifacts exist, so a teardown failure is
             # logged rather than raised: raising would replace the `return` and discard both.

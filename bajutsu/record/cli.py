@@ -225,6 +225,10 @@ def record(
     _install_usage_ledger(eff, "record", scenario=out_path.stem)
     before = _usage.snapshot()
     before_cat = _usage.snapshot_by_category()  # for the per-category breakdown (BE-0194 §4)
+    worker = _load_device_worker_or_exit(worker_config)
+    # The worker's command policy governs the config's server and runner build (BE-0492). Installed
+    # before the credential check, which reads `ai.keyEnv` under the same policy's secret scope.
+    _install_command_gate_or_exit(config_origin, worker, config_dir=eff.base_dir)
     # Fail closed (BE-0047): the authoring agent and the alert guard both reach the model via the
     # resolved SDK provider (Anthropic / Bedrock / ant), so a missing credential is an actionable
     # error here, not a quiet fallback.
@@ -236,9 +240,6 @@ def record(
     # process; the screenshot is sent as-is — images cannot be pixel-masked (BE-0047).
     redactor = ai_redactor(eff)
     authoring_agent = make_agent(ai=eff.ai, redactor=redactor)
-    worker = _load_device_worker_or_exit(worker_config)
-    # The worker's command policy governs the config's server and runner build (BE-0492).
-    _install_command_gate_or_exit(config_origin, worker, config_dir=eff.base_dir)
     eff = _with_worker_device(eff, worker)
     actuator, _ = _select_actuator_or_exit(backend, eff, [], worker)
     # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid

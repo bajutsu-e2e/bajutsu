@@ -172,7 +172,7 @@ def worker_lease(
             secret_env = lease_secret_env(state, leased[0].org_id or DEFAULT_ORG)
         # Any failure of the store, whatever its backend raises, must end the jobs rather than strand
         # them leased or hand them to the worker without the values they may need.
-        except Exception:
+        except Exception:  # noqa: BLE001  # any store backend failure must end the jobs, not strand them
             _logger.warning(
                 "could not read the stored secrets of org %s", leased[0].org_id, exc_info=True
             )
@@ -181,7 +181,7 @@ def worker_lease(
                 # never receives them; a job this misses waits out its lease instead.
                 try:
                     _fail_unread_secrets(state, job.id, worker_id)
-                except Exception:
+                except Exception:  # noqa: BLE001  # one failed write must not strand the bundle's later jobs
                     _logger.warning("could not fail job %s", job.id, exc_info=True)
             return {}, 204
     bodies = [_lease_body(state, job, advertised, secret_env) for job in leased]
@@ -751,5 +751,5 @@ def _check_chain(state: ServeState, job_id: str, run_id: str, org: str) -> None:
         reason = chain_mismatch(state, org, run_id, manifest, run_dir)
         if reason is not None:
             audit_mismatch(state, org, run_id, reason)
-    except Exception:
+    except Exception:  # noqa: BLE001  # the chain check must not strand the job's finalization
         _logger.warning("could not check the step chain of run %s", run_id, exc_info=True)

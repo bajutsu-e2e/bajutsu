@@ -93,7 +93,7 @@ class HttpChainReporter:
         while not self._stop.wait(self._interval):
             try:
                 self.flush()
-            except Exception:
+            except Exception:  # noqa: BLE001  # the background reporter must outlive one failed flush
                 # An error `_post` does not name must not end the reporting for the process.
                 _logger.warning("could not post step hashes", exc_info=True)
 

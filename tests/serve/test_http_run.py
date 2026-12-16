@@ -42,6 +42,7 @@ def test_http_run_then_job_status(tmp_path: Path) -> None:
             headers={"Content-Type": "application/json"},
         )
         job_id = json.loads(urllib.request.urlopen(req).read())["jobId"]
+        j: Any = None
         for _ in range(100):
             j = _get_json(port, "/api/jobs/" + job_id)
             if j["status"] == "done":

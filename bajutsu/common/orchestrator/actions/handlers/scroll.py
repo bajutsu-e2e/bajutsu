@@ -393,7 +393,7 @@ def _render_digest(driver: base.Driver) -> str | None:
         return hashlib.sha256(data).hexdigest()
     except base.BackendCrashError:
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # a failed capture means the region cannot be judged, not a crash
         _logger.warning(
             "scroll: screen capture failed, so the region cannot be judged: %s", exc, exc_info=True
         )
@@ -475,7 +475,7 @@ def _settled_render(
         except base.UnsupportedAction as exc:
             # A lease with no resident server says so on every step, so it is not worth a warning.
             _logger.debug("scroll: no render grid, using the screenshot checksum: %s", exc)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # a failed grid capture falls back to the screenshot checksum
             # Absorbed like a failed screenshot: the checksum below is what this step had before.
             _logger.warning(
                 "scroll: render grid capture failed, falling back to the screenshot checksum: %s",

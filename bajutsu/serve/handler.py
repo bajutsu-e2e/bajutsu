@@ -225,7 +225,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             )
             try:
                 self._json({"error": str(exc) or exc.__class__.__name__}, 500)
-            except Exception:
+            except Exception:  # noqa: BLE001  # the client may be gone; a failed 500 write must not re-raise
                 self.close_connection = True
 
         def _serve_module(self, name: str) -> None:
@@ -456,7 +456,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 return
             try:
                 self._dispatch_get(path)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
 
         def _serve_streaming_get(self, path: str) -> bool:
@@ -560,7 +560,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 return
             try:
                 self._dispatch_post(path, body)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
 
         def _read_json_body(self, path: str, method: str) -> dict[str, Any] | None:
@@ -623,7 +623,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 return
             try:
                 self._dispatch_registry("PATCH", path, body)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
 
         def do_DELETE(self) -> None:
@@ -737,7 +737,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                         session=self._session_id(),
                     )
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
             finally:
                 receiver.cleanup()
@@ -760,7 +760,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                         ci_job=self._ci_job,
                     )
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
             finally:
                 receiver.cleanup()
@@ -789,7 +789,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                         ci_job=self._ci_job,
                     )
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
             finally:
                 receiver.cleanup()
@@ -820,7 +820,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                         session=self._session_id(),
                     )
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # the JSON-500 boundary for any operation error (BE-0264)
                 self._respond_uncaught(exc)
             finally:
                 receiver.cleanup()

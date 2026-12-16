@@ -536,7 +536,7 @@ def _observe_stall(hook: Callable[[], None], logger: logging.Logger) -> None:
     """
     try:
         hook()
-    except Exception:
+    except Exception:  # noqa: BLE001  # a broken diagnostics hook must not replace the crash diagnostic
         # With the traceback: a capture that regresses would otherwise log the same opaque line on
         # every CI failure, leaving the diagnostics themselves undiagnosable.
         logger.warning(

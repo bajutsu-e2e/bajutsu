@@ -194,7 +194,7 @@ def capability_suspended(
             apply_capability(
                 channel, capability, enabled=True, timeout=timeout, cancelled=cancelled
             )
-        except Exception as exc:  # any restore failure, RunCancelled included — the
+        except Exception as exc:  # noqa: BLE001  # any restore failure, RunCancelled included — the
             # body's own failure is what the caller must see, so this is logged rather than
             # raised regardless of what the restore itself raised (BaseException stays
             # unswallowed: a KeyboardInterrupt or SystemExit from the restore still propagates).

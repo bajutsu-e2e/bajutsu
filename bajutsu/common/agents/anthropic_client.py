@@ -34,6 +34,7 @@ import subprocess
 from typing import Any
 
 from bajutsu.common.agents.ai_config import AiConfig, resolve_provider
+from bajutsu.common.capability import command_gate, secret_scope
 
 ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY"
 
@@ -116,6 +117,34 @@ def key_env(ai: AiConfig | None) -> str:
     return (ai.key_env if ai else None) or ANTHROPIC_KEY_ENV
 
 
+def api_key(ai: AiConfig | None) -> str | None:
+    """The Anthropic key the run may use: the value of the variable `key_env` names, or None.
+
+    `ai.keyEnv` is a name the config chose. Under a config from a source the worker does not trust
+    with its environment, a name other than the default reads only the job's own secrets
+    (`secret_scope`), so it cannot hand another of the worker's variables to the endpoint.
+    """
+    name = key_env(ai)
+    if name == ANTHROPIC_KEY_ENV:
+        return os.environ.get(name)
+    policy = command_gate.current().policy
+    return secret_scope.config_named_env(policy.source, policy.execution).get(name)
+
+
+def key_withheld(ai: AiConfig | None) -> str | None:
+    """Why the secret scope keeps the run from the variable `key_env` names, or None when it does not.
+
+    A name the scope withholds is a different failure from one nobody set, and the reader has to
+    learn which. The answer is the same whether or not this worker sets the name.
+    """
+    name = key_env(ai)
+    if name == ANTHROPIC_KEY_ENV:
+        return None
+    policy = command_gate.current().policy
+    withheld = secret_scope.withheld_names([name], policy.source, policy.execution)
+    return secret_scope.refusal(withheld, policy.source) if withheld else None
+
+
 def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
     """Return the Anthropic SDK client for the resolved provider.
 
@@ -160,8 +189,8 @@ def make_client(client: Any = None, ai: AiConfig | None = None) -> Any:
         # Bearer token from the Anthropic CLI's OAuth/SSO credential (BE-0163) — auth_token, not
         # api_key, so the SDK sends `Authorization: Bearer` and the subscription/SSO seat is billed.
         return Anthropic(auth_token=_ant_access_token(ai), base_url=base_url)
-    name = key_env(ai)
-    api_key = os.environ.get(name)
-    if not api_key:
-        raise RuntimeError(f"no Anthropic API key: ${name} is unset (BE-0047 fail-closed)")
-    return Anthropic(api_key=api_key, base_url=base_url)
+    key = api_key(ai)
+    if not key:
+        reason = key_withheld(ai) or f"${key_env(ai)} is unset"
+        raise RuntimeError(f"no Anthropic API key: {reason} (BE-0047 fail-closed)")
+    return Anthropic(api_key=key, base_url=base_url)

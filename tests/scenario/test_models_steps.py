@@ -377,7 +377,7 @@ def test_handle_system_alert_resolves_the_prompt_form_against_a_locale() -> None
     # The prompt/choice pair is consumed, so the resolved step satisfies the same one-way-to-name-
     # the-button invariant a hand-written `sel` step does.
     assert resolved.prompt is None and resolved.choice is None
-    assert HandleSystemAlert.model_validate(resolved.model_dump(by_alias=True, exclude_none=True))
+    HandleSystemAlert.model_validate(resolved.model_dump(by_alias=True, exclude_none=True))
 
 
 def test_handle_system_alert_leaves_a_sel_form_untouched_when_resolved() -> None:
