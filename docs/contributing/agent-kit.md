@@ -16,7 +16,7 @@ Commit every generated file.
 | `uv run python .bagu/sync.py sync` | Regenerate every generated file after a settings or extension change |
 | `uv run python .bagu/sync.py check` | List each generated file that differs from its template |
 | `uv run python .bagu/sync.py doctor` | Report the configuration and the environment |
-| `uv run python .bagu/sync.py upgrade --to v0.1.0` | Replace the kit with a release and regenerate. Set `GH_TOKEN`, because the kit's repository is private |
+| `uv run python .bagu/sync.py upgrade --to vX.Y.Z` | Replace the kit with a release and regenerate. Set `GH_TOKEN`, because the kit's repository is private |
 | `make lint-bagu` | Run `check` and the skill-source audit as one gate step ([gate and CI](gate-and-ci.md)) |
 
 Skill sources land in `.apm/skills/` (`skills.dir`). `make skills` then deploys them to
