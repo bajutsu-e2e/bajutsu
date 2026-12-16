@@ -158,13 +158,26 @@ Keep `AUTO_APPROVE_ENABLED` unset unless every setting below holds:
 |---|---|
 | `require_code_owner_review` is `true` in the ruleset | Without it, [`CODEOWNERS`](../../.github/CODEOWNERS) blocks nothing |
 | The steering-committee team has write access | GitHub ignores a code owner without it |
-| The merge queue ruleset is active | Two pull requests that pass apart can break `main` together |
 | The `auto-approve` environment admits `main` alone and holds the variable `APPROVER_CLIENT_ID` and the secret `APPROVER_PRIVATE_KEY` | A repository secret would be readable from a pull request's own workflow |
 | An [Actions policy](https://docs.github.com/en/actions/concepts/about-actions-policies) allows `pull_request_target` for `auto-approve.yml` alone | GitHub [blocks that event](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) on public repositories by default, so every run would fail at startup |
 | The `no-automerge` label exists | A pull request cannot opt out without it |
 | The App's slug equals `APPROVER_SLUG` in [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) | The workflow finds the approvals to withdraw by that name |
 
 When the approval job fails, re-run all jobs: it refuses a decision from an earlier attempt.
+
+The merge queue ruleset is off, so a pull request merges without a run against the latest `main`. Two
+pull requests that pass apart can then break `main` together. `ci.yml` runs on each push to `main`
+and shows that break. The required workflows still answer `merge_group`, so an administrator can turn
+the queue back on.
+
+Before you turn it back on, check both points:
+
+- The required-checks ruleset must keep excluding `refs/heads/gh-readonly-queue/**/*`. Otherwise
+  GitHub refuses to create the queue's own branches. It then drops each pull request at once.
+- One red required check drops a pull request. Two lanes broke for outside reasons on the first day.
+  A package server refused the Android build's downloads, and a macOS job got no runner. Keep
+  the queue off until neither cause can recur. Do not skip a lane on `merge_group` instead. Its
+  required check would pass although no job ran, which [Required checks](#required-checks) forbids.
 
 Give the App write access to pull requests and contents, and no ruleset bypass. GitHub does not
 count an approval from an App that cannot push. The workflow narrows its token to pull requests.
