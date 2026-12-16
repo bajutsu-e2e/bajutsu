@@ -179,7 +179,7 @@ def render(
             for _, s in scenarios
         ]
     for (_, scenario), item in zip(scenarios, media, strict=True):
-        if not scenario.ok or item.attached:
+        if not scenario.ok or item.attached or item.omitted:
             lines += _section(scenario, item, doc.zip_url)
     body = "\n".join(lines).rstrip() + "\n"
     if len(body) > MAX_BODY_CHARS:

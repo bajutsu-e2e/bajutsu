@@ -155,7 +155,10 @@ jobs:
         if: always()
   evidence:
     needs: e2e
-    if: ${{ !cancelled() && needs.e2e.outputs.name != '' }}
+    # A fork's token cannot publish, so skip there.
+    if: >-
+      ${{ !cancelled() && needs.e2e.outputs.name != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -178,7 +181,7 @@ jobs:
 | `max-attachments` | `20` | Screenshots and videos attached in all, at most 50. Scenarios that did not pass come first |
 | `max-video-mb` | `10` | A larger video is named but not attached. At most 100 |
 
-It publishes on a `pull_request` event and on no other. When GitHub refuses a file, the action retries without videos, then without any file. The action never changes the job result. `retention-days` does not apply to the page or its files.
+It publishes on a `pull_request` event and on no other. When GitHub refuses a file, the action retries without videos, then without any file. The action never changes the job result. GitHub documents no expiry for the page or its files. The `retention-days` input of `post-evidence` does not bound them.
 
 **[`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/action.yml)** runs scenarios on an already booted Simulator with XCUITest and uploads `runs/`. It runs `uv sync --no-dev` in the workspace and refers to sibling actions by workspace path. Use it when the Bajutsu repository is the workspace root and in no other layout. In your own repository, call `bajutsu run` as above.
 

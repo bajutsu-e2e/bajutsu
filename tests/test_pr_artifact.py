@@ -270,6 +270,17 @@ def test_a_passing_scenario_without_media_stays_in_the_table_only(
     assert "## " not in gh.bodies[0]
 
 
+def test_a_passing_scenario_beyond_the_budget_names_its_files(
+    action_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _make_run(action_env, [_scenario("00-home", ok=True), _scenario("01-login", ok=False)])
+    monkeypatch.setenv("PE_MAX_FILES", "2")
+    gh = _Gh(0)
+    assert _run(monkeypatch, gh) == 0
+    assert "## ✅ ` 00-home `" in gh.bodies[0]
+    assert f"{run.name}/00-home/scenario.webm" in gh.bodies[0]
+
+
 def test_app_text_cannot_break_the_table(action_env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _make_run(action_env, [_scenario("00-x", ok=True, name="a | b\n| @team")])
     gh = _Gh(0)
