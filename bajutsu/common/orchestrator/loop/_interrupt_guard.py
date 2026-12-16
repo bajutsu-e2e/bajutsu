@@ -90,6 +90,16 @@ class _InterruptGuard:
             fired = True
         return fired
 
+    def _budget_spent(self) -> bool:
+        """Fail the step when handing-off entries keep resetting one another's consecutive count."""
+        if self._total_fires <= _INTERRUPT_MAX_FIRES * len(self.interrupts):
+            return False
+        self.failure = (
+            f"interrupt recoveries did not settle the screen after {self._total_fires} "
+            "fires (entries may be handing off to each other)"
+        )
+        return True
+
     def observe(self, elements: list[base.Element]) -> bool:
         """Check the entries against one poll's tree; return whether the wait should abort now.
 
@@ -98,6 +108,7 @@ class _InterruptGuard:
         the rest of the timeout on a wait that can no longer pass — the caller (the run loop) reads
         `self.failure` for the real reason once `_run_step_body` returns (BE-0314)."""
         self._fire_once(elements)
+        self._budget_spent()
         return self.failure is not None
 
     def clear_before_act(self, seed: list[base.Element]) -> list[base.Element]:
@@ -114,15 +125,8 @@ class _InterruptGuard:
         unchanged when nothing fired).
         """
         elements = seed
-        budget = _INTERRUPT_MAX_FIRES * len(self.interrupts)
         while self.failure is None and self._fire_once(elements):
-            if self._total_fires > budget:
-                # Entries that hand off to each other keep resetting one another's consecutive count;
-                # a clean failure beats a run that hangs until cancelled.
-                self.failure = (
-                    f"interrupt recoveries did not settle the screen after {self._total_fires} "
-                    "fires (entries may be handing off to each other)"
-                )
+            if self._budget_spent():
                 break
             elements = self.driver.query()
         return elements
