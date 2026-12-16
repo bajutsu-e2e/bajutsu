@@ -1037,3 +1037,26 @@ def test_wait_gone_honours_selector_index() -> None:
         clock=FakeClock(),
     )
     assert result.ok
+
+
+def test_wait_gone_index_in_range_keeps_waiting() -> None:
+    driver = FakeDriver([el("r0", "Row"), el("r1", "Row")])
+
+    def on_sleep(t: float) -> None:
+        if t >= 0.1:
+            driver.screen = [el("r0", "Row")]
+
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [
+                    {"wait": {"until": {"gone": {"label": "Row", "index": 1}}, "timeout": 1.0}}
+                ],
+            }
+        ),
+        clock=FakeClock(on_sleep),
+    )
+    assert result.ok
+    assert len(driver.screen) == 1

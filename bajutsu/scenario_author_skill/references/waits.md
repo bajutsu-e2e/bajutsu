@@ -13,7 +13,7 @@ The generator writes the field tables: [Wait](../generated/scenario-steps.md#wai
 
 | Field | Type | Meaning |
 |---|---|---|
-| `for` | [element selector](selectors.md) | Wait until at least one element matches. |
+| `for` | [element selector](selectors.md) | Wait until an element matches; with `index`, until the element at that position matches. |
 | `until` | form below | Wait until the condition holds. |
 | `timeout` | number, required | Seconds to wait. There is no default. |
 
