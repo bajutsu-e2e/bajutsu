@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0593](BE-0593-bot-approved-automerge-feat-fix.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
 | Topic | Contributor workflow |
 | Related | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) |
@@ -96,7 +96,9 @@ A new `.github/CODEOWNERS` assigns these paths to `@bajutsu-e2e/steering-committ
 | `.bagu/`, `.apm/`, `.claude/`, `apm.yml`, `apm.lock.yaml`, `**/AGENTS.md` | Agent rules and the generators that write them |
 | `Makefile`, `scripts/`, `tools/`, `.githooks/`, `coverage-floors.json`, `maestro-compat-floors.json`, `.gitleaks.toml`, `eslint.config.mjs`, `pyproject.toml` | The gate's steps and the scripts behind them, its floors, and its lint, secret-scan, and type-check settings |
 
-An administrator then sets `require_code_owner_review: true` on "Needs all resolved". A GitHub App
+GitHub ignores a code owner without write access, and the team holds only the read role. An
+administrator therefore grants the team the write role first, then sets
+`require_code_owner_review: true` on "Needs all resolved". A GitHub App
 cannot be a code owner, so the approver's review never satisfies those paths. A `feat` pull request
 that also touches `Makefile` waits for a human, whatever the approver workflow decides.
 
@@ -226,10 +228,10 @@ letting auto-merge land them on a green gate.
 
 - [ ] Unit 1 — Create the approver App and the `auto-approve` environment (administrator)
 - [ ] Unit 2 — Add `CODEOWNERS` and require code-owner review (pull request, then administrator)
-- [ ] Unit 3 — Add the `auto-approve.yml` workflow
+- [x] Unit 3 — Add the `auto-approve.yml` workflow
 - [ ] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
 - [ ] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
-- [ ] Unit 6 — Update the contributor docs and the glossary
+- [x] Unit 6 — Update the contributor docs and the glossary
 
 ## References
 

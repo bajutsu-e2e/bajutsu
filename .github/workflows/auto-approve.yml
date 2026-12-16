@@ -1,0 +1,142 @@
+# Approve an eligible `feat` or `fix` pull request as the approver App, and withdraw that approval
+# when the pull request stops being eligible (BE-0593). The approval is a formality: the required
+# checks are the verdict, and CODEOWNERS keeps the human-owned paths behind a human review.
+#
+# `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
+# cannot change the rule that judges it. Never add a checkout here.
+#
+# The App's credentials live in the `auto-approve` environment, which only `main` may read. The
+# `decide` job needs none of them, so a pull request that calls for no action never touches the
+# environment, and the workflow stays green while the App does not exist.
+name: Auto-approve
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+      - labeled
+      - unlabeled
+      - ready_for_review
+      - converted_to_draft
+
+permissions: {}
+
+# The newest event decides again from the live pull request, so an older run has nothing to add.
+concurrency:
+  group: auto-approve-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
+  APPROVER_SLUG: bajutsu-approver
+  REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  decide:
+    name: decide the approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      pull-requests: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      reviews: ${{ steps.decide.outputs.reviews }}
+    steps:
+      - name: Apply the eligibility rule
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENABLED: ${{ vars.AUTO_APPROVE_ENABLED }}
+        run: |
+          # The live pull request, not the event payload: a run that waited in a queue would
+          # otherwise judge a title or a label that has changed since.
+          pr="$(gh api "repos/${REPO}/pulls/${PR}")"
+          pages="$(gh api --paginate --slurp "repos/${REPO}/pulls/${PR}/reviews?per_page=100")"
+
+          unmet="$(jq -r --arg repo "$REPO" --arg enabled "$ENABLED" '
+            [
+              (if $enabled == "true" then empty else "AUTO_APPROVE_ENABLED is not true" end),
+              (if .state == "open" then empty else "not open" end),
+              (if .draft then "a draft" else empty end),
+              (if .base.ref == "main" then empty else "base is not main" end),
+              (if .head.repo.full_name == $repo then empty else "head is in a fork" end),
+              (if .author_association | IN("OWNER", "MEMBER", "COLLABORATOR") then empty
+               else "author is not a collaborator" end),
+              (if .title | test("^(\\[BE-[0-9]{4}\\] )?(feat|fix)\\(") then empty
+               else "title is not feat or fix" end),
+              (if any(.labels[]; .name == "no-automerge") then "labeled no-automerge" else empty end)
+            ] | join("; ")' <<< "$pr")"
+
+          approvals="$(jq -c --arg login "${APPROVER_SLUG}[bot]" '
+            [add[]? | select(.user.login == $login and .state == "APPROVED") | {id, commit_id}]
+            ' <<< "$pages")"
+
+          action=none
+          reviews=""
+          if [ -n "$unmet" ]; then
+            reviews="$(jq -r 'map(.id) | join(" ")' <<< "$approvals")"
+            if [ -n "$reviews" ]; then action=dismiss; fi
+            echo "::notice::not eligible: ${unmet}"
+          elif [ "$(jq -r '.head.sha' <<< "$pr")" != "$HEAD_SHA" ]; then
+            echo "::notice::a newer push is on the branch; its own event approves it"
+          elif jq -e --arg sha "$HEAD_SHA" 'any(.[]; .commit_id == $sha)' <<< "$approvals" > /dev/null; then
+            echo "::notice::the head commit already holds the approval"
+          else
+            action=approve
+          fi
+          {
+            echo "action=${action}"
+            echo "reviews=${reviews}"
+          } >> "$GITHUB_OUTPUT"
+
+  act:
+    name: approve or withdraw
+    needs: decide
+    if: needs.decide.outputs.action != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: auto-approve
+    steps:
+      - name: Mint a short-lived installation token
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
+        with:
+          app-id: ${{ secrets.APPROVER_APP_ID }}
+          private-key: ${{ secrets.APPROVER_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Post or withdraw the approval
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          ACTION: ${{ needs.decide.outputs.action }}
+          REVIEWS: ${{ needs.decide.outputs.reviews }}
+        run: |
+          # Under another slug `decide` would never find the approvals it has to withdraw.
+          if [ "$APP_SLUG" != "$APPROVER_SLUG" ]; then
+            echo "::error::the App is '${APP_SLUG}', but APPROVER_SLUG is '${APPROVER_SLUG}'"
+            exit 1
+          fi
+          case "$ACTION" in
+            approve)
+              # Pinned to the judged commit: a push that landed since leaves this approval stale.
+              gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \
+                -f event=APPROVE -f commit_id="$HEAD_SHA" \
+                -f body="Eligible for the automatic lane. The required checks are the verdict."
+              ;;
+            dismiss)
+              for id in $REVIEWS; do
+                gh api --method PUT "repos/${REPO}/pulls/${PR}/reviews/${id}/dismissals" \
+                  -f event=DISMISS -f message="No longer eligible for the automatic lane."
+              done
+              ;;
+            *)
+              echo "::error::unknown action '${ACTION}'"
+              exit 1
+              ;;
+          esac

@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0593](BE-0593-bot-approved-automerge-feat-fix-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) |
@@ -66,7 +66,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 | `.bagu/`、`.apm/`、`.claude/`、`apm.yml`、`apm.lock.yaml`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
 | `Makefile`、`scripts/`、`tools/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`eslint.config.mjs`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
 
-続いて管理者が「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
+GitHub は書き込み権限のないコードオーナーを無視しますが、このチームの権限は読み取りだけです。そこで管理者は、まずチームに write ロールを付与し、続いて「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
 
 `roadmaps/` は `CODEOWNERS` に含めません。実装のプルリクエストは、同じ変更の中で提案の状態と進捗を書き換えます。その編集で自動の経路を止めてはいけないからです。
 
@@ -161,10 +161,10 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 
 - [ ] 単位 1 — 承認 App と `auto-approve` environment を作る（管理者）
 - [ ] 単位 2 — `CODEOWNERS` を追加し、コードオーナーレビューを必須にする（プルリクエスト、その後に管理者）
-- [ ] 単位 3 — `auto-approve.yml` ワークフローを追加する
+- [x] 単位 3 — `auto-approve.yml` ワークフローを追加する
 - [ ] 単位 4 — bagu に `pr.auto_merge_types` を追加し、取り込んで `feat` と `fix` を設定する
 - [ ] 単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）
-- [ ] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
+- [x] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
 
 ## 参考
 
