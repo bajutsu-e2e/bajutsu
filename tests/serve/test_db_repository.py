@@ -711,3 +711,13 @@ def test_lookups_and_writes_naming_nothing_stored_answer_empty(
     assert repo.finished_job_ids([]) == set()
     assert repo.load_batch_run_arn("no-such-job") is None
     assert repo.claim_group_events([], now=datetime.now(UTC), hold=timedelta(minutes=1)) == []
+
+
+def test_post_completion_logbus_discard_forgets_the_final(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    bus = PostCompletionLogBus(_repo(serve_engine), poll_interval=0.01)
+    bus.close("j1", '{"status": "done"}')
+    assert bus.final("j1") == '{"status": "done"}'
+    bus.discard("j1")
+    assert bus.final("j1") is None
