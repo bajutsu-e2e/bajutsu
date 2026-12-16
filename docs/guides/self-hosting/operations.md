@@ -92,6 +92,8 @@ A job over a cap waits as `queued` and logs `quota.held`. The job carries a noti
 
 A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
 
+The registry keeps the 1000 most recent finished jobs in memory. It evicts older ones and releases their output and environment. The live endpoints then answer 404 for an evicted job. On the hosted path, the jobs table row stays the durable record.
+
 Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
 
 ## What to back up

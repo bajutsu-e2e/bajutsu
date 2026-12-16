@@ -1,0 +1,39 @@
+"""A long-running server must not keep every job it ever ran resident (issue #3047)."""
+
+from __future__ import annotations
+
+from bajutsu.serve.logbus import InMemoryLogBus
+from bajutsu.serve.state.job import Job
+from bajutsu.serve.state.job_registry import JobRegistry
+
+
+def _registry(retention: int) -> JobRegistry:
+    return JobRegistry(logbus=InMemoryLogBus(), finished_retention=retention)
+
+
+def test_finished_jobs_are_evicted_beyond_retention_and_release_state() -> None:
+    reg = _registry(2)
+    first = reg.register(Job(cmd=["x"], lines=["out"], secret_env={"K": "v"}))
+    first.status = "done"
+    for _ in range(3):
+        reg.register(Job(cmd=["x"])).status = "done"
+    reg.register(Job(cmd=["x"]))
+    assert first.id not in reg.jobs
+    assert first.lines == [] and first.secret_env == {}
+    assert len([j for j in reg.jobs.values() if j.status == "done"]) == 2
+
+
+def test_running_and_queued_jobs_are_never_evicted() -> None:
+    reg = _registry(0)
+    live = [reg.register(Job(cmd=["x"])) for _ in range(5)]
+    reg.register(Job(cmd=["x"])).status = "done"
+    reg.register(Job(cmd=["x"]))
+    assert all(j.id in reg.jobs for j in live)
+
+
+def test_released_remote_job_counts_as_finished() -> None:
+    reg = _registry(0)
+    remote = reg.register(Job(cmd=["x"]))
+    remote.released = True
+    reg.register(Job(cmd=["x"]))
+    assert remote.id not in reg.jobs
