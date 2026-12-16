@@ -195,7 +195,9 @@ The unit lands in two steps:
 
 ### Unit 5 — Turn on the merge queue
 
-**Withdrawn.** The queue ran for part of one day and is off again. One red required check drops a pull
+**Withdrawn.** The queue ran for part of one day and is off again. It first dropped
+[#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) twice because the required-checks ruleset
+covered the queue's own branches. Excluding those branches fixed that. The second cause stays. One red required check drops a pull
 request from it, and the on-device lanes can go red for reasons outside the change. In the one run
 that reached the checks, a package server answered the Android build with "Too Many Requests", and a
 macOS job got no runner. A pull request recovers from such a failure through a re-run, but the queue

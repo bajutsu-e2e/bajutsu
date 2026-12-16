@@ -166,9 +166,15 @@ When the approval job fails, re-run all jobs: it refuses a decision from an earl
 The merge queue ruleset is off, so a pull request merges without a run against the latest `main`. Two
 pull requests that pass apart can then break `main` together. `ci.yml` runs on each push to `main`
 and shows that break. The required workflows still answer `merge_group`, so an administrator can turn
-the queue back on. One red required check drops a pull request from the queue. First keep
-jobs that depend on outside services off `merge_group`. Two of them broke on the first day. A
-package server refused downloads, and a macOS job got no runner.
+the queue back on.
+
+Before you turn it back on, check both points:
+
+- The required-checks ruleset must keep excluding `refs/heads/gh-readonly-queue/**/*`. Otherwise
+  GitHub refuses to create the queue's own branches. It then drops each pull request at once.
+- One red required check drops a pull request. Two lanes broke for outside reasons on the first day.
+  A package server refused the Android build's downloads, and a macOS job got no runner. You can
+  skip such a lane on `merge_group`. Its required check then passes in the queue without a test.
 
 Give the App write access to pull requests and contents, and no ruleset bypass. GitHub does not
 count an approval from an App that cannot push. The workflow narrows its token to pull requests.
