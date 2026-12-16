@@ -78,3 +78,25 @@ def test_admit_alone_releases_and_evicts_finished_group_jobs() -> None:
     finished.add(old.id)
     reg.admit(Job(id=second, cmd=["x"], group_id="g"))  # no drain, no metrics scrape
     assert old.id not in reg.jobs
+
+
+def test_discard_ends_a_stream_already_waiting() -> None:
+    import threading
+
+    bus = InMemoryLogBus()
+    bus.publish("j1", "line")
+    seen: list[str | None] = []
+    started = threading.Event()
+
+    def read() -> None:
+        for item in bus.stream("j1"):
+            seen.append(item)
+            started.set()
+
+    t = threading.Thread(target=read, daemon=True)
+    t.start()
+    assert started.wait(5)
+    bus.discard("j1")
+    t.join(5)
+    assert not t.is_alive()
+    assert seen == ["line"]

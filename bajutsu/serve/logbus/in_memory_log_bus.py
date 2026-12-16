@@ -39,7 +39,13 @@ class InMemoryLogBus:
     def discard(self, job_id: str) -> None:
         """Forget *job_id*'s buffered lines, so a finished job's log does not stay in memory."""
         with self._lock:
-            self._chans.pop(job_id, None)
+            ch = self._chans.pop(job_id, None)
+        if ch is not None:
+            # A reader already waiting holds the channel itself, so end it rather than park it
+            # forever on a channel nothing will publish to again.
+            with ch.cond:
+                ch.closed = True
+                ch.cond.notify_all()
 
     def close(self, job_id: str, final: str | None = None) -> None:
         ch = self._chan(job_id)
