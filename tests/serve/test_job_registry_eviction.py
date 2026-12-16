@@ -118,3 +118,10 @@ def test_discarded_stubs_are_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     for i in range(4):
         bus.discard(f"j{i}")
     assert sorted(bus._chans) == ["j2", "j3"]
+
+
+def test_discarding_twice_keeps_one_stub() -> None:
+    bus = InMemoryLogBus()
+    bus.discard("j1")
+    bus.discard("j1")
+    assert len(bus._discarded) == 1
