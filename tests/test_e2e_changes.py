@@ -340,6 +340,16 @@ def test_doctors_ai_availability_half_stays_excluded() -> None:
         assert is_relevant(["bajutsu/common/ai/__init__.py"], lane) is False, lane
 
 
+def test_evidence_actions_are_web_only() -> None:
+    for path in (
+        ".github/actions/post-evidence/pr_artifact.py",
+        ".github/actions/post-pr-artifact/action.yml",
+    ):
+        assert is_relevant([path], "web") is True
+        assert is_relevant([path], "ios") is False
+        assert is_relevant([path], "android") is False
+
+
 def test_provision_is_web_only() -> None:
     # The web lane's `onboarding (doctor / provision)` job runs
     # `python -m bajutsu.common.provisioning.provision --backend web` to install Chromium for real

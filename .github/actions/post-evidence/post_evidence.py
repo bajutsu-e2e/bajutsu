@@ -285,7 +285,8 @@ class RenderConfig:
     slot_urls: list[dict[str, str]]
 
 
-def _link(label: str, url: str) -> str:
+def link(label: str, url: str) -> str:
+    """A Markdown link, or the bare label when there is no URL."""
     return f"[{label}]({url})" if url else label
 
 
@@ -314,48 +315,56 @@ def _evidence_lines(
     return lines
 
 
+def failure_reason(scenario: ScenarioView) -> list[str]:
+    """Where and why a scenario failed, from its first failing step when it has one."""
+    step = scenario.failed_step()
+    if step is None:
+        return ["Failed: " + code(scenario.failure or "no reason recorded")]
+    label = f"step {step.get('index')} `{_clean(str(step.get('action') or '?'))}`"
+    return [f"Failed at {label}: " + code(str(step.get("reason") or "no reason recorded"))]
+
+
 def _failure_block(
     run: RunView, scenario: ScenarioView, index: int, cfg: RenderConfig
 ) -> list[str]:
-    step = scenario.failed_step()
-    out = [f"#### {code(scenario.name, 200)}"]
-    if step is not None:
-        label = f"step {step.get('index')} `{_clean(str(step.get('action') or '?'))}`"
-        out.append(f"Failed at {label}: " + code(str(step.get("reason") or "no reason recorded")))
-    else:
-        out.append("Failed: " + code(scenario.failure or "no reason recorded"))
+    out = [f"#### {code(scenario.name, 200)}", *failure_reason(scenario)]
     out.extend(_evidence_lines(run, scenario, index, cfg))
     return out
 
 
-def _header(runs: list[RunView], cfg: RenderConfig) -> list[str]:
+def verdict_line(runs: list[RunView]) -> str:
+    """The overall verdict with its counts; a run without a manifest counts as incomplete."""
     scenarios = [s for r in runs for s in r.scenarios]
     failed = sum(1 for s in scenarios if not s.ok)
     incomplete = not runs or any(r.manifest is None for r in runs)
     verdict = "incomplete" if incomplete else ("failed" if failed else "passed")
+    return f"Bajutsu run {verdict}: {len(scenarios) - failed} passed, {failed} failed"
+
+
+def _header(runs: list[RunView], cfg: RenderConfig) -> list[str]:
     sha = cfg.sha[:7]
-    head = f"### Bajutsu run {verdict}: {len(scenarios) - failed} passed, {failed} failed"
     meta = (
         f"commit `{sha}`" if sha else "",
-        _link("workflow run", cfg.run_url),
+        link("workflow run", cfg.run_url),
         f"last updated {cfg.updated_at}",
     )
-    return [head, " · ".join(m for m in meta if m)]
+    return [f"### {verdict_line(runs)}", " · ".join(m for m in meta if m)]
 
 
-def _notices(runs: list[RunView], cfg: RenderConfig) -> list[str]:
+def run_notices(runs: list[RunView], run_url: str) -> list[str]:
+    """What the reader must know about the runs themselves: none found, incomplete, unreadable."""
     notes = []
     if not runs:
         notes.append(
             "> **No results found.** The run directory holds no `manifest.json` or "
-            f"`<sid>/result.json`; see {_link('the workflow run', cfg.run_url)}."
+            f"`<sid>/result.json`; see {link('the workflow run', run_url)}."
         )
     for run in runs:
         if run.manifest is None:
             where = run.rel or run.key
             notes.append(
                 f"> **The run did not complete** ({code(where, 120)} has no `manifest.json`). "
-                f"Scenarios that finished are listed; see {_link('the workflow run', cfg.run_url)}."
+                f"Scenarios that finished are listed; see {link('the workflow run', run_url)}."
             )
         elif not run.schema_ok:
             notes.append(
@@ -363,6 +372,11 @@ def _notices(runs: list[RunView], cfg: RenderConfig) -> list[str]:
                 f"`{_clean(str(run.manifest.get('schemaVersion')))}`, which this action does not "
                 f"understand (needs {MIN_SCHEMA_VERSION} or newer); scenario details are omitted."
             )
+    return notes
+
+
+def _notices(runs: list[RunView], cfg: RenderConfig) -> list[str]:
+    notes = run_notices(runs, cfg.run_url)
     state = cfg.state
     if cfg.upload and state.get("truncated"):
         notes.append(
@@ -376,7 +390,7 @@ def _notices(runs: list[RunView], cfg: RenderConfig) -> list[str]:
             f"`size-warn-mb` ({cfg.size_warn_mb} MB)."
         )
     if cfg.zip_status == "failed":
-        notes.append(f"> The evidence upload failed; see {_link('the workflow run', cfg.run_url)}.")
+        notes.append(f"> The evidence upload failed; see {link('the workflow run', cfg.run_url)}.")
     return notes
 
 
@@ -460,17 +474,19 @@ def upsert_comment(
 # Entry points
 
 
-def _env(name: str, default: str = "") -> str:
+def env(name: str, default: str = "") -> str:
+    """Read one ``PE_*`` setting."""
     return os.environ.get(f"PE_{name}", default)
 
 
 def _upload_enabled() -> bool:
-    return _env("UPLOAD", "true") == "true"
+    return env("UPLOAD", "true") == "true"
 
 
-def _int(name: str, default: int) -> int:
+def env_int(name: str, default: int) -> int:
+    """Read one numeric ``PE_*`` setting; anything unparsable falls back to the default."""
     try:
-        return int(_env(name, str(default)))
+        return int(env(name, str(default)))
     except ValueError:
         return default
 
@@ -482,8 +498,17 @@ def _out(name: str, value: str) -> None:
             fh.write(f"{name}={value}\n")
 
 
-def _warn(message: str) -> None:
+def warn(message: str) -> None:
+    """Print a workflow warning annotation."""
     sys.stdout.write(f"::warning::{message}\n")
+
+
+def workflow_run_url() -> str:
+    """URL of the workflow run this job belongs to, or empty outside Actions."""
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    return f"{server}/{repo}/actions/runs/{run_id}" if repo and run_id else ""
 
 
 def _state_path() -> Path:
@@ -492,17 +517,19 @@ def _state_path() -> Path:
 
 def _stage() -> int:
     """Stage the run, pick the slots, and expose them as step outputs."""
-    runs = load_runs(Path(_env("RUN_DIR", "runs")))
+    runs = load_runs(Path(env("RUN_DIR", "runs")))
     stage_dir = Path(os.environ.get("RUNNER_TEMP", ".")) / "post-evidence-stage"
     state: dict[str, Any] = {"truncated": [], "bytes": 0, "skipZip": False}
     if _upload_enabled() and runs:
-        state = stage_runs(runs, stage_dir, _int("LOG_TAIL_KB", 1024), _int("SIZE_WARN_MB", 500))
+        state = stage_runs(
+            runs, stage_dir, env_int("LOG_TAIL_KB", 1024), env_int("SIZE_WARN_MB", 500)
+        )
     slots = select_slots(runs) if _upload_enabled() else []
     # A non-zipped upload names the artifact after the file, so each slot file is copied under a
     # unique name: three failing steps would otherwise all upload an `after.png`.
     slot_dir = Path(os.environ.get("RUNNER_TEMP", ".")) / "post-evidence-slots"
     shutil.rmtree(slot_dir, ignore_errors=True)
-    prefix = sanitize_artifact_name(_env("ARTIFACT_NAME", "bajutsu-run"))
+    prefix = sanitize_artifact_name(env("ARTIFACT_NAME", "bajutsu-run"))
     for i in range(SLOTS):
         slot = slots[i] if i < len(slots) else {"screenshot": "", "video": ""}
         for kind in ("screenshot", "video"):
@@ -527,39 +554,37 @@ def _zip_status(upload: bool, state: dict[str, Any]) -> str:
         return "external"
     if state.get("skipZip"):
         return "skipped-size"
-    outcome = _env("ZIP_OUTCOME")
+    outcome = env("ZIP_OUTCOME")
     return "ok" if outcome == "success" else ("none" if outcome == "skipped" else "failed")
 
 
 def _publish() -> int:
     """Render, write the job summary, and post the sticky comment (never failing the job)."""
-    runs = load_runs(Path(_env("RUN_DIR", "runs")))
+    runs = load_runs(Path(env("RUN_DIR", "runs")))
     try:
         state = json.loads(_state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         state = {}
-    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
-    run_id = os.environ.get("GITHUB_RUN_ID", "")
-    run_url = f"{server}/{repo}/actions/runs/{run_id}" if repo and run_id else ""
+    run_url = workflow_run_url()
     upload = _upload_enabled()
     status = _zip_status(upload, state)
-    artifact_url = _env("ZIP_URL") if upload else _env("ARTIFACT_URL")
+    artifact_url = env("ZIP_URL") if upload else env("ARTIFACT_URL")
     cfg = RenderConfig(
-        comment_key=_env("COMMENT_KEY", "bajutsu"),
-        max_failures=_int("MAX_FAILURES", 10),
+        comment_key=env("COMMENT_KEY", "bajutsu"),
+        max_failures=env_int("MAX_FAILURES", 10),
         upload=upload,
         artifact_url=artifact_url or (run_url if not upload else ""),
         run_url=run_url,
         sha=os.environ.get("GITHUB_SHA", ""),
         updated_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
-        base_url=_env("EVIDENCE_BASE_URL"),
-        log_tail_kb=_int("LOG_TAIL_KB", 1024),
-        size_warn_mb=_int("SIZE_WARN_MB", 500),
+        base_url=env("EVIDENCE_BASE_URL"),
+        log_tail_kb=env_int("LOG_TAIL_KB", 1024),
+        size_warn_mb=env_int("SIZE_WARN_MB", 500),
         zip_status=status,
         state=state,
         slot_urls=[
-            {"screenshot": _env(f"SHOT_URL_{i}"), "video": _env(f"VIDEO_URL_{i}")}
+            {"screenshot": env(f"SHOT_URL_{i}"), "video": env(f"VIDEO_URL_{i}")}
             for i in range(1, SLOTS + 1)
         ],
     )
@@ -569,7 +594,7 @@ def _publish() -> int:
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:  # noqa: PTH123
             fh.write(body)
-    number = _env("ISSUE_NUMBER")
+    number = env("ISSUE_NUMBER")
     if not number:
         return 0
     try:
@@ -577,25 +602,25 @@ def _publish() -> int:
             os.environ.get("GITHUB_API_URL", "https://api.github.com"),
             repo,
             number,
-            _env("TOKEN"),
+            env("TOKEN"),
             cfg.comment_key,
-            _env("COMMENT_AUTHOR", "github-actions[bot]"),
+            env("COMMENT_AUTHOR", "github-actions[bot]"),
             body,
         )
         sys.stdout.write(f"Evidence comment {verb} on #{number}.\n")
     except (urllib.error.URLError, OSError, ValueError, KeyError) as exc:
-        _warn(f"could not post the evidence comment ({type(exc).__name__}: {exc}); summary only")
+        warn(f"could not post the evidence comment ({type(exc).__name__}: {exc}); summary only")
     return 0
 
 
-def _guarded(name: str, fn: Callable[[], int]) -> Callable[[], int]:
+def guarded(name: str, fn: Callable[[], int]) -> Callable[[], int]:
     """Turn any crash into a warning: this action never changes the job's result."""
 
     def run() -> int:
         try:
             return fn()
         except Exception as exc:  # noqa: BLE001  # this action never changes the job's result
-            _warn(f"post-evidence {name} failed ({type(exc).__name__}: {exc}); continuing")
+            warn(f"post-evidence {name} failed ({type(exc).__name__}: {exc}); continuing")
             return 0
 
     return run
@@ -603,12 +628,12 @@ def _guarded(name: str, fn: Callable[[], int]) -> Callable[[], int]:
 
 def cmd_stage() -> int:
     """Stage the run, pick the slots, and expose them as step outputs (never failing the job)."""
-    return _guarded("stage", _stage)()
+    return guarded("stage", _stage)()
 
 
 def cmd_publish() -> int:
     """Render, write the job summary, and post the sticky comment (never failing the job)."""
-    return _guarded("publish", _publish)()
+    return guarded("publish", _publish)()
 
 
 def main(argv: list[str]) -> int:
