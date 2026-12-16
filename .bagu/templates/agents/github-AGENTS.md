@@ -67,8 +67,15 @@ Read this before you open, update, or reply on a pull request in @@project.name@
 @@endif@@
 | Anything else | the human, unless asked | Draft |
 
+@@if pr.auto_merge_types@@
+Never mark a Draft ready while a check is red or a review conversation is open. You mark an
+implementation PR of type @@pr.auto_merge_types@@ ready once CI is green and review is quiet, then
+enable auto-merge, as the `fix-issue` skill's auto-merge step says. The human decides when any other
+PR goes ready.
+@@else@@
 Never mark a Draft ready while a check is red or a review conversation is open. The human decides
 when it goes ready.
+@@endif@@
 
 ## After you open it
 

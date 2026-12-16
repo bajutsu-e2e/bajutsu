@@ -72,6 +72,44 @@ answered), stop and report the current state (CI, open threads, what awaits whom
 **Report.** Whether the PR is green and quiet, what each round changed, every escalation, and every
 pending `record-issue` draft, deduplicated across rounds (each fresh subagent re-notices the same
 finding). An approved draft resumes `record-issue` at filing, against the draft the human saw,
-rather than drafting it again. Never mark the PR ready for review: that sign-off is the human's.
+rather than drafting it again.
+
+@@if pr.auto_merge_types@@
+**Hand over to auto-merge.** Do this when every stop condition holds, no escalation is open, and the
+PR is one you opened against `@@project.default_branch@@` whose title type is one of
+@@pr.auto_merge_types@@. A missing approval does not hold this step back: auto-merge waits for it.
+
+1. Read the live PR. Go on only when its title type still qualifies and `head` is the commit whose
+   checks and review you evaluated.
+
+   ```bash
+   gh api repos/{owner}/{repo}/pulls/<PR> --jq '{title, state, draft, base: .base.ref, head: .head.sha, node_id}'
+   ```
+
+2. Mark the draft ready. REST cannot do this, so it goes through GraphQL.
+
+   ```bash
+   gh api graphql -f id='<node_id>' -f query='mutation($id: ID!) {
+     markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }'
+   ```
+
+3. Enable auto-merge at once, without waiting for an approval. `expectedHeadOid` refuses a head you
+   did not evaluate.
+
+   ```bash
+   gh api graphql -f id='<node_id>' -f head='<head>' -f query='mutation($id: ID!, $head: GitObjectID!) {
+     enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: MERGE}) {
+       pullRequest { autoMergeRequest { enabledAt } } } }'
+   ```
+
+When either call fails, stop and report its error to the human. Never merge the PR directly in its
+place: a direct merge can bypass the branch rules that auto-merge waits for. Report what the PR
+still waits for.
+
+Never mark any other PR ready for review, and never enable auto-merge on it: both are the human's.
+Any rebase stays with the human too.
+@@else@@
+Never mark the PR ready for review: that sign-off is the human's.
 The loop covers the mechanical tail (CI fixes, replies); the merge decision and any rebase stay
 with the human.
+@@endif@@

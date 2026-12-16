@@ -51,5 +51,11 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
    A draft gets no request: the human requests review when marking it ready.
 @@endif@@
 
+@@if pr.auto_merge_types@@
+Report the PR URL. Never mark the draft ready for review at this point. Later, only a PR of type
+@@pr.auto_merge_types@@ is yours to mark ready, once CI is green and review is quiet; any other is the
+human's call.
+@@else@@
 Report the PR URL. Marking a draft ready for review is the human's call, never the agent's, and
 never while CI is red.
+@@endif@@

@@ -433,7 +433,9 @@ answered), stop and report the current state (CI, open threads, what awaits whom
 **Report.** Whether the PR is green and quiet, what each round changed, every escalation, and every
 pending `record-issue` draft, deduplicated across rounds (each fresh subagent re-notices the same
 finding). An approved draft resumes `record-issue` at filing, against the draft the human saw,
-rather than drafting it again. Never mark the PR ready for review: that sign-off is the human's.
+rather than drafting it again.
+
+Never mark the PR ready for review: that sign-off is the human's.
 The loop covers the mechanical tail (CI fixes, replies); the merge decision and any rebase stay
 with the human.
 
