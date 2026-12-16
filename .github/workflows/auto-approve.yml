@@ -33,7 +33,7 @@ concurrency:
 
 env:
   # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
-  APPROVER_SLUG: bajutsu-approver
+  APPROVER_SLUG: bajutsu-approver-bot
   REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}
 

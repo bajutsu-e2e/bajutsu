@@ -23,7 +23,7 @@ _CODEOWNERS = _ROOT / ".github" / "CODEOWNERS"
 _REPO = "bajutsu-e2e/bajutsu"
 _HEAD = "a" * 40
 _OLD = "b" * 40
-_APP = "bajutsu-approver[bot]"
+_APP = "bajutsu-approver-bot[bot]"
 
 # Answers the two reads from files and records each write, one line per call.
 _FAKE_GH = """#!/usr/bin/env bash
@@ -212,7 +212,12 @@ def test_the_rule_reads_the_switch_and_the_event_action() -> None:
 
 def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
     result = _execute(
-        tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="approve", REVIEWS="", HEAD_SHA=_HEAD
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="approve",
+        REVIEWS="",
+        HEAD_SHA=_HEAD,
     )
     assert result.returncode == 0, result.stderr
     (write,) = _writes(tmp_path)
@@ -222,7 +227,9 @@ def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
 
 
 def test_each_listed_approval_is_dismissed(tmp_path: Path) -> None:
-    result = _execute(tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="dismiss", REVIEWS="1 4")
+    result = _execute(
+        tmp_path, "act", APP_SLUG="bajutsu-approver-bot", ACTION="dismiss", REVIEWS="1 4"
+    )
     assert result.returncode == 0, result.stderr
     first, second = _writes(tmp_path)
     assert f"--method PUT repos/{_REPO}/pulls/7/reviews/1/dismissals " in first
@@ -231,13 +238,15 @@ def test_each_listed_approval_is_dismissed(tmp_path: Path) -> None:
 
 def test_a_failed_dismissal_neither_stops_the_rest_nor_passes(tmp_path: Path) -> None:
     result = _execute(
-        tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="dismiss", REVIEWS="404 4"
+        tmp_path, "act", APP_SLUG="bajutsu-approver-bot", ACTION="dismiss", REVIEWS="404 4"
     )
     assert result.returncode == 1
     assert len(_writes(tmp_path)) == 2
 
 
-@pytest.mark.parametrize(("slug", "action"), [("other", "approve"), ("bajutsu-approver", "merge")])
+@pytest.mark.parametrize(
+    ("slug", "action"), [("other", "approve"), ("bajutsu-approver-bot", "merge")]
+)
 def test_an_unexpected_app_or_action_writes_nothing(tmp_path: Path, slug: str, action: str) -> None:
     result = _execute(tmp_path, "act", APP_SLUG=slug, ACTION=action, REVIEWS="1")
     assert result.returncode == 1
