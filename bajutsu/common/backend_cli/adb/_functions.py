@@ -80,6 +80,9 @@ RESIDENT_DEVICE_PORT = 6790
 # `serve()` method so `am instrument` starts nothing else.
 RESIDENT_INSTRUMENTATION = "dev.bajutsu.android.server.test/androidx.test.runner.AndroidJUnitRunner"
 RESIDENT_TEST_METHOD = "dev.bajutsu.android.server.ResidentServerTest#serve"
+# The instrumentation argument that carries a launch's secret to its server (matches the server's
+# `ChannelAuth.TOKEN_ARGUMENT`).
+RESIDENT_TOKEN_ARGUMENT = "bajutsuChannelToken"  # noqa: S105 — an argument name, not a secret
 
 
 # Clipboard runs through the app's in-app receiver (BajutsuAndroid), not `cmd clipboard`: on a real
@@ -1042,11 +1045,16 @@ def reverse_remove_cmd(serial: str, port: int) -> list[str]:
     return _adb(serial, "reverse", "--remove", f"tcp:{port}")
 
 
-def instrument_cmd(serial: str) -> list[str]:
+def instrument_cmd(serial: str, token: str) -> list[str]:
     """Start the resident server by running its blocking `serve()` @Test under `am instrument -w`.
 
     `-w` keeps the instrumentation attached — `serve()` never returns, holding the `UiAutomation`
     session warm — and `-e class …#serve` scopes the run to that one method.
+
+    Args:
+        token: The secret this launch shares with its server, which signs every exchange with it.
+            An instrumentation argument because it reaches the server's process alone; a file on
+            the device would be readable by whatever the server is being protected from.
     """
     return _adb(
         serial,
@@ -1057,6 +1065,9 @@ def instrument_cmd(serial: str) -> list[str]:
         "-e",
         "class",
         RESIDENT_TEST_METHOD,
+        "-e",
+        RESIDENT_TOKEN_ARGUMENT,
+        token,
         RESIDENT_INSTRUMENTATION,
     )
 

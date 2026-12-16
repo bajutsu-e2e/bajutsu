@@ -2824,7 +2824,8 @@ def test_reverse_remove_cmd_tears_down_the_tunnel() -> None:
 def test_instrument_cmd_starts_the_blocking_serve_test() -> None:
     # `-w` keeps the instrumentation attached (serve() never returns — it holds the warm session);
     # `-e class …#serve` scopes the run to the one method so no other test executes.
-    assert adb.instrument_cmd("U") == [
+    # `-e bajutsuChannelToken …` hands the launch's secret to the server's process alone.
+    assert adb.instrument_cmd("U", "s3cret") == [
         "adb",
         "-s",
         "U",
@@ -2835,6 +2836,9 @@ def test_instrument_cmd_starts_the_blocking_serve_test() -> None:
         "-e",
         "class",
         "dev.bajutsu.android.server.ResidentServerTest#serve",
+        "-e",
+        "bajutsuChannelToken",
+        "s3cret",
         "dev.bajutsu.android.server.test/androidx.test.runner.AndroidJUnitRunner",
     ]
 

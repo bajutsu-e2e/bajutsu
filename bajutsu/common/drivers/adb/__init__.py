@@ -74,6 +74,7 @@ from .adb_keys_declined import AdbKeysDeclined
 from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
 from .adb_resident_timeout import AdbResidentTimeout
+from .adb_resident_unauthenticated import AdbResidentUnauthenticated
 from .adb_resident_unreachable import AdbResidentUnreachable
 from .channel_recovery import ChannelRecovery
 from .heads_up_banner import HeadsUpBanner
@@ -92,6 +93,7 @@ __all__ = [
     "AdbPickerRefused",
     "AdbResidentError",
     "AdbResidentTimeout",
+    "AdbResidentUnauthenticated",
     "AdbResidentUnreachable",
     "ChannelRecovery",
     "ClockFetch",
