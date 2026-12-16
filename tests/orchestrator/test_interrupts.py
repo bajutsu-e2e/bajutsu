@@ -303,6 +303,36 @@ def test_reentrancy_cap_falls_back_to_the_steps_ordinary_outcome() -> None:
     assert tap_count == 3  # _INTERRUPT_MAX_FIRES; a mis-set entry cannot loop forever
 
 
+def test_two_entries_handing_off_to_each_other_fail_the_step_instead_of_looping() -> None:
+    """Alternating recoveries reset each other's consecutive count; the total budget still stops them."""
+
+    page_a = [el("pageA", "A", []), el("next", "Next", ["button"]), el("go", "Go", ["button"])]
+    page_b = [el("pageB", "B", []), el("back", "Back", ["button"]), el("go", "Go", ["button"])]
+
+    def react(d: FakeDriver, kind: str, arg: object) -> None:
+        if kind == "tap":
+            ident = getattr(arg, "get", lambda _k: None)("id")
+            if ident == "next":
+                d.screen = list(page_b)
+            elif ident == "back":
+                d.screen = list(page_a)
+
+    driver = FakeDriver(list(page_a), react=react)
+    result = run_scenario(
+        driver,
+        _scenario({"name": "h", "steps": [{"tap": {"id": "go"}}]}),
+        clock=FakeClock(),
+        interrupts=[
+            _interrupt({"exists": {"id": "pageA"}}, [{"tap": {"id": "next"}}]),
+            _interrupt({"exists": {"id": "pageB"}}, [{"tap": {"id": "back"}}]),
+        ],
+    )
+    assert not result.ok
+    assert "handing off" in (result.failure or "")
+    assert "go" not in _tap_ids(driver)  # the step never acted
+    assert len(_tap_ids(driver)) == 7  # one past _INTERRUPT_MAX_FIRES * len(interrupts)
+
+
 # --- vars sharing + recovery failure (Unit 7) ---------------------------------------------------
 
 

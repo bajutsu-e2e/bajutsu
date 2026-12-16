@@ -19,6 +19,10 @@ from ._shared import _ExecSteps, _with_attributes, raise_on_invalid_css
 # `_GUARD_MAX_ATTEMPTS`: a small fixed ceiling that turns "the recovery didn't take" into a clean
 # step failure/timeout rather than an infinite loop.
 _INTERRUPT_MAX_FIRES = 3
+# The per-entry cap above resets whenever an entry misses a pass, so two entries whose recoveries hand
+# off to each other (A's lands on B's screen, B's back on A's) each match only every other pass and
+# never trip it. `clear_before_act` therefore also bounds the *total* recoveries in one step to the
+# per-entry cap times the entry count, and fails the step when that runs out.
 
 
 @dataclass
@@ -46,6 +50,7 @@ class _InterruptGuard:
     # The live variables a `var` condition reads (BE-0541); without it such a condition never holds.
     scope: VarScope | None = None
     _fires: dict[int, int] = field(default_factory=dict)
+    _total_fires: int = 0
     failure: str | None = None
     # Conditions interpolated once against the step's bindings (below), not per poll: `observe` runs
     # every wait tick, and re-interpolating a `${...}`-free condition there re-serializes it each time
@@ -77,6 +82,7 @@ class _InterruptGuard:
                 self._fires[i] = 0
                 continue
             self._fires[i] = self._fires.get(i, 0) + 1
+            self._total_fires += 1
             failure = self.run_recovery(self.interrupts[i].steps, self.driver)
             if failure is not None:
                 self.failure = failure
@@ -108,6 +114,15 @@ class _InterruptGuard:
         unchanged when nothing fired).
         """
         elements = seed
+        budget = _INTERRUPT_MAX_FIRES * len(self.interrupts)
         while self.failure is None and self._fire_once(elements):
+            if self._total_fires > budget:
+                # Entries that hand off to each other keep resetting one another's consecutive count;
+                # a clean failure beats a run that hangs until cancelled.
+                self.failure = (
+                    f"interrupt recoveries did not settle the screen after {self._total_fires} "
+                    "fires (entries may be handing off to each other)"
+                )
+                break
             elements = self.driver.query()
         return elements
