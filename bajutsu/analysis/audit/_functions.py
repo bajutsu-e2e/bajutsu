@@ -258,6 +258,16 @@ def step_matchable_ids(step: Step) -> set[str]:
     }
 
 
+def assertion_matchable_ids(assertion: Assertion) -> set[str]:
+    """Every literal id spelling one assertion references (all candidates, no `idMatches`), for BE-0321."""
+    return {
+        rid
+        for where, sel in _assertion_selectors(assertion)
+        for _, scoped in _with_nested(where, sel)
+        for rid in _selector_match_ids(scoped)
+    }
+
+
 def scenario_matchable_ids(scenario: Scenario) -> set[str]:
     """Every literal id spelling a scenario references (all candidates, no `idMatches`), for BE-0321.
 
