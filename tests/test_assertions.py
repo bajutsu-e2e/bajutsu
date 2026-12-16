@@ -1261,3 +1261,22 @@ def test_golden_via_evaluate(tmp_path: Path) -> None:
     )
     assert passed(results)
     assert results[1].kind == "golden"
+
+
+@pytest.mark.parametrize(
+    ("assertion", "ok"),
+    [
+        ({"exists": {"label": "A", "index": 1}}, False),  # one match: index 1 is out of range
+        ({"exists": {"label": "A", "index": 0}}, True),
+        ({"exists": {"label": "A", "index": 1, "negate": True}}, True),
+        ({"exists": {"label": "A", "index": 0, "negate": True}}, False),
+    ],
+)
+def test_exists_honours_selector_index(assertion: dict[str, object], ok: bool) -> None:
+    result = evaluate_one(SCREEN, Assertion.model_validate(assertion))
+    assert result.ok is ok
+
+
+def test_exists_index_counts_the_filtered_candidates() -> None:
+    rows = [el("r0", "Row"), el("r1", "Row")]
+    assert evaluate_one(rows, Assertion.model_validate({"exists": {"label": "Row", "index": 1}})).ok
