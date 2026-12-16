@@ -203,6 +203,13 @@ def test_the_approval_uses_the_decisions_head_and_attempt() -> None:
     assert last["env"]["HEAD_SHA"] == "${{ needs.decide.outputs.head }}"
 
 
+def test_the_rule_reads_the_switch_and_the_event_action() -> None:
+    """The other tests inject both values, so only this pins the expressions behind them."""
+    (rule,) = _workflow()["jobs"]["decide"]["steps"]
+    assert rule["env"]["ENABLED"] == "${{ vars.AUTO_APPROVE_ENABLED }}"
+    assert rule["env"]["EVENT_ACTION"] == "${{ github.event.action }}"
+
+
 def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
     result = _execute(
         tmp_path, "act", APP_SLUG="bajutsu-approver", ACTION="approve", REVIEWS="", HEAD_SHA=_HEAD

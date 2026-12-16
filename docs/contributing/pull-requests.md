@@ -80,7 +80,7 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 
-The [repository settings](gate-and-ci.md#approval-settings) that bound the lane are on the gate page.
+The [gate page](gate-and-ci.md#approval-settings) lists the repository settings that limit the lane.
 
 ## After you open it
 
