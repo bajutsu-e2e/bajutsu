@@ -900,5 +900,9 @@ def test_setup_and_cleanup_steps_are_graded_like_steps() -> None:
     kinds = {f.kind for f in report.findings}
     assert "coordinate-gesture" in kinds
     assert "loose-wait" in kinds
-    assert report.selectors == 2
+    assert (report.selectors, report.stable, report.fragile) == (2, 1, 1)
     assert report.grade == "Fragile"
+    # Each finding names the list it was written in, so a reviewer knows which one to open.
+    assert {f.where for f in report.findings if f.kind == "coordinate-gesture"} == {"setup: swipe"}
+    assert any(f.where.startswith("setup: tap") for f in report.findings)
+    assert any(f.where == "cleanup: wait" for f in report.findings)

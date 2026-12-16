@@ -23,6 +23,7 @@ from bajutsu.common.scenario import (
     Sleep,
     Step,
     Wait,
+    screen_entries,
 )
 
 from .audit_report import AuditReport
@@ -159,17 +160,39 @@ def _nested_step_selectors(step: Step) -> Iterator[tuple[str, base.Selector]]:
             yield from _step_selectors(nested)
 
 
+def _phased_steps(scenario: Scenario) -> Iterator[tuple[str, Step]]:
+    """Each top-level step of the scenario with the list it was written in, in execution order.
+
+    Lists the phases explicitly rather than walking the model tree: a nested step is reached through
+    its parent's own recursion (`_step_selectors` / `_step_findings`), so a tree walk that descended
+    past a matched `Step` would yield it twice. Does not reach an `interrupts` condition, nor a
+    `web` / `app` / target-group body, which those recursions have no branch for.
+    """
+    phases = [("setup", scenario.setup), ("steps", scenario.steps)]
+    phases.extend(("cleanup", rule.steps) for rule in scenario.cleanup)
+    phases.extend(("interrupts", entry.steps) for entry in screen_entries(scenario.interrupts))
+    for phase, steps in phases:
+        for step in steps:
+            yield phase, step
+
+
+def _in_phase(phase: str, where: str) -> str:
+    """Label a location with its step list; `steps` stays bare so main-list findings read as before."""
+    return where if phase == "steps" else f"{phase}: {where}"
+
+
 def _located_selectors(scenario: Scenario) -> Iterator[tuple[str, base.Selector]]:
     """Every selector the scenario addresses, each followed by the selectors nested in its `within` scope.
 
-    Covers every step list (`steps`, `setup`, `cleanup`, interrupt recovery) and scenario-level
-    assertions. The single lazy walk both the determinism audit and
-    the coverage map (BE-0050) consume, so a new selector source is added in one place and the two
-    never diverge.
+    Covers `setup`, `steps`, each `cleanup` rule, each `interrupts` entry's recovery steps, and
+    scenario-level assertions; a location outside `steps` carries its list as a prefix. It does not
+    reach an `interrupts` condition, nor a `web` / `app` / target-group body. The single lazy walk the
+    determinism audit, the coverage map (BE-0050) and impact analysis (BE-0321) consume, so a new
+    selector source is added in one place and they never diverge.
     """
-    for step in _written(scenario, Step):
+    for phase, step in _phased_steps(scenario):
         for where, sel in _step_selectors(step):
-            yield from _with_nested(where, sel)
+            yield from _with_nested(_in_phase(phase, where), sel)
     for a in scenario.expect:
         for where, sel in _assertion_selectors(a):
             yield from _with_nested(where, sel)
@@ -274,7 +297,9 @@ def _written[M: BaseModel](node: object, model: type[M]) -> Iterator[M]:
 
     Covers `setup`, `steps`, `cleanup`, `interrupts`, and the insides of `if` / `forEach` / `group` /
     `web` / `app`, by walking the model tree rather than naming each container, so a new nesting
-    construct cannot hide a fixed pause from the audit.
+    construct cannot hide a fixed pause from the audit. A match is yielded and not descended into, so
+    pass a model that does not nest itself (`Sleep`, `Wait`); `Step` nests, which is why the step walk
+    uses `_phased_steps` instead.
     """
     if isinstance(node, model):
         yield node
@@ -293,8 +318,8 @@ def _css_selectors(node: object, where: str) -> Iterator[tuple[str, str]]:
     """Every `css` string an `ElementSelector` carries anywhere in *node*, with a field path (BE-0542).
 
     Walks the typed models, so a `css` key inside a free-form matcher body is not mistaken for a
-    selector. Reaches the positions `_located_selectors` does not (setup, cleanup, interrupts,
-    `web` / `app` blocks, `visual` element and masks, the remaining actions), and feeds only the
+    selector. Reaches the positions `_located_selectors` does not (`web` / `app` blocks, an interrupt
+    condition, `visual` element and masks, the remaining actions), and feeds only the
     `css-selector` finding and count, never the stability grade or the coverage map.
     """
     if isinstance(node, ElementSelector):
@@ -315,8 +340,8 @@ def _css_selectors(node: object, where: str) -> Iterator[tuple[str, str]]:
 def _css_findings(scenario: Scenario) -> list[Finding]:
     """One `css-selector` finding per `css` selector anywhere in the scenario (BE-0542).
 
-    The graded walk reads `steps` and `expect` alone and skips some of their positions, so it cannot
-    say which occurrence is which. The typed walk reaches every `ElementSelector`, the graded walk's
+    The graded walk skips some positions (an interrupt condition, `web` / `app` bodies, the remaining
+    actions), so it cannot say which occurrence is which. The typed walk reaches every `ElementSelector`, the graded walk's
     positions included, so it alone reports and counts them: no cancelling of one walk against the
     other, and no occurrence reported twice or not at all.
     """
@@ -430,12 +455,16 @@ def audit_scenario(
     """
     # A `within` scope is itself resolved at runtime, so grade nested selectors too — a fragile
     # `within` (e.g. by index) is a determinism risk that would otherwise slip through. The walk
-    # (steps + assertions, each with its nested scopes) is shared with the coverage map.
+    # (step lists + assertions, each with its nested scopes) is shared with the coverage map.
     located = list(_located_selectors(scenario))
     # Grade each selector once, then derive both the counts and the findings from that.
     graded = [(where, sel, _tier(sel)) for where, sel in located]
     tiers = Counter(tier for _, _, tier in graded)
-    gesture_findings = [f for step in _written(scenario, Step) for f in _step_findings(step)]
+    gesture_findings = [
+        replace(f, where=_in_phase(phase, f.where))
+        for phase, step in _phased_steps(scenario)
+        for f in _step_findings(step)
+    ]
     # Counted per written `sleep`, not per execution: a static audit cannot know how often a
     # `forEach` body runs or which `if` branch is taken, and each written pause is one a reviewer
     # has to justify either way.

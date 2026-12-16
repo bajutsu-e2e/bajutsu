@@ -1,8 +1,9 @@
 """The `css-selector` audit finding and its wider walk (BE-0542).
 
-The graded walk covers steps and `expect`; a css selector can also sit in setup, cleanup, interrupts,
-`web` / `app` blocks, and the remaining actions. Those feed only the `css-selector` finding and the
-count, never the grade, the stability score, or the coverage map.
+The graded walk covers `steps`, `setup`, `cleanup`, interrupt recovery steps and `expect`; a css
+selector can also sit in `web` / `app` blocks, an interrupt condition, and the remaining actions.
+Those feed only the `css-selector` finding and the count, never the grade, the stability score, or
+the coverage map.
 """
 
 from __future__ import annotations
@@ -76,11 +77,11 @@ def test_the_wider_walk_grades_setup_cleanup_and_interrupt_selectors() -> None:
         _scenario(
             steps=steps,
             setup=[{"tap": _ID}],
-            cleanup=[{"on": "always", "steps": [{"press": {"into": _ID, "key": "Tab"}}]}],
+            cleanup=[{"on": "always", "steps": [{"tap": _ID}]}],
             interrupts=[{"condition": {"exists": _ID}, "steps": [{"tap": _ID}]}],
         )
     )
-    assert (wide.selectors, wide.stable, wide.moderate, wide.fragile) == (3, 3, 0, 0)
+    assert (wide.selectors, wide.stable, wide.moderate, wide.fragile) == (4, 4, 0, 0)
     assert (wide.stability, wide.grade, wide.css, wide.findings) == (
         plain.stability,
         plain.grade,
