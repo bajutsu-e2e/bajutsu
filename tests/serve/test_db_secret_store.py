@@ -45,8 +45,8 @@ def test_set_then_describe_returns_masked_only(serve_engine: Callable[..., Engin
     assert store.describe("aiApiKey") is None  # unset
 
     masked = store.set("aiApiKey", "sk-ant-secret-12345", updated_by="alice")
-    assert masked == "sk-a…2345"
-    assert store.describe("aiApiKey") == "sk-a…2345"
+    assert masked == "sk…45"
+    assert store.describe("aiApiKey") == "sk…45"
 
 
 def test_scenario_declared_secret_round_trips_encrypted(
@@ -60,8 +60,8 @@ def test_scenario_declared_secret_round_trips_encrypted(
     store = DbSecretStore(engine, "acme", Fernet(Fernet.generate_key()))
     assert store.describe("LOGIN_PASSWORD") is None  # unset
 
-    assert store.set("LOGIN_PASSWORD", "hunter2-secret") == "hunt…cret"
-    assert store.describe("LOGIN_PASSWORD") == "hunt…cret"
+    assert store.set("LOGIN_PASSWORD", "hunter2-secret") == "•" * 8
+    assert store.describe("LOGIN_PASSWORD") == "•" * 8
     with engine.connect() as conn:
         stored = conn.execute(select(Secret.ciphertext)).all()[0][0]
     assert "hunter2-secret" not in stored and "secret" not in stored
@@ -86,7 +86,7 @@ def test_overwrite_rotates_without_reading_the_old_value(
     store = DbSecretStore(_engine(serve_engine), "default", Fernet(Fernet.generate_key()))
     store.set("aiApiKey", "sk-ant-first-11111")
     store.set("aiApiKey", "sk-ant-second-22222")
-    assert store.describe("aiApiKey") == "sk-a…2222"
+    assert store.describe("aiApiKey") == "sk…22"
 
 
 def test_empty_value_clears_the_secret(serve_engine: Callable[..., Engine]) -> None:
@@ -107,7 +107,7 @@ def test_secrets_are_scoped_per_org(serve_engine: Callable[..., Engine]) -> None
 
     # A second org sees nothing the first org set — the store is keyed by (org_id, name).
     assert DbSecretStore(engine, "globex", fernet).describe("aiApiKey") is None
-    assert DbSecretStore(engine, "acme", fernet).describe("aiApiKey") == "sk-a…1111"
+    assert DbSecretStore(engine, "acme", fernet).describe("aiApiKey") == "sk…11"
 
 
 def test_set_persists_the_updated_by_audit_provenance(serve_engine: Callable[..., Engine]) -> None:
@@ -173,4 +173,4 @@ def test_engine_from_url_is_the_shared_helper() -> None:
     Base.metadata.create_all(engine)
     store = DbSecretStore(engine, "default", Fernet(Fernet.generate_key()))
     store.set("aiApiKey", "sk-ant-shared-33333")
-    assert store.describe("aiApiKey") == "sk-a…3333"
+    assert store.describe("aiApiKey") == "sk…33"

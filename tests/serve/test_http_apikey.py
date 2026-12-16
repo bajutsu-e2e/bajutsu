@@ -32,12 +32,12 @@ def test_http_api_key_set_describe_and_clear(
         # Set it: the response masks the value, and it lands in the process env (not on disk).
         code, body = _post(port, "/api/apikey", {"value": "sk-ant-secret-12345"})
         assert code == 200 and body["set"] is True
-        assert body["masked"] == "sk-a…2345" and "secret" not in body["masked"]
+        assert body["masked"] == "sk…45" and "secret" not in body["masked"]
         assert "value" not in body  # the mutating side never echoes the plaintext back
         assert os.environ["ANTHROPIC_API_KEY"] == "sk-ant-secret-12345"
         assert not (tmp_path / ".env").exists()  # nothing is persisted to disk
         # GET is masked only — there is no reveal, and the plaintext is never a field, for any query.
-        assert _get_json(port, "/api/apikey") == {"set": True, "masked": "sk-a…2345"}
+        assert _get_json(port, "/api/apikey") == {"set": True, "masked": "sk…45"}
         assert "value" not in _get_json(port, "/api/apikey?reveal=1")
         # An empty value clears it.
         code, body = _post(port, "/api/apikey", {"value": ""})
@@ -66,13 +66,13 @@ def test_http_claude_code_token_set_describe_and_clear(
         assert _get_json(port, "/api/claudecodetoken") == {"set": False}
         code, body = _post(port, "/api/claudecodetoken", {"value": "sk-ant-oat01-secret-12345"})
         assert code == 200 and body["set"] is True
-        assert body["masked"] == "sk-a…2345" and "secret" not in body["masked"]
+        assert body["masked"] == "sk-…345" and "secret" not in body["masked"]
         assert "value" not in body
         # Lands under its own var, not the API key's — the two credentials are independent.
         assert os.environ["CLAUDE_CODE_OAUTH_TOKEN"] == "sk-ant-oat01-secret-12345"
         assert "ANTHROPIC_API_KEY" not in os.environ
         assert not (tmp_path / ".env").exists()
-        assert _get_json(port, "/api/claudecodetoken") == {"set": True, "masked": "sk-a…2345"}
+        assert _get_json(port, "/api/claudecodetoken") == {"set": True, "masked": "sk-…345"}
         assert "value" not in _get_json(port, "/api/claudecodetoken?reveal=1")
         code, body = _post(port, "/api/claudecodetoken", {"value": ""})
         assert code == 200 and body["set"] is False
@@ -119,12 +119,12 @@ def test_http_git_credential_set_describe_and_clear(
         assert _get_json(port, "/api/gitcredential") == {"set": False}
         code, body = _post(port, "/api/gitcredential", {"value": "github_pat_secret_12345"})
         assert code == 200 and body["set"] is True
-        assert body["masked"] == "gith…2345" and "secret" not in body["masked"]
+        assert body["masked"] == "gi…45" and "secret" not in body["masked"]
         assert "value" not in body  # the mutating side never echoes the plaintext back
         assert os.environ["BAJUTSU_GIT_CONFIG_TOKEN"] == "github_pat_secret_12345"
         assert os.environ["GITHUB_TOKEN"] == "operator-exported-token"  # untouched by the UI write
         assert not (tmp_path / ".env").exists()  # nothing is persisted to disk
-        assert _get_json(port, "/api/gitcredential") == {"set": True, "masked": "gith…2345"}
+        assert _get_json(port, "/api/gitcredential") == {"set": True, "masked": "gi…45"}
         assert "value" not in _get_json(port, "/api/gitcredential?reveal=1")
         code, body = _post(port, "/api/gitcredential", {"value": ""})
         assert code == 200 and body["set"] is False
