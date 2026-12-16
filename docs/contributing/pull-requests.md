@@ -76,7 +76,7 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 - Each push gets a new approval, pinned to the head the run judged.
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
-  steering-committee approval. The file lists the workflows, the agent rules, and the gate's files.
+  steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 

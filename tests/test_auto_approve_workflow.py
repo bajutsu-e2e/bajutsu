@@ -315,6 +315,7 @@ def test_the_steering_committee_owns_every_listed_path() -> None:
         "coverage-floors.json",
         "maestro-compat-floors.json",
         ".gitleaks.toml",
+        "uv.lock",
     ],
 )
 def test_each_human_owned_path_is_listed_and_exists(path: str) -> None:

@@ -67,6 +67,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 | `.bagu/`、`.apm/`、`.claude/`、`apm.yml`、`apm.lock.yaml`、`**/AGENTS.md` | エージェントのルールと、それを生成する仕組み |
 | `Makefile`、`scripts/`、`tools/`、`.githooks/`、`coverage-floors.json`、`maestro-compat-floors.json`、`.gitleaks.toml`、`eslint.config.mjs`、`pyproject.toml` | ゲートの手順とそれを支えるスクリプト、各種の下限、lint とシークレット検査と型検査の設定 |
 | `**/CLAUDE.md`、`.mcp.json`、`**/ruff.toml`、`mypy.ini`、`GNUmakefile` など、上記より先にツールが読むファイル | 現在はどれも存在せず、追加すると人間が持つルールを上書きできる |
+| `uv.lock` | 依存先の差し替えと通常の更新を、ゲートでは見分けられない |
 
 GitHub は書き込み権限のないコードオーナーを無視しますが、このチームの権限は読み取りだけです。そこで管理者は、まずチームに write ロールを付与し、続いて「Needs all resolved」で `require_code_owner_review: true` を設定します。GitHub App はコードオーナーになれないので、承認 App のレビューでは、これらのパスの要件を満たせません。`Makefile` にも触れる `feat` のプルリクエストは、承認ワークフローの判断にかかわらず人間を待ちます。
 
@@ -170,7 +171,7 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 
 ログ：
 
-- [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装した。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままとする。当初の設計とは2点が異なる。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルも加えた。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head である。
+- [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装した。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままとする。当初の設計とは2点が異なる。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルと `uv.lock` も加えた。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head である。
 
 ## 参考
 

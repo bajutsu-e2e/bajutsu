@@ -97,6 +97,7 @@ A new `.github/CODEOWNERS` assigns these paths to `@bajutsu-e2e/steering-committ
 | `.bagu/`, `.apm/`, `.claude/`, `apm.yml`, `apm.lock.yaml`, `**/AGENTS.md` | Agent rules and the generators that write them |
 | `Makefile`, `scripts/`, `tools/`, `.githooks/`, `coverage-floors.json`, `maestro-compat-floors.json`, `.gitleaks.toml`, `eslint.config.mjs`, `pyproject.toml` | The gate's steps and the scripts behind them, its floors, and its lint, secret-scan, and type-check settings |
 | `**/CLAUDE.md`, `.mcp.json`, `**/ruff.toml`, `mypy.ini`, `GNUmakefile`, and the other files a tool reads before the ones above | None exists today, and adding one would override an owned rule |
+| `uv.lock` | The gate cannot tell a swapped dependency from a routine upgrade |
 
 GitHub ignores a code owner without write access, and the team holds only the read role. An
 administrator therefore grants the team the write role first, then sets
@@ -239,8 +240,8 @@ Log:
 
 - [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — Units 3 and 6 landed, with the `CODEOWNERS` file of Unit 2. Unit 2 stays open until an
   administrator grants the team the write role and requires code-owner review. Two points differ
-  from the first design: `CODEOWNERS` also names files that would override an owned setting, and the
-  approval is pinned to the head the run judged instead of the head in the event.
+  from the first design: `CODEOWNERS` also names `uv.lock` and the files that would override an owned
+  setting, and the approval is pinned to the head the run judged instead of the head in the event.
 
 ## References
 
