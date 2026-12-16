@@ -104,7 +104,8 @@ A new `.github/workflows/auto-approve.yml` runs on these `pull_request_target` e
 
 - `opened` and `reopened`
 - `synchronize` and `edited`
-- `ready_for_review`
+- `labeled` and `unlabeled`
+- `ready_for_review` and `converted_to_draft`
 
 The workflow checks out no code and reads the pull request through the API alone, so a pull request
 cannot change the rule that judges it.

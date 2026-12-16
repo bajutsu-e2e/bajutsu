@@ -74,7 +74,8 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 
 - `opened` と `reopened`
 - `synchronize` と `edited`
-- `ready_for_review`
+- `labeled` と `unlabeled`
+- `ready_for_review` と `converted_to_draft`
 
 コードは checkout せず、プルリクエストの情報は API だけで読みます。プルリクエストが、自分を判定するルールを書き換えられないようにするためです。
 
