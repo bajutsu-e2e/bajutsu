@@ -983,3 +983,56 @@ def test_wait_settled_settles_under_a_moving_tagged_layer() -> None:
     ok, reason, _tree = _wait(driver, w, clock)
     assert ok and reason == ""
     assert clock.now() < 2.0
+
+
+def test_wait_for_honours_selector_index() -> None:
+    driver = FakeDriver([el("r0", "Row")])
+
+    def on_sleep(t: float) -> None:
+        if t >= 0.1 and len(driver.screen) < 4:
+            driver.screen = [el(f"r{i}", "Row") for i in range(4)]
+
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [{"wait": {"for": {"label": "Row", "index": 3}, "timeout": 1.0}}],
+            }
+        ),
+        clock=FakeClock(on_sleep),
+    )
+    assert result.ok
+    assert len(driver.screen) == 4
+
+
+def test_wait_for_index_out_of_range_times_out() -> None:
+    driver = FakeDriver([el("r0", "Row")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [{"wait": {"for": {"label": "Row", "index": 3}, "timeout": 0.5}}],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert not result.ok
+
+
+def test_wait_gone_honours_selector_index() -> None:
+    driver = FakeDriver([el("r0", "Row")])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "x",
+                "steps": [
+                    {"wait": {"until": {"gone": {"label": "Row", "index": 1}}, "timeout": 0.5}}
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok

@@ -125,6 +125,13 @@ def _css_exists(driver: base.Driver, target: base.Selector) -> bool:
 
 
 def _exists(elements: list[base.Element], sel: base.Selector) -> bool:
+    """Whether the selector matches now; an `index` needs that nth candidate to exist, as an action would."""
+    if "index" in sel:
+        try:
+            base.resolve_unique(elements, sel)
+        except base.ElementNotFound:
+            return False
+        return True
     return len(base.find_all(elements, sel)) >= 1
 
 
