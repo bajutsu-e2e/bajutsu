@@ -136,10 +136,18 @@ def _exists(elements: list[base.Element], sel: base.Selector) -> bool:
 
 
 def _index_candidates_note(elements: list[base.Element], sel: base.Selector) -> str:
-    """How many elements matched an `index` selector, so "too few rows" differs from "none rendered"."""
+    """Why an `index` selector's wait timed out, from the resolution that decided it.
+
+    `resolve_unique` filters duplicates and `other` ties before indexing, so its own count is the
+    one that explains the miss; a raw `find_all` count could contradict it.
+    """
     if "index" not in sel or "css" in sel:
         return ""
-    return f" \u2014 {len(base.find_all(elements, sel))} candidates matched"
+    try:
+        base.resolve_unique(elements, sel)
+    except base.ElementNotFound as exc:
+        return f" \u2014 {exc}"
+    return ""
 
 
 def _stuck_reason(what: str, start: float, clock: Clock, gate: _AlertGuardGate) -> str:

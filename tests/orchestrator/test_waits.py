@@ -1019,7 +1019,9 @@ def test_wait_for_index_out_of_range_times_out() -> None:
         clock=FakeClock(),
     )
     assert not result.ok
-    assert result.steps[0].reason.endswith("1 candidates matched")
+    assert result.steps[0].reason.endswith(
+        "index 3 is out of range for 1 candidates: {'label': 'Row', 'index': 3}"
+    )
 
 
 def test_wait_gone_honours_selector_index() -> None:
@@ -1060,3 +1062,10 @@ def test_wait_gone_index_in_range_keeps_waiting() -> None:
     )
     assert result.ok
     assert len(driver.screen) == 1
+
+
+def test_index_candidates_note_is_empty_when_the_index_resolves() -> None:
+    from bajutsu.common.orchestrator.waits._functions import _index_candidates_note
+
+    rows = [el("r0", "Row"), el("r1", "Row")]
+    assert _index_candidates_note(rows, {"label": "Row", "index": 1}) == ""
