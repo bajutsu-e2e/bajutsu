@@ -21,8 +21,9 @@ from ._shared import _ExecSteps, _with_attributes, raise_on_invalid_css
 _INTERRUPT_MAX_FIRES = 3
 # The per-entry cap above resets whenever an entry misses a pass, so two entries whose recoveries hand
 # off to each other (A's lands on B's screen, B's back on A's) each match only every other pass and
-# never trip it. `clear_before_act` therefore also bounds the *total* recoveries in one step to the
-# per-entry cap times the entry count, and fails the step when that runs out.
+# never trip it. Both callers therefore also fail the step once the *total* recoveries in it pass the
+# per-entry cap times the entry count. The comparison is strict (`>`) on purpose: a single entry that
+# never clears must still go inert at its own cap and fall through, not fail with the handoff message.
 
 
 @dataclass

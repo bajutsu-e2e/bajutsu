@@ -103,7 +103,7 @@ The rules:
 - **Interrupt entries are bounded.** The same interrupt entry triggers at most 3 times in a row.
   Past that within one step, it goes inert ([`_interrupt_guard.py`](../../bajutsu/common/orchestrator/loop/_interrupt_guard.py)).
   Entries whose recoveries hand off to each other reset that count.
-  The pre-act clearing also caps total recoveries per step at 3 times the entry count.
+  The pre-act clearing also fails the step once total recoveries pass 3 times the entry count.
   Past that cap, the step fails.
 - **TipKit dismissals are bounded** at 2 per step inside a wait ([`_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)).
 - **The `expect` phase retries once.** Suppose `expect` does not pass and the alert guard is on.
