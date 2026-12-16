@@ -134,9 +134,8 @@ A pull request is eligible when every condition below holds:
    conventional form.
 5. It carries no `no-automerge` label.
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`. Clearing the variable turns the lane
-   off without a commit. The variable stays unset until Unit 2's `require_code_owner_review` and
-   Unit 5's merge queue are both live, and Unit 4 sets `auto_merge_types` only once the queue is on,
-   so neither half of the lane runs ahead of its guards.
+   off without a commit. The variable stays unset until Unit 2's `require_code_owner_review` is
+   live, so the lane never runs ahead of its guard.
 
 For an eligible pull request, the job runs in the `auto-approve` environment, mints an installation
 token, and posts an `APPROVE` review pinned to the head SHA it judged. A push that lands while
@@ -196,6 +195,12 @@ The unit lands in two steps:
 
 ### Unit 5 — Turn on the merge queue
 
+**Withdrawn.** The queue ran for part of one day and is off again. GitHub cancels a macOS job that gets no
+runner, which turns the required `E2E (iOS)` check red. A pull request recovers through
+`ci-capacity-rerun.yml`, but the queue drops its entry before that re-run can start. Auto-merge needs
+no queue: it merges once the requirements hold. The risk below stays open, and `ci.yml` on `main`
+shows such a break after the fact. The original plan follows.
+
 The required-checks rule sets `strict_required_status_checks_policy: false`, so a pull request can
 merge without testing against the latest `main`. Two auto-merged pull requests that pass apart can
 break `main` together. An administrator turns on the existing "Use merge queue" ruleset,
@@ -206,7 +211,7 @@ on, enabling auto-merge enqueues the pull request once its requirements hold.
 
 - `docs/contributing/pull-requests.md` describes the automatic lane: which pull requests qualify,
   the code-owner paths, the `no-automerge` label, and the `AUTO_APPROVE_ENABLED` switch.
-- `docs/contributing/gate-and-ci.md` lists the approver workflow and the merge queue.
+- `docs/contributing/gate-and-ci.md` lists the approver workflow and states that the merge queue is off.
 - [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md)'s
   confirmation log recorded `dismiss_stale_reviews_on_push: true`; the live ruleset now reads
   `false`. `docs/contributing/gate-and-ci.md` states that `require_last_push_approval` alone closes the race, since each
@@ -238,7 +243,8 @@ letting auto-merge land them on a green gate.
 - [x] Unit 2 — Add `CODEOWNERS` and require code-owner review (pull request, then administrator)
 - [x] Unit 3 — Add the `auto-approve.yml` workflow
 - [x] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
-- [x] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
+- [x] ~~Unit 5 — Enable the "Use merge queue" ruleset (administrator)~~
+  - Tried, then withdrawn: a shortage of macOS runners makes the queue drop pull requests.
 - [x] Unit 6 — Update the contributor docs and the glossary
 
 Log:
@@ -260,6 +266,9 @@ Log:
   [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) counted at once. Two more settings turned out to
   be needed: an Actions policy that allows `pull_request_target` for `auto-approve.yml`, and the
   App's client ID in place of its App ID ([#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)).
+- [#3140](https://github.com/bajutsu-e2e/bajutsu/pull/3140) — Withdrew Unit 5 and turned the merge queue off. The queue
+  dropped [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) twice because the required-checks ruleset
+  covered the queue's own branches, and once because a macOS job got no runner.
 
 ## References
 

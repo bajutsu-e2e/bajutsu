@@ -94,8 +94,7 @@ GitHub は書き込み権限のないコードオーナーを無視しますが�
 4. タイトルが `^(\[BE-\d{4}\] )?(feat|fix)\(` に一致する。慣例的な形式は、PR タイトルの lint がすでに強制している。
 5. `no-automerge` ラベルが付いていない。
 6. リポジトリ変数 `AUTO_APPROVE_ENABLED` が `true` である。変数を消せば、コミットなしに自動の経路を止められる。
-   単位 2 の `require_code_owner_review` と単位 5 のマージキューが両方とも有効になるまで、変数は設定しない。
-   単位 4 の `auto_merge_types` も、マージキューが有効になってから設定する。どちらの半分も、歯止めより先には動かない。
+   単位 2 の `require_code_owner_review` が有効になるまで、変数は設定しない。自動の経路が、歯止めより先に動くことはない。
 
 対象のプルリクエストでは、ジョブが `auto-approve` environment の中でインストールトークンを発行します。続いて、判定した head SHA を指定して `APPROVE` のレビューを投稿します。ジョブの実行中に push が入ると、承認は古いコミットのまま残ります。`require_last_push_approval` は、その承認を数えません。新しい head は、次の `synchronize` イベントで承認されます。
 
@@ -138,12 +137,14 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 
 ### 単位 5 — マージキューを有効にする
 
+**取り下げた。** キューは1日足らず動かしただけで、再び無効にしました。macOS のジョブは、ランナーを確保できないと GitHub にキャンセルされ、必須の `E2E (iOS)` が赤になります。プルリクエストの CI なら `ci-capacity-rerun.yml` がやり直しますが、キューはその前にプルリクエストを外します。auto-merge にキューは必要なく、要件を満たした時点でマージされます。次の段落で述べるリスクは残り、`main` で動く `ci.yml` が、壊れた後にそれを知らせます。以下は当初の計画です。
+
 必須チェックのルールは `strict_required_status_checks_policy: false` なので、最新の `main` で試さずにマージできます。別々には通る2つのプルリクエストが自動でマージされると、組み合わさって `main` を壊すおそれがあります。そこで管理者が、作成済みで無効になっている「Use merge queue」ルールセットを有効にします。6つの必須チェックを出すワークフローは、すでに `merge_group` で動きます。キューが有効なら、auto-merge を有効にしたプルリクエストは、要件を満たした時点でキューに入ります。
 
 ### 単位 6 — ドキュメント
 
 - `docs/contributing/pull-requests.md` に自動の経路を書く。対象となるプルリクエスト、コードオーナーのパス、`no-automerge` ラベル、`AUTO_APPROVE_ENABLED` のスイッチを含める。
-- `docs/contributing/gate-and-ci.md` に、承認ワークフローとマージキューを載せる。
+- `docs/contributing/gate-and-ci.md` に、承認ワークフローと、マージキューを無効にしていることを載せる。
 - [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md) の確認ログは `dismiss_stale_reviews_on_push: true` を記録したが、現在のルールセットは `false` である。push のたびに新しい承認が要るので、`require_last_push_approval` だけで競合は塞がることを `docs/contributing/gate-and-ci.md` に書く。
 
 **用語集。** 単位 3 を出荷したら、`docs/reference/glossary-tooling.md` に新しい用語を1つ加えます。*承認 App*（approver App）は、権限を最小に絞った GitHub App です。条件を満たす `feat` と `fix` のプルリクエストを承認し、ゲートが green なら auto-merge でマージさせます。
@@ -168,7 +169,8 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 - [x] 単位 2 — `CODEOWNERS` を追加し、コードオーナーレビューを必須にする（プルリクエスト、その後に管理者）
 - [x] 単位 3 — `auto-approve.yml` ワークフローを追加する
 - [x] 単位 4 — bagu に `pr.auto_merge_types` を追加し、取り込んで `feat` と `fix` を設定する
-- [x] 単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）
+- [x] ~~単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）~~
+  - 試したうえで取り下げた。macOS のランナーが不足すると、キューがプルリクエストを外すためである。
 - [x] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
 
 ログ：
@@ -176,6 +178,7 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 - [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装した。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままとする。当初の設計とは2点が異なる。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルと `uv.lock` も加えた。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head である。
 - [#3129](https://github.com/bajutsu-e2e/bajutsu/pull/3129) — 単位 4 を実装した。`pr.auto_merge_types` を備えた bagu は [#3127](https://github.com/bajutsu-e2e/bajutsu/pull/3127) で取り込み済みであり、この PR で値を `feat` と `fix` に設定した。管理者の作業も終わった。App と environment の作成（単位 1）、チームへの write ロールの付与とコードオーナーレビューの必須化（単位 2）、マージキューの有効化（単位 5）である。管理者のアカウントで自動マージを有効にしても、承認がない間はマージされないことを [#3130](https://github.com/bajutsu-e2e/bajutsu/pull/3130) で確かめた。自動承認は、管理者が `AUTO_APPROVE_ENABLED` を設定した時点で動き始める。
 - [#3133](https://github.com/bajutsu-e2e/bajutsu/pull/3133) — 初めて実際に動かした結果をもとに、単位 1 を直した。当初の設計では Contents の権限を与えておらず、GitHub は App の承認を必要な承認に数えなかった。App に Contents の write 権限を与えると、[#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) に付いていた承認がすぐに数えられた。必要な設定はほかに2つあった。`auto-approve.yml` に `pull_request_target` を許可する Actions ポリシーと、App ID に代わる Client ID である（[#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)）。
+- [#3140](https://github.com/bajutsu-e2e/bajutsu/pull/3140) — 単位 5 を取り下げ、マージキューを無効にした。キューは [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) を3回外した。2回は、必須チェックのルールセットがキュー自身のブランチも対象にしていたためである。残りの1回は、macOS のジョブがランナーを確保できなかったためである。
 
 ## 参考
 
