@@ -543,7 +543,8 @@ def _build_app(state: ServeState, job: Job) -> bool:
         try:
             for raw in proc.stdout or []:
                 _log(job, raw.rstrip("\n"))
-        except (OSError, ValueError):
+        except (OSError, UnicodeDecodeError) as e:
+            _log(job, f"reading the build's output failed ({e}) — stopping the process")
             _terminate(proc)
         proc.wait()
         code = proc.returncode
@@ -1123,7 +1124,8 @@ def _follow_job(job: Job, proc: Any) -> None:
     try:
         for raw in proc.stdout or []:
             _take_line(job, raw.rstrip("\n"), produces_run=produces_run)
-    except (OSError, ValueError):
+    except (OSError, UnicodeDecodeError) as e:
+        _log(job, f"reading the job's output failed ({e}) — stopping the process")
         _terminate(proc)
     proc.wait()
     with job.lock:

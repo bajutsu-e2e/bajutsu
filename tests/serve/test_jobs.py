@@ -1419,6 +1419,7 @@ def test_build_app_terminates_process_on_decode_error(tmp_path: Path) -> None:
     job = state.register(srv.Job(cmd=["run"], app_path="Missing.app", build="make build"))
     srv.run_job(state, job)
     assert terminated
+    assert any("reading the build's output failed" in line for line in job.lines)
     assert job.view()["status"] == "done"
 
 
