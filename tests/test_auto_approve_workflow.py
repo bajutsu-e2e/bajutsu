@@ -28,8 +28,10 @@ _APP = "bajutsu-approver-bot[bot]"
 # Answers the two reads from files and records each write, one line per call.
 _FAKE_GH = """#!/usr/bin/env bash
 case "$*" in
+  *asCodeOwner*) [[ "$OWNED" != error ]] && echo "$OWNED" ;;
   "api graphql"*) echo "$3 $4" >> "$FAKE_DIR/folds"; [[ "$4" != "id=R_404" ]] ;;
-  *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/reviews/404/"* ]] ;;
+  *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/404"* ]] ;;
+  *"/comments"*) [[ -z "$NO_COMMENTS" ]] && cat "$FAKE_DIR/comments.json" ;;
   *"/reviews"*) cat "$FAKE_DIR/reviews.json" ;;
   *) cat "$FAKE_DIR/pr.json" ;;
 esac
@@ -85,6 +87,7 @@ def _execute(
             "FAKE_DIR": str(tmp_path),
             "GITHUB_OUTPUT": str(tmp_path / "output"),
             "APPROVER_SLUG": _workflow()["env"]["APPROVER_SLUG"],
+            "NOTE_MARKER": _workflow()["env"]["NOTE_MARKER"],
             "REPO": _REPO,
             "PR": "7",
             **env,
@@ -102,10 +105,32 @@ def _decide(
     enabled: str = "true",
     event: str = "edited",
 ) -> dict[str, str]:
+    """The approval half of the job's outputs."""
+    outputs = _outputs(tmp_path, pull, *pages, enabled=enabled, event=event)
+    return {name: outputs[name] for name in ("action", "reviews", "earlier")}
+
+
+def _outputs(
+    tmp_path: Path,
+    pull: dict[str, Any],
+    *pages: list[dict[str, Any]],
+    enabled: str = "true",
+    event: str = "edited",
+    owned: str = "false",
+    comments: tuple[dict[str, Any], ...] | None = (),
+) -> dict[str, str]:
     """The job's outputs, without the head once it matches the pull request's."""
+    (tmp_path / "comments.json").write_text(json.dumps([list(comments or ())]), encoding="utf-8")
     (tmp_path / "pr.json").write_text(json.dumps(pull), encoding="utf-8")
     (tmp_path / "reviews.json").write_text(json.dumps(list(pages) or [[]]), encoding="utf-8")
-    result = _execute(tmp_path, "decide", ENABLED=enabled, EVENT_ACTION=event)
+    result = _execute(
+        tmp_path,
+        "decide",
+        ENABLED=enabled,
+        EVENT_ACTION=event,
+        OWNED=owned,
+        NO_COMMENTS="1" if comments is None else "",
+    )
     assert result.returncode == 0, result.stderr
     assert not (tmp_path / "writes").exists()
     lines = (tmp_path / "output").read_text(encoding="utf-8").splitlines()
@@ -272,6 +297,116 @@ def test_a_failed_fold_neither_stops_the_rest_nor_fails_the_approval(tmp_path: P
     assert folds == ["-f id=R_404", "-f id=R_3"]
 
 
+def _note(tmp_path: Path, pull: dict[str, Any], **options: Any) -> tuple[str, str, str]:
+    outputs = _outputs(tmp_path, pull, **options)
+    return outputs["note_action"], outputs["note"], outputs["comment"]
+
+
+def _comment(body: str, login: str = _APP) -> dict[str, Any]:
+    return {"id": 31, "user": {"login": login}, "body": body}
+
+
+@pytest.mark.parametrize(
+    ("changes", "owned", "who", "why"),
+    [
+        ({}, "true", "a steering-committee", "it changes a path in `CODEOWNERS`"),
+        ({"title": "docs(run): x"}, "false", "a human", "title is not feat or fix"),
+        (
+            {"title": "docs(run): x"},
+            "true",
+            "a steering-committee",
+            "title is not feat or fix; it changes a path in `CODEOWNERS`",
+        ),
+    ],
+    ids=["owned path", "ineligible", "both"],
+)
+def test_a_pull_request_that_needs_a_person_gets_the_reason(
+    tmp_path: Path, changes: dict[str, Any], owned: str, who: str, why: str
+) -> None:
+    action, note, comment = _note(tmp_path, _pull(**changes), owned=owned)
+    assert (action, comment) == ("post", "")
+    assert note.startswith(f"**Needs {who} approval.** ")
+    assert f": {why}. " in note
+    assert note.endswith(_workflow()["env"]["NOTE_MARKER"])
+
+
+@pytest.mark.parametrize(
+    ("changes", "options"),
+    [
+        ({}, {}),
+        ({"draft": True}, {"owned": "true"}),
+        ({"base": {"ref": "topic"}}, {"owned": "true"}),
+        ({"state": "closed"}, {"owned": "true"}),
+        ({}, {"owned": "true", "enabled": "false"}),
+        ({}, {"owned": "error"}),
+        ({}, {"owned": "true", "comments": None}),
+    ],
+    ids=["eligible", "draft", "other base", "closed", "switched off", "no requests", "no comments"],
+)
+def test_no_note_is_posted_where_none_is_due(
+    tmp_path: Path, changes: dict[str, Any], options: dict[str, Any]
+) -> None:
+    assert _note(tmp_path, _pull(**changes), **options)[0] == "none"
+
+
+def test_the_one_note_is_edited_kept_or_deleted(tmp_path: Path) -> None:
+    pull = _pull(title="docs(run): x")
+    marker = _workflow()["env"]["NOTE_MARKER"]
+    _, note, _ = _note(tmp_path, pull)
+    old = _comment(f"another reason {marker}")
+    assert _note(tmp_path, pull, comments=(old,)) == ("edit", note, "31")
+    assert _note(tmp_path, pull, comments=(_comment(note),)) == ("none", note, "31")
+    assert _note(tmp_path, _pull(), comments=(old,)) == ("delete", "", "31")
+    assert _note(tmp_path, pull, comments=(_comment(note, "octocat"),)) == ("post", note, "")
+
+
+@pytest.mark.parametrize(
+    ("action", "call"),
+    [
+        ("post", f"--method POST repos/{_REPO}/issues/7/comments -f body=why"),
+        ("edit", f"--method PATCH repos/{_REPO}/issues/comments/31 -f body=why"),
+        ("delete", f"--method DELETE repos/{_REPO}/issues/comments/31"),
+    ],
+)
+def test_the_note_is_written_without_an_approval(tmp_path: Path, action: str, call: str) -> None:
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="none",
+        NOTE_ACTION=action,
+        NOTE="why",
+        COMMENT="31",
+    )
+    assert result.returncode == 0, result.stderr
+    assert _writes(tmp_path) == [f"api {call}"]
+
+
+def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="approve",
+        REVIEWS="",
+        HEAD_SHA=_HEAD,
+        NOTE_ACTION="edit",
+        NOTE="why",
+        COMMENT="404",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "::warning::could not edit the note" in result.stdout
+    assert "event=APPROVE" in _writes(tmp_path)[-1]
+
+
+def test_the_note_reaches_the_job_that_writes_it() -> None:
+    jobs = _workflow()["jobs"]
+    env = jobs["act"]["steps"][-1]["env"]
+    for name, output in (("NOTE_ACTION", "note_action"), ("NOTE", "note"), ("COMMENT", "comment")):
+        assert jobs["decide"]["outputs"][output] == f"${{{{ steps.decide.outputs.{output} }}}}"
+        assert env[name] == f"${{{{ needs.decide.outputs.{output} }}}}"
+
+
 def test_each_listed_approval_is_dismissed(tmp_path: Path) -> None:
     result = _execute(
         tmp_path, "act", APP_SLUG="bajutsu-approver-bot", ACTION="dismiss", REVIEWS="1 4"
@@ -335,7 +470,9 @@ def test_only_the_environment_job_reads_the_key() -> None:
     assert decide["permissions"] == {"pull-requests": "read"}
     assert act["environment"] == "auto-approve"
     assert "permissions" not in act
-    assert act["if"] == "needs.decide.outputs.action != 'none'"
+    assert act["if"] == (
+        "needs.decide.outputs.action != 'none' || needs.decide.outputs.note_action != 'none'"
+    )
 
 
 def test_the_token_reads_both_credentials_from_the_environment() -> None:

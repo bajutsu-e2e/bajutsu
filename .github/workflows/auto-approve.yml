@@ -34,6 +34,8 @@ concurrency:
 env:
   # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
   APPROVER_SLUG: bajutsu-approver-bot
+  # Ends the App's one comment, so a later run finds that comment and edits it.
+  NOTE_MARKER: "<!-- bajutsu-auto-approve:needs-review -->"
   REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}
 
@@ -49,6 +51,9 @@ jobs:
       reviews: ${{ steps.decide.outputs.reviews }}
       earlier: ${{ steps.decide.outputs.earlier }}
       head: ${{ steps.decide.outputs.head }}
+      note_action: ${{ steps.decide.outputs.note_action }}
+      note: ${{ steps.decide.outputs.note }}
+      comment: ${{ steps.decide.outputs.comment }}
       attempt: ${{ github.run_attempt }}
     steps:
       - name: Apply the eligibility rule
@@ -100,17 +105,62 @@ jobs:
             earlier="$(jq -r --arg login "${APPROVER_SLUG}[bot]" '
               [add[]? | select(.user.login == $login) | .node_id] | .[-5:] | join(" ")' <<< "$pages")"
           fi
+
+          # Say why a person has to approve. GitHub marks the review request that CODEOWNERS calls
+          # for, so no second matcher for those paths lives here. A failed read loses only the note.
+          note=""
+          if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
+            # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
+            owned="$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
+              query($owner: String!, $name: String!, $pr: Int!) {
+                repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
+                  reviewRequests(first: 100) { nodes { asCodeOwner } } } } }' \
+              --jq 'any(.data.repository.pullRequest.reviewRequests.nodes[]; .asCodeOwner)')" \
+              || { owned=false; echo "::warning::could not read the code-owner review requests"; }
+            why="$unmet"
+            who="a human"
+            if [ "$owned" = "true" ]; then
+              why="${why:+${why}; }it changes a path in \`CODEOWNERS\`"
+              who="a steering-committee"
+            fi
+            if [ -n "$why" ]; then
+              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}. ${NOTE_MARKER}"
+            fi
+          fi
+          note_action=none
+          comment=""
+          if [ "$(jq -r '.state' <<< "$pr")" != "open" ]; then
+            :
+          elif ! comments="$(gh api --paginate --slurp "repos/${REPO}/issues/${PR}/comments?per_page=100")"; then
+            # Without the list, a post could duplicate the note.
+            echo "::warning::could not read the comments"
+          else
+            own="$(jq -c --arg login "${APPROVER_SLUG}[bot]" --arg marker "$NOTE_MARKER" '
+              [add[]? | select(.user.login == $login and (.body | contains($marker)))] | first // {}
+              ' <<< "$comments")"
+            comment="$(jq -r '.id // ""' <<< "$own")"
+            if [ -z "$comment" ]; then
+              if [ -n "$note" ]; then note_action=post; fi
+            elif [ -z "$note" ]; then
+              note_action=delete
+            elif [ "$(jq -r '.body' <<< "$own")" != "$note" ]; then
+              note_action=edit
+            fi
+          fi
           {
             echo "action=${action}"
             echo "reviews=${reviews}"
             echo "earlier=${earlier}"
             echo "head=${head}"
+            echo "note_action=${note_action}"
+            echo "note=${note}"
+            echo "comment=${comment}"
           } >> "$GITHUB_OUTPUT"
 
   act:
     name: approve or withdraw
     needs: decide
-    if: needs.decide.outputs.action != 'none'
+    if: needs.decide.outputs.action != 'none' || needs.decide.outputs.note_action != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: auto-approve
@@ -142,13 +192,32 @@ jobs:
           REVIEWS: ${{ needs.decide.outputs.reviews }}
           EARLIER: ${{ needs.decide.outputs.earlier }}
           HEAD_SHA: ${{ needs.decide.outputs.head }}
+          NOTE_ACTION: ${{ needs.decide.outputs.note_action }}
+          NOTE: ${{ needs.decide.outputs.note }}
+          COMMENT: ${{ needs.decide.outputs.comment }}
         run: |
           # Under another slug `decide` would never find the approvals it has to withdraw.
           if [ "$APP_SLUG" != "$APPROVER_SLUG" ]; then
             echo "::error::the App is '${APP_SLUG}', but APPROVER_SLUG is '${APPROVER_SLUG}'"
             exit 1
           fi
+          # The note is information: a failure must not fail the approval or its withdrawal.
+          case "$NOTE_ACTION" in
+            post)
+              gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$NOTE" > /dev/null \
+                || echo "::warning::could not post the note"
+              ;;
+            edit)
+              gh api --method PATCH "repos/${REPO}/issues/comments/${COMMENT}" -f body="$NOTE" > /dev/null \
+                || echo "::warning::could not edit the note"
+              ;;
+            delete)
+              gh api --method DELETE "repos/${REPO}/issues/comments/${COMMENT}" \
+                || echo "::warning::could not delete the note"
+              ;;
+          esac
           case "$ACTION" in
+            none) ;;
             approve)
               # Pinned to the judged commit: a push that landed since leaves this approval stale.
               gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \
