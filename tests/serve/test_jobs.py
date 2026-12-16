@@ -1385,3 +1385,49 @@ def test_cancelling_a_finished_job_changes_nothing() -> None:
 
     assert jobs.cancel_job(job) is False
     assert job.cancelled is False
+
+
+def test_build_app_terminates_process_on_decode_error(tmp_path: Path) -> None:
+    # A UnicodeDecodeError is a ValueError, not an OSError; it must not orphan the child.
+    scn_dir, cfg, runs = project(tmp_path)
+    terminated: list[bool] = []
+
+    class _Proc:
+        returncode = 1
+
+        @property
+        def stdout(self):
+            def _boom() -> Iterator[str]:
+                yield "compiling…\n"
+                raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+            return _boom()
+
+        def wait(self) -> None:
+            pass
+
+        def terminate(self) -> None:
+            terminated.append(True)
+
+    state = srv.ServeState(
+        scenarios_dir=scn_dir,
+        config=cfg,
+        runs_dir=runs,
+        cwd=tmp_path,
+        popen=lambda *_a, **_kw: _Proc(),
+    )
+    job = state.register(srv.Job(cmd=["run"], app_path="Missing.app", build="make build"))
+    srv.run_job(state, job)
+    assert terminated
+    assert job.view()["status"] == "done"
+
+
+def test_build_output_with_an_invalid_utf8_byte_is_replaced_not_fatal(tmp_path: Path) -> None:
+    scn_dir, cfg, runs = project(tmp_path)
+    script = tmp_path / "build.sh"
+    script.write_text("#!/bin/sh\nprintf 'ok\\n\\377bad\\n'\n")
+    script.chmod(0o755)
+    state = srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
+    job = state.register(srv.Job(cmd=["x"], app_path="Missing.app", build=str(script)))
+    assert srv_jobs._build_app(state, job)
+    assert any("bad" in line for line in job.lines)

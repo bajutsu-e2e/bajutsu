@@ -529,6 +529,8 @@ def _build_app(state: ServeState, job: Job) -> bool:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
             start_new_session=True,  # own process group, so a cancel can stop its children too
         )
@@ -541,7 +543,7 @@ def _build_app(state: ServeState, job: Job) -> bool:
         try:
             for raw in proc.stdout or []:
                 _log(job, raw.rstrip("\n"))
-        except OSError:
+        except (OSError, ValueError):
             _terminate(proc)
         proc.wait()
         code = proc.returncode
@@ -1066,6 +1068,8 @@ def _run_job(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         bufsize=1,
     ) as proc:
         _follow_job(job, proc)
@@ -1119,7 +1123,7 @@ def _follow_job(job: Job, proc: Any) -> None:
     try:
         for raw in proc.stdout or []:
             _take_line(job, raw.rstrip("\n"), produces_run=produces_run)
-    except OSError:
+    except (OSError, ValueError):
         _terminate(proc)
     proc.wait()
     with job.lock:
