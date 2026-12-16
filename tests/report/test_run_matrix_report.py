@@ -214,7 +214,8 @@ def test_history_summary_names_each_scenario_once_and_counts_records(tmp_path: P
 def test_history_summary_of_an_unconditioned_run_is_unchanged() -> None:
     data = manifest_dict("r1", [_run("a", True), _run("a", False)])
     summary = history_summary(data)
-    assert summary.pop("scenarioResults") == [{"name": "a", "ok": True}, {"name": "a", "ok": False}]
+    results = summary.pop("scenarioResults")
+    assert results == [{"name": "a", "ok": True}, {"name": "a", "ok": False}]
     assert summary == {"scenarios": ["a", "a"], "passed": 1, "total": 2}
 
 
