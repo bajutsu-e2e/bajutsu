@@ -145,6 +145,8 @@ class JobRegistry:
                 job.released = True
 
     def register(self, job: Job) -> Job:
+        # Probed where the dict grows, so a server fed only by `admit` still sees jobs finish.
+        self._release_finished()
         with self._lock:
             return self._register(job)
 
@@ -314,6 +316,7 @@ class JobRegistry:
     def admit(self, job: Job) -> Job:
         """Store *job* under the id `reserve_ids` gave it, with no cap check: a group job is capped
         when a worker leases it (BE-0484)."""
+        self._release_finished()
         with self._lock:
             return self._store(job)
 

@@ -66,3 +66,15 @@ def test_finished_group_job_is_released_and_evicted() -> None:
     assert group.released
     reg.register(Job(cmd=["x"]))
     assert group.id not in reg.jobs
+
+
+def test_admit_alone_releases_and_evicts_finished_group_jobs() -> None:
+    finished: set[str] = set()
+    reg = JobRegistry(
+        logbus=InMemoryLogBus(), finished_retention=0, finished_ids=lambda ids: finished & set(ids)
+    )
+    first, second = reg.reserve_ids(2)
+    old = reg.admit(Job(id=first, cmd=["x"], group_id="g"))
+    finished.add(old.id)
+    reg.admit(Job(id=second, cmd=["x"], group_id="g"))  # no drain, no metrics scrape
+    assert old.id not in reg.jobs
