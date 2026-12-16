@@ -166,7 +166,8 @@ Keep `AUTO_APPROVE_ENABLED` unset unless every setting below holds:
 
 When the approval job fails, re-run all jobs: it refuses a decision from an earlier attempt.
 
-Give the App write access to pull requests and nothing else, and no ruleset bypass.
+Give the App write access to pull requests and contents, and no ruleset bypass. GitHub does not
+count an approval from an App that cannot push. The workflow narrows its token to pull requests.
 
 ### E2E lane selection
 

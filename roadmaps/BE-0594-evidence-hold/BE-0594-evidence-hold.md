@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-evidence-hold-ja.md)
+**English** · [日本語](BE-0594-evidence-hold-ja.md)
 
-# BE-XXXX — Hold a run or a collection so no purge removes its evidence
+# BE-0594 — Hold a run or a collection so no purge removes its evidence
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-evidence-hold.md) |
+| Proposal | [BE-0594](BE-0594-evidence-hold.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
