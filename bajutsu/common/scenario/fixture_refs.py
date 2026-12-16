@@ -31,14 +31,23 @@ def _children(step: Step) -> Iterator[list[Step]]:
             yield nested
 
 
+def labelled_step_lists(scenario: Scenario) -> Iterator[tuple[str, list[Step]]]:
+    """Every top-level step list of *scenario* with the phase that owns it.
+
+    The single enumeration of phases, so a new lifecycle phase is added here once.
+    """
+    yield "setup", scenario.setup
+    yield "steps", scenario.steps
+    for n, rule in enumerate(scenario.cleanup, start=1):
+        yield f"cleanup[{n}]", rule.steps
+    for n, entry in enumerate(scenario.screens, start=1):
+        yield f"interrupts[{n}]", entry.steps
+
+
 def scenario_step_lists(scenario: Scenario) -> Iterator[list[Step]]:
     """Every top-level step list of *scenario*: `setup`, `steps`, each `cleanup` rule, `interrupts`."""
-    yield scenario.setup
-    yield scenario.steps
-    for rule in scenario.cleanup:
-        yield rule.steps
-    for entry in scenario.screens:
-        yield entry.steps
+    for _, steps in labelled_step_lists(scenario):
+        yield steps
 
 
 def _check_ref(ref: str, *, root: Path, base: Path) -> Path:

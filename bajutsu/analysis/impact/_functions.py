@@ -9,6 +9,7 @@ from bajutsu.analysis.audit import (
 )
 from bajutsu.analysis.coverage import referenced_requests, step_requests
 from bajutsu.common.scenario import STEP_ACTIONS, RequestMatch, Scenario, Step
+from bajutsu.common.scenario.fixture_refs import labelled_step_lists
 
 from .affected_step import AffectedStep
 from .changed_file import ChangedFile
@@ -47,14 +48,12 @@ def _indexed_steps(s: Scenario) -> Iterator[tuple[StepRef, Step]]:
     only there must still select the scenario. They have no position in the step list, so they sit at
     the scenario level (index 0) under a label that names the phase.
     """
-    for i, step in enumerate(s.steps, start=1):
-        yield StepRef(s.name, i, _step_label(step, i)), step
-    phases = [("setup", s.setup)]
-    phases += [("cleanup", rule.steps) for rule in s.cleanup]
-    phases += [("interrupts", entry.steps) for entry in s.screens]
-    for phase, steps in phases:
+    for phase, steps in labelled_step_lists(s):
         for j, step in enumerate(steps, start=1):
-            yield StepRef(s.name, 0, f"{phase}: {_step_label(step, j)}"), step
+            if phase == "steps":
+                yield StepRef(s.name, j, _step_label(step, j)), step
+            else:
+                yield StepRef(s.name, 0, f"{phase}[{j}]: {_step_label(step, j)}"), step
 
 
 def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:

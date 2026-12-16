@@ -14,4 +14,4 @@ class StepRef:
 
     scenario: str
     index: int
-    label: str  # `step.name`, else the action key (`tap`), else `setup` / `deeplink` / `expect`
+    label: str  # `step.name`, else the action key (`tap`), prefixed by the phase off `steps`; else `screen` / `expect`

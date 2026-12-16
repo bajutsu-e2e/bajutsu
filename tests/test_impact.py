@@ -309,10 +309,12 @@ def test_setup_cleanup_and_interrupt_ids_select_the_scenario() -> None:
     idx = _index(
         "- name: x\n  setup:\n    - tap: { id: setup.only }\n"
         "  cleanup:\n    - on: always\n      steps:\n        - tap: { id: clean.only }\n"
+        "  interrupts:\n    - condition: { exists: { id: popup.dialog } }\n"
+        "      steps:\n        - tap: { id: popup.only }\n"
         "  steps:\n    - tap: { id: a.b }\n"
     )
     ids = {k.value for k in idx.entries if k.kind == "id"}
-    assert {"setup.only", "clean.only", "a.b"} <= ids
+    assert {"setup.only", "clean.only", "popup.only", "a.b"} <= ids
     result = impact(idx, [ChangedFile("app.swift", lines=["setup.only", "a.b"])])
     assert {a.step.scenario for a in result.affected} == {"x"}
     assert result.complete
@@ -328,3 +330,12 @@ def test_interrupt_condition_id_selects_the_scenario() -> None:
     assert {"tutorial.overlay", "tutorial.skip"} <= ids
     result = impact(idx, [ChangedFile("T.swift", lines=["tutorial.overlay", "a.b"])])
     assert {a.step.scenario for a in result.affected} == {"x"}
+
+
+def test_unnamed_phase_steps_keep_distinct_refs() -> None:
+    idx = _index(
+        "- name: x\n  setup:\n    - tap: { id: s.one }\n    - tap: { id: s.two }\n"
+        "  steps:\n    - tap: { id: a.b }\n"
+    )
+    refs = {r for steps in idx.entries.values() for r in steps if r.index == 0}
+    assert len(refs) == 2
