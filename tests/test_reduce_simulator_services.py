@@ -60,6 +60,10 @@ def test_reduced_mode_spawns_once_with_every_label(tmp_path: Path) -> None:
     spawns = [call.split() for call in calls if call.startswith("simctl spawn")]
     assert len(spawns) == 1
     assert spawns[0][4:] == LABELS
+    # The helper it spawns is the one it just built from disable-services.c.
+    [build] = [call.split() for call in calls if "clang" in call]
+    assert build[-1] == str(ACTION / "disable-services.c")
+    assert spawns[0][3] == build[build.index("-o") + 1]
     assert f"not disabled: {LABELS[0]}" in done.stdout
     assert f"simulator-services disable_failed=1 of {len(LABELS)}" in done.stdout
     assert calls[-3:] == ["simctl shutdown UDID", "simctl boot UDID", "simctl bootstatus UDID -b"]
@@ -80,6 +84,13 @@ def test_a_simulator_left_stock_fails_the_step(
     done, calls = _apply(tmp_path, "reduced", refused, spawn_exit)
     assert done.returncode != 0
     assert "simctl shutdown UDID" not in calls
+    assert "::error::" in done.stderr
+
+
+def test_a_failed_spawn_still_reports_the_labels_it_refused(tmp_path: Path) -> None:
+    done, _ = _apply(tmp_path, "reduced", refused=f"{LABELS[0]}\n", spawn_exit=1)
+    assert done.returncode == 1
+    assert done.stdout == f"not disabled: {LABELS[0]}\n"
 
 
 @pytest.fixture

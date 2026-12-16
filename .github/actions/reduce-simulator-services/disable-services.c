@@ -33,8 +33,11 @@ int main(int argc, char **argv) {
 
     // launchctl's own output would mix with the refused labels on stdout.
     posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    if (posix_spawn_file_actions_init(&actions) != 0 ||
+        posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0) != 0) {
+        fprintf(stderr, "cannot send launchctl's output to /dev/null\n");
+        return 1;
+    }
 
     pid_t pids[PARALLEL];
     for (int first = 1; first < argc; first += PARALLEL) {

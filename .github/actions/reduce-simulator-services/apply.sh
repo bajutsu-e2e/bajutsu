@@ -20,9 +20,9 @@ esac
 start=$(date +%s)
 if [ "$mode" = "reduced" ]; then
   labels=$(grep -v -e '^#' -e '^[[:space:]]*$' "$here/disabled-services.txt")
-  # A label this runtime does not know is not a failure. Every label failing is: `simctl spawn` or
-  # the `system/` domain itself was refused, and the job would run a stock Simulator while logging
-  # itself as the reduced arm of BE-0517's measurement.
+  # A label this runtime does not know is not a failure. Every label failing is: the `system/`
+  # domain itself was refused, and the job would run a stock Simulator while logging itself as the
+  # reduced arm of BE-0517's measurement.
   build=$(mktemp -d)
   trap 'rm -rf "$build"' EXIT
   xcrun --sdk iphonesimulator clang -Wall -Wextra -Werror -mios-simulator-version-min=15.0 \
@@ -30,7 +30,11 @@ if [ "$mode" = "reduced" ]; then
   # One spawn for the whole list: a spawn per label took most of this step (see disable-services.c).
   # Labels hold no whitespace, so splitting them into arguments is intended.
   # shellcheck disable=SC2086
-  failed=$(xcrun simctl spawn "$udid" "$build/disable-services" $labels)
+  if ! failed=$(xcrun simctl spawn "$udid" "$build/disable-services" $labels); then
+    printf '%s\n' "$failed" | sed -e '/^$/d' -e 's/^/not disabled: /'
+    echo "::error::disable-services failed inside the Simulator; the list was not fully applied" >&2
+    exit 1
+  fi
   total=$(printf '%s\n' "$labels" | wc -l | tr -d ' ')
   nfailed=$(printf '%s' "$failed" | grep -c . || true)
   if [ -n "$failed" ]; then
