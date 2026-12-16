@@ -93,13 +93,15 @@ def _find_pricing(table: PricingTable, provider: str | None, model: str | None) 
     # `claude-sonnet-…`. `family` is never empty (config overlay skips empty-model keys), but guard
     # anyway — an empty family would substring-match every model and misprice them all.
     # The longest matching family wins so a specific key (`claude-opus-4-1`) beats the shipped
-    # broad row (`opus`) that dict order would otherwise return first.
+    # broad row (`opus`) that dict order would otherwise return first. A tie goes to the last row,
+    # i.e. the config overlay, so a differently-cased family (`api-key/Sonnet`) — which cannot
+    # replace the shipped `sonnet` row by key — still wins over it.
     matches = [
-        (len(family), p)
-        for (prov, family), p in table.items()
+        (len(family), position, p)
+        for position, ((prov, family), p) in enumerate(table.items())
         if prov == provider and family and family.casefold() in low
     ]
-    return max(matches, key=lambda m: m[0])[1] if matches else None
+    return max(matches, key=lambda m: (m[0], m[1]))[2] if matches else None
 
 
 def compute_cost(
