@@ -23,12 +23,25 @@ def test_finished_jobs_are_evicted_beyond_retention_and_release_state() -> None:
     assert len([j for j in reg.jobs.values() if j.status == "done"]) == 2
 
 
+def test_eviction_discards_the_bus_channel() -> None:
+    bus = InMemoryLogBus()
+    reg = JobRegistry(logbus=bus, finished_retention=0)
+    job = reg.register(Job(cmd=["x"]))
+    bus.publish(job.id, "line")
+    bus.close(job.id, '{"status": "done"}')
+    job.status = "done"
+    reg.register(Job(cmd=["x"]))
+    assert bus.final(job.id) is None
+
+
 def test_running_and_queued_jobs_are_never_evicted() -> None:
     reg = _registry(0)
     live = [reg.register(Job(cmd=["x"])) for _ in range(5)]
+    held = reg.register(Job(cmd=["x"]))
+    held.status = "queued"
     reg.register(Job(cmd=["x"])).status = "done"
     reg.register(Job(cmd=["x"]))
-    assert all(j.id in reg.jobs for j in live)
+    assert all(j.id in reg.jobs for j in [*live, held])
 
 
 def test_released_remote_job_counts_as_finished() -> None:

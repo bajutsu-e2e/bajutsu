@@ -345,13 +345,16 @@ class JobRegistry:
 
         Run at registration, the one place the dict grows, so no separate sweeper is needed. A job is
         finished once it ended on this process's `Job` or gave up its slot to a remote worker's end.
-        The dict keeps insertion (id) order, so the first finished entries are the oldest. Caller must
+        The dict keeps registration (id) order, so the earliest-registered finished jobs go first,
+        which is not always the earliest to finish. Caller must
         hold ``self._lock``.
         """
         finished = [j for j in self.jobs.values() if j.status == "done" or j.released]
         for job in finished[: max(0, len(finished) - max(0, self.finished_retention))]:
             del self.jobs[job.id]
             job.lines.clear()
+            # The bus holds its own copy of every line, unreachable once the entry is gone.
+            self.logbus.discard(job.id)
             job.materials.clear()
             job.env_overlay.clear()
             job.secret_env.clear()
