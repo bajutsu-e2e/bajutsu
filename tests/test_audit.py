@@ -25,6 +25,7 @@ from bajutsu.analysis.audit import (
     render_longitudinal,
     render_repeat,
     repeat_diff,
+    scenario_matchable_ids,
 )
 from bajutsu.cli import app
 from bajutsu.common.assertions import AssertionResult
@@ -697,6 +698,22 @@ def test_referenced_ids_reaches_inside_a_group() -> None:
         "- name: x\n  steps:\n    - group: { name: login, steps: [{ tap: { id: auth.submit } }] }\n"
     )
     assert referenced_ids(scenarios[0]) == {"auth.submit"}
+
+
+def test_referenced_ids_reaches_setup_cleanup_and_interrupt_steps() -> None:
+    # The coverage map (BE-0050) and impact analysis (BE-0321) share the audit's selector walk, so
+    # an id written only outside `steps` must register with them too.
+    scenarios = load_scenarios(
+        "- name: x\n"
+        "  setup:\n    - tap: { id: s.setup }\n"
+        "  cleanup:\n    - on: always\n      steps: [{ tap: { id: s.cleanup } }]\n"
+        "  interrupts:\n    - condition: { exists: { id: s.dialog } }\n"
+        "      steps: [{ tap: { id: s.dismiss } }]\n"
+        "  steps:\n    - tap: { id: s.main }\n",
+    )
+    ids = referenced_ids(scenarios[0])
+    assert {"s.setup", "s.cleanup", "s.dismiss", "s.main"} <= ids
+    assert scenario_matchable_ids(scenarios[0]) >= {"s.setup", "s.cleanup", "s.dismiss"}
 
 
 def test_loose_wait_inside_a_group_is_flagged() -> None:
