@@ -1,181 +1,181 @@
 {
-  "version": "0.1.3",
+  "version": "0.1.4",
   "files": {
     ".apm/skills/bagu-setup/SKILL.md": {
       "src": "skills/bagu-setup/SKILL.md",
-      "sha256": "fcabd0fc1f10789161c04be2556536c35fdca4b613e1542f83d6bb01d50920b9"
+      "sha256": "d085f3ace2743fba368095f8c7d01afbc17756051c30629f58caa9c649c29dc6"
     },
     ".apm/skills/claude-review/SKILL.md": {
       "src": "skills/claude-review/SKILL.md",
-      "sha256": "631ad2143a07a120e08db52a90939cbcd0a07ea7abb36c95f275cfccccb40162"
+      "sha256": "ba16651463faa6a600a85c4364e309eaf7d87af9edaf9410737042df27410d4e"
     },
     ".apm/skills/cleanup/SKILL.md": {
       "src": "skills/cleanup/SKILL.md",
-      "sha256": "c297f1ac484f09a94b49990633d4369c9bfade5af51a4d1b09343745f8963075"
+      "sha256": "2b57f46aa935bd2fb4ed9381774177c17dab707ca5c48893a6c963322db06e13"
     },
     ".apm/skills/cloud-fit/SKILL.md": {
       "src": "skills/cloud-fit/SKILL.md",
-      "sha256": "3c416eaa3da925c8b0d73d2f1f5c0e10c7f573c668bbc066ac772a1ec6116f58"
+      "sha256": "d278bad5a683afd8ac47bff2e4cf6c862529d6aec89b670fe7484990c5924169"
     },
     ".apm/skills/document-writing/SKILL.md": {
       "src": "skills/document-writing/SKILL.md",
-      "sha256": "a229237ff87b9f417293dcca6cefc4efa8490c4c94cf096c3916b97ee4b1c857"
+      "sha256": "627859dd49e45b3a90cd17878dbfed494b86c4e29baca39ef9d7e76c5bc45b7d"
     },
     ".apm/skills/document-writing/references/structure.md": {
       "src": "skills/document-writing/references/structure.md",
-      "sha256": "9cc48618d208d8767176c93658c618e3491092efe459add2ce298609fcb6e299"
+      "sha256": "a86a491bac5f894f18e6f7766b1fe744e3d9976290310b4a7037196d04a3b164"
     },
     ".apm/skills/english-document-writing/SKILL.md": {
       "src": "skills/english-document-writing/SKILL.md",
-      "sha256": "70b5409aa907fc451fd0a3849e561233f6879595ac80d7afae26a7f1c5686b9c"
+      "sha256": "23147168961a3876b3d2d9b2e52eda8ed684ef1355ab21a8e7ff4fbd9e9f9044"
     },
     ".apm/skills/fix-issue/SKILL.md": {
       "src": "skills/fix-issue/SKILL.md",
-      "sha256": "d7877eb6c9ada95ab5d2efe5b5b7b5f5a4caa9bfd4bdb8de60b168314264548a"
+      "sha256": "1e6cade541c7cd1aabc29395d53e32fb32754cd721050c9fe4d77e5afb082a19"
     },
     ".apm/skills/git-sync/SKILL.md": {
       "src": "skills/git-sync/SKILL.md",
-      "sha256": "ffff0a5cbc280feac5cd58bfce12f90255957376f74e0ce7a390d802dd30a97c"
+      "sha256": "124fd6356249b6fc94ac691cff3741e12b7ede179f60ff2b0d534add9c281c68"
     },
     ".apm/skills/implement-proposal/SKILL.md": {
       "src": "packs/proposals/skills/implement-proposal/SKILL.md",
-      "sha256": "e36e17ac20d3144bb3ffcc9da7b081b7e07cf58423b35c48771c87060b6ed068"
+      "sha256": "12bcf50d540a6520ccc83e5241d32f555517d00daf16c5700851d527750c7922"
     },
     ".apm/skills/investigate-ci-failure/SKILL.md": {
       "src": "skills/investigate-ci-failure/SKILL.md",
-      "sha256": "66e415b18c5871716ebccafd6fb881b643ac1c16470319d7e6d65bf8b75402d9"
+      "sha256": "fff73ded72591f723768a86205eecd15e72afd4ee6614feb2ed50e438e573024"
     },
     ".apm/skills/japanese-document-writing/SKILL.md": {
       "src": "packs/ja/skills/japanese-document-writing/SKILL.md",
-      "sha256": "e68327d247c532ba6e9c6cafc20c939672803403dc33ab756c41cf15be90b58a"
+      "sha256": "2f3d28a55b2a38369a189efebd277be86c63313cad4de1af2e2dad6c04e738ed"
     },
     ".apm/skills/japanese-document-writing/references/argument.md": {
       "src": "packs/ja/skills/japanese-document-writing/references/argument.md",
-      "sha256": "f6c31d9e40c66c8d0f2e643022ff200d92f0dd3d6ddd0291144fa754b6dc9e8f"
+      "sha256": "dbbb8dbdb50d4d2afcb67b65b0cc533429d3c6329296174812e9ae6c6178f856"
     },
     ".apm/skills/japanese-document-writing/references/expression.md": {
       "src": "packs/ja/skills/japanese-document-writing/references/expression.md",
-      "sha256": "dd3592ec4a43377bcffa97424cbcaaa62f7c7938d4b2aa519025c774bb206b72"
+      "sha256": "79cd1a43ffbfb2f4e5a85bbf1dcd5ad157b0a65b87e5a82e3500e4e34e9bd8f9"
     },
     ".apm/skills/japanese-document-writing/references/formatting.md": {
       "src": "packs/ja/skills/japanese-document-writing/references/formatting.md",
-      "sha256": "c6b5c0fe285ae132c4dcdffcb7154fa4cc64653bf13da7279049afdc47dbda1d"
+      "sha256": "4eeb71f899871005b7ece6f011ff80341983c49dde20ccbba43dcbd778535d79"
     },
     ".apm/skills/japanese-document-writing/references/structure.md": {
       "src": "packs/ja/skills/japanese-document-writing/references/structure.md",
-      "sha256": "f48e3c8fe3c57568bb8db415317a8c5de7f40440313ee2f4900be2adfbfd58f6"
+      "sha256": "ca04667adeb58c9fa8fd056b1334a0b81c1f838cff53771082715f7884063656"
     },
     ".apm/skills/local-fit/SKILL.md": {
       "src": "skills/local-fit/SKILL.md",
-      "sha256": "f7e3bb7746cc4513999ce37437d05daab5cd1c30cb329a3fb01a8ff7a540798a"
+      "sha256": "0f8890cd7251cb645158873e2896a5dbbe7ee7e6cfc17707fa6da7e4f21334f3"
     },
     ".apm/skills/pr-followup/SKILL.md": {
       "src": "skills/pr-followup/SKILL.md",
-      "sha256": "f1b1a012505b1b471354160c4188ad11554168772680d8e08e22f25f039d1739"
+      "sha256": "eaeedf82853b4631b580bd5a672854c8127a3a5781a53e7484754eb336c84d0d"
     },
     ".apm/skills/proposal-find/SKILL.md": {
       "src": "packs/proposals/skills/proposal-find/SKILL.md",
-      "sha256": "01e0a4fddcdb66f99fca4329fb8ada20fbdb84dc0501af11cba21104750646b6"
+      "sha256": "06ecce888a3098efb49d365a9df45b196813a028ae516383d875215104b66a2e"
     },
     ".apm/skills/propose-and-build/SKILL.md": {
       "src": "packs/proposals/skills/propose-and-build/SKILL.md",
-      "sha256": "c3c58f9935d899904f6a95711eab1a9e93ab05c330eafbe5b818d098c138628a"
+      "sha256": "ac42c70879e1ed7c7677d962293d82c8d8873ee6af3cbc4e2c6efc5e382dde37"
     },
     ".apm/skills/propose/SKILL.md": {
       "src": "packs/proposals/skills/propose/SKILL.md",
-      "sha256": "a90273641176c69757c863a0ba3a75ffbdeb0590e586ad4d9be46e43cbe0c57e"
+      "sha256": "59e6a59a4173de644eb34088e5f775de72aec84413b1a0769fe8536c0fd67293"
     },
     ".apm/skills/record-issue/SKILL.md": {
       "src": "skills/record-issue/SKILL.md",
-      "sha256": "011479955bacc71c36eeec73c3819f075f21e11b22dea1dd7a3226e7c295c54f"
+      "sha256": "dbae8e7fbbe78215bf15afc84b2294c51ff1e9400722b7105eea3de7bd9beebe"
     },
     ".apm/skills/task-select/SKILL.md": {
       "src": "skills/task-select/SKILL.md",
-      "sha256": "d90fc6ab1d962699178f3f6c2be162f3d7b65e273b68cccf3bcfb50e7b3fcfb8"
+      "sha256": "ebf8914a766beca110d494e3a1e5f534e4aaac530254127f0cdae2dc9b7cd2e6"
     },
     ".githooks/commit-msg": {
       "src": "githooks/commit-msg",
-      "sha256": "4a6018e7351917a1131a02758e34abfb56c55c6b95e686d89f98b0baa37929fa"
+      "sha256": "ab4307d16762b20ea3e8d43cfe625b0c16f25dd6f01f25d0610d834c0450f3b5"
     },
     ".githooks/pre-commit": {
       "src": "githooks/pre-commit",
-      "sha256": "55272d83aeae3daec6fabfa65f612dea9605c29a7b0568b459e6b409a4b541ca"
+      "sha256": "5b4789e815bfa876c4411f12befde8f8c794b8db5f0848798865da49daf8e61e"
     },
     ".githooks/pre-push": {
       "src": "githooks/pre-push",
-      "sha256": "92d8e980bbfe0eac788ff7738f30e327bbfc5c3d5111936308703a325802acd2"
+      "sha256": "7973c57a37cafc81d680d02e46018b3fa8f2f7cf8bf554581de61b409cd83862"
     },
     ".githooks/prepare-commit-msg": {
       "src": "githooks/prepare-commit-msg",
-      "sha256": "e17a2d9ca416e10661ad26ec22ec0dab422fe6d02ad6a8ab0ba5bd9855980af3"
+      "sha256": "e53404ba7270619c798762aed03db3fdb7337a5cbb46dcfad5f62e48c37a4fc1"
     },
     ".github/AGENTS.md": {
       "src": "agents/github-AGENTS.md",
-      "sha256": "1473c73f358847bb2cb5b428dbd4ffdf46b59c88e213d68398bde0ee48bb4296"
+      "sha256": "736e8ecc0154fe172194150bf71829bf8f0021b345de6cac326342128d44e66b"
     },
     ".github/ISSUE_TEMPLATE/config.yml": {
       "src": "github/ISSUE_TEMPLATE/config.yml",
-      "sha256": "ee0ee39ab4dabb2af8aa01ff247eddbccd474018a7fb4956132b2c705c58ac56"
+      "sha256": "894e2e3415db1574fa7cc565052293e599bf10b93d5e28c2c001c4dc7b16e01d"
     },
     ".github/ISSUE_TEMPLATE/feature_request.yml": {
       "src": "github/ISSUE_TEMPLATE/feature_request.yml",
-      "sha256": "ee1ccb2ade73029cdd307fc744bd3a597c65cc7495b63e196e260b5467d018d2"
+      "sha256": "a1ae2afed538be290adcd5ea09c19e76c7eade2e1ebb1b99caa6f2f5b8683929"
     },
     ".github/bagu/review/core.md": {
       "src": "prompts/review-core.md",
-      "sha256": "6e3a97110440f632e9970ccbb2151c4b48edf5e260b1d46c03e446a895c06086"
+      "sha256": "e14aa310ef2c6253d82206caf5bd3d28080ab546633cead2e3ba26aa47c063c9"
     },
     ".github/bagu/review/lenses/comments.md": {
       "src": "prompts/lenses/comments.md",
-      "sha256": "133b3e473e0bf11ee9a5d513373666a57e0902a5c9f2aafee65ed1aaca519e3b"
+      "sha256": "2bdb32e35bdc4e7b3defdc0b6fd119119f878a2c71bc034119eb542974655b86"
     },
     ".github/bagu/review/lenses/design.md": {
       "src": "prompts/lenses/design.md",
-      "sha256": "183fdc1f2a3fe9a02660898ede8d3e22685e9cc3b1e68458ed429ca46e46601a"
+      "sha256": "1650ef47ccadd557b4a386fa403fc0e8c9170d438b86e44ccca93d388c22d328"
     },
     ".github/bagu/review/lenses/proposals.md": {
       "src": "prompts/lenses/proposals.md",
-      "sha256": "7e317658ebb12bd186e546e97ff0528e3bfcce66be65d7dc62c6a2e4cbbc6d68"
+      "sha256": "5c4c786624cbd8f814594a63a67ed193ada27e1ad919c4b13d496688b83e18d2"
     },
     ".github/bagu/review/lenses/prose-en.md": {
       "src": "prompts/lenses/prose-en.md",
-      "sha256": "fff1d62b863f34439869183305e63c797f3a1ec50da8899086b7963fa644a238"
+      "sha256": "04ea7134b4ba7b9476d940ffba9afdc596ef716b88d26540a3d0a1126d14cdb2"
     },
     ".github/bagu/review/lenses/prose-ja.md": {
       "src": "prompts/lenses/prose-ja.md",
-      "sha256": "d97aa9719b3735520cb03ab3ea8f8015ae32e3ce717313b353f76c681b5f287b"
+      "sha256": "527275349242a3e8c14bbe052eb2b1bd6df3cfbb2074307a5bdad2ea4ff3c9b6"
     },
     ".github/bagu/review/lenses/security.md": {
       "src": "prompts/lenses/security.md",
-      "sha256": "d56544339dd39bff201b18e1dc057474bc6ec10c40c3b75585663357244a63f5"
+      "sha256": "a1999453f2ba1fd78b961aa78a4f429bbc2812805028fdf7f315819bba39273b"
     },
     ".github/bagu/review/lenses/tests.md": {
       "src": "prompts/lenses/tests.md",
-      "sha256": "98de380131fe89c4e3c196bb4d0e035b9b06c289837b4dd16eb4506a9cdf94aa"
+      "sha256": "2035add5e4b9657f525b77a7a5ebe68f56ae28cb1329830ada767a5c72959784"
     },
     ".github/workflows/claude-review.yml": {
       "src": "workflows/review.yml",
-      "sha256": "acbb6039e74a355cc5de36370f87a1d1a62657f08405a469c959e35f0329a012"
+      "sha256": "1f9270ac004429ea7979463df826bb0fff2671599de8dcd75dbd85135616f610"
     },
     ".github/workflows/pr-title.yml": {
       "src": "workflows/pr-title.yml",
-      "sha256": "44f4195d4a5a574bd7a46ad8fdc95f64d5fada81ba9e5355ac2b70182bc29ce1"
+      "sha256": "3fa5d2f1e73e30859104f7bdc4eb5db3f52d7c3d4ea556633a0d7caf3dee448f"
     },
     ".github/workflows/proposal-id.yml": {
       "src": "workflows/proposal-id.yml",
-      "sha256": "5d786dde6178a66528f842b760540142e8ecbed2f2b536e56fbf0aa28278d7fa"
+      "sha256": "2877c9a68aded29bcb592b7faff07529fba5f75a4408e2e92a732c5ea9274f83"
     },
     ".github/workflows/proposal-issues.yml": {
       "src": "workflows/proposal-issues.yml",
-      "sha256": "ac2732cc14d9aeec3fbddde5d62d83965ace30f14c75c49dfeb79a64de6bc0a8"
+      "sha256": "9ed5fef4bd08d4071135d8a5795ab838f79194415fd32059718d6d66d91081ee"
     },
     "docs/AGENTS.md": {
       "src": "agents/docs-AGENTS.md",
-      "sha256": "e978bcf486682025f8b9ab223da4f1b4d7ff3b293d1c3950714fb4979b84393c"
+      "sha256": "8a70eccd8b9e5924e0d462d8793908c5b1197fc7bd46f493c9b7ff51898f4b42"
     },
     "roadmaps/AGENTS.md": {
       "src": "packs/proposals/AGENTS.md",
-      "sha256": "da55ec6e9379eac812176c22518422a9537e7ea4bddb4c0e0f86b73bf557f481"
+      "sha256": "4819a8a9346123b75ff20ac1d4d8bd3431642f5eba245eaa3ee78500c5928147"
     }
   }
 }
