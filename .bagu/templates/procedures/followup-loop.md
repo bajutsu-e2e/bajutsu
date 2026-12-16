@@ -96,16 +96,26 @@ PR is one you opened against `@@project.default_branch@@` whose title type is on
    ```
 @@if pr.ready_reviewers@@
 
-   Then read who is already requested, and who approved the PR.
+   Then read who is already requested, and who approved `head`. An approval of an earlier commit
+   does not count: the branch rules may ask for a new one after each push.
 
    ```bash
    gh api repos/{owner}/{repo}/pulls/<PR>/requested_reviewers --jq '[.users[].login, .teams[].slug]'
-   gh api --paginate repos/{owner}/{repo}/pulls/<PR>/reviews --jq '.[] | select(.state == "APPROVED") | .user.login'
+   gh api --paginate 'repos/{owner}/{repo}/pulls/<PR>/reviews?per_page=100' --jq \
+     '[.[] | select(.commit_id == "<head>" and .state != "COMMENTED")] | group_by(.user.login) | map(last)[]
+      | select(.state == "APPROVED") | .user.login'
    ```
 
-   With no approval, request each of @@pr.ready_reviewers@@ that the first list lacks. With one, skip
-   the request: asking a reviewer again marks their review as pending. A user login goes in
-   `reviewers[]`, and an `org/team` entry goes in `team_reviewers[]` by the part after the slash.
+   Then request each of @@pr.ready_reviewers@@, except one that is already requested or has approved
+   `head`: asking a reviewer again marks their review as pending. Judge each entry on its own. An
+   approval from anyone else, a bot included, is no reason to skip, because the branch rules may need
+   this reviewer's.
+
+   - A user login is compared as it is, and goes in `reviewers[]`.
+   - An `org/team` entry is compared by the part after the slash, and goes in `team_reviewers[]` by
+     that part. The team has approved when the second list names one of its members
+     (`gh api --paginate orgs/<org>/teams/<team-slug>/members --jq '.[].login'`). When you cannot read
+     the members, request the team.
 
    ```bash
    gh api repos/{owner}/{repo}/pulls/<PR>/requested_reviewers \
