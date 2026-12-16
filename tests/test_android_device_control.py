@@ -108,6 +108,16 @@ def test_parse_clipboard_result_decodes_and_loud_fails() -> None:
         adb.parse_clipboard_result("Broadcast completed: result=0")
 
 
+@pytest.mark.parametrize(
+    "data", ["abc", "/w==", "Q09V!!UE9O"], ids=["bad-padding", "not-utf8", "non-alphabet"]
+)
+def test_parse_clipboard_result_rejects_undecodable_data(data: str) -> None:
+    with pytest.raises(adb.DeviceError, match="could not be decoded") as caught:
+        adb.parse_clipboard_result(_ok_reply(data))
+    # A clipboard can hold a secret, so the message never quotes the reply.
+    assert data not in str(caught.value)
+
+
 # --- adb.Env device-control wrappers over an injected runner ---
 
 
