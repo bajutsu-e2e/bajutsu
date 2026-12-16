@@ -115,7 +115,7 @@ class RequestHeaderInjector:
             session.send(
                 "Fetch.continueRequest", {"requestId": event["requestId"], "headers": headers}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # whatever the CDP call raised, the request must not leave without its header
             if "closed" in str(exc).lower():  # the page went away with the request in flight
                 return
             # Never let a request that should carry a header leave without it.
@@ -125,5 +125,5 @@ class RequestHeaderInjector:
                 session.send(
                     "Fetch.failRequest", {"requestId": event["requestId"], "errorReason": "Failed"}
                 )
-            except Exception as fail_exc:
+            except Exception as fail_exc:  # noqa: BLE001  # last-resort fail of a request already reported as a failure
                 _logger.debug("could not fail %s either: %s", url, fail_exc)

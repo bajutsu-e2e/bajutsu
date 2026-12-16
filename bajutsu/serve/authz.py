@@ -188,7 +188,7 @@ def oauth_callback(
         return {"error": "invalid oauth state"}, 403, None
     try:
         identity = state.auth.oauth.fetch_identity(code)
-    except Exception:
+    except Exception:  # noqa: BLE001  # any upstream GitHub failure answers 502, not a traceback
         # The exchange talks to GitHub (network / token parsing); a failure is an upstream error,
         # not a 500 — surface it as a clean 502 rather than a traceback. Reaching this line needs no
         # real GitHub auth: an attacker sets *both* `state_param` (a query value) and `state_cookie`
@@ -216,7 +216,7 @@ def oauth_callback(
     # a database is wired (BE-0375); where the gate itself sits is unchanged.
     try:
         model = _resolve_org_model(state)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # an unreadable org store, whatever its backend raises, answers 503
         # The database this deployment's org model lives in is unreadable. Denying every login here
         # would blame their GitHub membership for an outage of ours, so answer with a 5xx that names
         # the store instead — the opposite of `load_serve_config_file`'s fail-closed shape, and the

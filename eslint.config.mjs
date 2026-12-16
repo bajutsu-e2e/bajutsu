@@ -20,10 +20,8 @@
 
 // The browser + ES globals the covered files reference as bare names, each read-only: the
 // modules may read them but never assign to them. Hand-maintained alongside the code.
-// Nothing runs this config automatically: `make lint-js` invokes eslint only when it is
-// already installed, and CI runs no node toolchain, so `no-undef` is a local extra a
-// developer runs by hand — a new bare global a module starts using fails that manual run
-// until it is declared here, and the list can rot silently in between.
+// `make lint-js` runs this config in the gate and in CI, with the eslint pinned in tools/eslint/,
+// so a new bare global a module starts using fails until it is declared here.
 const BROWSER_GLOBALS = {
   AbortController: "readonly",
   Blob: "readonly",

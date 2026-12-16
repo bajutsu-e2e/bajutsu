@@ -583,7 +583,7 @@ def device_pool(  # noqa: C901, PLR0915
                         mid_run=False,
                         what=f"tearing down the environment on {udid} at the lease's end",
                     )
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001  # a teardown wiring defect is stashed as the lease defect, not lost
                     _record_lease_defect(udid, exc)
                 if reusable and not ended:
                     # `end_lease` only kills the app; a resident whose `end_lease` did not finish

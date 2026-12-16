@@ -997,7 +997,7 @@ def _put_once(
     try:
         if not state.object_store.exists(key):
             state.object_store.put_file(key, path, content_type=content_type)
-    except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), as `bind_artifact`
+    except Exception as e:  # noqa: BLE001  # SDK-specific errors vary by backend (S3 vs GCS), as `bind_artifact`
         _logger.warning("could not store %s %s", what, of, exc_info=True)
         return {"error": f"could not store {what}: {e}"}, 502
     return None

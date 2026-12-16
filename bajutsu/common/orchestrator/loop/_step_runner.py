@@ -95,7 +95,7 @@ def _probe_app_crash(active_driver: base.Driver) -> str | None:
         return active_driver.app_crash_signal()
     except base.BackendCrashError:
         raise  # a dead backend still belongs to the recovery path that already owns it
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # a diagnostic probe on a failed step must never abort the run
         # A diagnostic probe on an already-failed step must never abort the run: `run_scenario`
         # converts only `ControlChannelError` / `RunCancelled`, so anything else here escapes
         # `run_all` and discards every scenario's result.
@@ -708,7 +708,7 @@ class _StepRunner:
                 )
             except (base.BackendCrashError, RunCancelled):
                 raise
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # any install failure becomes the step's failure reason
                 problem = f"installApp from {member!r}: {exc}"
             outcome.ok, outcome.reason = problem is None, problem or ""
         else:
@@ -877,7 +877,7 @@ class _StepRunner:
                 # leaving the app raised on top of it.
                 try:
                     active_driver.leave_app()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001  # the nested step's own exception is what the caller must see
                     _logger.warning(
                         "leaving app %r after a failure also failed: %s", bundle_id, exc
                     )

@@ -83,7 +83,7 @@ def _header_text(msg: EmailMessage, name: str) -> str:
     # inbox must not fail a step that is waiting for another.
     try:
         return str(msg.get(name, ""))
-    except Exception:
+    except Exception:  # noqa: BLE001  # one malformed message must not fail a step waiting for another
         return ""
 
 
@@ -91,7 +91,7 @@ def _recipients(msg: EmailMessage) -> tuple[str, ...]:
     try:
         headers = msg.get_all("To", [])
         return tuple(a.addr_spec for header in headers for a in header.addresses)
-    except Exception:  # same reason as `_header_text`
+    except Exception:  # noqa: BLE001  # same reason as `_header_text`
         return ()
 
 
@@ -131,7 +131,7 @@ def _body(msg: EmailMessage) -> str:
 def _safe_body(msg: EmailMessage) -> str:
     try:
         return _body(msg)
-    except Exception:  # same reason as `_header_text`; an empty body then fails extraction cleanly
+    except Exception:  # noqa: BLE001  # same reason as `_header_text`; an empty body then fails extraction cleanly
         return ""
 
 

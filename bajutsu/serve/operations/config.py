@@ -112,7 +112,7 @@ def active_key_env(state: ServeState) -> str:
     if launch.config is not None:
         try:
             cfg = load_config_file(launch.config)
-            ai_settings = cfg.defaults.ai if cfg.defaults else None
+            ai_settings = cfg.defaults.ai
             if ai_settings and ai_settings.key_env:
                 if _valid_key_env_name(ai_settings.key_env):
                     return ai_settings.key_env
@@ -122,7 +122,7 @@ def active_key_env(state: ServeState) -> str:
                     warn_unsafe_env_name(
                         ai_settings.key_env, f"ai.keyEnv (the server reads {ANTHROPIC_KEY_ENV})"
                     )
-        except Exception:
+        except Exception:  # noqa: BLE001  # an unloadable config falls back to the default key variable
             logging.getLogger(__name__).debug("cannot read ai.keyEnv from config", exc_info=True)
     return ANTHROPIC_KEY_ENV
 
@@ -349,7 +349,7 @@ def _config_overrides_ios_runner(binding: ConfigBinding) -> bool:
         return False
     try:
         cfg = load_config_file(binding.config)
-    except Exception:
+    except Exception:  # noqa: BLE001  # an unloadable config reads as no override
         logging.getLogger(__name__).debug(
             "cannot load config to check the driver.runner.testRunner override", exc_info=True
         )
@@ -358,7 +358,7 @@ def _config_overrides_ios_runner(binding: ConfigBinding) -> bool:
         try:
             if xcuitest_pins_runner(resolve(cfg, name)):
                 return True
-        except Exception:
+        except Exception:  # noqa: BLE001  # one unresolvable target must not mask another's pinned runner
             logging.getLogger(__name__).debug(
                 "cannot resolve target %r to check the driver.runner.testRunner override",
                 name,
@@ -707,7 +707,7 @@ def seed_orgs_from_bound_config(state: ServeState) -> None:
             ignored = orgs_declaring_membership(parsed[1])
         else:
             ignored = seed_orgs_from_config(state.repository, parsed[1])
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # a failed seed is retried next start and must not stop this one
         oplog.log_event(
             logging.getLogger(__name__),
             "org.seed.failed",
@@ -971,7 +971,7 @@ def declared_secret_names(
                 elif unsafe_env_name(name):
                     warn_unsafe_env_name(name, f"secrets: of target {target!r}")
         return list(names)
-    except Exception:
+    except Exception:  # noqa: BLE001  # an unloadable config declares no secrets
         logging.getLogger(__name__).debug(
             "cannot resolve declared secrets from config", exc_info=True
         )
@@ -1133,7 +1133,7 @@ def _persist_provider_settings(state: ServeState, org: str, provider: str) -> bo
         # The manager owns the re-snapshot-under-`_persist_lock` discipline (BE-0248); this caller
         # keeps only the store resolution, failure handling, and persisted/not-persisted signaling.
         state.providers.persist(org, provider, store)
-    except Exception:
+    except Exception:  # noqa: BLE001  # the store's backend error type is not importable here (BE-0112)
         logging.getLogger(__name__).warning(
             "the AI provider selection is active for this session but could not be persisted; "
             "it will not survive a restart",

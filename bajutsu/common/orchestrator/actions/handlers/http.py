@@ -362,7 +362,7 @@ def _send_bounded(
         _BOX.box = sent_box
         try:
             box["result"] = _send(request, timeout)
-        except Exception as e:  # handed to the waiting step, which re-raises it
+        except Exception as e:  # noqa: BLE001  # handed to the waiting step, which re-raises it
             box["result"] = e
 
     thread = threading.Thread(target=work, name="bajutsu-http-request", daemon=True)

@@ -179,6 +179,7 @@ select = [
     "ANN",
     "ARG",
     "B",
+    "BLE",
     "C4",
     "C901",
     "DTZ",
@@ -244,8 +245,9 @@ max-statements = 80
 "demos/**" = ["ANN", "T20", "S"]
 # A test reaching into a fixture's or a fake's private state to assert on it is a normal
 # pattern, not a mistake (SLF), and so is a pytest fixture or mock parameter the body never
-# names (ARG).
-"tests/**" = ["ANN", "ARG", "SLF", "T20", "S"]
+# names (ARG). A test double or a polling helper that catches everything is recording a failure for
+# an assertion to read, not hiding one (BLE).
+"tests/**" = ["ANN", "ARG", "BLE", "SLF", "T20", "S"]
 # Dev helper scripts print progress (T20) and invoke git/uv via PATH (S607).
 "scripts/**" = ["T20", "S607"]
 # libcst dispatches to `visit_<NodeType>`, so the visitor's method names are the library's to
@@ -320,6 +322,12 @@ fail_under = 93
 [tool.mypy]
 python_version = "3.13"
 strict = true
+# Two checks `strict` leaves off, each naming a defect rather than a style: a name read on a path
+# that never bound it, and a truth test on a value that can only be true. `redundant-expr` and
+# `warn_unreachable` stay off on purpose: here they flag the runtime `isinstance` guards on untrusted
+# input (a lease, a YAML document, a stored manifest) whose declared type is narrower than what
+# arrives.
+enable_error_code = ["possibly-undefined", "truthy-bool"]
 
 # The Flutter showcase app (BE-0008) is a Dart project; the only `.py` files under it are Flutter's
 # own generated tooling (e.g. ios/Flutter/ephemeral/flutter_lldb_helper.py), which is gitignored and

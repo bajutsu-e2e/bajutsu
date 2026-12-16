@@ -242,7 +242,7 @@ def repl(
         # it above this function.
         try:
             _close_owned_session(env, driver, eff)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001  # raising from this finally would replace the real error
             say(f"warning: closing the session failed: {e}")
 
 

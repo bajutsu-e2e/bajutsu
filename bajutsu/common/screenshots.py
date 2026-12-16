@@ -46,7 +46,7 @@ def _downscaled(data: bytes) -> bytes:
     except ImportError:
         _logger.debug("Pillow not installed; sending the screenshot at full resolution")
         return data
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # the downscale is an optimization; an undecodable capture is sent as-is
         _logger.debug("screenshot downscale skipped (%s); sending at full resolution", exc)
         return data
 
@@ -66,7 +66,7 @@ def screenshot_bytes(driver: base.Driver) -> bytes | None:
         driver.screenshot(path)
         data = Path(path).read_bytes() or None
         return _downscaled(data) if data is not None else None
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  # the screenshot is optional to every caller
         _logger.warning("screenshot capture failed: %s", exc, exc_info=True)
         return None
     finally:

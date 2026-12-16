@@ -418,7 +418,7 @@ def shutdown_arm(arm: Arm) -> None:
     for step in (arm.release, arm.close):
         try:
             step()
-        except Exception as exc:  # the second step must run after the first fails
+        except Exception as exc:  # noqa: BLE001  # the second step must run after the first fails
             sys.stderr.write(f"shutdown: {step.__name__} failed: {exc}\n")
 
 

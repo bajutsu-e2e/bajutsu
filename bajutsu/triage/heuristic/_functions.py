@@ -142,11 +142,11 @@ def flag_laxer(scenario_yaml: str, fix: Fix | None) -> list[str]:
         return []  # the fragment no longer matches — a safe no-op, nothing to weaken
     try:
         before = _measure(load_scenarios(scenario_yaml))
-    except Exception:  # an unparseable baseline leaves nothing to compare against
+    except Exception:  # noqa: BLE001  # an unparseable baseline leaves nothing to compare against
         return []
     try:
         after = _measure(load_scenarios(patched))
-    except Exception:  # advisory guard must never crash the triage path
+    except Exception:  # noqa: BLE001  # advisory guard must never crash the triage path
         return [
             "proposal could not be parsed as a scenario, so it could not be analyzed for laxer changes"
         ]

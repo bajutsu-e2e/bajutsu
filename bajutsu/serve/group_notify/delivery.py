@@ -88,7 +88,7 @@ def deliver_once(
         claim = claims[0]
         try:
             _deliver(repository, sinks[claim.sink], adapters, snapshot_for, claim, now)
-        except Exception:  # a store error on one row leaves the rest of the pass to run
+        except Exception:  # noqa: BLE001  # a store error on one row leaves the rest of the pass to run
             _log.exception("group-notify could not settle event %s", claim.id)
 
 
@@ -107,7 +107,7 @@ def _deliver(
                 _warn_lapsed(claim, sink, "could not store the snapshot of")
             claim = replace(claim, snapshot=snapshot)
         reference = adapters[sink.format](claim, sink)
-    except Exception as e:  # any adapter failure is a retry, never a crash of the loop
+    except Exception as e:  # noqa: BLE001  # any adapter failure is a retry, never a crash of the loop
         attempts = claim.attempts + 1
         reason = f"{type(e).__name__}: {e}"
         if attempts >= MAX_ATTEMPTS:
@@ -176,7 +176,7 @@ def start_delivery_loop(
         while not halt.wait(POLL_SECONDS):
             try:
                 deliver_once(repository, sinks, adapters, snapshot_for)
-            except Exception as e:  # a store blip ends one pass, not the loop
+            except Exception as e:  # noqa: BLE001  # a store blip ends one pass, not the loop
                 oplog.log_event(
                     _log,
                     "group_event.pass_failed",

@@ -1044,7 +1044,7 @@ class AndroidEnvironment:
         """
         try:
             return self._logcat_crash()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # crash evidence is optional and cannot change the verdict
             logger.debug("android: the app-crash logcat extraction failed (%s)", exc, exc_info=True)
             return []
 
@@ -1083,7 +1083,7 @@ class AndroidEnvironment:
             return []
         try:
             return self._pull_tombstone(self._launch_marker[0])
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # crash evidence is optional and cannot change the verdict
             logger.debug("android: the tombstone pull failed (%s)", exc, exc_info=True)
             return []
         finally:

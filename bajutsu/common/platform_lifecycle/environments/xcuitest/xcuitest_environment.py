@@ -2056,7 +2056,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         """
         try:
             return self._collect_app_crash_reports()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  # crash evidence is optional and cannot change the verdict
             _logger.debug("xcuitest: the app-crash report sweep failed (%s)", exc, exc_info=True)
             return []
 
