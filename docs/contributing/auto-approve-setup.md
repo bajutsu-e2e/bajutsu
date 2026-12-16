@@ -230,7 +230,7 @@ The queue runs every required check a second time, and one red check drops the p
 - **Unreliable jobs**, such as a build that downloads its dependencies. The server can refuse with HTTP 429. The queue drops the pull request within a minute. Its recorded reason is `failed_checks`.
 - **Jobs on scarce runners**, such as macOS. GitHub can cancel a job that gets no runner for about 15 minutes. Its annotation says `not acquired by Runner of type hosted`.
 
-A later rerun of the job does not put the pull request back. Skip the queue when your required checks depend on such jobs. Otherwise, let those jobs pass without work on `merge_group`. To add the queue:
+A later rerun of the job does not put the pull request back. Leave the queue off while your required checks depend on such jobs. Never skip those jobs on `merge_group`, because the required check would then pass untested. To add the queue:
 
 1. Add a `merge_group:` line under `on:` in every workflow that reports a required check. Merge the change.
 2. Look for a required-checks ruleset that targets every branch (`~ALL`). Add `refs/heads/gh-readonly-queue/**/*` to its `exclude` list. Otherwise GitHub refuses to create the queue's temporary branches.
