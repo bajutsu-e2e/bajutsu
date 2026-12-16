@@ -299,8 +299,6 @@ def test_the_steering_committee_owns_every_listed_path() -> None:
         "coverage-floors.json",
         "maestro-compat-floors.json",
         ".gitleaks.toml",
-        "eslint.config.mjs",
-        "pyproject.toml",
     ],
 )
 def test_each_human_owned_path_is_listed_and_exists(path: str) -> None:
@@ -312,7 +310,18 @@ def test_each_human_owned_path_is_listed_and_exists(path: str) -> None:
 
 @pytest.mark.parametrize(
     "pattern",
-    ["**/AGENTS.md", "**/CLAUDE.md", "**/ruff.toml", "**/.ruff.toml", "/mypy.ini", "/.coveragerc"],
+    [
+        "**/AGENTS.md",
+        "**/CLAUDE.md",
+        "**/pyproject.toml",
+        "**/ruff.toml",
+        "**/.ruff.toml",
+        "**/eslint.config.*",
+        "/mypy.ini",
+        "/.coveragerc",
+        "/.coveragerc.toml",
+        "/tox.ini",
+    ],
 )
 def test_a_new_file_cannot_override_the_owned_rules(pattern: str) -> None:
     """Each tool reads such a file before the settings the steering committee owns."""

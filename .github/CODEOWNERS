@@ -24,8 +24,8 @@
 /coverage-floors.json          @bajutsu-e2e/steering-committee
 /maestro-compat-floors.json    @bajutsu-e2e/steering-committee
 /.gitleaks.toml                @bajutsu-e2e/steering-committee
-/eslint.config.mjs             @bajutsu-e2e/steering-committee
-/pyproject.toml                @bajutsu-e2e/steering-committee
+**/eslint.config.*             @bajutsu-e2e/steering-committee
+**/pyproject.toml              @bajutsu-e2e/steering-committee
 
 # Files that do not exist here, and that a tool would read before the settings above.
 /GNUmakefile                   @bajutsu-e2e/steering-committee
@@ -44,4 +44,5 @@
 /.importlinter                 @bajutsu-e2e/steering-committee
 /uv.toml                       @bajutsu-e2e/steering-committee
 /.gitleaksignore               @bajutsu-e2e/steering-committee
-/eslint.config.js              @bajutsu-e2e/steering-committee
+/.coveragerc.toml              @bajutsu-e2e/steering-committee
+/tox.ini                       @bajutsu-e2e/steering-committee

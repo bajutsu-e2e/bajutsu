@@ -77,7 +77,7 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
 - A path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a steering-committee approval.
   The list covers the workflows, the agent rules, and the gate's files.
-- The list also names each file that would override one of those.
+- The list also names the known files that would override one of those.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 
