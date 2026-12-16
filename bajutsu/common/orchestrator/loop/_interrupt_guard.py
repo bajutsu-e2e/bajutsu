@@ -95,10 +95,12 @@ class _InterruptGuard:
         """Fail the step when handing-off entries keep resetting one another's consecutive count."""
         if self._total_fires <= _INTERRUPT_MAX_FIRES * len(self.interrupts):
             return False
-        self.failure = (
-            f"interrupt recoveries did not settle the screen after {self._total_fires} "
-            "fires (entries may be handing off to each other)"
-        )
+        if self.failure is None:
+            # A recovery's own failure or a selector error is the specific reason: do not mask it.
+            self.failure = (
+                f"interrupt recoveries did not settle the screen after {self._total_fires} "
+                "fires (entries may be handing off to each other)"
+            )
         return True
 
     def observe(self, elements: list[base.Element]) -> bool:

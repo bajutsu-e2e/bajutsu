@@ -386,6 +386,23 @@ def test_a_recurring_banner_during_a_long_wait_is_not_mistaken_for_a_handoff() -
     assert len(_tap_ids(driver)) > 3  # more recoveries than the single-entry budget, all legitimate
 
 
+def test_budget_exhaustion_keeps_a_more_specific_failure() -> None:
+    """A recovery's own failure recorded on the same pass is not replaced by the handoff message."""
+    from bajutsu.common.orchestrator.loop._interrupt_guard import _InterruptGuard
+
+    guard = _InterruptGuard(
+        interrupts=[_interrupt({"exists": {"id": "a"}}, [{"tap": {"id": "a"}}])],
+        driver=FakeDriver(),
+        network=list,
+        bindings={},
+        run_recovery=lambda _steps, _driver: None,
+    )
+    guard._total_fires = 99
+    guard.failure = "tap: no element matched id=back"
+    assert guard._budget_spent()
+    assert guard.failure == "tap: no element matched id=back"
+
+
 # --- vars sharing + recovery failure (Unit 7) ---------------------------------------------------
 
 
