@@ -8,7 +8,6 @@ from collections.abc import Iterator
 
 from ._channel import _Channel
 
-
 # How many discarded jobs keep an empty ended stub channel (see `InMemoryLogBus.discard`).
 _KEEP_DISCARDED = 10_000
 

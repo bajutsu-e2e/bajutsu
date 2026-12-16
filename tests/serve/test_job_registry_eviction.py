@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from bajutsu.serve.logbus import InMemoryLogBus
 from bajutsu.serve.state.job import Job
 from bajutsu.serve.state.job_registry import JobRegistry
@@ -108,3 +110,11 @@ def test_stream_after_discard_ends_instead_of_parking() -> None:
     bus.discard("j1")
     assert list(bus.stream("j1")) == []
     assert bus.final("j1") is None
+
+
+def test_discarded_stubs_are_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("bajutsu.serve.logbus.in_memory_log_bus._KEEP_DISCARDED", 2)
+    bus = InMemoryLogBus()
+    for i in range(4):
+        bus.discard(f"j{i}")
+    assert sorted(bus._chans) == ["j2", "j3"]
