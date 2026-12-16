@@ -320,10 +320,14 @@ def duplicate_ids(roadmap: Path) -> dict[str, list[str]]:
 
 
 def _git_output(args: list[str], cwd: Path) -> str | None:
-    """Git's stdout, or ``None`` when the command fails or there is no ``git`` on PATH."""
+    """Git's stdout, or ``None`` when the command fails or there is no ``git`` on PATH.
+
+    The two settings pinned here would otherwise let a user's config quote the paths or report them
+    relative to ``cwd``, and no path would match its item.
+    """
     try:
         proc = subprocess.run(
-            ["git", "-c", "core.quotePath=false", *args],
+            ["git", "-c", "core.quotePath=false", "-c", "diff.relative=false", *args],
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -339,7 +343,9 @@ def _file_stamps(log: str, tracked: Iterable[str]) -> dict[str, list[str]]:
     """Each tracked path's commit timestamps in UTC, read from a newest-first ``--name-status`` log.
 
     Walking newest first, a rename hands the rest of the walk to the older name, which is how
-    ``git log --follow`` follows one file. Here every file is followed in the same pass.
+    ``git log --follow`` follows one file. Here every file is followed in the same pass. An add does
+    not end a file's history, as it does not under ``--follow``: a proposal restored after a delete,
+    or added on two branches, is added twice, and its first add is when it was created.
     """
     stamps: dict[str, list[str]] = {path: [] for path in tracked}
     # A name at the current point of the walk -> today's names of the files it became. Two files can
@@ -371,8 +377,10 @@ def _git_dates(roadmap: Path) -> dict[str, tuple[str, str]]:
     ``BE-XXXX`` → ``BE-NNNN`` rename CI does at id allocation. An item's two language files are
     combined — ``created`` is the oldest, ``updated`` the newest — so a Japanese-only fix still
     moves ``updated``. Every timestamp is normalised to UTC so lexical min/max and the dashboard's
-    string sort are chronological. A directory Git knows nothing about — a shallow clone, an
-    uncommitted item, or no ``git`` on PATH — is absent rather than given an invented date.
+    string sort are chronological. A directory Git knows nothing about — an uncommitted item, a
+    failing ``git``, or no ``git`` on PATH — is absent rather than given an invented date. A shallow
+    clone is not detected: its oldest commit appears to add every file, so items take that commit's
+    date. Build the dashboard from a full clone.
 
     The whole history is read once, not once per file: a ``git log --follow`` per file grows with
     files times commits and took most of the docs build. The log carries no pathspec, because one

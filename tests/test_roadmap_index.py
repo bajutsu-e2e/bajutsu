@@ -240,6 +240,23 @@ def test_file_stamps_keeps_the_history_two_files_share() -> None:
     }
 
 
+def test_file_stamps_keeps_the_first_add_of_a_restored_file() -> None:
+    """A file deleted and added back still dates from its first add."""
+    log = (
+        "@2026-07-03T00:00:00+00:00\n\nA\ta.md\n"
+        "@2026-07-02T00:00:00+00:00\n\nD\ta.md\n"
+        "@2026-07-01T00:00:00+00:00\n\nA\ta.md\n"
+    )
+    assert min(bri._file_stamps(log, ["a.md"])["a.md"]) == "2026-07-01T00:00:00+00:00"
+
+
+def test_git_dates_ignores_a_relative_diff_config(roadmap_repo: Path) -> None:
+    """``diff.relative`` in a user's config must not leave every item dateless."""
+    _git(roadmap_repo, "config", "diff.relative", "true")
+    _commit_item(roadmap_repo, ITEM, "2026-07-10T00:00:00+00:00", en=EN_FILE)
+    assert set(bri._git_dates(roadmap_repo / "roadmaps")) == {ITEM}
+
+
 def test_git_dates_omits_an_uncommitted_item(roadmap_repo: Path) -> None:
     """An item with no commits yields no invented date, and leaves the others theirs."""
     _commit_item(roadmap_repo, ITEM, "2026-07-10T00:00:00+00:00", en=EN_FILE)
@@ -264,15 +281,25 @@ def test_git_dates_survives_missing_git(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert bri._git_dates(tmp_path) == {}
 
 
-def test_load_items_with_dates_are_opt_in() -> None:
-    """with_dates fills created/updated as aware UTC ISO (or None); the default leaves them None."""
+def test_load_items_leaves_dates_out_by_default() -> None:
+    """Off by default, so the tools that don't render dates skip the git log call."""
     roadmap = Path(__file__).resolve().parent.parent / "roadmaps"
-    for item in bri.load_items(roadmap, with_dates=True):
+    assert all(i.created is None and i.updated is None for i in bri.load_items(roadmap))
+
+
+def test_load_items_dates_the_committed_roadmap_tree() -> None:
+    """The date walk follows the real history back past the commits that allocate the ids."""
+    roadmap = Path(__file__).resolve().parent.parent / "roadmaps"
+    if bri._git_output(["rev-parse", "--is-shallow-repository"], roadmap) != "false\n":
+        pytest.skip("a shallow clone has no roadmap history to walk")
+    items = {item.id: item for item in bri.load_items(roadmap, with_dates=True)}
+    for item in items.values():
         for stamp in (item.created, item.updated):
             if stamp is not None:
                 assert datetime.fromisoformat(stamp).tzinfo is not None
-    # Off by default, so the tools that don't render dates skip the git log call.
-    assert all(i.created is None and i.updated is None for i in bri.load_items(roadmap))
+    # Both were renamed from one placeholder on 2026-08-12; only a walk that follows that rename
+    # reaches the add before it.
+    assert items["BE-0365"].created == "2026-08-12T22:01:42+00:00"
 
 
 def test_relation_ids_reads_every_id_a_field_names() -> None:
