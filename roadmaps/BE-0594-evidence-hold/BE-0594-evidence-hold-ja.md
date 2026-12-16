@@ -1,14 +1,14 @@
-[English](BE-XXXX-evidence-hold.md) · **日本語**
+[English](BE-0594-evidence-hold.md) · **日本語**
 
-# BE-XXXX — 実行やコレクションを保護し、完全削除から証跡を守る
+# BE-0594 — 実行やコレクションを保護し、完全削除から証跡を守る
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-evidence-hold-ja.md) |
+| 提案 | [BE-0594](BE-0594-evidence-hold-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
 

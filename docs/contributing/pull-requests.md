@@ -78,10 +78,12 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 5. No `no-automerge` label is present. Add that label to keep a pull request for a human.
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`.
 
-- Each push gets a new approval, pinned to the head the run judged.
+- Each push gets a new approval, pinned to the head the run judged. The App then hides its earlier approvals as outdated. This collapses them and does not withdraw them.
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
   steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
+- When a person still has to approve, the App says why in one comment. It edits that comment as the
+  reason changes, and deletes it when no reason applies.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 
