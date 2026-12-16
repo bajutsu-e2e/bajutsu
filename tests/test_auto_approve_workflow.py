@@ -28,6 +28,7 @@ _APP = "bajutsu-approver-bot[bot]"
 # Answers the two reads from files and records each write, one line per call.
 _FAKE_GH = """#!/usr/bin/env bash
 case "$*" in
+  "api graphql"*) echo "$3 $4" >> "$FAKE_DIR/folds"; [[ "$4" != "id=R_404" ]] ;;
   *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/reviews/404/"* ]] ;;
   *"/reviews"*) cat "$FAKE_DIR/reviews.json" ;;
   *) cat "$FAKE_DIR/pr.json" ;;
@@ -61,6 +62,7 @@ def _pull(**changes: Any) -> dict[str, Any]:
 def _review(review_id: int, *, commit: str = _HEAD, **changes: Any) -> dict[str, Any]:
     review: dict[str, Any] = {
         "id": review_id,
+        "node_id": f"R_{review_id}",
         "user": {"login": _APP},
         "state": "APPROVED",
         "commit_id": commit,
@@ -125,7 +127,7 @@ def _writes(tmp_path: Path) -> list[str]:
 @pytest.mark.parametrize("association", ["OWNER", "MEMBER", "COLLABORATOR"])
 def test_an_eligible_pull_request_is_approved(tmp_path: Path, title: str, association: str) -> None:
     pull = _pull(title=title, author_association=association)
-    assert _decide(tmp_path, pull) == {"action": "approve", "reviews": ""}
+    assert _decide(tmp_path, pull) == {"action": "approve", "reviews": "", "earlier": ""}
 
 
 _INELIGIBLE = {
@@ -149,9 +151,13 @@ def test_each_unmet_condition_withholds_and_withdraws(
     tmp_path: Path, changes: dict[str, Any]
 ) -> None:
     pull = _pull(**changes)
-    assert _decide(tmp_path, pull) == {"action": "none", "reviews": ""}
+    assert _decide(tmp_path, pull) == {"action": "none", "reviews": "", "earlier": ""}
     (tmp_path / "output").unlink()
-    assert _decide(tmp_path, pull, [_review(11)]) == {"action": "dismiss", "reviews": "11"}
+    assert _decide(tmp_path, pull, [_review(11)]) == {
+        "action": "dismiss",
+        "reviews": "11",
+        "earlier": "",
+    }
 
 
 @pytest.mark.parametrize("enabled", ["", "false", "TRUE"])
@@ -166,7 +172,7 @@ def test_a_withdrawal_covers_every_page_and_only_the_apps_live_approvals(tmp_pat
         [_review(1, commit=_OLD), _review(2, user={"login": "a-human"})],
         [_review(3, state="DISMISSED"), _review(4)],
     )
-    assert decided == {"action": "dismiss", "reviews": "1 4"}
+    assert decided == {"action": "dismiss", "reviews": "1 4", "earlier": ""}
 
 
 def test_the_head_is_approved_once(tmp_path: Path) -> None:
@@ -224,6 +230,40 @@ def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
     assert f"--method POST repos/{_REPO}/pulls/7/reviews " in write
     assert "event=APPROVE" in write
     assert f"commit_id={_HEAD}" in write
+
+
+def test_a_new_approval_folds_every_earlier_review_of_the_app(tmp_path: Path) -> None:
+    pages = (
+        [_review(1, commit=_OLD), _review(2, user={"login": "octocat"})],
+        [_review(3, commit=_OLD, state="DISMISSED")],
+    )
+    assert _decide(tmp_path, _pull(), *pages, event="synchronize") == {
+        "action": "approve",
+        "reviews": "",
+        "earlier": "R_1 R_3",
+    }
+    last = _workflow()["jobs"]["act"]["steps"][-1]
+    assert last["env"]["EARLIER"] == "${{ needs.decide.outputs.earlier }}"
+    assert _workflow()["jobs"]["decide"]["outputs"]["earlier"] == (
+        "${{ steps.decide.outputs.earlier }}"
+    )
+
+
+def test_a_failed_fold_neither_stops_the_rest_nor_fails_the_approval(tmp_path: Path) -> None:
+    result = _execute(
+        tmp_path,
+        "act",
+        APP_SLUG="bajutsu-approver-bot",
+        ACTION="approve",
+        REVIEWS="",
+        EARLIER="R_404 R_3",
+        HEAD_SHA=_HEAD,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "::warning::could not fold the earlier review R_404" in result.stdout
+    assert len(_writes(tmp_path)) == 1
+    folds = (tmp_path / "folds").read_text(encoding="utf-8").splitlines()
+    assert folds == ["-f id=R_404", "-f id=R_3"]
 
 
 def test_each_listed_approval_is_dismissed(tmp_path: Path) -> None:

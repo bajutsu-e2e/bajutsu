@@ -47,6 +47,7 @@ jobs:
     outputs:
       action: ${{ steps.decide.outputs.action }}
       reviews: ${{ steps.decide.outputs.reviews }}
+      earlier: ${{ steps.decide.outputs.earlier }}
       head: ${{ steps.decide.outputs.head }}
       attempt: ${{ github.run_attempt }}
     steps:
@@ -84,6 +85,7 @@ jobs:
 
           action=none
           reviews=""
+          earlier=""
           if [ -n "$unmet" ]; then
             reviews="$(jq -r 'map(.id) | join(" ")' <<< "$approvals")"
             if [ -n "$reviews" ]; then action=dismiss; fi
@@ -94,10 +96,13 @@ jobs:
             echo "::notice::the head commit already holds the approval"
           else
             action=approve
+            earlier="$(jq -r --arg login "${APPROVER_SLUG}[bot]" '
+              [add[]? | select(.user.login == $login) | .node_id] | join(" ")' <<< "$pages")"
           fi
           {
             echo "action=${action}"
             echo "reviews=${reviews}"
+            echo "earlier=${earlier}"
             echo "head=${head}"
           } >> "$GITHUB_OUTPUT"
 
@@ -134,6 +139,7 @@ jobs:
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
           ACTION: ${{ needs.decide.outputs.action }}
           REVIEWS: ${{ needs.decide.outputs.reviews }}
+          EARLIER: ${{ needs.decide.outputs.earlier }}
           HEAD_SHA: ${{ needs.decide.outputs.head }}
         run: |
           # Under another slug `decide` would never find the approvals it has to withdraw.
@@ -147,6 +153,14 @@ jobs:
               gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \
                 -f event=APPROVE -f commit_id="$HEAD_SHA" \
                 -f body="Eligible for the automatic lane. The required checks are the verdict."
+              # Each push needs its own approval, and GitHub cannot delete a submitted review, so
+              # fold the App's older ones. Folding is cosmetic: a failure must not fail the approval.
+              for id in $EARLIER; do
+                # shellcheck disable=SC2016  # `$id` is a GraphQL variable.
+                gh api graphql -f id="$id" -f query='mutation($id: ID!) {
+                  minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { clientMutationId }
+                }' > /dev/null || echo "::warning::could not fold the earlier review ${id}"
+              done
               ;;
             dismiss)
               failed=0
