@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
+| 実装 PR | [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race-ja.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) |
 <!-- /BE-METADATA -->
@@ -166,6 +167,10 @@ auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動�
 - [ ] 単位 4 — bagu に `pr.auto_merge_types` を追加し、取り込んで `feat` と `fix` を設定する
 - [ ] 単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）
 - [x] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
+
+ログ：
+
+- [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — 単位 3 と単位 6、および単位 2 の `CODEOWNERS` ファイルを実装しました。単位 2 は、管理者がチームに write ロールを付与し、コードオーナーレビューを必須にするまで未完了のままです。当初の設計とは2点が異なります。`CODEOWNERS` には、人間が持つ設定を上書きできるファイルも加えました。承認に指定するコミットは、イベントの head ではなく、実行時に判定した head です。
 
 ## 参考
 

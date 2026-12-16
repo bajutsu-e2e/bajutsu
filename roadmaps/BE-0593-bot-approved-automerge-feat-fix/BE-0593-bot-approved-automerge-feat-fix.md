@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0593%22) |
+| Implementing PR | [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) |
 | Topic | Contributor workflow |
 | Related | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) |
 <!-- /BE-METADATA -->
@@ -233,6 +234,13 @@ letting auto-merge land them on a green gate.
 - [ ] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
 - [ ] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
 - [x] Unit 6 — Update the contributor docs and the glossary
+
+Log:
+
+- [#3126](https://github.com/bajutsu-e2e/bajutsu/pull/3126) — Units 3 and 6 landed, with the `CODEOWNERS` file of Unit 2. Unit 2 stays open until an
+  administrator grants the team the write role and requires code-owner review. Two points differ
+  from the first design: `CODEOWNERS` also names files that would override an owned setting, and the
+  approval is pinned to the head the run judged instead of the head in the event.
 
 ## References
 
