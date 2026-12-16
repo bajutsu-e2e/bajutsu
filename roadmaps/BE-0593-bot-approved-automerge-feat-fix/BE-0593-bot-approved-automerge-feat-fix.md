@@ -195,9 +195,11 @@ The unit lands in two steps:
 
 ### Unit 5 — Turn on the merge queue
 
-**Withdrawn.** The queue ran for part of one day and is off again. GitHub cancels a macOS job that gets no
-runner, which turns the required `E2E (iOS)` check red. A pull request recovers through
-`ci-capacity-rerun.yml`, but the queue drops its entry before that re-run can start. Auto-merge needs
+**Withdrawn.** The queue ran for part of one day and is off again. One red required check drops a pull
+request from it, and the on-device lanes can go red for reasons outside the change. In the one run
+that reached the checks, a package server answered the Android build with "Too Many Requests", and a
+macOS job got no runner. A pull request recovers from such a failure through a re-run, but the queue
+drops its entry first. Auto-merge needs
 no queue: it merges once the requirements hold. The risk below stays open, and `ci.yml` on `main`
 shows such a break after the fact. The original plan follows.
 
@@ -244,7 +246,7 @@ letting auto-merge land them on a green gate.
 - [x] Unit 3 — Add the `auto-approve.yml` workflow
 - [x] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
 - [x] ~~Unit 5 — Enable the "Use merge queue" ruleset (administrator)~~
-  - Tried, then withdrawn: a shortage of macOS runners makes the queue drop pull requests.
+  - Tried, then withdrawn: the queue drops a pull request when a check fails for an outside reason.
 - [x] Unit 6 — Update the contributor docs and the glossary
 
 Log:
@@ -268,7 +270,7 @@ Log:
   App's client ID in place of its App ID ([#3131](https://github.com/bajutsu-e2e/bajutsu/pull/3131)).
 - [#3140](https://github.com/bajutsu-e2e/bajutsu/pull/3140) — Withdrew Unit 5 and turned the merge queue off. The queue
   dropped [#3132](https://github.com/bajutsu-e2e/bajutsu/pull/3132) twice because the required-checks ruleset
-  covered the queue's own branches, and once because a macOS job got no runner.
+  covered the queue's own branches, and once because an Android build could not download its packages.
 
 ## References
 
