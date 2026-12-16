@@ -17,7 +17,7 @@ _SWIFT = Path(__file__).resolve().parents[1] / "BajutsuKit/Sources/BajutsuKit/Ba
 
 
 def _swift_query_js() -> str:
-    match = re.search(r'static let queryJS = """\n(.*?)\n\s*"""', _SWIFT.read_text(), re.S)
+    match = re.search(r'static let queryJS: String = """\n(.*?)\n\s*"""', _SWIFT.read_text(), re.S)
     assert match, "queryJS literal not found in BajutsuWebView.swift"
     return textwrap.dedent(match.group(1))
 

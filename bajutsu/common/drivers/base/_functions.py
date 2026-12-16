@@ -374,7 +374,7 @@ def resolve_unique(elements: list[Element], sel: Selector) -> Element:
         # result, where a dropped `other` would otherwise shift every later position by one.
         # Known trade-off: iOS's `other` also covers a real control of an XCUIElementType this
         # driver has not named (e.g. checkBox / radioButton / popUpButton / stepper / datePicker —
-        # see XcuitestElementProvider.swift's typeName `default:` arm), not only the generic
+        # see ElementTypeNames.swift's `?? "other"` fallback), not only the generic
         # wrapper. A tie between such a control and a classified sibling sharing its label silently
         # keeps the sibling instead of raising AmbiguousSelector. Only a same-selector tie is
         # affected — an unclassified control resolved on its own (no classified sibling sharing the
@@ -537,8 +537,9 @@ def gesture_anchor(frame: Frame) -> tuple[float, float, float]:
 
 
 # How far above the banner's own top edge the swipe ends, and the highest point it may end at — the
-# same two distances `RunnerUITest.swift`'s interruption-monitor path already swipes a banner by
-# (BE-0416), kept in step so the proactive guard's own dismiss travels the same distance.
+# same two distances `NotificationBannerDismisser.swift`'s interruption-monitor path already swipes
+# a banner by (BE-0416), kept in step so the proactive guard's own dismiss travels the same
+# distance.
 _NOTIFICATION_BANNER_SWIPE_TRAVEL = 20.0
 _NOTIFICATION_BANNER_SWIPE_TOP_MARGIN = 8.0
 
@@ -556,12 +557,13 @@ def notification_banner_swipe_points(
     transform to apply.
 
     `None` when `frame` is caught mid-animation (not yet settled) and the resulting gesture would
-    travel less than `_NOTIFICATION_BANNER_SWIPE_TRAVEL` — the distance `RunnerUITest.swift`'s
-    own interruption-monitor path measured sufficient to dismiss a settled banner. The top-margin
-    clamp below can otherwise leave a genuine but too-short gesture (or, at the extreme, one that
-    travels *downward*) for a frame whose top edge sits at or above the screen's own top margin —
-    a shape only a banner still sliding into place produces. The caller's next poll reads the frame
-    again once it has settled, rather than attempting a gesture too weak to act on.
+    travel less than `_NOTIFICATION_BANNER_SWIPE_TRAVEL` — the distance
+    `NotificationBannerDismisser.swift`'s own interruption-monitor path measured sufficient to
+    dismiss a settled banner. The top-margin clamp below can otherwise leave a genuine but too-short
+    gesture (or, at the extreme, one that travels *downward*) for a frame whose top edge sits at or
+    above the screen's own top margin — a shape only a banner still sliding into place produces. The
+    caller's next poll reads the frame again once it has settled, rather than attempting a gesture
+    too weak to act on.
 
     `scale` is the backend's own coordinate units per point (`DisplayScaleProvider`), applied to both
     distances. They were measured in iOS points, and a backend that addresses raw pixels travels them

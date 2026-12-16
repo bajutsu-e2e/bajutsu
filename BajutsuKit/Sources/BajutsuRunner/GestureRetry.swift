@@ -48,10 +48,12 @@ public func actuateUntilStateChanges(
     signature: () -> String?,
     actuate: () -> Void
 ) {
-    let before = signature()
+    let before: String? = signature()
     for _ in 0..<max(1, maxAttempts) {
         actuate()
-        if let before, let after = signature(), after != before { return }
+        if let before, let after = signature(), after != before {
+            return
+        }
     }
 }
 
@@ -100,10 +102,14 @@ public func settlesTo(
     maxSamples: Int,
     sample: () -> String?
 ) -> Bool {
-    var consecutiveMatches = 0
-    for _ in 0..<max(2, maxSamples) {
+    // A value holds once a run of this many samples agrees.
+    let requiredMatches: Int = 2
+    var consecutiveMatches: Int = 0
+    for _ in 0..<max(requiredMatches, maxSamples) {
         consecutiveMatches = caughtSample(sample) == wanted ? consecutiveMatches + 1 : 0
-        if consecutiveMatches == 2 { return true }
+        if consecutiveMatches == requiredMatches {
+            return true
+        }
     }
     return false
 }

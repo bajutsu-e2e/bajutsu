@@ -1,0 +1,46 @@
+# Every SwiftLint rule is on. A rule is disabled only when it cannot hold at the same time as
+# swift-format (.swift-format) or needs a dependency this package does not take.
+strict: true
+opt_in_rules:
+  - all
+disabled_rules:
+  # Demands the opening brace on its own line, which contradicts swift-format and `opening_brace`.
+  - contrasted_opening_brace
+  # Demands Nimble matchers; the tests use XCTest and Swift Testing, with no third-party matcher.
+  - prefer_nimble
+  # An analyzer rule that reports protocol witnesses of the generated API and declarations used
+  # only in another build configuration, so it cannot reach zero without deleting live code.
+  - unused_declaration
+  # The opposite of the `explicit_self` analyzer rule.
+  - redundant_self
+  # swift-format owns trailing commas; this rule also demands them in argument lists, which
+  # swift-format does not write.
+  - trailing_comma
+included:
+  - BajutsuKit
+  - Package.swift
+# The content of a multi-line string is data, not code to indent.
+indentation_width:
+  include_multiline_strings: false
+# A type the initializer already spells out (`let x = Foo()`) needs no second spelling, which
+# `redundant_type_annotation` rejects.
+explicit_type_interface:
+  allow_redundancy: true
+# swift-format breaks a multi-line header's opening brace onto its own line.
+opening_brace:
+  ignore_multiline_type_headers: true
+  ignore_multiline_statement_conditions: true
+  ignore_multiline_function_signatures: true
+# Analyzer rules run over a compiler log through `swiftlint analyze` (scripts/lint_swift.sh analyze).
+analyzer_rules:
+  - all
+# The analyzer judges an import from one platform's build. These are needed on another one even
+# where that build resolves every symbol without them.
+unused_import:
+  always_keep_imports:
+    - BajutsuRunner
+    - CoreLocation
+    - Darwin
+    - Foundation
+    - ObjCExceptionCatcher
+    - XCTest

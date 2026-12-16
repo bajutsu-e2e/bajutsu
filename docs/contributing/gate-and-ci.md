@@ -13,9 +13,10 @@ the step list. Each step also runs alone as `make <step>`.
 | Step | Verifies |
 |---|---|
 | `hooks` | Wires `core.hooksPath` and the merge drivers; refuses a shared `core.worktree` or `core.bare = true` ([`check_worktree_config.sh`](../../scripts/check_worktree_config.sh)) |
-| `lint-tools` | Installs `gitleaks` and `actionlint` when missing ([`install-lint-tools.sh`](../../scripts/install-lint-tools.sh)) |
-| `format-check` | `ruff format --check .` (fix with `make format`) |
+| `lint-tools` | Installs `gitleaks` and `actionlint` when missing, plus SwiftLint on macOS ([`install-lint-tools.sh`](../../scripts/install-lint-tools.sh)) |
+| `format-check` | `ruff format --check .` (`make format` fixes it, and on macOS the Swift sources too) |
 | `lint` | `ruff check .` |
+| `lint-swift` | SwiftLint and `swift-format` over `BajutsuKit/` and `Package.swift`, zero findings; skips off macOS, where the Swift workflow runs it ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
 | `lint-docstrings` | Google-style docstrings on the `DOCSTRING_PATHS` surface (see [writing](writing.md)) |
 | `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
@@ -41,6 +42,7 @@ Steps outside `make check`:
 |---|---|
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
+| `make lint-swift-analyze` | SwiftLint's analyzer rules over clean macOS and iOS builds; macOS only ([`lint_swift.sh`](../../scripts/lint_swift.sh)) |
 | `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`proposals.py`](../../.bagu/lib/proposals.py) `find`) |
 | `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |

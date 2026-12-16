@@ -1643,11 +1643,11 @@ def _tip_poll_hook(
 
 # How long a swipe's clearance is re-checked before the shutter proceeds regardless, so a banner
 # still mid-animation when the swipe lands does not reach the screenshot this sweep exists to
-# protect (BE-0416). The same kind of wait `RunnerUITest.swift` re-observes a banner's absence by,
-# though not the same budget: the runner's monitor waits longer, because declining there can stop
-# the runner (#2156), while proceeding here costs at most a banner in one screenshot. A condition
-# wait against the injected `clock`, not a fixed sleep or a real-time deadline: each tick is a real
-# presence query, and a fake clock in tests never pays the real 2s.
+# protect (BE-0416). The same kind of wait `NotificationBannerDismisser.swift` re-observes a
+# banner's absence by, though not the same budget: the runner's monitor waits longer, because
+# declining there can stop the runner (#2156), while proceeding here costs at most a banner in one
+# screenshot. A condition wait against the injected `clock`, not a fixed sleep or a real-time
+# deadline: each tick is a real presence query, and a fake clock in tests never pays the real 2s.
 _BANNER_CLEARANCE_TIMEOUT = 2.0
 _BANNER_CLEARANCE_POLL = 0.1
 
@@ -1698,10 +1698,11 @@ def _clear_notification_banner(driver: base.Driver, clock: Clock) -> AlertEvent 
     points = base.notification_banner_swipe_points(frame, scale)
     if points is None:
         return None
-    # Re-checked immediately before the gesture, mirroring `RunnerUITest.swift`'s own `banner.exists`
-    # guard: the banner can lose the race with its own auto-dismissal between the frame read above
-    # and this swipe, and a flick delivered at its former position would land on whatever the app
-    # under test draws there — a gesture the scenario never asked for, recorded as its own actuation.
+    # Re-checked immediately before the gesture, mirroring `NotificationBannerDismisser.swift`'s own
+    # `banner.exists` guard: the banner can lose the race with its own auto-dismissal between the
+    # frame read above and this swipe, and a flick delivered at its former position would land on
+    # whatever the app under test draws there — a gesture the scenario never asked for, recorded as
+    # its own actuation.
     if driver.notification_banner_frame() is None:
         return None
     frm, to = points

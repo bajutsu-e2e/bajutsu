@@ -1,11 +1,13 @@
 import Foundation
 import XCTest
+
 @testable import BajutsuRunner
 
-/// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path
-/// (BE-0381). `APIHandler.operations` is what carries BE-0323 now — no two XCUITest operations may
-/// run, or *re-enter*, at once — and this suite is what would keep guarding it if
-/// `Router` and `RouterConcurrencyTests` were deleted together.
+/// The XCUITest-operation serialization guard, on the stack Unit 4 makes the production path (BE-0381).
+///
+/// `APIHandler.operations` is what carries BE-0323 now — no two XCUITest operations may run, or
+/// *re-enter*, at once — and this suite is what would keep guarding it if `Router` and
+/// `RouterConcurrencyTests` were deleted together.
 ///
 /// The regression it has to catch is an operation that stops routing through the queue, not someone
 /// typing `attributes: .concurrent`. So each case holds one operation on the main thread and then
@@ -26,58 +28,62 @@ import XCTest
 ///
 /// A listener swap is the one change these assertions are blind to: they would have to be re-pointed
 /// at whatever serializes there.
-final class APIHandlerConcurrencyTests: XCTestCase {
-    /// A provider that parks the operation on the main thread until the test releases it, standing in
-    /// for the run-loop spin a real `app.snapshot()` or interaction performs while it waits on the app.
+internal final class APIHandlerConcurrencyTests: XCTestCase {
+    /// A provider that parks the operation on the main thread until the test releases it, standing in for the run-loop
+    /// spin a real `app.snapshot()` or interaction performs while it waits on the app.
     private final class HoldingProvider: ElementProviding {
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
 
         private func hold() {
-            entered.signal()
+            self.entered.signal()
             // Bounded: this runs on the main thread inside `APIHandler.serialized`'s
             // `DispatchQueue.main.sync`, so an unbounded wait would stop the run loop the test's own
             // `wait(for:)` needs to time out — a hang with no diagnostic instead of a failure.
-            _ = release.wait(timeout: .now() + 10)
+            _ = self.release.wait(timeout: .now() + 10)
         }
 
         func queryElements() -> [ElementSnapshot] {
-            hold()
+            self.hold()
             return []
         }
 
-        func tapPoint(x: Double, y: Double) -> TapResult {
-            hold()
+        func tapPoint(x _: Double, y _: Double) -> TapResult {
+            self.hold()
             return .ok
         }
 
-        func typeText(_ text: String) -> TapResult {
-            hold()
+        func typeText(_: String) -> TapResult {
+            self.hold()
             return .ok
         }
 
-        func tap(backingElement: AnyObject, taps: Int, duration: TimeInterval) -> TapResult { .ok }
-        func isHittable(backingElement: AnyObject) -> TapResult { .ok }
-        func gesture(backingElement: AnyObject, kind: String, scale: Double, radians: Double) -> TapResult { .ok }
-        func swipe(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult { .ok }
-        func scroll(fromX: Double, fromY: Double, toX: Double, toY: Double) -> TapResult { .ok }
+        func tap(backingElement _: AnyObject, taps _: Int, duration _: TimeInterval) -> TapResult { .ok }
+        func isHittable(backingElement _: AnyObject) -> TapResult { .ok }
+        func gesture(backingElement _: AnyObject, kind _: String, scale _: Double, radians _: Double) -> TapResult {
+            .ok
+        }
+        func swipe(fromX _: Double, fromY _: Double, toX _: Double, toY _: Double) -> TapResult { .ok }
+        func scroll(fromX _: Double, fromY _: Double, toX _: Double, toY _: Double) -> TapResult { .ok }
         func screenSize() -> (width: Double, height: Double) { (390, 844) }
-        func deleteText(count: Int) -> TapResult { .ok }
-        func pressKey(_ key: String, count: Int) -> TapResult { .ok }
-        func setPickerValue(backingElement: AnyObject, value: String) -> TapResult { .ok }
+        func deleteText(count _: Int) -> TapResult { .ok }
+        func pressKey(_: String, count _: Int) -> TapResult { .ok }
+        func setPickerValue(backingElement _: AnyObject, value _: String) -> TapResult { .ok }
         func querySystemAlertButtons() -> [ElementSnapshot] { [] }
-        func tapSystemAlertButton(backingElement: AnyObject) -> TapResult { .ok }
+        func tapSystemAlertButton(backingElement _: AnyObject) -> TapResult { .ok }
         func queryNotificationBanner() -> [ElementSnapshot] { [] }
         func screenshot() -> Data? { nil }
-        func renderGrid(cellPoints: Int) -> RenderGridCapture? { nil }
-        func enterApp(bundleId: String) -> AppActivationResult { .ok }
+        func renderGrid(cellPoints _: Int) -> RenderGridCapture? { nil }
+        func enterApp(bundleId _: String) -> AppActivationResult { .ok }
         func leaveApp() -> AppActivationResult { .ok }
-        func targetApp(bundleId: String) {}
-        func openUrl(_ url: String) -> AppOpenResult { .ok }
-        func setLocation(lat: Double, lon: Double) -> LocationResult { .ok }
+        func targetApp(bundleId _: String) {
+            // Nothing to hold: the probe never retargets.
+        }
+        func openUrl(_: String) -> AppOpenResult { .ok }
+        func setLocation(lat _: Double, lon _: Double) -> LocationResult { .ok }
         func clearLocation() -> LocationResult { .ok }
-        func setOrientation(_ orientation: DeviceOrientationName) -> OrientationResult {
-            readOrientation()
+        func setOrientation(_: DeviceOrientationName) -> OrientationResult {
+            self.readOrientation()
         }
         func readOrientation() -> OrientationResult {
             .ok(orientation: "portrait", width: 390, height: 844, foldable: false)
@@ -87,42 +93,53 @@ final class APIHandlerConcurrencyTests: XCTestCase {
         func setPostureHID(angle: Double) -> PostureResult { .ok(angle: angle) }
         func readPostureHID() -> PostureResult { .ok(angle: 0) }
         func appState() -> AppRunState { .runningForeground }
+
+        deinit {
+            // Declared for `required_deinit`; there is nothing to release by hand.
+        }
     }
 
-    func testAReadOccupiesTheQueue() {
-        assertOccupiesTheQueue("/elements") { handler in
+    internal func testAReadOccupiesTheQueue() {
+        self.assertOccupiesTheQueue("/elements") { handler in
             _ = try await handler.queryElements(.init())
         }
     }
 
-    func testAnActuationOccupiesTheQueue() {
-        assertOccupiesTheQueue("/tap") { handler in
+    internal func testAnActuationOccupiesTheQueue() {
+        self.assertOccupiesTheQueue("/tap") { handler in
             _ = try await handler.tap(.init(body: .json(.init(point: [12, 34]))))
         }
     }
 
-    func testATextEditOccupiesTheQueue() {
-        assertOccupiesTheQueue("/type") { handler in
+    internal func testATextEditOccupiesTheQueue() {
+        self.assertOccupiesTheQueue("/type") { handler in
             _ = try await handler.typeText(.init(body: .json(.init(text: "hello"))))
         }
     }
 
     // MARK: - Helper
 
-    /// Runs *operation*, and while it is parked on the main thread checks that a block dispatched onto
-    /// `operations` cannot run — then that it runs once the operation returns, so a probe that never
-    /// ran for an unrelated reason cannot pass this by accident.
+    /// Runs *operation*, and while it is parked on the main thread checks that a block dispatched onto `operations`
+    /// cannot run — then that it runs once the operation returns, so a probe that never ran for an unrelated reason
+    /// cannot pass this by accident.
     private func assertOccupiesTheQueue(
-        _ name: String, _ operation: @escaping @Sendable (APIHandler) async throws -> Void
+        _ name: String,
+        _ operation: @escaping @Sendable (APIHandler) async throws -> Void
     ) {
-        let provider = HoldingProvider()
+        let provider: HoldingProvider = .init()
         let handler = APIHandler(provider: provider)
         let probeRan = DispatchSemaphore(value: 0)
         let probed = XCTestExpectation(description: "probe dispatched during \(name)")
         let returned = XCTestExpectation(description: "\(name) returned")
         // `@unchecked Sendable` box: written on the probing thread before `probed` is fulfilled, read
         // on main after `wait(for:)` returns.
-        final class Observed: @unchecked Sendable { var ranWhileHeld = true }
+        final class Observed: @unchecked Sendable {
+            var ranWhileHeld: Bool = true
+
+            deinit {
+                // Declared for `required_deinit`; there is nothing to release by hand.
+            }
+        }
         let observed = Observed()
 
         // Off the main thread throughout: the main thread's job is to spin the run loop that services
@@ -142,7 +159,7 @@ final class APIHandlerConcurrencyTests: XCTestCase {
             try? await operation(handler)
             returned.fulfill()
         }
-        wait(for: [probed, returned], timeout: 10)
+        self.wait(for: [probed, returned], timeout: 10)
 
         XCTAssertFalse(
             observed.ranWhileHeld,
@@ -152,9 +169,14 @@ final class APIHandlerConcurrencyTests: XCTestCase {
         // this signal, and re-checking it would report a second, misleading failure.
         if !observed.ranWhileHeld {
             XCTAssertEqual(
-                probeRan.wait(timeout: .now() + 5), .success,
+                probeRan.wait(timeout: .now() + 5),
+                .success,
                 "the probe must run once \(name) releases the queue"
             )
         }
+    }
+
+    deinit {
+        // Declared for `required_deinit`; there is nothing to release by hand.
     }
 }

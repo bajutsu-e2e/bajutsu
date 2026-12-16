@@ -6,7 +6,7 @@
 // the two cases the signal does *not* cover (a within-screen data update; see BE-0299).
 //
 // This test stands in for the real Python-side collector with a minimal loopback HTTP listener
-// (the same raw-socket shape `BajutsuWebView.swift`'s `_BridgeServer` already uses in BajutsuKit),
+// (the same raw-socket shape `BridgeServer.swift`'s `BridgeServer` already uses in BajutsuKit),
 // so it exercises the actual wire path (`BAJUTSU_COLLECTOR` -> POST /transitions) rather than
 // reading in-app state directly — the same mechanism a real bajutsu run uses.
 //
@@ -20,7 +20,7 @@
 import XCTest
 
 /// Counts POSTs to `/transitions` on a loopback listener standing in for bajutsu's collector.
-/// Mirrors `BajutsuWebView.swift`'s `_BridgeServer`: a minimal raw-socket HTTP receiver, since the
+/// Mirrors `BridgeServer.swift`'s `BridgeServer`: a minimal raw-socket HTTP receiver, since the
 /// test target has no dependency on `URLSession`-based server frameworks.
 private final class TransitionListener {
     private var listenFD: Int32 = -1
