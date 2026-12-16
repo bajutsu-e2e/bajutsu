@@ -30,7 +30,8 @@ quiet. The pull request then merges with no human action. Three guards bound the
   every change to the gate, the workflows, and the agent rules behind a human approval. GitHub
   enforces this rule, not our workflow.
 - **The App key cannot leak to a pull request.** The key lives in an environment that `main` alone
-  can read, and the App holds no permission beyond approving.
+  can read. The App bypasses no ruleset, so even a leaked key could not push to `main` or skip a
+  required check.
 
 ## Motivation
 
