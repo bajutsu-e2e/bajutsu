@@ -82,7 +82,7 @@ def pricing_table_from_config(config: Mapping[str, Any] | None) -> PricingTable:
 
 
 def _find_pricing(table: PricingTable, provider: str | None, model: str | None) -> Pricing | None:
-    """The rates for *(provider, model)*: an exact key first, then a family-substring match."""
+    """The rates for *(provider, model)*: an exact key first, then the longest family-substring match."""
     if provider is None or model is None:
         return None
     exact = table.get((provider, model))
@@ -92,14 +92,14 @@ def _find_pricing(table: PricingTable, provider: str | None, model: str | None) 
     # Case-insensitive on both sides so a config family like `api-key/Sonnet` still matches
     # `claude-sonnet-…`. `family` is never empty (config overlay skips empty-model keys), but guard
     # anyway — an empty family would substring-match every model and misprice them all.
-    return next(
-        (
-            p
-            for (prov, family), p in table.items()
-            if prov == provider and family and family.casefold() in low
-        ),
-        None,
-    )
+    # The longest matching family wins so a specific key (`claude-opus-4-1`) beats the shipped
+    # broad row (`opus`) that dict order would otherwise return first.
+    matches = [
+        (len(family), p)
+        for (prov, family), p in table.items()
+        if prov == provider and family and family.casefold() in low
+    ]
+    return max(matches, key=lambda m: m[0])[1] if matches else None
 
 
 def compute_cost(
