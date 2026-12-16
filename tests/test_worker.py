@@ -247,7 +247,9 @@ def test_worker_runs_one_iteration(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     calls: list[tuple[str, dict[str, Any]]] = []
     leases = 0
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         nonlocal leases
         calls.append((url, body))
         if url.endswith("/lease"):
@@ -294,7 +296,9 @@ def test_worker_runs_a_bundle_job_from_the_bundles_own_tree(
     seen: dict[str, Any] = {}
     leases = 0
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         nonlocal leases
         if url.endswith("/lease"):
             leases += 1
@@ -385,7 +389,9 @@ def test_worker_advertises_capabilities_on_every_lease(
 
     lease_body: dict[str, Any] = {}
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         if url.endswith("/lease"):
             lease_body.update(body)
             raise _StopLoop  # asserted the first poll's body — stop
@@ -414,7 +420,9 @@ def test_worker_logs_result_post_failure(monkeypatch: pytest.MonkeyPatch, tmp_pa
     monkeypatch.chdir(tmp_path)
     leases = 0
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         nonlocal leases
         if url.endswith("/lease"):
             leases += 1
@@ -481,7 +489,9 @@ def test_worker_retries_after_lease_failure(monkeypatch: pytest.MonkeyPatch) -> 
 def test_worker_abandons_reclaimed_job(monkeypatch: pytest.MonkeyPatch) -> None:
     leases = 0
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         nonlocal leases
         if url.endswith("/lease"):
             leases += 1
@@ -505,7 +515,9 @@ def test_worker_leaves_a_transient_bundle_fetch_to_lapse(monkeypatch: pytest.Mon
     leases = 0
     posted = []
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         nonlocal leases
         if url.endswith("/lease"):
             leases += 1
@@ -530,7 +542,9 @@ def test_worker_hands_the_leases_override_urls_to_the_run(monkeypatch: pytest.Mo
     leases = 0
     seen: dict[str, Any] = {}
 
-    def fake_post(url: str, body: dict[str, Any], *, token: str | None = None) -> tuple[int, Any]:
+    def fake_post(
+        url: str, body: dict[str, Any], *, token: str | None = None, timeout: float | None = None
+    ) -> tuple[int, Any]:
         nonlocal leases
         if url.endswith("/lease"):
             leases += 1

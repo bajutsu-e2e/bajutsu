@@ -110,6 +110,8 @@ DEFAULT_LOG_FLUSH_INTERVAL = 1.0
 # Per-request timeout for one log batch, so a stalled control plane delays the live console and
 # never the job; the final flush before the result post waits at most this long per batch.
 _LOG_POST_TIMEOUT = 10.0
+_LEASE_TIMEOUT_SECONDS = 30.0
+_RESULT_ATTEMPTS, _RESULT_RETRY_SECONDS, _RESULT_TIMEOUT_SECONDS = 4, 1.0, 30.0
 
 # The most time the last flush after a job may spend, so a slow control plane delays the result
 # post by seconds rather than by one timeout per pending batch.
@@ -912,7 +914,9 @@ def _lease_bundle(
 def _post_lease(url: str, auth_token: str | None, request: dict[str, Any]) -> Any:
     """POST a lease request; the decoded body, or None on a refusal, a failure, or an empty queue."""
     try:
-        code, body = _post_json(f"{url}/api/worker/lease", request, token=auth_token)
+        code, body = _post_json(
+            f"{url}/api/worker/lease", request, token=auth_token, timeout=_LEASE_TIMEOUT_SECONDS
+        )
     except (URLError, OSError) as e:
         _logger.warning("lease request failed: %s", e)
         return None
@@ -1315,7 +1319,7 @@ def _finish_job(
         return
 
     run_id = result.get("runId")
-    _post_result(url, job_id, wid, result, auth_token)
+    posted = _post_result(url, job_id, wid, result, auth_token)
     if on_posted is not None:
         on_posted()
 
@@ -1335,7 +1339,8 @@ def _finish_job(
     # Say which way it went: a run that died on its first line ("No module named bajutsu")
     # otherwise looked exactly like a pass from this console.
     ending = "cancelled" if result.get("cancelled") else "ok" if result.get("ok") else "FAILED"
-    typer.echo(f"  completed job {job_id} ({ending})")
+    note = "" if posted else "; result NOT delivered, the lease will lapse"
+    typer.echo(f"  completed job {job_id} ({ending}){note}")
 
 
 # The prefix of a temporary workspace, and the file in it naming the process that owns it: a
@@ -2317,16 +2322,35 @@ def _put_tree_files(run_dir: Path, urls: dict[str, Any], *, best_effort: bool) -
 
 def _post_result(
     url: str, job_id: str, worker_id: str, result: dict[str, Any], auth_token: str | None
-) -> None:
-    """Post a finished (or unstartable) job's result; a transport failure is logged, never raised."""
-    try:
-        _post_json(
-            f"{url}/api/worker/result",
-            {"job_id": job_id, "result": result, "worker_id": worker_id},
-            token=auth_token,
-        )
-    except (URLError, OSError):
-        _logger.exception("result post failed for job %s", job_id)
+) -> bool:
+    """Post a finished (or unstartable) job's result; True once the control plane accepted it.
+
+    A transport error or 5xx is retried with a bounded backoff, since losing the verdict makes the
+    server re-queue a job that already ran. Any other non-200 (a 409 for a lost lease included) is
+    terminal. Never raises; a failure is logged and the lease is left to lapse.
+    """
+    body = {"job_id": job_id, "result": result, "worker_id": worker_id}
+    failure = ""
+    for attempt in range(_RESULT_ATTEMPTS):
+        if attempt:
+            time.sleep(_RESULT_RETRY_SECONDS * 2 ** (attempt - 1))
+        try:
+            code, resp = _post_json(
+                f"{url}/api/worker/result",
+                body,
+                token=auth_token,
+                timeout=_RESULT_TIMEOUT_SECONDS,
+            )
+        except (URLError, OSError) as e:
+            failure = str(e)
+            continue
+        if code == 200:
+            return True
+        failure = f"HTTP {code}: {str(resp)[:200]}"
+        if code < 500:
+            break
+    _logger.warning("result post failed for job %s (%s)", job_id, failure)
+    return False
 
 
 def _post_decline(
