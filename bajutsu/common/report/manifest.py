@@ -498,6 +498,11 @@ def history_summary(manifest: Mapping[str, object], *, vetted: bool = False) -> 
         "scenarios": names,
         "passed": sum(1 for s in scenarios if s.get("ok")),
         "total": len(scenarios),
+        # Each scenario's own verdict, so the flakiness ranking scores per scenario rather than
+        # by the file's run-level verdict.
+        "scenarioResults": [
+            {"name": str(s.get("scenario", "")), "ok": bool(s.get("ok"))} for s in scenarios
+        ],
     }
     skipped = manifest.get("notApplicable")
     if isinstance(skipped, list) and skipped:

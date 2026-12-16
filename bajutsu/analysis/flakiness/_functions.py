@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import functools
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
@@ -35,6 +36,16 @@ def _scenario_name(record: RunRecord) -> str:
     return ""
 
 
+def _scenario_results(record: RunRecord) -> list[tuple[str, bool]]:
+    """The per-scenario (name, ok) verdicts a run's summary carries, or empty for a legacy row."""
+    raw = record.summary.get("scenarioResults")
+    return [
+        (name, bool(item.get("ok")))
+        for item in (raw if isinstance(raw, list) else [])
+        if isinstance(item, Mapping) and isinstance(name := item.get("name"), str) and name
+    ]
+
+
 def _recency_key(record: RunRecord) -> tuple[bool, datetime | None]:
     """Sort key ordering newest-first while keeping records with no timestamp last (never comparing
     a datetime against None). Normalises to UTC-aware to avoid naive/aware comparison errors from
@@ -54,7 +65,8 @@ def rank_flakiness(
 ) -> FlakinessReport:
     """Rank scenarios by cross-run flakiness over the DB run history.
 
-    Groups runs by `scenario_hash` and parsed device OS, reuses `audit --history`'s classification,
+    Groups runs by `scenario_hash`, scenario name, parsed device OS, target, and run coordinates,
+    reuses `audit --history`'s classification,
     and orders the flaky scenarios to the top. A run with no `scenario_hash` (pre-provenance) or no
     recorded verdict (`ok is None`, e.g. still queued or errored before a verdict) can't contribute
     and is counted in `skipped`, mirroring `audit --history`.
@@ -80,7 +92,7 @@ def rank_flakiness(
     """
     if window_runs is not None and window_runs <= 0:
         raise ValueError(f"window_runs must be a positive integer, got {window_runs!r}")
-    groups: dict[tuple[str, DeviceOS | None, str | None, str], list[RunRecord]] = {}
+    groups: dict[tuple[str, str, DeviceOS | None, str | None, str], list[RunRecord]] = {}
     skipped = 0
     for record in records:
         if record.rerun_of and not include_reruns:
@@ -94,19 +106,38 @@ def rank_flakiness(
             continue
         # The target and the run's coordinates join the key (BE-0452), so one scenario's runs on
         # two models, or two targets, are two histories rather than one flaky one.
-        key = (
-            record.scenario_hash,
-            device_os.parse(record.device_runtime),
-            record.target,
-            # A row recorded before the column existed could carry no condition, so it reads as
-            # the empty key and its history continues.
-            record.run_coordinates or "",
-        )
-        groups.setdefault(key, []).append(record)
+        # A run stamps one hash over its whole file, so a multi-scenario file is scored per
+        # scenario name on that scenario's own verdict, as `audit --history` does. A row without
+        # per-scenario results (recorded before they were stored) keeps its run-level verdict
+        # under its first scenario's name.
+        results = _scenario_results(record) or [(_scenario_name(record), record.ok)]
+        # A `runsOn` scenario carries one result per condition, so fold them to one verdict per
+        # name: a run is one observation of a scenario, and it passed only if every condition did.
+        per_name: dict[str, bool] = {}
+        for name, ok in results:
+            per_name[name] = per_name.get(name, True) and ok
+        for name, ok in per_name.items():
+            key = (
+                record.scenario_hash,
+                name,
+                device_os.parse(record.device_runtime),
+                record.target,
+                # A row recorded before the column existed could carry no condition, so it reads
+                # as the empty key and its history continues.
+                record.run_coordinates or "",
+            )
+            groups.setdefault(key, []).append(dataclasses.replace(record, ok=ok))
 
     scenarios = [
-        _score(scenario_hash, os, _window(runs, window_runs), target=target, coordinates=coords)
-        for (scenario_hash, os, target, coords), runs in groups.items()
+        _score(
+            scenario_hash,
+            name,
+            os,
+            _window(runs, window_runs),
+            target=target,
+            coordinates=coords,
+        )
+        for (scenario_hash, name, os, target, coords), runs in groups.items()
     ]
     # Flaky first (the findings to act on), then flakiest by flip rate, then the most-observed. The
     # OS closes the tie two rows that differ only by it would otherwise leave to input order.
@@ -116,6 +147,7 @@ def rank_flakiness(
             -s.flip_rate,
             -s.runs,
             s.scenario_hash,
+            s.name,
             device_os.ordering_key(s.device_os),
             s.target or "",
             s.coordinates or "",
@@ -132,6 +164,7 @@ def _window(runs: list[RunRecord], window_runs: int | None) -> list[RunRecord]:
 
 def _score(
     scenario_hash: str,
+    name: str,
     os: DeviceOS | None,
     runs: list[RunRecord],
     *,
@@ -145,7 +178,7 @@ def _score(
     representatives = _representatives(runs)
     return FlakyScenario(
         scenario_hash=scenario_hash,
-        name=next((name for r in runs if (name := _scenario_name(r))), ""),
+        name=name,
         device_os=canonical_os(os),
         runs=total,
         passed=passed,
@@ -198,11 +231,12 @@ def _record_from_manifest(manifest: Mapping[str, object]) -> RunRecord:
     prov = manifest.get("provenance")
     scenario_hash = prov.get("scenarioHash") if isinstance(prov, Mapping) else None
     scenarios = manifest.get("scenarios")
-    names = [
-        name
+    entries = [
+        s
         for s in (scenarios if isinstance(scenarios, list) else [])
-        if isinstance(s, Mapping) and (name := s.get("scenario"))
+        if isinstance(s, Mapping) and s.get("scenario")
     ]
+    names = [s["scenario"] for s in entries]
     run_os = device_os.from_manifest(manifest)
     return RunRecord(
         id=run_id,
@@ -210,7 +244,10 @@ def _record_from_manifest(manifest: Mapping[str, object]) -> RunRecord:
         status="",
         ok=raw_ok if isinstance(raw_ok, bool) else None,
         created_at=parse_run_id_timestamp(run_id),
-        summary={"scenarios": names},
+        summary={
+            "scenarios": names,
+            "scenarioResults": [{"name": s["scenario"], "ok": bool(s.get("ok"))} for s in entries],
+        },
         scenario_hash=scenario_hash if isinstance(scenario_hash, str) else None,
         # "" — determined, no single OS — rather than None, which marks a row whose OS was never
         # determined and which the hosted backfill is still free to repair (BE-0358).
