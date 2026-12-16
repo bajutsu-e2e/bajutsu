@@ -96,8 +96,9 @@ jobs:
             echo "::notice::the head commit already holds the approval"
           else
             action=approve
+            # The last few, not all: the calls stay bounded, and a failed fold is retried next push.
             earlier="$(jq -r --arg login "${APPROVER_SLUG}[bot]" '
-              [add[]? | select(.user.login == $login) | .node_id] | join(" ")' <<< "$pages")"
+              [add[]? | select(.user.login == $login) | .node_id] | .[-5:] | join(" ")' <<< "$pages")"
           fi
           {
             echo "action=${action}"

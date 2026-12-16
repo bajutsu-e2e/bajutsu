@@ -249,6 +249,12 @@ def test_a_new_approval_folds_every_earlier_review_of_the_app(tmp_path: Path) ->
     )
 
 
+def test_only_the_last_few_earlier_reviews_are_folded(tmp_path: Path) -> None:
+    reviews = [_review(n, commit=_OLD) for n in range(1, 8)]
+    decided = _decide(tmp_path, _pull(), reviews[:4], reviews[4:], event="synchronize")
+    assert decided["earlier"] == "R_3 R_4 R_5 R_6 R_7"
+
+
 def test_a_failed_fold_neither_stops_the_rest_nor_fails_the_approval(tmp_path: Path) -> None:
     result = _execute(
         tmp_path,
