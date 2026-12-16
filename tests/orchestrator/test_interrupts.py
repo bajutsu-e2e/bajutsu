@@ -403,6 +403,37 @@ def test_budget_exhaustion_keeps_a_more_specific_failure() -> None:
     assert guard.failure == "tap: no element matched id=back"
 
 
+def test_single_entry_that_clears_pre_act_then_stops_clearing_goes_inert_not_a_handoff() -> None:
+    """A quiet pre-act pass restarts the run, so the entry hits its own cap instead of the budget."""
+    from bajutsu.common.orchestrator.loop._interrupt_guard import _InterruptGuard
+
+    banner = [el("banner.close", "X", ["button"])]
+    driver = FakeDriver()
+    recoveries: list[int] = []
+
+    def recover(_steps: object, _driver: object) -> None:
+        recoveries.append(1)
+        if len(recoveries) == 1:
+            driver.screen = []  # the first recovery clears the banner, later ones do not
+
+    guard = _InterruptGuard(
+        interrupts=[_interrupt({"exists": {"id": "banner.close"}}, [{"tap": {"id": "x"}}])],
+        driver=driver,
+        network=list,
+        bindings={},
+        run_recovery=recover,
+    )
+    driver.screen = list(banner)
+    guard.clear_before_act(
+        driver.query()
+    )  # pre-act: one recovery clears it, the next pass is quiet
+    driver.screen = list(banner)  # the act brings it back and the recovery stops working
+    aborted = [guard.observe(driver.query()) for _ in range(6)]
+    assert not any(aborted)
+    assert guard.failure is None
+    assert len(recoveries) == 4  # 1 pre-act + the entry's own cap of 3 after
+
+
 # --- vars sharing + recovery failure (Unit 7) ---------------------------------------------------
 
 

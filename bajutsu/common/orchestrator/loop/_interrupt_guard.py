@@ -89,6 +89,10 @@ class _InterruptGuard:
                 self.failure = failure
                 return fired
             fired = True
+        if not fired:
+            # A quiet pass means the screen settled, so only an unbroken run of recoveries reads as
+            # a handoff; a legitimately recurring interstitial starts over on its own budget.
+            self._total_fires = 0
         return fired
 
     def _budget_spent(self) -> bool:
@@ -110,10 +114,7 @@ class _InterruptGuard:
         is already decided, so `_wait`/`_wait_settled` end the poll immediately instead of burning
         the rest of the timeout on a wait that can no longer pass — the caller (the run loop) reads
         `self.failure` for the real reason once `_run_step_body` returns (BE-0314)."""
-        if not self._fire_once(elements):
-            # A quiet pass means the screen settled, so only an unbroken run of recoveries reads as
-            # a handoff; a legitimately recurring interstitial starts over on its own budget.
-            self._total_fires = 0
+        self._fire_once(elements)
         self._budget_spent()
         return self.failure is not None
 
