@@ -85,7 +85,8 @@ store. Every crawl run is one, and so is every run of a local `serve` with no da
 
 The repository and both artifact stores provide the seam. Serve asks both homes and treats a hold
 in either as holding the run. A `None` from the repository cannot tell a run with no row from a row
-with no hold. `_apply_delete` and `sweep_expired_trash` already write and read both homes this way.
+with no hold. `sweep_expired_trash` already reads both homes the same way. A write goes to one home
+alone. A run with a row gets the columns, and any other run gets the `.hold` entry.
 One migration adds the three columns. A purge of the run removes its hold with it.
 
 The routes follow the run routes of [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md). They share the same organization scoping. A run in
@@ -100,8 +101,9 @@ another organization answers 404, as it does for a read.
 The request body is `{"reason": "…"}`, from 1 to 500 characters. A second hold on a held run
 replaces the reason. The routes use `POST` and `DELETE`. The existing cross-site request forgery
 (CSRF) Origin check covers them unchanged. The role gate does not cover them yet.
-`required_role` names no role for a `POST` under `/api/runs/`. It names the editor role for a
-`DELETE` there and under `/api/collections/`. Unit 1 adds a role case for each hold and protection
+The run prefixes are `/api/runs/` and `/api/crawl/runs/`. There, `required_role` gates two `POST`
+routes with the editor role: `bulk-delete` and `restore`. A hold `POST` there gets no role. A `DELETE` there and under
+`/api/collections/` gets the editor role. Unit 1 adds a role case for each hold and protection
 route. An admin check inside the operation also works, as `_forbidden_purge` does for a purge.
 
 The run listings and the Trash listing gain a `hold` field. The field holds the hold record, or `null`
