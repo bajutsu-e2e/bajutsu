@@ -85,8 +85,11 @@ enough.
 The AI review workflow checks same-repository branches against the review contract. The
 [agent kit](agent-kit.md#the-review-contract) page lists the parts of that contract. The
 review turns the `ai review` job red while a finding thread stays open
-(`review.fail_on_findings`). Fix or decline each finding, resolve its thread, then post
-`@claude review`. The comment refreshes the count, because resolving a thread starts no run.
+(`review.fail_on_findings`). Fix or decline each finding and resolve its thread.
+Then re-run the `ai review` job from the pull request's checks tab, or push.
+Resolving a thread starts no run.
+A `@claude review` comment cannot help.
+Its run reports on the default branch, not on the head commit.
 
 A deterministic thread count decides, never the model's verdict. A thread held for a human
 decision keeps the job red until that decision lands. Never resolve one to clear the check alone.

@@ -51,8 +51,8 @@ when it goes ready.
 - The AI review decides no merge, but the `ai review` job stays red while a finding thread is
   unresolved. Its first pass reads the whole diff; every later pass checks only what changed since
   the last one. A push requests the next pass, so never post `@claude review` for that. After you
-  resolve the last finding thread, post `@claude review` once: resolving starts no run, and the
-  comment refreshes the count. A thread held for a human decision keeps the job red; never resolve
+  resolve the last finding thread, re-run the `ai review` job (`rerun-failed-jobs`) or push:
+  resolving starts no run, and a `@claude review` comment reports on the default branch. A thread held for a human decision keeps the job red; never resolve
   it to clear the check alone. `@claude review full` requests the whole diff again; only the human
   posts it.
 - Fix every finding, even one outside the PR's scope, or decline it and state why. Answer a

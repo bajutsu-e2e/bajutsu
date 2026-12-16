@@ -111,7 +111,7 @@
     },
     ".github/AGENTS.md": {
       "src": "agents/github-AGENTS.md",
-      "sha256": "0357a49c89af6ebfa6ad2e541ebc342c43fbbf23e2f40a067ee19ac5376846c2"
+      "sha256": "63315409c5bf5b53b153e3214e3c990269faff4b13b9fd485854f9af2f90c063"
     },
     ".github/ISSUE_TEMPLATE/config.yml": {
       "src": "github/ISSUE_TEMPLATE/config.yml",
@@ -155,7 +155,7 @@
     },
     ".github/workflows/claude-review.yml": {
       "src": "workflows/review.yml",
-      "sha256": "3fed79b433ba1252e8727fd51fe58da998e306579b8491842e70dee0d44857f3"
+      "sha256": "ec37f15eb4ce82ade9acba042172b2b465d5585063466c805eaad0de16251df7"
     },
     ".github/workflows/pr-title.yml": {
       "src": "workflows/pr-title.yml",

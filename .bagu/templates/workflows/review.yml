@@ -225,8 +225,9 @@ jobs:
 
       # Turn the job red while a finding of this reviewer is still an open thread. A finding is closed
       # by fixing it and resolving its thread (or declining it with grounds, then resolving). Resolving
-      # fires no workflow event, so the count is refreshed by the next run: a push, or a `@claude review`
-      # comment, which re-counts without a new review when nothing changed. GraphQL being unreachable
+      # fires no workflow event, so the count is refreshed by the next run: a push, or a re-run of this
+      # job, which re-counts without a new review when nothing changed. A `@claude review` comment
+      # cannot do it, because its run reports on the default branch, not on the head commit. GraphQL being unreachable
       # fails the step too: an unreadable thread list must not read as "no findings".
       - name: Fail while a review finding is unresolved
         if: always() && steps.contract.outputs.ready == 'true' && steps.review.outcome != 'cancelled'
