@@ -1,0 +1,208 @@
+**English** · [日本語](BE-XXXX-bot-approved-automerge-feat-fix-ja.md)
+
+# BE-XXXX — Bot-approved auto-merge for feat and fix pull requests
+
+<!-- BE-METADATA -->
+| Field | Value |
+|---|---|
+| Proposal | [BE-XXXX](BE-XXXX-bot-approved-automerge-feat-fix.md) |
+| Author | [@0x0c](https://github.com/0x0c) |
+| Status | **Approved** |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Topic | Contributor workflow |
+| Related | [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md), [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) |
+<!-- /BE-METADATA -->
+
+## Introduction
+
+Every pull request to `main` waits for a human approval, even after the gate turns green and the
+author resolves every review thread. For feature and bug-fix work, that approval adds latency but no verdict:
+the gate already decides whether the change is correct.
+
+We propose that a dedicated, least-privilege GitHub App approve every eligible `feat` and `fix` pull
+request, and that the agent enable GitHub's native auto-merge once the pull request is green and
+quiet. The pull request then merges with no human action. Three guards bound the change:
+
+- **The approval is a formality.** A deterministic rule grants the approval, never a model, and the
+  merge criterion stays the required checks plus resolved threads.
+- **Human-owned paths stay human.** A `CODEOWNERS` file and the ruleset's code-owner review keep
+  every change to the gate, the workflows, and the agent rules behind a human approval. GitHub
+  enforces this rule, not our workflow.
+- **The App key cannot leak to a pull request.** The key lives in an environment that `main` alone
+  can read, and the App holds no permission beyond approving.
+
+## Motivation
+
+The ruleset "Needs all resolved" requires one approving review on `main`, with
+`require_last_push_approval: true`. Every new push needs a fresh approval from someone other
+than the pusher. The ruleset cannot condition that rule on the kind of pull request.
+
+Agents already carry feature and fix work to the end. `implement-proposal` and `fix-issue` open the
+pull request, and `pr-followup` drives it until CI is green and review is quiet
+([BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)).
+The last step stays manual: a human marks the draft ready, approves it, and merges it.
+[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)
+kept that step on purpose, as a final sign-off before the merge queue. This proposal reverses that
+decision for `feat` and `fix` pull requests alone, because their verdict already comes from the
+gate. The project's first prime directive says pass or fail comes from machine-checkable
+assertions. A human glance at a green pull request adds no assertion.
+
+Dropping the approval rule outright does not fit either. Documentation, proposals, and CI changes
+still need a human reader, and the ruleset treats every kind of pull request alike.
+
+**The observable outcome.** Consider a `feat` or `fix` pull request that touches no human-owned
+path. Once its required checks pass and its author resolves the threads, it merges with no human
+click. Its history shows the approver App's approval on the head commit, and GitHub records the
+agent's user as the merger. A pull request that also edits a workflow or an `AGENTS.md` still waits for a
+steering-committee approval.
+
+## Detailed design
+
+The work splits into six units. Units 1, 2, and 5 change repository settings, which need an
+administrator; the others land in pull requests.
+
+### Unit 1 — A dedicated approver App
+
+An administrator creates a GitHub App, for example `bajutsu-approver`, with these settings:
+
+| Setting | Value | Why |
+|---|---|---|
+| Repository permissions | Pull requests: write; Metadata: read | Approving a review needs nothing more |
+| Contents permission | none | A leaked key cannot push or merge |
+| Installation | this repository alone | A leaked key reaches nothing else |
+| Ruleset bypass | none | An approval never skips a required check |
+
+We do not reuse `bajutsu-automation-bot` (Integration 4178537). That App bypasses both the "Needs
+all green" and the "Needs all resolved" rulesets, and its key is a repository secret.
+
+The App's ID and private key belong in an environment named `auto-approve`, never in repository
+secrets. The environment's deployment branches allow `main` alone. A `pull_request` run from a
+same-repository branch receives repository secrets, so a pull request could add a workflow that
+reads such a secret. That run's ref is `refs/pull/<N>/merge`, which the environment refuses. A
+`pull_request_target` run's ref is `main`, which the environment accepts.
+
+### Unit 2 — Code-owner review for human-owned paths
+
+A new `.github/CODEOWNERS` assigns these paths to `@bajutsu-e2e/steering-committee`:
+
+| Path | Why a human must read it |
+|---|---|
+| `.github/` (including `CODEOWNERS`) | Workflows, the approver itself, and the PR rules |
+| `.bagu/`, `.apm/`, `.claude/`, `**/AGENTS.md` | Agent rules and the generators that write them |
+| `Makefile`, `coverage-floors.json`, `pyproject.toml` | The gate's steps, coverage floors, and lint and type-check settings |
+
+An administrator then sets `require_code_owner_review: true` on "Needs all resolved". A GitHub App
+cannot be a code owner, so the approver's review never satisfies those paths. A `feat` pull request
+that also touches `Makefile` waits for a human, whatever the approver workflow decides.
+
+`roadmaps/` stays outside `CODEOWNERS`. An implementation pull request edits its proposal's status
+and progress in the same change, and that edit must not block the automatic lane.
+
+### Unit 3 — The approval workflow
+
+A new `.github/workflows/auto-approve.yml` runs on these `pull_request_target` events:
+
+- `opened` and `reopened`
+- `synchronize` and `edited`
+- `ready_for_review`
+
+The workflow checks out no code and reads the pull request through the API alone, so a pull request
+cannot change the rule that judges it.
+
+A pull request is eligible when every condition below holds:
+
+1. The pull request is no draft, and its base is `main`.
+2. Its head branch lives in this repository, not a fork.
+3. Its author association is `OWNER`, `MEMBER`, or `COLLABORATOR`.
+4. Its title matches `^(\[BE-\d{4}\] )?(feat|fix)\(`. The PR title lint already enforces the
+   conventional form.
+5. It carries no `no-automerge` label.
+6. The repository variable `AUTO_APPROVE_ENABLED` is `true`. Clearing the variable turns the lane
+   off without a commit.
+
+For an eligible pull request, the job runs in the `auto-approve` environment, mints an installation
+token, and posts an `APPROVE` review pinned to the head SHA from the event. A push that lands while
+the job runs leaves that approval on an older commit, and `require_last_push_approval` ignores it.
+The next `synchronize` event approves the new head.
+
+For an ineligible pull request that already holds an approval from the approver App, the job
+dismisses that approval. For example, a retitle from `feat` to `docs` withdraws the approval
+instead of leaving a stale one.
+
+The rule is deterministic and runs no model, so the change keeps the first prime directive.
+
+### Unit 4 — The agents mark ready and enable auto-merge
+
+When `pr-followup` reaches its green-and-quiet stop condition on a `feat` or `fix` pull request, it
+takes two steps:
+
+1. Marks the draft ready (`POST …/pulls/<N>/ccr/ready_for_review`).
+2. Enables auto-merge with the merge method (`PUT …/pulls/<N>/ccr/auto_merge`).
+
+The agent acts with the user's identity. GitHub performs an auto-merge as the account that enabled
+it, so the merge push to `main` triggers `push` workflows such as the proposal-id allocator. A merge
+by `GITHUB_TOKEN` would not trigger them. For every other pull request type, the stop condition
+stays a report to the human, as in
+[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md).
+
+The bagu generator writes `pr-followup`, `implement-proposal`, `fix-issue`, and `.github/AGENTS.md`.
+The change goes through `.bagu/ext/` and `uv run python .bagu/sync.py sync`. Unit 2 makes this unit's
+pull request wait for a human approval, which is the intended path for a rule change.
+
+### Unit 5 — Turn on the merge queue
+
+The required-checks rule sets `strict_required_status_checks_policy: false`, so a pull request can
+merge without testing against the latest `main`. Two auto-merged pull requests that pass apart can
+break `main` together. An administrator turns on the existing "Use merge queue" ruleset,
+which is off today. The workflows behind all six required checks already run on `merge_group`. With the queue
+on, enabling auto-merge enqueues the pull request once its requirements hold.
+
+### Unit 6 — Documentation
+
+- `docs/contributing/pull-requests.md` describes the automatic lane: which pull requests qualify,
+  the code-owner paths, the `no-automerge` label, and the `AUTO_APPROVE_ENABLED` switch.
+- `docs/contributing/gate-and-ci.md` lists the approver workflow and the merge queue.
+- [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md)'s
+  confirmation log recorded `dismiss_stale_reviews_on_push: true`; the live ruleset now reads
+  `false`. The docs page states that `require_last_push_approval` alone closes the race, since each
+  push needs a fresh approval.
+
+**Glossary.** One new term goes into `docs/reference/glossary-tooling.md` once Unit 3 ships:
+*approver App*, the least-privilege GitHub App that approves eligible `feat` and `fix` pull requests,
+letting auto-merge land them on a green gate.
+
+## Alternatives considered
+
+| Alternative | Verdict |
+|---|---|
+| Drop the approval rule and add a required "merge policy" check that passes for `feat` and `fix` and asks for a human approval otherwise | Rejected. It reimplements review rules in a workflow, while `CODEOWNERS` lets GitHub enforce the human-owned paths |
+| Approve with `GITHUB_TOKEN` | Rejected. It needs the "Allow GitHub Actions to approve pull requests" setting, which lets any workflow approve, and a merge by `GITHUB_TOKEN` triggers no `push` workflow |
+| Reuse `bajutsu-automation-bot` | Rejected. It bypasses the rulesets, and its key is a repository secret that a pull request can read |
+| Merge directly with an identity that bypasses the rulesets | Rejected. A bypass skips the required checks, the one verdict this proposal relies on |
+| Keep the human sign-off of [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) | The status quo. Rejected for `feat` and `fix`, because the sign-off adds latency and no verdict |
+| Add `roadmaps/` or dependency files to `CODEOWNERS` | Rejected for `roadmaps/`, which every implementation edits. `pyproject.toml` stays human-owned for its lint settings, at the cost of human review for new dependencies |
+
+## Progress
+
+> Keep this current as work proceeds. The checklist mirrors the MECE work breakdown in
+> *Detailed design* (one box per unit of work); the log records what changed and when
+> (oldest first), linking the PRs.
+
+- [ ] Unit 1 — Create the approver App and the `auto-approve` environment (administrator)
+- [ ] Unit 2 — Add `CODEOWNERS` and require code-owner review (pull request, then administrator)
+- [ ] Unit 3 — Add the `auto-approve.yml` workflow
+- [ ] Unit 4 — Teach `pr-followup` to mark ready and enable auto-merge for `feat` and `fix`
+- [ ] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
+- [ ] Unit 6 — Update the contributor docs and the glossary
+
+## References
+
+- GitHub Docs, "About code owners": a GitHub App cannot be a code owner.
+- GitHub Docs, "Automatically merging a pull request": the merge runs as the account that enabled
+  auto-merge.
+- GitHub Docs, "Managing environments for deployment": deployment branch rules limit which refs can
+  read an environment's secrets.
+- [BE-0144](../BE-0144-automerge-stale-approval-race/BE-0144-automerge-stale-approval-race.md) —
+  the stale-approval race and the last-push rule.
+- [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md)
+  — the green-and-quiet stop condition this proposal extends.
