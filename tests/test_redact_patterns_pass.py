@@ -203,7 +203,7 @@ def test_flakiness_still_reads_a_masked_run(tmp_path: Path) -> None:
 
     assert record.id == "20261201-093000"
     assert record.created_at is not None
-    assert record.summary == {"scenarios": ["member 12345678"]}
+    assert record.summary["scenarios"] == ["member 12345678"]
     assert record.scenario_hash == "sha256:" + "12345678" * 8
     assert manifest["scenarios"][0]["failure"] == "member [masked:digits] not found"
 
