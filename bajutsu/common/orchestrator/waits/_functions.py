@@ -135,6 +135,13 @@ def _exists(elements: list[base.Element], sel: base.Selector) -> bool:
     return len(base.find_all(elements, sel)) >= 1
 
 
+def _index_candidates_note(elements: list[base.Element], sel: base.Selector) -> str:
+    """How many elements matched an `index` selector, so "too few rows" differs from "none rendered"."""
+    if "index" not in sel or "css" in sel:
+        return ""
+    return f" \u2014 {len(base.find_all(elements, sel))} candidates matched"
+
+
 def _stuck_reason(what: str, start: float, clock: Clock, gate: _AlertGuardGate) -> str:
     """A `for` or `screenChanged` wait's reason for stopping before its deadline on `stuck_note`.
 
@@ -669,7 +676,11 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
                     trace.elements_at_timeout = len(elements)
                 return (
                     False,
-                    _with_block_note(f"wait timeout: for {target} ({timeout}s)", gate),
+                    _with_block_note(
+                        f"wait timeout: for {target} ({timeout}s)"
+                        + _index_candidates_note(elements, target),
+                        gate,
+                    ),
                     elements,
                 )
             if hb is not None:

@@ -27,7 +27,7 @@ The messages come from [`waits/_functions.py`](../../../bajutsu/common/orchestra
 
 | Form | Holds when | On timeout |
 |---|---|---|
-| `for: <selector>` | One or more elements match the selector. With `index`, the element at that position exists, so `index: 3` needs at least four matches. | Step fails: `wait timeout: for <selector> (Ns)`. |
+| `for: <selector>` | One or more elements match the selector. With `index`, the element at that position exists, so `index: 3` needs at least four matches. | Step fails: `wait timeout: for <selector> (Ns)`, followed by `— N candidates matched` when the selector has `index`. |
 | `until: { gone: <selector> }` | No element matches. An empty screen counts. With `index`, the element at that position is absent, so `index: 1` holds while only one element matches. | Step fails: `wait timeout: gone <selector> (Ns)`. |
 | `until: { request: <matcher> }` | The matcher has matched `count` observed exchanges (default 1). | Step fails: `wait timeout: request <label> (Ns)`. |
 | `until: screenChanged` | The element tree differs from the one read when the wait began. | Step fails: `wait timeout: screenChanged (Ns)`. |

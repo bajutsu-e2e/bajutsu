@@ -1019,6 +1019,7 @@ def test_wait_for_index_out_of_range_times_out() -> None:
         clock=FakeClock(),
     )
     assert not result.ok
+    assert result.steps[0].reason.endswith("1 candidates matched")
 
 
 def test_wait_gone_honours_selector_index() -> None:
