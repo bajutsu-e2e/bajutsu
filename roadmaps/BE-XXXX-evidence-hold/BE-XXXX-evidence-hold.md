@@ -19,8 +19,10 @@ collection. No purge then removes the held evidence. The automatic Trash sweep s
 admin's "delete forever" refuses it. A hold carries a reason and the name of its author. An admin
 alone can release a hold, and the audit log records both actions.
 
-A hold leaves every other behavior unchanged. A held run still opens, exports, and moves to the
-Trash like any other run. A hold guards one step: the irreversible removal of the run's evidence.
+A hold leaves every other behavior of the run unchanged. A held run still opens, exports, and
+moves to the Trash like any other run. A hold guards one step: the irreversible removal of the
+run's evidence. A protected collection also refuses two edits. Each edit would drop the hold without an
+admin: removing a member, and deleting the collection.
 The item adds no Large Language Model (LLM) call and touches no `run` path.
 
 ## Motivation
@@ -64,30 +66,29 @@ The work breaks into five units:
 
 Each unit updates the documentation page for its behavior in the same change.
 
-### Unit 1: the hold marker and its routes
+### Unit 1: the hold and its routes
 
-A hold is a small JSON object stored with the run's evidence:
+A hold is a small record with three fields: its author `by`, its time `at`, and its `reason`.
 
-```json
-{"by": "octocat", "at": "2026-12-16T09:00:00+00:00", "reason": "release 1.4 sign-off"}
-```
+A run keeps its hold where its listing already reads the run's Trash state:
 
-The `ArtifactStore` seam gains three methods:
-
-- `hold_run(run_id, record)` writes the marker;
-- `release_run(run_id)` removes the marker;
-- `run_hold(run_id)` reads the marker, or returns `None`.
-
-Each backend stores the marker beside its soft-delete tombstone (`RUN_TOMBSTONE`):
-
-| Backend | Where the marker lives |
+| Run | Where the hold lives |
 |---|---|
-| `LocalArtifactStore` | The `runs/<id>/.hold` file. The marker moves with the run into the Trash. |
-| `ObjectStorageArtifactStore` | The `<run_id>/.hold` key, beside the `.deleted` tombstone key. |
+| A run with a `runs` row | Nullable `hold_by`, `hold_at`, and `hold_reason` columns on that row. |
+| Any other run | A `.hold` entry beside its `.deleted` tombstone, as a file or an object key. |
 
-The artifact store stays the single home of a hold. The local `serve` has no database. One home
-also keeps the two backends from disagreeing about a hold. The hosted backend may trash a run
-before any upload. That run still gets the key, and the purge of its prefix removes the key too.
+The hosted run history reads the `runs` table, where `deleted_at` marks a trashed run. A column
+there shows the hold with no extra read per row. Other runs keep their Trash state in the artifact
+store. Every crawl run is one, and so is every run of a local `serve` with no database. A local
+`.hold` file moves with its run into the Trash. One seam of three methods hides the two homes:
+
+- `hold_run(run_id, record)` writes the hold;
+- `release_run(run_id)` removes the hold;
+- `run_hold(run_id)` reads the hold, or returns `None`.
+
+The repository and both artifact stores provide the seam. Serve asks the repository about a run
+with a row, and the run's artifact store otherwise. One migration adds the three columns. A purge
+of the run removes its hold with it.
 
 The routes follow the run routes of [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md). They share the same organization scoping. A run in
 another organization answers 404, as it does for a read.
@@ -102,19 +103,17 @@ The request body is `{"reason": "…"}`, from 1 to 500 characters. A second hold
 replaces the reason. The routes use `POST` and `DELETE`. The existing cross-site request forgery
 (CSRF) Origin check covers them unchanged.
 
-The run listings and the Trash listing gain a `hold` field. The field holds the marker, or `null`
+The run listings and the Trash listing gain a `hold` field. The field holds the hold record, or `null`
 for a run with no hold. Each change writes an audit entry with the reason, named `run.hold` or
 `run.release`. Each change also emits an `oplog` event, named `run.held` or `run.released`.
 
 Release stays an admin action for one reason: it re-enables an irreversible removal. Purge is
-an admin action for the same reason. The role check in `required_role` sees the method and the path. A
-rule that lets the author of a hold release it would need the stored marker as well. The role
-check never reads that marker.
+an admin action for the same reason, so the irreversible path keeps one gate.
 
 ### Unit 2: purges honour the hold
 
 One helper, `run_holds(state, org, run_id, docs=None)`, returns every hold that covers a run. Unit 1
-supplies the run's own marker, and unit 3 adds the protected collections. Every purge path asks the
+supplies the run's own hold, and unit 3 adds the protected collections. Every purge path asks the
 helper first:
 
 | Path | Behavior for a held run |
@@ -136,7 +135,7 @@ at once. The release confirmation states this outcome.
 
 ### Unit 3: protected collections
 
-A collection document gains a `protection` field. The field holds a marker of the same shape as a
+A collection document gains a `protection` field. The field holds a record of the same shape as a
 run hold, or `null`. `CollectionStore` keeps the document as JSON, so neither store needs a
 migration.
 
@@ -171,20 +170,17 @@ The audit entries are `collection.protect` and `collection.unprotect`. The `oplo
 
 The Web UI templates (`bajutsu/templates/serve.*.mjs`) gain these affordances:
 
-- a **Hold** action on a run, with a dialog that asks for the reason;
-- a lock badge on held runs in the history lists and the evidence library;
+- a **Hold** action that asks for the reason, and a lock badge on held runs in every list;
 - a **Release** action for admins, with its own confirmation;
-- in the Trash view, the badge and the reason on a held run;
-- in the Trash view, an inactive "Delete forever" button that names the hold;
-- a note in the delete confirmation of a held run, which says the run stays in the Trash;
-- on the collection screen, a **Protect** action and its badge;
-- on a protected collection, inactive "Remove member" and "Delete" buttons.
+- in the Trash view, the reason on a held run and an inactive "Delete forever" button;
+- in the delete confirmation of a held run, a note that the run stays in the Trash;
+- a **Protect** action on a collection, which turns off "Remove member" and "Delete".
 
 ### Unit 5: closing the side doors
 
 Two paths could otherwise place or bypass a hold:
 
-- **The archives.** The run zip and the collection zip leave out the `.hold` marker. A hold is
+- **The archives.** The run zip and the collection zip leave out `.hold`. A hold is
   lifecycle state of `serve`, not evidence. An exported run thus carries no hold into another
   deployment.
 - **Run bundle uploads.** The bundle reader in `run_bundle.py` refuses a `.deleted` entry today.
@@ -193,7 +189,7 @@ Two paths could otherwise place or bypass a hold:
 
 ### Glossary
 
-- **Hold**: a marker on a run, with a reason, that keeps every purge away from the run's evidence.
+- **Hold**: a record on a run, with a reason, that keeps every purge away from the run's evidence.
   The entry goes in `docs/reference/glossary-server-workers.md`.
 - **Protected collection**: a collection whose protection holds the run of every member. The entry
   goes in `docs/reference/glossary-evidence-reporting.md`.
@@ -218,17 +214,18 @@ state.
 - **Refuse to move a held run to the Trash.** This option is stricter. It breaks the rule that a
   stored run stays removable from the lists. An editor could no longer tidy the history without an
   admin. The Trash stays reversible, so a guard on the purge suffices.
-- **A database column for the hold.** The local `serve` has no database. A column would also give
-  the hosted backend two places to read a hold from. The store marker serves both backends. On the
-  local backend, the marker moves with the run into the Trash.
+- **A `.hold` entry in the store for every run.** The hosted run history reads the `runs`
+  table. A key in the object store would cost one extra read per listed row.
+  A run that exists in the database alone would also gain a prefix with no evidence in it. The
+  column follows the existing split, where `deleted_at` already marks a trashed run.
 - **Protected collections alone.** A user who keeps one run would first
   need a collection. A reason per run would also lack a home. The run hold forms the base, and the collection reuses its shape and its checks.
 - **The global retention setting alone.** A `BAJUTSU_RUN_RETENTION_DAYS` of 0 or less exists
   today. The setting keeps every trashed run, and an admin can still purge any run. The setting
   cannot single out the runs that matter.
-- **Let the author release a hold.** The role check never reads the stored
-  marker. A release by an admin also matches a purge by an admin. The irreversible path
-  keeps one gate.
+- **Let the author release a hold.** An editor could then re-enable an irreversible removal
+  alone. A release by an admin matches a purge by an admin, so the irreversible path keeps one
+  gate.
 
 ## Progress
 
@@ -236,7 +233,7 @@ state.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: the hold marker on both artifact stores, the hold routes, audit, and `oplog`
+- [ ] Unit 1: the hold storage, its routes, audit, and `oplog`
 - [ ] Unit 2: `run_holds` and the sweep, purge, and bulk paths that honour it
 - [ ] Unit 3: collection protection, its routes, and the refused edits
 - [ ] Unit 4: Web UI for holds, Trash, and protected collections
