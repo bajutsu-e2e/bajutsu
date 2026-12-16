@@ -59,8 +59,12 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
 
 - Never open a draft unless the human asks for one.
   The `pr.all_ready` setting in [`.bagu/config.toml`](../../.bagu/config.toml) states this rule.
-- Once CI is green and review is quiet, the agent acts on its own `feat` or `fix` pull request.
-  It enables auto-merge. Auto-merge still waits for the required approval.
+- A draft the human asked for stays a draft. The agent never marks it ready and never enables
+  auto-merge on it.
+- Request `bajutsu-e2e/steering-committee` when a pull request opens. The exception is a `feat` or
+  `fix` pull request against `main`: the auto-merge step requests the review once CI is green.
+- The agent enables auto-merge on its own `feat` or `fix` pull request. It first waits until CI is
+  green and review is quiet. Auto-merge still waits for the required approval.
 - Auto-merge needs `main` as the base, because the approval and merge queue rules cover no other.
   A stacked pull request waits until its base becomes `main`.
 - For every other pull request, the human decides when it merges.

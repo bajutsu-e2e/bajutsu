@@ -337,13 +337,8 @@ feat, fix. A missing approval does not hold this step back: auto-merge waits for
    gh api repos/{owner}/{repo}/pulls/<PR> --jq '{title, state, draft, base: .base.ref, head: .head.sha, node_id}'
    ```
 
-2. Mark the PR ready, unless step 1 reported `draft: false`. REST cannot do this, so it goes through
-   GraphQL.
-
-   ```bash
-   gh api graphql -f id='<node_id>' -f query='mutation($id: ID!) {
-     markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }'
-   ```
+2. Confirm that step 1 reported `draft: false`. Stop on a draft: the human asked for it, so it stays
+   one, without auto-merge.
 
    Then read who is already requested, whether the rules of the PR's base branch want a new approval
    after each push, and each reviewer's latest verdict with the commit it is for.
@@ -389,7 +384,8 @@ When a call fails, stop and report its error to the human. Never merge the PR di
 place: a direct merge can bypass the branch rules that auto-merge waits for. Report what the PR
 still waits for.
 
-Never mark any other PR ready for review, and never enable auto-merge on it: both are the human's.
+Never mark a draft ready for review, and never enable auto-merge on any other PR: both are the
+human's.
 Any rebase stays with the human too.
 
 ## If you stop early

@@ -64,7 +64,7 @@ The settings carry the Bajutsu conventions the generated text states:
 |---|---|---|
 | `bagu.python` | `uv run python` | Generated files run kit tools with the project interpreter |
 | `pr.id_prefix`, `pr.id_digits` | `BE`, `4` | A `claude/be-NNNN-<slug>` branch needs a `[BE-NNNN] ` title prefix |
-| `pr.all_ready` | `true` | Every PR opens Ready for review, never as a draft |
+| `pr.all_ready` | `true` | Every PR opens Ready for review; a draft only when the human asks for one |
 | `pr.ready_reviewers` | `bajutsu-e2e/steering-committee` | Requested when a PR opens, or at the auto-merge step for a `pr.auto_merge_types` PR against `main` |
 | `pr.auto_merge_types` | `feat`, `fix` | The follow-up loop enables auto-merge on these once CI is green and review is quiet ([pull requests](pull-requests.md)) |
 | `branches.worktree_command` | `make worktree TOPIC={topic}` | Skills create worktrees with [`worktree.sh`](../../scripts/worktree.sh) ([git workflow](git-workflow.md)) |

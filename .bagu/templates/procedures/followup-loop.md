@@ -87,6 +87,10 @@ PR is one you opened against `@@project.default_branch@@` whose title type is on
    gh api repos/{owner}/{repo}/pulls/<PR> --jq '{title, state, draft, base: .base.ref, head: .head.sha, node_id}'
    ```
 
+@@if pr.all_ready@@
+2. Confirm that step 1 reported `draft: false`. Stop on a draft: the human asked for it, so it stays
+   one, without auto-merge.
+@@else@@
 2. Mark the PR ready, unless step 1 reported `draft: false`. REST cannot do this, so it goes through
    GraphQL.
 
@@ -94,6 +98,7 @@ PR is one you opened against `@@project.default_branch@@` whose title type is on
    gh api graphql -f id='<node_id>' -f query='mutation($id: ID!) {
      markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }'
    ```
+@@endif@@
 @@if pr.ready_reviewers@@
 
    Then read who is already requested, whether the rules of the PR's base branch want a new approval
@@ -141,7 +146,12 @@ When a call fails, stop and report its error to the human. Never merge the PR di
 place: a direct merge can bypass the branch rules that auto-merge waits for. Report what the PR
 still waits for.
 
+@@if pr.all_ready@@
+Never mark a draft ready for review, and never enable auto-merge on any other PR: both are the
+human's.
+@@else@@
 Never mark any other PR ready for review, and never enable auto-merge on it: both are the human's.
+@@endif@@
 Any rebase stays with the human too.
 @@else@@
 Never mark the PR ready for review: that sign-off is the human's.

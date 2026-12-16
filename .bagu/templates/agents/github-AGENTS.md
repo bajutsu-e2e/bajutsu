@@ -80,7 +80,19 @@ Read this before you open, update, or reply on a pull request in @@project.name@
 @@endif@@
 
 @@if pr.all_ready@@
-Never open a draft unless the human asks for one.
+Never open a draft unless the human asks for one. A draft the human asked for stays a draft: never
+mark it ready, and never enable auto-merge on it.
+@@if pr.ready_reviewers@@
+
+@@if pr.auto_merge_types@@
+Request @@pr.ready_reviewers@@ on every PR you open ready, when it opens. The exception is a PR
+against `@@project.default_branch@@` whose title type is one of @@pr.auto_merge_types@@: the
+auto-merge step requests them once CI is green.
+@@else@@
+Request @@pr.ready_reviewers@@ on every PR you open ready, when it opens.
+@@endif@@
+
+@@endif@@
 @@if pr.auto_merge_types@@
 Once CI is green and review is quiet, you enable auto-merge on an implementation PR that you opened
 against `@@project.default_branch@@`, when its title type is one of @@pr.auto_merge_types@@. Follow
