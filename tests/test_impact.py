@@ -316,3 +316,15 @@ def test_setup_cleanup_and_interrupt_ids_select_the_scenario() -> None:
     result = impact(idx, [ChangedFile("app.swift", lines=["setup.only", "a.b"])])
     assert {a.step.scenario for a in result.affected} == {"x"}
     assert result.complete
+
+
+def test_interrupt_condition_id_selects_the_scenario() -> None:
+    idx = _index(
+        "- name: x\n  interrupts:\n    - condition: { exists: { id: tutorial.overlay } }\n"
+        "      steps:\n        - tap: { id: tutorial.skip }\n"
+        "  steps:\n    - tap: { id: a.b }\n"
+    )
+    ids = {k.value for k in idx.entries if k.kind == "id"}
+    assert {"tutorial.overlay", "tutorial.skip"} <= ids
+    result = impact(idx, [ChangedFile("T.swift", lines=["tutorial.overlay", "a.b"])])
+    assert {a.step.scenario for a in result.affected} == {"x"}

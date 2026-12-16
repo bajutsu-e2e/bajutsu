@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from bajutsu.analysis.audit import scenario_matchable_ids, step_matchable_ids
+from bajutsu.analysis.audit import (
+    assertion_matchable_ids,
+    scenario_matchable_ids,
+    step_matchable_ids,
+)
 from bajutsu.analysis.coverage import referenced_requests, step_requests
 from bajutsu.common.scenario import STEP_ACTIONS, RequestMatch, Scenario, Step
 
@@ -76,6 +80,13 @@ def reverse_index(scenarios: list[Scenario]) -> ReverseIndex:
             for ep in _request_literals(list(step_requests(step))):
                 add("endpoint", ep, ref)
                 step_endpoints.add(ep)
+
+        # An interrupts `condition` holds the ids that detect the screen; no step owns them.
+        for n, entry in enumerate(s.screens, start=1):
+            cond_ref = StepRef(s.name, 0, f"interrupts[{n}]: condition")
+            for rid in assertion_matchable_ids(entry.condition):
+                add("id", rid, cond_ref)
+                step_ids.add(rid)
 
         # Scenario-level screen: a `deeplink` reaches a screen before any step.
         if s.preconditions.subject.launch.deeplink:
