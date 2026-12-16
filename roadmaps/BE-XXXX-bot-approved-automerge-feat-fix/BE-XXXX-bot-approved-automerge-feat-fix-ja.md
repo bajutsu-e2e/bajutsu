@@ -95,14 +95,35 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 
 ### 単位 4 — エージェントが Ready にし、auto-merge を有効にする
 
-`pr-followup` が `feat` または `fix` のプルリクエストで「green かつ静穏」の停止条件に達したら、次の2つを行います。
+現在は、生成された2つのルールがこの手順を禁じています。
+
+- `.bagu/templates/procedures/followup-loop.md` は、Ready への変更を人間の役目として禁じている。
+  - `implement-proposal` と `fix-issue` が取り込む共通の手順である。
+  - 「green かつ静穏」の停止条件もここにある。
+- `.bagu/templates/agents/github-AGENTS.md` は、Ready にするかを人間が決めると定めている。
+
+どちらのルールにも `.bagu/ext/` の拡張点は届かず、`pr-followup` も拡張点を持ちません。そこで変更は、bagu 本体（`bajutsu-e2e/bagu`）の設定スイッチとして始めます。
+
+```toml
+[pr]
+auto_merge_types = ["feat", "fix"]   # デフォルトの [] なら現在の動作のまま
+```
+
+タイトルの種類が `pr.auto_merge_types` に含まれるプルリクエストでは、フォローアップのループが停止条件に達したとき、人間への報告の代わりに次の2つを行います。
 
 1. Draft を Ready にする（GraphQL の `markPullRequestReadyForReview` ミューテーション。`gh pr ready` が実行する）。
 2. マージ方式を指定して auto-merge を有効にする（GraphQL の `enablePullRequestAutoMerge`。`gh pr merge --auto` が実行する）。
 
-エージェントはユーザーの名義で操作します。GitHub は、auto-merge を有効にしたアカウントの名義でマージを実行します。そのため、`main` への push で提案 ID の割り当てなどの `push` ワークフローが起動します。`GITHUB_TOKEN` でマージすると、これらは起動しません。`feat` と `fix` 以外のプルリクエストの扱いは、[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) と同じです。停止条件に達したら、人間に報告するだけにとどめます。
+ループは2つの手順の間で承認を待ちません。Ready にすると `ready_for_review` イベントが起き、単位 3 がそのイベントで承認します。auto-merge は、ほかの要件と同じく承認を待ちます。生成される `github-AGENTS.md` の実装作業の行も同じスイッチを読むので、書かれたルールとループの動作は一致します。
 
-`pr-followup`、`implement-proposal`、`fix-issue`、`.github/AGENTS.md` は bagu の生成物です。変更は `.bagu/ext/` に書き、`uv run python .bagu/sync.py sync` で反映します。単位 2 により、この単位のプルリクエストは人間の承認を待ちます。ルールの変更として、これが意図した経路です。
+エージェントはユーザーの名義で操作します。GitHub は、auto-merge を有効にしたアカウントの名義でマージを実行します。そのため、`main` への push で提案 ID の割り当てなどの `push` ワークフローが起動します。`GITHUB_TOKEN` でマージすると、これらは起動しません。一覧にない種類の扱いは、[BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) と同じです。停止条件に達したら、人間に報告するだけにとどめます。
+
+この単位は2段階で入ります。
+
+1. bagu のリリースで `pr.auto_merge_types` を追加する。デフォルトは空なので、ほかのプロジェクトの動作は変わらない。
+2. このリポジトリで bagu を取り込む。`uv run python .bagu/sync.py upgrade --to <tag>` を実行する。
+   次に `.bagu/config.toml` に `auto_merge_types = ["feat", "fix"]` を書く。
+   最後に `uv run python .bagu/sync.py sync` を実行する。単位 2 により、このプルリクエストは人間の承認を待つ。ルールの変更として、これが意図した経路である。
 
 ### 単位 5 — マージキューを有効にする
 
@@ -125,6 +146,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 | `bajutsu-automation-bot` を流用する | 却下。ルールセットをバイパスでき、鍵もプルリクエストから読めるリポジトリの secret にある |
 | バイパス権限を持つ主体で直接マージする | 却下。バイパスは必須チェックを飛ばす。本提案が頼る唯一の判定がそれである |
 | [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop-ja.md) の人間による最終確認を残す | 現状維持。`feat` と `fix` については却下。最終確認は待ち時間を増やすだけで、判定を加えない |
+| 単位 4 を bagu の外にあるプロジェクト独自のスキルで実現する | 却下。生成されたルールが、そのスキルの手順を禁じたまま残る。矛盾する2つのルールは、どのエージェントも迷わせる |
 | `roadmaps/` や依存関係のファイルも `CODEOWNERS` に含める | `roadmaps/` は、すべての実装が編集するので却下。`pyproject.toml` は lint の設定を持つので人間の持ち物に残す。その代わり、新しい依存の追加には人間のレビューが要る |
 
 ## 進捗
@@ -134,7 +156,7 @@ App の ID と秘密鍵は、リポジトリの secret ではなく、`auto-appr
 - [ ] 単位 1 — 承認 App と `auto-approve` environment を作る（管理者）
 - [ ] 単位 2 — `CODEOWNERS` を追加し、コードオーナーレビューを必須にする（プルリクエスト、その後に管理者）
 - [ ] 単位 3 — `auto-approve.yml` ワークフローを追加する
-- [ ] 単位 4 — `feat` と `fix` では `pr-followup` が Ready への変更と auto-merge の有効化を行う
+- [ ] 単位 4 — bagu に `pr.auto_merge_types` を追加し、取り込んで `feat` と `fix` を設定する
 - [ ] 単位 5 — 「Use merge queue」ルールセットを有効にする（管理者）
 - [ ] 単位 6 — コントリビューター向けのドキュメントと用語集を更新する
 

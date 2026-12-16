@@ -133,23 +133,47 @@ The rule is deterministic and runs no model, so the change keeps the first prime
 
 ### Unit 4 — The agents mark ready and enable auto-merge
 
-When `pr-followup` reaches its green-and-quiet stop condition on a `feat` or `fix` pull request, it
-takes two steps:
+Today two generated rules forbid this step:
+
+- `.bagu/templates/procedures/followup-loop.md` says "Never mark the PR ready for review: that
+  sign-off is the human's." `implement-proposal` and `fix-issue` include this shared procedure,
+  which also holds the green-and-quiet stop condition.
+- `.bagu/templates/agents/github-AGENTS.md` says "The human decides when it goes ready."
+
+No `.bagu/ext/` extension point reaches either rule, and `pr-followup` declares none. The change
+starts upstream, in bagu itself (`bajutsu-e2e/bagu`), as a configuration switch:
+
+```toml
+[pr]
+auto_merge_types = ["feat", "fix"]   # default: [] keeps today's behavior
+```
+
+When the follow-up loop reaches its stop condition on a pull request whose title type is in
+`pr.auto_merge_types`, it takes two steps instead of reporting to the human:
 
 1. Marks the draft ready (the GraphQL `markPullRequestReadyForReview` mutation, which `gh pr ready`
    runs).
 2. Enables auto-merge with the merge method (the GraphQL `enablePullRequestAutoMerge` mutation,
    which `gh pr merge --auto` runs).
 
+The loop does not wait for the approval between the two steps. Marking the draft ready emits the
+`ready_for_review` event, Unit 3 approves on that event, and auto-merge waits for the approval as
+for any other merge rule. The generated `github-AGENTS.md` row for implementation work reads from the
+same switch, so the written rule and the loop agree.
+
 The agent acts with the user's identity. GitHub performs an auto-merge as the account that enabled
 it, so the merge push to `main` triggers `push` workflows such as the proposal-id allocator. A merge
-by `GITHUB_TOKEN` would not trigger them. For every other pull request type, the stop condition
-stays a report to the human, as in
+by `GITHUB_TOKEN` would not trigger them. For every type outside the list, the stop condition stays
+a report to the human, as in
 [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md).
 
-The bagu generator writes `pr-followup`, `implement-proposal`, `fix-issue`, and `.github/AGENTS.md`.
-The change goes through `.bagu/ext/` and `uv run python .bagu/sync.py sync`. Unit 2 makes this unit's
-pull request wait for a human approval, which is the intended path for a rule change.
+The unit lands in two steps:
+
+1. A bagu release adds `pr.auto_merge_types` with an empty default, so other projects see no change.
+2. This repository runs `uv run python .bagu/sync.py upgrade --to <tag>`, sets
+   `auto_merge_types = ["feat", "fix"]` in `.bagu/config.toml`, and runs
+   `uv run python .bagu/sync.py sync`. Unit 2 makes that pull request wait for a human approval,
+   which is the intended path for a rule change.
 
 ### Unit 5 — Turn on the merge queue
 
@@ -182,6 +206,7 @@ letting auto-merge land them on a green gate.
 | Reuse `bajutsu-automation-bot` | Rejected. It bypasses the rulesets, and its key is a repository secret that a pull request can read |
 | Merge directly with an identity that bypasses the rulesets | Rejected. A bypass skips the required checks, the one verdict this proposal relies on |
 | Keep the human sign-off of [BE-0230](../BE-0230-hands-free-implement-review-loop/BE-0230-hands-free-implement-review-loop.md) | The status quo. Rejected for `feat` and `fix`, because the sign-off adds latency and no verdict |
+| Write a project-local skill outside bagu for Unit 4 | Rejected. The generated rules would keep forbidding the step the skill takes, and two contradicting rules confuse every agent |
 | Add `roadmaps/` or dependency files to `CODEOWNERS` | Rejected for `roadmaps/`, which every implementation edits. `pyproject.toml` stays human-owned for its lint settings, at the cost of human review for new dependencies |
 
 ## Progress
@@ -193,7 +218,7 @@ letting auto-merge land them on a green gate.
 - [ ] Unit 1 — Create the approver App and the `auto-approve` environment (administrator)
 - [ ] Unit 2 — Add `CODEOWNERS` and require code-owner review (pull request, then administrator)
 - [ ] Unit 3 — Add the `auto-approve.yml` workflow
-- [ ] Unit 4 — Teach `pr-followup` to mark ready and enable auto-merge for `feat` and `fix`
+- [ ] Unit 4 — Add `pr.auto_merge_types` to bagu, then upgrade and set it to `feat` and `fix`
 - [ ] Unit 5 — Enable the "Use merge queue" ruleset (administrator)
 - [ ] Unit 6 — Update the contributor docs and the glossary
 
