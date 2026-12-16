@@ -26,6 +26,9 @@ class LogBus(Protocol):
         """Signal that no more lines will be published for *job_id* (the job finished), optionally
         recording its terminal status payload (a JSON view) for `final` to return."""
 
+    def discard(self, job_id: str) -> None:
+        """Forget *job_id*'s buffered lines and final payload, once nothing can read the job again."""
+
     def stream(self, job_id: str, *, timeout: float | None = None) -> Iterator[str | None]:
         """Yield the buffered backlog then any live lines, ending once the job is closed. With
         *timeout*, yield ``None`` as a heartbeat when no new line arrives within that many seconds

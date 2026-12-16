@@ -44,6 +44,10 @@ class RedisLogBus:
         # `close` sets the same lifetime again from completion.
         self._redis.expire(key, self._ttl)
 
+    def discard(self, job_id: str) -> None:
+        # Keys expire on their own TTL (see `close`), so there is nothing resident to forget.
+        _ = job_id
+
     def close(self, job_id: str, final: str | None = None) -> None:
         # The done key's presence ends the stream; its value carries the terminal status payload
         # (a JSON view) when given, or the bare "1" sentinel when not.
