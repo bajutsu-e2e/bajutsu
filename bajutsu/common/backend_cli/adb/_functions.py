@@ -1277,6 +1277,7 @@ def parse_clipboard_result(out: str) -> str:
         DeviceError: the code is not `CLIPBOARD_RESULT_OK` — the app under test embeds no
             BajutsuAndroid clipboard receiver, so nothing was read or written. Surfaced loudly
             (prime directive 2) rather than the silent empty the old `cmd clipboard` path returned.
+            Also raised when the returned data is not base64-encoded UTF-8.
     """
     m = _RESULT_CODE_RE.search(out)
     if (int(m.group(1)) if m else 0) != CLIPBOARD_RESULT_OK:
@@ -1285,7 +1286,13 @@ def parse_clipboard_result(out: str) -> str:
             "clipboard receiver. adb clipboard needs the in-app SDK (see BajutsuAndroid/README.md)."
         )
     d = _RESULT_DATA_RE.search(out)
-    return base64.b64decode(d.group(1)).decode() if d else ""  # no data (set/clear) → empty read
+    if not d:
+        return ""  # no data (set/clear) → empty read
+    try:
+        return base64.b64decode(d.group(1)).decode()
+    except ValueError as e:  # covers binascii.Error and UnicodeDecodeError
+        # The reply stays out of the message, because a clipboard can hold a secret.
+        raise DeviceError("the clipboard reply could not be decoded as base64 UTF-8 text") from e
 
 
 def map_push_payload(payload: Mapping[str, Any]) -> tuple[str | None, str | None, dict[str, str]]:
