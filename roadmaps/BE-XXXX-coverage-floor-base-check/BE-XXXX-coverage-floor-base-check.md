@@ -78,6 +78,13 @@ qualifies, not only the steering committee.
 `scripts/coverage_floors.py`, the `Makefile`, `ci.yml`, `auto-approve.yml`, and `fail_under` in
 `pyproject.toml`, so the rule itself cannot change without it.
 
+One gap stays open. The comparison matches floors by path, so a rename re-records the floor at the
+new path's measured value. When that value is at or above `fail_under`, nothing compares it with the
+old path's floor. A file at 99% renamed and measured at 94% then falls five points with a green gate,
+and no review covers that case any more. Pairing a new path with a removed one by value would fail
+an unrelated addition and deletion, and git's rename detection is not part of the snapshot, so this
+proposal leaves the gap documented rather than guessed at.
+
 ### Unit 4 — Documentation
 
 The coverage ratchet in `docs/contributing/gate-and-ci.md`, the automatic approval lane in

@@ -53,6 +53,8 @@ CI は `labeled` と `unlabeled` でも実行します。そうしないと、�
 
 `/coverage-floors.json` を `CODEOWNERS` から外します。`scripts/coverage_floors.py`、`Makefile`、`ci.yml`、`auto-approve.yml`、`pyproject.toml` の `fail_under` は引き続き steering committee が持つので、ルールそのものは steering committee なしには変えられません。
 
+1つの穴は残ります。比較はパスで floor を対応づけるので、リネームすると新しいパスの floor は測定値で記録し直されます。その値が `fail_under` 以上なら、古いパスの floor と比べるものはありません。99% のファイルをリネームして 94% と測られると、gate は green のまま5ポイント下がり、この場合をレビューするものはもうありません。新しいパスと削除したパスを値で対応づけると無関係な追加と削除で失敗し、git のリネーム検出はスナップショットに含まれません。そのため本提案では、推測で埋めずにこの穴を記録しておきます。
+
 ### 単位 4 — ドキュメント
 
 `docs/contributing/gate-and-ci.md` のカバレッジラチェット、`docs/contributing/pull-requests.md` の自動承認レーン、カバレッジ floor の用語集エントリ、`AGENTS.md`、`implement-proposal` と `propose-and-build` スキルの gate に関する注記に、比較とラベルを記述します。

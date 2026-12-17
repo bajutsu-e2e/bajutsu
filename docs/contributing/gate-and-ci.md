@@ -80,6 +80,8 @@ Two floors ratchet up, and neither moves on its own.
   `git merge-base HEAD origin/main`. On a pull request, CI uses the base commit.
 - That comparison fails an entry set lower than at the branch point. It also fails a new entry
   below `fail_under`. A removed entry that was no higher excuses one such new entry, as a rename.
+- That comparison matches floors by path. A renamed file gets a new floor at its measured value.
+  If that value is at or above `fail_under`, the check does not compare it with the old floor.
 - Without `origin/main`, the check skips that comparison and says so.
 - To accept a drop, label the pull request `accept-coverage-drop`. A label change re-runs CI, and
   the job reads the label when it runs. Removing the label turns `check` red again.
