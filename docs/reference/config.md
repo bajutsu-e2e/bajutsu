@@ -23,7 +23,7 @@ Every per-app difference lives under `targets.<name>`, as [concepts.md](../conce
   3. `gh auth token`. An access error exits 2.
 - `serve` started without `--config` binds one from its file browser.
 - Unknown keys fail the load, except top-level `orgs`, `ui`, and `x-` keys ([`resolve.py`](../../bajutsu/common/config/resolve.py)).
-- An `x-` key holds a YAML anchor that targets merge with `<<`. The [alias bound of a scenario file](scenario/README.md#load-rules) applies to a config file too.
+- An `x-` key holds a YAML anchor that targets merge with `<<`. The [alias bound and the repeated-key rule of a scenario file](scenario/README.md#load-rules) apply to a config file too.
 
 ## Layering
 
