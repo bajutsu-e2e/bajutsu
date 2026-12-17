@@ -226,6 +226,10 @@ class ServeState:
     # and every deployment with no config memory — leaves `binding_for` answering with the fallback.
     restore_binding: Callable[[str, str], None] | None = None
     capture: CaptureSession | None = None
+    # Held by `start_capture` from its active-session check until the session is stored. Driver
+    # bring-up takes seconds and serve is a ThreadingHTTPServer, so without it two concurrent starts
+    # both see `capture is None`, both bring up a driver, and the overwritten session's runner leaks.
+    capture_start_lock: threading.Lock = field(default_factory=threading.Lock)
     # Per-org AI provider settings (BE-0229), carved into `ProviderSettingsManager` (BE-0248): the
     # in-memory selection map, its durable local store, and the copy-on-read/copy-on-write methods
     # the Settings panel reads/writes. `ServeState` holds one and the operations layer reaches it as
