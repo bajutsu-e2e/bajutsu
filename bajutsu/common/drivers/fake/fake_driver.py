@@ -124,8 +124,16 @@ class FakeDriver:
         `base.find_all` memoises its identifier index by list identity, which is sound for a real
         driver's per-query list but not for `screen`: a test or `react` callback mutates that list
         in place, and the stale index would hide the change from id lookups.
+
+        The copy stays shallow on purpose: `picker_wheel_options` and `attributes` key on `id()` of
+        the element objects, and `raise_if_covered` finds the target in `screen` by identity, so
+        copying the elements too would silently turn every coverage check into a no-op.
         """
         return list(self.screen)
+
+    def _resolve(self, sel: base.Selector) -> base.Element:
+        """Resolve `sel` over a fresh snapshot, the one read path over the bare `screen`."""
+        return base.resolve_unique(self._snapshot(), sel)
 
     def _view(self, sel: base.Selector | None = None) -> list[base.Element]:
         """The screen, with the tagged layer when reads are tagged or `sel` names a `tag`."""
@@ -272,11 +280,11 @@ class FakeDriver:
         self._record("open_url", url)
 
     def pinch(self, sel: base.Selector, scale: float) -> None:
-        self._log_target("pinch", base.resolve_unique(self._snapshot(), sel), scale=scale)
+        self._log_target("pinch", self._resolve(sel), scale=scale)
         self._record("pinch", (sel, scale))
 
     def rotate(self, sel: base.Selector, radians: float) -> None:
-        self._log_target("rotate", base.resolve_unique(self._snapshot(), sel), radians=radians)
+        self._log_target("rotate", self._resolve(sel), radians=radians)
         self._record("rotate", (sel, radians))
 
     def type_text(self, text: str) -> None:
@@ -312,13 +320,13 @@ class FakeDriver:
     def select_option(self, sel: base.Selector, option: str) -> None:
         # Like a real driver, require a unique match; state changes are scripted via `react`.
         # `option` never reaches the record (it can hold a resolved secret).
-        self._log_target("selectOption", base.resolve_unique(self._snapshot(), sel))
+        self._log_target("selectOption", self._resolve(sel))
         self._record("select_option", (sel, option))
 
     def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
         # Like a real driver, require a unique match. Only each file's name, type and size reach the
         # record, never its bytes (BE-0535).
-        base.resolve_unique(self._snapshot(), sel)
+        self._resolve(sel)
         self._actuations.record(Actuation(gesture="chooseFiles", via="input", unit=_UNIT))
         self._record("choose_files", (sel, [(f.name, f.mime_type, len(f.data)) for f in files]))
 
@@ -348,7 +356,7 @@ class FakeDriver:
                         raise got
                     el = base.only_css_match(got, sel["css"])
                 else:
-                    el = base.resolve_unique(self._snapshot(), sel)
+                    el = self._resolve(sel)
             except base.SelectorError as e:
                 out.append(e)
                 continue
@@ -360,7 +368,7 @@ class FakeDriver:
         # AmbiguousSelector, `index` picks the nth. Then the seeded rows decide, because an absent
         # value is the behavior this fake exists to make testable without a Simulator — the real
         # backend can only detect it by reading the wheel's value back (BE-0356).
-        wheel = base.resolve_unique(self._snapshot(), sel)
+        wheel = self._resolve(sel)
         options = self.picker_wheel_options.get(id(wheel))
         if options is None:
             # A resolved wheel with no seed is a broken fixture, not an absent value — a stale key
@@ -381,7 +389,7 @@ class FakeDriver:
         # every grid cell carries — a fixture screen seeds them under `PXGGridLayout-Info` the same
         # way a real PHPickerViewController grid would.
         for i in indices:
-            target = base.resolve_unique(self._snapshot(), {"id": "PXGGridLayout-Info", "index": i})
+            target = self._resolve({"id": "PXGGridLayout-Info", "index": i})
             self._log_target("selectPhotos", target)
         self._record("select_photos", tuple(indices))
 
@@ -476,7 +484,7 @@ class FakeDriver:
             return False
         if not self._tip_is_up(self._snapshot()):
             return False
-        base.resolve_unique(self._snapshot(), sel)
+        self._resolve(sel)
         self.tap(sel)
         return True
 
