@@ -277,3 +277,30 @@ def test_read_csv_refuses_a_row_whose_field_count_differs_from_the_header(
     # `DictReader` would fill the short row with `None`, which interpolation splices as "None".
     with pytest.raises(ValueError, match=message):
         read_csv(text)
+
+
+@pytest.mark.parametrize("data", ["", "  data:\n    - {q: a}\n"])
+def test_row_token_in_prose_fields_is_not_a_binding(data: str) -> None:
+    # `description` and `from` reach no step, so a `${row.*}` there is a note about the feature.
+    text = f"""
+- name: s
+  description: "proves ${{row.*}} substitution"
+  from: "check that ${{row.user}} logs in"
+{data}  steps:
+    - tap: {{id: x}}
+"""
+    (out,) = expand_data(load_scenarios(text), _no_csv)
+    assert out.description == "proves ${row.*} substitution"
+
+
+def test_ragged_data_file_names_the_scenario_and_the_file(tmp_path: Path) -> None:
+    (tmp_path / "users.csv").write_text("user,pass\nalice\n", encoding="utf-8")
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text(
+        "- name: per-user\n  dataFile: users.csv\n  steps:\n    - tap: { id: login }\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        ValueError, match=r"scenario 'per-user': dataFile 'users.csv': CSV line 2: expected 2"
+    ):
+        load_expanded_scenarios(scenario)

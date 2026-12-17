@@ -131,8 +131,9 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 - A `dataFile` path must stay inside the suite root ([`load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py)). That is the scenarios directory for a suite run, or the
   file's own directory for a single file.
 - bajutsu substitutes `${row.<column>}` anywhere in the scenario, including `expect`, `cleanup`, and
-  `hooks`. A token naming a column the row lacks fails when the rows expand, and so does a
-  `${row.*}` token in a scenario with neither key.
+  `hooks`. A token naming a column the row lacks fails when the rows expand. So does a `${row.*}`
+  token in a scenario that sets neither `data` nor `dataFile`. Neither check reads `description` or
+  `from`.
 - Each row instance is `<name> [row N: col=value, ...]`. N counts from 1. Each instance gets its
   own validation.
 

@@ -449,8 +449,14 @@ def declared_name(run_scenario: str) -> str:
     return _ROW_NAME.sub("", run_scenario)
 
 
-def _row_tokens(dumped: Any) -> set[str]:
-    return {t for t in interp.find_tokens(dumped) if t.startswith("row.")}
+# Prose a reader sees, never text a step sends: a `${row.*}` there describes the feature instead of
+# binding a column.
+_PROSE_KEYS = frozenset({"description", "from"})
+
+
+def _row_tokens(dumped: dict[str, Any]) -> set[str]:
+    bindable = {k: v for k, v in dumped.items() if k not in _PROSE_KEYS}
+    return {t for t in interp.find_tokens(bindable) if t.startswith("row.")}
 
 
 def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Scenario]:
@@ -518,7 +524,11 @@ def expand_data(
         if s.data is not None:
             rows: list[dict[str, str]] | None = s.data
         elif s.data_file is not None:
-            rows = resolve_csv(s.data_file)
+            try:
+                rows = resolve_csv(s.data_file)
+            except ValueError as e:
+                # `read_csv` knows a line number but not which file it is reading.
+                raise ValueError(f"scenario {s.name!r}: dataFile {s.data_file!r}: {e}") from None
         else:
             rows = None
         if rows is None:
