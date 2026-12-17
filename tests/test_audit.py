@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import bajutsu.analysis.cli.audit as audit_command
@@ -29,6 +30,7 @@ from bajutsu.analysis.audit import (
 )
 from bajutsu.cli import app
 from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.runner.hook_commands import HookPhaseResult
 from bajutsu.common.scenario import load_expanded_scenarios, load_scenarios
@@ -538,6 +540,59 @@ def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
         audit_command._repeat_audit(scenarios, 2, "demo", "", "booted", str(cfg), False)
 
     assert stopped == [True]  # the afterRun teardown still ran despite shutdown() raising
+
+
+def test_repeat_audit_keeps_the_device_error_when_shutdown_raises_too(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lease's stashed teardown defect, raised by `shutdown()` in the `finally`, must not replace
+    the device failure already in flight: the operator still gets its message and exit 2, and the
+    defect is warned about instead."""
+    scn, cfg = _audit_project(tmp_path)
+    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
+    stopped: list[bool] = []
+
+    class _FakeEnv:
+        def resolve_device(self, udid: str) -> str:
+            return udid
+
+    def fake_device_pool(
+        udids: list[str], backends: list[str], eff: object, run_dir: Path
+    ) -> tuple[object, object]:
+        def shutdown() -> None:
+            raise AttributeError("no close on this driver")
+
+        return object(), shutdown
+
+    class _FakeHooks:
+        def after_run(self, verdict: str) -> HookPhaseResult:
+            stopped.append(True)
+            return HookPhaseResult()
+
+    def fake_start_hooks_or_exit(eff: object, **_kw: object) -> object:
+        return _FakeHooks()
+
+    def failing_run_all(*_a: object, **_k: object) -> list[object]:
+        raise device_errors.DeviceError("no device could be leased")
+
+    monkeypatch.setattr(
+        audit_command,
+        "_select_actuator_or_exit",
+        lambda backend, eff, available, worker=None: ("fake", ["fake"]),
+    )
+    monkeypatch.setattr(audit_command, "environment_for", lambda actuator, udid: _FakeEnv())
+    monkeypatch.setattr(audit_command, "device_pool", fake_device_pool)
+    monkeypatch.setattr(audit_command, "_start_hooks_or_exit", fake_start_hooks_or_exit)
+    monkeypatch.setattr(audit_command, "run_all", failing_run_all)
+
+    with pytest.raises(typer.Exit) as exc:
+        audit_command._repeat_audit(scenarios, 2, "demo", "", "booted", str(cfg), False)
+
+    assert exc.value.exit_code == 2
+    captured = capsys.readouterr()
+    assert "no device could be leased" in captured.out
+    assert "no close on this driver" in captured.err
+    assert stopped == [True]
 
 
 # --- remaining usage-error branches + _read_manifests (BE-0117) ---
