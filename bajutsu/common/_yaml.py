@@ -69,27 +69,27 @@ class DuplicateKeyError(yaml.MarkedYAMLError, ValueError):
 
 
 def _reject_duplicate_keys(root: yaml.Node) -> None:
-    """Raise on the first mapping under *root* that repeats a key.
+    """Raise on the repeated key nearest the top of the document under *root*.
 
     PyYAML keeps the last value of a repeated key and drops the earlier one before any schema sees
     the data, so a second `expect:` block would silently discard the first one's assertions.
     """
     seen: set[int] = set()  # an aliased node is checked once, and a recursive alias terminates
     pending = [root]
+    # (mapping, first occurrence, repeat) of the repeat that sits earliest in the text. The walk
+    # meets an enclosing mapping before anything nested under it, so it cannot raise on sight.
+    nearest: tuple[yaml.Node, yaml.Node, yaml.Node] | None = None
     while pending:
         node = pending.pop()
         if id(node) in seen:
             continue
         seen.add(id(node))
         if isinstance(node, yaml.SequenceNode):
-            pending.extend(reversed(node.value))
+            pending.extend(node.value)
         elif isinstance(node, yaml.MappingNode):
             first: dict[tuple[str, str], yaml.Node] = {}
-            # Pushed in reverse, so the stack pops children in document order and a file with
-            # several repeats reports the one nearest the top.
-            for name, value in reversed(node.value):
-                pending += (value, name)
-            for name, _ in node.value:
+            for name, value in node.value:
+                pending += (name, value)
                 # Only a scalar can be a key of the constructed dict. Several `<<` entries are
                 # merges, not a repeated key, and a key that a merge brings in is not in this
                 # node yet, so overriding a merged key stays allowed.
@@ -97,17 +97,22 @@ def _reject_duplicate_keys(root: yaml.Node) -> None:
                     continue
                 # Keyed by tag as well, so the string "1" and the integer 1 stay distinct keys.
                 earlier = first.setdefault((name.tag, name.value), name)
-                if earlier is not name:
-                    raise DuplicateKeyError(
-                        context="while reading a mapping",
-                        context_mark=node.start_mark,
-                        problem=(
-                            f"the key {name.value!r} is repeated (first written on line "
-                            f"{earlier.start_mark.line + 1}); only the last value would load, "
-                            "so merge the entries under one key"
-                        ),
-                        problem_mark=name.start_mark,
-                    )
+                if earlier is not name and (
+                    nearest is None or name.start_mark.index < nearest[2].start_mark.index
+                ):
+                    nearest = (node, earlier, name)
+    if nearest is not None:
+        mapping, earlier, repeat = nearest
+        raise DuplicateKeyError(
+            context="while reading a mapping",
+            context_mark=mapping.start_mark,
+            problem=(
+                f"the key {repeat.value!r} is repeated (first written on line "
+                f"{earlier.start_mark.line + 1}); only the last value would load, "
+                "so merge the entries under one key"
+            ),
+            problem_mark=repeat.start_mark,
+        )
 
 
 class _Loader(yaml.SafeLoader):

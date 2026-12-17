@@ -179,6 +179,9 @@ def test_the_repeat_nearest_the_top_of_the_file_is_the_one_reported() -> None:
     text = "a:\n  - {k: 1, k: 2}\n  - x: {m: 1, m: 2}\nb:\n  j: 1\n  j: 2\n"
     with pytest.raises(_yaml.DuplicateKeyError, match="the key 'k' is repeated"):
         _yaml.safe_load(text)
+    # A repeat nested under a mapping that repeats a key further down is still the nearest.
+    with pytest.raises(_yaml.DuplicateKeyError, match="the key 'k' is repeated"):
+        _yaml.safe_load("a: {k: 1, k: 2}\nb: 1\nb: 2\n")
 
 
 def test_the_duplicate_refusal_is_a_yaml_error_and_a_value_error() -> None:
