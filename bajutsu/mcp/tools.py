@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -108,7 +107,7 @@ def _probe_device(
 
 
 def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
-    """Run *cmd* within *timeout* seconds: its exit code, stdout, stderr, and what cut it short.
+    """Run *cmd* for at most *timeout* seconds: its exit code, stdout, stderr, and what cut it short.
 
     The last value is "" for a run that finished on its own. A run that outlasts the timeout is
     cancelled cooperatively: SIGTERM, so it runs its own teardown and writes its manifest and
@@ -116,10 +115,9 @@ def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
     run still alive. Unlike `serve`'s group-wide escalation this signals no process group, so a
     driver child of a run killed before its teardown stays live.
     """
-    deadline = time.monotonic() + timeout
     # The child copies the environment as it starts, so it must not start inside a probe's edit.
-    # The wait counts against the run's timeout: a wedged probe must not hold the tool past the
-    # window it documents with nothing reported back.
+    # The wait is bounded so a wedged probe cannot hold the tool with nothing reported back, and
+    # it is not taken out of the run's own window: a probe's timing must not decide a verdict.
     if not _ENVIRON_LOCK.acquire(timeout=timeout):
         return (
             1,
@@ -135,7 +133,7 @@ def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
     finally:
         _ENVIRON_LOCK.release()
     try:
-        stdout, stderr = proc.communicate(timeout=max(0.0, deadline - time.monotonic()))
+        stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.terminate()
     else:

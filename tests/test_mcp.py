@@ -227,7 +227,7 @@ def test_run_tool_reports_a_timeout_as_a_failure_after_a_graceful_cancel(
         "cancelled",
     ]
     assert child.signals == ["terminate"]
-    assert child.timeouts == [pytest.approx(600.0, abs=5), 7.0]
+    assert child.timeouts == [600.0, 7.0]
 
 
 def test_run_tool_kills_a_run_that_outlasts_the_grace_window(
