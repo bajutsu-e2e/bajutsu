@@ -72,6 +72,8 @@ The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each
 | Settings | Config binding, AI provider, scenario secrets, layout outlines. | none |
 | Admin | Server, Design, Orgs, and Workers sections. Admin role. | none |
 
+Triage shows a proposed fix as a diff and writes it when you select **Apply fix**. A fix that would weaken or break the scenario shows its warnings and has no apply button. [`triage --apply --write`](../reference/cli.md#triage) follows the same rule ([`serve.pure.mjs`](../../bajutsu/templates/serve.pure.mjs)).
+
 Admin sections:
 
 | Section | Shows |

@@ -11,6 +11,7 @@ import {
   restoreRun, purgeRun, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
+import {triageFixState} from './serve.pure.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
@@ -424,7 +425,8 @@ function renderReportInShadow(host,html){
 // ---- Triage (BE-0147): diagnose a failed run in the browser. The heuristic agent is the default
 // and fully deterministic; Claude is opt-in and only investigates — no LLM ever decides pass/fail.
 // A proposed fix is previewed as a diff and written only on an explicit click, through the same
-// validated scenario-save path the editor uses. The run's verdict is read back, never recomputed. ----
+// validated scenario-save path the editor uses. A fix the laxer guard flags is shown with its warnings
+// and never written (BE-0023), as on the CLI. The run's verdict is read back, never recomputed. ----
 // Where the triage panel lives and what it diagnoses. Replay's report reads the target and scenario
 // from its Run selectors at Diagnose time; the evidence library (BE-0554) passes the run's own and
 // draws the panel in its action pane. One triage job runs at a time, so one context is enough.
@@ -489,12 +491,18 @@ function renderTriage(id,target,scenario,d){
   const res=tq('#triage-result');if(!res)return;
   let h=`<div class="triagediag"><span class="triagecat">${esc(d.category||'')}</span> ${esc(d.summary||'')}</div>`;
   if(d.suggestions&&d.suggestions.length)h+='<ul class="triagesugg">'+d.suggestions.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>';
-  const ap=d.apply,hasFix=!!(d.fix&&ap&&ap.count>0);
+  const ap=d.apply,fixState=triageFixState(d),hasFix=fixState.kind==='apply';
   if(hasFix){
     h+=`<div class="triagefix">${esc(d.fix.summary)}</div><pre class="triagediff">${esc(ap.diff)}</pre>`
       +`<div class="triageactions">${component('button-primary').render('normal',{label:'Apply fix',id:'triage-apply',testid:'replay.triage-apply',cls:'repbtn'})}`
       +component('button-primary').render('normal',{label:'Apply & re-run',id:'triage-applyrun',testid:'replay.triage-applyrun',cls:'repbtn'})
       +`<span class="status" id="triage-applystatus"></span></div>`;
+  }else if(fixState.kind==='refused'){
+    // The diff stays on screen for review, with no control that would write it.
+    h+=`<div class="triagefix">${esc(d.fix.summary)}</div><pre class="triagediff">${esc(ap.diff)}</pre>`
+      +`<div class="triageerr" data-testid="replay.triage-laxer">Laxer-guard warnings:</div>`
+      +'<ul class="triagesugg">'+fixState.warnings.map(w=>`<li>${esc(w)}</li>`).join('')+'</ul>'
+      +'<div class="triagefix muted">Not applied: the fix would weaken or break the scenario. Edit the scenario by hand to change it.</div>';
   }else if(d.fix){
     h+=`<div class="triagefix muted">${esc(d.fix.summary)} — not found in the current scenario source, nothing to apply.</div>`;
   }else{
@@ -509,6 +517,9 @@ function renderTriage(id,target,scenario,d){
 // Apply is the human's explicit action: write the previewed patch through POST /api/scenario (which
 // re-validates the YAML), against the scenario source that was diagnosed (captured at Diagnose time).
 async function applyTriage(target,scenario,d,rerun){
+  // The buttons exist only for an unflagged fix; this holds the write to the same rule should a
+  // caller ever reach it another way.
+  if(triageFixState(d).kind!=='apply')return;
   const st=tq('#triage-applystatus'),apply=tq('#triage-apply'),applyrun=tq('#triage-applyrun');
   apply.disabled=true;applyrun.disabled=true;setStatus(st,'applying…','');
   let r;try{r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
