@@ -97,18 +97,27 @@ def step_requests(step: Step) -> Iterator[RequestMatch]:
         yield from _assertion_requests(a)
     if step.if_ is not None:
         yield from _assertion_requests(step.if_.condition)
-        for nested in (*step.if_.then, *(step.if_.else_ or [])):
-            yield from step_requests(nested)
-    if step.for_each is not None:
-        for nested in step.for_each.steps:
-            yield from step_requests(nested)
     if step.while_ is not None:
         yield from _assertion_requests(step.while_.condition)
-        for nested in step.while_.steps:
-            yield from step_requests(nested)
+    for nested in _nested_steps(step):
+        yield from step_requests(nested)
+
+
+def _nested_steps(step: Step) -> Iterator[Step]:
+    """The steps a control-flow step holds, in declaration order."""
+    if step.if_ is not None:
+        yield from step.if_.then
+        yield from step.if_.else_ or []
+    if step.for_each is not None:
+        yield from step.for_each.steps
+    if step.while_ is not None:
+        yield from step.while_.steps
+    # Expansion removes `group` before `run`, but pre-expansion callers still hand one over, as in
+    # the audit's selector walk.
+    if step.group is not None:
+        yield from step.group.steps
     if step.parallel is not None:
-        for nested in step.parallel.steps:
-            yield from step_requests(nested)
+        yield from step.parallel.steps
 
 
 def _assertion_requests(a: Assertion) -> Iterator[RequestMatch]:

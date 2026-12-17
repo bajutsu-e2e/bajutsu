@@ -88,6 +88,15 @@ def test_reverse_index_maps_endpoint_literals_not_regex() -> None:
     assert keys == {Reference("endpoint", "/api/session")}  # the regex form is not a literal
 
 
+def test_reverse_index_maps_an_endpoint_inside_a_group_to_the_group_step() -> None:
+    idx = _index(
+        "- name: x\n  steps:\n"
+        "    - group: { name: g, steps: [{ assert: [{ request: { path: /api/cart } }] }] }\n"
+    )
+    (steps,) = [v for k, v in idx.entries.items() if k == Reference("endpoint", "/api/cart")]
+    assert [s.index for s in steps] == [1]  # owned by the group step, not the scenario
+
+
 def test_a_scenario_level_expect_endpoint_attaches_to_a_scenario_level_ref() -> None:
     idx = _index(
         "- name: x\n  steps:\n    - tap: { id: home.start }\n"
