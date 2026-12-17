@@ -117,12 +117,12 @@ _Signature = tuple[str, object]
 def _screen_state(elements: list[base.Element]) -> object:
     """Everything the agent can observe on a screen, as one comparable value.
 
-    Unlike `screen_identity`, this keeps each element's value, label, and traits: the loop guard
-    needs to tell a stepper tap that moved the value from a tap that changed nothing.
+    Unlike `screen_identity`, this keeps each element's identifier, label, value, and traits: the
+    loop guard needs to tell a stepper tap that moved the value from a tap that changed nothing.
+    Geometry stays out, so a spinner or a settling layout does not read as progress.
     """
     return tuple(
-        (el["identifier"], el["label"], el["value"], tuple(el["traits"]), el["frame"])
-        for el in elements
+        (el["identifier"], el["label"], el["value"], tuple(el["traits"])) for el in elements
     )
 
 

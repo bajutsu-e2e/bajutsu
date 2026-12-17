@@ -1150,6 +1150,19 @@ def test_record_stops_on_an_action_repeated_without_progress() -> None:
     assert len(stopped.value.steps) == 3
 
 
+def test_record_does_not_read_moving_geometry_as_progress() -> None:
+    # A spinner or a settling layout shifts a frame between taps. That is not the agent getting
+    # anywhere, so the guard still stops a tap repeated against it.
+    def react(d: FakeDriver, kind: str, arg: object) -> None:
+        x = d.screen[0]["frame"][0] + 1.0
+        d.screen = [{**_el("a", "A"), "frame": (x, 0.0, 10.0, 10.0)}]
+
+    driver = FakeDriver([_el("a", "A")], react=react)
+    with pytest.raises(RecordingIncomplete, match="repeating actions") as stopped:
+        record(driver, "x", LoopAgent(), max_steps=30)
+    assert len(stopped.value.steps) == 3
+
+
 def test_record_refuses_a_finish_without_an_assertion() -> None:
     driver = FakeDriver([_el("a", "A")])
     agent = FakeAgent(

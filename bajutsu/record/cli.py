@@ -334,6 +334,7 @@ def record(
         # Deterministic under automation: a flow that needs a human is a clean, labeled non-zero
         # exit, not a hang and not an AI guess (BE-0179).
         typer.echo(f"this flow needs human handoff ({e}); re-record interactively", err=True)
+        report_usage()  # the plan and every turn up to the handoff were spent
         raise typer.Exit(3) from None
     except RecordingIncomplete as e:
         # No file: a scenario with no assertion passes in `run` whatever the app does, so writing

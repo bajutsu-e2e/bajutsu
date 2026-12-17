@@ -50,7 +50,7 @@ Each turn:
 3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. The loop ignores a second request.
 4. Run the batch in order through `execute`. Abort the rest of a batch when `screen_identity` changes.
 5. Append each step that ran to the history.
-6. Stop on `done`, on `max_steps`, or on a stuck pattern. A turn with no action and a handoff error stop it too.
+6. Stop on `done`, on `max_steps`, or on a stuck pattern. Stop also on a turn with no action, and on a handoff the human cancelled or declined.
 
 Rules:
 

@@ -541,6 +541,7 @@ def test_record_needs_human_handoff_exits_3(
     # BE-0179: a needs-human turn with no responder (the CI / non-interactive path) is a clean,
     # labeled non-zero exit — distinct from the credential/device exit 2 — never a hang or a guess.
     import bajutsu.record.cli as rec
+    from bajutsu.common.analytics import usage
     from bajutsu.common.handoff import HumanHandoffUnavailable
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
@@ -552,6 +553,7 @@ def test_record_needs_human_handoff_exits_3(
     monkeypatch.setattr("bajutsu.cli._shared._start_hooks_or_exit", lambda *a, **k: None)
 
     def _needs_human(*_a: object, **_k: object) -> object:
+        usage.record({"input_tokens": 7, "output_tokens": 3})
         raise HumanHandoffUnavailable("solve the CAPTCHA")
 
     monkeypatch.setattr(rec, "record_loop", _needs_human)
@@ -577,6 +579,7 @@ def test_record_needs_human_handoff_exits_3(
     )
     assert r.exit_code == 3
     assert "needs human handoff" in r.output and "re-record interactively" in r.output
+    assert "AI usage: 10 tokens over 1 call" in r.output  # the spend up to the handoff
 
 
 def test_record_incomplete_exits_1_and_writes_no_scenario(

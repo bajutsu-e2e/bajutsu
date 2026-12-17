@@ -125,7 +125,7 @@ A variable already set to a non-empty value in the real environment always wins.
 - Runs the target's `beforeRun` and `afterRun` commands and no `beforeScenario` command.
 - Writes the scenario to `--out`. Otherwise it writes a never-overwriting file under `paths.scenarios`.
 - It takes its name from `--name` or the goal. For a Git `--config` it lands in the working directory.
-- Stops after `--max-steps` turns (default 30). Prints `recorded N steps -> <path>` and token usage.
+- Stops after `--max-steps` turns (default 30). A finished recording prints `recorded N steps -> <path>`. Every recording prints token usage.
 - Exits 1 and writes no scenario when the agent never finishes with an assertion ([`loop.py`](../../bajutsu/record/loop.py)). Exits 3 when a step needs a human and no handoff responder exists, as under a non-interactive stdin.
 
 ### crawl

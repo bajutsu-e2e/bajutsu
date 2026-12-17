@@ -647,6 +647,32 @@ def test_execute_job_spec_saves_the_authored_scenario_through_the_io(tmp_path: P
     assert job.view()["outPath"] == "scenarios/login.yaml"  # terminal status reports the out path
 
 
+def test_execute_job_spec_saves_no_scenario_for_a_record_that_exits_non_zero(
+    tmp_path: Path,
+) -> None:
+    # An unfinished recording exits 1 and writes no file by design. The worker must not try to
+    # save one: the missing-file error would replace the job's own exit code and reason.
+    io = _RecordingWorkerIO()
+    spec = {
+        "job_id": "1",
+        "cmd": ["bajutsu", "record"],
+        "udids": [],
+        "app_path": None,
+        "build": None,
+        "out_path": "scenarios/login.yaml",
+        "record_save": ["demo", "login.yaml"],
+    }
+    job = execute_job_spec(
+        spec,
+        popen=fake_popen(["recording incomplete\n"], code=1),
+        cwd=tmp_path,
+        bus=srv.InMemoryLogBus(),
+        io=io,
+    )
+    assert io.saved == []
+    assert job.view()["exitCode"] == 1
+
+
 def test_execute_job_spec_materializes_baselines_through_the_io(tmp_path: Path) -> None:
     # A server-backend run downloads its visual baselines through the seam before running, so the
     # cmd's `--baselines baselines` resolves on the worker (BE-0160).
