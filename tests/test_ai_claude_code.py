@@ -343,7 +343,7 @@ def test_default_runner_bounds_the_cli_with_the_given_timeout(monkeypatch: Any) 
         seen.update(kwargs)
         return subprocess.CompletedProcess(cmd, 0, stdout="out", stderr="")
 
-    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "run", fake_run)
     assert claude_code._default_runner(["claude"], ".", "prompt", timeout=60.0) == "out"
     assert seen["timeout"] == 60.0
 
@@ -352,6 +352,6 @@ def test_default_runner_reports_a_hung_cli_as_a_bounded_error(monkeypatch: Any) 
     def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
 
-    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="timed out after 60s"):
         claude_code._default_runner(["claude"], ".", "prompt", timeout=60.0)
