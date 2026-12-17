@@ -81,3 +81,8 @@ class Run(Base):
     # matters lives in audit_log, whose `target` records the run id and `actor_id` the user.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     deleted_by: Mapped[str | None] = mapped_column(default=None)
+    # A hold (BE-0594): set, it keeps every purge away from the run, the sweep's and an admin's.
+    # All three null for a run with no hold. Plain columns for the same reason as `deleted_by`.
+    hold_by: Mapped[str | None] = mapped_column(default=None)
+    hold_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    hold_reason: Mapped[str | None] = mapped_column(default=None)

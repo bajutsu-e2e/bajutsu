@@ -25,6 +25,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver, ResolvingFakeDriver
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator.types import ResolvedAlertRule
+from bajutsu.common.run_meta.hold import RunHold
 from scripts.build_roadmap_index import tracking_issue_url
 
 if TYPE_CHECKING:
@@ -836,6 +837,15 @@ class StubArtifactStore:
 
     def list_trashed_runs(self) -> list[dict[str, Any]]:
         return []
+
+    def hold_run(self, run_id: str, hold: RunHold) -> bool:
+        return False
+
+    def release_run(self, run_id: str) -> bool:
+        return False
+
+    def run_hold(self, run_id: str) -> RunHold | None:
+        return None
 
 
 @pytest.fixture(autouse=True)

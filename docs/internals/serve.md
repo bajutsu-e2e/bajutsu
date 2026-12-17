@@ -48,7 +48,7 @@ The standard library transport bounds a request body in four ways:
 | Authoring | `/api/scenario`, `/api/lint`, `/api/enrich`, `/api/codegen`, `/api/approve`, `/api/doctor`, `/api/coverage`, `/api/audit` |
 | Capture | `/api/capture/*` (`local_only`) |
 | Artifacts and uploads | `/api/artifacts/*`, `/api/upload`, `/api/runs/import`, `/api/compose` |
-| Run lifecycle | `/api/runs/{id}/upload-urls`, `/api/runs/bulk-delete`, `/api/runs/rescan`, `/api/runs/{id}/restore`, `DELETE /api/runs/{id}` |
+| Run lifecycle | `/api/runs/{id}/upload-urls`, `/api/runs/bulk-delete`, `/api/runs/rescan`, `/api/runs/{id}/restore`, `DELETE /api/runs/{id}`, `POST/DELETE /api/runs/{id}/hold` |
 | Evidence collections | `GET/POST /api/collections`, `GET/PATCH/DELETE /api/collections/{slug}`, `POST /api/collections/{slug}/members`, `DELETE /api/collections/{slug}/members/{member}`, `GET /api/collections/{slug}.zip` |
 | Orgs and keys | `/api/orgs*`, `/api/orgs/{slug}/keys` |
 | Auth | `/api/login`, `/api/logout`, `/api/oauth/*`, `/api/oidc/exchange` |

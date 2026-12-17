@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0594](BE-0594-evidence-hold.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
@@ -231,11 +231,19 @@ Two paths could otherwise place or bypass a hold:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: the hold storage, its routes, audit, and `oplog`
-- [ ] Unit 2: `run_holds` and the sweep, purge, and bulk paths that honour it
+- [x] Unit 1: the hold storage, its routes, audit, and `oplog`
+- [x] Unit 2: `run_holds` and the sweep, purge, and bulk paths that honour it
 - [ ] Unit 3: collection protection, its routes, and the refused edits
 - [ ] Unit 4: Web UI for holds, Trash, and protected collections
-- [ ] Unit 5: `.hold` left out of the archives and refused in run bundle uploads
+- [x] Unit 5: `.hold` left out of the archives and refused in run bundle uploads
+
+Log:
+
+- 2026-12-17 — Units 1, 2, and 5 landed: the hold record, its two homes and routes, every purge path
+  honouring it, and the closed side doors. Two deviations from the design. The Trash listing reads
+  the artifact store alone, so a run trashed only in the database stays unlisted as before; its
+  entries merge the repository's hold. Both artifact stores also refuse to serve `.hold` from
+  `/runs/<id>/`, as the local store refuses `.trash/`.
 
 ## References
 

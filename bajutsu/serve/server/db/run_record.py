@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from bajutsu.common.run_meta.hold import RunHold
+
 
 @dataclass
 class RunRecord:
@@ -62,3 +64,6 @@ class RunRecord:
     # not resurrect or re-trash a run); only `soft_delete_run`/`restore_run` touch them.
     deleted_at: datetime | None = None
     deleted_by: str | None = None
+    # The run's hold (BE-0594), read from the `hold_*` columns. Like the soft-delete marker,
+    # `record_run` never writes it; only `hold_run`/`release_run` touch it.
+    hold: RunHold | None = None

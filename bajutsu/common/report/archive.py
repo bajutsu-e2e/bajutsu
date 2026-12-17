@@ -19,7 +19,7 @@ import zipfile
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from bajutsu.common.run_meta.files import RunArtifactReader
+from bajutsu.common.run_meta.files import RUN_HOLD, RunArtifactReader
 
 # A fixed timestamp for every entry so the same tree zips to identical bytes (zip stores mtimes,
 # which would otherwise vary run to run). The value is arbitrary; only its constancy matters.
@@ -57,7 +57,10 @@ def archive_run_dir(run_dir: Path, *, replace: Mapping[str, bytes] | None = None
     reader = RunArtifactReader(run_dir)
     root = reader.run_id
     swap = replace or {}
+    # A `serve` hold is lifecycle state, not evidence: an exported run carries none into another
+    # deployment (BE-0594).
     return zip_tree(
         (f"{root}/{name}", swap[name] if name in swap else reader.read_bytes(name))
         for name in reader.names("**/*")
+        if name != RUN_HOLD
     )

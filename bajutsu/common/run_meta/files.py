@@ -33,6 +33,11 @@ DEFAULT_RUNS_DIR = "runs"
 #: history skips a tree holding it, so a run deleted under one backend stays deleted under the other.
 RUN_TOMBSTONE = ".deleted"
 
+#: The marker a held run's tree holds, beside `RUN_TOMBSTONE` (BE-0594): a JSON hold record that keeps
+#: every purge away from the run. Lifecycle state of `serve`, not evidence, so no archive carries it
+#: and no bundle upload may plant it.
+RUN_HOLD = ".hold"
+
 
 def is_soft_deleted(run_dir: Path) -> bool:
     """Whether *run_dir* holds the soft-delete tombstone (see `RUN_TOMBSTONE`)."""

@@ -6,6 +6,8 @@ from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Protocol, runtime_checkable
 
+from bajutsu.common.run_meta.hold import RunHold
+
 from ._shared import DEFAULT_LEASE_MAX_ATTEMPTS, DEFAULT_RUN_LIMIT
 from .api_key_record import ApiKeyRecord
 from .concurrency_caps import ConcurrencyCaps
@@ -102,6 +104,16 @@ class Repository(Protocol):
         """Delete the org's run *run_id* row outright (BE-0239). True when a row was removed. The
         audit-log entry keyed on the run id survives, so "who purged run X, when" stays answerable
         without this row."""
+
+    def hold_run(self, run_id: str, *, org_id: str, hold: RunHold) -> bool:
+        """Write *hold* onto the org's run *run_id*, live or trashed, replacing any earlier one
+        (BE-0594). False when the org has no such row."""
+
+    def release_run(self, run_id: str, *, org_id: str) -> bool:
+        """Clear the org's run *run_id*'s hold (BE-0594). True when it held one."""
+
+    def run_hold(self, run_id: str, *, org_id: str) -> RunHold | None:
+        """The org's run *run_id*'s hold (BE-0594), or None: no row, or a row with no hold."""
 
     def list_deleted_runs(self, *, org_id: str, before: datetime) -> list[RunRecord]:
         """The org's soft-deleted runs trashed at or before *before* — the retention sweep's DB-side
