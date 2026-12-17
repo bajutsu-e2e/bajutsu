@@ -41,10 +41,14 @@ def scenario_sources(text: str) -> list[RawScenario]:
     root = yaml.compose(text, Loader=_yaml._Loader)  # noqa: SLF001  # see bajutsu/common/_yaml.py
     lines = text.split("\n")
     out: list[RawScenario] = []
+    # Collected over the whole file, not per scenario: a seed anchored on some other field
+    # (`text: &seed ...`) is a `totp.secret` only through an alias in a later scenario, and its
+    # literal text still has to be masked in the scenario that holds the anchor.
+    secrets = _totp_secret_scalars(root)
     for node in _scenario_nodes(root):
         start, end = _content_span(node)
         start = _with_leading_comments(lines, start)
-        raw_lines = _redact_totp_secrets(lines[start:end], node, start)
+        raw_lines = _redact_totp_secrets(lines[start:end], secrets, start)
         steps_node = _mapping_get(node, "steps")
         step_lines = (
             [n.start_mark.line + 1 for n in steps_node.value]
@@ -69,34 +73,52 @@ def _with_leading_comments(lines: list[str], start: int) -> int:
 
 
 def _totp_secret_scalars(node: yaml.Node) -> list[yaml.ScalarNode]:
-    """Every literal (non-`${...}`) `totp.secret` scalar nested anywhere under *node*."""
-    found: list[yaml.ScalarNode] = []
+    """Every literal (non-`${...}`) `totp.secret` scalar nested anywhere under *node*, once each."""
+    found: dict[int, yaml.ScalarNode] = {}
+    _collect_totp_secrets(node, found, set())
+    return list(found.values())
+
+
+def _collect_totp_secrets(
+    node: yaml.Node, found: dict[int, yaml.ScalarNode], seen: set[int]
+) -> None:
+    # `yaml.compose` hands back the anchored node itself for every alias, so one node is reachable
+    # by several paths; visiting each node once keeps a secret from being spliced twice.
+    if id(node) in seen:
+        return
+    seen.add(id(node))
     if isinstance(node, yaml.MappingNode):
         totp = _mapping_get(node, "totp")
         if isinstance(totp, yaml.MappingNode):
             secret = _mapping_get(totp, "secret")
             if isinstance(secret, yaml.ScalarNode) and not interp.is_reference(secret.value):
-                found.append(secret)
+                found[id(secret)] = secret
         for _, v in node.value:
-            found.extend(_totp_secret_scalars(v))
+            _collect_totp_secrets(v, found, seen)
     elif isinstance(node, yaml.SequenceNode):
         for child in node.value:
-            found.extend(_totp_secret_scalars(child))
-    return found
+            _collect_totp_secrets(child, found, seen)
 
 
-def _redact_totp_secrets(raw_lines: list[str], node: yaml.Node, offset: int) -> list[str]:
-    """Mask any literal `totp.secret` value in *raw_lines* in place.
+def _redact_totp_secrets(
+    raw_lines: list[str], secrets: list[yaml.ScalarNode], offset: int
+) -> list[str]:
+    """Mask each of the file's literal `totp.secret` values that lies inside *raw_lines*.
 
-    *raw_lines* is already sliced to *node*'s span, starting at file line *offset*. Processed
+    *raw_lines* is one scenario's slice, starting at file line *offset*. Processed
     bottom-up (like `edit._spliced`) so a multi-line block-scalar secret's own splice
     never shifts the line numbers a still-pending earlier secret was computed against.
+
+    A secret reached through an alias (`secret: *seed`, or an aliased step or `totp` mapping)
+    carries the marks of its anchor, so it is masked where the anchor's literal text sits. A
+    slice that holds only the alias is left alone: the alias is not a literal seed.
     """
     out = list(raw_lines)
-    secrets = sorted(_totp_secret_scalars(node), key=lambda s: s.start_mark.line, reverse=True)
-    for secret in secrets:
+    for secret in sorted(secrets, key=lambda s: s.start_mark.line, reverse=True):
         start_line = secret.start_mark.line - offset
         end_line = secret.end_mark.line - offset
+        if not 0 <= start_line < len(out):
+            continue
         if start_line == end_line:
             col_start, col_end = secret.start_mark.column, secret.end_mark.column
             out[start_line] = (
