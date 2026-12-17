@@ -83,6 +83,9 @@ def _check_launch_env_collisions(
     """
     text = scenario_path.read_text(encoding="utf-8")
     scenarios = yaml.safe_load(text)
+    # A scenario file is a bare list or a `{description, scenarios}` mapping (`load_scenario_file`).
+    if isinstance(scenarios, dict):
+        scenarios = scenarios.get("scenarios")
     if not isinstance(scenarios, list):
         return
     for scenario in scenarios:

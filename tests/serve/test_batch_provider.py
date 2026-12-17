@@ -791,13 +791,33 @@ def test_collision_guard_skips_non_dict_preconditions(tmp_path: Path) -> None:
     _check_launch_env_collisions(scenario, {"PROXY_HOST": "proxy.example.com"})
 
 
-def test_collision_guard_accepts_non_list_scenario_yaml(tmp_path: Path) -> None:
-    # If the scenario YAML root is not a list, the guard returns early without raising.
+@pytest.mark.parametrize("text", ["not_a_list: true\n", "scenarios: true\n", "just_a_string\n"])
+def test_collision_guard_accepts_yaml_without_a_scenario_list(tmp_path: Path, text: str) -> None:
+    # A root that holds no scenario list is the scenario loader's to refuse, not this guard's.
     from bajutsu.serve.batch_provider.device_farm_batch_provider import _check_launch_env_collisions
 
     scenario = tmp_path / "scenario.yaml"
-    scenario.write_text("not_a_list: true\n")
+    scenario.write_text(text)
     _check_launch_env_collisions(scenario, {"PROXY_HOST": "proxy.example.com"})
+
+
+def test_collision_guard_reads_the_scenarios_mapping_form(tmp_path: Path) -> None:
+    # A `{description, scenarios}` file is checked like a bare list (issue #3050).
+    from bajutsu.serve.batch_provider.device_farm_batch_provider import _check_launch_env_collisions
+
+    scenario = tmp_path / "scenario.yaml"
+    scenario.write_text(
+        "description: demo\n"
+        "scenarios:\n"
+        "  - name: s1\n"
+        "    preconditions:\n"
+        "      subject:\n"
+        "        launch:\n"
+        "          env:\n"
+        "            PROXY_HOST: from-scenario\n"
+    )
+    with pytest.raises(ValueError, match=r"PROXY_HOST.*s1.*scenario\.yaml"):
+        _check_launch_env_collisions(scenario, {"PROXY_HOST": "proxy.example.com"})
 
 
 def test_collision_guard_skips_non_dict_scenario_item(tmp_path: Path) -> None:
