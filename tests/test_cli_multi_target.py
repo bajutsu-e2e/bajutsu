@@ -862,6 +862,10 @@ def _stub_pool_with_a_teardown_defect(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("the stubbed run_all never leases")
 
     monkeypatch.setattr("bajutsu.run.cli.device_pool", lambda *a, **kw: (lease_unused, shutdown))
+    # No browser starts here, so the engines' on-demand install must not run either: where no
+    # Playwright runtime exists it would fail before the pass this test is about.
+    for module in ("bajutsu.cli._shared", "bajutsu.run.cli", "bajutsu.run.device_matrix"):
+        monkeypatch.setattr(f"{module}.ensure_web_runtime", lambda *a, **kw: None)
 
 
 def test_a_matrix_pass_teardown_defect_never_masks_the_pass_device_error(
