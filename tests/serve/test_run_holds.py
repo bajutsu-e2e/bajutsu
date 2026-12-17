@@ -336,6 +336,22 @@ def test_a_completed_run_moves_its_hold_onto_the_row(
     assert state.artifacts.run_hold("r1") is None
 
 
+def test_an_unreadable_store_hold_still_moves_onto_the_row(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    # An unreadable `.hold` reads as a hold with no time; the row still takes it.
+    from bajutsu.serve.jobs import adopt_store_hold
+
+    state, repo = _hosted_state(serve_engine, tmp_path)
+    repo.record_run(RunRecord(id="r1", org_id="default", status="done", ok=True))
+    _run_dir(state, "r1")
+    (state.runs_dir / "r1" / ".hold").write_text("{nope", encoding="utf-8")
+    adopt_store_hold(state, "r1", "default")
+    hold = repo.run_hold("r1", org_id="default")
+    assert hold is not None and hold.at and hold.reason == ""
+    assert state.artifacts.run_hold("r1") is None
+
+
 def test_a_row_hold_wins_over_a_store_copy(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:

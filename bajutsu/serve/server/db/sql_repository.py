@@ -427,7 +427,10 @@ class SqlRepository:
             if run is None or run.org_id != org_id:
                 return False
             run.hold_by, run.hold_reason = hold.by, hold.reason
-            run.hold_at = datetime.fromisoformat(hold.at)
+            try:
+                run.hold_at = datetime.fromisoformat(hold.at)
+            except ValueError:  # an adopted `.hold` that did not parse carries no usable time
+                run.hold_at = datetime.now(UTC)
             session.commit()
             return True
 
