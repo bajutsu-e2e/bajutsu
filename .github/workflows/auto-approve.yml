@@ -35,7 +35,7 @@ concurrency:
 env:
   # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
   APPROVER_SLUG: bajutsu-approver-bot
-  # Ends the App's one comment, so a later run finds that comment and edits it. The name dates from
+  # Ends the App's one comment, so a later run finds that comment and replaces it. The name dates from
   # when the comment only asked for a review; changing it would orphan the comments already posted.
   NOTE_MARKER: "<!-- bajutsu-auto-approve:needs-review -->"
   REPO: ${{ github.repository }}
@@ -202,7 +202,7 @@ jobs:
             elif [ -z "$note" ]; then
               note_action=delete
             elif [ "$(jq -r '.body' <<< "$own")" != "$note" ]; then
-              note_action=edit
+              note_action=replace
             fi
           fi
           {
@@ -265,9 +265,16 @@ jobs:
               gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$NOTE" > /dev/null \
                 || echo "::warning::could not post the note"
               ;;
-            edit)
-              gh api --method PATCH "repos/${REPO}/issues/comments/${COMMENT}" -f body="$NOTE" > /dev/null \
-                || echo "::warning::could not edit the note"
+            replace)
+              # A new comment, not an edit: an edit keeps its old place in the timeline and
+              # notifies nobody. The old one goes first, so a failure never leaves two, and the
+              # next run posts the one that is then missing.
+              if gh api --method DELETE "repos/${REPO}/issues/comments/${COMMENT}"; then
+                gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$NOTE" > /dev/null \
+                  || echo "::warning::could not post the note"
+              else
+                echo "::warning::could not replace the note"
+              fi
               ;;
             delete)
               gh api --method DELETE "repos/${REPO}/issues/comments/${COMMENT}" \

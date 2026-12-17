@@ -376,7 +376,7 @@ def test_an_eligible_pull_request_gets_the_answer_in_the_same_comment(
     assert _note(tmp_path, _pull(), owned=owned) == ("post", eligible, "")
     (tmp_path / "output").unlink()
     old = _comment(f"**Needs a human approval.** x {marker}")
-    assert _note(tmp_path, _pull(), owned=owned, comments=(old,)) == ("edit", eligible, "31")
+    assert _note(tmp_path, _pull(), owned=owned, comments=(old,)) == ("replace", eligible, "31")
 
 
 def _listed(note: str) -> list[str]:
@@ -496,26 +496,34 @@ def test_no_note_is_posted_where_none_is_due(
     assert _note(tmp_path, _pull(**changes), **options)[0] == "none"
 
 
-def test_the_one_note_is_edited_kept_or_deleted(tmp_path: Path) -> None:
+def test_the_one_note_is_replaced_kept_or_deleted(tmp_path: Path) -> None:
     pull = _pull(title="docs(run): x")
     marker = _workflow()["env"]["NOTE_MARKER"]
     _, note, _ = _note(tmp_path, pull)
     old = _comment(f"another reason {marker}")
-    assert _note(tmp_path, pull, comments=(old,)) == ("edit", note, "31")
+    assert _note(tmp_path, pull, comments=(old,)) == ("replace", note, "31")
     assert _note(tmp_path, pull, comments=(_comment(note),)) == ("none", note, "31")
     assert _note(tmp_path, _pull(draft=True), comments=(old,)) == ("delete", "", "31")
     assert _note(tmp_path, pull, comments=(_comment(note, "octocat"),)) == ("post", note, "")
 
 
 @pytest.mark.parametrize(
-    ("action", "call"),
+    ("action", "calls"),
     [
-        ("post", f"--method POST repos/{_REPO}/issues/7/comments -f body=why"),
-        ("edit", f"--method PATCH repos/{_REPO}/issues/comments/31 -f body=why"),
-        ("delete", f"--method DELETE repos/{_REPO}/issues/comments/31"),
+        ("post", [f"--method POST repos/{_REPO}/issues/7/comments -f body=why"]),
+        (
+            "replace",
+            [
+                f"--method DELETE repos/{_REPO}/issues/comments/31",
+                f"--method POST repos/{_REPO}/issues/7/comments -f body=why",
+            ],
+        ),
+        ("delete", [f"--method DELETE repos/{_REPO}/issues/comments/31"]),
     ],
 )
-def test_the_note_is_written_without_an_approval(tmp_path: Path, action: str, call: str) -> None:
+def test_the_note_is_written_without_an_approval(
+    tmp_path: Path, action: str, calls: list[str]
+) -> None:
     result = _execute(
         tmp_path,
         "act",
@@ -526,7 +534,7 @@ def test_the_note_is_written_without_an_approval(tmp_path: Path, action: str, ca
         COMMENT="31",
     )
     assert result.returncode == 0, result.stderr
-    assert _writes(tmp_path) == [f"api {call}"]
+    assert _writes(tmp_path) == [f"api {call}" for call in calls]
 
 
 def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
@@ -537,12 +545,12 @@ def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
         ACTION="approve",
         REVIEWS="",
         HEAD_SHA=_HEAD,
-        NOTE_ACTION="edit",
+        NOTE_ACTION="replace",
         NOTE="why",
         COMMENT="404",
     )
     assert result.returncode == 0, result.stderr
-    assert "::warning::could not edit the note" in result.stdout
+    assert "::warning::could not replace the note" in result.stdout
     assert "event=APPROVE" in _writes(tmp_path)[-1]
 
 
