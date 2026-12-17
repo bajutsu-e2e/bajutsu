@@ -209,6 +209,18 @@ def test_each_unmet_condition_withholds_and_withdraws(
     }
 
 
+def test_a_codeowners_path_withholds_and_withdraws(tmp_path: Path) -> None:
+    """An approval beside the note would read as a verdict the code-owner review has yet to give."""
+    assert _outputs(tmp_path, _pull(), owned="true")["action"] == "none"
+    (tmp_path / "output").unlink()
+    held = _outputs(tmp_path, _pull(), [_review(1)], owned="true", event="synchronize")
+    assert (held["action"], held["reviews"]) == ("dismiss", "1")
+
+
+def test_a_failed_read_of_the_review_requests_still_approves(tmp_path: Path) -> None:
+    assert _outputs(tmp_path, _pull(), owned="error")["action"] == "approve"
+
+
 @pytest.mark.parametrize("enabled", ["", "false", "TRUE"])
 def test_the_lane_is_off_unless_the_variable_is_true(tmp_path: Path, enabled: str) -> None:
     assert _decide(tmp_path, _pull(), enabled=enabled)["action"] == "none"
@@ -438,7 +450,7 @@ def test_a_file_name_cannot_break_out_of_the_note(tmp_path: Path) -> None:
     outputs = _outputs(
         tmp_path, _pull(), owned="true", files=(_file(".github/a`b\naction=dismiss\r.yml"),)
     )
-    assert outputs["action"] == "approve"
+    assert outputs["action"] == "none"
     assert _listed(outputs["note"]) == ["`.github/a?b?action=dismiss?.yml`"]
 
 

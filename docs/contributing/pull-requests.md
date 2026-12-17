@@ -87,8 +87,10 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 
 - Each push gets a new approval, pinned to the head the run judged. The App then hides its earlier approvals as outdated. This collapses them and does not withdraw them.
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
-- A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
-  steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
+- A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) needs a
+  steering-committee approval. The App does not approve it while GitHub requests that review.
+  It also withdraws an approval it gave earlier.
+  The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
   It leaves out `coverage-floors.json`, because the gate fails a lowered floor.
 - When a person still has to approve, the App says why in one comment. Where the reason is a
   `CODEOWNERS` path, the comment lists the changed files that need the steering-committee review,

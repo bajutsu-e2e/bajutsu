@@ -1,7 +1,7 @@
 # Approve an eligible pull request as the approver App, unless its title type is `ci` or `docs`, and
 # withdraw that approval when the pull request stops being eligible (BE-0593). The approval is a
-# formality: the required checks are the verdict, and CODEOWNERS keeps the human-owned paths behind
-# a human review.
+# formality: the required checks are the verdict. A pull request that changes a path in CODEOWNERS
+# gets no approval from the App: it waits for a human review.
 #
 # `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
 # cannot change the rule that judges it. Never add a checkout here.
@@ -94,13 +94,30 @@ jobs:
             [add[]? | select(.user.login == $login and .state == "APPROVED") | {id, commit_id}]
             ' <<< "$pages")"
 
+          # GitHub marks the review request that CODEOWNERS calls for. That mark withholds the
+          # approval, which would read as a verdict beside the note, and decides whether the note
+          # cites CODEOWNERS. A failed read approves and cites nothing: the code-owner rule still
+          # holds the merge.
+          asked=false
+          owned=false
+          if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
+            asked=true
+            # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
+            owned="$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
+              query($owner: String!, $name: String!, $pr: Int!) {
+                repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
+                  reviewRequests(first: 100) { nodes { asCodeOwner } } } } }' \
+              --jq 'any(.data.repository.pullRequest.reviewRequests.nodes[]; .asCodeOwner)')" \
+              || { owned=false; echo "::warning::could not read the code-owner review requests"; }
+          fi
+
           action=none
           reviews=""
           earlier=""
-          if [ -n "$unmet" ]; then
+          if [ -n "$unmet" ] || [ "$owned" = "true" ]; then
             reviews="$(jq -r 'map(.id) | join(" ")' <<< "$approvals")"
             if [ -n "$reviews" ]; then action=dismiss; fi
-            echo "::notice::not eligible: ${unmet}"
+            echo "::notice::not eligible: ${unmet:-it changes a path in CODEOWNERS}"
           # A push back to an approved commit still needs a review newer than that push.
           elif [ "$EVENT_ACTION" != "synchronize" ] \
             && jq -e --arg sha "$head" 'any(.[]; .commit_id == $sha)' <<< "$approvals" > /dev/null; then
@@ -112,19 +129,11 @@ jobs:
               [add[]? | select(.user.login == $login) | .node_id] | .[-5:] | join(" ")' <<< "$pages")"
           fi
 
-          # Say why a person has to approve. GitHub marks the review request that CODEOWNERS calls
-          # for, and that mark alone decides whether the note cites CODEOWNERS. The matcher below
-          # only names the files, so where it drifts from GitHub's the list is wrong and nothing
-          # else. A failed read loses only the note, or only its list.
+          # Say why a person has to approve. The matcher below only names the files, so where it
+          # drifts from GitHub's the list is wrong and nothing else. A failed read loses only the
+          # list.
           note=""
-          if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
-            # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
-            owned="$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
-              query($owner: String!, $name: String!, $pr: Int!) {
-                repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-                  reviewRequests(first: 100) { nodes { asCodeOwner } } } } }' \
-              --jq 'any(.data.repository.pullRequest.reviewRequests.nodes[]; .asCodeOwner)')" \
-              || { owned=false; echo "::warning::could not read the code-owner review requests"; }
+          if [ "$asked" = "true" ]; then
             why="$unmet"
             who="a human"
             listed=""
@@ -170,7 +179,7 @@ jobs:
               fi
             fi
             if [ -n "$why" ]; then
-              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
+              note="**Needs ${who} approval.** The approver App does not approve this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
             fi
           fi
           note_action=none
