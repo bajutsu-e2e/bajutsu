@@ -6,9 +6,10 @@ to `claude -p --output-format json` and expresses BE-0104's forced tool call as 
 `--json-schema` structured output.
 
 Vision travels by file: each `ImagePart` is written to a per-call scratch directory whose path the
-prompt names, and the CLI is allowed only `Read` (scoped to that directory via `--add-dir`) to view
-it — the mechanism the earlier attempt lacked. On-screen text and element labels are
-attacker-influenced (BE-0125), so every other tool is denied and `--permission-mode` stays
+prompt names, and the CLI gets one tool, `Read`, with an allow rule scoped to that directory — the
+mechanism the earlier attempt lacked. On-screen text and element labels are attacker-influenced
+(BE-0125), so the tool set is an allow list (`--tools`): a text-only turn gets no tool at all, the
+user's own settings files and MCP servers are not loaded, and `--permission-mode` stays
 fail-closed. Billing draws on the `claude` CLI's Claude Pro / Max / Console credential, so
 `ANTHROPIC_API_KEY` is stripped from the child (its presence would force API billing) and the call
 runs from the empty scratch directory so the CLI loads none of this repo's AGENTS.md / skills / MCP.
@@ -53,9 +54,10 @@ CLI_MISSING = "claude-code-cli-missing"
 # `ai_availability` point at the credential by this name) rather than an accident of not stripping it.
 OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 — an env-var name, not a secret value
 
-# Tools the adapter's contract never needs, denied outright (BE-0125). `Read` is added back only for
-# the vision transport, and only scoped to the per-call scratch directory via `--add-dir`.
-_DENY = ("Bash", "Write", "Edit", "NotebookEdit", "Glob", "Grep", "WebFetch", "WebSearch", "Task")
+# The one built-in tool the adapter's contract needs, and only for the vision transport (BE-0125).
+# The tool set is an allow list rather than a deny list so a tool a newer CLI adds stays unavailable
+# without a change here.
+_VISION_TOOL = "Read"
 
 # A runner takes the argv, the working directory, the prompt (fed on stdin), and a wall-clock
 # timeout, and returns the CLI's stdout. Injectable for tests.
@@ -144,7 +146,7 @@ def _schema_and_note(request: MessageRequest) -> tuple[dict[str, Any], str, str 
 def _prompt_and_images(request: MessageRequest, scratch: Path) -> tuple[str, bool]:
     """Flatten the user message into a prompt string, writing each image to *scratch* by path.
 
-    Returns the prompt and whether any image was written (so the caller allows `Read` only then).
+    Returns the prompt and whether any image was written (so the caller offers `Read` only then).
     """
     texts: list[str] = []
     paths: list[str] = []
@@ -181,10 +183,16 @@ def _command(
     Anthropic id (e.g. ``claude-opus-4-8``), which is what the CLI expects.
 
     The prompt is fed via stdin rather than as the trailing `[prompt]` positional because
-    ``--allowedTools`` / ``--disallowedTools`` / ``--add-dir`` are variadic (`<tools...>`): a
-    positional after them is swallowed as bogus tool names. So the variadic flags go last (each
-    stopped by the next `--flag` or end of argv) and take space-separated values, and there is no
-    trailing positional at all.
+    ``--tools`` / ``--allowedTools`` / ``--add-dir`` are variadic (`<tools...>`): a positional after
+    them is swallowed as bogus tool names. So the variadic flags go last (each stopped by the next
+    `--flag` or end of argv), and there is no trailing positional at all.
+
+    The available tools must not depend on the user's own CLI configuration: ``--setting-sources
+    ""`` loads none of the user / project / local settings files (their permission rules, hooks and
+    ``env`` block included; managed policy settings still apply), and
+    ``--strict-mcp-config`` with no ``--mcp-config`` loads no MCP server. ``--tools`` then names the
+    whole built-in tool set — nothing for a text-only turn. These flags bound the tools only: they
+    are not relied on to keep the user's memory files (``~/.claude/CLAUDE.md``) out of the prompt.
     """
     cmd = [
         BINARY,
@@ -202,12 +210,15 @@ def _command(
     ]
     if request.effort:
         cmd += ["--effort", request.effort]  # reasoning-effort level, when the caller set one
-    deny = list(_DENY)
+    cmd += ["--setting-sources", "", "--strict-mcp-config"]
     if image:
-        cmd += ["--add-dir", scratch, "--allowedTools", "Read"]
+        # A bare `Read` rule would allow reading any path; the rule names the scratch directory.
+        # *scratch* is absolute, so the leading `/` makes the `//`-prefixed form the CLI reads as a
+        # filesystem-absolute pattern (a single `/` is relative to the settings root).
+        rule = f"{_VISION_TOOL}(/{scratch}/**)"
+        cmd += ["--add-dir", scratch, "--allowedTools", rule, "--tools", _VISION_TOOL]
     else:
-        deny.append("Read")  # no image this turn — the adapter needs no tool at all
-    cmd += ["--disallowedTools", *deny]  # variadic + last: space-separated, nothing trails it
+        cmd += ["--tools", ""]  # no image this turn — the adapter needs no tool at all
     return cmd
 
 
@@ -366,7 +377,9 @@ class ClaudeCodeBackend:
 
     def create_message(self, request: MessageRequest) -> MessageResponse:
         schema, note, forced_name = _schema_and_note(request)
-        scratch = Path(tempfile.mkdtemp(prefix="bajutsu-cc-"))
+        # Resolved so the scoped `Read` rule names the path the CLI itself sees: on macOS the temp
+        # root is a symlink (`/var` → `/private/var`), and the CLI works from the real path.
+        scratch = Path(tempfile.mkdtemp(prefix="bajutsu-cc-")).resolve()
         try:
             prompt, image = _prompt_and_images(request, scratch)
             cmd = _command(request, schema, note, str(scratch), image)

@@ -13,7 +13,7 @@ Three commands use a model. `record` writes a scenario from a goal and `crawl` m
 | `api-key` (default) | The env var named by `ai.keyEnv`, default `ANTHROPIC_API_KEY` | `ai.baseUrl` points the SDK at a gateway |
 | `bedrock` | The AWS credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id ([`anthropic.py`](../../bajutsu/common/ai/anthropic.py)) |
 | `ant` | The `ant` CLI installed and signed in with `ant auth login` | |
-| `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort` ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)) |
+| `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort`. The call ignores `~/.claude/settings.json`, so export a proxy or CA variable in the environment, not in that file's `env` block ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)) |
 | `none` | None | Disables every AI path ([`disabled.py`](../../bajutsu/common/ai/disabled.py)) |
 
 Keys never go in the config. Other `ai` keys are `model`, `language`, `usageLedger`, and `pricing`. [config](../reference/generated/config.md#aisettings) lists them all. `BAJUTSU_AI_MODEL` sets a model by env var ([`ai_config.py`](../../bajutsu/common/agents/ai_config.py)). [`registry.py`](../../bajutsu/common/ai/registry.py) resolves the provider.
