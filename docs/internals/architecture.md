@@ -53,6 +53,8 @@ List the modules of any package with `make repo-map ARGS="--code"`. Add `--grep 
 | 4 | Only the artifact sink can derive a writable run directory | protected | Only `bajutsu.common.evidence.sink` may import `bajutsu.common.run_meta.root`. |
 | 5 | Bundle packaging stays provider-neutral | forbidden | `bajutsu.common.packaging`, `bajutsu.common.project_bundle`, and `bajutsu.cli.commands.bundle` must not import `bajutsu.common.cloud`. |
 
+import-linter reads static imports, so an import made by name at run time slips past it. [`tests/test_run_no_model_backend.py`](../../tests/test_run_no_model_backend.py) covers the model modules on the run path. It drives a real `run` to its verdict. A run that imports the model SDK or a provider adapter, or calls a model entry point, fails it.
+
 Contract 1 sources:
 
 ```text
@@ -67,8 +69,6 @@ Contract 3 has one exception, a reference that exists for types:
 ```text
 bajutsu.common.drivers.base.evidence_provider -> bajutsu.common.evidence.network
 ```
-
-import-linter reads static imports, so an import made by name at run time passes it. [`tests/test_run_no_model_backend.py`](../../tests/test_run_no_model_backend.py) covers that case for the run path. It drives a real `run` to its verdict. It fails when the run imports the model SDK or a provider adapter, or calls a model entry point.
 
 Practical consequences:
 

@@ -101,10 +101,16 @@ def _arm() -> tuple[_ImportTripwire, list[str]]:
                 announce=poisoned(f"{provider}.announce"),
             ),
         )
-    # These build a client or an agent without going through the registry.
-    anthropic_client.make_client = poisoned("anthropic_client.make_client")
-    factory.make_agent = poisoned("factory.make_agent")
-    factory.make_enrichment_agent = poisoned("factory.make_enrichment_agent")
+    # These build a client or an agent without going through the registry. `hasattr` first: a plain
+    # assignment to a renamed name would create a dead attribute and guard nothing.
+    for module, attr in (
+        (anthropic_client, "make_client"),
+        (factory, "make_agent"),
+        (factory, "make_enrichment_agent"),
+    ):
+        short = module.__name__.rsplit(".", 1)[-1]
+        assert hasattr(module, attr), f"{short}.{attr} is gone: this poison guards nothing"
+        setattr(module, attr, poisoned(f"{short}.{attr}"))
     return tripwire, calls
 
 
@@ -139,9 +145,11 @@ def _child(argv: list[str]) -> dict[str, Any]:
 
 
 def _in_child(*argv: str) -> dict[str, Any]:
-    # Without the provider variable the probe resolves the default provider, whatever the caller's
-    # shell set. Without `GITHUB_ACTIONS` the run prints no workflow annotation ahead of its verdict.
-    env = {k: v for k, v in os.environ.items() if k not in (PROVIDER_ENV, "GITHUB_ACTIONS")}
+    # Without these the run answers to the caller's shell: the provider variable would pick the
+    # probe's provider, and inside Actions the `::error` annotation prints ahead of the verdict line.
+    # The same set `tests/test_run_wrapper.py` drops, for the same reasons.
+    ambient = {PROVIDER_ENV, "GITHUB_ACTIONS", "BAJUTSU_EVIDENCE_STORE", "BAJUTSU_LOG_LEVEL"}
+    env = {k: v for k, v in os.environ.items() if k not in ambient}
     proc = subprocess.run(
         [sys.executable, __file__, *argv],
         capture_output=True,
