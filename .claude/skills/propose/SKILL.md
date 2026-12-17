@@ -249,9 +249,8 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
    was verified (name `make check`), and what remains. Write it in the language
    `en`. Add `Closes #<N>` for each issue the PR finishes. Write the body to a
    temporary file.
-4. **Pick the state.** A PR whose every changed file is documentation (Markdown, or a file under
-   `docs/`) opens Ready for review: `draft=false`. Any other PR opens as a draft:
-   `draft=true`.
+4. **Pick the state.** Every PR opens Ready for review: `draft=false`. Open a draft only when the
+   human asks for one.
 5. **Create it.**
 
    ```bash
@@ -270,11 +269,10 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
      -f 'reviewers[]=<login>' -f 'team_reviewers[]=<team-slug>'
    ```
 
-   A draft gets no request: whoever marks it ready requests the review.
+   Skip this step when the title type is one of feat, fix and the base is
+   `main`: the auto-merge step requests the review once CI is green.
 
-Report the PR URL. Never mark the draft ready for review at this point. Later, only a PR
-against `main` whose title type is one of feat, fix is yours to
-mark ready, once CI is green and review is quiet. Any other is the human's call.
+Report the PR URL. An open PR is not a finished one: follow it until CI is green and review is quiet.
 
 State in the body that the proposal carries the placeholder `BE-XXXX`
 and that the id bot assigns the real id when it merges. Never edit the number by hand.

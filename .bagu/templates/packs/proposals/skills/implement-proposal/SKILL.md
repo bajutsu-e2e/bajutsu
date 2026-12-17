@@ -1,7 +1,7 @@
 ---
 name: implement-proposal
 model: opus
-description: Implement an existing numbered proposal end to end, including tests, the proposal's status, verification, a draft pull request, and follow-up.
+description: Implement an existing numbered proposal end to end, including tests, the proposal's status, verification, a pull request, and follow-up.
 ---
 
 # Implement a proposal
@@ -149,7 +149,7 @@ is open. Never renumber the proposal. Run `@@bagu.python@@ @@bagu.kit_dir@@/lib/
 If the proposal's correctness depends on a run the gate does not cover, drive that run yourself and
 report what you saw, rather than claiming it works untested.
 
-### Open a draft pull request
+### Open the pull request
 
 Open the pull request yourself. This is the one proposal skill that does: its output is a
 self-contained, green change with every finding resolved. Name the proposal id in the body's first

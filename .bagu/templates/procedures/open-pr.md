@@ -22,12 +22,17 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
    was verified (name `@@commands.gate@@`), and what remains. Write it in the language
    `@@pr.body_language@@`. Add `Closes #<N>` for each issue the PR finishes. Write the body to a
    temporary file.
+@@if pr.all_ready@@
+4. **Pick the state.** Every PR opens Ready for review: `draft=false`. Open a draft only when the
+   human asks for one.
+@@else@@
 @@if pr.docs_only_ready@@
 4. **Pick the state.** A PR whose every changed file is documentation (Markdown, or a file under
    `@@docs.dir@@/`) opens Ready for review: `draft=false`. Any other PR opens as a draft:
    `draft=true`.
 @@else@@
 4. **Pick the state.** Every PR opens as a draft: `draft=true`.
+@@endif@@
 @@endif@@
 5. **Create it.**
 
@@ -48,9 +53,19 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
      -f 'reviewers[]=<login>' -f 'team_reviewers[]=<team-slug>'
    ```
 
+@@if pr.all_ready@@
+@@if pr.auto_merge_types@@
+   Skip this step when the title type is one of @@pr.auto_merge_types@@ and the base is
+   `@@project.default_branch@@`: the auto-merge step requests the review once CI is green.
+@@endif@@
+@@else@@
    A draft gets no request: whoever marks it ready requests the review.
 @@endif@@
+@@endif@@
 
+@@if pr.all_ready@@
+Report the PR URL. An open PR is not a finished one: follow it until CI is green and review is quiet.
+@@else@@
 @@if pr.auto_merge_types@@
 Report the PR URL. Never mark the draft ready for review at this point. Later, only a PR
 against `@@project.default_branch@@` whose title type is one of @@pr.auto_merge_types@@ is yours to
@@ -58,4 +73,5 @@ mark ready, once CI is green and review is quiet. Any other is the human's call.
 @@else@@
 Report the PR URL. Marking a draft ready for review is the human's call, never the agent's, and
 never while CI is red.
+@@endif@@
 @@endif@@

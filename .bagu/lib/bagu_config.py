@@ -77,6 +77,7 @@ SCHEMA: dict[str, dict[str, tuple[type, Any]]] = {
         "id_digits": (int, 0),
         "title_pattern": (str, ""),
         "docs_only_ready": (bool, True),
+        "all_ready": (bool, False),
         "ready_reviewers": (list, []),
         "auto_merge_types": (list, []),
     },
@@ -287,6 +288,8 @@ def _check_pr(pr: dict[str, Any]) -> None:
         raise ConfigError("`pr.id_prefix` must start with a letter and hold only A-Z, 0-9, _ or -")
     if pr["id_digits"] and not 1 <= pr["id_digits"] <= 8:
         raise ConfigError("`pr.id_digits` must be 0 (the proposals pack's width) or between 1 and 8")
+    if pr["all_ready"] and not pr["docs_only_ready"]:
+        raise ConfigError("`pr.all_ready` covers documentation too, so `pr.docs_only_ready` cannot be false")
     stray = [t for t in pr["auto_merge_types"] if t not in pr["types"]]
     if stray:
         raise ConfigError(f"`pr.auto_merge_types` names {', '.join(stray)}, not in `pr.types`")

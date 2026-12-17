@@ -31,7 +31,7 @@
     },
     ".apm/skills/fix-issue/SKILL.md": {
       "src": "skills/fix-issue/SKILL.md",
-      "sha256": "1e6cade541c7cd1aabc29395d53e32fb32754cd721050c9fe4d77e5afb082a19"
+      "sha256": "6a81b32804609fcf4cf6d8f108ce86adf28d9fc475c9396e7f3b67a9bae1f813"
     },
     ".apm/skills/git-sync/SKILL.md": {
       "src": "skills/git-sync/SKILL.md",
@@ -39,7 +39,7 @@
     },
     ".apm/skills/implement-proposal/SKILL.md": {
       "src": "packs/proposals/skills/implement-proposal/SKILL.md",
-      "sha256": "48b3bd7d5401aef1e25f4d808ba11cab4a6fbf4bdb466486be449c08592d45c0"
+      "sha256": "ce94ad3158edb6660c9eb49989b56d7f7f8e67e52f5389eb388af0248c0f7db2"
     },
     ".apm/skills/investigate-ci-failure/SKILL.md": {
       "src": "skills/investigate-ci-failure/SKILL.md",
@@ -79,11 +79,11 @@
     },
     ".apm/skills/propose-and-build/SKILL.md": {
       "src": "packs/proposals/skills/propose-and-build/SKILL.md",
-      "sha256": "6681f5e2e7a704014d8229bb2fb661dd1a5617582e07e71a48b108c683b0c2ce"
+      "sha256": "33c3fda3ff022b5a7769ac3f73b72a0e190aea5b11ad19c940ed1c26470d5f67"
     },
     ".apm/skills/propose/SKILL.md": {
       "src": "packs/proposals/skills/propose/SKILL.md",
-      "sha256": "59e6a59a4173de644eb34088e5f775de72aec84413b1a0769fe8536c0fd67293"
+      "sha256": "166a97ed1768c73aed1c03f1928fb3515971bedee498e810523502a3d33c62ce"
     },
     ".apm/skills/record-issue/SKILL.md": {
       "src": "skills/record-issue/SKILL.md",
@@ -111,7 +111,7 @@
     },
     ".github/AGENTS.md": {
       "src": "agents/github-AGENTS.md",
-      "sha256": "736e8ecc0154fe172194150bf71829bf8f0021b345de6cac326342128d44e66b"
+      "sha256": "acb31be2ed46e9739443bfcd3f0edefd4ae4a47dbac43801cd8e93a8282c2046"
     },
     ".github/ISSUE_TEMPLATE/config.yml": {
       "src": "github/ISSUE_TEMPLATE/config.yml",

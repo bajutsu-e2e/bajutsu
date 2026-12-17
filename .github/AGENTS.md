@@ -29,15 +29,21 @@ Read this before you open, update, or reply on a pull request in Bajutsu.
 | Work | Opened by | State |
 |---|---|---|
 | A proposal | the human; you only push | Ready for review |
-| Implementation (`implement-proposal`, `fix-issue`) | you, right after the gate passes | Draft |
+| Implementation (`implement-proposal`, `fix-issue`) | you, right after the gate passes | Ready for review |
 | Documentation or prose only | you, when asked | Ready for review, requesting bajutsu-e2e/steering-committee |
-| Anything else | the human, unless asked | Draft |
+| Anything else | the human, unless asked | Ready for review |
 
-Never mark a Draft ready while a check is red or a review conversation is open. Once CI is
-green and review is quiet, you mark ready an implementation PR that you opened against
-`main`, when its title type is one of feat, fix. Then you enable
-auto-merge. Follow the auto-merge step of the `fix-issue` skill, however you followed the PR until
-then. The human decides when any other PR goes ready.
+Never open a draft unless the human asks for one. A draft the human asked for stays a draft: never
+mark it ready, and never enable auto-merge on it.
+
+Request bajutsu-e2e/steering-committee on every PR you open ready, when it opens. The exception is a PR
+against `main` whose title type is one of feat, fix: the
+auto-merge step requests them once CI is green.
+
+Once CI is green and review is quiet, you enable auto-merge on an implementation PR that you opened
+against `main`, when its title type is one of feat, fix. Follow
+the auto-merge step of the `fix-issue` skill, however you followed the PR until then. The human
+decides when any other PR merges.
 
 ## After you open it
 

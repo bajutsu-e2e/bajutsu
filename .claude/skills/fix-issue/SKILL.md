@@ -219,9 +219,8 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
    was verified (name `make check`), and what remains. Write it in the language
    `en`. Add `Closes #<N>` for each issue the PR finishes. Write the body to a
    temporary file.
-4. **Pick the state.** A PR whose every changed file is documentation (Markdown, or a file under
-   `docs/`) opens Ready for review: `draft=false`. Any other PR opens as a draft:
-   `draft=true`.
+4. **Pick the state.** Every PR opens Ready for review: `draft=false`. Open a draft only when the
+   human asks for one.
 5. **Create it.**
 
    ```bash
@@ -240,15 +239,12 @@ Use `gh api`, never `gh pr`: REST is the one API every session reaches, and `gh 
      -f 'reviewers[]=<login>' -f 'team_reviewers[]=<team-slug>'
    ```
 
-   A draft gets no request: whoever marks it ready requests the review.
+   Skip this step when the title type is one of feat, fix and the base is
+   `main`: the auto-merge step requests the review once CI is green.
 
-Report the PR URL. Never mark the draft ready for review at this point. Later, only a PR
-against `main` whose title type is one of feat, fix is yours to
-mark ready, once CI is green and review is quiet. Any other is the human's call.
+Report the PR URL. An open PR is not a finished one: follow it until CI is green and review is quiet.
 
 The body carries `Closes #<N>`, so merging the PR closes the issue.
-A fix that touches only documentation opens Ready for review, as the procedure says; any other fix
-opens as a draft.
 
 
 ### 11. Follow up
@@ -341,13 +337,8 @@ feat, fix. A missing approval does not hold this step back: auto-merge waits for
    gh api repos/{owner}/{repo}/pulls/<PR> --jq '{title, state, draft, base: .base.ref, head: .head.sha, node_id}'
    ```
 
-2. Mark the PR ready, unless step 1 reported `draft: false`. REST cannot do this, so it goes through
-   GraphQL.
-
-   ```bash
-   gh api graphql -f id='<node_id>' -f query='mutation($id: ID!) {
-     markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }'
-   ```
+2. Confirm that step 1 reported `draft: false`. Stop on a draft: the human asked for it, so it stays
+   one, without auto-merge.
 
    Then read who is already requested, whether the rules of the PR's base branch want a new approval
    after each push, and each reviewer's latest verdict with the commit it is for.
@@ -393,7 +384,8 @@ When a call fails, stop and report its error to the human. Never merge the PR di
 place: a direct merge can bypass the branch rules that auto-merge waits for. Report what the PR
 still waits for.
 
-Never mark any other PR ready for review, and never enable auto-merge on it: both are the human's.
+Never mark a draft ready for review, and never enable auto-merge on any other PR: both are the
+human's.
 Any rebase stays with the human too.
 
 ## If you stop early
@@ -408,4 +400,4 @@ question you need answered with the shape you would propose.
 |---|---|
 | `escalate` | Bullets for where a fix that needs a design goes in this project, such as its design-document process. Mostly for a project without the `proposals` pack; with it, the skill already names `propose` and `propose-and-build`. |
 | `verify-extra` | Verification beyond the gate that this project needs for some changes, such as an on-device or end-to-end run, and when to run it. |
-| `pr` | Additions to the PR step: reviewers to request, or a kind of change (for example documentation only) the project opens ready for review instead of as a draft. |
+| `pr` | Additions to the PR step: reviewers to request, or a kind of change the project opens in another state. |

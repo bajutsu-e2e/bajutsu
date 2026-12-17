@@ -52,9 +52,17 @@ Read this before you open, update, or reply on a pull request in @@project.name@
 |---|---|---|
 @@if pack:proposals@@
 | A proposal | the human; you only push | Ready for review |
+@@if pr.all_ready@@
+| Implementation (`implement-proposal`, `fix-issue`) | you, right after the gate passes | Ready for review |
+@@else@@
 | Implementation (`implement-proposal`, `fix-issue`) | you, right after the gate passes | Draft |
+@@endif@@
+@@else@@
+@@if pr.all_ready@@
+| Implementation (`fix-issue`) | you, right after the gate passes | Ready for review |
 @@else@@
 | Implementation (`fix-issue`) | you, right after the gate passes | Draft |
+@@endif@@
 @@endif@@
 @@if pr.docs_only_ready@@
 @@if pr.ready_reviewers@@
@@ -65,8 +73,35 @@ Read this before you open, update, or reply on a pull request in @@project.name@
 @@else@@
 | Documentation or prose only | you, when asked | Draft |
 @@endif@@
+@@if pr.all_ready@@
+| Anything else | the human, unless asked | Ready for review |
+@@else@@
 | Anything else | the human, unless asked | Draft |
+@@endif@@
 
+@@if pr.all_ready@@
+Never open a draft unless the human asks for one. A draft the human asked for stays a draft: never
+mark it ready, and never enable auto-merge on it.
+@@if pr.ready_reviewers@@
+
+@@if pr.auto_merge_types@@
+Request @@pr.ready_reviewers@@ on every PR you open ready, when it opens. The exception is a PR
+against `@@project.default_branch@@` whose title type is one of @@pr.auto_merge_types@@: the
+auto-merge step requests them once CI is green.
+@@else@@
+Request @@pr.ready_reviewers@@ on every PR you open ready, when it opens.
+@@endif@@
+
+@@endif@@
+@@if pr.auto_merge_types@@
+Once CI is green and review is quiet, you enable auto-merge on an implementation PR that you opened
+against `@@project.default_branch@@`, when its title type is one of @@pr.auto_merge_types@@. Follow
+the auto-merge step of the `fix-issue` skill, however you followed the PR until then. The human
+decides when any other PR merges.
+@@else@@
+The human decides when a PR merges.
+@@endif@@
+@@else@@
 @@if pr.auto_merge_types@@
 Never mark a Draft ready while a check is red or a review conversation is open. Once CI is
 green and review is quiet, you mark ready an implementation PR that you opened against
@@ -76,6 +111,7 @@ then. The human decides when any other PR goes ready.
 @@else@@
 Never mark a Draft ready while a check is red or a review conversation is open. The human decides
 when it goes ready.
+@@endif@@
 @@endif@@
 
 ## After you open it

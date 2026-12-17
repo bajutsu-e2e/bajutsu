@@ -102,8 +102,13 @@ Run `@@bagu.python@@ @@bagu.kit_dir@@/lib/proposals.py check` and the placeholde
 @@ext verify-extra@@
 
 Push the branch and let the human open the pull request. Like a proposal from `propose`, it is a
+@@if pr.all_ready@@
+human checkpoint, so this skill never opens it. The human opens it Ready for review; keep pushing
+fixes until the gate and CI are green.
+@@else@@
 human checkpoint, so this skill never opens it. The human opens it as a draft, since it carries
 code; keep pushing fixes until the gate and CI are green.
+@@endif@@
 
 ### Phase C: fill the Implementing PR row once the pull request exists
 
