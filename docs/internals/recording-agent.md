@@ -114,7 +114,7 @@ All model calls go through [`AiBackend.create_message`](../../bajutsu/common/ai/
 | `api-key` | The direct Anthropic API, through the shared Anthropic adapter. |
 | `bedrock` | Anthropic models on Amazon Bedrock, through the same adapter. |
 | `ant` | The Anthropic CLI as an authentication variant of the same adapter. |
-| `claude-code` | The `claude -p` CLI. Images pass as files ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)). |
+| `claude-code` | The `claude -p` CLI. Images pass as files, and the CLI gets no tool except `Read` on those files. It loads none of the user, project, or local settings files and no Model Context Protocol (MCP) server configuration from the machine ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)). |
 | `none` | Fail-closed `DISABLED_PROVIDER` ([`disabled.py`](../../bajutsu/common/ai/disabled.py)). Not selectable. |
 
 - A provider registers an `Adapter(factory, credential_gap, announce)` with `register(name, adapter)`. Built-ins register on first use.

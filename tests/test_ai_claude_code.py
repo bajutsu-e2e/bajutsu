@@ -3,8 +3,10 @@
 Exercises the adapter with an injected runner (no subprocess, runs in the fast Linux gate): the
 forced tool call maps to `--json-schema` structured output (single tool straight through, multi-tool
 via the discriminator wrapper), images are written to a scratch dir and named in the prompt with
-`Read` scoped to that dir, text-only turns allow no tool, and malformed / error envelopes are
-handled — plus the subscription env strips the API key.
+`Read` scoped to that dir, text-only turns allow no tool, the tool set is an allow list that ignores
+the machine's own settings and MCP servers, and malformed / error envelopes are handled — plus the
+subscription env strips the API key. The argv is checked against the CLI's documented flags; the
+CLI's effective permissions are not exercised here (no subprocess).
 """
 
 from __future__ import annotations
@@ -103,9 +105,9 @@ def _flag(cmd: list[str], name: str) -> str:
     return cmd[cmd.index(name) + 1]
 
 
-def _deny_tools(cmd: list[str]) -> list[str]:
-    """The space-separated tool names after the trailing variadic ``--disallowedTools``."""
-    return cmd[cmd.index("--disallowedTools") + 1 :]
+def _tools(cmd: list[str]) -> list[str]:
+    """The built-in tool names after the trailing variadic ``--tools``."""
+    return cmd[cmd.index("--tools") + 1 :]
 
 
 def _envelope(structured_output: Any) -> dict[str, Any]:
@@ -243,11 +245,37 @@ def test_image_is_written_named_in_prompt_and_read_allowed_then_cleaned_up() -> 
     assert seen["png_path"] in runner.prompt
     assert runner.prompt not in runner.cmd
     assert _flag(runner.cmd, "--add-dir") == runner.cwd
-    assert _flag(runner.cmd, "--allowedTools") == "Read"
-    assert "Read" not in _deny_tools(runner.cmd)
+    # The allow rule is path-scoped to the scratch dir (`//` = filesystem-absolute), never a bare
+    # `Read`, and `Read` is the only built-in tool offered.
+    assert _flag(runner.cmd, "--allowedTools") == f"Read(/{runner.cwd}/**)"
+    assert _tools(runner.cmd) == ["Read"]
     assert resp.first_tool_use() is not None
     # The per-call scratch dir is removed once the call returns.
     assert not Path(runner.cwd).exists()
+
+
+def test_read_rule_names_the_resolved_scratch_dir(tmp_path: Path, monkeypatch: Any) -> None:
+    # A temp root behind a symlink (macOS: `/var` → `/private/var`): the CLI works from the real
+    # path, so the scoped rule, `--add-dir` and the cwd must all name that one.
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+
+    def mkdtemp(prefix: str = "") -> str:
+        scratch = link / f"{prefix}x"
+        scratch.mkdir()
+        return str(scratch)
+
+    monkeypatch.setattr("tempfile.mkdtemp", mkdtemp)
+    runner = FakeRunner(_envelope({"k": "v"}))
+    claude_code.ClaudeCodeBackend(runner=runner).create_message(
+        _request(tool_choice=NamedTool(name="do"), image=b"png")
+    )
+    scratch = str(real.resolve() / "bajutsu-cc-x")
+    assert runner.cwd == scratch
+    assert _flag(runner.cmd, "--add-dir") == scratch
+    assert _flag(runner.cmd, "--allowedTools") == f"Read(/{scratch}/**)"
 
 
 def test_text_only_turn_allows_no_tool_and_writes_no_file() -> None:
@@ -260,11 +288,24 @@ def test_text_only_turn_allows_no_tool_and_writes_no_file() -> None:
     )
     assert "--add-dir" not in runner.cmd
     assert "--allowedTools" not in runner.cmd
-    assert "Read" in _deny_tools(runner.cmd)
-    # `--disallowedTools` is the trailing variadic flag; no positional prompt trails it.
-    assert runner.cmd.index("--disallowedTools") + 1 + len(_deny_tools(runner.cmd)) == len(
-        runner.cmd
+    # `--tools ""` offers no built-in tool; it is the trailing variadic flag, so no positional
+    # prompt trails it.
+    assert _tools(runner.cmd) == [""]
+
+
+@pytest.mark.parametrize("image", [None, b"\x89PNG\r\n\x1a\n bytes"])
+def test_tool_set_is_an_allow_list_independent_of_the_machine(image: bytes | None) -> None:
+    runner = FakeRunner(_envelope({"k": "v"}))
+    claude_code.ClaudeCodeBackend(runner=runner).create_message(
+        _request(tool_choice=NamedTool(name="do"), image=image)
     )
+    # No deny list to fall behind: the tools are named, not subtracted.
+    assert "--disallowedTools" not in runner.cmd
+    assert "--tools" in runner.cmd
+    # No user / project / local settings file and no configured MCP server reaches the call.
+    assert _flag(runner.cmd, "--setting-sources") == ""
+    assert "--strict-mcp-config" in runner.cmd
+    assert "--mcp-config" not in runner.cmd
 
 
 def test_model_and_fail_closed_permission_mode_pass_through() -> None:
