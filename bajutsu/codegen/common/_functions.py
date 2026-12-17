@@ -58,6 +58,17 @@ def _collapse_line_terminators(text: str) -> str:
     return _LINE_TERMINATORS.sub(" ", text)
 
 
+def _one_line_comment(line: str) -> str:
+    """Keep a `//` comment line on one physical line, whatever scenario text it quotes.
+
+    A `// TODO` names the step it stands for by quoting its values — a URL, a label, a variable
+    name. A line terminator in one would end the comment and leave the rest of the value as an
+    unprefixed line the target compiles as code, so the walk folds it here once for every emitter
+    rather than relying on each interpolation to escape.
+    """
+    return _collapse_line_terminators(line) if line.lstrip().startswith("//") else line
+
+
 def sleep_ms(seconds: float) -> int:
     """A `sleep` step's pause in whole milliseconds, rounded up so it never emits a no-op wait.
 
@@ -393,7 +404,7 @@ def _scenario_lines(
     body.extend(cleanup.epilogue)
     return [
         gen.scenario_open(scenario.name),
-        *(f"{_BODY_INDENT}{line}" if line else "" for line in body),
+        *(f"{_BODY_INDENT}{_one_line_comment(line)}" if line else "" for line in body),
         gen.scenario_close(),
     ]
 

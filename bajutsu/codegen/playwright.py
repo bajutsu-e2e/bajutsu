@@ -99,9 +99,24 @@ _id_attributes: ContextVar[tuple[str, ...]] = ContextVar(
 )
 
 
+# The characters ECMA-262 forbids raw inside a RegExp literal or a `//` comment (its
+# `LineTerminator` set), plus the tab, each mapped to the escape that means the same character in
+# both a string literal and a RegExp.
+_JS_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t", "\u2028": "\\u2028", "\u2029": "\\u2029"}
+_JS_UNSAFE = re.compile("[\n\r\t\u2028\u2029]")
+# One regex token that needs care in a RegExp literal: an escape pair (kept whole, so the backslash
+# of `\\<LF>` or `\\/` is not read as an escaped backslash), or a bare `/` or unsafe character.
+_RE_RAW_TOKEN = re.compile("\\\\(.)|([\n\r\t\u2028\u2029/])", re.DOTALL)
+
+
+def _js_escape(text: str) -> str:
+    """Replace each character a JS literal cannot hold raw with its backslash escape."""
+    return _JS_UNSAFE.sub(lambda m: _JS_ESCAPES[m.group(0)], text)
+
+
 def _ts(text: str) -> str:
     """A TypeScript single-quoted string literal."""
-    escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n")
+    escaped = _js_escape(text.replace("\\", "\\\\").replace("'", "\\'"))
     return f"'{escaped}'"
 
 
@@ -112,12 +127,23 @@ def _css_attr_value(value: str) -> str:
 
 def _re_contains(text: str) -> str:
     """A JS RegExp literal matching `text` as a literal substring."""
-    return "/" + _RE_SPECIAL.sub(lambda m: "\\" + m.group(0), text) + "/"
+    return "/" + _js_escape(_RE_SPECIAL.sub(lambda m: "\\" + m.group(0), text)) + "/"
 
 
 def _re_raw(pattern: str) -> str:
-    """A JS RegExp literal from an already-regex pattern (only `/` needs escaping)."""
-    return "/" + pattern.replace("/", "\\/") + "/"
+    """A JS RegExp literal from an already-regex pattern.
+
+    `/` would end the literal and a raw line terminator is a syntax error inside one, so both are
+    escaped; the rest of the pattern is passed through as the regex it already is.
+    """
+
+    def escape(m: re.Match[str]) -> str:
+        bare = m.group(2)
+        if bare is not None:
+            return "\\/" if bare == "/" else _JS_ESCAPES[bare]
+        return _JS_ESCAPES.get(m.group(1), m.group(0))
+
+    return "/" + _RE_RAW_TOKEN.sub(escape, pattern) + "/"
 
 
 # Playwright observes network natively, but the runner evaluates a request matcher over the

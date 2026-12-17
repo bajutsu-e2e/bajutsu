@@ -114,8 +114,19 @@ _SWIFT_DIRECTION = {
 
 
 def _s(text: str) -> str:
-    """A Swift double-quoted string literal."""
-    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    """A Swift double-quoted string literal.
+
+    Swift forbids a raw line break inside a `"…"` literal, so a line feed and a carriage return are
+    escaped alongside the backslash and `"`; a tab is escaped too so the whitespace stays visible in
+    review.
+    """
+    escaped = (
+        text.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+    )
     return f'"{escaped}"'
 
 
