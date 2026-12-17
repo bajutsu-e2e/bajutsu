@@ -24,6 +24,7 @@ from bajutsu.record.loop import (
     _summarize_screen,
     _tokenize_secrets,
     execute,
+    mask_outside_tokens,
     record,
 )
 
@@ -1545,6 +1546,69 @@ def test_record_tokenizes_a_typed_secret_but_types_the_real_value() -> None:
 
     # But the device was driven with the real credential (execution uses the unmodified value).
     assert ("type", "hunter2") in driver.actions
+
+
+class _PlanningAgent(FakeAgent):
+    """A scripted fake whose up-front plan quotes the goal, as a model's plan does."""
+
+    def plan(self, goal: str) -> list[str]:
+        return [f"do: {goal}"]
+
+
+def test_record_masks_a_secret_everywhere_the_agent_can_write_it() -> None:
+    # The agent learns the secret from the goal, so the literal reaches every string it authors,
+    # not only the typed text (issue #2994): the name, both `from:` levels, and an assertion.
+    driver = FakeDriver([_field("password", "Password")])
+    typed = Step.model_validate({"type": {"text": "hunter2", "into": {"id": "password"}}})
+    agent = _PlanningAgent(
+        [
+            Proposal(steps=[typed.model_copy(update={"from_": "enter the password hunter2"})]),
+            Proposal(
+                done=True,
+                note="hunter2 was accepted",
+                expect=[
+                    Assertion.model_validate(
+                        {"value": {"sel": {"id": "password"}, "equals": "hunter2"}}
+                    )
+                ],
+            ),
+        ]
+    )
+    goal = "log in with password hunter2"
+    lines: list[str] = []
+    scenario = record(
+        driver,
+        goal,
+        agent,
+        name=goal,
+        secret_tokens=[("hunter2", "${secrets.PASSWORD}")],
+        report=lines.append,
+    )
+
+    assert scenario.name == "log in with password ${secrets.PASSWORD}"
+    assert scenario.from_ == "log in with password ${secrets.PASSWORD}"
+    assert scenario.steps[0].from_ == "enter the password ${secrets.PASSWORD}"
+    # The already-tokenized typed text is not masked a second time.
+    assert scenario.steps[0].type is not None
+    assert scenario.steps[0].type.text == "${secrets.PASSWORD}"
+    written = dump_scenarios([scenario])
+    assert "hunter2" not in written
+    assert load_scenarios(written)[0].expect == scenario.expect
+    # The live stream quotes the goal and the plan, and carries no literal either.
+    assert any("plan" in line for line in lines)
+    assert not any("hunter2" in line for line in lines)
+    # The agent itself was handed the real goal, and the app the real value.
+    assert ("type", "hunter2") in driver.actions
+
+
+def test_mask_outside_tokens_leaves_an_existing_token_alone() -> None:
+    # A secret whose value equals another token's name must not be spliced into that token when
+    # already-tokenized text is masked again.
+    tokens = [("PASSWORD", "${secrets.NAME}")]
+    assert (
+        mask_outside_tokens("type ${secrets.PASSWORD} then PASSWORD", tokens)
+        == "type ${secrets.PASSWORD} then ${secrets.NAME}"
+    )
 
 
 def test_record_leaves_non_secret_text_unchanged() -> None:

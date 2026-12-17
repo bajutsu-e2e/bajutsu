@@ -6,9 +6,16 @@ from pathlib import Path
 
 import pytest
 import typer
+from typer.testing import CliRunner
 
+from bajutsu.cli import app
 from bajutsu.cli._shared import _refuse_out_in_checkout
+from bajutsu.common.agents.protocols import Observation, Proposal
 from bajutsu.common.config import Effective, load_config, resolve
+from bajutsu.common.drivers import base
+from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.scenario import Assertion, Step
+from bajutsu.record import cli as record_cli
 from bajutsu.record.cli import _record_out_path, _secret_tokens
 
 
@@ -120,3 +127,73 @@ def test_secret_tokens_orders_longest_value_first(monkeypatch: pytest.MonkeyPatc
         ("abcdef", "${secrets.LONG}"),
         ("abc", "${secrets.SHORT}"),
     ]
+
+
+class _TypingAgent:
+    """Types the password, then finishes with a check — the model, scripted."""
+
+    def __init__(self) -> None:
+        self._turn = 0
+
+    def next_action(self, observation: Observation) -> Proposal:
+        self._turn += 1
+        if self._turn == 1:
+            step = {"type": {"text": "hunter2", "into": {"id": "password"}}}
+            return Proposal(steps=[Step.model_validate(step)])
+        return Proposal(
+            done=True, expect=[Assertion.model_validate({"exists": {"id": "password"}})]
+        )
+
+    def plan(self, goal: str) -> list[str]:
+        return []
+
+
+@pytest.mark.parametrize(
+    ("name_args", "written_name"),
+    [
+        ([], "log in with password ${secrets.PASSWORD}.yaml"),
+        (["--name", "pw hunter2"], "pw ${secrets.PASSWORD}.yaml"),
+    ],
+)
+def test_record_masks_a_secret_in_the_auto_named_file_and_the_console(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name_args: list[str], written_name: str
+) -> None:
+    # The file is named from --name, or from the goal without one, so a secret in either would
+    # land in the path; the progress line quotes the goal too (issue #2994).
+    monkeypatch.setattr("bajutsu.cli.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "unused: the agent below is a fake")
+    monkeypatch.setenv("PASSWORD", "hunter2")
+    field: base.Element = {
+        "identifier": "password",
+        "label": "Password",
+        "traits": ["textField"],
+        "value": None,
+        "frame": (0.0, 0.0, 10.0, 10.0),
+        "nativeZ": None,
+    }
+    driver = FakeDriver([field])
+    monkeypatch.setattr(record_cli, "make_agent", lambda **_: _TypingAgent())
+    monkeypatch.setattr(record_cli, "launch_driver", lambda *a, **k: (driver, None))
+    scenarios = tmp_path / "scn"
+    config = tmp_path / "bajutsu.config.yaml"
+    config.write_text(
+        "targets:\n"
+        "  x:\n"
+        "    platform: ios\n"
+        "    subject: {id: com.x}\n"
+        f"    paths: {{scenarios: {scenarios}}}\n"
+        "    evidence:\n"
+        "      secrets:\n"
+        "        - PASSWORD\n",
+        encoding="utf-8",
+    )
+    argv = ["record", "--goal", "log in with password hunter2", "--target", "x"]
+    argv += ["--backend", "fake", "--no-system-alert-handling", "--config", str(config)]
+    result = CliRunner().invoke(app, argv + name_args)
+
+    assert result.exit_code == 0, result.output
+    assert "hunter2" not in result.output
+    written = list(scenarios.glob("*.yaml"))
+    assert [p.name for p in written] == [written_name]
+    assert "hunter2" not in written[0].read_text(encoding="utf-8")
+    assert ("type", "hunter2") in driver.actions

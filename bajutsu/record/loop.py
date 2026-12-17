@@ -221,6 +221,48 @@ def _tokenize_secrets(step: Step, secret_tokens: list[tuple[str, str]]) -> tuple
     ), substituted
 
 
+# A `${...}` reference already in recorded text: the type-step tokenization and the human-value
+# placeholders write them before the scenario-wide pass below reads the same text.
+_TOKEN_SPAN = re.compile(r"(\$\{[^}]+\})")
+
+
+def mask_outside_tokens(text: str, secret_tokens: list[tuple[str, str]]) -> str:
+    """`_mask_secrets` over `text`, leaving every `${...}` reference in it untouched.
+
+    A second pass over already-tokenized text would otherwise match a secret whose value equals a
+    token's own name and nest one token inside another.
+    """
+    parts = _TOKEN_SPAN.split(text)
+    # `re.split` with one capturing group alternates plain text (even) and the captured token (odd).
+    return "".join(
+        part if i % 2 else _mask_secrets(part, secret_tokens)[0] for i, part in enumerate(parts)
+    )
+
+
+def _mask_scenario(scenario: Scenario, secret_tokens: list[tuple[str, str]]) -> Scenario:
+    """Replace each declared secret literal anywhere in `scenario` with its `${secrets.X}` token.
+
+    The agent learns a secret from the goal or the screen, so the literal can reach any string it
+    authors, not only the typed text: the name, the `from:` provenance, an assertion. Walking the
+    whole scenario leaves no authored field to forget.
+    """
+    if not secret_tokens:
+        return scenario
+
+    def walk(value: object) -> object:
+        if isinstance(value, str):
+            return mask_outside_tokens(value, secret_tokens)
+        if isinstance(value, dict):
+            return {key: walk(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        return value
+
+    dumped = scenario.model_dump(by_alias=True, exclude_unset=True)
+    masked = walk(dumped)
+    return scenario if masked == dumped else Scenario.model_validate(masked)
+
+
 def _placeholder_name(name: str | None, field: Selector | None) -> str:
     """A safe `${vars/secrets.*}` placeholder name for a human-supplied value (BE-0182).
 
@@ -590,9 +632,10 @@ def record(  # noqa: C901, PLR0912, PLR0915
     `run --system-alert-handling`.
 
     If `secret_tokens` is given (`(literal value, "${secrets.NAME}")` pairs, longest-value-first),
-    a typed value matching a declared secret is recorded as its `${secrets.X}` token, never the
-    literal (BE-0120); the app is still driven with the real value so the authenticated screen is
-    reached. Empty/None records every value verbatim.
+    a declared secret's value is recorded as its `${secrets.X}` token, never the literal, wherever
+    it lands in the scenario: the typed text, the name, a `from:` note, an assertion (BE-0120). The
+    app is still driven with the real value, and the agent still reads the real goal, so the
+    authenticated screen is reached. Empty/None records every value verbatim.
 
     If `capture_video` is set, the recorded scenario requests a scenario-wide screen video
     (`capture: [video]` on its first step) so a replay records the run — enabled for mobile
@@ -608,7 +651,12 @@ def record(  # noqa: C901, PLR0912, PLR0915
     deterministic under CI. The human is only ever in the authoring loop, never on the `run` path.
     """
     clock = clock or RealClock()
-    say = report or (lambda _msg: None)
+    say: Reporter = lambda _msg: None  # noqa: E731
+    if report is not None:
+        # Every narrated line passes one mask, so a line that quotes the goal or the plan carries
+        # no secret literal either (BE-0120).
+        stream = report
+        say = lambda msg: stream(mask_outside_tokens(msg, secret_tokens or []))  # noqa: E731
     started = time.monotonic()  # wall-clock: how long the author actually waited (model + device)
     steps: list[Step] = []
     expect: list[Assertion] = []
@@ -640,7 +688,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
             upcoming = min(plan_cursor, len(plan) - 1)
             say(f"[{n}] ⏭️  next — plan {upcoming + 1}/{len(plan)}: {plan[upcoming]}")
         if alert_guard is not None:
-            clear_blocking(driver, alert_guard, clock, report=report)
+            clear_blocking(driver, alert_guard, clock, report=say)
         elements = driver.query()
         if alert_guard is not None and not shows_app_ui(elements):
             # A prompt slipped in after the last clear: don't ask the agent to act on a
@@ -747,7 +795,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
                     }
                 )
                 if _execute_with_recovery(
-                    driver, real_step, clock, alert_guard, report=report, selection=selection
+                    driver, real_step, clock, alert_guard, report=say, selection=selection
                 ):
                     # Reserve the placeholder name only now the type succeeded — a failed resolve
                     # above records no step, so it must not consume a name (BE-0182). This is a
@@ -837,7 +885,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
             if tokenized:
                 say(f"[{m}] \U0001f512 tokenized secret in typed text → {', '.join(tokenized)}")
             if not _execute_with_recovery(
-                driver, proposed, clock, alert_guard, report=report, selection=selection
+                driver, proposed, clock, alert_guard, report=say, selection=selection
             ):
                 # The step did not resolve, even after clearing prompts. If nothing in this turn
                 # executed (the first proposed step did not resolve), offer a takeover; otherwise the
@@ -967,4 +1015,4 @@ def record(  # noqa: C901, PLR0912, PLR0915
     # The goal is the scenario-level provenance (BE-0044): the natural language this whole scenario
     # was authored from. Set by attribute since the field's `from` alias is a Python keyword.
     scenario.from_ = goal
-    return scenario
+    return _mask_scenario(scenario, secret_tokens or [])
