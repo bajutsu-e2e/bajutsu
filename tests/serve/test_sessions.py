@@ -220,6 +220,27 @@ def test_sql_sweep_runs_at_most_once_per_interval(
     assert short not in _session_ids(store)
 
 
+def test_sql_sweep_deletes_one_batch_per_interval(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A backlog is drained a batch at a time, so no single sign-in carries one long delete.
+    from bajutsu.serve.server.sessions import sql_session_store
+
+    monkeypatch.setattr(sql_session_store, "_SWEEP_BATCH", 1)
+    store = _sql_store(serve_engine, ttl=900)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    monkeypatch.setattr(store, "_now", lambda: start)
+    expired = {store.issue(expires_at=start + timedelta(seconds=10)) for _ in range(2)}
+
+    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=60))
+    store.issue()
+    assert len(expired & _session_ids(store)) == 1
+
+    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=120))
+    store.issue()
+    assert not expired & _session_ids(store)
+
+
 def test_sql_failed_sweep_does_not_fail_the_sign_in(
     serve_engine: Callable[..., Engine],
     monkeypatch: pytest.MonkeyPatch,

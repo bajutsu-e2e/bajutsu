@@ -24,6 +24,11 @@ _LOG = logging.getLogger(__name__)
 # the reads already refuse it.
 _SWEEP_INTERVAL = 60
 
+# Rows one sweep deletes at most. A table grown before the sweep existed, or under a burst, is
+# drained over successive intervals instead of in one long delete on the sign-in path, and a delete
+# that outran a statement timeout would roll back whole and never make progress.
+_SWEEP_BATCH = 1000
+
 
 class SqlSessionStore:
     """SessionStore backed by a Postgres (or SQLite) sessions table (BE-0106).
@@ -79,7 +84,7 @@ class SqlSessionStore:
         return sid
 
     def _sweep_if_due(self) -> None:
-        """Delete the expired rows, at most once per `_SWEEP_INTERVAL`. Runs on `issue` because that
+        """Delete a batch of expired rows, at most once per `_SWEEP_INTERVAL`. Runs on `issue` because that
         is the only call that grows the table, and serve has no periodic-job runner to do it."""
         now = self._now()
         if self._last_sweep is not None and now - self._last_sweep < timedelta(
@@ -99,13 +104,14 @@ class SqlSessionStore:
             _LOG.warning("sweeping expired sessions failed; retrying later", exc_info=True)
 
     def _delete_expired(self, now: datetime) -> int:
-        from sqlalchemy import delete
+        from sqlalchemy import delete, select
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.server.models import SessionRecord
 
+        doomed = select(SessionRecord.id).where(SessionRecord.expires_at < now).limit(_SWEEP_BATCH)
         with Session(self._engine) as session:
-            result = session.execute(delete(SessionRecord).where(SessionRecord.expires_at < now))
+            result = session.execute(delete(SessionRecord).where(SessionRecord.id.in_(doomed)))
             session.commit()
             return int(getattr(result, "rowcount", 0) or 0)
 
@@ -124,7 +130,7 @@ class SqlSessionStore:
 
     def _live(self, sid: str) -> SessionRecord | None:
         """The row *sid* names while it is still live. Expiry is enforced on read: an expired row
-        stops validating at once, whenever the sweep later removes it."""
+        stops validating at once, however much later the sweep removes it."""
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.server.models import SessionRecord
