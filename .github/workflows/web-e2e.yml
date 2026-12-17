@@ -89,6 +89,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    outputs:
+      evidence-name: ${{ steps.evidence.outputs.artifact-name }}
+      evidence-url: ${{ steps.evidence.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -138,8 +141,40 @@ jobs:
       # the action never changes the job's result. A fork PR gets a read-only token, so the comment
       # degrades to the job summary alone.
       - name: Post run evidence
+        id: evidence
         if: always() && github.event_name == 'pull_request'
         uses: ./.github/actions/post-evidence
+
+  # Shows the smoke run, passing scenarios included, in the PR's Artifacts tab. Attaching files needs
+  # `contents: write`, so this is a job of its own that executes no scenario and no app code. Outside
+  # the aggregator's `needs`: it transports a verdict and never decides one. A fork PR's token cannot
+  # publish, so the job skips there.
+  web-evidence:
+    name: evidence (PR artifact)
+    needs: web-e2e
+    if: >-
+      !cancelled() && needs.web-e2e.outputs.evidence-name != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: Download the run
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: ${{ needs.web-e2e.outputs.evidence-name }}
+          path: runs
+      - name: Publish the PR artifact
+        uses: ./.github/actions/post-pr-artifact
+        with:
+          name: Web smoke
+          artifact-url: ${{ needs.web-e2e.outputs.evidence-url }}
 
   # The serve Web UI dogfood (BE-0058): the web backend drives Bajutsu's *own* serve SPA through the
   # Tier-A deterministic scenarios. Same shape and same `web` extra as the smoke above — the inner

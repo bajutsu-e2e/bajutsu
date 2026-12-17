@@ -39,7 +39,7 @@
     },
     ".apm/skills/implement-proposal/SKILL.md": {
       "src": "packs/proposals/skills/implement-proposal/SKILL.md",
-      "sha256": "4cec1b16d4777bec6a37a711906ecfd58409609fce77ef88a3010a0f82c529c8"
+      "sha256": "ce94ad3158edb6660c9eb49989b56d7f7f8e67e52f5389eb388af0248c0f7db2"
     },
     ".apm/skills/investigate-ci-failure/SKILL.md": {
       "src": "skills/investigate-ci-failure/SKILL.md",
@@ -79,7 +79,7 @@
     },
     ".apm/skills/propose-and-build/SKILL.md": {
       "src": "packs/proposals/skills/propose-and-build/SKILL.md",
-      "sha256": "bddfec0d8d6add7ca59fcb6768cd90721cf58d88ff372b5ad61d6dcad022b8fb"
+      "sha256": "33c3fda3ff022b5a7769ac3f73b72a0e190aea5b11ad19c940ed1c26470d5f67"
     },
     ".apm/skills/propose/SKILL.md": {
       "src": "packs/proposals/skills/propose/SKILL.md",

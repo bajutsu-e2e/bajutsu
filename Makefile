@@ -183,7 +183,7 @@ lint-swift-analyze:
 # `bajutsu/` too, which `tests` imports. Nesting the second cache under `.mypy_cache/` keeps
 # `.gitignore` as is.
 typecheck:
-	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py
+	uv run mypy bajutsu demos scripts .github/actions/post-evidence/post_evidence.py .github/actions/post-evidence/pr_artifact.py
 	uv run mypy --cache-dir=.mypy_cache/tests --allow-untyped-defs tests
 	$(MAKE) typecheck-ty
 
@@ -436,8 +436,14 @@ repo-map:
 # `test` is a prerequisite, not just an earlier line in `check`, so the coverage.json this reads is
 # the one this invocation produced — and since make builds a phony target once per run, `make check`
 # still runs the suite exactly once.
+# It also compares the snapshot with the branch point, since a check against the branch's own snapshot
+# cannot see a floor the branch lowered. Without `origin/main` there is no branch point, so the
+# comparison is skipped and says so. `ACCEPT_COVERAGE_DROP=1` reports a lowered floor instead of
+# failing; CI takes it from the `accept-coverage-drop` label, which a person's approval goes with.
+COVERAGE_BASE = $(shell git merge-base HEAD origin/main 2>/dev/null)
 lint-coverage-floors: test
-	uv run python scripts/coverage_floors.py
+	@if [ -z "$(COVERAGE_BASE)" ]; then echo "lint-coverage-floors: no origin/main; skipping the branch-point comparison"; fi
+	uv run python scripts/coverage_floors.py $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE)) $(if $(ACCEPT_COVERAGE_DROP),--accept-drop)
 
 # The deliberate counterpart to the check above: rewrite coverage-floors.json to what the suite just
 # measured, then commit it. Normally run once coverage has risen; it is also the escape hatch for a

@@ -395,6 +395,8 @@ _LANE_PATHS: dict[str, str] = {
         r"|tests/test_driver_conformance_web\.py$"
         r"|tests/test_dom_query_js_web\.py$"
         r"|Makefile$"
+        # The composite actions that publish the smoke job's evidence; no other lane calls them.
+        r"|\.github/actions/post-(?:evidence|pr-artifact)/"
         r"|\.github/workflows/web-e2e\.yml$"
     ),
 }
