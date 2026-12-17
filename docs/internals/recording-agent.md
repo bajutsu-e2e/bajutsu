@@ -66,7 +66,7 @@ Rules:
   - `tap`, `tap_point`, `swipe`, `type_text`
   - `wait_for`, `finish`
   - `need_screenshot`, `ask_human`
-- A `wait_for` timeout is clamped to between 0 and 60 seconds ([`MAX_WAIT_FOR_TIMEOUT_S`](../../bajutsu/common/agents/claude/_functions.py)). The loop runs the wait live and saves it, so the bound holds for the session and for every replay.
+- The helper clamps a `wait_for` timeout to between 0 and 60 seconds ([`MAX_WAIT_FOR_TIMEOUT_S`](../../bajutsu/common/agents/claude/_functions.py)). The loop runs the wait live and saves it, so the bound holds while recording and on every replay.
 - A proposed selector resolves when the step runs, by the algorithm in [selector resolution](selector-resolution.md).
 - `finish` carries the `expect` assertions. They are the scenario's `expect`. The runner judges them at run time, not the agent.
 - [`bajutsu/record/capture.py`](../../bajutsu/record/capture.py) is the no-AI path. It hit-tests a point against the tree. It emits a step with the selector ladder `id`, then `label` plus `index`.
