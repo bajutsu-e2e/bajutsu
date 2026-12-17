@@ -35,8 +35,8 @@ from bajutsu.serve.cli.worker import (
     _post_json,
     _put_file,
     _put_tree_files,
-    _without_query,
     _upload_evidence,
+    _without_query,
     _write_console_log,
     worker,
 )
