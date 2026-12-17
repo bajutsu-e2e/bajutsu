@@ -95,5 +95,7 @@ def test_the_panel_writes_only_a_fix_the_guard_let_through() -> None:
     # The refused branch lists the warnings and draws no control that could write the patch.
     assert "fixState.warnings.map" in refused
     assert "triage-apply" not in refused
+    # The apply controls hang off the cleared state, not merely off "a fix exists".
+    assert "hasFix=fixState.kind==='apply'" in render
     apply = panels[panels.index("async function applyTriage(") :]
     assert apply.index("triageFixState(d).kind!=='apply')return") < apply.index("/api/scenario")

@@ -502,7 +502,7 @@ function renderTriage(id,target,scenario,d){
     h+=`<div class="triagefix">${esc(d.fix.summary)}</div><pre class="triagediff">${esc(ap.diff)}</pre>`
       +`<div class="triageerr" data-testid="replay.triage-laxer">Laxer-guard warnings:</div>`
       +'<ul class="triagesugg">'+fixState.warnings.map(w=>`<li>${esc(w)}</li>`).join('')+'</ul>'
-      +'<div class="triagefix muted">Not applied: the fix would weaken or break the scenario. Edit the scenario by hand to change it.</div>';
+      +'<div class="triagefix muted">Not applied: the laxer guard did not clear this fix. Edit the scenario by hand to change it.</div>';
   }else if(d.fix){
     h+=`<div class="triagefix muted">${esc(d.fix.summary)} — not found in the current scenario source, nothing to apply.</div>`;
   }else{

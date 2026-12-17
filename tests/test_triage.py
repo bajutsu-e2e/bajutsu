@@ -1291,3 +1291,13 @@ def test_split_flaky_runs_skips_a_soft_deleted_run(tmp_path: Path) -> None:
     _name, pass_dirs, fail_dirs, _hash = _split_flaky_runs(hist, "login")
     assert [d.name for d in pass_dirs] == ["r1"]
     assert fail_dirs == []
+
+
+def test_flag_laxer_unparseable_scenario_is_reported() -> None:
+    # A source that does not load leaves nothing to compare against; an empty list would read as
+    # a fix the guard cleared, so the reason is reported instead.
+    src = "- name: s\n  steps:\n    - tap: { id: home.titel\n"
+    fix = Fix("renameId", "rename", "home.titel", "home.title")
+    warnings = triage.flag_laxer(src, fix)
+    assert len(warnings) == 1
+    assert "could not be parsed" in warnings[0]
