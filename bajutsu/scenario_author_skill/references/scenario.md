@@ -63,6 +63,7 @@ Declare `patterns` and every `unmask*` release in the config under `evidence.red
 - Unknown keys fail at every level, with a path such as `scenarios.0.steps.0.tap.bogus`.
 - A step holds one action, and an assertion holds one kind. Modifiers such as `name`, `capture`, and `target` do not count as actions.
 - A file whose top level is neither a list nor a mapping fails to load.
+- A mapping that writes the same key twice fails to load, and the error names the key and both lines. A second `expect:` block is the usual case: put every assertion under one `expect:`. A key that overrides one merged in with `<<` is not a repeat.
 - A `permissions` entry with an unknown service or an action other than `grant` or `revoke` fails to load.
 - A `data` and a `dataFile` in one scenario fail to load.
 - YAML anchors and aliases load. A file fails to load when following every alias adds more than 100,000 nodes. An anchor reused across scenarios stays far below that. Nesting aliases inside aliases is what reaches it.

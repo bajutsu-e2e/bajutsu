@@ -13,6 +13,7 @@ from typing import Any, cast
 import yaml
 
 _BOOL_TAG = "tag:yaml.org,2002:bool"
+_MERGE_TAG = "tag:yaml.org,2002:merge"
 
 
 # The most nodes a file's aliases may add once every alias is followed. Composing shares an
@@ -60,6 +61,52 @@ def _expanded_size(node: yaml.Node, sizes: dict[int, int], open_nodes: set[int])
     return size
 
 
+class DuplicateKeyError(yaml.MarkedYAMLError, ValueError):
+    """A mapping that writes the same key twice.
+
+    Also a `ValueError`, for the same reason as `AliasExpansionError`.
+    """
+
+
+def _reject_duplicate_keys(root: yaml.Node) -> None:
+    """Raise on the first mapping under *root* that repeats a key.
+
+    PyYAML keeps the last value of a repeated key and drops the earlier one before any schema sees
+    the data, so a second `expect:` block would silently discard the first one's assertions.
+    """
+    seen: set[int] = set()  # an aliased node is checked once, and a recursive alias terminates
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.SequenceNode):
+            pending.extend(node.value)
+        elif isinstance(node, yaml.MappingNode):
+            first: dict[tuple[str, str], yaml.Node] = {}
+            for name, value in node.value:
+                pending += (name, value)
+                # Only a scalar can be a key of the constructed dict. Several `<<` entries are
+                # merges, not a repeated key, and a key that a merge brings in is not in this
+                # node yet, so overriding a merged key stays allowed.
+                if not isinstance(name, yaml.ScalarNode) or name.tag == _MERGE_TAG:
+                    continue
+                # Keyed by tag as well, so the string "1" and the integer 1 stay distinct keys.
+                earlier = first.setdefault((name.tag, name.value), name)
+                if earlier is not name:
+                    raise DuplicateKeyError(
+                        context="while reading a mapping",
+                        context_mark=node.start_mark,
+                        problem=(
+                            f"the key {name.value!r} is repeated (first written on line "
+                            f"{earlier.start_mark.line + 1}); only the last value would load, "
+                            "so merge the entries under one key"
+                        ),
+                        problem_mark=name.start_mark,
+                    )
+
+
 class _Loader(yaml.SafeLoader):
     _expansion = 0  # summed over a stream, so documents cannot each spend the whole bound
 
@@ -77,6 +124,7 @@ class _Loader(yaml.SafeLoader):
                 ),
                 problem_mark=node.start_mark,
             )
+        _reject_duplicate_keys(node)
         return node
 
 
