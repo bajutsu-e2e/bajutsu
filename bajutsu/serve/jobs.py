@@ -921,8 +921,8 @@ def index_run_trees(state: ServeState, org: str = DEFAULT_ORG) -> int:
                 created_at=datetime.fromtimestamp(manifest_path.lstat().st_mtime, UTC),
                 if_absent=True,
             )
-            if recorded:
-                adopt_store_hold(state, run_id, org)
+            # Also when a racing writer took the insert: whoever wrote the row, it is the hold's home.
+            adopt_store_hold(state, run_id, org)
         except Exception:  # noqa: BLE001  # one bad run must not stop the index or the server start
             # One unreadable or unwritable run must not keep the rest out of the history, nor stop
             # the server from starting.
