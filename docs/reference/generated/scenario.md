@@ -21,7 +21,7 @@ One scenario.
 | `installs` | list of string |  |  | Members of a device group, besides the primary, that install and launch before the first step. |
 | `permissions` | map of string to string |  |  | OS permissions applied before the app starts, keyed by service, each set to `grant` or `revoke`. |
 | `interrupts` | list of [Interrupt](#interrupt) or [SystemAlertInterrupt](#systemalertinterrupt) or [TipKitInterrupt](#tipkitinterrupt) |  |  | Screens, system prompts, and the TipKit popover the run clears on its own when they appear mid-scenario, layered over the target's `hooks.interrupts`. |
-| `data` | list of map of string to string |  |  | Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; exclusive with `dataFile`. |
+| `data` | list of map of string to string |  |  | Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; at least one row; exclusive with `dataFile`. |
 | `dataFile` | string |  |  | Path to a CSV file whose rows expand the scenario into one run per row; exclusive with `data`. |
 | `preconditions` | [Preconditions](#preconditions) |  |  | Environment setup for this scenario: overrides of the target's launch and install fields, and device state. |
 | `setup` | list of [Step](scenario-steps.md#step) |  |  | Steps that run as their own phase before `steps`; a failure aborts the scenario before `steps` runs. |

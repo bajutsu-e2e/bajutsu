@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from bajutsu.common.lint import lint_text
-from bajutsu.common.scenario import Assertion, Step, expand_data, load_scenarios, read_csv
+from bajutsu.common.scenario import Assertion, Scenario, Step, expand_data, load_scenarios, read_csv
 from bajutsu.common.scenario.load_expanded import load_expanded_scenarios
 
 
@@ -206,3 +206,8 @@ def test_header_only_data_file_fails_instead_of_dropping_the_scenario(tmp_path: 
     )
     with pytest.raises(ValueError, match=r"scenario 'per-user': dataFile 'users.csv' has no rows"):
         load_expanded_scenarios(scenario)
+
+
+def test_schema_publishes_the_minimum_row_count() -> None:
+    # A schema-aware editor reads the exported schema, never the validator.
+    assert Scenario.model_json_schema()["properties"]["data"]["minItems"] == 1
