@@ -301,7 +301,8 @@ def _combine(subs: list[Proposal]) -> Proposal:
 
 def _to_proposal(response: MessageResponse) -> Proposal:
     # Map every tool-use block in the turn to a step, in order (BE-0178) — the agent may emit
-    # several actions determinable from the current screen. A turn with no tool call is done.
+    # several actions determinable from the current screen. A turn with no tool call proposes nothing:
+    # a truncated or malformed reply is not the agent saying the goal is reached, so it is never done.
     # A ToolUseBlock's `input` is the SDK's raw JSON object (`dict[str, Any]`); the model was forced
     # to one of our tools, so it matches `_ToolArgs` — narrow it here at that one boundary.
     subs = [
@@ -310,7 +311,7 @@ def _to_proposal(response: MessageResponse) -> Proposal:
         if isinstance(b, ToolUseBlock)
     ]
     if not subs:
-        return Proposal(done=True, note="model returned no tool call")
+        return Proposal(note="model returned no tool call")
     return _combine(subs)
 
 

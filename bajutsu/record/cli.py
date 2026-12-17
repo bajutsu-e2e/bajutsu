@@ -50,6 +50,7 @@ from bajutsu.common.run_meta.files import runs_root
 from bajutsu.common.run_meta.id import new_run_id
 from bajutsu.common.runner import launch_driver
 from bajutsu.common.scenario import dump_scenarios
+from bajutsu.record.loop import RecordingIncomplete
 from bajutsu.record.loop import record as record_loop
 
 
@@ -296,6 +297,18 @@ def record(
         typer.echo(str(e))
         raise typer.Exit(2) from None
     say(f"✅ app is up — authoring toward the goal: {goal!r}")
+
+    def report_usage() -> None:
+        # Report what the authoring (and alert-guard) AI consumed; to stderr, like the progress
+        # narration, so stdout stays the single result line. The one-line total is followed by a
+        # per-category breakdown (plan / next_action / alert-guard) so a token-saving change is
+        # measurable (BE-0194 §4) — reporting only, never on the pass/fail path.
+        spent = _usage.snapshot() - before
+        if spent.calls:
+            typer.echo(spent.render(), err=True)
+            for line in _usage.breakdown_lines(before_cat, _usage.snapshot_by_category()):
+                typer.echo(line, err=True)
+
     try:
         scenario = record_loop(
             driver,
@@ -321,19 +334,23 @@ def record(
         # Deterministic under automation: a flow that needs a human is a clean, labeled non-zero
         # exit, not a hang and not an AI guess (BE-0179).
         typer.echo(f"this flow needs human handoff ({e}); re-record interactively", err=True)
+        report_usage()  # the plan and every turn up to the handoff were spent
         raise typer.Exit(3) from None
+    except RecordingIncomplete as e:
+        # No file: a scenario with no assertion passes in `run` whatever the app does, so writing
+        # one would hand the author a test that verifies nothing.
+        typer.echo(
+            f"recording incomplete ({e.reason}) after {len(e.steps)} step(s); "
+            "no scenario written — refine the goal or raise --max-steps, then record again",
+            err=True,
+        )
+        # An unfinished recording is the costly outcome, so its spend is reported too.
+        report_usage()
+        raise typer.Exit(1) from None
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(dump_scenarios([scenario]), encoding="utf-8")
     typer.echo(f"recorded {len(scenario.steps)} steps -> {out_path}")
-    # Report what the authoring (and alert-guard) AI consumed; to stderr, like the progress
-    # narration, so stdout stays the single result line. The one-line total is followed by a
-    # per-category breakdown (plan / next_action / alert-guard) so a token-saving change is
-    # measurable (BE-0194 §4) — reporting only, never on the pass/fail path.
-    spent = _usage.snapshot() - before
-    if spent.calls:
-        typer.echo(spent.render(), err=True)
-        for line in _usage.breakdown_lines(before_cat, _usage.snapshot_by_category()):
-            typer.echo(line, err=True)
+    report_usage()
 
 
 def register(app: typer.Typer) -> None:

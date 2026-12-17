@@ -10,7 +10,8 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 from bajutsu.common.agents.protocols import Agent, HumanValueClass, Observation, Proposal
@@ -96,21 +97,85 @@ def describe_step(step: Step) -> str:
     return next((f for f in step.model_dump(exclude_none=True)), "step")
 
 
-def _is_looping(signatures: list[str]) -> bool:
+class RecordingIncomplete(RuntimeError):
+    """The recording ended before the agent finished with an assertion.
+
+    A scenario with steps and no `expect` passes in `run` whatever the app does, so the loop refuses
+    to return one: an author must never mistake an unverified recording for a test. `steps` holds
+    what ran, for a caller that wants to show it.
+    """
+
+    def __init__(self, reason: str, steps: list[Step]) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.steps = steps
+
+
+# What `_screen_state` reads off one screen: each element's content, and each element's origin.
+_Screen = tuple[tuple[object, ...], tuple[tuple[float, float], ...]]
+# One recorded action and the screen it ran against; None for a step no observation precedes.
+_Signature = tuple[str, _Screen | None]
+
+
+def _screen_state(elements: list[base.Element]) -> _Screen:
+    """Everything the agent can observe on a screen, in the form `_same_screen` compares.
+
+    Unlike `screen_identity`, this keeps each element's identifier, label, value, and traits: the
+    loop guard needs to tell a stepper tap that moved the value from a tap that changed nothing.
+    Origins ride alongside rather than inside the content, since a moved frame is progress only
+    when the screen scrolled.
+    """
+    return (
+        tuple((el["identifier"], el["label"], el["value"], tuple(el["traits"])) for el in elements),
+        tuple((el["frame"][0], el["frame"][1]) for el in elements),
+    )
+
+
+def _same_screen(a: _Screen | None, b: _Screen | None) -> bool:
+    """Whether nothing the agent could act on differs between two observed screens.
+
+    Content must match. Geometry counts as a change only when the screen scrolled, which moves
+    most elements by one shared offset: a driver that reports off-screen elements shows a scroll
+    in no other way. A spinner or a settling layout moves a few elements, and is not progress.
+    """
+    if a is None or b is None or a[0] != b[0]:
+        return False
+    moves = Counter(
+        (round(bx - ax), round(by - ay)) for (ax, ay), (bx, by) in zip(a[1], b[1], strict=True)
+    )
+    if not moves:
+        return True
+    shift, moved = moves.most_common(1)[0]
+    return shift == (0, 0) or moved * 2 <= len(a[1])
+
+
+def _repeats(a: _Signature, b: _Signature) -> bool:
+    return a[0] == b[0] and _same_screen(a[1], b[1])
+
+
+def _is_looping(signatures: Sequence[_Signature]) -> bool:
     """Whether the recorded steps show the agent stuck rather than progressing.
 
     Two deterministic patterns (no model — this must never gate on an LLM): the same action three
     times running, or a two-step A,B,A,B oscillation (the classic open-modal / close-modal cycle the
     agent falls into when a control it wants isn't where it expects). Stopping on either turns a
     silent, expensive spin (dozens of model calls) into an actionable, bounded outcome.
+
+    A signature pairs the action with the screen it ran against, so a repeat counts only when the
+    screen did not move between the actions: three taps on a stepper, or repeated swipes down a
+    list, each start from a different screen and are progress.
     """
-    if len(signatures) >= 3 and signatures[-1] == signatures[-2] == signatures[-3]:
+    if (
+        len(signatures) >= 3
+        and _repeats(signatures[-1], signatures[-2])
+        and _repeats(signatures[-2], signatures[-3])
+    ):
         return True
     return (
         len(signatures) >= 4
-        and signatures[-1] == signatures[-3]
-        and signatures[-2] == signatures[-4]
-        and signatures[-1] != signatures[-2]
+        and _repeats(signatures[-1], signatures[-3])
+        and _repeats(signatures[-2], signatures[-4])
+        and not _repeats(signatures[-1], signatures[-2])
     )
 
 
@@ -547,6 +612,12 @@ def record(  # noqa: C901, PLR0912, PLR0915
     started = time.monotonic()  # wall-clock: how long the author actually waited (model + device)
     steps: list[Step] = []
     expect: list[Assertion] = []
+    # Why the recording has no verified end yet; cleared only by a `finish` that carries an
+    # assertion. Running out of turns leaves this first value in place.
+    unfinished: str | None = f"the agent did not finish within {max_steps} turns"
+    # The screen each recorded step ran against, by step index, for the loop guard. A step the
+    # human supplied has no entry and so never matches another.
+    ran_against: dict[int, _Screen] = {}
     # One selection carried across the whole recording, the same contract the run loop threads
     # (BE-0265): a `select` step the agent proposes establishes the selection a later `copy` copies.
     selection = SelectionState()
@@ -655,7 +726,8 @@ def record(  # noqa: C901, PLR0912, PLR0915
                 )
             )
             if response.kind == "cancel":
-                say(f"[{n}] ✋ handoff cancelled; stopping")
+                unfinished = "handoff cancelled"
+                say(f"[{n}] ✋ {unfinished}; stopping")
                 break
             if response.kind == "value" and proposal.human_field is not None:
                 # The value pattern (BE-0182): type the human's value into the live field so the
@@ -747,6 +819,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
         # intended work — is not mistaken for a transition; only elements appearing/disappearing is.
         before_id = current_screen  # same `screen_identity(elements)` computed for the attach gate
         steps_before = len(steps)
+        live = elements  # the screen the next batched step runs against
         stop = rebatch = False
         for i, proposed in enumerate(proposal.steps):
             m = len(steps) + 1
@@ -805,35 +878,41 @@ def record(  # noqa: C901, PLR0912, PLR0915
                         rebatch = True  # re-observe from the screen the human left
                         break
                     if takeover == "value_dropped":
-                        say(
-                            f"[{m}] ! a value was supplied but this takeover has no field to "
-                            "record it into; stopping"
+                        unfinished = (
+                            "a value was supplied but this takeover has no field to record it into"
                         )
                     elif handoff is not None:
                         # a responder was present, so a takeover was offered but not completed (a
                         # cancel, a bare dismiss, or a timeout) — distinct from having no responder
-                        say(f"[{m}] ! takeover not completed (declined or timed out); stopping")
+                        unfinished = "takeover not completed (declined or timed out)"
                     else:
-                        say(f"[{m}] ! could not resolve that target on the live screen; stopping")
+                        unfinished = "could not resolve that target on the live screen"
+                    say(f"[{m}] ! {unfinished}; stopping")
                     stop = True
                 else:
                     say(f"[{m}] ! a batched step no longer resolves; re-observing the new screen")
                     rebatch = True
                 break
+            ran_against[len(steps)] = _screen_state(live)
             steps.append(recorded_step)
-            if _is_looping([describe_step(s) for s in steps]):
+            if _is_looping([(describe_step(s), ran_against.get(k)) for k, s in enumerate(steps)]):
+                unfinished = "the agent is repeating actions without progress"
                 say(
-                    f"[{m}] ⟳ the agent is repeating actions without progress; stopping "
+                    f"[{m}] ⟳ {unfinished}; stopping "
                     "(refine the goal, or the app may need accessibility ids for this control)"
                 )
                 stop = True
                 break
             # A change on the last step (e.g. the submit tap) is legitimate — there is nothing left
             # to invalidate — so only abort when steps remain (Decision 2, "仕切り直し").
-            if i < len(proposal.steps) - 1 and screen_identity(driver.query()) != before_id:
-                say(f"[{m}] ↻ the screen changed mid-batch; re-observing before the next action")
-                rebatch = True
-                break
+            if i < len(proposal.steps) - 1:
+                live = driver.query()
+                if screen_identity(live) != before_id:
+                    say(
+                        f"[{m}] ↻ the screen changed mid-batch; re-observing before the next action"
+                    )
+                    rebatch = True
+                    break
         if plan and proposal.plan_step:
             # Advance the "next" cursor past every step this turn actually executed. The model shares
             # one plan_step across a whole batch, so a batch of K actions plausibly covered K
@@ -856,12 +935,18 @@ def record(  # noqa: C901, PLR0912, PLR0915
             )
             say(f"{fin}✓ finish · {len(proposal.expect)} assertion(s)")
             expect = proposal.expect
+            # A `finish` with no assertion verifies nothing, so it does not end the recording as a
+            # success: the scenario it would produce passes whatever the app does.
+            unfinished = None if expect else "the agent finished without an assertion"
             settle = settle_step(expect)
             if settle is not None:
                 steps.append(settle)  # let an async screen render before replay verifies
             break
         if not proposal.steps:
-            say(f"[{n}] agent proposed no action; stopping")
+            unfinished = "the agent proposed no action"
+            if proposal.note:
+                unfinished += f" ({_mask_secrets(proposal.note, secret_tokens or [])[0]})"
+            say(f"[{n}] {unfinished}; stopping")
             break
 
     # Report wall-clock duration on every exit path (finish, stop, max_steps) so the console — and
@@ -869,6 +954,8 @@ def record(  # noqa: C901, PLR0912, PLR0915
     say(
         f"⏱  record finished in {_format_elapsed(time.monotonic() - started)} · {len(steps)} step(s)"
     )
+    if unfinished is not None:
+        raise RecordingIncomplete(unfinished, steps)
     if capture_video and steps:
         # A single step's inline `capture` starts the scenario-wide interval (requested_intervals),
         # so tag the first step — the whole replay is then recorded, not just one action's window.
