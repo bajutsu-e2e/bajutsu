@@ -304,6 +304,20 @@ class ObjectStorageArtifactStore:
         key = self._key(f"{run_id}/{RUN_HOLD}") if valid_run_id(run_id) else None
         return RunHold.from_json(self._store.get_bytes(key)) if key is not None else None
 
+    def held_runs(self) -> dict[str, RunHold]:
+        # One key listing, as `_tombstoned` reads the soft-delete set; only held runs cost a read.
+        out: dict[str, RunHold] = {}
+        for key in self._store.list_keys(self._prefix):
+            rel = key[len(self._prefix) :]
+            run_id = rel.split("/")[0]
+            if (
+                valid_run_id(run_id)
+                and rel == f"{run_id}/{RUN_HOLD}"
+                and (hold := RunHold.from_json(self._store.get_bytes(key))) is not None
+            ):
+                out[run_id] = hold
+        return out
+
     def list_trashed_runs(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for key in self._store.list_keys(self._prefix):

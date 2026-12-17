@@ -201,6 +201,22 @@ class LocalArtifactStore:
             return None
         return RunHold.from_json(raw)
 
+    def held_runs(self) -> dict[str, RunHold]:
+        out: dict[str, RunHold] = {}
+        # Trashed first, so a live run's hold wins for an id that has both trees.
+        for base in (self._trash_dir, self._runs_dir):
+            if not base.is_dir():
+                continue
+            for marker in base.glob(f"*/{RUN_HOLD}"):
+                if valid_run_id(marker.parent.name) and marker.is_file():
+                    try:
+                        raw = marker.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+                    if (hold := RunHold.from_json(raw)) is not None:
+                        out[marker.parent.name] = hold
+        return out
+
     def _deleted_at(self, trashed: Path) -> str:
         """The run's soft-delete time (ISO-8601 UTC): the `_DELETED_MARKER` written at delete time,
         or the dir mtime as a fallback for a run trashed by a serve that predates the marker."""

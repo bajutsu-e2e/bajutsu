@@ -122,6 +122,18 @@ def test_local_archive_leaves_the_hold_out(tmp_path: Path) -> None:
     assert names == ["r1/manifest.json"]
 
 
+def test_local_held_runs_reads_live_and_trashed_in_one_pass(tmp_path: Path) -> None:
+    state = _local_state(tmp_path)
+    for run_id in ("r1", "r2", "r3"):
+        _run_dir(state, run_id)
+    store = state.artifacts
+    store.hold_run("r1", _HOLD)
+    store.hold_run("r2", _HOLD)
+    store.soft_delete_run("r2")
+    assert store.held_runs() == {"r1": _HOLD, "r2": _HOLD}
+    assert _local_state(tmp_path / "empty").artifacts.held_runs() == {}
+
+
 # --- the object store ---
 
 
@@ -144,6 +156,13 @@ def test_object_store_hold_lifecycle() -> None:
     store.hold_run("r1", _HOLD)
     assert store.purge_run("r1")
     assert fake.list_keys("runs/") == []  # the purge takes the hold with the evidence
+
+
+def test_object_store_held_runs() -> None:
+    store, _ = _object_store()
+    assert store.held_runs() == {}
+    store.hold_run("r1", _HOLD)
+    assert store.held_runs() == {"r1": _HOLD}
 
 
 def test_object_store_archive_leaves_the_hold_out() -> None:
@@ -170,6 +189,8 @@ def test_repository_hold_columns(serve_engine: Callable[..., Engine]) -> None:
     assert repo.hold_run("r1", org_id="acme", hold=_HOLD)
     assert repo.run_hold("r1", org_id="acme") == _HOLD
     assert repo.run_hold("r1", org_id="globex") is None
+    assert repo.held_runs(org_id="acme") == {"r1": _HOLD}
+    assert repo.held_runs(org_id="globex") == {}
     # A status re-record leaves the hold alone, as it leaves the soft-delete marker.
     repo.record_run(RunRecord(id="r1", org_id="acme", status="done", ok=False))
     assert [r.hold for r in repo.list_runs(org_id="acme")] == [_HOLD]
@@ -292,6 +313,17 @@ def test_hosted_hold_lives_on_the_row(serve_engine: Callable[..., Engine], tmp_p
         ("run.release", "r1", {"reason": "sign-off"}),
         ("run.purge", "r1", {}),
     ]
+
+
+def test_hosted_trash_lists_a_row_hold(serve_engine: Callable[..., Engine], tmp_path: Path) -> None:
+    # The Trash lists from the store, while this run's hold lives on its row.
+    state, repo = _hosted_state(serve_engine, tmp_path)
+    repo.record_run(RunRecord(id="r1", org_id="default", status="done", ok=True))
+    _run_dir(state, "r1")
+    _hold(state, "r1", "row hold", actor="editor")
+    ops.delete_run(state, "r1", actor="editor")
+    trash, _ = ops.trashed_runs_payload(state, actor="editor")
+    assert [(r["id"], r["hold"]["reason"]) for r in trash] == [("r1", "row hold")]
 
 
 def test_hosted_run_with_no_row_holds_in_the_store(

@@ -97,7 +97,7 @@ The registry keeps 1000 finished jobs in memory, the last ones registered. It ev
 
 ## Trash and holds
 
-Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read, unless a hold covers the run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
 
 A hold keeps every purge away from one run's evidence ([`holds.py`](../../../bajutsu/serve/operations/holds.py)). Use it for a release sign-off or an audit:
 
@@ -107,7 +107,7 @@ A hold keeps every purge away from one run's evidence ([`holds.py`](../../../baj
 | `DELETE /api/runs/{id}/hold` | Release the hold. | admin |
 | `/api/crawl/runs/{id}/hold` | The same two methods for a crawl run. | editor, admin |
 
-A held run still opens, exports, and moves to the Trash. The sweep skips it, even past the window. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field. A run released past the window goes at the next sweep.
+A held run still opens, exports, and moves to the Trash. A purge of it answers 409 with the error `held`, and a bulk purge keeps it and lists it under `held`. Every run listing and the Trash carry a `hold` field. A run released past the window goes at the next sweep.
 
 A hold lives in serve alone. An S3 or Google Cloud Storage lifecycle rule or object lock still deletes the objects behind it.
 

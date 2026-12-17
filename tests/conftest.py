@@ -847,6 +847,9 @@ class StubArtifactStore:
     def run_hold(self, run_id: str) -> RunHold | None:
         return None
 
+    def held_runs(self) -> dict[str, RunHold]:
+        return {}
+
 
 @pytest.fixture(autouse=True)
 def _release_state_dir_locks() -> Iterator[None]:

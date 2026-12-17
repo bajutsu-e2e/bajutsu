@@ -42,10 +42,15 @@ def run_holds(state: ServeState, org: str, run_id: str) -> list[dict[str, Any]]:
     return [{"kind": "run", **hold.as_dict()}] if hold is not None else []
 
 
-def hold_payload(state: ServeState, org: str, run_id: str) -> dict[str, Any] | None:
-    """The `hold` field a listing entry carries: the run's hold record, or None."""
-    hold = run_hold(state, org, run_id)
-    return hold.as_dict() if hold is not None else None
+def held_runs(state: ServeState, org: str) -> dict[str, RunHold]:
+    """Every held run in *org* by run id, from both homes in one pass each, for a listing.
+
+    A per-entry `run_hold` would cost a repository query and a store read for every unheld row.
+    """
+    held = state.for_org(org).artifacts.held_runs()
+    if state.repository is not None:
+        held.update(state.repository.held_runs(org_id=org))
+    return held
 
 
 def _reason(body: dict[str, Any]) -> str | None:

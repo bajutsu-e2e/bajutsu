@@ -115,6 +115,9 @@ class Repository(Protocol):
     def run_hold(self, run_id: str, *, org_id: str) -> RunHold | None:
         """The org's run *run_id*'s hold (BE-0594), or None: no row, or a row with no hold."""
 
+    def held_runs(self, *, org_id: str) -> dict[str, RunHold]:
+        """The org's held runs' holds by run id (BE-0594), in one query for a listing."""
+
     def list_deleted_runs(self, *, org_id: str, before: datetime) -> list[RunRecord]:
         """The org's soft-deleted runs trashed at or before *before* — the retention sweep's DB-side
         eligibility scan (BE-0239). Reaches a run trashed only in the DB (soft-deleted before any

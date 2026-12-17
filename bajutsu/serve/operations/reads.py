@@ -43,7 +43,7 @@ from bajutsu.serve.operations._common import (
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
-from bajutsu.serve.operations.holds import hold_payload
+from bajutsu.serve.operations.holds import held_runs
 from bajutsu.serve.operations.missing_legs import read_gaps, target_report
 from bajutsu.serve.operations.runs import sweep_expired_trash
 from bajutsu.serve.orgs import DEFAULT_ORG
@@ -315,7 +315,8 @@ def runs_payload(
             ]
     else:
         store = state.artifacts
-        listed = [_with_hold(r, store.run_hold(str(r.get("id", "")))) for r in store.list_runs()]
+        holds = store.held_runs()
+        listed = [_with_hold(r, holds.get(str(r.get("id", "")))) for r in store.list_runs()]
         runs = apply_label_filter(state, listed, label, session, org)
         if ran_target is not None:
             # The artifact-store listing carries the manifest's own `target` stamp, so the same
@@ -375,9 +376,8 @@ def crawl_runs_payload(state: ServeState, *, actor: str | None = None) -> tuple[
     sweep_expired_trash(state, actor=actor)  # lazy retention purge before listing (BE-0239)
     store = state.for_org(state.org_of(actor)).artifacts
     # A crawl run has no `runs` row, so its hold lives in the store alone (BE-0594).
-    return [
-        _with_hold(r, store.run_hold(str(r.get("id", "")))) for r in store.list_crawl_runs()
-    ], 200
+    holds = store.held_runs()
+    return [_with_hold(r, holds.get(str(r.get("id", "")))) for r in store.list_crawl_runs()], 200
 
 
 def trashed_runs_payload(state: ServeState, *, actor: str | None = None) -> tuple[Any, int]:
@@ -393,8 +393,9 @@ def trashed_runs_payload(state: ServeState, *, actor: str | None = None) -> tupl
     )  # drop expired trash before listing, as runs_payload does
     org = state.org_of(actor)
     # Each entry names its hold, which is why a run past the window still lists (BE-0594).
+    holds = held_runs(state, org)
     return [
-        {**r, "hold": hold_payload(state, org, str(r["id"]))}
+        _with_hold(r, holds.get(str(r["id"])))
         for r in state.for_org(org).artifacts.list_trashed_runs()
     ], 200
 

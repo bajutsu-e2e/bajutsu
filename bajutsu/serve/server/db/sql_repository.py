@@ -458,6 +458,16 @@ class SqlRepository:
                 return None
             return _to_record(run).hold
 
+    def held_runs(self, *, org_id: str) -> dict[str, RunHold]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import Run
+
+        stmt = select(Run).where(Run.org_id == org_id, Run.hold_at.is_not(None))
+        with Session(self._engine) as session:
+            return {row.id: hold for row in session.scalars(stmt) if (hold := _to_record(row).hold)}
+
     def list_deleted_runs(self, *, org_id: str, before: datetime) -> list[RunRecord]:
         from sqlalchemy import select
         from sqlalchemy.orm import Session

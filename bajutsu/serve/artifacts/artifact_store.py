@@ -73,3 +73,6 @@ class ArtifactStore(Protocol):
 
     def run_hold(self, run_id: str) -> RunHold | None:
         """*run_id*'s hold, live or trashed (BE-0594), or None when it holds none."""
+
+    def held_runs(self) -> dict[str, RunHold]:
+        """Every held run's hold by run id, live or trashed (BE-0594), in one pass for a listing."""
