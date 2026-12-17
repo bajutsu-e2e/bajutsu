@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
-| Implementing PR | TBD, filled in once the pull request opens |
+| Implementing PR | [#3148](https://github.com/bajutsu-e2e/bajutsu/pull/3148) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet.md), [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix.md) |
 <!-- /BE-METADATA -->
@@ -113,7 +113,7 @@ label.
 
 Log:
 
-- TBD — the implementing pull request delivers all four units. An administrator creates the
+- [#3148](https://github.com/bajutsu-e2e/bajutsu/pull/3148) — delivers all four units. An administrator creates the
   `accept-coverage-drop` label.
 
 ## References

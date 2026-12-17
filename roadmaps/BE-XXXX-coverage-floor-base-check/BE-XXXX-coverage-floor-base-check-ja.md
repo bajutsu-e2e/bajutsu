@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
-| 実装 PR | TBD。プルリクエストを開いたあとに記入します |
+| 実装 PR | [#3148](https://github.com/bajutsu-e2e/bajutsu/pull/3148) |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet-ja.md), [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix-ja.md) |
 <!-- /BE-METADATA -->
@@ -76,7 +76,7 @@ CI は `labeled` と `unlabeled` でも実行します。そうしないと、�
 
 ログ：
 
-- TBD — 実装のプルリクエストで4つの単位をすべて実装します。`accept-coverage-drop` ラベルは管理者が作成します。
+- [#3148](https://github.com/bajutsu-e2e/bajutsu/pull/3148) — 4つの単位をすべて実装しました。`accept-coverage-drop` ラベルは管理者が作成します。
 
 ## 参考
 
