@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-pr-artifact-evidence-ja.md)
+**English** · [日本語](BE-0596-pr-artifact-evidence-ja.md)
 
-# BE-XXXX — Show run evidence in a pull request's Artifacts tab
+# BE-0596 — Show run evidence in a pull request's Artifacts tab
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-pr-artifact-evidence.md) |
+| Proposal | [BE-0596](BE-0596-pr-artifact-evidence.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0596%22) |
 | Implementing PR | [#3141](https://github.com/bajutsu-e2e/bajutsu/pull/3141) |
 | Topic | Integration with external services |
 | Related | [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action.md) |

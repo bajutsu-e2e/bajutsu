@@ -1,14 +1,14 @@
-[English](BE-XXXX-pr-artifact-evidence.md) · **日本語**
+[English](BE-0596-pr-artifact-evidence.md) · **日本語**
 
-# BE-XXXX — 実行の証跡をプルリクエストの Artifacts タブに表示する
+# BE-0596 — 実行の証跡をプルリクエストの Artifacts タブに表示する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-pr-artifact-evidence-ja.md) |
+| 提案 | [BE-0596](BE-0596-pr-artifact-evidence-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0596%22) |
 | 実装 PR | [#3141](https://github.com/bajutsu-e2e/bajutsu/pull/3141) |
 | トピック | 外部サービスとの連携 |
 | 関連 | [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action-ja.md) |
