@@ -584,3 +584,15 @@ def test_unsetting_skips_a_save_the_child_does_not_name() -> None:
     bindings = {"vars.None": "kept"}
     _do_parallel(step.parallel, bindings, _Clock(), not_cancelled, [])
     assert bindings == {"vars.None": "kept"}
+
+
+def test_body_steps_reads_group_and_context_bodies_only_on_request() -> None:
+    from bajutsu.common.scenario.step_walk import body_steps
+
+    tap = {"tap": {"id": "a.b"}}
+    group = Step.model_validate({"group": {"name": "g", "steps": [tap]}})
+    web = Step.model_validate({"web": {"within": {"id": "a.webview"}, "steps": [tap]}})
+    assert len(list(body_steps(group, group=True, contexts=False))) == 1
+    assert list(body_steps(group, group=False, contexts=True)) == []
+    assert len(list(body_steps(web, group=False, contexts=True))) == 1
+    assert list(body_steps(web, group=True, contexts=False)) == []

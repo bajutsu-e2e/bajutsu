@@ -17,6 +17,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.scenario import Assertion, RequestMatch, Scenario, Step, WaitRequest
 from bajutsu.common.scenario.interp import find_tokens
+from bajutsu.common.scenario.step_walk import body_steps
 from bajutsu.crawl import fingerprint
 
 from .coverage_type import Coverage
@@ -97,18 +98,12 @@ def step_requests(step: Step) -> Iterator[RequestMatch]:
         yield from _assertion_requests(a)
     if step.if_ is not None:
         yield from _assertion_requests(step.if_.condition)
-        for nested in (*step.if_.then, *(step.if_.else_ or [])):
-            yield from step_requests(nested)
-    if step.for_each is not None:
-        for nested in step.for_each.steps:
-            yield from step_requests(nested)
     if step.while_ is not None:
         yield from _assertion_requests(step.while_.condition)
-        for nested in step.while_.steps:
-            yield from step_requests(nested)
-    if step.parallel is not None:
-        for nested in step.parallel.steps:
-            yield from step_requests(nested)
+    # `group` is gone after expansion, but pre-expansion callers still hand one over. A `web` /
+    # `app` body runs, and a network assertion names the same endpoint in either context.
+    for nested in body_steps(step, group=True, contexts=True):
+        yield from step_requests(nested)
 
 
 def _assertion_requests(a: Assertion) -> Iterator[RequestMatch]:

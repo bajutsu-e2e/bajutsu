@@ -36,6 +36,34 @@ def nested_steps(steps: list[Step]) -> Iterator[Step]:
             yield from nested_steps(nested or [])
 
 
+# The bodies that switch the driver context rather than control flow; a walk over native selectors
+# stops at them, since a DOM or other-app id is not one of the target's own.
+_CONTEXT_CONTAINERS = frozenset({"web", "app"})
+
+
+def body_steps(step: Step, *, group: bool, contexts: bool) -> Iterator[Step]:
+    """The steps directly inside *step*'s bodies, one level deep, for a walk that recurses itself.
+
+    Reads `STEP_CONTAINERS`, so a per-step analysis walk names no container of its own and a new
+    one reaches them all.
+
+    Args:
+        step: The step whose bodies to read.
+        group: Also read a `group` body. Expansion removes it before `run`, so only a walk that
+            sees unexpanded scenarios needs it.
+        contexts: Also read a `web` / `app` body.
+    """
+    for attrs, _ in STEP_CONTAINERS:
+        if attrs[0] in _CONTEXT_CONTAINERS and not contexts:
+            continue
+        nested: Any = step
+        for attr in attrs:
+            nested = getattr(nested, attr, None)
+        yield from nested or []
+    if group and step.group is not None:
+        yield from step.group.steps
+
+
 def reject_scenario_only(steps: list[Step], where: str, how: str = "") -> None:
     """Fail a step that has a meaning only inside one scenario's own steps.
 
