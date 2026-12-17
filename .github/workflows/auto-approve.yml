@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
+      # `contents` reads `CODEOWNERS` from `main` through the API, to name the owned files.
+      contents: read
       pull-requests: read
     outputs:
       action: ${{ steps.decide.outputs.action }}
@@ -53,6 +55,7 @@ jobs:
       head: ${{ steps.decide.outputs.head }}
       note_action: ${{ steps.decide.outputs.note_action }}
       note: ${{ steps.decide.outputs.note }}
+      body: ${{ steps.decide.outputs.body }}
       comment: ${{ steps.decide.outputs.comment }}
       attempt: ${{ github.run_attempt }}
     steps:
@@ -63,6 +66,56 @@ jobs:
           ENABLED: ${{ vars.AUTO_APPROVE_ENABLED }}
           EVENT_ACTION: ${{ github.event.action }}
         run: |
+          # The changed files that `CODEOWNERS` on `main` assigns an owner, as one line of Markdown.
+          owned_files() {
+            local rules files
+            rules="$(gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/${REPO}/contents/.github/CODEOWNERS?ref=main")" || return 1
+            # Two steps, not a pipe: a step that names no shell runs without `pipefail`.
+            files="$(gh api --paginate --slurp "repos/${REPO}/pulls/${PR}/files?per_page=100")" \
+              || return 1
+            files="$(jq -c 'add[]? | .filename' <<< "$files")" || return 1
+            # Last matching line wins, and a line without an owner clears it, as GitHub reads it.
+            # A name is reduced to printable text without backticks: it lands in a one-line output,
+            # where a newline could forge another output.
+            python3 -I -c "$(cat <<'PY'
+          import json, re, sys
+          def compile_rule(pattern):
+              anchored = "/" in pattern.rstrip("/")
+              directory = pattern.endswith("/")
+              body = pattern.strip("/")
+              out, i = "", 0
+              while i < len(body):
+                  if body.startswith("**/", i):
+                      out, i = out + "(?:.*/)?", i + 3
+                  elif body.startswith("**", i):
+                      out, i = out + ".*", i + 2
+                  elif body[i] == "*":
+                      out, i = out + "[^/]*", i + 1
+                  elif body[i] == "?":
+                      out, i = out + "[^/]", i + 1
+                  else:
+                      out, i = out + re.escape(body[i]), i + 1
+              head = "" if anchored else "(?:.*/)?"
+              tail = "/.*" if directory else "(?:/.*)?"
+              return re.compile(head + out + tail)
+          rules = []
+          for line in sys.argv[1].splitlines():
+              fields = line.split("#", 1)[0].split()
+              if fields:
+                  rules.append((compile_rule(fields[0]), len(fields) > 1))
+          owned = []
+          for name in map(json.loads, sys.stdin.read().splitlines()):
+              hits = [has_owner for rule, has_owner in rules if rule.fullmatch(name)]
+              if hits and hits[-1]:
+                  owned.append("".join(c if c.isprintable() and c != "`" else "?" for c in name))
+          shown = ", ".join(f"`{name}`" for name in owned[:20])
+          more = len(owned) - 20
+          print(shown + (f", and {more} more" if more > 0 else ""))
+          PY
+            )" "$rules" <<< "$files"
+          }
+
           # The live pull request, not the event payload: a run that waited in a queue would
           # otherwise judge a title or a label that has changed since. The head comes from the same
           # answer, so the approval covers the commit this run judged.
@@ -107,8 +160,10 @@ jobs:
           fi
 
           # Say why a person has to approve. GitHub marks the review request that CODEOWNERS calls
-          # for, so no second matcher for those paths lives here. A failed read loses only the note.
+          # for, and that mark alone decides; `owned_files` only names the files. A failed read
+          # loses only the note.
           note=""
+          owned=false
           if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
             # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
             owned="$(gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -F pr="$PR" -f query='
@@ -120,12 +175,20 @@ jobs:
             why="$unmet"
             who="a human"
             if [ "$owned" = "true" ]; then
-              why="${why:+${why}; }it changes a path in \`CODEOWNERS\`"
+              # GitHub's review request stays the verdict; this list only points at the files, so a
+              # failed read or a matcher that disagrees with GitHub loses the list, never the note.
+              files="$(owned_files)" || { files=""; echo "::warning::could not list the owned files"; }
+              why="${why:+${why}; }it changes a path in \`CODEOWNERS\`${files:+ (${files})}"
               who="a steering-committee"
             fi
             if [ -n "$why" ]; then
               note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}. ${NOTE_MARKER}"
             fi
+          fi
+          # The approval is only the count: say so on the review itself, beside the note.
+          body="Eligible for the automatic lane. The required checks are the verdict."
+          if [ "$owned" = "true" ]; then
+            body="Eligible for the automatic lane, but this approval does not cover the code-owner review: a steering-committee member still has to approve the changes to the \`CODEOWNERS\` paths named in the comment. The required checks are the verdict."
           fi
           note_action=none
           comment=""
@@ -154,6 +217,7 @@ jobs:
             echo "head=${head}"
             echo "note_action=${note_action}"
             echo "note=${note}"
+            echo "body=${body}"
             echo "comment=${comment}"
           } >> "$GITHUB_OUTPUT"
 
@@ -195,6 +259,7 @@ jobs:
           NOTE_ACTION: ${{ needs.decide.outputs.note_action }}
           NOTE: ${{ needs.decide.outputs.note }}
           COMMENT: ${{ needs.decide.outputs.comment }}
+          BODY: ${{ needs.decide.outputs.body }}
         run: |
           # Under another slug `decide` would never find the approvals it has to withdraw.
           if [ "$APP_SLUG" != "$APPROVER_SLUG" ]; then
@@ -222,7 +287,7 @@ jobs:
               # Pinned to the judged commit: a push that landed since leaves this approval stale.
               gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \
                 -f event=APPROVE -f commit_id="$HEAD_SHA" \
-                -f body="Eligible for the automatic lane. The required checks are the verdict."
+                -f body="$BODY"
               # Each push needs its own approval, and GitHub cannot delete a submitted review, so
               # fold the App's older ones. Folding is cosmetic: a failure must not fail the approval.
               for id in $EARLIER; do

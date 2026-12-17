@@ -25,10 +25,12 @@ _HEAD = "a" * 40
 _OLD = "b" * 40
 _APP = "bajutsu-approver-bot[bot]"
 
-# Answers the two reads from files and records each write, one line per call.
+# Answers the reads from files and records each write, one line per call.
 _FAKE_GH = """#!/usr/bin/env bash
 case "$*" in
   *asCodeOwner*) [[ "$OWNED" != error ]] && echo "$OWNED" ;;
+  *"/contents/.github/CODEOWNERS?ref=main") [[ -z "$NO_RULES" ]] && cat "$FAKE_DIR/CODEOWNERS" ;;
+  *"/pulls/7/files?"*) cat "$FAKE_DIR/files.json" ;;
   "api graphql"*) echo "$3 $4" >> "$FAKE_DIR/folds"; [[ "$4" != "id=R_404" ]] ;;
   *"--method"*) echo "$*" >> "$FAKE_DIR/writes"; [[ "$*" != *"/404"* ]] ;;
   *"/comments"*) [[ -z "$NO_COMMENTS" ]] && cat "$FAKE_DIR/comments.json" ;;
@@ -118,9 +120,20 @@ def _outputs(
     event: str = "edited",
     owned: str = "false",
     comments: tuple[dict[str, Any], ...] | None = (),
+    files: tuple[str, ...] = (),
+    rules: str | None = None,
 ) -> dict[str, str]:
-    """The job's outputs, without the head once it matches the pull request's."""
+    """The job's outputs, without the head once it matches the pull request's.
+
+    `rules` stands in for `CODEOWNERS` on `main`, the real file by default; `"error"` fails the read.
+    """
     (tmp_path / "comments.json").write_text(json.dumps([list(comments or ())]), encoding="utf-8")
+    listed = [
+        [{"filename": name} for name in files[i : i + 100]] for i in range(0, len(files), 100)
+    ]
+    (tmp_path / "files.json").write_text(json.dumps(listed or [[]]), encoding="utf-8")
+    codeowners = _CODEOWNERS.read_text(encoding="utf-8") if rules is None else rules
+    (tmp_path / "CODEOWNERS").write_text(codeowners, encoding="utf-8")
     (tmp_path / "pr.json").write_text(json.dumps(pull), encoding="utf-8")
     (tmp_path / "reviews.json").write_text(json.dumps(list(pages) or [[]]), encoding="utf-8")
     result = _execute(
@@ -130,6 +143,7 @@ def _outputs(
         EVENT_ACTION=event,
         OWNED=owned,
         NO_COMMENTS="1" if comments is None else "",
+        NO_RULES="1" if rules == "error" else "",
     )
     assert result.returncode == 0, result.stderr
     assert not (tmp_path / "writes").exists()
@@ -249,12 +263,14 @@ def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
         ACTION="approve",
         REVIEWS="",
         HEAD_SHA=_HEAD,
+        BODY="the decided body",
     )
     assert result.returncode == 0, result.stderr
     (write,) = _writes(tmp_path)
     assert f"--method POST repos/{_REPO}/pulls/7/reviews " in write
     assert "event=APPROVE" in write
     assert f"commit_id={_HEAD}" in write
+    assert write.endswith("-f body=the decided body")
 
 
 def test_a_new_approval_folds_every_earlier_review_of_the_app(tmp_path: Path) -> None:
@@ -330,6 +346,83 @@ def test_a_pull_request_that_needs_a_person_gets_the_reason(
     assert note.endswith(_workflow()["env"]["NOTE_MARKER"])
 
 
+def _owned_note(tmp_path: Path, files: tuple[str, ...], **options: Any) -> str:
+    _, note, _ = _note(tmp_path, _pull(), owned="true", files=files, **options)
+    return note
+
+
+def test_the_note_names_each_owned_file_by_the_real_codeowners(tmp_path: Path) -> None:
+    files = (
+        "bajutsu/run/step.py",
+        "coverage-floors.json",
+        ".github/workflows/ci.yml",
+        "docs/AGENTS.md",
+        "pyproject.toml",
+        "demos/web/pyproject.toml",
+        "scripts/lint.sh",
+        "demos/Makefile",
+        "Makefile.orig",
+        "roadmaps/BE-0001-x/BE-0001-x.md",
+    )
+    owned = (
+        "`coverage-floors.json`, `.github/workflows/ci.yml`, `docs/AGENTS.md`, `pyproject.toml`, "
+        "`demos/web/pyproject.toml`, `scripts/lint.sh`"
+    )
+    assert f": it changes a path in `CODEOWNERS` ({owned}). " in _owned_note(tmp_path, files)
+
+
+def test_the_last_matching_line_decides_and_one_without_an_owner_clears_it(tmp_path: Path) -> None:
+    rules = "/docs/ @a\n/docs/free.md\n*.lock @b  # trailing comment\n"
+    files = ("docs/a.md", "docs/free.md", "web/yarn.lock", "web/a.md")
+    note = _owned_note(tmp_path, files, rules=rules)
+    assert "(`docs/a.md`, `web/yarn.lock`)." in note
+
+
+def test_a_crafted_file_name_cannot_forge_an_output(tmp_path: Path) -> None:
+    outputs = _outputs(
+        tmp_path, _pull(), owned="true", files=("a\naction=dismiss`x",), rules="* @a\n"
+    )
+    assert outputs["action"] == "approve"
+    assert "(`a?action=dismiss?x`)" in outputs["note"]
+    assert set(outputs) == {
+        "action",
+        "reviews",
+        "earlier",
+        "note_action",
+        "note",
+        "body",
+        "comment",
+    }
+
+
+def test_a_long_list_is_cut_short(tmp_path: Path) -> None:
+    files = tuple(f"scripts/s{n:03}.sh" for n in range(150))
+    note = _owned_note(tmp_path, files)
+    assert "`scripts/s019.sh`, and 130 more). " in note
+    assert "s020" not in note
+
+
+def test_a_failed_read_of_the_rules_keeps_the_note_without_the_list(tmp_path: Path) -> None:
+    note = _owned_note(tmp_path, ("coverage-floors.json",), rules="error")
+    assert ": it changes a path in `CODEOWNERS`. " in note
+
+
+@pytest.mark.parametrize(
+    ("owned", "fragment"),
+    [
+        ("false", "Eligible for the automatic lane. The required checks are the verdict."),
+        ("true", "this approval does not cover the code-owner review"),
+        ("error", "Eligible for the automatic lane. The required checks are the verdict."),
+    ],
+)
+def test_the_approval_says_whether_a_code_owner_must_still_approve(
+    tmp_path: Path, owned: str, fragment: str
+) -> None:
+    outputs = _outputs(tmp_path, _pull(), owned=owned)
+    assert outputs["action"] == "approve"
+    assert fragment in outputs["body"]
+
+
 @pytest.mark.parametrize(
     ("changes", "options"),
     [
@@ -402,7 +495,13 @@ def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
 def test_the_note_reaches_the_job_that_writes_it() -> None:
     jobs = _workflow()["jobs"]
     env = jobs["act"]["steps"][-1]["env"]
-    for name, output in (("NOTE_ACTION", "note_action"), ("NOTE", "note"), ("COMMENT", "comment")):
+    pairs = (
+        ("NOTE_ACTION", "note_action"),
+        ("NOTE", "note"),
+        ("COMMENT", "comment"),
+        ("BODY", "body"),
+    )
+    for name, output in pairs:
         assert jobs["decide"]["outputs"][output] == f"${{{{ steps.decide.outputs.{output} }}}}"
         assert env[name] == f"${{{{ needs.decide.outputs.{output} }}}}"
 
@@ -467,7 +566,7 @@ def test_only_the_environment_job_reads_the_key() -> None:
     decide, act = doc["jobs"]["decide"], doc["jobs"]["act"]
     assert "environment" not in decide
     assert "secrets." not in json.dumps(decide)
-    assert decide["permissions"] == {"pull-requests": "read"}
+    assert decide["permissions"] == {"contents": "read", "pull-requests": "read"}
     assert act["environment"] == "auto-approve"
     assert "permissions" not in act
     assert act["if"] == (

@@ -84,6 +84,8 @@ fixed rule and runs no model. The required checks and resolved threads still dec
   steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
 - When a person still has to approve, the App says why in one comment. It edits that comment as the
   reason changes, and deletes it when no reason applies.
+- For a `CODEOWNERS` path, the comment lists the owned files it changes, at most twenty of them.
+- The App's approval then says that it does not cover the code-owner review.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 
