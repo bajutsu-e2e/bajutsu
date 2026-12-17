@@ -76,12 +76,15 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 3. The author is an owner, a member, or a collaborator.
 4. The title type is `feat` or `fix`, with a scope.
 5. No `no-automerge` label is present. Add that label to keep a pull request for a human.
+   No `accept-coverage-drop` label is present either. That label lets a lowered coverage floor
+   pass the gate ([the coverage ratchet](gate-and-ci.md#the-coverage-ratchet)).
 6. The repository variable `AUTO_APPROVE_ENABLED` is `true`.
 
 - Each push gets a new approval, pinned to the head the run judged. The App then hides its earlier approvals as outdated. This collapses them and does not withdraw them.
 - The App withdraws its approval when a condition stops holding, such as after a retitle to `docs`.
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
   steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
+  It leaves out `coverage-floors.json`, because the gate fails a lowered floor.
 - When a person still has to approve, the App says why in one comment. It edits that comment as the
   reason changes, and deletes it when no reason applies.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.

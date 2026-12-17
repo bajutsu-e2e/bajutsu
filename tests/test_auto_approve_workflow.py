@@ -168,6 +168,7 @@ _INELIGIBLE = {
     "type as a prefix of another word": {"title": "feature(run): add a step"},
     "malformed id": {"title": "[BE-59] feat(run): add a step"},
     "opt-out label": {"labels": [{"name": "bug"}, {"name": "no-automerge"}]},
+    "accepted coverage drop": {"labels": [{"name": "accept-coverage-drop"}]},
 }
 
 
@@ -515,7 +516,6 @@ def test_the_steering_committee_owns_every_listed_path() -> None:
         "scripts/",
         "tools/",
         ".githooks/",
-        "coverage-floors.json",
         "maestro-compat-floors.json",
         ".gitleaks.toml",
         "uv.lock",
@@ -546,3 +546,8 @@ def test_each_human_owned_path_is_listed_and_exists(path: str) -> None:
 def test_a_new_file_cannot_override_the_owned_rules(pattern: str) -> None:
     """Each tool reads such a file before the settings the steering committee owns."""
     assert pattern in _owned()
+
+
+def test_the_floors_snapshot_is_left_to_the_gate() -> None:
+    """The gate fails a lowered floor, so a routine new floor keeps the automatic lane."""
+    assert "/coverage-floors.json" not in _owned()

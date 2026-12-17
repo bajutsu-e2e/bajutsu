@@ -38,6 +38,14 @@ Both write modes refuse to record a *new* file below the total floor (``fail_und
 A rise never fails: blocking a contributor's PR for having *improved* coverage would punish exactly
 the behaviour the ratchet exists to encourage.
 
+``--base <rev>`` (check mode; ``make lint-coverage-floors`` passes the branch point, CI the pull
+request's base) also compares the snapshot with the one at ``<rev>``. A check against the
+branch's own snapshot cannot see a floor the same branch lowered, so this fails an existing floor
+set lower than at ``<rev>``, and a new floor below the total floor unless an entry the same change
+removed sat no higher (a rename). ``--accept-drop`` reports those instead of failing; CI sets it
+from the ``accept-coverage-drop`` label, which also keeps the pull request out of the automatic
+approval lane, so a person approves every accepted drop.
+
 Deterministic and offline — plain arithmetic over two JSON files, with no model anywhere near the
 verdict (prime directive 1).
 
@@ -53,6 +61,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -119,6 +128,51 @@ def below_minimum(current: dict[str, float], floors: dict[str, float], minimum: 
         for name, value in sorted(current.items())
         if name not in floors and value < minimum
     ]
+
+
+def lowered(base: dict[str, float], floors: dict[str, float], minimum: float) -> list[str]:
+    """The snapshot changes since `base` that lower the bar: a lowered floor or a low new one.
+
+    A new floor below `minimum` passes when an entry the same change removed sat no higher, which
+    is what a rename of an already-low file looks like. Each removed entry covers one new floor, so
+    deleting one low file cannot license any number of low new ones.
+    """
+    found = [
+        f"{name}: floor lowered from {base[name]:.2f}% to {value:.2f}%"
+        for name, value in sorted(floors.items())
+        if name in base and value < base[name]
+    ]
+    spare = sorted(value for name, value in base.items() if name not in floors)
+    for name, value in sorted(floors.items()):
+        if name in base or value >= minimum:
+            continue
+        # The highest spare entry that still fits, so a lower one stays for a lower new floor.
+        match = max((old for old in spare if old <= value), default=None)
+        if match is None:
+            found.append(
+                f"{name}: new floor {value:.2f}% is below the {minimum:g}% minimum for a new file"
+            )
+        else:
+            spare.remove(match)
+    return found
+
+
+def load_base(snapshot: Path, rev: str) -> dict[str, float]:
+    """The floors the snapshot recorded at `rev`; empty when the file did not exist there."""
+
+    def git(*argv: str) -> subprocess.CompletedProcess[str]:
+        command = ["git", "-C", str(snapshot.parent), *argv]
+        return subprocess.run(command, capture_output=True, text=True, check=False)
+
+    # An unknown revision is an error, never an empty base that would let every floor through.
+    verified = git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
+    if verified.returncode != 0:
+        raise OSError(f"unknown revision {rev!r}")
+    shown = git("show", f"{rev}:./{snapshot.name}")
+    if shown.returncode != 0:
+        return {}
+    data = json.loads(shown.stdout)
+    return {str(name): float(value) for name, value in data["files"].items()}
 
 
 def load_minimum(pyproject: Path) -> float:
@@ -190,6 +244,16 @@ def main(argv: list[str] | None = None) -> int:
         help="record unrecorded files and drop stale entries, leaving existing floors untouched",
     )
     parser.add_argument(
+        "--base",
+        metavar="REV",
+        help="also fail a floor lowered, or a new floor recorded low, since the snapshot at REV",
+    )
+    parser.add_argument(
+        "--accept-drop",
+        action="store_true",
+        help="with --base, report a lowered floor instead of failing on it",
+    )
+    parser.add_argument(
         "--allow-below-minimum",
         action="store_true",
         help="let a write record a new file below the total floor (a rename of such a file)",
@@ -241,7 +305,38 @@ def main(argv: list[str] | None = None) -> int:
     if writing:
         return _write_mode(args, current, floors)
 
-    return _check(current, floors)
+    result = _check(current, floors)
+    if args.base:
+        result = max(result, _check_base(args, floors))
+    return result
+
+
+def _check_base(args: argparse.Namespace, floors: dict[str, float]) -> int:
+    """Fail on a floor the change lowered against `--base`, unless the drop is accepted."""
+    try:
+        base = load_base(args.snapshot, args.base)
+        minimum = load_minimum(args.pyproject)
+    except (AttributeError, KeyError, OSError, TypeError, ValueError) as exc:
+        print(f"coverage-floors: cannot compare with {args.base}: {exc}", file=sys.stderr)
+        return 1
+    found = lowered(base, floors, minimum)
+    if not found:
+        return 0
+    if args.accept_drop:
+        print("coverage-floors: accepted drops (a person approves this pull request):")
+        for line in found:
+            print(f"  {line}")
+        return 0
+    print(f"coverage-floors: the snapshot lowers the bar against {args.base}:", file=sys.stderr)
+    for line in found:
+        print(f"  {line}", file=sys.stderr)
+    print(
+        "  Add tests to keep the floor. To accept the drop, label the pull request "
+        "`accept-coverage-drop`, which re-runs the check; a person then has to approve it. "
+        "Locally, ACCEPT_COVERAGE_DROP=1 reports the drop instead of failing.",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def _check(current: dict[str, float], floors: dict[str, float]) -> int:

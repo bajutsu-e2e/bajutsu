@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -320,3 +321,146 @@ def test_committed_snapshot_matches_the_scripts_own_format() -> None:
     assert data["min_statements"] == cf.MIN_STATEMENTS
     assert data["files"]
     assert all(0.0 <= value <= 100.0 for value in data["files"].values())
+
+
+def test_lowered_names_a_lowered_floor_and_a_low_new_one() -> None:
+    base = {"a.py": 80.0, "b.py": 70.0}
+    floors = {"a.py": 75.0, "b.py": 72.0, "new.py": 40.0, "fine.py": 95.0}
+    assert cf.lowered(base, floors, 90.0) == [
+        "a.py: floor lowered from 80.00% to 75.00%",
+        "new.py: new floor 40.00% is below the 90% minimum for a new file",
+    ]
+
+
+def test_lowered_lets_a_rename_keep_a_low_floor() -> None:
+    assert cf.lowered({"old.py": 40.0}, {"new.py": 40.0}, 90.0) == []
+    # A rename does not license a lower floor than the file it replaces.
+    assert cf.lowered({"old.py": 40.0}, {"new.py": 30.0}, 90.0) != []
+
+
+def test_one_removed_entry_covers_one_low_new_floor() -> None:
+    found = cf.lowered({"old.py": 40.0}, {"n1.py": 40.0, "n2.py": 40.0}, 90.0)
+    assert found == ["n2.py: new floor 40.00% is below the 90% minimum for a new file"]
+    # Each new floor takes the highest removed entry that fits, so both renames pair up.
+    assert cf.lowered({"a.py": 30.0, "b.py": 50.0}, {"x.py": 55.0, "y.py": 35.0}, 90.0) == []
+
+
+def _git(repo: Path, *argv: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *argv],
+        check=True,
+        capture_output=True,
+    )
+
+
+def _repo_with_base(tmp_path: Path, floors: dict[str, float]) -> Path:
+    """A git repository whose `HEAD` commit records `floors` in `floors.json`."""
+    _git(tmp_path, "init", "-q")
+    _snapshot(tmp_path / "floors.json", floors)
+    _git(tmp_path, "add", "floors.json")
+    _git(tmp_path, "commit", "-q", "-m", "base")
+    (tmp_path / "pyproject.toml").write_text("[tool.coverage.report]\nfail_under = 90\n")
+    return tmp_path
+
+
+def _base_args(repo: Path, coverage: Path, *extra: str) -> list[str]:
+    return [
+        "--coverage",
+        str(coverage),
+        "--snapshot",
+        str(repo / "floors.json"),
+        "--pyproject",
+        str(repo / "pyproject.toml"),
+        "--base",
+        "HEAD",
+        *extra,
+    ]
+
+
+def test_base_fails_a_floor_the_branch_lowered(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (70.0, 40)}))
+    # The branch's own check passes, because the branch lowered the floor to what it measures.
+    _snapshot(repo / "floors.json", {"a.py": 70.0})
+    assert cf.main(_base_args(repo, coverage)[:-2]) == 0
+
+    assert cf.main(_base_args(repo, coverage)) == 1
+    err = capsys.readouterr().err
+    assert "a.py: floor lowered from 80.00% to 70.00%" in err
+    assert "accept-coverage-drop" in err
+
+
+def test_base_passes_a_raised_or_added_floor(tmp_path: Path) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    coverage = _write(
+        tmp_path / "coverage.json", _report({"a.py": (85.0, 40), "new.py": (95.0, 40)})
+    )
+    _snapshot(repo / "floors.json", {"a.py": 85.0, "new.py": 95.0})
+    assert cf.main(_base_args(repo, coverage)) == 0
+
+
+def test_base_fails_a_new_floor_recorded_below_the_minimum(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 95.0})
+    coverage = _write(
+        tmp_path / "coverage.json", _report({"a.py": (95.0, 40), "new.py": (40.0, 40)})
+    )
+    _snapshot(repo / "floors.json", {"a.py": 95.0, "new.py": 40.0})
+    assert cf.main(_base_args(repo, coverage)) == 1
+    assert "new.py: new floor 40.00% is below the 90% minimum" in capsys.readouterr().err
+
+
+def test_accept_drop_reports_instead_of_failing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (70.0, 40)}))
+    _snapshot(repo / "floors.json", {"a.py": 70.0})
+    assert cf.main(_base_args(repo, coverage, "--accept-drop")) == 0
+    assert "a.py: floor lowered from 80.00% to 70.00%" in capsys.readouterr().out
+
+
+def test_accept_drop_does_not_excuse_a_drop_below_the_snapshot(tmp_path: Path) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (70.0, 40)}))
+    assert cf.main(_base_args(repo, coverage, "--accept-drop")) == 1
+
+
+def test_an_unknown_base_fails_rather_than_passing_every_floor(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (80.0, 40)}))
+    args = _base_args(repo, coverage)
+    args[-1] = "no-such-rev"
+    assert cf.main(args) == 1
+    assert "unknown revision 'no-such-rev'" in capsys.readouterr().err
+
+
+def test_a_snapshot_absent_at_the_base_counts_every_floor_as_new(tmp_path: Path) -> None:
+    repo = _repo_with_base(tmp_path, {"a.py": 80.0})
+    (repo / "other.txt").write_text("x")
+    _git(repo, "add", "other.txt")
+    _git(repo, "rm", "-q", "--cached", "floors.json")
+    _git(repo, "commit", "-q", "-m", "drop the snapshot")
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (95.0, 40)}))
+    _snapshot(repo / "floors.json", {"a.py": 95.0})
+    assert cf.main(_base_args(repo, coverage)) == 0
+    _snapshot(repo / "floors.json", {"a.py": 50.0})
+    coverage = _write(tmp_path / "coverage.json", _report({"a.py": (50.0, 40)}))
+    assert cf.main(_base_args(repo, coverage)) == 1
+
+
+def test_ci_re_runs_the_gate_when_a_label_changes() -> None:
+    """Removing the label after a green run must not leave a lowered floor approved."""
+    import yaml
+
+    ci = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml"
+    # YAML resolves the bare `on:` key to the boolean True.
+    on = yaml.safe_load(ci.read_text(encoding="utf-8"))[True]
+    assert {"labeled", "unlabeled", "opened", "synchronize", "reopened"} <= set(
+        on["pull_request"]["types"]
+    )

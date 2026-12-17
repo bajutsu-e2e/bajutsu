@@ -17,11 +17,12 @@
 /.mcp.json                     @bajutsu-e2e/steering-committee
 
 # The gate's steps, the scripts behind them, its floors, and its lint and type-check settings.
+# `coverage-floors.json` stays out: the gate fails a floor lowered against the base, and the label
+# that excuses a drop keeps the pull request out of the automatic approval lane.
 /Makefile                      @bajutsu-e2e/steering-committee
 /scripts/                      @bajutsu-e2e/steering-committee
 /tools/                        @bajutsu-e2e/steering-committee
 /.githooks/                    @bajutsu-e2e/steering-committee
-/coverage-floors.json          @bajutsu-e2e/steering-committee
 /maestro-compat-floors.json    @bajutsu-e2e/steering-committee
 /.gitleaks.toml                @bajutsu-e2e/steering-committee
 **/eslint.config.*             @bajutsu-e2e/steering-committee

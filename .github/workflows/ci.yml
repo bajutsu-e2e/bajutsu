@@ -8,11 +8,16 @@ name: CI
 on:
   push:
     branches: [main]
+  # A label change re-runs the gate: removing `accept-coverage-drop` after a green run must turn
+  # `check` red again, or the approver App would approve the lowered floor once the label is gone.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   merge_group:
 
 permissions:
   contents: read
+  # The coverage-floors step reads the pull request's labels.
+  pull-requests: read
 
 # A newer push to a pull request supersedes the run before it. On `main` each commit is its own
 # group, so every merge runs to completion and a red `main` names the merge that broke it. A shared
@@ -180,8 +185,26 @@ jobs:
       # coverage drops below the floor recorded for it in coverage-floors.json, which the total
       # `fail_under` alone cannot see. Reads the coverage.json the step above wrote; it never
       # re-runs the suite, so this costs no second collection pass.
+      # On a pull request it also compares the snapshot with the base, so a floor the pull request
+      # lowered fails too. The checkout is the merge result, so the base tip is the right side to
+      # compare. The label is read live, not from the event, so a manual re-run sees it too;
+      # auto-approve.yml keeps a labelled pull request for a person to approve.
       - name: Coverage floors (per file)
-        run: uv run --no-sync python scripts/coverage_floors.py
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=()
+          if [ -n "$BASE" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            args+=(--base "$BASE")
+            labels="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels" --jq '.[].name')"
+            if grep -qx accept-coverage-drop <<< "$labels"; then
+              args+=(--accept-drop)
+            fi
+          fi
+          uv run --no-sync python scripts/coverage_floors.py "${args[@]}"
 
       # Render coverage.json into the run's job summary. Runs even when the floor above fails,
       # so a coverage regression shows the numbers rather than only a red step. Presentation

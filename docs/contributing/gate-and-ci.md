@@ -34,7 +34,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lock-check` | `uv lock --check`: `uv.lock` satisfies [`pyproject.toml`](../../pyproject.toml) |
 | `typecheck` | Strict `mypy` over `bajutsu`, `demos`, `scripts`, and the post-evidence action; `tests/` with `--allow-untyped-defs`; then `ty check` over `bajutsu`, `demos`, and `scripts` (`make typecheck-ty`) |
 | `test` | `pytest` with coverage, including the total floor `fail_under` in [`pyproject.toml`](../../pyproject.toml) |
-| `lint-coverage-floors` | No file drops below its entry in [`coverage-floors.json`](../../coverage-floors.json), and the entries name exactly the measured files ([`coverage_floors.py`](../../scripts/coverage_floors.py)) |
+| `lint-coverage-floors` | No file drops below its entry in [`coverage-floors.json`](../../coverage-floors.json), the entries name exactly the measured files, and no entry is lower than at the branch point ([`coverage_floors.py`](../../scripts/coverage_floors.py)) |
 
 Steps outside `make check`:
 
@@ -74,8 +74,19 @@ Two floors ratchet up, and neither moves on its own.
   command records the new files, removes the stale entries, and keeps every other floor.
 - A write refuses to record a new file below `fail_under`. Add tests, or pass
   `ARGS=--allow-below-minimum` when the file is a rename of one that was already below it.
-- After coverage rises, run `make coverage-floors` and commit the result. The same command accepts
+- After coverage rises, run `make coverage-floors` and commit the result. The same command records
   a deliberate drop and prints rises and drops separately.
+- The check also compares the snapshot with the one at the branch point. Locally that is
+  `git merge-base HEAD origin/main`. On a pull request, CI uses the base commit.
+- That comparison fails an entry set lower than at the branch point. It also fails a new entry
+  below `fail_under`. A removed entry that was no higher excuses one such new entry, as a rename.
+- Without `origin/main`, the check skips that comparison and says so.
+- To accept a drop, label the pull request `accept-coverage-drop`. A label change re-runs CI, and
+  the job reads the label when it runs. Removing the label turns `check` red again.
+- The label also keeps the pull request out of the
+  [automatic approval lane](pull-requests.md#the-automatic-approval-lane), so a person approves it.
+- Locally, `ACCEPT_COVERAGE_DROP=1` reports the drop instead of failing. For example, run
+  `ACCEPT_COVERAGE_DROP=1 git push`.
 - Run `make coverage-floors` on a tree rebased onto current `main`, never on a stale one. It
   rewrites every floor it measures, so a stale tree records stale numbers.
 - `make lint-pr` prints a drift reminder when measured coverage exceeds the total floor by two
@@ -88,7 +99,7 @@ blocking.
 
 | Workflow | Trigger | Role |
 |---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) (`check`) | PR, merge queue, push to `main` | Required gate; same steps as `make check` |
+| [`ci.yml`](../../.github/workflows/ci.yml) (`check`) | PR (including a label change), merge queue, push to `main` | Required gate; same steps as `make check` |
 | [`codeql.yml`](../../.github/workflows/codeql.yml) (`CodeQL`) | PR, merge queue, push to `main`, weekly | Required gate |
 | [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) (`E2E (iOS)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) (`E2E (android)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
