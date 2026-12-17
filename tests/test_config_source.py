@@ -7,6 +7,7 @@ Spec parsing is pure; materialization talks to a Git host, so its tests inject a
 from __future__ import annotations
 
 import io
+import os
 import tarfile
 import urllib.error
 from email.message import Message
@@ -258,8 +259,28 @@ def test_materialize_keeps_the_executable_bit(tmp_path: Path) -> None:
     spec = parse_config_spec(f"github:acme/mobile-tests@{sha}")
     assert spec is not None
     mat = materialize(spec, transport=_FakeTransport(sha, tb), cache_root=tmp_path)
-    assert (mat.root / "scripts" / "seed.sh").stat().st_mode & 0o777 == 0o755
+    assert (mat.root / "scripts" / "seed.sh").stat().st_mode & 0o100 == 0o100
     assert mat.config_path.stat().st_mode & 0o111 == 0
+
+
+def test_materialize_executable_bit_follows_the_umask(tmp_path: Path) -> None:
+    # The cache can hold a private repository, so under a tightened umask an executable script is
+    # no more reachable by other local accounts than the plain files beside it.
+    sha = "9f3c1ab2c3d4e5f60718293a4b5c6d7e8f901234"
+    tb = _tarball(
+        sha,
+        {"bajutsu.config.yaml": "x\n", "scripts/seed.sh": "#!/bin/sh\n"},
+        executable=frozenset({"scripts/seed.sh"}),
+    )
+    spec = parse_config_spec(f"github:acme/mobile-tests@{sha}")
+    assert spec is not None
+    previous = os.umask(0o077)
+    try:
+        mat = materialize(spec, transport=_FakeTransport(sha, tb), cache_root=tmp_path)
+    finally:
+        os.umask(previous)
+    assert (mat.root / "scripts" / "seed.sh").stat().st_mode & 0o777 == 0o700
+    assert mat.config_path.stat().st_mode & 0o777 == 0o600
 
 
 def test_materialize_corrupt_tarball_raises_value_error(tmp_path: Path) -> None:
