@@ -200,11 +200,14 @@ def test_overriding_a_merged_key_is_not_a_repeat() -> None:
         "mid: &mid\n  <<: *base\n  k: 3\n"
         "top:\n  <<: *mid\n  k: 4\n"
         "both:\n  <<: [*base, *mid]\n"
+        "two:\n  <<: *base\n  <<: *mid\n"
     )
     loaded = _yaml.safe_load(text)
     assert loaded["mid"] == {"k": 3, "other": 2}
     assert loaded["top"] == {"k": 4, "other": 2}
     assert loaded["both"] == {"k": 1, "other": 2}
+    # Two `<<:` entries in one mapping are merges, not a repeat; the later one wins.
+    assert loaded["two"] == {"k": 3, "other": 2}
 
 
 def test_keys_of_different_types_or_mappings_are_not_repeats() -> None:
