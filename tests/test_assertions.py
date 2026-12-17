@@ -414,6 +414,66 @@ def test_visual_assertion_missing_baseline(tmp_path: Path) -> None:
     assert result.visual.baseline_name == "missing.png"
 
 
+def test_visual_same_basename_baselines_keep_separate_evidence(tmp_path: Path) -> None:
+    """Two baseline keys that share a basename each keep their own baseline copy and diff."""
+    baselines = tmp_path / "baselines"
+    for key, color in (("home", (255, 0, 0, 255)), ("settings", (0, 255, 0, 255))):
+        (baselines / key).mkdir(parents=True)
+        Image.new("RGBA", (10, 10), color).save(baselines / key / "main.png")
+    screenshot = _sid_dir(tmp_path) / "screenshot.png"
+    Image.new("RGBA", (10, 10), (0, 0, 255, 255)).save(screenshot)
+    ctx = EvalContext(visual=_vc(tmp_path, screenshot))
+
+    home = evaluate_one(SCREEN, _a({"visual": {"baseline": "home/main.png"}}), ctx=ctx)
+    settings = evaluate_one(SCREEN, _a({"visual": {"baseline": "settings/main.png"}}), ctx=ctx)
+
+    assert home.visual is not None and settings.visual is not None
+    assert home.visual.baseline == f"{SID}/baseline-home-main.png"
+    assert home.visual.diff == f"{SID}/diff-home-main.png"
+    assert settings.visual.baseline == f"{SID}/baseline-settings-main.png"
+    assert settings.visual.diff == f"{SID}/diff-settings-main.png"
+    # The first assertion's copy still holds its own baseline after the second one ran.
+    assert (tmp_path / home.visual.baseline).read_bytes() == (
+        baselines / "home" / "main.png"
+    ).read_bytes()
+
+
+@pytest.mark.parametrize("baseline", ["../outside.png", "/abs/outside.png"])
+def test_visual_baseline_outside_the_baselines_dir_fails(tmp_path: Path, baseline: str) -> None:
+    """A key that leaves the baselines dir is refused before anything is read or copied."""
+    (tmp_path / "baselines").mkdir()
+    Image.new("RGBA", (10, 10), (255, 0, 0, 255)).save(tmp_path / "outside.png")
+    screenshot = _sid_dir(tmp_path) / "screenshot.png"
+    Image.new("RGBA", (10, 10), (255, 0, 0, 255)).save(screenshot)
+
+    result = evaluate_one(
+        SCREEN,
+        _a({"visual": {"baseline": baseline}}),
+        ctx=EvalContext(visual=_vc(tmp_path, screenshot)),
+    )
+
+    assert not result.ok
+    assert result.reason == f"baseline path escapes the baselines dir: {baseline}"
+    assert result.visual is None
+    assert not list(_sid_dir(tmp_path).glob("baseline-*"))
+
+
+@pytest.mark.parametrize(
+    ("baseline", "name"),
+    [
+        ("home.png", "home.png"),
+        ("home/main.png", "home-main.png"),
+        ("a/b/c.png", "a-b-c.png"),
+        ("home//main.png", "home-main.png"),
+        ("win\\main.png", "win-main.png"),
+    ],
+)
+def test_evidence_name_flattens_the_baseline_key(baseline: str, name: str) -> None:
+    from bajutsu.common.assertions.visual._functions import _evidence_name
+
+    assert _evidence_name(baseline) == name
+
+
 def test_visual_assertion_no_context() -> None:
     result = evaluate_one(SCREEN, _a({"visual": {"baseline": "x.png"}}))
     assert not result.ok
