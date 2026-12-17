@@ -39,7 +39,7 @@ def page() -> Iterator[Any]:
 
 def _filter(page: Any, tmp_path: Path, log: str, term: str) -> list[dict[str, Any]]:
     """Load a report whose log panel holds `log`, type `term` into its filter, return each line."""
-    (tmp_path / _SID).mkdir(parents=True)
+    (tmp_path / _SID).mkdir(parents=True, exist_ok=True)
     (tmp_path / _SID / "device.log").write_text(log, encoding="utf-8")
     result = RunResult(
         scenario="s1",
@@ -88,7 +88,7 @@ def test_the_term_is_matched_literally_and_the_line_stays_escaped(
     lines = _filter(page, tmp_path, "<b>a.c</b> [x]\nabc\n", "A.C")
     assert lines[0] == {"text": "<b>a.c</b> [x]", "hidden": False, "marks": ["a.c"]}
     assert lines[1]["hidden"] is True
-    assert _filter(page, tmp_path / "again", "<b>a.c</b> [x]\n", "[x]")[0]["marks"] == ["[x]"]
+    assert _filter(page, tmp_path, "<b>a.c</b> [x]\n", "[x]")[0]["marks"] == ["[x]"]
 
 
 @pytest.mark.web
