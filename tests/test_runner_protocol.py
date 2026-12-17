@@ -44,10 +44,12 @@ _ANDROID_SERVER = (
 # `tapSynthesis` and `stepExecutor` (BE-0409) are optional fields an older driver ignores, so the
 # number stays for them too. The optional `interfaceOrientation` and `turnsUpsideDown` reply fields
 # (#2966) are ignored by an older Bajutsu, and their absence leaves the settle as it was, so the
-# number stays. The bearer token every operation but `health` requires is not additive: a runner
+# number stays. `/scroll`'s length-chosen speed (BE-0587) changes no request or reply: an older
+# runner drags every length at 200 points per second and ignores `BAJUTSU_SCROLL_VELOCITY`, which
+# is slower and still does not fling, so the number stays. The bearer token every operation but `health` requires is not additive: a runner
 # from before it would serve an open channel, and a Bajutsu from before it would be refused on every
 # call, so the number rose to 2.
-_PINNED_CONTRACT_DIGEST = "f7b0304ec48e7a1a0d2d82213a40fd0c8c8692447ad8d5cb0ecc4d865980164a"
+_PINNED_CONTRACT_DIGEST = "5cff4b03484fefd170591694db9f4f71c4fd161f307628062b16704b918be55c"
 
 
 def _number(path: Path, pattern: str) -> int:
