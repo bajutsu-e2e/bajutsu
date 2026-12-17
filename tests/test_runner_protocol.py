@@ -45,10 +45,12 @@ _ANDROID_SERVER = (
 # number stays for them too. The optional `interfaceOrientation` and `turnsUpsideDown` reply fields
 # (#2966) are ignored by an older Bajutsu, and their absence leaves the settle as it was, so the
 # number stays. `/scroll`'s length-chosen speed (BE-0587) changes no request or reply: an older
-# runner drags every length at 200 points per second and ignores `BAJUTSU_SCROLL_VELOCITY`, which
-# is slower and still does not fling, so the number stays. The bearer token every operation but `health` requires is not additive: a runner
-# from before it would serve an open channel, and a Bajutsu from before it would be refused on every
-# call, so the number rose to 2.
+# runner drags every length at 200 points per second and ignores `BAJUTSU_SCROLL_VELOCITY`, so a
+# mismatch costs tuning, not a call, and the number stays. One direction does degrade: a target that
+# pins under 200, for a device that flings at 200, would still fling under that older runner. The
+# bearer token every operation but `health` requires is not additive: a runner from before it would
+# serve an open channel, and a Bajutsu from before it would be refused on every call, so the number
+# rose to 2.
 _PINNED_CONTRACT_DIGEST = "5cff4b03484fefd170591694db9f4f71c4fd161f307628062b16704b918be55c"
 
 

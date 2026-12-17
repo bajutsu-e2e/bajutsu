@@ -176,7 +176,7 @@ The sweep ran on leased Simulators through the `scrollVelocity` setting. The row
 | iPhone SE (3rd generation), iOS 18.6 | 231 pt | 60 pt | none |
 | iPad Pro 13-inch (M4), iOS 26.5 | 420 pt | none (35, 52, and 60 pt not measured) | none |
 
-The first sweep in *Motivation* called speed 400 clean from 87 points. It had no step between 175 and 262 points, where 200 and 220 flung in most repeats. The margin rule puts an edge for speed 400 at 840 points. No default phone step is that long, so speed 400 would save nothing on a phone.
+The first sweep in *Motivation* called speed 400 clean from 87 points. It had no step between 175 and 262 points. Drags of 200 and 220 points flung in most repeats. The margin rule puts an edge for speed 400 at 840 points. No default phone step is that long, so speed 400 would save nothing on a phone.
 
 Speed 300 held in every repeat from 66 points up, over 1,050 drags. An edge at 150 points is 2.5 times its longest fling. A 524-point step takes 2.13 seconds instead of 3.02. The four-gesture notice scenario ran ten times per side, alternating, on the iOS 27.3 Simulator. Its median `scroll` step fell from 13.27 to 9.77 seconds. The report is [`misc/notice-scenario-bench.md`](misc/notice-scenario-bench.md).
 

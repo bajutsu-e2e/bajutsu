@@ -42,8 +42,13 @@ public struct ScrollVelocity: Equatable, Sendable {
     /// The one speed `driver.runner.scrollVelocity` pins, or nil for the bands.
     public let pinned: Double?
 
-    /// - Parameter pinned: One speed for every drag, or nil for the bands.
-    public init(pinned: Double? = nil) {
+    /// The bands: the speed choice when nothing pins one.
+    public init() {
+        self.pinned = nil
+    }
+
+    /// Private so that every pinned speed passes the check in `from(environment:)`.
+    private init(pinned: Double) {
         self.pinned = pinned
     }
 
