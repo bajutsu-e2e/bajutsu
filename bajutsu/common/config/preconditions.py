@@ -106,7 +106,7 @@ def merged_web_context(eff: Effective, pre: Preconditions) -> WebContext | None:
         cfg.context,
         pre.subject.context,
         default_domain=host,
-        dropped="context" in pre.subject.model_fields_set and pre.subject.context is None,
+        dropped=pre.subject.drops_context(),
     )
     if merged is None:
         return None
