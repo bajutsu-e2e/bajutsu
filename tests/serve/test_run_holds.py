@@ -3,8 +3,8 @@
 Covers the hold record, both artifact stores' ``.hold`` entry, the repository's ``hold_*`` columns,
 the hold and release operations with their audit entries and role gate, every purge path that must
 honour a hold (the retention sweep, a single purge, a bulk purge), the `hold` field of the run, crawl
-and Trash listings, the routes through both transports, and the run archive that leaves ``.hold``
-out. The bundle upload's refusal of a ``.hold`` entry sits with its other refusals in
+and Trash listings, the move of a store hold onto a run's later row, the routes through both
+transports, and the run archive that leaves ``.hold`` out. The bundle upload's refusal of a ``.hold`` entry sits with its other refusals in
 `test_run_import_bundle.py`. Local seams, no mocks.
 """
 
@@ -150,7 +150,7 @@ def test_object_store_archive_leaves_the_hold_out() -> None:
     store, _ = _object_store()
     store.hold_run("r1", _HOLD)
     art = store.archive("r1")
-    assert art is not None
+    assert art is not None and art.body is not None
     assert zipfile.ZipFile(io.BytesIO(art.body)).namelist() == ["r1/manifest.json"]
 
 
@@ -302,6 +302,67 @@ def test_hosted_run_with_no_row_holds_in_the_store(
     assert _hold(state, "r1", actor="editor") == 200
     assert state.artifacts.run_hold("r1") is not None
     assert ops.delete_run(state, "r1", purge=True, actor="admin")[1] == 409
+
+
+def test_indexing_a_held_tree_moves_its_hold_onto_the_row(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    # A run written outside the server is held before it has a row; the row the index writes then
+    # takes the hold, so the DB-backed history lists it held.
+    from bajutsu.serve.jobs import index_run_trees
+
+    state, repo = _hosted_state(serve_engine, tmp_path)
+    state.local_file_store = True
+    _run_dir(state, "r1")
+    assert _hold(state, "r1", "cli run", actor="editor") == 200
+    assert state.artifacts.run_hold("r1") is not None
+    assert index_run_trees(state) == 1
+    hold = repo.run_hold("r1", org_id="default")
+    assert hold is not None and hold.reason == "cli run"
+    assert state.artifacts.run_hold("r1") is None  # one home again
+    assert [r["hold"]["reason"] for r in ops.runs_payload(state, actor="editor")[0]] == ["cli run"]
+
+
+def test_a_completed_run_moves_its_hold_onto_the_row(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    from bajutsu.serve.jobs import persist_run
+
+    state, repo = _hosted_state(serve_engine, tmp_path)
+    _run_dir(state, "r1")
+    state.artifacts.hold_run("r1", _HOLD)
+    persist_run(state, run_id="r1", org="default", actor=None, label=None, ok=True)
+    assert repo.run_hold("r1", org_id="default") == _HOLD
+    assert state.artifacts.run_hold("r1") is None
+
+
+def test_a_row_hold_wins_over_a_store_copy(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    from bajutsu.serve.jobs import adopt_store_hold
+
+    state, repo = _hosted_state(serve_engine, tmp_path)
+    repo.record_run(RunRecord(id="r1", org_id="default", status="done", ok=True))
+    _run_dir(state, "r1")
+    row_hold = RunHold(by="admin", at="2026-12-02T00:00:00+00:00", reason="row")
+    repo.hold_run("r1", org_id="default", hold=row_hold)
+    state.artifacts.hold_run("r1", _HOLD)
+    adopt_store_hold(state, "r1", "default")
+    assert repo.run_hold("r1", org_id="default") == row_hold
+    assert state.artifacts.run_hold("r1") is None
+
+
+def test_adopting_a_hold_with_no_row_keeps_the_store_copy(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    from bajutsu.serve.jobs import adopt_store_hold
+
+    state, _repo = _hosted_state(serve_engine, tmp_path)
+    _run_dir(state, "r1")
+    state.artifacts.hold_run("r1", _HOLD)
+    adopt_store_hold(state, "r1", "default")
+    assert state.artifacts.run_hold("r1") == _HOLD
+    adopt_store_hold(_local_state(tmp_path / "x"), "r1", "default")  # no repository: a no-op
 
 
 def test_hosted_sweep_skips_a_row_held_run(

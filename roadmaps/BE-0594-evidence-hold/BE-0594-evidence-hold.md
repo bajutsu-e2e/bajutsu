@@ -240,10 +240,12 @@ Two paths could otherwise place or bypass a hold:
 Log:
 
 - 2026-12-17 — Units 1, 2, and 5 landed: the hold record, its two homes and routes, every purge path
-  honouring it, and the closed side doors. Two deviations from the design. The Trash listing reads
+  honouring it, and the closed side doors. Three deviations from the design. The Trash listing reads
   the artifact store alone, so a run trashed only in the database stays unlisted as before; its
   entries merge the repository's hold. Both artifact stores also refuse to serve `.hold` from
-  `/runs/<id>/`, as the local store refuses `.trash/`.
+  `/runs/<id>/`, as the local store refuses `.trash/`. And a run held before it had a row, such as
+  one `bajutsu run` wrote outside the server, has its `.hold` moved onto the row that indexing or
+  job completion writes later, so the hold keeps one home and the DB-backed history lists it.
 
 ## References
 

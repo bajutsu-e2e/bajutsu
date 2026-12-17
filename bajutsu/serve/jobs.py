@@ -735,6 +735,7 @@ def persist_run(
             manifest=manifest,
             executor=executor,
         )
+        adopt_store_hold(state, run_id, org)
     except RunOrgConflictError:
         # The id is taken by another org's run, so this run has no history row. Its own log line,
         # at error level: an operator has to see it, and a retry cannot fix it.
@@ -837,6 +838,27 @@ def record_run_row(
     return True
 
 
+def adopt_store_hold(state: ServeState, run_id: str, org: str) -> None:
+    """Move a run's store ``.hold`` onto its new row, so the hold keeps one home (BE-0594).
+
+    A hold goes to the store while a run has no row, and the DB-backed history reads only the row's
+    columns, so a row written later would list the run as unheld. A hold already on the row wins and
+    the store's copy goes. A no-op without a repository or a row.
+    """
+    repo = state.repository
+    if repo is None:
+        return
+    store = state.for_org(org).artifacts
+    hold = store.run_hold(run_id)
+    if hold is None:
+        return
+    if repo.run_hold(run_id, org_id=org) is None and not repo.hold_run(
+        run_id, org_id=org, hold=hold
+    ):
+        return  # no row of this org's after all: the store stays the hold's home
+    store.release_run(run_id)
+
+
 def index_run_trees(state: ServeState, org: str = DEFAULT_ORG) -> int:
     """Record every run tree under ``state.runs_dir`` that the run history does not hold yet, under
     *org*, and return how many were recorded (BE-0449).
@@ -899,6 +921,8 @@ def index_run_trees(state: ServeState, org: str = DEFAULT_ORG) -> int:
                 created_at=datetime.fromtimestamp(manifest_path.lstat().st_mtime, UTC),
                 if_absent=True,
             )
+            if recorded:
+                adopt_store_hold(state, run_id, org)
         except Exception:  # noqa: BLE001  # one bad run must not stop the index or the server start
             # One unreadable or unwritable run must not keep the rest out of the history, nor stop
             # the server from starting.
