@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -333,3 +334,24 @@ def test_auth_summary_is_a_fixed_subscription_statement(monkeypatch: Any) -> Non
     summary = claude_code.auth_summary()
     assert "subscription login" in summary
     assert "Bedrock" not in summary and "ignoring" not in summary
+
+
+def test_default_runner_bounds_the_cli_with_the_given_timeout(monkeypatch: Any) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(cmd, 0, stdout="out", stderr="")
+
+    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    assert claude_code._default_runner(["claude"], ".", "prompt", timeout=60.0) == "out"
+    assert seen["timeout"] == 60.0
+
+
+def test_default_runner_reports_a_hung_cli_as_a_bounded_error(monkeypatch: Any) -> None:
+    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="timed out after 60s"):
+        claude_code._default_runner(["claude"], ".", "prompt", timeout=60.0)
