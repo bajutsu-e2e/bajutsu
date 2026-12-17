@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import subprocess
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -157,6 +160,140 @@ def test_parse_verdict_empty_stdout_yields_empty_path() -> None:
     assert _parse_verdict("\n\n") == ""
 
 
+class _Child:
+    """A `subprocess.Popen` double: one exit code and output, after *hangs* timed-out waits."""
+
+    def __init__(self, returncode: int, stdout: str, stderr: str, hangs: int = 0) -> None:
+        self.returncode = returncode
+        self._output = (stdout, stderr)
+        self._hangs = hangs
+        self.signals: list[str] = []
+        self.timeouts: list[float | None] = []
+
+    def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+        self.timeouts.append(timeout)
+        if self._hangs:
+            self._hangs -= 1
+            raise subprocess.TimeoutExpired([], timeout or 0)
+        return self._output
+
+    def terminate(self) -> None:
+        self.signals.append("terminate")
+
+    def kill(self) -> None:
+        self.signals.append("kill")
+
+
+def _fake_child(
+    monkeypatch: pytest.MonkeyPatch, *, returncode: int, stdout: str, stderr: str, hangs: int = 0
+) -> _Child:
+    child = _Child(returncode, stdout, stderr, hangs)
+    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.Popen", lambda *_a, **_k: child)
+    return child
+
+
+def _demo_tools(tmp_path: Path) -> Any:
+    from fastmcp import FastMCP
+
+    from bajutsu.mcp.tools import register_tools
+
+    config = tmp_path / "bajutsu.config.yaml"
+    config.write_text(
+        "targets:\n  demo:\n    platform: ios\n    subject: {id: com.demo}\n", encoding="utf-8"
+    )
+    mcp = FastMCP("test")
+    register_tools(mcp, config)
+    return mcp
+
+
+def test_run_tool_reports_a_timeout_as_a_failure_after_a_graceful_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The cancelled run still closes itself out, so its manifest path survives the timeout.
+    child = _fake_child(
+        monkeypatch,
+        returncode=1,
+        stdout="FAIL  runs/20260101-000000/manifest.json\n",
+        stderr="cancelled\n",
+        hangs=1,
+    )
+    monkeypatch.setenv("BAJUTSU_CANCEL_GRACE", "7")
+
+    text = _run(_demo_tools(tmp_path).call_tool("bajutsu_run", {"target": "demo"})).content[0].text
+
+    assert text.splitlines() == [
+        "FAIL  runs/20260101-000000/manifest.json",
+        "bajutsu_run timed out after 600 s; the run was cancelled",
+        "cancelled",
+    ]
+    assert child.signals == ["terminate"]
+    assert child.timeouts == [600.0, 7.0]
+
+
+def test_run_tool_kills_a_run_that_outlasts_the_grace_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A run that exits 0 after the timeout is still a failure: it did not finish in time.
+    child = _fake_child(monkeypatch, returncode=0, stdout="", stderr="", hangs=2)
+
+    text = _run(_demo_tools(tmp_path).call_tool("bajutsu_run", {"target": "demo"})).content[0].text
+
+    assert text.splitlines() == [
+        "FAIL",
+        "bajutsu_run timed out after 600 s; the run was cancelled",
+    ]
+    assert child.signals == ["terminate", "kill"]
+    assert child.timeouts[-1] is None
+
+
+def test_overlapping_probes_never_see_or_restore_each_others_lease_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bajutsu.common.capability.worker_capability import parse_worker_capability
+    from bajutsu.common.config import load_config, resolve
+    from bajutsu.common.platform_lifecycle import ProvisionProfile
+    from bajutsu.common.runner import device_provider
+    from bajutsu.common.runner.device_provider import DeviceLease
+    from bajutsu.mcp.tools import _probe_device
+
+    eff = resolve(
+        load_config("targets:\n  demo:\n    platform: ios\n    subject: {id: com.demo}\n"), "demo"
+    )
+    worker = parse_worker_capability("version: 1\ndrivers: [fake]\n")
+    monkeypatch.setattr("bajutsu.mcp.tools.select_actuator", lambda *_a, **_k: "xcuitest")
+    monkeypatch.setattr(
+        "bajutsu.mcp.tools.first_run_device", lambda eff, _actuator, spec: (eff, spec)
+    )
+    monkeypatch.setattr(
+        device_provider,
+        "acquire_device",
+        lambda _eff, udid: DeviceLease(udid, ProvisionProfile(), env={"STUB_PORT": udid}),
+    )
+    monkeypatch.delenv("STUB_PORT", raising=False)
+
+    first_inside, second_started, second_inside = (threading.Event() for _ in range(3))
+    seen: dict[str, str | None] = {}
+
+    def second() -> None:
+        second_started.set()
+        with _probe_device(eff, "second", worker):
+            second_inside.set()
+            seen["second"] = os.environ.get("STUB_PORT")
+
+    thread = threading.Thread(target=second)
+    with _probe_device(eff, "first", worker):
+        first_inside.set()
+        thread.start()
+        assert second_started.wait(10)
+        # The second probe waits its turn instead of overwriting the first one's variable.
+        assert not second_inside.wait(0.2)
+        seen["first"] = os.environ.get("STUB_PORT")
+    thread.join(10)
+
+    assert seen == {"first": "first", "second": "second"}
+    assert "STUB_PORT" not in os.environ
+
+
 def test_run_tool_returns_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = tmp_path / "bajutsu.config.yaml"
     config.write_text(
@@ -167,17 +304,9 @@ def test_run_tool_returns_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     scenario = tmp_path / "test.yaml"
     scenario.write_text("- name: a\n  steps:\n    - tap: { id: ok }\n", encoding="utf-8")
 
-    import subprocess as sp
-
-    def fake_run(*args: object, **kwargs: Any) -> sp.CompletedProcess[str]:
-        return sp.CompletedProcess(
-            args=[],
-            returncode=0,
-            stdout="PASS  runs/20260101-000000/manifest.json\n",
-            stderr="",
-        )
-
-    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.run", fake_run)
+    _fake_child(
+        monkeypatch, returncode=0, stdout="PASS  runs/20260101-000000/manifest.json\n", stderr=""
+    )
 
     from fastmcp import FastMCP
 
@@ -200,17 +329,12 @@ def test_run_tool_returns_fail(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir()
 
-    import subprocess as sp
-
-    def fake_run(*args: object, **kwargs: Any) -> sp.CompletedProcess[str]:
-        return sp.CompletedProcess(
-            args=[],
-            returncode=1,
-            stdout="FAIL  runs/20260101-000000/manifest.json\n",
-            stderr="step 0 failed\n",
-        )
-
-    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.run", fake_run)
+    _fake_child(
+        monkeypatch,
+        returncode=1,
+        stdout="FAIL  runs/20260101-000000/manifest.json\n",
+        stderr="step 0 failed\n",
+    )
 
     from fastmcp import FastMCP
 
@@ -238,14 +362,9 @@ def test_run_tool_no_manifest_keeps_stderr_off_the_verdict_line(
     )
     (tmp_path / "runs").mkdir()
 
-    import subprocess as sp
-
-    def fake_run(*args: object, **kwargs: Any) -> sp.CompletedProcess[str]:
-        return sp.CompletedProcess(
-            args=[], returncode=1, stdout="", stderr="Traceback (most recent call last): boom\n"
-        )
-
-    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.run", fake_run)
+    _fake_child(
+        monkeypatch, returncode=1, stdout="", stderr="Traceback (most recent call last): boom\n"
+    )
 
     from fastmcp import FastMCP
 

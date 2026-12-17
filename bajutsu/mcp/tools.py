@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -13,6 +14,7 @@ from pathlib import Path
 from fastmcp import FastMCP
 
 from bajutsu.common.backends import select_actuator
+from bajutsu.common.cancellation import grace_seconds
 from bajutsu.common.capability.worker_capability import WorkerCapability, load_worker_capability
 from bajutsu.common.config import Effective, load_config_file, resolve
 from bajutsu.common.devices import errors as device_errors
@@ -20,6 +22,14 @@ from bajutsu.common.doctor import DoctorProbeError, probe_screen, render, score
 from bajutsu.common.drivers import base
 from bajutsu.run import INTERNAL_MODULE as INTERNAL_RUN_MODULE
 from bajutsu.run.device_matrix import first_run_device
+
+# How long `bajutsu_run` waits for the run it spawned before cancelling it.
+RUN_TIMEOUT_SECONDS = 600.0
+
+# The device tools a probe drives read a lease's variables from the process environment, and the
+# server runs tool calls on a thread pool, so the environment is one resource the calls share. One
+# call at a time may edit it or copy it into a child.
+_ENVIRON_LOCK = threading.Lock()
 
 
 def _load_effective(config_path: Path, target: str) -> Effective:
@@ -78,17 +88,67 @@ def _probe_device(
     if provider is not None:
         eff = replace(eff, device_provider=provider)
     lease = acquire_device(eff, udid)
-    previous = {key: os.environ.get(key) for key in lease.env}
     try:
-        os.environ.update(lease.env)
-        yield first_run_device(eff, select_actuator(eff.backend), lease.udid_spec)
+        # Held for the whole block, lease or not: a probe with no variables of its own must not
+        # read another probe's, and an overlapping edit would restore the wrong "previous" value.
+        with _ENVIRON_LOCK:
+            previous = {key: os.environ.get(key) for key in lease.env}
+            try:
+                os.environ.update(lease.env)
+                yield first_run_device(eff, select_actuator(eff.backend), lease.udid_spec)
+            finally:
+                for key, value in previous.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
     finally:
-        for key, value in previous.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
         lease.release()
+
+
+def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, bool]:
+    """Run *cmd* for at most *timeout* seconds: its exit code, stdout, stderr, and whether it ran out.
+
+    A run that outlasts the timeout is cancelled the way `serve` cancels one: SIGTERM, so it runs
+    its own teardown and writes its manifest and verdict line (BE-0370), then a kill once the grace
+    window passes with the run still alive.
+    """
+    # The child copies the environment as it starts, so it must not start inside a probe's edit.
+    with _ENVIRON_LOCK:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+    else:
+        return proc.returncode, stdout, stderr, False
+    try:
+        stdout, stderr = proc.communicate(timeout=grace_seconds())
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        stdout, stderr = proc.communicate()
+    return proc.returncode, stdout, stderr, True
+
+
+def _run_summary(returncode: int, stdout: str, stderr: str, timed_out: bool) -> str:
+    """What `bajutsu_run` returns for one finished run: the verdict line, then any detail."""
+    # `run` prints a deterministic final stdout line (PASS/FAIL + manifest path); parse that
+    # rather than substring-matching its prose, so the MCP layer isn't coupled to the wording.
+    manifest_path = _parse_verdict(stdout)
+
+    # First line is the verdict, with the manifest path when one was parsed — never stderr, so
+    # the `PASS|FAIL  <manifest>` shape can't be faked when the manifest is unavailable (e.g.
+    # `run` crashed before its verdict line). stderr, if any, follows on its own line.
+    # A run that timed out is a failure whatever it exited with: it was cut short, so even a
+    # manifest it managed to write does not cover the whole suite.
+    failed = timed_out or returncode != 0
+    verdict = "FAIL" if failed else "PASS"
+    out = f"{verdict}  {manifest_path}" if manifest_path else verdict
+    if timed_out:
+        out += f"\nbajutsu_run timed out after {RUN_TIMEOUT_SECONDS:g} s; the run was cancelled"
+    if failed and stderr.strip():
+        out += "\n" + stderr.strip()
+    return out
 
 
 def register_tools(
@@ -154,7 +214,8 @@ def register_tools(
         `paths.scenarios` directory are run. `erase=True` erases the device
         before every scenario, overriding each scenario's
         `preconditions.subject.reinstall` and the target's; False leaves
-        those in force.
+        those in force. A run still going after 600 seconds is cancelled and
+        reported as FAIL, with a line saying it timed out.
         """
         # The internal run module, not the public wrapper: the tool's timeout kills what it spawned,
         # and the run must die with it rather than outlive it in a session of its own (BE-0449).
@@ -182,17 +243,4 @@ def register_tools(
         if worker_config is not None:
             cmd.extend(["--worker-config", str(worker_config)])
 
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
-
-        # `run` prints a deterministic final stdout line (PASS/FAIL + manifest path); parse that
-        # rather than substring-matching its prose, so the MCP layer isn't coupled to the wording.
-        manifest_path = _parse_verdict(result.stdout)
-
-        # First line is the verdict, with the manifest path when one was parsed — never stderr, so
-        # the `PASS|FAIL  <manifest>` shape can't be faked when the manifest is unavailable (e.g.
-        # `run` crashed before its verdict line). stderr, if any, follows on its own line.
-        verdict = "PASS" if result.returncode == 0 else "FAIL"
-        out = f"{verdict}  {manifest_path}" if manifest_path else verdict
-        if result.returncode != 0 and result.stderr.strip():
-            out += "\n" + result.stderr.strip()
-        return out
+        return _run_summary(*_run_bounded(cmd, RUN_TIMEOUT_SECONDS))

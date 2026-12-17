@@ -223,8 +223,8 @@ A variable already set to a non-empty value in the real environment always wins.
 
 ### mcp
 
-- Serves the config's targets to an agent over `stdio` (default) or `sse` ([`mcp/cli.py`](../../bajutsu/mcp/cli.py)).
-- Exits 2 for another transport or when `fastmcp` is missing.
+- Serves the config's targets to an agent over `stdio` (default) or `sse` ([`mcp/cli.py`](../../bajutsu/mcp/cli.py)). Exits 2 for another transport or when `fastmcp` is missing.
+- The `bajutsu_run` tool cancels a run still going after 600 seconds. It then returns `FAIL` with a line that names the timeout.
 
 ### bundle
 
