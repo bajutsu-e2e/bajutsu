@@ -175,7 +175,8 @@ def _wait_timeout(raw: Any) -> Any:
     A non-number and `nan` pass through untouched, so the `Wait` model rejects them with its own
     message. A bool is clamped as the number the model would coerce it to.
     """
-    if not isinstance(raw, (int, float)) or math.isnan(raw):
+    # Only a float can be nan; `math.isnan` overflows on an int too large for a double.
+    if not isinstance(raw, (int, float)) or (isinstance(raw, float) and math.isnan(raw)):
         return raw
     return min(max(raw, 0.0), MAX_WAIT_FOR_TIMEOUT_S)
 

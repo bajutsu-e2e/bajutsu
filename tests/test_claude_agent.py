@@ -234,6 +234,8 @@ def test_wait_proposal() -> None:
         (MAX_WAIT_FOR_TIMEOUT_S, MAX_WAIT_FOR_TIMEOUT_S),
         (100000, MAX_WAIT_FOR_TIMEOUT_S),
         (float("inf"), MAX_WAIT_FOR_TIMEOUT_S),
+        # A JSON integer is arbitrary precision, so it can exceed what a float holds.
+        (10**400, MAX_WAIT_FOR_TIMEOUT_S),
         (-1, 0),
         (float("-inf"), 0),
         # The `Wait` model coerces a bool to a number, so the clamp treats it as one.
