@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
+| Implementing PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -239,7 +240,7 @@ Two paths could otherwise place or bypass a hold:
 
 Log:
 
-- 2026-12-17 — Units 1, 2, and 5 landed: the hold record, its two homes and routes, every purge path
+- 2026-12-17 — Units 1, 2, and 5 landed in [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146): the hold record, its two homes and routes, every purge path
   honouring it, and the closed side doors. Three deviations from the design. The Trash listing reads
   the artifact store alone, so a run trashed only in the database stays unlisted as before; its
   entries merge the repository's hold. Both artifact stores also refuse to serve `.hold` from

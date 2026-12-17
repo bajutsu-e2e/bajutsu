@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0594%22) |
+| 実装 PR | [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146) |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
 
@@ -165,7 +166,7 @@ Web UI のテンプレート（`bajutsu/templates/serve.*.mjs`）に次の操作
 
 ログ：
 
-- 2026-12-17：単位 1、2、5 を実装しました。保護の記録とその 2 つの置き場所と経路、保護を守る
+- 2026-12-17：単位 1、2、5 を [#3146](https://github.com/bajutsu-e2e/bajutsu/pull/3146) で実装しました。保護の記録とその 2 つの置き場所と経路、保護を守る
   すべての完全削除の経路、そして抜け道の封鎖です。設計との違いが 3 点あります。ごみ箱の一覧は
   アーティファクトストアだけを読むため、データベースだけでごみ箱に入った実行はこれまでどおり一覧に
   出ません。一覧の各項目にはリポジトリ側の保護を合わせて載せます。また、どちらのアーティファクトストアも、
