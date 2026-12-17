@@ -41,6 +41,7 @@ from bajutsu.common.config.schema._templates import expand_extends
 from bajutsu.common.config.schema.platform import PLATFORM_SCHEMAS
 from bajutsu.common.config.schema.platform._shared import IGNORED_SETTINGS, destination_problems
 from bajutsu.common.devices.runs import unpack_conditions
+from bajutsu.common.scenario.load import raw_scenario_list
 
 from ._package_layout import _PackageLayout
 from ._shared_uploads import Made, SharedUploads
@@ -84,11 +85,8 @@ def _check_launch_env_collisions(
     """
     text = scenario_path.read_text(encoding="utf-8")
     # The run's own parser, so a key the device reads as a string (`ON`, `NO`) is a string here too.
-    scenarios = _yaml.safe_load(text)
-    # A scenario file is a bare list or a `{description, scenarios}` mapping (`load_scenario_file`).
-    if isinstance(scenarios, dict):
-        scenarios = scenarios.get("scenarios")
-    if not isinstance(scenarios, list):
+    scenarios = raw_scenario_list(_yaml.safe_load(text))
+    if scenarios is None:
         return
     for scenario in scenarios:
         if not isinstance(scenario, dict):
