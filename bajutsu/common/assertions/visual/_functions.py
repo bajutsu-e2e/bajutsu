@@ -216,6 +216,17 @@ def _resolve_masks(
     return masks, masked_selectors
 
 
+def _evidence_name(baseline: str) -> str:
+    """The baseline key flattened into one file name for the in-run actual, copy, and diff.
+
+    Every directory of the key stays in the name: two keys that share a basename
+    (`home/main.png`, `settings/main.png`) would otherwise write the same evidence files under one
+    prefix, and the report would show the later assertion's images for the earlier one. Empty parts
+    are dropped so an absolute key cannot name a file outside the prefix.
+    """
+    return "-".join(part for part in baseline.replace("\\", "/").split("/") if part)
+
+
 def _resolve_baselines(ctx: VisualContext, baseline_path: Path, name: str) -> tuple[str, str, Path]:
     """Prepare the run-dir baseline copy and the diff path for a compare.
 
@@ -244,8 +255,7 @@ def _eval_visual(  # noqa: C901  # one verdict path; the full-page gates add bra
             return view
         elements = view
     baseline_path = ctx.baselines_dir / a.baseline
-    # Flatten any path separators in the baseline key for the in-run copy/diff filenames.
-    name = Path(a.baseline).name
+    name = _evidence_name(a.baseline)
 
     # 1. Preprocess: resolve frames and crop the actual to the scoped element.
     prepared = _prepare_visual_comparison(ctx, a, elements, name)
