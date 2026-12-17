@@ -31,6 +31,7 @@ from bajutsu.codegen.common import (
     CleanupEmission,
     class_name,
     device_group_todo,
+    escape_literal,
     eval_todo,
     ident,
     indent_lines,
@@ -100,17 +101,10 @@ _LOG_TAG = "BajutsuCodegen"
 def _s(text: str) -> str:
     """A Kotlin double-quoted string literal.
 
-    Kotlin forbids a raw line break inside a `"…"` literal and reads `$` as a template expression,
-    so both are escaped alongside `\\` and `"`.
+    Kotlin reads `$` as a template expression inside a `"…"` literal, so it is escaped on top of
+    the shared set.
     """
-    escaped = (
-        text.replace("\\", "\\\\")
-        .replace('"', '\\"')
-        .replace("$", "\\$")
-        .replace("\n", "\\n")
-        .replace("\r", "\\r")
-        .replace("\t", "\\t")
-    )
+    escaped = escape_literal(text, {'"': '\\"', "$": "\\$"})
     return f'"{escaped}"'
 
 

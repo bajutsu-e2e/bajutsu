@@ -27,8 +27,10 @@ from typing import Any
 
 from bajutsu.codegen._playwright_dict_match import DICT_MATCH_JS
 from bajutsu.codegen.common import (
+    WHITESPACE_ESCAPES,
     CleanupEmission,
     device_group_todo,
+    escape_literal,
     eval_todo,
     indent_lines,
     interrupts_setup_lines,
@@ -99,24 +101,24 @@ _id_attributes: ContextVar[tuple[str, ...]] = ContextVar(
 )
 
 
-# The characters ECMA-262 forbids raw inside a RegExp literal or a `//` comment (its
-# `LineTerminator` set), plus the tab, each mapped to the escape that means the same character in
-# both a string literal and a RegExp.
-_JS_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t", "\u2028": "\\u2028", "\u2029": "\\u2029"}
-_JS_UNSAFE = re.compile("[\n\r\t\u2028\u2029]")
+# The shared whitespace escapes plus the two separators ECMA-262 also counts as a `LineTerminator`,
+# which it forbids raw inside a RegExp literal or a `//` comment. Each escape means the same
+# character in a string literal and in a RegExp.
+_JS_ESCAPES = {**WHITESPACE_ESCAPES, "\u2028": "\\u2028", "\u2029": "\\u2029"}
+_JS_UNSAFE = re.compile("[" + "".join(_JS_ESCAPES) + "]")
 # One regex token that needs care in a RegExp literal: an escape pair (kept whole, so the backslash
 # of `\\<LF>` or `\\/` is not read as an escaped backslash), or a bare `/` or unsafe character.
-_RE_RAW_TOKEN = re.compile("\\\\(.)|([\n\r\t\u2028\u2029/])", re.DOTALL)
+_RE_RAW_TOKEN = re.compile("\\\\(.)|([" + "".join(_JS_ESCAPES) + "/])", re.DOTALL)
 
 
 def _js_escape(text: str) -> str:
-    """Replace each character a JS literal cannot hold raw with its backslash escape."""
+    """Escape the line terminators (and tab) in already-escaped RegExp source."""
     return _JS_UNSAFE.sub(lambda m: _JS_ESCAPES[m.group(0)], text)
 
 
 def _ts(text: str) -> str:
     """A TypeScript single-quoted string literal."""
-    escaped = _js_escape(text.replace("\\", "\\\\").replace("'", "\\'"))
+    escaped = escape_literal(text, {"'": "\\'", **_JS_ESCAPES})
     return f"'{escaped}'"
 
 

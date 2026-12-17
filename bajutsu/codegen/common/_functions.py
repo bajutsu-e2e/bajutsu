@@ -58,13 +58,38 @@ def _collapse_line_terminators(text: str) -> str:
     return _LINE_TERMINATORS.sub(" ", text)
 
 
+# The whitespace escapes every target's string literal shares: a raw line break is a syntax error in
+# a Swift, Kotlin or TypeScript literal alike, and an escaped tab stays visible in review. One table,
+# so a target cannot drift from the others the way the Swift and TypeScript helpers once did.
+WHITESPACE_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def escape_literal(text: str, extra: dict[str, str]) -> str:
+    """Escape `text` for the inside of a quoted string literal in a generated test.
+
+    Args:
+        text: The scenario value to embed.
+        extra: The target's own additions on top of the shared backslash and whitespace escapes —
+            its quote character, and whatever else its literal syntax reserves.
+
+    Returns:
+        The escaped text, without the surrounding quotes.
+    """
+    # One pass over the characters, so an escape's own backslash is never escaped a second time.
+    table = {ord(char): escape for char, escape in WHITESPACE_ESCAPES.items()}
+    table[ord("\\")] = "\\\\"
+    table.update({ord(char): escape for char, escape in extra.items()})
+    return text.translate(table)
+
+
 def _one_line_comment(line: str) -> str:
     """Keep a `//` comment line on one physical line, whatever scenario text it quotes.
 
     A `// TODO` names the step it stands for by quoting its values — a URL, a label, a variable
     name. A line terminator in one would end the comment and leave the rest of the value as an
-    unprefixed line the target compiles as code, so the walk folds it here once for every emitter
-    rather than relying on each interpolation to escape.
+    unprefixed line the target compiles as code, so the scenario-body walk folds every such line.
+    That covers the values no call site can reach — a `request` label interpolated unquoted — while
+    a comment outside the body (a preamble, a footer) still folds at its own interpolation.
     """
     return _collapse_line_terminators(line) if line.lstrip().startswith("//") else line
 

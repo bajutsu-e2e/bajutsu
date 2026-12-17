@@ -25,6 +25,7 @@ from bajutsu.codegen.common import (
     CleanupEmission,
     class_name,
     device_group_todo,
+    escape_literal,
     eval_todo,
     ident,
     indent_lines,
@@ -114,19 +115,8 @@ _SWIFT_DIRECTION = {
 
 
 def _s(text: str) -> str:
-    """A Swift double-quoted string literal.
-
-    Swift forbids a raw line break inside a `"…"` literal, so a line feed and a carriage return are
-    escaped alongside the backslash and `"`; a tab is escaped too so the whitespace stays visible in
-    review.
-    """
-    escaped = (
-        text.replace("\\", "\\\\")
-        .replace('"', '\\"')
-        .replace("\n", "\\n")
-        .replace("\r", "\\r")
-        .replace("\t", "\\t")
-    )
+    """A Swift double-quoted string literal."""
+    escaped = escape_literal(text, {'"': '\\"'})
     return f'"{escaped}"'
 
 
