@@ -149,20 +149,36 @@ class _TypingAgent:
 
 
 @pytest.mark.parametrize(
-    ("name_args", "written_name"),
+    ("name_args", "written_name", "leased"),
     [
-        ([], "log in with password ${secrets.PASSWORD}.yaml"),
-        (["--name", "pw hunter2"], "pw ${secrets.PASSWORD}.yaml"),
+        ([], "log in with password ${secrets.PASSWORD}.yaml", False),
+        (["--name", "pw hunter2"], "pw ${secrets.PASSWORD}.yaml", False),
+        # A device lease supplies the secret only after the file was named, so the name keeps
+        # what the user typed while the scenario is still masked.
+        (["--name", "login"], "login.yaml", True),
     ],
 )
 def test_record_masks_a_secret_in_the_auto_named_file_and_the_console(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name_args: list[str], written_name: str
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name_args: list[str],
+    written_name: str,
+    leased: bool,
 ) -> None:
     # The file is named from --name, or from the goal without one, so a secret in either would
     # land in the path; the progress line quotes the goal too (issue #2994).
     monkeypatch.setattr("bajutsu.cli.load_dotenv", lambda *a, **k: None)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "unused: the agent below is a fake")
-    monkeypatch.setenv("PASSWORD", "hunter2")
+    if leased:
+        monkeypatch.delenv("PASSWORD", raising=False)
+
+        def lease(_eff: Effective, udid: str) -> str:
+            monkeypatch.setenv("PASSWORD", "hunter2")  # as `os.environ.update(lease.env)` does
+            return udid
+
+        monkeypatch.setattr(record_cli, "_device_udid_or_exit", lease)
+    else:
+        monkeypatch.setenv("PASSWORD", "hunter2")
     field: base.Element = {
         "identifier": "password",
         "label": "Password",

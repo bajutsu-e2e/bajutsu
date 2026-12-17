@@ -308,7 +308,10 @@ def record(
     except (device_errors.DeviceError, base.UnsupportedAction) as e:
         typer.echo(str(e))
         raise typer.Exit(2) from None
-    say(f"✅ app is up — authoring toward the goal: {shown_goal!r}")
+    # Read again: a device lease merges its variables into the environment after the early read
+    # that named the file, and a secret it supplies must be masked too.
+    secret_tokens = _secret_tokens(eff)
+    say(f"✅ app is up — authoring toward the goal: {mask_secrets(goal, secret_tokens)!r}")
 
     def report_usage() -> None:
         # Report what the authoring (and alert-guard) AI consumed; to stderr, like the progress
