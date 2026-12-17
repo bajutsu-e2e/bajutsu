@@ -270,6 +270,21 @@ def test_endpoint_coverage_reaches_inside_a_group() -> None:
     assert ec.asserted == ["GET /a"] and ec.unasserted == []
 
 
+@pytest.mark.parametrize(
+    "opener",
+    ["web:\n        within: { id: checkout.webview }", "app:\n        bundleId: com.example.other"],
+)
+def test_endpoint_coverage_reaches_inside_a_web_or_app_body(opener: str) -> None:
+    # Unlike `group`, these bodies survive expansion and run, so a missed matcher here is wrong on
+    # the ordinary path, not only for pre-expansion loaders.
+    [scn] = load_scenarios(
+        f"- name: x\n  steps:\n    - {opener}\n        steps:\n"
+        "          - assert: [{ request: { method: GET, path: /api/cart } }]\n"
+    )
+    ec = endpoint_coverage([scn], [_ex("GET", "/api/cart")])
+    assert ec.asserted == ["GET /api/cart"] and ec.unasserted == []
+
+
 def test_endpoint_coverage_asserted_and_unasserted() -> None:
     [scn] = load_scenarios("- name: x\n  steps:\n    - assert: [ { request: { path: /a } } ]\n")
     observed = [_ex("GET", "/a"), _ex("POST", "/b")]

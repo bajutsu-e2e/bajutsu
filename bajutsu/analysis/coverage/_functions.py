@@ -104,7 +104,7 @@ def step_requests(step: Step) -> Iterator[RequestMatch]:
 
 
 def _nested_steps(step: Step) -> Iterator[Step]:
-    """The steps a control-flow step holds, in declaration order."""
+    """The steps a step's body holds (control flow, `group`, `web`, `app`), in declaration order."""
     if step.if_ is not None:
         yield from step.if_.then
         yield from step.if_.else_ or []
@@ -118,6 +118,12 @@ def _nested_steps(step: Step) -> Iterator[Step]:
         yield from step.group.steps
     if step.parallel is not None:
         yield from step.parallel.steps
+    # A `web` / `app` body is not expanded away: it runs, and a network assertion names the same
+    # endpoint in either context, so the selector walk's reason to stop at the boundary is absent.
+    if step.web is not None:
+        yield from step.web.steps
+    if step.app is not None:
+        yield from step.app.steps
 
 
 def _assertion_requests(a: Assertion) -> Iterator[RequestMatch]:
