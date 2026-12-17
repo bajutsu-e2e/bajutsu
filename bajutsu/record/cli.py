@@ -51,6 +51,7 @@ from bajutsu.common.run_meta.id import new_run_id
 from bajutsu.common.runner import launch_driver
 from bajutsu.common.scenario import dump_scenarios
 from bajutsu.record.loop import RecordingIncomplete
+from bajutsu.record.loop import mask_outside_tokens as mask_secrets
 from bajutsu.record.loop import record as record_loop
 
 
@@ -220,7 +221,18 @@ def record(
     eff = _resolve_browser(eff, browser)
     # --language overrides the target's `ai.language` (flag > config > auto), BE-0188.
     eff = _resolve_language(eff, language)
-    out_path = _record_out_path(eff, out, name, goal, target_name, checkout_root=checkout_root)
+    # The file name and the console carry the goal too, so both take the masked form; only the
+    # agent reads the real goal (issue #2994).
+    secret_tokens = _secret_tokens(eff)
+    shown_goal = mask_secrets(goal, secret_tokens)
+    out_path = _record_out_path(
+        eff,
+        out,
+        mask_secrets(name, secret_tokens),
+        shown_goal,
+        target_name,
+        checkout_root=checkout_root,
+    )
     # Attribute this session's AI tokens/cost to the `record` command (BE-0196) — reporting only,
     # never on a verdict path; the ledger only persists when configured.
     _install_usage_ledger(eff, "record", scenario=out_path.stem)
@@ -296,7 +308,10 @@ def record(
     except (device_errors.DeviceError, base.UnsupportedAction) as e:
         typer.echo(str(e))
         raise typer.Exit(2) from None
-    say(f"✅ app is up — authoring toward the goal: {goal!r}")
+    # Read again: a device lease merges its variables into the environment after the early read
+    # that named the file, and a secret it supplies must be masked too.
+    secret_tokens = _secret_tokens(eff)
+    say(f"✅ app is up — authoring toward the goal: {mask_secrets(goal, secret_tokens)!r}")
 
     def report_usage() -> None:
         # Report what the authoring (and alert-guard) AI consumed; to stderr, like the progress
@@ -318,7 +333,7 @@ def record(
             max_steps=max_steps,
             with_screenshot=screenshot,
             alert_guard=alert_guard,
-            secret_tokens=_secret_tokens(eff),
+            secret_tokens=secret_tokens,
             # Whether to record a scenario-wide screen video while authoring is the platform's to
             # answer, behind the Environment seam (BE-0256): the simctl-backed Simulator (xcuitest)
             # records via a simctl interval, web captures by other means during replay, and the fake

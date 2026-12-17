@@ -14,7 +14,7 @@ This page defines the terms of the AI paths: `record`, `crawl`, and triage. The 
 ## Recording
 
 - **Handoff**: The pause of a `record` loop at a CAPTCHA or a one-time code. The agent asks the person to act or to supply a value. A supplied value becomes a `${vars.*}` or `${secrets.*}` placeholder in a `type` step. An action the person takes becomes a `manual` step. With no terminal, `record` exits 3 and writes nothing. See [AI authoring](../guides/ai-authoring.md). See also [`handoff.py`](../../bajutsu/common/handoff/handoff.py).
-- **Secret tokenization**: `record` writes a typed value that equals a declared secret as `${secrets.NAME}`. It never writes the literal. See [recording agent](../internals/recording-agent.md#record-loop). See also [`loop.py`](../../bajutsu/record/loop.py).
+- **Secret tokenization**: `record` writes the value of a declared secret as `${secrets.NAME}`. It never writes the literal. See [recording agent](../internals/recording-agent.md#record-loop). See also [`loop.py`](../../bajutsu/record/loop.py).
 - **Vision on demand**: The `record` loop attaches a screenshot on a new screen or a degenerate tree. The agent can ask for one more with `need_screenshot`. See [recording agent](../internals/recording-agent.md#vision). See also [`loop.py`](../../bajutsu/record/loop.py).
 
 ## Crawl
