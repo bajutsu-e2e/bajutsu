@@ -1,14 +1,14 @@
-[English](BE-XXXX-coverage-floor-base-check.md) · **日本語**
+[English](BE-0597-coverage-floor-base-check.md) · **日本語**
 
-# BE-XXXX — 下げたカバレッジ floor で gate を失敗させる
+# BE-0597 — 下げたカバレッジ floor で gate を失敗させる
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-coverage-floor-base-check-ja.md) |
+| 提案 | [BE-0597](BE-0597-coverage-floor-base-check-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0597%22) |
 | 実装 PR | [#3148](https://github.com/bajutsu-e2e/bajutsu/pull/3148) |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet-ja.md), [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix-ja.md) |

@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-coverage-floor-base-check-ja.md)
+**English** · [日本語](BE-0597-coverage-floor-base-check-ja.md)
 
-# BE-XXXX — Fail the gate on a lowered coverage floor
+# BE-0597 — Fail the gate on a lowered coverage floor
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-coverage-floor-base-check.md) |
+| Proposal | [BE-0597](BE-0597-coverage-floor-base-check.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-XXXX%22) |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0597%22) |
 | Implementing PR | [#3148](https://github.com/bajutsu-e2e/bajutsu/pull/3148) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0385](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet.md), [BE-0593](../BE-0593-bot-approved-automerge-feat-fix/BE-0593-bot-approved-automerge-feat-fix.md) |
