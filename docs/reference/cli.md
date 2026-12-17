@@ -153,7 +153,7 @@ A variable already set to a non-empty value in the real environment always wins.
 
 - Reads a run directory (default: the latest under `runs/`) and prints a rule-based diagnosis ([`cli.py`](../../bajutsu/triage/cli.py)).
 - `--ai` asks a model instead and needs a credential.
-- `--apply <scenario>` shows a diff of the suggested fix. `--write` applies it. `--json` also writes the diagnosis. `--write` exits 2 and writes nothing when the fix makes the scenario check less. It does the same when the patched text fails to load ([`_functions.py`](../../bajutsu/triage/heuristic/_functions.py)).
+- `--apply <scenario>` shows a diff of the suggested fix. `--write` applies it. `--write` exits 2 and writes nothing when the fix makes the scenario check less. `--write` does the same when the patched text fails to load ([`_functions.py`](../../bajutsu/triage/heuristic/_functions.py)). `--json` also writes the diagnosis.
 - `--rerun` runs the patched scenario with `--no-erase`. It needs `--write` and `--target`.
 - `--flaky` contrasts passing and failing runs under `--history`. It needs `--scenario`, `--history`, and `--ai`, else exit 2.
 - Exits 0 when the run has no scenario with verdict `failed`. It never decides a verdict.

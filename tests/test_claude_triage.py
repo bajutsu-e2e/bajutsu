@@ -241,6 +241,7 @@ def test_invalid_fix_is_rejected() -> None:
         {"kind": "raiseTimeout", "find": "expect:\n  - exists: {id: ok}", "replace": "expect: []"},
         {"kind": "raiseTimeout", "find": "timeout: 5", "replace": "timeout: 1"},
         {"kind": "addIndex", "find": "{ id: row.cell }", "replace": "{ label: Row }"},
+        {"kind": "renameId", "find": "a", "replace": "b }\n    - tap: { id: x"},
     ]
     for bad in bad_fixes:
         result = ClaudeTriageAgent(backend=FakeBackend(_diagnose_with_fix(bad))).triage(_ctx())

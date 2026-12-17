@@ -71,8 +71,8 @@ def fix_keeps_shape(kind: str, find: str, replace: str) -> bool:
     A fragment kind carries free text, so the kind alone does not bound the edit: a `raiseTimeout`
     whose `replace` drops an `expect` is still a `raiseTimeout` by name. This holds each fragment
     kind to its intent — `raiseTimeout` changes nothing but `timeout:` numbers and only upward,
-    and `addIndex` only adds text, including an `index:` or `within:` key. `renameId` is bounded
-    by its whole-token replacement instead, so it always passes.
+    and `addIndex` only adds text, including an `index:` or `within:` key. `renameId` replaces a
+    whole token, so only its `replace` needs a bound: an id never spans lines.
     """
     if kind == "raiseTimeout":
         old = [float(n) for n in _TIMEOUT.findall(find)]
@@ -90,6 +90,9 @@ def fix_keeps_shape(kind: str, find: str, replace: str) -> bool:
         return len(_PICK_KEY.findall(replace)) > len(_PICK_KEY.findall(find)) and _is_subsequence(
             "".join(find.split()), "".join(replace.split())
         )
+    if kind == "renameId":
+        # A `replace` that spans lines carries steps of its own into the step list.
+        return "\n" not in replace
     return True
 
 

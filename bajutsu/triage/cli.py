@@ -8,7 +8,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import typer
 
@@ -142,12 +142,13 @@ def triage(
         )
     if not apply:
         return
-    wrote = _apply_fix(result, apply, write)
+    outcome = _apply_fix(result, apply, write)
     if rerun:
-        if not wrote:
-            typer.echo("\n--rerun needs --write (nothing was applied to re-run).")
-        elif not target_name:
-            typer.echo("\n--rerun needs --target to run the patched scenario.")
+        blocked = _RERUN_BLOCKED.get(
+            outcome, "" if target_name else "--rerun needs --target to run the patched scenario."
+        )
+        if blocked:
+            typer.echo(f"\n{blocked}")
         else:
             _verify_rerun(apply, target_name, backend, udid, config, worker_config)
 
@@ -299,15 +300,26 @@ def _ai_effective(config: str, target_name: str) -> Effective:
     )
 
 
-def _apply_fix(result: _triage.Triage, target: str, write: bool) -> bool:
-    """Render (and optionally write) the suggested fix. Returns True only when a file was written.
+type _FixOutcome = Literal["wrote", "refused", "unwritten"]
+
+# Why `--rerun` has nothing to run, per outcome that left the file as it was. A refusal gets its own
+# line because pointing it at `--write` would send the user into the exit 2.
+_RERUN_BLOCKED: dict[_FixOutcome, str] = {
+    "refused": "--rerun skipped: the laxer guard rejected the fix, so nothing was applied.",
+    "unwritten": "--rerun needs --write (nothing was applied to re-run).",
+}
+
+
+def _apply_fix(result: _triage.Triage, target: str, write: bool) -> _FixOutcome:
+    """Render (and optionally write) the suggested fix, and say what became of it.
 
     A fix the laxer guard flags, or whose patched text no longer loads as a scenario, is shown but
-    never written (BE-0023): `--write` then exits 2 and leaves the file as it was.
+    never written (BE-0023): `--write` then exits 2 and leaves the file as it was. That refusal is
+    told apart from a dry run or a no-op so a caller never hints that `--write` would apply it.
     """
     if result.fix is None:
         typer.echo("\nno applicable structured fix for this failure (advisory only).")
-        return False
+        return "unwritten"
     try:
         src = Path(target).read_text(encoding="utf-8")
     except OSError as exc:
@@ -318,7 +330,7 @@ def _apply_fix(result: _triage.Triage, target: str, write: bool) -> bool:
         typer.echo(
             f"\nfix: {result.fix.summary} — `{result.fix.find}` not found in {target} (no-op)"
         )
-        return False
+        return "unwritten"
     typer.echo(
         f"\nfix: {result.fix.summary} ({count} occurrence{'' if count == 1 else 's'} in {target})"
     )
@@ -331,13 +343,13 @@ def _apply_fix(result: _triage.Triage, target: str, write: bool) -> bool:
         typer.echo(f"not writing {target}: the fix would weaken or break the scenario.")
         if write:
             raise typer.Exit(2)
-        return False
+        return "refused"
     if not write:
         typer.echo("dry-run — re-run with --write to apply.")
-        return False
+        return "unwritten"
     Path(target).write_text(patched, encoding="utf-8")
     typer.echo(f"wrote {target}")
-    return True
+    return "wrote"
 
 
 def _rerun_command(

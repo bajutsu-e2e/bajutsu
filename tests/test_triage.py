@@ -458,13 +458,30 @@ def test_cli_triage_dry_run_shows_laxer_warnings(
     assert src.read_text(encoding="utf-8") == _LAXER_YAML
 
 
+def test_cli_triage_dry_run_rerun_does_not_point_a_refused_fix_at_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fix = Fix("raiseTimeout", "lower", "timeout: 5", "timeout: 1")
+    r, _src = _run_with_fix(tmp_path, monkeypatch, fix, "--rerun", "--target", "demo")
+    assert r.exit_code == 0
+    assert "--rerun skipped" in r.output and "--rerun needs --write" not in r.output
+
+
 def test_cli_triage_write_refuses_a_patch_that_no_longer_loads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    calls: list[list[str]] = []
+
+    def fake_call(cmd: list[str]) -> int:
+        calls.append(cmd)
+        return 0
+
+    monkeypatch.setattr("bajutsu.triage.cli.subprocess.call", fake_call)
     fix = Fix("addIndex", "break", "steps:", "steps: : :")
     r, src = _run_with_fix(tmp_path, monkeypatch, fix, "--write", "--rerun", "--target", "demo")
     assert r.exit_code == 2
     assert "could not be parsed as a scenario" in r.output
+    assert not calls  # a refused fix is never re-run
     assert src.read_text(encoding="utf-8") == _LAXER_YAML
 
 
@@ -505,6 +522,7 @@ def test_fix_keeps_shape_accepts_the_intended_edit(kind: str, find: str, replace
         ("addIndex", "{ id: row.cell }", "{ label: Row }"),  # no pick key added
         ("addIndex", "{ id: row.cell }", "{ label: Row, index: 0 }"),  # drops the id
         ("addIndex", "- exists: {id: ok}", "index: 0"),  # replaces the fragment outright
+        ("renameId", "home.titel", "home.title }\n    - tap: { id: x"),  # smuggles in a step
     ],
 )
 def test_fix_keeps_shape_rejects_an_edit_outside_its_kind(
