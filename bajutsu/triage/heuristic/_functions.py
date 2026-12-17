@@ -179,8 +179,8 @@ def flag_laxer(scenario_yaml: str, fix: Fix | None) -> list[str]:
 
     Returns:
         One human-readable line per way the fix relaxes the test; empty when it does not (a no-op
-        fix, a benign rename, or a raised timeout). A patch that no longer parses can't be analyzed,
-        so that too is reported rather than passed off as safe.
+        fix, a benign rename, or a raised timeout). A scenario or a patch that does not parse can't
+        be analyzed, so that too is reported rather than passed off as safe.
     """
     if fix is None:
         return []
@@ -189,8 +189,10 @@ def flag_laxer(scenario_yaml: str, fix: Fix | None) -> list[str]:
         return []  # the fragment no longer matches — a safe no-op, nothing to weaken
     try:
         before = _measure(load_scenarios(scenario_yaml))
-    except Exception:  # noqa: BLE001  # an unparseable baseline leaves nothing to compare against
-        return []
+    except Exception:  # noqa: BLE001  # advisory guard must never crash the triage path
+        # Nothing to compare against is not the same as nothing weakened: say so, or the caller
+        # reads the empty list as a fix the guard cleared.
+        return ["scenario could not be parsed, so the fix could not be analyzed for laxer changes"]
     try:
         after = _measure(load_scenarios(patched))
     except Exception:  # noqa: BLE001  # advisory guard must never crash the triage path
