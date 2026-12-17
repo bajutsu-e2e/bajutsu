@@ -28,8 +28,7 @@ def _no_csv(_ref: str) -> list[dict[str, str]]:
 
 
 def _drops_context(scenario: Scenario) -> bool:
-    subject = scenario.preconditions.subject
-    return subject.context is None and "context" in subject.model_fields_set
+    return scenario.preconditions.subject.drops_context()
 
 
 def _rows(text: str) -> list[Scenario]:
@@ -72,6 +71,9 @@ def test_data_rows_accept_an_exact_visual_assertion() -> None:
     )
     visual = rows[0].expect[0].visual
     assert visual is not None and visual.compare == "exact"
+    # The engine check at run time reads `model_fields_set`, so a round-trip that sets the
+    # pixelmatch fields fails the assertion under a target's `visualCompare: exact`.
+    assert not {"color_tolerance", "antialiasing"} & visual.model_fields_set
 
 
 def test_component_accepts_an_exact_visual_assertion() -> None:

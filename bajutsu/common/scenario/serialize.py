@@ -58,8 +58,7 @@ def _keep_dropped_context(scenario: Scenario, data: dict[str, Any]) -> dict[str,
     # `preconditions.subject.context: null` drops the target's web context block (BE-0529), and
     # only `model_fields_set` tells it from an unset one. `None` is also the field's default, so
     # the dump leaves it out and a reload would apply the target's cookies again.
-    subject = scenario.preconditions.subject
-    if subject.context is None and "context" in subject.model_fields_set:
+    if scenario.preconditions.subject.drops_context():
         data.setdefault("preconditions", {}).setdefault("subject", {})["context"] = None
     return data
 

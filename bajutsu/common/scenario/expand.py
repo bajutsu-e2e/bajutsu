@@ -58,8 +58,8 @@ def _interp_steps(steps: list[Step], bindings: dict[str, str]) -> list[Step]:
     """Substitute `bindings` into each step (via a model_dump round-trip) and re-validate.
 
     Aliases are preserved (by_alias) so the dump re-parses cleanly, and only written fields are
-    dumped: a validator reading `model_fields_set` would take a dumped default for one the author
-    set, and an explicit `null` has to survive.
+    dumped: a validator reading `model_fields_set` cannot tell a default the dump added from a
+    value the author wrote.
     """
     out: list[Step] = []
     for st in steps:
@@ -444,13 +444,12 @@ def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Sc
     # Imported here: the fixture module reaches the loader, which imports this one.
     from bajutsu.common.scenario.fixture_refs import copy_scenario_fixture_state
 
+    # Only what the author wrote. A dumped default would read as one set: `on` on a `beforeScenario`
+    # entry, which the schema refuses (BE-0501), or a `visual` assertion's pixelmatch fields beside
+    # `compare: exact`. An explicit `preconditions.subject.context: null` has to survive as well.
     base = scenario.model_dump(by_alias=True, exclude_unset=True)
     base.pop("data", None)
     base.pop("dataFile", None)
-    if scenario.hooks is not None:
-        # Only what the author wrote: a dumped default `on` would read as one set on a
-        # `beforeScenario` entry, which the schema refuses (BE-0501).
-        base["hooks"] = scenario.hooks.model_dump(by_alias=True, exclude_unset=True)
 
     def instantiate(row: dict[str, str], index: int) -> Scenario:
         out = cast(

@@ -153,6 +153,10 @@ class PreconditionsApp(_Model):
             raise ValueError("preconditions.subject.context.storageState must be a relative path")
         return v
 
+    def drops_context(self) -> bool:
+        """Whether the scenario wrote an explicit `context: null`, discarding the target's block."""
+        return self.context is None and "context" in self.model_fields_set
+
 
 class PreconditionsIosDevice(_Model):
     """`preconditions.device.ios`: the iOS device state a scenario applies over its target's (BE-0469).
