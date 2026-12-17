@@ -175,7 +175,7 @@ def _is_looping(signatures: Sequence[_Signature]) -> bool:
         len(signatures) >= 4
         and _repeats(signatures[-1], signatures[-3])
         and _repeats(signatures[-2], signatures[-4])
-        and signatures[-1][0] != signatures[-2][0]
+        and not _repeats(signatures[-1], signatures[-2])
     )
 
 

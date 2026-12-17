@@ -1255,6 +1255,13 @@ def test_is_looping_ignores_a_repeat_that_started_from_a_different_screen() -> N
     )
 
 
+def test_is_looping_catches_one_action_flipping_the_screen_between_two_states() -> None:
+    # A toggle tapped over and over (a disclosure arrow, show/hide password) alternates the screen
+    # without getting anywhere: the same action, screens A, B, A, B.
+    shut, opened = ("tap toggle", _screen("shut")), ("tap toggle", _screen("open"))
+    assert _is_looping([shut, opened, shut, opened])
+
+
 def test_is_looping_never_matches_a_step_no_observation_precedes() -> None:
     # A step the human supplied carries no screen, so it cannot be one of three repeats.
     assert not _is_looping([("manual", None), ("manual", None), ("manual", None)])
