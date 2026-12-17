@@ -183,7 +183,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 ### fake (tests)
 
 - **Transport.** None. [`FakeDriver`](../../bajutsu/common/drivers/fake/fake_driver.py) keeps a screen in memory.
-- **Scripting.** The `react(driver, kind, arg)` callback changes the screen after each action. [`ResolvingFakeDriver`](../../bajutsu/common/drivers/fake/resolving_fake_driver.py) adds `RESOLVE_ALERTS`.
+- **Scripting.** The `react(driver, kind, arg)` callback changes the screen after each action. A test can also mutate `driver.screen` in place: every read resolves against a fresh copy of the list. [`ResolvingFakeDriver`](../../bajutsu/common/drivers/fake/resolving_fake_driver.py) adds `RESOLVE_ALERTS`.
 - **Use.** Runner, orchestrator, and report tests run on it with no device.
 
 ### WebView sources
