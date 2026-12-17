@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -519,6 +521,17 @@ def test_a_failed_note_does_not_stop_the_approval(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert "::warning::could not edit the note" in result.stdout
     assert "event=APPROVE" in _writes(tmp_path)[-1]
+
+
+def test_the_title_rule_and_the_auto_merge_types_agree() -> None:
+    """The agent arms auto-merge and skips the review request for exactly the types the rule approves."""
+    script = _run_scripts("decide")[0]
+    pattern = re.search(
+        r'test\("\^\(\\\\\[BE-\[0-9\]\{4\}\\\\\] \)\?\(([a-z|]+)\)\\\\\("\)', script
+    )
+    assert pattern, "the title pattern moved; update this test"
+    config = tomllib.loads((_ROOT / ".bagu" / "config.toml").read_text(encoding="utf-8"))
+    assert set(pattern.group(1).split("|")) == set(config["pr"]["auto_merge_types"])
 
 
 def test_the_note_reaches_the_job_that_writes_it() -> None:

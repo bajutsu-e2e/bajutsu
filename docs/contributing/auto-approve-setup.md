@@ -192,7 +192,7 @@ Copy [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) to the same 
 | The title pattern in `test("^…")` | Your own rule. Drop the optional `BE` number prefix, which is specific to Bajutsu |
 | `.base.ref == "main"`, in two places, and `?ref=main` | Your default branch, if it has another name |
 | `NOTE_MARKER` | A marker with your project's name. The App finds its own comment by it |
-| `who="a steering-committee"` | The team that owns your `CODEOWNERS` paths |
+| `who="a steering-committee"`, and `.github/CODEOWNERS` in the `contents` read | The team that owns your `CODEOWNERS` paths, and where that file lives: `.github/`, the root, or `docs/` |
 | `no-automerge` | Your opt-out label, if you pick another name |
 | Comments that cite a Bajutsu proposal | Remove them |
 
