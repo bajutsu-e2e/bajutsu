@@ -1595,10 +1595,27 @@ def test_record_masks_a_secret_everywhere_the_agent_can_write_it() -> None:
     assert "hunter2" not in written
     assert load_scenarios(written)[0].expect == scenario.expect
     # The live stream quotes the goal and the plan, and carries no literal either.
-    assert any("plan" in line for line in lines)
+    assert any("plan — log in with password ${secrets.PASSWORD}" in line for line in lines)
     assert not any("hunter2" in line for line in lines)
     # The agent itself was handed the real goal, and the app the real value.
     assert ("type", "hunter2") in driver.actions
+
+
+def test_record_leaves_a_selector_that_contains_a_secret_value_alone() -> None:
+    # A short secret value can occur inside an element id by coincidence. Rewriting the selector
+    # would bind the replay to that secret, so only authored text is masked.
+    driver = FakeDriver([_el("demo-tab", "Demo")])
+    agent = FakeAgent(
+        [
+            Proposal(steps=[Step.model_validate({"tap": {"id": "demo-tab"}, "from": "open demo"})]),
+            Proposal(done=True, expect=[Assertion.model_validate({"exists": {"id": "demo-tab"}})]),
+        ]
+    )
+    scenario = record(driver, "x", agent, secret_tokens=[("demo", "${secrets.USERNAME}")])
+
+    assert scenario.steps[0].tap is not None and scenario.steps[0].tap.id == "demo-tab"
+    assert scenario.steps[0].from_ == "open ${secrets.USERNAME}"
+    assert scenario.expect == agent._proposals[1].expect
 
 
 def test_mask_outside_tokens_leaves_an_existing_token_alone() -> None:
