@@ -675,7 +675,11 @@ def test_appium_lease_endpoint_routes_to_the_live_environment() -> None:
 
 
 def _sim_eff(
-    *, test_runner: str, app_path: str | None = None, tap_synthesis: str | None = None
+    *,
+    test_runner: str,
+    app_path: str | None = None,
+    tap_synthesis: str | None = None,
+    scroll_velocity: float | None = None,
 ) -> Effective:
     lines = ["targets:", "  s:", "    platform: ios", "    subject:", "      id: com.x"]
     if app_path is not None:
@@ -683,6 +687,8 @@ def _sim_eff(
     runner = f"testRunner: {test_runner}"
     if tap_synthesis is not None:
         runner += f", tapSynthesis: {tap_synthesis}"
+    if scroll_velocity is not None:
+        runner += f", scrollVelocity: {scroll_velocity}"
     lines += ["    driver:", f"      runner: {{{runner}}}"]
     return resolve(load_config("\n".join(lines) + "\n"), "s")
 
@@ -4911,6 +4917,46 @@ def test_a_tap_synthesis_change_forces_a_cold_respawn_rather_than_a_stale_warm_r
     # The same mode still resumes warm.
     env.start(_sim_eff(test_runner=runner, tap_synthesis="hid"), ResolvedPreconditions())
     assert len(popen_argvs) == 2
+
+
+def test_a_pinned_scroll_velocity_reaches_the_runner_and_a_change_respawns_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, _, run = _fake_toolchain(monkeypatch)
+    patched: list[Path] = []
+    popen = subprocess.Popen
+
+    def _recording_popen(argv: list[str], *a: Any, **kw: Any) -> Any:
+        patched.append(Path(argv[argv.index("-xctestrun") + 1]))
+        return popen(argv, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", _recording_popen)
+    env = XcuitestEnvironment("xcuitest", "UDID", env_run=run)
+    runner = str(_write_runner(tmp_path))
+
+    env.start(_sim_eff(test_runner=runner), ResolvedPreconditions())
+    # An unset key leaves the runner's environment as it was, and the runner picks the speed.
+    assert "BAJUTSU_SCROLL_VELOCITY" not in _env_of(patched[0])
+
+    env.start(_sim_eff(test_runner=runner, scroll_velocity=200), ResolvedPreconditions())
+    assert len(patched) == 2
+    assert float(_env_of(patched[1])["BAJUTSU_SCROLL_VELOCITY"]) == 200
+
+    # The same speed still resumes warm.
+    env.start(_sim_eff(test_runner=runner, scroll_velocity=200), ResolvedPreconditions())
+    assert len(patched) == 2
+
+
+def test_the_attach_start_forwards_a_pinned_scroll_velocity(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, popen_envs, _, run = _attach_toolchain(monkeypatch)
+    _attach_env(run).start(
+        _sim_eff(test_runner=str(_write_runner(tmp_path)), scroll_velocity=350.5),
+        ResolvedPreconditions(),
+    )
+
+    assert popen_envs[0]["BAJUTSU_SCROLL_VELOCITY"] == "350.5"
 
 
 def _encoded_launch_env(runner_env: Mapping[str, str]) -> dict[str, str]:

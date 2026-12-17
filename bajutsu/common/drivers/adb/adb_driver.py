@@ -456,9 +456,9 @@ class AdbDriver(CoordinateTreeDriver):
     # it implies. A fixed 600 ms duration (what this was until BE-0400) makes the speed depend on the
     # distance asked for, so a large step traverses fast enough that the view stops tracking the whole
     # path: a 1440-pixel request travelled 1153 on the conformance emulator, 20 percent short. Holding
-    # the *speed* fixed instead keeps every step size honest, the same correction the iOS runner
-    # applies with `XCUIGestureVelocity`, and the value is that runner's 200 points per second carried
-    # across at the two screens' physical scale. The floor keeps a small step from becoming a flick.
+    # the *speed* fixed instead keeps every step size honest. The iOS runner also sets a speed,
+    # not a duration, and the value is its short-drag speed, 200 points per second, carried across at
+    # the two screens' physical scale. The floor keeps a small step from becoming a flick.
     _SCROLL_SPEED_PX_PER_S = 550
     _SCROLL_MIN_DURATION_MS = 600
     # Ceiling on waiting for a read to catch up with a gesture that already moved the content. One

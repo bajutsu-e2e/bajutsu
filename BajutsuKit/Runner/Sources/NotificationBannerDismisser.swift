@@ -23,7 +23,7 @@ internal enum NotificationBannerDismisser {
     /// is not what makes the gesture a flick: `press(forDuration:thenDragTo:)` takes no velocity, so
     /// the traversal runs at XCUITest's `.default` speed either way. The knob that would change that is
     /// `withVelocity:`, which `scroll` passes precisely because it is "the whole of what makes the
-    /// gesture non-inertial" (`XcuitestElementProvider.scrollVelocity`, BE-0400).
+    /// gesture non-inertial" (`ScrollVelocity`, BE-0400).
     private static let bannerSwipePressDuration: TimeInterval = 0.05
 
     /// How long the banner may take to finish sliding in before the swipe is abandoned.

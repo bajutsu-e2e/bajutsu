@@ -157,6 +157,7 @@ nav:
       - Posture config: reference/config-posture.md
       - Tap synthesis config: reference/config-tap-synthesis.md
       - Tap resolution config: reference/config-step-execution.md
+      - Scroll speed config: reference/config-scroll-velocity.md
       - Outputs: reference/outputs.md
       - Platform support: reference/platform-support.md
       - Generated:

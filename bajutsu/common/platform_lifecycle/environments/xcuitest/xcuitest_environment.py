@@ -59,6 +59,7 @@ from ._functions import (
     _device_set_args,
     _diagnostic_reports_dir,
     _forwarded_launch,
+    _forwarded_scroll_velocity,
     _forwarded_tap_synthesis,
     _in_app_tap_env,
     _max_warm_reuses,
@@ -75,6 +76,7 @@ from ._functions import (
     _runner_host_bundle_ids,
     _runner_process_env,
     _runner_startup_timeout,
+    _scroll_velocity_of,
     _spawn_cold_with_retry,
     _step_execution_of,
     _tap_synthesis_of,
@@ -229,6 +231,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # The tap synthesis the live runner was spawned with. The runner reads it from its launch
         # environment once, so a warm reuse under a different value would keep the old behavior.
         self._spawned_tap_synthesis: str = DEFAULT_TAP_SYNTHESIS
+        # The scroll speed the live runner was spawned with, read once like the tap synthesis.
+        self._spawned_scroll_velocity: float | None = None
         # Where the current lease's taps resolve (BE-0409), read per `start`.
         self._step_execution: StepExecution = DEFAULT_STEP_EXECUTION
         # The `inApp` channel's port and token for the live runner's app, keyed by that app's bundle
@@ -477,6 +481,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                 self._provision.boot_ready or self._pinned_locale == pre.resolved_locale(eff.locale)
             )
             and self._spawned_tap_synthesis == _tap_synthesis_of(require_ios(eff).xcuitest)
+            and self._spawned_scroll_velocity == _scroll_velocity_of(require_ios(eff).xcuitest)
             and self._warm_reuses < _max_warm_reuses()
             and (driver := self._healthy_resident_driver()) is not None
         ):
@@ -533,6 +538,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._app_path = ios.app_path
         forwarded_base: dict[str, str] = {"BAJUTSU_BUNDLE_ID": ios.bundle_id}
         forwarded_base.update(_forwarded_tap_synthesis(ios.xcuitest))
+        forwarded_base.update(_forwarded_scroll_velocity(ios.xcuitest))
         if running:
             # An attached app already started with whatever env it has; there is nothing to forward.
             # Under `inApp` the runner then refuses the mode at startup, since the app never got the
@@ -608,6 +614,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             "BAJUTSU_BUNDLE_ID": ios.bundle_id,
             **_forwarded_launch(launch_env, launch_args),
             **_forwarded_tap_synthesis(ios.xcuitest),
+            **_forwarded_scroll_velocity(ios.xcuitest),
         }
         if pre.deeplink is not None:
             forwarded_base["BAJUTSU_DEEPLINK"] = pre.deeplink
@@ -660,6 +667,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         self._reusable = device_type != "device"
         self._warm_reuses = 0  # a fresh XCTest session: the app.launch()-cycle count starts over
         self._spawned_tap_synthesis = _tap_synthesis_of(ios.xcuitest)
+        self._spawned_scroll_velocity = _scroll_velocity_of(ios.xcuitest)
         return spawned.driver
 
     def _recover_between_attempts(

@@ -73,6 +73,8 @@ internal final class XcuitestElementProvider: ElementProviding {
     // The provider owns the closure's holder, so it cannot outlive it; `weak` would need an invented fallback.
     // swiftlint:disable:next unowned_variable_capture
     internal lazy var publicTap: PublicTapSynthesizer = .init { [unowned self] in self.app }
+    // How fast every scroll drag traverses, fixed at startup like the tap route (BE-0587).
+    internal var scrollVelocity: ScrollVelocity = .init()
     // Whether the app at the bottom of the stack is still the one the runner launched, the only app
     // the `inApp` channel lives in.
     internal var baseIsLaunchedApp: Bool = true

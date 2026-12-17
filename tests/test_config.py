@@ -1165,6 +1165,21 @@ def test_step_execution_defaults_to_host_and_rejects_an_unknown_value() -> None:
         load_config(_tap_synthesis_cfg("{stepExecution: runner}"))
 
 
+def test_scroll_velocity_resolves_on_its_own_and_is_unset_by_default() -> None:
+    alone = _ios(resolve(load_config(_tap_synthesis_cfg("{scrollVelocity: 200}")), "s")).xcuitest
+    assert alone is not None
+    assert alone.scroll_velocity == 200
+    unset = _ios(resolve(load_config(_tap_synthesis_cfg("{build: make}")), "s")).xcuitest
+    assert unset is not None
+    assert unset.scroll_velocity is None
+
+
+@pytest.mark.parametrize("value", ["0", "-200", ".inf", ".nan", "fast"])
+def test_scroll_velocity_rejects_anything_but_a_positive_number(value: str) -> None:
+    with pytest.raises(ValidationError, match="scrollVelocity"):
+        load_config(_tap_synthesis_cfg(f"{{scrollVelocity: {value}}}"))
+
+
 def test_tap_synthesis_rejects_the_withdrawn_event_path_mode() -> None:
     with pytest.raises(ValidationError, match="'public', 'hid' or 'inApp'"):
         load_config(_tap_synthesis_cfg("{tapSynthesis: eventPath}"))

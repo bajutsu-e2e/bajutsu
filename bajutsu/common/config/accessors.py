@@ -110,6 +110,14 @@ def xcuitest_tap_synthesis(eff: Effective) -> str | None:
     return cfg.xcuitest.tap_synthesis if cfg.xcuitest is not None else DEFAULT_TAP_SYNTHESIS
 
 
+def xcuitest_scroll_velocity(eff: Effective) -> float | None:
+    """The target's `driver.runner.scrollVelocity`, or None when unset or for a non-iOS target."""
+    cfg = eff.platform_config
+    if not isinstance(cfg, IosConfig) or cfg.xcuitest is None:
+        return None
+    return cfg.xcuitest.scroll_velocity
+
+
 def xcuitest_pins_runner(eff: Effective) -> bool:
     """True when the target pins an explicit XCUITest runner (`driver.runner.testRunner`).
 

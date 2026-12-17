@@ -108,6 +108,10 @@ class _OnDeviceHarness(OnDeviceConformanceHarness):
     # harness already enters its own Settings.
     other_app = "com.apple.Preferences"
 
+    # `ScrollVelocity.longDragLength` in the runner, in points. `test_scroll_velocity_sync.py` holds
+    # the two equal.
+    scroll_band_edge = 150.0
+
     def clipboard_text(self) -> str:
         # The Simulator's pasteboard through `simctl pbpaste`, where XCUITest's copy lands (#2390).
         # `get_clipboard` retries the host's transient pasteboard-sync stall, and the contract waits

@@ -7,17 +7,18 @@
 |---|---|
 | Proposal | [BE-0587](BE-0587-scroll-velocity-by-drag-length.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue%20label%3Aroadmap-tracking%20in%3Atitle%20%22BE-0587%22) |
+| Implementing PR | [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147) (units 1–3, 5, 6) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0409](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md), [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
 
-The iOS runner drags every `scroll` step at one fixed speed of 200 points per second. That speed sits at the slow end of the gesture's safe range. It costs a full-size step 2.6 seconds of drag. This item lets the runner choose the speed from the length of the drag. A long drag then travels at 400 points per second, and a short drag keeps 200.
+The iOS runner drags every `scroll` step at one fixed speed of 200 points per second. That speed sits at the slow end of the gesture's safe range. It costs a full-size step 2.6 seconds of drag. This item lets the runner choose the speed from the length of the drag. A long drag then travels at 300 points per second, and a short drag keeps 200.
 
-On the iPhone 17 Pro Simulator, a 0.6 step of 524 points falls from 3.05 to 1.71 seconds. Its realized travel stays the same. The scenario that scrolls to an off-screen notice takes four such gestures. It would save about 5 seconds of its 13.3.
+On the iPhone 17 Pro Simulator, a 0.6 step of 524 points falls from 3.02 to 2.13 seconds. Its realized travel stays the same. The scenario that scrolls to an off-screen notice takes four such gestures. It saves about 3.5 seconds of its 13.3.
 
 The runner owns the choice. The orchestrator keeps asking for a fraction of the viewport, and the wire API stays unchanged. A new setting, `driver.runner.scrollVelocity`, pins one fixed speed. The setting gives an escape hatch and a measurement tool for each device class.
 
@@ -31,7 +32,7 @@ The cost is the drag. Each full step asks for 0.6 of an 874-point viewport, whic
 
 Splitting the distance into more swipes does not help. Drag time is the distance divided by the speed, whatever the swipe count. Each extra swipe adds about 0.4 second of press and call overhead. The speed is the lever.
 
-The runner's `scrollVelocity` comment puts this cost at about 0.9 second per full step. The drag at the default speed measures 2.62 seconds. That is about 1.7 seconds more. Issue #3096 tracks that correction in the docs. This item does not absorb it.
+The runner's `scrollVelocity` comment put this cost at about 0.9 second per full step. The drag at the default speed measures 2.62 seconds. That is about 1.7 seconds more. This item removed the comment with the constant. Issue #3096 still tracks the same correction in the docs.
 
 ### Why the speed is 200 today
 
@@ -79,7 +80,7 @@ A drag under 100 points gains little, so those drags keep speed 200.
 
 ### The outcome to check
 
-After this ships, a 0.6 step on the measured device takes about 1.7 seconds instead of 3.05. Its realized travel stays inside the existing realized-travel tolerance. The scenario with four swipe gestures takes about 5 seconds less on its median. The driver conformance suite shows zero flings at the lengths on each side of the band edge.
+After this ships, a 0.6 step on the measured device takes about 2.1 seconds instead of 3.02. Its realized travel stays inside the existing realized-travel tolerance. The scenario with four swipe gestures takes about 3.5 seconds less on its median. The driver conformance suite shows zero flings at the lengths on each side of the band edge.
 
 ### What we have not established
 
@@ -93,16 +94,14 @@ The runner picks the speed of a scroll drag from its length in points. It comput
 
 | Drag length | Speed (pt/s) |
 |---|---|
-| Under 175 pt | 200 |
-| 175 pt and over | 400 |
+| Under 150 pt | 200 |
+| 150 pt and over | 300 |
 
-The 400 band starts at 175 points. The last fling at speed 400 sits at 66 points, so the edge keeps a margin of more than 2.5 times. Speed 400 was clean at 87, 109, and 175 points, so a clean run also precedes the edge. Unit 4 may move the edge after measuring the other device classes.
+The 300 band starts at 150 points. The last fling at speed 300 sits at 60 points, so the edge keeps a margin of 2.5 times. Speed 300 was clean at every measured length from 66 points up. A clean run thus precedes the edge. An earlier draft used speed 400 from 175 points. *What the device classes showed* says why.
 
 The function stays in the runner, which already receives both endpoints. The property belongs to the iOS touch pipeline. It names the finger speed that leaves the scroll view at rest. The orchestrator stays unaware of it and keeps requesting a fraction of the viewport.
 
 The edge is in points, not in a fraction of the viewport. A fling depends on finger speed and on the time the finger travels. Neither scales with the screen. Unit 4 checks this assumption on a tablet-sized viewport. There, the same 0.6 step is far longer than any length measured here.
-
-A third band at 300 points per second could cover drags from about 90 to 175 points. It would save at most 0.3 second on those drags. Such drags occur on recovery steps and on small `amount` values. We leave the band out for that small gain. *Alternatives considered* records the choice.
 
 ### What stays unchanged
 
@@ -110,7 +109,7 @@ The orchestrator sends the same `from` and `to` coordinates to the runner, as to
 
 The `/scroll` description in `openapi.yaml` still describes a hold before lift that no longer exists. Unit 2 rewrites the description to state the speed rule.
 
-Unit 2 also adds the bands to the runner's `scrollVelocity` comment. That comment already records the removed hold.
+Unit 2 also moves the comment's rationale to `ScrollVelocity.swift`, with the bands.
 
 ### Escape hatch
 
@@ -126,20 +125,20 @@ targets:
 
 The key has two uses. A device class where the bands fail the conformance suite pins 200 and loses nothing it had. A measurement run sweeps speeds without a scratch build of the runner. [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) unit 9 would otherwise need such builds. The setting lives in target config and never in per-app code.
 
-Values above 400 fling on the measured device. The reference page for the key says so and names the 400 ceiling.
+Values above 300 fling on the measured devices. The reference page for the key says so and names the 300 ceiling.
 
 ### The no-fling guarantee per band
 
 The realized-travel case from [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) already runs in `tests/driver_conformance.py`. It measures steps of 0.05, 0.125, and 0.6. It fails any backend whose travel departs from the request by more than the tolerance. Unit 3 extends the case in two ways.
 
-- It adds steps on both sides of the band edge. It derives their fractions from the viewport that the run reports. On every device class, one step then falls below 175 points and two fall above.
-- It repeats each step often enough to catch a fling that comes and goes. The table shows a fling in 1 of 4 repeats.
+- It adds steps on both sides of the band edge. It derives their fractions from the viewport that the run reports. On every device class, one step then falls below 150 points and two fall above.
+- It repeats the two edge steps and the 0.6 step five times each. That catches a misplaced band. The sweep and the stability rule cover a fling as rare as 1 in 20.
 
 The on-device `conformance (xcuitest)` job runs the case on the CI Simulator. A physical device and an iPad run the same case by hand through the harness in `misc/`. Unit 4 records the results.
 
 ### What an overshoot costs
 
-A fling at speed 400 travels past the request. A step shorter than the viewport still shows every newly exposed row on screen at the next read. The target cannot slip past between two reads. A fling of that kind costs the determinism of the position, and the stop condition stays correct.
+A fling travels past the request. A step shorter than the viewport still shows every newly exposed row on screen at the next read. The target cannot slip past between two reads. A fling of that kind costs the determinism of the position, and the stop condition stays correct.
 
 A step that travels a full viewport trips the overshoot detection of [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md). The recovery halves the fraction until it reaches its floor.
 
@@ -160,11 +159,30 @@ Each class runs speeds 200, 300, and 400 over step sizes from 0.03 to 0.8. Each 
 | Rule | Go | No-go |
 |---|---|---|
 | No fling | Every repeat at or above the edge lands inside the realized-travel tolerance | Any fling at or above the edge: raise the edge until the clean run holds, or pin 200 for that class |
-| Edge margin | The edge sits at least twice the longest length that flung at 400 | A smaller margin: raise the edge |
-| Time saved | A 0.6 step takes at most 2.0 seconds, and the four-gesture notice scenario gains at least 4 seconds on a median of five runs | A smaller gain: defer the item, because the risk buys too little |
+| Edge margin | The edge sits at least twice the longest length that flung at the fast speed | A smaller margin: raise the edge |
+| Time saved | A 0.6 step takes at most 2.2 seconds, and the four-gesture notice scenario gains at least 3 seconds on a median of five runs | A smaller gain: defer the item, because the risk buys too little |
 | Stability | The `conformance (xcuitest)` job passes 20 consecutive runs | Any fling in those runs: raise the edge or defer |
 
 The scenario times come from the [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) benchmark command. Unit 9 of that item records the onset of overshoot by drag speed. This item reuses its method.
+
+### What the device classes showed
+
+The sweep ran on leased Simulators through the `scrollVelocity` setting. The rows are in [`misc/device-classes/`](misc/device-classes/), and the harness is [`misc/device_class_sweep.py.txt`](misc/device_class_sweep.py.txt). Each cell holds 10 to 30 repeats.
+
+| Device | Longest fling at 400 | Longest fling at 300 | Flings at 200 |
+|---|---|---|---|
+| iPhone 17 Pro, iOS 26.5 | 231 pt | 60 pt | none |
+| iPhone 17 Pro, iOS 27.3 | 220 pt | 60 pt | none |
+| iPhone SE (3rd generation), iOS 18.6 | 231 pt | 60 pt | none |
+| iPad Pro 13-inch (M4), iOS 26.5 | 420 pt | none (35, 52, and 60 pt not measured) | none |
+
+The first sweep in *Motivation* called speed 400 clean from 87 points. It had no step between 175 and 262 points. Drags of 200 and 220 points flung in most repeats. The margin rule puts an edge for speed 400 at 840 points. No default phone step is that long, so speed 400 would save nothing on a phone.
+
+Speed 300 held in every repeat from 66 points up, over 1,050 drags. An edge at 150 points is 2.5 times its longest fling. A 524-point step takes 2.13 seconds instead of 3.02. The four-gesture notice scenario ran ten times per side, alternating, on the iOS 27.3 Simulator. Its median `scroll` step fell from 13.27 to 9.77 seconds. The report is [`misc/notice-scenario-bench.md`](misc/notice-scenario-bench.md).
+
+The time rule first asked for a step within 2.0 seconds and a 4-second gain. Speed 300 cannot meet either. The maintainer relaxed the rule to 2.2 seconds and 3 seconds. The edge keeps its full margin, and a third of the drag time still goes away.
+
+Three measurements remain: a physical iPhone, the CI image, and 20 consecutive conformance runs.
 
 ### Not in this item
 
@@ -183,11 +201,11 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 2. **The length-banded speed in the runner.**
 
-   Replace the `scrollVelocity` constant in `XcuitestElementProvider.swift` with a function. Its inputs are the drag length and the setting. Keep the 0.1-second press and the zero hold. Add the bands to the `scrollVelocity` comment. Rewrite the stale `/scroll` description in `openapi.yaml` to state the speed rule.
+   Replace the `scrollVelocity` constant in `XcuitestElementProvider+Actuation.swift` with a function. Its inputs are the drag length and the setting. Keep the 0.1-second press and the zero hold. Document the bands in `ScrollVelocity.swift`. Rewrite the stale `/scroll` description in `openapi.yaml` to state the speed rule.
 
 3. **Band-edge cases in the conformance suite.**
 
-   Extend the realized-travel case in `tests/driver_conformance.py` with steps on both sides of the edge. Derive their fractions from the reported viewport. Add the repeats. Keep the tolerance of [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) unchanged.
+   Extend the realized-travel case in `tests/driver_conformance.py` with steps on both sides of the edge. Derive their fractions from the reported viewport. Repeat the edge steps and the 0.6 step. Keep the tolerance of [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) unchanged.
 
 4. **Measurement per device class.**
 
@@ -199,7 +217,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 6. **Docs.**
 
-   Document `scrollVelocity` in `docs/reference/config.md` and its `ja` mirror, with the 400 ceiling. Update the scroll description in `docs/internals/drivers.md` and its mirror. Add the glossary entries below in the pull request that ships the behavior.
+   Document `scrollVelocity` on a page that `docs/reference/config.md` links, with the 300 ceiling. Update the scroll description in `docs/internals/drivers.md`. Add the glossary entries below in the pull request that ships the behavior.
 
 ### Glossary
 
@@ -224,7 +242,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 - **Keep 200 points per second.**
 
-  Rejected. The speed is safe, and it costs 1.3 seconds more than speed 400 on each full step. Long drags gain no safety from it. The sweep shows speed 400 clean across seven lengths from 87 to 699 points.
+  Rejected. The speed is safe, and it costs 0.9 seconds more than speed 300 on each full step. Long drags gain no safety from it.
 
 - **One higher fixed speed.**
 
@@ -238,9 +256,9 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
   Rejected. It would add a field to the wire API and to the generated runner code. Every backend's `Driver.scroll` would carry a detail of the iOS touch pipeline that one runner honors. The runner already has the endpoints and the device. The orchestrator cannot read the safe speed of a device class.
 
-- **Three bands, with 300 points per second from about 90 to 175 points.**
+- **Speed 400 for long drags, alone or as a third band.**
 
-  Rejected for now. The sweep shows speed 300 clean from 66 points. The band would save 0.2 to 0.3 second on drags that occur on recovery and small `amount` steps. The added edge needs its own measurement on every device class. A later item can add the band if the benchmark shows those drags matter.
+  Rejected. It flung a 420-point drag on an iPad, and 231 points on two iPhones. An edge with a twofold margin is longer than every default phone step. An edge at 480 points would save 1.3 seconds on an 874-point viewport. Its margin would be 1.14, and a 667-point viewport would gain nothing.
 
 - **Read the realized travel back in the runner and adapt.**
 
@@ -252,20 +270,21 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — the `driver.runner.scrollVelocity` setting
-- [ ] Unit 2 — the length-banded speed in the runner, and the corrected `/scroll` description
-- [ ] Unit 3 — band-edge cases in the realized-travel conformance case
+- [x] Unit 1 — the `driver.runner.scrollVelocity` setting
+- [x] Unit 2 — the length-banded speed in the runner, and the corrected `/scroll` description
+- [x] Unit 3 — band-edge cases in the realized-travel conformance case
 - [ ] Unit 4 — measurement per device class and the go/no-go decision
-- [ ] Unit 5 — tests for the speed function and the config key
-- [ ] Unit 6 — docs and glossary entries
+- [x] Unit 5 — tests for the speed function and the config key
+- [x] Unit 6 — docs and glossary entries
 
 ### Log
 
 - Measured scroll speed against drag length on an iPhone 17 Pro Simulator with iOS 27.3. The viewport was 402 by 874 points. The sweep covered six speeds and thirteen lengths, in 200 rows. Speed 400 was clean from 87 points up. Speeds above 400 flung at scattered lengths. The rows and the harness are in `misc/`.
+- 2026-12-17: [#3147](https://github.com/bajutsu-e2e/bajutsu/pull/3147): Shipped every unit but unit 4, which ran on four Simulators. Speed 400 flung drags of up to 420 points. The fast band became 300 points per second from 150 points up. The time rule became 2.2 seconds and 3 seconds. A warm runner restarts when the setting changes. The run refuses a device group whose targets disagree on the setting. Unit 4 stays open for a physical iPhone, the CI image, and the 20 runs.
 
 ## References
 
-- [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift) — `scrollVelocity` and the scroll drag
+- [`BajutsuKit/Sources/BajutsuRunner/ScrollVelocity.swift`](../../BajutsuKit/Sources/BajutsuRunner/ScrollVelocity.swift) — the velocity function
 - [`BajutsuKit/Sources/BajutsuRunner/openapi.yaml`](../../BajutsuKit/Sources/BajutsuRunner/openapi.yaml) — the `/scroll` description
 - [`bajutsu/common/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) — the step fraction and the halving recovery
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py) — the realized-travel case

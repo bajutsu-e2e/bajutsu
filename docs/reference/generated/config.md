@@ -377,6 +377,7 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 | `hostAddress` | string |  |  | Comma-separated host addresses a real device reaches the network collector on; every routable address when unset. |
 | `tapSynthesis` | `"public"` or `"hid"` or `"inApp"` |  | `"public"` | How the runner delivers a tap: `public` through the public XCUITest API; `hid` (Simulator only) and `inApp` (a Debug build linking BajutsuKit) through private API, faster and breakable by an Xcode or iOS update. |
 | `stepExecution` | `"host"` or `"device"` |  | `"host"` | Where a single tap resolves its selector and sends its touch from: `host` in two requests (read the tree, then tap by handle), `device` in one request the runner executes. |
+| `scrollVelocity` | number |  |  | One fixed speed for every `scroll` drag, in points per second; unset, the runner picks the speed from the drag length. |
 
 ## AndroidLaunch
 

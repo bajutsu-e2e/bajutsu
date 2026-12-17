@@ -607,8 +607,8 @@ def test_a_lone_apps_launch_waits_for_readiness_without_failing(
     assert waited == [True]
 
 
-def test_a_device_group_whose_members_disagree_on_tap_synthesis_is_refused() -> None:
-    # The group shares one runner that reads the mode once at launch, so a member cannot get its own.
+def test_a_device_group_whose_members_disagree_on_a_runner_setting_is_refused() -> None:
+    # The group shares one runner that reads each setting once at launch, so a member cannot get its own.
     from types import SimpleNamespace
 
     from bajutsu.common.runner.pipeline import _ScenarioRunner
@@ -619,7 +619,7 @@ def test_a_device_group_whose_members_disagree_on_tap_synthesis_is_refused() -> 
     def problem(a: Any, b: Any) -> str | None:
         runner = SimpleNamespace(targets={"a": a, "b": b})
         scenario = SimpleNamespace(device_groups=[["a", "b"]])
-        return _ScenarioRunner._group_tap_synthesis_problem(runner, scenario)  # type: ignore[arg-type]
+        return _ScenarioRunner._group_runner_problem(runner, scenario)  # type: ignore[arg-type]
 
     assert problem(pool(), pool(tapSynthesis="public")) is None
     assert problem(pool(tapSynthesis="hid"), pool(tapSynthesis="hid")) is None
@@ -629,3 +629,7 @@ def test_a_device_group_whose_members_disagree_on_tap_synthesis_is_refused() -> 
     # Agreeing `inApp` members run: the runner taps the other members' apps through XCUITest by its
     # own routing rule, since the channel lives in the launched app alone.
     assert problem(pool(tapSynthesis="inApp"), pool(tapSynthesis="inApp")) is None
+    assert problem(pool(scrollVelocity=200), pool(scrollVelocity=200)) is None
+    message = problem(pool(), pool(scrollVelocity=200))
+    assert message is not None
+    assert "scrollVelocity ('a' is unset, 'b' is 200)" in message

@@ -988,10 +988,10 @@ class XcuitestDriver:
         return self._screen
 
     def scroll(self, frm: base.Point, to: base.Point) -> None:
-        # A non-inertial scroll (BE-0326): the resident runner's `/scroll` holds the drag at its end
-        # before lifting, so the scroll view settles where the gesture left it rather than flinging
-        # past the target — the contract the `scroll` action's bounded re-query loop relies on. A
-        # plain `/swipe` lifts with residual velocity, so iOS carries the content onward.
+        # A non-inertial scroll (BE-0326): the resident runner's `/scroll` picks a speed the drag's
+        # length can stop from (BE-0587), so the scroll view stops where the gesture left it rather
+        # than flinging past the target — the contract the `scroll` action's bounded re-query loop
+        # relies on. A plain `/swipe` lifts with residual velocity, so iOS carries the content onward.
         record = Actuation(gesture="scroll", via="coordinate", unit=_UNIT, points=(frm, to))
         body = {"from": [frm[0], frm[1]], "to": [to[0], to[1]]}
         reply = self._post_touch("/scroll", body, record=record)

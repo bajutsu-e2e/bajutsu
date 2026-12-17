@@ -56,8 +56,8 @@ class Driver(Protocol):
     # leaving no momentum carry. A fling's post-lift travel depends on scroll physics and frame
     # rate, which makes a target land above the fold on a fast device and below it on a slow one —
     # the non-determinism the `scroll` action removes by re-querying after each bounded step. Web is
-    # already non-inertial; adb pans with a long-duration `input swipe`; XCUITest holds the drag at
-    # its end before lifting. The `scroll` action's bounded re-query loop relies on this contract,
+    # already non-inertial; adb pans with a long-duration `input swipe`; XCUITest drags at a speed
+    # its length can stop from. The `scroll` action's bounded re-query loop relies on this contract,
     # pinned by the driver conformance suite (BE-0114).
     def scroll(self, frm: Point, to: Point) -> None: ...
     # Navigate back one level, each backend using its platform-correct primitive (BE-0210):

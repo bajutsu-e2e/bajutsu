@@ -19,7 +19,7 @@ The `Driver` Protocol is the single seam between the deterministic runner and a 
 
 - `query` returns the current `list[Element]`. The selector algorithm needs no other read.
 - `wait_for` is one check. The polling loop and its deadline live in the orchestrator, never in a driver.
-- `scroll` must not coast. The [conformance contract](../../tests/driver_conformance.py) fails a backend whose scroll is inertial.
+- `scroll` must not coast. The [conformance contract](../../tests/driver_conformance.py) fails a backend whose scroll is inertial. The iOS runner picks the drag speed from the drag length ([`ScrollVelocity.swift`](../../BajutsuKit/Sources/BajutsuRunner/ScrollVelocity.swift)).
 - An ambiguous selector raises [`AmbiguousSelector`](../../bajutsu/common/drivers/base/ambiguous_selector.py) from `tap` and every selector-taking method. See [selector resolution](selector-resolution.md).
 
 ## Element and Selector

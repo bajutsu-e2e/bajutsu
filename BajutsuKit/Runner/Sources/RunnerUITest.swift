@@ -105,6 +105,7 @@ internal final class RunnerUITest: XCTestCase {
             let mode: TapSynthesisMode = try .from(environment: ProcessInfo.processInfo.environment)
             try provider.selectTapSynthesis(mode, launchEnvironment: RunnerServer.forwardedLaunchEnvironment)
             try provider.awaitTapSynthesis(within: Self.inAppChannelTimeout)
+            provider.scrollVelocity = try .from(environment: ProcessInfo.processInfo.environment)
         } catch {
             XCTFail("bajutsu runner: \(error)")
             return
