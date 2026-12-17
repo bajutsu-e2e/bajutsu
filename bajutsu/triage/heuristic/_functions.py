@@ -54,6 +54,51 @@ def fix_summary(kind: str, find: str, replace: str) -> str:
     return f"{_FIX_LABELS.get(kind, kind)} `{find}` -> `{replace}`"
 
 
+# --- the shape a fix kind may take (pure) ---
+
+_TIMEOUT = re.compile(r"timeout:\s*(\d+(?:\.\d+)?)")
+_PICK_KEY = re.compile(r"\b(?:index|within):")
+_LEAVES_SCALAR = re.compile(r"[{}\[\],#]|:\s")
+
+
+def _is_subsequence(needle: str, haystack: str) -> bool:
+    rest = iter(haystack)
+    return all(char in rest for char in needle)
+
+
+def fix_keeps_shape(kind: str, find: str, replace: str) -> bool:
+    """Whether a `find` -> `replace` edit is the one its fix kind names (BE-0023).
+
+    A fragment kind carries free text, so the kind alone does not bound the edit: a `raiseTimeout`
+    whose `replace` drops an `expect` is still a `raiseTimeout` by name. This holds each fragment
+    kind to its intent — `raiseTimeout` changes nothing but `timeout:` numbers and only upward,
+    and `addIndex` only adds text, including an `index:` or `within:` key. `renameId` replaces a
+    whole token, so only its `replace` needs a bound: it stays a single YAML scalar.
+    """
+    if kind == "raiseTimeout":
+        old = [float(n) for n in _TIMEOUT.findall(find)]
+        new = [float(n) for n in _TIMEOUT.findall(replace)]
+        return (
+            bool(old)
+            and len(old) == len(new)
+            and _TIMEOUT.sub("", find) == _TIMEOUT.sub("", replace)
+            and all(n >= o for o, n in zip(old, new, strict=True))
+            and new != old
+        )
+    if kind == "addIndex":
+        # Whitespace is dropped so re-indenting a block selector around the added key still counts
+        # as only adding text.
+        return len(_PICK_KEY.findall(replace)) > len(_PICK_KEY.findall(find)) and _is_subsequence(
+            "".join(find.split()), "".join(replace.split())
+        )
+    if kind == "renameId":
+        # The replacement lands verbatim inside a selector, so it must stay one scalar: a line
+        # break (any kind `str.splitlines` knows, which covers YAML's) or a flow indicator would
+        # close the selector and carry keys or steps of its own into the scenario.
+        return replace.splitlines() == [replace] and not _LEAVES_SCALAR.search(replace)
+    return True
+
+
 # --- applying a fix (pure) ---
 
 
@@ -124,13 +169,13 @@ def _measure(scenarios: list[Any]) -> _LaxMetrics:
 
 
 def flag_laxer(scenario_yaml: str, fix: Fix | None) -> list[str]:
-    """Warn when applying `fix` would weaken what the scenario checks (BE-0023, advisory only).
+    """Warn when applying `fix` would weaken what the scenario checks (BE-0023).
 
     Compares the scenario's check-strength before and after the fix — a structural before/after
     over the parsed models, not the fix's declared kind — so a proposal that removes an assertion,
     loosens a value/label match, widens a selector past its id, or drops / lowers a wait timeout is
-    surfaced to the reviewer instead of quietly reducing coverage to "make it pass". Never a verdict:
-    a flagged fix is still shown as a diff a human decides on.
+    surfaced to the reviewer instead of quietly reducing coverage to "make it pass". It never judges
+    a run: `triage --apply` still shows a flagged fix as a diff, but refuses to write it.
 
     Returns:
         One human-readable line per way the fix relaxes the test; empty when it does not (a no-op
