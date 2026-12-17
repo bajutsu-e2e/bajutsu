@@ -72,6 +72,7 @@ from bajutsu.common.scenario import (
     _scenarios_declaring_targets,
     load_expanded_scenarios,
 )
+from bajutsu.run.cli import _close_pools
 from bajutsu.run.device_matrix import (
     TargetLanes,
     any_conditions,
@@ -371,10 +372,10 @@ def _repeat_audit(
         typer.echo(str(e))
         raise typer.Exit(2) from None
     finally:
-        # Nested, like `run`'s own outer/inner split (BE-0342): `shutdown()` can now raise a lease's
-        # stashed end-of-lease wiring defect, and the `afterRun` teardown must still run — or a
-        # defect on one audited scenario leaks whatever a `beforeRun` hook started, for every audit
-        # after it.
+        # Nested, like `run`'s own outer/inner split (BE-0342): `shutdown()` can raise a lease's
+        # stashed end-of-lease wiring defect when nothing else is in flight, and the `afterRun`
+        # teardown must still run — or a defect on one audited scenario leaks whatever a
+        # `beforeRun` hook started, for every audit after it.
         try:
             shutdown()
         finally:
@@ -416,9 +417,14 @@ class _RunPools:
         return self._pools[key][0]
 
     def shutdown(self) -> None:
-        """Shut every pool opened so far down."""
-        for _lease, stop in self._pools.values():
-            stop()
+        """Shut every pool opened so far down, as `run` does its own.
+
+        Every pool is stopped even when one raises, and a teardown defect never replaces an
+        exception already in flight: it is warned about instead.
+        """
+        _close_pools(
+            {f"{engine} {','.join(udids)}": pool for (engine, udids), pool in self._pools.items()}
+        )
 
 
 def _named(report: _audit.RepeatReport, label: str) -> _audit.RepeatReport:

@@ -228,6 +228,32 @@ def test_audit_run_pools_share_a_pool_per_device_set(monkeypatch: pytest.MonkeyP
     assert stopped == ["se17", "se18"]
 
 
+def test_audit_run_pools_stop_every_pool_before_raising_the_first_defect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pathlib import Path
+
+    from bajutsu.analysis.cli.audit import _RunPools
+
+    stopped: list[str] = []
+
+    def pool(udids: list[str], *_a: object) -> tuple[object, object]:
+        def stop() -> None:
+            stopped.append(udids[0])
+            raise RuntimeError(f"wiring defect on {udids[0]}")
+
+        return f"lease-{udids[0]}", stop
+
+    monkeypatch.setattr("bajutsu.analysis.cli.audit.device_pool", pool)
+    pools = _RunPools(["ios"], Path("runs"))
+    eff = _eff("ios", "{}")
+    pools.lease_for(eff, ["se17"])
+    pools.lease_for(eff, ["se18"])
+    with pytest.raises(RuntimeError, match="wiring defect on se17"):
+        pools.shutdown()
+    assert stopped == ["se17", "se18"]
+
+
 def test_a_web_engine_list_beside_a_version_range_reads_only_the_first_engine() -> None:
     # The schema refuses this pair in one `runsOn`; built directly, the first run must still read
     # only the engine it takes rather than fail for the others.
