@@ -66,7 +66,7 @@ The settings carry the Bajutsu conventions the generated text states:
 | `pr.id_prefix`, `pr.id_digits` | `BE`, `4` | A `claude/be-NNNN-<slug>` branch needs a `[BE-NNNN] ` title prefix |
 | `pr.all_ready` | `true` | Every PR opens Ready for review; a draft only when the human asks for one |
 | `pr.ready_reviewers` | `bajutsu-e2e/steering-committee` | Requested when a PR opens, or at the auto-merge step for a `pr.auto_merge_types` PR against `main` |
-| `pr.auto_merge_types` | `feat`, `fix` | The follow-up loop enables auto-merge on these once CI is green and review is quiet ([pull requests](pull-requests.md)) |
+| `pr.auto_merge_types` | `feat`, `fix`, `chore`, `refactor`, `test`, `perf` | The follow-up loop enables auto-merge on these once CI is green and review is quiet ([pull requests](pull-requests.md)) |
 | `branches.worktree_command` | `make worktree TOPIC={topic}` | Skills create worktrees with [`worktree.sh`](../../scripts/worktree.sh) ([git workflow](git-workflow.md)) |
 | `commands.cleanup` | [`worktree_cleanup.sh`](../../scripts/worktree_cleanup.sh) | The script holds every guard of the `cleanup` skill |
 | `docs.lint_command`, `docs.prose_lint_command` | `make lint-docs`, `make lint-prose` | The rules pages and writing skills name these commands |

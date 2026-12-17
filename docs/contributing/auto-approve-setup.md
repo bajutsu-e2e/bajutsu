@@ -19,7 +19,7 @@ The required checks decide whether a change is good. Weak checks make this setup
 
 The App does not turn on auto-merge. The author, or an agent that acts for the author, turns it on for each pull request.
 
-When a person still has to approve, the App says why in one comment. It edits that comment as the reason changes, and deletes it when no reason applies. Each push gets a new approval, and the App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
+When a person still has to approve, the App says why in one comment. Where the reason is a `CODEOWNERS` path, the comment lists the changed files that the file covers. The App edits that comment as the reason or the files change, and deletes it when no reason applies. Each push gets a new approval, and the App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
 
 ## Prerequisites
 
@@ -190,9 +190,9 @@ Copy [`auto-approve.yml`](../../.github/workflows/auto-approve.yml) to the same 
 |---|---|
 | `APPROVER_SLUG` | Your App's slug, without `[bot]` |
 | The title pattern in `test("^…")` | Your own rule. Drop the optional `BE` number prefix, which is specific to Bajutsu |
-| `.base.ref == "main"`, in two places | Your default branch, if it has another name |
+| `.base.ref == "main"`, in two places, and `?ref=main` | Your default branch, if it has another name |
 | `NOTE_MARKER` | A marker with your project's name. The App finds its own comment by it |
-| `who="a steering-committee"` | The team that owns your `CODEOWNERS` paths |
+| `who="a steering-committee"`, and `.github/CODEOWNERS` in the `contents` read | The team that owns your `CODEOWNERS` paths, and where that file lives: `.github/`, the root, or `docs/` |
 | `no-automerge` | Your opt-out label, if you pick another name |
 | Comments that cite a Bajutsu proposal | Remove them |
 

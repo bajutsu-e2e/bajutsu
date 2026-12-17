@@ -61,9 +61,9 @@ The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AG
   The `pr.all_ready` setting in [`.bagu/config.toml`](../../.bagu/config.toml) states this rule.
 - A draft the human asked for stays a draft. The agent never marks it ready and never enables
   auto-merge on it.
-- Request `bajutsu-e2e/steering-committee` when a pull request opens. The exception is a `feat` or
-  `fix` pull request against `main`: the auto-merge step requests the review once CI is green.
-- The agent enables auto-merge on its own `feat` or `fix` pull request. It first waits until CI is
+- Request `bajutsu-e2e/steering-committee` when a pull request opens. One exception: a pull request
+  against `main` whose title type is not `ci` or `docs`. The auto-merge step requests the review once CI is green.
+- The agent enables auto-merge on its own pull request whose title type is not `ci` or `docs`. It first waits until CI is
   green and review is quiet. Auto-merge still waits for the required approval.
 - Auto-merge needs `main` as the base, because the approval rule covers no other.
   A stacked pull request waits until its base becomes `main`.
@@ -79,7 +79,7 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 1. The pull request is open, not a draft, and targets `main`.
 2. The branch lives in this repository, not in a fork.
 3. The author is an owner, a member, or a collaborator.
-4. The title type is `feat` or `fix`, with a scope.
+4. The title has a scope, and its type is not `ci` or `docs`. Those two always wait for a person.
 5. No `no-automerge` label is present. Add that label to keep a pull request for a human.
    No `accept-coverage-drop` label is present either. That label lets a lowered coverage floor
    pass the gate ([the coverage ratchet](gate-and-ci.md#the-coverage-ratchet)).
@@ -90,8 +90,10 @@ fixed rule and runs no model. The required checks and resolved threads still dec
 - A pull request that touches a path in [`CODEOWNERS`](../../.github/CODEOWNERS) still needs a
   steering-committee approval. The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
   It leaves out `coverage-floors.json`, because the gate fails a lowered floor.
-- When a person still has to approve, the App says why in one comment. It edits that comment as the
-  reason changes, and deletes it when no reason applies.
+- When a person still has to approve, the App says why in one comment. Where the reason is a
+  `CODEOWNERS` path, the comment lists the changed files that need the steering-committee review,
+  up to 30 of them. The App edits that comment as the reason or the files change, and deletes it
+  when no reason applies.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 

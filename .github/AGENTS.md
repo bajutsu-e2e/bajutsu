@@ -37,11 +37,11 @@ Never open a draft unless the human asks for one. A draft the human asked for st
 mark it ready, and never enable auto-merge on it.
 
 Request bajutsu-e2e/steering-committee on every PR you open ready, when it opens. The exception is a PR
-against `main` whose title type is one of feat, fix: the
+against `main` whose title type is one of feat, fix, chore, refactor, test, perf: the
 auto-merge step requests them once CI is green.
 
 Once CI is green and review is quiet, you enable auto-merge on an implementation PR that you opened
-against `main`, when its title type is one of feat, fix. Follow
+against `main`, when its title type is one of feat, fix, chore, refactor, test, perf. Follow
 the auto-merge step of the `fix-issue` skill, however you followed the PR until then. The human
 decides when any other PR merges.
 

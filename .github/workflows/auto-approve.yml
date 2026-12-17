@@ -1,6 +1,7 @@
-# Approve an eligible `feat` or `fix` pull request as the approver App, and withdraw that approval
-# when the pull request stops being eligible (BE-0593). The approval is a formality: the required
-# checks are the verdict, and CODEOWNERS keeps the human-owned paths behind a human review.
+# Approve an eligible pull request as the approver App, unless its title type is `ci` or `docs`, and
+# withdraw that approval when the pull request stops being eligible (BE-0593). The approval is a
+# formality: the required checks are the verdict, and CODEOWNERS keeps the human-owned paths behind
+# a human review.
 #
 # `pull_request_target` runs this file from `main`, and no step checks out code, so a pull request
 # cannot change the rule that judges it. Never add a checkout here.
@@ -45,6 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
+      # Reads `CODEOWNERS` from `main` through the API, to name the owned files in the note.
+      contents: read
       pull-requests: read
     outputs:
       action: ${{ steps.decide.outputs.action }}
@@ -79,8 +82,8 @@ jobs:
               (if .head.repo.full_name == $repo then empty else "head is in a fork" end),
               (if .author_association | IN("OWNER", "MEMBER", "COLLABORATOR") then empty
                else "author is not a collaborator" end),
-              (if .title | test("^(\\[BE-[0-9]{4}\\] )?(feat|fix)\\(") then empty
-               else "title is not feat or fix" end),
+              (if .title | test("^(\\[BE-[0-9]{4}\\] )?(feat|fix|chore|refactor|test|perf)\\(") then empty
+               else "title type is not an automatic one" end),
               (if any(.labels[]; .name == "no-automerge") then "labeled no-automerge" else empty end),
               # CI passes a lowered coverage floor only under this label, so a person approves it.
               (if any(.labels[]; .name == "accept-coverage-drop")
@@ -110,7 +113,9 @@ jobs:
           fi
 
           # Say why a person has to approve. GitHub marks the review request that CODEOWNERS calls
-          # for, so no second matcher for those paths lives here. A failed read loses only the note.
+          # for, and that mark alone decides whether the note cites CODEOWNERS. The matcher below
+          # only names the files, so where it drifts from GitHub's the list is wrong and nothing
+          # else. A failed read loses only the note, or only its list.
           note=""
           if [ "$ENABLED" = "true" ] && jq -e '(.draft | not) and .base.ref == "main"' <<< "$pr" > /dev/null; then
             # shellcheck disable=SC2016  # `$owner`, `$name` and `$pr` are GraphQL variables.
@@ -122,12 +127,50 @@ jobs:
               || { owned=false; echo "::warning::could not read the code-owner review requests"; }
             why="$unmet"
             who="a human"
+            listed=""
             if [ "$owned" = "true" ]; then
               why="${why:+${why}; }it changes a path in \`CODEOWNERS\`"
               who="a steering-committee"
+              # A renamed file counts under both names: moving it out of an owned path needs the
+              # review too. The last matching line decides, and a line without an owner frees a
+              # path. A name is the author's text and ends up in a job output and a comment, so no
+              # line break and no backtick survives.
+              rules=""
+              changed=""
+              if rules="$(gh api -H "Accept: application/vnd.github.raw" \
+                  "repos/${REPO}/contents/.github/CODEOWNERS?ref=main")"; then
+                changed="$(gh api --paginate --slurp "repos/${REPO}/pulls/${PR}/files?per_page=100")" || changed=""
+              fi
+              # shellcheck disable=SC2016  # `$rules` and the rest are jq variables.
+              if [ -n "$changed" ]; then
+                listed="$(jq -r --arg rules "$rules" '
+                  def regex:
+                    (startswith("/") or (.[:-1] | contains("/"))) as $anchored
+                    | ltrimstr("/")
+                    | endswith("/") as $directory
+                    | (. == "*" or endswith("/*")) as $flat
+                    | gsub("(?<c>[.+()\\[\\]{}|^$\\\\])"; "\\\(.c)")
+                    | gsub("\\*\\*/"; "\u0001") | gsub("\\*\\*"; "\u0002")
+                    | gsub("\\*"; "[^/]*") | gsub("\\?"; "[^/]")
+                    | gsub("\u0001"; "(.*/)?") | gsub("\u0002"; ".*")
+                    | (if $anchored then "^" else "^(.*/)?" end) + .
+                      + (if $directory then ".*" elif $flat then "$" else "(/.*)?$" end);
+                  [$rules | split("\n")[] | sub("^\\s+"; "") | select(test("^[^#]"))
+                   | [splits("\\s+") | select(. != "")]
+                   | {regex: (.[0] | regex), owned: (.[1] // "#" | startswith("#") | not)}] as $lines
+                  | [add[]? | .filename, (.previous_filename // empty)] | unique
+                  | map(select(. as $path
+                      | [$lines[] | select(.regex as $regex | $path | test($regex))] | last | .owned // false))
+                  | (.[:30] | map("<li>`\(gsub("[[:cntrl:]`]"; "?"))`</li>"))
+                    + (if length > 30 then ["<li>and \(length - 30) more</li>"] else [] end)
+                  | join("")' <<< "$changed")" \
+                  || { listed=""; echo "::warning::could not list the files that CODEOWNERS covers"; }
+              else
+                echo "::warning::could not list the files that CODEOWNERS covers"
+              fi
             fi
             if [ -n "$why" ]; then
-              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}. ${NOTE_MARKER}"
+              note="**Needs ${who} approval.** The automatic approval is not enough for this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
             fi
           fi
           note_action=none

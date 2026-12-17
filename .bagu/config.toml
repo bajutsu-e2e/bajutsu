@@ -50,7 +50,7 @@ all_ready = true
 ready_reviewers = ["bajutsu-e2e/steering-committee"]
 # The follow-up loop enables auto-merge on these (BE-0593). The branch rules then hold the
 # merge, so never set this without them.
-auto_merge_types = ["feat", "fix"]
+auto_merge_types = ["feat", "fix", "chore", "refactor", "test", "perf"]
 
 [issues]
 bug_label = "bug"
