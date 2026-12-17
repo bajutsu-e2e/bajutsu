@@ -564,7 +564,6 @@ def test_the_mcp_run_tool_passes_its_worker_config_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
-    import subprocess
 
     from fastmcp import FastMCP
 
@@ -572,11 +571,11 @@ def test_the_mcp_run_tool_passes_its_worker_config_on(
 
     seen: list[list[str]] = []
 
-    def fake_run(cmd: list[str], **_k: Any) -> Any:
+    def fake_run(cmd: list[str], _timeout: float) -> tuple[int, str, str, str]:
         seen.append(cmd)
-        return subprocess.CompletedProcess(cmd, 0, stdout="PASS  m.json\n", stderr="")
+        return 0, "PASS  m.json\n", "", ""
 
-    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.run", fake_run)
+    monkeypatch.setattr("bajutsu.mcp.tools._run_bounded", fake_run)
     worker_file = tmp_path / "w.yaml"
     worker_file.write_text(_GRID + "drivers: [xcuitest]\n", encoding="utf-8")
     mcp = FastMCP("test")
