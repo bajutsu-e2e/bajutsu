@@ -85,7 +85,7 @@ CSS selector and a [device-group](multi-target.md) member whose app is not in fr
   loop.
 - No match runs zero iterations and passes.
 - A matched element with no identifier fails the step.
-- A match list bajutsu cannot read fails the step, under the same two conditions as an
+- A match list bajutsu cannot read fails the step, for the same two reasons as an
   [`if`](#if) condition.
 - The first failing body step ends the loop and fails the step.
 

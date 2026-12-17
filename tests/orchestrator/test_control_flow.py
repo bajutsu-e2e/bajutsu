@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import pytest
 from _orch import FakeClock, _scenario
 from conftest import el
@@ -418,4 +420,36 @@ def test_control_flow_fails_the_step_when_the_app_is_not_in_front(kind: str) -> 
     assert result.ok is False
     assert result.failure is not None
     assert "com.example.a is not in front" in result.failure
+    assert driver.actions == []
+
+
+class _CssReadRefusedDriver(FakeDriver):
+    """The tree read answers, but the page read a `css` condition needs is refused."""
+
+    def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
+        raise base.AppNotInFront("com.example.a is not in front")
+
+
+def test_if_fails_the_step_when_the_css_read_of_its_condition_is_refused() -> None:
+    driver = _CssReadRefusedDriver([el("a", "A", ["button"])])
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "if css read refused",
+                "steps": [
+                    {
+                        "if": {
+                            "condition": {"exists": {"css": ".row"}},
+                            "then": [{"tap": {"id": "a"}}],
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok is False
+    assert result.failure is not None
+    assert "if condition: com.example.a is not in front" in result.failure
     assert driver.actions == []
