@@ -1827,10 +1827,11 @@ def _condition_holds(
     in front) is the second shape, never a false condition.
     """
     interp_condition = _interp_asserts([condition], bindings)[0]
-    # Every read here can raise, not `raise_on_invalid_css` alone: `query()`, and the attribute and
-    # `css` reads `_with_attributes` makes, all raise `AppNotInFront` on a device-group member whose
-    # app is behind another. No layer above catches it for a control-flow step, and an escaping
-    # exception would discard every scenario's result in the run.
+    # Every read belongs inside, not `raise_on_invalid_css` alone. `query()` raises `AppNotInFront`
+    # on a device-group member whose app is behind another, and the attribute and `css` reads
+    # `_with_attributes` makes stay in so a `SelectorError` from either fails the step the same
+    # way. No layer above catches it for a control-flow step, and an escaping exception would
+    # discard every scenario's result in the run.
     try:
         elements = driver.query()
         ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
