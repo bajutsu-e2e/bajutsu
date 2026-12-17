@@ -13,7 +13,7 @@ Every per-app difference lives under `targets.<name>`, as [concepts.md](../conce
 - A Git source replaces the path: `github:<owner>/<repo>[@<ref>][:<path>]` ([`config_source`](../../bajutsu/common/config_source/_functions.py)). The path defaults to `bajutsu.config.yaml`.
 - The form `git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]` parses, but `github.com` alone works.
 - Bajutsu fetches a Git source once per commit into `$XDG_CACHE_HOME/bajutsu/gitsrc` (else `~/.cache/`). See [`_functions.py`](../../bajutsu/common/config_source/_functions.py).
-- Relative paths then resolve inside that checkout. Nothing writes to the checkout: [`record`](../../bajutsu/record/cli.py) refuses an `--out` inside it.
+- Relative paths then resolve inside that checkout. An executable file in the repository stays executable there. Nothing writes to the checkout: [`record`](../../bajutsu/record/cli.py) refuses an `--out` inside it.
 - A branch or tag resolves to a commit at each run.
 - [`run --require-pinned-config`](generated/cli.md#bajutsu-run) fails unless the ref is a full 40-hex SHA value.
 - `run --config-offline` uses the cache alone and needs a pinned SHA in the cache.
