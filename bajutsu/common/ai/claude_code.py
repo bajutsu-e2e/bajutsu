@@ -191,7 +191,8 @@ def _command(
     ""`` loads none of the user / project / local settings files (their permission rules, hooks and
     ``env`` block included; managed policy settings still apply), and
     ``--strict-mcp-config`` with no ``--mcp-config`` loads no MCP server. ``--tools`` then names the
-    whole built-in tool set — nothing for a text-only turn.
+    whole built-in tool set — nothing for a text-only turn. These flags bound the tools only: they
+    are not relied on to keep the user's memory files (``~/.claude/CLAUDE.md``) out of the prompt.
     """
     cmd = [
         BINARY,
