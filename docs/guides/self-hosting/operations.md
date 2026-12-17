@@ -97,7 +97,7 @@ The registry keeps 1000 finished jobs in memory, the last ones registered. It ev
 
 ## Trash and holds
 
-Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read, unless a hold covers the run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+Soft-deleted runs stay in Trash for 30 days. A lazy sweep then purges them on a history read, unless a hold covers the run. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
 
 A hold keeps every purge away from one run's evidence ([`holds.py`](../../../bajutsu/serve/operations/holds.py)). Use it for a release sign-off or an audit:
 
