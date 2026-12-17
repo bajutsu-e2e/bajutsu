@@ -70,8 +70,10 @@ It tags each step so the report folds the run under the name. It adds no runtime
 | `else` | Optional steps to run otherwise. |
 
 A condition that is false takes `else`, or does nothing when there is none. An ambiguous selector in
-a value or label condition reads as false. A malformed CSS selector fails the step. A failing branch
-step fails the `if` step.
+a value or label condition reads as false. A failing branch step fails the `if` step.
+
+A condition bajutsu cannot read fails the step instead of taking `else`. That covers a malformed
+CSS selector and a [device-group](multi-target.md) member whose app is not in front.
 
 ## `forEach`
 
@@ -83,6 +85,8 @@ step fails the `if` step.
   loop.
 - No match runs zero iterations and passes.
 - A matched element with no identifier fails the step.
+- A match list bajutsu cannot read fails the step, under the same two conditions as an
+  [`if`](#if) condition.
 - The first failing body step ends the loop and fails the step.
 
 ```yaml
@@ -106,6 +110,7 @@ step fails the `if` step.
 - bajutsu reads the condition once more after the last allowed run. If it still holds, the step fails with
   `while: condition ... still held after N runs (maxIterations: N)`.
 - A condition that stops holding ends the loop and passes, including before the first run.
+- A condition bajutsu cannot read fails the step, as in [`if`](#if).
 - The first failing body step ends the loop and fails the step.
 - The report records the result of each condition read.
 

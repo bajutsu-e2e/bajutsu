@@ -1823,12 +1823,16 @@ def _condition_holds(
 
     The single read `if` and `while` share (BE-0566). An ambiguous selector in a value or label
     condition does not raise here: it evaluates to false, so a `while` ends the way an `if` takes
-    its `else`.
+    its `else`. A read that cannot run at all (an invalid `css` string, a member whose app is not
+    in front) is the second shape, never a false condition.
     """
     interp_condition = _interp_asserts([condition], bindings)[0]
-    elements = driver.query()
-    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
+    # The read itself can raise too: `query()` raises `AppNotInFront` on a device-group member
+    # whose app is behind another. No layer above catches it for a control-flow step, and an
+    # escaping exception would discard every scenario's result in the run.
     try:
+        elements = driver.query()
+        ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
         raise_on_invalid_css(ctx)
     except base.SelectorError as e:
         return None, f"{label}: {e}"
@@ -1907,9 +1911,14 @@ def _run_for_each(
     sel = ElementSelector.model_validate(sel_dict).as_selector()
     # Resolved once, before the first iteration (BE-0542): a `css` match comes from the page, and a
     # body that re-renders must not change which elements the loop visits.
-    matched = (
-        css_matches(driver, sel["css"]) if "css" in sel else base.find_all(driver.query(), sel)
-    )
+    # A failed read fails the step, as in `_condition_holds`: `css_matches` raises on a string the
+    # browser rejects, and `query()` on a member whose app is not in front.
+    try:
+        matched = (
+            css_matches(driver, sel["css"]) if "css" in sel else base.find_all(driver.query(), sel)
+        )
+    except base.SelectorError as e:
+        return False, f"forEach: {e}"
     for el in matched:
         ident = el.get("identifier")
         if not ident:
