@@ -775,6 +775,24 @@ def test_long_press() -> None:
     assert [c[0] for c in page.mouse.calls] == ["move", "down", "up"]
 
 
+def test_long_press_releases_the_pointer_when_the_hold_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A button left down would turn every later click of the scenario into a drag.
+    drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
+
+    def _interrupted(_seconds: float) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(
+        "bajutsu.common.drivers.playwright.playwright_driver.time.sleep", _interrupted
+    )
+    with pytest.raises(KeyboardInterrupt):
+        drv.long_press({"id": "x"}, 0.5)
+    assert [c[0] for c in page.mouse.calls] == ["move", "down", "up"]
+
+
 def test_swipe_is_a_literal_pointer_drag_on_a_desktop_context() -> None:
     # On a desktop context the coordinate `swipe` form and the `drag` action are a raw mouse drag
     # (canvas / map pan / resize handle) — distinct from the directional "scroll" form, which wheels.

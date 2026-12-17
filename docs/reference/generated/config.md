@@ -976,7 +976,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [PointSelector](#pointselector) | ✅ |  | Selector of the element to press. |
-| `duration` | number | ✅ |  | Seconds to hold the press. |
+| `duration` | number | ✅ |  | Seconds to hold the press, above 0 and capped. |
 
 ## TypeText
 

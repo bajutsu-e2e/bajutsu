@@ -54,7 +54,8 @@ A live Appium iOS endpoint declares these tokens and no others ([`xcuitest_live`
 | `tapPoint: { x, y }` | [TapPoint](../generated/scenario-steps.md#tappoint) |
 
 - `tap`, `doubleTap`, and `longPress` resolve one element and act on its center. `duration` is in
-  seconds ([`long_press.py`](../../../bajutsu/common/scenario/models/actions/long_press.py)).
+  seconds. Zero, a negative value, or a value above 30 fails at load
+  ([`long_press.py`](../../../bajutsu/common/scenario/models/actions/long_press.py)).
 - A `css` selector adds `timeout` (seconds, above 0 and at most 60). The driver waits that long
   for one visible, uncovered match. `timeout` without `css` fails at load ([`PointSelector`](../../../bajutsu/common/scenario/models/point_selector.py)).
 - `tapPoint` takes fractions of the app window, from 0 to 1 with a top-left origin. A value

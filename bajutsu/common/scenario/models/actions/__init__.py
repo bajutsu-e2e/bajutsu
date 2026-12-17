@@ -30,7 +30,7 @@ from .http_condition import HttpCondition, HttpJsonCondition
 from .http_request import HttpRequest, MultipartPart
 from .http_stream import HttpStream
 from .install_app import InstallApp
-from .long_press import LongPress
+from .long_press import MAX_LONG_PRESS_SECONDS, LongPress
 from .manual import Manual
 from .navigate import Navigate, navigate_url_problem
 from .open_url import OpenUrl, open_url_problem
@@ -75,6 +75,7 @@ from .websocket import (
 )
 
 __all__ = [
+    "MAX_LONG_PRESS_SECONDS",
     "MAX_SLEEP_SECONDS",
     "MAX_WEBSOCKET_TIMEOUT",
     "PRESS_KEYS",
