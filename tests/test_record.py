@@ -18,6 +18,8 @@ from bajutsu.record.loop import (
     _format_elapsed,
     _is_looping,
     _placeholder_name,
+    _Screen,
+    _screen_state,
     _should_attach,
     _summarize_screen,
     _tokenize_secrets,
@@ -1155,9 +1157,9 @@ def test_record_does_not_read_moving_geometry_as_progress() -> None:
     # anywhere, so the guard still stops a tap repeated against it.
     def react(d: FakeDriver, kind: str, arg: object) -> None:
         x = d.screen[0]["frame"][0] + 1.0
-        d.screen = [{**_el("a", "A"), "frame": (x, 0.0, 10.0, 10.0)}]
+        d.screen = [{**_el("spinner", "S"), "frame": (x, 0.0, 10.0, 10.0)}, *d.screen[1:]]
 
-    driver = FakeDriver([_el("a", "A")], react=react)
+    driver = FakeDriver([_el("spinner", "S"), _el("a", "A"), _el("b", "B")], react=react)
     with pytest.raises(RecordingIncomplete, match="repeating actions") as stopped:
         record(driver, "x", LoopAgent(), max_steps=30)
     assert len(stopped.value.steps) == 3
@@ -1206,8 +1208,23 @@ def test_record_without_screenshot_observes_elements_only() -> None:
     assert agent.seen and agent.seen[0].screenshot is None
 
 
+def _screen(value: str = "0", shift: float = 0.0, count: int = 3) -> _Screen:
+    """A screen of `count` elements holding `value`, scrolled down by `shift`."""
+    return _screen_state(
+        [
+            {**_el(f"e{k}", "E"), "value": value, "frame": (0.0, k * 20.0 - shift, 10.0, 10.0)}
+            for k in range(count)
+        ]
+    )
+
+
 def test_is_looping_detects_repetition_and_oscillation() -> None:
-    a, b, c, d = (("tap a", 0), ("tap b", 0), ("tap c", 0), ("tap d", 0))
+    a, b, c, d = (
+        ("tap a", _screen()),
+        ("tap b", _screen()),
+        ("tap c", _screen()),
+        ("tap d", _screen()),
+    )
     assert _is_looping([a, a, a])  # same action three times running
     assert _is_looping([a, b, a, b])  # A,B,A,B oscillation
     assert not _is_looping([a, b, a])  # progress-ish, not yet a cycle
@@ -1217,9 +1234,46 @@ def test_is_looping_detects_repetition_and_oscillation() -> None:
 def test_is_looping_ignores_a_repeat_that_started_from_a_different_screen() -> None:
     # The second half of a signature is the screen the action ran against: the same action from a
     # screen that moved is progress (a stepper, a scroll), from the same screen it is a spin.
-    assert not _is_looping([("tap a", 0), ("tap a", 1), ("tap a", 2)])
-    assert not _is_looping([("tap a", 0), ("tap b", 1), ("tap a", 2), ("tap b", 3)])
-    assert _is_looping([("tap a", 0), ("tap b", 1), ("tap a", 0), ("tap b", 1)])
+    assert not _is_looping(
+        [("tap a", _screen("0")), ("tap a", _screen("1")), ("tap a", _screen("2"))]
+    )
+    assert not _is_looping(
+        [
+            ("tap a", _screen("0")),
+            ("tap b", _screen("1")),
+            ("tap a", _screen("2")),
+            ("tap b", _screen("3")),
+        ]
+    )
+    assert _is_looping(
+        [
+            ("tap a", _screen("0")),
+            ("tap b", _screen("1")),
+            ("tap a", _screen("0")),
+            ("tap b", _screen("1")),
+        ]
+    )
+
+
+def test_is_looping_never_matches_a_step_no_observation_precedes() -> None:
+    # A step the human supplied carries no screen, so it cannot be one of three repeats.
+    assert not _is_looping([("manual", None), ("manual", None), ("manual", None)])
+
+
+def test_is_looping_reads_a_scroll_as_progress_and_a_jitter_as_none() -> None:
+    # A driver that reports off-screen elements shows a scroll only as every frame moving by one
+    # offset. That is progress; one element moving (a spinner) is not.
+    swipes = [("swipe up", _screen(shift=k * 100.0)) for k in range(3)]
+    assert not _is_looping(swipes)
+
+    def jitter(k: int) -> _Screen:
+        content, origins = _screen()
+        return content, ((float(k), 0.0), *origins[1:])
+
+    assert _is_looping([("tap a", jitter(k)) for k in range(3)])
+    # Scrolling down then back up, twice over, returns to the same two screens: an oscillation.
+    down, up = ("swipe up", _screen()), ("swipe down", _screen(shift=100.0))
+    assert _is_looping([down, up, down, up])
 
 
 def test_format_elapsed() -> None:

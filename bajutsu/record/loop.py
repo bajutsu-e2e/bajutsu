@@ -10,7 +10,8 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 from bajutsu.common.agents.protocols import Agent, HumanValueClass, Observation, Proposal
@@ -110,23 +111,49 @@ class RecordingIncomplete(RuntimeError):
         self.steps = steps
 
 
-# One recorded action and the screen it ran against, as `_screen_state` reads it.
-_Signature = tuple[str, object]
+# What `_screen_state` reads off one screen: each element's content, and each element's origin.
+_Screen = tuple[tuple[object, ...], tuple[tuple[float, float], ...]]
+# One recorded action and the screen it ran against; None for a step no observation precedes.
+_Signature = tuple[str, _Screen | None]
 
 
-def _screen_state(elements: list[base.Element]) -> object:
-    """Everything the agent can observe on a screen, as one comparable value.
+def _screen_state(elements: list[base.Element]) -> _Screen:
+    """Everything the agent can observe on a screen, in the form `_same_screen` compares.
 
     Unlike `screen_identity`, this keeps each element's identifier, label, value, and traits: the
     loop guard needs to tell a stepper tap that moved the value from a tap that changed nothing.
-    Geometry stays out, so a spinner or a settling layout does not read as progress.
+    Origins ride alongside rather than inside the content, since a moved frame is progress only
+    when the screen scrolled.
     """
-    return tuple(
-        (el["identifier"], el["label"], el["value"], tuple(el["traits"])) for el in elements
+    return (
+        tuple((el["identifier"], el["label"], el["value"], tuple(el["traits"])) for el in elements),
+        tuple((el["frame"][0], el["frame"][1]) for el in elements),
     )
 
 
-def _is_looping(signatures: list[_Signature]) -> bool:
+def _same_screen(a: _Screen | None, b: _Screen | None) -> bool:
+    """Whether nothing the agent could act on differs between two observed screens.
+
+    Content must match. Geometry counts as a change only when the screen scrolled, which moves
+    most elements by one shared offset: a driver that reports off-screen elements shows a scroll
+    in no other way. A spinner or a settling layout moves a few elements, and is not progress.
+    """
+    if a is None or b is None or a[0] != b[0]:
+        return False
+    moves = Counter(
+        (round(bx - ax), round(by - ay)) for (ax, ay), (bx, by) in zip(a[1], b[1], strict=True)
+    )
+    if not moves:
+        return True
+    shift, moved = moves.most_common(1)[0]
+    return shift == (0, 0) or moved * 2 <= len(a[1])
+
+
+def _repeats(a: _Signature, b: _Signature) -> bool:
+    return a[0] == b[0] and _same_screen(a[1], b[1])
+
+
+def _is_looping(signatures: Sequence[_Signature]) -> bool:
     """Whether the recorded steps show the agent stuck rather than progressing.
 
     Two deterministic patterns (no model — this must never gate on an LLM): the same action three
@@ -138,13 +165,17 @@ def _is_looping(signatures: list[_Signature]) -> bool:
     screen did not move between the actions: three taps on a stepper, or repeated swipes down a
     list, each start from a different screen and are progress.
     """
-    if len(signatures) >= 3 and signatures[-1] == signatures[-2] == signatures[-3]:
+    if (
+        len(signatures) >= 3
+        and _repeats(signatures[-1], signatures[-2])
+        and _repeats(signatures[-2], signatures[-3])
+    ):
         return True
     return (
         len(signatures) >= 4
-        and signatures[-1] == signatures[-3]
-        and signatures[-2] == signatures[-4]
-        and signatures[-1] != signatures[-2]
+        and _repeats(signatures[-1], signatures[-3])
+        and _repeats(signatures[-2], signatures[-4])
+        and signatures[-1][0] != signatures[-2][0]
     )
 
 
@@ -586,7 +617,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
     unfinished: str | None = f"the agent did not finish within {max_steps} turns"
     # The screen each recorded step ran against, by step index, for the loop guard. A step the
     # human supplied has no entry and so never matches another.
-    ran_against: dict[int, object] = {}
+    ran_against: dict[int, _Screen] = {}
     # One selection carried across the whole recording, the same contract the run loop threads
     # (BE-0265): a `select` step the agent proposes establishes the selection a later `copy` copies.
     selection = SelectionState()
@@ -864,9 +895,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
                 break
             ran_against[len(steps)] = _screen_state(live)
             steps.append(recorded_step)
-            if _is_looping(
-                [(describe_step(s), ran_against.get(k, k)) for k, s in enumerate(steps)]
-            ):
+            if _is_looping([(describe_step(s), ran_against.get(k)) for k, s in enumerate(steps)]):
                 unfinished = "the agent is repeating actions without progress"
                 say(
                     f"[{m}] ⟳ {unfinished}; stopping "
