@@ -139,8 +139,9 @@ def _child(argv: list[str]) -> dict[str, Any]:
 
 
 def _in_child(*argv: str) -> dict[str, Any]:
-    # Without the variable the probe resolves the default provider, whatever the caller's shell set.
-    env = {k: v for k, v in os.environ.items() if k != PROVIDER_ENV}
+    # Without the provider variable the probe resolves the default provider, whatever the caller's
+    # shell set. Without `GITHUB_ACTIONS` the run prints no workflow annotation ahead of its verdict.
+    env = {k: v for k, v in os.environ.items() if k not in (PROVIDER_ENV, "GITHUB_ACTIONS")}
     proc = subprocess.run(
         [sys.executable, __file__, *argv],
         capture_output=True,
