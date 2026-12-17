@@ -27,6 +27,7 @@ from typing import Any
 
 from bajutsu.common.agents.ai_config import AiConfig, resolve_effort, resolve_model
 from bajutsu.common.ai.base import (
+    DEFAULT_TIMEOUT_S,
     AnyTool,
     ContentBlock,
     ImagePart,
@@ -59,10 +60,6 @@ _DENY = ("Bash", "Write", "Edit", "NotebookEdit", "Glob", "Grep", "WebFetch", "W
 # A runner takes the argv, the working directory, the prompt (fed on stdin), and a wall-clock
 # timeout, and returns the CLI's stdout. Injectable for tests.
 Runner = Callable[..., str]
-
-# Default per-call wall-clock cap. A best-effort call (the up-front plan) overrides it with a short
-# value via MessageRequest.timeout_s, so a hung CLI fails fast instead of blocking the whole run.
-_DEFAULT_TIMEOUT = 180.0
 
 
 def _forced_tool(request: MessageRequest) -> ToolDef | None:
@@ -286,7 +283,7 @@ def _child_env() -> dict[str, str]:
 
 
 def _default_runner(
-    cmd: list[str], cwd: str, prompt: str, timeout: float = _DEFAULT_TIMEOUT
+    cmd: list[str], cwd: str, prompt: str, timeout: float = DEFAULT_TIMEOUT_S
 ) -> str:
     try:
         result = subprocess.run(
@@ -374,7 +371,7 @@ class ClaudeCodeBackend:
             prompt, image = _prompt_and_images(request, scratch)
             cmd = _command(request, schema, note, str(scratch), image)
             stdout = self._runner(
-                cmd, str(scratch), prompt, timeout=request.timeout_s or _DEFAULT_TIMEOUT
+                cmd, str(scratch), prompt, timeout=request.timeout_s or DEFAULT_TIMEOUT_S
             )
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
