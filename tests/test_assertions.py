@@ -438,13 +438,33 @@ def test_visual_same_basename_baselines_keep_separate_evidence(tmp_path: Path) -
     ).read_bytes()
 
 
+@pytest.mark.parametrize("baseline", ["../outside.png", "/abs/outside.png"])
+def test_visual_baseline_outside_the_baselines_dir_fails(tmp_path: Path, baseline: str) -> None:
+    """A key that leaves the baselines dir is refused before anything is read or copied."""
+    (tmp_path / "baselines").mkdir()
+    Image.new("RGBA", (10, 10), (255, 0, 0, 255)).save(tmp_path / "outside.png")
+    screenshot = _sid_dir(tmp_path) / "screenshot.png"
+    Image.new("RGBA", (10, 10), (255, 0, 0, 255)).save(screenshot)
+
+    result = evaluate_one(
+        SCREEN,
+        _a({"visual": {"baseline": baseline}}),
+        ctx=EvalContext(visual=_vc(tmp_path, screenshot)),
+    )
+
+    assert not result.ok
+    assert result.reason == f"baseline path escapes the baselines dir: {baseline}"
+    assert result.visual is None
+    assert not list(_sid_dir(tmp_path).glob("baseline-*"))
+
+
 @pytest.mark.parametrize(
     ("baseline", "name"),
     [
         ("home.png", "home.png"),
         ("home/main.png", "home-main.png"),
         ("a/b/c.png", "a-b-c.png"),
-        ("/abs/main.png", "abs-main.png"),
+        ("home//main.png", "home-main.png"),
         ("win\\main.png", "win-main.png"),
     ],
 )

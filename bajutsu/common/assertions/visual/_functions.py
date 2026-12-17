@@ -221,8 +221,9 @@ def _evidence_name(baseline: str) -> str:
 
     Every directory of the key stays in the name: two keys that share a basename
     (`home/main.png`, `settings/main.png`) would otherwise write the same evidence files under one
-    prefix, and the report would show the later assertion's images for the earlier one. Empty parts
-    are dropped so an absolute key cannot name a file outside the prefix.
+    prefix, and the report would show the later assertion's images for the earlier one. The mapping
+    is not injective (`home/main.png` and `home-main.png` flatten to one name), and empty parts are
+    dropped to keep the name free of a leading or doubled `-`.
     """
     return "-".join(part for part in baseline.replace("\\", "/").split("/") if part)
 
@@ -254,7 +255,14 @@ def _eval_visual(  # noqa: C901  # one verdict path; the full-page gates add bra
         if isinstance(view, AssertionResult):
             return view
         elements = view
-    baseline_path = ctx.baselines_dir / a.baseline
+    # Confined like a golden path: a key outside the baselines dir would make the verdict depend on
+    # the runner's filesystem and copy an arbitrary file into the published evidence.
+    baselines_dir = ctx.baselines_dir.resolve()
+    baseline_path = (baselines_dir / a.baseline).resolve()
+    if not baseline_path.is_relative_to(baselines_dir):
+        return AssertionResult(
+            False, "visual", detail, f"baseline path escapes the baselines dir: {a.baseline}"
+        )
     name = _evidence_name(a.baseline)
 
     # 1. Preprocess: resolve frames and crop the actual to the scoped element.

@@ -190,6 +190,8 @@ Write at least one check. `name` needs `count` or `monotonic`. Every check writt
 2. Review the image, then run `bajutsu approve` to promote it to the baseline ([approve](../cli.md#approve)).
 3. Later runs compare against that baseline. A mismatch fails. It writes a `diff-<name>` image beside the `baseline-<name>` copy. `<name>` is the baseline name with each `/` replaced by `-`.
 
+A baseline name that resolves outside the baselines directory fails the assertion.
+
 The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/assertions/visual_match.py), and the comparison is [`visual/`](../../../bajutsu/common/assertions/visual/).
 
 ```yaml
