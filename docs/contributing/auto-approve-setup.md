@@ -19,7 +19,7 @@ The required checks decide whether a change is good. Weak checks make this setup
 
 The App does not turn on auto-merge. The author, or an agent that acts for the author, turns it on for each pull request.
 
-When a person still has to approve, the App says why in one comment. Where the reason is a `CODEOWNERS` path, the comment lists the changed files that the file covers. The App edits that comment as the reason or the files change, and deletes it when no reason applies. Each push gets a new approval, and the App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
+The App keeps one comment on the pull request. It says that the pull request is eligible, or why a person still has to approve. Where the reason is a `CODEOWNERS` path, the comment lists the changed files that the file covers. The App withholds its approval there. The App edits that comment as the answer or the files change. It deletes the comment on a draft, on another base, or with the lane switched off. Each push gets a new approval without text, and the App then folds its older ones as outdated. [Pull requests](pull-requests.md#the-automatic-approval-lane) describes the result in Bajutsu.
 
 ## Prerequisites
 

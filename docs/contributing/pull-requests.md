@@ -92,10 +92,11 @@ fixed rule and runs no model. The required checks and resolved threads still dec
   It also withdraws an approval it gave earlier.
   The file lists the workflows, the agent rules, the gate's files, and `uv.lock`.
   It leaves out `coverage-floors.json`, because the gate fails a lowered floor.
-- When a person still has to approve, the App says why in one comment. Where the reason is a
+- The App keeps one comment on the pull request. It says that the pull request is eligible, or
+  why a person still has to approve. The approval itself carries no text. Where the reason is a
   `CODEOWNERS` path, the comment lists the changed files that need the steering-committee review,
-  up to 30 of them. The App edits that comment as the reason or the files change, and deletes it
-  when no reason applies.
+  up to 30 of them. The App edits that comment as the answer or the files change. It deletes
+  the comment while the lane does not apply: on a draft, on another base, or with the lane switched off.
 - Clearing `AUTO_APPROVE_ENABLED` stops new approvals at once.
 - An approval already given stays until the next event on its pull request. Add the label to withdraw it.
 

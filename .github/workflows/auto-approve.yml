@@ -35,7 +35,8 @@ concurrency:
 env:
   # The App's slug. `decide` finds the App's own approvals by it, and `act` refuses any other App.
   APPROVER_SLUG: bajutsu-approver-bot
-  # Ends the App's one comment, so a later run finds that comment and edits it.
+  # Ends the App's one comment, so a later run finds that comment and edits it. The name dates from
+  # when the comment only asked for a review; changing it would orphan the comments already posted.
   NOTE_MARKER: "<!-- bajutsu-auto-approve:needs-review -->"
   REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}
@@ -129,9 +130,9 @@ jobs:
               [add[]? | select(.user.login == $login) | .node_id] | .[-5:] | join(" ")' <<< "$pages")"
           fi
 
-          # Say why a person has to approve. The matcher below only names the files, so where it
-          # drifts from GitHub's the list is wrong and nothing else. A failed read loses only the
-          # list.
+          # The App's one comment states the lane's answer: eligible, or why a person has to approve.
+          # The matcher below only names the files, so where it drifts from GitHub's the list is
+          # wrong and nothing else. A failed read loses only the list.
           note=""
           if [ "$asked" = "true" ]; then
             why="$unmet"
@@ -178,7 +179,9 @@ jobs:
                 echo "::warning::could not list the files that CODEOWNERS covers"
               fi
             fi
-            if [ -n "$why" ]; then
+            if [ -z "$why" ]; then
+              note="**Eligible for the automatic lane.** The required checks are the verdict. ${NOTE_MARKER}"
+            else
               note="**Needs ${who} approval.** The approver App does not approve this pull request: ${why}.${listed:+ Files that need the code-owner review:<ul>${listed}</ul>} ${NOTE_MARKER}"
             fi
           fi
@@ -275,9 +278,9 @@ jobs:
             none) ;;
             approve)
               # Pinned to the judged commit: a push that landed since leaves this approval stale.
+              # No body: the one comment carries the words, so each push adds no second copy.
               gh api --method POST "repos/${REPO}/pulls/${PR}/reviews" \
-                -f event=APPROVE -f commit_id="$HEAD_SHA" \
-                -f body="Eligible for the automatic lane. The required checks are the verdict."
+                -f event=APPROVE -f commit_id="$HEAD_SHA"
               # Each push needs its own approval, and GitHub cannot delete a submitted review, so
               # fold the App's older ones. Folding is cosmetic: a failure must not fail the approval.
               for id in $EARLIER; do

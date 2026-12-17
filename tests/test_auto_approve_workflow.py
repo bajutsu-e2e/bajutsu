@@ -291,6 +291,7 @@ def test_the_approval_is_pinned_to_the_judged_commit(tmp_path: Path) -> None:
     assert f"--method POST repos/{_REPO}/pulls/7/reviews " in write
     assert "event=APPROVE" in write
     assert f"commit_id={_HEAD}" in write
+    assert "body=" not in write
 
 
 def test_a_new_approval_folds_every_earlier_review_of_the_app(tmp_path: Path) -> None:
@@ -364,6 +365,18 @@ def test_a_pull_request_that_needs_a_person_gets_the_reason(
     assert note.startswith(f"**Needs {who} approval.** ")
     assert f": {why}. " in note
     assert note.endswith(_workflow()["env"]["NOTE_MARKER"])
+
+
+@pytest.mark.parametrize("owned", ["false", "error"], ids=["no owned path", "no requests"])
+def test_an_eligible_pull_request_gets_the_answer_in_the_same_comment(
+    tmp_path: Path, owned: str
+) -> None:
+    marker = _workflow()["env"]["NOTE_MARKER"]
+    eligible = f"**Eligible for the automatic lane.** The required checks are the verdict. {marker}"
+    assert _note(tmp_path, _pull(), owned=owned) == ("post", eligible, "")
+    (tmp_path / "output").unlink()
+    old = _comment(f"**Needs a human approval.** x {marker}")
+    assert _note(tmp_path, _pull(), owned=owned, comments=(old,)) == ("edit", eligible, "31")
 
 
 def _listed(note: str) -> list[str]:
@@ -469,15 +482,13 @@ def test_an_ineligible_pull_request_gets_no_list(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("changes", "options"),
     [
-        ({}, {}),
         ({"draft": True}, {"owned": "true"}),
         ({"base": {"ref": "topic"}}, {"owned": "true"}),
         ({"state": "closed"}, {"owned": "true"}),
         ({}, {"owned": "true", "enabled": "false"}),
-        ({}, {"owned": "error"}),
         ({}, {"owned": "true", "comments": None}),
     ],
-    ids=["eligible", "draft", "other base", "closed", "switched off", "no requests", "no comments"],
+    ids=["draft", "other base", "closed", "switched off", "no comments"],
 )
 def test_no_note_is_posted_where_none_is_due(
     tmp_path: Path, changes: dict[str, Any], options: dict[str, Any]
@@ -492,7 +503,7 @@ def test_the_one_note_is_edited_kept_or_deleted(tmp_path: Path) -> None:
     old = _comment(f"another reason {marker}")
     assert _note(tmp_path, pull, comments=(old,)) == ("edit", note, "31")
     assert _note(tmp_path, pull, comments=(_comment(note),)) == ("none", note, "31")
-    assert _note(tmp_path, _pull(), comments=(old,)) == ("delete", "", "31")
+    assert _note(tmp_path, _pull(draft=True), comments=(old,)) == ("delete", "", "31")
     assert _note(tmp_path, pull, comments=(_comment(note, "octocat"),)) == ("post", note, "")
 
 
