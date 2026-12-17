@@ -25,7 +25,7 @@ Policy:
 One narrow second form sits beside that policy: the bracketed IPv6 TCP serial `[<address>]:<port>`
 that `adb connect` reports for an IPv6 target (`[::1]:5555`, `[fe80::1]:5555`). It starts with
 ``[``, never ``-``, so the option-injection guard holds. Brackets are admitted only in that exact
-shape: one pair around 2-45 hex digits, colons, and dots, then a colon and a 1-5 digit port. A
+shape: one pair around 2-45 characters of hex digits, colons, and dots, then a 1-5 digit port. A
 zone id (`%wlan0`) is outside it, so a link-local device that needs one is reached through a
 forwarded address instead. An accepted id is still one argv token, but ``[`` and ``]`` are glob
 characters to a shell, so never interpolate an id into a shell line unquoted.
