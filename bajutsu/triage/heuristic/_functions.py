@@ -69,7 +69,9 @@ def apply_fix(text: str, fix: Fix) -> tuple[str, int]:
         return text, 0
     if fix.kind == "renameId":
         pattern = re.compile(r"(?<![\w.])" + re.escape(fix.find) + r"(?![\w.])")
-        return pattern.subn(fix.replace, text)
+        # A callable replacement is inserted as is; a string one would be read as a regex
+        # template, so a backslash in the id would raise or be rewritten.
+        return pattern.subn(lambda _match: fix.replace, text)
     return text.replace(fix.find, fix.replace), text.count(fix.find)
 
 
