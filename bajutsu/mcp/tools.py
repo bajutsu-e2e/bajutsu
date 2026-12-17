@@ -109,9 +109,10 @@ def _probe_device(
 def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, bool]:
     """Run *cmd* for at most *timeout* seconds: its exit code, stdout, stderr, and whether it ran out.
 
-    A run that outlasts the timeout is cancelled the way `serve` cancels one: SIGTERM, so it runs
-    its own teardown and writes its manifest and verdict line (BE-0370), then a kill once the grace
-    window passes with the run still alive.
+    A run that outlasts the timeout is cancelled cooperatively: SIGTERM, so it runs its own
+    teardown and writes its manifest and verdict line (BE-0370), then a kill of the leader alone
+    once the grace window passes with the run still alive. Unlike `serve`'s group-wide escalation
+    this signals no process group, so a driver child of a run killed before its teardown stays live.
     """
     # The child copies the environment as it starts, so it must not start inside a probe's edit.
     with _ENVIRON_LOCK:
