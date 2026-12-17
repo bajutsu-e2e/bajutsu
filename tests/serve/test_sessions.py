@@ -174,6 +174,76 @@ def test_sql_expired_session_is_invalid(serve_engine: Callable[..., Engine]) -> 
     assert store.identity(sid) is None
 
 
+def _session_ids(store: SqlSessionStore) -> set[str]:
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from bajutsu.serve.server.models import SessionRecord
+
+    with Session(store._engine) as session:
+        return set(session.scalars(select(SessionRecord.id)))
+
+
+def test_sql_issue_sweeps_expired_rows(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Expiry on read alone leaves every expired row in the table forever, so `issue` removes them.
+    store = _sql_store(serve_engine, ttl=900)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    monkeypatch.setattr(store, "_now", lambda: start)
+    short = store.issue(expires_at=start + timedelta(seconds=10))
+    long = store.issue()
+
+    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=120))
+    fresh = store.issue()
+    assert _session_ids(store) == {long, fresh}
+    assert not store.valid(short)
+    assert store.valid(long)
+
+
+def test_sql_sweep_runs_at_most_once_per_interval(
+    serve_engine: Callable[..., Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The sweep scans the table, so a burst of sign-ins pays for one, not one each.
+    store = _sql_store(serve_engine, ttl=900)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    monkeypatch.setattr(store, "_now", lambda: start)
+    short = store.issue(expires_at=start + timedelta(seconds=10))  # the first issue sweeps
+
+    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=59))
+    store.issue()
+    assert short in _session_ids(store)
+    assert not store.valid(short)  # unswept, yet already refused by the read
+
+    monkeypatch.setattr(store, "_now", lambda: start + timedelta(seconds=60))
+    store.issue()
+    assert short not in _session_ids(store)
+
+
+def test_sql_failed_sweep_does_not_fail_the_sign_in(
+    serve_engine: Callable[..., Engine],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    store = _sql_store(serve_engine)
+    calls = 0
+
+    def boom(now: datetime) -> int:
+        nonlocal calls
+        calls += 1
+        raise OperationalError("DELETE", {}, Exception("deadlock detected"))
+
+    monkeypatch.setattr(store, "_delete_expired", boom)
+    with caplog.at_level("WARNING", logger="bajutsu.serve.server.sessions.sql_session_store"):
+        sid = store.issue()
+        assert store.valid(sid)
+        assert store.valid(store.issue())
+    assert "sweeping expired sessions failed" in caplog.text
+    assert calls == 1  # a failed sweep waits for the next interval, not the next sign-in
+
+
 # revoke_identities (BE-0375) — retiring an org has to reach the sessions its members already hold.
 # Every store implements it, since which one is wired is a deployment choice the operation cannot
 # see: a hole in any of them would be a retired tenant still acting through a live cookie.

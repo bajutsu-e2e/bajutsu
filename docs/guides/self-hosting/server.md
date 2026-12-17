@@ -98,6 +98,8 @@ The Account tab shows a user's login, org, and role ([Web UI guide](../web-ui.md
 
 `BAJUTSU_SESSION_TTL` sets the login lifetime in seconds. The default is 604800 (7 days) ([`sessions/_shared.py`](../../../bajutsu/serve/server/sessions/_shared.py)). The server recomputes roles from Team membership at every sign-in ([`role_for`](../../../bajutsu/serve/authz.py)).
 
+An expired sign-in stops working at once. A new sign-in deletes the expired rows from the `sessions` table. It does so at most once a minute per server process ([`sql_session_store.py`](../../../bajutsu/serve/server/sessions/sql_session_store.py)).
+
 ## Roles
 
 The route-to-role map is in [`authz.py`](../../../bajutsu/serve/authz.py).

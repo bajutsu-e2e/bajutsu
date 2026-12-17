@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
@@ -16,17 +17,26 @@ if TYPE_CHECKING:
 
     from bajutsu.serve.server.models import SessionRecord
 
+_LOG = logging.getLogger(__name__)
+
+# Seconds between two sweeps of expired rows by one store. A sweep scans the table, so it is paced
+# rather than paid on every sign-in; a row outliving its expiry by this long costs nothing, since
+# the reads already refuse it.
+_SWEEP_INTERVAL = 60
+
 
 class SqlSessionStore:
     """SessionStore backed by a Postgres (or SQLite) sessions table (BE-0106).
 
     Replaces `RedisSessionStore`: sessions survive a restart and span replicas exactly as the Redis
-    store did, with no second stateful service. Expiry is enforced on read; the engine is injected
-    so a test can hand in an in-memory SQLite."""
+    store did, with no second stateful service. Expiry is enforced on read, and `issue` sweeps the
+    expired rows so the table stays bounded; the engine is injected so a test can hand in an
+    in-memory SQLite."""
 
     def __init__(self, engine: Engine, *, ttl: int = _DEFAULT_TTL) -> None:
         self._engine = engine
         self._ttl = ttl
+        self._last_sweep: datetime | None = None
 
     @staticmethod
     def _now() -> datetime:
@@ -65,7 +75,39 @@ class SqlSessionStore:
                 )
             )
             session.commit()
+        self._sweep_if_due()
         return sid
+
+    def _sweep_if_due(self) -> None:
+        """Delete the expired rows, at most once per `_SWEEP_INTERVAL`. Runs on `issue` because that
+        is the only call that grows the table, and serve has no periodic-job runner to do it."""
+        now = self._now()
+        if self._last_sweep is not None and now - self._last_sweep < timedelta(
+            seconds=_SWEEP_INTERVAL
+        ):
+            return
+        # Claimed before the delete runs, so concurrent sign-ins do not each pay for a scan and a
+        # failing sweep is retried at the next interval rather than on every sign-in.
+        self._last_sweep = now
+        from sqlalchemy.exc import SQLAlchemyError
+
+        try:
+            self._delete_expired(now)
+        except SQLAlchemyError:
+            # The session row is already committed in its own transaction: housekeeping must not
+            # turn a successful sign-in into a failed one.
+            _LOG.warning("sweeping expired sessions failed; retrying later", exc_info=True)
+
+    def _delete_expired(self, now: datetime) -> int:
+        from sqlalchemy import delete
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import SessionRecord
+
+        with Session(self._engine) as session:
+            result = session.execute(delete(SessionRecord).where(SessionRecord.expires_at < now))
+            session.commit()
+            return int(getattr(result, "rowcount", 0) or 0)
 
     def valid(self, sid: str) -> bool:
         return self._live(sid) is not None
@@ -81,8 +123,8 @@ class SqlSessionStore:
         return Principal.from_stored(row.identity, row.org, row.kind, row.ci_job)
 
     def _live(self, sid: str) -> SessionRecord | None:
-        """The row *sid* names while it is still live. Expiry is enforced on read; nothing sweeps
-        an expired row, it simply stops validating."""
+        """The row *sid* names while it is still live. Expiry is enforced on read: an expired row
+        stops validating at once, whenever the sweep later removes it."""
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.server.models import SessionRecord
