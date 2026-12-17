@@ -57,7 +57,7 @@ Rules:
 - **Finishing.** A `done` proposal that carries an assertion returns a scenario. Every other stop raises [`RecordingIncomplete`](../../bajutsu/record/loop.py) with the reason and the steps that ran. A scenario with no assertion passes in `run` whatever the app does. A model reply with no tool call is a turn with no action, never `done` ([`_functions.py`](../../bajutsu/common/agents/claude/_functions.py)).
 - **Stuck detection** ([`_is_looping`](../../bajutsu/record/loop.py)). The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). A repeat counts when the action ran against the same screen, values included. Three taps on a stepper are progress, and so are three swipes that scroll. No model decides this.
 - **Handoff.** `needs_human` raises a request to the `Handoff` channel. With none, the loop fails with [`HumanHandoffUnavailable`](../../bajutsu/common/handoff/). It never hangs and never guesses.
-- **Secrets.** [`_mask_scenario`](../../bajutsu/record/loop.py) masks the returned scenario. Authored text matching `secret_tokens` becomes `${secrets.X}`, and selectors stay as recorded. Each narrated line passes the same mask. The agent and the driver still receive the real values.
+- **Secrets.** [`_mask_scenario`](../../bajutsu/record/loop.py) masks the returned scenario. Authored text matching `secret_tokens` becomes `${secrets.X}`, and a selector keeps its `id` and `label`. Each narrated line passes the same mask. The agent and the driver still receive the real values.
 - **Settling.** [`settle_step`](../../bajutsu/record/loop.py) appends a wait on the first final assertion's target. Replay then waits for a slow screen.
 
 ## From proposal to steps

@@ -1608,14 +1608,21 @@ def test_record_leaves_a_selector_that_contains_a_secret_value_alone() -> None:
     agent = FakeAgent(
         [
             Proposal(steps=[Step.model_validate({"tap": {"id": "demo-tab"}, "from": "open demo"})]),
-            Proposal(done=True, expect=[Assertion.model_validate({"exists": {"id": "demo-tab"}})]),
+            Proposal(
+                done=True,
+                # The selector's `value` compares against on-screen text, so unlike the id it is
+                # an operand and takes the token.
+                expect=[Assertion.model_validate({"exists": {"id": "demo-tab", "value": "demo"}})],
+            ),
         ]
     )
     scenario = record(driver, "x", agent, secret_tokens=[("demo", "${secrets.USERNAME}")])
 
     assert scenario.steps[0].tap is not None and scenario.steps[0].tap.id == "demo-tab"
     assert scenario.steps[0].from_ == "open ${secrets.USERNAME}"
-    assert scenario.expect == agent._proposals[1].expect
+    shown = scenario.expect[0].exists
+    assert shown is not None
+    assert (shown.sel.id, shown.sel.value) == ("demo-tab", "${secrets.USERNAME}")
 
 
 def test_mask_outside_tokens_leaves_an_existing_token_alone() -> None:

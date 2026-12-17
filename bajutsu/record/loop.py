@@ -250,10 +250,21 @@ def _takes_free_text(annotation: object) -> bool:
 
 
 def _mask_value(value: object, free_text: bool, secret_tokens: list[tuple[str, str]]) -> object:
-    # A selector names an element of the app: rewriting an id or a label that merely contains a
-    # secret's value would bind the replay to that secret, so selectors stay as recorded.
+    # A selector addresses an element of the app: rewriting an `id` or a `label` that merely
+    # contains a secret's value would bind the replay to that secret, so those stay as recorded.
+    # `value` compares against on-screen text, like an assertion's operand, so it is masked; replay
+    # substitutes the token back (`substitution._interp_step`).
     if isinstance(value, Selector):
-        return value
+        selector_updates: dict[str, object] = {}
+        if value.value is not None:
+            shown = mask_outside_tokens(value.value, secret_tokens)
+            if shown != value.value:
+                selector_updates["value"] = shown
+        if value.within is not None:
+            within = _mask_value(value.within, free_text, secret_tokens)
+            if within != value.within:
+                selector_updates["within"] = within
+        return value.model_copy(update=selector_updates) if selector_updates else value
     if isinstance(value, BaseModel):
         return _mask_model(value, secret_tokens)
     if isinstance(value, str) and not isinstance(value, Enum):
@@ -282,8 +293,8 @@ def _mask_scenario(scenario: Scenario, secret_tokens: list[tuple[str, str]]) -> 
 
     The agent learns a secret from the goal or the screen, so the literal can reach any text it
     writes, not only the typed value: the name, the `from:` provenance, an assertion's operand.
-    Walking every model leaves no authored field to forget. Selectors and fixed choices are
-    structure, not authored text, and stay as recorded.
+    Walking every model leaves no authored field to forget. A selector's address (`id`,
+    `label`) and a fixed choice are structure, not authored text, and stay as recorded.
     """
     return _mask_model(scenario, secret_tokens) if secret_tokens else scenario
 
@@ -659,7 +670,7 @@ def record(  # noqa: C901, PLR0912, PLR0915
     If `secret_tokens` is given (`(literal value, "${secrets.NAME}")` pairs, longest-value-first),
     a declared secret's value is recorded as its `${secrets.X}` token, never the literal, in all the
     text the agent authors: the typed text, the name, a `from:` note, an assertion's operand
-    (BE-0120). A selector stays as recorded. The
+    (BE-0120). A selector's `id` and `label` stay as recorded. The
     app is still driven with the real value, and the agent still reads the real goal, so the
     authenticated screen is reached. Empty/None records every value verbatim.
 
