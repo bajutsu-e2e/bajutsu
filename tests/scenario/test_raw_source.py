@@ -209,3 +209,18 @@ def test_scenario_sources_masks_a_seed_anchored_on_another_field() -> None:
     assert second.text == (
         "- name: second\n  steps:\n    - totp: { secret: *seed, into: { var: code } }"
     )
+
+
+def test_scenario_sources_masks_two_totp_secrets_on_one_line() -> None:
+    # The placeholder is shorter than a seed, so masking left-to-right would shift the second
+    # seed's columns and leave part of it in the text.
+    text = (
+        "- name: demo\n"
+        "  steps: [{ totp: { secret: JBSWY3DPEHPK3PXP, into: { var: a } } }, "
+        "{ totp: { secret: KRSXG5CTMVRXEZLU, into: { var: b } } }]\n"
+    )
+    [src] = scenario_sources(text)
+    assert src.text.splitlines()[1] == (
+        "  steps: [{ totp: { secret: <redacted>, into: { var: a } } }, "
+        "{ totp: { secret: <redacted>, into: { var: b } } }]"
+    )

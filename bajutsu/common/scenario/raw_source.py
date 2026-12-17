@@ -107,14 +107,17 @@ def _redact_totp_secrets(
 
     *raw_lines* is one scenario's slice, starting at file line *offset*. Processed
     bottom-up (like `edit._spliced`) so a multi-line block-scalar secret's own splice
-    never shifts the line numbers a still-pending earlier secret was computed against.
+    never shifts the line numbers a still-pending earlier secret was computed against, and
+    right-to-left within a line so the same holds for the columns of secrets that share one.
 
     A secret reached through an alias (`secret: *seed`, or an aliased step or `totp` mapping)
     carries the marks of its anchor, so it is masked where the anchor's literal text sits. A
     slice that holds only the alias is left alone: the alias is not a literal seed.
     """
     out = list(raw_lines)
-    for secret in sorted(secrets, key=lambda s: s.start_mark.line, reverse=True):
+    for secret in sorted(
+        secrets, key=lambda s: (s.start_mark.line, s.start_mark.column), reverse=True
+    ):
         start_line = secret.start_mark.line - offset
         end_line = secret.end_mark.line - offset
         if not 0 <= start_line < len(out):
