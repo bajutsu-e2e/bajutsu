@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -106,32 +107,49 @@ def _probe_device(
         lease.release()
 
 
-def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, bool]:
-    """Run *cmd* for at most *timeout* seconds: its exit code, stdout, stderr, and whether it ran out.
+def _run_bounded(cmd: list[str], timeout: float) -> tuple[int, str, str, str]:
+    """Run *cmd* within *timeout* seconds: its exit code, stdout, stderr, and what cut it short.
 
-    A run that outlasts the timeout is cancelled cooperatively: SIGTERM, so it runs its own
-    teardown and writes its manifest and verdict line (BE-0370), then a kill of the leader alone
-    once the grace window passes with the run still alive. Unlike `serve`'s group-wide escalation
-    this signals no process group, so a driver child of a run killed before its teardown stays live.
+    The last value is "" for a run that finished on its own. A run that outlasts the timeout is
+    cancelled cooperatively: SIGTERM, so it runs its own teardown and writes its manifest and
+    verdict line (BE-0370), then a kill of the leader alone once the grace window passes with the
+    run still alive. Unlike `serve`'s group-wide escalation this signals no process group, so a
+    driver child of a run killed before its teardown stays live.
     """
+    deadline = time.monotonic() + timeout
     # The child copies the environment as it starts, so it must not start inside a probe's edit.
-    with _ENVIRON_LOCK:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    # The wait counts against the run's timeout: a wedged probe must not hold the tool past the
+    # window it documents with nothing reported back.
+    if not _ENVIRON_LOCK.acquire(timeout=timeout):
+        return (
+            1,
+            "",
+            "",
+            (
+                f"bajutsu_run waited {timeout:g} s for a bajutsu_doctor probe to finish; "
+                "the run never started"
+            ),
+        )
     try:
-        stdout, stderr = proc.communicate(timeout=timeout)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    finally:
+        _ENVIRON_LOCK.release()
+    try:
+        stdout, stderr = proc.communicate(timeout=max(0.0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
         proc.terminate()
     else:
-        return proc.returncode, stdout, stderr, False
+        return proc.returncode, stdout, stderr, ""
     try:
         stdout, stderr = proc.communicate(timeout=grace_seconds())
     except subprocess.TimeoutExpired:
         proc.kill()
         stdout, stderr = proc.communicate()
-    return proc.returncode, stdout, stderr, True
+    cut_short = f"bajutsu_run timed out after {timeout:g} s; the run was cancelled"
+    return proc.returncode, stdout, stderr, cut_short
 
 
-def _run_summary(returncode: int, stdout: str, stderr: str, timed_out: bool) -> str:
+def _run_summary(returncode: int, stdout: str, stderr: str, cut_short: str) -> str:
     """What `bajutsu_run` returns for one finished run: the verdict line, then any detail."""
     # `run` prints a deterministic final stdout line (PASS/FAIL + manifest path); parse that
     # rather than substring-matching its prose, so the MCP layer isn't coupled to the wording.
@@ -140,13 +158,13 @@ def _run_summary(returncode: int, stdout: str, stderr: str, timed_out: bool) -> 
     # First line is the verdict, with the manifest path when one was parsed — never stderr, so
     # the `PASS|FAIL  <manifest>` shape can't be faked when the manifest is unavailable (e.g.
     # `run` crashed before its verdict line). stderr, if any, follows on its own line.
-    # A run that timed out is a failure whatever it exited with: it was cut short, so even a
-    # manifest it managed to write does not cover the whole suite.
-    failed = timed_out or returncode != 0
+    # A run cut short is a failure whatever it exited with: even a manifest it managed to write
+    # does not cover the whole suite.
+    failed = bool(cut_short) or returncode != 0
     verdict = "FAIL" if failed else "PASS"
     out = f"{verdict}  {manifest_path}" if manifest_path else verdict
-    if timed_out:
-        out += f"\nbajutsu_run timed out after {RUN_TIMEOUT_SECONDS:g} s; the run was cancelled"
+    if cut_short:
+        out += "\n" + cut_short
     if failed and stderr.strip():
         out += "\n" + stderr.strip()
     return out

@@ -227,7 +227,7 @@ def test_run_tool_reports_a_timeout_as_a_failure_after_a_graceful_cancel(
         "cancelled",
     ]
     assert child.signals == ["terminate"]
-    assert child.timeouts == [600.0, 7.0]
+    assert child.timeouts == [pytest.approx(600.0, abs=5), 7.0]
 
 
 def test_run_tool_kills_a_run_that_outlasts_the_grace_window(
@@ -292,6 +292,56 @@ def test_overlapping_probes_never_see_or_restore_each_others_lease_variables(
 
     assert seen == {"first": "first", "second": "second"}
     assert "STUB_PORT" not in os.environ
+
+
+def test_a_run_never_starts_its_child_inside_a_probes_environment_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.mcp import tools
+
+    spawned = threading.Event()
+    child = _Child(0, "PASS  m.json\n", "")
+
+    def popen(*_a: object, **_k: object) -> _Child:
+        spawned.set()
+        return child
+
+    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.Popen", popen)
+    mcp = _demo_tools(tmp_path)
+    thread = threading.Thread(target=lambda: _run(mcp.call_tool("bajutsu_run", {"target": "demo"})))
+    # The lock a probe holds for its whole block: the child would copy the probe's variables.
+    with tools._ENVIRON_LOCK:
+        thread.start()
+        assert not spawned.wait(0.3)
+    assert spawned.wait(10)
+    thread.join(10)
+
+
+def test_run_tool_reports_a_probe_that_held_it_off_for_the_whole_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bajutsu.mcp import tools
+
+    def popen(*_a: object, **_k: object) -> _Child:
+        raise AssertionError("the run must not start")
+
+    monkeypatch.setattr("bajutsu.mcp.tools.subprocess.Popen", popen)
+    monkeypatch.setattr(tools, "RUN_TIMEOUT_SECONDS", 0.05)
+    mcp = _demo_tools(tmp_path)
+    texts: list[str] = []
+    thread = threading.Thread(
+        target=lambda: texts.append(
+            _run(mcp.call_tool("bajutsu_run", {"target": "demo"})).content[0].text
+        )
+    )
+    with tools._ENVIRON_LOCK:
+        thread.start()
+        thread.join(10)
+
+    assert texts == [
+        "FAIL\nbajutsu_run waited 0.05 s for a bajutsu_doctor probe to finish; "
+        "the run never started"
+    ]
 
 
 def test_run_tool_returns_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

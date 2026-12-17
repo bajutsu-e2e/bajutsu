@@ -571,9 +571,9 @@ def test_the_mcp_run_tool_passes_its_worker_config_on(
 
     seen: list[list[str]] = []
 
-    def fake_run(cmd: list[str], _timeout: float) -> tuple[int, str, str, bool]:
+    def fake_run(cmd: list[str], _timeout: float) -> tuple[int, str, str, str]:
         seen.append(cmd)
-        return 0, "PASS  m.json\n", "", False
+        return 0, "PASS  m.json\n", "", ""
 
     monkeypatch.setattr("bajutsu.mcp.tools._run_bounded", fake_run)
     worker_file = tmp_path / "w.yaml"
