@@ -401,11 +401,28 @@ def expand_steps(
 
 
 def read_csv(text: str) -> list[dict[str, str]]:
-    """Parse CSV text into a list of {column: value} row dicts (header row required)."""
+    """Parse CSV text into a list of {column: value} row dicts (header row required).
+
+    Raises:
+        ValueError: A row's field count differs from the header's.
+    """
     import csv
     import io
 
-    return [dict(row) for row in csv.DictReader(io.StringIO(text))]
+    reader = csv.DictReader(io.StringIO(text))
+    rows: list[dict[str, str]] = []
+    for row in reader:
+        # `DictReader` pads a short row with `None` values and collects a long row's extra fields
+        # under the `None` key. Either would reach a step as wrong text, so neither is accepted.
+        if None in row or None in row.values():
+            extra = row.pop(None, None) or []
+            got = sum(v is not None for v in row.values()) + len(extra)
+            raise ValueError(
+                f"CSV line {reader.line_num}: expected {len(reader.fieldnames or ())} fields "
+                f"to match the header, got {got}"
+            )
+        rows.append(dict(row))
+    return rows
 
 
 def _row_name(scenario_name: str, row: dict[str, str], index: int) -> str:
@@ -432,6 +449,16 @@ def declared_name(run_scenario: str) -> str:
     return _ROW_NAME.sub("", run_scenario)
 
 
+# Prose a reader sees, never text a step sends: a `${row.*}` there describes the feature instead of
+# binding a column.
+_PROSE_KEYS = frozenset({"description", "from"})
+
+
+def _row_tokens(dumped: dict[str, Any]) -> set[str]:
+    bindable = {k: v for k, v in dumped.items() if k not in _PROSE_KEYS}
+    return {t for t in interp.find_tokens(bindable) if t.startswith("row.")}
+
+
 def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Scenario]:
     """Build one scenario per data row, substituting `${row.*}` tokens.
 
@@ -451,7 +478,14 @@ def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Sc
     base.pop("data", None)
     base.pop("dataFile", None)
 
+    row_tokens = _row_tokens(base)
+
     def instantiate(row: dict[str, str], index: int) -> Scenario:
+        unknown = sorted(row_tokens - {f"row.{k}" for k in row})
+        if unknown:
+            raise ValueError(
+                f"scenario {scenario.name!r}: row {index + 1} has no column for {unknown}"
+            )
         out = cast(
             "dict[str, Any]", interp.interpolate(base, {f"row.{k}": v for k, v in row.items()})
         )
@@ -482,17 +516,26 @@ def expand_data(
         The scenarios with every data-driven one replaced by its per-row instances, in order.
 
     Raises:
-        ValueError: A data-driven scenario has no rows.
+        ValueError: A data-driven scenario has no rows, a `${row.*}` token names a column its row
+            lacks, or a scenario with no data uses a `${row.*}` token.
     """
     out: list[Scenario] = []
     for s in scenarios:
         if s.data is not None:
             rows: list[dict[str, str]] | None = s.data
         elif s.data_file is not None:
-            rows = resolve_csv(s.data_file)
+            try:
+                rows = resolve_csv(s.data_file)
+            except ValueError as e:
+                # `read_csv` knows a line number but not which file it is reading.
+                raise ValueError(f"scenario {s.name!r}: dataFile {s.data_file!r}: {e}") from None
         else:
             rows = None
         if rows is None:
+            # Nothing binds `row.*` here, so the token would reach the app as literal text.
+            stray = sorted(_row_tokens(s.model_dump(by_alias=True, exclude_unset=True)))
+            if stray:
+                raise ValueError(f"scenario {s.name!r}: {stray} used without `data` or `dataFile`")
             out.append(s)
             continue
         if not rows:
