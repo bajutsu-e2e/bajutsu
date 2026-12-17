@@ -28,6 +28,7 @@ from bajutsu.triage.heuristic import (
     RunEvidence,
     Triage,
     TriageContext,
+    fix_keeps_shape,
     fix_summary,
 )
 
@@ -98,13 +99,15 @@ def _user_content(context: TriageContext, redactor: Redactor | None = None) -> l
 
 
 def _parse_fix(raw: Any) -> Fix | None:
-    """Accept a model-proposed fix only if it is a well-formed, non-trivial find/replace."""
+    """Accept a model-proposed fix only if it is a non-trivial find/replace of its kind's shape."""
     if not isinstance(raw, dict):
         return None
     kind, find, replace = raw.get("kind"), raw.get("find"), raw.get("replace")
     if kind not in FIX_KINDS or not isinstance(find, str) or not isinstance(replace, str):
         return None
     if not find or not replace or find == replace:
+        return None
+    if not fix_keeps_shape(kind, find, replace):
         return None
     return Fix(kind, fix_summary(kind, find, replace), find, replace)
 

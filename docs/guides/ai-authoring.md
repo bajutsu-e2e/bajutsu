@@ -100,7 +100,7 @@ The rule-based agent ([`heuristic/`](../../bajutsu/triage/heuristic/)) sorts the
 To apply a suggested fix:
 
 1. Run with `--apply <scenario.yaml>` to print the diff. It writes nothing.
-2. Add `--write` to write the file.
+2. Add `--write` to write the file. A fix that would weaken or break the scenario is [never written](../reference/cli.md#triage).
 3. Add `--rerun --target <name>` to run the patched scenario once.
 
 `--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when every scenario in the run passed ([`cli.py`](../../bajutsu/triage/cli.py)).

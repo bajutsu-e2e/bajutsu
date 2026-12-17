@@ -227,8 +227,8 @@ def test_every_written_sleep_is_found_wherever_it_sits() -> None:
 
 
 def test_a_triage_fix_adding_a_sleep_is_flagged_as_laxer() -> None:
-    # `raiseTimeout` is a kind `triage --ai` accepts, and its replacement text is unconstrained, so a
-    # proposal can slip a fixed pause in front of the wait it claims to lengthen.
+    # A `Fix` carries free text whatever its kind, so the guard must catch a fixed pause slipped in
+    # front of the wait a `raiseTimeout` claims to lengthen, however such a fix was built.
     wait = "    - wait: { for: { id: home }, timeout: 5 }\n"
     yaml = "- name: s\n  steps:\n    - tap: { id: submit }\n" + wait
     fix = Fix("raiseTimeout", "pause", wait, "    - sleep: { seconds: 2, reason: flaky }\n" + wait)

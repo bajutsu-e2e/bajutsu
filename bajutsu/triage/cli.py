@@ -300,7 +300,11 @@ def _ai_effective(config: str, target_name: str) -> Effective:
 
 
 def _apply_fix(result: _triage.Triage, target: str, write: bool) -> bool:
-    """Render (and optionally write) the suggested fix. Returns True only when a file was written."""
+    """Render (and optionally write) the suggested fix. Returns True only when a file was written.
+
+    A fix the laxer guard flags, or whose patched text no longer loads as a scenario, is shown but
+    never written (BE-0023): `--write` then exits 2 and leaves the file as it was.
+    """
     if result.fix is None:
         typer.echo("\nno applicable structured fix for this failure (advisory only).")
         return False
@@ -319,6 +323,15 @@ def _apply_fix(result: _triage.Triage, target: str, write: bool) -> bool:
         f"\nfix: {result.fix.summary} ({count} occurrence{'' if count == 1 else 's'} in {target})"
     )
     typer.echo(_triage.diff_fix(src, patched, target))
+    warnings = _triage.flag_laxer(src, result.fix)
+    if warnings:
+        typer.echo("laxer-guard warnings (BE-0023):")
+        for warning in warnings:
+            typer.echo(f"  ! {warning}")
+        typer.echo(f"not writing {target}: the fix would weaken or break the scenario.")
+        if write:
+            raise typer.Exit(2)
+        return False
     if not write:
         typer.echo("dry-run — re-run with --write to apply.")
         return False
