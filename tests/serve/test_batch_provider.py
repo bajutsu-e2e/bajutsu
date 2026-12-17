@@ -820,6 +820,18 @@ def test_collision_guard_reads_the_scenarios_mapping_form(tmp_path: Path) -> Non
         _check_launch_env_collisions(scenario, {"PROXY_HOST": "proxy.example.com"})
 
 
+def test_collision_guard_reads_keys_as_the_run_does(tmp_path: Path) -> None:
+    # YAML 1.1 would resolve an `ON` key to a bool that never matches the injected string key.
+    from bajutsu.serve.batch_provider.device_farm_batch_provider import _check_launch_env_collisions
+
+    scenario = tmp_path / "scenario.yaml"
+    scenario.write_text(
+        "- name: s1\n  preconditions:\n    subject:\n      launch:\n        env:\n          ON: value\n"
+    )
+    with pytest.raises(ValueError, match=r"'ON'.*s1"):
+        _check_launch_env_collisions(scenario, {"ON": "injected"})
+
+
 def test_collision_guard_skips_non_dict_scenario_item(tmp_path: Path) -> None:
     # A non-dict item in the scenario list (e.g. a bare string) is silently skipped.
     from bajutsu.serve.batch_provider.device_farm_batch_provider import _check_launch_env_collisions

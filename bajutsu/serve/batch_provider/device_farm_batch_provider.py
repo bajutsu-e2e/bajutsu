@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from bajutsu.common import _yaml
 from bajutsu.common.capability.worker_capability import DEVICEFARM_HOST
 from bajutsu.common.cloud.devicefarm import (
     APP_UPLOAD_TYPE,
@@ -82,7 +83,8 @@ def _check_launch_env_collisions(
     before the run starts (BE-0435 Thread-8 decision).
     """
     text = scenario_path.read_text(encoding="utf-8")
-    scenarios = yaml.safe_load(text)
+    # The run's own parser, so a key the device reads as a string (`ON`, `NO`) is a string here too.
+    scenarios = _yaml.safe_load(text)
     # A scenario file is a bare list or a `{description, scenarios}` mapping (`load_scenario_file`).
     if isinstance(scenarios, dict):
         scenarios = scenarios.get("scenarios")
