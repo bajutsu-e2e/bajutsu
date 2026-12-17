@@ -5,7 +5,7 @@
 scoped by ``org_id`` like the other server tables — so it survives a restart, is shared across the
 control-plane replicas, and is scoped per org. As with the seam everywhere, there is no plaintext
 read an HTTP handler can reach: `describe` decrypts internally only to compute the masked preview,
-returning the mask alone, and `values_for_job` is called only on the job-execution path (BE-0449).
+returning the mask alone (or a fixed marker for a row the current key cannot decrypt), and `values_for_job` is called only on the job-execution path (BE-0449).
 `cryptography` is a base dependency but is imported lazily, so the CLI path never loads it.
 """
 
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bajutsu.serve.helpers import ServeStartupError, mask_secret
+from bajutsu.serve.secrets import UNREADABLE_MASK
 
 if TYPE_CHECKING:
     from cryptography.fernet import Fernet
@@ -70,6 +71,7 @@ class DbSecretStore:
             return mask_secret(value)
 
     def describe(self, name: str) -> str | None:
+        from cryptography.fernet import InvalidToken
         from sqlalchemy.orm import Session
 
         from bajutsu.serve.server.models import Secret
@@ -79,7 +81,18 @@ class DbSecretStore:
             if row is None:
                 return None
             # Decrypt only to compute the masked preview; the plaintext never leaves this method.
-            plaintext = self._fernet.decrypt(row.ciphertext.encode("ascii")).decode("utf-8")
+            try:
+                plaintext = self._fernet.decrypt(row.ciphertext.encode("ascii")).decode("utf-8")
+            except InvalidToken:
+                # The key was replaced without re-entering the value. The row still exists, so it
+                # is reported as set but unreadable: None would read as "never configured", and
+                # raising would fail the whole status view that shows which value to enter again.
+                _logger.warning(
+                    "secret %r of org %r cannot be decrypted with the current key",
+                    name,
+                    self._org_id,
+                )
+                return UNREADABLE_MASK
             return mask_secret(plaintext)
 
     def values_for_job(self) -> dict[str, str]:

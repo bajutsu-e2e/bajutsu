@@ -439,3 +439,58 @@ def test_a_run_path_in_triage_output_is_not_taken_as_its_run(tmp_path: Path) -> 
     run = Job(cmd=[sys.executable, "-m", "bajutsu.run.internal"])
     jobs.run_job(state, run)
     assert run.run_id == _RUN_ID
+
+
+def _store_under_another_key(state: ServeState, name: str, value: str) -> None:
+    """Leave *name* encrypted under a key the server no longer holds, as a replaced key does."""
+    from cryptography.fernet import Fernet
+
+    from bajutsu.serve.server.secrets import DbSecretStore
+
+    store = state.for_org("default").secrets
+    assert isinstance(store, DbSecretStore)
+    DbSecretStore(store._engine, "default", Fernet(Fernet.generate_key())).set(name, value)
+
+
+def test_a_key_the_store_cannot_decrypt_shows_as_set_and_counts_as_no_key(tmp_path: Path) -> None:
+    from bajutsu.serve.operations.config import AI_API_KEY_SECRET
+    from bajutsu.serve.secrets import UNREADABLE_MASK
+
+    state = _local_start(tmp_path, _project(tmp_path))
+    client = TestClient(make_app(state))
+    _store_under_another_key(state, AI_API_KEY_SECRET, _API_KEY)
+
+    # The status answers, so Settings can show which value to enter again.
+    shown = client.get("/api/apikey")
+    assert shown.status_code == 200
+    assert shown.json() == {"set": True, "masked": UNREADABLE_MASK}
+    # A job would run without the key, so the triage is refused up front.
+    refused = _start_triage(client, ai=True)
+    assert refused.status_code == 400
+    assert "AI triage cannot run" in refused.json()["error"]
+
+
+def test_one_undecryptable_secret_does_not_fail_the_declared_secrets_listing(
+    tmp_path: Path,
+) -> None:
+    from bajutsu.serve.secrets import UNREADABLE_MASK
+
+    cfg = _project(tmp_path)
+    cfg.write_text(
+        cfg.read_text("utf-8").replace(
+            "    platform: ios\n",
+            "    platform: ios\n    evidence: { secrets: [STALE_PW, FRESH_PW] }\n",
+        ),
+        encoding="utf-8",
+    )
+    state = _local_start(tmp_path, cfg)
+    client = TestClient(make_app(state))
+    _store_under_another_key(state, "STALE_PW", "stale-value")
+    state.for_org("default").secrets.set("FRESH_PW", "fresh-value")
+
+    listed = client.get("/api/secrets")
+    assert listed.status_code == 200
+    by_name = {entry["name"]: entry for entry in listed.json()}
+    assert by_name["STALE_PW"] == {"name": "STALE_PW", "set": True, "masked": UNREADABLE_MASK}
+    assert by_name["FRESH_PW"]["set"] is True
+    assert by_name["FRESH_PW"]["masked"] != UNREADABLE_MASK

@@ -12,10 +12,17 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from bajutsu.serve.helpers import mask_secret
+from bajutsu.serve.secrets import (
+    UNREADABLE_MASK,
+    EnvSecretStore,
+    SecretStore,
+    reaches_a_job,
+)
 from bajutsu.serve.server.db import engine_from_url
 from bajutsu.serve.server.models import Base, Org, Secret, User
 from bajutsu.serve.server.secrets import DbSecretStore, fernet_from_env
@@ -131,18 +138,44 @@ def test_set_persists_the_updated_by_audit_provenance(serve_engine: Callable[...
         assert row.updated_by == "bob"
 
 
-def test_describe_fails_loud_when_the_key_cannot_decrypt(
-    serve_engine: Callable[..., Engine],
+def test_describe_reports_a_row_the_key_cannot_decrypt_as_set_but_unreadable(
+    serve_engine: Callable[..., Engine], caplog: pytest.LogCaptureFixture
 ) -> None:
-    # A rotated / wrong BAJUTSU_SECRETS_KEY must surface loudly, never be silently read as "unset"
-    # (which would mislead an admin into thinking no key is configured). The stored row still exists;
-    # describe raises rather than returning None (BE-0136, "fail loudly").
+    # A replaced BAJUTSU_SECRETS_KEY must not read as "unset" (which would mislead an admin into
+    # thinking no key is configured), and must not raise either: the status view has to answer so
+    # the admin can see which value to enter again.
     engine = _engine(serve_engine)
     DbSecretStore(engine, "acme", Fernet(Fernet.generate_key())).set("aiApiKey", "sk-ant-secret-1")
+    DbSecretStore(engine, "acme", Fernet(Fernet.generate_key())).set("other", "sk-ant-secret-2")
 
     rotated = DbSecretStore(engine, "acme", Fernet(Fernet.generate_key()))  # a different master key
-    with pytest.raises(InvalidToken):
-        rotated.describe("aiApiKey")
+    with caplog.at_level("WARNING"):
+        assert rotated.describe("aiApiKey") == UNREADABLE_MASK
+    assert "'aiApiKey'" in caplog.text
+    assert "sk-ant-secret-1" not in caplog.text
+    assert "'other'" not in caplog.text  # only the row asked about is read and logged
+    assert rotated.describe("unset") is None
+
+    # Entering the value again under the current key makes it readable.
+    rotated.set("aiApiKey", "sk-ant-secret-12345")
+    assert rotated.describe("aiApiKey") == "sk…45"
+
+
+def test_the_unreadable_marker_is_no_possible_masked_preview() -> None:
+    # `mask_secret` reveals at most four characters a side, so a preview is never this long.
+    assert len(UNREADABLE_MASK) > len(mask_secret("x" * 1000))
+
+
+def test_only_a_readable_stored_value_reaches_a_job() -> None:
+    assert reaches_a_job("sk…45")
+    assert not reaches_a_job(None)
+    assert not reaches_a_job(UNREADABLE_MASK)
+
+
+def test_the_seams_own_job_read_body_fails_at_the_call() -> None:
+    # An implementation that inherited the protocol's body would otherwise return None.
+    with pytest.raises(NotImplementedError):
+        SecretStore.values_for_job(EnvSecretStore(lambda name: name))
 
 
 def test_no_plaintext_get_reachable() -> None:

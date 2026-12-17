@@ -10,6 +10,6 @@ consumed: `values_for_job` hands it to a job's environment on the job-execution 
 """
 
 from .env_secret_store import EnvSecretStore
-from .secret_store import SecretStore
+from .secret_store import UNREADABLE_MASK, SecretStore, reaches_a_job
 
-__all__ = ["EnvSecretStore", "SecretStore"]
+__all__ = ["UNREADABLE_MASK", "EnvSecretStore", "SecretStore", "reaches_a_job"]
