@@ -123,3 +123,104 @@ def test_scenario_sources_empty_steps_yields_no_lines() -> None:
     text = "- name: demo\n  steps: []\n"
     [src] = scenario_sources(text)
     assert src.step_lines == []
+
+
+def test_scenario_sources_leaves_an_aliased_totp_secret_alone() -> None:
+    # The alias resolves to the anchored node, whose marks point into the first scenario. The
+    # second scenario's slice holds no literal seed, so nothing in it changes (issue #3040).
+    text = (
+        "- name: first\n"
+        "  steps:\n"
+        "    - totp: { secret: &seed JBSWY3DPEHPK3PXP, into: { var: code } }\n"
+        "    - tap: { id: a }\n"
+        "    - tap: { id: b }\n"
+        "    - tap: { id: c }\n"
+        "- name: second\n"
+        "  steps:\n"
+        "    - totp: { secret: *seed, into: { var: code } }\n"
+    )
+    first, second = scenario_sources(text)
+    assert "JBSWY3DPEHPK3PXP" not in first.text
+    assert "<redacted>" in first.text
+    assert second.text == (
+        "- name: second\n  steps:\n    - totp: { secret: *seed, into: { var: code } }"
+    )
+
+
+def test_scenario_sources_survives_an_anchor_far_above_a_short_scenario() -> None:
+    # With the anchor more lines above the alias than the aliasing scenario is long, the negative
+    # line index used to fall outside the slice and raise IndexError.
+    taps = "".join(f"    - tap: {{ id: t{i} }}\n" for i in range(12))
+    text = (
+        "- name: first\n"
+        "  steps:\n"
+        "    - totp: { secret: &seed JBSWY3DPEHPK3PXP, into: { var: code } }\n"
+        f"{taps}"
+        "- name: second\n"
+        "  steps:\n"
+        "    - totp: { secret: *seed, into: { var: code } }\n"
+    )
+    _, second = scenario_sources(text)
+    assert second.text.splitlines()[0] == "- name: second"
+    assert "<redacted>" not in second.text
+
+
+def test_scenario_sources_masks_once_when_anchor_and_alias_share_a_scenario() -> None:
+    text = (
+        "- name: demo\n"
+        "  steps:\n"
+        "    - totp: { secret: &seed JBSWY3DPEHPK3PXP, into: { var: a } }\n"
+        "    - totp: { secret: *seed, into: { var: b } }\n"
+    )
+    [src] = scenario_sources(text)
+    assert src.text.splitlines()[2:] == [
+        "    - totp: { secret: <redacted>, into: { var: a } }",
+        "    - totp: { secret: *seed, into: { var: b } }",
+    ]
+
+
+def test_scenario_sources_skips_a_secret_anchored_outside_every_scenario() -> None:
+    # A whole aliased `totp` mapping anchored under a top-level `x-` key: the seed's literal text
+    # lies outside the scenario's slice, which must come back untouched.
+    text = (
+        "x-totp: &totp { secret: JBSWY3DPEHPK3PXP, into: { var: code } }\n"
+        "scenarios:\n"
+        "  - name: demo\n"
+        "    steps:\n"
+        "      - totp: *totp\n"
+    )
+    [src] = scenario_sources(text)
+    assert src.text == "  - name: demo\n    steps:\n      - totp: *totp"
+
+
+def test_scenario_sources_masks_a_seed_anchored_on_another_field() -> None:
+    # The seed is a `totp.secret` only through the alias in `second`, yet its literal text sits
+    # in `first`, which is where it has to be masked.
+    text = (
+        "- name: first\n"
+        "  steps:\n"
+        "    - type: { id: f, text: &seed JBSWY3DPEHPK3PXP }\n"
+        "- name: second\n"
+        "  steps:\n"
+        "    - totp: { secret: *seed, into: { var: code } }\n"
+    )
+    first, second = scenario_sources(text)
+    assert "JBSWY3DPEHPK3PXP" not in first.text
+    assert second.text == (
+        "- name: second\n  steps:\n    - totp: { secret: *seed, into: { var: code } }"
+    )
+
+
+def test_scenario_sources_masks_two_totp_secrets_on_one_line() -> None:
+    # The placeholder is shorter than a seed, so masking left-to-right would shift the second
+    # seed's columns and leave part of it in the text.
+    text = (
+        "- name: demo\n"
+        "  steps: [{ totp: { secret: JBSWY3DPEHPK3PXP, into: { var: a } } }, "
+        "{ totp: { secret: KRSXG5CTMVRXEZLU, into: { var: b } } }]\n"
+    )
+    [src] = scenario_sources(text)
+    assert src.text.splitlines()[1] == (
+        "  steps: [{ totp: { secret: <redacted>, into: { var: a } } }, "
+        "{ totp: { secret: <redacted>, into: { var: b } } }]"
+    )
